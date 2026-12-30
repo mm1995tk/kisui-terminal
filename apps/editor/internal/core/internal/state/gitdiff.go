@@ -200,10 +200,10 @@ func (a *State) openFoundPR(o gitdiff.Found) []Effect {
 // has the keys until it closes.
 func (a *State) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	n, writing := a.review.Discards(num)
-	prompt := msg.T3(dict.Dict.DiffDiscardComments, a.review.Num, n, num)
+	prompt := msg.T3(dict.Dict.DiffDiscardComments, a.review.Num(), n, num)
 	switch {
 	case writing:
-		prompt = msg.T2(dict.Dict.DiffDiscardWriting, a.review.Num, num)
+		prompt = msg.T2(dict.Dict.DiffDiscardWriting, a.review.Num(), num)
 	case n == 0:
 		return open()
 	}
@@ -331,7 +331,7 @@ type prPulledMsg gitdiff.Pulled
 // the pull request has moved on. In a folder that is not trusted it does not
 // pull (git pull runs as the repository's config says).
 func (a *State) ReloadPR() []Effect {
-	s := a.review.Sync
+	s := a.review.Sync()
 	return a.diffDid(a.desk.Diff().RefreshPR(s.Known && s.Behind > 0 && s.Ahead == 0 && !a.gitRestricted()))
 }
 

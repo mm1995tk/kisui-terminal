@@ -22,7 +22,7 @@ func Card(c *review.Card, doc markdown.Doc, at view.Anchor, cols, maxH int) view
 	for i := range lines {
 		lines[i].No = top + i
 	}
-	text := ReadText(c.Thread.ID, PlainLines(lines), top, rows, cols, len(doc.Lines))
+	text := ReadText(c.Thread().ID, PlainLines(lines), top, rows, cols, len(doc.Lines))
 	text.Images = TextImages(imagesIn(doc.Images, top, top+rows))
 	keys := HintsIn(c.Hint())
 	return view.Popup{
@@ -45,7 +45,7 @@ func imagesIn(images []markdown.PreviewImage, from, to int) []markdown.PreviewIm
 // CardDoc lays the thread out as markdown at width w (content only): for
 // each comment a header line, then its body, with a rule between comments.
 func CardDoc(c *review.Card, w int, mermaid Mermaid) markdown.Doc {
-	t := c.Thread
+	t := c.Thread()
 	var lines []style.Line
 	var images []markdown.PreviewImage
 	for i, cm := range t.Comments {
@@ -77,7 +77,7 @@ func CardDoc(c *review.Card, w int, mermaid Mermaid) markdown.Doc {
 func Composer(c *review.Composer, cols, rows int, mermaid Mermaid) view.Popup {
 	var body []view.View
 	if rows > 0 {
-		lines, images := composerPreview(c.Ta.Value(), cols, rows-1, mermaid) // its heading takes a row
+		lines, images := composerPreview(c.Input().Value(), cols, rows-1, mermaid) // its heading takes a row
 		text := ReadText("", PlainLines(lines), 0, len(lines), cols, len(lines))
 		text.Head = view.Caption(style.StyleEditorBg, view.Say(Say(msg.T(dict.Dict.ReviewPreview)), style.StyleLineNo))
 		text.Images = TextImages(images)
@@ -85,16 +85,16 @@ func Composer(c *review.Composer, cols, rows int, mermaid Mermaid) view.Popup {
 	}
 	keys := HintsIn(c.Hint())
 	return view.Popup{
-		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: Say(c.Title), More: "",
+		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: Say(c.Title()), More: "",
 		Fields: []view.Field{{
 			Label:       "",
-			Text:        c.Ta.Value(),
-			Cursor:      c.Ta.Cursor(),
+			Text:        c.Input().Value(),
+			Cursor:      c.Input().Cursor(),
 			Placeholder: Say(msg.T(dict.Dict.ReviewMarkdownOK)),
 			Focused:     true,
-			Rows:        c.Ta.Rows(),
+			Rows:        c.Input().Rows(),
 			Cols:        cols,
-			Shown:       c.Ta.Shown(),
+			Shown:       c.Input().Shown(),
 		}},
 		Body: body, Hint: " " + HintLine(keys, KeyThenName, "  ") + " ", Keys: keys, From: NoHint, Sections: nil,
 	}

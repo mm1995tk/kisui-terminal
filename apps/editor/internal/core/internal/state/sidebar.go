@@ -114,7 +114,7 @@ func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 	top := a.desk.Top()
 	return a.desk.Diff().Changes(first, rows, a.review.ViewedCount(a.desk.Diff().Files()), func(path string) gitdiff.FileNotes {
 		return gitdiff.FileNotes{
-			Viewed:  a.review.Viewed[path],
+			Viewed:  a.review.IsViewed(path),
 			Threads: len(a.review.ThreadsIn(path)),
 			Marks:   a.MarkCount(filepath.Join(top, path)),
 		}

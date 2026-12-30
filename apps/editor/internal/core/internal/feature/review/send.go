@@ -37,12 +37,12 @@ func (s *State) StartSend(v Verdict, pr *prdata.Info) []Outcome {
 	if pr.ID == "" {
 		return nil
 	}
-	n := len(s.Pending)
+	n := len(s.pending)
 	return s.compose(msg.T2[fmt.Stringer](dict.Dict.ReviewSubmitPrompt, v.name(), n), "", nil, true, func(body string) []Outcome {
 		if v != Approve && body == "" && n == 0 {
 			return refused(msg.T(dict.Dict.ReviewNeedBody))
 		}
-		return append(said(msg.T(dict.Dict.ReviewSubmitting)), Send{PR: s.pr, Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.Pending...)})
+		return append(said(msg.T(dict.Dict.ReviewSubmitting)), Send{PR: s.pr, Verdict: v, Body: body, Threads: append([]*prdata.Thread(nil), s.pending...)})
 	})
 }
 
@@ -86,16 +86,16 @@ func (s *State) TakeSent(m Sent, shown *prdata.Info) []Outcome {
 	if m.Err != nil {
 		return refused(msg.Of(m.Err))
 	}
-	if m.Num == s.Num && len(m.Threads) > 0 {
+	if m.Num == s.num && len(m.Threads) > 0 {
 		var keep []*prdata.Thread
-		for _, t := range s.Pending {
+		for _, t := range s.pending {
 			if !slices.Contains(m.Threads, t) {
 				keep = append(keep, t)
 			}
 		}
-		s.Pending = keep
+		s.pending = keep
 	}
-	if s.card != nil && s.card.Thread.Pending {
+	if s.card != nil && s.card.thread.Pending {
 		s.card = nil
 	}
 	out := said(m.Done)

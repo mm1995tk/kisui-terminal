@@ -47,8 +47,8 @@ func (a *State) statusMsg() (m msg.Msg, bad, keys bool) {
 		// the question takes the place of the message (shape.StatusBar)
 	case !a.status.Msg().IsZero():
 		return a.status.Msg(), a.status.Bad(), false
-	case a.desk.Diff().PrShown() && !a.review.Sync.Text().IsZero():
-		return a.review.Sync.Text(), false, false
+	case a.desk.Diff().PrShown() && !a.review.Sync().Text().IsZero():
+		return a.review.Sync().Text(), false, false
 	case !a.desk.Diff().On():
 		h := a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (diffHelp)
 		return h, false, !h.IsZero()

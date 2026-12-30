@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
@@ -53,6 +54,9 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[markdown.State](),
 		reflect.TypeFor[palette.State](),
 		reflect.TypeFor[regions.State](),
+		reflect.TypeFor[review.Card](),
+		reflect.TypeFor[review.Composer](),
+		reflect.TypeFor[review.State](),
 		reflect.TypeFor[search.Panel](),
 		reflect.TypeFor[statusline.State](),
 		reflect.TypeFor[trust.State](),

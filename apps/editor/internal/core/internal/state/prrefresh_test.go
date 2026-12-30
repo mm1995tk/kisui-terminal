@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -50,7 +51,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	pr := &info
 	settle(a, prFound(a, pr, false))
-	if s := a.review.Sync; !a.desk.Diff().PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
+	if s := *review.PartsForTest(&a.review).Sync; !a.desk.Diff().PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
 		t.Fatalf("opened: shown=%v sync=%+v", a.desk.Diff().PrShown(), s)
 	}
 
@@ -76,7 +77,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	if got := a.desk.Diff().Pr().HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}
-	if s := a.review.Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || s.Text().String() != dict.Current().GitHubPRUpdated() {
+	if s := *review.PartsForTest(&a.review).Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || s.Text().String() != dict.Current().GitHubPRUpdated() {
 		t.Fatalf("after the push: sync = %+v, text = %s", s, s.Text().String())
 	}
 
@@ -99,7 +100,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 // no pull request to read again.
 func TestPullEndsAfterTheListFailed(t *testing.T) {
 	a, _ := prApp(t)
-	a.review.Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
+	*review.PartsForTest(&a.review).Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
 	if a.ReloadPR(); a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}

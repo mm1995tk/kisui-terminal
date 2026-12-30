@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -121,19 +122,19 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if a.trust.Restricted() {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
-	if got := a.review.Sync.Text().String(); got != dict.Current().GitHubNotFetchedNoHead() {
+	if got := (*review.PartsForTest(&a.review).Sync).Text().String(); got != dict.Current().GitHubNotFetchedNoHead() {
 		t.Fatalf("status = %q", got)
 	}
 	// r: not asked again, still not fetched
 	settle(a, prFound(a, pr, true))
-	if a.trust.Ask() != nil || hasCommit(root, pr.HeadRefOid) || !a.review.Sync.NotFetched {
+	if a.trust.Ask() != nil || hasCommit(root, pr.HeadRefOid) || !(*review.PartsForTest(&a.review).Sync).NotFetched {
 		t.Fatalf("asked = %v, fetched = %v", a.trust.Ask() != nil, hasCommit(root, pr.HeadRefOid))
 	}
 	// :trust then fetches the pull request shown
 	a.ExecCommand("trust")
 	settle(a, trustIt(a))
-	if !hasCommit(root, pr.HeadRefOid) || a.review.Sync.NotFetched || !a.review.Sync.Known {
-		t.Fatalf("not fetched after :trust: sync = %+v", a.review.Sync)
+	if !hasCommit(root, pr.HeadRefOid) || (*review.PartsForTest(&a.review).Sync).NotFetched || !(*review.PartsForTest(&a.review).Sync).Known {
+		t.Fatalf("not fetched after :trust: sync = %+v", *review.PartsForTest(&a.review).Sync)
 	}
 }
 
@@ -153,7 +154,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	if !a.desk.Diff().PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
-	if s := a.review.Sync; !s.Known || s.NotFetched || s.Text().String() != dict.Current().GitHubPRUpdated() {
+	if s := *review.PartsForTest(&a.review).Sync; !s.Known || s.NotFetched || s.Text().String() != dict.Current().GitHubPRUpdated() {
 		t.Fatalf("sync = %+v", s)
 	}
 	if prFound(a, pr, true); a.trust.Ask() != nil {
@@ -171,7 +172,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
-	s := a.review.Sync
+	s := *review.PartsForTest(&a.review).Sync
 	if !s.Known || s.Behind != 1 || s.Text().String() != dict.Current().GitHubNotFetchedStale() {
 		t.Fatalf("sync = %+v, text = %s", s, s.Text().String())
 	}

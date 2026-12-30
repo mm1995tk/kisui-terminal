@@ -17,7 +17,7 @@ func (a *State) fitReview(r frame.PaneRoom) {
 		c.Fit(len(shape.CardDoc(c, cols, a.MermaidLines).Lines), maxH)
 	}
 	if a.Composing() {
-		ta := a.review.Composer().Ta
+		ta := a.review.Composer().Input()
 		cols, _ := a.composerSize(r, ta)
 		ta.SetWidth(cols)
 	}
@@ -25,11 +25,11 @@ func (a *State) fitReview(r frame.PaneRoom) {
 
 // cardAt is where the review card c hangs.
 func (a *State) cardAt(c *review.Card) view.Anchor {
-	if t := a.CurText(); t != nil && t.Path() != "" && a.RepoPath(t.Path()) == c.Path {
-		if at, ok := a.markAt(t, c.Thread); ok && c.OnMark() {
+	if t := a.CurText(); t != nil && t.Path() != "" && a.RepoPath(t.Path()) == c.Path() {
+		if at, ok := a.markAt(t, c.Thread()); ok && c.OnMark() {
 			return at
 		}
-		if a.CursorOnThread(t, c.Thread) {
+		if a.CursorOnThread(t, c.Thread()) {
 			return a.CursorAt(t)
 		}
 	}
@@ -62,6 +62,6 @@ func (a *State) composerPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 		return p, false
 	}
 	c := a.review.Composer()
-	cols, rows := a.composerSize(r, c.Ta)
+	cols, rows := a.composerSize(r, c.Input())
 	return shape.Composer(c, cols, rows, a.MermaidLines), true
 }

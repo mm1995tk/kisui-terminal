@@ -193,7 +193,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		return out
 	}
 	submit := func(text string) []Effect {
-		a.review.Composer().Ta.SetValue(text)
+		a.review.Composer().Input().SetValue(text)
 		return a.HandleKey(keys.Key{
 			Code:        keys.KeyEnter,
 			Mod:         keys.ModCtrl,
@@ -209,16 +209,16 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		if len(effs) != 1 {
 			t.Fatalf("%s: effects = %#v", what, effs)
 		}
-		loads := a.review.Seq
+		loads := *review.PartsForTest(&a.review).Seq
 		effs = a.HandleEvent(runOf(t, effs))
-		if !dicttest.Is(a.status.Msg(), says) || a.status.Bad() || len(effs) != 1 || a.review.Seq != loads+1 {
-			t.Errorf("%s: says %s, %d effects, load %d after %d", what, a.status.Msg().String(), len(effs), a.review.Seq, loads)
+		if !dicttest.Is(a.status.Msg(), says) || a.status.Bad() || len(effs) != 1 || *review.PartsForTest(&a.review).Seq != loads+1 {
+			t.Errorf("%s: says %s, %d effects, load %d after %d", what, a.status.Msg().String(), len(effs), *review.PartsForTest(&a.review).Seq, loads)
 		}
 	}
 	card := func(p *prdata.Thread) {
 		a.review.OpenCard(p, p.Path)
 	}
-	a.review.Pending = []*prdata.Thread{{
+	*review.PartsForTest(&a.review).Pending = []*prdata.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
 		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
@@ -242,8 +242,8 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 			drafts++
 		}
 	}
-	if drafts != 2 || published != 1 || len(a.review.Pending) != 0 {
-		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(a.review.Pending))
+	if drafts != 2 || published != 1 || len(*review.PartsForTest(&a.review).Pending) != 0 {
+		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(*review.PartsForTest(&a.review).Pending))
 	}
 	thread := prdata.Thread{
 		Path:     "a.go",

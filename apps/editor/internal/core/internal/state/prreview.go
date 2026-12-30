@@ -286,7 +286,7 @@ func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 // cardEdit is r on the card of an unsent comment: edit it.
 func (a *State) cardEdit() []Effect {
 	c := a.review.Card()
-	return a.reviewed(a.review.EditCard(a.suggestFrom(c.Path, c.Thread.Lines)))
+	return a.reviewed(a.review.EditCard(a.suggestFrom(c.Path(), c.Thread().Lines)))
 }
 
 // gotoThread opens the file of a thread with the cursor on its line.
@@ -326,7 +326,7 @@ func (a *State) suggestFrom(p string, at prline.Range) []string {
 
 // cardApply is s on the card of a thread with a suggestion: put it in the file.
 func (a *State) cardApply() []Effect {
-	stale := a.checkCommentable(a.review.Card().Path, nil) != nil
+	stale := a.checkCommentable(a.review.Card().Path(), nil) != nil
 	return a.reviewed(a.review.ApplySuggestion(stale))
 }
 
@@ -368,12 +368,12 @@ func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.re
 func (a *State) reviewMermaid() []string {
 	var out []string
 	if c := a.review.Card(); c != nil {
-		for _, cm := range c.Thread.Comments {
+		for _, cm := range c.Thread().Comments {
 			out = append(out, markdown.DiagramsIn(cm.Body)...)
 		}
 	}
 	if c := a.review.Composer(); c != nil {
-		out = append(out, markdown.DiagramsIn(c.Ta.Value())...)
+		out = append(out, markdown.DiagramsIn(c.Input().Value())...)
 	}
 	return out
 }

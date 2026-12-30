@@ -58,7 +58,7 @@ func takers() []takes {
 				a.review.Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
 			},
 			shown: func(a *State) bool { return a.review.Composing() },
-			typed: func(a *State) string { return a.review.Composer().Ta.Value() },
+			typed: func(a *State) string { return a.review.Composer().Input().Value() },
 		},
 		{
 			name:  "a question",

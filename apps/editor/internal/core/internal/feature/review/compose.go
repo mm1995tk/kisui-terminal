@@ -16,12 +16,18 @@ import (
 // Composer is the input for a comment, a reply or a review body, with a
 // rendered preview under it.
 type Composer struct {
-	Title  msg.Msg
-	Ta     *widget.TextArea
+	title  msg.Msg
+	input  *widget.TextArea
 	orig   []string // lines a suggestion starts from (Ctrl+S); nil = none
 	empty  bool     // an empty text may be sent
 	submit func(body string) []Outcome
 }
+
+// Title says what is being written.
+func (c *Composer) Title() msg.Msg { return c.title }
+
+// Input is what is written so far.
+func (c *Composer) Input() *widget.TextArea { return c.input }
 
 // Compose opens the comment editor on the text initial. orig is what Ctrl+S
 // puts in a suggestion block (nil: none), and submit takes the text when the
@@ -32,8 +38,8 @@ func (s *State) Compose(title msg.Msg, initial string, orig []string, submit fun
 
 func (s *State) compose(title msg.Msg, initial string, orig []string, empty bool, submit func(body string) []Outcome) []Outcome {
 	composer := Composer{
-		Title:  title,
-		Ta:     widget.NewTextArea(initial),
+		title:  title,
+		input:  widget.NewTextArea(initial),
 		orig:   orig,
 		empty:  empty,
 		submit: submit,
@@ -49,7 +55,7 @@ func (s *State) Composer() *Composer { return s.composer }
 func (s *State) Composing() bool { return s.composer != nil }
 
 // Paste puts pasted text in the comment editor.
-func (s *State) Paste(text string) { s.composer.Ta.InsertString(text) }
+func (s *State) Paste(text string) { s.composer.input.InsertString(text) }
 
 // Key handles a key press in the comment editor.
 func (s *State) Key(in keys.Key) []Outcome {
@@ -60,27 +66,27 @@ func (s *State) Key(in keys.Key) []Outcome {
 		return said(msg.T(dict.Dict.ReviewInputCancelled))
 	case "ctrl+enter", "alt+enter":
 		// Alt+Enter is for the terminals that send Ctrl+Enter as a plain Enter.
-		body := strings.TrimSpace(c.Ta.Value())
+		body := strings.TrimSpace(c.input.Value())
 		if body == "" && !c.empty {
 			return nil
 		}
 		s.composer = nil
 		return c.submit(body)
 	case "enter", "shift+enter", "ctrl+j":
-		c.Ta.InsertString("\n")
+		c.input.InsertString("\n")
 		return nil
 	case "ctrl+s":
 		if c.orig == nil {
 			return said(msg.T(dict.Dict.ReviewSuggestOnLine))
 		}
 		block := "```suggestion\n" + strings.Join(c.orig, "\n") + "\n```\n"
-		if c.Ta.Column() > 0 {
+		if c.input.Column() > 0 {
 			block = "\n" + block // a fence must start a line
 		}
-		c.Ta.InsertString(block)
+		c.input.InsertString(block)
 		return nil
 	}
-	c.Ta.Update(in)
+	c.input.Update(in)
 	return nil
 }
 
@@ -155,7 +161,7 @@ func (s *State) add(p string, at prline.Range, file bool, author, body string) {
 		Resolved: false,
 		Outdated: false,
 	}
-	s.Pending = append(s.Pending, &thread)
+	s.pending = append(s.pending, &thread)
 }
 
 // linesOf names lines at of file p for the label of a comment: "a.go, line
