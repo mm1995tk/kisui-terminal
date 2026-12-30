@@ -136,7 +136,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	}
 	prhost.UseSettings(cfg, o)
 	tree, focus, commands := startView(root, single)
-	tree.Icons = cfg.Editor.FileIcons
+	tree.UseIcons(cfg.Editor.FileIcons)
 	core := State{
 		root:     root,
 		trust:    folderTrust{State: folder, pr: waitingPR{open: nil, seq: 0}},

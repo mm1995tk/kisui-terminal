@@ -59,7 +59,7 @@ func (a *State) yankPicker() []Effect {
 		items[i] = a.yankItem(y)
 	}
 	effs := a.pal.Pick(msg.T(dict.Dict.YankTitle), items, nil)
-	a.pal.PickKeys = []string{"shift+enter", "ctrl+y"}
+	a.pal.PickAlsoWith("shift+enter", "ctrl+y")
 	shown := yankList{list: list, of: -1, lines: nil, color: nil, top: 0, rows: 0}
 	a.pal.yanks = &shown
 	return effs

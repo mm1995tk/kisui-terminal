@@ -213,7 +213,7 @@ func (a *State) reopen(o openTab) *Tab {
 	t.transientVer = t.Buf.Version
 	t.Buf.Place(o.Cur, o.Anchor, o.Top, o.Left)
 	if markdown.IsMarkdown(o.Path) && o.Preview > markdown.PreviewOff && o.Preview <= markdown.PreviewFull {
-		t.Md.Mode = o.Preview
+		t.Md.Restore(o.Preview)
 	}
 	return t
 }

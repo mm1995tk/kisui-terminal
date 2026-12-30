@@ -145,7 +145,7 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
-			a.previews.Sel.Dragging = false // the release was lost
+			a.previews.EndDrag() // the release was lost
 		}
 		return nil, false
 	}

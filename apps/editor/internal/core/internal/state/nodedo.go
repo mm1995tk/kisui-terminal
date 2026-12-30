@@ -53,7 +53,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 		a.status.Fail(msg.Err1(dict.Dict.TreeNodeGone, cells.Visible(id)))
 		return nil
 	}
-	e.Sel = i
+	e.SelectRow(i)
 	n := e.Flat[i]
 	effs := a.SetFocus(FocusExplorer)
 	switch act {

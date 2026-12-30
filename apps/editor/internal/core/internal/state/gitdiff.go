@@ -641,10 +641,11 @@ func (a *State) buildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts, hol
 	}
 	right.Title.Note = a.reviewNote(t)
 	right.Title.NoteWarn = a.gd.PrShown() && a.gd.IsStale(a.RepoPath(b.Path))
-	right.Diff = info(gitdiff.SideUnified)
+	side := gitdiff.SideUnified
 	if two {
-		right.Diff.Side = gitdiff.SideNew
+		side = gitdiff.SideNew
 	}
+	right.Diff = info(side)
 	var leftLines []textline.Line
 	leftTop := 0
 

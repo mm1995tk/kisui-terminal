@@ -183,7 +183,7 @@ func (a *State) PreviewBarClick(t *Tab, w, h, i int) {
 	if i >= rows {
 		return
 	}
-	t.Md.Top = min(gitdiff.BarTarget(i, rows, p.Viewport.Total), max(0, p.Viewport.Total-rows))
+	t.Md.ScrollTo(min(gitdiff.BarTarget(i, rows, p.Viewport.Total), p.Viewport.Total-rows))
 }
 
 // FullPreview reports whether t is showing the Markdown preview alone. In

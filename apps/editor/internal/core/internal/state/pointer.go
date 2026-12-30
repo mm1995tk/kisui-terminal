@@ -33,7 +33,7 @@ func (a *State) ScrollText(t *Tab, row, col int) {
 }
 
 // ScrollPreview puts row row of the Markdown preview of t at the top of its view.
-func (a *State) ScrollPreview(t *Tab, row int) { t.Md.Top = max(0, row) }
+func (a *State) ScrollPreview(t *Tab, row int) { t.Md.ScrollTo(row) }
 
 // PlaceOf is where the character at p is in the text of t, or when base is set,
 // where the character at p of the base is in the text beside it.
