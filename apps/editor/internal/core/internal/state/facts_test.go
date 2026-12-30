@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -14,11 +15,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
@@ -41,6 +45,7 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[agent.State](),
 		reflect.TypeFor[agentlink.State](),
 		reflect.TypeFor[ask.State[func() []Effect]](),
+		reflect.TypeFor[cmdline.State](),
 		reflect.TypeFor[desk.State](),
 		reflect.TypeFor[desk.Tab](),
 		reflect.TypeFor[editkeys.State](),
@@ -56,14 +61,18 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[markdown.Sel](),
 		reflect.TypeFor[markdown.State](),
 		reflect.TypeFor[palette.State](),
+		reflect.TypeFor[proposal.State](),
 		reflect.TypeFor[pullreq.State](),
 		reflect.TypeFor[regions.State](),
 		reflect.TypeFor[review.Card](),
 		reflect.TypeFor[review.Composer](),
 		reflect.TypeFor[review.State](),
 		reflect.TypeFor[search.Panel](),
+		reflect.TypeFor[snippet.State](),
 		reflect.TypeFor[statusline.State](),
 		reflect.TypeFor[trust.State](),
+		reflect.TypeFor[yanks.History](),
+		reflect.TypeFor[yanks.List](),
 	} {
 		for f := range part.Fields() {
 			if f.IsExported() {
