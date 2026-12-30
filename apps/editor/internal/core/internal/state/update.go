@@ -172,7 +172,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	case "ctrl+q":
 		return a.Quit()
 	case "ctrl+s":
-		return a.save()
+		return shown(a.save())
 	case "ctrl+`":
 		return a.ToggleTerm()
 	}

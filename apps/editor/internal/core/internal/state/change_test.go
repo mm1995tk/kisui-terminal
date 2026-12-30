@@ -1,0 +1,131 @@
+package state
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+)
+
+// timersOf is the autosave timers in effs.
+func timersOf(effs []Effect) []AutoSaveDue {
+	var out []AutoSaveDue
+	for _, e := range effs {
+		if s, ok := e.(StartTimer); ok {
+			if due, ok := s.Fire.(AutoSaveDue); ok {
+				out = append(out, due)
+			}
+		}
+	}
+	return out
+}
+
+// However the text is changed, it is unsaved, one timer is started to save it as it
+// is, one undo brings back the text before, and saving writes what is shown.
+func TestEveryWayToChangeTheText(t *testing.T) {
+	const before = "one\ntwo\n"
+	lspEdit := lspdata.TextEdit{
+		Range: lspdata.Range{
+			Start: lspdata.Position{Line: 0, Character: 0},
+			End:   lspdata.Position{Line: 0, Character: 3},
+		},
+		NewText: "ONE",
+	}
+	for _, c := range []struct {
+		name   string
+		mode   editkeys.Mode
+		change func(a *State, t *Tab) []Effect
+		want   string
+	}{
+		{name: "a key", mode: editkeys.Insert, change: func(a *State, _ *Tab) []Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
+		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *Tab) []Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
+		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *Tab) []Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
+		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *Tab) []Effect {
+			return a.Update(FormatterDoneMsg{tab: tb, in: before, out: "one\n\ntwo\n", Err: nil, save: false})
+		}, want: "one\n\ntwo\n"},
+		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *Tab) []Effect {
+			return a.Update(formatMsg{tab: tb, edits: []lspdata.TextEdit{lspEdit}, save: false})
+		}, want: "ONE\ntwo\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a := newCoreWithText(t, before)
+			a.cfg.Editor.AutoSave = true
+			tb := a.CurText()
+			a.editKeys.Mode = c.mode
+			effs := c.change(a, tb)
+			got := tb.Buf.Text()
+			if got != c.want {
+				t.Fatalf("text = %q, want %q", got, c.want)
+			}
+			if !tb.dirty() {
+				t.Error("the change is not unsaved")
+			}
+			due := timersOf(effs)
+			if len(due) != 1 || due[0].tab != tb || due[0].ver != tb.Buf.Version {
+				t.Fatalf("autosave timers = %+v, want one for version %d", due, tb.Buf.Version)
+			}
+			a.Update(due[0])
+			if b, _ := os.ReadFile(tb.Buf.Path); string(b) != got || tb.dirty() {
+				t.Errorf("saved %q, unsaved %v; want %q", b, tb.dirty(), got)
+			}
+			effs = a.Apply(func() []Effect { tb.Buf.Undo(); return nil })
+			if tb.Buf.Text() != before || !tb.dirty() || len(timersOf(effs)) != 1 {
+				t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.dirty(), len(timersOf(effs)))
+			}
+		})
+	}
+}
+
+// A file that changed on disk is shown as it is there: that is no change to save, and
+// undo brings back the text before, which is one.
+func TestReloadIsNoChangeToSave(t *testing.T) {
+	a := newCoreWithText(t, "one\n")
+	a.cfg.Editor.AutoSave = true
+	tb := a.CurText()
+	touchLater(t, tb.Buf.Path, "agent\n")
+	effs := a.Update(WatchTick{})
+	if tb.Buf.Text() != "agent\n" || tb.dirty() || len(timersOf(effs)) != 0 {
+		t.Errorf("reloaded: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.dirty(), len(timersOf(effs)))
+	}
+	effs = a.Apply(func() []Effect { tb.Buf.Undo(); return nil })
+	if tb.Buf.Text() != "one\n" || !tb.dirty() || len(timersOf(effs)) != 1 {
+		t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.dirty(), len(timersOf(effs)))
+	}
+}
+
+// :wq and :wqa end the editor only when the file was written, whatever the status line
+// said before.
+func TestQuitAfterSaving(t *testing.T) {
+	for _, line := range []string{"wq", "wqa"} {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "a.txt")
+		if err := os.WriteFile(file, []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a, front := newTestCore(t, dir, file, 100, 30)
+		pressKeys(a, "i", "x", "esc")
+		tb := a.CurText()
+		tb.Buf.SetPath(filepath.Join(file, "under-a-file.txt")) // it cannot be written there
+		a.ExecCommand(line)
+		if front.exited || !a.status.Err || !tb.dirty() {
+			t.Errorf(":%s of a file that cannot be written: ended %v, error %v, unsaved %v", line, front.exited, a.status.Err, tb.dirty())
+		}
+		tb.Buf.SetPath(file)
+		a.ExecCommand(line)
+		if b, _ := os.ReadFile(file); !front.exited || string(b) != "xone\n" {
+			t.Errorf(":%s: ended %v, the file has %q", line, front.exited, b)
+		}
+	}
+
+	dir := t.TempDir()
+	writePNG(t, filepath.Join(dir, "a.png"))
+	a, front := newTestCore(t, dir, filepath.Join(dir, "a.png"), 100, 30)
+	a.ExecCommand("no-such-command") // an error of before, with nothing to save
+	a.ExecCommand("wq")
+	if !front.exited {
+		t.Error(":wq on an image did not end the editor after an error of another command")
+	}
+}

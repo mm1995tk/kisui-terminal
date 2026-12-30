@@ -145,7 +145,9 @@ func TestRestartRefuses(t *testing.T) {
 	if a.mayDiscard() {
 		t.Error("auto-save waits after the refusal")
 	}
-	a.saveAll()
+	if _, err := a.saveAll(); err != nil {
+		t.Fatal(err)
+	}
 	var th prdata.Thread
 	a.review.Num, a.review.Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")

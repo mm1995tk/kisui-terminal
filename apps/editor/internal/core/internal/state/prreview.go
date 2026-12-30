@@ -386,8 +386,8 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	b.Cur = b.ClampPos(buffer.Pos{Row: row, Col: 0})
 	a.review.CloseCard()
 	a.follow = true
-	cmd := a.saveTab(t)
-	if !a.status.Err {
+	cmd, err := a.saveTab(t)
+	if err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
