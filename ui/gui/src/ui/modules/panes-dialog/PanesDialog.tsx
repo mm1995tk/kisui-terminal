@@ -120,6 +120,13 @@ export function PanesDialog(props: {
       splitting: adding() !== undefined,
       kinds: props.panes.beside?.kinds ?? [],
       canLeave: id !== undefined && !!props.panes.beside?.canLeave(id),
+      float: props.panes.floatPane
+        ? c?.floating
+          ? "dock"
+          : cells().length > 1
+            ? "float"
+            : undefined
+        : undefined,
       empty: cells().length === 0,
       swappable:
         id !== undefined &&
@@ -220,6 +227,9 @@ export function PanesDialog(props: {
         if (props.panes.beside?.canLeave(id)) {
           if (props.panes.beside.leave(id)) acted = true;
         } else setNote(T("termWindow.note.leave"));
+        break;
+      case "float":
+        if (props.panes.floatPane?.(id)) acted = true;
         break;
       case "close":
         close(id);
@@ -326,6 +336,7 @@ export function PanesDialog(props: {
                 role="option"
                 aria-selected={selected() === c.id ? "true" : "false"}
                 data-hidden={c.hidden ? "" : undefined}
+                data-floating={c.floating ? "" : undefined}
                 style={{
                   left: pct(c.rect.x),
                   top: pct(c.rect.y),
@@ -352,6 +363,9 @@ export function PanesDialog(props: {
                   <span class={styles.marks}>
                     <Show when={c.active}>
                       <Badge kind="active">{T("termWindow.focused")}</Badge>
+                    </Show>
+                    <Show when={c.floating}>
+                      <Badge>{T("termWindow.floating")}</Badge>
                     </Show>
                     <Show when={c.hidden}>
                       <Badge>{T("termWindow.hidden")}</Badge>

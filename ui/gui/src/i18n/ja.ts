@@ -622,6 +622,7 @@ export const ja: Record<Key, string> = {
   "termWindow.kind.db": "DB",
   "termWindow.focused": "フォーカス中",
   "termWindow.hidden": "隠している",
+  "termWindow.floating": "浮いている",
   "termWindow.keys.split": "split",
   "termWindow.keys.leave": "own tab",
   "termWindow.keys.what.terminal": "terminal",
@@ -630,6 +631,8 @@ export const ja: Record<Key, string> = {
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
   "termWindow.keys.swap": "swap",
+  "termWindow.keys.float": "float",
+  "termWindow.keys.dock": "dock",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
@@ -678,6 +681,7 @@ export const ja: Record<Key, string> = {
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
+  "place.termWindow.float": "Float the selected pane / put it back",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":

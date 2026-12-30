@@ -623,6 +623,7 @@ export const en = {
   "termWindow.kind.db": "DB",
   "termWindow.focused": "focused",
   "termWindow.hidden": "hidden",
+  "termWindow.floating": "floating",
   "termWindow.keys.split": "split",
   "termWindow.keys.leave": "own tab",
   "termWindow.keys.what.terminal": "terminal",
@@ -631,6 +632,8 @@ export const en = {
   "termWindow.keys.what.db": "DB",
   "termWindow.keys.what.tab": "another tab",
   "termWindow.keys.swap": "swap",
+  "termWindow.keys.float": "float",
+  "termWindow.keys.dock": "dock",
   "termWindow.keys.close": "close",
   "termWindow.keys.zoom": "zoom",
   "termWindow.keys.resize": "resize",
@@ -679,6 +682,7 @@ export const en = {
   "place.termWindow.leave":
     "Move the selected pane out to its own tab (when different kinds of panes are side by side)",
   "place.termWindow.swap": "Swap the selected pane with its neighbor",
+  "place.termWindow.float": "Float the selected pane / put it back",
   "place.termWindow.close": "Close the selected pane",
   "place.termWindow.zoom": "Show only the focused pane / restore",
   "place.termWindow.detach":

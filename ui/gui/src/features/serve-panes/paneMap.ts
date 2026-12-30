@@ -34,6 +34,8 @@ export interface PaneCell {
   active: boolean;
   /** フォーカスしているペインだけを出している間の、隠れているペイン */
   hidden: boolean;
+  /** 並びの上に浮いているペイン */
+  floating?: boolean;
 }
 
 /** ペインの Dialog が使う、Tab の Pane の操作（workspaces/tabPanes.ts の paneMapOf）。 */
@@ -46,6 +48,8 @@ export interface PaneMapPort {
   swapPane: (id: string, dir: Direction) => boolean;
   /** 閉じる。"asked" なら、App の Pane を閉じてよいか確かめている。人に聞く文が見えて、答えられるように、Dialog を閉じてその Pane にキーを向ける */
   closePane: (id: string) => PaneClosed;
+  /** 浮かせる・浮いているなら元の並びに戻す */
+  floatPane?: (id: string) => boolean;
   setZoom: () => unknown;
   canZoom: () => boolean;
   /** 種類の違う Pane を並べる・外す。渡さなければできない（Detached Window） */

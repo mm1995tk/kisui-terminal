@@ -1,0 +1,112 @@
+/* FloatingPane.stories.tsx だけの見た目（見本。アプリには入らない。#1013） */
+.floating-main {
+  position: relative;
+}
+.floating-text {
+  margin: 0;
+  padding: 10px 14px;
+  font: 12.5px/1.55 var(--font-mono, monospace);
+  color: #d5dbe8;
+  white-space: pre;
+  overflow: hidden;
+}
+.floating {
+  position: absolute;
+  z-index: 10;
+  right: 28px;
+  bottom: 28px;
+  width: 46%;
+  height: 52%;
+}
+.floating > .pane {
+  position: absolute;
+  inset: 0;
+  background: #10141f;
+  box-shadow:
+    var(--shadow-pane-focus),
+    0 18px 48px rgb(0 0 0 / 55%),
+    0 4px 12px rgb(0 0 0 / 40%);
+}
+.floating-grab {
+  height: 34px;
+  cursor: grab;
+}
+.floating-grab > .pane-head {
+  height: 34px;
+}
+.floating-hide {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex: none;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.floating-corner {
+  position: absolute;
+  z-index: 7;
+  right: 5px;
+  bottom: 5px;
+  width: 12px;
+  height: 12px;
+  border-right: 2px solid rgb(255 255 255 / 45%);
+  border-bottom: 2px solid rgb(255 255 255 / 45%);
+  border-radius: 0 0 10px 0;
+}
+
+/* 隠した */
+.floating[data-hidden="edge"] {
+  right: auto;
+  left: calc(100% - 24px);
+}
+.floating[data-hidden="tab"] {
+  display: none;
+}
+.floating[data-hidden="edge"] .floating-text,
+.floating[data-hidden="edge"] .pane-head > * {
+  visibility: hidden;
+}
+.floating[data-hidden="edge"] > .pane {
+  background: color-mix(in srgb, var(--gh-purple) 22%, #10141f);
+}
+.floating[hidden] {
+  display: none;
+}
+.floating-tab {
+  position: absolute;
+  z-index: 11;
+  right: calc(-1 * var(--window-edge));
+  bottom: calc(28px + 26%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  width: 30px;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 14px 0 0 14px !important;
+  color: var(--glass-text);
+  font: 500 12px var(--font-ui);
+  cursor: pointer;
+  translate: 0 50%;
+}
+.floating-tab .kbd,
+.floating-tab kbd {
+  font-size: 10px;
+}
+.floating-tab-name {
+  writing-mode: vertical-rl;
+}
+.floating-chevron {
+  font-size: 18px;
+  line-height: 1;
+}
+.floating-tab[data-tuck="edge"] {
+  width: 32px;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
