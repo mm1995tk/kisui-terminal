@@ -3,9 +3,6 @@ package server
 // 引き継ぎで、止めた状態を新しい serve に渡す形にする（handover.go の手順の 3）。
 
 import (
-	"fmt"
-	"maps"
-	"slices"
 	"syscall"
 	"time"
 )
@@ -35,21 +32,10 @@ func (s *Server) collect(ver int, accepts []string) (*handoverState, []int, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.collectPrimary(st, &fds); err != nil {
-		return nil, nil, err
-	}
-	s.collectWorkspaces(st)
-	if err := s.collectTerms(st, &fds); err != nil {
-		return nil, nil, err
-	}
-	if err := s.collectProxy(st, &fds); err != nil {
-		return nil, nil, err
-	}
-	if err := s.collectApps(st, &fds, accepts); err != nil {
-		return nil, nil, err
-	}
-	if err := s.collectAppRuns(st, &fds, accepts); err != nil {
-		return nil, nil, err
+	for _, p := range s.handoverParts() {
+		if err := p.collect(st, &fds, accepts); err != nil {
+			return nil, nil, err
+		}
 	}
 	st.FDs = len(fds)
 	return st, fds, nil
@@ -91,98 +77,4 @@ func (s *Server) collectServer(ver int, fds *fdList) (*handoverState, error) {
 		st.LastClient = s.now() // つながっている GUI は引き継ぎのあとに切れる
 	}
 	return st, nil
-}
-
-// collectPrimary は serve-primary.rpc の待ち受け。
-func (s *Server) collectPrimary(st *handoverState, fds *fdList) error {
-	s.mu.Lock()
-	p := s.primary
-	s.mu.Unlock()
-	if p == nil {
-		return nil
-	}
-	st.PrimaryPath = p.path
-	var err error
-	st.PrimaryLn, err = fds.add(p.ln)
-	return err
-}
-
-// collectWorkspaces はワークスペース。
-func (s *Server) collectWorkspaces(st *handoverState) {
-	w := s.ws
-	w.mu.Lock()
-	st.NextWorkspace, st.NextExtra, st.Focus = w.next, w.nextExtra, w.focus
-	for _, x := range w.reg {
-		hw := handoverWS{
-			ID:        x.id,
-			Seq:       x.seq,
-			Focus:     x.focus,
-			FocusTerm: x.focusTerm,
-			Folder:    x.folder,
-			Label:     x.label,
-			Shell:     x.shell,
-			Gws:       x.gws,
-			Layout:    x.layout,
-			Places:    maps.Clone(x.places),
-			Extras:    slices.Clone(x.extras),
-			AppPaths:  nil,
-
-			ExtraAncestors: nil,
-		}
-		for _, e := range x.extras {
-			if len(e.Ancestors) > 0 {
-				if hw.ExtraAncestors == nil {
-					hw.ExtraAncestors = map[string][]paneOrigin{}
-				}
-				hw.ExtraAncestors[e.ID] = e.Ancestors
-			}
-			if e.EnvPath != "" {
-				if hw.AppPaths == nil {
-					hw.AppPaths = map[string]string{}
-				}
-				hw.AppPaths[e.ID] = e.EnvPath
-			}
-		}
-		st.Workspaces = append(st.Workspaces, hw)
-	}
-	w.mu.Unlock()
-	slices.SortFunc(st.Workspaces, func(a, b handoverWS) int { return a.Seq - b.Seq })
-}
-
-// collectTerms はターミナル（リング・画面の状態の書き出し・生きていれば PTY の master）。
-func (s *Server) collectTerms(st *handoverState, fds *fdList) error {
-	s.panes.mu.Lock()
-	st.NextTerm = s.panes.next
-	s.panes.mu.Unlock()
-	for _, p := range s.panes.all() {
-		h, fd := p.prog.Handover.Collect(), -1
-		if h.PTY != nil {
-			var err error
-			if fd, err = fds.add(h.PTY); err != nil {
-				return fmt.Errorf("terminal %s: %w", p.id, err)
-			}
-		}
-		st.Terms = append(st.Terms, handoverTerm{
-			ID:         p.id,
-			PID:        h.PID,
-			FD:         fd,
-			Cwd:        h.Cwd,
-			Workspace:  p.wsID,
-			KeepOnExit: p.keeps(),
-			Token:      p.token,
-			Cols:       h.Cols,
-			Rows:       h.Rows,
-			Title:      h.Title,
-			Name:       p.getName(),
-			Ancestors:  p.ancestors,
-			Alive:      h.Alive,
-			RingStart:  h.RingStart,
-			Ring:       h.Ring,
-			Sent:       h.Sent,
-			Acked:      h.Acked,
-			Screen:     h.Screen,
-		})
-	}
-	slices.SortFunc(st.Terms, func(a, b handoverTerm) int { return termIDNum(a.ID) - termIDNum(b.ID) })
-	return nil
 }

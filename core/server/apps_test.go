@@ -754,7 +754,7 @@ func TestHandoverWaitsForThePaneOfAnEndedApp(t *testing.T) {
 	waitFor(t, "the app ends", func() bool { return srv.apps.get(w.id) == nil })
 	var undo undoList
 	paused := make(chan error, 1)
-	go func() { paused <- srv.pauseApps(&undo) }()
+	go func() { paused <- srv.apps.pauseApps(&undo) }()
 	select {
 	case err := <-paused:
 		t.Errorf("the handover did not wait for the pane: %v", err)
@@ -798,7 +798,7 @@ func TestAdoptedAppExitCode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.adoptApps(&st, newFDTable([]int{fd})); err != nil {
+		if err := srv.apps.adoptApps(&st, newFDTable([]int{fd})); err != nil {
 			t.Fatal(err)
 		}
 		a := srv.apps.m["x9"]
@@ -1109,7 +1109,7 @@ func TestHandoverWaitsForAnAppStartingAgain(t *testing.T) {
 	waitFor(t, "the app ends", func() bool { return srv.apps.get(w.id) == nil })
 	var undo undoList
 	paused := make(chan error, 1)
-	go func() { paused <- srv.pauseApps(&undo) }()
+	go func() { paused <- srv.apps.pauseApps(&undo) }()
 	time.Sleep(50 * time.Millisecond)
 	srv.ws.mu.Unlock()
 	if err := <-paused; err != nil {

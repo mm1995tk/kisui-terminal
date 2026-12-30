@@ -164,7 +164,7 @@ type handoverWS struct {
 	Places map[string]panePlace `json:"places,omitempty"`
 }
 
-// handoverLink は、前の版の serve が渡す、ペインの shj が名乗った接続（adoptPrimary が閉じる）。この serve は渡さない。
+// handoverLink は、前の版の serve が渡す、ペインの shj が名乗った接続（primaryHandover の adopt が閉じる）。この serve は渡さない。
 type handoverLink struct {
 	FD int `json:"fd"`
 }
@@ -207,25 +207,14 @@ func (s *Server) leave() {
 		for ss := range s.sessions {
 			open = append(open, ss)
 		}
-		p := s.primary
 		s.mu.Unlock()
 		for _, ss := range open {
 			ss.conn.Close()
 		}
 		s.ln.Close() // SetUnlinkOnClose(false) にしてある
-		if p != nil {
-			p.ln.Close()
-			p.mu.Lock()
-			for c := range p.conns {
-				c.Close()
-			}
-			p.mu.Unlock()
+		for _, p := range s.handoverParts() {
+			p.release()
 		}
-		for _, p := range s.panes.all() {
-			p.prog.Handover.Release()
-		}
-		s.dropApps()
-		s.proxy.shutdown()  // 待ち受け口は次の serve が持っている（fd を渡した）。こちらの分だけ閉じる
 		s.apps.waitEnding() // ペインを閉じた App は渡していない。終わるまで見届ける
 		s.wg.Wait()
 		s.log.Info("handed over")
