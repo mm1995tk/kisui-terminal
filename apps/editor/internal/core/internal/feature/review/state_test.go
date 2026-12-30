@@ -581,6 +581,38 @@ func TestWhoOpenedTheCard(t *testing.T) {
 	}
 }
 
+// A card open while the review is read again goes on as it was opened: one the pointer
+// opened still takes no keys and closes with the pointer, and one on a mark stays there.
+func TestCardStaysAsItWasOpenedOnReread(t *testing.T) {
+	old := thread("T", head(3), "x")
+	for _, c := range []struct {
+		what         string
+		open         func(s *State)
+		keys, onMark bool
+	}{
+		{what: "a key", open: func(s *State) { s.OpenCard(old, "a.go") }, keys: true, onMark: false},
+		{what: "a press on the mark", open: func(s *State) { s.OpenOnMark(old, "a.go", false) }, keys: true, onMark: true},
+		{what: "the pointer", open: func(s *State) { s.RestOnMark(old, "a.go") }, keys: false, onMark: true},
+	} {
+		s := NewState()
+		s.Threads = []*prdata.Thread{old}
+		c.open(&s)
+		s.Load(pull(7, ""))
+		read := thread("T", head(3), "x")
+		s.Take(Loaded{
+			Seq: s.Seq, Num: 7, Sync: s.Sync,
+			Data: prdata.Review{Threads: []*prdata.Thread{read}, Viewed: nil},
+			Err:  nil,
+		}, pull(7, ""))
+		if s.Card() == nil || s.Card().Thread != read {
+			t.Fatalf("%s: card %+v", c.what, s.Card())
+		}
+		if s.CardTakesKeys() != c.keys || s.Card().OnMark() != c.onMark {
+			t.Errorf("%s: after the review is read again: takes keys %v, on the mark %v", c.what, s.CardTakesKeys(), s.Card().OnMark())
+		}
+	}
+}
+
 // The card gives way to the comment editor, and is there again after it.
 func TestCardUnderTheCommentEditor(t *testing.T) {
 	s := NewState()
