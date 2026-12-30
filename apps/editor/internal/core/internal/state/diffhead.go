@@ -99,7 +99,7 @@ func (a *State) leaveReadOnly() {
 		return
 	}
 	a.editKeys.Mode = editkeys.Normal
-	a.lspUI.Comp = nil
+	a.CloseCompletion()
 }
 
 // tellRefused says so when a text refused an edit (it is read-only, or a tour is on).

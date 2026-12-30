@@ -108,7 +108,7 @@ func said(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }
 // State is what the editor shows of the language servers.
 type State struct {
 	Hover HoverPopup
-	Comp  *CompletionPopup // the open completion list; nil = none
+	comp  *CompletionPopup // the open completion list; nil = none
 	Sig   SigHelp
 	// Symbols is the list of the project's symbols while it is open.
 	Symbols ProjectSymbols
@@ -118,7 +118,7 @@ type State struct {
 func NewState() State {
 	return State{
 		Hover:   newHoverPopup(),
-		Comp:    nil,
+		comp:    nil,
 		Sig:     SigHelp{popup: nil, seq: 0},
 		Symbols: ProjectSymbols{seq: 0, rows: nil},
 	}
@@ -127,7 +127,7 @@ func NewState() State {
 // Anchor is the place in b, the file shown, that an open popup hangs from: the
 // character the pointer opened the hover at, or the cursor.
 func (s *State) Anchor(b *buffer.Buffer) buffer.Pos {
-	if s.Comp == nil && s.Hover.At != nil {
+	if s.comp == nil && s.Hover.At != nil {
 		// The file may have shrunk (a reload) since the pointer opened it.
 		row := clamp(s.Hover.At.Row, 0, len(b.Lines)-1)
 		return buffer.Pos{Row: row, Col: clamp(s.Hover.At.Col, 0, len(b.Lines[row]))}

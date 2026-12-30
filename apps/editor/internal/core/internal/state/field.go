@@ -190,7 +190,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 	case "ctrl+q", "ctrl+s": // there is nothing to quit or to save
 		return true
 	case "esc":
-		if a.lspUI.Comp != nil && a.Completing() {
+		if a.Completing() {
 			a.CloseCompletion()
 			f.asked++ // an answer still to come does not open it again
 			return true
@@ -226,7 +226,7 @@ func (a *State) fieldTyped(in any, ver int) {
 	switch key := k.String(); {
 	case keys.Typed(k) != "" && key != "enter" && key != "tab":
 		a.askField(false)
-	case (key == "backspace" || key == "ctrl+h") && a.lspUI.Comp != nil:
+	case (key == "backspace" || key == "ctrl+h") && a.lspUI.CompletionOpen():
 		a.askField(false)
 	}
 }

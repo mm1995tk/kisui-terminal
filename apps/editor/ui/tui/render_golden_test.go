@@ -132,7 +132,7 @@ func TestRenderGolden(t *testing.T) {
 				InsertTextFormat: 0,
 			},
 		}})
-		if inside(a).LspUI.Comp == nil {
+		if inside(a).LspUI.Completion() == nil {
 			t.Fatal("no completion popup")
 		}
 		checkGolden(t, "completion", a)

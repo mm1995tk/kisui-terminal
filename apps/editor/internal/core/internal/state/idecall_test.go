@@ -364,8 +364,8 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if len(tb.Buf.Lines) != n+1 || a.lspUI.Comp != nil {
-		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Comp)
+	if len(tb.Buf.Lines) != n+1 || a.lspUI.Completion() != nil {
+		t.Errorf("lines %d -> %d (want a new line from Enter), comp=%v", n, len(tb.Buf.Lines), a.lspUI.Completion())
 	}
 	if string(tb.Buf.Lines[1]) != "line 2" {
 		t.Errorf("line 2 = %q", string(tb.Buf.Lines[1]))

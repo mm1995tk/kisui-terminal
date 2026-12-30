@@ -52,7 +52,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			a.follow = true
 		case gitdiff.Crossed:
 			a.editKeys.Mode = editkeys.Normal
-			a.lspUI.Comp = nil
+			a.CloseCompletion()
 			a.follow = true
 		case gitdiff.Follow:
 			a.follow = true

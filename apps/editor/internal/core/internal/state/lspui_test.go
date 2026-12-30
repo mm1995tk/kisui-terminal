@@ -46,8 +46,8 @@ func answered(t *testing.T, text, insert string, format int) *State {
 func TestAcceptedCompletionGoesIntoTheFile(t *testing.T) {
 	a := answered(t, "x = fo", "foo", 0)
 	pressKeys(a, "enter")
-	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lspUI.Comp != nil || !a.follow {
-		t.Errorf("text = %q, list %+v, follow %v", got, a.lspUI.Comp, a.follow)
+	if got := a.CurText().Buf.Text(); got != "x = foo" || a.lspUI.Completion() != nil || !a.follow {
+		t.Errorf("text = %q, list %+v, follow %v", got, a.lspUI.Completion(), a.follow)
 	}
 
 	a = answered(t, "fo", "foo(${1:a})", 2)
@@ -70,7 +70,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 	}
 	erase()
 	erase()
-	if a.lspUI.Comp != nil {
+	if a.lspUI.Completion() != nil {
 		t.Error("the list stays after its word was erased")
 	}
 
