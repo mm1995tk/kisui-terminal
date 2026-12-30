@@ -38,12 +38,12 @@ func (a *State) round(effs []Effect) []Effect {
 	a.desk.Settle()
 	a.findTab()
 	a.desk.SyncHeads()
-	a.desk.Lock(a.agent.Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
+	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.leaveReadOnly()
 	a.deskDid(a.desk.TakeRefused())
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
-	a.NotifySelection()
+	a.link.TellSelection(&a.desk)
 	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
 }
 
@@ -132,11 +132,11 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	if p := a.agent.Point().Cur(); p != nil && p.Bubble && a.regions.Focus() != regions.FocusTerminal {
+	if p := a.link.Agent().Point().Cur(); p != nil && p.Bubble && a.regions.Focus() != regions.FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
-		a.agent.Point().CloseBubble()
+		a.link.Agent().Point().CloseBubble()
 		if key == "esc" {
 			return nil
 		}
@@ -219,7 +219,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.tourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
-		if key == "p" && a.agent.Tour().At == 0 {
+		if key == "p" && a.link.Agent().Tour().At == 0 {
 			a.refusedByTour() // there is no stop before: the person means to paste
 		}
 		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {

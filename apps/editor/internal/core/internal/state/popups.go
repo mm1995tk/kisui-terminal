@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -34,10 +35,10 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	add(shape.Keys(view.PopupMenu, menu, rows, open))
 	add(shape.Palette(&a.pal.State, a.pal.yanks))
 	add(shape.Search(a.searchIn()))
-	add(shape.Context(a.agent.Context(), a.contextRows()))
+	add(shape.Context(a.link.Agent().Context(), agentlink.ContextRows(a.regions.Sizes().PopupH())))
 	question := a.ask.Current()
 	if question == nil { // it gets the keys, and the same y would seem to accept the change
-		add(shape.Proposal(&a.proposals, a.root, a.proposalRows()))
+		add(shape.Proposal(a.link.Proposals(), a.root, agentlink.ProposalRows(a.regions.Sizes().PopupH())))
 	}
 	help, rows, open := a.KeyHelp()
 	add(shape.Keys(view.PopupKeys, help, rows, open))
@@ -54,10 +55,9 @@ func (a *State) fitPopups(r frame.Room) {
 	a.fitHover(r.Main)
 	a.fitPalette()
 	a.fitSearch()
-	a.fitContext()
+	a.link.Fit(a.regions.Sizes().PopupH())
 	shape.FitFind(&a.find, r.Main.Width)
 	a.cmd.Fit(a.regions.Sizes().ScreenW)
-	a.fitProposals()
 	a.fitReview(r.Main)
 }
 
@@ -90,15 +90,15 @@ func (a *State) CursorAt(t *desk.Tab) view.AtText {
 // pointPopup is the bubble of the pointing, under the lines it points at.
 func (a *State) pointPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	t := a.CurText()
-	rows := a.BubbleRows(t)
+	rows := a.link.BubbleRows(&a.desk, a.regions.Sizes(), t)
 	if rows == 0 {
 		return p, false
 	}
-	start, end, _ := a.PointBubble(t)
+	start, end, _ := a.link.Bubble(t)
 	at := a.textAt(t, buffer.Pos{Row: start, Col: 0})
 	at.Rows += a.textAt(t, buffer.Pos{Row: end, Col: 0}).Row - at.Row
-	if a.hasNoteRow(t, end) {
+	if _, noted := a.link.Notes(t)[end]; noted {
 		at.Rows++ // the note row of the last line
 	}
-	return shape.Point(a.agent.Point().Cur(), at, rows, r.Cols), true
+	return shape.Point(a.link.Agent().Point().Cur(), at, rows, r.Cols), true
 }

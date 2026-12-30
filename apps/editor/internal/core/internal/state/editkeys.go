@@ -137,9 +137,9 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.PrevDiagnostic:
 		return a.langDid(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
-		return a.gotoMark(t, 1)
+		return a.stepMark(t, 1)
 	case editkeys.PrevMark:
-		return a.gotoMark(t, -1)
+		return a.stepMark(t, -1)
 	case editkeys.JumpBackward:
 		return a.jump(t, -1)
 	case editkeys.JumpForward:
@@ -222,5 +222,5 @@ func (a *State) BufferPicker() []Effect {
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
 	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
-		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review().Composing()
+		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.link.Proposals().Len() == 0 && a.link.Agent().Context() == nil && !a.review().Composing()
 }

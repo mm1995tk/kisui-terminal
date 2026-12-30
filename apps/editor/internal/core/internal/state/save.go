@@ -32,7 +32,7 @@ func (a *State) saveTab(t *desk.Tab) ([]Effect, error) {
 	if err := a.writeTab(t); err != nil {
 		return nil, err
 	}
-	return Batch(a.settleMarks(t), a.afterSave()), nil
+	return Batch(a.linkDid(a.link.SettleMarks(t)), a.afterSave()), nil
 }
 
 // writeTab writes t to its file and tells the language servers.
@@ -49,7 +49,7 @@ func (a *State) writeTab(t *desk.Tab) error {
 
 // saveAll writes every changed file, up to the first that cannot be written. The
 // Effects are the writes of the marks file for the marks whose lines moved
-// (settleMarks).
+// (agentlink.State.SettleMarks).
 func (a *State) saveAll() ([]Effect, error) {
 	n := 0
 	var marks []Effect
@@ -58,7 +58,7 @@ func (a *State) saveAll() ([]Effect, error) {
 			if err := a.writeTab(t); err != nil {
 				return marks, err
 			}
-			marks = Batch(marks, a.settleMarks(t))
+			marks = Batch(marks, a.linkDid(a.link.SettleMarks(t)))
 			n++
 		}
 	}

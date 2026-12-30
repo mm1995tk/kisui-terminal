@@ -129,7 +129,7 @@ func (a *State) focusChangesList() []Effect {
 func (a *State) diffKeys() shape.DiffKeys {
 	f := a.desk.DiffFileOf(a.Cur())
 	return shape.DiffKeys{
-		Diff: a.desk.Diff(), Mark: a.MarkHint(), OnList: a.regions.Focus() == regions.FocusChanges,
+		Diff: a.desk.Diff(), Mark: a.markHint(), OnList: a.regions.Focus() == regions.FocusChanges,
 		Layouts: f != nil && !gitdiff.Single(f), // with no diff, or one pane, there is no button to switch the layouts
 	}
 }

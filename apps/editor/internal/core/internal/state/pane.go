@@ -17,7 +17,7 @@ import (
 // cursors, the diagnostics, the marks, the pointing and the matches of a search.
 func (a *State) TextSource(t *desk.Tab) shape.Source {
 	var point *[2]int
-	if s, e, ok := a.pointLit(t); ok {
+	if s, e, ok := a.link.Lit(t); ok {
 		point = &[2]int{s, e}
 	}
 	return shape.Source{

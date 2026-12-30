@@ -73,7 +73,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 		markCall(t, a, "add", fa, "9", "here")
 		pointCall(a, fa, "5-6", "the words")
 		tb := a.CurText()
-		if a.BubbleRows(tb) == 0 {
+		if a.link.BubbleRows(&a.desk, a.regions.Sizes(), tb) == 0 {
 			t.Fatal("no bubble")
 		}
 		holdsTheView(t, a, func(row int) { tb.Buf.ScrollRow = row }, len(tb.Buf.Lines))

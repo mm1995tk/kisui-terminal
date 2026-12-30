@@ -5,15 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func ctlCall(a *State, r ctl.Request) ctl.Response {
-	ch := make(chan CtlAnswer, 1)
+	ch := make(chan agentlink.Answer, 1)
 	for _, e := range a.handleCtl(CtlCall{Req: r, Reply: ch}) {
 		if rc, ok := e.(ReplyCtl); ok {
 			rc.To <- rc.Resp
@@ -118,20 +117,6 @@ func TestCtlExec(t *testing.T) {
 		Stops: nil,
 	}); r.OK {
 		t.Errorf("reload with unsaved changes: %+v", r)
-	}
-}
-
-func TestReviewToRoot(t *testing.T) {
-	a := newCoreAt(t.TempDir(), "")
-	a.root = "/repo/sub"
-	*pullreq.PartsForTest(&a.pulls).Root = a.root
-	a.desk = desk.New(desk.Place{Root: a.root, Top: "/repo", Single: false}, nil)
-	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
-		t.Errorf("with gitTop: %q", got)
-	}
-	a.desk = desk.New(desk.Place{Root: a.root, Top: "", Single: false}, nil)
-	if got := a.ReviewToRoot("pkg/f.go"); got != "pkg/f.go" {
-		t.Errorf("without gitTop: %q", got)
 	}
 }
 

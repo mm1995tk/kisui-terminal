@@ -68,15 +68,15 @@ func takers() []takes {
 		{
 			name: "the change an agent asks to make",
 			open: func(a *State) {
-				a.propose("x", a.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
+				a.link.Propose("x", a.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
 			},
-			shown: func(a *State) bool { return a.proposals.Len() > 0 },
+			shown: func(a *State) bool { return a.link.Proposals().Len() > 0 },
 			typed: nil,
 		},
 		{
 			name:  "the context for the agent",
-			open:  func(a *State) { a.agent.OfferContext("context") },
-			shown: func(a *State) bool { return a.agent.Context() != nil },
+			open:  func(a *State) { a.link.Agent().OfferContext("context") },
+			shown: func(a *State) bool { return a.link.Agent().Context() != nil },
 			typed: nil,
 		},
 		{

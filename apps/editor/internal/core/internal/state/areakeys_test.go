@@ -144,16 +144,16 @@ func TestChangesKeyHelp(t *testing.T) {
 func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	reply := make(chan ide.Reply, 1)
-	a.propose("t", "a.txt", "x\n", "y\n", reply)
+	a.link.Propose("t", "a.txt", "x\n", "y\n", reply)
 	checkHelp(t, a, regions.AreaProposal)
-	if a.proposals.Len() != 1 || len(reply) != 0 {
+	if a.link.Proposals().Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
-	if pressKeys(a, "enter"); a.proposals.Len() != 1 || len(reply) != 0 {
+	if pressKeys(a, "enter"); a.link.Proposals().Len() != 1 || len(reply) != 0 {
 		t.Fatal("Enter answered")
 	}
 	pressKeys(a, "esc")
-	if a.proposals.Len() != 0 || len(reply) != 1 {
+	if a.link.Proposals().Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")
 	}
 }

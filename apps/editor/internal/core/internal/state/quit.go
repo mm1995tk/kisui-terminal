@@ -50,7 +50,7 @@ func (a *State) leave() []Effect {
 // exit says the program may end (the Port's Exit).
 func (a *State) exit() []Effect {
 	a.ask.Leave()
-	a.agent.Marks().Flush() // a write of the marks file that has not run yet would be lost
+	a.link.Agent().Marks().Flush() // a write of the marks file that has not run yet would be lost
 	a.out.ui.Exit()
 	return nil
 }

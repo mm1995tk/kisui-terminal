@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -23,7 +24,7 @@ import (
 // asked for are carried out.
 func markCall(t *testing.T, a *State, op, path, line, text string) ctl.Response {
 	t.Helper()
-	ch := make(chan CtlAnswer, 1)
+	ch := make(chan agentlink.Answer, 1)
 	effs := a.Update(CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    op,
@@ -47,8 +48,10 @@ func runMarkWrites(t *testing.T, a *State, effs []Effect) {
 	for _, e := range effs {
 		if r, ok := e.(Run); ok {
 			if ev := r.Run(); ev != nil {
-				if s, ok := ev.(MarksSaved); ok && s.Err != nil {
-					t.Fatalf("write: %v", s.Err)
+				if r, ok := ev.(AgentReply); ok {
+					if w, ok := r.Reply.(agentlink.Written); ok && w.Err != nil {
+						t.Fatalf("write: %v", w.Err)
+					}
 				}
 				a.Update(ev)
 			}
@@ -76,8 +79,8 @@ func TestMarkAddListClear(t *testing.T) {
 	if !r.OK || r.Message != want {
 		t.Fatalf("list = %+v, want %q", r, want)
 	}
-	if a.MarkCount(fa) != 2 || a.MarkCount(fb) != 1 {
-		t.Errorf("counts = %d %d", a.MarkCount(fa), a.MarkCount(fb))
+	if a.link.MarkCount(fa) != 2 || a.link.MarkCount(fb) != 1 {
+		t.Errorf("counts = %d %d", a.link.MarkCount(fa), a.link.MarkCount(fb))
 	}
 	if r := markCall(t, a, "clear", fa, "", ""); !r.OK || r.Message != msg.T1(dict.Dict.MarkCleared, 2).String() {
 		t.Errorf("clear a = %+v", r)
@@ -110,8 +113,8 @@ func TestMarkRefusesWhatIsNotThere(t *testing.T) {
 	if r := markCall(t, a, "nope", "", "", ""); r.OK {
 		t.Errorf("unknown op: %+v", r)
 	}
-	if len(a.marks().List()) != 0 {
-		t.Errorf("marks = %v", a.marks().List())
+	if len(a.link.Agent().Marks().List()) != 0 {
+		t.Errorf("marks = %v", a.link.Agent().Marks().List())
 	}
 }
 
@@ -131,7 +134,7 @@ func TestMarksAreKeptForTheFolder(t *testing.T) {
 		t.Error("something was written in the folder")
 	}
 	b, _ := newTestCore(t, a.root, "", 100, 30)
-	if got := b.marks().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
+	if got := b.link.Agent().Marks().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
 		t.Errorf("read back = %+v", got)
 	}
 	markCall(t, b, "clear", "", "", "")
@@ -175,12 +178,12 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 
 	tb.Buf.SetCursor(0, 0, false)
 	tb.Buf.Insert("new\n")
-	if n := a.marksOn(tb); n[3] != "look" {
+	if n := a.link.Notes(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
 	effs := shown(a.saveTab(tb))
 	runMarkWrites(t, a, effs)
-	if m := a.marks().List()[0]; m.Line != 3 {
+	if m := a.link.Agent().Marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
 	}
 }
@@ -322,8 +325,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 		t.Errorf("status on a mark = %v", h)
 	}
 	pressKeys(a, "space", "k", "d")
-	if a.MarkCount(fb) != 0 || a.MarkCount(fa) != 2 {
-		t.Errorf("after done: %d %d", a.MarkCount(fa), a.MarkCount(fb))
+	if a.link.MarkCount(fb) != 0 || a.link.MarkCount(fa) != 2 {
+		t.Errorf("after done: %d %d", a.link.MarkCount(fa), a.link.MarkCount(fb))
 	}
 	if h := a.StatusOf().Msg; dicttest.Is(h, dict.Dict.MarkHint) {
 		t.Error("the hint stays after the mark is gone")
@@ -334,8 +337,8 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 	}
 	a.OpenFile(fa)
 	pressKeys(a, "space", "k", "D")
-	if a.MarkCount(fa) != 0 {
-		t.Errorf("after D: %d", a.MarkCount(fa))
+	if a.link.MarkCount(fa) != 0 {
+		t.Errorf("after D: %d", a.link.MarkCount(fa))
 	}
 	pressKeys(a, "]", "m")
 	if !dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) {
@@ -432,7 +435,7 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 	}
 	tb := s.CurText()
 	tb.Buf.SetCursor(2, 0, false)
-	if n := s.marksOn(tb); n != nil {
+	if n := s.link.Notes(tb); n != nil {
 		t.Errorf("marks = %v", n)
 	}
 	if h := s.StatusOf().Msg; dicttest.Is(h, dict.Dict.MarkHint) {
@@ -504,12 +507,12 @@ func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.gotoMark(a.Cur(), 1)
+	a.stepMark(a.Cur(), 1)
 	if a.regions.Focus() != regions.FocusEditor || a.CurText().Buf.Cur.Row != 49 {
 		t.Errorf("after Space k n: focus %v, row %d", a.regions.Focus(), a.CurText().Buf.Cur.Row)
 	}
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.markPicker()
+	a.linkDid(a.link.PickMark(&a.desk))
 	a.pal.Close()
 	a.pal.OnPick(0)
 	if a.regions.Focus() != regions.FocusEditor {
@@ -521,7 +524,7 @@ func TestMarkMoveFocusesTheEditor(t *testing.T) {
 func TestMarksOfAnotherEditorComeIn(t *testing.T) {
 	a, fa, fb := tourApp(t)
 	b, _ := newTestCore(t, a.root, "", 100, 30)
-	b.marks() // read before a puts any mark
+	b.link.ReadMarks() // read before a puts any mark
 	markCall(t, a, "add", fa, "3", "from a")
 	markCall(t, b, "add", fb, "4", "from b")
 	if r := markCall(t, b, "list", "", "", ""); r.Message != "a.txt:3: from a\nb.txt:4: from b" {

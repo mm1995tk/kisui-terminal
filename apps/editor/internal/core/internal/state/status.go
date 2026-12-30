@@ -30,7 +30,7 @@ func (a *State) StatusOf() shape.Status {
 	}
 	m, bad, keys := a.statusMsg()
 	return shape.Status{
-		Mode: mode, Style: st, Pending: pending, Tour: a.TourStatus(), Pane: shape.FocusName(a.regions.Focus()),
+		Mode: mode, Style: st, Pending: pending, Tour: a.link.Agent().Tour().Status(), Pane: shape.FocusName(a.regions.Focus()),
 		Restricted: a.trust.StatusMark(), Branch: a.pulls.Branch(), Errors: errs, Warnings: warns, Msg: m, MsgErr: bad, Keys: keys,
 		Cursor: cursor, Position: position, Indent: indent, Language: lang, Unsent: a.pulls.Unsent(&a.desk), Version: a.build().Version,
 	}
@@ -50,7 +50,7 @@ func (a *State) statusMsg() (m msg.Msg, bad, keys bool) {
 	case !a.pulls.Behind(&a.desk).IsZero():
 		return a.pulls.Behind(&a.desk), false, false
 	case !a.desk.Diff().On():
-		h := a.MarkHint() // the keys of the marks; diff mode has them in its row of keys (diffHelp)
+		h := a.markHint() // the keys of the marks; diff mode has them in its row of keys (diffHelp)
 		return h, false, !h.IsZero()
 	}
 	return msg.S(""), false, false

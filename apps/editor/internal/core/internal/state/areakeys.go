@@ -617,7 +617,7 @@ func proposalTable() areaTable {
 		{
 			key:   "y",
 			label: dict.Dict.KeyProposalAccept,
-			run:   func(a *State) []Effect { a.decided(a.proposals.Accept()); return nil },
+			run:   func(a *State) []Effect { return a.linkDid(a.link.Accept()) },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -630,7 +630,7 @@ func proposalTable() areaTable {
 			key:   "n",
 			also:  []string{"esc", "ctrl+c", "q"},
 			label: dict.Dict.KeyProposalReject,
-			run:   func(a *State) []Effect { a.decided(a.proposals.Reject()); return nil },
+			run:   func(a *State) []Effect { return a.linkDid(a.link.Reject()) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -642,7 +642,7 @@ func proposalTable() areaTable {
 			key:   "j",
 			also:  []string{"down", "ctrl+d", "pgdown"},
 			label: dict.Dict.KeyScrollDown,
-			run:   func(a *State) []Effect { a.proposals.Scroll(1); return nil },
+			run:   func(a *State) []Effect { a.link.Proposals().Scroll(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -654,7 +654,7 @@ func proposalTable() areaTable {
 			key:   "k",
 			also:  []string{"up", "ctrl+u", "pgup"},
 			label: dict.Dict.KeyScrollUp,
-			run:   func(a *State) []Effect { a.proposals.Scroll(-1); return nil },
+			run:   func(a *State) []Effect { a.link.Proposals().Scroll(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -1025,4 +1025,60 @@ func (a *State) treeNext() []Effect {
 		return a.SetFocus(regions.FocusEditor)
 	}
 	return nil
+}
+
+// tourTable is the table of the tour, while it has the keys (tourHasKeys).
+func tourTable() areaTable {
+	last := func(a *State) bool { return a.link.Agent().Tour().Last() }
+	return areaTable{title: dict.Dict.KeyTourTitle, rows: []keyNode{
+		{
+			key:   "n",
+			label: dict.Dict.KeyTourNext,
+			ok:    func(a *State) bool { return !last(a) },
+			run:   func(a *State) []Effect { return a.stepTour(1) },
+			also:  nil,
+			when:  0,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: nil,
+		},
+		{
+			key:   "n",
+			label: dict.Dict.KeyTourEnd,
+			ok:    last,
+			run:   func(a *State) []Effect { a.link.Agent().EndTour(); return nil },
+			also:  nil,
+			when:  0,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: nil,
+		},
+		{
+			key:   "p",
+			label: dict.Dict.KeyTourPrev,
+			ok:    func(a *State) bool { return a.link.Agent().Tour().At > 0 },
+			run:   func(a *State) []Effect { return a.stepTour(-1) },
+			also:  nil,
+			when:  0,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: nil,
+		},
+		{
+			key:   "q",
+			label: dict.Dict.KeyTourEnd,
+			run:   func(a *State) []Effect { a.link.Agent().EndTour(); return nil },
+			also:  nil,
+			when:  0,
+			ok:    nil,
+			cmd:   "",
+			ex:    "",
+			rows:  nil,
+			title: nil,
+		},
+		helpRow(regions.AreaTour),
+	}}
 }

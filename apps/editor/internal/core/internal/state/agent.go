@@ -1,62 +1,121 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"fmt"
+	"unicode/utf8"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// What an agent shows in the editor through the control socket: the place it
-// points at (point.go), its tour (tour.go) and its marks (mark.go); and the
-// context that is sent to one (context.go). The state
-// and what follows from it are agent's (internal/core/internal/feature/agent); these
-// files hand it the lines of the files and do what it asks for in return.
+// The coding agents that talk to the editor (internal/core/internal/flow/agentlink): what
+// follows from what they show and ask for in the files, the focus, the palette and the
+// status line, and when the keys of a tour are the tour's. Their ":" commands are in ctl.go.
 
-// MarksSaved is the end of a write of the marks file.
-type MarksSaved struct{ agent.MarksWrite }
-
-func (MarksSaved) isEvent() {}
-
-// agentDid does what the outcomes of the agent's feature ask of the editor.
-func (a *State) agentDid(outcomes []agent.Outcome) []Effect { return a.agentDidIn(a.Cur(), outcomes) }
-
-// agentDidIn is agentDid for a key that acts on t.
-func (a *State) agentDidIn(t *desk.Tab, outcomes []agent.Outcome) []Effect {
+// linkDid does what the outcomes of the agents ask of the editor.
+func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
-		case agent.Save:
-			effs = append(effs, async(func() Event { return MarksSaved{MarksWrite: o.Write()} })...)
-		case agent.Goto:
-			effs = append(effs, a.showMark(t, o.Mark)...)
-		case agent.Pick:
+		case agentlink.Run:
+			effs = append(effs, async(func() Event { return AgentReply{Reply: o.Do()} })...)
+		case agentlink.After:
+			effs = append(effs, StartTimer{After: o.Wait, Fire: AgentReply{Reply: o.Then}})
+		case agentlink.InDesk:
+			a.deskDid(o.Outs)
+		case agentlink.Placed:
+			// The popups that hang from the cursor, and a completion that would replace
+			// up to it, belong to where it was.
+			a.lang.PlaceLeft()
+			a.snip.End()
+		case agentlink.Focus:
+			effs = append(effs, a.SetFocus(regions.FocusEditor)...)
+		case agentlink.Pick:
 			effs = append(effs, a.pickMark(o.Marks)...)
-		case agent.Visit:
-			m, shown := a.pointAt(o.Pointer, 0)
-			if m.IsZero() {
-				a.agent.Visited(o)
-			} else {
-				a.status.Fail(msg.ErrOf(m))
-			}
-			effs = append(effs, shown...)
-		case agent.Paste:
+		case agentlink.Paste:
 			if !a.regions.Layout().TermInPane {
 				a.SetTerm(true)
 				a.SetFocus(regions.FocusTerminal)
 			}
 			a.out.ui.TermPaste(o.Text)
-		case agent.Notice:
+		case agentlink.Accepted:
+			a.explorer.RefreshIn(2) // the agent writes the file after its answer
+		case agentlink.Save:
+			saved, err := a.saveTab(o.Tab)
+			effs = Batch(effs, a.linkDid(o.Then(err)), saved)
+		case agentlink.Tell:
+			effs = append(effs, ReplyIDE{To: o.To, Reply: o.Reply})
+		case agentlink.Notice:
 			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
 }
 
-// marks is the marks of the folder open now.
-func (a *State) marks() *agent.Marks {
-	m := a.agent.Marks()
-	m.Read(a.root, a.single, func() config.Options { return a.build().Config })
-	return m
+// SendContext tells an agent the place in the file that the person is at.
+func (a *State) SendContext() []Effect { return a.linkDid(a.link.SendContext(&a.desk, &a.lang)) }
+
+// pickMark opens the palette on ms.
+func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
+	items := make([]palette.Item, len(ms))
+	for i, m := range ms {
+		at := fmt.Sprintf("%s:%d ", a.Rel(m.Path), m.At+1)
+		about := view.AboutFile(cells.Visible(a.Rel(m.Path)), "")
+		about.Lead = utf8.RuneCountInString(at)
+		items[i] = palette.Item{
+			Label:  msg.S(at + cells.Visible(m.Note)),
+			About:  about,
+			Detail: msg.S(""),
+		}
+	}
+	return a.pal.Pick(msg.T(dict.Dict.MarkListTitle), items, func(i int) []Effect {
+		return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.Cur(), ms[i]))
+	})
+}
+
+// stepMark moves to the next mark (by = 1) or the previous one (by = -1) after the cursor
+// of from.
+func (a *State) stepMark(from *desk.Tab, by int) []Effect {
+	return a.linkDid(a.link.StepMark(&a.desk, a.regions.Sizes(), from, by))
+}
+
+// markHint is the keys of the marks, shown at the foot while the cursor of
+// the editor is on a line with a mark; nothing otherwise.
+func (a *State) markHint() msg.Msg {
+	if a.regions.Focus() != regions.FocusEditor || !a.link.OnMark(&a.desk) {
+		return msg.S("")
+	}
+	return msg.T(dict.Dict.MarkHint)
+}
+
+// stepTour moves the tour by stops (1 = next, -1 = previous).
+func (a *State) stepTour(by int) []Effect {
+	return a.linkDid(a.link.StepTour(&a.desk, a.regions.Sizes(), by))
+}
+
+// tourHasKeys reports whether the tour takes n, p, q and ? now: a tour is
+// shown and the editor has the keys in Normal mode, with no key sequence
+// begun and the find box closed.
+func (a *State) tourHasKeys() bool {
+	return a.link.Agent().Tour() != nil && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
+		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
+}
+
+// refusedByTour reports whether there is a tour, which allows no edits, and
+// tells the person so. What opens a file and edits it at once asks this first:
+// the lock of round has not come to that file yet.
+func (a *State) refusedByTour() bool {
+	if a.link.Agent().Tour() == nil {
+		return false
+	}
+	a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
+	return true
 }
