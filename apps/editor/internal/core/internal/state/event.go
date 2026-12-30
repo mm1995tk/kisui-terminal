@@ -11,11 +11,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 )
@@ -79,6 +78,10 @@ type LSPReply struct{ Reply language.Reply }
 // symbols.
 type symbolsSettled struct{ typed lspui.SymbolsTyped }
 
+// PullReply is what came of a Run of comparing with a pull request.
+type PullReply struct{ Reply pullreq.Reply }
+
+func (PullReply) isEvent()      {}
 func (LspEventMsg) isEvent()    {}
 func (LSPReply) isEvent()       {}
 func (symbolsSettled) isEvent() {}
@@ -173,15 +176,6 @@ func Batch(lists ...[]Effect) []Effect { return slices.Concat(lists...) }
 
 // The work that used to travel as a tea.Msg: what the diff and review screens,
 // the formatters, the highlighter and the preview send back from their Run.
-func (ChangesLoadedMsg) isEvent() {}
-func (PrFoundMsg) isEvent()       {}
-func (branchPRsMsg) isEvent()     {}
-func (PrCheckedOutMsg) isEvent()  {}
-func (prPulledMsg) isEvent()      {}
-func (prListMsg) isEvent()        {}
-func (prReviewMsg) isEvent()      {}
-func (viewedMsg) isEvent()        {}
-func (reviewSentMsg) isEvent()    {}
 func (FormatterDoneMsg) isEvent() {}
 func (HighlightMsg) isEvent()     {}
 func (MermaidStartMsg) isEvent()  {}
@@ -224,9 +218,6 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case IDECancel:
 		a.cancelProposal(ev.Reply)
 		return nil
-	case ChangesLoadedMsg:
-		a.ApplyChanges(ev)
-		return nil
 	case HighlightMsg:
 		ev.H.Apply(syntax.Lexed(ev))
 		return nil
@@ -241,22 +232,8 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return a.handleFormatterDone(ev)
 	case OpenURLResult:
 		return a.handleOpenURLResult(ev)
-	case PrFoundMsg:
-		return a.HandlePRFound(ev)
-	case branchPRsMsg:
-		return a.diffDid(a.desk.Diff().TakeBranchPRs(gitdiff.BranchPRs(ev)))
-	case PrCheckedOutMsg:
-		return a.HandlePRCheckedOut(ev)
-	case prPulledMsg:
-		return a.handlePRPulled(ev)
-	case prReviewMsg:
-		return a.reviewed(a.review.Take(review.Loaded(ev), a.desk.Diff().ShownPR()))
-	case viewedMsg:
-		return a.reviewed(a.review.TakeViewed(review.ViewedSet(ev), a.desk.Diff().ShownPR()))
-	case reviewSentMsg:
-		return a.reviewed(a.review.TakeSent(review.Sent(ev), a.desk.Diff().ShownPR()))
-	case prListMsg:
-		return a.diffDid(a.desk.Diff().TakePRs(gitdiff.PRList(ev)))
+	case PullReply:
+		return a.pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{From: a.LspEvents()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)

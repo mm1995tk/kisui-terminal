@@ -1,0 +1,263 @@
+package pullreq
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
+)
+
+// waits is the pull requests of num on the desk of an editor, with n comments on it that
+// are not sent.
+func waits(t *testing.T, num, n int) (*State, *desk.State) {
+	t.Helper()
+	root := t.TempDir()
+	s := New(root, worktree.Repo{Top: root, Branch: "feature"})
+	d := desk.New(desk.Place{Root: root, Top: root, Single: false}, nil)
+	pr := pull(num)
+	s.ReviewDid(&d, nil)
+	s.DiffDid(&d, d.Diff().Show(gitdiff.BasePR, gitdiff.RightWork, pr))
+	for range n {
+		s.review.CommentOnFile("a.txt", pr, you)
+		write(&s, "mine")
+	}
+	return &s, &d
+}
+
+// write writes text in the comment editor and ends it.
+func write(s *State, text string) {
+	s.review.Composer().Input().SetValue(text)
+	s.review.Key(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+}
+
+func pull(num int) *prdata.Info {
+	info := prdata.Info{
+		Number:      num,
+		ID:          "",
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "feature",
+		BaseRefName: "main",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string `json:"login"`
+		}{Login: ""},
+		Host: "",
+	}
+	return &info
+}
+
+// comes has pull request num found by the host.
+func comes(s *State, d *desk.State, num int) []Outcome {
+	g := d.Diff()
+	g.Compare(num, gitdiff.RightWork)
+	return s.Take(d, Found{Seq: g.PrSeq(), Num: num, Refresh: false, Right: gitdiff.RightWork, Pr: pull(num)})
+}
+
+// asked is the question among outs, nil when there is none.
+func asked(outs []Outcome) *Ask {
+	for _, o := range outs {
+		if q, ok := o.(Ask); ok {
+			return &q
+		}
+	}
+	return nil
+}
+
+func TestCommentsNotSentAreAskedAbout(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		n       int  // the comments on #7 that are not sent
+		writing bool // another is being written
+		num     int  // the pull request that is opened
+		want    string
+	}{
+		{name: "nothing written", n: 0, writing: false, num: 8, want: ""},
+		{name: "the same pull request", n: 2, writing: true, num: 7, want: ""},
+		{name: "comments", n: 2, writing: false, num: 8, want: dict.Current().DiffDiscardComments(7, 2, 8)},
+		{name: "being written", n: 0, writing: true, num: 8, want: dict.Current().DiffDiscardWriting(7, 8)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, d := waits(t, 7, c.n)
+			if c.writing {
+				s.review.CommentOnFile("a.txt", pull(7), you)
+			}
+			q := asked(comes(s, d, c.num))
+			got := ""
+			if q != nil {
+				got = q.Prompt.String()
+			}
+			if got != c.want {
+				t.Errorf("asked %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestAnswerAboutTheCommentsNotSent(t *testing.T) {
+	s, d := waits(t, 7, 1)
+	q := asked(comes(s, d, 8))
+	if q == nil {
+		t.Fatal("not asked")
+	}
+	q.OnNo()
+	if s.OpenWaiting(d); s.review.Num() != 7 || d.Diff().Pr().Number != 7 {
+		t.Errorf("after no: the review of #%d, #%d compared with", s.review.Num(), d.Diff().Pr().Number)
+	}
+	if outs := q.OnYes(); len(outs) != 1 || outs[0] != (Trust{}) {
+		t.Fatalf("after yes: %#v", outs)
+	}
+	s.OpenWaiting(d)
+	if n, _ := s.review.Discards(0); s.review.Num() != 8 || d.Diff().Pr().Number != 8 || n != 0 {
+		t.Errorf("after yes: the review of #%d with %d comments, #%d compared with", s.review.Num(), n, d.Diff().Pr().Number)
+	}
+}
+
+// Closing diff mode while the trust of the folder is asked about leaves the pull request.
+func TestPullRequestThatWaitedIsLeftBehind(t *testing.T) {
+	s, d := waits(t, 7, 0)
+	comes(s, d, 8)
+	s.DiffDid(d, d.Diff().Close())
+	if outs := s.OpenWaiting(d); outs != nil || d.Diff().On() {
+		t.Errorf("opened: %#v", outs)
+	}
+}
+
+func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)) *[]glabfake.Call {
+	t.Helper()
+	var calls []glabfake.Call
+	t.Cleanup(prhost.StubGlab(glabfake.Runner(t, answer, &calls)))
+	return &calls
+}
+
+// A review GitLab took without the request for changes is a sent review here,
+// with words that say so; one it took as asked has the usual
+// words, and a failure stays a failure.
+func TestGitLabRequestNotTaken(t *testing.T) {
+	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
+	info := prdata.Info{
+		ID:          "42",
+		Number:      7,
+		HeadRefOid:  glabfake.Head,
+		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
+		Host:        prdata.GitLab,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
+	pr := &info
+	threads := []*prdata.Thread{{
+		Path:     "a.go",
+		Lines:    prline.Line(prline.Head, 2),
+		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}}
+	for _, c := range []struct{ what, reviewers, failOn string }{
+		{what: "lowered to reviewed", reviewers: `[{"user":{"id":5},"state":"reviewed"}]`, failOn: ""},
+		{what: "not a reviewer", reviewers: `[{"user":{"id":4},"state":"requested_changes"}]`, failOn: ""},
+		{what: "no reviewers", reviewers: `[]`, failOn: ""},
+		{what: "the reviewers cannot be read", reviewers: "", failOn: "GET projects/42/merge_requests/7/reviewers"},
+		{what: "the user cannot be read", reviewers: "", failOn: "GET user"},
+	} {
+		fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
+		m := send(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads})
+		if m.Err != nil || !dicttest.Is(m.Done, dict.Dict.GitLabNotRequested) || len(m.Threads) != 1 {
+			t.Errorf("%s: the end of sending is %+v", c.what, m)
+		}
+	}
+	// taken: the usual words
+	fakeGlab(t, glabfake.New().Answer)
+	if m := send(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
+		t.Errorf("a request GitLab took: the end of sending is %+v", m)
+	}
+	// a comment and an approval do not ask who requested changes
+	for _, event := range []review.Verdict{review.CommentOnly, review.Approve} {
+		calls := fakeGlab(t, glabfake.NewWith(`[]`, "").Answer)
+		if m := send(root, review.Send{PR: pr, Verdict: event, Body: "body", Threads: nil}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
+			t.Errorf("%s: the end of sending is %+v", event, m)
+		}
+		for _, call := range *calls {
+			if strings.Contains(call.Args, "reviewers") || strings.HasSuffix(call.Args, " user") {
+				t.Errorf("%s: ran %s", event, call.Args)
+			}
+		}
+	}
+	// a failure stays a failure
+	fakeGlab(t, glabfake.NewWith(`[]`, "POST projects/42/merge_requests/7/draft_notes/bulk_publish").Answer)
+	if m := send(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err == nil {
+		t.Errorf("a failed send: the end of sending is %+v", m)
+	}
+}
+
+// A switch to a branch that fails puts back the changes it stashed.
+func TestFailedCheckoutPutsTheChangesBack(t *testing.T) {
+	bin := t.TempDir() // a gh that fails
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	s, d := waits(t, 7, 0)
+	git := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = s.root
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	git("init", "-q", "-b", "feature")
+	git("config", "user.name", "t") // the stash is a commit
+	git("config", "user.email", "t@t")
+	git("commit", "-q", "--allow-empty", "-m", "base")
+	if err := os.WriteFile(filepath.Join(s.root, "new.txt"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	outs := s.Checkout(d, pull(8), true, gitdiff.RightWork)
+	i := slices.IndexFunc(outs, func(o Outcome) bool { _, ok := o.(Run); return ok })
+	if i < 0 {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	ended, ok := outs[i].(Run).Do().(CheckedOut)
+	if !ok || ended.Err == nil {
+		t.Fatalf("the checkout ended with %+v", ended)
+	}
+	if got := git("stash", "list"); got != "" {
+		t.Errorf("the changes are still stashed: %s", got)
+	}
+	if got := git("status", "--porcelain"); !strings.Contains(got, "new.txt") {
+		t.Errorf("the changes are gone: %q", got)
+	}
+	if s.Take(d, ended); d.Diff().Pr().Number != 7 {
+		t.Errorf("#%d opened after a checkout that failed", d.Diff().Pr().Number)
+	}
+}

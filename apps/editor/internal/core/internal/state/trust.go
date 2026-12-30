@@ -10,21 +10,6 @@ import (
 // The trust of the folder (internal/core/internal/feature/trust) in the editor: what is
 // read and started again once it is answered whether the folder is trusted.
 
-// folderTrust is the trust of the folder that is open, and the pull request that
-// waits for the answer.
-type folderTrust struct {
-	trust.State
-	pr waitingPR
-}
-
-// waitingPR is a pull request to open once the question whether to trust the
-// folder is answered, either way. seq is the lookup of pull requests it came
-// from (gitdiff.State.PrSeq): a later one, or closing diff mode, leaves it behind.
-type waitingPR struct {
-	open func() []Effect
-	seq  int
-}
-
 // trustDid does what the outcomes of the trust of the folder ask of the editor.
 func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 	var effs []Effect
@@ -35,15 +20,9 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 		case trust.Trusted:
 			effs = append(effs, a.useTrusted(o)...)
 		case trust.OpenPR:
-			pr := a.trust.pr
-			a.trust.pr = waitingPR{open: nil, seq: 0}
-			if pr.seq == a.desk.Diff().PrSeq() {
-				effs = append(effs, pr.open()...)
-			}
+			effs = append(effs, a.pullDid(a.pulls.OpenWaiting(&a.desk))...)
 		case trust.FetchPR:
-			if a.desk.Diff().PrShown() && a.review.Sync().NotFetched {
-				effs = append(effs, a.loadReview()...)
-			}
+			effs = append(effs, a.pullDid(a.pulls.ReadUnfetched(&a.desk))...)
 		case trust.Notice:
 			a.status.Say(o.Msg, false)
 		}
@@ -87,14 +66,6 @@ func (a *State) handleTrustKey(key string) []Effect {
 	return a.trustDid(a.trust.Key(a.build().Config, a.root, key))
 }
 
-// askTrustForPR asks whether to trust the folder before a pull request is
-// fetched. open opens it once that is answered, in place of an older one that
-// waited.
-func (a *State) askTrustForPR(open func() []Effect) {
-	a.trust.AskForPR()
-	a.trust.pr = waitingPR{open: open, seq: a.desk.Diff().PrSeq()}
-}
-
 // trustCommand is :trust.
 func (a *State) trustCommand() []Effect {
 	if a.single {
@@ -102,7 +73,3 @@ func (a *State) trustCommand() []Effect {
 	}
 	return a.trustDid(a.trust.Command(a.build().Config, a.root))
 }
-
-// gitRestricted reports whether the git of the folder runs restricted: then
-// only the git that reads runs.
-func (a *State) gitRestricted() bool { return trust.GitRestricted(a.root) }

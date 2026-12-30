@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -103,10 +104,10 @@ func TestCardOfBaseThread(t *testing.T) {
 // thread on line 10 of the base does not take line 10 of the file.
 func TestSuggestFromOnlyTheHead(t *testing.T) {
 	a, _, _ := prSidesApp(t, true)
-	if got := a.suggestFrom("a.txt", prline.Lines(prline.Head, 9, 10)); !slices.Equal(got, []string{"lineg", "lineh"}) {
+	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", prline.Lines(prline.Head, 9, 10)); !slices.Equal(got, []string{"lineg", "lineh"}) {
 		t.Errorf("head lines 9-10: %q", got)
 	}
-	if got := a.suggestFrom("a.txt", prline.Lines(prline.Base, 9, 10)); got != nil {
+	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", prline.Lines(prline.Base, 9, 10)); got != nil {
 		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
 	}
 }
@@ -129,7 +130,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.ReviewKey("c")
-	if a.review.Composer() == nil {
+	if a.review().Composer() == nil {
 		t.Fatalf("no comment editor: %q", a.status.Msg().String())
 	}
 	a.HandleKey(keys.Key{
@@ -140,7 +141,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.review.Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := a.review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way
@@ -154,7 +155,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		Pending:  false,
 		Comments: nil,
 	}
-	if got := a.suggestFrom("a.txt", thread.Lines); !slices.Equal(got, []string{"changed", "linek"}) {
+	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", thread.Lines); !slices.Equal(got, []string{"changed", "linek"}) {
 		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

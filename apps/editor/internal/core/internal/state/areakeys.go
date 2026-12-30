@@ -417,7 +417,7 @@ func changesTable() areaTable {
 		},
 		{key: "r", also: []string{"R"}, label: dict.Dict.KeyChangesReload, run: func(a *State) []Effect {
 			if a.desk.Diff().Base() == gitdiff.BasePR && a.desk.Diff().Pr() != nil {
-				return a.ReloadPR()
+				return a.pullDid(a.pulls.Refresh(&a.desk))
 			}
 			return a.ReloadChanges()
 		},
@@ -459,13 +459,13 @@ func changesTable() areaTable {
 
 // cardTable is the table of a review card.
 func cardTable() areaTable {
-	pending := func(a *State) bool { return a.review.Card().Thread().Pending }
+	pending := func(a *State) bool { return a.review().Card().Thread().Pending }
 	return areaTable{title: dict.Dict.KeyCardTitle, rows: []keyNode{
 		{
 			key:   "j",
 			also:  []string{"down"},
 			label: dict.Dict.KeyScrollDown,
-			run:   func(a *State) []Effect { a.review.Card().ScrollBy(1); return nil },
+			run:   func(a *State) []Effect { a.review().Card().ScrollBy(1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -477,7 +477,7 @@ func cardTable() areaTable {
 			key:   "k",
 			also:  []string{"up"},
 			label: dict.Dict.KeyScrollUp,
-			run:   func(a *State) []Effect { a.review.Card().ScrollBy(-1); return nil },
+			run:   func(a *State) []Effect { a.review().Card().ScrollBy(-1); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -489,7 +489,7 @@ func cardTable() areaTable {
 			key:   "ctrl+d",
 			also:  []string{"pgdown"},
 			label: dict.Dict.KeyScrollDown5,
-			run:   func(a *State) []Effect { a.review.Card().ScrollBy(5); return nil },
+			run:   func(a *State) []Effect { a.review().Card().ScrollBy(5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -501,7 +501,7 @@ func cardTable() areaTable {
 			key:   "ctrl+u",
 			also:  []string{"pgup"},
 			label: dict.Dict.KeyScrollUp5,
-			run:   func(a *State) []Effect { a.review.Card().ScrollBy(-5); return nil },
+			run:   func(a *State) []Effect { a.review().Card().ScrollBy(-5); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -512,7 +512,7 @@ func cardTable() areaTable {
 		{
 			key:   "enter",
 			label: dict.Dict.KeyCardGoTo,
-			run:   func(a *State) []Effect { return a.reviewed(a.review.GotoThread()) },
+			run:   func(a *State) []Effect { return a.reviewed(a.review().GotoThread()) },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -527,7 +527,7 @@ func cardTable() areaTable {
 			key:   "r",
 			label: dict.Dict.KeyCardEdit,
 			ok:    pending,
-			run:   (*State).cardEdit,
+			run:   func(a *State) []Effect { return a.pullDid(a.pulls.EditCard(&a.desk)) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -539,7 +539,7 @@ func cardTable() areaTable {
 			key:   "r",
 			label: dict.Dict.KeyCardReply,
 			ok:    func(a *State) bool { return !pending(a) },
-			run:   func(a *State) []Effect { return a.reviewed(a.review.ReplyCard()) },
+			run:   func(a *State) []Effect { return a.reviewed(a.review().ReplyCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -551,7 +551,7 @@ func cardTable() areaTable {
 			key:   "x",
 			label: dict.Dict.KeyCardDelete,
 			ok:    pending,
-			run:   func(a *State) []Effect { return a.reviewed(a.review.DeleteCard()) },
+			run:   func(a *State) []Effect { return a.reviewed(a.review().DeleteCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -562,8 +562,8 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardResolve,
-			ok:    func(a *State) bool { return !pending(a) && !a.review.Card().Thread().Resolved },
-			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
+			ok:    func(a *State) bool { return !pending(a) && !a.review().Card().Thread().Resolved },
+			run:   func(a *State) []Effect { return a.reviewed(a.review().ResolveCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -574,8 +574,8 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardReopen,
-			ok:    func(a *State) bool { return !pending(a) && a.review.Card().Thread().Resolved },
-			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
+			ok:    func(a *State) bool { return !pending(a) && a.review().Card().Thread().Resolved },
+			run:   func(a *State) []Effect { return a.reviewed(a.review().ResolveCard()) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -586,8 +586,8 @@ func cardTable() areaTable {
 		{
 			key:   "s",
 			label: dict.Dict.KeyCardApply,
-			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card().Thread()) != nil },
-			run:   (*State).cardApply,
+			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review().Card().Thread()) != nil },
+			run:   func(a *State) []Effect { return a.pullDid(a.pulls.ApplyCard(&a.desk)) },
 			also:  nil,
 			when:  0,
 			cmd:   "",
@@ -599,7 +599,7 @@ func cardTable() areaTable {
 			key:   "esc",
 			also:  []string{"q"},
 			label: dict.Dict.KeyCardClose,
-			run:   func(a *State) []Effect { a.review.CloseCard(); return nil },
+			run:   func(a *State) []Effect { a.review().CloseCard(); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -936,7 +936,7 @@ func (a *State) activeArea() regions.Area {
 	case takerNone:
 		// the place with the focus, after the switch
 	}
-	if a.review.CardTakesKeys() {
+	if a.review().CardTakesKeys() {
 		return regions.AreaCard
 	}
 	switch a.regions.Focus() {

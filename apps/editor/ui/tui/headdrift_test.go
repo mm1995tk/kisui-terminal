@@ -32,7 +32,7 @@ func driftDiffApp(t *testing.T) *App {
 
 func reloadSides(a *App) {
 	a.core.Apply(func() []core.Effect {
-		a.core.ApplyChanges(core.LoadSides(inside(a).Desk.Diff().Gen(), *inside(a).Root, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr()).(core.ChangesLoadedMsg))
+		coretest.ReadChanges(a.core, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr())
 		return nil
 	})
 }

@@ -41,7 +41,7 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	}
 	help, rows, open := a.KeyHelp()
 	add(shape.Keys(view.PopupKeys, help, rows, open))
-	add(shape.Trust(&a.trust.State, a.root))
+	add(shape.Trust(&a.trust, a.root))
 	add(shape.Cmdline(&a.cmd))
 	add(shape.Confirm(question))
 	return out

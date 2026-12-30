@@ -75,7 +75,7 @@ func (a *State) Restart() []Effect {
 		a.status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
 	}
-	if n, writing := a.review.Discards(0); n > 0 || writing {
+	if n, writing := a.review().Discards(0); n > 0 || writing {
 		a.status.Fail(msg.Err(dict.Dict.RestartUnsent))
 		return nil
 	}

@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
 func newSingleApp(t *testing.T, name, content string) (*App, string) {
@@ -32,7 +33,7 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 	if len(inside(a).Desk.All()) != 1 || inside(a).Desk.All()[0].Path() != p {
 		t.Fatalf("tabs = %d", len(inside(a).Desk.All()))
 	}
-	if a.areas.showSide || inside(a).Regions.Focus() != core.FocusEditor || inside(a).Repo.Top != "" {
+	if a.areas.showSide || inside(a).Regions.Focus() != core.FocusEditor || coretest.PullParts(inside(a).Pulls).Repo.Top != "" {
 		t.Fatalf("side=%v focus=%v", a.areas.showSide, inside(a).Regions.Focus())
 	}
 	if inside(a).Desk.All()[0].Lang() != nil {

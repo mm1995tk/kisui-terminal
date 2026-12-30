@@ -132,7 +132,7 @@ func TestFileTreeKeyHelp(t *testing.T) {
 func TestChangesKeyHelp(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.SetFocus(regions.FocusChanges)
-	a.ApplyChanges(LoadChanges(a.desk.Diff().Gen(), a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
+	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 	checkHelp(t, a, regions.AreaChanges)
 	split := a.desk.Diff().Split()
 	pressKeys(a, "?", "s")
@@ -173,10 +173,10 @@ func TestCardKeyHelp(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	*review.PartsForTest(&a.review).Threads = []*prdata.Thread{th}
-	a.review.OpenCard(th, "a.txt")
+	*review.PartsForTest(a.review()).Threads = []*prdata.Thread{th}
+	a.review().OpenCard(th, "a.txt")
 	checkHelp(t, a, regions.AreaCard)
-	if a.review.Card() == nil {
+	if a.review().Card() == nil {
 		t.Fatal("closing the list closed the card")
 	}
 	label := func(key string) msg.Msg {
@@ -202,8 +202,8 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
 	pressKeys(a, "l")
-	if a.review.Card() != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v list=%v col=%d", a.review.Card() != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
+	if a.review().Card() != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.review().Card() != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
 	}
 }
 

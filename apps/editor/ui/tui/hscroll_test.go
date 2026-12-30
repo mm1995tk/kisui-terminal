@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -157,7 +158,7 @@ func TestHScrollSplitDiffMovesBaseSideAndHidesCaret(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	inside(a).Desk.Diff().Command("split")
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	if a.render(); !a.core.SplitShown() {
 		t.Skip("split is not shown")
 	}

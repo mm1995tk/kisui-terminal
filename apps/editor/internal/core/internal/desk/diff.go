@@ -1,6 +1,7 @@
 package desk
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -202,3 +203,11 @@ func ForgetDiff(t *Tab) { t.view = nil }
 
 // KeptDiff is the diff view kept on t, or nil, for the tests of what keeps it.
 func KeptDiff(t *Tab) *DiffView { return t.view }
+
+// RepoPath is abs from the top of the repository, as the hosts name files.
+func (d *State) RepoPath(abs string) string {
+	if r, err := filepath.Rel(d.Top(), abs); err == nil {
+		return filepath.ToSlash(r)
+	}
+	return abs
+}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -123,6 +124,7 @@ func TestCtlExec(t *testing.T) {
 func TestReviewToRoot(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.root = "/repo/sub"
+	*pullreq.PartsForTest(&a.pulls).Root = a.root
 	a.desk = desk.New(desk.Place{Root: a.root, Top: "/repo", Single: false}, nil)
 	if got := a.ReviewToRoot("sub/pkg/f.go"); got != "pkg/f.go" {
 		t.Errorf("with gitTop: %q", got)

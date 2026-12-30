@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -36,7 +37,7 @@ func sidesApp(t *testing.T) (*State, string) {
 // ReloadChanges would, and ends the round (which gives the tabs their HEAD view).
 func loadSides(a *State) {
 	a.Apply(func() []Effect {
-		a.ApplyChanges(LoadSides(a.desk.Diff().Gen(), a.root, a.desk.Diff().Base(), *gitdiff.PartsForTest(a.desk.Diff()).Right, a.desk.Diff().Pr()).(ChangesLoadedMsg))
+		readChanges(a, a.desk.Diff().Base(), *gitdiff.PartsForTest(a.desk.Diff()).Right, a.desk.Diff().Pr())
 		return nil
 	})
 }
@@ -95,7 +96,7 @@ func TestCycleSides(t *testing.T) {
 	if cmd := a.CycleSides(); cmd == nil || a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.desk.Diff().Sides())
 	}
-	a.HandleEvent(branchPRsMsg{
+	a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq: a.desk.Diff().PrSeq(),
 		PRs: []prdata.Summary{{
 			Number:      7,
@@ -110,7 +111,7 @@ func TestCycleSides(t *testing.T) {
 		Quiet: true,
 		Err:   nil,
 		Right: "",
-	})
+	}})
 	info := prdata.Info{
 		ID:          "PR_1",
 		Number:      7,
@@ -127,13 +128,13 @@ func TestCycleSides(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	a.HandlePRFound(PrFoundMsg{
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
+	}})
 	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) || a.desk.Diff().Pr() != pr {
 		t.Errorf("after the lookup: sides=%v pr=%v", a.desk.Diff().Sides(), a.desk.Diff().Pr())
 	}
@@ -144,13 +145,13 @@ func TestCycleSides(t *testing.T) {
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.CycleSides()
-	if a.HandleEvent(branchPRsMsg{
+	if a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq:   a.desk.Diff().PrSeq(),
 		Quiet: true,
 		PRs:   nil,
 		Err:   nil,
 		Right: "",
-	}) != nil {
+	}}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
 	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) || !dicttest.In(a.status.Msg().String(), dict.Dict.DiffNoBranchPRHead) {
@@ -242,7 +243,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	gitIn(t, a.root, "checkout", "-q", "-b", "feature")
-	a.refreshBranch()
+	pullreq.PartsForTest(&a.pulls).Repo.ReadBranch(a.root)
 	a.ExecCommand("gitdiff pr-head")
 	info := prdata.Info{
 		Number:      7,
@@ -260,23 +261,23 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	a.HandlePRFound(PrFoundMsg{
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Right:   gitdiff.RightHead,
 		Pr:      pr,
 		Refresh: false,
-	})
+	}})
 	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) {
 		t.Errorf("sides = %v", a.desk.Diff().Sides())
 	}
-	a.HandlePRFound(PrFoundMsg{
+	a.HandleEvent(PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	})
+	}})
 	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) {
 		t.Errorf("no Right: sides = %v", a.desk.Diff().Sides())
 	}

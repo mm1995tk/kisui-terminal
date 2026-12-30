@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
@@ -80,7 +81,7 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	tb := a.core.CurText()
 	inside(a).Cfg.Editor.IndentGuides = true
 
@@ -218,7 +219,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	inside(a).Desk.Diff().Command("unified")
-	a.core.ApplyChanges(core.LoadChanges(inside(a).Desk.Diff().Gen(), *inside(a).Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	tb := a.core.CurText()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
 	inside(a).Cfg.Editor.IndentGuides = true

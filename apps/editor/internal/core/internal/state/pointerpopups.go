@@ -120,14 +120,14 @@ func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
 		a.lang.Popups().Hover().DropSel()
 		switch {
-		case a.review.Card() == nil:
+		case a.review().Card() == nil:
 		case onCard:
 			if act.Wheel != 0 {
 				a.ScrollPopup(view.PopupCard, act.Wheel)
 			}
 			return true // reading the card
 		case act.Wheel == 0:
-			a.review.CloseCard()
+			a.review().CloseCard()
 		}
 	}
 	a.lang.Popups().Hover().PointerMoved()

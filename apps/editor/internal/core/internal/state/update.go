@@ -114,7 +114,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		// focus, and the key goes on to it.
 		a.lang.Popups().Hover().Close()
 	}
-	a.review.ClosePointerCard() // the same for a comment card the pointer opened
+	a.review().ClosePointerCard() // the same for a comment card the pointer opened
 	if a.regions.Help() != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
@@ -127,7 +127,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if effs, handled := a.keyTo(a.taker(), in); handled {
 		return effs
 	}
-	if a.review.CardTakesKeys() {
+	if a.review().CardTakesKeys() {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}

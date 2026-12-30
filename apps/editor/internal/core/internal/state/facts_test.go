@@ -20,6 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 )
 
 // The UIs hold a State, so what it is made of has no public name: they ask with its
@@ -53,6 +54,7 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[markdown.Sel](),
 		reflect.TypeFor[markdown.State](),
 		reflect.TypeFor[palette.State](),
+		reflect.TypeFor[pullreq.State](),
 		reflect.TypeFor[regions.State](),
 		reflect.TypeFor[review.Card](),
 		reflect.TypeFor[review.Composer](),

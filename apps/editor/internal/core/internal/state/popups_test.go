@@ -161,7 +161,7 @@ func openers() map[view.PopupName]func(a *State) {
 			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
-			a.review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
+			a.review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
 		},
 		view.PopupCard: func(a *State) {
 			thread := prdata.Thread{
@@ -459,7 +459,7 @@ func TestComposerPopup(t *testing.T) {
 	r := popupRoom()
 	a.fitPopups(r)
 	f := popupNamed(t, a, view.PopupComposer).Fields[0]
-	if f.Rows != a.review.Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
+	if f.Rows != a.review().Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
 		t.Errorf("field = %+v", f)
 	}
 	for rows, preview := range map[int]bool{9: false, 30: true} {

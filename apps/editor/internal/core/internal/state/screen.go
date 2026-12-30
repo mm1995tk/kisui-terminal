@@ -65,7 +65,7 @@ func (a *State) keepCursorIn(t *desk.Tab, r frame.PaneRoom) {
 // terminal panel, which is the UI's own.
 func (a *State) Screen(r frame.Room) view.Screen {
 	return view.Screen{
-		Head: shape.HeadBars(a.desk.Diff(), a.repo.Branch),
+		Head: shape.HeadBars(a.desk.Diff(), a.pulls.Branch()),
 		Side: a.sideView(r),
 		Main: a.mainView(r),
 		Foot: a.footBars(),

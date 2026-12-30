@@ -222,5 +222,5 @@ func (a *State) BufferPicker() []Effect {
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
 	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
-		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review.Composing()
+		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review().Composing()
 }
