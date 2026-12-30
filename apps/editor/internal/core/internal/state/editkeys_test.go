@@ -188,13 +188,13 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "[m", keys: []keys.Key{textKey("[m")}, did: func(a *State, _ *testFront) bool { return dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) }},
 		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.follow }},
 		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.follow }},
-		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open }},
+		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
 		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.cmd.Open && a.cmd.kind == "s" }},
-		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.pal.Open }},
+		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.pal.Open() }},
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
 			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.follow
 		}},
-		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open }},
+		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
 			return f.clip == wideLine && strings.HasPrefix(a.CurText().Buf.Text(), wideLine+wideLine)

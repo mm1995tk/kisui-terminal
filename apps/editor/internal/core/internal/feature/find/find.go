@@ -34,10 +34,10 @@ func (Decided) isOutcome() {}
 
 // Box is the box of the search. Its conditions stay for the next time.
 type Box struct {
-	Open  bool
-	Input widget.InputField
+	open  bool
+	input widget.InputField
 
-	Case, Word, Regex bool
+	matchCase, word, regex bool
 
 	search   *match.Search // what is typed, looked for
 	at       int           // the place among its Hits of the match the text is at, -1 for none
@@ -55,11 +55,22 @@ func New() Box {
 	in := widget.NewInputField(0)
 	in.Placeholder = msg.T(dict.Dict.FindTitle)
 	return Box{
-		Open: false, Input: in, Case: false, Word: false, Regex: false,
+		open: false, input: in, matchCase: false, word: false, regex: false,
 		search: match.New(match.Cond{Text: "", Case: false, Word: false, Regex: false}), at: -1, backward: false,
 		b: nil, ver: 0, from: buffer.Spot{}, last: nil,
 	}
 }
+
+// Open reports whether the box is open.
+func (x *Box) Open() bool { return x.open }
+
+// Input is the field the text is typed in.
+func (x *Box) Input() *widget.InputField { return &x.input }
+
+// Case, Word and Regex are the conditions of the search.
+func (x *Box) Case() bool  { return x.matchCase }
+func (x *Box) Word() bool  { return x.word }
+func (x *Box) Regex() bool { return x.regex }
 
 // Show opens the box on b, with text in it. last is what was looked for before (nil:
 // nothing): it is looked for again when nothing is typed.
@@ -67,27 +78,27 @@ func (x *Box) Show(b *buffer.Buffer, text string, backward bool, last *match.Sea
 	if last != nil && last.Cond.Text == "" {
 		last = nil
 	}
-	x.Open, x.backward, x.last = true, backward, last
+	x.open, x.backward, x.last = true, backward, last
 	x.b, x.ver, x.from = b, b.Version, b.Spot()
-	x.Input.Placeholder = msg.T(dict.Dict.FindTitle)
+	x.input.Placeholder = msg.T(dict.Dict.FindTitle)
 	if last != nil {
-		x.Input.Placeholder = msg.S(last.Cond.Text)
+		x.input.Placeholder = msg.S(last.Cond.Text)
 	}
-	x.Input.SetValue(text)
-	x.Input.CursorEnd()
-	x.Input.Focus()
+	x.input.SetValue(text)
+	x.input.CursorEnd()
+	x.input.Focus()
 	x.search = match.New(x.cond())
 	x.at = x.search.Selected(b)
 }
 
 func (x *Box) cond() match.Cond {
-	return match.Cond{Text: x.Input.Value(), Case: x.Case, Word: x.Word, Regex: x.Regex}
+	return match.Cond{Text: x.input.Value(), Case: x.matchCase, Word: x.word, Regex: x.regex}
 }
 
 // Close closes the box where the text is, with nothing decided.
 func (x *Box) Close() {
-	x.Open = false
-	x.Input.Blur()
+	x.open = false
+	x.input.Blur()
 	x.b, x.last = nil, nil
 }
 
@@ -124,22 +135,22 @@ func (x *Box) Status(b *buffer.Buffer) Status {
 // Type passes a key or a paste to the input. Backspace in an empty one closes the
 // box.
 func (x *Box) Type(in keys.Event) []Outcome {
-	before := x.Input.Value()
+	before := x.input.Value()
 	if k, ok := in.(keys.Key); ok && before == "" && k.String() == "backspace" {
 		x.Cancel()
 		return nil
 	}
-	x.Input.Update(in)
-	if x.Input.Value() == before {
+	x.input.Update(in)
+	if x.input.Value() == before {
 		return nil
 	}
 	return x.look()
 }
 
 // ToggleCase, ToggleWord and ToggleRegex switch a condition and search again.
-func (x *Box) ToggleCase() []Outcome  { x.Case = !x.Case; return x.look() }
-func (x *Box) ToggleWord() []Outcome  { x.Word = !x.Word; return x.look() }
-func (x *Box) ToggleRegex() []Outcome { x.Regex = !x.Regex; return x.look() }
+func (x *Box) ToggleCase() []Outcome  { x.matchCase = !x.matchCase; return x.look() }
+func (x *Box) ToggleWord() []Outcome  { x.word = !x.word; return x.look() }
+func (x *Box) ToggleRegex() []Outcome { x.regex = !x.regex; return x.look() }
 
 // look looks for what is typed from where the text was when the box was opened, and
 // goes there again when nothing matches.
@@ -184,13 +195,13 @@ func (x *Box) Move(d int) []Outcome {
 // again puts what was looked for before into a box that nothing is typed in, and
 // reports whether it did.
 func (x *Box) again() bool {
-	if x.Input.Value() != "" || x.last == nil {
+	if x.input.Value() != "" || x.last == nil {
 		return false
 	}
 	c := x.last.Cond
-	x.Case, x.Word, x.Regex = c.Case, c.Word, c.Regex
-	x.Input.SetValue(c.Text)
-	x.Input.CursorEnd()
+	x.matchCase, x.word, x.regex = c.Case, c.Word, c.Regex
+	x.input.SetValue(c.Text)
+	x.input.CursorEnd()
 	return true
 }
 
@@ -202,7 +213,7 @@ func (x *Box) Decide() []Outcome {
 		outs = x.look()
 	}
 	switch {
-	case x.Input.Value() == "":
+	case x.input.Value() == "":
 		x.Close()
 		return nil
 	case x.at < 0: // at none yet, on a text that came under the box

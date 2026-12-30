@@ -47,76 +47,108 @@ type View struct {
 // matched lines at the lower left, a preview of the selected one at the lower
 // right. What it asks of the rest of the editor it gives back as Outcomes.
 type Panel struct {
-	Open  bool
-	In    [NumFields]widget.InputField
-	Field int
+	open  bool
+	in    [NumFields]widget.InputField
+	field int
 
-	CaseSens, Word, Regex, KeepCase bool
+	caseSens, word, regex, keepCase bool
 
 	seq     atomic.Int64 // id of the latest requested search
-	Busy    bool
-	Res     Result
-	Skipped map[string]bool // lines left out of the replacement, by path and row
+	busy    bool
+	res     Result
+	skipped map[string]bool // lines left out of the replacement, by path and row
 
-	Cursor, Scroll int
+	cursor, scroll int
 	then           *next // where the cursor goes after the next search (nil: it stays on its line)
-	BodyH          int
+	bodyH          int
 	rect           [4]int // x, y, w, h on screen
-	View           View
+	view           View
 }
 
 // NewPanel is the closed window, with the globs of the settings.
 func NewPanel(def config.Search) *Panel {
 	panel := Panel{
-		Skipped:  map[string]bool{},
-		Open:     false,
-		In:       [4]widget.InputField{},
-		Field:    0,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
+		skipped:  map[string]bool{},
+		open:     false,
+		in:       [4]widget.InputField{},
+		field:    0,
+		caseSens: false,
+		word:     false,
+		regex:    false,
+		keepCase: false,
 		seq:      atomic.Int64{},
-		Busy:     false,
-		Res: Result{
+		busy:     false,
+		res: Result{
 			Hits:      nil,
 			Files:     0,
 			Truncated: false,
 			Err:       nil,
 		},
-		Cursor: 0,
-		Scroll: 0,
+		cursor: 0,
+		scroll: 0,
 		then:   nil,
-		BodyH:  0,
+		bodyH:  0,
 		rect:   [4]int{},
-		View:   View{path: "", Lines: nil, Colors: nil},
+		view:   View{path: "", Lines: nil, Colors: nil},
 	}
 	p := &panel
-	for i := range p.In {
-		p.In[i] = widget.NewInputField(4096)
+	for i := range p.in {
+		p.in[i] = widget.NewInputField(4096)
 	}
 	p.setGlobs(def.Include, def.Exclude)
 	return p
 }
 
+// Open reports whether the window is open.
+func (p *Panel) Open() bool { return p.open }
+
+// In is the field i (FQuery and the rest).
+func (p *Panel) In(i int) *widget.InputField { return &p.in[i] }
+
+// Field is the field that is typed in.
+func (p *Panel) Field() int { return p.field }
+
+// CaseSens, Word, Regex and KeepCase are the conditions of the search and of the
+// replacement.
+func (p *Panel) CaseSens() bool { return p.caseSens }
+func (p *Panel) Word() bool     { return p.word }
+func (p *Panel) Regex() bool    { return p.regex }
+func (p *Panel) KeepCase() bool { return p.keepCase }
+
+// Busy reports whether a search is running.
+func (p *Panel) Busy() bool { return p.busy }
+
+// Res is what the last search found.
+func (p *Panel) Res() *Result { return &p.res }
+
+// Skipped is the lines left out of the replacement, by path and row.
+func (p *Panel) Skipped() map[string]bool { return p.skipped }
+
+// Cursor is the matched line picked, and Scroll the first one in view.
+func (p *Panel) Cursor() int { return p.cursor }
+func (p *Panel) Scroll() int { return p.scroll }
+
+// View is the file shown beside the matched lines.
+func (p *Panel) View() *View { return &p.view }
+
 // SetDefaults puts the globs of the settings into the fields.
 func (p *Panel) SetDefaults(def config.Search) { p.setGlobs(def.Include, def.Exclude) }
 
 func (p *Panel) setGlobs(include, exclude []string) {
-	p.In[FInclude].SetValue(strings.Join(include, ","))
-	p.In[FExclude].SetValue(strings.Join(exclude, ","))
+	p.in[FInclude].SetValue(strings.Join(include, ","))
+	p.in[FExclude].SetValue(strings.Join(exclude, ","))
 }
 
 func (p *Panel) opts() Opts {
 	return Opts{
-		Query:    p.In[FQuery].Value(),
-		Repl:     p.In[FRepl].Value(),
-		Include:  splitGlobs(p.In[FInclude].Value()),
-		Exclude:  splitGlobs(p.In[FExclude].Value()),
-		CaseSens: p.CaseSens,
-		Word:     p.Word,
-		Regex:    p.Regex,
-		KeepCase: p.KeepCase,
+		Query:    p.in[FQuery].Value(),
+		Repl:     p.in[FRepl].Value(),
+		Include:  splitGlobs(p.in[FInclude].Value()),
+		Exclude:  splitGlobs(p.in[FExclude].Value()),
+		CaseSens: p.caseSens,
+		Word:     p.word,
+		Regex:    p.regex,
+		KeepCase: p.keepCase,
 	}
 }
 
@@ -124,9 +156,9 @@ func (p *Panel) opts() Opts {
 
 // Show opens the window on field with the conditions of the last use.
 func (p *Panel) Show(field int) []Outcome {
-	p.Open = true
+	p.open = true
 	p.FocusField(field)
-	if p.In[FQuery].Value() == "" {
+	if p.in[FQuery].Value() == "" {
 		return nil
 	}
 	return p.search()
@@ -148,19 +180,19 @@ func (p *Panel) ShowArgs(arg string, replace bool, def config.Search) []Outcome 
 		body, repl, _ = splitReplaceArgs(arg)
 	}
 	q, include, exclude := parseGrepArgs(body, def)
-	p.In[FQuery].SetValue(q)
-	p.In[FRepl].SetValue(repl)
+	p.in[FQuery].SetValue(q)
+	p.in[FRepl].SetValue(repl)
 	p.setGlobs(include, exclude)
-	p.Regex = false // the command line always searches for the text itself
-	p.Skipped = map[string]bool{}
+	p.regex = false // the command line always searches for the text itself
+	p.skipped = map[string]bool{}
 	return p.Show(field)
 }
 
 // Close closes the window; the conditions stay for the next time.
 func (p *Panel) Close() {
-	p.Open = false
-	for i := range p.In {
-		p.In[i].Blur()
+	p.open = false
+	for i := range p.in {
+		p.in[i].Blur()
 	}
 }
 
@@ -170,7 +202,7 @@ func (p *Panel) Close() {
 func (p *Panel) search() []Outcome { return p.wanted(p.seq.Add(1)) }
 
 func (p *Panel) wanted(seq int64) []Outcome {
-	p.Busy = true
+	p.busy = true
 	return []Outcome{Wanted{
 		seq:       seq,
 		opts:      p.opts(),
@@ -181,7 +213,7 @@ func (p *Panel) wanted(seq int64) []Outcome {
 // Settled is called when the wait of t is over. It starts the search, unless
 // more was typed since or the window was closed.
 func (p *Panel) Settled(t Typed) []Outcome {
-	if !p.Open || t.seq != p.seq.Load() {
+	if !p.open || t.seq != p.seq.Load() {
 		return nil
 	}
 	return p.wanted(t.seq)
@@ -197,74 +229,74 @@ func (p *Panel) Take(f Found) {
 	if h := p.Cur(); h != nil {
 		keep = skipKey(h)
 	}
-	p.Busy = false
-	p.Res = f.res
-	p.Cursor = 0
-	for i, h := range p.Res.Hits {
-		h.Skip = p.Skipped[skipKey(h)]
+	p.busy = false
+	p.res = f.res
+	p.cursor = 0
+	for i, h := range p.res.Hits {
+		h.Skip = p.skipped[skipKey(h)]
 		if keep != "" && skipKey(h) == keep {
-			p.Cursor = i
+			p.cursor = i
 		}
 	}
 	if p.then != nil {
 		at := p.then.at
-		if at < len(p.Res.Hits) && skipKey(p.Res.Hits[at]) == p.then.key {
+		if at < len(p.res.Hits) && skipKey(p.res.Hits[at]) == p.then.key {
 			at++
 		}
-		p.Cursor = p.clampRow(at)
+		p.cursor = p.clampRow(at)
 		p.then = nil
 	}
-	p.View.path = ""
+	p.view.path = ""
 }
 
 // ---- conditions ----
 
 // Input passes a key or a paste to the focused field.
 func (p *Panel) Input(in keys.Event) []Outcome {
-	f := &p.In[p.Field]
+	f := &p.in[p.field]
 	before := f.Value()
 	f.Update(in)
 	if f.Value() == before {
 		return nil
 	}
-	p.Busy = true
+	p.busy = true
 	return []Outcome{Typed{After: debounce, seq: p.seq.Add(1)}}
 }
 
 // FocusField moves the focus to field f (wrapping around).
 func (p *Panel) FocusField(f int) {
-	p.Field = (f + NumFields) % NumFields
-	for i := range p.In {
-		if i == p.Field {
-			p.In[i].Focus()
+	p.field = (f + NumFields) % NumFields
+	for i := range p.in {
+		if i == p.field {
+			p.in[i].Focus()
 		} else {
-			p.In[i].Blur()
+			p.in[i].Blur()
 		}
 	}
 }
 
 // ToggleCase, ToggleWord, ToggleRegex and ToggleKeepCase switch a condition
 // and search again.
-func (p *Panel) ToggleCase() []Outcome     { p.CaseSens = !p.CaseSens; return p.search() }
-func (p *Panel) ToggleWord() []Outcome     { p.Word = !p.Word; return p.search() }
-func (p *Panel) ToggleRegex() []Outcome    { p.Regex = !p.Regex; return p.search() }
-func (p *Panel) ToggleKeepCase() []Outcome { p.KeepCase = !p.KeepCase; return p.search() }
+func (p *Panel) ToggleCase() []Outcome     { p.caseSens = !p.caseSens; return p.search() }
+func (p *Panel) ToggleWord() []Outcome     { p.word = !p.word; return p.search() }
+func (p *Panel) ToggleRegex() []Outcome    { p.regex = !p.regex; return p.search() }
+func (p *Panel) ToggleKeepCase() []Outcome { p.keepCase = !p.keepCase; return p.search() }
 
 // ---- matched lines ----
 
 // Cur is the selected hit, or nil.
 func (p *Panel) Cur() *Hit {
-	if p.Cursor < 0 || p.Cursor >= len(p.Res.Hits) {
+	if p.cursor < 0 || p.cursor >= len(p.res.Hits) {
 		return nil
 	}
-	return p.Res.Hits[p.Cursor]
+	return p.res.Hits[p.cursor]
 }
 
-func (p *Panel) clampRow(i int) int { return min(max(i, 0), max(0, len(p.Res.Hits)-1)) }
+func (p *Panel) clampRow(i int) int { return min(max(i, 0), max(0, len(p.res.Hits)-1)) }
 
 // Move moves the selection by d lines, Page by d pages.
-func (p *Panel) Move(d int) { p.Cursor = p.clampRow(p.Cursor + d) }
-func (p *Panel) Page(d int) { p.Move(d * max(1, p.BodyH-1)) }
+func (p *Panel) Move(d int) { p.cursor = p.clampRow(p.cursor + d) }
+func (p *Panel) Page(d int) { p.Move(d * max(1, p.bodyH-1)) }
 
 func skipKey(h *Hit) string { return fmt.Sprintf("%s\x00%d", h.Path, h.Row) }
 
@@ -273,9 +305,9 @@ func (p *Panel) ToggleSkip() {
 	if h := p.Cur(); h != nil {
 		h.Skip = !h.Skip
 		if h.Skip {
-			p.Skipped[skipKey(h)] = true
+			p.skipped[skipKey(h)] = true
 		} else {
-			delete(p.Skipped, skipKey(h))
+			delete(p.skipped, skipKey(h))
 		}
 	}
 }
@@ -283,7 +315,7 @@ func (p *Panel) ToggleSkip() {
 // Counts returns the number of lines that will be replaced and the number
 // left out.
 func (p *Panel) Counts() (target, skipped int) {
-	for _, h := range p.Res.Hits {
+	for _, h := range p.res.Hits {
 		if h.Skip {
 			skipped++
 		} else {
@@ -297,12 +329,12 @@ func (p *Panel) Counts() (target, skipped int) {
 // the selected one already, chooses it.
 func (p *Panel) Press(i int) []Outcome {
 	switch {
-	case i < 0 || i >= len(p.Res.Hits):
+	case i < 0 || i >= len(p.res.Hits):
 		return nil
-	case i == p.Cursor:
+	case i == p.cursor:
 		return p.Choose()
 	}
-	p.Cursor = i
+	p.cursor = i
 	return nil
 }
 
@@ -320,14 +352,14 @@ func (p *Panel) Choose() []Outcome {
 
 // ReplaceAll closes the window to replace the lines that are not left out.
 func (p *Panel) ReplaceAll() []Outcome {
-	if p.Busy {
+	if p.busy {
 		return refused(msg.T(dict.Dict.SearchBusy))
 	}
-	if p.Res.Truncated {
+	if p.res.Truncated {
 		return refused(msg.T1(dict.Dict.SearchTooMany, MaxHits))
 	}
 	var hits []*Hit
-	for _, h := range p.Res.Hits {
+	for _, h := range p.res.Hits {
 		if !h.Skip {
 			hits = append(hits, h)
 		}
@@ -342,7 +374,7 @@ func (p *Panel) ReplaceAll() []Outcome {
 // ReplaceOne replaces only the selected line. The window stays open and
 // searches again, so the cursor lands on the next hit.
 func (p *Panel) ReplaceOne() []Outcome {
-	if p.Busy {
+	if p.busy {
 		return refused(msg.T(dict.Dict.SearchBusy))
 	}
 	h := p.Cur()
@@ -353,7 +385,7 @@ func (p *Panel) ReplaceOne() []Outcome {
 		// picking a line to replace is explicit, so it overrides the exclusion
 		p.ToggleSkip()
 	}
-	then := next{at: p.Cursor, key: skipKey(h)}
+	then := next{at: p.cursor, key: skipKey(h)}
 	return []Outcome{Replace{Files: byFile([]*Hit{h}), then: &then}}
 }
 

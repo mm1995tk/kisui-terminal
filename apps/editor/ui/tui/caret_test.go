@@ -38,8 +38,8 @@ func TestCaretInSearchFields(t *testing.T) {
 	a.core.OpenSearch(core.FQuery)
 	for f, text := range [core.NumFields]string{"日本語", "置換後", "含める", "除外す"} {
 		inside(a).Search.FocusField(f)
-		inside(a).Search.In[f].SetValue(text)
-		inside(a).Search.In[f].CursorEnd()
+		inside(a).Search.In(f).SetValue(text)
+		inside(a).Search.In(f).CursorEnd()
 		rows := strings.Split(a.render(), "\n")
 		x, y, ok := a.caretPos(a.layout())
 		if !ok || y >= len(rows) {
@@ -77,14 +77,14 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 	}
 
 	inside(a).Pal.Show(*inside(a).Root, "")
-	inside(a).Pal.Input.SetValue("日本語")
-	inside(a).Pal.Input.CursorEnd()
+	inside(a).Pal.Input().SetValue("日本語")
+	inside(a).Pal.Input().CursorEnd()
 	check("palette", "日本語")
-	inside(a).Pal.Open = false
+	inside(a).Pal.Close()
 
 	a.core.OpenFind(a.core.Cur(), false)
-	inside(a).Find.Input.SetValue("日本語")
-	inside(a).Find.Input.CursorEnd()
+	inside(a).Find.Input().SetValue("日本語")
+	inside(a).Find.Input().CursorEnd()
 	check("find", "日本語")
 }
 
@@ -146,12 +146,12 @@ func TestRestPos(t *testing.T) {
 
 	// The tree: the selected row.
 	*inside(a).Focus = core.FocusExplorer
-	inside(a).Explorer.Sel = min(1, len(inside(a).Explorer.Flat)-1)
+	inside(a).Explorer.SelectRow(min(1, len(inside(a).Explorer.Flat())-1))
 	x, y, ok = a.restPos(l)
 	if !ok {
 		t.Fatal("explorer: no rest position")
 	}
-	if want := l.top + 1 + inside(a).Explorer.Sel - inside(a).Explorer.Scroll; y != want {
+	if want := l.top + 1 + inside(a).Explorer.Sel() - inside(a).Explorer.Scroll(); y != want {
 		t.Errorf("explorer: rest y = %d, want %d", y, want)
 	}
 	if x >= l.sideW {

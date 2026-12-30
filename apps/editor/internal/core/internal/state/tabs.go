@@ -163,7 +163,7 @@ func (a *State) closeTab(t *Tab) []Effect {
 		return a.Quit()
 	}
 	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
-		a.focus = FocusExplorer
+		a.SetFocus(FocusExplorer)
 	}
 	return nil
 }
@@ -190,7 +190,7 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 	a.CloseCompletion()
 	a.editKeys.BackToNormal()
 	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
-		a.focus = FocusExplorer
+		a.SetFocus(FocusExplorer)
 	}
 	return nil
 }

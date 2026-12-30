@@ -139,8 +139,8 @@ var byOtherThanKeys = map[string]func(a *State){
 	},
 	"the menu of the file tree": func(a *State) {
 		a.Apply(func() []Effect {
-			i := slices.IndexFunc(a.explorer.Flat, func(n *explorer.Node) bool { return !n.IsDir() })
-			return a.DoNode(i, a.nodeID(a.explorer.Flat[i]), NodeCopyName)
+			i := slices.IndexFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return !n.IsDir() })
+			return a.DoNode(i, a.nodeID(a.explorer.Flat()[i]), NodeCopyName)
 		})
 	},
 }

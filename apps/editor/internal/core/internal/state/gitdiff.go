@@ -46,7 +46,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		case gitdiff.Closed:
 			a.review.CloseCard()
 			if a.focus == FocusChanges {
-				a.focus = FocusExplorer
+				a.SetFocus(FocusExplorer)
 			}
 			a.follow = true
 		case gitdiff.Crossed:
@@ -511,7 +511,7 @@ func (a *State) DiffFor(t *Tab) *DiffView {
 	}
 	dv := t.Dv
 	if !a.diffBuilt(dv, t) {
-		dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks.Gen())
+		dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks().Gen())
 	}
 	if a.gd.Left && dv.Left == nil && a.gd.Split && !dv.Single {
 		dv.Left = newLeftTab(dv, t)
@@ -531,7 +531,7 @@ func (a *State) DiffOf(t *Tab) *DiffView {
 		return dv
 	}
 	dv := a.newDiffView(f)
-	dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks.Gen())
+	dv.Build(t.Buf, a.gd.Split, a.under(t), a.agent.Marks().Gen())
 	return dv
 }
 
@@ -546,7 +546,7 @@ func (a *State) diffFresh(dv *DiffView, f *diff.File) bool {
 // bubble of the pointing as they are.
 func (a *State) diffBuilt(dv *DiffView, t *Tab) bool {
 	a.marks() // reads the marks when they were not yet, which moves their generation
-	return dv.Built(t.Buf.Version, a.gd.Split, a.agent.Marks.Gen(), a.bubbleRoom(t))
+	return dv.Built(t.Buf.Version, a.gd.Split, a.agent.Marks().Gen(), a.bubbleRoom(t))
 }
 
 // newDiffView is the diff view of the changed file f against the compared

@@ -60,7 +60,7 @@ func (a *State) workspaceSymbols() []Effect {
 // querySymbols asks the language server c for the project's symbols that match
 // the picker's input.
 func (a *State) querySymbols(c *lsp.Client, w lspui.SymbolsWanted) []Effect {
-	q := a.pal.Input.Value()
+	q := a.pal.Input().Value()
 	return a.lspReq(func(ctx context.Context) Event {
 		syms, err := c.WorkspaceSymbols(ctx, q)
 		if err != nil {

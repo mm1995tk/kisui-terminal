@@ -107,7 +107,7 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 		t.Fatalf("keymap: %v", a.status.Msg())
 	}
 	a.Update(altKey("f"))
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		t.Fatal("alt+f = file_picker should open Quick Open")
 	}
 }
@@ -128,11 +128,11 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a.loadKeymap()
 	a.CurText().Md.Mode = markdown.PreviewFull
 	a.Update(altKey("r"))
-	if a.pal.Open {
+	if a.pal.Open() {
 		t.Fatal("rename_symbol should not run over the full preview")
 	}
 	a.Update(altKey("f"))
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		t.Fatal("file_picker should open Quick Open over the full preview")
 	}
 }

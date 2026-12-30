@@ -12,7 +12,7 @@ import (
 // shown as VS Code-style decorations in the tree, and the paths that
 // .gitignore matches.
 func (t *Tree) LoadGitStatus() {
-	t.Git = map[string]string{}
+	t.git = map[string]string{}
 	t.ignored = map[string]bool{}
 	topDir, err := worktree.Top(t.root.Path)
 	if err != nil {
@@ -53,10 +53,10 @@ func (t *Tree) LoadGitStatus() {
 			letter = "R"
 		}
 		abs := filepath.Join(topDir, path)
-		t.Git[abs] = letter
+		t.git[abs] = letter
 		for d := filepath.Dir(abs); len(d) >= len(topDir) && d != filepath.Dir(d); d = filepath.Dir(d) {
-			if _, ok := t.Git[d]; !ok {
-				t.Git[d] = "•"
+			if _, ok := t.git[d]; !ok {
+				t.git[d] = "•"
 			}
 		}
 	}

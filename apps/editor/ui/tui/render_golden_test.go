@@ -195,8 +195,8 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("search", func(t *testing.T) {
 		a := goldenApp(t)
 		drive(a, cmdOf(a, a.core.OpenSearchArgs("fmt", false)))
-		if !inside(a).Search.Open || len(inside(a).Search.Res.Hits) == 0 {
-			t.Fatalf("search not showing hits: open=%v", inside(a).Search.Open)
+		if !inside(a).Search.Open() || len(inside(a).Search.Res().Hits) == 0 {
+			t.Fatalf("search not showing hits: open=%v", inside(a).Search.Open())
 		}
 		checkGolden(t, "search", a)
 	})
@@ -214,7 +214,7 @@ func TestRenderGolden(t *testing.T) {
 		a := goldenApp(t)
 		drive(a, a.effectCmd(a.core.OpenFind(a.core.Cur(), false)...))
 		keys(a, "f", "m", "t")
-		if !inside(a).Find.Open {
+		if !inside(a).Find.Open() {
 			t.Fatal("the find box is not open")
 		}
 		checkGolden(t, "find", a)

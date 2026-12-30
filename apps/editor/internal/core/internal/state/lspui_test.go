@@ -172,14 +172,14 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	}
 	found = []any{place(a, 2)}
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if got := a.CurText().Buf.Cur.Row; got != 2 || a.pal.Open {
-		t.Errorf("one: row %d, list %v", got, a.pal.Open)
+	if got := a.CurText().Buf.Cur.Row; got != 2 || a.pal.Open() {
+		t.Errorf("one: row %d, list %v", got, a.pal.Open())
 	}
 	a.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
 	ask(t, a, a.gotoDefinition(a.Cur()))
-	if !a.pal.Open || len(a.pal.Rows) != 2 || a.pal.Rows[1].Label.String() != "a.go:4" || a.pal.Rows[1].Detail.String() != "var y int" {
-		t.Fatalf("two: %+v", a.pal.Rows)
+	if !a.pal.Open() || len(a.pal.Rows()) != 2 || a.pal.Rows()[1].Label.String() != "a.go:4" || a.pal.Rows()[1].Detail.String() != "var y int" {
+		t.Fatalf("two: %+v", a.pal.Rows())
 	}
 	a.pal.OnPick(1)
 	if got := a.CurText().Buf.Cur.Row; got != 3 {
@@ -217,8 +217,8 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 		return nil
 	})
 	ask(t, a, a.codeAction())
-	if len(a.pal.Rows) != 2 || a.pal.Rows[0].Label.String() != "fix" {
-		t.Fatalf("list: %+v", a.pal.Rows)
+	if len(a.pal.Rows()) != 2 || a.pal.Rows()[0].Label.String() != "fix" {
+		t.Fatalf("list: %+v", a.pal.Rows())
 	}
 	effs := ask(t, a, a.pal.OnPick(0))
 	if got := a.CurText().Buf.Text(); got != "package b\n" {
@@ -252,8 +252,8 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 		t.Fatalf("effects = %#v", effs)
 	}
 	ask(t, a, a.HandleEvent(timer.Fire))
-	if len(a.pal.Rows) != 1 || a.pal.Rows[0].Label.String() != "run" || a.pal.Rows[0].Detail.String() != dict.Current().SymbolFunction()+"  a.go:3" {
-		t.Fatalf("list: %+v", a.pal.Rows)
+	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "run" || a.pal.Rows()[0].Detail.String() != dict.Current().SymbolFunction()+"  a.go:3" {
+		t.Fatalf("list: %+v", a.pal.Rows())
 	}
 	a.pal.Close()
 	if effs := a.HandleEvent(timer.Fire); effs != nil {
@@ -285,8 +285,8 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	}
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.diagnosticPicker()
-	if len(a.pal.Rows) != 1 || a.pal.Rows[0].Label.String() != "a.txt:2 hm" {
-		t.Fatalf("list: %+v", a.pal.Rows)
+	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "a.txt:2 hm" {
+		t.Fatalf("list: %+v", a.pal.Rows())
 	}
 	a.pal.OnPick(0)
 	if got := a.CurText().Buf.Cur.Row; got != 1 {

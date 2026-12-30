@@ -132,7 +132,7 @@ func (a *State) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.S
 // to be drawn, and reads the file its preview is missing: from the open buffer
 // if there is one.
 func (a *State) fitSearch() {
-	if !a.search.Open {
+	if !a.search.Open() {
 		return
 	}
 	a.search.Fit(a.SearchGeom())

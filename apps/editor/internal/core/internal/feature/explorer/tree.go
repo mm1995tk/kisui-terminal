@@ -27,14 +27,14 @@ type Node struct {
 // Tree is the file tree shown in the sidebar.
 type Tree struct {
 	root   *Node
-	Flat   []*Node
-	Sel    int
-	Scroll int
-	Git    map[string]string
+	flat   []*Node
+	sel    int
+	scroll int
+	git    map[string]string
 	// ignored holds paths matched by .gitignore; the tree shows them dimmed.
 	// A directory entry stands for everything under it.
 	ignored map[string]bool
-	Icons   bool // Nerd Font icons; off falls back to ▸/▾
+	icons   bool // Nerd Font icons; off falls back to ▸/▾
 	ticks   int  // watch ticks since the tree was last reloaded (Tick)
 }
 
@@ -61,12 +61,12 @@ func Unread(root string) *Tree {
 	}
 	tree := Tree{
 		root:    &node,
-		Flat:    nil,
-		Sel:     0,
-		Scroll:  0,
-		Git:     nil,
+		flat:    nil,
+		sel:     0,
+		scroll:  0,
+		git:     nil,
 		ignored: nil,
-		Icons:   false,
+		icons:   false,
 		ticks:   0,
 	}
 	return &tree
@@ -129,18 +129,18 @@ func nodeLess(a, b *Node) bool {
 }
 
 func (t *Tree) flatten() {
-	t.Flat = t.Flat[:0]
+	t.flat = t.flat[:0]
 	var walk func(n *Node)
 	walk = func(n *Node) {
 		for _, c := range n.children {
-			t.Flat = append(t.Flat, c)
+			t.flat = append(t.flat, c)
 			if c.isDir && c.expanded {
 				walk(c)
 			}
 		}
 	}
 	walk(t.root)
-	t.Sel = clamp(t.Sel, 0, max(0, len(t.Flat)-1))
+	t.sel = clamp(t.sel, 0, max(0, len(t.flat)-1))
 }
 
 // Refresh reloads every expanded directory from disk.
@@ -160,12 +160,12 @@ func (t *Tree) Refresh() {
 	}
 	walk(t.root)
 	t.flatten()
-	for i, n := range t.Flat { // keep the cursor on the same entry when rows shift
+	for i, n := range t.flat { // keep the cursor on the same entry when rows shift
 		if n.Path == selPath {
-			t.Sel = i
+			t.sel = i
 		}
 	}
-	t.Sel = clamp(t.Sel, 0, max(0, len(t.Flat)-1))
+	t.sel = clamp(t.sel, 0, max(0, len(t.flat)-1))
 	t.LoadGitStatus()
 }
 
@@ -185,7 +185,7 @@ func (t *Tree) Tick(changed bool) {
 }
 
 // UseIcons draws the entries with Nerd Font icons, or with ▸ and ▾.
-func (t *Tree) UseIcons(on bool) { t.Icons = on }
+func (t *Tree) UseIcons(on bool) { t.icons = on }
 
 // RefreshIn makes the reload due in n watch ticks.
 func (t *Tree) RefreshIn(n int) { t.ticks = RefreshTicks - n }
@@ -194,26 +194,39 @@ func (t *Tree) RefreshIn(n int) { t.ticks = RefreshTicks - n }
 
 // Selected is the entry the cursor is on, or nil.
 func (t *Tree) Selected() *Node {
-	if t.Sel < 0 || t.Sel >= len(t.Flat) {
+	if t.sel < 0 || t.sel >= len(t.flat) {
 		return nil
 	}
-	return t.Flat[t.Sel]
+	return t.flat[t.sel]
 }
 
+// Flat is the entries that show, from top to bottom.
+func (t *Tree) Flat() []*Node { return t.flat }
+
+// Sel is the row of Flat the cursor is on, and Scroll the first one in view.
+func (t *Tree) Sel() int    { return t.sel }
+func (t *Tree) Scroll() int { return t.scroll }
+
+// Git is the letter of the git status of each path that has one.
+func (t *Tree) Git() map[string]string { return t.git }
+
+// Icons reports whether the entries are drawn with Nerd Font icons.
+func (t *Tree) Icons() bool { return t.icons }
+
 // SelectRow puts the cursor on row i of Flat.
-func (t *Tree) SelectRow(i int) { t.Sel = i }
+func (t *Tree) SelectRow(i int) { t.sel = i }
 
 // Down and Up move the cursor n rows, Top and Bottom to the ends.
-func (t *Tree) Down(n int) { t.Sel = min(len(t.Flat)-1, t.Sel+n) }
-func (t *Tree) Up(n int)   { t.Sel = max(0, t.Sel-n) }
-func (t *Tree) Top()       { t.Sel = 0 }
-func (t *Tree) Bottom()    { t.Sel = len(t.Flat) - 1 }
+func (t *Tree) Down(n int) { t.sel = min(len(t.flat)-1, t.sel+n) }
+func (t *Tree) Up(n int)   { t.sel = max(0, t.sel-n) }
+func (t *Tree) Top()       { t.sel = 0 }
+func (t *Tree) Bottom()    { t.sel = len(t.flat) - 1 }
 
 // Wheel scrolls the tree by d rows, h of which are in view, and keeps the
 // cursor in view.
 func (t *Tree) Wheel(d, h int) {
-	t.Scroll = clamp(t.Scroll+d, 0, max(0, len(t.Flat)-h))
-	t.Sel = clamp(t.Sel, t.Scroll, t.Scroll+h-1)
+	t.scroll = clamp(t.scroll+d, 0, max(0, len(t.flat)-h))
+	t.sel = clamp(t.sel, t.scroll, t.scroll+h-1)
 }
 
 // OpenSelected opens the selected file in the editor, or opens or closes the
@@ -253,16 +266,16 @@ func (t *Tree) Click(y int, double bool) []Outcome {
 	if y < 0 {
 		return []Outcome{Focus{}}
 	}
-	return t.ClickNode(y+t.Scroll, double)
+	return t.ClickNode(y+t.scroll, double)
 }
 
 // ClickNode is Click on the node that is row row of the whole tree.
 func (t *Tree) ClickNode(row int, double bool) []Outcome {
-	if row < 0 || row >= len(t.Flat) {
+	if row < 0 || row >= len(t.flat) {
 		return []Outcome{Focus{}}
 	}
-	t.Sel = row
-	n := t.Flat[row]
+	t.sel = row
+	n := t.flat[row]
 	switch {
 	case n.isDir:
 		t.Toggle(n)
@@ -305,9 +318,9 @@ func (t *Tree) CollapseOrParent() {
 		return
 	}
 	if n.parent != nil && n.parent != t.root {
-		for i, f := range t.Flat {
+		for i, f := range t.flat {
 			if f == n.parent {
-				t.Sel = i
+				t.sel = i
 				return
 			}
 		}
@@ -344,9 +357,9 @@ func (t *Tree) Reveal(path string) {
 		cur = next
 	}
 	t.flatten()
-	for i, f := range t.Flat {
+	for i, f := range t.flat {
 		if f.Path == path {
-			t.Sel = i
+			t.sel = i
 		}
 	}
 }
@@ -354,7 +367,7 @@ func (t *Tree) Reveal(path string) {
 // Expanded is the paths of the folders open in the tree.
 func (t *Tree) Expanded() []string {
 	var out []string
-	for _, n := range t.Flat {
+	for _, n := range t.flat {
 		if n.isDir && n.expanded {
 			out = append(out, n.Path)
 		}
@@ -382,7 +395,7 @@ func (t *Tree) Restore(expanded []string, selected string) {
 	}
 	walk(t.root)
 	t.flatten()
-	t.Sel = max(0, slices.IndexFunc(t.Flat, func(n *Node) bool { return n.Path == selected }))
+	t.sel = max(0, slices.IndexFunc(t.flat, func(n *Node) bool { return n.Path == selected }))
 }
 
 // TargetDir is where new files are created: the selected dir, or the
@@ -400,13 +413,13 @@ func (t *Tree) TargetDir() string {
 
 // EnsureVisible scrolls the tree so the selected row is within h rows.
 func (t *Tree) EnsureVisible(h int) {
-	if t.Sel < t.Scroll {
-		t.Scroll = t.Sel
+	if t.sel < t.scroll {
+		t.scroll = t.sel
 	}
-	if t.Sel >= t.Scroll+h {
-		t.Scroll = t.Sel - h + 1
+	if t.sel >= t.scroll+h {
+		t.scroll = t.sel - h + 1
 	}
-	t.Scroll = clamp(t.Scroll, 0, max(0, len(t.Flat)-h))
+	t.scroll = clamp(t.scroll, 0, max(0, len(t.flat)-h))
 }
 
 // IsIgnored reports whether n or one of its ancestors is matched by .gitignore.

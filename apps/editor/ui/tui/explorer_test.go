@@ -49,8 +49,8 @@ func TestExplorerRenderChevronWithIcons(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := core.NewExplorer(dir)
-	e.Icons = true
-	e.Toggle(e.Flat[0])
+	e.UseIcons(true)
+	e.Toggle(e.Flat()[0])
 	lines := renderExplorer(t, e, 40, 3)
 	if got := ansi.Strip(lines[1]); !strings.HasPrefix(got, "  ") {
 		t.Fatalf("expanded dir: got %q", got)
@@ -82,7 +82,7 @@ func TestExplorerDimsIgnoredFiles(t *testing.T) {
 	e := core.NewExplorer(dir)
 	e.Reveal(filepath.Join(dir, "build", "out.txt"))
 	byName := map[string]*core.Node{}
-	for _, n := range e.Flat {
+	for _, n := range e.Flat() {
 		byName[n.Name] = n
 	}
 	// An ignored directory stands for everything under it.
@@ -90,7 +90,7 @@ func TestExplorerDimsIgnoredFiles(t *testing.T) {
 		if !e.IsIgnored(byName[name]) {
 			t.Errorf("%s: not ignored", name)
 		}
-		if l := e.Git[byName[name].Path]; l != "" {
+		if l := e.Git()[byName[name].Path]; l != "" {
 			t.Errorf("%s: git letter %q", name, l)
 		}
 	}
@@ -98,7 +98,7 @@ func TestExplorerDimsIgnoredFiles(t *testing.T) {
 		if e.IsIgnored(byName[name]) {
 			t.Errorf("%s: ignored", name)
 		}
-		if l := e.Git[byName[name].Path]; l != "U" {
+		if l := e.Git()[byName[name].Path]; l != "U" {
 			t.Errorf("%s: git letter %q want U", name, l)
 		}
 	}
@@ -108,8 +108,8 @@ func TestExplorerDimsIgnoredFiles(t *testing.T) {
 		t.Fatalf("theme Dim %q: %v", core.CurTheme().Dim, err)
 	}
 	seq := fmt.Sprintf("38;2;%d;%d;%d", r, g, b)
-	for i, n := range e.Flat {
-		line := renderExplorer(t, e, 40, len(e.Flat)+1)[i+1]
+	for i, n := range e.Flat() {
+		line := renderExplorer(t, e, 40, len(e.Flat())+1)[i+1]
 		plain := strings.TrimRight(ansi.Strip(line), " ")
 		if e.IsIgnored(n) {
 			if !strings.Contains(line, seq) {
@@ -134,12 +134,12 @@ func TestExplorerRowsInView(t *testing.T) {
 		}
 	}
 	e := core.NewExplorer(dir)
-	e.Sel = 4
+	e.SelectRow(4)
 	e.EnsureVisible(2) // a window of 2 rows
-	before := e.Scroll
+	before := e.Scroll()
 	rows := filesTree(t, e, 3).Nodes
-	if e.Scroll != before {
-		t.Fatalf("making the rows moved the scroll: %d -> %d", before, e.Scroll)
+	if e.Scroll() != before {
+		t.Fatalf("making the rows moved the scroll: %d -> %d", before, e.Scroll())
 	}
 	if len(rows) != 2 || !rows[1].Selected || rows[1].Label.Text != "e" || rows[0].Selected {
 		t.Errorf("rows = %+v", rows)

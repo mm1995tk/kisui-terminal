@@ -128,7 +128,7 @@ func (a *State) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {
-	if a.pal.Open {
+	if a.pal.Open() {
 		a.pal.Fit(a.paletteCommands(), a.PaletteWidth())
 		a.fitYanks()
 	}

@@ -126,7 +126,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point.Cur() == nil {
+	if a.agent.Point().Cur() == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.focus = FocusEditor
@@ -139,8 +139,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point.Cur() != nil || a.editKeys.Mode() != editkeys.Insert {
-		t.Errorf("Esc: point=%v mode=%v", a.agent.Point.Cur(), a.editKeys.Mode())
+	if a.agent.Point().Cur() != nil || a.editKeys.Mode() != editkeys.Insert {
+		t.Errorf("Esc: point=%v mode=%v", a.agent.Point().Cur(), a.editKeys.Mode())
 	}
 }
 
@@ -162,8 +162,8 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point.Cur() == nil || a.agent.Point.Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.agent.Point.Cur(), a.CurText().Buf.Cur.Row)
+	if a.agent.Point().Cur() == nil || a.agent.Point().Cur().Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.agent.Point().Cur(), a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
@@ -197,8 +197,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.tabs.All()) != 0 || a.agent.Point.Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.tabs.All()), a.agent.Point.Cur())
+	if len(a.tabs.All()) != 0 || a.agent.Point().Cur() != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.tabs.All()), a.agent.Point().Cur())
 	}
 }
 

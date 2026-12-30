@@ -208,7 +208,7 @@ func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if a.hasNoteRow(t, end) {
 		at.Rows++ // the note row of the last line
 	}
-	cur := a.agent.Point.Cur()
+	cur := a.agent.Point().Cur()
 	cols := agent.TextW(r.Cols)
 	var lines []textline.Line
 	for i, s := range cur.Shown(cols, rows-2) { // without the borders
@@ -223,25 +223,25 @@ func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 
 // palettePopup is the palette. A question it asks has no list.
 func (a *State) palettePopup() (p view.Popup, ok bool) {
-	if !a.pal.Open {
+	if !a.pal.Open() {
 		return p, false
 	}
 	var body []view.View
 	var hints []view.Hint
-	if a.pal.Prompt.IsZero() {
+	if a.pal.Prompt().IsZero() {
 		top, rows, total := a.pal.InView()
 		items := make([]view.Item, len(rows))
 		for i, r := range rows {
-			items[i] = a.paletteItem(r, top+i == a.pal.Sel)
+			items[i] = a.paletteItem(r, top+i == a.pal.Sel())
 		}
-		body = []view.View{view.List{Items: items, Active: a.pal.Sel - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T(dict.Dict.PaletteNoMatch))}}
+		body = []view.View{view.List{Items: items, Active: a.pal.Sel() - top, Top: top, Total: total, Flow: view.FlowRows, Empty: a.say(msg.T(dict.Dict.PaletteNoMatch))}}
 		if a.pal.yanks != nil {
 			body, hints = append(body, a.yankText()), a.yankKeys()
 		}
 	}
 	return view.Popup{
 		Name: view.PopupPalette, At: view.AtPlace{Place: view.PlaceTop}, Title: "", More: "",
-		Fields: []view.Field{a.field(&a.pal.Input, a.pal.Label())}, Body: body, Hint: hintLine(hints, keyThenName, "   "), Keys: hints, From: noHint, Sections: nil,
+		Fields: []view.Field{a.field(a.pal.Input(), a.pal.Label())}, Body: body, Hint: hintLine(hints, keyThenName, "   "), Keys: hints, From: noHint, Sections: nil,
 	}, true
 }
 
@@ -283,7 +283,7 @@ func besideStyle(selected bool) style.Style {
 
 // contextPopup is the text to paste to an agent.
 func (a *State) contextPopup() (p view.Popup, ok bool) {
-	c := a.agent.Context
+	c := a.agent.Context()
 	if c == nil {
 		return p, false
 	}
@@ -339,7 +339,7 @@ func (a *State) proposalPopup() (p view.Popup, ok bool) {
 // trustPopup is the question whether to trust the folder: what it means, and the
 // answers.
 func (a *State) trustPopup() (p view.Popup, ok bool) {
-	if a.trust.Ask == nil {
+	if a.trust.Ask() == nil {
 		return p, false
 	}
 	q := a.trust.Question(a.root)

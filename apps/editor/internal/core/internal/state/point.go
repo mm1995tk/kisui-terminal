@@ -60,7 +60,7 @@ func (a *State) pointAt(p agent.Pointer, fade time.Duration) (msg.Msg, []Effect)
 		return m, nil
 	}
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
-	seq := a.agent.Point.Show(p)
+	seq := a.agent.Point().Show(p)
 	a.placeAtPoint(t, p) // once it is shown: the scroll counts the room of its bubble
 	if fade <= 0 {
 		return msg.S(""), nil
@@ -246,7 +246,7 @@ func (a *State) pointLit(t *Tab) (start, end int, ok bool) {
 	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
-	return a.agent.Point.LitIn(t.Buf.Path)
+	return a.agent.Point().LitIn(t.Buf.Path)
 }
 
 // PointBubble reports whether t shows the bubble of the pointing, and under
@@ -255,7 +255,7 @@ func (a *State) PointBubble(t *Tab) (start, end int, ok bool) {
 	if t == nil || t.Kind() != TabText {
 		return 0, 0, false
 	}
-	return a.agent.Point.BubbleIn(t.Buf.Path, len(t.Buf.Lines))
+	return a.agent.Point().BubbleIn(t.Buf.Path, len(t.Buf.Lines))
 }
 
 // bubbleRoom is the room the view of t leaves for the bubble of the pointing,
@@ -267,7 +267,7 @@ func (a *State) bubbleRoom(t *Tab) hang.Bubble {
 	if !ok || t != a.CurText() || t.leftOf != nil || a.FullPreview(t) {
 		return none
 	}
-	return a.agent.Point.Cur().Room(a.TextCols(), a.EditRows(), start, end, a.marksOn(t))
+	return a.agent.Point().Cur().Room(a.TextCols(), a.EditRows(), start, end, a.marksOn(t))
 }
 
 // BubbleRows is how many rows the bubble of the pointing takes in t, its

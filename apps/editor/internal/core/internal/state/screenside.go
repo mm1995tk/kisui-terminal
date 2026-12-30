@@ -19,9 +19,9 @@ func (a *State) sideView(r Room) view.View {
 		return nil
 	}
 	h, treeH := r.SideRows, a.ExplorerH()
-	fileTop, fileRows, changes := a.explorer.Scroll, max(0, treeH-1), a.ChangesOf
+	fileTop, fileRows, changes := a.explorer.Scroll(), max(0, treeH-1), a.ChangesOf
 	if r.Whole {
-		fileTop, fileRows, changes = 0, len(a.explorer.Flat), func(int) gitdiff.ChangesList { return a.allChanges() }
+		fileTop, fileRows, changes = 0, len(a.explorer.Flat()), func(int) gitdiff.ChangesList { return a.allChanges() }
 	}
 	files := a.filesTree(fileTop, fileRows)
 	if !a.gd.On {
@@ -44,11 +44,11 @@ func (a *State) filesTree(top, rows int) view.Tree {
 		open = t.Path()
 	}
 	var nodes []view.Node
-	for idx := top; idx < min(top+rows, len(e.Flat)); idx++ {
-		n := e.Flat[idx]
-		bold := n.IsDir() && idx != e.Sel
+	for idx := top; idx < min(top+rows, len(e.Flat())); idx++ {
+		n := e.Flat()[idx]
+		bold := n.IsDir() && idx != e.Sel()
 		icon := view.Say("", "")
-		if e.Icons {
+		if e.Icons() {
 			ic := IconFor(n)
 			icon = view.Say(ic.Glyph+" ", style.Style(ic.Color))
 			icon.Bold = bold
@@ -63,7 +63,7 @@ func (a *State) filesTree(top, rows int) view.Tree {
 		label := view.Say(cells.Visible(n.Name), "")
 		label.Bold = bold
 		var right []style.Span
-		if letter := e.Git[n.Path]; e.IsIgnored(n) {
+		if letter := e.Git()[n.Path]; e.IsIgnored(n) {
 			label.Style, icon.Style = style.StyleDim, ""
 		} else if letter != "" {
 			label.Style = gitStyle(letter)
@@ -78,7 +78,7 @@ func (a *State) filesTree(top, rows int) view.Tree {
 			Icon:     icon,
 			Label:    label,
 			Right:    right,
-			Selected: idx == e.Sel,
+			Selected: idx == e.Sel(),
 			Current:  n.Path == open,
 			ID:       a.nodeID(n),
 		})
@@ -88,10 +88,10 @@ func (a *State) filesTree(top, rows int) view.Tree {
 		Head:    view.Caption(style.StyleSideBg, view.Loud(" EXPLORER: "+strings.ToUpper(e.RootName()), style.StyleSideTitle)),
 		Nodes:   nodes,
 		Top:     top,
-		Total:   len(e.Flat),
+		Total:   len(e.Flat()),
 		Focused: a.FocusIn(FocusExplorer),
 		Guides:  true,
-		Glyphs:  e.Icons,
+		Glyphs:  e.Icons(),
 		Give:    view.GiveNone,
 		Empty:   "",
 	}

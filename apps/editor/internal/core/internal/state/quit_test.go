@@ -23,12 +23,12 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 		t.Fatalf("asked %q", p.Title)
 	}
 	pressKeys(a, "q", "ctrl+q", "enter")
-	if a.leaving == nil || a.pal.Input.Value() != ">" {
-		t.Fatalf("asked %v, the palette has %q", a.leaving, a.pal.Input.Value())
+	if a.leaving == nil || a.pal.Input().Value() != ">" {
+		t.Fatalf("asked %v, the palette has %q", a.leaving, a.pal.Input().Value())
 	}
 	pressKeys(a, "n")
-	if a.leaving != nil || a.confirm != &other || !a.pal.Open {
-		t.Errorf("after n: asked %v, confirm %v, palette %v", a.leaving, a.confirm, a.pal.Open)
+	if a.leaving != nil || a.confirm != &other || !a.pal.Open() {
+		t.Errorf("after n: asked %v, confirm %v, palette %v", a.leaving, a.confirm, a.pal.Open())
 	}
 }
 

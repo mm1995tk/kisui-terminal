@@ -78,7 +78,7 @@ func (a *State) useTrusted(t trust.Trusted) []Effect {
 // restricted mode, without the project's.
 func (a *State) configOptions() config.Options {
 	o := a.build().Config
-	o.NoProject = a.trust.Restricted
+	o.NoProject = a.trust.Restricted()
 	return o
 }
 
