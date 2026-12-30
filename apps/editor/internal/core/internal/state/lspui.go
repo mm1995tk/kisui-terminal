@@ -417,24 +417,24 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 		if t != nil {
 			diags = a.out.lsp.Diagnostics(t.Buf.Path)
 		}
-		return a.lspDid(a.lspUI.Hover.Take(lspui.HoverReply(in), a.shownBuf(), diags))
+		return a.lspDid(a.lspUI.Hover().Take(lspui.HoverReply(in), a.shownBuf(), diags))
 	case locationsMsg:
 		return a.lspDid(lspui.Locations(in.title, in.locs, a.Rel, a.lineOf))
 	case CompletionMsg:
 		a.lspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert)
 	case signatureMsg:
-		return a.lspDid(a.lspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert))
+		return a.lspDid(a.lspUI.Sig().Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert))
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:
 		return a.lspDid(lspui.Symbols(in.syms))
 	case symbolQueryMsg:
 		if a.pal.Live() {
-			return a.lspDid(a.lspUI.Symbols.Settled(in.typed))
+			return a.lspDid(a.lspUI.Symbols().Settled(in.typed))
 		}
 	case workspaceSymbolsMsg:
 		if a.pal.Live() {
-			return a.lspDid(a.lspUI.Symbols.Take(in.asked, in.syms, a.Rel))
+			return a.lspDid(a.lspUI.Symbols().Take(in.asked, in.syms, a.Rel))
 		}
 	case codeActionsMsg:
 		return a.lspAnswered(in.client, lspui.Actions(in.actions))

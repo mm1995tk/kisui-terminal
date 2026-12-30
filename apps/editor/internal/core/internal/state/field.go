@@ -201,7 +201,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
-	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
+	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover().Open() &&
 		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
 }
 

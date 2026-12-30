@@ -107,30 +107,39 @@ func said(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }
 
 // State is what the editor shows of the language servers.
 type State struct {
-	Hover HoverPopup
+	hover HoverPopup
 	comp  *CompletionPopup // the open completion list; nil = none
-	Sig   SigHelp
+	sig   SigHelp
 	// Symbols is the list of the project's symbols while it is open.
-	Symbols ProjectSymbols
+	symbols ProjectSymbols
 }
 
 // NewState is the state with nothing open.
 func NewState() State {
 	return State{
-		Hover:   newHoverPopup(),
+		hover:   newHoverPopup(),
 		comp:    nil,
-		Sig:     SigHelp{popup: nil, seq: 0},
-		Symbols: ProjectSymbols{seq: 0, rows: nil},
+		sig:     SigHelp{popup: nil, seq: 0},
+		symbols: ProjectSymbols{seq: 0, rows: nil},
 	}
 }
+
+// Hover is the hover popup.
+func (s *State) Hover() *HoverPopup { return &s.hover }
+
+// Sig is the signature help.
+func (s *State) Sig() *SigHelp { return &s.sig }
+
+// Symbols is the list of the project's symbols.
+func (s *State) Symbols() *ProjectSymbols { return &s.symbols }
 
 // Anchor is the place in b, the file shown, that an open popup hangs from: the
 // character the pointer opened the hover at, or the cursor.
 func (s *State) Anchor(b *buffer.Buffer) buffer.Pos {
-	if s.comp == nil && s.Hover.At != nil {
+	if s.comp == nil && s.hover.at != nil {
 		// The file may have shrunk (a reload) since the pointer opened it.
-		row := clamp(s.Hover.At.Row, 0, len(b.Lines)-1)
-		return buffer.Pos{Row: row, Col: clamp(s.Hover.At.Col, 0, len(b.Lines[row]))}
+		row := clamp(s.hover.at.Row, 0, len(b.Lines)-1)
+		return buffer.Pos{Row: row, Col: clamp(s.hover.at.Col, 0, len(b.Lines[row]))}
 	}
 	return b.Cur
 }

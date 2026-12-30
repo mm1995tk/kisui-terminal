@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -51,7 +51,7 @@ func TestMouseHoverStaleDwellIgnored(t *testing.T) {
 	l := a.layout()
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	move(a, l.rightX+gw+1, l.editY)
-	seq := inside(a).LspUI.Hover.Seq
+	seq := *coretest.HoverParts(inside(a).LspUI).Seq
 	move(a, l.rightX+gw+3, l.editY)
 	if cmd := a.core.HoverDwell(core.HoverDwell{Seq: seq}); cmd != nil {
 		t.Fatal("a timer from an earlier cell must be dropped")
@@ -64,16 +64,16 @@ func TestMouseHoverPopupStaysOnPointerAndCloses(t *testing.T) {
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	x, y := l.rightX+gw+2, l.editY
 	move(a, x, y)
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.Scroll = "text", 0
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).Scroll = "text", 0
 	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
-	inside(a).LspUI.Hover.At = &pos
-	inside(a).LspUI.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
+	*coretest.HoverParts(inside(a).LspUI).At = &pos
+	*coretest.HoverParts(inside(a).LspUI).Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	move(a, x, y+1) // onto the popup below the word
-	if inside(a).LspUI.Hover.Text == "" {
+	if !inside(a).LspUI.Hover().Open() {
 		t.Fatal("popup closed while the pointer is on it")
 	}
 	move(a, l.rightX+gw+30, y+10) // away
-	if inside(a).LspUI.Hover.Text != "" || inside(a).LspUI.Hover.At != nil {
+	if inside(a).LspUI.Hover().Open() || inside(a).LspUI.Hover().ByPointer() {
 		t.Fatal("popup should close when the pointer leaves")
 	}
 }
@@ -81,16 +81,16 @@ func TestMouseHoverPopupStaysOnPointerAndCloses(t *testing.T) {
 func TestMouseHoverReplyDroppedWhenStale(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	tb := a.core.Cur()
-	mouseHover := core.MouseHover{Buf: tb.Buf, Seq: inside(a).LspUI.Hover.Seq}
+	mouseHover := core.MouseHover{Buf: tb.Buf, Seq: *coretest.HoverParts(inside(a).LspUI).Seq}
 	m := &mouseHover
-	inside(a).LspUI.Hover.Seq++
+	*coretest.HoverParts(inside(a).LspUI).Seq++
 	a.Update(core.HoverMsg{Text: "x", Mouse: m, Cursor: core.HoverAtCursor(nil)})
-	if inside(a).LspUI.Hover.Text != "" {
+	if inside(a).LspUI.Hover().Open() {
 		t.Fatal("reply for an old pointer position was shown")
 	}
-	m.Seq = inside(a).LspUI.Hover.Seq
+	m.Seq = *coretest.HoverParts(inside(a).LspUI).Seq
 	a.Update(core.HoverMsg{Text: "x", Mouse: m, Cursor: core.HoverAtCursor(nil)})
-	if inside(a).LspUI.Hover.Text != "x" || inside(a).LspUI.Hover.At == nil {
+	if *coretest.HoverParts(inside(a).LspUI).Text != "x" || !inside(a).LspUI.Hover().ByPointer() {
 		t.Fatal("current reply should show at the pointer")
 	}
 }
@@ -128,10 +128,10 @@ func TestMouseHoverWheelOutsidePopupScrollsBuffer(t *testing.T) {
 	b := a.core.CurText().Buf
 	x, y := l.rightX+core.GutterWidth(b)+2, l.editY
 	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos
-	inside(a).LspUI.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
+	*coretest.HoverParts(inside(a).LspUI).Word = core.WordSpan{Row: 0, Start: 0, End: 5}
 	wheelDown(a, x, y) // on the word, outside the popup below it
-	if inside(a).LspUI.Hover.Text != "" || inside(a).LspUI.Hover.At != nil {
+	if inside(a).LspUI.Hover().Open() || inside(a).LspUI.Hover().ByPointer() {
 		t.Fatal("popup should close when the wheel turns outside it")
 	}
 	if b.ScrollRow == 0 {
@@ -149,10 +149,10 @@ func TestMouseHoverWheelOnPopupScrollsPopup(t *testing.T) {
 		long += "line " + string(rune('a'+i%26)) + "\n\n"
 	}
 	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = long, &pos
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = long, &pos
 	wheelDown(a, x, y+1) // on the popup
-	if inside(a).LspUI.Hover.Text == "" || inside(a).LspUI.Hover.Scroll == 0 {
-		t.Fatalf("wheel on the popup should scroll it: text=%v scroll=%d", inside(a).LspUI.Hover.Text != "", inside(a).LspUI.Hover.Scroll)
+	if !inside(a).LspUI.Hover().Open() || *coretest.HoverParts(inside(a).LspUI).Scroll == 0 {
+		t.Fatalf("wheel on the popup should scroll it: text=%v scroll=%d", inside(a).LspUI.Hover().Open(), *coretest.HoverParts(inside(a).LspUI).Scroll)
 	}
 	if b.ScrollRow != 0 {
 		t.Fatal("buffer must not scroll while the popup takes the wheel")
@@ -169,18 +169,18 @@ func TestMouseHoverStaysAcrossWordAndClosesOutside(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("entering a word should start the timer")
 	}
-	seq := inside(a).LspUI.Hover.Seq
-	if cmd := move(a, x+2, y); cmd != nil || inside(a).LspUI.Hover.Seq != seq {
+	seq := *coretest.HoverParts(inside(a).LspUI).Seq
+	if cmd := move(a, x+2, y); cmd != nil || *coretest.HoverParts(inside(a).LspUI).Seq != seq {
 		t.Fatal("moving inside the same word must not restart the timer")
 	}
 	pos := core.Pos{Row: y - l.editY, Col: x + 2 - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
 	move(a, x+3, y) // "hello" is columns 0-4; still inside
-	if inside(a).LspUI.Hover.Text == "" {
+	if !inside(a).LspUI.Hover().Open() {
 		t.Fatal("popup closed while moving within the word")
 	}
 	move(a, l.rightX+gw+7, y) // "world"
-	if inside(a).LspUI.Hover.Text != "" {
+	if inside(a).LspUI.Hover().Open() {
 		t.Fatal("popup should close on another word")
 	}
 }
@@ -193,8 +193,8 @@ func TestMouseHoverNeedsEditorFocus(t *testing.T) {
 		if cmd := move(a, l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY); cmd != nil {
 			t.Fatalf("focus %v: timer started", f)
 		}
-		inside(a).LspUI.Hover.Cell = core.ScreenPt{X: l.rightX + core.GutterWidth(a.core.CurText().Buf) + 1, Y: l.editY}
-		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: inside(a).LspUI.Hover.Seq}); cmd != nil {
+		*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: l.rightX + core.GutterWidth(a.core.CurText().Buf) + 1, Y: l.editY}
+		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
 			t.Fatalf("focus %v: dwell sent a request", f)
 		}
 	}
@@ -204,19 +204,19 @@ func TestMouseHoverPopupDoesNotTakeKeys(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	pos := core.Pos{Col: 2, Row: 0}
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos
-	inside(a).LspUI.Hover.Scroll = 0
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
+	*coretest.HoverParts(inside(a).LspUI).Scroll = 0
 	a.core.HandleKey(textKey(string('y')))
-	if inside(a).LspUI.Hover.Text != "" || inside(a).LspUI.Hover.At != nil {
+	if inside(a).LspUI.Hover().Open() || inside(a).LspUI.Hover().ByPointer() {
 		t.Fatal("a pointer popup should close on any key")
 	}
 	if inside(a).EditKeys.Register() == "text" {
 		t.Fatal("y must not copy the pointer popup")
 	}
 	// A popup opened from the keyboard keeps its key handling.
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", nil
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", nil
 	a.core.HandleKey(textKey(string('y')))
-	if inside(a).LspUI.Hover.Text == "" {
+	if !inside(a).LspUI.Hover().Open() {
 		t.Fatal("keyboard popup should still handle y (copy), staying open")
 	}
 }
@@ -232,14 +232,14 @@ func TestMouseHoverKeptAfterWheelOnPopup(t *testing.T) {
 		long += "line\n\n"
 	}
 	pos := core.Pos{Row: y - l.editY, Col: x - l.rightX - core.GutterWidth(a.core.CurText().Buf)}
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = long, &pos
-	inside(a).LspUI.Hover.Word = core.WordSpan{Row: 0, Start: 0, End: 5}
-	inside(a).LspUI.Hover.Cell = core.ScreenPt{X: x, Y: y}
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = long, &pos
+	*coretest.HoverParts(inside(a).LspUI).Word = core.WordSpan{Row: 0, Start: 0, End: 5}
+	*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: x, Y: y}
 	wheelDown(a, x, y+1) // on the popup
-	if inside(a).LspUI.Hover.Text == "" || inside(a).LspUI.Hover.Word != (core.WordSpan{Row: 0, Start: 0, End: 5}) {
+	if !inside(a).LspUI.Hover().Open() || *coretest.HoverParts(inside(a).LspUI).Word != (core.WordSpan{Row: 0, Start: 0, End: 5}) {
 		t.Fatal("wheel on the popup must keep the popup and its word")
 	}
-	if cmd := move(a, x+2, y); cmd != nil || inside(a).LspUI.Hover.Text == "" {
+	if cmd := move(a, x+2, y); cmd != nil || !inside(a).LspUI.Hover().Open() {
 		t.Fatal("back on the word after scrolling: the popup must stay and no timer start")
 	}
 }
@@ -247,12 +247,12 @@ func TestMouseHoverKeptAfterWheelOnPopup(t *testing.T) {
 func TestMouseHoverOverKeyboardPopupAsksNothing(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond line\nthird\n")
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", nil // opened with Space k
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", nil // opened with Space k
 	b := boxOf(t, a, core.PopupHover)
 	if cmd := move(a, b.X+2, b.Y+1); cmd != nil {
 		t.Fatal("the pointer on a keyboard popup must not start a hover for the text below")
 	}
-	if inside(a).LspUI.Hover.Word != (core.WordSpan{Row: 0, Start: 0, End: 0}) || inside(a).LspUI.Hover.Text != "text" {
+	if *coretest.HoverParts(inside(a).LspUI).Word != (core.WordSpan{Row: 0, Start: 0, End: 0}) || *coretest.HoverParts(inside(a).LspUI).Text != "text" {
 		t.Fatal("popup replaced or word armed")
 	}
 }
@@ -271,8 +271,8 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 		if cmd := move(a, x, y); cmd != nil {
 			t.Fatalf("%s: timer started", name)
 		}
-		inside(a).LspUI.Hover.Cell = core.ScreenPt{X: x, Y: y}
-		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: inside(a).LspUI.Hover.Seq}); cmd != nil {
+		*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: x, Y: y}
+		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
 			t.Fatalf("%s: dwell sent a request", name)
 		}
 	}
@@ -283,9 +283,9 @@ func TestMouseHoverClosedByKeyInCommandLine(t *testing.T) {
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	inside(a).Cmd.Open("#", "")
 	pos := core.Pos{Col: 2, Row: 0}
-	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos
+	*coretest.HoverParts(inside(a).LspUI).Text, *coretest.HoverParts(inside(a).LspUI).At = "text", &pos
 	a.core.HandleKey(textKey(string('w')))
-	if inside(a).LspUI.Hover.Text != "" || inside(a).LspUI.Hover.At != nil {
+	if inside(a).LspUI.Hover().Open() || inside(a).LspUI.Hover().ByPointer() {
 		t.Fatal("the pointer popup should close on a key typed in the command line")
 	}
 	if !inside(a).Cmd.IsOpen() {

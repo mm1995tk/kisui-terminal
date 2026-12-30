@@ -14,8 +14,8 @@ type CompletionPopup struct {
 	buf   *buffer.Buffer // the file it completes in
 	start buffer.Pos     // where the word begins that the candidates replace
 	all   []lspdata.CompletionItem
-	Items []lspdata.CompletionItem // those that match what is typed of the word
-	Sel   int
+	items []lspdata.CompletionItem // those that match what is typed of the word
+	sel   int
 	given bool // the candidates are shown as they were given (Offer)
 }
 
@@ -39,8 +39,8 @@ func (s *State) TakeCompletion(r CompletionReply, b *buffer.Buffer, inserting bo
 		buf:   b,
 		start: r.Start,
 		all:   r.Items,
-		Items: nil,
-		Sel:   0,
+		items: nil,
+		sel:   0,
 		given: false,
 	}
 	s.comp = &completionPopup
@@ -58,21 +58,27 @@ func (s *State) Offer(b *buffer.Buffer, start buffer.Pos, items []lspdata.Comple
 		return
 	}
 	sel := 0
-	if was != nil && was.Sel > 0 {
-		sel = max(0, slices.IndexFunc(items, func(it lspdata.CompletionItem) bool { return it.Label == was.Items[was.Sel].Label }))
+	if was != nil && was.sel > 0 {
+		sel = max(0, slices.IndexFunc(items, func(it lspdata.CompletionItem) bool { return it.Label == was.items[was.sel].Label }))
 	}
-	popup := CompletionPopup{buf: b, start: start, all: items, Items: items, Sel: sel, given: true}
+	popup := CompletionPopup{buf: b, start: start, all: items, items: items, sel: sel, given: true}
 	s.comp = &popup
 }
 
 // Start is the start of what the open list replaces.
 func (c *CompletionPopup) Start() buffer.Pos { return c.start }
 
+// Items is the candidates that match what is typed of the word.
+func (c *CompletionPopup) Items() []lspdata.CompletionItem { return c.items }
+
+// Sel is the candidate that is chosen, by its place in Items.
+func (c *CompletionPopup) Sel() int { return c.sel }
+
 // refilter brings the open list up to date with what is typed, and closes it
 // when nothing matches.
 func (s *State) refilter() {
 	s.comp.filter()
-	if len(s.comp.Items) == 0 {
+	if len(s.comp.items) == 0 {
 		s.comp = nil
 	}
 }
@@ -86,8 +92,8 @@ func (c *CompletionPopup) filter() {
 	if c.start.Row == b.Cur.Row && c.start.Col <= b.Cur.Col {
 		prefix = string(b.Lines[b.Cur.Row][c.start.Col:b.Cur.Col])
 	}
-	c.Items = filterCompletions(c.Items, c.all, prefix)
-	c.Sel = clamp(c.Sel, 0, max(0, len(c.Items)-1))
+	c.items = filterCompletions(c.items, c.all, prefix)
+	c.sel = clamp(c.sel, 0, max(0, len(c.items)-1))
 }
 
 // Completing reports whether the completion list is open and can be used on b,
@@ -168,24 +174,24 @@ func (s *State) CompletionKey(key string, b *buffer.Buffer) (outs []Outcome, han
 // PickCompletion closes the list to insert the candidate i of all of them, if the
 // list can be used on b, the file shown (nil: none), and has one there.
 func (s *State) PickCompletion(i int, b *buffer.Buffer) []Outcome {
-	if !s.Completing(b) || i < 0 || i >= len(s.comp.Items) {
+	if !s.Completing(b) || i < 0 || i >= len(s.comp.items) {
 		return nil
 	}
-	s.comp.Sel = i
+	s.comp.sel = i
 	return s.AcceptCompletion()
 }
 
 // move moves the selection by d candidates, around the ends.
-func (c *CompletionPopup) move(d int) { c.Sel = (c.Sel + d + len(c.Items)) % len(c.Items) }
+func (c *CompletionPopup) move(d int) { c.sel = (c.sel + d + len(c.items)) % len(c.items) }
 
 // AcceptCompletion closes the list to insert the selected candidate.
 func (s *State) AcceptCompletion() []Outcome {
 	c := s.comp
 	s.comp = nil
-	if c == nil || len(c.Items) == 0 {
+	if c == nil || len(c.items) == 0 {
 		return nil
 	}
-	it := c.Items[c.Sel]
+	it := c.items[c.sel]
 	b := c.buf
 	start := c.start
 	text := it.InsertText
@@ -258,9 +264,9 @@ const maxShown = 10
 // InView is the candidates shown when there is room for h of them: those from
 // top on, so that the selected one is among them.
 func (c *CompletionPopup) InView(h int) (top int, items []lspdata.CompletionItem) {
-	n := min(len(c.Items), h, maxShown)
-	top = max(0, c.Sel-n+1)
-	return top, c.Items[top : top+n]
+	n := min(len(c.items), h, maxShown)
+	top = max(0, c.sel-n+1)
+	return top, c.items[top : top+n]
 }
 
 // KindName is the short name of an LSP CompletionItemKind, "" when it has none.

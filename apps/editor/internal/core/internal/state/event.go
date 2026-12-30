@@ -238,7 +238,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
-		a.lspUI.Hover.CopiedFaded(ev.copied)
+		a.lspUI.Hover().CopiedFaded(ev.copied)
 		return nil
 	case MarksSaved:
 		return a.agentDid(a.marks().Saved(ev.MarksWrite))

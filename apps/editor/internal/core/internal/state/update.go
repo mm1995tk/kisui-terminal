@@ -75,7 +75,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 		a.desk.Previews().DropSel()
 		a.editKeys.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
-		a.lspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
+		a.lspUI.Hover().StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -94,7 +94,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 		}
 		return a.HandleKey(msg)
 	case keys.Paste:
-		a.lspUI.Hover.StaleMouse()
+		a.lspUI.Hover().StaleMouse()
 		return a.HandlePaste(msg)
 	}
 	return nil
@@ -106,13 +106,13 @@ func (a *State) handleInput(in keys.Event) []Effect {
 func (a *State) HandleKey(in keys.Key) []Effect {
 	key := in.String()
 	a.status.Clear()
-	if a.lspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
-		a.lspUI.Sig.Close()
+	if a.lspUI.Sig().Open() && (key == "esc" || !a.sigVisible()) {
+		a.lspUI.Sig().Close()
 	}
-	if a.lspUI.Hover.ByPointer() {
+	if a.lspUI.Hover().ByPointer() {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
-		a.lspUI.Hover.Close()
+		a.lspUI.Hover().Close()
 	}
 	a.review.ClosePointerCard() // the same for a comment card the pointer opened
 	if a.regions.Help() != a.activeArea() {
@@ -141,7 +141,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return nil
 		}
 	}
-	if outs, handled := a.lspUI.Hover.Key(key); handled {
+	if outs, handled := a.lspUI.Hover().Key(key); handled {
 		return a.lspDid(outs)
 	}
 	if outs, handled := a.lspUI.CompletionKey(key, a.shownBuf()); handled {

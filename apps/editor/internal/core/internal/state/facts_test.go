@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -42,6 +43,9 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[find.Box](),
 		reflect.TypeFor[gitdiff.State](),
 		reflect.TypeFor[gitdiff.View](),
+		reflect.TypeFor[lspui.State](),
+		reflect.TypeFor[lspui.HoverPopup](),
+		reflect.TypeFor[lspui.CompletionPopup](),
 		reflect.TypeFor[markdown.Preview](),
 		reflect.TypeFor[markdown.Sel](),
 		reflect.TypeFor[markdown.State](),

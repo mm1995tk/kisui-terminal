@@ -92,12 +92,12 @@ func TestCompletionFollowsTyping(t *testing.T) {
 	b := typing("a")
 	s := completing(t, b, item("abc"), item("axy"))
 	b.Insert("b")
-	if !s.CompletionTyped('b') || len(s.comp.Items) != 1 || s.comp.Items[0].Label != "abc" {
+	if !s.CompletionTyped('b') || len(s.comp.items) != 1 || s.comp.items[0].Label != "abc" {
 		t.Fatalf("after b: %+v", s.comp)
 	}
 	b.Backspace()
 	s.CompletionErased()
-	if s.comp == nil || len(s.comp.Items) != 2 {
+	if s.comp == nil || len(s.comp.items) != 2 {
 		t.Fatalf("after the erase: %+v", s.comp)
 	}
 	b.Insert("z")
@@ -163,7 +163,7 @@ func TestWordBegunAtTheSecondCharacter(t *testing.T) {
 func TestSignatureReplies(t *testing.T) {
 	b := typing("f(")
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
-	sh := &closed().Sig
+	sh := &closed().sig
 
 	older, latest := sh.Ask(b, false), sh.Ask(b, false)
 	sh.Take(SignatureReply{Asked: older, Help: &help}, b, true)
@@ -199,7 +199,7 @@ func TestSignatureReplies(t *testing.T) {
 
 func TestSignatureParts(t *testing.T) {
 	b := typing("f(a, b)")
-	sh := &closed().Sig
+	sh := &closed().sig
 	for _, c := range []struct {
 		start, end int
 		want       [3]string
@@ -230,7 +230,7 @@ func TestCompletionInView(t *testing.T) {
 		{sel: 29, room: 40, top: 30 - maxShown, rows: maxShown},
 		{sel: 4, room: 3, top: 2, rows: 3},
 	} {
-		c.Sel = w.sel
+		c.sel = w.sel
 		if top, rows := c.InView(w.room); top != w.top || len(rows) != w.rows {
 			t.Errorf("%d in %d rows: %d from %d, want %d from %d", w.sel, w.room, len(rows), top, w.rows, w.top)
 		}
@@ -240,7 +240,7 @@ func TestCompletionInView(t *testing.T) {
 // The popup is laid out once for a text and a room, not on every frame and mouse
 // event: a long hover would make the editor slow.
 func TestHoverIsLaidOutOnce(t *testing.T) {
-	hp := &closed().Hover
+	hp := &closed().hover
 	hp.Show("one", nil)
 	first := hp.View(40, 10)
 	if again := hp.View(40, 10); &again.lines[0] != &first.lines[0] {
@@ -268,7 +268,7 @@ func TestHoverIsLaidOutOnce(t *testing.T) {
 // there, with the diagnostics that cover it.
 func TestHoverOfThePointer(t *testing.T) {
 	b := typing("one two")
-	hp := &closed().Hover
+	hp := &closed().hover
 	pos, word := buffer.Pos{Row: 0, Col: 5}, NewWordSpan(0, 4, 7)
 	outs := hp.Rest(pos, word, true, false)
 	if len(outs) != 1 {
@@ -297,8 +297,8 @@ func TestHoverOfThePointer(t *testing.T) {
 	elsewhere := diag
 	elsewhere.Range.End.Character, elsewhere.Range.Start.Character = 1, 0
 	hp.Take(HoverReply{Text: "docs", Mouse: &asked, Cursor: AtCursor(nil)}, b, []lspdata.Diagnostic{elsewhere, diag})
-	if ds := hp.Diagnostics(); !hp.ByPointer() || *hp.At != pos || len(ds) != 1 || ds[0].Label != "vet(x1)" {
-		t.Fatalf("popup at %v with %+v", hp.At, ds)
+	if ds := hp.Diagnostics(); !hp.ByPointer() || *hp.at != pos || len(ds) != 1 || ds[0].Label != "vet(x1)" {
+		t.Fatalf("popup at %v with %+v", hp.at, ds)
 	}
 
 	hp.PointerMoved()
@@ -312,7 +312,7 @@ func TestHoverOfThePointer(t *testing.T) {
 }
 
 func TestHoverAtTheCursorWithNothingToShow(t *testing.T) {
-	hp := &closed().Hover
+	hp := &closed().hover
 	b := typing("x")
 	if k := notice(t, hp.Take(HoverReply{Text: " \n", Mouse: nil, Cursor: AtCursor(b)}, b, nil)); !dicttest.Is(k, dict.Dict.NoHover) || hp.Open() {
 		t.Errorf("said %q, open %v", k, hp.Open())
@@ -323,7 +323,7 @@ func TestHoverAtTheCursorWithNothingToShow(t *testing.T) {
 }
 
 func TestCopyHoverSection(t *testing.T) {
-	hp := &closed().Hover
+	hp := &closed().hover
 	hp.Show("docs", nil)
 	first := hp.Copy(0)[0].(Copied)
 	outs := hp.Copy(0)
@@ -352,7 +352,7 @@ func TestAnchorStaysInTheFile(t *testing.T) {
 		t.Errorf("anchor = %+v, want the cursor", got)
 	}
 	at := buffer.Pos{Row: 7, Col: 9}
-	s.Hover.At = &at
+	s.hover.at = &at
 	if got := s.Anchor(b); got != (buffer.Pos{Row: 1, Col: 1}) {
 		t.Errorf("anchor = %+v", got)
 	}
@@ -371,7 +371,7 @@ func TestHoverAskedAtAPlaceTheCursorLeft(t *testing.T) {
 		{name: "no file is shown", leave: func(*buffer.Buffer) *buffer.Buffer { return nil }, open: false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			hp, b := &closed().Hover, typing("foo bar")
+			hp, b := &closed().hover, typing("foo bar")
 			asked := AtCursor(b)
 			if outs := hp.Take(HoverReply{Text: "docs", Mouse: nil, Cursor: asked}, c.leave(b), nil); outs != nil || hp.Open() != c.open {
 				t.Errorf("said %#v, open %v, want open %v", outs, hp.Open(), c.open)
@@ -474,8 +474,8 @@ func TestKeysOfTheHover(t *testing.T) {
 		if handled != c.handled || hp.Open() != c.open || len(outs) != c.outs {
 			t.Errorf("%s: handled %v, open %v, %#v", c.key, handled, hp.Open(), outs)
 		}
-		if hp.Scroll != c.scroll || hp.Focus() != c.focus || hp.Zoomed() != c.zoomed {
-			t.Errorf("%s: scrolled to %d, section %d, zoomed %v", c.key, hp.Scroll, hp.Focus(), hp.Zoomed())
+		if hp.scroll != c.scroll || hp.Focus() != c.focus || hp.Zoomed() != c.zoomed {
+			t.Errorf("%s: scrolled to %d, section %d, zoomed %v", c.key, hp.scroll, hp.Focus(), hp.Zoomed())
 		}
 	}
 	hp := newHoverPopup()

@@ -50,9 +50,9 @@ func (a *State) workspaceSymbols() []Effect {
 		return nil
 	}
 	a.SyncLSP()
-	a.lspUI.Symbols.Open()
+	a.lspUI.Symbols().Open()
 	return a.pal.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []Effect {
-		return a.lspDid(a.lspUI.Symbols.Picked(i))
+		return a.lspDid(a.lspUI.Symbols().Picked(i))
 	}, func(w lspui.SymbolsWanted) []Effect {
 		return a.querySymbols(c, w)
 	})
