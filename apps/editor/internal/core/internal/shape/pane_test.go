@@ -1,32 +1,39 @@
-package state
+package shape
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-func paneTab(src string) *desk.Tab {
+// plainSource is the text src with nothing on it.
+func plainSource(src string) Source {
 	b := buffer.New()
 	b.Lines = nil
 	for l := range strings.SplitSeq(src, "\n") {
 		b.Lines = append(b.Lines, []rune(l))
 	}
-	return desk.NewTab(b)
+	return Source{
+		ID: "a.go", Title: PlainTitle("a.go", false), Buf: b, Colors: nil,
+		CursorAt: b.Cur, Extras: nil, IndentGuides: false, Diags: nil, Point: nil,
+		Under: hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}},
+		Found: func([]textline.Line) []view.Found { return nil },
+	}
 }
 
 // The Pane has the lines in view with their text whole, colors as names of
 // the theme, the cursors and selections, diagnostics and indent guides.
-func TestBuildTextPane(t *testing.T) {
-	tb := paneTab("a\n    b\n\n    c")
-	b := tb.Buf
+func TestSourcePane(t *testing.T) {
+	src := plainSource("a\n    b\n\n    c")
+	b := src.Buf
 	b.ScrollRow = 1
 	b.Cur = buffer.Pos{Row: 1, Col: 5}
 	anchor := buffer.Pos{Row: 1, Col: 4}
@@ -39,14 +46,10 @@ func TestBuildTextPane(t *testing.T) {
 		Data:            nil,
 		CodeDescription: nil,
 	}
-	p := BuildTextPane(tb, 40, 3, PaneOpts{
-		cursorAt: b.Cur, IndentGuides: true, diags: []lspdata.Diagnostic{diag},
-		extras: []extraCursor{{cursor: buffer.Pos{Row: 3, Col: 4}, sel: [2]buffer.Pos{{Row: 3, Col: 4}, {Row: 3, Col: 4}}}},
-		title:  nil,
-		point:  nil,
-		marks:  nil,
-		bubble: hang.Bubble{After: 0, Rows: 0},
-	})
+	src.CursorAt, src.IndentGuides, src.Diags = b.Cur, true, []lspdata.Diagnostic{diag}
+	at := buffer.Pos{Row: 3, Col: 4}
+	src.Extras = []ExtraCursor{{At: at, Sel: view.Range{Start: at, End: at}}}
+	p := src.Pane(40, 3, src.InView(3))
 
 	if p.Kind != KindText || p.CurLine != 1 {
 		t.Errorf("kind %q curLine %d", p.Kind, p.CurLine)
@@ -76,7 +79,7 @@ func TestBuildTextPane(t *testing.T) {
 	if len(p.Cursors) != 2 || p.Cursors[0] != (buffer.Pos{Row: 1, Col: 5}) || p.Cursors[1] != (buffer.Pos{Row: 3, Col: 4}) {
 		t.Errorf("cursors = %v", p.Cursors)
 	}
-	if len(p.Selections) != 2 || p.Selections[0] != (Range{Start: buffer.Pos{Row: 1, Col: 4}, End: buffer.Pos{Row: 1, Col: 5}}) ||
+	if len(p.Selections) != 2 || p.Selections[0] != (view.Range{Start: buffer.Pos{Row: 1, Col: 4}, End: buffer.Pos{Row: 1, Col: 5}}) ||
 		p.Selections[1].Start != p.Selections[1].End {
 		t.Errorf("selections = %v", p.Selections)
 	}
@@ -95,19 +98,11 @@ func TestBuildTextPane(t *testing.T) {
 
 // The block of the cursor is lit from where the cursor is drawn, and only when
 // the pane has indent guides.
-func TestBuildTextPaneBrightGuide(t *testing.T) {
-	tb := paneTab("f {\n    a\n}")
+func TestSourcePaneBrightGuide(t *testing.T) {
+	src := plainSource("f {\n    a\n}")
 	for _, guides := range []bool{true, false} {
-		p := BuildTextPane(tb, 40, 3, PaneOpts{
-			cursorAt:     buffer.Pos{Row: 1, Col: 4},
-			extras:       nil,
-			IndentGuides: guides,
-			title:        nil,
-			diags:        nil,
-			point:        nil,
-			marks:        nil,
-			bubble:       hang.Bubble{After: 0, Rows: 0},
-		})
+		src.CursorAt, src.IndentGuides = buffer.Pos{Row: 1, Col: 4}, guides
+		p := src.Pane(40, 3, src.InView(3))
 		if got := len(p.Lines[1].Bright) == 1; got != guides {
 			t.Errorf("guides %v: line = %+v", guides, p.Lines[1])
 		}
@@ -117,20 +112,10 @@ func TestBuildTextPaneBrightGuide(t *testing.T) {
 // Syntax colors reach the Pane as the theme's names, and the same name gives
 // the same color back.
 func TestPaneSyntaxStyles(t *testing.T) {
-	tb := paneTab(`if "x"`)
+	src := plainSource(`if "x"`)
 	kw := theme.Current().Syntax.Keyword
-	tb.SaveAs("a.go")
-	tb.Syntax().Apply(tb.Syntax().Lex(tb.Buf)())
-	p := BuildTextPane(tb, 20, 1, PaneOpts{
-		cursorAt:     buffer.Pos{Row: 0, Col: 0},
-		extras:       nil,
-		IndentGuides: false,
-		title:        nil,
-		diags:        nil,
-		point:        nil,
-		marks:        nil,
-		bubble:       hang.Bubble{After: 0, Rows: 0},
-	})
+	src.Colors = syntax.Now("a.go", src.Buf)
+	p := src.Pane(20, 1, src.InView(1))
 	got := p.Lines[0].Spans
 	want := []style.Span{
 		{

@@ -86,7 +86,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if s := tb.Buf.ScrollRow; s > 49 || 51+4 >= s+a.regions.Sizes().EditRows {
 		t.Errorf("scroll %d does not show lines 50-52 and the bubble in %d rows", s, a.regions.Sizes().EditRows)
 	}
-	p := BuildTextPane(tb, 80, a.regions.Sizes().EditRows, a.EditorOpts(tb, true).PaneOpts)
+	p := textPane(a, tb, 80, a.regions.Sizes().EditRows)
 	var lit []int
 	for _, l := range p.Lines {
 		if l.Point {
@@ -218,7 +218,6 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	if tb.Buf.Path != file || a.desk.Diff().Left() || a.DiffFor(tb) == nil {
 		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left())
 	}
-	o := a.EditorOpts(tb, true)
 	g := frame.DiffGeom{
 		Top:    1,
 		H:      20,
@@ -227,7 +226,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		RightX: 0,
 		BarX:   0,
 	}
-	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), g, o.PaneOpts)
+	panes := diffPanes(a, tb, a.DiffFor(tb), g)
 	var lit []string
 	for _, p := range panes {
 		for _, l := range p.Lines {

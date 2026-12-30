@@ -104,7 +104,6 @@ func styleOfText(ln textline.Line, text string) (style.Style, bool) {
 func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
 	com := style.StyleSyntaxComment
-	o := a.EditorOpts(tb, true).PaneOpts
 
 	check := func(where string, ln textline.Line, text string) {
 		t.Helper()
@@ -113,20 +112,20 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 		}
 	}
 
-	check("the text of a tab", BuildTextPane(tb, 80, 10, o).Lines[3], "//foo")
+	check("the text of a tab", textPane(a, tb, 80, 10).Lines[3], "//foo")
 
 	dv := a.DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
-	panes := a.BuildDiffPanes(tb, dv, frame.DiffGeom{
+	panes := diffPanes(a, tb, dv, frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,
 		LeftW:  40,
 		RightX: 0,
 		BarX:   0,
-	}, o)
+	})
 	if len(panes) != 2 {
 		t.Fatalf("panes = %d, want the two sides", len(panes))
 	}
@@ -183,16 +182,15 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 // the same line maker (#688).
 func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
-	o := a.EditorOpts(tb, true).PaneOpts
-	o.IndentGuides = true
-	panes := a.BuildDiffPanes(tb, a.DiffFor(tb), frame.DiffGeom{
+	a.cfg.Editor.IndentGuides = true
+	panes := diffPanes(a, tb, a.DiffFor(tb), frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,
 		LeftW:  40,
 		RightX: 0,
 		BarX:   0,
-	}, o)
+	})
 	if len(panes) != 2 {
 		t.Fatalf("panes = %d, want the two sides", len(panes))
 	}

@@ -8,9 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -45,10 +43,6 @@ type (
 
 // The sizes and places on the screen that the UI and the core tell each other.
 type (
-	// Pane is one pane of the editor: a diff has two, side by side.
-	Pane = state.Pane
-	// PaneImage is the image a Pane shows.
-	PaneImage = state.PaneImage
 	// Resting is where a pointer with no button held is.
 	Resting = state.Resting
 	// PointerAct is what the pointer did.
@@ -108,11 +102,6 @@ type CtlAnswer = state.CtlAnswer
 // The borders the user moves.
 
 // The kinds of a Pane.
-const (
-	KindDiff    = state.KindDiff
-	KindImage   = state.KindImage
-	KindPreview = state.KindPreview
-)
 
 // What the title row of a pane shows and does when it is clicked.
 
@@ -171,13 +160,6 @@ func LoadSides(gen int, root, base, right string, pr *prdata.Info) Event {
 
 // WatchTimer schedules the next look at the files on disk.
 func WatchTimer() Effect { return state.WatchTimer() }
-
-// BuildTextPane makes the Pane of the text of t as it is now
-// (state.BuildTextPane).
-func BuildTextPane(t *Tab, w, h int, o state.PaneOpts) Pane { return state.BuildTextPane(t, w, h, o) }
-
-// ColsOf is spans as the column ranges of a PaneLine.
-func ColsOf(spans []diff.Span) []textline.Cols { return state.ColsOf(spans) }
 
 // KeyTableLabels is every label and heading in the tables of the keys.
 func KeyTableLabels() []dict.Sentence { return state.KeyTableLabels() }

@@ -417,3 +417,15 @@ func testBuild() core.Build {
 
 // inside is the parts of the core of a, which a test sets and looks at.
 func inside(a *App) coretest.Parts { return coretest.Inside(a.core) }
+
+// diffPanes is the panes of the diff dv of t that g lays out, as they are in view.
+func diffPanes(a *core.State, t *core.Tab, dv *core.DiffView, g core.DiffGeom) []core.Pane {
+	d := a.DiffSource(t, dv)
+	return d.Panes(g, d.InView(g))
+}
+
+// textPane is the pane of the text of t, w columns wide and h rows high.
+func textPane(a *core.State, t *core.Tab, w, h int) core.Pane {
+	s := a.TextSource(t)
+	return s.Pane(w, h, s.InView(h))
+}

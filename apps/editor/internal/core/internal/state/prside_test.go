@@ -12,7 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -72,22 +71,13 @@ func TestCardOfBaseThread(t *testing.T) {
 		}
 		return fmt.Sprintf("%s %d", at.ID, at.Row)
 	}
-	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), frame.DiffGeom{
+	file, base := tb.Path(), diffPanes(a, tb, a.DiffFor(tb), frame.DiffGeom{
 		H:      10,
 		LeftW:  40,
 		RightW: 40,
 		Top:    0,
 		RightX: 0,
 		BarX:   0,
-	}, PaneOpts{
-		cursorAt:     buffer.Pos{Row: 0, Col: 0},
-		extras:       nil,
-		IndentGuides: false,
-		title:        nil,
-		diags:        nil,
-		point:        nil,
-		marks:        nil,
-		bubble:       hang.Bubble{After: 0, Rows: 0},
 	})[0].ID
 	if base == file {
 		t.Fatalf("the pane of the base has the ID of the file's: %q", base)

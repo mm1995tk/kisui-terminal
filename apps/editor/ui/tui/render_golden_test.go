@@ -257,7 +257,7 @@ func TestLineStates(t *testing.T) {
 	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)
 	}
-	if p := core.BuildTextPane(a.core.Cur(), 40, 3, a.core.EditorOpts(a.core.Cur(), true).PaneOpts); p.Title.Text != "a.txt" || !p.Title.Dirty {
+	if p := textPane(a.core, a.core.Cur(), 40, 3); p.Title.Text != "a.txt" || !p.Title.Dirty {
 		t.Errorf("pane title = %+v", p.Title)
 	}
 	s := a.core.StatusOf()
