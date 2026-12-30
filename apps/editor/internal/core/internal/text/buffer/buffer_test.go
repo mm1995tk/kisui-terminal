@@ -530,7 +530,7 @@ func TestMouseColumnToRune(t *testing.T) {
 		{vis: 0, col: 0}, {vis: 1, col: 1}, // a | 世 starts at 1
 		{vis: 2, col: 1},                   // 世 takes the cells 1 and 2; both put the cursor before it
 		{vis: 3, col: 2},                   // the cell after it puts the cursor after it
-		{vis: 4, col: 3},                   // e at 3, combining at 4
+		{vis: 4, col: 2},                   // e at 3, combining at 4: one character, as 世
 		{vis: 5, col: 4},                   // the tab starts at 5
 		{vis: 6, col: 4}, {vis: 7, col: 5}, // inside the tab (cells 5 to 7): the nearer edge
 		{vis: 8, col: 5},          // b

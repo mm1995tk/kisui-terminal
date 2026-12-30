@@ -16,7 +16,7 @@ func Put(b *buffer.Buffer, text string, after bool) []Outcome {
 	if !ok {
 		s, e = b.Cur, b.Cur
 		if e.Col < len(b.Lines[e.Row]) {
-			e.Col++
+			e.Col = buffer.NextCol(b.Lines[e.Row], e.Col)
 		}
 	}
 	var at buffer.Pos

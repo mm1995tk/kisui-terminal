@@ -84,7 +84,7 @@ func (s *State) CursorCell(b *buffer.Buffer, anchor *buffer.Pos, cur buffer.Pos)
 		return cur
 	}
 	if cur.Col > 0 {
-		cur.Col--
+		cur.Col = buffer.PrevCol(b.Lines[cur.Row], cur.Col)
 	} else if cur.Row > 0 {
 		cur.Row--
 		cur.Col = len(b.Lines[cur.Row])
