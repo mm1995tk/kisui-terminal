@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 )
@@ -141,11 +142,11 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 func TestTerminalGoesToPort(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	f := a.out.ui.(*testFront)
-	a.SetFocus(FocusTerminal)
+	a.SetFocus(regions.FocusTerminal)
 	if !f.termFocused {
 		t.Fatal("the terminal was not given the keys")
 	}
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	if f.termFocused {
 		t.Fatal("the terminal kept the keys")
 	}
@@ -168,8 +169,8 @@ func TestTerminalInPane(t *testing.T) {
 	f.push()
 
 	a.ToggleTerm()
-	if f.termToggled != 1 || f.term || a.focus != FocusEditor {
-		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.focus)
+	if f.termToggled != 1 || f.term || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.regions.Focus())
 	}
 	a.ExecCommand("sh make")
 	if len(f.termRuns) != 1 || f.termRuns[0] != "make" || f.term || f.termFocused {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -20,7 +21,7 @@ func restarted(t *testing.T, a *State) *State {
 	t.Helper()
 	a.Update(RestartReported{On: true})
 	f := a.out.ui.(*testFront)
-	a.SetFocus(a.focus)
+	a.SetFocus(a.regions.Focus())
 	a.Apply(a.Restart)
 	if !f.exited || f.left == nil {
 		t.Fatalf("it did not end: %s", a.status.Msg())
@@ -71,8 +72,8 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 		t.Errorf("open: %v", got)
 	}
 	cur, other := b.tabs.Cur(), b.tabs.Other()
-	if !b.tabs.IsSplit() || b.tabs.Side() != 0 || cur != b.tabs.All()[0] || other != b.tabs.All()[2] || b.focus != FocusEditor {
-		t.Fatalf("shown: %v and %v on side %d, focus %d", cur, other, b.tabs.Side(), b.focus)
+	if !b.tabs.IsSplit() || b.tabs.Side() != 0 || cur != b.tabs.All()[0] || other != b.tabs.All()[2] || b.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("shown: %v and %v on side %d, focus %d", cur, other, b.tabs.Side(), b.regions.Focus())
 	}
 	if x := cur.Buf; x.Cur != (buffer.Pos{Row: 120, Col: 4}) || x.Anchor == nil || *x.Anchor != from || x.ScrollRow != 110 || x.ScrollCol != 3 {
 		t.Errorf("cursor %v, anchor %v, scroll %d %d", x.Cur, x.Anchor, x.ScrollRow, x.ScrollCol)
@@ -104,7 +105,7 @@ func TestRestartKeepsTheTree(t *testing.T) {
 	a.explorer.Reveal(ps[0])
 	a.explorer.Restore([]string{filepath.Join(a.root, "x")}, filepath.Join(a.root, "x/y")) // z closed over the open file
 	a.SetSide(false)
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	b := restarted(t, a)
 	if got := b.explorer.Expanded(); !slices.Equal(got, []string{filepath.Join(a.root, "x")}) {
 		t.Errorf("open folders: %v", got)
@@ -112,8 +113,8 @@ func TestRestartKeepsTheTree(t *testing.T) {
 	if n := b.explorer.Selected(); n == nil || n.Path != filepath.Join(a.root, "x/y") {
 		t.Errorf("the cursor of the tree: %+v", n)
 	}
-	if b.focus != FocusExplorer || b.layout.SideShown {
-		t.Errorf("focus %d, sidebar %v", b.focus, b.layout.SideShown)
+	if b.regions.Focus() != regions.FocusExplorer || b.regions.Layout().SideShown {
+		t.Errorf("focus %d, sidebar %v", b.regions.Focus(), b.regions.Layout().SideShown)
 	}
 }
 
@@ -121,10 +122,10 @@ func TestRestartKeepsTheTree(t *testing.T) {
 func TestRestartKeepsDiffMode(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.OpenDiff(gitdiff.BaseHead)
-	a.SetFocus(FocusChanges)
+	a.SetFocus(regions.FocusChanges)
 	b := restarted(t, a)
-	if !b.gd.On || b.gd.Base != gitdiff.BaseHead || b.focus != FocusChanges {
-		t.Errorf("diff mode %v, base %q, focus %d", b.gd.On, b.gd.Base, b.focus)
+	if !b.gd.On || b.gd.Base != gitdiff.BaseHead || b.regions.Focus() != regions.FocusChanges {
+		t.Errorf("diff mode %v, base %q, focus %d", b.gd.On, b.gd.Base, b.regions.Focus())
 	}
 }
 

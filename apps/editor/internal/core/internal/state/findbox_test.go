@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -22,8 +23,8 @@ func newFindCore(t *testing.T, content string) *State {
 	t.Helper()
 	a := newCoreWithText(t, content)
 	resized(a, 100, 30)
-	if a.EditRows() < 20 {
-		t.Fatalf("setup: %d rows", a.EditRows())
+	if a.regions.Sizes().EditRows < 20 {
+		t.Fatalf("setup: %d rows", a.regions.Sizes().EditRows)
 	}
 	return a
 }
@@ -138,7 +139,7 @@ func TestMatchIsNotUnderTheFindBox(t *testing.T) {
 		b.ScrollRow = c.scroll
 		pressKeys(a, "/")
 		paste(a, fmt.Sprintf("line %d.", c.row))
-		if at := c.row - b.ScrollRow; b.Cur.Row != c.row || at != a.EditRows()/2 {
+		if at := c.row - b.ScrollRow; b.Cur.Row != c.row || at != a.regions.Sizes().EditRows/2 {
 			t.Errorf("line %d from %d: on row %d", c.row, c.scroll, at)
 		}
 		pressKeys(a, "enter")
@@ -191,12 +192,12 @@ func TestPressesOnTheFindBox(t *testing.T) {
 // The keys that both searches have do the same in the two.
 func TestBothSearchesHaveTheSameKeys(t *testing.T) {
 	window := map[string]string{}
-	for _, n := range areaTables[AreaSearch].rows {
+	for _, n := range areaTables[regions.AreaSearch].rows {
 		for _, k := range append([]string{n.key}, n.also...) {
 			window[k] = n.label(dict.Current())
 		}
 	}
-	for _, n := range areaTables[AreaFind].rows {
+	for _, n := range areaTables[regions.AreaFind].rows {
 		for _, k := range append([]string{n.key}, n.also...) {
 			if k != "enter" && window[k] != n.label(dict.Current()) {
 				t.Errorf("%s is %s in the find box and %q in the search window", k, n.label(dict.Current()), window[k])
@@ -301,7 +302,7 @@ func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
 			a := newFindCore(t, "ab ab\n")
 			pressKeys(a, "/", "a")
 			a.closeTab(a.curTab())
-			a.focus = FocusEditor
+			a.regions.SetFocus(regions.FocusEditor)
 			do(a)
 			if a.find.Open() {
 				t.Error("the box is open")

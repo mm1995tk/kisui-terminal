@@ -31,7 +31,7 @@ func (a *App) layout() layout {
 		top = 1 + a.core.DiffBandRows() // the compare bar, and the band under it while HEAD has drifted
 	}
 	sideW, fullX := 0, 0
-	if a.core.SideShown() {
+	if a.core.Layout().SideShown {
 		sideW = a.sideWidth()
 		fullX = sideW + 1
 	}

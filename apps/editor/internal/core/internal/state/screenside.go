@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -15,7 +16,7 @@ import (
 // sideView is the side bar in the room r: the file tree, and in the diff mode
 // the list of changes below it. nil while it is not on screen.
 func (a *State) sideView(r Room) view.View {
-	if !a.SideShown() {
+	if !a.regions.Layout().SideShown {
 		return nil
 	}
 	h, treeH := r.SideRows, a.ExplorerH()
@@ -89,7 +90,7 @@ func (a *State) filesTree(top, rows int) view.Tree {
 		Nodes:   nodes,
 		Top:     top,
 		Total:   len(e.Flat()),
-		Focused: a.FocusIn(FocusExplorer),
+		Focused: a.FocusIn(regions.FocusExplorer),
 		Guides:  true,
 		Glyphs:  e.Icons(),
 		Give:    view.GiveNone,
@@ -131,7 +132,7 @@ func (a *State) changesTree(l gitdiff.ChangesList) view.Tree {
 		Nodes:   nodes,
 		Top:     l.Top,
 		Total:   l.Total,
-		Focused: a.FocusIn(FocusChanges),
+		Focused: a.FocusIn(regions.FocusChanges),
 		Guides:  false,
 		Glyphs:  false,
 		Give:    view.GiveCut,

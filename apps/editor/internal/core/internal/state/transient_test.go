@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
@@ -56,7 +57,7 @@ func TestTransientTabKeptByEditOrOpen(t *testing.T) {
 	ps := writeFiles(t, a.root, "b.txt", "c.txt", "d.txt")
 
 	a.openTransient(ps[0])
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
 	a.Update(keys.Key{
 		Code:        'x',

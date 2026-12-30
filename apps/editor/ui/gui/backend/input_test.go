@@ -394,7 +394,7 @@ func TestMenuOfANode(t *testing.T) {
 		{act: "newFile", initial: dir + "/"}, {act: "newDir", initial: dir + "/"}, {act: "rename", initial: dir},
 	} {
 		do(0, c.act)
-		if !inside(s).Pal.Open() || *inside(s).Focus != core.FocusExplorer {
+		if !inside(s).Pal.Open() || inside(s).Regions.Focus() != core.FocusExplorer {
 			t.Errorf("%s asks nothing", c.act)
 		}
 		if got := next(t, s, w, "popups"); !strings.Contains(got, fmt.Sprintf(`"text":%q`, c.initial)) {
@@ -509,19 +509,19 @@ func TestSideClosed(t *testing.T) {
 	press(s, "space", "e")
 	next(t, s, w, "showSide")
 	send(s, `{"t":"focus","on":false}`)
-	if *inside(s).Focus != core.FocusExplorer {
+	if inside(s).Regions.Focus() != core.FocusExplorer {
 		t.Error("the pane without the keys takes them out of the tree")
 	}
 	send(s, `{"t":"focus","on":true}`, `{"t":"sideOpen","on":false}`)
-	if *inside(s).Focus != core.FocusEditor {
+	if inside(s).Regions.Focus() != core.FocusEditor {
 		t.Error("the keys stay in the tree that is closed")
 	}
 	// The core that puts them there by itself does not open it
 	send(s, `{"t":"key","press":{"code":"space","text":" "}}`, `{"t":"key","press":{"code":"b","text":"b"}}`, `{"t":"key","press":{"code":"d","text":"d"}}`)
-	if *inside(s).Focus != core.FocusExplorer {
+	if inside(s).Regions.Focus() != core.FocusExplorer {
 		t.Fatal("closing the last file does not move the keys to the tree")
 	}
-	if next(t, s, w, "showSide"); slices.Contains(w.kinds, "showSide") || *inside(s).Focus != core.FocusEditor {
+	if next(t, s, w, "showSide"); slices.Contains(w.kinds, "showSide") || inside(s).Regions.Focus() != core.FocusEditor {
 		t.Error("closing the last file leaves the keys in the tree that is closed")
 	}
 	// The person who moves them there does, and they stay while it opens
@@ -532,7 +532,7 @@ func TestSideClosed(t *testing.T) {
 	press(s, "j")
 	w.take(t, s.frame())
 	send(s, `{"t":"sideOpen","on":true}`)
-	if *inside(s).Focus != core.FocusExplorer {
+	if inside(s).Regions.Focus() != core.FocusExplorer {
 		t.Error("the keys do not stay in the tree while it opens")
 	}
 }

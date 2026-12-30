@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -64,9 +65,9 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	os.WriteFile(g, []byte("b\n"), 0o644)
 	a, _ := newTestCore(t, dir, g, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusTerminal
-	if a.EditRows() < 10 {
-		t.Fatalf("edit rows = %d", a.EditRows())
+	a.regions.SetFocus(regions.FocusTerminal)
+	if a.regions.Sizes().EditRows < 10 {
+		t.Fatalf("edit rows = %d", a.regions.Sizes().EditRows)
 	}
 
 	r, effs := pointCall(a, f, "50-52", "the words")
@@ -77,13 +78,13 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if tb == nil || tb.Buf.Path != f || tb.Buf.Cur.Row != 49 || tb.Buf.Cur.Col != 0 {
 		t.Fatalf("cur = %v", tb)
 	}
-	if a.focus != FocusTerminal {
-		t.Errorf("the keys moved to %v", a.focus)
+	if a.regions.Focus() != regions.FocusTerminal {
+		t.Errorf("the keys moved to %v", a.regions.Focus())
 	}
-	if s := tb.Buf.ScrollRow; s > 49 || 51+4 >= s+a.EditRows() {
-		t.Errorf("scroll %d does not show lines 50-52 and the bubble in %d rows", s, a.EditRows())
+	if s := tb.Buf.ScrollRow; s > 49 || 51+4 >= s+a.regions.Sizes().EditRows {
+		t.Errorf("scroll %d does not show lines 50-52 and the bubble in %d rows", s, a.regions.Sizes().EditRows)
 	}
-	p := BuildTextPane(tb, 80, a.EditRows(), a.EditorOpts(tb, true).PaneOpts)
+	p := BuildTextPane(tb, 80, a.regions.Sizes().EditRows, a.EditorOpts(tb, true).PaneOpts)
 	var lit []int
 	for _, l := range p.Lines {
 		if l.Point {
@@ -129,7 +130,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 	if a.agent.Point().Cur() == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEscape,
@@ -150,7 +151,7 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(10)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
@@ -364,7 +365,7 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	b := a.CurText().Buf
 	b.SetCursor(0, 5, false) // j/k keep column 5
 	if r, _ := pointCall(a, f, "10", ""); !r.OK {
@@ -411,7 +412,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(20)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	mouseHover := lspui.MouseHover{Buf: a.CurText().Buf, Seq: a.lspUI.Hover.Seq}
 	pending := &mouseHover // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {

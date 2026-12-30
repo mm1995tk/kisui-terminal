@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -78,7 +79,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 			a.pushJump()
 			if a.OpenFile(filepath.Join(a.root, o.File)) {
 				a.gotoPlace(a.CurText(), o.Line, o.Col)
-				effs = append(effs, a.SetFocus(FocusEditor)...)
+				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 			}
 		case palette.Run:
 			effs = append(effs, a.commands[o.Index].run(a)...)
@@ -124,7 +125,7 @@ func (a *State) paletteInput(in keys.Event) []Effect {
 }
 
 // PaletteWidth is the width of the palette window.
-func (a *State) PaletteWidth() int { return Clamp(a.ScreenW()*3/5, 30, 100) }
+func (a *State) PaletteWidth() int { return Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {

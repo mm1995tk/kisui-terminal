@@ -17,7 +17,7 @@ func TestWheelEditorStopsAtEnd(t *testing.T) {
 	}
 	a, f := newTestCore(t, dir, file, 80, 24)
 	f.push() // the rows to edit come from the body, which needs the screen first
-	h := a.EditRows()
+	h := a.regions.Sizes().EditRows
 	if h <= 0 {
 		t.Fatalf("no rows to edit: %d", h)
 	}

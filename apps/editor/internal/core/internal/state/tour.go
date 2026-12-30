@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -54,7 +55,7 @@ func (a *State) tourStep(d int) []Effect { return a.agentDid(a.agent.StepTour(d)
 // shown and the editor has the keys in Normal mode, with no key sequence
 // begun and the find box closed.
 func (a *State) tourHasKeys() bool {
-	return a.agent.Tour() != nil && a.focus == FocusEditor && a.CurText() != nil &&
+	return a.agent.Tour() != nil && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
 		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
 }
 
@@ -137,6 +138,6 @@ func tourTable() areaTable {
 			rows:  nil,
 			title: nil,
 		},
-		helpRow(AreaTour),
+		helpRow(regions.AreaTour),
 	}}
 }

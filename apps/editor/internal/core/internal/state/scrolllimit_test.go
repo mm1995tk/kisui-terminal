@@ -65,9 +65,9 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *Tab) {
 // lastRowOnBottom reports whether the scroll s of tb is the first at which
 // the last row of the view is on screen, which is the lowest the view may go.
 func lastRowOnBottom(a *State, tb *Tab, s int) (ok bool, detail string) {
-	rows, h, start := len(tb.Buf.Lines), a.EditRows(), func(s int) int { return s }
+	rows, h, start := len(tb.Buf.Lines), a.regions.Sizes().EditRows, func(s int) int { return s }
 	if dv := a.DiffFor(tb); dv != nil {
-		rows, h, start = len(dv.Rows), diffRows(a.EditRows()), dv.Start
+		rows, h, start = len(dv.Rows), diffRows(a.regions.Sizes().EditRows), dv.Start
 	}
 	shown := func(s int) bool { return start(s)+h >= rows }
 	ok = shown(s) && (s == 0 || !shown(s-1))
@@ -85,7 +85,7 @@ var scrollRoutes = []struct {
 	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.follow = true
-		a.fitCursor(tb, a.TextCols(), a.EditRows())
+		a.fitCursor(tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
 	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		for range 40 {
@@ -113,13 +113,13 @@ var scrollRoutes = []struct {
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *Tab) {
 		a.showFirstChange(tb)
-		a.fitCursor(tb, a.TextCols(), a.EditRows())
+		a.fitCursor(tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
 	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *Tab) {
 		if dv := a.DiffFor(tb); dv != nil {
 			g := DiffGeom{
 				Top:    2,
-				H:      diffRows(a.EditRows()),
+				H:      diffRows(a.regions.Sizes().EditRows),
 				LeftW:  0,
 				RightX: 0,
 				RightW: 0,
@@ -128,7 +128,7 @@ var scrollRoutes = []struct {
 			dv.BarClick(tb.Buf, g, g.Top+g.H-1)
 			return
 		}
-		a.TextBarClick(tb, a.EditRows(), a.EditRows()-1)
+		a.TextBarClick(tb, a.regions.Sizes().EditRows, a.regions.Sizes().EditRows-1)
 	}},
 }
 

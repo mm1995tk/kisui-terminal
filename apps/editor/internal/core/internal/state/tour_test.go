@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -46,7 +47,7 @@ func tourApp(t *testing.T) (a *State, fa, fb string) {
 	os.WriteFile(fb, []byte(numbered(10)), 0o644)
 	a, _ = newTestCore(t, dir, fb, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	return a, fa, fb
 }
 
@@ -139,12 +140,12 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 	if a.agent.Tour() == nil || a.agent.Tour().At != 0 {
 		t.Fatalf("n and q in select mode: tour = %+v", a.agent.Tour())
 	}
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "q")
 	if a.agent.Tour() == nil {
 		t.Error("q in the file tree ended the tour")
 	}
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	pressKeys(a, "q")
 	if a.agent.Tour() != nil {
 		t.Error("q in the editor did not end the tour")
@@ -154,7 +155,7 @@ func TestTourKeysAreTheEditorsOnlyInNormalMode(t *testing.T) {
 func TestTourKeyHelp(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fa, Line: "5", Text: ""}, ctl.TourStop{Path: fa, Line: "7", Text: ""})
-	checkHelp(t, a, AreaTour)
+	checkHelp(t, a, regions.AreaTour)
 	label := func(key string) msg.Msg {
 		_, items, _ := a.KeyHelp()
 		for _, it := range items {
@@ -177,7 +178,7 @@ func TestTourKeyHelp(t *testing.T) {
 		t.Errorf("last stop: n=%q p=%q", label("n"), label("p"))
 	}
 	pressKeys(a, "esc", "q")
-	if a.activeArea() == AreaTour {
+	if a.activeArea() == regions.AreaTour {
 		t.Error("the tour has the keys after it ended")
 	}
 }

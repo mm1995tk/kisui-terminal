@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -45,8 +46,8 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			a.follow = true
 		case gitdiff.Closed:
 			a.review.CloseCard()
-			if a.focus == FocusChanges {
-				a.SetFocus(FocusExplorer)
+			if a.regions.Focus() == regions.FocusChanges {
+				a.SetFocus(regions.FocusExplorer)
 			}
 			a.follow = true
 		case gitdiff.Crossed:
@@ -394,7 +395,7 @@ func (a *State) openChosen(o gitdiff.Chosen) []Effect {
 		return nil
 	}
 	a.showFirstChange(a.CurText())
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // showFirstChange puts the cursor on the first change of t, with a few rows
@@ -411,7 +412,7 @@ func (a *State) showFirstChange(t *Tab) {
 	}
 	b := t.Buf
 	b.GotoLine(line + 1)
-	b.ScrollRow = min(dv.ScrollFor(row-3), a.maxScrollRow(t, a.EditRows()))
+	b.ScrollRow = min(dv.ScrollFor(row-3), a.maxScrollRow(t, a.regions.Sizes().EditRows))
 	a.follow = true
 }
 
@@ -420,7 +421,7 @@ func (a *State) handleChangesKey(msg keys.Key) []Effect {
 	if a.editKeys.InSpaceTree() {
 		return a.spaceKey(key)
 	}
-	effs, _ := a.areaKey(AreaChanges, key)
+	effs, _ := a.areaKey(regions.AreaChanges, key)
 	return effs
 }
 
@@ -446,7 +447,7 @@ func (a *State) DiffHelp() msg.Msg {
 	if a.gd.Base == gitdiff.BasePR {
 		bases = bases.Add(msg.T(dict.Dict.DiffBarReview))
 	}
-	if a.focus == FocusChanges {
+	if a.regions.Focus() == regions.FocusChanges {
 		return bases.Add(msg.T(dict.Dict.DiffBarList))
 	}
 	side := msg.T(dict.Dict.DiffSideEditable)
@@ -476,7 +477,7 @@ func (a *State) DiffKeys() []view.Hint {
 		return nil
 	case !h.IsZero():
 		return a.hintsIn(h)
-	case a.focus == FocusChanges:
+	case a.regions.Focus() == regions.FocusChanges:
 		return a.hintsIn(msg.T(dict.Dict.DiffBarList).Add(a.diffBases()))
 	}
 	return a.hintsIn(a.diffBases())
@@ -807,7 +808,7 @@ func (a *State) focusChangesList() []Effect {
 		return a.ToggleGitDiff()
 	}
 	a.SetSide(true)
-	return a.SetFocus(FocusChanges)
+	return a.SetFocus(regions.FocusChanges)
 }
 
 // prListMsg reports the open pull requests of the repository.

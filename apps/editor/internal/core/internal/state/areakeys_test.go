@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -20,7 +21,7 @@ import (
 // window has a heading and a `?` row, and the search window has neither (it
 // types `?`).
 func TestAreaTablesAreWellFormed(t *testing.T) {
-	for _, ar := range Areas() {
+	for _, ar := range regions.Areas() {
 		tbl, ok := areaTables[ar]
 		if !ok {
 			t.Errorf("area %d has no table", ar)
@@ -41,7 +42,7 @@ func TestAreaTablesAreWellFormed(t *testing.T) {
 				seen[k] = n
 			}
 		}
-		if wantHelp := ar != AreaSearch && ar != AreaFind; help != wantHelp || (tbl.title != nil) != wantHelp {
+		if wantHelp := ar != regions.AreaSearch && ar != regions.AreaFind; help != wantHelp || (tbl.title != nil) != wantHelp {
 			t.Errorf("area %d: ? row %v and heading %v, want both only outside the two searches", ar, help, tbl.title != nil)
 		}
 	}
@@ -64,7 +65,7 @@ func helpKeys(a *State) []string {
 // the list shows exactly the usable rows of its table, that every key it
 // shows picks a row of the table, that ? and Esc close it and leave the place
 // as it was, and that another key closes it and does its work.
-func checkHelp(t *testing.T, a *State, ar Area) {
+func checkHelp(t *testing.T, a *State, ar regions.Area) {
 	t.Helper()
 	if got := a.activeArea(); got != ar {
 		t.Fatalf("active area = %d, want %d", got, ar)
@@ -109,18 +110,18 @@ func checkHelp(t *testing.T, a *State, ar Area) {
 func TestFileTreeKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.SetSide(true)
-	a.SetFocus(FocusExplorer)
-	checkHelp(t, a, AreaTree)
+	a.SetFocus(regions.FocusExplorer)
+	checkHelp(t, a, regions.AreaTree)
 	// another key closes the list and does its work: Esc goes to the editor
 	pressKeys(a, "?", "esc", "?", "q")
-	if helpKeys(a) != nil || a.focus != FocusEditor {
-		t.Errorf("q with the list open: list %v, focus %v", helpKeys(a), a.focus)
+	if helpKeys(a) != nil || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("q with the list open: list %v, focus %v", helpKeys(a), a.regions.Focus())
 	}
 	// a key not in the table does nothing
-	a.SetFocus(FocusExplorer)
+	a.SetFocus(regions.FocusExplorer)
 	sel := a.explorer.Sel()
 	for _, k := range []string{"z", "Z", "1", "x"} {
-		if effs := a.HandleKey(textKey(k)); effs != nil || a.focus != FocusExplorer || a.explorer.Sel() != sel {
+		if effs := a.HandleKey(textKey(k)); effs != nil || a.regions.Focus() != regions.FocusExplorer || a.explorer.Sel() != sel {
 			t.Errorf("%s: not in the table but did something", k)
 		}
 	}
@@ -128,9 +129,9 @@ func TestFileTreeKeyHelp(t *testing.T) {
 
 func TestChangesKeyHelp(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.SetFocus(FocusChanges)
+	a.SetFocus(regions.FocusChanges)
 	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
-	checkHelp(t, a, AreaChanges)
+	checkHelp(t, a, regions.AreaChanges)
 	split := a.gd.Split
 	pressKeys(a, "?", "s")
 	if helpKeys(a) != nil || a.gd.Split == split {
@@ -142,7 +143,7 @@ func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	reply := make(chan ide.Reply, 1)
 	a.propose("t", "a.txt", "x\n", "y\n", reply)
-	checkHelp(t, a, AreaProposal)
+	checkHelp(t, a, regions.AreaProposal)
 	if a.proposals.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
@@ -172,7 +173,7 @@ func TestCardKeyHelp(t *testing.T) {
 	th := &thread
 	a.review.Threads = []*prdata.Thread{th}
 	a.review.OpenCard(th, "a.txt")
-	checkHelp(t, a, AreaCard)
+	checkHelp(t, a, regions.AreaCard)
 	if a.review.Card() == nil {
 		t.Fatal("closing the list closed the card")
 	}
@@ -209,10 +210,10 @@ func TestCardKeyHelp(t *testing.T) {
 func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.SetSide(true)
-	a.SetFocus(FocusExplorer)
+	a.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "?")
-	a.SetFocus(FocusEditor)
-	a.SetFocus(FocusExplorer)
+	a.SetFocus(regions.FocusEditor)
+	a.SetFocus(regions.FocusExplorer)
 	if helpKeys(a) != nil {
 		t.Error("the list came back after the focus left the tree")
 	}
@@ -227,9 +228,9 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 // The editor (Normal mode) has no `?` list: ? searches backwards there.
 func TestEditorHasNoKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	pressKeys(a, "?")
-	if helpKeys(a) != nil || a.keyHelp != AreaNone {
+	if helpKeys(a) != nil || a.regions.Help() != regions.AreaNone {
 		t.Error("? in the editor opened a list")
 	}
 }
@@ -263,8 +264,8 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	}
 	// ? is typed into the field, not a list
 	a.HandleSearchKey(textKey("?"))
-	if a.search.In(search.FQuery).Value() != "?" || a.keyHelp != AreaNone {
-		t.Errorf("? in the search window: field %q, list %d", a.search.In(search.FQuery).Value(), a.keyHelp)
+	if a.search.In(search.FQuery).Value() != "?" || a.regions.Help() != regions.AreaNone {
+		t.Errorf("? in the search window: field %q, list %d", a.search.In(search.FQuery).Value(), a.regions.Help())
 	}
 }
 

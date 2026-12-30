@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -232,7 +233,7 @@ func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	pressKeys(a, "i", "x", "esc")
 	tb := a.CurText()
 	due := AutoSaveDue{tab: tb, ver: tb.Buf.Version}
-	a.SetFocus(FocusExplorer)
+	a.SetFocus(regions.FocusExplorer)
 	a.explorer.Reveal(tb.Buf.Path)
 	if pressKeys(a, "d"); !a.ask.Asking() {
 		t.Fatal("deleting is not asked about")

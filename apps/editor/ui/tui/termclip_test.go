@@ -97,8 +97,8 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
 	}
-	if *inside(a).Focus != core.FocusTerminal || !strings.Contains(inside(a).Status.Msg().String(), "8 文字") {
-		t.Fatalf("focus = %v msg = %q", *inside(a).Focus, inside(a).Status.Msg())
+	if inside(a).Regions.Focus() != core.FocusTerminal || !strings.Contains(inside(a).Status.Msg().String(), "8 文字") {
+		t.Fatalf("focus = %v msg = %q", inside(a).Regions.Focus(), inside(a).Status.Msg())
 	}
 	if !a.term.Selected() {
 		t.Fatal("selection should stay drawn after the release")

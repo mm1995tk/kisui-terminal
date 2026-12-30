@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -61,12 +62,14 @@ func (a *State) cancelProposal(reply chan<- ide.Reply) {
 // handleProposalKey drives the first pending proposal with the table of
 // AreaProposal: y accepts, n and Esc reject.
 func (a *State) handleProposalKey(msg keys.Key) []Effect {
-	effs, _ := a.areaKey(AreaProposal, msg.String())
+	effs, _ := a.areaKey(regions.AreaProposal, msg.String())
 	return effs
 }
 
 // proposalRows is how many rows of its diff the proposal shows at most.
-func (a *State) proposalRows() int { return proposal.BodyRows(proposal.Height(a.popupH())) }
+func (a *State) proposalRows() int {
+	return proposal.BodyRows(proposal.Height(a.regions.Sizes().PopupH()))
+}
 
 // fitProposals fits the agent's proposal while there is one.
-func (a *State) fitProposals() { a.proposals.Fit(proposal.Height(a.popupH())) }
+func (a *State) fitProposals() { a.proposals.Fit(proposal.Height(a.regions.Sizes().PopupH())) }

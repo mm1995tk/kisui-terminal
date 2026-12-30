@@ -4,6 +4,7 @@ import (
 	"os"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -65,7 +66,7 @@ func (a *State) jumped(t *Tab, outcomes []jumplist.Outcome) []Effect {
 			b.SetCursor(row, buffer.VisualCol(b.Lines[row], o.To.Col), false)
 			a.jumps.Shown(o)
 			a.follow = true
-			effs = append(effs, a.SetFocus(FocusEditor)...)
+			effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 		case jumplist.Notice:
 			a.status.Info(o.Msg)
 		}

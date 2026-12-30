@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -85,7 +86,7 @@ func (a *State) markTab() *Tab {
 // MarkHint is the keys of the marks, shown at the foot while the cursor of
 // the editor is on a line with a mark; nothing otherwise.
 func (a *State) MarkHint() msg.Msg {
-	if a.focus != FocusEditor {
+	if a.regions.Focus() != regions.FocusEditor {
 		return msg.S("")
 	}
 	if _, ok := a.markAtCursor(); !ok {
@@ -125,7 +126,7 @@ func (a *State) showMark(from *Tab, m agent.PlacedMark) []Effect {
 		return nil
 	}
 	a.placeAtPoint(t, p)
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // removeMarkAtCursor removes the marks on the cursor's line (Space k d: the

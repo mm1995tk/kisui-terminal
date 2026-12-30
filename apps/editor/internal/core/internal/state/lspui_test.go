@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -22,7 +23,7 @@ import (
 func answered(t *testing.T, text, insert string, format int) *State {
 	t.Helper()
 	a := newCoreWithText(t, "")
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
 	b := a.CurText().Buf
 	b.Insert(text)
@@ -132,7 +133,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 	if !a.OpenFile(f) {
 		t.Fatal("a.go did not open")
 	}
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	ready(t, a, a.CurText())
 	return a
 }
@@ -267,7 +268,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 
 func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	path := a.CurText().Buf.Path
 	at := lspdata.Position{Line: 1, Character: 1}
 	a.out.lsp.Diags[path] = map[string][]lspdata.Diagnostic{"s": {{
@@ -308,7 +309,7 @@ func TestLineOfReadsOnlyRegularFiles(t *testing.T) {
 
 func TestTypingWithoutLanguageServerIsSilent(t *testing.T) {
 	a := newCoreWithText(t, "")
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	pressKeys(a, "i", "a", "b", "c")
 	if got := a.CurText().Buf.Text(); got != "abc" {
 		t.Fatalf("text = %q, want %q", got, "abc")

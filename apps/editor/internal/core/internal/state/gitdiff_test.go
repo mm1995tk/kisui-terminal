@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 )
 
@@ -96,7 +97,7 @@ func TestToggleGitDiffAndKeys(t *testing.T) {
 	if !a.gd.On {
 		t.Fatal("not on")
 	}
-	a.SetFocus(FocusChanges)
+	a.SetFocus(regions.FocusChanges)
 	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BaseHead, nil).(ChangesLoadedMsg))
 	a.handleChangesKey(textKey("s"))
 	if a.gd.Split {
@@ -107,8 +108,8 @@ func TestToggleGitDiffAndKeys(t *testing.T) {
 		t.Errorf("sel = %d", a.gd.Sel)
 	}
 	a.ToggleGitDiff()
-	if a.gd.On || a.focus == FocusChanges {
-		t.Errorf("not turned off: on=%v focus=%v", a.gd.On, a.focus)
+	if a.gd.On || a.regions.Focus() == regions.FocusChanges {
+		t.Errorf("not turned off: on=%v focus=%v", a.gd.On, a.regions.Focus())
 	}
 }
 
@@ -408,7 +409,7 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 		Host: "",
 	}
 	a.ShowDiff(gitdiff.BasePR, &info)
-	a.SetFocus(FocusChanges)
+	a.SetFocus(regions.FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.gd.Gen
 	if cmd := a.HandlePRFound(PrFoundMsg(gitdiff.FindPR{

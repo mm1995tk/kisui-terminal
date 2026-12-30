@@ -25,7 +25,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 	}
 	keys(a, "esc")
 
-	*inside(a).Focus = core.FocusExplorer
+	inside(a).Regions.SetFocus(core.FocusExplorer)
 	if _, _, ok := a.caretPos(l); ok {
 		t.Error("explorer focused: want no caret")
 	}
@@ -132,7 +132,7 @@ func TestRestPos(t *testing.T) {
 
 	// The first screen: no file open.
 	a.core.CloseTab(true)
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	if _, _, ok := a.caretPos(l); ok {
 		t.Fatal("no file: want no caret")
 	}
@@ -145,7 +145,7 @@ func TestRestPos(t *testing.T) {
 	}
 
 	// The tree: the selected row.
-	*inside(a).Focus = core.FocusExplorer
+	inside(a).Regions.SetFocus(core.FocusExplorer)
 	inside(a).Explorer.SelectRow(min(1, len(inside(a).Explorer.Flat())-1))
 	x, y, ok = a.restPos(l)
 	if !ok {

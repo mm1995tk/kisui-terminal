@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -326,7 +326,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte(src.String()), 0o644)
 	a := newCoreAt(dir, f)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()

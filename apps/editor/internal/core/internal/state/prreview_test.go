@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -87,7 +88,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*State, string
 	pr := &info
 	a.ShowDiff(gitdiff.BasePR, pr)
 	a.ApplyChanges(LoadChanges(a.gd.Gen, a.root, gitdiff.BasePR, pr).(ChangesLoadedMsg))
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	return a, file
 }
 

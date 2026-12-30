@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
@@ -77,7 +78,7 @@ func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 	}
 	os.Remove(gone)
 	a.OpenFile(first)
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 
 	ctrlO(a)
 	if got := a.CurText().Buf.Path; got != other {

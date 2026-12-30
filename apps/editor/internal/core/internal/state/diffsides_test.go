@@ -8,6 +8,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -160,7 +161,7 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 // The right side HEAD cannot be edited or saved; the file stays as it is.
 func TestHeadSideIsReadOnly(t *testing.T) {
 	a, file := sidesApp(t)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	pressKeys(a, "space", "g", "x")
 	loadSides(a)
 	h := a.Cur()

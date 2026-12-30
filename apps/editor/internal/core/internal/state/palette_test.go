@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -144,8 +145,8 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 
 	a.pal.Show(a.root, "")
 	enter("a.txt")
-	if tb := a.CurText(); tb == nil || tb.Title() != "a.txt" || a.focus != FocusEditor {
-		t.Fatalf("the file is not shown: %v, focus %v", tb, a.focus)
+	if tb := a.CurText(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("the file is not shown: %v, focus %v", tb, a.regions.Focus())
 	}
 
 	a.pal.Show(a.root, "")

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 )
 
 // The side bar: the file tree, and in the diff mode the list of changes below
@@ -17,9 +18,9 @@ const MinSideSectionH = 3
 // status lines.
 func (a *State) BodyH() int {
 	if a.gd.On {
-		return max(0, a.ScreenH()-3-a.gd.BandRows())
+		return max(0, a.regions.Sizes().ScreenH-3-a.gd.BandRows())
 	}
-	return max(0, a.ScreenH()-1)
+	return max(0, a.regions.Sizes().ScreenH-1)
 }
 
 // ExplorerH is the height of the file tree: the user's share of the sidebar
@@ -28,10 +29,10 @@ func (a *State) BodyH() int {
 func (a *State) ExplorerH() int {
 	if a.gd.On {
 		body := a.BodyH()
-		if a.ExplorerShare() <= 0 {
+		if a.regions.Layout().ExplorerShare <= 0 {
 			return body * 7 / 10
 		}
-		return Clamp(body*a.ExplorerShare()/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
+		return Clamp(body*a.regions.Layout().ExplorerShare/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
 	}
 	return a.BodyH()
 }
@@ -65,7 +66,7 @@ func (a *State) ClickSide(sy int, double bool) []Effect {
 				return a.diffDid(outs)
 			}
 		}
-		return a.SetFocus(FocusChanges)
+		return a.SetFocus(regions.FocusChanges)
 	}
 	return a.explored(a.explorer.Click(sy-1, double))
 }
@@ -87,7 +88,7 @@ func (a *State) PressNode(id string, i int, double bool) []Effect {
 		if outs := a.gd.ClickNode(i); outs != nil {
 			return a.diffDid(outs)
 		}
-		return a.SetFocus(FocusChanges)
+		return a.SetFocus(regions.FocusChanges)
 	}
 	return nil
 }
@@ -97,9 +98,9 @@ func (a *State) ToggleSide() {
 	if a.single {
 		return
 	}
-	a.SetSide(!a.SideShown())
-	if !a.SideShown() && (a.focus == FocusExplorer || a.focus == FocusChanges) {
-		a.SetFocus(FocusEditor)
+	a.SetSide(!a.regions.Layout().SideShown)
+	if !a.regions.Layout().SideShown && (a.regions.Focus() == regions.FocusExplorer || a.regions.Focus() == regions.FocusChanges) {
+		a.SetFocus(regions.FocusEditor)
 	}
 }
 

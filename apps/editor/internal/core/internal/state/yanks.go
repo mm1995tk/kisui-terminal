@@ -138,7 +138,7 @@ func (a *State) fitYanks() {
 	}
 	_, items, _ := a.pal.InView()
 	const around = 8 // the rows of the palette besides the two, and those above it
-	l.rows = Clamp(a.ScreenH()-len(items)-around, 1, yankRows)
+	l.rows = Clamp(a.regions.Sizes().ScreenH-len(items)-around, 1, yankRows)
 	l.scroll(0)
 }
 

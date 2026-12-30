@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
@@ -408,7 +409,7 @@ func (a *State) jumpTo(l lspdata.Location) []Effect {
 	p := lspdata.PosIn(t.Buf, l.Range.Start)
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
 	a.follow = true
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // handleLSPReply takes the Events a language server's reply becomes.
@@ -480,7 +481,7 @@ func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 	case e.Document != "":
 		if strings.HasPrefix(e.Document, "file:") {
 			if a.OpenFile(lspdata.Path(e.Document)) {
-				return a.SetFocus(FocusEditor)
+				return a.SetFocus(regions.FocusEditor)
 			}
 			return nil
 		}

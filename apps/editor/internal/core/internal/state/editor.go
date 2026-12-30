@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
@@ -238,7 +239,7 @@ func (a *State) editBuf(f func(b *buffer.Buffer)) {
 // typedInto is the buffer that a key types text into, or nil: the keys are not
 // the editor's, or it is not in insert mode.
 func (a *State) typedInto() *buffer.Buffer {
-	if t := a.CurText(); t != nil && a.focus == FocusEditor && a.editKeys.Mode() == editkeys.Insert {
+	if t := a.CurText(); t != nil && a.regions.Focus() == regions.FocusEditor && a.editKeys.Mode() == editkeys.Insert {
 		return t.Buf
 	}
 	return nil

@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -386,12 +387,12 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	os.WriteFile(f, []byte(numbered(200)), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	for _, l := range []string{"12", "13", "14", "15", "16"} {
 		markCall(t, a, "add", f, l, "n"+l)
 	}
 	tb := a.CurText()
-	h := a.EditRows()
+	h := a.regions.Sizes().EditRows
 	inView := func(what string) {
 		t.Helper()
 		if r := a.TextRowOf(tb, tb.Buf.Cur.Row); r < 0 || r >= h {
@@ -400,7 +401,7 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	}
 	tb.Buf.SetCursor(39, 0, false)
 	a.follow = true
-	a.fitCursor(tb, a.TextCols(), h)
+	a.fitCursor(tb, a.regions.Sizes().TextCols, h)
 	for range 8 {
 		a.Update(ctrlAltU)
 		inView("Ctrl+Alt+U")
@@ -500,17 +501,17 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	a.gotoMark(a.Cur(), 1)
-	if a.focus != FocusEditor || a.CurText().Buf.Cur.Row != 49 {
-		t.Errorf("after Space k n: focus %v, row %d", a.focus, a.CurText().Buf.Cur.Row)
+	if a.regions.Focus() != regions.FocusEditor || a.CurText().Buf.Cur.Row != 49 {
+		t.Errorf("after Space k n: focus %v, row %d", a.regions.Focus(), a.CurText().Buf.Cur.Row)
 	}
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	a.markPicker()
 	a.pal.Close()
 	a.pal.OnPick(0)
-	if a.focus != FocusEditor {
-		t.Errorf("after a pick from the list: focus %v", a.focus)
+	if a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("after a pick from the list: focus %v", a.regions.Focus())
 	}
 }
 

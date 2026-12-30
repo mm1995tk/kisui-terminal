@@ -200,7 +200,7 @@ func sameFile(a, b string) bool {
 // under them (if it has one) are in view, with a few lines above them when there is room.
 // The cursor is on start, so the scroll that follows the cursor leaves it.
 func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
-	h := a.EditRows()
+	h := a.regions.Sizes().EditRows
 	if h <= 0 {
 		a.follow = true // no size yet: follow the cursor once there is one
 		return
@@ -208,7 +208,7 @@ func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 	notes := a.marksOn(t) // the lines with a note row under them
 	bubble := 0
 	if p.HasBubble() {
-		bubble = p.Room(a.TextCols(), h, start, end, notes).Rows
+		bubble = p.Room(a.regions.Sizes().TextCols, h, start, end, notes).Rows
 	}
 	// top is the first row in view, in the rows of the view: the buffer's
 	// lines, or the diff's rows (which count the deleted lines too).
@@ -237,7 +237,7 @@ func (a *State) scrollToPoint(t *Tab, start, end int, p agent.Pointer) {
 			b.ScrollRow++
 		}
 	}
-	b.ScrollRow = Clamp(b.ScrollRow, 0, a.maxScrollRow(t, a.EditRows()))
+	b.ScrollRow = Clamp(b.ScrollRow, 0, a.maxScrollRow(t, a.regions.Sizes().EditRows))
 	a.follow = false
 }
 
@@ -267,7 +267,7 @@ func (a *State) bubbleRoom(t *Tab) hang.Bubble {
 	if !ok || t != a.CurText() || t.leftOf != nil || a.FullPreview(t) {
 		return none
 	}
-	return a.agent.Point().Cur().Room(a.TextCols(), a.EditRows(), start, end, a.marksOn(t))
+	return a.agent.Point().Cur().Room(a.regions.Sizes().TextCols, a.regions.Sizes().EditRows, start, end, a.marksOn(t))
 }
 
 // BubbleRows is how many rows the bubble of the pointing takes in t, its

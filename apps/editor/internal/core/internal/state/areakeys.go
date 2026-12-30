@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -21,25 +22,6 @@ import (
 // so a row added here is listed and works, and a key that is not here is not
 // the place's.
 
-// Area is a place that has its own keys.
-type Area uint8
-
-const (
-	AreaNone     Area = iota
-	AreaTree          // the file tree
-	AreaChanges       // CHANGES in diff mode
-	AreaCard          // a review card
-	AreaProposal      // a change an agent proposes
-	AreaSearch        // the search window (no `?` list: it shows its keys at its foot)
-	AreaFind          // the find box (the same)
-	AreaTour          // a tour (shj tour), while the editor has the keys in Normal mode
-)
-
-// Areas is every place with its own keys.
-func Areas() []Area {
-	return []Area{AreaTree, AreaChanges, AreaCard, AreaProposal, AreaSearch, AreaFind, AreaTour}
-}
-
 // areaTable is the table of a place: the heading of its `?` list and its rows.
 type areaTable struct {
 	title dict.Sentence
@@ -48,17 +30,17 @@ type areaTable struct {
 
 // areaTables is the table of every place. Like spaceTree it is built in init,
 // because its leaves reach code that reads it.
-var areaTables map[Area]areaTable
+var areaTables map[regions.Area]areaTable
 
 func init() { areaTables = buildAreaTables() }
 
 // helpRow is the `?` row of the table of ar: it opens the list (the list
 // being open, `?` closes it before the table is read).
-func helpRow(ar Area) keyNode {
+func helpRow(ar regions.Area) keyNode {
 	return keyNode{
 		key:   "?",
 		label: dict.Dict.KeyHelp,
-		run:   func(a *State) []Effect { a.keyHelp = ar; return nil },
+		run:   func(a *State) []Effect { a.regions.OpenHelp(ar); return nil },
 		also:  nil,
 		when:  0,
 		ok:    nil,
@@ -85,22 +67,22 @@ var (
 	}
 )
 
-func buildAreaTables() map[Area]areaTable {
-	return map[Area]areaTable{
-		AreaTree:     treeTable(),
-		AreaChanges:  changesTable(),
-		AreaCard:     cardTable(),
-		AreaProposal: proposalTable(),
-		AreaSearch:   searchTable(),
-		AreaFind:     findTable(),
-		AreaTour:     tourTable(),
+func buildAreaTables() map[regions.Area]areaTable {
+	return map[regions.Area]areaTable{
+		regions.AreaTree:     treeTable(),
+		regions.AreaChanges:  changesTable(),
+		regions.AreaCard:     cardTable(),
+		regions.AreaProposal: proposalTable(),
+		regions.AreaSearch:   searchTable(),
+		regions.AreaFind:     findTable(),
+		regions.AreaTour:     tourTable(),
 	}
 }
 
 // treeTable is the table of the file tree.
 func treeTable() areaTable {
 	e := func(a *State) *explorer.Tree { return a.explorer }
-	half := func(a *State) int { return (a.ScreenH() - 3) / 2 }
+	half := func(a *State) int { return (a.regions.Sizes().ScreenH - 3) / 2 }
 	return areaTable{title: dict.Dict.KeyTreeTitle, rows: []keyNode{
 		{
 			key:   "j",
@@ -308,7 +290,7 @@ func treeTable() areaTable {
 		},
 		{key: "esc", also: []string{"q"}, label: dict.Dict.KeyToEditor, run: func(a *State) []Effect {
 			if len(a.tabs.All()) > 0 {
-				return a.SetFocus(FocusEditor)
+				return a.SetFocus(regions.FocusEditor)
 			}
 			return nil
 		},
@@ -319,7 +301,7 @@ func treeTable() areaTable {
 			rows:  nil,
 			title: nil,
 		},
-		spaceRow, helpRow(AreaTree),
+		spaceRow, helpRow(regions.AreaTree),
 	}}
 }
 
@@ -450,7 +432,7 @@ func changesTable() areaTable {
 		{
 			key:   "tab",
 			label: dict.Dict.KeyChangesTree,
-			run:   func(a *State) []Effect { return a.SetFocus(FocusExplorer) },
+			run:   func(a *State) []Effect { return a.SetFocus(regions.FocusExplorer) },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -461,9 +443,9 @@ func changesTable() areaTable {
 		},
 		{key: "esc", also: []string{"q"}, label: dict.Dict.KeyToEditor, run: func(a *State) []Effect {
 			if len(a.tabs.All()) > 0 {
-				return a.SetFocus(FocusEditor)
+				return a.SetFocus(regions.FocusEditor)
 			}
-			return a.SetFocus(FocusExplorer)
+			return a.SetFocus(regions.FocusExplorer)
 		},
 			when:  0,
 			ok:    nil,
@@ -472,7 +454,7 @@ func changesTable() areaTable {
 			rows:  nil,
 			title: nil,
 		},
-		spaceRow, helpRow(AreaChanges),
+		spaceRow, helpRow(regions.AreaChanges),
 	}}
 }
 
@@ -626,7 +608,7 @@ func cardTable() areaTable {
 			rows:  nil,
 			title: nil,
 		},
-		helpRow(AreaCard),
+		helpRow(regions.AreaCard),
 	}}
 }
 
@@ -681,7 +663,7 @@ func proposalTable() areaTable {
 			rows:  nil,
 			title: nil,
 		},
-		helpRow(AreaProposal),
+		helpRow(regions.AreaProposal),
 	}}
 }
 
@@ -909,9 +891,9 @@ func (a *State) rowOK(n *keyNode) bool { return n.ok == nil || n.ok(a) }
 // such a key does (the search window types it, a card closes and passes it
 // on, the other places do nothing). A key in the table whose row is not
 // usable now is handled and does nothing.
-func (a *State) areaKey(ar Area, key string) (effects []Effect, handled bool) {
-	if a.keyHelp == ar {
-		a.keyHelp = AreaNone
+func (a *State) areaKey(ar regions.Area, key string) (effects []Effect, handled bool) {
+	if a.regions.Help() == ar {
+		a.regions.CloseHelp()
 		if key == "?" || key == "esc" {
 			return nil, true
 		}
@@ -927,7 +909,7 @@ func (a *State) areaKey(ar Area, key string) (effects []Effect, handled bool) {
 }
 
 // areaItems is the rows of ar usable now, as the list shows them.
-func (a *State) areaItems(ar Area) []KeyItem {
+func (a *State) areaItems(ar regions.Area) []KeyItem {
 	var items []KeyItem
 	for i := range areaTables[ar].rows {
 		if n := &areaTables[ar].rows[i]; a.rowOK(n) {
@@ -939,37 +921,37 @@ func (a *State) areaItems(ar Area) []KeyItem {
 
 // activeArea is the place that gets the next key, as HandleKey routes it, or
 // AreaNone when that is not a place with its own keys.
-func (a *State) activeArea() Area {
+func (a *State) activeArea() regions.Area {
 	if a.ask.Leaving() {
-		return AreaNone
+		return regions.AreaNone
 	}
 	switch a.takerInside() {
 	case takerSearch:
-		return AreaSearch
+		return regions.AreaSearch
 	case takerProposal:
-		return AreaProposal
+		return regions.AreaProposal
 	case takerFind:
-		return AreaFind
+		return regions.AreaFind
 	case takerLeaving, takerTrust, takerPalette, takerComposer, takerConfirm, takerContext, takerCmdline, takerResizeMode:
-		return AreaNone
+		return regions.AreaNone
 	case takerNone:
 		// the place with the focus, after the switch
 	}
 	if a.review.CardTakesKeys() {
-		return AreaCard
+		return regions.AreaCard
 	}
-	switch a.focus {
-	case FocusExplorer:
-		return AreaTree
-	case FocusChanges:
-		return AreaChanges
-	case FocusEditor, FocusTerminal:
+	switch a.regions.Focus() {
+	case regions.FocusExplorer:
+		return regions.AreaTree
+	case regions.FocusChanges:
+		return regions.AreaChanges
+	case regions.FocusEditor, regions.FocusTerminal:
 		// decided after the switch
 	}
 	if a.tourHasKeys() {
-		return AreaTour
+		return regions.AreaTour
 	}
-	return AreaNone
+	return regions.AreaNone
 }
 
 // KeyHelp is the `?` list of the place that has the keys: its heading and the
@@ -977,7 +959,7 @@ func (a *State) activeArea() Area {
 // opened it no longer has the keys.
 func (a *State) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	ar := a.activeArea()
-	if a.keyHelp == AreaNone || a.keyHelp != ar || a.editKeys.InSpaceTree() {
+	if a.regions.Help() == regions.AreaNone || a.regions.Help() != ar || a.editKeys.InSpaceTree() {
 		return msg.S(""), nil, false
 	}
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true
@@ -997,7 +979,7 @@ var searchSigns = map[string]dict.Sentence{
 // foot, without those of the conditions (toggleRows).
 func (a *State) SearchKeys() []KeyItem {
 	var out []KeyItem
-	for _, it := range a.areaItems(AreaSearch) {
+	for _, it := range a.areaItems(regions.AreaSearch) {
 		if _, toggle := searchSigns[it.Key]; !toggle {
 			out = append(out, it)
 		}
@@ -1006,7 +988,7 @@ func (a *State) SearchKeys() []KeyItem {
 }
 
 // toggleRows is the rows of ar, one of the two searches, that switch its conditions.
-func toggleRows(ar Area) []keyNode {
+func toggleRows(ar regions.Area) []keyNode {
 	var out []keyNode
 	for _, n := range areaTables[ar].rows {
 		if _, toggle := searchSigns[n.key]; toggle {
@@ -1061,10 +1043,10 @@ func (a *State) treeCopyPath(abs bool) []Effect {
 // treeNext is Tab in the file tree: CHANGES when it is shown, else the editor.
 func (a *State) treeNext() []Effect {
 	if a.gd.On {
-		return a.SetFocus(FocusChanges)
+		return a.SetFocus(regions.FocusChanges)
 	}
 	if len(a.tabs.All()) > 0 {
-		return a.SetFocus(FocusEditor)
+		return a.SetFocus(regions.FocusEditor)
 	}
 	return nil
 }

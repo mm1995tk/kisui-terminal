@@ -142,10 +142,10 @@ func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
-	before := a.focus
+	before := a.regions.Focus()
 	a.Update(altKey("c")) // not in diff mode
-	if a.focus != before {
-		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.focus)
+	if a.regions.Focus() != before {
+		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.regions.Focus())
 	}
 	a.Update(altKey("k"))
 	if !dicttest.Is(a.status.Msg(), dict.Dict.LSPNoServer) { // reaches hover, which has no server to ask

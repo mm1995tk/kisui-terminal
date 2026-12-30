@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -144,7 +145,7 @@ func (a *State) ReviewKey(key string) []Effect {
 // reviewTarget is the file a review command acts on: the selected one in
 // CHANGES, otherwise the current tab's.
 func (a *State) reviewTarget() (string, *Tab) {
-	if a.focus == FocusChanges {
+	if a.regions.Focus() == regions.FocusChanges {
 		if f := a.gd.File(); f != nil {
 			abs := filepath.Join(a.GitTopDir(), f.Path())
 			for _, t := range a.tabs.All() {
@@ -181,7 +182,7 @@ func (a *State) checkCommentable(p string, t *Tab) error {
 // the comment goes on lines of the base.
 func (a *State) commentLines() []Effect {
 	p, t := a.reviewTarget()
-	if a.focus == FocusChanges || t == nil {
+	if a.regions.Focus() == regions.FocusChanges || t == nil {
 		a.status.Fail(msg.Err(dict.Dict.ReviewSelectLine))
 		return nil
 	}
@@ -218,7 +219,7 @@ func (a *State) commentFile() []Effect {
 func (a *State) openThread() []Effect {
 	p, t := a.reviewTarget()
 	var lines []prline.Range
-	if p != "" && t != nil && a.focus != FocusChanges && !a.gd.IsStale(p) {
+	if p != "" && t != nil && a.regions.Focus() != regions.FocusChanges && !a.gd.IsStale(p) {
 		lines = a.cursorRowLines(t)
 	}
 	return a.reviewed(a.review.OpenThread(p, lines))
@@ -306,7 +307,7 @@ func (a *State) cardDoc(c *review.Card, w int) markdown.Doc {
 // (AreaCard), or another key, which closes the card and goes on to whatever
 // has the focus (handled is false).
 func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
-	if effs, handled := a.areaKey(AreaCard, in.String()); handled {
+	if effs, handled := a.areaKey(regions.AreaCard, in.String()); handled {
 		return effs, true
 	}
 	a.review.CloseCard()
@@ -329,7 +330,7 @@ func (a *State) gotoThread(o review.Goto) []Effect {
 		t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: o.Line - 1, Col: 0})
 		a.follow = true
 	}
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // suggestFrom returns the lines of file p that a suggestion in a comment on
@@ -390,7 +391,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	if err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
-	return Batch(cmd, a.SetFocus(FocusEditor))
+	return Batch(cmd, a.SetFocus(regions.FocusEditor))
 }
 
 // ---- the comment editor ----

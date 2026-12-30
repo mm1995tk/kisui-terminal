@@ -99,7 +99,7 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{Cmd: "tour", Stops: []core.TourStop{
@@ -154,7 +154,7 @@ func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
 		fmt.Fprintf(&src, "line %d\n", i)
 	}
 	a := newTestApp(t, src.String())
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	path := a.core.CurText().Buf.Path
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{

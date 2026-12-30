@@ -345,7 +345,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	pr := &info
 	a.core.ShowDiff(core.BasePR, pr)
 	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, pr).(core.ChangesLoadedMsg))
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file
 }
 

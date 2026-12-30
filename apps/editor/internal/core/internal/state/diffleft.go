@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -70,7 +71,7 @@ func (a *State) FocusDiffSide(left bool) []Effect {
 	if !a.SetDiffSide(left) {
 		return nil
 	}
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // onSide handles a key or a paste with handle, which is given the tab it acts
@@ -94,7 +95,7 @@ func (a *State) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
 		t.Buf.ScrollCol = l.Buf.ScrollCol
 	}
 	if l.Buf.ScrollRow != top { // a key that scrolls (Ctrl+D)
-		dv.SetLeftTop(t.Buf, l.Buf.ScrollRow, diffRows(a.EditRows()))
+		dv.SetLeftTop(t.Buf, l.Buf.ScrollRow, diffRows(a.regions.Sizes().EditRows))
 	}
 	return effs
 }
@@ -105,7 +106,7 @@ func (a *State) onLeft(t, l *Tab, handle func(t *Tab) []Effect) []Effect {
 func (a *State) ensureLeftVisible(t *Tab, dv *DiffView, l *Tab, h int) {
 	lb := l.Buf
 	lb.ScrollCol = t.Buf.ScrollCol
-	EnsureCursorVisible(lb, a.DiffBaseCols(), h)
+	EnsureCursorVisible(lb, a.regions.Sizes().DiffBaseCols, h)
 	t.Buf.ScrollCol = lb.ScrollCol
 	dv.FollowOld(t.Buf, lb.Cur.Row, h)
 }

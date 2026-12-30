@@ -2,25 +2,27 @@ package state
 
 import (
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
 func TestLayoutInput(t *testing.T) {
 	a, f := newTestCore(t, t.TempDir(), "", 100, 30)
-	if !a.SideShown() {
+	if !a.regions.Layout().SideShown {
 		t.Fatal("the test front starts with the sidebar, and the core was told")
 	}
-	a.Update(Layout{
+	a.Update(frame.Layout{
 		TermShown:     true,
 		ExplorerShare: 40,
 		ResizeMode:    true,
 		SideShown:     false,
 		TermInPane:    false,
 	})
-	if a.SideShown() || !a.TermShown() || a.ExplorerShare() != 40 || !a.InResizeMode() {
-		t.Fatalf("layout = %+v", a.layout)
+	if a.regions.Layout().SideShown || !a.regions.Layout().TermShown || a.regions.Layout().ExplorerShare != 40 || !a.regions.Layout().ResizeMode {
+		t.Fatalf("layout = %+v", a.regions.Layout())
 	}
 	a.SetSide(true)
-	if !a.SideShown() || !f.side {
-		t.Fatalf("SetSide: core %v, port %v", a.SideShown(), f.side)
+	if !a.regions.Layout().SideShown || !f.side {
+		t.Fatalf("SetSide: core %v, port %v", a.regions.Layout().SideShown, f.side)
 	}
 }
