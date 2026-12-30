@@ -1106,6 +1106,28 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       }
     });
 
+    it("待つ間に、同じターミナルのタブの別の Pane を人が選んでも同じ。元の Pane にキーが戻っただけなら、頼んだ移動を続ける", async () => {
+      for (const other of [true, false]) {
+        const { f, serve, hold, nth, at } = await moving();
+        const s = serve();
+        s.workspaces = s.workspaces.map((w) =>
+          w.id === "a" ? { ...w, terms: ["t-a", "t-a2"] } : w,
+        );
+        s.notify("workspace.changed", { updated: [s.workspaces[0]] });
+        await settle();
+        const upper = paneKey(LOCAL, "a", "t-a");
+        const lower = paneKey(LOCAL, "a", "t-a2");
+        assert.ok(f.tabPanes.activate(upper));
+        const b = hold("b");
+        nth(1);
+        await settle();
+        assert.ok(f.tabPanes.activate(other ? lower : upper));
+        await b.reply();
+        assert.equal(at(), other ? "a" : "b");
+        if (other) assert.equal(f.tabPanes.shown()?.active, lower);
+      }
+    });
+
     it("移ったあとに、前のワークスペースで出していたページのタブが閉じても、今いる所に留まる", async () => {
       const { f, nth, at } = await moving();
       f.commands.runCommand({ id: "browser.new" });

@@ -246,7 +246,12 @@ export function createTabPanes(deps: {
     const ref = untrack(() => refOf(leaf));
     if (!g || !ref) return false;
     // 今の Pane にキーが向き直しただけなら、人が選んだことにはしない（返事を待っている移動を続ける）
-    if (untrack(() => shownPages.keyOf(g)) !== refKey(ref)) chosen();
+    const at = untrack(() => inGroup(leaf));
+    if (
+      untrack(() => shownPages.keyOf(g)) !== refKey(ref) ||
+      (at && at.group.activeId !== at.pane)
+    )
+      chosen();
     if (ref.kind !== "term") {
       shownPages.show(g.id, ref);
       return true;
@@ -255,8 +260,7 @@ export function createTabPanes(deps: {
       shownPages.show(g.id, null);
       enter(g.id, { target: ref.target, ws: ref.ws });
     });
-    const x = inGroup(leaf);
-    x?.group.activatePane(x.pane);
+    at?.group.activatePane(at.pane);
     return true;
   }
 
