@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -162,13 +163,13 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if s := strings.Join(got, " "); s != "1 2 ◆3 note:look 4 5" {
 		t.Errorf("rows = %s", s)
 	}
-	if l, note := a.TextLineAt(tb, 3); l != 2 || !note {
+	if l, note := a.hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 3); l != 2 || !note {
 		t.Errorf("row 3 = %d %v", l, note)
 	}
-	if l, note := a.TextLineAt(tb, 4); l != 3 || note {
+	if l, note := a.hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 4); l != 3 || note {
 		t.Errorf("row 4 = %d %v", l, note)
 	}
-	if r := a.TextRowOf(tb, 3); r != 4 {
+	if r := textRow(a, tb, 3); r != 4 {
 		t.Errorf("line 4 is on row %d", r)
 	}
 
@@ -196,8 +197,8 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 	tb.Buf.ScrollRow = 0
 	tb.Buf.SetCursor(14, 0, false)
 	a.FollowCursor()
-	a.fitCursor(tb, 80, 20)
-	if r := a.TextRowOf(tb, 14); r >= 20-3 {
+	fit(a, tb, 80, 20)
+	if r := textRow(a, tb, 14); r >= 20-3 {
 		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
 	}
 }
@@ -209,21 +210,21 @@ func TestMarkRowsKeepTheCursorInView(t *testing.T) {
 	a.OpenFile(fa)
 	tb := a.CurText()
 	tb.Buf.SetCursor(18, 0, false)
-	a.fitCursor(tb, 80, 20)
+	fit(a, tb, 80, 20)
 	tb.Buf.ScrollRow = 0 // the cursor on the row before the bottom one
-	a.fitCursor(tb, 80, 20)
+	fit(a, tb, 80, 20)
 	for _, l := range []string{"3", "5", "7"} {
 		markCall(t, a, "add", fa, l, "n"+l)
 	}
-	a.fitCursor(tb, 80, 20)
-	if r := a.TextRowOf(tb, 18); r < 0 || r >= 20 {
+	fit(a, tb, 80, 20)
+	if r := textRow(a, tb, 18); r < 0 || r >= 20 {
 		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
 	}
 
 	tb.Buf.ScrollRow = 50 // scrolled away from the cursor
-	a.fitCursor(tb, 80, 20)
+	fit(a, tb, 80, 20)
 	markCall(t, a, "add", fa, "9", "n9")
-	a.fitCursor(tb, 80, 20)
+	fit(a, tb, 80, 20)
 	if tb.Buf.ScrollRow != 50 {
 		t.Errorf("scroll = %d, want 50", tb.Buf.ScrollRow)
 	}
@@ -238,15 +239,15 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 	}
 	a.OpenFile(fa)
 	tb := a.CurText()
-	if total, _ := a.TextBarRows(tb); total != 151 {
+	if total, _ := desk.BarRows(tb, a.hang(tb)); total != 151 {
 		t.Errorf("rows = %d, want 151", total)
 	}
 	a.TextBarClick(tb, 20, 19)
-	if want := a.maxScrollRow(tb, 20); tb.Buf.ScrollRow != want {
+	if want := maxScroll(a, tb, 20); tb.Buf.ScrollRow != want {
 		t.Errorf("scroll = %d, want %d", tb.Buf.ScrollRow, want)
 	}
 	tb.Buf.ScrollRow = 60
-	if _, top := a.TextBarRows(tb); top != 70 {
+	if _, top := desk.BarRows(tb, a.hang(tb)); top != 70 {
 		t.Errorf("top = %d, want 70", top)
 	}
 }
@@ -396,13 +397,13 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	h := a.regions.Sizes().EditRows
 	inView := func(what string) {
 		t.Helper()
-		if r := a.TextRowOf(tb, tb.Buf.Cur.Row); r < 0 || r >= h {
+		if r := textRow(a, tb, tb.Buf.Cur.Row); r < 0 || r >= h {
 			t.Errorf("%s: the cursor's line %d is on row %d of %d (scroll %d)", what, tb.Buf.Cur.Row+1, r, h, tb.Buf.ScrollRow)
 		}
 	}
 	tb.Buf.SetCursor(39, 0, false)
 	a.desk.Follow()
-	a.fitCursor(tb, a.regions.Sizes().TextCols, h)
+	fit(a, tb, a.regions.Sizes().TextCols, h)
 	for range 8 {
 		a.Update(ctrlAltU)
 		inView("Ctrl+Alt+U")

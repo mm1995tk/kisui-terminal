@@ -14,14 +14,3 @@ func (a *State) SetSizes(s frame.Sizes) {
 
 // Sizes is the sizes the core last was given.
 func (a *State) Sizes() frame.Sizes { return a.regions.Sizes() }
-
-// Clamp is v kept within [lo, hi].
-func Clamp(v, lo, hi int) int {
-	if v < lo {
-		return lo
-	}
-	if v > hi {
-		return hi
-	}
-	return v
-}

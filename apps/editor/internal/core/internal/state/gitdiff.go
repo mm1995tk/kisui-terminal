@@ -16,7 +16,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -374,26 +373,10 @@ func (a *State) openChosen(o gitdiff.Chosen) []Effect {
 	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
-	a.showFirstChange(a.CurText())
+	if t := a.CurText(); t != nil {
+		a.desk.ShowFirstChange(t, a.sight(t))
+	}
 	return a.SetFocus(regions.FocusEditor)
-}
-
-// showFirstChange puts the cursor on the first change of t, with a few rows
-// above it on screen. A change that only deletes lines puts the cursor on
-// the line after it.
-func (a *State) showFirstChange(t *desk.Tab) {
-	dv := a.DiffFor(t)
-	if dv == nil {
-		return
-	}
-	line, row, ok := dv.FirstChange()
-	if !ok {
-		return
-	}
-	b := t.Buf
-	b.GotoLine(line + 1)
-	b.ScrollRow = min(dv.ScrollFor(row-3), a.maxScrollRow(t, a.regions.Sizes().EditRows))
-	a.desk.Follow()
 }
 
 func (a *State) handleChangesKey(msg keys.Key) []Effect {
@@ -409,39 +392,6 @@ func (a *State) handleChangesKey(msg keys.Key) []Effect {
 func (a *State) SplitShown() bool { return a.desk.Diff().SplitShown(a.desk.DiffFileOf(a.CurText())) }
 
 // ---- the change bar ----
-
-// TextBarClick scrolls the plain editor of t, h rows high, to the part of the
-// file that the scroll bar cell i stands for. The bar counts the rows of the
-// editor, those that hang under its lines among them (TextBarRows).
-func (a *State) TextBarClick(t *desk.Tab, h, i int) {
-	if i < 0 || i >= h {
-		return
-	}
-	total, _ := a.TextBarRows(t)
-	t.Buf.ScrollRow = min(lineOfRow(a.under(t), len(t.Buf.Lines), gitdiff.BarTarget(i, h, total)), a.maxScrollRow(t, h))
-}
-
-// TextBarRows is the rows the scroll bar of the plain editor of t stands
-// for: all the rows of the file, its lines and the rows that hang under them, and
-// the row of them at the top of the view.
-func (a *State) TextBarRows(t *desk.Tab) (total, top int) {
-	under := a.under(t)
-	n := len(t.Buf.Lines)
-	return n + under.In(0, n), t.Buf.ScrollRow + under.In(0, t.Buf.ScrollRow)
-}
-
-// lineOfRow is the line of a file of n lines that row r of all its rows
-// (the lines and the rows of under below them) belongs to.
-func lineOfRow(under hang.Rows, n, r int) int {
-	row := 0
-	for l := range n {
-		row += 1 + under.At(l)
-		if row > r {
-			return l
-		}
-	}
-	return max(0, n-1)
-}
 
 // ---- the diff Panes ----
 
@@ -598,7 +548,7 @@ func (a *State) diffLeftPane(t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom, i
 		},
 		Viewport: style.Viewport{
 			Rows:  g.H,
-			Cols:  max(0, g.LeftW-GutterWidthFor(len(dv.Old))),
+			Cols:  max(0, g.LeftW-textline.GutterWidthFor(len(dv.Old))),
 			Left:  b.ScrollCol,
 			Total: len(dv.Old),
 			Top:   top,
@@ -664,10 +614,6 @@ func listPRs(root, right string) []Effect {
 		return prListMsg{PRs: prs, Right: right, Err: err}
 	})
 }
-
-// diffRows is the rows of text the diff view shows in an editor editH rows
-// high. Its heading is in the place of the title row, so it takes none of them.
-func diffRows(editH int) int { return max(0, editH) }
 
 // diffKeys is what the keys of diff mode are listed from.
 func (a *State) diffKeys() shape.DiffKeys {

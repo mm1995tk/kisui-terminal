@@ -1,6 +1,6 @@
 // Package desk is what is open in the editor: the files (Tab), what the one or two
-// panes show of them, and diff mode, which shows a file beside its base or as HEAD has
-// it. It opens, closes, splits and follows the disk; what else has to happen for it (a
+// panes show of them and from which row on, and diff mode, which shows a file beside its
+// base or as HEAD has it. It opens, closes, splits and follows the disk; what else has to happen for it (a
 // language server told, a message shown, the keys back in normal mode) it says in an
 // Outcome.
 package desk
@@ -8,6 +8,7 @@ package desk
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
@@ -26,17 +27,19 @@ type State struct {
 	at    Place
 	files *buffer.Pool // the texts open in the process, nil: each is opened for this desk alone
 
-	tabs   panes.State[*Tab] // the open files, and what the one or two panes show
-	jumps  jumplist.List     // positions to return to (Ctrl+O / Ctrl+I)
-	diff   gitdiff.State     // diff mode
-	follow bool              // scroll to the cursor on next render
+	tabs     panes.State[*Tab] // the open files, and what the one or two panes show
+	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I)
+	diff     gitdiff.State     // diff mode
+	previews markdown.State    // what the Markdown previews share: their diagrams and images, and the text picked in one
+	follow   bool              // scroll to the cursor on next render
+	fitted   fitted            // the cursor as the last frame showed it, to keep it in view when note rows come or go (Fit)
 }
 
 // New is a desk with nothing open.
 func New(at Place, files *buffer.Pool) State {
 	return State{
 		at: at, files: files,
-		tabs: panes.State[*Tab]{}, jumps: jumplist.List{}, diff: gitdiff.NewState(), follow: false,
+		tabs: panes.State[*Tab]{}, jumps: jumplist.List{}, diff: gitdiff.NewState(), previews: markdown.NewState(), follow: false, fitted: fitted{tab: nil, marks: 0, shown: false},
 	}
 }
 
@@ -80,6 +83,9 @@ func info(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }
 
 // Diff is diff mode.
 func (s *State) Diff() *gitdiff.State { return &s.diff }
+
+// Previews is what the Markdown previews share.
+func (s *State) Previews() *markdown.State { return &s.previews }
 
 // Top is the top of the git repository, or the folder of the editor outside one.
 func (s *State) Top() string {

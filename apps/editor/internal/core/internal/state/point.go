@@ -140,56 +140,12 @@ func (a *State) placeAtPoint(t *desk.Tab, p agent.Pointer) {
 		b := tab.Buf
 		last := max(0, len(b.Lines)-1)
 		start, end := min(p.Start, last), min(p.End, last)
-		b.ClearExtra()
-		b.SetCursor(start, 0, false) // also ends the column kept for j/k and the undo step being typed
-		b.ScrollCol = 0
-		a.scrollToPoint(tab, start, end, p)
-	}
-}
-
-// scrollToPoint scrolls t so that lines start to end and the bubble of p
-// under them (if it has one) are in view, with a few lines above them when there is room.
-// The cursor is on start, so the scroll that follows the cursor leaves it.
-func (a *State) scrollToPoint(t *desk.Tab, start, end int, p agent.Pointer) {
-	h := a.regions.Sizes().EditRows
-	if h <= 0 {
-		a.desk.Follow() // no size yet: follow the cursor once there is one
-		return
-	}
-	notes := a.marksOn(t) // the lines with a note row under them
-	bubble := 0
-	if p.HasBubble() {
-		bubble = p.Room(a.regions.Sizes().TextCols, h, start, end, notes).Rows
-	}
-	// top is the first row in view, in the rows of the view: the buffer's
-	// lines, or the diff's rows (which count the deleted lines too).
-	under := a.under(t)
-	row := func(line int) int { return line + under.In(0, line) }
-	dv := a.DiffFor(t)
-	if dv != nil {
-		h = diffRows(h)
-		row = dv.NewRow
-	}
-	s, e := row(start), row(end)
-	if _, ok := notes[end]; ok {
-		e++ // the bubble hangs under the note row of the last line
-	}
-	top := max(0, s-3)
-	if need := e + bubble + 1 - h; need > top {
-		top = need
-	}
-	top = min(top, s) // the first line stays in view
-	b := t.Buf
-	if dv != nil {
-		dv.StartNear(b, top)
-	} else {
-		b.ScrollRow = 0
-		for b.ScrollRow < len(b.Lines)-1 && row(b.ScrollRow) < top {
-			b.ScrollRow++
+		v, bubble := a.sight(tab), 0
+		if p.HasBubble() && v.Sizes.EditRows > 0 {
+			bubble = p.Room(v.Sizes.TextCols, v.Sizes.EditRows, start, end, v.Hang.Rows.Notes).Rows
 		}
+		a.desk.PlaceAt(tab, start, end, bubble, v)
 	}
-	b.ScrollRow = Clamp(b.ScrollRow, 0, a.maxScrollRow(t, a.regions.Sizes().EditRows))
-	a.desk.Stay()
 }
 
 // pointLit reports which lines of t are lit by the pointing.
@@ -215,7 +171,7 @@ func (a *State) PointBubble(t *desk.Tab) (start, end int, ok bool) {
 func (a *State) bubbleRoom(t *desk.Tab) hang.Bubble {
 	none := hang.Bubble{After: 0, Rows: 0}
 	start, end, ok := a.PointBubble(t)
-	if !ok || t != a.CurText() || t.IsBase() || a.FullPreview(t) {
+	if !ok || t != a.CurText() || t.IsBase() || a.desk.FullPreview(t) {
 		return none
 	}
 	return a.agent.Point().Cur().Room(a.regions.Sizes().TextCols, a.regions.Sizes().EditRows, start, end, a.marksOn(t))

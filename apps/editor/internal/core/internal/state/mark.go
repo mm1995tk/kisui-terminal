@@ -15,7 +15,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -243,46 +242,4 @@ func (a *State) ctlMarkAdd(r ctl.Request) (CtlAnswer, []Effect) {
 // under is the rows that hang under the lines of t as it is shown now.
 func (a *State) under(t *desk.Tab) hang.Rows {
 	return hang.Rows{Notes: a.marksOn(t), Bubble: a.bubbleRoom(t)}
-}
-
-// TextRowOf is the row (0 = the first row of the text) on which the plain
-// editor shows line of t, counting the rows that hang above it; negative when it
-// is above the view.
-func (a *State) TextRowOf(t *desk.Tab, line int) int {
-	return a.under(t).RowOf(t.Buf.ScrollRow, line)
-}
-
-// TextLineAt is the line of t that the plain editor shows on row (0 = the
-// first row of the text), and whether the row hangs under it (its note, the
-// room of the bubble) rather than being the line itself. Past the end of the
-// file the line is past the last one, as without such rows.
-func (a *State) TextLineAt(t *desk.Tab, row int) (line int, under bool) {
-	return a.under(t).LineAt(t.Buf.ScrollRow, row)
-}
-
-// plainTab is the current text tab when b is its buffer and it is shown in
-// the plain editor, whose rows have those that hang under its lines among them; nil in the
-// diff view (which counts its display rows on its own) and elsewhere.
-func (a *State) plainTab(t *desk.Tab, b *buffer.Buffer) *desk.Tab {
-	if t.IsText() && t.Buf == b && a.DiffFor(t) == nil {
-		return t
-	}
-	return nil
-}
-
-// screenLine is the line of b the editor shows on row (0 = the first row of
-// the text), counting the rows under the lines of the plain editor (TextLineAt).
-func (a *State) screenLine(t *desk.Tab, b *buffer.Buffer, row int) int {
-	if t := a.plainTab(t, b); t != nil {
-		l, _ := a.TextLineAt(t, row)
-		return l
-	}
-	return b.ScrollRow + row
-}
-
-// keepCursorAboveUnder scrolls the plain editor of t, h rows high, further
-// down when the rows that hang above the cursor push it below the margin that
-// EnsureCursorVisible keeps.
-func (a *State) keepCursorAboveUnder(t *desk.Tab, h int) {
-	t.Buf.ScrollRow = a.under(t).ScrollAbove(t.Buf.ScrollRow, t.Buf.Cur.Row, h)
 }

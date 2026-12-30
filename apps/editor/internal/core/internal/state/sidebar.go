@@ -35,7 +35,7 @@ func (a *State) ExplorerH() int {
 		if a.regions.Layout().ExplorerShare <= 0 {
 			return body * 7 / 10
 		}
-		return Clamp(body*a.regions.Layout().ExplorerShare/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
+		return frame.Clamp(body*a.regions.Layout().ExplorerShare/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
 	}
 	return a.BodyH()
 }

@@ -60,5 +60,5 @@ func (a *State) signatureTyped(t *desk.Tab, r rune) []Effect {
 // sigVisible reports whether the popup still belongs to the cursor's row.
 func (a *State) sigVisible() bool {
 	t := a.CurText()
-	return t != nil && !a.FullPreview(t) && a.lspUI.Sig.On(t.Buf)
+	return t != nil && !a.desk.FullPreview(t) && a.lspUI.Sig.On(t.Buf)
 }

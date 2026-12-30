@@ -67,7 +67,7 @@ func (a *State) BuildImagePane(t *desk.Tab, w, h int) Pane {
 // BlobImage is the image that a Blob names (the TUI draws it, image_draw.go): a local file, which may
 // be open in a tab, or a mermaid diagram of the preview. nil when it is gone.
 func (a *State) BlobImage(blob string) *picture.View {
-	if iv := a.previews.Image(blob); iv != nil {
+	if iv := a.desk.Previews().Image(blob); iv != nil {
 		return iv
 	}
 	if path, ok := strings.CutPrefix(blob, picture.BlobFile); ok {

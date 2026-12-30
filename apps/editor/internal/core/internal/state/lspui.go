@@ -399,7 +399,6 @@ func (a *State) jumpTo(l lspdata.Location) []Effect {
 		return nil
 	}
 	t := a.Cur()
-	t.Buf.Anchor = nil
 	p := lspdata.PosIn(t.Buf, l.Range.Start)
 	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
 	a.desk.Follow()
@@ -411,7 +410,7 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 	switch in := ev.(type) {
 	case HoverMsg:
 		t := a.CurText()
-		if a.FullPreview(t) {
+		if a.desk.FullPreview(t) {
 			return nil // the popup would be anchored to the hidden buffer
 		}
 		var diags []lspdata.Diagnostic

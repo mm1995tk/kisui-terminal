@@ -191,6 +191,11 @@ func (a *State) hang(t *desk.Tab) desk.Hang {
 	return desk.Hang{Rows: under, Gen: a.agent.Marks().Gen()}
 }
 
+// sight is what decides which part of t is in view.
+func (a *State) sight(t *desk.Tab) desk.Sight {
+	return desk.Sight{Sizes: a.regions.Sizes(), Hang: a.hang(t)}
+}
+
 // DiffFor is the up-to-date diff view of t, or nil outside diff mode
 // (desk.State.DiffFor).
 func (a *State) DiffFor(t *desk.Tab) *desk.DiffView {
@@ -238,17 +243,6 @@ func (a *State) FocusDiffSide(left bool) []Effect {
 // on (nil: no tab is open): the side of the diff that the cursor is on.
 func (a *State) onSide(handle func(t *desk.Tab) []Effect) []Effect {
 	var effs []Effect
-	a.desk.OnSide(diffRows(a.regions.Sizes().EditRows), func(t *desk.Tab) { effs = handle(t) })
+	a.desk.OnSide(max(0, a.regions.Sizes().EditRows), func(t *desk.Tab) { effs = handle(t) })
 	return effs
-}
-
-// ensureLeftVisible scrolls the view (the rows of the file's buffer and
-// the columns both sides share) so that the cursor of the left side l is on
-// screen, h rows high.
-func (a *State) ensureLeftVisible(t *desk.Tab, dv *desk.DiffView, l *desk.Tab, h int) {
-	lb := l.Buf
-	lb.ScrollCol = t.Buf.ScrollCol
-	EnsureCursorVisible(lb, a.regions.Sizes().DiffBaseCols, h)
-	t.Buf.ScrollCol = lb.ScrollCol
-	dv.FollowOld(t.Buf, lb.Cur.Row, h)
 }

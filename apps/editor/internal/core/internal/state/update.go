@@ -72,7 +72,7 @@ func (a *State) handle(msg any) []Effect {
 func (a *State) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
-		a.previews.DropSel()
+		a.desk.Previews().DropSel()
 		a.editKeys.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
 		a.lspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types

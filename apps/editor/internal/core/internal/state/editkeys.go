@@ -24,7 +24,7 @@ func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
 	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
-	if a.FullPreview(t) {
+	if a.desk.FullPreview(t) {
 		a.editKeys.BackToNormal() // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
 			a.editKeys.Forget()
@@ -49,14 +49,11 @@ func (a *State) shownText(t *desk.Tab) editkeys.Shown {
 	return editkeys.Shown{
 		Buf:      t.Buf,
 		Rows:     a.regions.Sizes().EditRows,
-		Page:     a.PageSize(),
-		LineAt:   func(row int) int { return a.screenLine(t, t.Buf, row) },
+		Page:     desk.Sight{Sizes: a.regions.Sizes(), Hang: a.hang(t)}.Page(),
+		LineAt:   func(row int) int { return a.desk.LineOn(t, t.Buf, row, a.hang(t)) },
 		Releases: a.releases,
 	}
 }
-
-// PageSize is how many rows a page scroll moves.
-func (a *State) PageSize() int { return max(1, a.regions.Sizes().EditRows-2) }
 
 // edited does what the outcomes of the modal editing in t ask of the editor.
 func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
@@ -112,9 +109,9 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 			}
 			outcomes = append(a.editKeys.PlayOn(on), outcomes...)
 		case editkeys.HalfPage:
-			a.halfPage(t, o)
+			a.desk.HalfPage(t, o, a.sight(t))
 		case editkeys.ScrollLine:
-			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.scrollLine(t, o)))...)
+			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.desk.ScrollLine(t, o, a.sight(t))))...)
 		case editkeys.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}
@@ -152,9 +149,9 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.ToggleComment:
 		a.toggleComment(t)
 	case editkeys.ScrollLeft:
-		a.scrollHalfScreen(t, -1)
+		a.desk.ScrollHalfScreen(t, -1, a.sight(t))
 	case editkeys.ScrollRight:
-		a.scrollHalfScreen(t, 1)
+		a.desk.ScrollHalfScreen(t, 1, a.sight(t))
 	case editkeys.FlipLineNumbers:
 		a.flipLineNumbers()
 	case editkeys.Find:
@@ -217,4 +214,13 @@ func (a *State) BufferPicker() []Effect {
 		a.deskDid(a.desk.ShowHere(tabs[i]))
 		return a.SetFocus(regions.FocusEditor)
 	})
+}
+
+// WantKeyReleases reports whether Ctrl+D / Ctrl+U would scroll now: the Helix
+// normal or select mode in the editor, with nothing open on top (the comment
+// editor included). Text is not typed there, so losing IME input to
+// key-release reporting does no harm.
+func (a *State) WantKeyReleases() bool {
+	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
+		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review.Composing()
 }

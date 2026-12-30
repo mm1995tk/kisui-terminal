@@ -43,7 +43,7 @@ func (a *State) pasteInEditor(t *desk.Tab, in keys.Paste) []Effect {
 	if t.Buf.Refuse() || a.editKeys.Mode() != editkeys.Insert {
 		return nil
 	}
-	if a.FullPreview(t) {
+	if a.desk.FullPreview(t) {
 		a.status.Info(msg.T(dict.Dict.FullPreview))
 		return nil
 	}

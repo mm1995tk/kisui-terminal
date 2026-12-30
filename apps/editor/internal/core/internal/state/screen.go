@@ -34,7 +34,9 @@ func (a *State) Fit(r frame.Room) {
 		}
 	}
 	if t := a.CurText(); t != nil {
-		a.fitCursor(t, r.Main.Cols, r.Main.Rows)
+		v := a.sight(t)
+		v.Sizes.TextCols, v.Sizes.EditRows = r.Main.Cols, r.Main.Rows
+		a.desk.Fit(t, v)
 	}
 	if !r.Whole && a.regions.Layout().SideShown {
 		a.fitSide(r.SideRows)
@@ -56,8 +58,8 @@ func (a *State) fitPane(t *desk.Tab, r frame.PaneRoom) {
 // keepCursorIn scrolls t, which is not being edited, to its cursor: the width of its
 // pane can have changed under it.
 func (a *State) keepCursorIn(t *desk.Tab, r frame.PaneRoom) {
-	if t.IsText() && !a.FullPreview(t) {
-		EnsureCursorVisible(t.Buf, r.Cols, r.Rows)
+	if t.IsText() && !a.desk.FullPreview(t) {
+		desk.ShowCursor(t.Buf, r.Cols, r.Rows)
 	}
 }
 
@@ -141,7 +143,7 @@ func (a *State) editOf(t *desk.Tab, p Pane, o EditorOpts, lit bool) *view.Edit {
 // textView is the text of t with nothing beside it.
 func (a *State) textView(t *desk.Tab, r frame.PaneRoom, focused bool, head view.Bar) view.Text {
 	o := a.EditorOpts(t, focused)
-	total, top := a.TextBarRows(t) // with the rows that hang under the lines
+	total, top := desk.BarRows(t, a.hang(t)) // with the rows that hang under the lines
 	hold := r.Hold.OrView(top, r.Rows, total)
 	p := buildTextPane(t, r.Cols, r.Rows, o.PaneOpts, hold)
 	vw := p.Viewport
@@ -226,7 +228,7 @@ func (a *State) previewView(t *desk.Tab, r frame.PaneRoom, head view.Bar) view.T
 	from, rows := p.Viewport.Top, *p.Preview
 	if h := r.HoldPreview; h.From < h.To {
 		h = h.OrView(0, 0, p.Viewport.Total)
-		from, rows = h.From, a.previews.Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
+		from, rows = h.From, a.desk.Previews().Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
 	}
 	return view.Text{
 		ID:     p.ID,

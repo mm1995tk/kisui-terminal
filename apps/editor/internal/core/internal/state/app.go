@@ -16,7 +16,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
@@ -56,12 +55,11 @@ type State struct {
 	cmd  cmdline.State // the bottom command line ("#" go to line, "s" select; cmdline.go)
 	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
-	yanks   yanks.History // the texts that were yanked (yanks.go)
-	lspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
-	snip    snippet.State // the snippet of a completion being filled in
-	agent   agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
-	copied  titleCopied   // the copy icon of the title row showing a copy (copypath.go)
-	noteFit noteFit       // the cursor as the last frame showed it, to keep it in view when note rows come or go (fitCursor)
+	yanks  yanks.History // the texts that were yanked (yanks.go)
+	lspUI  lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
+	snip   snippet.State // the snippet of a completion being filled in
+	agent  agent.State   // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
+	copied titleCopied   // the copy icon of the title row showing a copy (copypath.go)
 
 	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
 	review    review.State   // the review of the pull request shown: its threads, the open card and the comment editor (prreview.go)
@@ -72,7 +70,6 @@ type State struct {
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
 	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	commands []Command
-	previews markdown.State // what the Markdown previews share: their diagrams and images, and the text picked in one (preview.go)
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -161,22 +158,10 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		snip:      snippet.State{},
 		agent:     agent.State{},
 		copied:    titleCopied{path: "", seq: 0},
-		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		proposals: proposal.State{},
 		status:    statusline.State{},
 		ask:       ask.State[func() []Effect]{},
 		lineFlip:  false,
-		previews: markdown.State{
-			Mermaid: nil,
-			Images:  nil,
-			Gen:     0,
-			Sel: markdown.Sel{
-				On:       false,
-				Dragging: false,
-				A:        markdown.TextPos{Row: 0, Col: 0},
-				B:        markdown.TextPos{Row: 0, Col: 0},
-			},
-		},
 	}
 	a := &core
 	if cfg.Editor.Theme != "" {

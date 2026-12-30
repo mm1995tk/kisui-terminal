@@ -72,7 +72,7 @@ func (f *testFront) sideW() int {
 	if !f.side {
 		return 0
 	}
-	return Clamp(f.w/5, 18, 36)
+	return frame.Clamp(f.w/5, 18, 36)
 }
 
 func (f *testFront) rightW() int {
@@ -129,7 +129,7 @@ func (f *testFront) editRows() int {
 	}
 	panelH := 0
 	if f.term {
-		panelH = Clamp((f.h-1)*2/5, 6, max(6, f.h-8))
+		panelH = frame.Clamp((f.h-1)*2/5, 6, max(6, f.h-8))
 	}
 	return max(0, top+f.c.BodyH()-editY-panelH)
 }

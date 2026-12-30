@@ -1,14 +1,13 @@
 package state
 
 import (
-	"cmp"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -18,21 +17,18 @@ import (
 // text: 0 is the left end of the line however far the view is scrolled sideways,
 // and it is negative over the line numbers, -1 beside the text.
 
-// ScrollText puts display row row of the text of t at the top of its view, and
-// column col at its left, or as near as its lines allow. The view does not
-// follow the cursor for it.
-func (a *State) ScrollText(t *desk.Tab, row, col int) {
-	if !t.IsText() {
-		return
+// PointAt moves the cursor of the current text to row and col, or extends the selection
+// to it (desk.State.PointAt). It reports whether the pointer is on text.
+func (a *State) PointAt(row, col int, extend bool) (onText bool) {
+	t := a.CurText()
+	if t == nil {
+		return false
 	}
-	b := t.Buf
-	b.ScrollCol = max(0, col)
-	if dv := a.DiffFor(t); dv != nil {
-		dv.SetTop(b, row, diffRows(a.regions.Sizes().EditRows))
-		return
+	b, onText := a.desk.PointAt(t, row, col, extend, a.sight(t))
+	if b != nil {
+		a.editKeys.Pick(b)
 	}
-	line, _ := a.under(t).LineAt(0, max(0, row))
-	b.ScrollRow = Clamp(line, 0, len(b.Lines)-1)
+	return onText
 }
 
 // ScrollPreview puts row row of the Markdown preview of t at the top of its view.
@@ -102,71 +98,13 @@ func (a *State) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
 	if base {
 		lines = len(dv.Old)
 	}
-	if col > -GutterWidthFor(lines) {
+	if col > -textline.GutterWidthFor(lines) {
 		return nil
 	}
 	if ts := a.RowThreads(t, row, base && dv.TwoPanes()); len(ts) > 0 {
 		return ts[0]
 	}
 	return nil
-}
-
-// PointAt moves the cursor of the current text, on the side of its diff that it
-// is on, to row and col, or extends the selection to it (a drag). A drag to a row
-// out of view moves it by a line and to the edge of the view. A press is where it
-// says also when that is out of view: a UI that scrolls by itself can be further
-// than the core knows. It reports whether the pointer is on text: a cell of a
-// line, not the line numbers, the space past the last line, a row that has no line
-// there, or in a drag one out of view.
-func (a *State) PointAt(row, col int, extend bool) (onText bool) {
-	t := a.CurText()
-	if t == nil {
-		return false
-	}
-	b, textW := t.Buf, a.regions.Sizes().TextCols-GutterWidth(t.Buf)
-	dv, left := a.DiffFor(t), a.desk.DiffLeft(t)
-	if left != nil {
-		b, textW = left.Buf, a.regions.Sizes().DiffBaseCols-GutterWidthFor(len(dv.Old))
-	}
-	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
-	if extend {
-		top, rows := a.TextTop(t), max(1, a.regions.Sizes().EditRows)
-		at = Clamp(row, top, top+rows-1)
-		if row != at {
-			b.MoveLines(cmp.Compare(row, at), true)
-		}
-	}
-	line, ok := a.lineAt(t, at)
-	if line < 0 {
-		return false
-	}
-	switch {
-	case extend:
-		b.SetCursorDrag(line, Clamp(col, first, first+max(0, textW-1)))
-	case col < 0: // the line numbers
-		b.StartDrag(line, first)
-	default:
-		b.StartDrag(line, col)
-	}
-	a.editKeys.Pick(b)
-	a.FollowCursor()
-	return row == at && ok && col >= 0
-}
-
-// lineAt is the line that display row row of t shows, on the side of its diff
-// that the cursor is on. ok is false when the row has none there, and line the
-// one it stands for: the next line, or the last one (-1: there is none).
-func (a *State) lineAt(t *desk.Tab, row int) (line int, ok bool) {
-	dv := a.DiffFor(t)
-	if dv == nil {
-		n := len(t.Buf.Lines)
-		l, under := a.under(t).LineAt(0, row)
-		return min(l, n-1), !under && l < n
-	}
-	if a.desk.DiffLeft(t) != nil {
-		return dv.NearestOld(row), dv.HasOld(row)
-	}
-	return dv.NearestNew(row), dv.HasNew(row)
 }
 
 // RestOnText is the pointer moving over the current text with no button held, at
@@ -228,28 +166,11 @@ func (a *State) rest(r Resting) []Effect {
 	var word lspui.WordSpan
 	ok := false
 	if onText {
-		pos, word, ok = a.wordAt(t, r.Row, r.Col)
+		var cols textline.Cols
+		pos, cols, ok = a.desk.WordAt(t, r.Row, r.Col, a.hang(t))
+		word = lspui.NewWordSpan(pos.Row, cols.Start, cols.End)
 	}
 	return a.pointerRests(pos, word, ok, r.OnHover)
-}
-
-// wordAt is the character at row and col of t and its word. ok is false outside
-// the text of a plain editor, past the end of a line too.
-func (a *State) wordAt(t *desk.Tab, row, col int) (pos buffer.Pos, word lspui.WordSpan, ok bool) {
-	if a.DiffFor(t) != nil || col < 0 || row < 0 {
-		return pos, word, false
-	}
-	line, on := a.lineAt(t, row)
-	if !on {
-		return pos, word, false
-	}
-	text := t.Buf.Lines[line]
-	if col >= buffer.VisualCol(text, len(text)) {
-		return pos, word, false
-	}
-	pos = buffer.Pos{Row: line, Col: buffer.ColFromVisual(text, col)}
-	start, end := buffer.WordRange(text, pos.Col)
-	return pos, lspui.NewWordSpan(line, start, end), true
 }
 
 // PressElsewhere closes what a press outside it closes: the hover popup, the find

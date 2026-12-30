@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -74,7 +75,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 			t.Fatal("no bubble")
 		}
 		holdsTheView(t, a, func(row int) { tb.Buf.ScrollRow = row }, len(tb.Buf.Lines))
-		total, _ := a.TextBarRows(tb)
+		total, _ := desk.BarRows(tb, a.hang(tb))
 		if got := held(a, 0, 0, 10000); len(got) != total {
 			t.Errorf("%d rows, want %d", len(got), total)
 		}
@@ -305,7 +306,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	if !ok {
 		t.Fatal("no row has the thread")
 	}
-	mark := -GutterWidthFor(len(dv.Old))
+	mark := -textline.GutterWidthFor(len(dv.Old))
 	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.PointerCard() {
 		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
 	}

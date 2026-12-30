@@ -90,8 +90,8 @@ func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 	if !a.OpenFile(other) {
 		t.Fatal("cannot open the other file")
 	}
-	if effs := a.HandleEvent(wait.Fire); effs != nil || len(a.previews.Mermaid) != 0 {
-		t.Fatalf("got %#v, jobs %v", effs, a.previews.Mermaid)
+	if effs := a.HandleEvent(wait.Fire); effs != nil || len(a.desk.Previews().Mermaid) != 0 {
+		t.Fatalf("got %#v, jobs %v", effs, a.desk.Previews().Mermaid)
 	}
 }
 

@@ -295,9 +295,7 @@ func (a *State) gotoThread(o review.Goto) []Effect {
 		return nil
 	}
 	if t := a.CurText(); t != nil && o.Line > 0 {
-		t.Buf.Anchor = nil
-		t.Buf.Cur = t.Buf.ClampPos(buffer.Pos{Row: o.Line - 1, Col: 0})
-		a.desk.Follow()
+		a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
 	}
 	return a.SetFocus(regions.FocusEditor)
 }
@@ -352,10 +350,8 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 		return nil
 	}
 	b.ApplyEdits([]buffer.Edit{edit})
-	b.Anchor = nil
-	b.Cur = b.ClampPos(buffer.Pos{Row: row, Col: 0})
+	a.desk.PutCursor(t, buffer.Pos{Row: row, Col: 0})
 	a.review.CloseCard()
-	a.desk.Follow()
 	cmd, err := a.saveTab(t)
 	if err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))

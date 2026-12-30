@@ -145,13 +145,13 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
-			a.previews.EndDrag() // the release was lost
+			a.desk.Previews().EndDrag() // the release was lost
 		}
 		return nil, false
 	}
 	t := a.CurText()
 	if t == nil || t.Preview().Mode == markdown.PreviewOff || a.desk.DiffFileOf(t) != nil {
-		a.previews.DropSel()
+		a.desk.Previews().DropSel()
 		return nil, true
 	}
 	top, rows := t.Preview().Top, a.BuildPreviewPane(t, p.Cols, p.Height).Viewport.Rows
