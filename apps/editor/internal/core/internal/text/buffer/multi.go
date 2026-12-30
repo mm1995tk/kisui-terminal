@@ -252,7 +252,7 @@ func (b *Buffer) SelectMatches(re *regexp.Regexp) error {
 			s = r.Cur
 			e = s
 			if e.Col < len(b.Lines[e.Row]) {
-				e.Col++
+				e.Col = NextCol(b.Lines[e.Row], e.Col)
 			} else if e.Row+1 < len(b.Lines) {
 				e = Pos{Row: e.Row + 1, Col: 0}
 			}

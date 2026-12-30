@@ -189,7 +189,7 @@ func (t *TextArea) key(k keys.Key) {
 
 func (t *TextArea) left() {
 	if t.col > 0 {
-		t.col--
+		t.col = buffer.PrevCol(t.lines[t.row], t.col)
 	} else if t.row > 0 {
 		t.row--
 		t.col = len(t.lines[t.row])
@@ -198,7 +198,7 @@ func (t *TextArea) left() {
 
 func (t *TextArea) right() {
 	if t.col < len(t.lines[t.row]) {
-		t.col++
+		t.col = buffer.NextCol(t.lines[t.row], t.col)
 	} else if t.row < len(t.lines)-1 {
 		t.row++
 		t.col = 0
@@ -245,7 +245,7 @@ func (t *TextArea) cut(row, from, to int) {
 
 func (t *TextArea) backspace() {
 	if t.col > 0 {
-		t.cut(t.row, t.col-1, t.col)
+		t.cut(t.row, buffer.PrevCol(t.lines[t.row], t.col), t.col)
 		return
 	}
 	if t.row == 0 {
@@ -260,7 +260,7 @@ func (t *TextArea) backspace() {
 
 func (t *TextArea) deleteRune() {
 	if t.col < len(t.lines[t.row]) {
-		t.cut(t.row, t.col, t.col+1)
+		t.cut(t.row, t.col, buffer.NextCol(t.lines[t.row], t.col))
 		return
 	}
 	if t.row == len(t.lines)-1 {
@@ -338,6 +338,9 @@ func (t *TextArea) moveRows(d int) {
 		}
 		w += rw
 		t.col++
+	}
+	if t.col < len(t.lines[s.line]) { // not inside a character of several runes
+		t.col = max(s.from, buffer.PrevCol(t.lines[s.line], t.col+1))
 	}
 }
 

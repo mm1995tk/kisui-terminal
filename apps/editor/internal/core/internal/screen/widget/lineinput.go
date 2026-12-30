@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // lineInput is a one-line text field: the text and the caret in it. It
@@ -121,26 +122,27 @@ func (l *lineInput) key(k keys.Key) {
 		l.deleteWordBackward()
 	case "backspace", "ctrl+h":
 		if l.Pos > 0 {
-			l.value = slices.Delete(l.value, l.Pos-1, l.Pos)
-			l.SetCursor(l.Pos - 1)
+			from := buffer.PrevCol(l.value, l.Pos)
+			l.value = slices.Delete(l.value, from, l.Pos)
+			l.SetCursor(from)
 		}
 	case "alt+left", "ctrl+left", "alt+b":
 		l.wordBackward()
 	case "left", "ctrl+b":
 		if l.Pos > 0 {
-			l.SetCursor(l.Pos - 1)
+			l.SetCursor(buffer.PrevCol(l.value, l.Pos))
 		}
 	case "alt+right", "ctrl+right", "alt+f":
 		l.wordForward()
 	case "right", "ctrl+f":
 		if l.Pos < len(l.value) {
-			l.SetCursor(l.Pos + 1)
+			l.SetCursor(buffer.NextCol(l.value, l.Pos))
 		}
 	case "home", "ctrl+a":
 		l.CursorStart()
 	case "delete", "ctrl+d":
 		if l.Pos < len(l.value) {
-			l.value = slices.Delete(l.value, l.Pos, l.Pos+1)
+			l.value = slices.Delete(l.value, l.Pos, buffer.NextCol(l.value, l.Pos))
 		}
 	case "end", "ctrl+e":
 		l.CursorEnd()
