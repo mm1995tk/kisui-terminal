@@ -414,6 +414,7 @@ export function createWorkspaces(deps: {
       arrive(by);
       setCurrentId(gid);
     });
+    switching.ops.cancelSwitch(); // 前に頼んだ移動の返事で、ここから離れない
     focusTerminal();
   }
   /** サイドバーの行 r のワークスペースへ移る。ターミナルのタブがあればそのタブ、無ければブラウザのタブのページ。 */

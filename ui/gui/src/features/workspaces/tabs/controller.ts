@@ -108,8 +108,10 @@ export function createTabs(deps: {
   /**
    * ワークスペース gid のタブ ref を出す。ブラウザのタブならそのページを、ターミナルのタブならそのターミナルのグリッドを。
    * ほかのワークスペースにいれば、そこへ移る（移るのは、そのワークスペースの今のターミナルのタブ。キーはそのタブに向く）。
+   * 前に頼んだ移動の返事を待っていれば、それはやめる。keepMove なら、今いるワークスペースのページを出すときは、やめない（タブが閉じた
+   * あとに出すものを、人が選んだのでなく決まりで出すとき）。
    */
-  function activateTab(gid: string, ref: TabRef) {
+  function activateTab(gid: string, ref: TabRef, keepMove = false) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     const f = untrack(focus);
@@ -120,6 +122,7 @@ export function createTabs(deps: {
     }
     shownPages.show(gid, ref);
     if (inside) {
+      if (!keepMove) deps.workspaces.cancelSwitch();
       deps.workspaces.chosen();
       focusTerminal();
     } else {

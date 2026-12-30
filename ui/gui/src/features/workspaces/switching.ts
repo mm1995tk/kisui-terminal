@@ -3,6 +3,7 @@
 // 返事を待つ間に、次の操作が来ることがある。待っている移動は 1 つだけ（pending）で、後から頼んだものが前のものに代わる。代わられた移動は、
 // 返事が来ても移らず、失敗も知らせない。
 // ターミナルのタブを持たないワークスペースへは、頼む相手がいないので、すぐに移る（controller.ts の showGws）。
+// 待っている移動があれば、そのときにやめる（cancelSwitch）。
 // 画面にも Tauri にも触らない。
 import { untrack } from "solid-js";
 
@@ -139,13 +140,20 @@ export function createWorkspaceSwitching(deps: {
   }
 
   /**
-   * 移している途中の移動をやめる（返事は捨て、失敗も知らせない）。行き先のタブが閉じたとき（メモを書くエディタがすぐ終わった）に使う。
-   * kisui serve のフォーカスが GUI のフォーカスと違えば、送り直す。
+   * 移している途中の移動をやめる（返事は捨て、失敗も知らせない）。待つ間に、人が返事の要らない所（ページのタブ・ターミナルのタブを持たない
+   * ワークスペース）を選んだとき・行き先のタブが閉じたとき（メモを書くエディタがすぐ終わった）に使う。
+   * 行き先のマシンの kisui serve は、このあとフォーカスをそこへ移す。GUI のフォーカスが同じマシンにあれば、送り直して戻す。
    */
   function cancelSwitch() {
-    if (!pending) return;
+    const dropped = pending;
+    if (!dropped) return;
     pending = null;
-    resyncServeFocus();
+    heading = null;
+    const f = focus();
+    if (f?.target === dropped.target)
+      void sessions()
+        [f.target]?.focusWorkspace(f.id)
+        .catch(() => {});
   }
 
   return {

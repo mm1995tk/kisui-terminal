@@ -60,7 +60,7 @@ export function createTabClosing(deps: {
   setFocusError: ReportProblem;
   focusTerminal: () => void;
   /** ワークスペース gid のタブ ref を出す（controller.ts） */
-  activateTab: (gid: string, ref: TabRef) => void;
+  activateTab: (gid: string, ref: TabRef, keepMove?: boolean) => void;
   /** 今出しているタブの key。キーで移っている途中なら、向かっている先（controller.ts） */
   currentTabKey: () => string | undefined;
 }) {
@@ -85,7 +85,7 @@ export function createTabClosing(deps: {
     if (!shown) return;
     const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
     const next = tabAfter(was, left, key, back);
-    if (next) activateTab(was.id, next);
+    if (next) activateTab(was.id, next, true);
   }
 
   /**
