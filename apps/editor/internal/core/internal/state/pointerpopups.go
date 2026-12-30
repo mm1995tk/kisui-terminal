@@ -62,7 +62,7 @@ type OverHover struct {
 // a press on it: on a heading, or to select its text. taken is false when the act is
 // not for the popup.
 func (a *State) PointHover(act PointerAct, h OverHover) (effs []Effect, taken bool) {
-	hover := &a.lspUI.Hover
+	hover := a.lspUI.Hover()
 	if !hover.Open() {
 		return nil, false
 	}
@@ -89,7 +89,7 @@ func (a *State) PointHover(act PointerAct, h OverHover) (effs []Effect, taken bo
 // link when nothing was selected. The popup stays open throughout. taken is false
 // when the act is not for the selection.
 func (a *State) SelectHover(act PointerAct, h OverHover) (effs []Effect, taken bool) {
-	hover := &a.lspUI.Hover
+	hover := a.lspUI.Hover()
 	switch {
 	case !hover.Selecting():
 		if !act.Press || !act.Left || !h.On {
@@ -118,7 +118,7 @@ func (a *State) SelectHover(act PointerAct, h OverHover) (effs []Effect, taken b
 // to the panes; the hover that the pointer opened is over then.
 func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
-		a.lspUI.Hover.DropSel()
+		a.lspUI.Hover().DropSel()
 		switch {
 		case a.review.Card() == nil:
 		case onCard:
@@ -130,7 +130,7 @@ func (a *State) PointPopups(act PointerAct, onCard bool) (taken bool) {
 			a.review.CloseCard()
 		}
 	}
-	a.lspUI.Hover.PointerMoved()
+	a.lspUI.Hover().PointerMoved()
 	return false
 }
 

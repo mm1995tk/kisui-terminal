@@ -28,15 +28,15 @@ type ScreenPt struct{ X, Y int }
 // HoverPopup is the hover popup of the language server: its text, where it
 // hangs from, how it is scrolled, and the pointer that opens it.
 type HoverPopup struct {
-	Text   string
-	Scroll int
+	text   string
+	scroll int
 	sec    hoverState  // the popup's diagnostics, current section and zoom
-	At     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
-	Word   WordSpan    // word the pointer's pending or open hover belongs to
-	Cell   ScreenPt    // last cell the pointer rested on without a button
+	at     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
+	word   WordSpan    // word the pointer's pending or open hover belongs to
+	cell   ScreenPt    // last cell the pointer rested on without a button
 	pos    buffer.Pos  // the character under that cell (posOK: there is one)
 	posOK  bool
-	Seq    int // bumped on every input; stale dwell timers and replies are dropped
+	seq    int // bumped on every input; stale dwell timers and replies are dropped
 	laid   laidHover
 	sel    hoverSel
 }
@@ -44,8 +44,8 @@ type HoverPopup struct {
 // newHoverPopup is a closed popup that the pointer has not rested on.
 func newHoverPopup() HoverPopup {
 	return HoverPopup{
-		Text:   "",
-		Scroll: 0,
+		text:   "",
+		scroll: 0,
 		sec: hoverState{
 			diags:     nil,
 			focus:     0,
@@ -56,12 +56,12 @@ func newHoverPopup() HoverPopup {
 			zoom:      false,
 			follow:    false,
 		},
-		At:    nil,
-		Word:  WordSpan{Row: 0, Start: 0, End: 0},
-		Cell:  ScreenPt{X: 0, Y: 0},
+		at:    nil,
+		word:  WordSpan{Row: 0, Start: 0, End: 0},
+		cell:  ScreenPt{X: 0, Y: 0},
 		pos:   buffer.Pos{Row: 0, Col: 0},
 		posOK: false,
-		Seq:   0,
+		seq:   0,
 		laid: laidHover{
 			text: "", diags: nil, boxW: 0, boxH: 0, fill: false, gen: 0,
 			v:  HoverView{lines: nil, secs: nil, secRow: nil, fill: false, Width: 0, Height: 0},
@@ -90,10 +90,10 @@ type laidHover struct {
 // it is zoomed, of just that size (NewHoverView).
 func (hp *HoverPopup) View(boxW, boxH int) HoverView {
 	l, diags, fill, gen := &hp.laid, hp.sec.diags, hp.sec.zoom, theme.Gen()
-	if !l.ok || l.text != hp.Text || !slices.Equal(l.diags, diags) || l.boxW != boxW || l.boxH != boxH || l.fill != fill || l.gen != gen {
+	if !l.ok || l.text != hp.text || !slices.Equal(l.diags, diags) || l.boxW != boxW || l.boxH != boxH || l.fill != fill || l.gen != gen {
 		*l = laidHover{
-			text: hp.Text, diags: diags, boxW: boxW, boxH: boxH, fill: fill, gen: gen,
-			v: NewHoverView(hp.Text, diags, boxW, boxH, fill), ok: true,
+			text: hp.text, diags: diags, boxW: boxW, boxH: boxH, fill: fill, gen: gen,
+			v: NewHoverView(hp.text, diags, boxW, boxH, fill), ok: true,
 		}
 	}
 	return l.v
@@ -122,7 +122,7 @@ func (hp *HoverPopup) Show(text string, diags []HoverDiag) {
 	if isBlankText(text) {
 		text = diagOnlyHover
 	}
-	hp.Text, hp.Scroll = text, 0
+	hp.text, hp.scroll = text, 0
 	pref, prefSet := hp.sec.pref, hp.sec.prefSet
 	hp.sec = hoverState{
 		diags:     diags,
@@ -154,10 +154,13 @@ func isBlankText(s string) bool {
 }
 
 // Open reports whether a hover popup is open.
-func (hp *HoverPopup) Open() bool { return hp.Text != "" }
+func (hp *HoverPopup) Open() bool { return hp.text != "" }
+
+// Scroll is the row at the top of the popup.
+func (hp *HoverPopup) Scroll() int { return hp.scroll }
 
 // Close closes the hover popup.
-func (hp *HoverPopup) Close() { hp.Text, hp.At = "", nil }
+func (hp *HoverPopup) Close() { hp.text, hp.at = "", nil }
 
 // Diagnostics is the diagnostics the open popup shows.
 func (hp *HoverPopup) Diagnostics() []HoverDiag { return hp.sec.diags }
@@ -182,7 +185,7 @@ func (hp *HoverPopup) takeFollow() bool {
 // NextSection moves the focus to the next section (Tab), after the last
 // one to the first. The kind of section is remembered for the next popup.
 func (hp *HoverPopup) NextSection() {
-	kinds := HoverKinds(hp.Text, hp.sec.diags)
+	kinds := HoverKinds(hp.text, hp.sec.diags)
 	if len(kinds) == 0 {
 		return
 	}
@@ -191,7 +194,7 @@ func (hp *HoverPopup) NextSection() {
 
 // FocusSection makes section i the current one.
 func (hp *HoverPopup) FocusSection(i int) {
-	kinds := HoverKinds(hp.Text, hp.sec.diags)
+	kinds := HoverKinds(hp.text, hp.sec.diags)
 	if i < 0 || i >= len(kinds) {
 		return
 	}
@@ -203,7 +206,7 @@ func (hp *HoverPopup) FocusSection(i int) {
 // its section): the diagnostic's message, the signature's code or the doc's
 // text. The icon of the section shows the copy until CopiedFaded.
 func (hp *HoverPopup) Copy(i int) []Outcome {
-	text := HoverSectionText(hp.Text, hp.sec.diags, i)
+	text := HoverSectionText(hp.text, hp.sec.diags, i)
 	if text == "" {
 		return nil
 	}
@@ -232,17 +235,17 @@ func (hp *HoverPopup) ToggleZoom() { hp.sec.zoom, hp.sec.follow = !hp.sec.zoom, 
 // heading in view, and keeps the scroll inside the rows.
 func (hp *HoverPopup) Fit(v HoverView) {
 	if hp.takeFollow() {
-		if r := v.SectionRow(hp.sec.focus); r < hp.Scroll || r >= hp.Scroll+v.Height {
-			hp.Scroll = r
+		if r := v.SectionRow(hp.sec.focus); r < hp.scroll || r >= hp.scroll+v.Height {
+			hp.scroll = r
 		}
 	}
-	hp.Scroll = clamp(hp.Scroll, 0, v.MaxScroll())
+	hp.scroll = clamp(hp.scroll, 0, v.MaxScroll())
 }
 
 // ScrollBy scrolls the hover popup by d rows. How far it can go depends on the
 // room the popup has, so the scroll is kept inside the rows when the popup is
 // fitted to it (Fit).
-func (hp *HoverPopup) ScrollBy(d int) { hp.Scroll = max(0, hp.Scroll+d) }
+func (hp *HoverPopup) ScrollBy(d int) { hp.scroll = max(0, hp.scroll+d) }
 
 // Key handles a key while the popup is open. handled is false when the key goes on
 // to what is under the popup, which a key that is none of its own closes.
@@ -270,21 +273,21 @@ func (hp *HoverPopup) Key(key string) (outs []Outcome, handled bool) {
 
 // ByPointer reports whether the open hover popup was opened by the
 // pointer (it hangs from the character under it, not from the cursor).
-func (hp *HoverPopup) ByPointer() bool { return hp.At != nil }
+func (hp *HoverPopup) ByPointer() bool { return hp.at != nil }
 
 // StaleMouse drops a mouse hover that is pending: the reply or the
 // timer of the word the pointer rested on is for a place that is gone, and
 // the word is forgotten so that resting on it again asks anew.
 func (hp *HoverPopup) StaleMouse() {
-	hp.Seq++
-	hp.Word = WordSpan{Row: 0, Start: 0, End: 0}
+	hp.seq++
+	hp.word = WordSpan{Row: 0, Start: 0, End: 0}
 }
 
 // PointerMoved ends the pointer's hover: a pending one is stale, the word it
 // belonged to and the cell it rested on are forgotten, and an open popup closes.
 func (hp *HoverPopup) PointerMoved() {
 	hp.StaleMouse()
-	hp.Cell = ScreenPt{X: -1, Y: -1}
+	hp.cell = ScreenPt{X: -1, Y: -1}
 	hp.posOK = false
 	hp.Close()
 }
@@ -292,10 +295,10 @@ func (hp *HoverPopup) PointerMoved() {
 // RestedOn reports whether the pointer rested on the cell pt last time, and
 // remembers pt as the cell it rests on.
 func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
-	if pt == hp.Cell {
+	if pt == hp.cell {
 		return true
 	}
-	hp.Cell = pt
+	hp.cell = pt
 	return false
 }
 
@@ -306,24 +309,24 @@ func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
 // be asked for after the pointer has rested a while (Dwell).
 func (hp *HoverPopup) Rest(pos buffer.Pos, word WordSpan, ok, inBox bool) []Outcome {
 	hp.pos, hp.posOK = pos, ok
-	if hp.Text != "" && inBox {
+	if hp.text != "" && inBox {
 		return nil // reading it (the wheel scrolls it); whatever hides below is not asked about
 	}
-	if hp.Text != "" && hp.At != nil {
+	if hp.text != "" && hp.at != nil {
 		// A pointer popup also stays while the pointer is on the word it describes.
-		if ok && word == hp.Word {
+		if ok && word == hp.word {
 			return nil
 		}
 		hp.Close()
-	} else if ok && word == hp.Word {
+	} else if ok && word == hp.word {
 		return nil // the timer for this word is already running
 	}
 	hp.StaleMouse()
 	if !ok {
 		return nil
 	}
-	hp.Word = word
-	return []Outcome{Dwell{After: hoverDelay, Seq: hp.Seq}}
+	hp.word = word
+	return []Outcome{Dwell{After: hoverDelay, Seq: hp.seq}}
 }
 
 // MouseHover is the word under a resting pointer that a language server is
@@ -343,7 +346,7 @@ func (m MouseHover) Pos() buffer.Pos { return m.pos }
 // has moved since, or is not on text.
 func (hp *HoverPopup) Dwelt(seq int, b *buffer.Buffer) (asked MouseHover, ok bool) {
 	pos := hp.pos
-	if seq != hp.Seq || b == nil || !hp.posOK || pos.Row < 0 || pos.Row >= len(b.Lines) || pos.Col < 0 || pos.Col >= len(b.Lines[pos.Row]) {
+	if seq != hp.seq || b == nil || !hp.posOK || pos.Row < 0 || pos.Row >= len(b.Lines) || pos.Col < 0 || pos.Col >= len(b.Lines[pos.Row]) {
 		return MouseHover{Buf: nil, Seq: 0, pos: buffer.Pos{Row: 0, Col: 0}, word: WordSpan{Row: 0, Start: 0, End: 0}}, false
 	}
 	s, e := buffer.WordRange(b.Lines[pos.Row], pos.Col)
@@ -382,7 +385,7 @@ type HoverReply struct {
 func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnostic) []Outcome {
 	blank := strings.TrimSpace(r.Text) == ""
 	if m := r.Mouse; m != nil {
-		if m.Seq != hp.Seq || b == nil || m.Buf != b {
+		if m.Seq != hp.seq || b == nil || m.Buf != b {
 			return nil
 		}
 		diags := hoverDiags(b, m.pos, ds)
@@ -390,7 +393,7 @@ func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnost
 			return nil
 		}
 		hp.Show(r.Text, diags)
-		hp.At, hp.Word = &m.pos, m.word
+		hp.at, hp.word = &m.pos, m.word
 		return nil
 	}
 	if r.Cursor != AtCursor(b) {
@@ -404,7 +407,7 @@ func (hp *HoverPopup) Take(r HoverReply, b *buffer.Buffer, ds []lspdata.Diagnost
 		return said(msg.T(dict.Dict.NoHover))
 	}
 	hp.Show(r.Text, diags)
-	hp.At = nil
+	hp.at = nil
 	return nil
 }
 

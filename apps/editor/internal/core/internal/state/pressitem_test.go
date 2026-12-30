@@ -23,7 +23,7 @@ func TestPressItem(t *testing.T) {
 	if !a.Completing() {
 		t.Fatal("a press on no candidate closed the list")
 	}
-	want := a.lspUI.Completion().Items[1].Label
+	want := a.lspUI.Completion().Items()[1].Label
 	press(a, view.PopupCompletion, 0, 1)
 	if text := a.CurText().Buf.Text(); a.Completing() || !strings.HasPrefix(text, want) {
 		t.Errorf("a press on the candidate %q made %q", want, text)

@@ -31,7 +31,7 @@ func Completion(c *lspui.CompletionPopup, at view.Anchor, rows, typed int) view.
 	}
 	return view.Popup{
 		Name: view.PopupCompletion, At: at, Title: "", More: "", Fields: nil,
-		Body: []view.View{view.List{Items: items, Active: c.Sel - top, Top: top, Total: len(c.Items), Flow: view.FlowRows, Empty: ""}}, Hint: "", Keys: nil, From: NoHint, Sections: nil,
+		Body: []view.View{view.List{Items: items, Active: c.Sel() - top, Top: top, Total: len(c.Items()), Flow: view.FlowRows, Empty: ""}}, Hint: "", Keys: nil, From: NoHint, Sections: nil,
 	}
 }
 
@@ -51,7 +51,7 @@ func Signature(sig *lspui.SigHelp, at view.AtText) view.Popup {
 // Hover is the hover popup hp laid out as v: its sections in one text, each with a
 // heading, and a rule between two. icons is whether icons are shown as glyphs.
 func Hover(hp *lspui.HoverPopup, v lspui.HoverView, at view.Anchor, icons bool) view.Popup {
-	top, rows := v.InView(hp.Scroll)
+	top, rows := v.InView(hp.Scroll())
 	lines := make([]textline.Line, len(rows))
 	for i, l := range rows {
 		switch {

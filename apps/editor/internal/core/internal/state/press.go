@@ -20,7 +20,7 @@ func (a *State) Press(action string) []Effect {
 	}
 	if s, ok := strings.CutPrefix(action, shape.PressHoverSection); ok {
 		if i, err := strconv.Atoi(s); err == nil {
-			a.lspUI.Hover.FocusSection(i)
+			a.lspUI.Hover().FocusSection(i)
 		}
 	}
 	if s, ok := strings.CutPrefix(action, shape.PressHoverCopy); ok {

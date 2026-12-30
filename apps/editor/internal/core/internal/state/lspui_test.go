@@ -76,7 +76,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	pressKeys(a, "f", "(")
-	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig().Ask(a.CurText().Buf, false), Help: &help})
 	if !a.sigVisible() {
 		t.Fatal("no signature")
 	}
@@ -91,7 +91,7 @@ func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	if !dicttest.Is(a.status.Msg(), dict.Dict.NoHover) || a.status.Bad() {
 		t.Errorf("hover: %+v", a.status)
 	}
-	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, true), Help: nil})
+	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig().Ask(a.CurText().Buf, true), Help: nil})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.SignatureNone) || a.status.Bad() {
 		t.Errorf("signature: %+v", a.status)
 	}
@@ -107,7 +107,7 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != a.lspUI.Hover.Seq {
+	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(&a.lspUI).Seq {
 		t.Errorf("the timer fires %#v", timer.Fire)
 	}
 }

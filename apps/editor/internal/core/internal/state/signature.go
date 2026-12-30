@@ -18,7 +18,7 @@ func (a *State) signatureHelp(t *desk.Tab, manual bool) []Effect {
 	if t == nil {
 		return nil
 	}
-	asked := a.lspUI.Sig.Ask(t.Buf, manual)
+	asked := a.lspUI.Sig().Ask(t.Buf, manual)
 	lp := lspdata.PosOf(t.Buf, asked.Pos())
 	req := func(ctx context.Context, c *lsp.Client, t *desk.Tab) Event {
 		h, err := c.SignatureHelp(ctx, t.Buf.Path, lp)
@@ -45,7 +45,7 @@ func (a *State) signatureHelp(t *desk.Tab, manual bool) []Effect {
 // trigger character (re)opens it.
 func (a *State) signatureTyped(t *desk.Tab, r rune) []Effect {
 	if r == ')' {
-		a.lspUI.Sig.Close()
+		a.lspUI.Sig().Close()
 		return nil
 	}
 	cs, _ := a.clientsFor(t)
@@ -60,5 +60,5 @@ func (a *State) signatureTyped(t *desk.Tab, r rune) []Effect {
 // sigVisible reports whether the popup still belongs to the cursor's row.
 func (a *State) sigVisible() bool {
 	t := a.CurText()
-	return t != nil && !a.desk.FullPreview(t) && a.lspUI.Sig.On(t.Buf)
+	return t != nil && !a.desk.FullPreview(t) && a.lspUI.Sig().On(t.Buf)
 }

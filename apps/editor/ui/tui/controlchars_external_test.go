@@ -55,7 +55,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		Pending:  false,
 	}
 	cases := map[string][]string{
-		"hover": badPopup(t, core.PopupHover, func(a *App) { inside(a).LspUI.Hover.Text = bad }),
+		"hover": badPopup(t, core.PopupHover, func(a *App) { *coretest.HoverParts(inside(a).LspUI).Text = bad }),
 		"point bubble": badPopup(t, core.PopupPoint, func(a *App) {
 			point(t, a, a.core.CurText().Path(), "1", bad)
 		}),

@@ -138,8 +138,8 @@ func TestPressOutsideTheHoverGoesOnToTheText(t *testing.T) {
 		t.Fatal("the popup covers the last line")
 	}
 	buttonAt(a, mouse.Left, x, y)
-	if inside(a).LspUI.Hover.Open() || a.core.CurText().Buf.Cur != (core.Pos{Row: 7, Col: 2}) {
-		t.Errorf("open %v, cursor %v", inside(a).LspUI.Hover.Open(), a.core.CurText().Buf.Cur)
+	if inside(a).LspUI.Hover().Open() || a.core.CurText().Buf.Cur != (core.Pos{Row: 7, Col: 2}) {
+		t.Errorf("open %v, cursor %v", inside(a).LspUI.Hover().Open(), a.core.CurText().Buf.Cur)
 	}
 }
 

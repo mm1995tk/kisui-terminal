@@ -89,7 +89,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
-			effs = append(effs, a.lspDid(a.lspUI.Symbols.Typed())...)
+			effs = append(effs, a.lspDid(a.lspUI.Symbols().Typed())...)
 		}
 	}
 	return effs

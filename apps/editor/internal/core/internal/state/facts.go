@@ -157,30 +157,30 @@ func (a *State) TreeCursor(rows int) (row, depth int, ok bool) {
 func (a *State) Card() *review.Card { return a.review.Card() }
 
 // HoverOpen reports whether the hover popup is open.
-func (a *State) HoverOpen() bool { return a.lspUI.Hover.Open() }
+func (a *State) HoverOpen() bool { return a.lspUI.Hover().Open() }
 
 // HoverSelecting reports whether a selection of its text is being dragged.
-func (a *State) HoverSelecting() bool { return a.lspUI.Hover.Selecting() }
+func (a *State) HoverSelecting() bool { return a.lspUI.Hover().Selecting() }
 
 // HoverSelected reports whether some of its text is selected.
-func (a *State) HoverSelected() bool { return a.lspUI.Hover.HasSel() }
+func (a *State) HoverSelected() bool { return a.lspUI.Hover().HasSel() }
 
 // HoverSelCols is the columns [from, to) of row of its text, w columns wide, that
 // are drawn selected; from == to when none are.
-func (a *State) HoverSelCols(row, w int) (from, to int) { return a.lspUI.Hover.SelCols(row, w) }
+func (a *State) HoverSelCols(row, w int) (from, to int) { return a.lspUI.Hover().SelCols(row, w) }
 
 // StartHoverSel starts a selection of its text at p. ok is false when it is not open.
 func (a *State) StartHoverSel(p lspui.HoverPt) (ok bool) {
-	if !a.lspUI.Hover.Open() {
+	if !a.lspUI.Hover().Open() {
 		return false
 	}
-	a.lspUI.Hover.StartSel(p)
+	a.lspUI.Hover().StartSel(p)
 	return true
 }
 
 // PointerLeft is the pointer leaving the text. An open popup stays: the pointer may
 // be going to it.
-func (a *State) PointerLeft() { a.lspUI.Hover.StaleMouse() }
+func (a *State) PointerLeft() { a.lspUI.Hover().StaleMouse() }
 
 // ---- the tests of the UIs ----
 

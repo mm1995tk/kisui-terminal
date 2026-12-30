@@ -39,7 +39,7 @@ func (a *State) hoverBlocked() bool { return a.ask.Leaving() || a.takerInside() 
 // (HoverPopup.StartSel), at p of it: the selection goes there, and letting go
 // (release) copies it.
 func (a *State) DragHover(p lspui.HoverPt, release bool) []Effect {
-	return a.lspDid(a.lspUI.Hover.DragSel(p, release))
+	return a.lspDid(a.lspUI.Hover().DragSel(p, release))
 }
 
 // pointerRests is the pointer resting on a cell of the editor, over the
@@ -47,7 +47,7 @@ func (a *State) DragHover(p lspui.HoverPt, release bool) []Effect {
 // the open hover popup. It starts the dwell timer for the word, or leaves a
 // popup that the pointer is reading or whose word it is still on.
 func (a *State) pointerRests(pos buffer.Pos, word lspui.WordSpan, ok, inBox bool) []Effect {
-	return a.lspDid(a.lspUI.Hover.Rest(pos, word, ok, inBox))
+	return a.lspDid(a.lspUI.Hover().Rest(pos, word, ok, inBox))
 }
 
 // HoverDwell asks the language server about the word under a resting pointer.
@@ -55,7 +55,7 @@ func (a *State) HoverDwell(msg HoverDwell) []Effect {
 	if a.regions.Focus() != regions.FocusEditor || a.hoverBlocked() {
 		return nil
 	}
-	asked, ok := a.lspUI.Hover.Dwelt(msg.Seq, a.shownBuf())
+	asked, ok := a.lspUI.Hover().Dwelt(msg.Seq, a.shownBuf())
 	if !ok {
 		return nil
 	}
@@ -89,7 +89,7 @@ func (HoverCopiedFade) isEvent() {}
 
 // copyHoverSection copies section i of the hover popup (the copy icon of a
 // heading copies its section). Its icon shows the copy for a moment.
-func (a *State) copyHoverSection(i int) []Effect { return a.lspDid(a.lspUI.Hover.Copy(i)) }
+func (a *State) copyHoverSection(i int) []Effect { return a.lspDid(a.lspUI.Hover().Copy(i)) }
 
 // openHoverLink opens a link of the popup that was clicked.
 func (a *State) openHoverLink(url string) { a.openURL(url) }

@@ -121,11 +121,11 @@ func openers() map[view.PopupName]func(a *State) {
 		},
 		view.PopupCompletion: complete,
 		view.PopupHover: func(a *State) {
-			a.lspUI.Hover.Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
+			a.lspUI.Hover().Show("```go\nfunc f()\n```\n\n---\n\n"+nasty, []lspui.HoverDiag{{Severity: 1, Message: nasty, Label: "x", Href: ""}})
 		},
 		view.PopupSignature: func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
-			a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+			a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig().Ask(a.CurText().Buf, false), Help: &help})
 		},
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
@@ -260,7 +260,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
 		t.Errorf("the signature is above the cursor: %+v", got.At)
 	}
-	a.lspUI.Hover.Show("text", nil)
+	a.lspUI.Hover().Show("text", nil)
 	if got := popupNames(a); !slices.Equal(got, []view.PopupName{view.PopupHover}) {
 		t.Errorf("a hover and a signature: %v", got)
 	}
@@ -277,7 +277,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 func TestSignaturePopupMarksTheParameter(t *testing.T) {
 	a := popupCore(t)
 	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
-	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
+	a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig().Ask(a.CurText().Buf, false), Help: &help})
 	sp := popupText(t, popupNamed(t, a, view.PopupSignature)).Lines[0].Spans
 	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || !sp[1].Bold || sp[2].Text != ")" {
 		t.Fatalf("spans = %+v", sp)
@@ -290,9 +290,9 @@ func TestSignaturePopupMarksTheParameter(t *testing.T) {
 func TestHoverPopup(t *testing.T) {
 	a := popupCore(t)
 	long := "```go\nfunc f()\n```\n---\n" + strings.Repeat("line\n\n", 30)
-	a.lspUI.Hover.Show(long, nil)
+	a.lspUI.Hover().Show(long, nil)
 	pos := buffer.Pos{Row: 2, Col: 3}
-	a.lspUI.Hover.At = &pos
+	*lspui.HoverPartsForTest(&a.lspUI).At = &pos
 	p := popupNamed(t, a, view.PopupHover)
 	text := popupText(t, p)
 	if p.At != (view.AtText{ID: a.CurText().Path(), Row: 2, Rows: 1, Col: 3, Above: false}) || p.Hint != "next: tab  copy: y  scroll: ^D/^U  zoom: z" {
@@ -310,19 +310,19 @@ func TestHoverPopup(t *testing.T) {
 		t.Errorf("rule and second heading = %+v", text.Lines[2:4])
 	}
 	a.Press(shape.PressHoverSection + "1")
-	if a.lspUI.Hover.Focus() != 1 {
-		t.Errorf("the button of a heading left section %d the current one", a.lspUI.Hover.Focus())
+	if a.lspUI.Hover().Focus() != 1 {
+		t.Errorf("the button of a heading left section %d the current one", a.lspUI.Hover().Focus())
 	}
 	b := a.CurText().Buf
 	b.Lines, b.Cur = b.Lines[:1], buffer.Pos{Row: 0, Col: 0}
 	if at, ok := popupNamed(t, a, view.PopupHover).At.(view.AtText); !ok || at.Row != 0 {
 		t.Errorf("the file got shorter: %+v", at)
 	}
-	a.lspUI.Hover.At = nil
+	*lspui.HoverPartsForTest(&a.lspUI).At = nil
 	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.CurText()) {
 		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
 	}
-	a.lspUI.Hover.ToggleZoom()
+	a.lspUI.Hover().ToggleZoom()
 	if at := popupNamed(t, a, view.PopupHover).At; at != (view.AtPlace{Place: view.PlaceMiddle}) {
 		t.Errorf("zoomed: %+v", at)
 	}
@@ -496,7 +496,7 @@ func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 func TestPopupsHaveTheirParts(t *testing.T) {
 	a := popupCore(t)
 	long := strings.Repeat("word ", 60)
-	a.lspUI.Hover.Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
+	a.lspUI.Hover().Show("```go\nfunc f()\nfunc g()\n```\n---\n"+long+"\n\nnext", nil)
 	p := popupNamed(t, a, view.PopupHover)
 	if len(p.Keys) != 4 || len(p.Sections) != 2 {
 		t.Fatalf("keys = %+v, sections = %+v", p.Keys, p.Sections)
