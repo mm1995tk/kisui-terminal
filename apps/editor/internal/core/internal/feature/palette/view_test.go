@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
 // The rows in view are the last ones up to the selected one, once it is further

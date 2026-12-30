@@ -1,15 +1,15 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/guide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/hang"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // PaneKind は Pane の中身の種類。

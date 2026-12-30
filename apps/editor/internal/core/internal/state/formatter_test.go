@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestFormatterCommand(t *testing.T) {

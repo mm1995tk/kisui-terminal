@@ -4,7 +4,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // The part of the Claude Code connection that is the editor's content: the

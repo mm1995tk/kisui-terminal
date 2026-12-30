@@ -3,9 +3,9 @@ package search
 import (
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 )
 
 // Outcome is something that happened in the search window and that the rest of

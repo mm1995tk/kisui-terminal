@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestSplitReplaceArgs(t *testing.T) {

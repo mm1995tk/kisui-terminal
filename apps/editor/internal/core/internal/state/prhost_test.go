@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )

@@ -41,7 +41,7 @@ let
       ../../apps/testFiles.ts
       (fs.difference ../../apps/browser ../../apps/browser/shell)
       (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
-      ../../apps/editor/internal/core/internal/base/cells/widths.json
+      ../../apps/editor/internal/core/internal/screen/cells/widths.json
       ../../apps/editor/ui/gui/frontend
       ../../apps/editor/ui/gui/schema/wire.ts
       ../../apps/editor/ui/gui/backend/testdata

@@ -1,6 +1,6 @@
 package state
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 
 // YesNo is a question answered with y or n on the status line. Yes and No say
 // what the answers do.

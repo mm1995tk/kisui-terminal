@@ -1,6 +1,6 @@
 package explorer
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 
 // Outcome is something that happened in the file tree and that the rest of the
 // editor acts on. The tree itself opens no file, moves no tab or focus, asks

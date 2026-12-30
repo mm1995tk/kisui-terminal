@@ -3,7 +3,7 @@ package search
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 )
 
 // parseGrepArgs splits `[-x globs] [-i globs] query` (also --exclude=globs /

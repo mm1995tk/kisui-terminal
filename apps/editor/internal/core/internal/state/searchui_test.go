@@ -3,9 +3,9 @@ package state
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )

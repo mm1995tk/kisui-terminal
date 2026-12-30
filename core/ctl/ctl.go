@@ -1,7 +1,7 @@
 // Package ctl is the names that kisui shares with the shj in its panes: the
 // environment variables and where the sockets live. It is the kisui side of the
 // agreement in docs/protocol.md; shj keeps its own copy of the same names
-// (apps/editor/internal/core/internal/base/ctl). Nothing is imported across.
+// (apps/editor/internal/core/internal/protocol/ctl). Nothing is imported across.
 package ctl
 
 import (

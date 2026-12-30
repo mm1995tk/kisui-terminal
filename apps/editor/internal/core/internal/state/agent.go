@@ -1,9 +1,9 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
 // What an agent shows in the editor through the control socket: the place it

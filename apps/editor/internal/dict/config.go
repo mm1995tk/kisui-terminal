@@ -1,7 +1,7 @@
 package dict
 
 // This file has the strings about the settings, and the mistakes in a configuration file
-// (internal/core/internal/base/config/validate.go).
+// (internal/core/internal/config/validate.go).
 
 import "fmt"
 

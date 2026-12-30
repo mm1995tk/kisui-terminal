@@ -1,6 +1,6 @@
 package state
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 
 // \ shows the line numbers the other way (absolute or relative, the opposite
 // of editor.line-number), so both are at hand without two columns:

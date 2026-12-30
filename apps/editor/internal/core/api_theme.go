@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 
 // Theme is a complete color scheme for the UI and syntax highlighting.
 type Theme = theme.Theme

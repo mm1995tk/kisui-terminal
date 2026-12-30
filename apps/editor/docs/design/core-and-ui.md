@@ -13,7 +13,7 @@ GUI（kisui-terminal）と `kisui serve` の間のプロトコルは、ここに
 | 中身（`core`） | 編集・補完・LSP・差分・検索・エージェントなどの状態と、画面に出すもののデータ | bubbletea・lipgloss・`ui/` |
 | TUI の描画（`ui/tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、端末の画像 | `internal/core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
 
-`core` の中のパッケージの分け方（`state`・`feature`・`external`・`base`）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `internal/core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
+`core` の中のパッケージの分け方（`state`・`feature`・`external` と、その下の部品）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は `internal/core/deps_test.go` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
 
 TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末から届いた入力を `core` の入力に、外で起きたことを `core` の `Event` に直して `State.Update` に渡し、返ってきた `Effect` を実行する。
 
@@ -28,7 +28,7 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 
 ### 画面に出すもののデータ
 
-`core` は描いた文字列を返さず、画面に出すものを**形**のデータで返す（`State.Screen`。型は `internal/core/internal/base/view`）。形は機能ごとではなく、次の 4 つと、その上下に付く 1 行の帯（`Bar`：見出し・状態行）だけ。UI は形を描くだけで、何の機能かは知らなくてよい。形を足すと、形で場合を分けている所の全部が golangci-lint（gochecksumtype）で止まるので、描き忘れない。
+`core` は描いた文字列を返さず、画面に出すものを**形**のデータで返す（`State.Screen`。型は `internal/core/internal/screen/view`）。形は機能ごとではなく、次の 4 つと、その上下に付く 1 行の帯（`Bar`：見出し・状態行）だけ。UI は形を描くだけで、何の機能かは知らなくてよい。形を足すと、形で場合を分けている所の全部が golangci-lint（gochecksumtype）で止まるので、描き忘れない。
 
 | 形 | 中身 | 使う所 |
 | --- | --- | --- |
@@ -53,10 +53,10 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 
 決まりは次の 4 つ。
 
-1. **色は名前で伝える。** `syntax.keyword`・`diag.error`・`selection` のような、テーマの上の名前を使う（`internal/core/internal/base/style`）。名前を端末の色に直すのは TUI。
+1. **色は名前で伝える。** `syntax.keyword`・`diag.error`・`selection` のような、テーマの上の名前を使う（`internal/core/internal/color/style`）。名前を端末の色に直すのは TUI。
 2. **行は「文字列とスタイルの区間」の並び。** 見えている行だけを入れる。
 3. **位置は「ペインの中の行と桁」。** 画面全体の座標は TUI が持つ。バッファの中の位置は、行番号と、その行の中の文字（rune）の番号。
-4. **形の中の文言は、訳した後の文字列。** `core` が文言の辞書（`internal/dict`）でいまの言語の文字列にし、本文のほかは制御文字を見える印に替えて入れる。形になる前のデータ（`core.Status` など）は、辞書の文言と値の組（`internal/core/internal/base/msg` の `Msg`）で持ち、言語は出すときに決める。
+4. **形の中の文言は、訳した後の文字列。** `core` が文言の辞書（`internal/dict`）でいまの言語の文字列にし、本文のほかは制御文字を見える印に替えて入れる。形になる前のデータ（`core.Status` など）は、辞書の文言と値の組（`internal/core/internal/msg` の `Msg`）で持ち、言語は出すときに決める。
 
 ## 2. この境目にした理由
 

@@ -21,10 +21,24 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 //	internal/core/internal/state    the editor itself (State): connects the parts
 //	internal/core/internal/feature  one package for each feature
 //	internal/core/internal/external the connections to the outside
-//	internal/core/internal/base     what the others share
+//	internal/core/internal/...      the parts the others are built from (partFolders)
 //
-// state may import all below it. feature and external may import base, and neither
-// the other nor one another.
+// state may import all below it. feature and external may import the parts, and
+// neither the other nor one another.
+
+// partFolders are the folders of the parts under internal/core/internal, named
+// after what is in them. A folder imports only those before it, and the packages
+// of one folder may import one another.
+var partFolders = []string{
+	"msg",      // a message for the user (one package)
+	"config",   // the settings (one package)
+	"keys",     // what the user types (one package)
+	"system",   // commands, files and git work trees
+	"text",     // the text being edited, and searching and comparing it
+	"color",    // the colors, and those of source code
+	"protocol", // the values exchanged with the outside
+	"screen",   // the form of what is shown
+}
 
 // inCore reports whether pkg is core or lies under it. The rest of internal/ is
 // what the UIs share.
@@ -72,8 +86,8 @@ func importsOf(t *testing.T, tests bool, patterns ...string) map[string][]string
 
 // layerOf is the layer a package of core is in and its name there, with the
 // packages under it counted as the package itself (external/prhost/glabfake is
-// external, prhost). The name is "" for state, which is one package, and the layer
-// is "" for core and what is in no layer.
+// external, prhost). The name is "" for a layer that is one package, such as state,
+// and the layer is "" for what is not under internal/core/internal.
 func layerOf(pkg string) (layer, name string) {
 	rest, ok := strings.CutPrefix(pkg, "internal/core/internal/")
 	if !ok {
@@ -91,36 +105,38 @@ func isDict(pkg string) bool {
 }
 
 // Every package under internal/core/internal is in a layer and imports only what its
-// layer may, in its tests too. All of them may use the strings (internal/dict). The tests of external may also use the fakes there.
-// What lies under a package of a layer is a fake of it, so that nothing else
-// passes for a part of that package.
+// layer may, in its tests too. All of them may use the strings (internal/dict), and
+// the tests of external the fakes there. What lies under a package is a fake of it,
+// so that nothing else passes for a part of that package.
 func TestLayersOfCore(t *testing.T) {
 	for pkg, imports := range importsOf(t, true, "./...") {
 		layer, name := layerOf(pkg)
-		switch layer {
-		case "feature", "external", "base":
-		case "state":
+		below := partFolders // what the layer may import
+		switch at := slices.Index(partFolders, layer); {
+		case layer == "":
+			continue // TestOnlyCoreImportsExternal
+		case layer == "state":
 			if name != "" {
 				t.Errorf("%s: internal/core/internal/state is one package", pkg)
 			}
 			continue // it may import every layer
-		case "":
-			continue // TestOnlyCoreImportsExternal
-		default:
-			t.Errorf("%s is in no layer: put it in internal/core/internal/state, or under feature, external or base", pkg)
+		case at >= 0:
+			below = partFolders[:at+1]
+		case layer != "feature" && layer != "external":
+			t.Errorf("%s is in no layer: put it in internal/core/internal/state, under feature or external, or in one of partFolders", pkg)
 			continue
 		}
-		if pkg != "internal/core/internal/"+layer+"/"+name && !isTestHelper(pkg) {
+		if pkg != path.Join("internal/core/internal", layer, name) && !isTestHelper(pkg) {
 			t.Errorf("%s lies under another package and its name does not say it is for tests (...test, ...fake)", pkg)
 		}
 		for _, imp := range imports {
 			impLayer, impName := layerOf(imp)
 			same := impLayer == layer && impName == name
 			fake := layer == "external" && impLayer == "external" && isTestHelper(imp)
-			if same || impLayer == "base" || fake || isDict(imp) {
+			if same || slices.Contains(below, impLayer) || fake || isDict(imp) {
 				continue
 			}
-			t.Errorf("%s imports %s: a package of %s imports only packages of base and internal/dict", pkg, imp, layer)
+			t.Errorf("%s imports %s: a package of %s imports only internal/dict and packages of %s", pkg, imp, layer, strings.Join(below, ", "))
 		}
 	}
 }

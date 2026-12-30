@@ -7,12 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/regular"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 

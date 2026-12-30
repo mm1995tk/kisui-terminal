@@ -3,11 +3,11 @@ package state
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 )
 
 // A server's answer draws its colors over chroma's (the arrival of the reply

@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 
 // Text buffer: positions and the cell arithmetic the UIs draw with.
 type (

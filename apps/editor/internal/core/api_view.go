@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 
 // The shapes of what is on the screen (State.Screen). A UI draws them and knows
 // no feature.

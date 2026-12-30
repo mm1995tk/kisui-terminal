@@ -3,7 +3,7 @@ package formatter
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 )
 
 // The text goes in and comes out, in the folder, with the name of the file in

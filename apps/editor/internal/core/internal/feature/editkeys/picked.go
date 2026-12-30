@@ -3,7 +3,7 @@ package editkeys
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // picked is the selection the person made on purpose: in select mode, with a

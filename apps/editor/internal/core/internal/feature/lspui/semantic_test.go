@@ -3,7 +3,7 @@ package lspui
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 )
 
 // Token positions are UTF-16; the roles are per rune.

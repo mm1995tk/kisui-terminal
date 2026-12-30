@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/diff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
 
 // TreeRow is one row of the CHANGES tree: a folder, or a changed file.

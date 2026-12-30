@@ -30,7 +30,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 
 位置と幅は、すべて**表示の行**と**桁**（半角 1 文字の幅）で表す。桁は、行番号を除いた文章の左端が 0。桁は shj が数え、画面は shj と同じ幅で文字を描く。
 
-- 1 文字（見た目の 1 文字。結合した字は、まとめて 1 文字）の幅は、[`internal/core/internal/base/cells/widths.json`](../../internal/core/internal/base/cells/widths.json) のとおり：全角と絵文字は 2 桁、重ねて描く印は 0 桁、ほかは 1 桁。shj の側のテスト（`go test ./apps/editor/internal/core/internal/base/cells -run TestWidths -update`）が書き出し、画面はこの表を読んで数える。
+- 1 文字（見た目の 1 文字。結合した字は、まとめて 1 文字）の幅は、[`internal/core/internal/screen/cells/widths.json`](../../internal/core/internal/screen/cells/widths.json) のとおり：全角と絵文字は 2 桁、重ねて描く印は 0 桁、ほかは 1 桁。shj の側のテスト（`go test ./apps/editor/internal/core/internal/screen/cells -run TestWidths -update`）が書き出し、画面はこの表を読んで数える。
 - 言語の設定で幅の変わる文字（`→`・`…`・`●`・`※` など）は、いつも 1 桁。端末の shj は、日本語などの設定では 2 桁に数える（端末の描き方に合わせている）。
 - 編集する文章では、カーソルが結合した字の途中にも立てるように、shj は文字コード 1 つずつに桁を取る。そのため表より広くなる 1 文字は、文字の並びの項目に分け、その幅を `w` で渡す（例：濁点を分けて書いた「が」は 3 桁）。画面は、その幅の箱の左端に描く。
 - タブは、shj が空白に直して渡す。
@@ -68,7 +68,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 - `split`：2 つに分けた場所。境目を動かすのは画面で、割合（1 つ目の側の割合）は `size` の `borders` で知らせる。キーで動かしたときは、shj が `borders` で頼む。`search` の境目だけは動かせない。
 - `list`：項目の並び（ポップアップの中だけ）。
 
-形の中の名前（`style.Style` の色、`Give`、`Border`、`PopupName`、`Place` など）の意味は、`internal/core/internal/base/view` のコメントにある。
+形の中の名前（`style.Style` の色、`Give`、`Border`、`PopupName`、`Place` など）の意味は、`internal/core/internal/screen/view` のコメントにある。
 
 色は `colors` の名前で渡る。`#` で始まるものは、色そのもの。文字の色が無ければ `editor.fg`（サイドバーでは `side.fg`）、地の色が無ければ、置いた場所の地の色。
 
@@ -137,7 +137,7 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## 入力
 
-- `key`：キーを 1 つ押した。`press.code` は、文字のキーならその文字（Shift を除いた形。例：`a`）、名前のあるキーなら名前（`enter`・`esc`・`tab`・`backspace`・`up`・`f1` など。`internal/core/internal/base/keys/names.go`）。`press.text` は、そのキーで入る文字（例：`A`）で、Ctrl・Alt・Cmd と一緒のときは空。`press.base` は、配列によらないキー（US 配列の文字）。`press.shifted` は、Shift を足したときの文字。
+- `key`：キーを 1 つ押した。`press.code` は、文字のキーならその文字（Shift を除いた形。例：`a`）、名前のあるキーなら名前（`enter`・`esc`・`tab`・`backspace`・`up`・`f1` など。`internal/core/internal/keys/names.go`）。`press.text` は、そのキーで入る文字（例：`A`）で、Ctrl・Alt・Cmd と一緒のときは空。`press.base` は、配列によらないキー（US 配列の文字）。`press.shifted` は、Shift を足したときの文字。
 - `keyup`：キーを離した。
 - `text`：確定した文字（IME、絵文字の入力、濁点の合成など）。
 - `paste`：貼り付けた文字。
