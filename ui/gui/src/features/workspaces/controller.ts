@@ -46,6 +46,7 @@ import {
   addEmptyWorkspace,
   addWorkspace,
   autoName,
+  browserKey,
   displayName,
   dropTerm,
   EMPTY_GWS,
@@ -59,7 +60,7 @@ import {
   newGwsId,
   freeNum,
   reconcile,
-  removeBrowser,
+  removePage,
   removeGws,
   rename as renameGws,
   repTerm,
@@ -533,7 +534,7 @@ export function createWorkspaces(deps: {
   function dropBrowserTab(id: string) {
     pageTabs.close(id);
     deps.shownPages.drop(id);
-    setGws((x) => removeBrowser(x, id));
+    setGws((x) => removePage(x, browserKey(id)));
   }
 
   const groups = createMemo(() =>

@@ -24,28 +24,23 @@ import {
   type CloseRefusal,
 } from "../../sessions/closing.ts";
 import type { AskPlace, CloseAsk, CloseLoss } from "../closeAsk.ts";
+import { contentAfter, tabAfter } from "../afterClose.ts";
 import type { Workspaces } from "../controller.ts";
 import type { ShownPages } from "../shownPages.ts";
 import {
   addBrowser,
   addTerm,
-  after,
   browserKey,
   browserOriginOf,
-  dbKey,
   dropTerm,
   emptyKey,
-  gwsOfBrowser,
-  gwsOfDb,
   gwsOfTab,
   gwsOfTerm,
   moveTabStep,
   moveTabTo,
   nameErrorText,
   refKey,
-  removeBrowser,
-  removeDb,
-  removeEmptyTab,
+  removePage,
   renamePage,
   repTerm,
   setActiveTerm,
@@ -64,7 +59,6 @@ import {
   displayTabs,
   mixedOf,
   renameMixed,
-  sameTabAfter,
   stepDisplay,
   type DisplayTab,
 } from "../mixed.ts";
@@ -117,38 +111,21 @@ export function createTabs(deps: {
   const { openNewTab } = deps.pages;
 
   /**
-   * ブラウザのタブを閉じる。出していたタブなら、同じワークスペースの次のタブ（無ければ前のタブ）を出す
-   * （ふつうのブラウザで、今のタブを閉じたときと同じ。ターミナルのタブも並びの中にある）。
-   * back（同じワークスペースのブラウザのタブ）を渡すと、次のタブの代わりにそれを出す（ページが自分を閉じたときに、開いた元のタブへ戻る。#204）。
+   * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（afterClose.ts の tabAfter。
+   * back も同じ）。ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを
+   * 伝える画面を出す）。DB のタブの書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
    */
-  function removeTab(id: string, back?: string) {
-    const g = gwsOfBrowser(untrack(gws), id);
-    const next =
-      g && shownIdOf(g) === id ? after(g, browserKey(id), back) : undefined;
-    // ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを伝える画面を出す）
-    pageTabs.close(id);
-    shownPages.drop(id);
-    setGws((x) => removeBrowser(x, id));
-    if (g && next) activateTab(g.id, next);
-  }
-  /**
-   * DB のタブ（#347）を閉じる。出していたタブなら、ブラウザのタブと同じに、同じワークスペースの次のタブ（無ければ前のタブ）を出す。
-   * 書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
-   */
-  function removeDbTab(id: string) {
-    const g = gwsOfDb(untrack(gws), id);
-    const next = g && shownIdOf(g) === id ? after(g, dbKey(id)) : undefined;
-    shownPages.drop(id);
-    setGws((x) => removeDb(x, id));
-    if (g && next) activateTab(g.id, next);
-  }
-  /** 空のタブを閉じる。出していたタブなら、同じワークスペースの次のタブ（無ければ前のタブ）を出す。 */
-  function removeEmpty(id: string) {
-    const g = gwsOfTab(untrack(gws), emptyKey(id));
-    const next = g && shownIdOf(g) === id ? after(g, emptyKey(id)) : undefined;
-    shownPages.drop(id);
-    setGws((x) => removeEmptyTab(x, id));
-    if (g && next) activateTab(g.id, next);
+  function removeTab(ref: PageRef, back?: string) {
+    const key = refKey(ref);
+    const was = gwsOfTab(untrack(gws), key);
+    const shown = was && shownIdOf(was) === ref.id;
+    if (ref.kind === "browser") pageTabs.close(ref.id);
+    shownPages.drop(ref.id);
+    setGws((x) => removePage(x, key));
+    if (!shown) return;
+    const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
+    const next = tabAfter(was, left, key, back);
+    if (next) activateTab(was.id, next);
   }
   /** 今いるワークスペースで出している空のタブ。ほかのタブを出していれば undefined。 */
   const shownEmptyTab = createMemo((): EmptyRef | undefined => {
@@ -324,20 +301,8 @@ export function createTabs(deps: {
 
   /** ページのタブ ref を、人に聞かずに閉じる（聞くのは closeAll。CLI の `kisui tab close` も使う）。 */
   function closeContent(ref: PageRef) {
-    if (ref.kind === "empty") {
-      const shown = isShown(ref);
-      removeEmpty(ref.id);
-      if (shown) focusTerminal();
-      return;
-    }
-    if (ref.kind === "db") {
-      const shown = isShown(ref);
-      removeDbTab(ref.id);
-      if (shown) focusTerminal();
-      return;
-    }
     const shown = isShown(ref);
-    removeTab(ref.id);
+    removeTab(ref);
     if (shown) focusTerminal();
   }
 
@@ -736,17 +701,10 @@ export function createTabs(deps: {
           const key = shownKeyOf(was);
           const d = key === undefined ? undefined : displayTabOf(was, key);
           if (!d?.mixed || gwsOfTab(now, key!)) continue;
-          const back = sameTabAfter(
-            {
-              ...was,
-              tabs: was.tabs.filter(
-                (r) =>
-                  refKey(r) === key ||
-                  g.tabs.some((x) => refKey(x) === refKey(r)),
-              ),
-            },
-            key!,
-          );
+          // 人がこのワークスペースのほかのターミナルのタブを選んで、移る返事を待っている間は、選んだものを替えない
+          const to = deps.workspaces.switchingTo();
+          if (g.tabs.some((r) => refKey(r) === to)) continue;
+          const back = contentAfter(was, g.tabs, key!);
           if (back && shownKeyOf(g) !== refKey(back)) {
             if (back.kind === "term") {
               setGws((x) => setActiveTerm(x, back.target, back.ws));
@@ -954,7 +912,7 @@ export function createTabs(deps: {
    * それ以外では、移動先が出しているタブは変えない。
    * 移動元は、出していたターミナルのタブを移したら、閉じたときと同じに隣のターミナルのタブを出す（model.ts の passActiveTerm。無ければブラウザのタブ）。
    * 出していたブラウザのタブを移したら、ターミナルのタブを出す（無ければ、残りの最初のブラウザのタブ）。閉じたとき（並びの次のタブを出す。
-   * model.ts の after）とは違う：移したあとは移動先を見ることが多いので、移動元は、覚えた表示を外すだけにしている。
+   * afterClose.ts の tabAfter）とは違う：移したあとは移動先を見ることが多いので、移動元は、覚えた表示を外すだけにしている。
    * 動かせなかった（タブか移動先が無い・もうそこにある）ら false。
    */
   function moveTab(

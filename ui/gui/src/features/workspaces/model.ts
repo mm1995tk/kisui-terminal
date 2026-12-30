@@ -16,17 +16,17 @@
 import { T } from "../../i18n/index.ts";
 import type { GwsTab, WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
+import { termAfter } from "./afterClose.ts";
 import {
-  displayTabOf,
   displayTabs,
   moveDisplayTab,
   parseMixed,
-  sameTabAfter,
   type MixedTab,
 } from "./mixed.ts";
 import {
   browserKey,
   emptyKey,
+  isTerm,
   refKey,
   termKey,
   termOfKey,
@@ -71,8 +71,6 @@ export const displayName = (g: Pick<Gws, "name" | "num">): string =>
 
 /** 名前を付けていないときの名前。 */
 export const autoName = (num: number): string => `ws${num}`;
-
-const isTerm = (r: TabRef): r is TermRef => r.kind === "term";
 
 /** 新しい DB のタブの id（ブラウザのタブの id（newTabId。"t" で始まる）と重ならないよう、"db" で始める）。 */
 export function newDbTabId(random: () => number = Math.random): string {
@@ -513,16 +511,6 @@ export function addDb(s: GwsState, id: string, tab: DbRef): GwsState {
   return update(s, id, (g) => ({ ...g, tabs: [...g.tabs, tab] }));
 }
 
-/** DB のタブを外す。ワークスペースの最後のタブだったら、ワークスペースは空のまま残る（#307）。 */
-export function removeDb(s: GwsState, tab: string): GwsState {
-  const g = gwsOfDb(s, tab);
-  if (!g) return s;
-  return update(s, g.id, (x) => ({
-    ...x,
-    tabs: x.tabs.filter((r) => !(r.kind === "db" && r.id === tab)),
-  }));
-}
-
 /** 空のタブ tab を、ワークスペース id の一番後ろに足す（その id のタブがすでにどこかにあれば何もしない）。 */
 export function addEmptyTab(s: GwsState, id: string, tab: EmptyRef): GwsState {
   if (gwsOfTab(s, refKey(tab))) return s;
@@ -534,16 +522,6 @@ export function emptyTabOf(s: GwsState, id: string): EmptyRef | undefined {
   for (const g of s.list)
     for (const r of g.tabs) if (r.kind === "empty" && r.id === id) return r;
   return undefined;
-}
-
-/** 空のタブを外す。ワークスペースの最後のタブだったら、ワークスペースは空のまま残る（#307）。 */
-export function removeEmptyTab(s: GwsState, id: string): GwsState {
-  const g = gwsOfTab(s, emptyKey(id));
-  if (!g) return s;
-  return update(s, g.id, (x) => ({
-    ...x,
-    tabs: x.tabs.filter((r) => !(r.kind === "empty" && r.id === id)),
-  }));
 }
 
 /** 空のタブ id の Pane を作るマシンを target にする。 */
@@ -572,7 +550,7 @@ export function fillEmpty(s: GwsState, id: string, key: string): GwsState {
   const empty = emptyTabOf(s, id);
   if (!home || !empty || !gwsOfTab(s, key)) return s;
   let next = moveTabTo(s, key, home.id, emptyKey(id)) ?? s;
-  next = removeEmptyTab(next, id);
+  next = removePage(next, emptyKey(id));
   if (empty.name) next = renamePage(next, key, empty.name);
   const t = termOfKey(key);
   return t ? setActiveTerm(next, t.target, t.ws) : next;
@@ -585,13 +563,13 @@ export function dbTabsOf(s: GwsState): DbRef[] {
   );
 }
 
-/** ブラウザのタブを外す。ワークスペースの最後のタブだったら、ワークスペースは空のまま残る（#307）。 */
-export function removeBrowser(s: GwsState, tab: string): GwsState {
-  const g = gwsOfBrowser(s, tab);
+/** ページのタブ key（refKey）を外す。ワークスペースの最後のタブだったら、ワークスペースは空のまま残る（#307）。 */
+export function removePage(s: GwsState, key: string): GwsState {
+  const g = gwsOfTab(s, key);
   if (!g) return s;
   return update(s, g.id, (x) => ({
     ...x,
-    tabs: x.tabs.filter((r) => !(r.kind === "browser" && r.id === tab)),
+    tabs: x.tabs.filter((r) => refKey(r) !== key),
   }));
 }
 
@@ -602,21 +580,6 @@ export function removeBrowser(s: GwsState, tab: string): GwsState {
 export function removeGws(s: GwsState, id: string): GwsState {
   const list = s.list.filter((g) => g.id !== id);
   return list.length === s.list.length ? s : { list };
-}
-
-/**
- * タブ key を閉じたあとに出すタブ。同じ Tab に並んでいるもの（mixed.ts）があればそれ、無ければ、同じワークスペースの次のタブ（無ければ前）。
- * back（同じワークスペースのブラウザのタブ）を渡すと、次のタブの代わりにそれ（ページが自分を閉じたとき、開いた元へ戻る）。
- * 閉じるのがワークスペースの最後のタブなら undefined（ワークスペースは空になって残る）。
- */
-export function after(g: Gws, key: string, back?: string): TabRef | undefined {
-  const keys = g.tabs.map(refKey);
-  const i = keys.indexOf(key);
-  if (back !== undefined) {
-    const r = g.tabs.find((t) => t.kind === "browser" && t.id === back);
-    if (r && refKey(r) !== key) return r;
-  }
-  return sameTabAfter(g, key) ?? g.tabs[i + 1] ?? g.tabs[i - 1];
 }
 
 /** reconcile に渡す、マシンのワークスペースの一覧（つながって一覧が分かっているマシンだけ）。 */
@@ -760,8 +723,8 @@ function adoptOrphanBrowsers(s: GwsState, input: ReconcileInput): Reconciled {
 }
 
 /**
- * 最後に使っていたターミナルのタブ（term）が閉じられたワークスペースの term を、閉じたタブの隣のターミナルのタブへ移す
- * （元の並びで後ろの、まだあるもの。無ければ前の。ふつうのブラウザで今のタブを閉じたときと同じ）。ターミナルのタブがもう無ければ term を消す。
+ * 最後に使っていたターミナルのタブ（term）が閉じられたワークスペースの term を、残っているターミナルのタブへ移す（どれにするかは
+ * afterClose.ts の termAfter）。ターミナルのタブがもう無ければ term を消す。
  * 今いるワークスペースで出すターミナルのタブは term から決まる（features/workspaces/controller.ts の focus）ので、閉じたタブの隣が出る。
  * タブが無くなったワークスペースは外さない（#307）。before は、タブを外す前の記録。
  */
@@ -770,38 +733,13 @@ function passActiveTerm(before: GwsState, s: GwsState): GwsState {
     const t = g.term;
     if (!t || g.tabs.some((r) => sameTerm(r, t.target, t.ws))) return g;
     const old = before.list.find((x) => x.id === g.id);
-    // 同じ Tab に並んでいるターミナルのタブ（mixed.ts）があれば、それが先
-    const tab = old && displayTabOf(old, termKey(t.target, t.ws));
-    const next =
-      neighborTerm(
-        tab?.refs ?? [],
-        g.tabs.filter((r) => tab?.refs.some((x) => refKey(x) === refKey(r))),
-        t,
-      ) ?? neighborTerm(old?.tabs ?? [], g.tabs, t);
+    const next = termAfter(old ?? g, g.tabs, termKey(t.target, t.ws));
     const { term: _, ...rest } = g;
     return next
       ? { ...rest, term: { target: next.target, ws: next.ws } }
       : rest;
   });
   return sameList(list, s.list) ? s : { list };
-}
-
-/** 外したターミナルのタブ t の隣で、now にまだあるターミナルのタブ（old は外す前の並び）。 */
-function neighborTerm(
-  old: readonly TabRef[],
-  now: readonly TabRef[],
-  t: { target: string; ws: WorkspaceId },
-): TermRef | undefined {
-  const terms = old.filter(isTerm);
-  const i = terms.findIndex((r) => r.target === t.target && r.ws === t.ws);
-  const alive = (r: TermRef) => now.some((x) => sameTerm(x, r.target, r.ws));
-  if (i >= 0) {
-    const after = terms.slice(i + 1).find(alive);
-    if (after) return after;
-    const before = terms.slice(0, i).reverse().find(alive);
-    if (before) return before;
-  }
-  return now.find(isTerm);
 }
 
 function sameTabs(a: readonly TabRef[], b: readonly TabRef[]): boolean {

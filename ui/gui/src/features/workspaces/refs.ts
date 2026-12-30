@@ -75,6 +75,9 @@ export type TabRef = TermRef | BrowserRef | DbRef | EmptyRef;
 /** ページのタブ（ターミナルのタブでないもの。選ぶとグリッドの場所すべてがその画面になる）。 */
 export type PageRef = BrowserRef | DbRef | EmptyRef;
 
+/** ターミナルのタブか。 */
+export const isTerm = (r: TabRef): r is TermRef => r.kind === "term";
+
 /** ターミナルのタブ（マシンと、そのマシンのワークスペース）を指すキー。 */
 export const termKey = (target: string, ws: WorkspaceId): string =>
   JSON.stringify(["t", target, ws]);

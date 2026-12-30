@@ -319,6 +319,23 @@ function fakeShell(
           if (initial[target]?.noCloseCheck) fail("no such method");
           else reply({ reason: initial[target]?.busy?.[msg.params.id] ?? "" });
           break;
+        case "term.close": {
+          const at = s.workspaces.find((w) =>
+            w.terms.includes(msg.params.termId),
+          );
+          if (!at) {
+            fail(`no such terminal: ${msg.params.termId}`);
+            break;
+          }
+          const next = {
+            ...at,
+            terms: at.terms.filter((t) => t !== msg.params.termId),
+          };
+          s.workspaces = s.workspaces.map((w) => (w === at ? next : w));
+          s.notify("workspace.changed", { updated: [next] });
+          reply({});
+          break;
+        }
         case "workspace.close":
           if (initial[target]?.busy?.[msg.params.id] && !msg.params.force) {
             emit({
@@ -2172,6 +2189,148 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
     assert.equal(f.tabPanes.shown()?.active, leaf(plain));
     assert.equal(f.tabs.confirmCloseTab(), null);
+  });
+
+  /**
+   * 上下に分けたターミナルのタブ 1 つ（split）と、ブラウザのページ 1 つを、1 つの Tab に並べ、上のターミナルにキーを向けた所から始める。
+   * 隣に、ふつうのターミナルのタブ（plain）がある。busy は、閉じるのを断るターミナルのタブの id と理由（後から足せる）。
+   */
+  async function splitStart() {
+    const busy: Record<string, "running" | "unsaved"> = {};
+    const x = start({ browser: true, serves: { [LOCAL]: { ids: [], busy } } });
+    await settle();
+    const { f } = x;
+    const local = x.serve(LOCAL);
+    const g = f.workspaces.currentGws()!.id;
+    const split = f.workspaces.focus()!.id;
+    f.tabs.newTerminalTabOn(g, LOCAL);
+    await settle();
+    const plain = f.workspaces.focus()!.id;
+    f.tabs.newBrowserTab(f.workspaces.currentGws()!);
+    await settle();
+    const page = f.apps.pages.shownBrowserTab()!.id;
+    const upper = paneKey(LOCAL, split, "t-upper");
+    const lower = paneKey(LOCAL, split, "t-lower");
+    local.workspaces = local.workspaces.map((w) =>
+      w.id === split ? { ...w, terms: ["t-upper", "t-lower"] } : w,
+    );
+    local.notify("workspace.changed", {
+      updated: local.workspaces.filter((w) => w.id === split),
+    });
+    await settle();
+    f.workspaces.setGws((s) =>
+      joinTab(
+        s,
+        g,
+        {
+          leaf: upper,
+          plain: {
+            dir: "down",
+            ratio: 0.5,
+            a: { pane: upper },
+            b: { pane: lower },
+          },
+          dir: "right",
+        },
+        { pane: browserKey(page) },
+      ),
+    );
+    await settle();
+    f.tabPanes.activate(upper);
+    await settle();
+    const refs = () => f.workspaces.currentGws()!.tabs.map(refKey);
+    return { ...x, busy, g, split, plain, page, upper, lower, local, refs };
+  }
+
+  it("同じ並びの Tab を 3 通りに閉じる：行の ✕ は Tab の全部、CLI は指した中身だけ、pane.close は今の Pane だけ", async () => {
+    // 行の ✕：上下のターミナルとページの全部。隣の Tab を出す
+    {
+      const { f, g, split, plain, refs } = await splitStart();
+      f.tabs.closeTabRow(g, termKey(LOCAL, split));
+      await settle();
+      assert.deepEqual(refs(), [termKey(LOCAL, plain)]);
+      assert.equal(f.apps.browserTabs.tabs().tabs.length, 0);
+      assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, plain));
+    }
+    // CLI（kisui tab close）でターミナルのタブを指す：上下のターミナル。同じ Tab のページを出し、最後に使ったターミナルは隣のタブ
+    {
+      const { f, split, plain, page, refs } = await splitStart();
+      assert.equal(await f.tabs.closeTermTabNow(LOCAL, split, false), "closed");
+      await settle();
+      assert.deepEqual(
+        refs().sort(),
+        [browserKey(page), termKey(LOCAL, plain)].sort(),
+      );
+      assert.equal(f.tabs.currentTabKey(), browserKey(page));
+      assert.equal(f.workspaces.currentGws()!.term?.ws, plain);
+    }
+    // CLI でページを指す：ページだけ。キーは上のターミナルのまま
+    {
+      const { f, split, page, plain, upper, refs } = await splitStart();
+      f.tabs.closeContent({ kind: "browser", id: page });
+      await settle();
+      assert.deepEqual(refs(), [termKey(LOCAL, split), termKey(LOCAL, plain)]);
+      assert.equal(f.tabPanes.shown()?.active, upper);
+    }
+    // pane.close：上のターミナルだけ。下のターミナルにキーを向ける
+    {
+      const { f, split, page, lower, refs } = await splitStart();
+      f.commands.runCommand({ id: "pane.close" });
+      await settle();
+      assert.equal(refs().length, 3);
+      assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, split));
+      assert.deepEqual(f.tabPanes.shown()?.tree, {
+        dir: "down",
+        ratio: 0.5,
+        a: { pane: browserKey(page) },
+        b: { pane: lower },
+      });
+      assert.equal(f.tabPanes.shown()?.active, lower);
+    }
+  });
+
+  it("Tab の全部を閉じる途中で断られたら、実際に残った中身を出したまま聞く。やめれば、そのまま残る", async () => {
+    const { f, g, busy, split, plain, page, refs } = await splitStart();
+    // 隣のターミナルのタブも、同じ Tab に並べる。それだけが断る
+    f.workspaces.setGws((s) =>
+      joinTab(
+        s,
+        g,
+        { leaf: browserKey(page), plain: { pane: "" }, dir: "down" },
+        { pane: paneKey(LOCAL, plain, `t-${plain}`) },
+      ),
+    );
+    busy[plain] = "running";
+    await settle();
+    f.tabs.closeTabRow(g, termKey(LOCAL, split));
+    await settle();
+    assert.equal(f.tabs.confirmCloseTab()?.loss, "running");
+    const left = [browserKey(page), termKey(LOCAL, plain)];
+    assert.deepEqual(refs(), left);
+    assert.equal(f.tabs.currentTabKey(), left[0]);
+    f.tabs.answerCloseTab(false);
+    await settle();
+    assert.deepEqual(refs(), left);
+    assert.equal(f.tabs.currentTabKey(), left[0]);
+    // 閉じると答えれば、残りも閉じる。最後の Tab でも、Workspace は残る
+    f.tabs.closeTabRow(g, left[0]);
+    await settle();
+    f.tabs.answerCloseTab(true);
+    await settle();
+    assert.deepEqual(refs(), []);
+    assert.equal(f.workspaces.currentGws()?.id, g);
+    assert.equal(f.tabs.currentTabKey(), undefined);
+  });
+
+  it("閉じる返事を待つ間に人が選んだ Tab は、返事が来ても替えない", async () => {
+    const { f, g, split, plain, page, refs } = await splitStart();
+    const closing = f.tabs.closeTermTabNow(LOCAL, split, false);
+    f.tabs.selectTab(g, termKey(LOCAL, plain));
+    await closing;
+    await settle();
+    assert.equal(refs().length, 2);
+    assert.ok(refs().includes(browserKey(page)));
+    assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, plain));
   });
 
   it("つながっていないマシンのターミナルと並べた Tab も、行を押すと開き、並んでいるページにキーを向ける（#753）", async () => {

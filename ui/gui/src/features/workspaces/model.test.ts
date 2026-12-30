@@ -10,7 +10,6 @@ import {
   addEmptyWorkspace,
   addTerm,
   addWorkspace,
-  after,
   autoName,
   browserKey,
   browserOriginOf,
@@ -50,8 +49,7 @@ import {
   newDbTabId,
   parseGws,
   reconcile,
-  removeBrowser,
-  removeDb,
+  removePage,
   removeGws,
   rename,
   renameBrowser,
@@ -243,23 +241,9 @@ describe("ワークスペースの操作", () => {
     });
     s = renameBrowser(s, "t1", "");
     assert.deepEqual(s.list[0].tabs[2], { kind: "browser", id: "t1" });
-    s = removeBrowser(s, "t1");
+    s = removePage(s, browserKey("t1"));
     assert.equal(gwsOfBrowser(s, "t1"), undefined);
-    assert.equal(removeBrowser(s, "t1"), s);
-  });
-
-  it("タブを閉じたら次（無ければ前）を出す。ページが自分を閉じたら、開いた元に戻る", () => {
-    let s = two();
-    s = addBrowser(addBrowser(addBrowser(s, "g1", "a"), "g1", "b"), "g1", "c");
-    const g = (): Gws => s.list[0];
-    // タブは w1 w2 a b c
-    assert.deepEqual(after(g(), browserKey("a")), g().tabs[3]);
-    assert.deepEqual(after(g(), browserKey("c")), g().tabs[3]);
-    assert.deepEqual(after(g(), termKey("a", "w1")), g().tabs[1]);
-    // 開いた元（back）があればそれ。無い・自分自身なら、ふつうに閉じたときと同じ
-    assert.deepEqual(after(g(), browserKey("b"), "a"), g().tabs[2]);
-    assert.deepEqual(after(g(), browserKey("b"), "gone"), g().tabs[4]);
-    assert.deepEqual(after(g(), browserKey("b"), "b"), g().tabs[4]);
+    assert.equal(removePage(s, browserKey("t1")), s);
   });
 
   it("切れているマシンのタブだけを記録から外す", () => {
@@ -343,9 +327,9 @@ describe("ワークスペースの操作", () => {
     assert.equal(gwsOfBrowser(s, "t1")?.id, "g9");
     assert.equal(addBrowserWorkspace(s, "t1"), s);
     s = addBrowser(s, "g9", "t2");
-    s = removeBrowser(s, "t1");
+    s = removePage(s, browserKey("t1"));
     assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
-    s = removeBrowser(s, "t2");
+    s = removePage(s, browserKey("t2"));
     assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
     assert.deepEqual(s.list[2].tabs, []);
   });
@@ -1055,7 +1039,7 @@ describe("DB のタブ（#347）", () => {
       dbTabsOf(s).map((r) => r.id),
       ["db1", "db2"],
     );
-    s = removeDb(s, "db2");
+    s = removePage(s, dbKey("db2"));
     assert.equal(gwsOfDb(s, "db2"), undefined);
     assert.deepEqual(ids(s), ["g1", "g2"]);
     assert.equal(s.list[1].tabs.length, 0);
