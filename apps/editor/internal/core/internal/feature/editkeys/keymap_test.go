@@ -92,7 +92,7 @@ func TestKeysWhileTheTextIsNotShown(t *testing.T) {
 		}
 	}
 	for pending, want := range map[string]bool{"g": true, "r": false, "m": false} {
-		e.Pending = pending
+		e.pending = pending
 		if got := e.WithoutText("j"); got != want {
 			t.Errorf("after %s: %v", pending, got)
 		}

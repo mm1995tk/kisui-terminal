@@ -54,7 +54,9 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 			a := newCoreWithText(t, before)
 			a.cfg.Editor.AutoSave = true
 			tb := a.CurText()
-			a.editKeys.Mode = c.mode
+			if c.mode == editkeys.Insert {
+				a.editKeys.StartInsert()
+			}
 			effs := c.change(a, tb)
 			got := tb.Buf.Text()
 			if got != c.want {

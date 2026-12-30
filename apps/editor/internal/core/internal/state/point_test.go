@@ -130,7 +130,7 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.focus = FocusEditor
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
@@ -139,8 +139,8 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.agent.Point.Cur() != nil || a.editKeys.Mode != editkeys.Insert {
-		t.Errorf("Esc: point=%v mode=%v", a.agent.Point.Cur(), a.editKeys.Mode)
+	if a.agent.Point.Cur() != nil || a.editKeys.Mode() != editkeys.Insert {
+		t.Errorf("Esc: point=%v mode=%v", a.agent.Point.Cur(), a.editKeys.Mode())
 	}
 }
 
@@ -260,7 +260,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	tb := a.CurText()
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.HandleEvent(CompletionMsg{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
@@ -334,7 +334,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)

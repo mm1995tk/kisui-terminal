@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -90,7 +89,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	f := filepath.Join(a.root, "a.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.OpenFile(f)
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.HandleEvent(CompletionMsg{
 		Buf:   a.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},

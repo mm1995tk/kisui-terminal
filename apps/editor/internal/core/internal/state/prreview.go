@@ -137,7 +137,7 @@ func (a *State) ReviewCommand(key string) []Effect {
 
 // ReviewKey runs Space v <key>.
 func (a *State) ReviewKey(key string) []Effect {
-	a.editKeys.Pending = spaceGroupPending("v")
+	a.editKeys.EnterSpace("v")
 	return a.spaceKey(key)
 }
 

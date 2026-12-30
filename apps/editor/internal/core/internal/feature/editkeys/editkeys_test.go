@@ -28,11 +28,11 @@ func edit(text string) *editing {
 	b.Insert(text)
 	b.SetCursor(0, 0, false)
 	e := editing{
-		keymap: keymap{normal: nil, sel: nil, insert: nil}, Mode: Normal, Pending: "", count: 0,
-		Register: "", Search: nil, searchBackward: false,
+		keymap: keymap{normal: nil, sel: nil, insert: nil}, mode: Normal, pending: "", count: 0,
+		register: "", search: nil, searchBackward: false,
 		picked: picked{from: buffer.Pos{Row: 0, Col: 0}, to: buffer.Pos{Row: 0, Col: 0}}, lit: lit{doc: nil, ver: 0},
 		dot:  dotRepeat{last: nil, rec: nil, play: nil},
-		Hold: Hold{Buf: nil, dir: 0, ext: false, code: 0, Keep: false, Seq: 0},
+		hold: hold{buf: nil, dir: 0, ext: false, code: 0, keep: false, seq: 0},
 		b:    b, releases: false,
 	}
 	e.Bind(config.Keys{Normal: nil, Select: nil, Insert: nil}, func(string) bool { return false })
@@ -93,7 +93,7 @@ func (e *editing) settle(outs []Outcome) []Outcome {
 		case PlayOn:
 			outs = append(e.PlayOn(e.shown()), outs...)
 		case Copied:
-			e.Register = o.Text
+			e.register = o.Text
 			left = append(left, o)
 		case Follow, Notice, Leap, Yanked, Do, Leaf, Ex, SpaceKey, Prompt, Typed, Erased, EndCompletion, HalfPage, ScrollLine, NextLine:
 			left = append(left, o)
@@ -165,7 +165,7 @@ func TestKeysAskForWhatIsNotInTheBuffer(t *testing.T) {
 		}
 		same(t, c.keys, got, want...)
 		if e.Begun() || e.b.Text() != "one two\n" {
-			t.Errorf("%s: pending %q, text %q", c.keys, e.Pending, e.b.Text())
+			t.Errorf("%s: pending %q, text %q", c.keys, e.pending, e.b.Text())
 		}
 	}
 }
@@ -187,7 +187,7 @@ func TestFarMovesLeaveAPlaceToComeBackTo(t *testing.T) {
 	same(t, "gg", e.press("g", "g"), follow, from(1, 0))
 	same(t, "ge", e.press("g", "e"), follow, from(0, 0))
 	if e.b.Cur != (buffer.Pos{Row: 9, Col: 0}) || e.Begun() {
-		t.Errorf("cursor %v, pending %q", e.b.Cur, e.Pending)
+		t.Errorf("cursor %v, pending %q", e.b.Cur, e.pending)
 	}
 	e.press("g", "g", "w")
 	at := e.b.Cur
@@ -357,7 +357,7 @@ func TestSearchDirection(t *testing.T) {
 	if e.b.Cur.Row != 1 {
 		t.Errorf("N after ?: row %d", e.b.Cur.Row)
 	}
-	e.Mode = Select
+	e.mode = Select
 	e.press("N")
 	if got := e.b.SelectedText(); got != "x\nx" {
 		t.Errorf("N in select mode selects %q", got)
@@ -368,25 +368,25 @@ func TestSelectMatches(t *testing.T) {
 	e := edit("a1 b2\nc3")
 	same(t, "s without a selection", e.press("s"), follow, said1(msg.T(dict.Dict.EditingSelectFirst)))
 	same(t, "s", e.press("%", "s"), follow, Prompt{Kind: "s"})
-	e.Mode = Select
+	e.mode = Select
 	same(t, "no pattern", e.SelectMatches(e.b, ""))
-	if outs := e.SelectMatches(e.b, "("); len(outs) != 1 || !outs[0].(Notice).Bad || e.Mode != Select {
-		t.Errorf("a broken pattern: %#v, mode %v", outs, e.Mode)
+	if outs := e.SelectMatches(e.b, "("); len(outs) != 1 || !outs[0].(Notice).Bad || e.mode != Select {
+		t.Errorf("a broken pattern: %#v, mode %v", outs, e.mode)
 	}
 	if outs := e.SelectMatches(e.b, "z"); len(outs) != 1 || !outs[0].(Notice).Bad {
 		t.Errorf("no match: %#v", outs)
 	}
 	same(t, "matches", e.SelectMatches(e.b, `\d`), follow, said1(msg.T1(dict.Dict.EditingCursors, 3)))
-	if e.Mode != Normal || len(e.b.Extra()) != 2 {
-		t.Errorf("mode %v, %d cursors", e.Mode, len(e.b.Extra())+1)
+	if e.mode != Normal || len(e.b.Extra()) != 2 {
+		t.Errorf("mode %v, %d cursors", e.mode, len(e.b.Extra())+1)
 	}
 }
 
 func TestRegister(t *testing.T) {
 	e := edit("one\ntwo\n")
 	same(t, "xd", e.press("x", "d"), follow, Yanked{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}})
-	if e.Register != "one\n" || e.b.Text() != "two\n" {
-		t.Errorf("xd: register %q, text %q", e.Register, e.b.Text())
+	if e.register != "one\n" || e.b.Text() != "two\n" {
+		t.Errorf("xd: register %q, text %q", e.register, e.b.Text())
 	}
 	same(t, "p", e.press("p"), follow, follow)
 	if e.b.Text() != "two\none\n" || e.b.SelectedText() != "one\n" {
@@ -394,8 +394,8 @@ func TestRegister(t *testing.T) {
 	}
 	same(t, "y", e.press("g", "g", "y"), follow, Yanked{Text: "t", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T1(dict.Dict.EditingYanked, 1)))
 	e.press("alt+d")
-	if e.Register != "t" || e.b.Text() != "wo\none\n" {
-		t.Errorf("alt+d: register %q, text %q", e.Register, e.b.Text())
+	if e.register != "t" || e.b.Text() != "wo\none\n" {
+		t.Errorf("alt+d: register %q, text %q", e.register, e.b.Text())
 	}
 	e.press("w", "R")
 	if e.b.Text() != "t\none\n" {
@@ -465,8 +465,8 @@ func TestDotRepeatsTheLastInsert(t *testing.T) {
 		t.Fatalf("2xc: %q", e.b.Text())
 	}
 	e.press("o", "z", "left", "w", "esc", ".")
-	if e.b.Text() != "y\nwz\nwz" || e.Mode != Normal {
-		t.Errorf("o then .: %q, mode %v", e.b.Text(), e.Mode)
+	if e.b.Text() != "y\nwz\nwz" || e.mode != Normal {
+		t.Errorf("o then .: %q, mode %v", e.b.Text(), e.mode)
 	}
 	// a movement is no insert, and . does not record itself
 	e.press("k", ".")
@@ -502,7 +502,7 @@ func TestDotStopsWhenAStepLeavesInsertMode(t *testing.T) {
 		}
 		outs = e.PlayOn(e.shown())
 	}
-	e.Mode = Normal // the jump opened another file
+	e.mode = Normal // the jump opened another file
 	same(t, "the step after the jump", e.PlayOn(e.shown()))
 	if got := e.b.Text(); len(got) != len(before)+1 {
 		t.Errorf("text %q, before %q", got, before)
@@ -519,7 +519,7 @@ func TestInsertCommandsEnterInsertMode(t *testing.T) {
 		e := edit("one\n")
 		c := ctx{Shown: e.shown(), ext: false, count: 1, hadCount: false}
 		cmd.run(&e.State, &c)
-		if insert := e.Mode == Insert; insert != insertCommands[name] {
+		if insert := e.mode == Insert; insert != insertCommands[name] {
 			t.Errorf("%s: insert mode %v, repeated by . %v", name, insert, insertCommands[name])
 		}
 	}
@@ -546,34 +546,34 @@ func TestScrollWhileHeld(t *testing.T) {
 	e := edit(strings.Repeat("x\n", 50))
 	e.releases = true
 	down := ScrollLine{Buf: e.b, Dir: 1, Extend: false, Keep: false}
-	h := &e.Hold
+	h := &e.hold
 	same(t, "ctrl+d", e.press("ctrl+d"), follow, down)
-	next := h.Scrolled(true)
-	same(t, "moved", next, NextLine{After: holdFrame, Seq: h.Seq})
-	same(t, "the next line", h.Tick(h.Seq), down)
+	next := e.Scrolled(true)
+	same(t, "moved", next, NextLine{After: holdFrame, Seq: h.seq})
+	same(t, "the next line", e.Tick(h.seq), down)
 	same(t, "the same key again", e.press("ctrl+d"), follow)
-	h.Pressed(key("ctrl+d"))
-	if h.Buf == nil {
+	e.Pressed(key("ctrl+d"))
+	if h.buf == nil {
 		t.Error("the held key ended its scroll")
 	}
-	stale := h.Seq
+	stale := h.seq
 	same(t, "ctrl+alt+d", e.press("ctrl+alt+d"), follow, ScrollLine{Buf: e.b, Dir: 1, Extend: false, Keep: true})
-	same(t, "a stale line", h.Tick(stale))
-	h.Released(key("u"))
-	if h.Buf == nil {
+	same(t, "a stale line", e.Tick(stale))
+	e.Released(key("u"))
+	if h.buf == nil {
 		t.Error("another key let go ended the scroll")
 	}
-	h.Released(key("d"))
-	same(t, "after the release", h.Tick(h.Seq))
+	e.Released(key("d"))
+	same(t, "after the release", e.Tick(h.seq))
 
 	e.press("ctrl+u")
-	same(t, "at the start of the file", h.Scrolled(false))
-	if h.Buf != nil {
+	same(t, "at the start of the file", e.Scrolled(false))
+	if h.buf != nil {
 		t.Error("still scrolling")
 	}
 	e.press("ctrl+d")
-	h.Pressed(key("j"))
-	if h.Buf != nil {
+	e.Pressed(key("j"))
+	if h.buf != nil {
 		t.Error("another key did not end the scroll")
 	}
 }
@@ -591,8 +591,46 @@ func TestCursorCell(t *testing.T) {
 	if got := e.CursorCell(e.b, &from, pos(1, 0)); got != pos(0, 2) {
 		t.Errorf("a selection of a whole line: %v", got)
 	}
-	e.Mode = Insert
+	e.mode = Insert
 	if got := e.CursorCell(e.b, &from, pos(0, 2)); got != pos(0, 2) {
 		t.Errorf("in insert mode: %v", got)
+	}
+}
+
+// Another text getting the keys ends the mode only: what was typed of a command, and
+// its count, go on in that text.
+func TestBackToNormalKeepsTheCommandTyped(t *testing.T) {
+	e := edit("one\n")
+	e.press("v", "m")
+	if e.BackToNormal(); e.Mode() != Normal || e.Pending() != "m" {
+		t.Errorf("mode %v, pending %q", e.Mode(), e.Pending())
+	}
+	e.Forget()
+	e.press("2")
+	if e.BackToNormal(); !e.Begun() {
+		t.Error("the count was dropped")
+	}
+}
+
+func TestSpaceTree(t *testing.T) {
+	e := edit("one\n")
+	for _, c := range []struct{ group, pending string }{{group: "", pending: "space"}, {group: "w", pending: "space w"}} {
+		e.EnterSpace(c.group)
+		if !e.InSpaceTree() || e.SpaceGroup() != c.group || e.Pending() != c.pending {
+			t.Errorf("group %q: in the tree %v, group %q, pending %q", c.group, e.InSpaceTree(), e.SpaceGroup(), e.Pending())
+		}
+		same(t, "a key in the tree", e.press("x"), Follow{Cursor: true}, SpaceKey{Key: "x"})
+		if e.LeaveSpace(); e.InSpaceTree() || e.Begun() {
+			t.Errorf("group %q: still pending %q", c.group, e.Pending())
+		}
+	}
+}
+
+func TestStartInsertRecordsNothing(t *testing.T) {
+	e := edit("")
+	e.StartInsert()
+	e.press("a", "esc", ".")
+	if e.b.Text() != "a" || e.Mode() != Normal {
+		t.Errorf("text %q, mode %v", e.b.Text(), e.Mode())
 	}
 }

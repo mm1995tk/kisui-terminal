@@ -202,14 +202,17 @@ func TestPressBesideACharacter(t *testing.T) {
 		{name: "tab, right half", row: 1, col: 2, right: false, insert: 1, normal: 0},
 	} {
 		for mode, want := range map[editkeys.Mode]int{editkeys.Insert: c.insert, editkeys.Normal: c.normal} {
-			a.editKeys.Mode = mode
+			a.editKeys.BackToNormal()
+			if mode == editkeys.Insert {
+				a.editKeys.StartInsert()
+			}
 			if a.PressText(false, c.row, c.col, c.right, false); b.Cur != (buffer.Pos{Row: c.row, Col: want}) {
 				t.Errorf("%s, %s: the cursor is at %+v, want column %d", c.name, mode.Label(), b.Cur, want)
 			}
 		}
 	}
 
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.PressText(false, 0, 2, true, true)
 	if got := b.SelectedText(); got != "one" {
 		t.Errorf("a double press on the right half of the last character selects %q", got)

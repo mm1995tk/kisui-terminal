@@ -25,7 +25,7 @@ func (s *State) typeKey(k keys.Key, on Shown) []Outcome {
 	}
 	switch k.String() {
 	case "esc":
-		s.Mode = Normal
+		s.mode = Normal
 		b.ForEachCursor(b.ClearSelection)
 		return []Outcome{EndCompletion{}}
 	case "ctrl+x", "ctrl+space":

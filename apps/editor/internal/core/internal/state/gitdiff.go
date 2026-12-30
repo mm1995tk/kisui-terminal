@@ -7,7 +7,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -51,7 +50,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 			}
 			a.follow = true
 		case gitdiff.Crossed:
-			a.editKeys.Mode = editkeys.Normal
+			a.editKeys.BackToNormal()
 			a.CloseCompletion()
 			a.follow = true
 		case gitdiff.Follow:

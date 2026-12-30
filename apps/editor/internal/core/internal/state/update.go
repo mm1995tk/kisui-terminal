@@ -55,7 +55,7 @@ func (a *State) handle(msg any) []Effect {
 	case RestartReported:
 		a.restarts = msg.On
 	case KeyReleased:
-		a.editKeys.Hold.Released(msg.Key)
+		a.editKeys.Released(msg.Key)
 		a.lineFlipRelease(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
@@ -72,7 +72,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 	switch msg := in.(type) {
 	case keys.Key:
 		a.previews.DropSel()
-		a.editKeys.Hold.Pressed(msg) // another key ends the scroll
+		a.editKeys.Pressed(msg) // another key ends the scroll
 		a.lineFlipOtherKey(msg)
 		a.lspUI.Hover.StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
@@ -193,7 +193,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		}
 		switch key {
 		case "space":
-			a.editKeys.Pending = " "
+			a.editKeys.EnterSpace("")
 		case "esc", "tab":
 			a.SetSide(true)
 			return a.SetFocus(FocusExplorer)
@@ -209,7 +209,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		case "q", "esc":
 			return a.CloseTab(true)
 		case "space":
-			a.editKeys.Pending = " "
+			a.editKeys.EnterSpace("")
 		}
 		return nil
 	case TabText:

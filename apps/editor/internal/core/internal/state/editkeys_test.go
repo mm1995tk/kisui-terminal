@@ -237,8 +237,8 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	a.showInPane(a.tabs.All()[0])
 	pressKeys(a, "i", "x")
 	a.Update(keys.Key{Code: keys.KeyLeft, Mod: keys.ModAlt, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
-	if a.CurText().Buf.Path != other || a.editKeys.Mode != editkeys.Insert {
-		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.editKeys.Mode)
+	if a.CurText().Buf.Path != other || a.editKeys.Mode() != editkeys.Insert {
+		t.Fatalf("alt+left: %s, mode %v", a.CurText().Buf.Path, a.editKeys.Mode())
 	}
 	pressKeys(a, "y", "esc")
 	if first.Buf.Text() != "xone\n" || a.CurText().Buf.Text() != "ytwo\n" {
@@ -259,8 +259,8 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	pressKeys(a, "n", "esc")
 	a.ExecCommand("w")
 	pressKeys(a, ".")
-	if a.CurText() != nil || a.editKeys.Mode != editkeys.Normal {
-		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.editKeys.Mode)
+	if a.CurText() != nil || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.editKeys.Mode())
 	}
 	a.OpenFile(path)
 	a.SetFocus(FocusEditor)

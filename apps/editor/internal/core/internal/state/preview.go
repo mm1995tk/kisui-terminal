@@ -69,8 +69,8 @@ func (a *State) TogglePreview() []Effect {
 	t.Buf.ScrollCol, a.follow = 0, true
 	a.CloseCompletion()
 	a.lspUI.Hover.Close() // popups are anchored to the hidden buffer
-	if t.Md.Mode == markdown.PreviewFull && a.editKeys.Mode == editkeys.Insert {
-		a.editKeys.Mode = editkeys.Normal // keystrokes must not edit a buffer that is not visible
+	if t.Md.Mode == markdown.PreviewFull && a.editKeys.Mode() == editkeys.Insert {
+		a.editKeys.BackToNormal() // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }

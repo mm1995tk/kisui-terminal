@@ -55,7 +55,7 @@ func (a *State) tourStep(d int) []Effect { return a.agentDid(a.agent.StepTour(d)
 // begun and the find box closed.
 func (a *State) tourHasKeys() bool {
 	return a.agent.Tour != nil && a.focus == FocusEditor && a.CurText() != nil &&
-		a.editKeys.Mode == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open
+		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open
 }
 
 // lockForTour makes the open files refuse edits while there is a tour: its stops

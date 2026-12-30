@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -24,7 +23,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 	t.Helper()
 	a := newCoreWithText(t, "")
 	a.focus = FocusEditor
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	b := a.CurText().Buf
 	b.Insert(text)
 	a.HandleEvent(CompletionMsg{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{

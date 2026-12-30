@@ -22,7 +22,7 @@ func (a *State) HandleEditKey(t *Tab, in keys.Key) []Effect {
 		return nil
 	}
 	if a.FullPreview(t) {
-		a.editKeys.Mode = editkeys.Normal // e.g. after switching back to this tab from insert mode
+		a.editKeys.BackToNormal() // e.g. after switching back to this tab from insert mode
 		if !a.fullPreviewKey(in.String()) {
 			a.editKeys.Forget()
 			a.status.Info(msg.T(dict.Dict.FullPreview))
@@ -107,7 +107,7 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 		case editkeys.HalfPage:
 			a.halfPage(t, o)
 		case editkeys.ScrollLine:
-			effs = append(effs, a.edited(t, a.editKeys.Hold.Scrolled(a.scrollLine(t, o)))...)
+			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.scrollLine(t, o)))...)
 		case editkeys.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}

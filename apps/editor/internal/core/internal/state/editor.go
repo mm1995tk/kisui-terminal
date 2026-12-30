@@ -190,7 +190,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		point = &[2]int{s, e}
 	}
 	cursor := style.StyleCursor
-	switch a.editKeys.Mode {
+	switch a.editKeys.Mode() {
 	case editkeys.Insert:
 		cursor = style.StyleModeInsert
 	case editkeys.Select:
@@ -238,7 +238,7 @@ func (a *State) editBuf(f func(b *buffer.Buffer)) {
 // typedInto is the buffer that a key types text into, or nil: the keys are not
 // the editor's, or it is not in insert mode.
 func (a *State) typedInto() *buffer.Buffer {
-	if t := a.CurText(); t != nil && a.focus == FocusEditor && a.editKeys.Mode == editkeys.Insert {
+	if t := a.CurText(); t != nil && a.focus == FocusEditor && a.editKeys.Mode() == editkeys.Insert {
 		return t.Buf
 	}
 	return nil

@@ -85,7 +85,7 @@ func (a *State) StartField(text string) {
 	}
 	a.addTab(t)
 	if text == "" {
-		a.editKeys.Mode = editkeys.Insert
+		a.editKeys.StartInsert()
 	}
 }
 
@@ -162,7 +162,7 @@ func (a *State) askField(explicit bool) {
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	f, t := a.embedded, a.CurText()
 	b := t.Buf
-	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode != editkeys.Insert || a.pal.Open || a.finding() {
+	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode() != editkeys.Insert || a.pal.Open || a.finding() {
 		return nil
 	}
 	accept := f.accept
@@ -207,7 +207,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 // fieldIdle reports whether Esc has nothing to close or to leave.
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
-	return a.editKeys.Mode == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
+	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
 		!a.pal.Open && !a.cmd.Open && !a.finding() && a.yesNo() == nil
 }
 
@@ -216,7 +216,7 @@ func (a *State) fieldIdle() bool {
 // while the list is open.
 func (a *State) fieldTyped(in any, ver int) {
 	b := a.CurText().Buf
-	if a.editKeys.Mode != editkeys.Insert || b.Version == ver || b.HasExtra() {
+	if a.editKeys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
 	k, ok := in.(keys.Key)

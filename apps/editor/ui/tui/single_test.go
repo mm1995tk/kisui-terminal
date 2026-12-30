@@ -73,7 +73,9 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		}}
 	for _, mode := range []core.EditMode{core.ModeNormal, core.ModeInsert} {
 		a, _ := newSingleApp(t, "a.txt", "hello\n")
-		inside(a).EditKeys.Mode = mode
+		if mode == core.ModeInsert {
+			inside(a).EditKeys.StartInsert()
+		}
 		for _, k := range keys {
 			a.core.HandleKey(k)
 			if inside(a).Pal.Open || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || len(inside(a).Tabs.All()) != 1 || *inside(a).Focus != core.FocusEditor {

@@ -26,10 +26,10 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 	}
 	a.focus = FocusEditor
 	text := ""
-	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode == editkeys.Insert {
+	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode() == editkeys.Insert {
 		text = t.Buf.SelectedText()
 	}
-	a.find.Show(t.Buf, text, backward, a.editKeys.Search)
+	a.find.Show(t.Buf, text, backward, a.editKeys.Search())
 	return nil
 }
 

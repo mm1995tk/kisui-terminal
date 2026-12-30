@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -18,7 +17,7 @@ func TestPressItem(t *testing.T) {
 	}
 
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	openers()[view.PopupCompletion](a)
 	press(a, view.PopupCompletion, 0, 99)
 	if !a.Completing() {

@@ -33,7 +33,7 @@ func TestLeftSideSelectsAndCopies(t *testing.T) {
 		t.Fatal("Space w h did not put the cursor on the left side")
 	}
 	keys(a, "j", "x", "y") // the line "b", which the working tree deleted
-	if got := inside(a).EditKeys.Register; got != "b\n" {
+	if got := inside(a).EditKeys.Register(); got != "b\n" {
 		t.Errorf("copied %q, want \"b\\n\"", got)
 	}
 	if right.Buf.Cur != rightCur {
@@ -212,8 +212,8 @@ func TestLeftSideSpaceYAndP(t *testing.T) {
 	a := leftDiffApp(t)
 	keys(a, "space", "w", "h")
 	keys(a, "j", "x", "space", "y")
-	if inside(a).EditKeys.Register != "b\n" {
-		t.Errorf("Space y copied %q, want the left selection", inside(a).EditKeys.Register)
+	if inside(a).EditKeys.Register() != "b\n" {
+		t.Errorf("Space y copied %q, want the left selection", inside(a).EditKeys.Register())
 	}
 	before := string(fileText(a))
 	keys(a, "space", "p")

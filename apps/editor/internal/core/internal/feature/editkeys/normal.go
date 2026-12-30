@@ -16,11 +16,11 @@ func (s *State) Key(k keys.Key, on Shown) []Outcome {
 	if k.String() == "esc" {
 		s.lit = lit{doc: nil, ver: 0} // the matches of a search are not shown any more
 	}
-	if s.Mode == Insert {
+	if s.mode == Insert {
 		return s.insertKey(k, on)
 	}
 	// the z prefix alone must not pull the view back to the cursor
-	outs := []Outcome{Follow{Cursor: s.Pending != "" || k.String() != "z"}}
+	outs := []Outcome{Follow{Cursor: s.pending != "" || k.String() != "z"}}
 	return append(outs, s.commandKey(k, on)...)
 }
 
@@ -31,9 +31,9 @@ func (s *State) commandKey(k keys.Key, on Shown) []Outcome {
 	if s.InSpaceTree() {
 		return []Outcome{SpaceKey{Key: key}}
 	}
-	if s.Pending != "" {
-		p := s.Pending
-		s.Pending = ""
+	if s.pending != "" {
+		p := s.pending
+		s.pending = ""
 		if strings.Contains("ftFTr", p) || p == "g" && strings.Contains("hls", key) || p == "m i" || p == "m a" {
 			var outs []Outcome
 			b.ForEachCursor(func() { outs = append(outs, s.pendingKey(p, k, on)...) })
@@ -50,7 +50,7 @@ func (s *State) commandKey(k keys.Key, on Shown) []Outcome {
 	count := max(1, s.count)
 	s.count = 0
 
-	km, ext := s.keymap.normal, s.Mode == Select
+	km, ext := s.keymap.normal, s.mode == Select
 	if ext {
 		km = s.keymap.sel
 	}
@@ -63,7 +63,7 @@ func (s *State) commandKey(k keys.Key, on Shown) []Outcome {
 // plainKey handles the keys of normal and select mode that run no named
 // command.
 func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outcome {
-	b, ext := on.Buf, s.Mode == Select
+	b, ext := on.Buf, s.mode == Select
 	switch key := k.String(); key {
 	// --- cursors ---
 	case "C", "alt+C":
@@ -115,7 +115,7 @@ func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outco
 		return append([]Outcome{Leap{From: b.Cur}}, s.Next(b, key == "N")...)
 	case "*":
 		if text := b.SelectedText(); text != "" && !strings.Contains(text, "\n") {
-			s.Search = match.New(match.Cond{Text: text, Case: false, Word: false, Regex: false})
+			s.search = match.New(match.Cond{Text: text, Case: false, Word: false, Regex: false})
 			return append([]Outcome{Leap{From: b.Cur}}, s.Found(b)...)
 		}
 
@@ -126,18 +126,18 @@ func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outco
 			b.GotoLine(count)
 			return []Outcome{Leap{From: from}}
 		}
-		s.Pending = key
+		s.pending = key
 	case "m", "]", "[", "f", "t", "F", "T", "r", "z":
-		s.Pending = key
+		s.pending = key
 	case "space":
-		s.Pending = " "
+		s.pending = " "
 	}
 	return nil
 }
 
 // pendingKey handles the key that follows the keys p of a sequence.
 func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
-	b, key, ext := on.Buf, k.String(), s.Mode == Select
+	b, key, ext := on.Buf, k.String(), s.mode == Select
 	single := utf8.RuneCountInString(keys.Typed(k)) == 1
 	r, _ := utf8.DecodeRuneInString(key)
 	if key == "space" {
@@ -158,7 +158,7 @@ func (s *State) pendingKey(p string, k keys.Key, on Shown) []Outcome {
 		case "m":
 			b.MatchBracket(ext)
 		case "i", "a":
-			s.Pending = "m " + key // wait for the text object
+			s.pending = "m " + key // wait for the text object
 		}
 	case "m i", "m a":
 		if single && !b.SelectTextObject(r, p == "m a") {

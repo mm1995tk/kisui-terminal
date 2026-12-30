@@ -228,7 +228,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	inside(a).EditKeys.Mode = core.ModeInsert
+	inside(a).EditKeys.StartInsert()
 	tb := inside(a).Tabs.All()[0]
 	tb.Md.Mode = core.PreviewFull
 	ver := b.Version
@@ -238,14 +238,14 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 	for _, k := range []string{"i", "a", "o", "d", "x", "x", "K"} {
 		press(k)
-		if inside(a).EditKeys.Mode != core.ModeNormal || b.Version != ver {
-			t.Fatalf("key %q: mode %v, version %d (want %d)", k, inside(a).EditKeys.Mode, b.Version, ver)
+		if inside(a).EditKeys.Mode() != core.ModeNormal || b.Version != ver {
+			t.Fatalf("key %q: mode %v, version %d (want %d)", k, inside(a).EditKeys.Mode(), b.Version, ver)
 		}
 	}
 
 	press("j") // scrolling still works
-	if inside(a).EditKeys.Pending != "" {
-		t.Fatalf("pending %q", inside(a).EditKeys.Pending)
+	if inside(a).EditKeys.Pending() != "" {
+		t.Fatalf("pending %q", inside(a).EditKeys.Pending())
 	}
 
 	a.Update(core.HoverMsg{Text: "doc", Mouse: nil, Cursor: core.HoverAtCursor(b)})
@@ -284,11 +284,11 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 
 	a.core.HandleEditKey(a.core.Cur(), textKey(" "))
 	a.core.HandleEditKey(a.core.Cur(), textKey("p"))
-	if b.Version != ver || inside(a).EditKeys.Pending != "" {
-		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, inside(a).EditKeys.Pending)
+	if b.Version != ver || inside(a).EditKeys.Pending() != "" {
+		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, inside(a).EditKeys.Pending())
 	}
 
-	inside(a).EditKeys.Mode = core.ModeInsert
+	inside(a).EditKeys.StartInsert()
 	a.core.HandlePaste(core.Paste{Content: "pasted"})
 	if b.Version != ver {
 		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)
