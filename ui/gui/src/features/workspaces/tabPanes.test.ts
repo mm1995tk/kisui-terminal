@@ -145,6 +145,7 @@ function setup(tree?: PaneLayout) {
         enter: (_, t) => {
           if (t) setGws((s) => setActiveTerm(s, t.target, t.ws));
         },
+        chosen: () => {},
       },
       pageTabs: { list: () => tabs().tabs },
       shownPages,

@@ -238,6 +238,8 @@ export function createWorkspaces(deps: {
     const stays =
       untrack(currentId) === gid &&
       (!term || (f?.target === term.target && f.id === term.ws));
+    // 人が別の所を選んだら、前に頼んだ移動の返事で、ここから離れない
+    if (by === "user" && !stays) switching.ops.cancelSwitch();
     batch(() => {
       if (by === "app" || !stays) arrive(by);
       if (term) setGws((x) => setActiveTerm(x, term.target, term.ws));
@@ -699,8 +701,14 @@ export function createWorkspaces(deps: {
     enter,
     /** 今いる所を最後に決めたのは、人か、アプリか（まだ決めていなければ undefined） */
     arrival,
-    /** 今いるワークスペースの中で、人がページのタブを選んだ（kisui serve を通らない移り方） */
-    chosen: () => arrive("user"),
+    /**
+     * 今いるワークスペースの中で、人が、出すものを選んだ（ページのタブを選ぶ・開く、並べた別の Pane を選ぶ。kisui serve を通らない移り方）。
+     * 前に頼んだ移動の返事を待っていれば、やめる（後から選んだ所に留まる）。閉じたあとに出すものを決まりで替えるときは、呼ばない
+     */
+    chosen: () => {
+      switching.ops.cancelSwitch();
+      arrive("user");
+    },
     /** いま居るのが、タブが 1 つも無い空のワークスペースか */
     currentEmpty,
     showGws,

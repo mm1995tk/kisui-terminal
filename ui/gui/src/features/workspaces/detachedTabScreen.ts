@@ -176,6 +176,8 @@ export function createDetachedTab(deps: {
       enter: (_gid: string, term?: Gws["term"]) => {
         if (term) setGws((s) => setActiveTerm(s, term.target, term.ws));
       },
+      // この Window のワークスペースは 1 つだけで、移る先が無い
+      chosen: () => {},
     },
     pageTabs: { list: tabs },
     shownPages,

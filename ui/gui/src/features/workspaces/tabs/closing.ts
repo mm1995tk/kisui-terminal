@@ -59,12 +59,12 @@ export function createTabClosing(deps: {
   appStates: Pick<AppStates, "lossOf">;
   setFocusError: ReportProblem;
   focusTerminal: () => void;
-  /** ワークスペース gid のタブ ref を出す（controller.ts） */
-  activateTab: (gid: string, ref: TabRef, keepMove?: boolean) => void;
+  /** ワークスペース gid で出すものを、中身 ref に替える。そこへは移らず、キーも動かさない（controller.ts） */
+  putShown: (gid: string, ref: TabRef) => void;
   /** 今出しているタブの key。キーで移っている途中なら、向かっている先（controller.ts） */
   currentTabKey: () => string | undefined;
 }) {
-  const { setFocusError, focusTerminal, activateTab, currentTabKey } = deps;
+  const { setFocusError, focusTerminal, putShown, currentTabKey } = deps;
   const { pageTabs, shownPages } = deps;
   const { sessions, states } = deps.sessions;
   const { focus, gws, setGws, currentGws, shownContent, rows, justCreated } =
@@ -72,7 +72,7 @@ export function createTabClosing(deps: {
 
   /**
    * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（afterClose.ts の tabAfter。
-   * back も同じ）。ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを
+   * back も同じ）。人が選んだのではないので、今いるワークスペースも、返事を待っている移動も変えない。ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを
    * 伝える画面を出す）。DB のタブの書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
    */
   function removeTab(ref: PageRef, back?: string) {
@@ -85,7 +85,7 @@ export function createTabClosing(deps: {
     if (!shown) return;
     const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
     const next = tabAfter(was, left, key, back);
-    if (next) activateTab(was.id, next, true);
+    if (next) putShown(was.id, next);
   }
 
   /**
