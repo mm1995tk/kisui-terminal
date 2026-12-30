@@ -4,6 +4,7 @@
 // 向ける先の要素は、描いた部品（PaneGrid・UrlBar・FindBar）が渡す関数で受け取る。
 import { createEffect, on, onCleanup, untrack, type Accessor } from "solid-js";
 
+import type { Typeahead } from "../../features/workspaces/typeahead.ts";
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { WindowEls } from "./els.ts";
@@ -35,6 +36,8 @@ export function createFocus(deps: {
   resizeMode: Accessor<boolean>;
   /** リーダーに入っているか */
   inLeader: () => boolean;
+  /** 移っている間に打たれたキー。ターミナルにキーを向け始めたときと、向け終えたときに知らせる */
+  typeahead: Pick<Typeahead<unknown>, "focusing" | "focused">;
 }) {
   const { els, focus, workspaces, shownBrowserTab, resizeMode } = deps;
   // キーを向ける関数。描いた部品が渡す（無くなったら undefined）
@@ -56,10 +59,21 @@ export function createFocus(deps: {
   }
 
   /** 描かれるのを待って向ける。まず microtask で向け、キーが届かなかった（reached が false）ら、2 フレーム後にもう一度向ける。 */
-  function focusWhenDrawn(go: () => void, reached: () => boolean) {
+  function focusWhenDrawn(
+    go: () => void,
+    reached: () => boolean,
+    /** 向け終えた（もう一度向けても届かなかったときも） */
+    done: () => void = () => {},
+  ) {
     queueMicrotask(() => {
       go();
-      if (!reached()) requestAnimationFrame(() => requestAnimationFrame(go));
+      if (reached()) return done();
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          go();
+          done();
+        }),
+      );
     });
   }
 
@@ -79,13 +93,16 @@ export function createFocus(deps: {
     }
     // 足した Pane が開くのを待つ（作ったばかりのワークスペースは、描かれるまでもう少しかかる。新しいタブのページは、
     // Dialog が閉じるのも待つ）
+    const reached = () => {
+      // 前の Tab の Pane に残っているキーは、まだ届いていないものとする
+      const pane = document.activeElement?.closest(".pane[data-active]");
+      return !!pane && !pane.hasAttribute("data-leaving");
+    };
+    deps.typeahead.focusing();
     focusWhenDrawn(
       () => focusActivePane?.(),
-      () => {
-        // 前の Tab の Pane に残っているキーは、まだ届いていないものとする
-        const pane = document.activeElement?.closest(".pane[data-active]");
-        return !!pane && !pane.hasAttribute("data-leaving");
-      },
+      reached,
+      () => deps.typeahead.focused(reached()),
     );
   }
 

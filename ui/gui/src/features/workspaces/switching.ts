@@ -44,6 +44,12 @@ export function createWorkspaceSwitching(deps: {
   /** キー（goWorkspace）で移っている途中の、向かっている先（返事が返るまで focus() に反映されない）。無ければ null */
   let heading: WorkspaceFocus | null = null;
 
+  /**
+   * 人がターミナルのタブを選んで移っている途中の行き先（移ったら、そこにキーを向ける移動だけ。`kisui` のコマンドなどで移るときは入れない）。
+   * 無ければ null
+   */
+  let chosen: WorkspaceFocus | null = null;
+
   /** 知っている kisui serve のフォーカスが GUI のフォーカスと違えば、GUI のフォーカスを送り直す。 */
   function resyncServeFocus() {
     const f = focus();
@@ -107,6 +113,7 @@ export function createWorkspaceSwitching(deps: {
       );
       return Promise.resolve();
     }
+    chosen = { target, id };
     return focusWorkspaceAndTerminal(
       { focusWorkspace, current: focus, focusTerminal },
       target,
@@ -166,6 +173,11 @@ export function createWorkspaceSwitching(deps: {
       moveFocus,
       switchWorkspace,
       goWorkspace,
+      /** 移ったらそこにキーを向ける移動の途中なら、その行き先のターミナルのタブの key（この間に打ったキーは、行き先のもの） */
+      typingTo: () =>
+        pending && chosen?.target === pending.target && chosen.id === pending.id
+          ? termKey(pending.target, pending.id)
+          : undefined,
       /** キーで移っている途中の、向かっている先（無ければ null） */
       heading: () => heading,
     },

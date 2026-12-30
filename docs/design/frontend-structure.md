@@ -41,6 +41,7 @@ ui/gui/src/
       layout.css
       keys.ts               # 受けるキー（リーダー・Shortcut・リサイズモード）
       focus.ts              # キーの行き先を移す（ターミナル・ページ・App がサイドバーに出したもの）
+      replayKey.ts          # 移っている間に打たれたキーを、移った先のターミナルに打ち直す
       paneResize.ts         # 境目の大きさとサイドバーの開閉（値の決まりは panes.ts）
       sidebar/
         Sidebar.tsx
@@ -222,6 +223,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | `features/sessions/controller.ts`                                                               | マシンを足す・外す・名前を変える、つなぐ・切る・つなぎ直す、ssh の質問                                                                                                                               |
 | `features/workspaces/controller.ts`                                                             | ワークスペースのフォーカス、作る・並べ替える、今いるワークスペースで出している中身（`shownContent`。画面・コマンド・App は、出しているものの種類をこれで決める）                                     |
 | `features/workspaces/switching.ts`                                                              | ターミナルのタブへ移る（kisui serve の返事を待つ・後から頼んだものが前のものに代わる）                                                                                                               |
+| `features/workspaces/typeahead.ts`                                                              | ターミナルのタブへ移っている間に打たれたキーを取っておき、移った先に打ち直す（移れなければ捨てる）                                                                                                   |
 | `features/workspaces/closing.ts`                                                                | ワークスペースを閉じる（失うものを聞く・途中で断られたら止める・閉じたあとに隣へ移る）                                                                                                               |
 | `features/workspaces/renaming.ts`                                                               | ワークスペースの名前を変える                                                                                                                                                                         |
 | `features/workspaces/tabs/controller.ts`                                                        | タブを足す・選ぶ・並べ替える                                                                                                                                                                         |

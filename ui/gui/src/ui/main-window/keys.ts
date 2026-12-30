@@ -49,6 +49,8 @@ export function createGuiKeys(deps: {
   runCommand: (c: Command) => void;
   /** 人が何か操作した（キーを打った・画面を押した・スクロールした） */
   touched: () => void;
+  /** 移っている間に打たれたキー e を取っておいたか（取ったら、前のターミナルには渡さない） */
+  typedAhead: (e: KeyboardEvent) => boolean;
   /** リーダーを閉じた（続けてワークスペースを移る間は隠していた、App がサイドバーに出すものを出す） */
   endWalk: () => void;
   focusUi: Pick<
@@ -113,6 +115,10 @@ export function createGuiKeys(deps: {
       e.stopPropagation();
       if (!e.repeat || resizeAction(rname).kind !== "exit") resizeKey(rname);
       return;
+    }
+    if (deps.typedAhead(e)) {
+      e.preventDefault();
+      e.stopPropagation();
     }
   };
   const onGuiKeyUp = () => setRouter(afterKeyUp(router));

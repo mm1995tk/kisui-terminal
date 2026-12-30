@@ -32,6 +32,7 @@ import type { TermDefaults } from "../../features/sessions/termDefaults.ts";
 import { closeAsks } from "../../features/workspaces/closeAsk.ts";
 import { leafRef } from "../../features/workspaces/mixed.ts";
 import { refKey } from "../../features/workspaces/model.ts";
+import { createTypeahead } from "../../features/workspaces/typeahead.ts";
 import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { paneMachine } from "../../features/sessions/paneMachine.ts";
 import { PortsContext, type Ports } from "../ports.ts";
@@ -72,6 +73,7 @@ import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
 import { MicDialog } from "./mic/MicDialog.tsx";
 import { createFocus } from "./focus.ts";
 import { createGuiKeys } from "./keys.ts";
+import { canReplay, replayKey } from "./replayKey.ts";
 import { MascotDialog } from "./mascot/MascotDialog.tsx";
 import { SettingsDialogs } from "./settings/SettingsDialogs.tsx";
 import { copyAndNotify } from "./notifications/copiedNotice.ts";
@@ -337,6 +339,15 @@ function MainWindow(props: {
         : undefined;
     },
   });
+  // ターミナルのタブへ移っている間に打たれたキーは、移った先に打つ
+  const typeahead = createTypeahead<KeyboardEvent>({
+    movingTo: workspaces.typingTo,
+    shown: () => {
+      const r = untrack(workspaces.shownContent);
+      return r?.kind === "term" ? refKey(r) : undefined;
+    },
+    replay: replayKey,
+  });
   const focusUi = createFocus({
     els,
     browser,
@@ -350,6 +361,7 @@ function MainWindow(props: {
     emptyShown: workspaces.currentEmpty,
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
+    typeahead,
   });
   const tabApps = createTabApps({
     apps,
@@ -395,6 +407,7 @@ function MainWindow(props: {
       return commands.runCommand(c);
     },
     touched: lastTab.touched,
+    typedAhead: (e) => canReplay(e, IS_MAC) && typeahead.take(e),
     endWalk: workspaces.endWalk,
     focusUi,
   });

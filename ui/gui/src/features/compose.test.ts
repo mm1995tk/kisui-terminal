@@ -918,6 +918,32 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.deepEqual(ui, ["focusTerminal"]);
     });
 
+    it("打ったキーの行き先は、人が選んだ移動の返事を待つ間だけ、移る先になる", async () => {
+      const { f, hold, nth, step } = await moving();
+      const to = () => f.workspaces.typingTo();
+      assert.equal(to(), undefined);
+      const waits = { b: hold("b"), c: hold("c") };
+      step("next");
+      assert.equal(to(), termKey(LOCAL, "b"));
+      step("next");
+      assert.equal(to(), termKey(LOCAL, "c"));
+      await waits.b.reply();
+      assert.equal(to(), termKey(LOCAL, "c"));
+      await waits.c.refuse();
+      assert.equal(to(), undefined);
+      const a = hold("b");
+      nth(1);
+      assert.equal(to(), termKey(LOCAL, "b"));
+      await a.reply();
+      assert.equal(to(), undefined);
+      // kisui のコマンドなどで移るときは、打ったキーを取らない
+      const c = hold("c");
+      void f.workspaces.moveFocus(LOCAL, "c", "app");
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "c"));
+      assert.equal(to(), undefined);
+      await c.reply();
+    });
+
     it("続けて選んだら、返事の順によらず、最後に選んだものに移る", async () => {
       for (const last of ["b", "c"]) {
         const { f, ui, hold, nth, at } = await moving();
