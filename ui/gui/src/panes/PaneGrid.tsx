@@ -8,6 +8,7 @@ import { createBorderDrag } from "./createBorderDrag.ts";
 import { createFloatDrag } from "./createFloatDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
+import { floatOps } from "./float.ts";
 import { paneGap } from "./gap.ts";
 import {
   barPlace,
@@ -119,6 +120,8 @@ export function PaneGrid(props: {
     if (t.float?.id === p.id) return !t.float.hidden;
     return !t.zoomed || p.id === t.active;
   };
+  /** Pane p が、それを持つ Tab で浮いているか */
+  const floating = (p: PaneContent) => tabOf(p).float?.id === p.id;
   const treeOf = (t: PaneTab) => reconcileLayout(t.layout, laid(t));
   const bars = () => (props.tab.zoomed ? [] : layoutBars(treeOf(props.tab)));
   const rects = createMemo(() => layoutRects(treeOf(props.tab)));
@@ -161,6 +164,7 @@ export function PaneGrid(props: {
       hidden: !visible(p),
       active: p.id === props.tab.active,
       behind: behind(p) !== undefined,
+      floating: floating(p),
     }),
     seen: (v) => !v.behind,
     frame: () => ({
@@ -184,12 +188,12 @@ export function PaneGrid(props: {
     focusRef: (f) => focus.register(p, f),
     onDrawn: () => markDrawn(p, true),
     float: () =>
-      props.tab.float?.id === p.id && !behind(p) && !heldOf(p)
-        ? {
-            grab: floatDrag.move,
-            hide: () => props.onFloatHide?.(),
-          }
-        : undefined,
+      floatOps({
+        floating: heldOf(p)?.floating ?? floating(p),
+        usable: () => !heldOf(p) && !behind(p),
+        grab: floatDrag.move,
+        hide: () => props.onFloatHide?.(),
+      }),
     sidebar: sides?.of(p.id),
   });
   /** 見せている、浮かせた Pane の場所 */

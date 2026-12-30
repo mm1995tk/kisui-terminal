@@ -272,6 +272,6 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 - 覚えておくのは Window が開いている間だけ。kisui を起動し直すと、元の並びに戻っている。
 - 出るのは、その Pane のある Tab を出している間だけ。1 つの Pane だけを出している間は、浮かせない。
 - 外した木の Pane border は、B 側の左上の Pane が変わると key も変わるので、動かすときに元の木の key に直す（`panes/float.ts` の `wholeBorder`）。
-- 土台（`PaneGrid`）は、`PaneTab.float` の Pane を並びの上に置き、中身に `PaneView.float` を渡す。ある間、枠は上の端の帯を必ず出す（つかむ所が要るため）。Pane の要素は作り直さない。
+- 土台（`PaneGrid`）は、`PaneTab.float` の Pane を並びの上に置き、中身に `PaneView.float` を渡す。ある間、枠は上の端の帯を必ず出す（つかむ所が要るため）。Pane の要素は作り直さない。Tab を切り替えて前の Tab の Pane を残している間と、見せずに描いておく間も渡したままにする（帯が消えると、中のターミナルの行数が変わるため）。
 - 向きのキーでは、並びの右と下の端の先に浮いた Pane があるものとして移る。隠している間は移らない。
 - Detached Window では、浮かせられない。Tab を移すと、並びの元の場所に入った形で出る。

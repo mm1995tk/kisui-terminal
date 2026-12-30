@@ -1,4 +1,5 @@
 // 浮かせた Pane（Floating Pane）の場所の計算。並びの大きさに対する割合（0〜1）で持つ。DOM を使わない。
+import type { PaneFloat } from "./app.ts";
 import {
   firstPane,
   layoutPanes,
@@ -78,3 +79,22 @@ export function wholeBorder(
     return firstPane(whole.b);
   return wholeBorder(whole.a, out, key) ?? wholeBorder(whole.b, out, key);
 }
+
+/**
+ * Pane の中身に渡す、浮かせた Pane の操作。浮いていなければ undefined。
+ * Tab を切り替えて残している間のように、浮いて見えていても押せない間（usable が偽）は、操作を渡したまま、何もしないものにする
+ * （無くすと帯が消え、中身の大きさが変わるため）。
+ */
+export const floatOps = (
+  p: { floating: boolean; usable: () => boolean } & PaneFloat,
+): PaneFloat | undefined =>
+  p.floating
+    ? {
+        grab: (e) => {
+          if (p.usable()) p.grab(e);
+        },
+        hide: () => {
+          if (p.usable()) p.hide();
+        },
+      }
+    : undefined;
