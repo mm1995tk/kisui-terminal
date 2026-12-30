@@ -701,6 +701,9 @@ export function createTabs(deps: {
           const key = shownKeyOf(was);
           const d = key === undefined ? undefined : displayTabOf(was, key);
           if (!d?.mixed || gwsOfTab(now, key!)) continue;
+          // 人がこのワークスペースのほかのターミナルのタブを選んで、移る返事を待っている間は、選んだものを替えない
+          const to = deps.workspaces.switchingTo();
+          if (g.tabs.some((r) => refKey(r) === to)) continue;
           const back = contentAfter(was, g.tabs, key!);
           if (back && shownKeyOf(g) !== refKey(back)) {
             if (back.kind === "term") {

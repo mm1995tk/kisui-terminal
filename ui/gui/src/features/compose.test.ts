@@ -2322,6 +2322,17 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.tabs.currentTabKey(), undefined);
   });
 
+  it("閉じる返事を待つ間に人が選んだ Tab は、返事が来ても替えない", async () => {
+    const { f, g, split, plain, page, refs } = await splitStart();
+    const closing = f.tabs.closeTermTabNow(LOCAL, split, false);
+    f.tabs.selectTab(g, termKey(LOCAL, plain));
+    await closing;
+    await settle();
+    assert.equal(refs().length, 2);
+    assert.ok(refs().includes(browserKey(page)));
+    assert.equal(f.tabs.currentTabKey(), termKey(LOCAL, plain));
+  });
+
   it("つながっていないマシンのターミナルと並べた Tab も、行を押すと開き、並んでいるページにキーを向ける（#753）", async () => {
     const { f, g, page, leaf, first } = await mixedStart();
     const key = f.workspaces.rows()[0].tabs.items[0].key;
