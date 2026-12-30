@@ -74,19 +74,12 @@ func (s *Server) listedPanes() []listedPane {
 	for _, p := range s.panes.all() {
 		out = append(out, listedPane{id: p.id, wsID: p.wsID, name: p.getName(), kind: panecmd.KindTerminal, path: "", ancestors: p.ancestors, prog: p.prog})
 	}
-	s.ws.mu.Lock()
-	defer s.ws.mu.Unlock()
-	for wsID, st := range s.ws.reg {
-		for _, e := range st.extras {
-			if e.Over != "" {
-				continue
-			}
-			kind := e.Kind
-			if kind == kindApp {
-				kind = e.App
-			}
-			out = append(out, listedPane{id: e.ID, wsID: wsID, name: "", kind: kind, path: e.Path, ancestors: e.Ancestors, prog: s.programOf(e)})
+	for _, x := range s.ws.placedExtras() {
+		kind := x.Kind
+		if kind == kindApp {
+			kind = x.App
 		}
+		out = append(out, listedPane{id: x.ID, wsID: x.wsID, name: "", kind: kind, path: x.Path, ancestors: x.Ancestors, prog: s.programOf(x.extraPane)})
 	}
 	return out
 }
@@ -115,22 +108,7 @@ func (s *Server) findPane(target string) (listedPane, error) {
 // その中は、ターミナル、ターミナルでない欄の順に、それぞれ作った順（id の順）にして返す。self は頼んだターミナル。Window のワークスペース（Workspace・WorkspaceName）は、
 // Window が最後に知らせたもの（gws.go。Window が閉じていても出す。知らされていなければ空）。
 func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
-	type tab struct {
-		seq  int
-		name string
-		gws  gwsRef
-	}
-	tabs := map[string]tab{}
-	s.ws.mu.Lock()
-	for id, st := range s.ws.reg {
-		name := st.label
-		// 名前をつけていないタブは、フォルダの名前（フォーカスしているペインの cwd から求めたもの。Window の帯と同じ）
-		if x := s.ws.list[id]; name == "" && x != nil && x.Name != nil {
-			name = *x.Name
-		}
-		tabs[id] = tab{seq: st.seq, name: name, gws: st.gws}
-	}
-	s.ws.mu.Unlock()
+	tabs := s.ws.tabs()
 	out := []panecmd.PaneInfo{}
 	for _, x := range s.listedPanes() {
 		if !s.canReach(caller, x) {

@@ -117,8 +117,15 @@ func (w *wsManager) shellFor(wsID string, asked *string) (string, error) {
 }
 
 // rememberShell は、要求に付いた shell（asked。nil なら何もしない）で始められたあとに、ワークスペース wsID のシェルとして
-// 覚え直す（workspaces.json にも書く）。始められなかった要求のシェルは覚えない。recomputeMu を持って呼ぶ。
+// 覚え直す（workspaces.json にも書く）。始められなかった要求のシェルは覚えない。
 func (w *wsManager) rememberShell(wsID string, asked *string) {
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	w.rememberShellLocked(wsID, asked)
+}
+
+// rememberShellLocked は recomputeMu を持って呼ぶ。
+func (w *wsManager) rememberShellLocked(wsID string, asked *string) {
 	if asked == nil {
 		return
 	}
