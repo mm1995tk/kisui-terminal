@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
@@ -40,9 +41,9 @@ func (a *State) agentDidIn(t *Tab, outcomes []agent.Outcome) []Effect {
 			}
 			effs = append(effs, shown...)
 		case agent.Paste:
-			if !a.TermInPane() {
+			if !a.regions.Layout().TermInPane {
 				a.SetTerm(true)
-				a.SetFocus(FocusTerminal)
+				a.SetFocus(regions.FocusTerminal)
 			}
 			a.out.ui.TermPaste(o.Text)
 		case agent.Notice:

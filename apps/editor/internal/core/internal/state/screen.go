@@ -4,9 +4,9 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -65,7 +65,7 @@ func (a *State) Fit(r Room) {
 		a.fitPane(a.OtherTab(), r.Other)
 	}
 	if !r.Whole { // a UI that scrolls by itself keeps these where they are
-		if !a.FocusIn(FocusEditor) {
+		if !a.FocusIn(regions.FocusEditor) {
 			a.keepCursorIn(a.Cur(), r.Main)
 		}
 		if r.Split {
@@ -75,7 +75,7 @@ func (a *State) Fit(r Room) {
 	if t := a.CurText(); t != nil {
 		a.fitCursor(t, r.Main.Cols, r.Main.Rows)
 	}
-	if !r.Whole && a.SideShown() {
+	if !r.Whole && a.regions.Layout().SideShown {
 		a.fitSide(r.SideRows)
 	}
 	a.fitPopups(r)
@@ -130,7 +130,7 @@ func (a *State) mainView(r Room) view.View {
 // Markdown preview, an image, or the first screen when no file is open.
 // current says whether it is the pane the editor is in.
 func (a *State) PaneView(t *Tab, r PaneRoom, current bool) view.View {
-	focused := current && a.FocusIn(FocusEditor)
+	focused := current && a.FocusIn(regions.FocusEditor)
 	switch {
 	case t == nil:
 		return a.welcomeView(r)

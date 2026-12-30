@@ -79,7 +79,7 @@ func imagesIn(images []markdown.PreviewImage, from, to int) []markdown.PreviewIm
 // composerSize is review.ComposerSize for the input ta in the room r, without
 // what the frame takes in this UI.
 func (a *State) composerSize(r PaneRoom, ta *widget.TextArea) (cols, previewRows int) {
-	return review.ComposerSize(r.Width-a.sizes.PopupPadCols, r.Rows-a.sizes.PopupPad, ta.Rows())
+	return review.ComposerSize(r.Width-a.regions.Sizes().PopupPadCols, r.Rows-a.regions.Sizes().PopupPad, ta.Rows())
 }
 
 // composerPopup is the comment editor, with a preview of the comment while there

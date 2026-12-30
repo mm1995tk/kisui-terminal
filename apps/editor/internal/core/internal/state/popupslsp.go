@@ -77,13 +77,13 @@ func (a *State) hoverShown() bool {
 // zoomed one takes about two thirds of the pane whatever the text is, and is
 // never narrower than it was.
 func (a *State) hoverView(r PaneRoom) lspui.HoverView {
-	w, h := min(80, r.Width-2), r.Rows*2/3-a.sizes.PopupPad/2
+	w, h := min(80, r.Width-2), r.Rows*2/3-a.regions.Sizes().PopupPad/2
 	if a.lspUI.Hover.Zoomed() {
 		return a.lspUI.Hover.View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
 	t := a.CurText()
 	above := a.textAt(t, a.lspUI.Anchor(t.Buf)).Row - a.TextTop(t)
-	return a.lspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.sizes.PopupPad/2), 6))
+	return a.lspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.regions.Sizes().PopupPad/2), 6))
 }
 
 // fitHover keeps the scroll of the hover popup inside its rows in the room r. A

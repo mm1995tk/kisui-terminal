@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -117,14 +118,14 @@ func TestCmdline(t *testing.T) {
 	if a.cmd.Open {
 		t.Fatal(": opened the command line")
 	}
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	a.cmd.open("#") // Go to line, from the palette, chosen while the tree has the focus
 	pressKeys(a, "3", "enter")
 	if b.Cur.Row != 2 {
 		t.Fatalf("Go to line 3 -> row %d", b.Cur.Row)
 	}
-	if a.focus != FocusEditor {
-		t.Errorf("Go to line left the focus on %v", a.focus)
+	if a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("Go to line left the focus on %v", a.regions.Focus())
 	}
 	pressKeys(a, "/", "b", "enter")
 	if b.Cur.Row != 1 {
@@ -267,7 +268,7 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 		t.Fatalf("the file is still shown: %v, mode %v", a.CurText(), a.editKeys.Mode())
 	}
 	a.OpenFile(path)
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	pressKeys(a, "i", "y", "esc", ".")
 	if got := a.CurText().Buf.Text(); got != "yyxone\n" {
 		t.Fatalf("the next repeat gives %q", got)

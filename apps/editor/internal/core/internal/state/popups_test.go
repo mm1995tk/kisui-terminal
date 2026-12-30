@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -87,7 +88,7 @@ func popupCore(t *testing.T) *State {
 	}
 	a, _ := newTestCore(t, dir, file, 100, 30)
 	resized(a, 100, 30)
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	a.editKeys.StartInsert()
 	return a
 }
@@ -143,7 +144,7 @@ func openers() map[view.PopupName]func(a *State) {
 		},
 		view.PopupKeys: func(a *State) {
 			a.SetSide(true)
-			a.SetFocus(FocusExplorer)
+			a.SetFocus(regions.FocusExplorer)
 			a.HandleKey(textKey("?"))
 		},
 		view.PopupTrust: func(a *State) {
@@ -541,7 +542,7 @@ func TestComposerPopup(t *testing.T) {
 func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupComposer](a)
-	s := a.sizes
+	s := a.regions.Sizes()
 	s.PopupPadCols = 6
 	a.SetSizes(s)
 	r := popupRoom()

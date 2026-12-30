@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -122,8 +124,8 @@ func TestWholeTrees(t *testing.T) {
 		t.Errorf("%d nodes after a press on the folder", n)
 	}
 	a.PressNode(TreeFiles, 2, true)
-	if tb := a.Cur(); tb == nil || tb.Title() != "a.txt" || a.focus != FocusEditor {
-		t.Errorf("a double press opened %v, focus %v", tb, a.focus)
+	if tb := a.Cur(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("a double press opened %v, focus %v", tb, a.regions.Focus())
 	}
 
 	g, _ := gitDiffApp(t)
@@ -138,14 +140,14 @@ func TestWholeTrees(t *testing.T) {
 		t.Errorf("a press on the second change shows %v", tb)
 	}
 	g.PressNode(TreeChanges, 9, false) // below the last one
-	if g.focus != FocusChanges {
-		t.Errorf("focus = %v", g.focus)
+	if g.regions.Focus() != regions.FocusChanges {
+		t.Errorf("focus = %v", g.regions.Focus())
 	}
 }
 
 func TestPressAndDragOnText(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	tb := a.CurText()
 	press := func(row, col int, word bool) buffer.Pos {
 		if _, drag := a.PressText(false, row, col, false, word); !drag {
@@ -182,7 +184,7 @@ func TestPressAndDragOnText(t *testing.T) {
 // nearer to; in normal mode it stays on the character.
 func TestPressBesideACharacter(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	b := a.CurText().Buf
 	for _, c := range []struct {
 		name           string
@@ -228,7 +230,7 @@ func TestPressBesideACharacter(t *testing.T) {
 // where it says, and only a drag stops at the edge of the view.
 func TestPressOutOfTheView(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("some words in a line\n", 200))
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	tb := a.CurText()
 	for _, c := range []struct {
 		row, col int
@@ -255,7 +257,7 @@ func TestPressOutOfTheView(t *testing.T) {
 	}
 
 	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
-	d.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
+	d.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
 	d.PressText(true, 55, 6, false, false)
 	if l := d.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
 		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
@@ -269,7 +271,7 @@ func TestPressOutOfTheView(t *testing.T) {
 // A press on the base side of a diff takes the cursor there.
 func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a, tb, _, _ := longDeletionDiff(t, true)
-	a.SetSizes(Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
 	a.ScrollText(tb, 20, 0)
 	a.PressText(true, 25, 3, false, false)
 	l := a.DiffLeft(tb)
@@ -307,7 +309,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
 	}
 	a.PressElsewhere()
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	a.RestOnText(true, row, mark)
 	if !cardOn(a, &th) || !a.PointerCard() {
 		t.Errorf("resting on the mark: card %+v", a.review.Card())
@@ -323,7 +325,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 
 func TestRestOnAWord(t *testing.T) {
 	a := newCoreWithText(t, "one two\n")
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	for _, c := range []struct {
 		name     string
 		row, col int

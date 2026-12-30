@@ -32,8 +32,8 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 	if len(inside(a).Tabs.All()) != 1 || inside(a).Tabs.All()[0].Path() != p {
 		t.Fatalf("tabs = %d", len(inside(a).Tabs.All()))
 	}
-	if a.areas.showSide || *inside(a).Focus != core.FocusEditor || inside(a).Repo.Top != "" {
-		t.Fatalf("side=%v focus=%v", a.areas.showSide, *inside(a).Focus)
+	if a.areas.showSide || inside(a).Regions.Focus() != core.FocusEditor || inside(a).Repo.Top != "" {
+		t.Fatalf("side=%v focus=%v", a.areas.showSide, inside(a).Regions.Focus())
 	}
 	if inside(a).Tabs.All()[0].Lang != nil {
 		t.Fatal("language server attached")
@@ -78,7 +78,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		}
 		for _, k := range keys {
 			a.core.HandleKey(k)
-			if inside(a).Pal.Open() || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || len(inside(a).Tabs.All()) != 1 || *inside(a).Focus != core.FocusEditor {
+			if inside(a).Pal.Open() || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || len(inside(a).Tabs.All()) != 1 || inside(a).Regions.Focus() != core.FocusEditor {
 				t.Fatalf("mode=%v %s opened something", mode, k)
 			}
 		}

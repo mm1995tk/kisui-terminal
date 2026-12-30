@@ -32,7 +32,7 @@ func (a *State) HandleContextKey(k keys.Key) []Effect { return a.agentDid(a.agen
 // contextRows is how many rows of text the context preview shows: its box takes
 // at most the height of the screen less 4 rows (at least 4), of which a title row,
 // a position row and a border are not text.
-func (a *State) contextRows() int { return max(1, max(4, a.popupH()-4)-3) }
+func (a *State) contextRows() int { return max(1, max(4, a.regions.Sizes().PopupH()-4)-3) }
 
 // fitContext keeps the scroll of the context preview inside its text.
 func (a *State) fitContext() { a.agent.FitContext(a.contextRows()) }

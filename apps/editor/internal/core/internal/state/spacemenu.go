@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -1083,7 +1084,7 @@ func (a *State) spaceTreeFocus() []Effect {
 	if t := a.Cur(); t != nil && t.Path() != "" {
 		a.reveal(t.Path())
 	}
-	return a.SetFocus(FocusExplorer)
+	return a.SetFocus(regions.FocusExplorer)
 }
 
 // copySystem is Space y: copy the selection (or the character under the
@@ -1127,7 +1128,7 @@ func KeyTableLabels() []dict.Sentence {
 		}
 	}
 	walk(spaceTree)
-	for _, ar := range Areas() {
+	for _, ar := range regions.Areas() {
 		if t := areaTables[ar]; t.title != nil {
 			out = append(out, t.title)
 		}

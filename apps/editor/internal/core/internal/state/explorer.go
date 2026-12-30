@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
@@ -16,14 +17,14 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 		switch o := o.(type) {
 		case explorer.Open:
 			if a.OpenFile(o.Path) {
-				effs = append(effs, a.SetFocus(FocusEditor)...)
+				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 			} else {
 				effs = append(effs, a.explored(a.explorer.NotOpened(o))...)
 			}
 		case explorer.Peek:
 			a.openTransient(o.Path)
 		case explorer.Focus:
-			effs = append(effs, a.SetFocus(FocusExplorer)...)
+			effs = append(effs, a.SetFocus(regions.FocusExplorer)...)
 		case explorer.Ask:
 			effs = append(effs, a.pal.Ask(o.Question, o.Initial, func(v string) []Effect {
 				return a.explored(a.explorer.Answered(o, v))
@@ -65,6 +66,6 @@ func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 	if a.editKeys.InSpaceTree() {
 		return a.spaceKey(key)
 	}
-	effs, _ := a.areaKey(AreaTree, key)
+	effs, _ := a.areaKey(regions.AreaTree, key)
 	return effs
 }

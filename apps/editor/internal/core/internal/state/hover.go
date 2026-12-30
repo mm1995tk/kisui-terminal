@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -50,7 +51,7 @@ func (a *State) pointerRests(pos buffer.Pos, word lspui.WordSpan, ok, inBox bool
 
 // HoverDwell asks the language server about the word under a resting pointer.
 func (a *State) HoverDwell(msg HoverDwell) []Effect {
-	if a.focus != FocusEditor || a.hoverBlocked() {
+	if a.regions.Focus() != regions.FocusEditor || a.hoverBlocked() {
 		return nil
 	}
 	asked, ok := a.lspUI.Hover.Dwelt(msg.Seq, a.shownBuf())

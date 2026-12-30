@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -99,7 +100,7 @@ func (a *State) session() session {
 	}
 	return session{
 		Tabs: tabs, Recent: a.lastShown(), Beside: slices.Index(all, a.tabs.Other()), Split: a.tabs.IsSplit(), Side: a.tabs.Side(),
-		Focus: a.focusName(), SideBar: a.layout.SideShown, Folders: a.explorer.Expanded(), Selected: selected, Diff: a.compared(),
+		Focus: a.focusName(), SideBar: a.regions.Layout().SideShown, Folders: a.explorer.Expanded(), Selected: selected, Diff: a.compared(),
 	}
 }
 
@@ -118,12 +119,12 @@ func (a *State) lastShown() []int {
 }
 
 func (a *State) focusName() string {
-	switch a.focus {
-	case FocusExplorer:
+	switch a.regions.Focus() {
+	case regions.FocusExplorer:
 		return focusFiles
-	case FocusChanges:
+	case regions.FocusChanges:
 		return focusChanges
-	case FocusEditor, FocusTerminal: // the text
+	case regions.FocusEditor, regions.FocusTerminal: // the text
 	}
 	return focusText
 }
@@ -185,15 +186,15 @@ func (a *State) Resume(left []byte) []Effect {
 	if s.Diff != nil {
 		effs = a.compareAgain(*s.Diff)
 	}
-	if s.SideBar != a.layout.SideShown {
+	if s.SideBar != a.regions.Layout().SideShown {
 		a.SetSide(s.SideBar)
 	}
-	focus := FocusEditor
+	focus := regions.FocusEditor
 	switch {
 	case s.Focus == focusChanges && a.gd.On:
-		focus = FocusChanges
+		focus = regions.FocusChanges
 	case s.Focus != focusText || a.tabs.Cur() == nil && !a.tabs.IsSplit():
-		focus = FocusExplorer
+		focus = regions.FocusExplorer
 	}
 	effs = Batch(effs, a.SetFocus(focus))
 	a.follow = false // each text is scrolled to where it was, with the cursor in view or not

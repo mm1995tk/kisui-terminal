@@ -3,6 +3,8 @@ package state
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 )
 
 func TestCopyPathActiveTab(t *testing.T) {
@@ -31,7 +33,7 @@ func TestCopyPathNoFile(t *testing.T) {
 func TestCopyPathExplorerKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.explorer.Reveal(filepath.Join(a.root, "a.txt"))
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "y")
 	if a.editKeys.Register() != "a.txt" {
 		t.Fatalf("y -> %q", a.editKeys.Register())

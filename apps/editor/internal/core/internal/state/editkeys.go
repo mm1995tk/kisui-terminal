@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -45,7 +46,7 @@ func (a *State) fullPreviewKey(key string) bool {
 func (a *State) shownText(t *Tab) editkeys.Shown {
 	return editkeys.Shown{
 		Buf:      t.Buf,
-		Rows:     a.EditRows(),
+		Rows:     a.regions.Sizes().EditRows,
 		Page:     a.PageSize(),
 		LineAt:   func(row int) int { return a.screenLine(t, t.Buf, row) },
 		Releases: a.releases,
@@ -53,7 +54,7 @@ func (a *State) shownText(t *Tab) editkeys.Shown {
 }
 
 // PageSize is how many rows a page scroll moves.
-func (a *State) PageSize() int { return max(1, a.EditRows()-2) }
+func (a *State) PageSize() int { return max(1, a.regions.Sizes().EditRows-2) }
 
 // edited does what the outcomes of the modal editing in t ask of the editor.
 func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
@@ -208,6 +209,6 @@ func (a *State) BufferPicker() []Effect {
 	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
 		a.pushJump()
 		a.showInPane(tabs[i])
-		return a.SetFocus(FocusEditor)
+		return a.SetFocus(regions.FocusEditor)
 	})
 }

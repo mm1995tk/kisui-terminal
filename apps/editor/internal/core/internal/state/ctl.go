@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -24,7 +25,7 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 				resp = CtlAnswer{Error: msg.T(dict.Dict.ControlCantOpen).Add(m.Req.Path), OK: false, Message: msg.S("")}
 				break
 			}
-			cmd = Batch(cmd, a.SetFocus(FocusEditor))
+			cmd = Batch(cmd, a.SetFocus(regions.FocusEditor))
 		}
 	case "open":
 		// Open the file (an absolute path) and give the keys to the editor.
@@ -38,7 +39,7 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 			break
 		}
 		resp = CtlAnswer{OK: true, Error: msg.S(""), Message: msg.S("")}
-		cmd = a.SetFocus(FocusEditor)
+		cmd = a.SetFocus(regions.FocusEditor)
 	case "exec":
 		resp, cmd = a.ctlExec(m.Req.Line)
 	case "point":

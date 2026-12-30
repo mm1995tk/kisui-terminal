@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
@@ -28,7 +29,7 @@ import (
 func (a *State) Root() string { return a.root }
 
 // Focus is the part of the screen that takes the keys.
-func (a *State) Focus() Focus { return a.focus }
+func (a *State) Focus() regions.Focus { return a.regions.Focus() }
 
 // FollowsPointer reports whether the editor wants to be told of a pointer that
 // moves with no button held (the setting mouse-hover).
@@ -141,7 +142,7 @@ func (a *State) PointerLeft() { a.lspUI.Hover.StaleMouse() }
 type Parts struct {
 	Root      *string
 	Cfg       *config.Config
-	Focus     *Focus
+	Regions   *regions.State
 	Explorer  *explorer.Tree
 	Pal       *Palette
 	Search    *search.Panel
@@ -169,7 +170,7 @@ func PartsOf(a *State) Parts {
 	return Parts{
 		Root:      &a.root,
 		Cfg:       a.cfg,
-		Focus:     &a.focus,
+		Regions:   &a.regions,
 		Explorer:  a.explorer,
 		Pal:       a.pal,
 		Search:    a.search,

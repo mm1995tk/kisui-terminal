@@ -141,11 +141,11 @@ func TestChangesListClickAndTab(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if *inside(a).Focus != core.FocusChanges {
-		t.Errorf("Tab from the tree: focus=%v", *inside(a).Focus)
+	if inside(a).Regions.Focus() != core.FocusChanges {
+		t.Errorf("Tab from the tree: focus=%v", inside(a).Regions.Focus())
 	}
 	a.core.ToggleSide()
-	if *inside(a).Focus == core.FocusChanges {
+	if inside(a).Regions.Focus() == core.FocusChanges {
 		t.Errorf("focus stays on the hidden list")
 	}
 }
@@ -155,17 +155,17 @@ func TestSpaceGCFocusesChanges(t *testing.T) {
 	a.core.SetFocus(core.FocusEditor)
 	a.areas.showSide = false
 	a.core.SpaceMode("g", "c")
-	if *inside(a).Focus != core.FocusChanges || !a.areas.showSide {
-		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", *inside(a).Focus, a.areas.showSide)
+	if inside(a).Regions.Focus() != core.FocusChanges || !a.areas.showSide {
+		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", inside(a).Regions.Focus(), a.areas.showSide)
 	}
 	a.core.SpaceMode("e")
-	if *inside(a).Focus != core.FocusExplorer {
-		t.Errorf("Space e in diff mode: focus=%v", *inside(a).Focus)
+	if inside(a).Regions.Focus() != core.FocusExplorer {
+		t.Errorf("Space e in diff mode: focus=%v", inside(a).Regions.Focus())
 	}
 	a.core.ToggleGitDiff()
 	a.core.SpaceMode("g", "c")
-	if *inside(a).Focus != core.FocusExplorer {
-		t.Errorf("Space g c outside diff mode: focus=%v", *inside(a).Focus)
+	if inside(a).Regions.Focus() != core.FocusExplorer {
+		t.Errorf("Space g c outside diff mode: focus=%v", inside(a).Regions.Focus())
 	}
 }
 
@@ -353,7 +353,7 @@ func TestSidebarSplitDrag(t *testing.T) {
 	if got := a.resizeHit(l, 1, l.top+a.core.ExplorerH()); got != core.ResizeExplorer {
 		t.Fatalf("hit = %v", got)
 	}
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), mouse.Event{
 		Action: mouse.Press,
 		Button: mouse.Left,
@@ -365,8 +365,8 @@ func TestSidebarSplitDrag(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if *inside(a).Focus != core.FocusChanges || a.areas.resizing != core.ResizeExplorer {
-		t.Fatalf("press: focus %v resizing %v", *inside(a).Focus, a.areas.resizing)
+	if inside(a).Regions.Focus() != core.FocusChanges || a.areas.resizing != core.ResizeExplorer {
+		t.Fatalf("press: focus %v resizing %v", inside(a).Regions.Focus(), a.areas.resizing)
 	}
 	a.dragResize(l, 1, l.top+body/2)
 	if got := a.core.ExplorerH(); got != body/2 {
@@ -540,7 +540,7 @@ func TestDiffPanes(t *testing.T) {
 func (a *App) renderChanges(w, h int, focused bool) []string {
 	inside(a).Gd.Fit(h - 1)
 	if focused {
-		*inside(a).Focus = core.FocusChanges
+		inside(a).Regions.SetFocus(core.FocusChanges)
 	}
 	r := a.room(a.layout())
 	r.SideRows = a.core.ExplorerH() + h

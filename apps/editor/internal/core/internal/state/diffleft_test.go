@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -32,7 +33,7 @@ func shortenedApp(t *testing.T) (a *State, right, left *Tab) {
 	a = newCoreAt(dir, file)
 	resized(a, 120, 40)
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	if !a.SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
@@ -163,7 +164,7 @@ func twoShortened(t *testing.T) *State {
 		os.WriteFile(filepath.Join(dir, f), []byte(strings.Join(lines[10:], "")), 0o644)
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
-	a.focus = FocusEditor
+	a.regions.SetFocus(regions.FocusEditor)
 	resized(a, 120, 40)
 	a.Apply(func() []Effect { a.OpenFile(filepath.Join(dir, "b.txt")); return nil })
 	settle(a, a.OpenDiff(gitdiff.BaseHead))

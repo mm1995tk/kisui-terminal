@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -127,7 +128,7 @@ func modeStyleName(m editkeys.Mode) style.Style {
 // statusMode is the mode the status line shows, its color and the keys of a
 // command typed partly; all empty when the editor does not have the keys.
 func (a *State) statusMode() (mode string, st style.Style, pending string) {
-	if a.focus != FocusEditor || a.CurText() == nil {
+	if a.regions.Focus() != regions.FocusEditor || a.CurText() == nil {
 		return "", "", ""
 	}
 	m := a.editKeys.Mode()
@@ -136,14 +137,14 @@ func (a *State) statusMode() (mode string, st style.Style, pending string) {
 
 // statusPane is the name of the area other than the editor that has the keys.
 func (a *State) statusPane() msg.Msg {
-	switch a.focus {
-	case FocusExplorer:
+	switch a.regions.Focus() {
+	case regions.FocusExplorer:
 		return msg.T(dict.Dict.PaneTree)
-	case FocusChanges:
+	case regions.FocusChanges:
 		return msg.T(dict.Dict.PaneChanges)
-	case FocusTerminal:
+	case regions.FocusTerminal:
 		return msg.T(dict.Dict.PaneTerminal)
-	case FocusEditor:
+	case regions.FocusEditor:
 		// the editor names no pane
 	}
 	return msg.S("")

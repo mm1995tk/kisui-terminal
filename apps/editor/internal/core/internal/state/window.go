@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -29,7 +30,7 @@ func (a *State) SplitOpen() []Effect {
 	case a.gd.On:
 		a.status.Info(msg.T(dict.Dict.WindowNoDiff))
 		return nil
-	case a.EditorCols() < MinSplitW:
+	case a.regions.Sizes().EditorCols < MinSplitW:
 		a.status.Info(msg.T(dict.Dict.WindowNarrow))
 		return nil
 	}
@@ -44,7 +45,7 @@ func (a *State) SplitOpen() []Effect {
 	if a.curTab() == nil {
 		return a.pal.Show(a.root, "")
 	}
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // FocusPane moves the focus to the pane on side (0 = left, 1 = right).
@@ -63,7 +64,7 @@ func (a *State) FocusPane(side int) []Effect {
 	if a.tabs.FocusSide(side) {
 		a.paneChanged()
 	}
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // focusOtherPane moves the focus to the other pane.

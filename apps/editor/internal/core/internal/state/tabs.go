@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -161,8 +162,8 @@ func (a *State) closeTab(t *Tab) []Effect {
 	if a.single {
 		return a.Quit()
 	}
-	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
-		a.SetFocus(FocusExplorer)
+	if len(a.tabs.All()) == 0 && a.regions.Focus() == regions.FocusEditor {
+		a.SetFocus(regions.FocusExplorer)
 	}
 	return nil
 }
@@ -188,8 +189,8 @@ func (a *State) CloseTabs(keep *Tab, force bool) []Effect {
 	}
 	a.CloseCompletion()
 	a.editKeys.BackToNormal()
-	if len(a.tabs.All()) == 0 && a.focus == FocusEditor {
-		a.SetFocus(FocusExplorer)
+	if len(a.tabs.All()) == 0 && a.regions.Focus() == regions.FocusEditor {
+		a.SetFocus(regions.FocusExplorer)
 	}
 	return nil
 }

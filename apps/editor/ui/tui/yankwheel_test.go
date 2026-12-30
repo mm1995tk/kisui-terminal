@@ -18,7 +18,7 @@ func TestWheelScrollsTheYank(t *testing.T) {
 		fmt.Fprintf(&long, "yanked %02d\n", i)
 	}
 	a.core.CopyText(long.String())
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	inside(a).EditKeys.BackToNormal()
 	keys(a, " ", "r")
 	shown := func() string { return ansi.Strip(a.render()) }

@@ -1,13 +1,13 @@
 package state
 
 import (
+	"testing"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-
-	"testing"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
 // testFront is the front end a State is tested with: a screen of a given size
@@ -49,7 +49,7 @@ func (f *testFront) ShowTerm(on bool) {
 	f.term = on
 	f.push()
 }
-func (f *testFront) DragBorder(ResizeTarget) {}
+func (f *testFront) DragBorder(frame.ResizeTarget) {}
 
 func (f *testFront) TermFocus(on bool)         { f.termFocused = on }
 func (f *testFront) TermKey(k keys.Key)        { f.termKeys = append(f.termKeys, k) }
@@ -83,8 +83,8 @@ func (f *testFront) rightW() int {
 }
 
 // sizes is what the UI would hand the core: the sizes of the plain layout.
-func (f *testFront) sizes() Sizes {
-	return Sizes{
+func (f *testFront) sizes() frame.Sizes {
+	return frame.Sizes{
 		ScreenW:      f.w,
 		ScreenH:      f.h,
 		EditRows:     f.editRows(),
@@ -99,7 +99,7 @@ func (f *testFront) push() {
 	if f.c == nil {
 		return
 	}
-	f.c.SetLayout(Layout{
+	f.c.SetLayout(frame.Layout{
 		SideShown:     f.side,
 		TermShown:     f.term,
 		ResizeMode:    f.resize,

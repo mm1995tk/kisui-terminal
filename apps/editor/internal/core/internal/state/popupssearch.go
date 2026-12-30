@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -31,7 +32,7 @@ func (a *State) searchPopup() (p view.Popup, ok bool) {
 	return view.Popup{
 		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T(dict.Dict.SearchTitle)), More: "", Fields: fields,
 		Body: []view.View{
-			a.toggleList(AreaSearch, []bool{s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()}, true),
+			a.toggleList(regions.AreaSearch, []bool{s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()}, true),
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.searchStatus()})}, 0, 1, 0, 1),
 			view.Split{Head: view.NoBar(), Border: view.BorderSearch, First: a.searchHits(), Second: a.searchFile(), Active: 0},
 			a.keyList(a.SearchKeys(), view.FlowLine),
@@ -67,7 +68,7 @@ func (a *State) pressSearch(list, row int) []Effect {
 // toggleList is the conditions of the search in the place ar (AreaSearch, AreaFind)
 // that are switched, each with the key that switches it: its sign ("[Aa]"), with named
 // its name too. on says which of them are on, in the order of toggleRows.
-func (a *State) toggleList(ar Area, on []bool, named bool) view.List {
+func (a *State) toggleList(ar regions.Area, on []bool, named bool) view.List {
 	items := make([]view.Item, len(on))
 	for i, n := range toggleRows(ar) {
 		state := view.ToggleOff

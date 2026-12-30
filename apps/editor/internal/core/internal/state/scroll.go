@@ -108,9 +108,9 @@ func (a *State) maxScrollRow(t *Tab, editH int) int {
 // then.
 func (a *State) maxScrollRowOf(t *Tab, b *buffer.Buffer) int {
 	if t.IsText() && t.Buf == b {
-		return a.maxScrollRow(t, a.EditRows())
+		return a.maxScrollRow(t, a.regions.Sizes().EditRows)
 	}
-	return MaxScrollRow(len(b.Lines), a.EditRows())
+	return MaxScrollRow(len(b.Lines), a.regions.Sizes().EditRows)
 }
 
 // MaxScrollRow is the last first row of a view h rows high over n lines: the
@@ -129,10 +129,10 @@ func (a *State) WheelEditor(wheel int) {
 				break
 			}
 			if dv := a.DiffFor(t); dv != nil {
-				dv.Wheel(t.Buf, wheel, diffRows(a.EditRows()))
+				dv.Wheel(t.Buf, wheel, diffRows(a.regions.Sizes().EditRows))
 				break
 			}
-			t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow+wheel, 0, a.maxScrollRow(t, a.EditRows()))
+			t.Buf.ScrollRow = Clamp(t.Buf.ScrollRow+wheel, 0, a.maxScrollRow(t, a.regions.Sizes().EditRows))
 		case TabImage:
 			// an image does not scroll
 		}
@@ -168,14 +168,14 @@ const HscrollWheel = 6
 // It stops at the left edge and where the end of the longest line shows.
 func (a *State) ScrollCols(t *Tab, d int) {
 	b := t.Buf
-	textW := max(1, a.TextCols()-GutterWidth(b))
+	textW := max(1, a.regions.Sizes().TextCols-GutterWidth(b))
 	widest := 0
 	for _, ln := range b.Lines {
 		widest = max(widest, buffer.VisualCol(ln, len(ln)))
 	}
 	if dv := a.DiffFor(t); dv != nil { // the base side scrolls with it
 		if dv.Split && !dv.Single { // the narrower base side decides where the end shows
-			textW = max(1, min(textW, a.DiffBaseCols()-GutterWidthFor(len(dv.Old))))
+			textW = max(1, min(textW, a.regions.Sizes().DiffBaseCols-GutterWidthFor(len(dv.Old))))
 		}
 		for _, ln := range dv.Old {
 			widest = max(widest, ansi.StringWidth(strings.ReplaceAll(ln, "\t", "    ")))
@@ -188,6 +188,6 @@ func (a *State) ScrollCols(t *Tab, d int) {
 // scrollHalfScreen scrolls dir (-1 left, 1 right) by half the text width,
 // the sideways counterpart of Ctrl+U / Ctrl+D.
 func (a *State) scrollHalfScreen(t *Tab, dir int) {
-	textW := max(1, a.TextCols()-GutterWidth(t.Buf))
+	textW := max(1, a.regions.Sizes().TextCols-GutterWidth(t.Buf))
 	a.ScrollCols(t, dir*max(1, textW/2))
 }

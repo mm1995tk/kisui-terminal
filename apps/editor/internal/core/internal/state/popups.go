@@ -57,7 +57,7 @@ func (a *State) fitPopups(r Room) {
 	a.fitSearch()
 	a.fitContext()
 	a.fitFind(r.Main.Width)
-	a.cmd.Fit(a.ScreenW())
+	a.cmd.Fit(a.regions.Sizes().ScreenW)
 	a.fitProposals()
 	a.fitReview(r.Main)
 }

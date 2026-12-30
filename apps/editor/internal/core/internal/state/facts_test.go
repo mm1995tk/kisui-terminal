@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
@@ -35,6 +36,7 @@ func TestPartsHideTheirFields(t *testing.T) {
 		reflect.TypeFor[explorer.Tree](),
 		reflect.TypeFor[find.Box](),
 		reflect.TypeFor[palette.State](),
+		reflect.TypeFor[regions.State](),
 		reflect.TypeFor[search.Panel](),
 		reflect.TypeFor[statusline.State](),
 		reflect.TypeFor[trust.State](),

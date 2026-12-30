@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
@@ -36,16 +37,12 @@ import (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type State struct {
-	sizes  Sizes  // the sizes the UI last gave (SetSizes)
-	layout Layout // the regions the UI last said it shows (SetLayout)
-	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
-	keyHelp Area
+	regions regions.State // which region has the keys, which are shown and how big they are
 
 	root     string
 	cfg      *config.Config
-	releases bool // the terminal reports key releases (the ReleasesReported input)
-	restarts bool // the UI can start the editor again (the RestartReported input)
-	focus    Focus
+	releases bool           // the terminal reports key releases (the ReleasesReported input)
+	restarts bool           // the UI can start the editor again (the RestartReported input)
 	explorer *explorer.Tree // the file tree (explorer.go)
 	out      outside        // what it reaches outside itself (outside.go)
 	shared   *Shared        // what the process has one of (open files, the build)
@@ -98,7 +95,7 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 	a.marks() // the marks of agents kept for the folder (mark.go)
 	a.repo = worktree.Read(abs)
 	if file != "" && a.OpenFile(file) {
-		a.focus = FocusEditor
+		a.regions.SetFocus(regions.FocusEditor)
 	}
 	a.trust.AskIfRestricted()
 	a.finishStart()
@@ -111,11 +108,11 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 // focus, and there are no commands (the command palette is not reachable in
 // this mode; with no commands, it cannot open the views single-file mode
 // leaves out even if it were).
-func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
+func startView(root string, single bool) (*explorer.Tree, regions.Focus, []Command) {
 	if single {
-		return explorer.Unread(root), FocusEditor, nil
+		return explorer.Unread(root), regions.FocusEditor, nil
 	}
-	return explorer.New(root), FocusExplorer, defaultCommands()
+	return explorer.New(root), regions.FocusExplorer, defaultCommands()
 }
 
 // build is what New and NewSingle share: the trust of the folder root, the
@@ -143,7 +140,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		shared:   sh,
 		pal:      newPalette(),
 		search:   search.NewPanel(cfg.Search),
-		focus:    focus,
+		regions:  regions.Start(focus),
 		gd:       gitdiff.NewState(),
 		embedded: nil,
 		single:   single,
@@ -153,25 +150,9 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 			ide: ideLink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 			app: nil,
 		},
-		find:     find.New(),
-		cmd:      CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
-		commands: commands,
-		sizes: Sizes{
-			ScreenW:      0,
-			ScreenH:      0,
-			EditRows:     0,
-			EditorCols:   0,
-			TextCols:     0,
-			DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
-		},
-		layout: Layout{
-			SideShown:     false,
-			TermShown:     false,
-			ExplorerShare: 0,
-			ResizeMode:    false,
-			TermInPane:    false,
-		},
-		keyHelp:   0,
+		find:      find.New(),
+		cmd:       CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
+		commands:  commands,
 		releases:  false,
 		restarts:  false,
 		tabs:      panes.State[*Tab]{},

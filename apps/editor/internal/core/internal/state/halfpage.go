@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -18,9 +19,9 @@ func (a *State) halfPage(t *Tab, o editkeys.HalfPage) {
 		return
 	}
 	b.MoveLines(n, o.Extend)
-	b.ScrollRow = Clamp(b.Cur.Row-a.EditRows()/2, 0, a.maxScrollRowOf(t, b))
+	b.ScrollRow = Clamp(b.Cur.Row-a.regions.Sizes().EditRows/2, 0, a.maxScrollRowOf(t, b))
 	if t := a.plainTab(t, b); t != nil { // the note rows above push the line down
-		for top := a.maxScrollRowOf(t, b); b.ScrollRow < min(b.Cur.Row, top) && a.TextRowOf(t, b.Cur.Row) > a.EditRows()/2; {
+		for top := a.maxScrollRowOf(t, b); b.ScrollRow < min(b.Cur.Row, top) && a.TextRowOf(t, b.Cur.Row) > a.regions.Sizes().EditRows/2; {
 			b.ScrollRow++
 		}
 	}
@@ -50,7 +51,7 @@ func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
-	return a.editKeys.Mode() != editkeys.Insert && a.focus == FocusEditor && a.CurText() != nil &&
+	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
 		!a.overlayOpen() && !a.cmd.Open && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review.Composing()
 }
 
@@ -60,7 +61,7 @@ func (a *State) WantKeyReleases() bool {
 // the edge. It reports whether the view moved; the view stops when the first
 // or the last line is at the edge of the screen.
 func (a *State) scrollKeepCursor(t *Tab, b *buffer.Buffer, n int, ext bool) bool {
-	h := a.EditRows()
+	h := a.regions.Sizes().EditRows
 	if h <= 0 {
 		return false
 	}

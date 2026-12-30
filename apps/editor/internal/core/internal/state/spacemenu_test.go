@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -23,7 +24,7 @@ func spaceApp(t *testing.T) (*State, *testFront, string) {
 	if !a.OpenFile(f) {
 		t.Fatal("open")
 	}
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	return a, front, f
 }
 
@@ -113,11 +114,11 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 			if findKeyNode(rows, k) != nil {
 				continue
 			}
-			before, focus, side := a.CurText().Buf.Text(), a.focus, a.SideShown()
+			before, focus, side := a.CurText().Buf.Text(), a.regions.Focus(), a.regions.Layout().SideShown
 			if effs := a.SpaceMode(append(slices.Clone(path), k)...); len(effs) != 0 || a.editKeys.Pending() != "" {
 				t.Errorf("Space %v %s: not in the table but did %v (pending %q)", path, k, effs, a.editKeys.Pending())
 			}
-			if a.CurText() == nil || a.CurText().Buf.Text() != before || a.focus != focus || a.SideShown() != side || front.exited {
+			if a.CurText() == nil || a.CurText().Buf.Text() != before || a.regions.Focus() != focus || a.regions.Layout().SideShown != side || front.exited {
 				t.Errorf("Space %v %s: not in the table but changed something", path, k)
 			}
 		}
@@ -163,13 +164,13 @@ func TestSpaceGroupLeavesRun(t *testing.T) {
 		t.Errorf("Space b s did not save: %q", b)
 	}
 	a.SpaceMode("w", "r")
-	if !a.InResizeMode() {
+	if !a.regions.Layout().ResizeMode {
 		t.Error("Space w r did not start the resize mode")
 	}
-	a.layout.ResizeMode = false
-	side := a.SideShown()
+	a.regions.ResizeKey("esc")
+	side := a.regions.Layout().SideShown
 	a.SpaceMode("w", "b")
-	if a.SideShown() == side {
+	if a.regions.Layout().SideShown == side {
 		t.Error("Space w b did not toggle the file tree")
 	}
 	a.SpaceMode("b", "d")
@@ -219,7 +220,7 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 		}
 	}
 	a.editKeys.LeaveSpace()
-	if a.SpaceMode("e"); a.focus == FocusExplorer {
+	if a.SpaceMode("e"); a.regions.Focus() == regions.FocusExplorer {
 		t.Error("Space e ran in single-file mode")
 	}
 	// Save as works here too: the command palette, which also has it, does not
@@ -247,8 +248,8 @@ func TestSpaceTreeFocusSelectsTheCurrentFile(t *testing.T) {
 		t.Fatalf("setup: tree on %+v", n)
 	}
 	a.SpaceMode("e")
-	if a.focus != FocusExplorer {
-		t.Fatalf("focus = %v, want the tree", a.focus)
+	if a.regions.Focus() != regions.FocusExplorer {
+		t.Fatalf("focus = %v, want the tree", a.regions.Focus())
 	}
 	if n := a.explorer.Selected(); n == nil || n.Path != filepath.Join(sub, "b.txt") {
 		t.Errorf("tree on %+v, want b.txt", n)

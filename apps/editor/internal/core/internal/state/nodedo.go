@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -55,7 +56,7 @@ func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 	}
 	e.SelectRow(i)
 	n := e.Flat()[i]
-	effs := a.SetFocus(FocusExplorer)
+	effs := a.SetFocus(regions.FocusExplorer)
 	switch act {
 	case NodeCopyName:
 		a.CopyText(n.Name)

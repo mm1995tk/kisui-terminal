@@ -164,7 +164,7 @@ func TestMouseHoverStaysAcrossWordAndClosesOutside(t *testing.T) {
 	l := a.layout()
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	x, y := l.rightX+gw+1, l.editY
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	cmd := move(a, x, y)
 	if cmd == nil {
 		t.Fatal("entering a word should start the timer")
@@ -188,7 +188,7 @@ func TestMouseHoverStaysAcrossWordAndClosesOutside(t *testing.T) {
 func TestMouseHoverNeedsEditorFocus(t *testing.T) {
 	for _, f := range []core.Focus{core.FocusExplorer, core.FocusTerminal} {
 		a := newTestApp(t, "hello world\n")
-		*inside(a).Focus = f
+		inside(a).Regions.SetFocus(f)
 		l := a.layout()
 		if cmd := move(a, l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY); cmd != nil {
 			t.Fatalf("focus %v: timer started", f)
@@ -202,7 +202,7 @@ func TestMouseHoverNeedsEditorFocus(t *testing.T) {
 
 func TestMouseHoverPopupDoesNotTakeKeys(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	pos := core.Pos{Col: 2, Row: 0}
 	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos
 	inside(a).LspUI.Hover.Scroll = 0
@@ -223,7 +223,7 @@ func TestMouseHoverPopupDoesNotTakeKeys(t *testing.T) {
 
 func TestMouseHoverKeptAfterWheelOnPopup(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond line\n")
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	l := a.layout()
 	gw := core.GutterWidth(a.core.CurText().Buf)
 	x, y := l.rightX+gw+1, l.editY
@@ -246,7 +246,7 @@ func TestMouseHoverKeptAfterWheelOnPopup(t *testing.T) {
 
 func TestMouseHoverOverKeyboardPopupAsksNothing(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond line\nthird\n")
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", nil // opened with Space k
 	b := boxOf(t, a, core.PopupHover)
 	if cmd := move(a, b.X+2, b.Y+1); cmd != nil {
@@ -264,7 +264,7 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 		"palette": func(a *App) { inside(a).Pal.Show(*inside(a).Root, "") },
 	} {
 		a := newTestApp(t, "hello world\n")
-		*inside(a).Focus = core.FocusEditor
+		inside(a).Regions.SetFocus(core.FocusEditor)
 		set(a)
 		l := a.layout()
 		x, y := l.rightX+core.GutterWidth(a.core.CurText().Buf)+1, l.editY
@@ -280,7 +280,7 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 
 func TestMouseHoverClosedByKeyInCommandLine(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	inside(a).Cmd.Open = true
 	pos := core.Pos{Col: 2, Row: 0}
 	inside(a).LspUI.Hover.Text, inside(a).LspUI.Hover.At = "text", &pos

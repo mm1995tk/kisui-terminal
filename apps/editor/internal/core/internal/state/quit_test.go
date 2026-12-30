@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -34,10 +35,10 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 // Ctrl+Q with unsaved changes asks on the status line, also from the terminal.
 // Only y quits: not Enter, nor Ctrl+Q again.
 func TestQuitAsks(t *testing.T) {
-	for _, focus := range []Focus{FocusEditor, FocusTerminal} {
+	for _, focus := range []regions.Focus{regions.FocusEditor, regions.FocusTerminal} {
 		a := newCoreWithText(t, "x\n")
 		a.CurText().Buf.Insert("y")
-		a.focus = focus
+		a.regions.SetFocus(focus)
 		f := a.out.ui.(*testFront)
 		for _, no := range []string{"n", "esc", "ctrl+c"} {
 			pressKeys(a, "ctrl+q")
@@ -48,8 +49,8 @@ func TestQuitAsks(t *testing.T) {
 			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || a.ask.Current() == nil {
 				t.Fatal("answered by a key that is not an answer")
 			}
-			if pressKeys(a, no); f.exited || a.ask.Current() != nil || a.focus != focus {
-				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.ask.Current(), a.focus)
+			if pressKeys(a, no); f.exited || a.ask.Current() != nil || a.regions.Focus() != focus {
+				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.ask.Current(), a.regions.Focus())
 			}
 		}
 		if pressKeys(a, "ctrl+q", "y"); !f.exited {
@@ -85,7 +86,7 @@ func TestAskQuitAfterQuit(t *testing.T) {
 // The first screen names the keys that quit, and they do, also when it has the
 // keys itself and not the file tree.
 func TestQuitFromFirstScreen(t *testing.T) {
-	for _, focus := range []Focus{FocusEditor, FocusExplorer} {
+	for _, focus := range []regions.Focus{regions.FocusEditor, regions.FocusExplorer} {
 		a := newCoreAt(t.TempDir(), "")
 		a.SetFocus(focus)
 		pressKeys(a, "space", "q", "q")

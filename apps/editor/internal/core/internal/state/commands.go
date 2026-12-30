@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -45,7 +46,7 @@ func defaultCommands() []Command {
 		}},
 		{Name: msg.T(dict.Dict.CommandBuffers), Key: msg.S("Space b b"), run: func(a *State) []Effect { return a.BufferPicker() }},
 		{Name: msg.T(dict.Dict.CommandSidebar), Key: msg.S("Space w b"), run: func(a *State) []Effect { a.ToggleSide(); return nil }},
-		{Name: msg.T(dict.Dict.CommandFocusTree), Key: msg.S("Space e"), run: func(a *State) []Effect { a.SetSide(true); return a.SetFocus(FocusExplorer) }},
+		{Name: msg.T(dict.Dict.CommandFocusTree), Key: msg.S("Space e"), run: func(a *State) []Effect { a.SetSide(true); return a.SetFocus(regions.FocusExplorer) }},
 		{Name: msg.T(dict.Dict.CommandPreview), Key: msg.S("Space m"), run: func(a *State) []Effect { return a.TogglePreview() }},
 		{Name: msg.T(dict.Dict.CommandTerminal), Key: msg.S("Ctrl+`"), run: func(a *State) []Effect { return a.ToggleTerm() }},
 		{Name: msg.T(dict.Dict.CommandResize), Key: msg.S("Space w r"), run: func(a *State) []Effect { return a.StartResize() }},
@@ -115,7 +116,7 @@ func (a *State) ExecCommand(line string) []Effect {
 			t.Buf.GotoLine(n)
 			a.follow = true
 		}
-		return a.SetFocus(FocusEditor)
+		return a.SetFocus(regions.FocusEditor)
 	}
 	name, arg, _ := strings.Cut(line, " ")
 	arg = strings.TrimSpace(arg)
@@ -166,7 +167,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		}
 		a.pushJump()
 		if a.OpenFile(p) {
-			return a.SetFocus(FocusEditor)
+			return a.SetFocus(regions.FocusEditor)
 		}
 	case "n", "new":
 		if a.single {
@@ -214,9 +215,9 @@ func (a *State) ExecCommand(line string) []Effect {
 		if arg == "" {
 			return a.ToggleTerm()
 		}
-		if !a.TermInPane() {
+		if !a.regions.Layout().TermInPane {
 			a.SetTerm(true)
-			a.SetFocus(FocusTerminal)
+			a.SetFocus(regions.FocusTerminal)
 		} else if arg == "hide" {
 			a.out.ui.ShowTerm(false)
 			return nil
@@ -292,7 +293,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		a.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 	case "tree", "explorer":
 		a.SetSide(true)
-		return a.SetFocus(FocusExplorer)
+		return a.SetFocus(regions.FocusExplorer)
 	default:
 		a.status.Fail(msg.Err1(dict.Dict.ExUnknownCmd, name))
 	}

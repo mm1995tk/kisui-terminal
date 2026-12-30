@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -51,7 +52,7 @@ func (a *State) showChosen(c search.Chosen) []Effect {
 		a.edited(t, a.editKeys.Found(t.Buf))
 	}
 	a.follow = true
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // replaceIn replaces the lines found in files. Each file is opened as a buffer
@@ -111,7 +112,7 @@ func (a *State) OpenSearchArgs(arg string, replace bool) []Effect {
 // HandleSearchKey handles a key press in the search window: a key of its
 // table (AreaSearch), or one typed into the focused field.
 func (a *State) HandleSearchKey(k keys.Key) []Effect {
-	if effs, handled := a.areaKey(AreaSearch, k.String()); handled {
+	if effs, handled := a.areaKey(regions.AreaSearch, k.String()); handled {
 		return effs
 	}
 	return a.searchInput(k)
@@ -126,7 +127,9 @@ func (a *State) searchInput(in keys.Event) []Effect {
 func (a *State) SearchCaret() (x, y int, ok bool) { return a.search.Caret() }
 
 // SearchGeom is where the parts of the search window are on screen.
-func (a *State) SearchGeom() search.Geom { return search.GeomOn(a.ScreenW(), a.ScreenH()) }
+func (a *State) SearchGeom() search.Geom {
+	return search.GeomOn(a.regions.Sizes().ScreenW, a.regions.Sizes().ScreenH)
+}
 
 // fitSearch brings the window, while it is open, up to date for the frame about
 // to be drawn, and reads the file its preview is missing: from the open buffer

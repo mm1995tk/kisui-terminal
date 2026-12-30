@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -255,13 +256,13 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		Pending:  false,
 	}
 	card(&thread)
-	a.areaKey(AreaCard, "r")
+	a.areaKey(regions.AreaCard, "r")
 	done("reply", submit("yes"), dict.Dict.ReviewReplied)
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9/notes") || !strings.Contains(got[0], "yes") {
 		t.Errorf("the reply ran %q", got)
 	}
 	card(&thread)
-	effs, _ = a.areaKey(AreaCard, "x")
+	effs, _ = a.areaKey(regions.AreaCard, "x")
 	done("resolve", effs, dict.Dict.ReviewResolved)
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9") || !strings.Contains(got[0], "resolved") {
 		t.Errorf("resolving ran %q", got)

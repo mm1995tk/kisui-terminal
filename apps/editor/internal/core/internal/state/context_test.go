@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -33,7 +34,7 @@ func TestSendContextLineSelection(t *testing.T) {
 		Repeat:      false,
 	})
 	front := a.out.ui.(*testFront)
-	if a.agent.Context() != nil || !front.term || a.focus != FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
-		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.agent.Context(), front.term, a.focus, front.termPasted)
+	if a.agent.Context() != nil || !front.term || a.regions.Focus() != regions.FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
+		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.agent.Context(), front.term, a.regions.Focus(), front.termPasted)
 	}
 }

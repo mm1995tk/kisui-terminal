@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -26,7 +27,7 @@ func (a *State) ScrollText(t *Tab, row, col int) {
 	b := t.Buf
 	b.ScrollCol = max(0, col)
 	if dv := a.DiffFor(t); dv != nil {
-		dv.SetTop(b, row, diffRows(a.EditRows()))
+		dv.SetTop(b, row, diffRows(a.regions.Sizes().EditRows))
 		return
 	}
 	line, _ := a.under(t).LineAt(0, max(0, row))
@@ -86,7 +87,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 		}
 		b.SetCursorBeside(col, right)
 	}
-	return a.SetFocus(FocusEditor), true
+	return a.SetFocus(regions.FocusEditor), true
 }
 
 // threadAt is the review thread whose mark is at row and col of the diff of t,
@@ -121,14 +122,14 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 	if t == nil {
 		return false
 	}
-	b, textW := t.Buf, a.TextCols()-GutterWidth(t.Buf)
+	b, textW := t.Buf, a.regions.Sizes().TextCols-GutterWidth(t.Buf)
 	dv, left := a.DiffFor(t), a.DiffLeft(t)
 	if left != nil {
-		b, textW = left.Buf, a.DiffBaseCols()-GutterWidthFor(len(dv.Old))
+		b, textW = left.Buf, a.regions.Sizes().DiffBaseCols-GutterWidthFor(len(dv.Old))
 	}
 	at, first := max(0, row), t.Buf.ScrollCol // the row to go to, and the first column in view
 	if extend {
-		top, rows := a.TextTop(t), max(1, a.EditRows())
+		top, rows := a.TextTop(t), max(1, a.regions.Sizes().EditRows)
 		at = Clamp(row, top, top+rows-1)
 		if row != at {
 			b.MoveLines(cmp.Compare(row, at), true)
@@ -190,7 +191,7 @@ type Resting struct {
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
 func (a *State) Rest(r Resting) []Effect {
-	if !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.focus != FocusEditor) {
+	if !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.regions.Focus() != regions.FocusEditor) {
 		a.review.ClosePointerCard()
 	}
 	return a.rest(r)
@@ -202,7 +203,7 @@ func (a *State) rest(r Resting) []Effect {
 	}
 	t := a.CurText()
 	onText := r.OnText && t != nil
-	if a.focus != FocusEditor { // the keys belong to something else: a popup must not open over them
+	if a.regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
 		if a.lspUI.Hover.ByPointer() {
 			a.lspUI.Hover.Close()
 		}

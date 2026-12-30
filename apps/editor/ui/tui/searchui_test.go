@@ -251,7 +251,7 @@ func TestSearchKeysLine(t *testing.T) {
 // The items of the find box can be pressed, and a press on the text closes it.
 func TestPressesOnTheFindRow(t *testing.T) {
 	a := newTestApp(t, "ab AB\nab\n")
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.w = 140
 	keys(a, "/", "a", "b")
 	row := func() (string, int) {

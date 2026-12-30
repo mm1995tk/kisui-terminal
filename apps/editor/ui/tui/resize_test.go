@@ -270,7 +270,7 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	side, panel, left, tree := l.sideW, l.panelH, a.diffLeftWidth(w), a.core.ExplorerH()
 
 	// the editor: ← → move the │ of the split diff, ↑ ↓ the terminal
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.StartResize()
 	press(a, "l")
 	press(a, "k")
@@ -287,7 +287,7 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	}
 
 	// CHANGES: ← → move the sidebar edge, ↑ ↓ the border above CHANGES
-	*inside(a).Focus = core.FocusChanges
+	inside(a).Regions.SetFocus(core.FocusChanges)
 	press(a, "right")
 	press(a, "up")
 	if got := a.layout().sideW; got != side+resizeStep {
@@ -302,7 +302,7 @@ func TestResizeKeysFollowFocus(t *testing.T) {
 	}
 
 	// the terminal: ← → move the sidebar edge
-	*inside(a).Focus = core.FocusTerminal
+	inside(a).Regions.SetFocus(core.FocusTerminal)
 	press(a, "left")
 	if got := a.layout().sideW; got != side {
 		t.Fatalf("side back %d -> %d", side, got)
@@ -317,7 +317,7 @@ func TestResizeKeysWideScreen(t *testing.T) {
 	if a.render(); !a.core.SplitShown() || a.core.DiffFileOf(a.core.CurText()) == nil {
 		t.Skip("split is not shown")
 	}
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.StartResize()
 	for _, k := range []string{"l", "h"} {
 		before := a.dvGeom(a.layout()).LeftW
@@ -326,7 +326,7 @@ func TestResizeKeysWideScreen(t *testing.T) {
 			t.Fatalf("%s: diff left stays %d", k, got)
 		}
 	}
-	*inside(a).Focus = core.FocusChanges
+	inside(a).Regions.SetFocus(core.FocusChanges)
 	for _, k := range []string{"j", "k"} {
 		before := a.core.ExplorerH()
 		press(a, k)
@@ -342,7 +342,7 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	os.WriteFile(file, []byte("# a\n"), 0o644)
 	a := mustNew(dir, file)
 	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	*inside(a).Focus = core.FocusEditor
+	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.StartResize()
 
 	// nothing on the right: the sidebar edge

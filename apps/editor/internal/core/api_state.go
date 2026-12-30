@@ -7,8 +7,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -26,7 +28,7 @@ type (
 	// Tab is one item in the editor area: a text or an image.
 	Tab = state.Tab
 	// Focus is the part of the screen that takes the keys.
-	Focus = state.Focus
+	Focus = regions.Focus
 	// Command is an entry of the command palette.
 	Command = state.Command
 	// NodeAct is something to do with a node of the file tree besides opening it.
@@ -54,11 +56,11 @@ type (
 // The sizes and places on the screen that the UI and the core tell each other.
 type (
 	// Sizes is how big the screen and the editor's panes are, in cells.
-	Sizes = state.Sizes
+	Sizes = frame.Sizes
 	// Layout is what the UI shows of the regions it lays out.
-	Layout = state.Layout
+	Layout = frame.Layout
 	// ResizeTarget is a border the user drags or moves with the keys.
-	ResizeTarget = state.ResizeTarget
+	ResizeTarget = frame.ResizeTarget
 	// Room is the room a UI has for the parts of the screen, in cells.
 	Room = state.Room
 	// PaneRoom is the room a UI has for one pane of the editor, in cells.
@@ -133,20 +135,20 @@ const (
 
 // The parts of the screen that take the keys.
 const (
-	FocusEditor   = state.FocusEditor
-	FocusExplorer = state.FocusExplorer
-	FocusTerminal = state.FocusTerminal
-	FocusChanges  = state.FocusChanges
+	FocusEditor   = regions.FocusEditor
+	FocusExplorer = regions.FocusExplorer
+	FocusTerminal = regions.FocusTerminal
+	FocusChanges  = regions.FocusChanges
 )
 
 // The borders the user moves.
 const (
-	ResizeNone     = state.ResizeNone
-	ResizeExplorer = state.ResizeExplorer
-	ResizeSide     = state.ResizeSide
-	ResizeTerm     = state.ResizeTerm
-	ResizeDiff     = state.ResizeDiff
-	ResizePreview  = state.ResizePreview
+	ResizeNone     = frame.ResizeNone
+	ResizeExplorer = frame.ResizeExplorer
+	ResizeSide     = frame.ResizeSide
+	ResizeTerm     = frame.ResizeTerm
+	ResizeDiff     = frame.ResizeDiff
+	ResizePreview  = frame.ResizePreview
 )
 
 // The kinds of a Pane.
@@ -252,7 +254,7 @@ func GutterWidthFor(total int) int { return state.GutterWidthFor(total) }
 func MaxScrollRow(n, h int) int { return state.MaxScrollRow(n, h) }
 
 // ResizeExitKey reports whether key leaves the resize mode.
-func ResizeExitKey(key string) bool { return state.ResizeExitKey(key) }
+func ResizeExitKey(key string) bool { return regions.ResizeExitKey(key) }
 
 // KeyName is how a list shows key: "ctrl+d" is "Ctrl+D".
 func KeyName(key string) string { return state.KeyName(key) }

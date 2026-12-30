@@ -59,7 +59,7 @@ func (a *State) takerInside() taker {
 		return takerCmdline
 	case a.finding():
 		return takerFind
-	case a.InResizeMode():
+	case a.regions.Layout().ResizeMode:
 		return takerResizeMode
 	}
 	return takerNone
@@ -97,8 +97,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 
 // resizeKey is a key of the resize mode: the front end moves the border.
 func (a *State) resizeKey(key string) {
-	if ResizeExitKey(key) {
-		a.layout.ResizeMode = false
+	if a.regions.ResizeKey(key) {
 		a.status.Clear()
 	} else {
 		a.status.Info(msg.T(dict.Dict.ResizeHint))

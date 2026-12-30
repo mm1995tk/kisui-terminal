@@ -8,6 +8,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
@@ -34,8 +36,8 @@ func TestScreenOfAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	a.SetSizes(Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
-	a.SetFocus(FocusEditor)
+	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetFocus(regions.FocusEditor)
 	s := a.Screen(testRoom(false))
 	text, ok := s.Main.(view.Text)
 	if !ok || text.Edit == nil || text.Bar == nil {
@@ -80,7 +82,7 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
-	a.SetSizes(Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.SetSizes(frame.Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	a.SplitOpen()
 	a.ExecCommand("o b.txt")
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)

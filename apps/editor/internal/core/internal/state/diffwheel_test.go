@@ -50,11 +50,11 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *Tab, *DiffView, int) {
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
-	h := diffRows(a.EditRows())
+	h := diffRows(a.regions.Sizes().EditRows)
 	if h <= 0 || len(dv.Rows) < 100 {
 		t.Fatalf("split %v: %d rows to show, %d display rows", split, h, len(dv.Rows))
 	}
-	a.fitCursor(tb, 80, a.EditRows()) // the frame after opening the file
+	a.fitCursor(tb, 80, a.regions.Sizes().EditRows) // the frame after opening the file
 	return a, tb, dv, h
 }
 
@@ -67,7 +67,7 @@ func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
 		last := len(dv.Rows) - h
 		for want := 1; want <= last; want++ {
 			a.WheelEditor(1)
-			a.fitCursor(tb, 80, a.EditRows())
+			a.fitCursor(tb, 80, a.regions.Sizes().EditRows)
 			if got := dv.Start(tb.Buf.ScrollRow); got != want {
 				t.Fatalf("split %v: wheel down to row %d, the view starts at %d", split, want, got)
 			}
@@ -78,7 +78,7 @@ func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
 		}
 		for want := last - 1; want >= 0; want-- {
 			a.WheelEditor(-1)
-			a.fitCursor(tb, 80, a.EditRows())
+			a.fitCursor(tb, 80, a.regions.Sizes().EditRows)
 			if got := dv.Start(tb.Buf.ScrollRow); got != want {
 				t.Fatalf("split %v: wheel up to row %d, the view starts at %d", split, want, got)
 			}
@@ -101,7 +101,7 @@ func TestDiffBarClickStopsInDeletion(t *testing.T) {
 	for y := g.Top; y < g.Top+g.H; y++ {
 		want := min(gitdiff.BarTarget(y-g.Top, g.H, len(dv.Rows)), len(dv.Rows)-h)
 		dv.BarClick(tb.Buf, g, y)
-		a.fitCursor(tb, 80, a.EditRows())
+		a.fitCursor(tb, 80, a.regions.Sizes().EditRows)
 		if got := dv.Start(tb.Buf.ScrollRow); got != want {
 			t.Errorf("bar cell %d: the view starts at %d, want %d", y-g.Top, got, want)
 		}
@@ -114,14 +114,14 @@ func TestDiffBarClickStopsInDeletion(t *testing.T) {
 func TestDiffScrollForgetsRowsInDeletion(t *testing.T) {
 	a, tb, dv, _ := longDeletionDiff(t, true)
 	a.WheelEditor(25) // row 25, six rows into the deletion below line 19
-	a.fitCursor(tb, 80, a.EditRows())
+	a.fitCursor(tb, 80, a.regions.Sizes().EditRows)
 	if got := dv.Start(tb.Buf.ScrollRow); got != 25 {
 		t.Fatalf("the wheel put the view at %d, want 25", got)
 	}
 	a.Update(ctrlAltD)
-	a.fitCursor(tb, 80, a.EditRows())
+	a.fitCursor(tb, 80, a.regions.Sizes().EditRows)
 	a.Update(ctrlAltU)
-	a.fitCursor(tb, 80, a.EditRows())
+	a.fitCursor(tb, 80, a.regions.Sizes().EditRows)
 	if tb.Buf.ScrollRow != 19 {
 		t.Fatalf("Ctrl+Alt+D and Ctrl+Alt+U did not come back to line 19 (%d)", tb.Buf.ScrollRow)
 	}

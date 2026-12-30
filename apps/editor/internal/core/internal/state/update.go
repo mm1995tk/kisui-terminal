@@ -3,7 +3,9 @@ package state
 import (
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -58,9 +60,9 @@ func (a *State) handle(msg any) []Effect {
 		a.lineFlipRelease(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
-	case Sizes:
+	case frame.Sizes:
 		a.SetSizes(msg)
-	case Layout:
+	case frame.Layout:
 		a.SetLayout(msg)
 	}
 	return nil
@@ -113,10 +115,10 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		a.lspUI.Hover.Close()
 	}
 	a.review.ClosePointerCard() // the same for a comment card the pointer opened
-	if a.keyHelp != a.activeArea() {
+	if a.regions.Help() != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
-		a.keyHelp = AreaNone
+		a.regions.CloseHelp()
 	}
 
 	if a.embedded != nil && a.fieldKey(in) {
@@ -130,7 +132,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	if p := a.agent.Point().Cur(); p != nil && p.Bubble && a.focus != FocusTerminal {
+	if p := a.agent.Point().Cur(); p != nil && p.Bubble && a.regions.Focus() != regions.FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
@@ -150,7 +152,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return nil
 	}
 
-	if a.focus == FocusTerminal {
+	if a.regions.Focus() == regions.FocusTerminal {
 		// The shell owns the keyboard; only these two stay global. Ctrl+J is not
 		// one of them: many terminals send Shift+Enter as LF, which arrives as
 		// ctrl+j, and the program in the shell takes it as a newline.
@@ -176,12 +178,12 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return a.ToggleTerm()
 	}
 
-	switch a.focus {
-	case FocusExplorer:
+	switch a.regions.Focus() {
+	case regions.FocusExplorer:
 		return a.HandleExplorerKey(in)
-	case FocusChanges:
+	case regions.FocusChanges:
 		return a.handleChangesKey(in)
-	case FocusEditor, FocusTerminal:
+	case regions.FocusEditor, regions.FocusTerminal:
 		// the editor's keys, after the switch
 	}
 	t := a.Cur()
@@ -195,7 +197,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			a.editKeys.EnterSpace("")
 		case "esc", "tab":
 			a.SetSide(true)
-			return a.SetFocus(FocusExplorer)
+			return a.SetFocus(regions.FocusExplorer)
 		}
 		return nil
 	}
@@ -220,7 +222,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		if key == "p" && a.agent.Tour().At == 0 {
 			a.refusedByTour() // there is no stop before: the person means to paste
 		}
-		if cmd, handled := a.areaKey(AreaTour, key); handled {
+		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {
 			return cmd
 		}
 	}

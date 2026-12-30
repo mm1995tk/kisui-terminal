@@ -2,10 +2,10 @@ package state
 
 import (
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -24,7 +24,7 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	text := ""
 	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode() == editkeys.Insert {
 		text = t.Buf.SelectedText()
@@ -34,7 +34,7 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 }
 
 // finding reports whether the find box has the keys.
-func (a *State) finding() bool { return a.find.Open() && a.focus == FocusEditor }
+func (a *State) finding() bool { return a.find.Open() && a.regions.Focus() == regions.FocusEditor }
 
 // findTab is the tab whose text the open find box searches: the one that the cursor is
 // in, which may be another than the box was opened on, since a file is opened and closed
@@ -60,7 +60,7 @@ func (a *State) handleFindKey(in keys.Key) []Effect {
 	if a.findTab() == nil {
 		return nil
 	}
-	if effs, handled := a.areaKey(AreaFind, in.String()); handled {
+	if effs, handled := a.areaKey(regions.AreaFind, in.String()); handled {
 		return effs
 	}
 	return a.findInput(in)
@@ -111,7 +111,7 @@ const underBox = 9
 // it is out of it, or under the find box.
 func (a *State) showHit(t *Tab, row int) {
 	a.follow = true
-	file, rows := t, a.EditRows()
+	file, rows := t, a.regions.Sizes().EditRows
 	if t.leftOf != nil {
 		file = t.leftOf
 	}
@@ -188,7 +188,7 @@ const (
 // conditions, those that close it, and those that go from match to match.
 func (a *State) findLists() [3][]KeyItem {
 	var out [3][]KeyItem
-	for _, it := range a.areaItems(AreaFind) {
+	for _, it := range a.areaItems(regions.AreaFind) {
 		switch it.Key {
 		case "up", "down":
 			out[findMovesAt] = append(out[findMovesAt], it)
@@ -217,7 +217,7 @@ func (a *State) findPopup() (p view.Popup, ok bool) {
 		Fields: []view.Field{a.field(a.find.Input(), a.say(findLabel()))},
 		Body: []view.View{
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.findStatus()})}, 0, 1, 0, 1),
-			a.toggleList(AreaFind, on, false),
+			a.toggleList(regions.AreaFind, on, false),
 			ends,
 			moves,
 		},
@@ -247,13 +247,13 @@ func (a *State) pressFind(list, row int) []Effect {
 	if !a.find.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
 		return nil
 	}
-	a.SetFocus(FocusEditor)
+	a.SetFocus(regions.FocusEditor)
 	key := lists[list][row].Key
 	return a.onSide(func(*Tab) []Effect {
 		if a.findTab() == nil {
 			return nil
 		}
-		effs, _ := a.areaKey(AreaFind, key)
+		effs, _ := a.areaKey(regions.AreaFind, key)
 		return effs
 	})
 }

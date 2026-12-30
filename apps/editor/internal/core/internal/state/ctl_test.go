@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -135,7 +136,7 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	f := filepath.Join(dir, "b.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	a.focus = FocusExplorer
+	a.regions.SetFocus(regions.FocusExplorer)
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
 		Path:  f,
@@ -146,8 +147,8 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if a.CurText() == nil || a.CurText().Buf.Path != f || a.focus != FocusEditor {
-		t.Errorf("cur=%v focus=%v", a.CurText(), a.focus)
+	if a.CurText() == nil || a.CurText().Buf.Path != f || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf("cur=%v focus=%v", a.CurText(), a.regions.Focus())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",

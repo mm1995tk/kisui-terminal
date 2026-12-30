@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
@@ -95,7 +95,7 @@ func (a *State) gotoLineInput(t *Tab, v string) []Effect {
 	a.pushJumpIn(t)
 	t.Buf.GotoLine(n)
 	a.follow = true
-	return a.SetFocus(FocusEditor)
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // Fit sizes the input of the command line, which has w cells, while it is open.
