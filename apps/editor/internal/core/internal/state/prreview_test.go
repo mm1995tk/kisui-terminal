@@ -96,8 +96,8 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.gd.Stale = map[string]bool{"a.txt": true}
 	a.ReviewKey("c")
-	if a.review.Composer() != nil || a.status.Msg.String() != dict.Current().ReviewLocalChanged() {
-		t.Errorf("stale: composer=%v msg=%q", a.review.Composer() != nil, a.status.Msg.String())
+	if a.review.Composer() != nil || a.status.Msg().String() != dict.Current().ReviewLocalChanged() {
+		t.Errorf("stale: composer=%v msg=%q", a.review.Composer() != nil, a.status.Msg().String())
 	}
 	a.ReviewKey("C")
 	if a.review.Composer() != nil {
@@ -106,7 +106,7 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a.gd.Stale = nil
 	a.CurText().Buf.Insert("x")
 	a.ReviewKey("c")
-	if a.review.Composer() != nil || !a.status.Err {
+	if a.review.Composer() != nil || !a.status.Bad() {
 		t.Error("comment on an unsaved buffer")
 	}
 }
@@ -186,7 +186,7 @@ func TestSubmitNeedsSomething(t *testing.T) {
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	}); cmd != nil || !a.status.Err {
+	}); cmd != nil || !a.status.Bad() {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
@@ -510,8 +510,8 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 			c.open(a)
 			gitIn(t, a.root, "branch", "-q", "-D", "main")
 			settle(a, a.ReloadChanges())
-			if a.gd.PrShown() || !a.status.Err {
-				t.Fatalf("setup: the list was read: %s", a.status.Msg.String())
+			if a.gd.PrShown() || !a.status.Bad() {
+				t.Fatalf("setup: the list was read: %s", a.status.Msg().String())
 			}
 			sent, ok := runOf(t, c.send(a)).(reviewSentMsg)
 			if !ok || sent.Num != 7 {
@@ -548,7 +548,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 				a, _ := prApp(t)
 				a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 				if a.ReviewKey(c.key); a.review.Composer() == nil {
-					t.Fatalf("setup: nothing is written: %s", a.status.Msg.String())
+					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
 				a.review.Composer().Ta.SetValue("mine")
 				other := *a.gd.Pr
@@ -587,7 +587,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			write := func(row int) {
 				a.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
 				if a.ReviewKey("c"); a.review.Composer() == nil {
-					t.Fatalf("setup: nothing is written: %s", a.status.Msg.String())
+					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
 				a.review.Composer().Ta.SetValue("mine")
 				a.Update(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
@@ -608,8 +608,8 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			if a.confirm.no(); a.gd.Pr.Number != 7 || len(a.review.Pending) != before+1 {
 				t.Errorf("after n: #%d is shown with %d comments", a.gd.Pr.Number, len(a.review.Pending))
 			}
-			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.repo.Branch); a.status.Msg.String() != want {
-				t.Errorf("after n: msg = %s, want %s", a.status.Msg.String(), want)
+			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.repo.Branch); a.status.Msg().String() != want {
+				t.Errorf("after n: msg = %s, want %s", a.status.Msg().String(), want)
 			}
 		})
 	}

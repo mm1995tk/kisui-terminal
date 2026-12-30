@@ -37,8 +37,8 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 	if got := c.CurText().Md.Mode; got != markdown.PreviewOff {
 		t.Errorf("not markdown: preview = %v, want off", got)
 	}
-	if !c.status.Msg.IsZero() {
-		t.Errorf("not markdown: a message was shown: %v", c.status.Msg)
+	if !c.status.Msg().IsZero() {
+		t.Errorf("not markdown: a message was shown: %v", c.status.Msg())
 	}
 }
 

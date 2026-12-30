@@ -108,7 +108,7 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	if agentNeedsHuman(name, arg) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedArg)), OK: false, Message: msg.S("")}, nil
 	}
-	a.status.Msg, a.status.Err = msg.S(""), false
+	a.status.Clear()
 	before, refused := a.yesNo(), a.closing.refused
 	cmd := a.ExecCommand(line)
 	a.tellRefused()             // now, not at the end of the round: the answer says it
@@ -124,10 +124,10 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 		a.cmd.close()
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
-	if a.status.Err {
-		return CtlAnswer{Error: a.status.Msg, OK: false, Message: msg.S("")}, cmd
+	if a.status.Bad() {
+		return CtlAnswer{Error: a.status.Msg(), OK: false, Message: msg.S("")}, cmd
 	}
-	return CtlAnswer{OK: true, Message: a.status.Msg, Error: msg.S("")}, cmd
+	return CtlAnswer{OK: true, Message: a.status.Msg(), Error: msg.S("")}, cmd
 }
 
 // CtlAnswer is the answer to a control-socket request. Its texts are

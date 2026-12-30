@@ -107,7 +107,7 @@ func (a *State) lspAnswered(c *lsp.Client, outcomes []lspui.Outcome) []Effect {
 				return nil
 			})...)
 		case lspui.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs

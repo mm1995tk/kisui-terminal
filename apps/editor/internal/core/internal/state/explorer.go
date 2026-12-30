@@ -43,7 +43,7 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 			a.MovePaths(o.From, o.To)
 			effs = append(effs, a.explored(a.explorer.ShowRenamed(o))...)
 		case explorer.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs

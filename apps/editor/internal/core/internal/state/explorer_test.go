@@ -64,7 +64,7 @@ func TestTreeKeysOpenFiles(t *testing.T) {
 	a.SetFocus(FocusExplorer)
 	a.explorer.Reveal(filepath.Join(dir, "big.txt"))
 	pressKeys(a, "enter")
-	if len(a.tabs.All()) != 1 || a.focus != FocusExplorer || !a.status.Err {
+	if len(a.tabs.All()) != 1 || a.focus != FocusExplorer || !a.status.Bad() {
 		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.tabs.All()), a.focus, a.status)
 	}
 }
@@ -114,7 +114,7 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 	a.SetFocus(FocusExplorer)
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "renamed.txt")
-	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg, dict.Dict.Renamed) || a.status.Err {
+	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Renamed) || a.status.Bad() {
 		t.Errorf("r: the tab is on %q, status %+v", a.activePath(), a.status)
 	}
 	if n := a.explorer.Selected(); n == nil || n.Path != at("renamed.txt") {
@@ -123,7 +123,7 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "a.txt")
-	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg, dict.Dict.Exists) || !a.status.Err {
+	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Exists) || !a.status.Bad() {
 		t.Errorf("r to a file that exists: %q, status %+v", a.activePath(), a.status)
 	}
 
@@ -143,7 +143,7 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 		}
 	}
 	pressKeys(a, "d", "y")
-	if _, err := os.Stat(at("renamed.txt")); err == nil || !dicttest.Is(a.status.Msg, dict.Dict.Deleted) {
+	if _, err := os.Stat(at("renamed.txt")); err == nil || !dicttest.Is(a.status.Msg(), dict.Dict.Deleted) {
 		t.Errorf("d: %v, status %+v", err, a.status)
 	}
 

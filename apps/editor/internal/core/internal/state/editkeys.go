@@ -66,7 +66,7 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 		case editkeys.Follow:
 			a.follow = o.Cursor
 		case editkeys.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		case editkeys.Leap:
 			a.pushJumpFrom(t, o.From)
 		case editkeys.Copied:

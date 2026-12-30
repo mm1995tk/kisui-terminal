@@ -47,8 +47,8 @@ func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	n := len(a.tabs.All())
 	a.ExecCommand("new")
-	if len(a.tabs.All()) != n || !a.status.Err {
-		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.tabs.All()), a.status.Err)
+	if len(a.tabs.All()) != n || !a.status.Bad() {
+		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.tabs.All()), a.status.Bad())
 	}
 	a.ExecCommand("new sub/foo.go")
 	tb := a.CurText()
@@ -204,8 +204,8 @@ func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 	pressKeys(a, "i", "x", "esc")
 	tb := a.CurText()
 	a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
-	if !dicttest.Is(a.status.Msg, dict.Dict.CloseUnsavedMany) {
-		t.Fatalf("the status line says %v", a.status.Msg)
+	if !dicttest.Is(a.status.Msg(), dict.Dict.CloseUnsavedMany) {
+		t.Fatalf("the status line says %v", a.status.Msg())
 	}
 	if a.Update(AutoSaveDue{tab: tb, ver: tb.Buf.Version}); tb.Buf.Dirty {
 		t.Error("not saved")

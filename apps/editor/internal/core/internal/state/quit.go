@@ -33,7 +33,7 @@ func (a *State) refuse(why msg.Msg) {
 // the person is no longer told how to discard. The Space tree is waited for,
 // because the keys that discard start with Space, which takes the message away.
 func (a *State) settleRefusal() {
-	if !a.status.Msg.Same(a.closing.refused) && !a.editKeys.InSpaceTree() {
+	if !a.status.Msg().Same(a.closing.refused) && !a.editKeys.InSpaceTree() {
 		a.closing.refused = msg.S("")
 	}
 }

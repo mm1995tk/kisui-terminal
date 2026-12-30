@@ -279,7 +279,7 @@ func (a *State) ExecCommand(line string) []Effect {
 			}
 		}
 		a.status.Info(msg.T1(dict.Dict.ExConfigReloaded, strings.Join(a.cfg.Sources, ", ")))
-		a.status.warnConfig(a.cfg.Warnings)
+		a.status.WarnConfig(a.cfg.Warnings)
 		a.loadKeymap()
 	case "theme":
 		if arg == "" {

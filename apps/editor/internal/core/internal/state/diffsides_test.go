@@ -152,8 +152,8 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 	}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
-	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) || !dicttest.In(a.status.Msg.String(), dict.Dict.DiffNoBranchPRHead) {
-		t.Errorf("sides=%v msg=%q", a.gd.Sides(), a.status.Msg.String())
+	if a.gd.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) || !dicttest.In(a.status.Msg().String(), dict.Dict.DiffNoBranchPRHead) {
+		t.Errorf("sides=%v msg=%q", a.gd.Sides(), a.status.Msg().String())
 	}
 }
 
@@ -168,8 +168,8 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	if string(h.Buf.Lines[0]) != "linea" || h.Buf.Dirty {
 		t.Errorf("HEAD view edited: %q dirty=%v", string(h.Buf.Lines[0]), h.Buf.Dirty)
 	}
-	if !a.status.Err || !dicttest.In(a.status.Msg.String(), dict.Dict.DiffReadOnly) {
-		t.Errorf("msg = %q", a.status.Msg.String())
+	if !a.status.Bad() || !dicttest.In(a.status.Msg().String(), dict.Dict.DiffReadOnly) {
+		t.Errorf("msg = %q", a.status.Msg().String())
 	}
 	a.Update(keys.Key{
 		Code:        's',
@@ -202,8 +202,8 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.DiffFileOf(h) == nil {
 		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.DiffFileOf(h) != nil)
 	}
-	if !a.status.Err || !dicttest.In(a.status.Msg.String(), dict.Dict.BufferReadOnly) {
-		t.Errorf("msg = %q", a.status.Msg.String())
+	if !a.status.Bad() || !dicttest.In(a.status.Msg().String(), dict.Dict.BufferReadOnly) {
+		t.Errorf("msg = %q", a.status.Msg().String())
 	}
 }
 
@@ -225,8 +225,8 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	}
 	a.search.Res.Hits = []*search.Hit{&hit}
 	a.searched(a.search.ReplaceAll())
-	if a.status.Err {
-		t.Fatalf("msg = %q", a.status.Msg.String())
+	if a.status.Bad() {
+		t.Fatalf("msg = %q", a.status.Msg().String())
 	}
 	if got := string(a.curTab().Buf.Lines[0]); got != "LOCAL" {
 		t.Errorf("the file's line = %q", got)
@@ -297,7 +297,7 @@ func TestHeadCannotBeEdited(t *testing.T) {
 	file := a.curTab().Buf.Text()
 	checkRefused(t, a, a.Cur(), dict.Current().DiffReadOnly())
 	a.Update(keys.Paste{Content: "pasted"})
-	if got := a.status.Msg.String(); got != dict.Current().DiffReadOnly() {
+	if got := a.status.Msg().String(); got != dict.Current().DiffReadOnly() {
 		t.Errorf("paste: the status line says %q", got)
 	}
 	if got := a.curTab().Buf.Text(); got != file {

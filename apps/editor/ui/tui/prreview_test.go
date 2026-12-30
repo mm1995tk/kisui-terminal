@@ -76,7 +76,7 @@ func TestCommentOnLines(t *testing.T) {
 	// far from the change: GitHub would refuse it
 	b.Cur = core.Pos{Row: 0, Col: 0}
 	a.core.ReviewKey("c")
-	if inside(a).Review.Composer() != nil || !inside(a).Status.Err {
+	if inside(a).Review.Composer() != nil || !inside(a).Status.Bad() {
 		t.Fatal("comment outside the hunk was accepted")
 	}
 	// lines 9..11 selected (Helix x on 9, then extended)
@@ -84,7 +84,7 @@ func TestCommentOnLines(t *testing.T) {
 	b.Anchor, b.Cur = &anchor, core.Pos{Row: 11, Col: 0}
 	a.core.ReviewKey("c")
 	if inside(a).Review.Composer() == nil {
-		t.Fatalf("no editor: %s", inside(a).Status.Msg)
+		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
 	inside(a).Review.Composer().Ta.InsertString("前置き")
 	a.core.HandleComposerKey(core.Key{
@@ -202,7 +202,7 @@ func TestApplySuggestion(t *testing.T) {
 	a.core.ApplyChanges(core.LoadChanges(inside(a).Gd.Gen, *inside(a).Root, core.BasePR, inside(a).Gd.Pr).(core.ChangesLoadedMsg))
 	inside(a).Review.OpenCard(th, "a.txt")
 	a.core.HandleKey(textKey("s"))
-	if !inside(a).Status.Err {
+	if !inside(a).Status.Bad() {
 		t.Error("suggestion applied to a stale file")
 	}
 }
@@ -313,7 +313,7 @@ func TestSwitchToPR(t *testing.T) {
 		Pr:      pr,
 		Refresh: false,
 		Right:   "",
-	}); cmd != nil || *inside(a).Confirm != nil || !inside(a).Status.Err {
+	}); cmd != nil || *inside(a).Confirm != nil || !inside(a).Status.Bad() {
 		t.Error("switched with unsaved buffers")
 	}
 }
@@ -340,8 +340,8 @@ func TestSyncWith(t *testing.T) {
 		NotFetched: false,
 	}
 	a.core.ReloadPR()
-	if !strings.Contains(inside(a).Status.Msg.String(), "git pull") {
-		t.Errorf("r: %q", inside(a).Status.Msg)
+	if !strings.Contains(inside(a).Status.Msg().String(), "git pull") {
+		t.Errorf("r: %q", inside(a).Status.Msg())
 	}
 	inside(a).Review.Sync = core.PrSync{
 		Known:      true,
@@ -350,7 +350,7 @@ func TestSyncWith(t *testing.T) {
 		NotFetched: false,
 	}
 	a.core.ReloadPR()
-	if strings.Contains(inside(a).Status.Msg.String(), "git pull") {
+	if strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Error("r pulled a diverged branch")
 	}
 }
@@ -649,7 +649,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	tb.Buf.Anchor, tb.Buf.Cur = nil, core.Pos{Row: 1, Col: 0}
 	a.core.ReviewKey("c")
 	if inside(a).Review.Composer() == nil {
-		t.Fatalf("no editor: %s", inside(a).Status.Msg)
+		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
 	inside(a).Review.Composer().Ta.SetValue("新規ファイルへ")
 	a.core.HandleComposerKey(core.Key{
@@ -701,7 +701,7 @@ func TestCheckoutPRStashes(t *testing.T) {
 		t.Errorf("changes not restored: %q", got)
 	}
 	a.core.HandlePRCheckedOut(msg)
-	if !inside(a).Status.Err || inside(a).Gd.Base == core.BasePR {
+	if !inside(a).Status.Bad() || inside(a).Gd.Base == core.BasePR {
 		t.Error("failed checkout opened the pull request")
 	}
 }
@@ -717,41 +717,42 @@ func TestReviewPRURLCommands(t *testing.T) {
 	remote := false
 	isRemoteSession = func() bool { return remote }
 	reset := func() {
-		opened, inside(a).Status.Msg, inside(a).Status.Err = "", core.MsgS(""), false
+		opened = ""
+		inside(a).Status.Clear()
 		inside(a).EditKeys.Keep("")
 	}
 	const url = "https://github.com/o/r/pull/7"
 
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("y")))
-	if inside(a).EditKeys.Register() != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), url) {
-		t.Fatalf("copy: clip %q msg %q", inside(a).EditKeys.Register(), inside(a).Status.Msg)
+	if inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || !strings.Contains(inside(a).Status.Msg().String(), url) {
+		t.Fatalf("copy: clip %q msg %q", inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != url || inside(a).EditKeys.Register() != "" || inside(a).Status.Err {
-		t.Fatalf("open: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg)
+	if opened != url || inside(a).EditKeys.Register() != "" || inside(a).Status.Bad() {
+		t.Fatalf("open: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 	reset()
 	remote = true
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != "" || inside(a).EditKeys.Register() != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), "SSH") {
-		t.Fatalf("ssh: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg)
+	if opened != "" || inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || !strings.Contains(inside(a).Status.Msg().String(), "SSH") {
+		t.Fatalf("ssh: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 	remote = false
 	reset()
 	openErr = fmt.Errorf("boom")
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if inside(a).EditKeys.Register() != url || inside(a).Status.Err || strings.Contains(inside(a).Status.Msg.String(), "boom") {
-		t.Fatalf("fallback: clip %q msg %q err %v", inside(a).EditKeys.Register(), inside(a).Status.Msg, inside(a).Status.Err)
+	if inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || strings.Contains(inside(a).Status.Msg().String(), "boom") {
+		t.Fatalf("fallback: clip %q msg %q err %v", inside(a).EditKeys.Register(), inside(a).Status.Msg(), inside(a).Status.Bad())
 	}
 	// Not comparing with a PR base: palette commands only say so.
 	reset()
 	inside(a).Gd.Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
-	if opened != "" || inside(a).EditKeys.Register() != "" || inside(a).Status.Msg.String() != dict.Current().ReviewNeedPR() {
-		t.Fatalf("needpr: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg)
+	if opened != "" || inside(a).EditKeys.Register() != "" || inside(a).Status.Msg().String() != dict.Current().ReviewNeedPR() {
+		t.Fatalf("needpr: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 }
 

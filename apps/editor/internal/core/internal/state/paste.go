@@ -17,7 +17,7 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 	if to == takerLeaving || to == takerTrust {
 		return nil // nothing happens until the question is answered, and the status line stays
 	}
-	a.status.Msg = msg.S("")
+	a.status.Clear()
 	if effs, handled := a.pasteTo(to, in); handled {
 		return effs
 	}

@@ -307,7 +307,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	}
 	refused := func(what string, b *buffer.Buffer, text string) {
 		t.Helper()
-		if got := a.status.Msg.String(); !a.status.Err || got != dict.Current().ReadOnlyInTour() {
+		if got := a.status.Msg().String(); !a.status.Bad() || got != dict.Current().ReadOnlyInTour() {
 			t.Errorf("%s: the status line says %q", what, got)
 		}
 		if b.Text() != text || a.editKeys.Mode() != editkeys.Normal {

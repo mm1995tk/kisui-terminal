@@ -56,7 +56,7 @@ func (a *State) checkDiskChanges() (reloaded bool) {
 	}
 	switch {
 	case len(conflicts) > 0:
-		a.status.Msg, a.status.Err = msg.Cat(msg.T(dict.Dict.WatchChanged), a.Rel(conflicts[0].Buf.Path), msg.T(dict.Dict.WatchChangedHow)), true
+		a.status.Say(msg.Cat(msg.T(dict.Dict.WatchChanged), a.Rel(conflicts[0].Buf.Path), msg.T(dict.Dict.WatchChangedHow)), true)
 	case len(reloadedTabs) > 0:
 		a.status.Info(msg.T1(dict.Dict.WatchReflected, a.Rel(reloadedTabs[0].Buf.Path)))
 	}

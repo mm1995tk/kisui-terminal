@@ -96,7 +96,7 @@ func (a *State) diffDid(outcomes []gitdiff.Outcome) []Effect {
 		case gitdiff.Chosen:
 			effs = append(effs, a.openChosen(o)...)
 		case gitdiff.Notice:
-			a.status.Msg, a.status.Err = o.Msg, o.Bad
+			a.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
