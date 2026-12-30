@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -20,7 +21,7 @@ type Palette struct {
 	OnPick   func(index int) []Effect           // what a pick from the list (Pick) does
 	onSubmit func(value string) []Effect        // what the answer to the question (Ask) does
 	onWanted func(lspui.SymbolsWanted) []Effect // what asks for the rows of the list again (pickLive)
-	yanks    *yankList                          // the texts of the rows, while they are those of the history of yanks
+	yanks    *yanks.List                        // the texts of the rows, while they are those of the history of yanks
 }
 
 func newPalette() *Palette {
@@ -67,7 +68,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		switch o := o.(type) {
 		case palette.Picked:
 			if y := a.pal.yanks; y != nil {
-				effs = append(effs, a.pickYank(y.list[o.Index], o.Key)...)
+				effs = append(effs, a.pickYank(y.All()[o.Index], o.Key)...)
 			} else if a.pal.OnPick != nil {
 				effs = append(effs, a.pal.OnPick(o.Index)...)
 			}
@@ -118,7 +119,7 @@ func (a *State) paletteCommands() []palette.Command {
 
 // paletteInput passes a key or a paste to the open palette.
 func (a *State) paletteInput(in keys.Event) []Effect {
-	if k, ok := in.(keys.Key); ok && a.pal.yanks.page(k.String()) {
+	if k, ok := in.(keys.Key); ok && a.pal.yanks.Page(k.String()) {
 		return nil
 	}
 	return a.paletteDid(a.pal.Take(a.pasted(in), a.paletteCommands()))

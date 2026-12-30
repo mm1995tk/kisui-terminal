@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -473,7 +474,7 @@ func (a *State) handleLSPEvent(e lsp.Event) []Effect {
 	case e.Err != nil:
 		a.status.Fail(e.Err)
 	case e.Message != "":
-		a.status.Info(msg.S(fmt.Sprintf("[%s] %s", e.Server, FirstLine(e.Message))))
+		a.status.Info(msg.S(fmt.Sprintf("[%s] %s", e.Server, cells.FirstLine(e.Message))))
 	case e.Edit != nil:
 		if len(e.Edit) > 0 {
 			a.applyWorkspaceEdit(e.Edit)

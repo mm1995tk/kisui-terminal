@@ -5,13 +5,13 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -44,7 +44,7 @@ func (a *State) completionPopup(r PaneRoom) (p view.Popup, ok bool) {
 	}
 	return view.Popup{
 		Name: view.PopupCompletion, At: a.textAt(t, at), Title: "", More: "", Fields: nil,
-		Body: []view.View{view.List{Items: items, Active: c.Sel - top, Top: top, Total: len(c.Items), Flow: view.FlowRows, Empty: ""}}, Hint: "", Keys: nil, From: noHint, Sections: nil,
+		Body: []view.View{view.List{Items: items, Active: c.Sel - top, Top: top, Total: len(c.Items), Flow: view.FlowRows, Empty: ""}}, Hint: "", Keys: nil, From: shape.NoHint, Sections: nil,
 	}, true
 }
 
@@ -62,7 +62,7 @@ func (a *State) signaturePopup() (p view.Popup, ok bool) {
 	at.Above = true
 	return view.Popup{
 		Name: view.PopupSignature, At: at, Title: "", More: "", Fields: nil,
-		Body: []view.View{readText("", []textline.Line{line}, 0, 1, 0, 1)}, Hint: "", Keys: nil, From: noHint, Sections: nil,
+		Body: []view.View{shape.ReadText("", []textline.Line{line}, 0, 1, 0, 1)}, Hint: "", Keys: nil, From: shape.NoHint, Sections: nil,
 	}, true
 }
 
@@ -125,10 +125,10 @@ func (a *State) hoverPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if !hp.Zoomed() {
 		at = a.textAt(t, a.lspUI.Anchor(t.Buf))
 	}
-	keys := a.hintsIn(msg.T(dict.Dict.HoverKeys))
+	keys := shape.HintsIn(msg.T(dict.Dict.HoverKeys))
 	return view.Popup{
 		Name: view.PopupHover, At: at, Title: "", More: "", Fields: nil,
-		Body: []view.View{readText("", lines, top, v.Height, v.Width, v.Total())}, Hint: hintLine(keys, nameThenKey, "  "), Keys: keys, From: noHint, Sections: a.hoverSections(v),
+		Body: []view.View{shape.ReadText("", lines, top, v.Height, v.Width, v.Total())}, Hint: shape.HintLine(keys, shape.NameThenKey, "  "), Keys: keys, From: shape.NoHint, Sections: a.hoverSections(v),
 	}, true
 }
 
@@ -142,7 +142,7 @@ func (a *State) hoverSections(v lspui.HoverView) []view.Section {
 			blocks[j] = view.Block{Code: b.Code, Lines: b.Lines}
 		}
 		out[i] = view.Section{
-			Title: a.say(p.Head.Title), Tag: view.Say(a.say(p.Head.Severity), p.Head.SevStyle),
+			Title: shape.Say(p.Head.Title), Tag: view.Say(shape.Say(p.Head.Severity), p.Head.SevStyle),
 			Current: i == a.lspUI.Hover.Focus(), Copied: i == a.lspUI.Hover.Copied(),
 			Focus: fmt.Sprint(PressHoverSection, i), Copy: fmt.Sprint(PressHoverCopy, i), Blocks: blocks,
 		}
@@ -155,14 +155,14 @@ func (a *State) hoverSections(v lspui.HoverView) []view.Section {
 // diagnostic, and at the right end the icon that copies the section. A press on
 // the rest of it makes the section the current one.
 func (a *State) hoverHeading(no int, h *lspui.HoverHead) textline.Line {
-	mark, title := view.Say("○ ", style.StyleDim), view.Say(a.say(h.Title), style.StyleDim)
+	mark, title := view.Say("○ ", style.StyleDim), view.Say(shape.Say(h.Title), style.StyleDim)
 	icon := style.StyleDim
 	if h.Section == a.lspUI.Hover.Focus() {
 		mark, title, icon = view.Say("● ", style.StyleAccent), view.Loud(title.Text, ""), ""
 	}
 	spans := []style.Span{view.Button(mark, fmt.Sprint(PressHoverSection, h.Section)), title}
 	if !h.Severity.IsZero() {
-		spans = append(spans, view.Say("  ", ""), view.Say(a.say(h.Severity), h.SevStyle))
+		spans = append(spans, view.Say("  ", ""), view.Say(shape.Say(h.Severity), h.SevStyle))
 	}
 	copyIt, copied := a.copyWords()
 	copyIt, copied = strings.TrimSpace(copyIt), strings.TrimSpace(copied)

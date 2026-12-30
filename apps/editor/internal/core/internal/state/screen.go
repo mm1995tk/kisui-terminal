@@ -11,12 +11,13 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // screen.go turns the state into the shapes the UIs draw (package view): the
 // panes of the editor here, the rows above and below them in screenbars.go, the
-// side bar in screenside.go and what is over them in popups.go. A UI draws the
+// side bar in sidebar.go and what is over them in popups.go, with package shape. A UI draws the
 // shapes and knows no feature.
 
 // PaneRoom is the room a UI has for one pane of the editor, in cells.
@@ -111,9 +112,6 @@ func (a *State) Screen(r Room) view.Screen {
 	}
 }
 
-// say is m in the UI's language, with its control characters as signs.
-func (a *State) say(m msg.Msg) string { return cells.Visible(m.String()) }
-
 func (a *State) mainView(r Room) view.View {
 	cur := a.PaneView(a.Cur(), r.Main, true)
 	if !r.Split {
@@ -198,14 +196,9 @@ func (a *State) textView(t *Tab, r PaneRoom, focused bool, head view.Bar) view.T
 		Side:   view.SideNone,
 		Dim:    false,
 		Images: nil,
-		Bar:    scrollOf(vw, nil, false),
+		Bar:    shape.ScrollOf(vw, nil, false),
 		Start:  nil,
 	}
-}
-
-func scrollOf(vw style.Viewport, marks []view.Stripe, dim bool) *view.Scroll {
-	s := view.Scroll{Total: vw.Total, Top: vw.Top, Rows: vw.Rows, Marks: marks, Dim: dim}
-	return &s
 }
 
 // diffView is the diff of t: the base and the file side by side, or one text
@@ -233,7 +226,7 @@ func (a *State) diffView(t *Tab, dv *DiffView, r PaneRoom, focused bool) view.Vi
 		}
 		var bar *view.Scroll
 		if !left {
-			bar = scrollOf(vw, p.Diff.Hunks, p.Dim)
+			bar = shape.ScrollOf(vw, p.Diff.Hunks, p.Dim)
 		}
 		return view.Text{
 			ID:     p.ID,
@@ -280,38 +273,21 @@ func (a *State) previewView(t *Tab, r PaneRoom, head view.Bar) view.Text {
 		Head:   head,
 		View:   p.Viewport,
 		From:   from,
-		Lines:  plainLines(rows.Lines),
+		Lines:  shape.PlainLines(rows.Lines),
 		Edit:   nil,
 		Side:   view.SideNone,
 		Dim:    false,
-		Images: TextImages(rows.Images),
-		Bar:    scrollOf(p.Viewport, nil, false),
+		Images: shape.TextImages(rows.Images),
+		Bar:    shape.ScrollOf(p.Viewport, nil, false),
 		Start:  nil,
 	}
-}
-
-func plainLines(ls []style.Line) []textline.Line {
-	out := make([]textline.Line, len(ls))
-	for i, l := range ls {
-		out[i] = textline.Plain(l.No, l.Spans)
-	}
-	return out
-}
-
-// TextImages are the images of a Markdown document as the images on its text.
-func TextImages(images []markdown.PreviewImage) []view.Image {
-	out := make([]view.Image, len(images))
-	for i, im := range images {
-		out[i] = view.Image{Row: im.Row, Rows: im.Rows, Col: im.Col, Blob: im.Image.Blob, W: im.Image.Width, H: im.Image.Height}
-	}
-	return out
 }
 
 // imageView is the image tab t: a line that says what the image is, and the
 // image under it.
 func (a *State) imageView(t *Tab, r PaneRoom, current bool) view.Text {
 	p := a.BuildImagePane(t, r.Cols, r.Rows)
-	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+a.say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
+	lines := []textline.Line{textline.Plain(0, []style.Span{view.Say(ansi.Truncate("  "+shape.Say(p.Caption), r.Cols, "…"), style.StyleLineNo)})}
 	var images []view.Image
 	if im := p.Image; im != nil && r.Rows > 1 {
 		images = []view.Image{{Row: 1, Rows: r.Rows - 1, Col: 0, Blob: im.Blob, W: im.Width, H: im.Height}}
@@ -342,7 +318,7 @@ func (a *State) welcomeView(r PaneRoom) view.Text {
 	for _, key := range []dict.Sentence{
 		dict.Dict.WelcomeOpenFile, dict.Dict.WelcomePalette, dict.Dict.WelcomeTree, dict.Dict.WelcomeDiffPR, dict.Dict.WelcomeDiffHead, dict.Dict.WelcomeTerminal, dict.Dict.WelcomeQuit,
 	} {
-		for _, h := range a.hintsIn(msg.T(key)) {
+		for _, h := range shape.HintsIn(msg.T(key)) {
 			hints = append(hints, h)
 			rows = append(rows, view.Say(cells.Fit(h.Key, 14)+h.Name, style.StyleDim))
 		}

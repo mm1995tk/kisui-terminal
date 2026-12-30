@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -115,11 +116,11 @@ func TestCmdline(t *testing.T) {
 	a := newCoreWithText(t, "a\nb\nc\n")
 	b := a.CurText().Buf
 	pressKeys(a, ":")
-	if a.cmd.Open {
+	if a.cmd.IsOpen() {
 		t.Fatal(": opened the command line")
 	}
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.cmd.open("#") // Go to line, from the palette, chosen while the tree has the focus
+	a.cmd.Open(cmdline.GoTo, "") // Go to line, from the palette, chosen while the tree has the focus
 	pressKeys(a, "3", "enter")
 	if b.Cur.Row != 2 {
 		t.Fatalf("Go to line 3 -> row %d", b.Cur.Row)
@@ -190,7 +191,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "zl", keys: []keys.Key{textKey("zl")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol > 0 && !a.follow }},
 		{name: "zlzh", keys: []keys.Key{textKey("zlzh")}, did: func(a *State, _ *testFront) bool { return a.CurText().Buf.ScrollCol == 0 && !a.follow }},
 		{name: "/", keys: []keys.Key{textKey("/")}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
-		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.cmd.Open && a.cmd.kind == "s" }},
+		{name: "%s", keys: []keys.Key{textKey("%s")}, did: func(a *State, _ *testFront) bool { return a.cmd.IsOpen() && a.cmd.Prefix().String() == "s" }},
 		{name: "Space ?", keys: []keys.Key{textKey(" ?")}, did: func(a *State, _ *testFront) bool { return a.pal.Open() }},
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
 			return strings.HasPrefix(a.CurText().Buf.Text(), "// ") && a.follow

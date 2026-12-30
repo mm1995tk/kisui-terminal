@@ -5,6 +5,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
 // The side bar: the file tree, and in the diff mode the list of changes below
@@ -71,20 +73,14 @@ func (a *State) ClickSide(sy int, double bool) []Effect {
 	return a.explored(a.explorer.Click(sy-1, double))
 }
 
-// The names of the trees of the side bar (Tree.ID).
-const (
-	TreeFiles   = "files"
-	TreeChanges = "changes"
-)
-
 // PressNode is a left press on node i of all the nodes of the tree id (double:
 // the second press of a double click). It is ClickSide for a UI that scrolls the
 // trees by itself.
 func (a *State) PressNode(id string, i int, double bool) []Effect {
 	switch id {
-	case TreeFiles:
+	case shape.TreeFiles:
 		return a.explored(a.explorer.ClickNode(i, double))
-	case TreeChanges:
+	case shape.TreeChanges:
 		if outs := a.gd.ClickNode(i); outs != nil {
 			return a.diffDid(outs)
 		}
@@ -120,4 +116,32 @@ func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
 			Marks:   a.MarkCount(filepath.Join(top, path)),
 		}
 	})
+}
+
+// sideView is the side bar in the room r: the file tree, and in the diff mode
+// the list of changes below it. nil while it is not on screen.
+func (a *State) sideView(r Room) view.View {
+	if !a.regions.Layout().SideShown {
+		return nil
+	}
+	h, treeH := r.SideRows, a.ExplorerH()
+	fileTop, fileRows, changes := a.explorer.Scroll(), max(0, treeH-1), a.ChangesOf
+	if r.Whole {
+		fileTop, fileRows, changes = 0, len(a.explorer.Flat()), func(int) gitdiff.ChangesList { return a.allChanges() }
+	}
+	open := ""
+	if t := a.Cur(); t != nil {
+		open = t.Path()
+	}
+	files := shape.Files(a.explorer, a.root, open, fileTop, fileRows, a.FocusIn(regions.FocusExplorer))
+	if !a.gd.On {
+		return files
+	}
+	return view.Split{
+		Head:   view.NoBar(),
+		Border: view.BorderTree,
+		First:  files,
+		Second: shape.Changes(changes(h-treeH), a.FocusIn(regions.FocusChanges)),
+		Active: 0,
+	}
 }

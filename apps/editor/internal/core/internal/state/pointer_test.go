@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -119,11 +120,11 @@ func TestWholeTrees(t *testing.T) {
 	if len(files.Nodes) != len(a.explorer.Flat()) || files.Top != 0 {
 		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat()))
 	}
-	a.PressNode(TreeFiles, 0, false) // dir opens
+	a.PressNode(shape.TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {
 		t.Errorf("%d nodes after a press on the folder", n)
 	}
-	a.PressNode(TreeFiles, 2, true)
+	a.PressNode(shape.TreeFiles, 2, true)
 	if tb := a.Cur(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
 		t.Errorf("a double press opened %v, focus %v", tb, a.regions.Focus())
 	}
@@ -135,11 +136,11 @@ func TestWholeTrees(t *testing.T) {
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
 		t.Fatalf("changes = %+v", changes)
 	}
-	g.PressNode(TreeChanges, 1, false)
+	g.PressNode(shape.TreeChanges, 1, false)
 	if tb := g.Cur(); tb == nil || tb.Title() != "new.txt" {
 		t.Errorf("a press on the second change shows %v", tb)
 	}
-	g.PressNode(TreeChanges, 9, false) // below the last one
+	g.PressNode(shape.TreeChanges, 9, false) // below the last one
 	if g.regions.Focus() != regions.FocusChanges {
 		t.Errorf("focus = %v", g.regions.Focus())
 	}

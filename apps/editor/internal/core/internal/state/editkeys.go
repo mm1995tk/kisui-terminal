@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -86,7 +87,7 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 			effs = append(effs, a.spaceKey(o.Key)...)
 			t = a.Cur()
 		case editkeys.Prompt:
-			effs = append(effs, a.openCmdLine(o.Kind)...)
+			a.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
 			asked := a.afterTyping(t, o.Rune)
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends

@@ -1,7 +1,6 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -56,9 +55,6 @@ func (a *State) newFile() []Effect {
 	}
 	return a.explored(a.explorer.NewFileAtRoot())
 }
-
-// IconFor is the icon of a node of the tree in the active theme.
-func IconFor(n *explorer.Node) explorer.Icon { return explorer.IconFor(n, theme.Current().Icons) }
 
 // HandleExplorerKey handles a key press while the file tree has the focus.
 func (a *State) HandleExplorerKey(in keys.Key) []Effect {

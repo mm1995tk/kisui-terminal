@@ -6,14 +6,10 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
@@ -27,8 +23,6 @@ type (
 	State = state.State
 	// Tab is one item in the editor area: a text or an image.
 	Tab = state.Tab
-	// Focus is the part of the screen that takes the keys.
-	Focus = regions.Focus
 	// Command is an entry of the command palette.
 	Command = state.Command
 	// NodeAct is something to do with a node of the file tree besides opening it.
@@ -55,12 +49,6 @@ type (
 
 // The sizes and places on the screen that the UI and the core tell each other.
 type (
-	// Sizes is how big the screen and the editor's panes are, in cells.
-	Sizes = frame.Sizes
-	// Layout is what the UI shows of the regions it lays out.
-	Layout = frame.Layout
-	// ResizeTarget is a border the user drags or moves with the keys.
-	ResizeTarget = frame.ResizeTarget
 	// Room is the room a UI has for the parts of the screen, in cells.
 	Room = state.Room
 	// PaneRoom is the room a UI has for one pane of the editor, in cells.
@@ -134,22 +122,8 @@ const (
 )
 
 // The parts of the screen that take the keys.
-const (
-	FocusEditor   = regions.FocusEditor
-	FocusExplorer = regions.FocusExplorer
-	FocusTerminal = regions.FocusTerminal
-	FocusChanges  = regions.FocusChanges
-)
 
 // The borders the user moves.
-const (
-	ResizeNone     = frame.ResizeNone
-	ResizeExplorer = frame.ResizeExplorer
-	ResizeSide     = frame.ResizeSide
-	ResizeTerm     = frame.ResizeTerm
-	ResizeDiff     = frame.ResizeDiff
-	ResizePreview  = frame.ResizePreview
-)
 
 // The kinds of a Pane.
 const (
@@ -176,8 +150,6 @@ const (
 	MinSideSectionH = state.MinSideSectionH
 	// MinSplitW is the narrowest editor area that is split.
 	MinSplitW = state.MinSplitW
-	// TreeFiles is the file tree, as one of the lists of the sidebar.
-	TreeFiles = state.TreeFiles
 )
 
 // New creates the core rooted at dir, optionally opening file (state.New).
@@ -238,9 +210,6 @@ func WatchTimer() Effect { return state.WatchTimer() }
 // (state.BuildTextPane).
 func BuildTextPane(t *Tab, w, h int, o state.PaneOpts) Pane { return state.BuildTextPane(t, w, h, o) }
 
-// TextImages are the images of a Markdown document as the images on its text.
-func TextImages(images []markdown.PreviewImage) []view.Image { return state.TextImages(images) }
-
 // ColsOf is spans as the column ranges of a PaneLine.
 func ColsOf(spans []diff.Span) []textline.Cols { return state.ColsOf(spans) }
 
@@ -253,20 +222,11 @@ func GutterWidthFor(total int) int { return state.GutterWidthFor(total) }
 // MaxScrollRow is the last first row of a view h rows high over n lines.
 func MaxScrollRow(n, h int) int { return state.MaxScrollRow(n, h) }
 
-// ResizeExitKey reports whether key leaves the resize mode.
-func ResizeExitKey(key string) bool { return regions.ResizeExitKey(key) }
-
-// KeyName is how a list shows key: "ctrl+d" is "Ctrl+D".
-func KeyName(key string) string { return state.KeyName(key) }
-
 // KeyTableLabels is every label and heading in the tables of the keys.
 func KeyTableLabels() []dict.Sentence { return state.KeyTableLabels() }
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string { return state.DiagColor(sev) }
-
-// FirstLine is s up to its first line break.
-func FirstLine(s string) string { return state.FirstLine(s) }
 
 // Clamp is v kept within [lo, hi].
 func Clamp(v, lo, hi int) int { return state.Clamp(v, lo, hi) }

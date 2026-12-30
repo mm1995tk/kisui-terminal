@@ -315,7 +315,7 @@ func (a *State) ScrollPopup(name view.PopupName, by int) {
 	case view.PopupSearch:
 		a.search.Move(by)
 	case view.PopupPalette:
-		a.pal.yanks.scroll(by)
+		a.pal.yanks.Scroll(by)
 	case view.PopupCompletion, view.PopupFind, view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys,
 		view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// moved with the keys

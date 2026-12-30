@@ -208,7 +208,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 func (a *State) fieldIdle() bool {
 	b := a.CurText().Buf
 	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lspUI.Hover.Open() &&
-		!a.pal.Open() && !a.cmd.Open && !a.finding() && a.ask.Current() == nil
+		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
 }
 
 // fieldTyped follows what the key or the paste in did to the text, whose version

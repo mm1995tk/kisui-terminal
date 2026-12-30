@@ -1,7 +1,6 @@
 package state
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -11,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -30,23 +30,13 @@ const (
 	NodeCd       NodeAct = "cd" // take the terminal to the folder
 )
 
-// nodeID is which node of the file tree n is (view.Node.ID): its path from the
-// root, as JSON gives it back (it is made for every node of a frame).
-func (a *State) nodeID(n *explorer.Node) string {
-	p := strings.TrimPrefix(n.Path, a.root+string(filepath.Separator))
-	if !utf8.ValidString(p) {
-		p = string([]rune(p))
-	}
-	return p
-}
-
 // DoNode does act with the node id (view.Node.ID) of the file tree, which it
 // selects. The menu opened on row i of all the nodes; the tree may have changed
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
 func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 	e := a.explorer
-	is := func(n *explorer.Node) bool { return a.nodeID(n) == id }
+	is := func(n *explorer.Node) bool { return shape.NodeID(a.root, n) == id }
 	if i < 0 || i >= len(e.Flat()) || !is(e.Flat()[i]) {
 		i = slices.IndexFunc(e.Flat(), is)
 	}

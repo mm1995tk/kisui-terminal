@@ -116,9 +116,9 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 	if a.ask.Withdraw(before) {
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
-	if a.pal.Open() || a.cmd.Open {
+	if a.pal.Open() || a.cmd.IsOpen() {
 		a.pal.Close()
-		a.cmd.close()
+		a.cmd.Close()
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
 	if a.status.Bad() {

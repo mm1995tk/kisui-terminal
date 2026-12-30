@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
@@ -75,14 +76,14 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 		},
 		{
 			what: "Go to line",
-			open: func(a *State) { a.openCmdLine("#") },
+			open: func(a *State) { a.cmd.Open(cmdline.GoTo, "") },
 			text: "6",
 			want: buffer.Pos{Row: 5, Col: 0},
 		},
 	} {
 		a, right, left := shortenedApp(t)
 		c.open(a)
-		if !a.cmd.Open && !a.find.Open() {
+		if !a.cmd.IsOpen() && !a.find.Open() {
 			t.Fatalf("%s: no line opened", c.what)
 		}
 		pressKeys(a, strings.Split(c.text, "")...)

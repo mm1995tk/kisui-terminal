@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -45,7 +46,9 @@ func litOn(a *State, t *Tab) string {
 }
 
 // findSays is what the find box says about its search.
-func findSays(a *State) string { return a.findStatus().Text }
+func findSays(a *State) string {
+	return spansText(shape.Find(a.findIn()).Body[0].(view.Text).Lines[0].Spans)
+}
 
 func paste(a *State, s string) { a.Update(keys.Paste{Content: s}) }
 

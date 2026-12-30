@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -76,7 +77,7 @@ func (a *State) PreviewImage(blob string) *picture.View { return a.previews.Imag
 // ---- where typed text goes ----
 
 // CmdlineOpen reports whether the command line is open.
-func (a *State) CmdlineOpen() bool { return a.cmd.Open }
+func (a *State) CmdlineOpen() bool { return a.cmd.IsOpen() }
 
 // FindOpen reports whether the find box is open.
 func (a *State) FindOpen() bool { return a.find.Open() }
@@ -152,7 +153,7 @@ type Parts struct {
 	Ask       *ask.State[func() []Effect]
 	Trust     *folderTrust
 	EditKeys  *editkeys.State
-	Cmd       *CmdLine
+	Cmd       *cmdline.State
 	Find      *find.Box
 	LspUI     *lspui.State
 	Agent     *agent.State

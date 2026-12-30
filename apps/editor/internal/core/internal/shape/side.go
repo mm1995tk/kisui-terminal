@@ -1,49 +1,30 @@
-package state
+package shape
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// sideView is the side bar in the room r: the file tree, and in the diff mode
-// the list of changes below it. nil while it is not on screen.
-func (a *State) sideView(r Room) view.View {
-	if !a.regions.Layout().SideShown {
-		return nil
-	}
-	h, treeH := r.SideRows, a.ExplorerH()
-	fileTop, fileRows, changes := a.explorer.Scroll(), max(0, treeH-1), a.ChangesOf
-	if r.Whole {
-		fileTop, fileRows, changes = 0, len(a.explorer.Flat()), func(int) gitdiff.ChangesList { return a.allChanges() }
-	}
-	files := a.filesTree(fileTop, fileRows)
-	if !a.gd.On {
-		return files
-	}
-	return view.Split{
-		Head:   view.NoBar(),
-		Border: view.BorderTree,
-		First:  files,
-		Second: a.changesTree(changes(h - treeH)),
-		Active: 0,
-	}
-}
+// The names of the trees of the side bar (Tree.ID).
+const (
+	TreeFiles   = "files"
+	TreeChanges = "changes"
+)
 
-// filesTree is the file tree: rows of its nodes from top on.
-func (a *State) filesTree(top, rows int) view.Tree {
-	e := a.explorer
-	open := ""
-	if t := a.Cur(); t != nil {
-		open = t.Path()
-	}
+// Files is the file tree e of the folder root: rows of its nodes from top on. open is
+// the path of the file shown, and focused whether the tree has the keys.
+func Files(e *explorer.Tree, root, open string, top, rows int, focused bool) view.Tree {
 	var nodes []view.Node
 	for idx := top; idx < min(top+rows, len(e.Flat())); idx++ {
 		n := e.Flat()[idx]
@@ -81,7 +62,7 @@ func (a *State) filesTree(top, rows int) view.Tree {
 			Right:    right,
 			Selected: idx == e.Sel(),
 			Current:  n.Path == open,
-			ID:       a.nodeID(n),
+			ID:       NodeID(root, n),
 		})
 	}
 	return view.Tree{
@@ -90,7 +71,7 @@ func (a *State) filesTree(top, rows int) view.Tree {
 		Nodes:   nodes,
 		Top:     top,
 		Total:   len(e.Flat()),
-		Focused: a.FocusIn(regions.FocusExplorer),
+		Focused: focused,
 		Guides:  true,
 		Glyphs:  e.Icons(),
 		Give:    view.GiveNone,
@@ -109,17 +90,17 @@ func gitStyle(letter string) style.Style {
 	return style.StyleDirty
 }
 
-// changesTree is l, the list of changed files.
-func (a *State) changesTree(l gitdiff.ChangesList) view.Tree {
+// Changes is l, the list of changed files. focused is whether it has the keys.
+func Changes(l gitdiff.ChangesList, focused bool) view.Tree {
 	empty := ""
 	if l.Total == 0 {
 		switch {
 		case l.Loading:
-			empty = a.say(msg.T(dict.Dict.DiffLoading))
+			empty = Say(msg.T(dict.Dict.DiffLoading))
 		case !l.Err.IsZero():
-			empty = a.say(msg.T(dict.Dict.DiffError)) + a.say(l.Err)
+			empty = Say(msg.T(dict.Dict.DiffError)) + Say(l.Err)
 		default:
-			empty = a.say(msg.T(dict.Dict.DiffNoChanges))
+			empty = Say(msg.T(dict.Dict.DiffNoChanges))
 		}
 	}
 	nodes := make([]view.Node, len(l.Rows))
@@ -132,7 +113,7 @@ func (a *State) changesTree(l gitdiff.ChangesList) view.Tree {
 		Nodes:   nodes,
 		Top:     l.Top,
 		Total:   l.Total,
-		Focused: a.FocusIn(regions.FocusChanges),
+		Focused: focused,
 		Guides:  false,
 		Glyphs:  false,
 		Give:    view.GiveCut,
@@ -208,3 +189,16 @@ func changeLetter(status string) (string, style.Style) {
 	}
 	return "M", style.StyleDirty
 }
+
+// NodeID is which node of the file tree n is (view.Node.ID): its path from the
+// root, as JSON gives it back (it is made for every node of a frame).
+func NodeID(root string, n *explorer.Node) string {
+	p := strings.TrimPrefix(n.Path, root+string(filepath.Separator))
+	if !utf8.ValidString(p) {
+		p = string([]rune(p))
+	}
+	return p
+}
+
+// IconFor is the icon of a node of the tree in the active theme.
+func IconFor(n *explorer.Node) explorer.Icon { return explorer.IconFor(n, theme.Current().Icons) }

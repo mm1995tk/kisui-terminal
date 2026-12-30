@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -141,7 +142,7 @@ var byOtherThanKeys = map[string]func(a *State){
 	"the menu of the file tree": func(a *State) {
 		a.Apply(func() []Effect {
 			i := slices.IndexFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return !n.IsDir() })
-			return a.DoNode(i, a.nodeID(a.explorer.Flat()[i]), NodeCopyName)
+			return a.DoNode(i, shape.NodeID(a.root, a.explorer.Flat()[i]), NodeCopyName)
 		})
 	},
 }

@@ -52,7 +52,7 @@ func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
 	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.CurText() != nil &&
-		!a.overlayOpen() && !a.cmd.Open && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review.Composing()
+		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.proposals.Len() == 0 && a.agent.Context() == nil && !a.review.Composing()
 }
 
 // scrollKeepCursor scrolls the view by n lines (Ctrl+Alt+D / Ctrl+Alt+U) and

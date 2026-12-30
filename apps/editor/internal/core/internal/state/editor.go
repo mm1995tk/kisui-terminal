@@ -2,7 +2,6 @@ package state
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
@@ -165,14 +164,6 @@ func DiagColor(sev int) string {
 	return theme.Color(lspdata.DiagStyle(lspdata.SeverityOf(sev)))
 }
 
-// FirstLine is s up to its first line break.
-func FirstLine(s string) string {
-	if before, _, ok := strings.Cut(s, "\n"); ok {
-		return before
-	}
-	return s
-}
-
 // reload re-reads the file from disk. Reload bumps the buffer version, but it
 // is not a user edit, so a transient tab stays transient.
 func (t *Tab) reload() error {
@@ -213,7 +204,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		extras = append(extras, extraCursor{cursor: c, sel: sel})
 	}
 	return EditorOpts{
-		Focused: focused && !a.find.Open() && !a.cmd.Open,
+		Focused: focused && !a.find.Open() && !a.cmd.IsOpen(),
 		Cursor:  cursor,
 		// Helix draws the cursor on the last selected character
 		cursorAt:     a.editKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),

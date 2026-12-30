@@ -114,3 +114,11 @@ func leadingEscapes(s string) string {
 	}
 	return s[:n]
 }
+
+// FirstLine is s up to its first line break.
+func FirstLine(s string) string {
+	if before, _, ok := strings.Cut(s, "\n"); ok {
+		return before
+	}
+	return s
+}

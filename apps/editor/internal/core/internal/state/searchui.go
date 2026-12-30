@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 )
@@ -155,4 +156,37 @@ func (a *State) fitSearch() {
 		return
 	}
 	a.search.SetView(path, b.Lines, syntax.Now(path, b))
+}
+
+// The places of the lists of the search window among the lists of its body.
+const (
+	searchTogglesAt = 0
+	searchHitsAt    = 1
+)
+
+// pressSearch is a press on the item row of the list at list of the window.
+func (a *State) pressSearch(list, row int) []Effect {
+	s := a.search
+	if !s.Open() {
+		return nil
+	}
+	switch list {
+	case searchTogglesAt: // in the order of toggleRows
+		toggles := []func() []search.Outcome{s.ToggleCase, s.ToggleWord, s.ToggleRegex, s.ToggleKeepCase}
+		if row >= 0 && row < len(toggles) {
+			return a.searched(toggles[row]())
+		}
+	case searchHitsAt:
+		return a.searched(s.Press(row))
+	}
+	return nil
+}
+
+// searchIn is what the search window is drawn from.
+func (a *State) searchIn() shape.SearchIn {
+	s := a.search
+	return shape.SearchIn{
+		Panel: s, Root: a.root, Rows: a.SearchGeom().BodyH, Keys: a.SearchKeys(),
+		Toggles: toggleKeys(regions.AreaSearch, s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()),
+	}
 }

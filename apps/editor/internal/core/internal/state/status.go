@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -90,23 +91,23 @@ func (a *State) StatusShown() StatusShown {
 	said := func(ms ...msg.Msg) []string {
 		var out []string
 		for _, m := range ms {
-			if text := strings.TrimSpace(a.say(m)); text != "" {
+			if text := strings.TrimSpace(shape.Say(m)); text != "" {
 				out = append(out, text)
 			}
 		}
 		return out
 	}
 	var keys []view.Hint
-	text := strings.TrimSpace(a.say(s.Msg))
+	text := strings.TrimSpace(shape.Say(s.Msg))
 	if h := a.MarkHint(); !h.IsZero() && s.Msg.Same(h) {
-		keys, text = a.hintsIn(h), ""
+		keys, text = shape.HintsIn(h), ""
 	}
 	pending := s.Pending
 	if rest, ok := strings.CutPrefix(pending, "space"); ok {
-		pending = KeyName("space") + rest
+		pending = shape.KeyName("space") + rest
 	}
 	return StatusShown{
-		Mode: s.Mode, Style: s.Style, Pending: pending, Tour: a.say(s.Tour), Marks: said(s.Restricted, s.Pane),
+		Mode: s.Mode, Style: s.Style, Pending: pending, Tour: shape.Say(s.Tour), Marks: said(s.Restricted, s.Pane),
 		Branch: cells.Visible(s.Branch), Errors: s.Errors, Warnings: s.Warnings, Msg: text, MsgErr: s.MsgErr, Keys: keys,
 		Facts: said(s.Unsent, s.Position, s.Indent, s.Language, msg.S(s.Version)),
 	}
