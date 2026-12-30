@@ -181,22 +181,22 @@ func TestMarkerClickPerSide(t *testing.T) {
 			Clicks: 0,
 		}))
 	}
-	rowY := func(idx []int, line int) int { return g.Top + idx[line-1] - dv.Start(tb.Buf.ScrollRow) }
+	rowY := func(row func(line int) int, line int) int { return g.Top + row(line-1) - dv.Start(tb.Buf.ScrollRow) }
 	for line, id := range map[int]string{10: "L10", 8: "L8"} {
-		press(l.rightX, rowY(dv.OldIdx, line))
+		press(l.rightX, rowY(dv.OldRow, line))
 		if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread.ID != id {
 			t.Errorf("click on the ● of left line %d: card = %+v, want %s", line, inside(a).Review.Card(), id)
 		}
 	}
-	press(l.rightX, rowY(dv.OldIdx, 9))
+	press(l.rightX, rowY(dv.OldRow, 9))
 	if inside(a).Review.Card() != nil {
 		t.Errorf("click on left line 9 opened %s", inside(a).Review.Card().Thread.ID)
 	}
-	press(g.RightX, rowY(dv.NewIdx, 9))
+	press(g.RightX, rowY(dv.NewRow, 9))
 	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread.ID != "R9" {
 		t.Errorf("click on the ● of right line 9: card = %+v", inside(a).Review.Card())
 	}
-	press(g.RightX, rowY(dv.NewIdx, 10))
+	press(g.RightX, rowY(dv.NewRow, 10))
 	if inside(a).Review.Card() != nil {
 		t.Errorf("click on right line 10 opened %s", inside(a).Review.Card().Thread.ID)
 	}
@@ -243,7 +243,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	if x, y := boxAt(); x != wx || y != wy || !a.core.CursorOnThread(tb, left10) {
 		t.Errorf("card of left line 10 with the cursor on it is at %d,%d; want under the cursor, %d,%d", x, y, wx, wy)
 	}
-	if dv := a.core.DiffFor(tb); cy != a.dvGeom(l).Top+dv.OldIdx[9]-dv.Start(tb.Buf.ScrollRow) {
+	if dv := a.core.DiffFor(tb); cy != a.dvGeom(l).Top+dv.OldRow(9)-dv.Start(tb.Buf.ScrollRow) {
 		t.Errorf("the cursor is drawn on row %d, not on the row of left line 10", cy)
 	}
 }

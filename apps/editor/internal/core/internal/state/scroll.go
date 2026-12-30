@@ -26,8 +26,9 @@ func (a *State) fitCursor(t *Tab, editW, editH int) {
 			if l := a.DiffLeft(t); l != nil {
 				a.ensureLeftVisible(t, dv, l, diffRows(editH))
 			} else {
-				dv.Sub = 0
-				dv.ensureVisible(t.Buf, editW, diffRows(editH))
+				h := diffRows(editH)
+				EnsureCursorVisible(t.Buf, editW, h)
+				dv.FollowNew(t.Buf, h)
 			}
 		} else if !a.FullPreview(t) { // the hidden editor is 0 wide: following it would scroll to the cursor column
 			EnsureCursorVisible(t.Buf, editW, editH)
@@ -75,10 +76,10 @@ func (a *State) keepCursorThroughNotes(t *Tab, editH int) {
 func (a *State) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
 	b := t.Buf
 	if dv := a.DiffFor(t); dv != nil {
-		if a.DiffLeft(t) != nil || len(dv.NewIdx) == 0 {
+		if a.DiffLeft(t) != nil {
 			return 0, 0, false
 		}
-		return dv.NewIdx[min(b.Cur.Row, len(dv.NewIdx)-1)] - dv.Start(b.ScrollRow), diffRows(editH), true
+		return dv.NewRow(b.Cur.Row) - dv.Start(b.ScrollRow), diffRows(editH), true
 	}
 	if a.FullPreview(t) {
 		return 0, 0, false
@@ -94,7 +95,7 @@ func (a *State) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
 // The scroll is the buffer's row at the top, but the diff view counts in its
 // own rows (the deleted lines are rows of it), so there the last scroll is the
 // one that puts the last display row on the bottom row: see
-// DiffView.maxScroll.
+// gitdiff.View.MaxScroll.
 func (a *State) maxScrollRow(t *Tab, editH int) int {
 	if dv := a.DiffFor(t); dv != nil {
 		return dv.MaxScroll(diffRows(editH))
@@ -127,7 +128,7 @@ func (a *State) WheelEditor(wheel int) {
 				a.WheelPreview(wheel)
 				break
 			}
-			if dv := a.DiffFor(t); dv != nil && len(dv.NewIdx) > 0 {
+			if dv := a.DiffFor(t); dv != nil {
 				dv.Wheel(t.Buf, wheel, diffRows(a.EditRows()))
 				break
 			}

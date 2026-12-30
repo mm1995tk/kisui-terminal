@@ -299,7 +299,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	if !ok {
 		t.Fatal("no row has the thread")
 	}
-	mark := -GutterWidthFor(len(dv.OldIdx))
+	mark := -GutterWidthFor(len(dv.Old))
 	if _, drag := a.PressText(true, row, mark, false, false); drag || !cardOn(a, &th) || a.PointerCard() {
 		t.Errorf("a press on the mark: card %+v, drag %v", a.review.Card(), drag)
 	}

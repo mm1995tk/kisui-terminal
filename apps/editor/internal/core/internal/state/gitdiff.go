@@ -557,20 +557,6 @@ func (a *State) newDiffView(f *diff.File) *DiffView {
 	return &dv
 }
 
-// ensureVisible scrolls b, the buffer of the file, so the cursor is on screen, counting the rows
-// that exist only on the base side.
-func (dv *DiffView) ensureVisible(b *buffer.Buffer, w, h int) {
-	EnsureCursorVisible(b, w, h)
-	if h <= 0 || len(dv.NewIdx) == 0 {
-		return
-	}
-	margin := min(3, (h-1)/2)
-	cur := dv.NewIdx[min(b.Cur.Row, len(dv.NewIdx)-1)]
-	for b.ScrollRow < b.Cur.Row && cur-dv.Start(b.ScrollRow) >= h-margin {
-		b.ScrollRow++
-	}
-}
-
 // ---- the change bar ----
 
 // BarClick scrolls the diff view, laid out by g, of the buffer b to the part
