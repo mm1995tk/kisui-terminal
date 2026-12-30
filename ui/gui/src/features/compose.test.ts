@@ -2130,6 +2130,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       ui.length = 0;
       for (const id of [
         "tab.panes",
+        "tab.float",
         "app.window",
         "tab.detach",
         "pane.resize",
@@ -2504,7 +2505,12 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.notEqual(f.focusError(), null);
     // ターミナルは Window に無くても、Tab 全体を Window のものとして扱う（Cmd+W で、見えないターミナルを閉じない）
     f.tabPanes.activate(one);
-    for (const id of ["tab.panes", "app.window", "pane.close"] as const) {
+    for (const id of [
+      "tab.panes",
+      "tab.float",
+      "app.window",
+      "pane.close",
+    ] as const) {
       ui.length = 0;
       f.commands.runCommand({ id });
       await settle();

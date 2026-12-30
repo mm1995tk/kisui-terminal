@@ -299,6 +299,8 @@ export function DetachedWindowPage(props: {
     },
     splitTerminal,
     closePage: tab.closePage,
+    // ここに出している Tab は、並びのとおりに出す（この Window には、浮かせる操作が無い）
+    detached: () => true,
     labelOf: (target) => tab.machineOf(target)?.label ?? labelOf([], target),
     appTitleOf: appStates.titleOf,
     focusTerminal: () => queueMicrotask(focusActive),

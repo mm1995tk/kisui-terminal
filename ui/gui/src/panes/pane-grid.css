@@ -52,6 +52,40 @@
   background: var(--machine-color, var(--color-accent-text));
 }
 
+/* 浮かせた Pane と同じ場所に重ねる、角のつまみの入れ物。角のほかは、下の Pane に押させる。
+   ブラウザのページ（子の webview）は画面より上に描かれるので、つまみは、Pane の外にも少しはみ出させる */
+.pane-float {
+  position: absolute;
+  pointer-events: none;
+}
+.pane-float-corner {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pane-float-corner::before {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: solid var(--color-text-muted);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 var(--radius-8) 0;
+  opacity: 0.7;
+  content: "";
+}
+.pane-float-corner:hover::before {
+  border-color: var(--color-accent-text);
+  opacity: 1;
+}
+
 /* フォーカスしている Pane のほかを隠しているとき、隠している数を、Pane の上に空けた行（place.ts の OTHERS_HEIGHT）の右端に小さく出す。
    地の上に直接出るので、後ろに何が見えていても読めるように、Pane の上の縁に付けた、透けない小さい札にする */
 .pane-others {

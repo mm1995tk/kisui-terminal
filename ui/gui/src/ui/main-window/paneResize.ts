@@ -120,17 +120,25 @@ export function createPaneResize(deps: {
       setFocusBar(undefined);
     }),
   );
+  /** panes で、キーが大きさを変える、浮かせた Pane（キーを向けているか、ほかに動かせる境目が無いとき）。無ければ undefined */
+  const sizedFloat = () => {
+    const t = tabPanes.shown();
+    const f = t?.float;
+    return f && !f.hidden && (t.active === f.leaf || termBars().length === 0)
+      ? f.leaf
+      : undefined;
+  };
+  const canPanes = () => termBars().length > 0 || sizedFloat() !== undefined;
   // 動かせる境目が無くなったら（空のタブやほかのタブへ移った）出る。境目の無い所で、キーを受けたままにしない
   createEffect(() => {
-    if (resizeScope() === "panes" && termBars().length === 0)
-      setResizeScope(null);
+    if (resizeScope() === "panes" && !canPanes()) setResizeScope(null);
   });
   /**
-   * リサイズモードに入る。動かせる境目が無ければ入らずに false（panes はペインどうしの境目が無いとき、
+   * リサイズモードに入る。動かせる境目が無ければ入らずに false（panes は、ペインどうしの境目も、大きさを変えられる浮かせたペインも無いとき、
    * sidebar はサイドバーを閉じているとき）。
    */
   function enterResize(scope: ResizeScope): boolean {
-    const can = scope === "panes" ? termBars().length > 0 : sidebarOpen();
+    const can = scope === "panes" ? canPanes() : sidebarOpen();
     if (!can) return false;
     setResizeScope(null);
     setResizeScope(scope);
@@ -144,7 +152,8 @@ export function createPaneResize(deps: {
     if (scope === null) return undefined;
     return {
       scope,
-      canPick: termBars().length > 1,
+      canPick: termBars().length > (sizedFloat() === undefined ? 1 : 0),
+      float: byFocus() && sizedFloat() !== undefined,
       picked: !byFocus() && litSplit() !== undefined,
       tabsShown: tabsShown(),
     };
@@ -215,6 +224,11 @@ export function createPaneResize(deps: {
     const id = t?.active;
     if (!t || id === undefined) return;
     const dir: Direction = directionOf(axis, sign);
+    const float = sizedFloat();
+    if (float !== undefined) {
+      tabPanes.resizeToward(float, dir, 1);
+      return;
+    }
     const b = borderToward(t.tree, id, dir);
     if (!b) return;
     tabPanes.resizeToward(id, dir, 1);

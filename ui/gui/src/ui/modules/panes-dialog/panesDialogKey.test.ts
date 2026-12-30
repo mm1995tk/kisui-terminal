@@ -137,6 +137,7 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
     splitting: false,
     kinds: ["terminal", "browser", "incognito", "db", "tab"],
     canLeave: true,
+    float: "float",
     empty: false,
     swappable: true,
     canZoom: true,
@@ -148,7 +149,7 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
 
   it("全部効くときは、選んでいるペインの行と、このタブの行に、全部の操作を出す", () => {
     assert.deepEqual(shown(panesDialogFooter(all)), [
-      ["Selected pane", ["s", "H J K L", "o", "x"]],
+      ["Selected pane", ["s", "H J K L", "o", "f", "x"]],
       ["This tab", ["z", "r", "d"]],
     ]);
   });
@@ -169,7 +170,7 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
         }),
       ),
       [
-        ["Selected pane", ["s", "o", "x"]],
+        ["Selected pane", ["s", "o", "f", "x"]],
         ["This tab", ["r", "d"]],
       ],
     );
@@ -186,7 +187,7 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
         }),
       ),
       [
-        ["Selected pane", ["s", "o", "x"]],
+        ["Selected pane", ["s", "o", "f", "x"]],
         ["This tab", ["d"]],
       ],
     );
@@ -210,8 +211,18 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
   it("違う種類のペインと並んでいなければ、o を出さない", () => {
     assert.deepEqual(shown(panesDialogFooter({ ...all, canLeave: false }))[0], [
       "Selected pane",
-      ["s", "H J K L", "x"],
+      ["s", "H J K L", "f", "x"],
     ]);
+  });
+
+  it("f は、浮いているペインでは戻す操作の名前になり、浮かせられなければ出さない（#1013）", () => {
+    const f = (float: PanesDialogState["float"]) =>
+      panesDialogFooter({ ...all, float })[0].items.find(
+        (i) => i.keys[0] === "f",
+      )?.label;
+    assert.equal(f("float"), "float");
+    assert.equal(f("dock"), "dock");
+    assert.equal(f(undefined), undefined);
   });
 
   it("ペインを出せない間は、効く操作が無いので、見出しだけ", () => {

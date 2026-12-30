@@ -7,6 +7,8 @@ import {
   groundPath,
   insidePane,
   mayFocusPage,
+  aroundFloat,
+  besideRight,
   OVERLAY_SELECTORS,
   PAGE_INSET,
   pageInset,
@@ -229,5 +231,38 @@ describe("画面をページより前に出している間の、ページのま�
     assert.equal(pageRadius(false), 0);
     // 四角い角が、Pane の丸い角（18px）からはみ出さない
     assert.ok(pageInset(false) >= 18 * (1 - Math.SQRT1_2));
+  });
+});
+
+describe("Floating Pane とページ（#1013）", () => {
+  const area = { x: 100, y: 40, w: 600, h: 500 };
+  const pane = { x: 400, y: 200, w: 400, h: 300 };
+  const away = { x: 800, y: 200, w: 100, h: 100 };
+
+  it("中のページは避けない。下のページは、浮かべるものとして避ける", () => {
+    assert.deepEqual(aroundFloat(area, { pane, holdsPage: true }, true, true), {
+      floats: [],
+      under: false,
+    });
+    assert.deepEqual(
+      aroundFloat(area, { pane, holdsPage: false }, false, true),
+      { floats: [pane], under: false },
+    );
+  });
+
+  it("中身がページなら、下に重なるページは隠す。重ならない・縮めて避ける OS なら隠さない", () => {
+    const under = (at: typeof pane, native: boolean) =>
+      aroundFloat(area, { pane: at, holdsPage: true }, false, native).under;
+    assert.equal(under(pane, true), true);
+    assert.equal(under(away, true), false);
+    assert.equal(under(pane, false), false);
+  });
+
+  it("隠した Pane のつまみに重なるページは、右の端を手前まで寄せる", () => {
+    const tab = { x: 680, y: 200, w: 30, h: 120 };
+    const b = besideRight(area, [tab]);
+    assert.ok(b.x + b.w <= tab.x);
+    assert.equal(b.h, area.h);
+    assert.deepEqual(besideRight(area, [away]), area);
   });
 });

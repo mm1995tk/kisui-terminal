@@ -90,3 +90,39 @@
   height: 24px;
   padding: 0 14px;
 }
+
+/* 浮かせた Pane の帯：つかんで動かす。左の端に、つかめる印（点 6 つ）を出す */
+.pane-head[data-grab] {
+  cursor: grab;
+  touch-action: none;
+}
+.pane-head[data-grab]:active {
+  cursor: grabbing;
+}
+.pane-head-grip {
+  flex: none;
+  width: 10px;
+  height: 15px;
+  margin-left: calc(-1 * var(--space-6));
+  background: radial-gradient(
+    circle,
+    var(--color-text-muted) 1.2px,
+    transparent 1.6px
+  );
+  background-size: 5px 5px;
+}
+.pane-head-hide {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.pane-head-hide:hover {
+  color: var(--color-text-strong);
+}

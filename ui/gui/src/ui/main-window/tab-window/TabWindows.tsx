@@ -61,6 +61,7 @@ export function TabWindows(
   );
   const paneMap: PaneMapPort = {
     ...paneMapOf(tabPanes),
+    floatPane: tabPanes.floatPane,
     beside: beside.port,
   };
   return (

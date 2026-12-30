@@ -59,6 +59,20 @@ export function panePlace(
   };
 }
 
+/**
+ * 浮かせた Pane の場所。並びの Pane・Pane border のつまみ（z-index 5）より上に重ね、影を濃くする
+ * （影の変数を、pane.css が読む）。
+ */
+export const floatPlace = (r: Rect): Record<string, string> => ({
+  left: pct(r.x),
+  top: pct(r.y),
+  width: pct(r.w),
+  height: pct(r.h),
+  "z-index": "10",
+  "--shadow-pane": "var(--shadow-pane-float)",
+  "--shadow-pane-focus": "var(--shadow-pane-float-focus)",
+});
+
 /** Pane border のつまみの場所。すき間 gap の真ん中に重ねる。 */
 export function barPlace(
   { node: n, ratio, dir }: Bar,

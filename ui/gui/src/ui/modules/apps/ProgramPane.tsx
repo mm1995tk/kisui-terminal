@@ -12,7 +12,7 @@ import styles from "./ProgramPane.module.css";
 
 /**
  * kisui serve が動かすプログラムのペインの枠。kisui が描くのは、枠と地と上の端の帯で、帯の下は App の部品が描く。
- * 帯は、出すもの（マシン・名前・記録の印）があるときだけ出す。最初の画面を描けるまで、帯の下は見せない。
+ * 帯は、出すもの（マシン・名前・記録の印）があるときと、浮かせている間だけ出す。最初の画面を描けるまで、帯の下は見せない。
  */
 export function ProgramPane(props: {
   /** 描く部品 */
@@ -45,6 +45,7 @@ export function ProgramPane(props: {
       data-later=""
       data-loading={drawn() ? undefined : ""}
       data-leaving={view.leaving() ? "" : undefined}
+      data-float={view.float?.() ? "" : undefined}
       onFocusIn={() => view.onFocus()}
       onMouseDown={(e) => {
         // 帯のどこを押しても、このペインにキーを向ける（帯の下は、App が受ける）
@@ -53,11 +54,14 @@ export function ProgramPane(props: {
         focus?.();
       }}
     >
-      <Show when={props.machine || props.name || props.proxied}>
+      <Show
+        when={props.machine || props.name || props.proxied || !!view.float?.()}
+      >
         <PaneHead
           machine={props.machine}
           name={props.name}
           proxied={props.proxied}
+          float={view.float?.()}
         />
       </Show>
       <div class={styles.body} ref={body}>
