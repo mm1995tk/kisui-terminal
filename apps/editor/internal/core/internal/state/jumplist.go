@@ -3,8 +3,8 @@ package state
 import (
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/jumplist"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // The jump list (internal/core/internal/feature/jumplist) in the editor: the positions

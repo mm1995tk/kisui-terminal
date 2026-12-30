@@ -3,7 +3,7 @@ package state
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
 // splitApp is an app with a.txt open on the left and b.txt on the right.

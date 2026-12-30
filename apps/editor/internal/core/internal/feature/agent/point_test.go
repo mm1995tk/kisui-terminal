@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
 func TestParseLineRange(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 

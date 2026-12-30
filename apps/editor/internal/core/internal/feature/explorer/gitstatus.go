@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/extcmd"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 )
 
 // LoadGitStatus records git status letters for files under the root,

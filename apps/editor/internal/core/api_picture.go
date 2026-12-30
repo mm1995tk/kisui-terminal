@@ -1,6 +1,6 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 
 // ImageView is an image that is shown.
 type ImageView = picture.View

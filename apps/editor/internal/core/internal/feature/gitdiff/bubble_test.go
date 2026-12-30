@@ -3,8 +3,8 @@ package gitdiff
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // The room of the bubble does not make the change above it look longer in the

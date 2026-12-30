@@ -3,9 +3,9 @@ package state
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 )
 
 // UpdateCellSize records the cell size in pixels the UI's terminal reports;

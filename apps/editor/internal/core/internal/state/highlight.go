@@ -3,7 +3,7 @@ package state
 import (
 	"context"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/syntax"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 )
 

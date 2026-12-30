@@ -5,10 +5,10 @@ package coretest
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 )
 

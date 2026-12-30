@@ -1,6 +1,6 @@
 package gitdiff
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/view"
+import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 
 // DiffInfo は差分の Pane（core.Pane。Kind が KindDiff）の追加の項目。
 //

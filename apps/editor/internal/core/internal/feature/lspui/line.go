@@ -1,8 +1,8 @@
 package lspui
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
 // HoverLine はホバーの表示する 1 行。文字の行、水平線、セクションの見出しのどれか。

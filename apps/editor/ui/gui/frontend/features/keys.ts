@@ -8,7 +8,7 @@ export interface KeyEventLike extends KeyLike {
   getModifierState?(key: string): boolean;
 }
 
-/** 名前のあるキー。右が shj の名前（internal/core/internal/base/keys/names.go）。 */
+/** 名前のあるキー。右が shj の名前（internal/core/internal/keys/names.go）。 */
 const NAMED: Readonly<Record<string, string>> = {
   Enter: "enter",
   Tab: "tab",

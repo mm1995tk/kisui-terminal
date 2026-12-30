@@ -1,7 +1,7 @@
 // 文字の並びを、桁の幅に合わせて描ける区間に分ける。幅は、shj の数え方の表（widths.json。shj のテストが書き出す）で数える。
 // タブは shj が空白に直してから渡すので、ここには来ない。
 
-import widths from "../../../../internal/core/internal/base/cells/widths.json" with { type: "json" };
+import widths from "../../../../internal/core/internal/screen/cells/widths.json" with { type: "json" };
 import type { Span } from "../../schema/wire.ts";
 
 /**

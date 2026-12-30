@@ -3,7 +3,7 @@ package gitdiff
 import (
 	"sort"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 )
 
 // BarRange returns the display rows [lo, hi) that cell i of a bar h cells

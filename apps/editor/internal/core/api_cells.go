@@ -3,7 +3,7 @@ package core
 import (
 	"iter"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 )
 
 // Text in terminal cells: core and the UIs measure it with the same functions

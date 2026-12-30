@@ -1055,7 +1055,7 @@ const yankItems: ListItem[] = [
   ),
   yanked("jumpLoc", 0, "jumplist.go", 14, "3 分前"),
   yanked(
-    '"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/base/msg"',
+    '"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"',
     0,
     "jumplist.go",
     7,
