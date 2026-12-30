@@ -34,9 +34,9 @@ func (s *State) Lit(b *buffer.Buffer) *match.Search {
 func (s *State) Found(b *buffer.Buffer) []Outcome {
 	s.lit = lit{doc: b.Doc, ver: b.Version}
 	if at := s.search.Selected(b); at >= 0 {
-		return said(msg.T3(dict.Dict.EditingFound, s.search.Cond.Text, at+1, len(s.search.Hits(b))))
+		return []Outcome{Counted{Msg: msg.T3(dict.Dict.EditingFound, s.search.Cond.Text, at+1, len(s.search.Hits(b)))}}
 	}
-	return said(msg.T1(dict.Dict.EditingSearch, s.search.Cond.Text))
+	return []Outcome{Counted{Msg: msg.T1(dict.Dict.EditingSearch, s.search.Cond.Text)}}
 }
 
 // Next goes to the next match in b of the last search, or with opposite to the

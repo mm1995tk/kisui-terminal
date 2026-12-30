@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestTheMessageAndItsKindChangeTogether(t *testing.T) {
@@ -25,5 +26,27 @@ func TestTheMessageAndItsKindChangeTogether(t *testing.T) {
 		if c.do(); s.Msg().String() != c.text || s.Bad() != c.bad {
 			t.Errorf("%s: %q, error %v", c.name, s.Msg(), s.Bad())
 		}
+	}
+}
+
+// A message about a text goes with it; any other stays, also one that takes its place.
+func TestAMessageAboutATextGoesWithIt(t *testing.T) {
+	a, b := buffer.New().Doc, buffer.New().Doc
+	var s State
+	s.About(a, msg.S("1 / 2"))
+	if s.Settle(a); s.Msg().String() != "1 / 2" {
+		t.Errorf("in the text it is about: %q", s.Msg())
+	}
+	if s.Settle(b); !s.Msg().IsZero() {
+		t.Errorf("in another text: %q", s.Msg())
+	}
+	s.About(a, msg.S("1 / 2"))
+	if s.Settle(nil); !s.Msg().IsZero() {
+		t.Errorf("in no text: %q", s.Msg())
+	}
+	s.About(a, msg.S("1 / 2"))
+	s.Info(msg.S("saved"))
+	if s.Settle(b); s.Msg().String() != "saved" {
+		t.Errorf("a message about no text: %q", s.Msg())
 	}
 }

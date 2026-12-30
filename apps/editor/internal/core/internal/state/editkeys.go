@@ -71,6 +71,8 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 			}
 		case editkeys.Notice:
 			a.status.Say(o.Msg, o.Bad)
+		case editkeys.Counted:
+			a.status.About(t.Buf.Doc, o.Msg)
 		case editkeys.Leap:
 			a.desk.MarkJumpFrom(t, o.From)
 		case editkeys.Copied:

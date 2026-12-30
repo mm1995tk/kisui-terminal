@@ -95,7 +95,7 @@ func (e *editing) settle(outs []Outcome) []Outcome {
 		case Copied:
 			e.register = o.Text
 			left = append(left, o)
-		case Follow, Notice, Leap, Yanked, Do, Leaf, Ex, SpaceKey, Prompt, Typed, Erased, EndCompletion, HalfPage, ScrollLine, NextLine:
+		case Follow, Notice, Counted, Leap, Yanked, Do, Leaf, Ex, SpaceKey, Prompt, Typed, Erased, EndCompletion, HalfPage, ScrollLine, NextLine:
 			left = append(left, o)
 		}
 	}
@@ -109,12 +109,16 @@ func same(t *testing.T, what string, got []Outcome, want ...Outcome) {
 	}
 }
 
-// asText is outs with the text of a Notice in place of it, which can be compared.
+// asText is outs with the text of what is said in place of it, which can be compared.
 func asText(outs []Outcome) []any {
 	var out []any
 	for _, o := range outs {
 		if n, ok := o.(Notice); ok {
 			out = append(out, fmt.Sprintf("%+v", n))
+			continue
+		}
+		if n, ok := o.(Counted); ok {
+			out = append(out, fmt.Sprintf("counted: %+v", n))
 			continue
 		}
 		out = append(out, o)
@@ -191,8 +195,8 @@ func TestFarMovesLeaveAPlaceToComeBackTo(t *testing.T) {
 	}
 	e.press("g", "g", "w")
 	at := e.b.Cur
-	same(t, "*", e.press("*"), follow, Leap{From: at}, Notice{Msg: msg.T3(dict.Dict.EditingFound, "foo", 1, 9), Bad: false})
-	same(t, "n", e.press("n"), follow, Leap{From: at}, Notice{Msg: msg.T3(dict.Dict.EditingFound, "foo", 2, 9), Bad: false}, follow)
+	same(t, "*", e.press("*"), follow, Leap{From: at}, Counted{Msg: msg.T3(dict.Dict.EditingFound, "foo", 1, 9)})
+	same(t, "n", e.press("n"), follow, Leap{From: at}, Counted{Msg: msg.T3(dict.Dict.EditingFound, "foo", 2, 9)}, follow)
 	e.SearchFor(looking("bar"), false)
 	at = e.b.Cur
 	same(t, "nothing found", e.press("n"), follow, Leap{From: at},
