@@ -50,7 +50,7 @@ const {
 } = await import("./workspaces/model.ts");
 const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
-const { displayTabs, joinTab, paneKey, paneOfKey } =
+const { leaveTab, displayTabs, joinTab, paneKey, paneOfKey } =
   await import("./workspaces/mixed.ts");
 
 /** ペインごとにプロキシに通せる kisui serve の印。 */
@@ -1250,6 +1250,180 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
           assert.ok(x.f.tabs.moveTabToWorkspace(termKey(LOCAL, id), to)),
       };
     }
+
+    it("同じ終了応答を待つ間に出て戻ったタブは閉じずに聞き直す", async () => {
+      const closeWait = new Map<string, Promise<void>>();
+      const busy: Record<string, "running" | "unsaved"> = { a: "unsaved" };
+      const { f, ga, gb, ids, move, closes } = await two({ closeWait, busy });
+      move("b", ga);
+      await f.workspaces.askCloseWorkspace(ga);
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      let done!: () => void;
+      closeWait.set("a", new Promise((r) => (done = r)));
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.equal(closes(), 1);
+      move("b", gb);
+      await settle();
+      busy.b = "unsaved";
+      move("b", ga);
+      await settle();
+      done();
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+      assert.equal(closes(), 1);
+      assert.equal(f.workspaces.confirmClose()?.gws, ga);
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+    });
+
+    it("閉じる返事を待つ間に、聞いていない中身が保存していないものを持ったら、捨てずに聞き直す", async () => {
+      const closeWait = new Map<string, Promise<void>>();
+      const busy: Record<string, "running" | "unsaved"> = { a: "unsaved" };
+      const { f, ga, ids, move } = await two({ closeWait, busy });
+      move("b", ga);
+      await f.workspaces.askCloseWorkspace(ga);
+      let done!: () => void;
+      closeWait.set("a", new Promise((r) => (done = r)));
+      f.workspaces.answerClose(true);
+      await settle();
+      busy.b = "unsaved";
+      done();
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+    });
+
+    it("答える前に、聞いていない中身が保存していないものを持ったら、捨てずに聞き直す", async () => {
+      const busy: Record<string, "running" | "unsaved"> = { a: "unsaved" };
+      const { f, ga, ids, move } = await two({ busy });
+      move("b", ga);
+      await f.workspaces.askCloseWorkspace(ga);
+      busy.b = "unsaved";
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      // 聞き直しをやめたら残り、次に閉じるときは、初めから聞く
+      f.workspaces.answerClose(false);
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+      await f.workspaces.askCloseWorkspace(ga);
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), []);
+    });
+
+    it("答える前に出て戻った中身は、前の答えでは閉じない。並べ替えただけなら、聞き直さない", async () => {
+      for (const way of ["left", "sorted"] as const) {
+        const { f, ga, gb, ids, move, closes } = await two();
+        move("b", ga);
+        await f.workspaces.askCloseWorkspace(ga);
+        if (way === "left") move("b", gb);
+        else
+          f.workspaces.setGws((s) => ({
+            ...s,
+            list: s.list.map((g) =>
+              g.id === ga ? { ...g, tabs: [...g.tabs].reverse() } : g,
+            ),
+          }));
+        await settle();
+        if (way === "left") move("b", ga);
+        f.workspaces.answerClose(true);
+        await settle();
+        assert.deepEqual(ids(), way === "left" ? ["a", "b"] : []);
+        assert.equal(closes(), way === "left" ? 0 : 2);
+        assert.equal(
+          f.workspaces.confirmClose()?.gws,
+          way === "left" ? ga : undefined,
+        );
+      }
+    });
+
+    it("閉じる返事を待つ間に、DB のタブに書きかけの SQL ができたら、捨てずに聞き直す", async () => {
+      const closeWait = new Map<string, Promise<void>>();
+      const { f, ga, ids } = await two({ closeWait });
+      f.workspaces.setGws((s) =>
+        addDb(s, ga, {
+          kind: "db",
+          id: "d1",
+          target: LOCAL,
+          connection: "main",
+        }),
+      );
+      await settle();
+      await f.workspaces.askCloseWorkspace(ga);
+      let done!: () => void;
+      closeWait.set("a", new Promise((r) => (done = r)));
+      f.workspaces.answerClose(true);
+      await settle();
+      f.apps.db.setDraft("d1", "select 1;");
+      await settle();
+      done();
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+      const loss = f.appStates.lossOf(dbKey("d1"));
+      assert.ok(loss);
+      assert.equal(f.workspaces.confirmClose()?.loss, loss);
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.ok(!f.workspaces.gws().list.some((g) => g.id === ga));
+    });
+
+    it("並べた中身のどれもが保存していないものを持つ Tab は、1 回だけ聞いて閉じる", async () => {
+      const { f, ga, ids, move } = await two();
+      move("b", ga);
+      const a = { pane: paneKey(LOCAL, "a", "t-a") };
+      const b = { pane: paneKey(LOCAL, "b", "t-b") };
+      f.workspaces.setGws((s) =>
+        joinTab(s, ga, { leaf: a.pane, plain: a, dir: "right" }, b),
+      );
+      await settle();
+      await f.tabs.closeTabRow(ga, termKey(LOCAL, "a"));
+      assert.equal(f.tabs.confirmCloseTab()?.loss, "unsaved");
+      f.tabs.answerCloseTab(true);
+      await settle();
+      assert.equal(f.tabs.confirmCloseTab(), null);
+      assert.deepEqual(ids(), []);
+    });
+
+    it("並べた Tab を閉じる返事を待つ間に、Tab から出した中身は、保存していないものを持っていても閉じない", async () => {
+      const closeWait = new Map<string, Promise<void>>();
+      const busy: Record<string, "running" | "unsaved"> = { a: "unsaved" };
+      const { f, ga, gb, ids, move } = await two({ closeWait, busy });
+      move("b", ga);
+      f.workspaces.setGws((s) =>
+        joinTab(
+          s,
+          ga,
+          {
+            leaf: paneKey(LOCAL, "a", "t-a"),
+            plain: { pane: paneKey(LOCAL, "a", "t-a") },
+            dir: "right",
+          },
+          { pane: paneKey(LOCAL, "b", "t-b") },
+        ),
+      );
+      await settle();
+      const items = f.workspaces.rows().find((r) => r.gws === ga)!.tabs.items;
+      assert.equal(items.length, 1, "joined");
+      await f.tabs.closeTabRow(ga, items[0].key);
+      assert.equal(f.tabs.confirmCloseTab()?.loss, "unsaved");
+      let done!: () => void;
+      closeWait.set("a", new Promise((r) => (done = r)));
+      f.tabs.answerCloseTab(true);
+      await settle();
+      f.workspaces.setGws((s) => leaveTab(s, ga, termKey(LOCAL, "b")));
+      await settle();
+      assert.equal(
+        f.workspaces.rows().find((r) => r.gws === ga)!.tabs.items.length,
+        2,
+        "left",
+      );
+      if (gb) move("b", gb);
+      busy.b = "unsaved";
+      done();
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+    });
 
     it("後から移ってきたタブは、前の答えでは閉じない。聞き直して、閉じると答えたら、全部閉じる", async () => {
       const { f, ga, ids, closes, move } = await two();
