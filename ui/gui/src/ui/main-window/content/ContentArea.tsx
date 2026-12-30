@@ -528,6 +528,7 @@ function NotePane(props: { view: PaneView; text: string }): JSX.Element {
   return (
     <div
       class="pane note-pane"
+      hidden={view.hidden()}
       ref={el}
       tabindex="-1"
       style={view.place()}

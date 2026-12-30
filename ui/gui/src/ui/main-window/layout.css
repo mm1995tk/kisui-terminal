@@ -140,6 +140,9 @@ body {
   outline: none;
 }
 
+.note-pane[hidden] {
+  display: none;
+}
 .note-pane-head {
   position: absolute;
   inset: 0 0 auto;

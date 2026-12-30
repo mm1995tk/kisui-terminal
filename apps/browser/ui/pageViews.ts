@@ -253,7 +253,15 @@ export function createPageViews(props: {
       others: rectsOf(`${float}:not(${pane})`),
       float: {
         pane: rectsOf(pane)[0],
-        holdsPage: [...areas.keys()].some(inFloat),
+        // 新しいタブのページと、開けなかった理由は、画面が描くので、ページとしない
+        holdsPage: untrack(props.shown).some(
+          (t) =>
+            inFloat(t.id) &&
+            !isNewTab(t) &&
+            !t.detached &&
+            !t.loadError &&
+            views.get(t.id)?.state !== "failed",
+        ),
       },
     };
   }

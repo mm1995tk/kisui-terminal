@@ -90,7 +90,7 @@ afterEach(() => {
 });
 
 /** ページ b1 を出し、開き終えるまで進める。native は、画面をページより前に出せる OS（macOS）か */
-async function setup({ native = false } = {}) {
+async function setup({ native = false, b2Url = "http://example.com/" } = {}) {
   /** 殻に頼んだ層の切り替え（ui は画面を、pages はページを前に） */
   const layers: string[] = [];
   /** 殻に頼んだ、ページの見せる・隠す */
@@ -124,7 +124,7 @@ async function setup({ native = false } = {}) {
     url: "http://example.com/",
     title: "",
   };
-  const tabs = [tab, { ...tab, id: "b2" }];
+  const tabs = [tab, { ...tab, id: "b2", url: b2Url }];
   const ask: BrowserTab["ask"] = {
     id: 1,
     kind: "confirm",
@@ -538,6 +538,21 @@ describe("Floating Pane と重なるページ（#1013）", () => {
     await s.tick();
     assert.deepEqual(s.layers, ["ui"]);
     assert.deepEqual(s.shows, []);
+    s.dispose();
+  });
+
+  it("浮いているのが新しいタブのページ（画面が描く）なら、下に重なるページを隠さない", async () => {
+    const s = await setup({ native: true, b2Url: "" });
+    s.views.setArea("b2", {
+      getBoundingClientRect: () => pane,
+      closest: () => ({}),
+      querySelectorAll: () => [],
+    } as unknown as HTMLElement);
+    s.setShown(["b1", "b2"]);
+    page.pane = [pane];
+    await s.painted();
+    assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
+    assert.equal(s.layers.at(-1), "ui");
     s.dispose();
   });
 
