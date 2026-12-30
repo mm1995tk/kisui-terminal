@@ -55,18 +55,18 @@ func (a *State) ctl(r ctl.Request) (agentlink.Answer, []Effect) {
 }
 
 // ctlExec runs a ":" command for the control socket and reports how it went.
-// The command is the same one a person types; failures that ExecCommand only
+// The command is the same one a person types; failures that exec only
 // shows in the status line are turned into the reply.
 func (a *State) ctlExec(line string) (agentlink.Answer, []Effect) {
 	t := a.desk.CurTab()
-	command, name, why := agentlink.Command(line, t != nil && t.Dirty())
+	c, why := agentlink.Command(line, t != nil && t.Dirty())
 	if !why.IsZero() {
 		return agentlink.Refused(why), nil
 	}
-	needsHuman := agentlink.Refused(msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)))
+	needsHuman := agentlink.Refused(msg.Cat(":", c.Name, msg.T(dict.Dict.ControlNeedHuman)))
 	a.status.Clear()
 	before := a.ask.Mark()
-	cmd := a.ExecCommand(command)
+	cmd := a.exec(c)
 	a.deskDid(a.desk.TakeRefused()) // now, not at the end of the round: the answer says it
 	if a.ask.Withdraw(before) {
 		return needsHuman, cmd
