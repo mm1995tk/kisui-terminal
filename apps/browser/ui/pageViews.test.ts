@@ -31,6 +31,9 @@ const page = {
   /** 浮かべるもの（data-overlay）の四角と、これから重なるもの（data-overlay-hold）があるか */
   floats: [] as { left: number; top: number; width: number; height: number }[],
   hold: false,
+  /** Floating Pane（data-overlay-pane）と、右の端のもの（data-overlay-right）の四角 */
+  pane: [] as { left: number; top: number; width: number; height: number }[],
+  right: [] as { left: number; top: number; width: number; height: number }[],
 };
 let dataset: Record<string, string> = {};
 let frames: (() => void)[] = [];
@@ -39,6 +42,8 @@ beforeEach(() => {
   frames = [];
   page.dialog = false;
   page.floats = [];
+  page.pane = [];
+  page.right = [];
   page.hold = false;
   dataset = {};
   page.hasFocus = true;
@@ -54,12 +59,20 @@ beforeEach(() => {
       hasFocus: () => page.hasFocus,
       documentElement: { dataset },
       querySelector: () => (page.dialog ? new El() : null),
-      querySelectorAll: (sel: string) =>
-        sel === "[data-overlay-hold]"
-          ? page.hold
-            ? [new El()]
-            : []
-          : page.floats.map((r) => ({ getBoundingClientRect: () => r })),
+      querySelectorAll: (sel: string) => {
+        const at = (rs: readonly object[]) =>
+          rs.map((r) => ({ getBoundingClientRect: () => r }));
+        switch (sel) {
+          case "[data-overlay-hold]":
+            return page.hold ? [new El()] : [];
+          case "[data-overlay-pane]":
+            return at(page.pane);
+          case "[data-overlay-right]":
+            return at(page.right);
+          default:
+            return at(page.floats);
+        }
+      },
     },
     requestAnimationFrame: (f: () => void) => frames.push(f),
     cancelAnimationFrame: () => {},
@@ -176,6 +189,7 @@ async function setup({ native = false } = {}) {
   }));
   views.setArea("b1", {
     getBoundingClientRect: () => ({ ...area, top: 0, height: 400 }),
+    closest: () => null,
     querySelectorAll: () =>
       bars.map((el) => ({ getBoundingClientRect: () => el })),
   } as unknown as HTMLElement);
@@ -495,6 +509,7 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
         width: 400,
         height: 400,
       }),
+      closest: () => null,
       querySelectorAll: () => [],
     } as unknown as HTMLElement);
     s.setShown(["b1", "b2"]);
@@ -509,6 +524,37 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     assert.equal(s.layers.includes("pages"), false);
     await s.painted();
     assert.equal(s.layers.at(-1), "pages");
+    s.dispose();
+  });
+});
+
+describe("Floating Pane と重なるページ（#1013）", () => {
+  const pane = { left: 200, top: 100, width: 300, height: 200 };
+
+  it("ターミナルなどが浮いていれば、画面を前に出して重ねる。ページは隠さない", async () => {
+    const s = await setup({ native: true });
+    page.pane = [pane];
+    await s.tick();
+    await s.tick();
+    assert.deepEqual(s.layers, ["ui"]);
+    assert.deepEqual(s.shows, []);
+    s.dispose();
+  });
+
+  it("浮いているのがページなら、下に重なるページを隠し、浮いているページは操作できるままにする", async () => {
+    const s = await setup({ native: true });
+    s.views.setArea("b2", {
+      getBoundingClientRect: () => pane,
+      closest: () => ({}),
+      querySelectorAll: () => [],
+    } as unknown as HTMLElement);
+    s.setShown(["b1", "b2"]);
+    page.pane = [pane];
+    await s.painted();
+    await s.painted();
+    assert.equal(s.views.statusOf("b1").hiddenBy, "covered");
+    assert.equal(s.views.statusOf("b2").hiddenBy, undefined);
+    assert.equal(s.layers.includes("ui"), false);
     s.dispose();
   });
 });

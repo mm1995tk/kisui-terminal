@@ -140,6 +140,11 @@ body {
   outline: none;
 }
 
+.note-pane-head {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
 /* Resize bar（ResizeBar.tsx。#706）。リサイズモードの間、右の欄の下の真ん中に出す。
    サイドバーを閉じている間は、Window の真ん中 */
 .resize-bar {

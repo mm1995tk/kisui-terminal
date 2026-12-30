@@ -41,14 +41,14 @@ export interface PaneCell {
 /** ペインの Dialog が使う、Tab の Pane の操作（workspaces/tabPanes.ts の paneMapOf）。 */
 export interface PaneMapPort {
   panes: () => PaneCell[];
-  /** id から dir の向きの隣（Dialog で選ぶ Pane を動かす） */
+  /** id から dir の向きの隣（Dialog で選ぶ Pane を動かす。浮いている Pane も返す） */
   paneNeighbor: (id: string, dir: Direction) => string | undefined;
   /** id を dir に分けてターミナルを足す。足せたら、足した Pane の id */
   splitPane: (dir: SplitDir, id: string) => Promise<string | undefined>;
   swapPane: (id: string, dir: Direction) => boolean;
   /** 閉じる。"asked" なら、App の Pane を閉じてよいか確かめている。人に聞く文が見えて、答えられるように、Dialog を閉じてその Pane にキーを向ける */
   closePane: (id: string) => PaneClosed;
-  /** 浮かせる・浮いているなら元の並びに戻す */
+  /** 浮かせる・浮いているなら元の並びに戻す。渡さなければできない（Detached Window） */
   floatPane?: (id: string) => boolean;
   setZoom: () => unknown;
   canZoom: () => boolean;

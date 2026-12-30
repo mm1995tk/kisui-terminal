@@ -102,7 +102,7 @@ export function createCommandRunner(deps: {
   /** 今出している Tab の Pane（種類の違う Pane を並べた Tab も） */
   tabPanes: Pick<
     TabPanes,
-    "shown" | "move" | "swap" | "split" | "close" | "setZoom"
+    "shown" | "move" | "swap" | "split" | "close" | "setZoom" | "toggleFloat"
   >;
   /** ワークスペースごとに出しているページのタブ */
   shownPages: Pick<ShownPages, "show">;
@@ -313,6 +313,13 @@ export function createCommandRunner(deps: {
           cannot(T("cannot.tabPanes.title"), T("cannot.tabPanes.noTab"));
         // Detached Window に出しているタブのペインは、その Window にある（Main Window では、見えないペインを操作しない。#614）
         else if (!t || !deps.detach.reveal(t)) ui.openPanes();
+        break;
+      }
+      case "tab.float": {
+        const t = deps.detach.shown();
+        if (t && deps.detach.reveal(t)) break;
+        if (!tabPanes.toggleFloat())
+          cannot(T("cannot.float.title"), T("cannot.float.text"));
         break;
       }
       case "app.window": {

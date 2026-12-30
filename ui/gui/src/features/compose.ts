@@ -661,7 +661,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     addTerminal: async ({ target, ws, term }) => {
       const leaf = paneKey(target, ws, term);
       const opts = { proxy: true };
-      if (layoutPanes(untrack(tabPanes.shown)?.tree).includes(leaf)) {
+      if (layoutPanes(untrack(tabPanes.shown)?.whole).includes(leaf)) {
         const added = await tabPanes.split("down", leaf, opts);
         return added && paneOfKey(added)?.pane;
       }

@@ -14,6 +14,10 @@
 //   - これからページの上に動いてくるもの（data-overlay-hold。Workspace switcher が開いてから閉じ終わるまで）：macOS では、重なる
 //     前から画面を前に出しておく（重なってから出すと、出し終わるまでの間、動いているものの上にページが見える）。ほかの OS は見ない。
 //   - 上の端のもの（data-overlay-top。ページの問いの帯）：ページの上の端を下げる。
+//   - 右の端のもの（data-overlay-right。隠した Floating Pane のつまみ）：ページの右の端を、その手前まで寄せる。出ている間ずっと
+//     ページを使えるように、重ねずに避ける。
+// - Floating Pane（data-overlay-pane。浮かべるものの 1 つ）は、自分の中のページだけは避けない。中身がページなら、下に重なるページは隠す
+//   （子の webview どうしの重なりの順は、画面から決められない。aroundFloat）。
 // - 重なるもの・ダイアログが無くなっても、無くなった画面が描かれるまで（PAINT_FRAMES）は、ページを前に戻さない・見せない。
 //   すぐに殻に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
@@ -29,9 +33,16 @@ export const OVERLAY_SELECTORS = {
   float: "[data-overlay]",
   /** ページの上の端を下げる */
   top: "[data-overlay-top]",
+  /** ページの右の端を寄せる */
+  right: "[data-overlay-right]",
+  /** Floating Pane の場所の印（float の印も付く） */
+  pane: "[data-overlay-pane]",
   /** まだ重なっていなくても、画面をページより前に出しておく（macOS だけ） */
   hold: "[data-overlay-hold]",
 } as const;
+
+/** Floating Pane の枠。中のページを見分けるのに使う */
+export const FLOAT_FRAME = "[data-float]";
 
 /** 重なるものとページの間に空ける幅。 */
 export const OVERLAY_GAP = 8;
@@ -112,6 +123,32 @@ export function pageBounds(
   const h = bottom - y;
   if (h < Math.min(MIN_HEIGHT, area.y + area.h - y)) return null;
   return { x: area.x, y, w: area.w, h };
+}
+
+/** 右の端のもの rights と重なる分だけ、右の端を寄せた場所。 */
+export function besideRight(area: Bounds, rights: readonly Bounds[]): Bounds {
+  let { w } = area;
+  for (const o of rights)
+    if (o.w > 0 && overlaps(area, o))
+      w = Math.min(w, Math.max(0, o.x - PAGE_INSET - area.x));
+  return { ...area, w };
+}
+
+/**
+ * Floating Pane（場所 pane。無ければ undefined）があるときの、ページの避け方。area はページを出す場所、inside はそのページが
+ * Floating Pane の中にあるか、holdsPage は Floating Pane の中身がページか。
+ */
+export function aroundFloat(
+  area: Bounds,
+  float: { pane: Bounds | undefined; holdsPage: boolean },
+  inside: boolean,
+  native: boolean,
+): { floats: readonly Bounds[]; under: boolean } {
+  if (inside || !float.pane) return { floats: [], under: false };
+  return {
+    floats: [float.pane],
+    under: native && float.holdsPage && overlaps(area, float.pane),
+  };
 }
 
 /**

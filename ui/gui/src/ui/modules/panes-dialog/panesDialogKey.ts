@@ -209,9 +209,7 @@ export function panesDialogFooter(s: PanesDialogState): FooterRow[] {
         ...on(live, item("s", "termWindow.keys.split")),
         ...on(live && s.swappable, item("H J K L", "termWindow.keys.swap")),
         ...on(live && s.canLeave, item("o", "termWindow.keys.leave")),
-        ...(live && s.float
-          ? [item("f", `termWindow.keys.${s.float}`)]
-          : []),
+        ...(live && s.float ? [item("f", `termWindow.keys.${s.float}`)] : []),
         ...on(live, item("x", "termWindow.keys.close")),
       ],
     },

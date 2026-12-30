@@ -5,12 +5,14 @@ import { createMemo, For, Index, onCleanup, Show, type JSX } from "solid-js";
 import type { PaneContent, PaneView } from "./app.ts";
 import { createPaneSides, type SidebarHost } from "./createPaneSides.ts";
 import { createBorderDrag } from "./createBorderDrag.ts";
+import { createFloatDrag } from "./createFloatDrag.ts";
 import { createHold } from "./createHold.ts";
 import { createPaneFocus } from "./createPaneFocus.ts";
 import { paneGap } from "./gap.ts";
 import {
   barPlace,
   behindOf,
+  floatPlace,
   keepOrder,
   OTHERS_HEIGHT,
   panePlace,
@@ -21,6 +23,7 @@ import {
   layoutRects,
   reconcileLayout,
   type PaneLayout,
+  type Rect,
 } from "./tree.ts";
 import "./pane.css";
 import "./pane-grid.css";
@@ -35,6 +38,8 @@ export interface PaneTab {
   active: string | undefined;
   /** キーを向けている Pane だけを出しているか */
   zoomed: boolean;
+  /** 並びの上に浮かせる Pane（panes の 1 つ。layout には入れない）。hidden なら見せない */
+  float?: { id: string; rect: Rect; hidden: boolean };
 }
 
 /**
@@ -57,6 +62,12 @@ export function PaneGrid(props: {
   onActivate: (id: string) => void;
   /** Pane border（key は tree.ts の Bar）を割合 ratio に動かす。割合の範囲は呼ぶ側が収める。渡さなければ動かせない */
   onBorder?: (key: string, ratio: number) => void;
+  /** 浮かせた Pane の場所を変える。渡さなければ動かせない */
+  onFloat?: (rect: Rect) => void;
+  /** 浮かせた Pane を右端に隠す */
+  onFloatHide?: () => void;
+  /** 浮かせた Pane を隠している間、右の端に出すもの（つまみ）。並びの中に絶対位置で置く */
+  tuck?: JSX.Element;
   /** リサイズモードで選んでいる Pane border（key）。光らせる */
   litBorder?: string;
   /** キーを向けている Pane に、キーを向ける関数を受け取る（向ける先がまだ無ければ、偽を返す） */
@@ -75,14 +86,20 @@ export function PaneGrid(props: {
   props.focusRef?.(focus.focusActive);
   const drag = createBorderDrag({ grid, onBorder: () => props.onBorder });
 
+  const floatDrag = createFloatDrag({
+    grid,
+    rect: () => props.tab.float?.rect,
+    onRect: (r) => props.onFloat?.(r),
+  });
+  /** 並びに置く Pane の id（浮かせた Pane は除く） */
+  const laid = (t: PaneTab) =>
+    t.panes.map((p) => p.id).filter((id) => id !== t.float?.id);
+
   const behinds = createMemo(() =>
     (props.behind ?? []).map((t) => ({
       ...t,
       rects: layoutRects(
-        reconcileLayout(t.layout, [
-          ...layoutPanes(t.layout),
-          ...t.panes.map((p) => p.id),
-        ]),
+        reconcileLayout(t.layout, [...layoutPanes(t.layout), ...laid(t)]),
       ),
     })),
   );
@@ -99,15 +116,17 @@ export function PaneGrid(props: {
   const tabOf = (p: PaneContent): PaneTab => behind(p) ?? props.tab;
   const visible = (p: PaneContent) => {
     const t = tabOf(p);
+    if (t.float?.id === p.id) return !t.float.hidden;
     return !t.zoomed || p.id === t.active;
   };
-  const treeOf = (t: PaneTab) =>
-    reconcileLayout(
-      t.layout,
-      t.panes.map((p) => p.id),
-    );
+  const treeOf = (t: PaneTab) => reconcileLayout(t.layout, laid(t));
   const bars = () => (props.tab.zoomed ? [] : layoutBars(treeOf(props.tab)));
   const rects = createMemo(() => layoutRects(treeOf(props.tab)));
+  /** 浮かせた Pane も入れた、Pane の場所（サイドバーの小さい地図） */
+  const allRects = createMemo(() => {
+    const f = props.tab.float;
+    return f ? new Map([...rects(), [f.id, f.rect]]) : rects();
+  });
   const host = props.sidebar;
   const sides =
     host &&
@@ -115,11 +134,17 @@ export function PaneGrid(props: {
       host,
       () => props.tab.active,
       () => props.tab.panes.map((p) => p.id),
-      rects,
+      allRects,
     );
   // 絶対位置で置く（木が変わっても、Pane の要素は作り直さない）
   const place = (p: PaneContent): Record<string, string> => {
     const b = behind(p);
+    const f = (b ?? props.tab).float;
+    if (f?.id === p.id)
+      return {
+        ...floatPlace(f.rect),
+        ...(b ? { visibility: "hidden" } : {}),
+      };
     return b
       ? {
           ...panePlace(b.rects, p.id, b.zoomed, paneGap()),
@@ -158,8 +183,20 @@ export function PaneGrid(props: {
     },
     focusRef: (f) => focus.register(p, f),
     onDrawn: () => markDrawn(p, true),
+    float: () =>
+      props.tab.float?.id === p.id && !behind(p) && !heldOf(p)
+        ? {
+            grab: floatDrag.move,
+            hide: () => props.onFloatHide?.(),
+          }
+        : undefined,
     sidebar: sides?.of(p.id),
   });
+  /** 見せている、浮かせた Pane の場所 */
+  const floated = () => {
+    const f = props.tab.float;
+    return f && !f.hidden && !holding() ? f.rect : undefined;
+  };
 
   return (
     <section
@@ -197,6 +234,20 @@ export function PaneGrid(props: {
           />
         )}
       </Index>
+      <Show when={floated()}>
+        {(r) => (
+          // 場所の印（ブラウザのページが、これを見て避ける）と、大きさを変える角のつまみ
+          <div
+            class="pane-float"
+            style={floatPlace(r())}
+            data-overlay=""
+            data-overlay-pane=""
+          >
+            <div class="pane-float-corner" onPointerDown={floatDrag.size} />
+          </div>
+        )}
+      </Show>
+      <Show when={props.tab.float?.hidden}>{props.tuck}</Show>
       <Show when={frame().hidden}>
         <p
           class="pane-others"

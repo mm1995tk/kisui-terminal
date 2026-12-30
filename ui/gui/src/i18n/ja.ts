@@ -32,6 +32,7 @@ export const ja: Record<Key, string> = {
   "leader.tab.rename": "Rename this tab",
   "leader.tab.moveTo": "Move this tab to another workspace",
   "leader.tab.panes": "Panes of this tab",
+  "leader.tab.float": "Hide / show the floating pane",
   "leader.app.window": "Actions for this app",
   "leader.layer.window": "Window",
   "leader.layer.workspace": "Workspace",
@@ -62,6 +63,8 @@ export const ja: Record<Key, string> = {
   "cannot.tabPanes.title": "ペインがありません",
   "cannot.tabPanes.noTab":
     "タブを出していません。タブは、リーダーの n で作れます。",
+  "cannot.float.title": "浮かせたペインがありません",
+  "cannot.float.text": "リーダーの p でペインを選び、f で浮かせられます。",
   "cannot.pane.none.title": "ここにはペインがありません",
   "cannot.pane.none.text":
     "このワークスペースにはターミナルのタブが無いので、ペインがありません。ターミナルのタブは、リーダーの n で作れます。",
@@ -247,6 +250,7 @@ export const ja: Record<Key, string> = {
   "err.download.open": "{name} を開けませんでした",
   "err.download.reveal": "{name} のフォルダを表示できませんでした",
   "button.close": "Close",
+  "button.hideFloat": "Hide",
   "download.done.title": "ダウンロードしました",
   "download.done.text":
     "{name}（{dir}）。{leader} i o で開く、i f でフォルダを表示",
@@ -664,6 +668,7 @@ export const ja: Record<Key, string> = {
   "resizeBar.keys.reset": "reset",
   "resizeBar.keys.exit": "exit",
   "resizeBar.what.panes": "このタブのペインどうしの境目",
+  "resizeBar.what.float": "浮かせたペインの大きさ",
   "resizeBar.what.sidebar": "サイドバーの幅と、タブの段の境目",
   "termWindow.note.leave":
     "このペインは、違う種類のペインと並んでいないので、外に出せません。",
@@ -923,6 +928,7 @@ export const ja: Record<Key, string> = {
     "「{name}」はワークスペースの id の形（g と英数字 10 字）なので、ワークスペースの名前には使えません",
   "terminal.label": "ターミナル",
   "terminal.others": "ほかに {n} つを隠している（{key} で戻す）",
+  "terminal.showFloat": "隠したペインを出す",
   "terminal.offline": "{machine} につながっていません",
   "terminal.detached": "このタブは Detached Window に出しています",
   "terminal.detachedResize":

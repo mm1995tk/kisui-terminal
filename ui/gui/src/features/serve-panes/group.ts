@@ -564,13 +564,13 @@ export class TermGroup {
    */
   swap(dir: Direction, pane: string | undefined = this.activeId): boolean {
     const n = this.neighborOf(dir, pane);
-    if (!n) return false;
+    return n ? this.swapWith(n.from, n.to) : false;
+  }
+
+  /** 欄 pane と欄 other の場所を入れ替える（layout.swap を頼む）。 */
+  swapWith(pane: string, other: string): true {
     this.port
-      .request("layout.swap", {
-        workspaceId: this.wsId,
-        pane: n.from,
-        other: n.to,
-      })
+      .request("layout.swap", { workspaceId: this.wsId, pane, other })
       .catch((e) =>
         this.onError(`layout.swap: ${e instanceof Error ? e.message : e}`),
       );

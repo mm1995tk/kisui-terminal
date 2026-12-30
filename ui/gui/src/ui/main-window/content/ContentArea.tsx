@@ -21,7 +21,11 @@ import {
 import type { PaneContent, PaneView } from "../../../panes/app.ts";
 import type { SidebarHost } from "../../../panes/createPaneSides.ts";
 import { PaneGrid, type PaneTab } from "../../../panes/PaneGrid.tsx";
-import { renamePanes, type PaneLayout } from "../../../panes/tree.ts";
+import {
+  layoutPanes,
+  renamePanes,
+  type PaneLayout,
+} from "../../../panes/tree.ts";
 import type { PagesPort } from "../../../features/apps/tabApps.ts";
 import {
   emptyKey,
@@ -36,7 +40,10 @@ import {
   type RecentTabs,
 } from "../../../features/workspaces/recentTabs.ts";
 import type { EmptyTabs } from "../../../features/workspaces/emptyTabs.ts";
-import type { TabPanes } from "../../../features/workspaces/tabPanes.ts";
+import type {
+  ShownTab,
+  TabPanes,
+} from "../../../features/workspaces/tabPanes.ts";
 import type { ShowPane } from "../../../features/workspaces/showPane.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import { leaderKeyName } from "../../../features/commands/commands.ts";
@@ -65,8 +72,11 @@ import type { FileApps } from "../../modules/apps/fileApp.ts";
 import { TabAppPane } from "../../modules/apps/TabAppPane.tsx";
 import type { TabApps } from "../../modules/apps/tabApp.ts";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
+import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
+import { paneName } from "../../modules/panes-dialog/paneName.ts";
 import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
 import { EmptyTab } from "./EmptyTab.tsx";
+import { FloatTab } from "./FloatTab.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";
 
@@ -297,9 +307,12 @@ export function ContentArea(props: {
     if (termDetached()) return DETACHED_TAB;
     const key = (id: string) => paneKey(f.target, f.id, id);
     const g = groupOf(f.target, f.id);
+    const t = tabPanes.tabWith(f.target, f.id);
+    const float = t && !t.mixed ? floatOf(t) : undefined;
     return {
       panes: terminalsOf(f.target, f.id),
-      layout: g?.layout && renamePanes(g.layout, key),
+      layout: float ? t?.tree : g?.layout && renamePanes(g.layout, key),
+      float,
       active: g?.activeId === undefined ? undefined : key(g.activeId),
       zoomed: terminals.zoomed(),
     };
@@ -341,12 +354,11 @@ export function ContentArea(props: {
       ...emptyContents(),
       ...offline(),
     ];
+    const off = offline().map((p) => p.id);
     return {
       panes,
-      layout: withOffline(
-        t.tree,
-        offline().map((p) => p.id),
-      ),
+      layout: withOffline(t.tree, off),
+      float: floatOf(t, off),
       active: panes.some((p) => p.id === t.active)
         ? t.active
         : panes.find((p) => t.active && p.id === leafRef(t.active))?.id,
@@ -391,6 +403,7 @@ export function ContentArea(props: {
               : [],
           ),
           layout: t.tree,
+          float: floatOf(t),
           active: t.active,
           zoomed: t.zoomed,
         },
@@ -398,6 +411,8 @@ export function ContentArea(props: {
     });
     return last ? [last, ...kept] : kept;
   });
+  /** 今の Tab の、浮かせた Pane */
+  const floatCell = () => tabPanes.cells().find((c) => c.floating);
   /** 今の Tab の Pane id の、傍受できる通信の層 */
   const layersOf = (id: string) =>
     (otherTab() ?? terminalTab()).panes.find((p) => p.id === id)?.layers ?? [];
@@ -420,6 +435,19 @@ export function ContentArea(props: {
         othersText={othersText}
         onBorder={tabPanes.setBorder}
         litBorder={props.litSplit}
+        onFloat={tabPanes.setFloatRect}
+        onFloatHide={() => void tabPanes.toggleFloat()}
+        tuck={
+          <Show when={floatCell()}>
+            {(c) => (
+              <FloatTab
+                name={paneName(c())}
+                rect={c().rect}
+                onShow={() => void tabPanes.toggleFloat()}
+              />
+            )}
+          </Show>
+        }
         onActivate={(id) => void tabPanes.activate(id)}
         focusRef={(f) => props.focusUi.setPaneFocus(f)}
         sidebar={props.sidebar}
@@ -458,6 +486,23 @@ export function ContentArea(props: {
   );
 }
 
+/**
+ * Tab t の、浮かせた Pane。つながっていないターミナルのタブ（offline は、その termKey）のものなら、代わりに出す Pane を浮かせる。
+ * その代わりの Pane が並びにもあるとき（そのタブの Pane が 2 つ以上）は、並びの方だけに出す。
+ */
+function floatOf(
+  t: ShownTab,
+  offline: readonly string[] = [],
+): PaneTab["float"] {
+  if (!t.float) return undefined;
+  const { leaf, rect, hidden } = t.float;
+  const key = leafRef(leaf);
+  if (!offline.includes(key)) return { id: leaf, rect, hidden };
+  return layoutPanes(t.tree).some((l) => leafRef(l) === key)
+    ? undefined
+    : { id: key, rect, hidden };
+}
+
 /** 木 tree の、つながっていないターミナルのタブ（offline は、その termKey）の Pane を、1 つの Pane にまとめたもの。 */
 function withOffline(
   tree: PaneLayout | undefined,
@@ -487,7 +532,15 @@ function NotePane(props: { view: PaneView; text: string }): JSX.Element {
       tabindex="-1"
       style={view.place()}
       data-active={view.active() ? "" : undefined}
+      data-float={view.float?.() ? "" : undefined}
     >
+      <Show when={view.float?.()}>
+        {(float) => (
+          <div class="note-pane-head">
+            <PaneHead float={float()} />
+          </div>
+        )}
+      </Show>
       <p role="status">{props.text}</p>
     </div>
   );

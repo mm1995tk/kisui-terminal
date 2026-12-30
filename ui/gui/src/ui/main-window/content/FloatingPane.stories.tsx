@@ -1,16 +1,15 @@
-// 見本（本体にはまだ入れない。#1013）：並んだ Pane の上に、Pane を 1 つ浮かせる。
-// Window の割り付け・サイドバー・Pane の枠と帯は本物で、浮いた Pane の置き方と隠し方だけを、ここで作る。
+// Floating Pane：並んだ Pane の上に、Pane を 1 つ浮かせる。動かす・大きさを変える・隠すのは本物の部品で、Pane の中身だけが作り物。
 import { createSignal, Show, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 import type { PaneContent } from "../../../panes/app.ts";
 import { PaneGrid } from "../../../panes/PaneGrid.tsx";
+import { FLOAT_RECT } from "../../../panes/float.ts";
 import type { PaneLayout } from "../../../panes/tree.ts";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
-import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
 import { MainWindowLayout } from "../layout.tsx";
 import { Sidebar } from "../sidebar/Sidebar.tsx";
+import { FloatTab } from "./FloatTab.tsx";
 import { PanesDialog } from "../../modules/panes-dialog/PanesDialog.tsx";
 import { layoutRects, neighbor } from "../../../panes/tree.ts";
 import type { PaneCell } from "../../../features/serve-panes/paneMap.ts";
@@ -18,7 +17,7 @@ import { createSample } from "../sidebar/switcher/switcherSample.ts";
 import "../sidebar/switcher/switcher-story.css";
 import "./floating-story.css";
 
-const MACHINE = { label: "dev-vm", color: "var(--gh-purple)" };
+const MACHINE = { label: "dev-vm", color: "var(--color-accent)" };
 const TEXT = {
   main: `~/work/api ❯ go test ./...
 ok  \tapi/internal/auth\t0.412s
@@ -87,7 +86,6 @@ const LAYOUT: PaneLayout = {
   a: { pane: "main" },
   b: { dir: "down", ratio: 0.5, a: { pane: "server" }, b: { pane: "logs" } },
 };
-const FLOAT_RECT = { x: 0.51, y: 0.44, w: 0.46, h: 0.52 };
 const TITLES = [
   ["main", "api"],
   ["server", "dev server"],
@@ -126,7 +124,7 @@ function Dialog(props: { floated: boolean }): JSX.Element {
         canZoom: () => true,
         floatPane: () => (setFloated((v) => !v), true),
       }}
-      accent="var(--gh-purple)"
+      accent="var(--color-accent)"
       onFocusPane={() => {}}
       onResize={() => {}}
       onDetach={() => {}}
@@ -135,44 +133,34 @@ function Dialog(props: { floated: boolean }): JSX.Element {
   );
 }
 
-type Tuck = "edge" | "tab";
-
 function Demo(props: {
   hidden: boolean;
-  tuck: Tuck;
-  /** 大きさを変えるつまみを出すか */
-  sizable: boolean;
   /** ペインの Dialog を出すか（浮かせる前・浮かせた後） */
   dialog?: "before" | "after";
 }): JSX.Element {
   const sample = createSample("g1");
+  const before = props.dialog === "before";
   const [hidden, setHidden] = createSignal(props.hidden);
-  const [at, setAt] = createSignal({ x: 0, y: 0 });
-  let from: { x: number; y: number } | undefined;
-  const pane = (
-    id: string,
-    name: string,
-    text: string,
-  ): PaneContent => ({
+  const [rect, setRect] = createSignal(FLOAT_RECT);
+  const pane = (id: string, name: string, text: string): PaneContent => ({
     id,
     render: (view) => (
       <div
         class="pane story-pane"
         style={view.place()}
+        hidden={view.hidden()}
         data-active={view.active() ? "" : undefined}
       >
-        <PaneHead machine={MACHINE} name={name} />
+        <PaneHead machine={MACHINE} name={name} float={view.float?.()} />
         <pre class="floating-text">{text}</pre>
       </div>
     ),
   });
-  const before = props.dialog === "before";
-  const layout = before ? WITH_CLAUDE : LAYOUT;
   const panes = [
     pane("main", "api", TEXT.main),
     pane("server", "dev server", TEXT.server),
     pane("logs", "queue", TEXT.logs),
-    ...(before ? [pane("claude", "claude", TEXT.agent)] : []),
+    pane("claude", "claude", TEXT.agent),
   ];
   return (
     <div style={{ height: "100dvh" }}>
@@ -208,75 +196,30 @@ function Demo(props: {
           />
         }
         content={
-          <div class="main floating-main">
+          <div class="main">
             <PaneGrid
               label="panes"
               tab={{
                 panes,
-                layout,
-                active: hidden() ? "main" : undefined,
+                layout: before ? WITH_CLAUDE : LAYOUT,
+                active: hidden() ? "main" : "claude",
                 zoomed: false,
+                float: before
+                  ? undefined
+                  : { id: "claude", rect: rect(), hidden: hidden() },
               }}
               othersText={String}
               onActivate={() => {}}
+              onFloat={setRect}
+              onFloatHide={() => setHidden(true)}
+              tuck={
+                <FloatTab
+                  name="claude"
+                  rect={rect()}
+                  onShow={() => setHidden(false)}
+                />
+              }
             />
-            <div
-              class="floating"
-              hidden={before}
-              data-split=""
-              data-hidden={hidden() ? props.tuck : undefined}
-              style={{ translate: `${at().x}px ${at().y}px` }}
-              onClick={() => hidden() && setHidden(false)}
-            >
-              <div class="pane" data-active={hidden() ? undefined : ""}>
-                <div
-                  class="floating-grab"
-                  onPointerDown={(e) => {
-                    if (hidden()) return;
-                    from = { x: e.clientX - at().x, y: e.clientY - at().y };
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }}
-                  onPointerMove={(e) =>
-                    from &&
-                    setAt({ x: e.clientX - from.x, y: e.clientY - from.y })
-                  }
-                  onPointerUp={() => (from = undefined)}
-                >
-                  <PaneHead machine={MACHINE} name="claude">
-                    <button
-                      type="button"
-                      class="floating-hide"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setAt({ x: 0, y: 0 });
-                        setHidden(true);
-                      }}
-                    >
-                      Hide <Kbd>⌘K</Kbd> <Kbd>f</Kbd>
-                    </button>
-                  </PaneHead>
-                </div>
-                <pre class="floating-text">{TEXT.agent}</pre>
-              </div>
-              <Show when={props.sizable && !hidden()}>
-                <span class="floating-corner" />
-              </Show>
-            </div>
-            <Show when={hidden()}>
-              <button
-                type="button"
-                class="floating-tab"
-                data-tuck={props.tuck}
-                {...glass("float", "small")}
-                onClick={() => setHidden(false)}
-              >
-                <span class="floating-chevron">‹</span>
-                <span class="floating-tab-name">claude</span>
-                <Kbd>⌘K</Kbd>
-                <Kbd>f</Kbd>
-              </button>
-            </Show>
           </div>
         }
       >
@@ -291,7 +234,7 @@ function Demo(props: {
 const meta = {
   title: "main-window/content/FloatingPane",
   component: Demo,
-  args: { hidden: false, tuck: "edge", sizable: true },
+  args: { hidden: false },
   globals: { lang: "ja" },
 } satisfies Meta<typeof Demo>;
 export default meta;
@@ -299,10 +242,8 @@ type Story = StoryObj<typeof meta>;
 
 /** 浮いている */
 export const Floating: Story = {};
-/** 隠した：Pane そのものを右へ寄せ、左の端だけを残す */
-export const HiddenEdge: Story = { args: { hidden: true } };
-/** 隠した：小さいつまみだけを残す */
-export const HiddenTab: Story = { args: { hidden: true, tuck: "tab" } };
+/** 右端に隠した */
+export const Hidden: Story = { args: { hidden: true } };
 /** ペインの Dialog：claude を選んで、`f` で浮かせる前 */
 export const DialogBefore: Story = { args: { dialog: "before" } };
 /** ペインの Dialog：浮かせた後 */
