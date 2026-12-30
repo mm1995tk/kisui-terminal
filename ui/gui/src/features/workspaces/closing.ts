@@ -24,13 +24,23 @@ import {
   browserKey,
   displayName,
   dropTerm,
+  gwsOfTerm,
+  refKey,
   removeGws,
   removePage,
   termsOf,
+  type Gws,
   type GwsState,
 } from "./model.ts";
 import { rowNear, type Row } from "./rows.ts";
 import type { ShownPages } from "./shownPages.ts";
+
+/**
+ * 閉じてよいかを人に聞いた中身（TabRef の key）。閉じるのはこれだけ。聞いてから閉じ終えるまでに、別のワークスペースから移ってきた・足された中身は
+ * 入っていないので、閉じる前に聞き直す
+ */
+type Agreed = ReadonlySet<string>;
+const contentsOf = (g: Gws): Agreed => new Set(g.tabs.map(refKey));
 
 /** ワークスペースを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createWorkspaceClosing(deps: {
@@ -56,8 +66,10 @@ export function createWorkspaceClosing(deps: {
   /** 中のタブを閉じている途中のワークスペースの id（空の画面を出さない。currentEmpty） */
   const [closing, setClosing] = createSignal<ReadonlySet<string>>(new Set());
 
-  // 閉じてよいかを聞いているワークスペース
-  const [confirmClose, setConfirmClose] = createSignal<CloseAsk | null>(null);
+  // 閉じてよいかを聞いているワークスペースと、聞いた中身
+  const [confirmClose, setConfirmClose] = createSignal<
+    (CloseAsk & { agreed: Agreed }) | null
+  >(null);
   /** 聞いた回数。失うものを調べている間に、聞くのをやめた・別のものを聞いたら、前の分は捨てる */
   let asks = 0;
   // 聞いているワークスペースが、ほかの理由で無くなったら、聞くのをやめる
@@ -83,6 +95,7 @@ export function createWorkspaceClosing(deps: {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
     cancelClose();
+    const agreed = contentsOf(g);
     if (g.tabs.every((r) => r.kind === "empty")) {
       await closeWorkspace(gid, false, place);
       return;
@@ -110,6 +123,7 @@ export function createWorkspaceClosing(deps: {
       gws: gid,
       name: displayName(g),
       loss: lost ?? held,
+      agreed,
     });
   }
 
@@ -125,12 +139,14 @@ export function createWorkspaceClosing(deps: {
         c.gws,
         c.loss === "running" || c.loss === "unsaved" ? c.loss : false,
         c.place,
+        c.agreed,
       );
   }
 
   /**
    * GUI のワークスペースを閉じる：中のターミナルのタブ（マシンのワークスペース）のターミナルを全部終わらせ、ブラウザのタブも閉じる。人には先に聞く（askCloseWorkspace）。
    * 聞いていないこと（プログラムが動いている・保存していない App がある）で断られたら、place で聞き直す（force は、聞いたこと。残りのタブは答えの後に続ける）。
+   * agreed（省くと、今の中身）に無い中身が増えていたら、前の答えでは閉じずに、失うものを調べ直して聞き直す。
    * マシンにつながっていないタブは、閉じられないので記録から外すだけ（マシンのワークスペースは残り、つながったらまた新しいワークスペースになる）。
    * 中のタブを全部閉じたら、ワークスペースを並びから外す（タブを閉じるだけではワークスペースは残るので。空のワークスペースもこれで閉じる。#307）。
    * 今いるワークスペースを閉じたら、サイドバーの 1 列で隣のワークスペース（マシンが違ってもよい）に移る。
@@ -139,18 +155,22 @@ export function createWorkspaceClosing(deps: {
     gid: string,
     force: CloseForce = false,
     place: AskPlace = "dialog",
+    agreed?: Agreed,
   ) {
     const g = untrack(gws).list.find((x) => x.id === gid);
     if (!g) return;
+    const sure = agreed ?? contentsOf(g);
     setFocusError(null);
     try {
-      const done = await closeWorkspaceNow(gid, force);
-      if (done === "running" || done === "unsaved")
+      const done = await closeWorkspaceNow(gid, force, sure);
+      if (done === "changed") await askCloseWorkspace(gid, place);
+      else if (done === "running" || done === "unsaved")
         setConfirmClose({
           place,
           gws: gid,
           name: displayName(g),
           loss: done,
+          agreed: sure,
         });
     } catch (e) {
       setFocusError({
@@ -164,28 +184,41 @@ export function createWorkspaceClosing(deps: {
    * ワークスペース gid を、人に聞かずに閉じる。閉じる手順の本体で、closeWorkspace（帯の ✕・Command workspace.close）と
    * CLI の `kisui workspace close`（#512）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。ワークスペースがもう無ければ "gone"。
+   * 閉じるのは、agreed（省くと、今の中身）のうち、閉じる時にもこのワークスペースにあるものだけ。それ以外の中身が増えていたら、そこで止めて
+   * "changed" を返す（ワークスペースは残す）。返事を待つ間にも増える・出ていくので、終わらせるたびに確かめる。
    */
   async function closeWorkspaceNow(
     gid: string,
     force: CloseForce,
-  ): Promise<"closed" | CloseRefusal | "gone"> {
-    const g = untrack(gws).list.find((x) => x.id === gid);
+    agreed?: Agreed,
+  ): Promise<"closed" | CloseRefusal | "gone" | "changed"> {
+    const now = () => untrack(gws).list.find((x) => x.id === gid);
+    const g = now();
     if (!g) return "gone";
+    const sure = agreed ?? contentsOf(g);
+    const grown = () => now()?.tabs.some((r) => !sure.has(refKey(r))) ?? false;
     const wasCurrent = untrack(currentId) === gid;
     // 中のタブを閉じている間は、タブが無くなっても「タブがありません」の画面を出さない（閉じ終えたら隣へ移るので）
     setClosing((c) => new Set(c).add(gid));
     try {
       try {
         for (const r of termsOf(g)) {
+          if (grown()) return "changed";
+          // 待つ間に、ほかのワークスペースへ移った・もう閉じた
+          if (gwsOfTerm(untrack(gws), r.target, r.ws)?.id !== gid) continue;
           const s = sessions()[r.target];
           if (!s || states()[r.target]?.kind !== "connected") {
             setGws(dropTerm(untrack(gws), r.target, r.ws));
             continue;
           }
           await s.closeWorkspace(r.ws, force);
+          // 一覧から消えた知らせが遅れても、途中で止めて続けるときに、もう一度閉じようとしないように、先に記録から外す
+          setGws((x) => dropTerm(x, r.target, r.ws));
         }
+        if (grown()) return "changed";
         // ブラウザのタブも閉じる（ターミナルのタブが全部閉じたあとに）
-        for (const r of g.tabs) if (r.kind === "browser") dropBrowserTab(r.id);
+        for (const r of now()?.tabs ?? [])
+          if (r.kind === "browser") dropBrowserTab(r.id);
         // 最後に、ワークスペースそのものを並びから外す（記録からも消えるので、再起動しても戻らない）。
         // 今いるワークスペースなら、同じ書き換えの中で隣へ移る（今のワークスペースが無い間を作らない）
         const next = rowNear(untrack(gws).list, untrack(rows), gid);

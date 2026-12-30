@@ -119,6 +119,10 @@ function fakeShell(
       exitOnFocus?: boolean;
       /** workspace.focus の返事を待たせる（ワークスペースの id → 済めば返事をする。断れば、返事も断る） */
       focusWait?: Map<string, Promise<void>>;
+      /** workspace.close の返事を待たせる（ワークスペースの id → 済めば閉じて返事をする） */
+      closeWait?: Map<string, Promise<void>>;
+      /** 閉じたワークスペースが一覧から消えた知らせを送らない（知らせが返事より遅れているとき） */
+      silentClose?: boolean;
     }
   >,
 ) {
@@ -345,24 +349,35 @@ function fakeShell(
           reply({});
           break;
         }
-        case "workspace.close":
-          if (initial[target]?.busy?.[msg.params.id] && !msg.params.force) {
+        case "workspace.close": {
+          await initial[target]?.closeWait?.get(msg.params.id);
+          if (!s.workspaces.some((w) => w.id === msg.params.id)) {
+            fail(`no such workspace: ${msg.params.id}`);
+            break;
+          }
+          const why = initial[target]?.busy?.[msg.params.id];
+          if (
+            why &&
+            (!msg.params.force || (msg.params.keepUnsaved && why === "unsaved"))
+          ) {
             emit({
               jsonrpc: "2.0",
               id: msg.id,
               error: {
                 code: ErrorCode.Busy,
                 message: "not closed",
-                data: { reason: initial[target].busy[msg.params.id] },
+                data: { reason: why },
               },
             });
             break;
           }
           s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
           if (s.focus === msg.params.id) s.focus = null;
-          s.notify("workspace.changed", { removed: [msg.params.id] });
+          if (!initial[target]?.silentClose)
+            s.notify("workspace.changed", { removed: [msg.params.id] });
           reply({});
           break;
+        }
         case "proxy.list":
           reply({
             scopes: [...s.proxy].map(([scope, p]) => ({
@@ -1102,6 +1117,118 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.equal(f.workspaces.confirmClose(), null);
     assert.ok(!f.workspaces.gws().list.some((g) => g.id === made.id));
+  });
+
+  describe("ワークスペースを閉じてよいかを聞いたあとに、中のタブが変わったとき", () => {
+    /** ローカルの a（GUI のワークスペース ga）と b（gb）。どちらも保存していないものがある。 */
+    async function two(
+      opts: {
+        busy?: Readonly<Record<string, "running" | "unsaved">>;
+        closeWait?: Map<string, Promise<void>>;
+        silentClose?: boolean;
+      } = {},
+    ) {
+      const x = start({
+        serves: {
+          [LOCAL]: {
+            ids: ["a", "b"],
+            focus: "a",
+            busy: { a: "unsaved", b: "unsaved" },
+            ...opts,
+          },
+        },
+      });
+      await settle();
+      const [ga, gb] = x.f.workspaces.rows().map((r) => r.gws);
+      return {
+        f: x.f,
+        ga: ga!,
+        gb: gb!,
+        ids: () => x.serve(LOCAL).workspaces.map((w) => w.id),
+        closes: () =>
+          x.serve(LOCAL).methods.filter((m) => m === "workspace.close").length,
+        /** タブ id を、ワークスペース to の一番後ろへ移す（`kisui tab move --workspace` と同じ） */
+        move: (id: string, to: string) =>
+          assert.ok(x.f.tabs.moveTabToWorkspace(termKey(LOCAL, id), to)),
+      };
+    }
+
+    it("後から移ってきたタブは、前の答えでは閉じない。聞き直して、閉じると答えたら、全部閉じる", async () => {
+      const { f, ga, ids, closes, move } = await two();
+      await f.workspaces.askCloseWorkspace(ga, "sidebar");
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      move("b", ga);
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), ["a", "b"]);
+      assert.equal(closes(), 0);
+      const ask = f.workspaces.confirmClose();
+      assert.deepEqual(
+        [ask?.gws, ask?.place, ask?.loss],
+        [ga, "sidebar", "unsaved"],
+      );
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), []);
+      assert.ok(!f.workspaces.gws().list.some((g) => g.id === ga));
+    });
+
+    it("聞いたあとに出ていったタブは、閉じない。残っているものだけを閉じる", async () => {
+      const { f, ga, gb, ids, move } = await two();
+      move("b", ga);
+      await f.workspaces.askCloseWorkspace(ga);
+      move("b", gb);
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.deepEqual(ids(), ["b"]);
+      assert.equal(f.workspaces.confirmClose(), null);
+      assert.deepEqual(
+        f.workspaces.gws().list.map((g) => g.id),
+        [gb],
+      );
+    });
+
+    it("閉じる返事を待つ間に移ってきたタブがあれば、ワークスペースごと外さずに聞き直す。出ていったタブは閉じない", async () => {
+      for (const way of ["in", "out"] as const) {
+        const closeWait = new Map<string, Promise<void>>();
+        const { f, ga, gb, ids, move } = await two({ closeWait });
+        if (way === "out") move("b", ga);
+        await f.workspaces.askCloseWorkspace(ga);
+        let done!: () => void;
+        closeWait.set("a", new Promise((r) => (done = r)));
+        f.workspaces.answerClose(true);
+        await settle();
+        move("b", way === "in" ? ga : gb);
+        done();
+        await settle();
+        assert.deepEqual(ids(), ["b"], way);
+        assert.equal(
+          gwsOfTerm(f.workspaces.gws(), LOCAL, "b")?.id,
+          way === "in" ? ga : gb,
+        );
+        assert.equal(
+          f.workspaces.confirmClose()?.gws,
+          way === "in" ? ga : undefined,
+        );
+      }
+    });
+
+    it("途中で断られて聞き直したあとは、閉じ終えたタブをもう一度閉じようとしない。消えた知らせが遅れても同じ", async () => {
+      const { f, ga, ids, closes, move } = await two({
+        busy: { b: "unsaved" },
+        silentClose: true,
+      });
+      move("b", ga);
+      await f.workspaces.closeWorkspace(ga, "running", "sidebar");
+      assert.deepEqual(ids(), ["b"]);
+      assert.equal(closes(), 2);
+      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      f.workspaces.answerClose(true);
+      await settle();
+      assert.equal(f.focusError(), null);
+      assert.deepEqual(ids(), []);
+      assert.equal(closes(), 3);
+    });
   });
 
   it("失うものを聞けない古い serve では、閉じると答えたあとに断られたら、同じ所で聞き直す", async () => {

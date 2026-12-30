@@ -220,6 +220,11 @@ export function createWorkspaceCommands(deps: {
             }),
             CODE_BUSY,
           );
+        if (r === "changed")
+          throw new WindowCommandError(
+            T("wsCli.err.changed", { name: displayName(g) }),
+            CODE_BUSY,
+          );
         return { id: g.id };
       },
     },

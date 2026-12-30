@@ -830,6 +830,8 @@ export const ja: Record<Key, string> = {
     "Workspace「{name}」の Tab に、{what} があるので、閉じませんでした。kisui workspace close --force で、それを捨てて、Workspace と中の Tab を閉じます。",
   "wsCli.err.running":
     "Workspace「{name}」の Terminal tab でプログラムが動いているので、閉じませんでした。kisui workspace close --force で、プログラムを終わらせて、Workspace と中の Tab を閉じます。",
+  "wsCli.err.changed":
+    "Workspace「{name}」を閉じている間に Tab が増えたので、Workspace は閉じませんでした。前からあった Tab は、もう閉じていることがあります。残りも閉じるなら、もう一度実行してください。",
   "wsCli.err.closeFocus":
     "{from} の Pane が、Window が今いる Workspace を閉じるのは、Window のキーが今 {from} の Terminal tab に向いているときか、Window の前の人が {from} に許している間（Machine の Dialog で {from} を選び、p を押す）だけです。そうでないと、人が打っているキーが隣の Workspace へ移り、{from} の Tab に向いてしまうことがあります。Workspace を閉じるよう、ユーザーに頼んでください。",
   "wsCli.err.focus":
