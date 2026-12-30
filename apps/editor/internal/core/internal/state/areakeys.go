@@ -940,7 +940,7 @@ func (a *State) areaItems(ar Area) []KeyItem {
 // activeArea is the place that gets the next key, as HandleKey routes it, or
 // AreaNone when that is not a place with its own keys.
 func (a *State) activeArea() Area {
-	if a.leaving != nil {
+	if a.ask.Leaving() {
 		return AreaNone
 	}
 	switch a.takerInside() {

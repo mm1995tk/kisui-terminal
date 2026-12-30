@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -147,7 +148,7 @@ type Parts struct {
 	Tabs      *panes.State[*Tab]
 	Repo      *worktree.Repo
 	Gd        *gitdiff.State
-	Confirm   **YesNo
+	Ask       *ask.State[func() []Effect]
 	Trust     *folderTrust
 	EditKeys  *editkeys.State
 	Cmd       *CmdLine
@@ -175,7 +176,7 @@ func PartsOf(a *State) Parts {
 		Tabs:      &a.tabs,
 		Repo:      &a.repo,
 		Gd:        &a.gd,
-		Confirm:   &a.confirm,
+		Ask:       &a.ask,
 		Trust:     &a.trust,
 		EditKeys:  &a.editKeys,
 		Cmd:       &a.cmd,

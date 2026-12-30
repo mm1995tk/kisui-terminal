@@ -226,16 +226,15 @@ func (a *State) unlessUnsent(num int, open, stay func() []Effect) []Effect {
 	case n == 0:
 		return open()
 	}
-	yesNo := YesNo{
+	a.ask.Open(Question{
 		Prompt: prompt,
 		Yes:    msg.T(dict.Dict.ConfirmOpen),
 		No:     msg.T(dict.Dict.ConfirmKeep),
-		yes:    open,
-		no:     stay,
+		OnYes:  open,
+		OnNo:   stay,
 
-		discards: false,
-	}
-	a.confirm = &yesNo
+		Discards: false,
+	})
 	return nil
 }
 
@@ -259,16 +258,15 @@ func (a *State) switchToPR(o gitdiff.Switch) []Effect {
 	if strings.TrimSpace(string(out)) == "" {
 		return a.CheckoutPR(pr, false, o.Right)
 	}
-	yesNo := YesNo{
+	a.ask.Open(Question{
 		Prompt: msg.T(dict.Dict.DiffAskStash),
 		Yes:    msg.T(dict.Dict.ConfirmStash),
 		No:     msg.T(dict.Dict.ConfirmStay),
-		yes:    func() []Effect { return a.CheckoutPR(pr, true, o.Right) },
-		no:     func() []Effect { a.status.Info(msg.T1(dict.Dict.DiffCancelSwitch, pr.Number)); return nil },
+		OnYes:  func() []Effect { return a.CheckoutPR(pr, true, o.Right) },
+		OnNo:   func() []Effect { a.status.Info(msg.T1(dict.Dict.DiffCancelSwitch, pr.Number)); return nil },
 
-		discards: false,
-	}
-	a.confirm = &yesNo
+		Discards: false,
+	})
 	return nil
 }
 

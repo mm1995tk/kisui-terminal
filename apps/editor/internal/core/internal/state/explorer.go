@@ -29,16 +29,15 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 				return a.explored(a.explorer.Answered(o, v))
 			})...)
 		case explorer.Confirm:
-			yesNo := YesNo{
+			a.ask.Open(Question{
 				Prompt: o.Question,
 				Yes:    o.Yes,
 				No:     o.No,
-				yes:    func() []Effect { return a.explored(a.explorer.Confirmed(o)) },
-				no:     nothing,
+				OnYes:  func() []Effect { return a.explored(a.explorer.Confirmed(o)) },
+				OnNo:   nothing,
 
-				discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
-			}
-			a.confirm = &yesNo
+				Discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
+			})
 		case explorer.Renamed:
 			a.MovePaths(o.From, o.To)
 			effs = append(effs, a.explored(a.explorer.ShowRenamed(o))...)

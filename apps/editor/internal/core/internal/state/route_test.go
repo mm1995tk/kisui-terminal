@@ -20,15 +20,14 @@ type takes struct {
 
 // takers is all of them, the one that has the keys first when all are open.
 func takers() []takes {
-	question := func() *YesNo {
-		q := YesNo{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), yes: nothing, no: nothing, discards: false}
-		return &q
+	question := func() Question {
+		return Question{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), OnYes: nothing, OnNo: nothing, Discards: false}
 	}
 	return []takes{
 		{
 			name:  "the question before quitting",
-			open:  func(a *State) { a.leaving = question() },
-			shown: func(a *State) bool { return a.leaving != nil },
+			open:  func(a *State) { a.ask.OpenLeaving(question()) },
+			shown: func(a *State) bool { return a.ask.Leaving() },
 			typed: nil,
 		},
 		{
@@ -62,8 +61,8 @@ func takers() []takes {
 		},
 		{
 			name:  "a question",
-			open:  func(a *State) { a.confirm = question() },
-			shown: func(a *State) bool { return a.confirm != nil },
+			open:  func(a *State) { a.ask.Open(question()) },
+			shown: func(a *State) bool { return a.ask.Asking() },
 			typed: nil,
 		},
 		{

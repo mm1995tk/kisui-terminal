@@ -80,16 +80,16 @@ func asksToClose(t *testing.T, a *State, press func()) {
 			t.Fatalf("asked %q, answers %q", p.Title, got)
 		}
 		press()
-		if pressKeys(a, "enter", "j"); len(a.tabs.All()) != n || a.confirm == nil {
-			t.Fatalf("tabs %d, asked %v after keys that are no answers", len(a.tabs.All()), a.confirm)
+		if pressKeys(a, "enter", "j"); len(a.tabs.All()) != n || !a.ask.Asking() {
+			t.Fatalf("tabs %d, asked %v after keys that are no answers", len(a.tabs.All()), a.ask.Current())
 		}
-		if pressKeys(a, no); len(a.tabs.All()) != n || a.confirm != nil {
-			t.Fatalf("%s: tabs %d, asked %v", no, len(a.tabs.All()), a.confirm)
+		if pressKeys(a, no); len(a.tabs.All()) != n || a.ask.Asking() {
+			t.Fatalf("%s: tabs %d, asked %v", no, len(a.tabs.All()), a.ask.Current())
 		}
 	}
 	press()
-	if pressKeys(a, "y"); len(a.tabs.All()) != n-1 || a.confirm != nil {
-		t.Fatalf("y: tabs %d, asked %v", len(a.tabs.All()), a.confirm)
+	if pressKeys(a, "y"); len(a.tabs.All()) != n-1 || a.ask.Asking() {
+		t.Fatalf("y: tabs %d, asked %v", len(a.tabs.All()), a.ask.Current())
 	}
 }
 

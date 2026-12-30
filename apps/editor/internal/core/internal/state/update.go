@@ -39,7 +39,7 @@ func (a *State) round(effs []Effect) []Effect {
 	a.lockForTour()
 	a.leaveReadOnly()
 	a.tellRefused()
-	a.settleRefusal()
+	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.SyncLSP()
 	a.NotifySelection()
 	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.SemanticTabs())

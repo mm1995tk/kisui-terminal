@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -253,11 +253,11 @@ func (a *State) statusBar() view.Bar {
 	}
 	right += s.Version + " "
 	bg := style.StyleAccent
-	switch question := a.yesNo(); {
+	switch question := a.ask.Current(); {
 	case question != nil:
 		bg = style.StyleStatusErrBg
 		right = "" // the question must not be cut off
-		said += "   " + a.say(question.Prompt) + " (" + strings.Join(confirmKeys(), "/") + ")"
+		said += "   " + a.say(question.Prompt) + " (" + strings.Join(ask.Keys(), "/") + ")"
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			bg = style.StyleStatusErrBg

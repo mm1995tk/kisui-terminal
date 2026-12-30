@@ -32,7 +32,7 @@ const (
 // process and the pointer open things without a key.
 func (a *State) taker() taker {
 	switch {
-	case a.leaving != nil:
+	case a.ask.Leaving():
 		return takerLeaving
 	case a.trust.Ask() != nil:
 		return takerTrust
@@ -49,7 +49,7 @@ func (a *State) takerInside() taker {
 		return takerPalette
 	case a.review.Composing():
 		return takerComposer
-	case a.confirm != nil:
+	case a.ask.Asking():
 		return takerConfirm
 	case a.proposals.Len() > 0:
 		return takerProposal
@@ -71,7 +71,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerLeaving, takerConfirm:
-		return a.handleConfirmKey(in.String()), true
+		return a.answer(in.String()), true
 	case takerTrust:
 		return a.handleTrustKey(in.String()), true
 	case takerSearch:

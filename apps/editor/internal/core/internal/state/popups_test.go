@@ -154,8 +154,7 @@ func openers() map[view.PopupName]func(a *State) {
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
-			yesNo := YesNo{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), yes: nil, no: nil, discards: false}
-			a.confirm = &yesNo
+			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
 			a.review.Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
@@ -240,7 +239,7 @@ func TestPopupsFromTheBottom(t *testing.T) {
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
-	a.confirm = nil
+	a.ask.Answer("n")
 	want = []view.PopupName{view.PopupFind, view.PopupPoint, view.PopupHover, view.PopupCard, view.PopupPalette, view.PopupSearch, view.PopupProposal, view.PopupTrust}
 	if got := popupNames(a); !slices.Equal(got, want) {
 		t.Errorf("without a question: got %v, want %v", got, want)

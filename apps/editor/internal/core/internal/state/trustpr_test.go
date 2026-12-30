@@ -211,8 +211,8 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if a.confirm != nil || !a.status.Bad() || a.status.Msg().String() != dict.Current().DiffUntrustedSwitch(7) {
-		t.Fatalf("confirm = %v, msg = %s", a.confirm != nil, a.status.Msg().String())
+	if a.ask.Asking() || !a.status.Bad() || a.status.Msg().String() != dict.Current().DiffUntrustedSwitch(7) {
+		t.Fatalf("confirm = %v, msg = %s", a.ask.Asking(), a.status.Msg().String())
 	}
 	if a.repo.Branch != "main" || gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("checked out or stashed")

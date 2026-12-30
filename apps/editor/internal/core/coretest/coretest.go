@@ -29,6 +29,9 @@ func PlainLine(no int, spans []core.Span) core.PaneLine { return textline.Plain(
 // Parts is what Inside gives.
 type Parts = state.Parts
 
+// Question is a question answered with y or n on the status line.
+type Question = state.Question
+
 // Inside is the parts of c, which the UIs do not see: a test puts the editor into a
 // state with them, and looks at what an operation of the UI did.
 func Inside(c *core.State) Parts { return state.PartsOf(c) }

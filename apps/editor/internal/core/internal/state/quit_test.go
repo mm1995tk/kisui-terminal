@@ -15,20 +15,19 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.CurText().Buf.Insert("y")
 	a.pal.Show(a.root, ">")
-	other := YesNo{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), yes: nil, no: nil, discards: false}
-	a.confirm = &other
+	a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
 	a.AskQuit()
 	a.AskQuit()
 	if p := popupNamed(t, a, view.PopupConfirm); p.Title != dict.Current().CloseAsk(1) {
 		t.Fatalf("asked %q", p.Title)
 	}
 	pressKeys(a, "q", "ctrl+q", "enter")
-	if a.leaving == nil || a.pal.Input().Value() != ">" {
-		t.Fatalf("asked %v, the palette has %q", a.leaving, a.pal.Input().Value())
+	if !a.ask.Leaving() || a.pal.Input().Value() != ">" {
+		t.Fatalf("asked %v, the palette has %q", a.ask.Current(), a.pal.Input().Value())
 	}
 	pressKeys(a, "n")
-	if a.leaving != nil || a.confirm != &other || !a.pal.Open() {
-		t.Errorf("after n: asked %v, confirm %v, palette %v", a.leaving, a.confirm, a.pal.Open())
+	if a.ask.Leaving() || !a.ask.Asking() || !a.pal.Open() {
+		t.Errorf("after n: asked %v, palette %v", a.ask.Current(), a.pal.Open())
 	}
 }
 
@@ -46,11 +45,11 @@ func TestQuitAsks(t *testing.T) {
 			if got := answers(p); p.Title != dict.Current().QuitUnsaved(1) || !slices.Equal(got, []string{"y " + dict.Current().ConfirmQuit(), "n " + dict.Current().ConfirmEdit()}) {
 				t.Fatalf("asked %q, answers %q", p.Title, got)
 			}
-			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || a.yesNo() == nil {
+			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || a.ask.Current() == nil {
 				t.Fatal("answered by a key that is not an answer")
 			}
-			if pressKeys(a, no); f.exited || a.yesNo() != nil || a.focus != focus {
-				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.yesNo(), a.focus)
+			if pressKeys(a, no); f.exited || a.ask.Current() != nil || a.focus != focus {
+				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.ask.Current(), a.focus)
 			}
 		}
 		if pressKeys(a, "ctrl+q", "y"); !f.exited {

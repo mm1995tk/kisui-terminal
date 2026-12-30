@@ -29,8 +29,6 @@ type (
 	Focus = state.Focus
 	// Command is an entry of the command palette.
 	Command = state.Command
-	// YesNo is a question answered with y or n on the status line.
-	YesNo = state.YesNo
 	// NodeAct is something to do with a node of the file tree besides opening it.
 	NodeAct = state.NodeAct
 )

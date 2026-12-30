@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -163,13 +164,13 @@ func (a *State) cmdlinePopup() (p view.Popup, ok bool) {
 // confirmPopup is the question asked on the status line. Its list is the keys
 // that answer it and what they do.
 func (a *State) confirmPopup() (p view.Popup, ok bool) {
-	question := a.yesNo()
+	question := a.ask.Current()
 	if question == nil {
 		return p, false
 	}
 	does := []msg.Msg{question.Yes, question.No}
 	items := make([]view.Item, len(does))
-	for i, key := range confirmKeys() {
+	for i, key := range ask.Keys() {
 		items[i] = view.Item{Key: key, Mark: "", Label: []style.Span{view.Say(a.say(does[i]), "")}, Detail: nil, Kind: "", Group: false, Toggle: view.ToggleNone, About: nil}
 	}
 	return view.Popup{
@@ -304,7 +305,7 @@ func (a *State) contextPopup() (p view.Popup, ok bool) {
 // and the same y would seem to accept the change.
 func (a *State) proposalPopup() (p view.Popup, ok bool) {
 	pr := a.proposals.First()
-	if pr == nil || a.yesNo() != nil {
+	if pr == nil || a.ask.Current() != nil {
 		return p, false
 	}
 	rows := a.proposalRows()

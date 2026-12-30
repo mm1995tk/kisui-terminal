@@ -28,19 +28,19 @@ func TestAnswersOfAQuestion(t *testing.T) {
 		a.core.CloseTab(false)
 		x, y := at("n Keep editing")
 		pressAt(a, x-1, y) // between the two
-		if *inside(a).Confirm == nil {
+		if !inside(a).Ask.Asking() {
 			t.Fatal("answered by a press beside the answers")
 		}
-		if pressAt(a, x, y); *inside(a).Confirm != nil || a.core.CurText() == nil {
-			t.Fatalf("a press on n: asked %v, file %v", *inside(a).Confirm, a.core.CurText())
+		if pressAt(a, x, y); inside(a).Ask.Asking() || a.core.CurText() == nil {
+			t.Fatalf("a press on n: asked %v, file %v", inside(a).Ask.Current(), a.core.CurText())
 		}
 		if strings.Contains(ansi.Strip(a.render()), "Keep editing") {
 			t.Error("the answers stay")
 		}
 		a.core.CloseTab(false)
 		x, y = at("y Discard and close")
-		if pressAt(a, x+len("y Discard"), y); *inside(a).Confirm != nil || a.core.CurText() != nil {
-			t.Errorf("a press on y: asked %v, file %v", *inside(a).Confirm, a.core.CurText())
+		if pressAt(a, x+len("y Discard"), y); inside(a).Ask.Asking() || a.core.CurText() != nil {
+			t.Errorf("a press on y: asked %v, file %v", inside(a).Ask.Current(), a.core.CurText())
 		}
 	}
 }
