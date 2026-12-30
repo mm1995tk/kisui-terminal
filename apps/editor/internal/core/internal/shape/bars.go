@@ -1,8 +1,7 @@
-package state
+package shape
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -12,7 +11,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -34,34 +32,10 @@ const (
 	PressHoverCopy    = "hover-copy:"    // copy it
 )
 
-// Press does the operation action of a button (view.Button).
-func (a *State) Press(action string) []Effect {
-	switch action {
-	case PressCopyPath:
-		return a.CopyActivePath()
-	case PressCopyOther:
-		return append(a.focusOtherPane(), a.CopyActivePath()...)
-	case PressSplit:
-		a.toggleSplit()
-		return nil
-	}
-	if s, ok := strings.CutPrefix(action, PressHoverSection); ok {
-		if i, err := strconv.Atoi(s); err == nil {
-			a.lspUI.Hover.FocusSection(i)
-		}
-	}
-	if s, ok := strings.CutPrefix(action, PressHoverCopy); ok {
-		if i, err := strconv.Atoi(s); err == nil {
-			return a.copyHoverSection(i)
-		}
-	}
-	return nil
-}
-
 // copyWords is what a button that copies something says, and what it says for a
 // moment after that: a glyph when the file icons are on, otherwise a word.
-func (a *State) copyWords() (copyIt, copied string) {
-	if a.cfg.Editor.FileIcons {
+func copyWords(icons bool) (copyIt, copied string) {
+	if icons {
 		return " " + GlyphCopy, " " + GlyphCopied
 	}
 	return dict.Current().TitleCopy(), dict.Current().TitleCopied()
@@ -71,11 +45,11 @@ func (a *State) copyWords() (copyIt, copied string) {
 // button that copies the path by the operation action. The icon is as wide when
 // it shows a copy, so the name does not move. It is only name, which is no
 // button, when title has no path.
-func (a *State) nameButton(title Title, name style.Span, action string) []style.Span {
+func nameButton(title Title, name style.Span, action string, icons bool) []style.Span {
 	if !title.Copy {
 		return []style.Span{name}
 	}
-	copyIt, copied := a.copyWords()
+	copyIt, copied := copyWords(icons)
 	w := max(ansi.StringWidth(copyIt), ansi.StringWidth(copied))
 	icon := view.Say(cells.Fit(copyIt, w), style.StyleDim)
 	if title.Copied {
@@ -84,9 +58,10 @@ func (a *State) nameButton(title Title, name style.Span, action string) []style.
 	return []style.Span{view.Button(icon, action), view.Button(name, action)}
 }
 
-// titleBar is the row above a pane: the path of the file in it (nil: none).
-// current says whether it is the pane the editor is in.
-func (a *State) titleBar(title *Title, current bool) view.Bar {
+// TitleBar is the row above a pane: the path of the file in it (nil: none).
+// current says whether it is the pane the editor is in, and icons
+// whether icons are shown as glyphs.
+func TitleBar(title *Title, current, icons bool) view.Bar {
 	if title == nil {
 		return view.Row(style.StyleTabBarBg)
 	}
@@ -98,12 +73,13 @@ func (a *State) titleBar(title *Title, current bool) view.Bar {
 	if !current {
 		name, action = view.On(view.Say(name.Text, style.StyleTabInactFg), style.StyleTabInact), PressCopyOther
 	}
-	return view.Row(style.StyleTabBarBg, a.nameButton(*title, name, action)...)
+	return view.Row(style.StyleTabBarBg, nameButton(*title, name, action, icons)...)
 }
 
-// diffBar is the row above a diff: the name of the file with what was added
-// and deleted, the note of the review, and how to switch the two layouts.
-func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
+// DiffBar is the row above a diff: the name of the file with what was added
+// and deleted, the note of the review, and how to switch the two layouts, which one of one
+// pane (single) has not; split says which of them is shown.
+func DiffBar(title Title, single, split, dim, icons bool) view.Bar {
 	name := " " + cells.Visible(title.Text)
 	if title.Dirty {
 		name += " ●"
@@ -117,20 +93,20 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	}
 	tag := ""
 	if title.ReadOnly { // the right side is HEAD
-		tag = shape.Say(msg.T(dict.Dict.DiffReadOnlyTag))
+		tag = Say(msg.T(dict.Dict.DiffReadOnlyTag))
 	}
-	left := a.nameButton(title, view.Loud(name, nameSt), PressCopyPath)
+	left := nameButton(title, view.Loud(name, nameSt), PressCopyPath, icons)
 	bar := view.Row(style.StyleTabBarBg, append(left,
 		view.Say(fmt.Sprintf("  +%d", title.Added), addSt),
 		view.Say(fmt.Sprintf(" -%d", title.Deleted), delSt),
 		view.Say(tag, style.StyleDim),
 	)...)
 	bar.Shrink = len(left) - 1 // the name gives way first
-	bar.Tail = []style.Span{view.Say(shape.Say(title.Note), noteSt)}
-	if !dv.Single { // one pane: there is nothing to switch
-		names := []string{shape.Say(msg.T(dict.Dict.DiffLayoutSplit)), shape.Say(msg.T(dict.Dict.DiffLayoutUnified))}
+	bar.Tail = []style.Span{view.Say(Say(title.Note), noteSt)}
+	if !single { // one pane: there is nothing to switch
+		names := []string{Say(msg.T(dict.Dict.DiffLayoutSplit)), Say(msg.T(dict.Dict.DiffLayoutUnified))}
 		on := 1
-		if a.gd.Split {
+		if split {
 			on = 0
 		}
 		bar.Right = []style.Span{view.Button(view.Say(" ["+strings.Join(names, " ⇄ ")+"]", style.StyleDim), PressSplit)}
@@ -140,31 +116,30 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	return bar
 }
 
-// headBars is what is above everything in diff mode: what is compared with
+// HeadBars is what is above everything in the diff mode gd, with branch checked out: what is compared with
 // what, and why a side that is HEAD is gray.
-func (a *State) headBars() []view.Bar {
-	if !a.gd.On {
+func HeadBars(gd *gitdiff.State, branch string) []view.Bar {
+	if !gd.On {
 		return nil
 	}
-	bars := []view.Bar{a.compareBar()}
-	if _, _, note := a.gd.DriftSides(); !note.IsZero() {
-		bars = append(bars, view.Caption(style.StyleDiagWarn, view.Loud(" ⚠ "+shape.Say(note), style.StyleEditorBg)))
+	bars := []view.Bar{compareBar(gd, branch)}
+	if _, _, note := gd.DriftSides(); !note.IsZero() {
+		bars = append(bars, view.Caption(style.StyleDiagWarn, view.Loud(" ⚠ "+Say(note), style.StyleEditorBg)))
 	}
 	return bars
 }
 
 // compareBar says what diff mode compares: the left side <- the right side.
-func (a *State) compareBar() view.Bar {
-	branch, pr, right := a.CompareBase()
-	rightSide := []style.Span{view.Say(shape.Say(msg.T(dict.Dict.DiffWorktree)), "")}
+func compareBar(gd *gitdiff.State, branch string) view.Bar {
+	rightSide := []style.Span{view.Say(Say(msg.T(dict.Dict.DiffWorktree)), "")}
 	if branch != "" {
-		rightSide = []style.Span{view.Say(shape.Say(msg.T1(dict.Dict.DiffWorktreeBranch, branch)), "")}
+		rightSide = []style.Span{view.Say(Say(msg.T1(dict.Dict.DiffWorktreeBranch, branch)), "")}
 	}
-	if right == gitdiff.RightHead {
-		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(shape.Say(msg.T(dict.Dict.DiffReadOnlySide)), style.StyleDim)}
+	if gd.RightSide() == gitdiff.RightHead {
+		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(Say(msg.T(dict.Dict.DiffReadOnlySide)), style.StyleDim)}
 	}
 	left := []style.Span{view.Say(" ", "")}
-	if pr != nil {
+	if pr := gd.Pr; gd.Base == gitdiff.BasePR && pr != nil {
 		state, st := pr.State, style.StyleDiffAddSign
 		switch {
 		case pr.IsDraft && pr.State == "OPEN":
@@ -184,20 +159,20 @@ func (a *State) compareBar() view.Bar {
 			left = append(left, view.Say("  @"+cells.Visible(pr.Author.Login), style.StyleDim))
 		}
 		left = append(left,
-			view.Say(shape.Say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
+			view.Say(Say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
 			view.Loud(cells.Visible(pr.BaseRefName), style.StyleStrong),
-			view.Say(shape.Say(msg.T(dict.Dict.DiffPRBase)), ""),
+			view.Say(Say(msg.T(dict.Dict.DiffPRBase)), ""),
 		)
 	} else {
 		left = append(left,
 			view.On(view.Loud(" DIFF ", style.StyleStatusFg), style.StyleAccent),
-			view.Say(shape.Say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
+			view.Say(Say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
 			view.Loud("HEAD", style.StyleStrong),
 			view.Say(" ← ", ""),
 		)
 	}
 	bar := view.Row(style.StyleTabBarBg, append(left, rightSide...)...)
-	bar.Keys = shape.HintsIn(msg.T(dict.Dict.DiffBarClose))
+	bar.Keys = HintsIn(msg.T(dict.Dict.DiffBarClose))
 	for _, h := range bar.Keys {
 		bar.Right = append(bar.Right, view.Say(h.Key+":", style.StyleDim), view.Loud(h.Name, style.StyleStrong), view.Say(" ", ""))
 	}
@@ -205,20 +180,9 @@ func (a *State) compareBar() view.Bar {
 	return bar
 }
 
-// footBars is what is below everything: the keys of diff mode, and the status
-// line.
-func (a *State) footBars() []view.Bar {
-	var bars []view.Bar
-	if a.gd.On {
-		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.DiffHelp()), style.StyleDim)))
-	}
-	return append(bars, a.statusBar())
-}
-
-// statusBar is the status line. A question asked there takes the place of the
+// StatusBar is the status line s. A question asked there takes the place of the
 // message, in the color of an error.
-func (a *State) statusBar() view.Bar {
-	s := a.StatusOf()
+func StatusBar[Do any](s Status, question *ask.Question[Do]) view.Bar {
 	var left []style.Span
 	if s.Mode != "" {
 		label := " " + s.Mode + " "
@@ -229,17 +193,17 @@ func (a *State) statusBar() view.Bar {
 	}
 	if !s.Tour.IsZero() {
 		// the tour and its stop, also when the bubble is closed (#698)
-		left = append(left, view.On(view.Loud(" "+shape.Say(s.Tour)+" ", style.StyleEditorBg), style.StylePoint))
+		left = append(left, view.On(view.Loud(" "+Say(s.Tour)+" ", style.StyleEditorBg), style.StylePoint))
 	}
 	var parts []string
 	if !s.Restricted.IsZero() {
-		parts = append(parts, shape.Say(s.Restricted))
+		parts = append(parts, Say(s.Restricted))
 	}
 	if s.Branch != "" {
 		parts = append(parts, "⎇ "+cells.Visible(s.Branch))
 	}
 	if !s.Pane.IsZero() {
-		parts = append(parts, shape.Say(s.Pane))
+		parts = append(parts, Say(s.Pane))
 	}
 	if s.Errors+s.Warnings > 0 {
 		parts = append(parts, fmt.Sprintf("● %d  ▲ %d", s.Errors, s.Warnings))
@@ -247,27 +211,43 @@ func (a *State) statusBar() view.Bar {
 	said := " " + strings.Join(parts, "  ")
 	right := ""
 	if !s.Position.IsZero() {
-		right = fmt.Sprintf("%s   %s   %s   ", shape.Say(s.Position), shape.Say(s.Indent), shape.Say(s.Language))
+		right = fmt.Sprintf("%s   %s   %s   ", Say(s.Position), Say(s.Indent), Say(s.Language))
 	}
 	if !s.Unsent.IsZero() {
-		right = shape.Say(s.Unsent) + right
+		right = Say(s.Unsent) + right
 	}
 	right += s.Version + " "
 	bg := style.StyleAccent
-	switch question := a.ask.Current(); {
+	switch {
 	case question != nil:
 		bg = style.StyleStatusErrBg
 		right = "" // the question must not be cut off
-		said += "   " + shape.Say(question.Prompt) + " (" + strings.Join(ask.Keys(), "/") + ")"
+		said += "   " + Say(question.Prompt) + " (" + strings.Join(ask.Keys(), "/") + ")"
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			bg = style.StyleStatusErrBg
 		}
-		said += "   " + shape.Say(s.Msg)
+		said += "   " + Say(s.Msg)
 	}
 	bar := view.Row(bg, append(left, view.Say(said, style.StyleStatusFg))...)
 	bar.Shrink = len(left)
 	bar.Right = []style.Span{view.Say(right, style.StyleStatusFg)}
 	bar.Give = view.GiveCut
 	return bar
+}
+
+// Title はペインのタイトル行。
+type Title struct {
+	Text     string // ファイル名など
+	Dirty    bool
+	ReadOnly bool
+	Peer     string // 差分の相手など
+	Copy     bool   // 相対パスをコピーするアイコンをパスの先頭に出す（ファイルのパスがあるとき）
+	Copied   bool   // パスをコピーした直後で、アイコンがコピーできたことを示す
+
+	// 差分の Pane（変更後の側）のタイトル。
+	Added    int     // 足した行の数
+	Deleted  int     // 消した行の数
+	Note     msg.Msg // レビューの注記
+	NoteWarn bool    // 注記が警告（PR の先頭と作業ツリーが食い違っている）
 }

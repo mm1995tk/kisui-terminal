@@ -3,9 +3,7 @@ package state
 import (
 	"errors"
 	"path/filepath"
-	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
@@ -273,36 +271,6 @@ func (a *State) ShowCard(th *prdata.Thread, path string, byPointer bool) {
 // PointerCard reports whether the open card was opened by the pointer's hover.
 func (a *State) PointerCard() bool { return a.review.PointerCard() }
 
-// cardDoc lays the thread out as markdown at width w (content only): for
-// each comment a header line, then its body, with a rule between comments.
-func (a *State) cardDoc(c *review.Card, w int) markdown.Doc {
-	t := c.Thread
-	var lines []style.Line
-	var images []markdown.PreviewImage
-	for i, cm := range t.Comments {
-		if i > 0 {
-			lines = append(lines, markdown.Row(review.Rule(w)))
-		}
-		lines = append(lines, markdown.Row(markdown.Graphemes(review.Heading(t, i)).Prefix(w).Spans()...))
-		body := markdown.Render(cm.Body, w, markdown.Opts{
-			Mermaid:     a.MermaidLines,
-			DetailsName: dict.Current().PreviewDetailsName(),
-			Image:       nil,
-			Wrapped:     nil,
-			Exact:       nil,
-			FrontMatter: false,
-			DetailsOpen: nil,
-			DetailsHint: nil,
-		})
-		for _, im := range body.Images {
-			im.Row += len(lines)
-			images = append(images, im)
-		}
-		lines = append(lines, body.Lines...)
-	}
-	return markdown.Doc{Lines: lines, Images: images, Copy: nil, Details: nil}
-}
-
 // handleCardKey handles a key while a card is open: a key of its table
 // (AreaCard), or another key, which closes the card and goes on to whatever
 // has the focus (handled is false).
@@ -398,37 +366,6 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 
 // HandleComposerKey handles a key press in the review comment editor.
 func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.review.Key(in)) }
-
-// composerPreview is the first rows lines of text rendered as markdown at
-// width w, and the images on them; nothing when text is blank.
-func (a *State) composerPreview(text string, w, rows int) ([]style.Line, []markdown.PreviewImage) {
-	if strings.TrimSpace(text) == "" {
-		return nil, nil
-	}
-	doc := markdown.Render(text, w, markdown.Opts{
-		Mermaid:     a.MermaidLines,
-		DetailsName: dict.Current().PreviewDetailsName(),
-		Image:       nil,
-		Wrapped:     nil,
-		Exact:       nil,
-		FrontMatter: false,
-		DetailsOpen: nil,
-		DetailsHint: nil,
-	})
-	n := min(len(doc.Lines), rows)
-	var lines []style.Line
-	for i, l := range doc.Lines[:n] {
-		l.No = i
-		lines = append(lines, l)
-	}
-	var images []markdown.PreviewImage
-	for _, im := range doc.Images {
-		if im.Row < n {
-			images = append(images, im)
-		}
-	}
-	return lines, images
-}
 
 // reviewMermaid returns the mermaid blocks of the open card and editor.
 func (a *State) reviewMermaid() []string {

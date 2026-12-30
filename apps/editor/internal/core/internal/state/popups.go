@@ -1,9 +1,7 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -15,7 +13,7 @@ import (
 
 // Popups is what is over the screen now, in the room r, from the bottom to the
 // top.
-func (a *State) Popups(r Room) []view.Popup {
+func (a *State) Popups(r frame.Room) []view.Popup {
 	var out []view.Popup
 	add := func(p view.Popup, ok bool) {
 		if ok {
@@ -51,7 +49,7 @@ func (a *State) Popups(r Room) []view.Popup {
 // fitPopups brings the state of the open popups that depends on the room they
 // have up to date for the frame about to be drawn: their scrolls, the widths of
 // their inputs, and what the search window previews.
-func (a *State) fitPopups(r Room) {
+func (a *State) fitPopups(r frame.Room) {
 	a.fitHover(r.Main)
 	a.fitPalette()
 	a.fitSearch()
@@ -103,7 +101,7 @@ func (a *State) TextTop(t *Tab) int {
 // ---- the popups ----
 
 // pointPopup is the bubble of the pointing, under the lines it points at.
-func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
+func (a *State) pointPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	t := a.CurText()
 	rows := a.BubbleRows(t)
 	if rows == 0 {
@@ -115,15 +113,5 @@ func (a *State) pointPopup(r PaneRoom) (p view.Popup, ok bool) {
 	if a.hasNoteRow(t, end) {
 		at.Rows++ // the note row of the last line
 	}
-	cur := a.agent.Point().Cur()
-	cols := agent.TextW(r.Cols)
-	var lines []textline.Line
-	for i, s := range cur.Shown(cols, rows-2) { // without the borders
-		lines = append(lines, textline.Plain(i, []style.Span{view.Say(s, "")}))
-	}
-	keys := shape.HintsIn(cur.Hint)
-	return view.Popup{
-		Name: view.PopupPoint, At: at, Title: shape.Say(cur.Title), More: "", Fields: nil,
-		Body: []view.View{shape.ReadText("", lines, 0, len(lines), cols, len(lines))}, Hint: " " + shape.HintLine(keys, shape.KeyThenName, "  ") + " ", Keys: keys, From: shape.NoHint, Sections: nil,
-	}, true
+	return shape.Point(a.agent.Point().Cur(), at, rows, r.Cols), true
 }

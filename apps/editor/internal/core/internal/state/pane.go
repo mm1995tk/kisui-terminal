@@ -6,9 +6,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -26,7 +28,7 @@ const (
 // Pane はエディタの 1 つの区画。差分は左右の Pane を 2 つ返す。
 type Pane struct {
 	ID         string
-	Title      Title
+	Title      shape.Title
 	Kind       PaneKind
 	Viewport   style.Viewport
 	Lines      []textline.Line       // 見えている行だけ。Kind が KindPreview のときは空で、行は Preview.Lines
@@ -38,22 +40,6 @@ type Pane struct {
 	Diff       *gitdiff.DiffInfo     // Kind が KindDiff のとき
 	Preview    *markdown.PreviewInfo // Kind が KindPreview のとき
 	Dim        bool                  // Kind が KindDiff のとき、HEAD が remote とずれていて、この Pane が HEAD 側。Pane 全体（見出しと変更の帯も）を灰色に落として描く
-}
-
-// Title はペインのタイトル行。
-type Title struct {
-	Text     string // ファイル名など
-	Dirty    bool
-	ReadOnly bool
-	Peer     string // 差分の相手など
-	Copy     bool   // 相対パスをコピーするアイコンをパスの先頭に出す（ファイルのパスがあるとき）
-	Copied   bool   // パスをコピーした直後で、アイコンがコピーできたことを示す
-
-	// 差分の Pane（変更後の側）のタイトル。
-	Added    int     // 足した行の数
-	Deleted  int     // 消した行の数
-	Note     msg.Msg // レビューの注記
-	NoteWarn bool    // 注記が警告（PR の先頭と作業ツリーが食い違っている）
 }
 
 // Range は [Start, End) の範囲。
@@ -87,7 +73,7 @@ type PaneOpts struct {
 	cursorAt     buffer.Pos    // where the cursor is drawn
 	extras       []extraCursor // cursors of a multi-cursor edit
 	IndentGuides bool          // fill Line.Guides
-	title        *Title        // the title row of the pane, nil = just the file name
+	title        *shape.Title  // the title row of the pane, nil = just the file name
 	diags        []lspdata.Diagnostic
 	point        *[2]int        // the lines the pointing lights (Line.Point), first and last; nil = none
 	marks        map[int]string // the lines with a mark of an agent (shj mark) and their notes; nil = none
@@ -112,7 +98,7 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) Pane {
 }
 
 // buildTextPane is BuildTextPane with the display rows in hold for its lines.
-func buildTextPane(t *Tab, w, h int, o PaneOpts, hold RowRange) Pane {
+func buildTextPane(t *Tab, w, h int, o PaneOpts, hold frame.RowRange) Pane {
 	b := t.Buf
 	p := textPaneHead(t, w, h, o)
 	colors := t.Hl.Colors(b)
@@ -159,7 +145,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 		cursors = append(cursors, sp)
 		selections = append(selections, r)
 	}
-	title := Title{
+	title := shape.Title{
 		Text:     t.Title(),
 		Dirty:    t.dirty(),
 		ReadOnly: false,
@@ -197,7 +183,7 @@ func textPaneHead(t *Tab, w, h int, o PaneOpts) Pane {
 // TitleOf is the title row of the pane showing t: the path of the file being
 // edited relative to the root (just the name in single-file mode), and ● when
 // it is unsaved. It is nil when no file is open.
-func (a *State) TitleOf(t *Tab) *Title {
+func (a *State) TitleOf(t *Tab) *shape.Title {
 	if t == nil {
 		return nil
 	}
@@ -205,7 +191,7 @@ func (a *State) TitleOf(t *Tab) *Title {
 	if !a.single && t.Path() != "" {
 		name = a.Rel(t.Path())
 	}
-	title := Title{
+	title := shape.Title{
 		Text:     name,
 		Dirty:    t.dirty(),
 		Copy:     t.Path() != "",

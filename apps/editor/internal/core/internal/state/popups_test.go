@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -28,7 +29,7 @@ import (
 )
 
 // popupRoom is a room with space for the popups that hang in the text.
-func popupRoom() Room {
+func popupRoom() frame.Room {
 	r := testRoom(false)
 	r.Main.Rows = 26
 	return r
@@ -302,13 +303,13 @@ func TestHoverPopup(t *testing.T) {
 	}
 	link := func(ss []style.Span) string { return ss[0].Link }
 	head := text.Lines[0]
-	if link(head.Spans) != view.ActionPrefix+PressHoverSection+"0" || link(head.Right) != view.ActionPrefix+PressHoverCopy+"0" || !head.Spans[1].Bold {
+	if link(head.Spans) != view.ActionPrefix+shape.PressHoverSection+"0" || link(head.Right) != view.ActionPrefix+shape.PressHoverCopy+"0" || !head.Spans[1].Bold {
 		t.Errorf("first heading = %+v", head)
 	}
 	if second := text.Lines[3]; !text.Lines[2].Rule || len(second.Right) != 1 || second.Spans[1].Bold {
 		t.Errorf("rule and second heading = %+v", text.Lines[2:4])
 	}
-	a.Press(PressHoverSection + "1")
+	a.Press(shape.PressHoverSection + "1")
 	if a.lspUI.Hover.Focus() != 1 {
 		t.Errorf("the button of a heading left section %d the current one", a.lspUI.Hover.Focus())
 	}
@@ -501,7 +502,7 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 		t.Fatalf("keys = %+v, sections = %+v", p.Keys, p.Sections)
 	}
 	sig, doc := p.Sections[0], p.Sections[1]
-	if !sig.Current || doc.Current || doc.Copy != PressHoverCopy+"1" || doc.Focus != PressHoverSection+"1" {
+	if !sig.Current || doc.Current || doc.Copy != shape.PressHoverCopy+"1" || doc.Focus != shape.PressHoverSection+"1" {
 		t.Errorf("sections = %+v", p.Sections)
 	}
 	if len(sig.Blocks) != 1 || !sig.Blocks[0].Code || len(sig.Blocks[0].Lines) != 2 {

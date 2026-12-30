@@ -7,6 +7,10 @@ import (
 )
 
 const (
+	GlyphCopy     = shape.GlyphCopy
+	GlyphCopied   = shape.GlyphCopied
+	PressCopyPath = shape.PressCopyPath
+	PressSplit    = shape.PressSplit
 	// TreeFiles is the file tree, as one of the lists of the sidebar.
 	TreeFiles = shape.TreeFiles
 )

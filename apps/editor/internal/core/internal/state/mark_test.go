@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -266,7 +267,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	if r := dv.Rows[i+1]; !r.Note || r.NoteOf != 3 || r.Hunk != dv.Rows[i].Hunk {
 		t.Fatalf("row under x = %+v", r)
 	}
-	panes := a.BuildDiffPanes(tb, dv, DiffGeom{
+	panes := a.BuildDiffPanes(tb, dv, frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,

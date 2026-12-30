@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
 // UpdateCellSize records the cell size in pixels the UI's terminal reports;
@@ -31,7 +32,7 @@ func (a *State) BuildImagePane(t *Tab, w, h int) Pane {
 	return Pane{
 		ID:   v.Path,
 		Kind: KindImage,
-		Title: Title{
+		Title: shape.Title{
 			Text:     v.Name(),
 			Dirty:    false,
 			ReadOnly: false,

@@ -49,18 +49,10 @@ type (
 
 // The sizes and places on the screen that the UI and the core tell each other.
 type (
-	// Room is the room a UI has for the parts of the screen, in cells.
-	Room = state.Room
-	// PaneRoom is the room a UI has for one pane of the editor, in cells.
-	PaneRoom = state.PaneRoom
 	// Pane is one pane of the editor: a diff has two, side by side.
 	Pane = state.Pane
 	// PaneImage is the image a Pane shows.
 	PaneImage = state.PaneImage
-	// RowRange is the display rows [From, To) of a text.
-	RowRange = state.RowRange
-	// DiffGeom is where the parts of a diff view sit on screen, in cells.
-	DiffGeom = state.DiffGeom
 	// DiffView is the comparison of a tab's text with its base.
 	DiffView = state.DiffView
 	// Resting is where a pointer with no button held is.
@@ -133,12 +125,6 @@ const (
 )
 
 // What the title row of a pane shows and does when it is clicked.
-const (
-	GlyphCopy     = state.GlyphCopy
-	GlyphCopied   = state.GlyphCopied
-	PressCopyPath = state.PressCopyPath
-	PressSplit    = state.PressSplit
-)
 
 // The sizes and times the UIs share with the core.
 const (
