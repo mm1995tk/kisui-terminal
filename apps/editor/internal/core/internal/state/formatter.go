@@ -50,7 +50,8 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 // told.
 func (a *State) formatted(t *desk.Tab, save bool) []Effect {
 	if save {
-		return shown(a.saveTab(t))
+		a.saveTab(t)
+		return nil
 	}
 	a.status.Info(msg.T(dict.Dict.Formatted))
 	return nil

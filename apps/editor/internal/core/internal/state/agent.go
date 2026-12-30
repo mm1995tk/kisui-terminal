@@ -39,7 +39,9 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.Focus:
 			effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 		case agentlink.Pick:
-			effs = append(effs, a.pickMark(o.Marks)...)
+			effs = append(effs, a.pal.Pick(msg.T(dict.Dict.MarkListTitle), a.markItems(o.Marks), func(i int) []Effect {
+				return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.desk.Cur(), o.Marks[i]))
+			})...)
 		case agentlink.Paste:
 			if !a.regions.Layout().TermInPane {
 				a.SetTerm(true)
@@ -49,8 +51,7 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.Accepted:
 			a.explorer.RefreshIn(2) // the agent writes the file after its answer
 		case agentlink.Save:
-			saved, err := a.saveTab(o.Tab)
-			effs = Batch(effs, a.linkDid(o.Then(err)), saved)
+			effs = append(effs, a.linkDid(o.Then(a.saveTab(o.Tab)))...)
 		case agentlink.Tell:
 			effs = append(effs, ReplyIDE{To: o.To, Reply: o.Reply})
 		case agentlink.Notice:
@@ -63,8 +64,8 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 // SendContext tells an agent the place in the file that the person is at.
 func (a *State) SendContext() []Effect { return a.linkDid(a.link.SendContext(&a.desk, &a.lang)) }
 
-// pickMark opens the palette on ms.
-func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
+// markItems is ms as the palette lists them.
+func (a *State) markItems(ms []agent.PlacedMark) []palette.Item {
 	items := make([]palette.Item, len(ms))
 	for i, m := range ms {
 		at := fmt.Sprintf("%s:%d ", a.Rel(m.Path), m.At+1)
@@ -76,9 +77,7 @@ func (a *State) pickMark(ms []agent.PlacedMark) []Effect {
 			Detail: msg.S(""),
 		}
 	}
-	return a.pal.Pick(msg.T(dict.Dict.MarkListTitle), items, func(i int) []Effect {
-		return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.desk.Cur(), ms[i]))
-	})
+	return items
 }
 
 // stepMark moves to the next mark (by = 1) or the previous one (by = -1) after the cursor

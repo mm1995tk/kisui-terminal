@@ -181,7 +181,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if n := a.link.Notes(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
-	effs := shown(a.saveTab(tb))
+	effs := a.Apply(func() []Effect { return shown(a.save()) })
 	runMarkWrites(t, a, effs)
 	if m := a.link.Agent().Marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
@@ -491,7 +491,7 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 			tb := a.desk.CurText()
 			tb.Buf.SetCursor(0, 0, false)
 			tb.Buf.Insert("new\n")
-			runMarkWrites(t, a, c.save(a))
+			runMarkWrites(t, a, a.Apply(func() []Effect { return c.save(a) }))
 			if a.status.Bad() {
 				t.Fatalf("save: %v", a.status.Msg())
 			}

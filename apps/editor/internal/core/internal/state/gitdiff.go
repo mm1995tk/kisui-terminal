@@ -111,14 +111,6 @@ func (a *State) splitShown() bool {
 	return a.desk.Diff().SplitShown(a.desk.DiffFileOf(a.desk.CurText()))
 }
 
-// afterSave refreshes what depends on the files on disk.
-func (a *State) afterSave() []Effect {
-	if a.desk.Diff().On() {
-		return a.ReloadChanges()
-	}
-	return nil
-}
-
 func (a *State) focusChangesList() []Effect {
 	if !a.desk.Diff().On() {
 		return a.ToggleGitDiff()

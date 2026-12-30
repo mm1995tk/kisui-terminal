@@ -148,7 +148,7 @@ func TestRestartRefuses(t *testing.T) {
 	if a.ask.MayDiscard() {
 		t.Error("auto-save waits after the refusal")
 	}
-	if _, err := a.saveAll(); err != nil {
+	if err := a.saveAll(); err != nil {
 		t.Fatal(err)
 	}
 	var th prdata.Thread
