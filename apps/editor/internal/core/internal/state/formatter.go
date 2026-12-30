@@ -47,7 +47,7 @@ func (a *State) handleFormatterDone(res FormatterDoneMsg) []Effect {
 		b.ApplyEdits([]buffer.Edit{edit})
 	}
 	if res.save {
-		return a.saveTab(res.tab)
+		return shown(a.saveTab(res.tab))
 	}
 	a.status.Info(msg.T(dict.Dict.Formatted))
 	return nil
