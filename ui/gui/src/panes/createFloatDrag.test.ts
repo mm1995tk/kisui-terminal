@@ -1,0 +1,80 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it } from "node:test";
+
+import { createFloatDrag } from "./createFloatDrag.ts";
+import type { Rect } from "./tree.ts";
+
+const RECT: Rect = { x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
+
+/** 1000x1000 の並びの、浮かせた Pane の帯を押したところ（座標は 300, 210）。 */
+function press(on: { pressable?: boolean } = {}) {
+  let rect = RECT;
+  const captured: number[] = [];
+  const drag = createFloatDrag({
+    grid: () => ({ clientWidth: 1000, clientHeight: 1000 }) as HTMLElement,
+    rect: () => rect,
+    onRect: (r) => (rect = r),
+  });
+  drag.move({
+    button: 0,
+    pointerId: 1,
+    clientX: 300,
+    clientY: 210,
+    target: { closest: () => (on.pressable ? {} : null) },
+    currentTarget: { setPointerCapture: (id: number) => captured.push(id) },
+  } as unknown as PointerEvent);
+  return { rect: () => rect, captured };
+}
+
+/** window に届いたポインタの知らせ（帯の外にあるときも、window には届く）。 */
+function fire(type: string, x: number, y: number, more: object = {}) {
+  const e = Object.assign(new Event(type), {
+    pointerId: 1,
+    buttons: 1,
+    clientX: x,
+    clientY: y,
+    ...more,
+  });
+  window.dispatchEvent(e);
+}
+
+describe("createFloatDrag", () => {
+  const was = globalThis.window;
+  beforeEach(() => {
+    globalThis.window = new EventTarget() as Window & typeof globalThis;
+  });
+  afterEach(() => {
+    globalThis.window = was;
+  });
+
+  it("最初の動きでポインタが帯の外へ出ても、動く", () => {
+    const { rect, captured } = press();
+    fire("pointermove", 300, 310);
+    assert.ok(Math.abs(rect().y - 0.3) < 1e-9);
+    assert.deepEqual(captured, [1]);
+  });
+
+  it("少ししか動いていなければ動かさず、離したら終わる", () => {
+    const { rect, captured } = press();
+    fire("pointermove", 301, 211);
+    assert.deepEqual(rect(), RECT);
+    fire("pointerup", 301, 211, { buttons: 0 });
+    fire("pointermove", 400, 400);
+    assert.deepEqual(rect(), RECT);
+    assert.deepEqual(captured, []);
+  });
+
+  it("離したことが届かなくても、ボタンを押さずに動いたら終わる。ほかのポインタでは動かない", () => {
+    const { rect } = press();
+    fire("pointermove", 400, 400, { pointerId: 2 });
+    fire("pointermove", 400, 400, { buttons: 0 });
+    fire("pointermove", 400, 400);
+    assert.deepEqual(rect(), RECT);
+  });
+
+  it("帯の中のボタンや入力欄からは、つかまない", () => {
+    const { rect } = press({ pressable: true });
+    fire("pointermove", 400, 400);
+    assert.deepEqual(rect(), RECT);
+  });
+});

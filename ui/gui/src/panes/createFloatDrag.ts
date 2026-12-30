@@ -5,6 +5,9 @@ import type { Rect } from "./tree.ts";
 /** 押してからこれだけ動いたら、動かし始める（px）。帯を押しただけでは動かさない */
 const START = 3;
 
+/** window で受けるときの付け方。途中の要素が止めても受ける */
+const CAPTURE = { capture: true };
+
 /** 押したら自分の動きをするもの。そこからは、つかんで動かさない */
 const PRESSABLE =
   "button, a, input, select, textarea, summary, [role=button], [role=tab], [contenteditable]";
@@ -36,6 +39,9 @@ export function createFloatDrag(deps: {
     let started = slack === 0;
     if (started) el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      // 離したことが届かなかった（窓の外で離したなど）
+      if (ev.buttons === 0) return end();
       const [x, y] = [ev.clientX - e.clientX, ev.clientY - e.clientY];
       if (!started) {
         if (Math.hypot(x, y) < slack) return;
@@ -44,20 +50,18 @@ export function createFloatDrag(deps: {
       }
       deps.onRect(next(from, x / w, y / h));
     };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId === e.pointerId) end();
+    };
     const end = () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerup", end);
-      el.removeEventListener("pointercancel", end);
-      el.removeEventListener("pointerleave", leave);
+      window.removeEventListener("pointermove", move, CAPTURE);
+      window.removeEventListener("pointerup", up, CAPTURE);
+      window.removeEventListener("pointercancel", up, CAPTURE);
     };
-    // 動かし始める前にポインタが外へ出たら、離したことが届かないので、やめる
-    const leave = () => {
-      if (!started) end();
-    };
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerup", end);
-    el.addEventListener("pointercancel", end);
-    el.addEventListener("pointerleave", leave);
+    // 帯ではなく window で受ける。速く引くと、最初の動きでもうポインタが帯の外にあり、帯には届かないため
+    window.addEventListener("pointermove", move, CAPTURE);
+    window.addEventListener("pointerup", up, CAPTURE);
+    window.addEventListener("pointercancel", up, CAPTURE);
   }
   return {
     move(e) {
