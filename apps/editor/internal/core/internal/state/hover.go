@@ -79,17 +79,6 @@ func (a *State) HoverDwell(msg HoverDwell) []Effect {
 	}}}
 }
 
-// hoverScrollKey maps a key to a hover scroll amount (0 = not a scroll key).
-func hoverScrollKey(key string) int {
-	switch key {
-	case "ctrl+d", "pgdown":
-		return 5
-	case "ctrl+u", "pgup":
-		return -5
-	}
-	return 0
-}
-
 // hoverCopiedFor is how long a section's copy icon shows that it was copied.
 const hoverCopiedFor = titleCopiedFor
 
@@ -102,9 +91,6 @@ func (HoverCopiedFade) isEvent() {}
 // copyHoverSection copies section i of the hover popup (the copy icon of a
 // heading copies its section). Its icon shows the copy for a moment.
 func (a *State) copyHoverSection(i int) []Effect { return a.lspDid(a.lspUI.Hover.Copy(i)) }
-
-// CopyHover copies the current section of the popup (y).
-func (a *State) CopyHover() []Effect { return a.copyHoverSection(a.lspUI.Hover.Focus()) }
 
 // openHoverLink opens a link of the popup that was clicked.
 func (a *State) openHoverLink(url string) { a.openURL(url) }

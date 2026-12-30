@@ -282,9 +282,7 @@ func (a *State) Dismiss(name view.PopupName) {
 func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	switch name {
 	case view.PopupCompletion:
-		if a.Completing() && a.lspUI.Comp.Select(row) {
-			return a.lspDid(a.lspUI.AcceptCompletion())
-		}
+		return a.lspDid(a.lspUI.PickCompletion(row, a.shownBuf()))
 	case view.PopupPalette:
 		if a.pal.Open {
 			return a.paletteDid(a.pal.Choose(row))

@@ -13,8 +13,6 @@ type (
 	MouseHover = lspui.MouseHover
 	// CursorHover says which cursor position a hover reply belongs to.
 	CursorHover = lspui.CursorHover
-	// CompletionPopup is the open completion list.
-	CompletionPopup = lspui.CompletionPopup
 )
 
 // HoverAtCursor is the place of the cursor in b, for a hover asked there.

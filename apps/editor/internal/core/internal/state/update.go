@@ -110,7 +110,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.lspUI.Sig.Open() && (key == "esc" || !a.sigVisible()) {
 		a.lspUI.Sig.Close()
 	}
-	if a.lspUI.Hover.At != nil {
+	if a.lspUI.Hover.ByPointer() {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
 		a.lspUI.Hover.Close()
@@ -179,30 +179,11 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return nil
 		}
 	}
-	if a.lspUI.Hover.Text != "" {
-		if d := hoverScrollKey(key); d != 0 {
-			a.lspUI.Hover.ScrollBy(d)
-			return nil
-		}
-		switch key {
-		case "y":
-			return a.CopyHover()
-		case "tab":
-			a.lspUI.Hover.NextSection()
-			return nil
-		case "z":
-			a.lspUI.Hover.ToggleZoom()
-			return nil
-		}
-		a.lspUI.Hover.Text = ""
-		if key == "esc" {
-			return nil
-		}
+	if outs, handled := a.lspUI.Hover.Key(key); handled {
+		return a.lspDid(outs)
 	}
-	if a.lspUI.Comp != nil {
-		if cmd, handled := a.handleCompletionKey(in); handled {
-			return cmd
-		}
+	if outs, handled := a.lspUI.CompletionKey(key, a.shownBuf()); handled {
+		return a.lspDid(outs)
 	}
 	if a.snip.Key(key, a.typedInto()) {
 		a.follow = true

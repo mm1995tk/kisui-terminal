@@ -94,7 +94,7 @@ func (a *State) edited(t *Tab, outcomes []editkeys.Outcome) []Effect {
 		case editkeys.Erased:
 			a.lspUI.CompletionErased()
 		case editkeys.EndCompletion:
-			a.lspUI.Comp = nil
+			a.CloseCompletion()
 		case editkeys.Record:
 			a.editKeys.Record(o)
 		case editkeys.PlayOn:

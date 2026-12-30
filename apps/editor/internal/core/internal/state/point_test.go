@@ -281,7 +281,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.lspUI.Comp != nil {
+	if a.lspUI.Completion() != nil {
 		t.Error("the completion of the old cursor is still open")
 	}
 }
@@ -353,7 +353,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 			InsertTextFormat: 0,
 		}},
 	})
-	if a.lspUI.Comp != nil {
+	if a.lspUI.Completion() != nil {
 		t.Error("a reply for the old cursor opened the completion")
 	}
 }

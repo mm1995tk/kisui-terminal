@@ -244,6 +244,30 @@ func (hp *HoverPopup) Fit(v HoverView) {
 // fitted to it (Fit).
 func (hp *HoverPopup) ScrollBy(d int) { hp.Scroll = max(0, hp.Scroll+d) }
 
+// Key handles a key while the popup is open. handled is false when the key goes on
+// to what is under the popup, which a key that is none of its own closes.
+func (hp *HoverPopup) Key(key string) (outs []Outcome, handled bool) {
+	if !hp.Open() {
+		return nil, false
+	}
+	switch key {
+	case "ctrl+d", "pgdown":
+		hp.ScrollBy(5)
+	case "ctrl+u", "pgup":
+		hp.ScrollBy(-5)
+	case "y":
+		return hp.Copy(hp.sec.focus), true
+	case "tab":
+		hp.NextSection()
+	case "z":
+		hp.ToggleZoom()
+	default:
+		hp.Close()
+		return nil, key == "esc"
+	}
+	return nil, true
+}
+
 // ByPointer reports whether the open hover popup was opened by the
 // pointer (it hangs from the character under it, not from the cursor).
 func (hp *HoverPopup) ByPointer() bool { return hp.At != nil }
