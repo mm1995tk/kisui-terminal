@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -415,12 +414,11 @@ func changesTable() areaTable {
 			rows:  nil,
 			title: nil,
 		},
-		{key: "r", also: []string{"R"}, label: dict.Dict.KeyChangesReload, run: func(a *State) []Effect {
-			if a.desk.Diff().Base() == gitdiff.BasePR && a.desk.Diff().Pr() != nil {
-				return a.pullDid(a.pulls.Refresh(&a.desk))
-			}
-			return a.ReloadChanges()
-		},
+		{
+			key:   "r",
+			also:  []string{"R"},
+			label: dict.Dict.KeyChangesReload,
+			run:   func(a *State) []Effect { return a.pullDid(a.pulls.Reload(&a.desk)) },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
