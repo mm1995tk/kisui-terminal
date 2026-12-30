@@ -38,20 +38,14 @@ const { createFeatures } = await import("./compose.ts");
 const { tabAppSetup } = await import("../registry/tabApps.ts");
 const { closeAsks } = await import("./workspaces/closeAsk.ts");
 const { LOCAL } = await import("./sessions/shell.ts");
-const {
-  addDb,
-  browserKey,
-  dbKey,
-  emptyKey,
-  gwsOfTerm,
-  refKey,
-  termKey,
-  termsOf,
-} = await import("./workspaces/model.ts");
+const { browserKey, dbKey, emptyKey, gwsOfTerm, refKey, termKey, termsOf } =
+  await import("./workspaces/model.ts");
 const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
-const { leaveTab, displayTabs, joinTab, paneKey, paneOfKey } =
+const { displayTabs, paneKey, paneOfKey } =
   await import("./workspaces/mixed.ts");
+const { addPage, joinTab, leaveTab } =
+  await import("./workspaces/membership.ts");
 
 /** ペインごとにプロキシに通せる kisui serve の印。 */
 const PROXY = ["proxy", "proxy.pane"];
@@ -1342,7 +1336,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       const closeWait = new Map<string, Promise<void>>();
       const { f, ga, ids } = await two({ closeWait });
       f.workspaces.setGws((s) =>
-        addDb(s, ga, {
+        addPage(s, ga, {
           kind: "db",
           id: "d1",
           target: LOCAL,
@@ -1650,7 +1644,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const gid = f.workspaces.currentGws()!.id;
     const add = (id: string) =>
       f.workspaces.setGws((s) =>
-        addDb(s, gid, { kind: "db", id, target: LOCAL, connection: "main" }),
+        addPage(s, gid, { kind: "db", id, target: LOCAL, connection: "main" }),
       );
     const dbTabs = () =>
       f.workspaces

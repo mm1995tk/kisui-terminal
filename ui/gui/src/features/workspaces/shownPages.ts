@@ -28,7 +28,7 @@ export const dropIn = (v: Views, id: string): Views =>
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== id))
     : v;
 
-/** タブを、ワークスペース from から to へ移したときのこと（所属と並びは model.ts の moveTabTo）。 */
+/** タブを、ワークスペース from から to へ移したときのこと（所属と並びは membership.ts の moveTabTo）。 */
 export interface Moved {
   /** 移したページのタブの id。ターミナルのタブを移したときは null */
   tab: string | null;

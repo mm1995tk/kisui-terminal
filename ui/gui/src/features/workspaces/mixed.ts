@@ -11,14 +11,11 @@
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import {
-  graftPane,
   keepPanes,
   layoutPanes,
   readLayout,
   renamePanes,
-  splitPane,
   type PaneLayout,
-  type SplitDir,
 } from "../../panes/tree.ts";
 import type { Gws, GwsState } from "./model.ts";
 import { refKey, termKey, termOfKey, type TabRef } from "./refs.ts";
@@ -125,7 +122,7 @@ export function stepDisplay(
 }
 
 /** 組の並び list を、今ある中身 tabs に合わせる：無い中身の葉を外し、中身が 2 つに満たない組を外す。変わらなければ同じ配列。 */
-function tidyMixed(
+export function tidyMixed(
   list: readonly MixedTab[],
   tabs: readonly TabRef[],
 ): readonly MixedTab[] {
@@ -144,20 +141,7 @@ function tidyMixed(
     : out;
 }
 
-/** 記録を書き換えるたびに通す：どのワークスペースの組も、今ある中身に合わせる。変わらなければ同じ記録。 */
-export function tidy(s: GwsState): GwsState {
-  let changed = false;
-  const list = s.list.map((g) => {
-    if (!g.mixed) return g;
-    const mixed = tidyMixed(g.mixed, g.tabs);
-    if (mixed === g.mixed) return g;
-    changed = true;
-    return withMixed(g, mixed);
-  });
-  return changed ? { list } : s;
-}
-
-function withMixed(g: Gws, mixed: readonly MixedTab[]): Gws {
+export function withMixed(g: Gws, mixed: readonly MixedTab[]): Gws {
   const { mixed: _, ...rest } = g;
   return mixed.length > 0 ? { ...rest, mixed: [...mixed] } : rest;
 }
@@ -224,128 +208,6 @@ export function renameMixed(s: GwsState, id: string, name: string): GwsState {
       }),
     ),
   );
-}
-
-/** 並び list の、at 番目に items を入れたもの。 */
-const insertAt = <T>(
-  list: readonly T[],
-  at: number,
-  items: readonly T[],
-): T[] => [...list.slice(0, at), ...items, ...list.slice(at)];
-
-/** 並び rest の、中身 keys のうち一番後ろのもののすぐ後ろに、ref を入れたもの。 */
-function insertAfter(
-  rest: readonly TabRef[],
-  keys: readonly string[],
-  ref: TabRef,
-): TabRef[] {
-  const last = rest.reduce(
-    (at, r, i) => (keys.includes(refKey(r)) ? i : at),
-    -1,
-  );
-  return insertAt(rest, last + 1, [ref]);
-}
-
-/**
- * ワークスペース gid で、葉 at のある Tab の、その葉の dir の側に、木 sub（1 つの中身の葉だけの木）を並べる。中身は、もう同じ
- * ワークスペースの tabs にあること。組でない Tab なら、その木 plain（中身の Pane の木）から組を作る。sub の中身がほかの組にあれば、
- * そこから外す。並びでは、並べた相手の Tab のすぐ後ろへ動かす（Sidebar の行が 1 つになる場所は、相手の Tab の場所）。
- * 同じ Tab にもうある・葉や中身が無いなら、同じ記録。
- */
-export function joinTab(
-  s: GwsState,
-  gid: string,
-  at: { leaf: string; plain: PaneLayout; dir: SplitDir },
-  sub: PaneLayout,
-  id: string = newMixedId(),
-): GwsState {
-  const g = s.list.find((x) => x.id === gid);
-  const [key, ...more] = refsIn(sub);
-  const home = leafRef(at.leaf);
-  if (!g || key === undefined || more.length > 0 || key === home) return s;
-  const ref = g.tabs.find((r) => refKey(r) === key);
-  if (!ref || !g.tabs.some((r) => refKey(r) === home)) return s;
-  const m = mixedOf(g, home);
-  const base = m?.tree ?? at.plain;
-  if (!layoutPanes(base).includes(at.leaf) || refsIn(base).includes(key))
-    return s;
-  // sub の代わりの葉を足してから、その場所に sub を入れる
-  const tree = graftPane(splitPane(base, at.leaf, key, at.dir), key, sub);
-  return tidy(
-    updateGws(s, gid, (x) => {
-      const others = (x.mixed ?? []).flatMap((o): MixedTab[] => {
-        if (o === m) return [{ ...o, tree }];
-        const left = keepPanes(o.tree, (leaf) => leafRef(leaf) !== key);
-        return left ? [left === o.tree ? o : { ...o, tree: left }] : [];
-      });
-      const mixed = m ? others : [...others, { id, tree }];
-      // 相手の Tab の、最後の中身のすぐ後ろへ
-      const rest = x.tabs.filter((r) => r !== ref);
-      return withMixed(
-        { ...x, tabs: insertAfter(rest, refsIn(base), ref) },
-        mixed,
-      );
-    }),
-  );
-}
-
-/** 中身 key を、組から出して 1 つの Tab にする（並びでは、元の Tab のすぐ後ろ）。組に入っていなければ同じ記録。 */
-export function leaveTab(s: GwsState, gid: string, key: string): GwsState {
-  const g = s.list.find((x) => x.id === gid);
-  const m = g && mixedOf(g, key);
-  const ref = g?.tabs.find((r) => refKey(r) === key);
-  if (!g || !m || !ref) return s;
-  const rest = g.tabs.filter((r) => r !== ref);
-  const tabs = insertAfter(rest, refsIn(m.tree), ref);
-  return tidy(
-    updateGws(s, gid, (x) =>
-      withMixed(
-        { ...x, tabs },
-        x.mixed!.flatMap((o) => {
-          if (o !== m) return [o];
-          const tree = keepPanes(o.tree, (leaf) => leafRef(leaf) !== key);
-          return tree ? [{ ...o, tree }] : [];
-        }),
-      ),
-    ),
-  );
-}
-
-/**
- * 中身 key のある Tab（組なら、中身の全部）を、ワークスペース to の、中身 before のある Tab のすぐ前へ動かす（before が null か、to に
- * 無ければ一番後ろ）。別のワークスペースへも動かせる。動かさなかったとき（Tab か to が無い・もうそこにある）は null。
- * 移したあとの、最後に使ったターミナルのタブ（Gws.term）の直しは、呼ぶ側（model.ts の moveTabTo）がする。
- */
-export function moveDisplayTab(
-  s: GwsState,
-  key: string,
-  to: string,
-  before: string | null,
-): GwsState | null {
-  const from = s.list.find((g) => g.tabs.some((r) => refKey(r) === key));
-  const dest = s.list.find((g) => g.id === to);
-  const d = from && displayTabOf(from, key);
-  if (!from || !d || !dest) return null;
-  const moving = new Set(d.refs);
-  if (from === dest && d.refs.some((r) => refKey(r) === before)) return null;
-  const rest = dest.tabs.filter((r) => !moving.has(r));
-  const next = before === null ? undefined : displayTabOf(dest, before);
-  const at = next ? rest.indexOf(next.refs[0]) : -1;
-  const tabs = insertAt(rest, at < 0 ? rest.length : at, d.refs);
-  if (from === dest && tabs.every((r, i) => r === dest.tabs[i])) return null;
-  return {
-    list: s.list.map((g) => {
-      if (g === dest)
-        return from === dest || !d.mixed
-          ? { ...g, tabs }
-          : withMixed({ ...g, tabs }, [...(g.mixed ?? []), d.mixed]);
-      if (g !== from) return g;
-      return withMixed(
-        { ...g, tabs: g.tabs.filter((r) => !moving.has(r)) },
-        (g.mixed ?? []).filter((m) => m !== d.mixed),
-      );
-    }),
-  };
 }
 
 /** 作ったばかりのターミナルのタブが、場所だけ取っている葉（sharedTree の中だけの印）。 */

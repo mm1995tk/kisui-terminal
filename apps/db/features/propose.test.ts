@@ -5,8 +5,8 @@ import type {
   DbProposeReport,
   DbProposeRequest,
 } from "#gui/infrastructure/rpc/protocol.ts";
+import { addPage } from "#gui/features/workspaces/membership.ts";
 import {
-  addDb,
   addEmptyWorkspace,
   dbTabsOf,
   EMPTY_GWS,
@@ -84,8 +84,8 @@ describe("kisui db propose の頼み", () => {
   function setup(opts: { current?: string | null } = {}) {
     let gws: GwsState = addEmptyWorkspace(EMPTY_GWS, "", "g1");
     gws = addEmptyWorkspace(gws, "", "g2");
-    gws = addDb(gws, "g1", dbTab("d1", "a", "shop", "prod"));
-    gws = addDb(gws, "g2", dbTab("d9", "a", "shop", "dev"));
+    gws = addPage(gws, "g1", dbTab("d1", "a", "shop", "prod"));
+    gws = addPage(gws, "g2", dbTab("d9", "a", "shop", "dev"));
     let current: string | null =
       opts.current === undefined ? "g1" : opts.current;
     const drafts: Record<string, string> = {};

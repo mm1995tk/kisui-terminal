@@ -22,13 +22,10 @@ import type { TermStart, Workspaces } from "../controller.ts";
 import type { ShownPages } from "../shownPages.ts";
 import { createTabClosing } from "./closing.ts";
 import { createTabRenaming } from "./renaming.ts";
+import { addPage, addTerm, moveTabStep, moveTabTo } from "../membership.ts";
 import {
-  addBrowser,
-  addTerm,
   browserOriginOf,
   gwsOfTab,
-  moveTabStep,
-  moveTabTo,
   refKey,
   repTerm,
   setActiveTerm,
@@ -484,7 +481,7 @@ export function createTabs(deps: {
         title,
       });
       shownPages.show(g.id, { kind: "browser", id });
-      setGws((x) => addBrowser(x, g.id, id));
+      setGws((x) => addPage(x, g.id, { kind: "browser", id }));
     });
     deps.workspaces.chosen();
     return true;
@@ -526,13 +523,13 @@ export function createTabs(deps: {
 
   /**
    * タブ key（refKey）を、ワークスペース to の before のタブの前へ移す（before が null なら一番後ろ）。別のワークスペースへも移せる（#308）。
-   * 書き換えるのは、記録の所属と並び（model.ts の moveTabTo）と、ワークスペースごとに出しているタブだけで、1 回の書き換えにまとめる
+   * 書き換えるのは、記録の所属と並び（membership.ts の moveTabTo）と、ワークスペースごとに出しているタブだけで、1 回の書き換えにまとめる
    * （途中の状態を画面に出さない）。タブを閉じたり作り直したりしない：ターミナルのタブはマシンの同じワークスペースのまま、
    * ブラウザのタブは同じ id のページのまま（開いたときのマシンとワークスペースも書き換えないので、リモートの localhost の中継元も変わらない）。
    * mode が "go"（キーで移動先を選んだ）なら、移動先のワークスペースへ移って、移したタブを出す。
    * "stay"（ドラッグ）なら、今いるワークスペースは変えない。移動元で出していたタブを移したときだけ、移動先でもそのタブを出す。
    * それ以外では、移動先が出しているタブは変えない。
-   * 移動元は、出していたターミナルのタブを移したら、閉じたときと同じに隣のターミナルのタブを出す（model.ts の passActiveTerm。無ければブラウザのタブ）。
+   * 移動元は、出していたターミナルのタブを移したら、閉じたときと同じに隣のターミナルのタブを出す（membership.ts の settle。無ければブラウザのタブ）。
    * 出していたブラウザのタブを移したら、ターミナルのタブを出す（無ければ、残りの最初のブラウザのタブ）。閉じたとき（並びの次のタブを出す。
    * afterClose.ts の tabAfter）とは違う：移したあとは移動先を見ることが多いので、移動元は、覚えた表示を外すだけにしている。
    * 動かせなかった（タブか移動先が無い・もうそこにある）ら false。

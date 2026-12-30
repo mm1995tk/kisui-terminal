@@ -29,8 +29,8 @@ import type { Sessions } from "#gui/features/sessions/controller.ts";
 import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
 import type { PlaceTab } from "#gui/features/apps/tabPicker.ts";
+import { addPage } from "#gui/features/workspaces/membership.ts";
 import {
-  addDb,
   dbRefLabel,
   dbRefParams,
   dbTabsOf,
@@ -962,7 +962,7 @@ export function createDbTabs(deps: {
       connection: name,
       ...(variant ? { variant } : {}),
     };
-    setGws((s) => place(addDb(s, gid, ref), refKey(ref)));
+    setGws((s) => place(addPage(s, gid, ref), refKey(ref)));
     // 選んでいる間に、替える空のタブが別のワークスペースへ移っていれば、place がそこへ入れている
     const home = gwsOfTab(untrack(gws), refKey(ref))?.id ?? gid;
     deps.activateTab(home, ref);

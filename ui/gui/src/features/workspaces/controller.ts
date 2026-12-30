@@ -32,6 +32,7 @@ import { LOCAL } from "../sessions/shell.ts";
 import { createWorkspaceClosing } from "./closing.ts";
 import { createWorkspaceRenaming } from "./renaming.ts";
 import { createWorkspaceSwitching } from "./switching.ts";
+import { reconcile, type Lists, settle } from "./membership.ts";
 import {
   addBrowserWorkspace,
   addEmptyWorkspace,
@@ -47,7 +48,6 @@ import {
   gwsTabsOf,
   newGwsId,
   freeNum,
-  reconcile,
   repTerm,
   saveGws,
   setActiveTerm,
@@ -55,10 +55,9 @@ import {
   termsOf,
   type Gws,
   type GwsState,
-  type Lists,
   type TabRef,
 } from "./model.ts";
-import { changedTargets, tidy } from "./mixed.ts";
+import { changedTargets } from "./mixed.ts";
 import { loadOrder } from "./order.ts";
 import {
   band,
@@ -170,8 +169,8 @@ export function createWorkspaces(deps: {
   );
   function setGws(next: GwsState | ((g: GwsState) => GwsState)) {
     const before = untrack(gws);
-    // 1 つの Tab に並べた組（mixed.ts）を、いまある中身に合わせる
-    const v = tidy(typeof next === "function" ? next(before) : next);
+    // 1 つの Tab に並べた組と、最後に使ったターミナルのタブを、いまある中身に合わせる
+    const v = settle(before, typeof next === "function" ? next(before) : next);
     if (v === before) return;
     setGwsState(v);
     saveGws(store, v);

@@ -4,11 +4,17 @@ import { describe, it } from "node:test";
 import { moveIn } from "./shownPages.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import {
-  addBrowser,
-  addBrowserWorkspace,
-  addDb,
-  addEmptyWorkspace,
+  addPage,
   addTerm,
+  dropTab,
+  moveTabBefore,
+  moveTabStep,
+  moveTabTo,
+  reconcile,
+} from "./membership.ts";
+import {
+  addBrowserWorkspace,
+  addEmptyWorkspace,
   addWorkspace,
   autoName,
   browserKey,
@@ -19,7 +25,6 @@ import {
   dbRefParams,
   dbTabsOf,
   displayName,
-  dropTerm,
   EMPTY_GWS,
   freeNum,
   GWS_KEY,
@@ -31,9 +36,6 @@ import {
   loadGws,
   move,
   moveBefore,
-  moveTabBefore,
-  moveTabStep,
-  moveTabTo,
   shownContent,
   gwsOfTab,
   steppableTabs,
@@ -48,8 +50,6 @@ import {
   newGwsId,
   newDbTabId,
   parseGws,
-  reconcile,
-  removePage,
   removeGws,
   rename,
   renameBrowser,
@@ -225,9 +225,9 @@ describe("ワークスペースの操作", () => {
 
   it("ブラウザのタブを足す・名前を付ける・外す", () => {
     let s = two();
-    s = addBrowser(s, "g1", "t1");
-    s = addBrowser(s, "g1", "t2");
-    assert.equal(addBrowser(s, "g2", "t1"), s); // どこかにあれば足さない
+    s = addPage(s, "g1", { kind: "browser", id: "t1" });
+    s = addPage(s, "g1", { kind: "browser", id: "t2" });
+    assert.equal(addPage(s, "g2", { kind: "browser", id: "t1" }), s); // どこかにあれば足さない
     assert.deepEqual(
       s.list[0].tabs.map((r) => r.kind),
       ["term", "term", "browser", "browser"],
@@ -241,23 +241,23 @@ describe("ワークスペースの操作", () => {
     });
     s = renameBrowser(s, "t1", "");
     assert.deepEqual(s.list[0].tabs[2], { kind: "browser", id: "t1" });
-    s = removePage(s, browserKey("t1"));
+    s = dropTab(s, browserKey("t1"));
     assert.equal(gwsOfBrowser(s, "t1"), undefined);
-    assert.equal(removePage(s, browserKey("t1")), s);
+    assert.equal(dropTab(s, browserKey("t1")), s);
   });
 
   it("切れているマシンのタブだけを記録から外す", () => {
-    const s = dropTerm(two(), "b", "w2");
+    const s = dropTab(two(), termKey("b", "w2"));
     assert.deepEqual(
       s.list[0].tabs.map((r) => r.kind === "term" && r.ws),
       ["w1"],
     );
-    assert.equal(dropTerm(s, "b", "w2"), s);
+    assert.equal(dropTab(s, termKey("b", "w2")), s);
   });
 
   it("最後のタブ（ターミナルのタブ）を外しても、ワークスペースは空のまま残る（#307）", () => {
     const s = setActiveTerm(two(), "a", "w3");
-    const r = dropTerm(s, "a", "w3");
+    const r = dropTab(s, termKey("a", "w3"));
     assert.deepEqual(ids(r), ["g1", "g2"]);
     assert.deepEqual(r.list[1].tabs, []);
     assert.equal(r.list[1].num, 2);
@@ -267,7 +267,7 @@ describe("ワークスペースの操作", () => {
   });
 
   it("removeGws：ワークスペースを並びから外す（空のワークスペースも。#307）。無い id なら、そのまま", () => {
-    const s = dropTerm(two(), "a", "w3");
+    const s = dropTab(two(), termKey("a", "w3"));
     assert.deepEqual(ids(removeGws(s, "g2")), ["g1"]);
     assert.deepEqual(ids(removeGws(s, "g1")), ["g2"]);
     assert.equal(removeGws(s, "nope"), s);
@@ -275,12 +275,12 @@ describe("ワークスペースの操作", () => {
 
   it("最後に使っていたターミナルのタブを外すと、その隣（後ろ、無ければ前）のターミナルのタブを最後に使ったものにする", () => {
     // g1 は a の w1・b の w2・a の w4（間にブラウザのタブ）
-    let s = addBrowser(two(), "g1", "t1");
+    let s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     s = addTerm(s, "g1", "a", "w4");
     s = setActiveTerm(s, "b", "w2");
-    let r = dropTerm(s, "b", "w2");
+    let r = dropTab(s, termKey("b", "w2"));
     assert.deepEqual(r.list[0].term, { target: "a", ws: "w4" });
-    r = dropTerm(r, "a", "w4");
+    r = dropTab(r, termKey("a", "w4"));
     assert.deepEqual(r.list[0].term, { target: "a", ws: "w1" });
     // 一覧から消えた（reconcile）ときも同じ
     const rc = reconcile(s, {
@@ -288,15 +288,15 @@ describe("ワークスペースの操作", () => {
     }).state;
     assert.deepEqual(rc.list[0].term, { target: "a", ws: "w4" });
     // 最後に使っていたのでないタブを外しても、変えない
-    assert.deepEqual(dropTerm(s, "a", "w1").list[0].term, {
+    assert.deepEqual(dropTab(s, termKey("a", "w1")).list[0].term, {
       target: "b",
       ws: "w2",
     });
   });
 
   it("最後のターミナルのタブを外しても、ブラウザのタブがあれば、ワークスペースは残る（#257）", () => {
-    const s = addBrowser(two(), "g2", "t1");
-    const r = dropTerm(s, "a", "w3");
+    const s = addPage(two(), "g2", { kind: "browser", id: "t1" });
+    const r = dropTab(s, termKey("a", "w3"));
     assert.deepEqual(ids(r), ["g1", "g2"]);
     assert.deepEqual(r.list[1].tabs, [{ kind: "browser", id: "t1" }]);
     assert.equal(r.list[1].term, undefined);
@@ -305,12 +305,13 @@ describe("ワークスペースの操作", () => {
 
   it("shownPage：ターミナルのタブがあれば出しているブラウザのタブだけ。無ければ、出しているもの、なければ最初のブラウザのタブ（#257）", () => {
     const all = () => true;
-    const withTerm = addBrowser(two(), "g1", "t1").list[0];
+    const withTerm = addPage(two(), "g1", { kind: "browser", id: "t1" })
+      .list[0];
     assert.equal(shownPage(withTerm, undefined, all)?.id, undefined);
     assert.equal(shownPage(withTerm, "t1", all)?.id, "t1");
     assert.equal(shownPage(withTerm, "t1", () => false)?.id, undefined);
     let s = addBrowserWorkspace(two(), "a", "g9");
-    s = addBrowser(s, "g9", "b");
+    s = addPage(s, "g9", { kind: "browser", id: "b" });
     const only = s.list[2];
     assert.equal(shownPage(only, undefined, all)?.id, "a");
     assert.equal(shownPage(only, "b", all)?.id, "b");
@@ -326,10 +327,10 @@ describe("ワークスペースの操作", () => {
     assert.equal(s.list[2].num, 3);
     assert.equal(gwsOfBrowser(s, "t1")?.id, "g9");
     assert.equal(addBrowserWorkspace(s, "t1"), s);
-    s = addBrowser(s, "g9", "t2");
-    s = removePage(s, browserKey("t1"));
+    s = addPage(s, "g9", { kind: "browser", id: "t2" });
+    s = dropTab(s, browserKey("t1"));
     assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
-    s = removePage(s, browserKey("t2"));
+    s = dropTab(s, browserKey("t2"));
     assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
     assert.deepEqual(s.list[2].tabs, []);
   });
@@ -340,7 +341,7 @@ describe("ワークスペースの操作", () => {
     s = addTerm(s, "g1", "a", "w9");
     assert.deepEqual(ids(s), ["g1", "g2"]);
     // ユーザーの空のワークスペースは、ほかのワークスペースにタブを足しても残る
-    s = dropTerm(s, "a", "w3");
+    s = dropTab(s, termKey("a", "w3"));
     s = addTerm(s, "g1", "a", "w10");
     assert.deepEqual(ids(s), ["g1", "g2"]);
     assert.deepEqual(s.list[1].tabs, []);
@@ -447,7 +448,7 @@ describe("reconcile", () => {
   });
 
   it("ターミナルのタブが 1 つも無くなったワークスペースは、ブラウザのタブがあれば残し（#257）、タブが 1 つも無くなっても残す（#307）", () => {
-    const s = addBrowser(two(), "g2", "t1");
+    const s = addPage(two(), "g2", { kind: "browser", id: "t1" });
     const r = reconcile(s, {
       lists: { a: list("w1"), b: list("w2") },
       browser: [{ id: "t1", target: "a", workspace: "w3" }],
@@ -517,7 +518,7 @@ describe("reconcile", () => {
   });
 
   it("ブラウザのタブをまだ読んでいない（undefined）あいだは、記録のブラウザのタブを捨てず、足しもしない", () => {
-    const s = addBrowser(two(), "g1", "t1");
+    const s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     const r = reconcile(s, { lists: { a: list("w1", "w3"), b: list("w2") } });
     assert.equal(r.state, s);
     // 読み終えて、タブが無ければ外す
@@ -574,7 +575,7 @@ describe("記録", () => {
   });
 
   it("書いたものを読める（名前・並び・中のタブ・最後のタブ）。無い・壊れているときは null", () => {
-    let s = addBrowser(two(), "g1", "t1");
+    let s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     s = renameBrowser(rename(s, "g2", "調査"), "t1", "メモ");
     s = setActiveTerm(s, "b", "w2");
     const store = mem();
@@ -587,7 +588,7 @@ describe("記録", () => {
   });
 
   it("空のワークスペースも、名前・id・番号・並び順のまま読める（#307）。閉じたものは読んでも戻らない", () => {
-    let s = rename(dropTerm(two(), "a", "w3"), "g2", "調査");
+    let s = rename(dropTab(two(), termKey("a", "w3")), "g2", "調査");
     s = moveBefore(s, "g2", "g1")!;
     const store = mem();
     saveGws(store, s);
@@ -731,7 +732,7 @@ describe("moveTabTo（タブを別のワークスペースへ移す。#308）", 
     s.list.find((g) => g.id === id)!.tabs.map(refKey);
   /** g1 は a の w1・b の w2・ブラウザの t1、g2 は a の w3、g3 は空。 */
   function three(): GwsState {
-    const s = addBrowser(two(), "g1", "t1");
+    const s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     return {
       list: [...s.list, { id: "g3", name: "", num: 3, tabs: [] }],
     };
@@ -823,11 +824,10 @@ describe("moveTabTo（タブを別のワークスペースへ移す。#308）", 
 describe("タブを移したあとに、移動先が出すタブ（moveTabTo と shownPages.ts の moveIn）", () => {
   it("出していないブラウザのタブを、ブラウザのタブだけのワークスペースの先頭へ入れても、移動先が出すタブは替わらない", () => {
     // A = [ターミナルのタブ, b0]（ターミナルのタブを出している）、B = [b1]。出すタブは、どちらも覚えていない
-    let s = addBrowser(
-      addWorkspace(EMPTY_GWS, "a", "w1", "w1", "A"),
-      "A",
-      "b0",
-    );
+    let s = addPage(addWorkspace(EMPTY_GWS, "a", "w1", "w1", "A"), "A", {
+      kind: "browser",
+      id: "b0",
+    });
     s = addBrowserWorkspace(s, "b1", "B");
     const has = () => true;
     const before = shownPage(s.list[1], undefined, has)?.id;
@@ -853,7 +853,7 @@ describe("タブを移したあとに、移動先が出すタブ（moveTabTo と
 
 describe("shownContent", () => {
   it("ブラウザのタブを出していればそれ、そうでなければ最後に使ったターミナルのタブ。タブが無ければ undefined", () => {
-    const s = addBrowser(two(), "g1", "t1");
+    const s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     const has = () => true;
     assert.equal(refKey(shownContent(s.list[0], "t1", has)!), browserKey("t1"));
     assert.equal(
@@ -957,7 +957,7 @@ describe("browserOriginOf（足すブラウザのタブの開いたところ）"
   });
 
   it("ターミナルのタブが無ければ、中のブラウザのタブのマシンか fallback と、空のワークスペース。ほかのワークスペースのタブは元にしない（#307）", () => {
-    const empty = dropTerm(two(), "a", "w3").list[1];
+    const empty = dropTab(two(), termKey("a", "w3")).list[1];
     const tabs = [{ id: "other", target: "far" }];
     assert.deepEqual(browserOriginOf(empty, tabs, "local"), {
       target: "local",
@@ -974,16 +974,25 @@ describe("browserOriginOf（足すブラウザのタブの開いたところ）"
 describe("hiddenGws（行に出ないワークスペース）", () => {
   it("内蔵ブラウザを使わないとき、ターミナルのタブが無く、ブラウザのタブの記録を持つものだけ", () => {
     // ターミナルのタブ 1 つとブラウザのタブの記録を持つワークスペースの、最後のターミナルのタブを閉じた
-    const s = dropTerm(addBrowser(two(), "g2", "t1"), "a", "w3");
+    const s = dropTab(
+      addPage(two(), "g2", { kind: "browser", id: "t1" }),
+      termKey("a", "w3"),
+    );
     const g2 = s.list[1];
     assert.equal(hiddenGws(g2, false), true);
     assert.equal(hiddenGws(g2, true), false);
     // ターミナルのタブがあれば出る。空のワークスペースは出る
     assert.equal(
-      hiddenGws(addBrowser(two(), "g2", "t1").list[1], false),
+      hiddenGws(
+        addPage(two(), "g2", { kind: "browser", id: "t1" }).list[1],
+        false,
+      ),
       false,
     );
-    assert.equal(hiddenGws(dropTerm(two(), "a", "w3").list[1], false), false);
+    assert.equal(
+      hiddenGws(dropTab(two(), termKey("a", "w3")).list[1], false),
+      false,
+    );
   });
 });
 
@@ -1022,8 +1031,8 @@ describe("DB のタブ（#347）", () => {
   function withDb(): GwsState {
     let s = addWorkspace(EMPTY_GWS, "a", "w1", "w1", "g1");
     s = addEmptyWorkspace(s, "", "g2");
-    s = addDb(s, "g1", db("db1"));
-    return addDb(s, "g2", db("db2", "b", "dev"));
+    s = addPage(s, "g1", db("db1"));
+    return addPage(s, "g2", db("db2", "b", "dev"));
   }
 
   it("id は db で始まり、ブラウザのタブの id（t で始まる）と重ならない", () => {
@@ -1037,12 +1046,12 @@ describe("DB のタブ（#347）", () => {
   it("足す・外す。同じ id は 2 度足さない。外しても、ワークスペースは空のまま残る", () => {
     let s = withDb();
     assert.equal(gwsOfDb(s, "db1")?.id, "g1");
-    assert.equal(addDb(s, "g2", db("db1")), s);
+    assert.equal(addPage(s, "g2", db("db1")), s);
     assert.deepEqual(
       dbTabsOf(s).map((r) => r.id),
       ["db1", "db2"],
     );
-    s = removePage(s, dbKey("db2"));
+    s = dropTab(s, dbKey("db2"));
     assert.equal(gwsOfDb(s, "db2"), undefined);
     assert.deepEqual(ids(s), ["g1", "g2"]);
     assert.equal(s.list[1].tabs.length, 0);
@@ -1077,8 +1086,8 @@ describe("DB のタブ（#347）", () => {
 
   it("環境の変種は、記録に書いて読み直すと戻る。変種の無い接続には付かない", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "", "g1");
-    s = addDb(s, "g1", { ...db("db1", "a", "shop"), variant: "prod" });
-    s = addDb(s, "g1", db("db2", "a", "shop"));
+    s = addPage(s, "g1", { ...db("db1", "a", "shop"), variant: "prod" });
+    s = addPage(s, "g1", db("db2", "a", "shop"));
     const back = parseGws({
       ...JSON.parse(JSON.stringify(s)),
     });
@@ -1140,8 +1149,8 @@ describe("DB のタブ（#347）", () => {
 
   it("ブラウザのタブより前にある DB のタブは、ターミナルのタブが無いワークスペースで先に出る", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "", "g");
-    s = addDb(s, "g", db("d"));
-    s = addBrowser(s, "g", "t1");
+    s = addPage(s, "g", db("d"));
+    s = addPage(s, "g", { kind: "browser", id: "t1" });
     assert.equal(shownPage(s.list[0], undefined, () => true)?.id, "d");
     assert.equal(shownPage(s.list[0], "t1", () => true)?.id, "t1");
   });
@@ -1160,9 +1169,9 @@ describe("DB のタブ（#347）", () => {
 
   it("DB のタブがあるワークスペースは、内蔵ブラウザを使わなくても行に出る", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "", "g");
-    s = addBrowser(s, "g", "t1");
+    s = addPage(s, "g", { kind: "browser", id: "t1" });
     assert.equal(hiddenGws(s.list[0], false), true);
-    s = addDb(s, "g", db("d"));
+    s = addPage(s, "g", db("d"));
     assert.equal(hiddenGws(s.list[0], false), false);
   });
 

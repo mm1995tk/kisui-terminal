@@ -2,17 +2,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { addPage, fillEmpty, dropTab } from "./membership.ts";
 import {
-  addEmptyTab,
   browserKey,
   emptyKey,
   emptyTabOf,
-  fillEmpty,
   newDbTabId,
   newEmptyTabId,
   parseGws,
   refKey,
-  removePage,
   renamePage,
   setEmptyTarget,
   termKey,
@@ -49,11 +47,11 @@ describe("空のタブの記録", () => {
   });
 
   it("ワークスペースの一番後ろに足し、外すと、ワークスペースは空でも残る", () => {
-    const s = addEmptyTab({ list: [gws("g1", [])] }, "g1", empty("e1"));
+    const s = addPage({ list: [gws("g1", [])] }, "g1", empty("e1"));
     assert.deepEqual(keys(s), [emptyKey("e1")]);
-    assert.equal(addEmptyTab(s, "g1", empty("e1")), s);
-    assert.deepEqual(removePage(s, emptyKey("e1")).list[0]!.tabs, []);
-    assert.equal(removePage(s, emptyKey("e9")), s);
+    assert.equal(addPage(s, "g1", empty("e1")), s);
+    assert.deepEqual(dropTab(s, emptyKey("e1")).list[0]!.tabs, []);
+    assert.equal(dropTab(s, emptyKey("e9")), s);
   });
 
   it("Pane を作ると、空のタブと同じ場所で、作ったタブに替わる", () => {
@@ -92,7 +90,7 @@ describe("空のタブの記録", () => {
   });
 
   it("選んだマシンと名前は、記録から戻る。ほかの項目と、id の無いものは捨てる", () => {
-    let s = addEmptyTab({ list: [gws("g1", [])] }, "g1", empty("e1"));
+    let s = addPage({ list: [gws("g1", [])] }, "g1", empty("e1"));
     s = setEmptyTarget(s, "e1", "dev");
     assert.equal(setEmptyTarget(s, "e1", "dev"), s);
     s = renamePage(s, emptyKey("e1"), "n");

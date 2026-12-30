@@ -3,8 +3,8 @@ import { test } from "node:test";
 
 import type { ContextItem } from "../workspace-context/items.ts";
 import { GLOBAL } from "../workspace-context/items.ts";
+import { addPage } from "../workspaces/membership.ts";
 import {
-  addDb,
   addEmptyWorkspace,
   dbKey,
   EMPTY_GWS,
@@ -33,7 +33,7 @@ const OTHER: ContextItem = {
 function gws(): GwsState {
   let s = addEmptyWorkspace(EMPTY_GWS, "main", "g1");
   s = addEmptyWorkspace(s, "side", "g2");
-  return addDb(s, "g1", {
+  return addPage(s, "g1", {
     kind: "db",
     id: "d1",
     target: "dev",

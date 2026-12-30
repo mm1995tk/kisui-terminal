@@ -20,14 +20,14 @@ import {
   type CloseConsent,
   type Losses,
 } from "./closeConsent.ts";
+import { dropTab } from "./membership.ts";
 import {
   browserKey,
   displayName,
-  dropTerm,
   gwsOfTerm,
   refKey,
   removeGws,
-  removePage,
+  termKey,
   termsOf,
   type GwsState,
 } from "./model.ts";
@@ -201,7 +201,7 @@ export function createWorkspaceClosing(deps: {
         if (gwsOfTerm(untrack(gws), r.target, r.ws)?.id !== gid) continue;
         const s = sessions()[r.target];
         if (!s || states()[r.target]?.kind !== "connected") {
-          setGws(dropTerm(untrack(gws), r.target, r.ws));
+          setGws(dropTab(untrack(gws), termKey(r.target, r.ws)));
           continue;
         }
         const allowed = sure.forceOf(refKey(r));
@@ -214,7 +214,7 @@ export function createWorkspaceClosing(deps: {
           return refused;
         }
         // 一覧から消えた知らせが遅れても、途中で止めて続けるときに、もう一度閉じようとしないように、先に記録から外す
-        setGws((x) => dropTerm(x, r.target, r.ws));
+        setGws((x) => dropTab(x, termKey(r.target, r.ws)));
       }
       if (changed()) return "changed";
       // ブラウザのタブも閉じる（ターミナルのタブが全部閉じたあとに）
@@ -244,7 +244,7 @@ export function createWorkspaceClosing(deps: {
   function dropBrowserTab(id: string) {
     pageTabs.close(id);
     shownPages.drop(id);
-    setGws((x) => removePage(x, browserKey(id)));
+    setGws((x) => dropTab(x, browserKey(id)));
   }
 
   return {
