@@ -55,18 +55,18 @@ func TestTypingGoesToTheMatchAfterTheCursor(t *testing.T) {
 	b := text("ab\nab abc\nab")
 	from := at(b, 1, 1)
 	x := open(b, false, nil, "ab")
-	if x.At != 2 || b.SelectedText() != "ab" {
-		t.Fatalf("at match %d, %q selected", x.At, b.SelectedText())
+	if x.at != 2 || b.SelectedText() != "ab" {
+		t.Fatalf("at match %d, %q selected", x.at, b.SelectedText())
 	}
 	// typing on looks again from where the cursor was
 	follow(b, x.Type(keys.Paste{Content: "c"}))
-	if x.At != 0 || b.SelectedText() != "abc" {
-		t.Errorf("abc: at match %d, %q selected", x.At, b.SelectedText())
+	if x.at != 0 || b.SelectedText() != "abc" {
+		t.Errorf("abc: at match %d, %q selected", x.at, b.SelectedText())
 	}
 	// with nothing to find the text is where it was
 	follow(b, x.Type(keys.Paste{Content: "x"}))
-	if x.At != -1 || b.Cur != from || b.SelectedText() != "" {
-		t.Errorf("abcx: at match %d, the cursor at %v, %q selected", x.At, b.Cur, b.SelectedText())
+	if x.at != -1 || b.Cur != from || b.SelectedText() != "" {
+		t.Errorf("abcx: at match %d, the cursor at %v, %q selected", x.at, b.Cur, b.SelectedText())
 	}
 	if outs := x.Decide(); outs != nil || !x.Open {
 		t.Errorf("Enter with no match: %v, open %v", outs, x.Open)
@@ -77,8 +77,8 @@ func TestMoveGoesRound(t *testing.T) {
 	b := text("a a a")
 	x := open(b, false, nil, "a")
 	for _, c := range []struct{ d, want int }{{d: 1, want: 1}, {d: 1, want: 2}, {d: 1, want: 0}, {d: -1, want: 2}} {
-		if follow(b, x.Move(c.d)); x.At != c.want {
-			t.Errorf("%+d: at match %d, want %d", c.d, x.At, c.want)
+		if follow(b, x.Move(c.d)); x.at != c.want {
+			t.Errorf("%+d: at match %d, want %d", c.d, x.at, c.want)
 		}
 	}
 }
@@ -87,8 +87,8 @@ func TestDecideSaysWhatIsLookedFor(t *testing.T) {
 	b := text("a b a")
 	from := at(b, 0, 2)
 	x := open(b, true, nil, "a")
-	if x.At != 0 {
-		t.Fatalf("backward: at match %d", x.At)
+	if x.at != 0 {
+		t.Fatalf("backward: at match %d", x.at)
 	}
 	d := follow(b, x.Decide())
 	if d == nil || x.Open || !d.Backward || d.From != from || d.Search.Cond.Text != "a" || b.Cur.Col != 1 {
@@ -123,8 +123,8 @@ func TestTheLastSearchAgain(t *testing.T) {
 		t.Errorf("the empty box shows %+v", x.Input.Placeholder)
 	}
 	follow(b, x.Move(1))
-	if x.Input.Value() != "A" || !x.Case || x.At != 0 {
-		t.Errorf("down: %q, case %v, at match %d", x.Input.Value(), x.Case, x.At)
+	if x.Input.Value() != "A" || !x.Case || x.at != 0 {
+		t.Errorf("down: %q, case %v, at match %d", x.Input.Value(), x.Case, x.at)
 	}
 	x = open(b, false, last, "")
 	if d := follow(b, x.Decide()); d == nil || d.Search.Cond != last.Cond {
@@ -150,8 +150,8 @@ func TestTogglesLookAgain(t *testing.T) {
 		{what: "regex off", toggle: x.ToggleRegex, want: 1},
 	} {
 		follow(b, c.toggle())
-		if got := len(x.Search.Hits(b)); got != c.want || x.At != 0 {
-			t.Errorf("%s: %d matches, at %d", c.what, got, x.At)
+		if got := len(x.search.Hits(b)); got != c.want || x.at != 0 {
+			t.Errorf("%s: %d matches, at %d", c.what, got, x.at)
 		}
 	}
 }
@@ -175,8 +175,8 @@ func TestOnAnotherText(t *testing.T) {
 	follow(first, x.Move(1))
 	from := at(second, 0, 3)
 	x.On(second)
-	if x.At != -1 || second.Cur != from {
-		t.Fatalf("at match %d, the cursor at %v", x.At, second.Cur)
+	if x.at != -1 || second.Cur != from {
+		t.Fatalf("at match %d, the cursor at %v", x.at, second.Cur)
 	}
 	if d := follow(second, x.Decide()); d == nil || x.Open || d.From != from || second.SelectedText() != "a" || second.Cur.Col != 5 {
 		t.Errorf("Enter: %+v, open %v, the cursor at %v", d, x.Open, second.Cur)
@@ -186,13 +186,37 @@ func TestOnAnotherText(t *testing.T) {
 	x = open(first, false, nil, "a")
 	follow(first, x.Move(-1))
 	x.On(first)
-	if x.At != 2 {
-		t.Errorf("on the same text: at match %d", x.At)
+	if x.at != 2 {
+		t.Errorf("on the same text: at match %d", x.at)
 	}
 	at(first, 0, 0)
 	first.Insert("a ")
 	x.On(first)
-	if x.At != -1 {
-		t.Errorf("after a change: at match %d", x.At)
+	if x.at != -1 {
+		t.Errorf("after a change: at match %d", x.at)
+	}
+}
+
+func TestStatus(t *testing.T) {
+	b := text("a a a")
+	x := open(b, false, nil, "")
+	if got, want := x.Status(b), (Status{Empty: true, Err: nil, At: 0, Of: 0}); got != want {
+		t.Errorf("nothing typed: %+v", got)
+	}
+	follow(b, x.Type(keys.Paste{Content: "a"}))
+	follow(b, x.Move(1))
+	if got, want := x.Status(b), (Status{Empty: false, Err: nil, At: 2, Of: 3}); got != want {
+		t.Errorf("at the second: %+v", got)
+	}
+	// the count is that of the text as it is, with nothing kept of the one before
+	other := text("a")
+	x.On(other)
+	if got, want := x.Status(other), (Status{Empty: false, Err: nil, At: 0, Of: 1}); got != want {
+		t.Errorf("another text: %+v", got)
+	}
+	follow(other, x.Type(keys.Paste{Content: "("}))
+	follow(other, x.ToggleRegex())
+	if got := x.Status(other); got.Err == nil || got.At != 0 || got.Of != 0 {
+		t.Errorf("a bad regular expression: %+v", got)
 	}
 }
