@@ -46,15 +46,15 @@ func (a *State) nodeID(n *explorer.Node) string {
 func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
 	e := a.explorer
 	is := func(n *explorer.Node) bool { return a.nodeID(n) == id }
-	if i < 0 || i >= len(e.Flat) || !is(e.Flat[i]) {
-		i = slices.IndexFunc(e.Flat, is)
+	if i < 0 || i >= len(e.Flat()) || !is(e.Flat()[i]) {
+		i = slices.IndexFunc(e.Flat(), is)
 	}
 	if i < 0 {
 		a.status.Fail(msg.Err1(dict.Dict.TreeNodeGone, cells.Visible(id)))
 		return nil
 	}
 	e.SelectRow(i)
-	n := e.Flat[i]
+	n := e.Flat()[i]
 	effs := a.SetFocus(FocusExplorer)
 	switch act {
 	case NodeCopyName:

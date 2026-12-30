@@ -12,8 +12,8 @@ import (
 // State is whether the folder that is open is trusted and where the questions
 // about it stand.
 type State struct {
-	Restricted bool // the folder is not trusted: restricted mode
-	Ask        *Ask // the question whether to trust the folder; nil = none
+	restricted bool // the folder is not trusted: restricted mode
+	question   *Ask // the question whether to trust the folder; nil = none
 	// prFetchDeclined: the user did not trust the folder when a pull request
 	// was to be fetched; while this editor runs, pull requests open without
 	// fetching and without asking again
@@ -59,24 +59,30 @@ func Open(o config.Options, root string) State {
 	untrusted := !IsTrusted(o, root)
 	restricted := untrusted && Needed(root)
 	extcmd.Restrict(root, extcmd.ModeOf(untrusted, restricted))
-	return State{Restricted: restricted, Ask: nil, prFetchDeclined: false}
+	return State{restricted: restricted, question: nil, prFetchDeclined: false}
 }
+
+// Restricted reports whether the folder is not trusted: restricted mode.
+func (s *State) Restricted() bool { return s.restricted }
+
+// Ask is the question whether to trust the folder, nil when it is not asked.
+func (s *State) Ask() *Ask { return s.question }
 
 // ask opens the question for reason. A question already open stays as it is
 // (with its reason and what waits for it): one question at a time. The row
 // picked at first is Don't trust, so that an Enter pressed before the question
 // is read trusts nothing.
 func (s *State) ask(reason Reason) {
-	if s.Ask == nil {
+	if s.question == nil {
 		q := Ask{Sel: ChoiceNot, Reason: reason, prWaits: false}
-		s.Ask = &q
+		s.question = &q
 	}
 }
 
 // AskIfRestricted asks whether to trust a folder that opened in restricted
 // mode.
 func (s *State) AskIfRestricted() {
-	if s.Restricted {
+	if s.restricted {
 		s.ask(OnOpen)
 	}
 }
@@ -86,13 +92,13 @@ func (s *State) AskIfRestricted() {
 // after it opened), and asks (single-file mode does not ask). root is the
 // folder the editor has open.
 func (s *State) RestrictIfNeeded(root string, single bool) {
-	if s.Restricted {
+	if s.restricted {
 		return
 	}
 	if extcmd.ModeAt(root) != extcmd.Guard || !Needed(root) {
 		return
 	}
-	s.Restricted = true
+	s.restricted = true
 	extcmd.Restrict(root, extcmd.Full)
 	if !single {
 		s.ask(OnOpen)
@@ -122,13 +128,13 @@ func (s *State) AsksForPR(root string) bool { return GitRestricted(root) && !s.p
 // pull request waits for its answer.
 func (s *State) AskForPR() {
 	s.ask(OnPR)
-	s.Ask.prWaits = true
+	s.question.prWaits = true
 }
 
 // Key takes a key while the question is open: every key goes to it, and nothing
 // else happens until it is answered. o and root are the folder's.
 func (s *State) Key(o config.Options, root, key string) []Outcome {
-	q := s.Ask
+	q := s.question
 	switch key {
 	case "down", "j", "ctrl+j", "tab":
 		q.Sel = (q.Sel + 1) % NumChoices
@@ -147,13 +153,13 @@ func (s *State) Key(o config.Options, root, key string) []Outcome {
 
 // dontTrust closes the question without trusting the folder.
 func (s *State) dontTrust(root string) []Outcome {
-	q := s.Ask
-	s.Ask = nil
+	q := s.question
+	s.question = nil
 	var out []Outcome
-	if q.Reason != OnPR && !s.Restricted {
+	if q.Reason != OnPR && !s.restricted {
 		// asked by :trust in a folder that opened without asking: it goes
 		// into restricted mode, as the question says
-		s.Restricted = true
+		s.restricted = true
 		extcmd.Restrict(root, extcmd.Full)
 		out = append(out, Restricted{})
 	}
@@ -168,8 +174,8 @@ func (s *State) dontTrust(root string) []Outcome {
 // trust closes the question and trusts the folder root, or with ChoiceParent
 // its parent. The folder's git runs as configured from then on.
 func (s *State) trust(o config.Options, root string, choice int) []Outcome {
-	q := s.Ask
-	s.Ask = nil
+	q := s.question
+	s.question = nil
 	dir := root
 	if choice == ChoiceParent {
 		dir = filepath.Dir(root)
@@ -179,7 +185,7 @@ func (s *State) trust(o config.Options, root string, choice int) []Outcome {
 		// still trusted while this editor runs
 		failed = msg.Err1(dict.Dict.TrustErrorSave, err)
 	}
-	s.Restricted = false
+	s.restricted = false
 	s.prFetchDeclined = false
 	extcmd.Restrict(root, extcmd.Off)
 	if q.prWaits {
@@ -190,7 +196,7 @@ func (s *State) trust(o config.Options, root string, choice int) []Outcome {
 
 // StatusMark is the mark of restricted mode on the status line, or nothing.
 func (s *State) StatusMark() msg.Msg {
-	if s.Restricted {
+	if s.restricted {
 		return msg.T(dict.Dict.TrustStatus)
 	}
 	return msg.S("")

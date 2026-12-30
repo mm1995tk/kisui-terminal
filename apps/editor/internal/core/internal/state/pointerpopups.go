@@ -23,11 +23,11 @@ type PointerAct struct {
 // is none.
 func (a *State) PointerOwner() view.PopupName {
 	switch {
-	case a.trust.Ask != nil:
+	case a.trust.Ask() != nil:
 		return view.PopupTrust
-	case a.search.Open:
+	case a.search.Open():
 		return view.PopupSearch
-	case a.pal.Open:
+	case a.pal.Open():
 		return view.PopupPalette
 	}
 	return ""

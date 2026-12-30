@@ -119,7 +119,7 @@ func (a *State) ctlExec(line string) (CtlAnswer, []Effect) {
 		a.answered()
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd
 	}
-	if a.pal.Open || a.cmd.Open {
+	if a.pal.Open() || a.cmd.Open {
 		a.pal.Close()
 		a.cmd.close()
 		return CtlAnswer{Error: msg.Cat(":", name, msg.T(dict.Dict.ControlNeedHuman)), OK: false, Message: msg.S("")}, cmd

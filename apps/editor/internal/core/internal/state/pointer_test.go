@@ -110,12 +110,12 @@ func TestScrollTextToADisplayRow(t *testing.T) {
 
 func TestWholeTrees(t *testing.T) {
 	a, _ := explorerApp(t)
-	a.explorer.Scroll = 2
+	a.explorer.Wheel(2, 1)
 	r := testRoom(false)
 	r.Whole = true
 	files := a.Screen(r).Side.(view.Tree)
-	if len(files.Nodes) != len(a.explorer.Flat) || files.Top != 0 {
-		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat))
+	if len(files.Nodes) != len(a.explorer.Flat()) || files.Top != 0 {
+		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat()))
 	}
 	a.PressNode(TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {

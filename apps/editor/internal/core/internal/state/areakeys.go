@@ -776,7 +776,7 @@ func searchTable() areaTable {
 		{
 			key:   "tab",
 			label: dict.Dict.KeySearchNext,
-			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field + 1); return nil },
+			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field() + 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,
@@ -840,7 +840,7 @@ func searchTable() areaTable {
 		{
 			key:   "shift+tab",
 			label: dict.Dict.KeySearchPrev,
-			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field - 1); return nil },
+			run:   func(a *State) []Effect { a.search.FocusField(a.search.Field() - 1); return nil },
 			also:  nil,
 			when:  0,
 			ok:    nil,

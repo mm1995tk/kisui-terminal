@@ -212,7 +212,7 @@ func (a *State) EditorOpts(t *Tab, focused bool) EditorOpts {
 		extras = append(extras, extraCursor{cursor: c, sel: sel})
 	}
 	return EditorOpts{
-		Focused: focused && !a.find.Open && !a.cmd.Open,
+		Focused: focused && !a.find.Open() && !a.cmd.Open,
 		Cursor:  cursor,
 		// Helix draws the cursor on the last selected character
 		cursorAt:     a.editKeys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),

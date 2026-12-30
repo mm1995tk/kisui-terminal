@@ -27,8 +27,8 @@ func TestYankHistory(t *testing.T) {
 	b := a.CurText().Buf
 	a.editKeys.BackToNormal()
 	pressKeys(a, " ", "r")
-	if a.pal.Open || !dicttest.Is(a.status.Msg(), dict.Dict.YankNone) {
-		t.Fatalf("with no history: open %v, status %v", a.pal.Open, a.status.Msg())
+	if a.pal.Open() || !dicttest.Is(a.status.Msg(), dict.Dict.YankNone) {
+		t.Fatalf("with no history: open %v, status %v", a.pal.Open(), a.status.Msg())
 	}
 	pressKeys(a, "x", "y")
 	b.SetCursor(1, 0, false)
@@ -49,8 +49,8 @@ func TestYankHistory(t *testing.T) {
 		t.Errorf("after down the text is %+v", text.Lines)
 	}
 	a.HandleKey(yankKey(keys.KeyEnter, keys.ModShift))
-	if got := b.Text(); got != "one\none\nthree\n" || a.editKeys.Register() != "one\n" || a.pal.Open {
-		t.Errorf("pasted before: %q, register %q, open %v", got, a.editKeys.Register(), a.pal.Open)
+	if got := b.Text(); got != "one\none\nthree\n" || a.editKeys.Register() != "one\n" || a.pal.Open() {
+		t.Errorf("pasted before: %q, register %q, open %v", got, a.editKeys.Register(), a.pal.Open())
 	}
 	if first := a.yanks.All()[0].Text; first != "two\n" {
 		t.Errorf("pasting moved the history: %q is first", first)
@@ -67,8 +67,8 @@ func TestYankHistory(t *testing.T) {
 	a.fitPalette()
 	before := b.Text()
 	a.HandleKey(yankKey('y', keys.ModCtrl))
-	if a.pal.Open || b.Text() != before || a.editKeys.Register() != "two\n" || !dicttest.Is(a.status.Msg(), dict.Dict.EditingCopied) {
-		t.Errorf("copied: open %v, register %q, status %v", a.pal.Open, a.editKeys.Register(), a.status.Msg())
+	if a.pal.Open() || b.Text() != before || a.editKeys.Register() != "two\n" || !dicttest.Is(a.status.Msg(), dict.Dict.EditingCopied) {
+		t.Errorf("copied: open %v, register %q, status %v", a.pal.Open(), a.editKeys.Register(), a.status.Msg())
 	}
 }
 

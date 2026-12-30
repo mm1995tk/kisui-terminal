@@ -130,11 +130,11 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return cmd
 		}
 	}
-	if p := a.agent.Point.Cur(); p != nil && p.Bubble && a.focus != FocusTerminal {
+	if p := a.agent.Point().Cur(); p != nil && p.Bubble && a.focus != FocusTerminal {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
-		a.agent.Point.CloseBubble()
+		a.agent.Point().CloseBubble()
 		if key == "esc" {
 			return nil
 		}
@@ -217,7 +217,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if a.tourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
-		if key == "p" && a.agent.Tour.At == 0 {
+		if key == "p" && a.agent.Tour().At == 0 {
 			a.refusedByTour() // there is no stop before: the person means to paste
 		}
 		if cmd, handled := a.areaKey(AreaTour, key); handled {

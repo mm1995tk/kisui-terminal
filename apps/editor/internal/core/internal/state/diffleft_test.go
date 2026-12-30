@@ -81,7 +81,7 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 	} {
 		a, right, left := shortenedApp(t)
 		c.open(a)
-		if !a.cmd.Open && !a.find.Open {
+		if !a.cmd.Open && !a.find.Open() {
 			t.Fatalf("%s: no line opened", c.what)
 		}
 		pressKeys(a, strings.Split(c.text, "")...)
@@ -247,8 +247,8 @@ func checkRefused(t *testing.T, a *State, side *Tab, why string) {
 		if got := a.status.Msg().String(); !a.status.Bad() || got != why {
 			t.Errorf("%s: the status line says %q, want %q", what, got, why)
 		}
-		if a.editKeys.Mode() != editkeys.Normal || a.pal.Open {
-			t.Errorf("%s: mode %v, a list open: %v", what, a.editKeys.Mode(), a.pal.Open)
+		if a.editKeys.Mode() != editkeys.Normal || a.pal.Open() {
+			t.Errorf("%s: mode %v, a list open: %v", what, a.editKeys.Mode(), a.pal.Open())
 		}
 		if a.editKeys.Register() != "kept" {
 			t.Errorf("%s: the register holds %q", what, a.editKeys.Register())

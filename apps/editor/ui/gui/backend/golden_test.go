@@ -167,7 +167,7 @@ func TestScenes(t *testing.T) {
 		}},
 		{name: "search", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.s.apply(func() []core.Effect { return sc.s.core.OpenSearchArgs("println", false) })
-			sc.wait(func() bool { return len(inside(sc.s).Search.Res.Hits) > 0 })
+			sc.wait(func() bool { return len(inside(sc.s).Search.Res().Hits) > 0 })
 			sc.say(`{"t":"popupScroll","name":"search","by":1}`)
 			sc.say(`{"t":"dismiss","name":"search"}`)
 		}},

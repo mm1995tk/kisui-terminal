@@ -126,7 +126,7 @@ func startView(root string, single bool) (*explorer.Tree, Focus, []Command) {
 func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
-	o.NoProject = o.NoProject || folder.Restricted
+	o.NoProject = o.NoProject || folder.Restricted()
 	cfg, err := config.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
@@ -173,24 +173,19 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 			ResizeMode:    false,
 			TermInPane:    false,
 		},
-		keyHelp:  0,
-		releases: false,
-		restarts: false,
-		tabs:     panes.State[*Tab]{},
-		jumps:    jumplist.List{},
-		repo:     worktree.Repo{Top: "", Branch: ""},
-		confirm:  nil,
-		review:   review.NewState(),
-		editKeys: editkeys.State{},
-		yanks:    yanks.History{},
-		lspUI:    lspui.NewState(),
-		snip:     snippet.State{},
-		agent: agent.State{
-			Point:   agent.Pointing{},
-			Tour:    nil,
-			Marks:   agent.Marks{},
-			Context: nil,
-		},
+		keyHelp:   0,
+		releases:  false,
+		restarts:  false,
+		tabs:      panes.State[*Tab]{},
+		jumps:     jumplist.List{},
+		repo:      worktree.Repo{Top: "", Branch: ""},
+		confirm:   nil,
+		review:    review.NewState(),
+		editKeys:  editkeys.State{},
+		yanks:     yanks.History{},
+		lspUI:     lspui.NewState(),
+		snip:      snippet.State{},
+		agent:     agent.State{},
 		copied:    titleCopied{path: "", seq: 0},
 		noteFit:   noteFit{tab: nil, marks: 0, shown: false},
 		proposals: proposal.State{},

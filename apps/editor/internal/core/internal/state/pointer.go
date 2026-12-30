@@ -284,7 +284,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	case view.PopupCompletion:
 		return a.lspDid(a.lspUI.PickCompletion(row, a.shownBuf()))
 	case view.PopupPalette:
-		if a.pal.Open {
+		if a.pal.Open() {
 			return a.paletteDid(a.pal.Choose(row))
 		}
 	case view.PopupSearch:

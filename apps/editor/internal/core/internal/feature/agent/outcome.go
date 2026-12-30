@@ -51,8 +51,20 @@ func said(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }
 // State is what agents show in the editor now, and what is about to be sent to
 // one.
 type State struct {
-	Point   Pointing // the lines pointed at
-	Tour    *Tour    // the tour being shown; nil = none
-	Marks   Marks    // the marks of the folder
-	Context *Context // the box of the context to paste; nil = none
+	point   Pointing // the lines pointed at
+	tour    *Tour    // the tour being shown; nil = none
+	marks   Marks    // the marks of the folder
+	context *Context // the box of the context to paste; nil = none
 }
+
+// Point is the lines pointed at.
+func (s *State) Point() *Pointing { return &s.point }
+
+// Tour is the tour being shown, nil for none.
+func (s *State) Tour() *Tour { return s.tour }
+
+// Marks is the marks of the folder.
+func (s *State) Marks() *Marks { return &s.marks }
+
+// Context is the box of the context to paste, nil for none.
+func (s *State) Context() *Context { return s.context }

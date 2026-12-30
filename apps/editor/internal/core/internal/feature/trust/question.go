@@ -32,7 +32,7 @@ func (s *State) Question(root string) Question {
 		say(dict.Dict.TrustUsesGit),
 		say(dict.Dict.TrustUsesCommands),
 	}
-	if s.Ask.Reason == OnPR {
+	if s.question.Reason == OnPR {
 		lines = append(lines, say(dict.Dict.TrustPRFetch), say(dict.Dict.TrustPRDeclined))
 	} else {
 		lines = append(lines, say(dict.Dict.TrustRestricted))
@@ -44,6 +44,6 @@ func (s *State) Question(root string) Question {
 			msg.T1(dict.Dict.TrustChoiceParent, filepath.Dir(root)),
 			msg.T(dict.Dict.TrustChoiceNot),
 		},
-		Sel: s.Ask.Sel,
+		Sel: s.question.Sel,
 	}
 }

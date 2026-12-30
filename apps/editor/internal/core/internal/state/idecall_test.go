@@ -228,7 +228,7 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	}
 	os.WriteFile(made, []byte("x\n"), 0o644)
 	inTree := func() bool {
-		return slices.ContainsFunc(a.explorer.Flat, func(n *explorer.Node) bool { return n.Path == made })
+		return slices.ContainsFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return n.Path == made })
 	}
 	a.Update(WatchTick{})
 	early := inTree()

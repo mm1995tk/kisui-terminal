@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -111,7 +110,7 @@ func openers() map[view.PopupName]func(a *State) {
 		a.HandleEvent(CompletionMsg{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items})
 	}
 	return map[view.PopupName]func(a *State){
-		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.find.Input.SetValue("tw") },
+		view.PopupFind: func(a *State) { a.OpenFind(a.CurText(), false); a.find.Input().SetValue("tw") },
 		view.PopupPoint: func(a *State) {
 			if r, _ := pointCall(a, a.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
@@ -137,8 +136,7 @@ func openers() map[view.PopupName]func(a *State) {
 			a.fitSearch()
 		},
 		view.PopupContext: func(a *State) {
-			c := agent.Context{Text: "a.txt:1\n\tx" + nasty + "\n", Scroll: 0}
-			a.agent.Context = &c
+			a.agent.OfferContext("a.txt:1\n\tx" + nasty + "\n")
 		},
 		view.PopupProposal: func(a *State) {
 			a.proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
@@ -408,7 +406,9 @@ func TestProposalPopup(t *testing.T) {
 func TestSearchPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupSearch](a)
-	a.search.CaseSens = true
+	for _, e := range a.searched(a.search.ToggleCase()) {
+		a.HandleEvent(e.(RunSearch).Run())
+	}
 	p := popupNamed(t, a, view.PopupSearch)
 	if len(p.Fields) != search.NumFields || p.Fields[search.FQuery].Text != "two" || len(p.Body) != 4 {
 		t.Fatalf("popup = %+v", p)
@@ -431,7 +431,7 @@ func TestSearchPopup(t *testing.T) {
 	if len(file.Lines) < 4 || !file.Lines[2].HasMark(style.MarkDeleted) || !file.Lines[3].HasMark(style.MarkAdded) || spansText(file.Lines[3].Spans) != "2" {
 		t.Errorf("file = %+v", file.Lines)
 	}
-	a.search.Res.Hits = nil
+	a.search.Res().Hits = nil
 	sides, _ = popupNamed(t, a, view.PopupSearch).Body[2].(view.Split)
 	if sides.First.(view.List).Empty == "" || sides.Second.(view.Text).Edit != nil {
 		t.Errorf("nothing found: %+v", sides)
@@ -489,9 +489,9 @@ func TestSearchPopupWithALongLine(t *testing.T) {
 	for i := first; i < n; i++ {
 		spans = append(spans, [2]int{i, i + 1})
 	}
-	hit := *a.search.Res.Hits[0]
+	hit := *a.search.Res().Hits[0]
 	hit.Line, hit.Spans = string(line), spans
-	a.search.Res.Hits[0] = &hit
+	a.search.Res().Hits[0] = &hit
 
 	start := time.Now()
 	detail := a.searchHits().Items[0].Detail
@@ -509,8 +509,8 @@ func TestSearchPopupWithALongLine(t *testing.T) {
 
 func TestContextPopupScrolls(t *testing.T) {
 	a := popupCore(t)
-	c := agent.Context{Text: strings.Repeat("line\n", 200), Scroll: 1000}
-	a.agent.Context = &c
+	a.agent.OfferContext(strings.Repeat("line\n", 200))
+	a.agent.Context().Scroll = 1000
 	a.fitContext()
 	text := popupText(t, popupNamed(t, a, view.PopupContext))
 	if vw := text.View; vw.Total != 200 || vw.Top != 200-vw.Rows || len(text.Lines) != vw.Rows || text.Lines[0].No != vw.Top {

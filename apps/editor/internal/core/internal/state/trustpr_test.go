@@ -98,10 +98,10 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	root, pr := prOrigin(t, false)
 	a := newCoreAt(root, "")
 	defer a.Close()
-	if a.trust.Ask != nil || a.trust.Restricted {
+	if a.trust.Ask() != nil || a.trust.Restricted() {
 		t.Fatal("setup: the folder asked when it opened")
 	}
-	if cmd := prFound(a, pr, false); cmd != nil || a.trust.Ask == nil || a.trust.Ask.Reason != trust.OnPR {
+	if cmd := prFound(a, pr, false); cmd != nil || a.trust.Ask() == nil || a.trust.Ask().Reason != trust.OnPR {
 		t.Fatalf("not asked: cmd = %v", cmd)
 	}
 	if a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
@@ -118,7 +118,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if !a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatalf("shown = %v, fetched = %v", a.gd.PrShown(), hasCommit(root, pr.HeadRefOid))
 	}
-	if a.trust.Restricted {
+	if a.trust.Restricted() {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
 	if got := a.review.Sync.Text().String(); got != dict.Current().GitHubNotFetchedNoHead() {
@@ -126,8 +126,8 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	}
 	// r: not asked again, still not fetched
 	settle(a, prFound(a, pr, true))
-	if a.trust.Ask != nil || hasCommit(root, pr.HeadRefOid) || !a.review.Sync.NotFetched {
-		t.Fatalf("asked = %v, fetched = %v", a.trust.Ask != nil, hasCommit(root, pr.HeadRefOid))
+	if a.trust.Ask() != nil || hasCommit(root, pr.HeadRefOid) || !a.review.Sync.NotFetched {
+		t.Fatalf("asked = %v, fetched = %v", a.trust.Ask() != nil, hasCommit(root, pr.HeadRefOid))
 	}
 	// :trust then fetches the pull request shown
 	a.ExecCommand("trust")
@@ -156,7 +156,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	if s := a.review.Sync; !s.Known || s.NotFetched || s.Text().String() != dict.Current().GitHubPRUpdated() {
 		t.Fatalf("sync = %+v", s)
 	}
-	if prFound(a, pr, true); a.trust.Ask != nil {
+	if prFound(a, pr, true); a.trust.Ask() != nil {
 		t.Fatal("asked in a trusted folder")
 	}
 }
@@ -190,7 +190,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 		Refresh: true,
 		Right:   gitdiff.RightWork,
 		Pr:      pr,
-	})); a.trust.Ask != nil || !a.gd.PrShown() {
+	})); a.trust.Ask() != nil || !a.gd.PrShown() {
 		t.Fatal("r asked or closed the pull request")
 	}
 	if gitOut(t, root, "rev-parse", "HEAD") != before {
@@ -207,7 +207,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	if a.trust.Ask == nil {
+	if a.trust.Ask() == nil {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
@@ -232,16 +232,16 @@ func TestRestrictedPRAsks(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	a.handleTrustKey("esc") // the question when it opened
-	if !a.trust.Restricted || a.trust.Ask != nil {
+	if !a.trust.Restricted() || a.trust.Ask() != nil {
 		t.Fatal("setup: not in restricted mode")
 	}
 	prFound(a, pr, false)
-	if a.trust.Ask == nil || a.trust.Ask.Reason != trust.OnPR {
+	if a.trust.Ask() == nil || a.trust.Ask().Reason != trust.OnPR {
 		t.Fatal("not asked")
 	}
 	settle(a, a.handleTrustKey("esc"))
-	if !a.trust.Restricted || !a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
-		t.Fatalf("restricted = %v, shown = %v", a.trust.Restricted, a.gd.PrShown())
+	if !a.trust.Restricted() || !a.gd.PrShown() || hasCommit(root, pr.HeadRefOid) {
+		t.Fatalf("restricted = %v, shown = %v", a.trust.Restricted(), a.gd.PrShown())
 	}
 }
 
@@ -272,11 +272,11 @@ func TestTrustQuestionKeepsThePR(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
 	a.ExecCommand("config-reload")
 	a.ExecCommand("trust")
-	if q := a.trust.Ask; !a.trust.Restricted || q == nil || q.Reason != trust.OnPR || a.trust.pr.open == nil {
+	if q := a.trust.Ask(); !a.trust.Restricted() || q == nil || q.Reason != trust.OnPR || a.trust.pr.open == nil {
 		t.Fatal("the question lost the pull request")
 	}
 	settle(a, trustIt(a))
-	if a.trust.Restricted || !a.gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
+	if a.trust.Restricted() || !a.gd.PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("the pull request was not opened after Trust")
 	}
 }

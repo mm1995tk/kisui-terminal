@@ -78,7 +78,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		}
 		for _, k := range keys {
 			a.core.HandleKey(k)
-			if inside(a).Pal.Open || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || len(inside(a).Tabs.All()) != 1 || *inside(a).Focus != core.FocusEditor {
+			if inside(a).Pal.Open() || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || len(inside(a).Tabs.All()) != 1 || *inside(a).Focus != core.FocusEditor {
 				t.Fatalf("mode=%v %s opened something", mode, k)
 			}
 		}
@@ -89,7 +89,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 	a, _ := newSingleApp(t, "a.txt", "hello\n")
 	for _, c := range []string{"tree", "sh", "gd", "grep x", "e other.txt", "new"} {
 		a.core.ExecCommand(c)
-		if inside(a).Pal.Open || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || inside(a).Search.Open || len(inside(a).Tabs.All()) != 1 {
+		if inside(a).Pal.Open() || a.areas.showSide || a.areas.showTerm || inside(a).Gd.On || inside(a).Search.Open() || len(inside(a).Tabs.All()) != 1 {
 			t.Fatalf(":%s opened something", c)
 		}
 	}

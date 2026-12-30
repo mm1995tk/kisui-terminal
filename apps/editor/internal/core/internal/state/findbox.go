@@ -34,7 +34,7 @@ func (a *State) OpenFind(t *Tab, backward bool) []Effect {
 }
 
 // finding reports whether the find box has the keys.
-func (a *State) finding() bool { return a.find.Open && a.focus == FocusEditor }
+func (a *State) finding() bool { return a.find.Open() && a.focus == FocusEditor }
 
 // findTab is the tab whose text the open find box searches: the one that the cursor is
 // in, which may be another than the box was opened on, since a file is opened and closed
@@ -42,7 +42,7 @@ func (a *State) finding() bool { return a.find.Open && a.focus == FocusEditor }
 // is closed, and closes it when there is no text for it (an image, no tab). What reads
 // the box together with a text gets the text here.
 func (a *State) findTab() *Tab {
-	if !a.find.Open {
+	if !a.find.Open() {
 		return nil
 	}
 	t := a.sideTab()
@@ -155,7 +155,7 @@ func (a *State) foundIn(t *Tab, lines []textline.Line) []view.Found {
 	}
 	var s *match.Search
 	at := -1
-	if a.find.Open {
+	if a.find.Open() {
 		s, at = a.find.Current()
 	} else if s = a.editKeys.Lit(t.Buf); s != nil {
 		at = s.Selected(t.Buf)
@@ -203,7 +203,7 @@ func (a *State) findLists() [3][]KeyItem {
 
 // findPopup is the find box: what is typed, which match the text is at, and the keys.
 func (a *State) findPopup() (p view.Popup, ok bool) {
-	if !a.find.Open || !a.sideTab().IsText() {
+	if !a.find.Open() || !a.sideTab().IsText() {
 		return p, false
 	}
 	lists := a.findLists()
@@ -211,10 +211,10 @@ func (a *State) findPopup() (p view.Popup, ok bool) {
 	for i := range moves.Items {
 		moves.Items[i].Label = nil // the arrows say it
 	}
-	on := []bool{a.find.Case, a.find.Word, a.find.Regex}
+	on := []bool{a.find.Case(), a.find.Word(), a.find.Regex()}
 	return view.Popup{
 		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "", More: "",
-		Fields: []view.Field{a.field(&a.find.Input, a.say(findLabel()))},
+		Fields: []view.Field{a.field(a.find.Input(), a.say(findLabel()))},
 		Body: []view.View{
 			readText("", []textline.Line{textline.Plain(0, []style.Span{a.findStatus()})}, 0, 1, 0, 1),
 			a.toggleList(AreaFind, on, false),
@@ -244,7 +244,7 @@ func (a *State) findStatus() style.Span {
 // pressFind is a press on the item row of the list at list of the find box.
 func (a *State) pressFind(list, row int) []Effect {
 	lists := a.findLists()
-	if !a.find.Open || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
+	if !a.find.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
 		return nil
 	}
 	a.focus = FocusEditor
@@ -267,14 +267,14 @@ const (
 
 // fitFind sizes the input of the find box, which has w cells, while it is open.
 func (a *State) fitFind(w int) {
-	if a.find.Open {
+	if a.find.Open() {
 		w -= ansi.StringWidth(a.say(findLabel())) + 1
-		a.find.Input.SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
+		a.find.Input().SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
 	}
 }
 
 // FindCaretCols is how far into the find box (its label, then what is typed) the
 // cursor is, in cells.
 func (a *State) FindCaretCols() int {
-	return ansi.StringWidth(findLabel().String()) + a.find.Input.Caret()
+	return ansi.StringWidth(findLabel().String()) + a.find.Input().Caret()
 }

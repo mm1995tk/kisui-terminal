@@ -77,13 +77,13 @@ func (a *State) PreviewImage(blob string) *picture.View { return a.previews.Imag
 func (a *State) CmdlineOpen() bool { return a.cmd.Open }
 
 // FindOpen reports whether the find box is open.
-func (a *State) FindOpen() bool { return a.find.Open }
+func (a *State) FindOpen() bool { return a.find.Open() }
 
 // SearchOpen reports whether the project search is open.
-func (a *State) SearchOpen() bool { return a.search.Open }
+func (a *State) SearchOpen() bool { return a.search.Open() }
 
 // PaletteOpen reports whether the palette is open.
-func (a *State) PaletteOpen() bool { return a.pal.Open }
+func (a *State) PaletteOpen() bool { return a.pal.Open() }
 
 // PaletteCaretCols is how many columns of the palette's input are before its cursor.
 func (a *State) PaletteCaretCols() int { return a.pal.CaretCols() }
@@ -97,10 +97,10 @@ func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer()
 // of view.
 func (a *State) TreeCursor(rows int) (row, depth int, ok bool) {
 	e := a.explorer
-	if e.Sel < e.Scroll || e.Sel >= min(len(e.Flat), e.Scroll+rows) {
+	if e.Sel() < e.Scroll() || e.Sel() >= min(len(e.Flat()), e.Scroll()+rows) {
 		return 0, 0, false
 	}
-	return e.Sel - e.Scroll, e.Flat[e.Sel].Depth(), true
+	return e.Sel() - e.Scroll(), e.Flat()[e.Sel()].Depth(), true
 }
 
 // ---- the hover popup and the review card ----

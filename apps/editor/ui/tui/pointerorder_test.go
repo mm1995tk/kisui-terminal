@@ -43,8 +43,8 @@ func TestTheQuestionOfTheTrustTakesEveryPress(t *testing.T) {
 	for _, b := range []mouse.Button{mouse.Left, mouse.Right, mouse.WheelDown} {
 		buttonAt(a, b, x, y)
 	}
-	if inside(a).Trust.Ask == nil || !inside(a).Pal.Open || a.core.CurText().Buf.Cur.Row != 0 {
-		t.Errorf("asked %v, palette %v, cursor %v", inside(a).Trust.Ask, inside(a).Pal.Open, a.core.CurText().Buf.Cur)
+	if inside(a).Trust.Ask() == nil || !inside(a).Pal.Open() || a.core.CurText().Buf.Cur.Row != 0 {
+		t.Errorf("asked %v, palette %v, cursor %v", inside(a).Trust.Ask(), inside(a).Pal.Open(), a.core.CurText().Buf.Cur)
 	}
 }
 
@@ -54,14 +54,14 @@ func TestPressAroundTheSearch(t *testing.T) {
 	a.fit()
 	b := boxOf(t, a, core.PopupSearch)
 	buttonAt(a, mouse.WheelDown, b.X, b.Y)
-	if inside(a).Search.Cursor != 3 {
-		t.Errorf("the wheel selected line %d", inside(a).Search.Cursor)
+	if inside(a).Search.Cursor() != 3 {
+		t.Errorf("the wheel selected line %d", inside(a).Search.Cursor())
 	}
 	buttonAt(a, mouse.Right, b.X-1, b.Y)
-	if buttonAt(a, mouse.Left, b.X+1, b.Y+1); !inside(a).Search.Open {
+	if buttonAt(a, mouse.Left, b.X+1, b.Y+1); !inside(a).Search.Open() {
 		t.Fatal("closed by a right press, or a press on it")
 	}
-	if buttonAt(a, mouse.Left, b.X-1, b.Y); inside(a).Search.Open {
+	if buttonAt(a, mouse.Left, b.X-1, b.Y); inside(a).Search.Open() {
 		t.Error("a press outside it does not close it")
 	}
 	if a.core.CurText().Buf.Cur.Row != 0 {
@@ -80,10 +80,10 @@ func TestPressAroundThePalette(t *testing.T) {
 		a := newTestApp(t, "one\ntwo\n")
 		inside(a).Pal.Show(*inside(a).Root, "")
 		x, y := at(t, a)
-		if buttonAt(a, mouse.Right, x, y); !inside(a).Pal.Open {
+		if buttonAt(a, mouse.Right, x, y); !inside(a).Pal.Open() {
 			t.Fatalf("%s: a right press closed it", name)
 		}
-		if buttonAt(a, mouse.Left, x, y); inside(a).Pal.Open {
+		if buttonAt(a, mouse.Left, x, y); inside(a).Pal.Open() {
 			t.Errorf("%s: a press does not close it", name)
 		}
 	}
