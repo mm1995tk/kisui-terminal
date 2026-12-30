@@ -118,7 +118,7 @@ func (a *App) cardFromCell(before *core.PrCard, x, y int) {
 
 // sendPopupImages sends the images of the open popups to the terminal.
 func (a *App) sendPopupImages(l layout) {
-	if !a.core.Facts().CardShown && a.core.Typing().In != core.TypingComposer {
+	if !a.core.Facts().CardShown && !a.core.Facts().Composing {
 		return
 	}
 	for _, p := range a.core.Popups(a.room(l)) {
