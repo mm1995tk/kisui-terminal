@@ -830,6 +830,8 @@ export const en = {
     'A tab of the workspace "{name}" has {what}, so it was not closed. kisui workspace close --force discards it and closes the workspace and its tabs.',
   "wsCli.err.running":
     'A program is running in a terminal tab of the workspace "{name}", so it was not closed. kisui workspace close --force ends the programs and closes the workspace and its tabs.',
+  "wsCli.err.changed":
+    'A tab was added to the workspace "{name}" while it was being closed, so the workspace was not closed. The tabs it had may already be closed. Run the command again to close the rest.',
   "wsCli.err.closeFocus":
     "A pane of {from} may close the workspace the window is in only while the keys of the window are on a terminal tab of {from}, or while the person at the window allows {from} (in the machine dialog, choose {from} and press p). Otherwise the keys the person is typing would move to another workspace, and could end up on a tab of {from}. Ask the user to close the workspace.",
   "wsCli.err.focus":
