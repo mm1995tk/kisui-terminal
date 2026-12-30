@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -151,12 +152,12 @@ func TestRestartRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var th prdata.Thread
-	a.review.Num, a.review.Pending = 7, []*prdata.Thread{&th}
+	*review.PartsForTest(&a.review).Num, *review.PartsForTest(&a.review).Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")
 	if f.exited || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsent) {
 		t.Fatalf("with a comment that is not sent: %s", a.status.Msg())
 	}
-	a.review.Pending = nil
+	*review.PartsForTest(&a.review).Pending = nil
 	pressKeys(a, "space", "q", "r")
 	if !f.exited || f.left == nil {
 		t.Errorf("it did not end: %s", a.status.Msg())

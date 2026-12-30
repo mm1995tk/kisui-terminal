@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -293,7 +294,7 @@ func TestPressOnTheSidesOfADiff(t *testing.T) {
 // cardOn reports whether the open card is on the thread th.
 func cardOn(a *State, th *prdata.Thread) bool {
 	c := a.review.Card()
-	return c != nil && c.Thread == th
+	return c != nil && c.Thread() == th
 }
 
 // The mark of a review thread takes a press, and a pointer that rests on it.
@@ -302,7 +303,7 @@ func TestPointerOnTheMarkOfAThread(t *testing.T) {
 	th := prdata.Thread{
 		ID: "L10", Path: "a.txt", Lines: prline.Line(prline.Base, 10), Comments: nil, File: false, Resolved: false, Outdated: false, Pending: false,
 	}
-	a.review.Threads = append(a.review.Threads, &th)
+	*review.PartsForTest(&a.review).Threads = append(*review.PartsForTest(&a.review).Threads, &th)
 	row, ok := dv.RowOf(th.Lines.End())
 	if !ok {
 		t.Fatal("no row has the thread")

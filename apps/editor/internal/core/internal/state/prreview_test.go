@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -125,7 +126,7 @@ func TestCardKeys(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.review.Threads = []*prdata.Thread{th}
+	*review.PartsForTest(&a.review).Threads = []*prdata.Thread{th}
 	a.review.OpenCard(th, "a.txt")
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
 	a.HandleKey(keys.Key{
@@ -141,7 +142,7 @@ func TestCardKeys(t *testing.T) {
 	}
 	a.review.OpenCard(th, "a.txt")
 	a.HandleKey(textKey("r"))
-	if a.review.Composer() == nil || !dicttest.In(a.review.Composer().Title.String(), dict.Dict.ReviewReplyLabel) {
+	if a.review.Composer() == nil || !dicttest.In(a.review.Composer().Title().String(), dict.Dict.ReviewReplyLabel) {
 		t.Fatal("r did not open a reply")
 	}
 	a.HandleKey(keys.Key{
@@ -211,7 +212,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Viewed: true,
 		Err:    nil,
 	})
-	if a.review.Viewed["a.txt"] {
+	if (*review.PartsForTest(&a.review).Viewed)["a.txt"] {
 		t.Error("viewed answer of another PR applied")
 	}
 	a.HandleEvent(viewedMsg{
@@ -220,7 +221,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Viewed: true,
 		Err:    nil,
 	})
-	if !a.review.Viewed["a.txt"] {
+	if !(*review.PartsForTest(&a.review).Viewed)["a.txt"] {
 		t.Error("viewed answer not applied")
 	}
 	thread := prdata.Thread{
@@ -234,13 +235,13 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Comments: nil,
 	}
 	p := &thread
-	a.review.Pending = []*prdata.Thread{p}
+	*review.PartsForTest(&a.review).Pending = []*prdata.Thread{p}
 	if cmd := a.HandleEvent(reviewSentMsg{
 		Num:     99,
 		Threads: []*prdata.Thread{p},
 		Done:    msg.S(""),
 		Err:     nil,
-	}); cmd != nil || len(a.review.Pending) != 1 {
+	}); cmd != nil || len(*review.PartsForTest(&a.review).Pending) != 1 {
 		t.Error("send answer of another PR applied")
 	}
 	// review loads: an older one or one for another PR is dropped; the open
@@ -257,7 +258,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	}
 	old := &thread2
 	a.review.OpenCard(old, "a.txt")
-	a.review.Seq = 5
+	*review.PartsForTest(&a.review).Seq = 5
 	thread3 := prdata.Thread{
 		ID:       "T",
 		Path:     "a.txt",
@@ -293,7 +294,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		},
 		Err: nil,
 	})
-	if len(a.review.Threads) != 0 {
+	if len(*review.PartsForTest(&a.review).Threads) != 0 {
 		t.Fatal("stale review load applied")
 	}
 	a.HandleEvent(prReviewMsg{
@@ -308,7 +309,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		},
 		Err: nil,
 	})
-	if len(a.review.Threads) != 1 || a.review.Card() == nil || a.review.Card().Thread != fresh {
+	if len(*review.PartsForTest(&a.review).Threads) != 1 || a.review.Card() == nil || a.review.Card().Thread() != fresh {
 		t.Error("card not moved to the reloaded thread")
 	}
 }
@@ -326,7 +327,7 @@ func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.review.Threads = []*prdata.Thread{th}
+	*review.PartsForTest(&a.review).Threads = []*prdata.Thread{th}
 	a.review.OpenCard(th, "a.txt")
 	a.HandleKey(textKey("s"))
 	data, _ := os.ReadFile(file)
@@ -464,7 +465,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 	}
 	write := func(a *State) []Effect {
-		a.review.Composer().Ta.SetValue("looks fine")
+		a.review.Composer().Input().SetValue("looks fine")
 		return press(a, keys.KeyEnter, keys.ModCtrl)
 	}
 	card := func(a *State) {
@@ -506,7 +507,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 				Outdated: false,
 				Pending:  false,
 			}
-			a.review.Threads = []*prdata.Thread{&thread}
+			*review.PartsForTest(&a.review).Threads = []*prdata.Thread{&thread}
 			a.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 			c.open(a)
 			gitIn(t, a.root, "branch", "-q", "-D", "main")
@@ -551,7 +552,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 				if a.ReviewKey(c.key); a.review.Composer() == nil {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
-				a.review.Composer().Ta.SetValue("mine")
+				a.review.Composer().Input().SetValue("mine")
 				other := *a.desk.Diff().Pr()
 				other.Number, other.ID = 8, "PR_8"
 				come(a, &other)
@@ -559,8 +560,8 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 					t.Fatalf("#%d is shown, writing %v", a.desk.Diff().Pr().Number, a.review.Composer() != nil)
 				}
 				effs := press(a, keys.KeyEnter, keys.ModCtrl)
-				if a.review.Num != 7 || len(a.review.Pending) != c.waiting {
-					t.Errorf("#%d has %d comments waiting", a.review.Num, len(a.review.Pending))
+				if *review.PartsForTest(&a.review).Num != 7 || len(*review.PartsForTest(&a.review).Pending) != c.waiting {
+					t.Errorf("#%d has %d comments waiting", *review.PartsForTest(&a.review).Num, len(*review.PartsForTest(&a.review).Pending))
 				}
 				if c.key == "S" {
 					if sent, ok := runOf(t, effs).(reviewSentMsg); !ok || sent.Num != 7 {
@@ -571,8 +572,8 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 					t.Fatalf("asked: %+v", a.ask.Current())
 				}
 				press(a, 'y', 0)
-				if a.desk.Diff().Pr().Number != 8 || a.review.Num != 8 || len(a.review.Pending) != 0 {
-					t.Errorf("after y: #%d is shown, #%d has %d comments", a.desk.Diff().Pr().Number, a.review.Num, len(a.review.Pending))
+				if a.desk.Diff().Pr().Number != 8 || *review.PartsForTest(&a.review).Num != 8 || len(*review.PartsForTest(&a.review).Pending) != 0 {
+					t.Errorf("after y: #%d is shown, #%d has %d comments", a.desk.Diff().Pr().Number, *review.PartsForTest(&a.review).Num, len(*review.PartsForTest(&a.review).Pending))
 				}
 			})
 		}
@@ -590,7 +591,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 				if a.ReviewKey("c"); a.review.Composer() == nil {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
-				a.review.Composer().Ta.SetValue("mine")
+				a.review.Composer().Input().SetValue("mine")
 				a.Update(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 			}
 			if before > 0 {
@@ -606,8 +607,8 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			if a.desk.Diff().Pr().Number != 7 || !a.ask.Asking() || a.ask.Current().Prompt.String() != want {
 				t.Fatalf("#%d is shown, asked %+v, want %s", a.desk.Diff().Pr().Number, a.ask.Current(), want)
 			}
-			if a.answer("n"); a.desk.Diff().Pr().Number != 7 || len(a.review.Pending) != before+1 {
-				t.Errorf("after n: #%d is shown with %d comments", a.desk.Diff().Pr().Number, len(a.review.Pending))
+			if a.answer("n"); a.desk.Diff().Pr().Number != 7 || len(*review.PartsForTest(&a.review).Pending) != before+1 {
+				t.Errorf("after n: #%d is shown with %d comments", a.desk.Diff().Pr().Number, len(*review.PartsForTest(&a.review).Pending))
 			}
 			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.repo.Branch); a.status.Msg().String() != want {
 				t.Errorf("after n: msg = %s, want %s", a.status.Msg().String(), want)

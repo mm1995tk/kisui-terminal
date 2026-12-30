@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -76,3 +77,6 @@ func HoveredAt(text string, b *core.Buffer, seq int) core.Event {
 func Completed(b *core.Buffer, start core.Pos, items []core.CompletionItem) core.Event {
 	return state.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
 }
+
+// ReviewParts is the parts of the review s of a pull request.
+func ReviewParts(s *review.State) review.Parts { return review.PartsForTest(s) }

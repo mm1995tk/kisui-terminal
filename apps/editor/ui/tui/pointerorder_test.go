@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse"
 )
 
@@ -104,7 +105,7 @@ func TestPressAroundTheCard(t *testing.T) {
 			Outdated: false,
 			Pending:  false,
 		}
-		inside(a).Review.Threads = []*core.PrThread{&th}
+		*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{&th}
 		inside(a).Review.OpenCard(&th, "a.txt")
 		a.fit()
 		return a

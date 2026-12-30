@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -172,7 +173,7 @@ func TestCardKeyHelp(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	a.review.Threads = []*prdata.Thread{th}
+	*review.PartsForTest(&a.review).Threads = []*prdata.Thread{th}
 	a.review.OpenCard(th, "a.txt")
 	checkHelp(t, a, regions.AreaCard)
 	if a.review.Card() == nil {

@@ -138,7 +138,7 @@ func (a *State) PaletteCaretCols() int { return a.pal.CaretCols() }
 
 // ComposerCaret is the cell of the cursor in the comment editor, which is open
 // (Composing); ok is false when it is out of view.
-func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer().Ta.CursorCell() }
+func (a *State) ComposerCaret() (x, y int, ok bool) { return a.review.Composer().Input().CursorCell() }
 
 // TreeCursor is the selected row of the file tree, counted from the first of the
 // rows in view, and how many levels down its name is. ok is false when it is out

@@ -459,7 +459,7 @@ func changesTable() areaTable {
 
 // cardTable is the table of a review card.
 func cardTable() areaTable {
-	pending := func(a *State) bool { return a.review.Card().Thread.Pending }
+	pending := func(a *State) bool { return a.review.Card().Thread().Pending }
 	return areaTable{title: dict.Dict.KeyCardTitle, rows: []keyNode{
 		{
 			key:   "j",
@@ -562,7 +562,7 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardResolve,
-			ok:    func(a *State) bool { return !pending(a) && !a.review.Card().Thread.Resolved },
+			ok:    func(a *State) bool { return !pending(a) && !a.review.Card().Thread().Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
@@ -574,7 +574,7 @@ func cardTable() areaTable {
 		{
 			key:   "x",
 			label: dict.Dict.KeyCardReopen,
-			ok:    func(a *State) bool { return !pending(a) && a.review.Card().Thread.Resolved },
+			ok:    func(a *State) bool { return !pending(a) && a.review.Card().Thread().Resolved },
 			run:   func(a *State) []Effect { return a.reviewed(a.review.ResolveCard()) },
 			also:  nil,
 			when:  0,
@@ -586,7 +586,7 @@ func cardTable() areaTable {
 		{
 			key:   "s",
 			label: dict.Dict.KeyCardApply,
-			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card().Thread) != nil },
+			ok:    func(a *State) bool { return !pending(a) && review.Suggestion(a.review.Card().Thread()) != nil },
 			run:   (*State).cardApply,
 			also:  nil,
 			when:  0,
