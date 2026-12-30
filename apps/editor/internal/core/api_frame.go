@@ -27,3 +27,6 @@ const (
 	ResizeDiff     = frame.ResizeDiff
 	ResizePreview  = frame.ResizePreview
 )
+
+// Clamp is v kept within [lo, hi].
+func Clamp(v, lo, hi int) int { return frame.Clamp(v, lo, hi) }

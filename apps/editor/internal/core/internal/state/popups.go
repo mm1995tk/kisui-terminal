@@ -66,11 +66,7 @@ func (a *State) fitPopups(r frame.Room) {
 // textAt is where the character at p of t's buffer is in the text that the pane
 // of t shows.
 func (a *State) textAt(t *desk.Tab, p buffer.Pos) view.AtText {
-	row := p.Row + a.under(t).In(0, p.Row)
-	if dv := a.DiffOf(t); dv != nil {
-		row = dv.NewRow(p.Row)
-	}
-	return view.AtText{ID: t.Path(), Row: row, Rows: 1, Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false}
+	return view.AtText{ID: t.Path(), Row: a.desk.RowAt(t, p.Row, a.hang(t)), Rows: 1, Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false}
 }
 
 // CursorAt is where the cursor is in the texts that the pane of t shows: in that
@@ -85,16 +81,6 @@ func (a *State) CursorAt(t *desk.Tab) view.AtText {
 		ID: basePaneID(t.Path()), Row: dv.OldRow(cur.Row), Rows: 1,
 		Col: buffer.VisualCol(lt.Buf.Lines[cur.Row], cur.Col), Above: false,
 	}
-}
-
-// TextTop is the row at the top of the view of the text of t, counted as
-// AtText.Row is.
-func (a *State) TextTop(t *desk.Tab) int {
-	if dv := a.DiffOf(t); dv != nil {
-		return dv.Start(t.Buf.ScrollRow)
-	}
-	_, top := a.TextBarRows(t)
-	return top
 }
 
 // ---- the parts of a popup ----

@@ -14,8 +14,10 @@ type (
 )
 
 const (
-	TabText  = desk.TabText
-	TabImage = desk.TabImage
+	// HscrollWheel is how many columns one horizontal wheel notch scrolls.
+	HscrollWheel = desk.HscrollWheel
+	TabText      = desk.TabText
+	TabImage     = desk.TabImage
 	// MinSplitW is the narrowest editor area that is split.
 	MinSplitW = desk.MinSplitW
 )
@@ -25,3 +27,6 @@ func NewTab(b *buffer.Buffer) *Tab { return desk.NewTab(b) }
 
 // NewImageTab is a tab that shows the image v.
 func NewImageTab(v *picture.View) *Tab { return desk.NewImageTab(v) }
+
+// MaxScrollRow is the last first row of a view h rows high over n lines.
+func MaxScrollRow(n, h int) int { return desk.MaxScrollRow(n, h) }

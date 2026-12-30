@@ -93,7 +93,7 @@ func (r Rows) ScrollAbove(top, cur, h int) int {
 // line that puts the last line (and the rows under it) on the bottom row.
 func (r Rows) MaxScroll(n, h int) int {
 	if r.none() {
-		return max(0, n-max(1, h)) // core.MaxScrollRow, which the loop below comes to as well
+		return max(0, n-max(1, h)) // which the loop below comes to as well
 	}
 	rows, s := 0, n
 	for s > 0 {
@@ -105,4 +105,16 @@ func (r Rows) MaxScroll(n, h int) int {
 		s--
 	}
 	return max(0, min(s, n-1))
+}
+
+// LineOf is the line that row, one of all the rows of a file of n lines, belongs to.
+func (r Rows) LineOf(row, n int) int {
+	at := 0
+	for l := range n {
+		at += 1 + r.At(l)
+		if at > row {
+			return l
+		}
+	}
+	return max(0, n-1)
 }

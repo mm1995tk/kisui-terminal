@@ -153,8 +153,8 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 
 	tb := a.CurText()
 	tb.Preview().Mode = markdown.PreviewFull
-	if a.desk.DiffFileOf(tb) == nil || a.FullPreview(tb) {
-		t.Fatalf("diffFile %v fullPreview %v", a.desk.DiffFileOf(tb), a.FullPreview(tb))
+	if a.desk.DiffFileOf(tb) == nil || a.desk.FullPreview(tb) {
+		t.Fatalf("diffFile %v fullPreview %v", a.desk.DiffFileOf(tb), a.desk.FullPreview(tb))
 	}
 	ver := tb.Buf.Version
 	for _, k := range []string{"i", "Z"} {

@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -127,7 +128,7 @@ func (a *State) paletteInput(in keys.Event) []Effect {
 }
 
 // PaletteWidth is the width of the palette window.
-func (a *State) PaletteWidth() int { return Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
+func (a *State) PaletteWidth() int { return frame.Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
 
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {

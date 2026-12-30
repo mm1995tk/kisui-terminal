@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 )
 
 func writeFiles(t *testing.T, dir string, names ...string) []string {
@@ -44,4 +46,24 @@ func TestCloseAllAndOthers(t *testing.T) {
 	if len(a.desk.All()) != 0 {
 		t.Fatalf("bca: tabs=%d", len(a.desk.All()))
 	}
+}
+
+// atRows is the sight of t in an editor rows high.
+func atRows(a *State, t *desk.Tab, cols, rows int) desk.Sight {
+	v := a.sight(t)
+	v.Sizes.TextCols, v.Sizes.EditRows = cols, rows
+	return v
+}
+
+// fit scrolls t to its cursor as a frame with cols by rows cells of text does.
+func fit(a *State, t *desk.Tab, cols, rows int) { a.desk.Fit(t, atRows(a, t, cols, rows)) }
+
+// textRow is the row of the view that the plain editor shows line of t on.
+func textRow(a *State, t *desk.Tab, line int) int {
+	return a.hang(t).Rows.RowOf(t.Buf.ScrollRow, line)
+}
+
+// maxScroll is the last scroll of t in an editor rows high.
+func maxScroll(a *State, t *desk.Tab, rows int) int {
+	return a.desk.MaxScroll(t, atRows(a, t, a.regions.Sizes().TextCols, rows))
 }

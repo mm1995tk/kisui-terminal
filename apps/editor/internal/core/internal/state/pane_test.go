@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -53,7 +54,7 @@ func TestBuildTextPane(t *testing.T) {
 	if want := (style.Viewport{
 		Top:   1,
 		Rows:  3,
-		Cols:  40 - GutterWidth(b),
+		Cols:  40 - textline.GutterWidth(b),
 		Total: 4,
 		Left:  0,
 	}); p.Viewport != want {

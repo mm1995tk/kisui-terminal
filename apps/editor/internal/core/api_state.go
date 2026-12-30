@@ -10,7 +10,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -121,8 +120,6 @@ const (
 const (
 	// LspTimeout is how long a RunLSP may take.
 	LspTimeout = state.LspTimeout
-	// HscrollWheel is how many columns one horizontal wheel notch scrolls.
-	HscrollWheel = state.HscrollWheel
 	// MinSideSectionH is the least height of a section of the diff mode sidebar.
 	MinSideSectionH = state.MinSideSectionH
 )
@@ -182,23 +179,11 @@ func BuildTextPane(t *Tab, w, h int, o state.PaneOpts) Pane { return state.Build
 // ColsOf is spans as the column ranges of a PaneLine.
 func ColsOf(spans []diff.Span) []textline.Cols { return state.ColsOf(spans) }
 
-// GutterWidth is the width of the line number gutter for b.
-func GutterWidth(b *buffer.Buffer) int { return state.GutterWidth(b) }
-
-// GutterWidthFor is the width of the line number gutter for a file of total lines.
-func GutterWidthFor(total int) int { return state.GutterWidthFor(total) }
-
-// MaxScrollRow is the last first row of a view h rows high over n lines.
-func MaxScrollRow(n, h int) int { return state.MaxScrollRow(n, h) }
-
 // KeyTableLabels is every label and heading in the tables of the keys.
 func KeyTableLabels() []dict.Sentence { return state.KeyTableLabels() }
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string { return state.DiagColor(sev) }
-
-// Clamp is v kept within [lo, hi].
-func Clamp(v, lo, hi int) int { return state.Clamp(v, lo, hi) }
 
 // SetIDEEnv makes a Claude Code started from this process connect to the IDE
 // server on port.

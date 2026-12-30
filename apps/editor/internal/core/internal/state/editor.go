@@ -1,8 +1,6 @@
 package state
 
 import (
-	"fmt"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
@@ -12,13 +10,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
-
-// GutterWidthFor is the width of the line numbers column for a file of total
-// lines: a mark cell (diagnostic or diff sign), the number, and one space.
-func GutterWidthFor(total int) int { return len(fmt.Sprint(total)) + 2 }
-
-// GutterWidth is the width of the line number gutter for b.
-func GutterWidth(b *buffer.Buffer) int { return GutterWidthFor(len(b.Lines)) }
 
 // EditorOpts is what App decides about one text pane: its contents (PaneOpts,
 // for BuildTextPane) and how it is drawn (the rest, for drawPane).

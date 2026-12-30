@@ -1,6 +1,9 @@
 package core
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
+)
 
 // The lines of text in a Pane.
 type (
@@ -16,3 +19,9 @@ type (
 // the gutter: the most severe of those starting on the line, the first of
 // equals.
 func HeadDiagnostic(ds []LineDiagnostic) (LineDiagnostic, bool) { return textline.HeadDiagnostic(ds) }
+
+// GutterWidth is the width of the line number gutter for b.
+func GutterWidth(b *buffer.Buffer) int { return textline.GutterWidth(b) }
+
+// GutterWidthFor is the width of the line number gutter for a file of total lines.
+func GutterWidthFor(total int) int { return textline.GutterWidthFor(total) }

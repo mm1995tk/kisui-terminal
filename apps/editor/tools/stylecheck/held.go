@@ -4,11 +4,18 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 	"strings"
 )
 
-// features is in the path of every package of a feature.
-const features = "/internal/core/internal/feature/"
+// holders are in the paths of the packages that hold state: those of the features, and
+// the desk.
+var holders = []string{"/internal/core/internal/feature/", "/internal/core/internal/desk"}
+
+// holds reports whether pkg is one of them.
+func holds(pkg *types.Package) bool {
+	return slices.ContainsFunc(holders, func(h string) bool { return strings.Contains(pkg.Path(), h) })
+}
 
 // writers are the functions that change the slice or map given first. append is not
 // one of them: it is how a list made for the caller is added to.
@@ -150,7 +157,7 @@ func (h held) ofGetter(l ast.Expr) bool {
 func (h held) ofFeature(l ast.Expr) bool {
 	for {
 		l = ast.Unparen(l)
-		if v := h.field(l); v != nil && v.Pkg() != nil && v.Pkg() != h.pkg && strings.Contains(v.Pkg().Path(), features) {
+		if v := h.field(l); v != nil && v.Pkg() != nil && v.Pkg() != h.pkg && holds(v.Pkg()) {
 			return !h.copied(l)
 		}
 		switch e := l.(type) {

@@ -166,7 +166,7 @@ func textPaneHead(t *desk.Tab, w, h int, o PaneOpts) Pane {
 		Kind:  KindText,
 		Title: title,
 		Viewport: style.Viewport{
-			Top: b.ScrollRow, Rows: h, Cols: max(0, w-GutterWidth(b)),
+			Top: b.ScrollRow, Rows: h, Cols: max(0, w-textline.GutterWidth(b)),
 			Left: b.ScrollCol, Total: len(b.Lines),
 		},
 		CurLine:    b.Cur.Row,

@@ -90,7 +90,7 @@ func (a *State) found(t *desk.Tab, outcomes []find.Outcome) []Effect {
 		switch o := o.(type) {
 		case find.Reached:
 			a.editKeys.Reach(t.Buf, o.Hit)
-			a.desk.ShowMatch(t, o.Hit.Row, a.regions.Sizes().EditRows, underBox, a.hang(t.File()))
+			a.desk.ShowMatch(t, o.Hit.Row, underBox, a.sight(t.File()))
 		case find.Decided:
 			a.desk.MarkJumpFrom(t, o.From)
 			a.editKeys.SearchFor(o.Search, o.Backward)

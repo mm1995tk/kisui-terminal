@@ -14,7 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
 
-// How far the editor may scroll is decided in one place (maxScrollRow), and
+// How far the editor may scroll is decided in one place (desk.State.MaxScroll), and
 // every way of scrolling goes through it. This test runs each of those ways
 // in the plain view and in the diff view over the same file, and checks that
 // each stops where the last row is on the bottom row of the screen. A way of
@@ -69,7 +69,7 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 func lastRowOnBottom(a *State, tb *desk.Tab, s int) (ok bool, detail string) {
 	rows, h, start := len(tb.Buf.Lines), a.regions.Sizes().EditRows, func(s int) int { return s }
 	if dv := a.DiffFor(tb); dv != nil {
-		rows, h, start = len(dv.Rows), diffRows(a.regions.Sizes().EditRows), dv.Start
+		rows, h, start = len(dv.Rows), max(0, a.regions.Sizes().EditRows), dv.Start
 	}
 	shown := func(s int) bool { return start(s)+h >= rows }
 	ok = shown(s) && (s == 0 || !shown(s-1))
@@ -87,7 +87,7 @@ var scrollRoutes = []struct {
 	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.desk.Follow()
-		a.fitCursor(tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
+		fit(a, tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
 	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		for range 40 {
@@ -114,14 +114,14 @@ var scrollRoutes = []struct {
 		}
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *desk.Tab) {
-		a.showFirstChange(tb)
-		a.fitCursor(tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
+		a.desk.ShowFirstChange(tb, a.sight(tb))
+		fit(a, tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
 	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		if dv := a.DiffFor(tb); dv != nil {
 			g := frame.DiffGeom{
 				Top:    2,
-				H:      diffRows(a.regions.Sizes().EditRows),
+				H:      max(0, a.regions.Sizes().EditRows),
 				LeftW:  0,
 				RightX: 0,
 				RightW: 0,

@@ -13,7 +13,7 @@ const fieldListRows = 8
 // completionPopup is the candidates for the word being typed.
 func (a *State) completionPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	t := a.CurText()
-	if t == nil || a.FullPreview(t) || !a.Completing() {
+	if t == nil || a.desk.FullPreview(t) || !a.Completing() {
 		return p, false
 	}
 	c := a.lspUI.Completion()
@@ -36,7 +36,7 @@ func (a *State) signaturePopup() (p view.Popup, ok bool) {
 // hoverShown reports whether the hover popup is on the screen.
 func (a *State) hoverShown() bool {
 	t := a.CurText()
-	return a.lspUI.Hover.Open() && t != nil && !a.FullPreview(t) && !a.Completing()
+	return a.lspUI.Hover.Open() && t != nil && !a.desk.FullPreview(t) && !a.Completing()
 }
 
 // hoverView is the hover popup laid out in the room r. Its height is that of the
@@ -49,7 +49,7 @@ func (a *State) hoverView(r frame.PaneRoom) lspui.HoverView {
 		return a.lspUI.Hover.View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
 	t := a.CurText()
-	above := a.textAt(t, a.lspUI.Anchor(t.Buf)).Row - a.TextTop(t)
+	above := a.textAt(t, a.lspUI.Anchor(t.Buf)).Row - a.desk.TextTop(t, a.hang(t))
 	return a.lspUI.Hover.View(w, max(min(h, max(above, r.Rows-above-1)-a.regions.Sizes().PopupPad/2), 6))
 }
 

@@ -56,6 +56,21 @@ type State struct {
 	Sel Sel
 }
 
+// NewState is the previews with nothing in them.
+func NewState() State {
+	return State{
+		Mermaid: nil,
+		Images:  nil,
+		Gen:     0,
+		Sel: Sel{
+			On:       false,
+			Dragging: false,
+			A:        TextPos{Row: 0, Col: 0},
+			B:        TextPos{Row: 0, Col: 0},
+		},
+	}
+}
+
 // Kit is what the editor brings to the making of a preview.
 type Kit struct {
 	Command string // draws a mermaid diagram (mermaid-command of the config)

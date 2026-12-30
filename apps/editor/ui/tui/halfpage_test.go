@@ -19,8 +19,8 @@ func TestHalfPageCentersCursorWithoutKeyReleases(t *testing.T) {
 		row := b.Cur.Row
 		a.Update(k)
 		a.render()
-		if got := abs(b.Cur.Row - row); got != a.core.PageSize()/2 {
-			t.Fatalf("%v moved %d lines, want %d", k, got, a.core.PageSize()/2)
+		if got := abs(b.Cur.Row - row); got != (a.core.Sizes().EditRows-2)/2 {
+			t.Fatalf("%v moved %d lines, want %d", k, got, (a.core.Sizes().EditRows-2)/2)
 		}
 		if got := b.Cur.Row - b.ScrollRow; got != mid {
 			t.Fatalf("%v: cursor at screen row %d, want %d", k, got, mid)
@@ -96,7 +96,7 @@ func TestScrollKeepCursorHalfPage(t *testing.T) {
 	row, scroll := b.Cur.Row, b.ScrollRow
 	a.Update(ctrlAltD)
 	a.render()
-	if b.Cur.Row != row || b.ScrollRow != scroll+a.core.PageSize()/2 {
+	if b.Cur.Row != row || b.ScrollRow != scroll+(a.core.Sizes().EditRows-2)/2 {
 		t.Fatalf("cursor row %d (was %d), scroll %d (was %d)", b.Cur.Row, row, b.ScrollRow, scroll)
 	}
 	// Keep going: the cursor is pushed along the top edge.
