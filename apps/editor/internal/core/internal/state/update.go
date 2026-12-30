@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -41,10 +42,19 @@ func (a *State) round(effs []Effect) []Effect {
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.leaveReadOnly()
 	a.deskDid(a.desk.TakeRefused())
+	a.status.Settle(a.sideDoc())
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return Batch(effs, a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
+	return Batch(effs, a.settleSaves(), a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
+}
+
+// sideDoc is the text that the cursor is in, nil when it is in none.
+func (a *State) sideDoc() *buffer.Doc {
+	if t := a.desk.Side(); t.IsText() {
+		return t.Buf.Doc
+	}
+	return nil
 }
 
 func (a *State) handle(msg any) []Effect {

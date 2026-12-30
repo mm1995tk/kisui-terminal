@@ -60,8 +60,10 @@ func (s *State) DiffDid(d *desk.State, outs []gitdiff.Outcome) []Outcome {
 		case gitdiff.Closed:
 			s.review.CloseCard()
 			left = append(left, InDiff{Out: o})
-		case gitdiff.Crossed, gitdiff.Follow, gitdiff.PickPR, gitdiff.Chosen, gitdiff.Notice:
+		case gitdiff.Crossed, gitdiff.Follow, gitdiff.Chosen, gitdiff.Notice:
 			left = append(left, InDiff{Out: o})
+		case gitdiff.PickPR:
+			left = append(left, Pick{Rows: o.Rows, OnPick: func(i int) []Outcome { return s.DiffDid(d, d.Diff().Picked(o.Rows[i])) }})
 		case gitdiff.Read:
 			root := s.root
 			left = append(left, run(func() Reply { return Changes(gitdiff.Load(o.Gen, root, o.Base, o.Right, o.PR)) })...)
@@ -227,10 +229,20 @@ func (s *State) checkedOut(d *desk.State, m gitdiff.CheckedOut) []Outcome {
 	return append(outs, open()...)
 }
 
-// Refresh reads the pull request shown again, and pulls first when only the pull request
+// Reload is the person asking for the list of changes again: with a pull request compared
+// with, the pull request is read again too. What reads the list because the files changed
+// (a save, the watch over the files) leaves the pull request as it is.
+func (s *State) Reload(d *desk.State) []Outcome {
+	if d.Diff().PrShown() {
+		return s.refresh(d)
+	}
+	return s.DiffDid(d, d.Diff().Reload())
+}
+
+// refresh reads the pull request shown again, and pulls first when only the pull request
 // has moved on. In a folder that is not trusted it does not pull (git pull runs as the
 // repository's config says).
-func (s *State) Refresh(d *desk.State) []Outcome {
+func (s *State) refresh(d *desk.State) []Outcome {
 	now := s.review.Sync()
 	return s.DiffDid(d, d.Diff().RefreshPR(now.Known && now.Behind > 0 && now.Ahead == 0 && !s.restricted()))
 }

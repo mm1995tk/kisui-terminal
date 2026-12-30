@@ -24,6 +24,13 @@ type Ask struct {
 	OnYes, OnNo func() []Outcome
 }
 
+// Pick is the pull requests for the person to pick one from, in place of the line shown;
+// what follows from row i being picked is given back.
+type Pick struct {
+	Rows   []gitdiff.PRRow
+	OnPick func(i int) []Outcome
+}
+
 // Trust says that a pull request waits to be opened, which fetches it: git runs as the
 // settings of the folder say, so whether the folder is trusted is asked first where that
 // is not known. State.OpenWaiting goes on, whatever the answer.
@@ -46,6 +53,7 @@ type Notice struct {
 
 func (Run) isOutcome()       {}
 func (Ask) isOutcome()       {}
+func (Pick) isOutcome()      {}
 func (Trust) isOutcome()     {}
 func (Rewritten) isOutcome() {}
 func (InDiff) isOutcome()    {}

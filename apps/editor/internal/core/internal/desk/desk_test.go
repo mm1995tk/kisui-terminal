@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -353,5 +354,24 @@ func TestLockedTextRefuses(t *testing.T) {
 	s.Lock(false)
 	if s.CurText().Buf.Insert("x"); !s.CurText().Dirty() {
 		t.Error("it still refuses")
+	}
+}
+
+// The files written are given once, however often each was written; one that could not be
+// written is not among them.
+func TestTakeWritten(t *testing.T) {
+	s, paths := newDesk(t, "a", "b")
+	s.CurText().Buf.Insert("x") // it stays open when b is shown
+	s.Open(paths[1])
+	a, b := s.All()[0], s.All()[1]
+	b.Buf.SetPath(filepath.Join(paths[0], "under-a-file"))
+	if s.Save(a) != nil || s.Save(a) != nil || s.Save(b) == nil {
+		t.Fatal("setup: a is written, b is not")
+	}
+	if ts := s.TakeWritten(); !slices.Equal(ts, []*Tab{a}) {
+		t.Errorf("written: %v, want a", ts)
+	}
+	if ts := s.TakeWritten(); len(ts) != 0 {
+		t.Errorf("given again: %v", ts)
 	}
 }

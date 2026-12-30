@@ -13,9 +13,9 @@ import type {
   WorkspaceId,
 } from "../../../infrastructure/rpc/protocol.ts";
 import type { Sessions } from "../../sessions/controller.ts";
+import { addTerm } from "../membership.ts";
 import {
   addEmptyWorkspace,
-  addTerm,
   gwsByName,
   gwsByRef,
   gwsNameErrorText,

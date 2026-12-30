@@ -63,7 +63,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	gitIn(t, src, "push", "-q", origin, "feature", "feature:refs/pull/7/head")
 
 	// r: nothing known to pull yet, so it reads the pull request again
-	if a.pullDid(a.pulls.Refresh(&a.desk)); a.status.Msg().String() != dict.Current().DiffFindingPR() {
+	if a.pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffFindingPR() {
 		t.Fatalf("first r: msg = %s", a.status.Msg().String())
 	}
 	next := *pr
@@ -83,7 +83,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 
 	// r again pulls
-	effs := a.pullDid(a.pulls.Refresh(&a.desk))
+	effs := a.pullDid(a.pulls.Reload(&a.desk))
 	if a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("second r: msg = %s", a.status.Msg().String())
 	}
@@ -102,7 +102,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 func TestPullEndsAfterTheListFailed(t *testing.T) {
 	a, _ := prApp(t)
 	*review.PartsForTest(a.review()).Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
-	if a.pullDid(a.pulls.Refresh(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
+	if a.pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}
 	gitIn(t, a.root, "branch", "-q", "-D", "main")

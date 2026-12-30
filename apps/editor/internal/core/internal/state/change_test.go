@@ -133,3 +133,41 @@ func TestQuitAfterSaving(t *testing.T) {
 		t.Error(":wq on an image did not end the editor after an error of another command")
 	}
 }
+
+// A command that saves and quits does not lose a changed text that has no file name: :wq
+// asks for the name, also with "!", and :wqa says why it does not quit.
+func TestQuitAfterSavingKeepsTheUnnamed(t *testing.T) {
+	for _, c := range []struct {
+		line string
+		asks bool
+	}{
+		{line: "wq", asks: true},
+		{line: "wq!", asks: true},
+		{line: "x", asks: true},
+		{line: "x!", asks: true},
+		{line: "wqa", asks: false},
+		{line: "xa", asks: false},
+	} {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "a.txt")
+		if err := os.WriteFile(file, []byte("one\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		a, front := newTestCore(t, dir, file, 100, 30)
+		tb := a.desk.CurText()
+		tb.Buf.Insert("x")
+		tb.Buf.SetPath("")
+		a.ExecCommand(c.line)
+		if front.exited || !tb.Dirty() || a.pal.Open() != c.asks || a.status.Bad() == c.asks {
+			t.Errorf(":%s: ended %v, unsaved %v, asks for a name %v, error %v", c.line, front.exited, tb.Dirty(), a.pal.Open(), a.status.Bad())
+		}
+		if a.pal.Open() {
+			pressKeys(a, "esc")
+		}
+		a.ExecCommand("w a.txt")
+		a.ExecCommand(c.line)
+		if b, _ := os.ReadFile(file); !front.exited || string(b) != "xone\n" {
+			t.Errorf(":%s after it was named: ended %v, the file has %q", c.line, front.exited, b)
+		}
+	}
+}

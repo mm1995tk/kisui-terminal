@@ -11,25 +11,17 @@
 //
 // 名前を付けていないワークスペースは「ws1」「ws2」の番号の名前で出す。番号は作ったときに空いている一番小さい番号で、閉じるまで変えない。
 // どのワークスペースにも入っていないターミナルのタブ（記録が消えた・別の PC の GUI から作った・GUI のワークスペースの記録が無かった版から開いていた）は、
-// 1 つにつき新しいワークスペースを 1 つ作って入れる（reconcile）。
+// 1 つにつき新しいワークスペースを 1 つ作って入れる（membership.ts の reconcile）。
 
 import { T } from "../../i18n/index.ts";
 import type { GwsTab, WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
-import { termAfter } from "./afterClose.ts";
-import {
-  displayTabs,
-  moveDisplayTab,
-  parseMixed,
-  type MixedTab,
-} from "./mixed.ts";
+import { parseMixed, type MixedTab } from "./mixed.ts";
 import {
   browserKey,
   emptyKey,
   isTerm,
   refKey,
-  termKey,
-  termOfKey,
   type DbRef,
   type EmptyRef,
   type PageRef,
@@ -86,7 +78,7 @@ export function newEmptyTabId(random: () => number = Math.random): string {
   return s;
 }
 
-const sameTerm = (r: TabRef, target: string, ws: WorkspaceId) =>
+export const sameTerm = (r: TabRef, target: string, ws: WorkspaceId) =>
   isTerm(r) && r.target === target && r.ws === ws;
 
 /** 空いている一番小さい番号（1 から）。 */
@@ -215,7 +207,8 @@ export function addWorkspace(
   return { list: [...s.list, g] };
 }
 
-function update(s: GwsState, id: string, f: (g: Gws) => Gws): GwsState {
+/** ワークスペース id だけを f で変えた記録。f が同じものを返せば、同じ記録。 */
+export function update(s: GwsState, id: string, f: (g: Gws) => Gws): GwsState {
   const i = s.list.findIndex((g) => g.id === id);
   if (i < 0) return s;
   const next = f(s.list[i]);
@@ -278,49 +271,9 @@ export function moveBefore(
   return list === s.list ? null : { list: list.slice() };
 }
 
-/**
- * ワークスペースの中のタブ（key は refKey）を、before のタブのすぐ前へ動かす（before が null なら一番後ろ）。
- * 動かせるのは同じワークスペースの中だけ。before がそのワークスペースのタブでなければ、一番後ろへ動かす（別のワークスペースへは移さない）。
- * 動かさなかったときは null。
- */
-export function moveTabBefore(
-  s: GwsState,
-  id: string,
-  key: string,
-  before: string | null,
-): GwsState | null {
-  return s.list.some(
-    (g) => g.id === id && g.tabs.some((r) => refKey(r) === key),
-  )
-    ? moveDisplayTab(s, key, id, before)
-    : null;
-}
-
 /** タブ key（refKey）が入っているワークスペース。 */
 export function gwsOfTab(s: GwsState, key: string): Gws | undefined {
   return s.list.find((g) => g.tabs.some((r) => refKey(r) === key));
-}
-
-/**
- * タブ key（refKey）を、ワークスペース to の、before のタブのすぐ前へ移す（before が null か、to のタブでなければ一番後ろ）。#308。
- * 今のワークスペースと to が違えば、今のワークスペースから外して to に入れる（1 回の書き換え。どちらにも無い・両方にある状態を作らない）。
- * 同じなら、中での並べ替え（moveTabBefore）。動かすのは記録の所属と並びだけで、タブそのもの（TermRef・BrowserRef）は同じものを使う
- * （ターミナルのタブのマシンとワークスペース、ブラウザのタブの id と名前は変わらない）。
- * 移動元は、最後のタブを移しても空のまま残る（外すのは removeGws だけ）。移動元が最後に使っていたターミナルのタブを移したら、
- * 元の並びで隣のターミナルのタブを最後に使ったものにする（passActiveTerm。閉じたときと同じ）。
- * 移動先が最後に使っていたターミナルのタブは変えない（移したタブを移動先で出すかは、呼ぶ側が setActiveTerm と表示の記録で決める）。
- * 動かさなかったとき（タブか to が無い・もうそこにある）は null。
- */
-export function moveTabTo(
-  s: GwsState,
-  key: string,
-  to: string,
-  before: string | null,
-): GwsState | null {
-  const from = gwsOfTab(s, key);
-  if (!from || !s.list.some((g) => g.id === to)) return null;
-  const next = moveDisplayTab(s, key, to, before);
-  return next && from.id !== to ? passActiveTerm(s, next) : next;
 }
 
 /**
@@ -356,31 +309,6 @@ export function steppableTabs(
   return visible.filter(
     (r) => r.kind !== "term" || up(r.target) || refKey(r) === cur,
   );
-}
-
-/**
- * ワークスペースの中のタブ（key は refKey）を、サイドバーに出ている並び visible の 1 つ下（dir が "down"）・上（"up"）の隣と入れ替える
- * （コマンド tab.move）。出ていないタブは飛び越える。端では回らず、動かさない（動かさなかったときは null）。
- */
-export function moveTabStep(
-  s: GwsState,
-  id: string,
-  key: string,
-  dir: "up" | "down",
-  visible?: readonly TabRef[],
-): GwsState | null {
-  const g = s.list.find((x) => x.id === id);
-  if (!g) return null;
-  const list = displayTabs(g, visible);
-  const i = list.findIndex((d) => d.refs.some((r) => refKey(r) === key));
-  if (i < 0) return null;
-  const nb = list[dir === "down" ? i + 1 : i - 1];
-  if (!nb) return null;
-  if (dir === "up") return moveTabBefore(s, id, key, nb.key);
-  // 下へは、隣の Tab のすぐ後ろ（記録の並びで、隣の次の Tab の前）へ
-  const all = displayTabs(g);
-  const k = all.findIndex((d) => d.refs.some((r) => refKey(r) === nb.key));
-  return moveTabBefore(s, id, key, all[k + 1]?.key ?? null);
 }
 
 /** 最後に使っていたターミナルのタブを覚える。 */
@@ -450,68 +378,6 @@ export function addEmptyWorkspace(
   return { list: [...s.list, g] };
 }
 
-/** ブラウザのタブを、ワークスペースの一番後ろに足す（すでにどこかにあれば何もしない）。 */
-export function addBrowser(s: GwsState, id: string, tab: string): GwsState {
-  if (gwsOfBrowser(s, tab)) return s;
-  return update(s, id, (g) => ({
-    ...g,
-    tabs: [...g.tabs, { kind: "browser", id: tab }],
-  }));
-}
-
-/**
- * ターミナルのタブを、ワークスペース id の一番後ろに足す。足したタブを最後に使っていたタブにする
- * （activate が false なら、最後に使っていたタブは変えない。ほかにターミナルのタブが無ければ、足したタブになる。`kisui pane open`）。
- * そのタブがもう同じワークスペースにあれば何もしない。作った直後にマシンの一覧の知らせが先に届いて、別のワークスペースとして入ってしまっていたら、
- * そこから外してこちらに入れる（そのワークスペースが空になれば、並びから外す）。
- */
-export function addTerm(
-  s: GwsState,
-  id: string,
-  target: string,
-  ws: WorkspaceId,
-  title = "",
-  activate = true,
-): GwsState {
-  const home = s.list.find((g) => g.id === id);
-  if (!home || sameGws(gwsOfTerm(s, target, ws), home)) return s;
-  // 別のワークスペースに先に入っていたなら、その名前を引き継ぐ（名前が空のまま「(no folder yet)」と出ないように）
-  const moved = gwsOfTerm(s, target, ws)?.tabs.find((r) =>
-    sameTerm(r, target, ws),
-  );
-  const name = title || (moved && isTerm(moved) ? moved.title : "");
-  const list = s.list.flatMap((g): Gws[] => {
-    if (g.id === id)
-      return [
-        {
-          ...g,
-          tabs: [...g.tabs, { kind: "term", target, ws, title: name }],
-          term: activate ? { target, ws } : (g.term ?? { target, ws }),
-        },
-      ];
-    if (!g.tabs.some((r) => sameTerm(r, target, ws))) return [g];
-    const tabs = g.tabs.filter((r) => !sameTerm(r, target, ws));
-    // 空になるのは、整理（adoptOrphanTerms）がこのタブのために作ったワークスペースだけ（作ったばかりのタブは、ほかのワークスペースに入りようがない）。
-    // ユーザーが作ったものではないので、空のワークスペースとして残さずに外す
-    return tabs.length === 0 ? [] : [{ ...g, tabs }];
-  });
-  return { list };
-}
-
-const sameGws = (a: Gws | undefined, b: Gws): boolean => a?.id === b.id;
-
-/** DB のタブを、ワークスペース id の一番後ろに足す（その id のタブがすでにどこかにあれば何もしない）。 */
-export function addDb(s: GwsState, id: string, tab: DbRef): GwsState {
-  if (gwsOfDb(s, tab.id)) return s;
-  return update(s, id, (g) => ({ ...g, tabs: [...g.tabs, tab] }));
-}
-
-/** 空のタブ tab を、ワークスペース id の一番後ろに足す（その id のタブがすでにどこかにあれば何もしない）。 */
-export function addEmptyTab(s: GwsState, id: string, tab: EmptyRef): GwsState {
-  if (gwsOfTab(s, refKey(tab))) return s;
-  return update(s, id, (g) => ({ ...g, tabs: [...g.tabs, tab] }));
-}
-
 /** 空のタブ id の記録。無ければ undefined。 */
 export function emptyTabOf(s: GwsState, id: string): EmptyRef | undefined {
   for (const g of s.list)
@@ -535,37 +401,11 @@ export function setEmptyTarget(
   }));
 }
 
-/**
- * 空のタブ id を、足したばかりのタブ key（refKey）に替える：key を空のタブの場所へ動かし、空のタブを外す。空のタブに付けた名前は、
- * ページのタブなら引き継ぐ（ターミナルのタブの名前はマシンが持つので、作るときに渡す）。
- * 作るのを待つ間に、空のタブが閉じられていたら、key は足した場所のまま。別のワークスペースへ動かされていたら、そこへ入れる。
- */
-export function fillEmpty(s: GwsState, id: string, key: string): GwsState {
-  const home = gwsOfTab(s, emptyKey(id));
-  const empty = emptyTabOf(s, id);
-  if (!home || !empty || !gwsOfTab(s, key)) return s;
-  let next = moveTabTo(s, key, home.id, emptyKey(id)) ?? s;
-  next = removePage(next, emptyKey(id));
-  if (empty.name) next = renamePage(next, key, empty.name);
-  const t = termOfKey(key);
-  return t ? setActiveTerm(next, t.target, t.ws) : next;
-}
-
 /** 記録にある DB のタブ全部（ワークスペースの並び・タブの並びの順）。 */
 export function dbTabsOf(s: GwsState): DbRef[] {
   return s.list.flatMap((g) =>
     g.tabs.filter((r): r is DbRef => r.kind === "db"),
   );
-}
-
-/** ページのタブ key（refKey）を外す。ワークスペースの最後のタブだったら、ワークスペースは空のまま残る（#307）。 */
-export function removePage(s: GwsState, key: string): GwsState {
-  const g = gwsOfTab(s, key);
-  if (!g) return s;
-  return update(s, g.id, (x) => ({
-    ...x,
-    tabs: x.tabs.filter((r) => refKey(r) !== key),
-  }));
 }
 
 /**
@@ -575,174 +415,6 @@ export function removePage(s: GwsState, key: string): GwsState {
 export function removeGws(s: GwsState, id: string): GwsState {
   const list = s.list.filter((g) => g.id !== id);
   return list.length === s.list.length ? s : { list };
-}
-
-/** reconcile に渡す、マシンのワークスペースの一覧（つながって一覧が分かっているマシンだけ）。 */
-export type Lists = Record<
-  string,
-  readonly { id: WorkspaceId; title: string }[] | undefined
->;
-
-export interface ReconcileInput {
-  lists: Lists;
-  /**
-   * 内蔵ブラウザのタブ全部。まだ読んでいない・内蔵ブラウザを使わないときは undefined
-   * （そのときは、ブラウザのタブの記録を捨てず、足しもしない）。
-   */
-  browser?: readonly { id: string; target: string; workspace: WorkspaceId }[];
-  /**
-   * GUI のワークスペースの記録より前の、並び順だけの記録（features/workspaces/order.ts）。新しく作るワークスペースを、この順に並べる。
-   * GUI のワークスペースの記録を持たない GUI が初めて一覧を見たときの、並びの移し方
-   */
-  legacyOrder?: readonly { target: string; id: WorkspaceId }[];
-  /**
-   * 一覧に無くても外さないターミナルのタブ（termKey）。作ったばかりで、マシンの一覧の知らせがまだ届いていないもの
-   */
-  keep?: ReadonlySet<string>;
-}
-
-export interface Reconciled {
-  state: GwsState;
-  /** 内蔵ブラウザで閉じるタブ（持ち主のワークスペースが無くなったもの） */
-  close: string[];
-}
-
-/**
- * マシンの一覧と内蔵ブラウザのタブに、ワークスペースの記録を合わせる。
- * - つながって一覧が分かっているマシンで、一覧に無いタブ（閉じられたもの）は外す。つながっていないマシンのタブは残す。
- * - どこにも入っていないターミナルのタブは、1 つにつき新しいワークスペースを作る。
- * - どこにも入っていないブラウザのタブは、開いたときのターミナルのタブがあるワークスペースに入れる。その元も無ければ（元のマシンの一覧が分かっていて）閉じる。
- *   ターミナルのタブから開いたのではないタブ（workspace が空。ブラウザのタブだけのワークスペースのもの。#257）は、新しいワークスペースを作って入れる。
- * - タブが 1 つも無くなったワークスペースも残す（#307）。最後に使っていたターミナルのタブが閉じられたら、その隣のターミナルのタブにする（passActiveTerm）。
- * 変わらなければ同じ state を返す。
- */
-export function reconcile(s: GwsState, input: ReconcileInput): Reconciled {
-  const pruned = pruneTabs(s, input);
-  let state = adoptOrphanTerms(pruned.state, pruned.seen, input);
-  const adopted = adoptOrphanBrowsers(state, input);
-  return { state: passActiveTerm(s, adopted.state), close: adopted.close };
-}
-
-/**
- * 一覧に無いタブ（閉じられたもの）と、ブラウザのタブが無くなった記録を外し、ターミナルのタブの名前を最新にする。
- * 重なったタブは先のものだけ残す。seen は、残ったタブのキー。
- */
-function pruneTabs(
-  s: GwsState,
-  input: ReconcileInput,
-): { state: GwsState; seen: Set<string> } {
-  const { lists, browser } = input;
-  const browserIds = browser ? new Set(browser.map((b) => b.id)) : undefined;
-  const seen = new Set<string>();
-  const list = s.list.map((g): Gws => {
-    const tabs: TabRef[] = [];
-    for (const r of g.tabs) {
-      const k = refKey(r);
-      if (seen.has(k)) continue;
-      if (r.kind === "term") {
-        const l = lists[r.target];
-        if (l) {
-          const w = l.find((x) => x.id === r.ws);
-          if (!w) {
-            if (!input.keep?.has(k)) continue;
-            seen.add(k);
-            tabs.push(r);
-            continue;
-          }
-          seen.add(k);
-          tabs.push(w.title === r.title ? r : { ...r, title: w.title });
-          continue;
-        }
-      } else if (r.kind === "browser" && browserIds && !browserIds.has(r.id))
-        continue;
-      seen.add(k);
-      tabs.push(r);
-    }
-    return sameTabs(tabs, g.tabs) ? g : { ...g, tabs };
-  });
-  return { state: sameList(list, s.list) ? s : { list }, seen };
-}
-
-/** どこにも入っていない（seen に無い）ターミナルのタブで、新しいワークスペースを作る。前の並び順の記録があれば、その順に並べる。 */
-function adoptOrphanTerms(
-  s: GwsState,
-  seen: ReadonlySet<string>,
-  input: ReconcileInput,
-): GwsState {
-  const orphans: { target: string; ws: WorkspaceId; title: string }[] = [];
-  for (const [target, l] of Object.entries(input.lists)) {
-    if (!l) continue;
-    for (const w of l)
-      if (!seen.has(termKey(target, w.id)))
-        orphans.push({ target, ws: w.id, title: w.title });
-  }
-  const legacy = input.legacyOrder ?? [];
-  const at = (o: { target: string; ws: WorkspaceId }) => {
-    const i = legacy.findIndex((l) => l.target === o.target && l.id === o.ws);
-    return i < 0 ? Infinity : i;
-  };
-  orphans.sort((a, b) => {
-    const x = at(a);
-    const y = at(b);
-    return x === y ? 0 : x < y ? -1 : 1; // 安定な並べ替え。記録に無いものは一覧の順のまま
-  });
-  let state = s;
-  for (const o of orphans) state = addWorkspace(state, o.target, o.ws, o.title);
-  return state;
-}
-
-/**
- * どこにも入っていないブラウザのタブを、開いたときのターミナルのタブがあるワークスペースに入れる。
- * その元も無ければ（元のマシンの一覧が分かっていれば）close に返す。元のマシンの一覧がまだ分からなければ、分かるまで待つ。
- */
-function adoptOrphanBrowsers(s: GwsState, input: ReconcileInput): Reconciled {
-  const close: string[] = [];
-  if (!input.browser) return { state: s, close };
-  const claimed = new Set(
-    s.list.flatMap((g) =>
-      g.tabs.flatMap((r) => (r.kind === "browser" ? [r.id] : [])),
-    ),
-  );
-  let state = s;
-  for (const b of input.browser) {
-    if (claimed.has(b.id)) continue;
-    if (b.workspace === "") {
-      state = addBrowserWorkspace(state, b.id);
-      continue;
-    }
-    const g = gwsOfTerm(state, b.target, b.workspace);
-    if (g) state = addBrowser(state, g.id, b.id);
-    else if (input.lists[b.target]) close.push(b.id);
-  }
-  return { state, close };
-}
-
-/**
- * 最後に使っていたターミナルのタブ（term）が閉じられたワークスペースの term を、残っているターミナルのタブへ移す（どれにするかは
- * afterClose.ts の termAfter）。ターミナルのタブがもう無ければ term を消す。
- * 今いるワークスペースで出すターミナルのタブは term から決まる（features/workspaces/controller.ts の focus）ので、閉じたタブの隣が出る。
- * タブが無くなったワークスペースは外さない（#307）。before は、タブを外す前の記録。
- */
-function passActiveTerm(before: GwsState, s: GwsState): GwsState {
-  const list = s.list.map((g): Gws => {
-    const t = g.term;
-    if (!t || g.tabs.some((r) => sameTerm(r, t.target, t.ws))) return g;
-    const old = before.list.find((x) => x.id === g.id);
-    const next = termAfter(old ?? g, g.tabs, termKey(t.target, t.ws));
-    const { term: _, ...rest } = g;
-    return next
-      ? { ...rest, term: { target: next.target, ws: next.ws } }
-      : rest;
-  });
-  return sameList(list, s.list) ? s : { list };
-}
-
-function sameTabs(a: readonly TabRef[], b: readonly TabRef[]): boolean {
-  return a.length === b.length && a.every((r, i) => r === b[i]);
-}
-
-function sameList(a: readonly Gws[], b: readonly Gws[]): boolean {
-  return a.length === b.length && a.every((g, i) => g === b[i]);
 }
 
 /** 記録を読む。無い・壊れている・読めないときは空。形の違うものと重なりは捨てる。 */
@@ -919,26 +591,6 @@ export function gwsNameErrorText(name: string): string | undefined {
   return (
     nameErrorText(n) ??
     (isGwsIdLike(n) ? T("rename.err.likeWorkspaceId", { name: n }) : undefined)
-  );
-}
-
-/**
- * ターミナルのタブを記録から外す（閉じたとき・マシンにつながっていなくて閉じられないとき）。
- * 最後のタブを外したワークスペースは、空のまま残る（#307）。
- */
-export function dropTerm(
-  s: GwsState,
-  target: string,
-  ws: WorkspaceId,
-): GwsState {
-  const g = gwsOfTerm(s, target, ws);
-  if (!g) return s;
-  return passActiveTerm(
-    s,
-    update(s, g.id, (x) => ({
-      ...x,
-      tabs: x.tabs.filter((r) => !sameTerm(r, target, ws)),
-    })),
   );
 }
 

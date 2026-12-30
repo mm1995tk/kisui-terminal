@@ -42,6 +42,7 @@ type Facts struct {
 	Card            *review.Card   // the open review card, nil when there is none
 	CardShown       bool           // it is on the screen
 	CardByPointer   bool           // the pointer opened it
+	Composing       bool           // the comment editor is open
 	HoverOpen       bool           // the hover popup is open
 	HoverSelecting  bool           // a selection of its text is being dragged
 	HoverSelected   bool           // some of its text is selected
@@ -92,7 +93,7 @@ func (a *State) Facts() Facts {
 		Split: a.desk.SplitWanted(), Side: a.desk.PaneSide(), Cur: a.paneFacts(a.desk.Cur()), Other: a.paneFacts(a.desk.Other()),
 
 		FindOpen: a.find.Open(),
-		Card:     a.review().Card(), CardShown: a.review().CardShown(), CardByPointer: a.review().PointerCard(),
+		Card:     a.review().Card(), CardShown: a.review().CardShown(), CardByPointer: a.review().PointerCard(), Composing: a.review().Composing(),
 		HoverOpen: hover.Open(), HoverSelecting: hover.Selecting(), HoverSelected: hover.HasSel(),
 		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.pointerOwner(), SearchGeom: a.searchGeom(),
 	}
@@ -110,7 +111,7 @@ type TypingIn int
 
 // The values of TypingIn.
 const (
-	TypingNowhere  TypingIn = iota // the keys move something: the side bar, a full Markdown preview
+	TypingNowhere  TypingIn = iota // the keys answer a question or move something: the side bar, a full Markdown preview
 	TypingComposer                 // the comment editor
 	TypingCmdline                  // the command line
 	TypingSearch                   // a field of the project search
@@ -133,27 +134,56 @@ type Typing struct {
 // Typing is where the text that is typed now goes.
 func (a *State) Typing() Typing {
 	in := func(p TypingIn, col int) Typing { return Typing{In: p, Col: col, Row: 0, Shown: true, Width: 0} }
-	switch {
-	case a.review().Composing():
-		x, y, ok := a.review().Composer().Input().CursorCell()
-		return Typing{In: TypingComposer, Col: x, Row: y, Shown: ok, Width: 0}
-	case a.cmd.IsOpen():
-		return in(TypingCmdline, a.cmd.CaretCols())
-	case a.search.Open():
+	nowhere := Typing{In: TypingNowhere, Col: 0, Row: 0, Shown: false, Width: 0}
+	switch a.taker() {
+	case takerSearch:
 		x, y, ok := a.search.Caret()
 		return Typing{In: TypingSearch, Col: x, Row: y, Shown: ok, Width: 0}
-	case a.pal.Open():
+	case takerPalette:
 		return Typing{In: TypingPalette, Col: a.pal.CaretCols(), Row: 0, Shown: true, Width: a.paletteWidth()}
-	case a.find.Open():
+	case takerComposer:
+		x, y, ok := a.review().Composer().Input().CursorCell()
+		return Typing{In: TypingComposer, Col: x, Row: y, Shown: ok, Width: 0}
+	case takerCmdline:
+		return in(TypingCmdline, a.cmd.CaretCols())
+	case takerFind:
 		return in(TypingFind, shape.FindCaretCols(&a.find))
-	case a.regions.Focus() == regions.FocusTerminal:
+	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
+		return nowhere // a key answers it or moves something
+	case takerNone:
+		// the place with the focus, after the switch
+	}
+	switch a.regions.Focus() {
+	case regions.FocusTerminal:
 		return in(TypingTerminal, 0)
-	case a.regions.Focus() == regions.FocusEditor:
+	case regions.FocusEditor:
 		if t := a.desk.CurText(); t != nil && !a.desk.FullPreview(t) {
 			return in(TypingText, 0)
 		}
+	case regions.FocusExplorer, regions.FocusChanges:
+		// their keys move something
 	}
-	return Typing{In: TypingNowhere, Col: 0, Row: 0, Shown: false, Width: 0}
+	return nowhere
+}
+
+// takesTyping reports whether the text that is typed now goes into the popup name. More
+// than one popup with a field can be open, and only one of them has the cursor.
+func (a *State) takesTyping(name view.PopupName) bool {
+	switch a.taker() {
+	case takerSearch:
+		return name == view.PopupSearch
+	case takerPalette:
+		return name == view.PopupPalette
+	case takerComposer:
+		return name == view.PopupComposer
+	case takerCmdline:
+		return name == view.PopupCmdline
+	case takerFind:
+		return name == view.PopupFind
+	case takerNone, takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
+		// into no popup
+	}
+	return false
 }
 
 // SideCursor is the selected row of the list of the side bar that has the keys (the

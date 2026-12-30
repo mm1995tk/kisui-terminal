@@ -1,16 +1,6 @@
 package state
 
 import (
-	"errors"
-	"fmt"
-	"path/filepath"
-	"strconv"
-	"strings"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -32,12 +22,12 @@ func defaultCommands() []Command {
 	return []Command{
 		{Name: msg.T(dict.Dict.CommandSave), Key: msg.S("Ctrl+S / Space b s"), run: func(a *State) []Effect { return shown(a.save()) }},
 		{Name: msg.T(dict.Dict.CommandSaveAs), Key: msg.S(""), run: func(a *State) []Effect { return a.saveAs() }},
-		{Name: msg.T(dict.Dict.CommandSaveAll), Key: msg.S("Space b S"), run: func(a *State) []Effect { return shown(a.saveAll()) }},
+		{Name: msg.T(dict.Dict.CommandSaveAll), Key: msg.S("Space b S"), run: func(a *State) []Effect { a.saveAll(); return nil }},
 		{Name: msg.T(dict.Dict.CommandNewFile), Key: msg.S("Space b n"), run: func(a *State) []Effect { return a.newFile() }},
 		{Name: msg.T(dict.Dict.CommandOpenFile), Key: msg.S("Space f"), run: func(a *State) []Effect { return a.pal.Show(a.root, "") }},
 		{Name: msg.T(dict.Dict.CommandCopyRel), Key: msg.T(dict.Dict.CommandCopyRelKey), run: func(a *State) []Effect { return a.CopyActivePath() }},
 		{Name: msg.T(dict.Dict.CommandCopyAbs), Key: msg.T(dict.Dict.CommandCopyAbsKey), run: func(a *State) []Effect { a.copyPath(a.activePath(), true); return nil }},
-		{Name: msg.T(dict.Dict.CommandReload), Key: msg.S("Space b r"), run: func(a *State) []Effect { return a.ExecCommand("reload") }},
+		{Name: msg.T(dict.Dict.CommandReload), Key: msg.S("Space b r"), run: func(a *State) []Effect { a.reloadFile(); return nil }},
 		{Name: msg.T(dict.Dict.CommandCloseTab), Key: msg.S("Space b d"), run: func(a *State) []Effect { return a.CloseTab(false) }},
 		{Name: msg.T(dict.Dict.CommandCloseAll), Key: msg.S("Space b D"), run: func(a *State) []Effect { return a.CloseTabs(nil, false) }},
 		{Name: msg.T(dict.Dict.CommandCloseOthers), Key: msg.S("Space b o"), run: func(a *State) []Effect {
@@ -102,202 +92,7 @@ func defaultCommands() []Command {
 		{Name: msg.T(dict.Dict.CommandTreeRename), Key: msg.S("r"), run: func(a *State) []Effect { return a.explored(a.explorer.Rename()) }},
 		{Name: msg.T(dict.Dict.CommandTreeDelete), Key: msg.S("d"), run: func(a *State) []Effect { return a.explored(a.explorer.Delete()) }},
 		{Name: msg.T(dict.Dict.CommandTheme), Key: msg.T(dict.Dict.CommandThemeKey), run: func(a *State) []Effect { return a.themePicker() }},
-		{Name: msg.T(dict.Dict.CommandReloadConfig), Key: msg.S("Space o r"), run: func(a *State) []Effect { return a.ExecCommand("config-reload") }},
+		{Name: msg.T(dict.Dict.CommandReloadConfig), Key: msg.S("Space o r"), run: func(a *State) []Effect { a.reloadConfig(); return nil }},
 		{Name: msg.T(dict.Dict.CommandQuit), Key: msg.S("Ctrl+Q / Space q q"), run: func(a *State) []Effect { return a.Quit() }},
 	}
-}
-
-// ExecCommand runs a Helix-style ":" command.
-func (a *State) ExecCommand(line string) []Effect {
-	if line == "" || a.embedded != nil { // a field has none: they are for files
-		return nil
-	}
-	if n, err := strconv.Atoi(line); err == nil {
-		a.desk.MarkJump(a.desk.Cur())
-		if t := a.desk.CurText(); t != nil {
-			t.Buf.GotoLine(n)
-			a.desk.Follow()
-		}
-		return a.SetFocus(regions.FocusEditor)
-	}
-	name, arg, _ := strings.Cut(line, " ")
-	arg = strings.TrimSpace(arg)
-	if a.single && singleBlockedCommand(name) {
-		a.status.Fail(msg.Err1(dict.Dict.ExNoSubst, name))
-		return nil
-	}
-	switch name {
-	case "w", "write", "w!", "write!":
-		if arg != "" {
-			if t := a.desk.CurText(); t != nil {
-				return a.saveTo(t, arg)
-			}
-			return nil
-		}
-		return shown(a.save())
-	case "wa", "write-all":
-		return shown(a.saveAll())
-	case "q", "quit", "qa", "quit-all":
-		if d := a.dirtyCount(); d > 0 {
-			a.refuse(msg.T1(dict.Dict.ExQuitUnsaved, d))
-			return nil
-		}
-		return a.exit()
-	case "q!", "quit!", "qa!", "quit-all!":
-		return a.exit()
-	case "wq", "x", "write-quit", "x!", "wq!":
-		if _, err := a.save(); err != nil {
-			return nil
-		}
-		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
-			a.status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
-			return nil
-		}
-		return a.exit()
-	case "wqa", "xa", "write-quit-all":
-		if _, err := a.saveAll(); err != nil {
-			return nil
-		}
-		return a.exit()
-	case "o", "open", "e", "edit":
-		if arg == "" {
-			return a.pal.Show(a.root, "")
-		}
-		p := arg
-		if !filepath.IsAbs(p) {
-			p = filepath.Join(a.root, p)
-		}
-		a.desk.MarkJump(a.desk.Cur())
-		if a.OpenFile(p) {
-			return a.SetFocus(regions.FocusEditor)
-		}
-	case "n", "new":
-		if a.single {
-			return nil
-		}
-		if arg == "" {
-			a.status.Fail(msg.Err(dict.Dict.ExNewFileUsage))
-			return nil
-		}
-		return a.explored(a.explorer.CreateFile(arg))
-	case "bc", "bclose", "buffer-close":
-		return a.CloseTab(false)
-	case "bc!", "bclose!", "buffer-close!":
-		return a.CloseTab(true)
-	case "bca", "bclose-all", "buffer-close-all", "bca!", "bclose-all!", "buffer-close-all!":
-		return a.CloseTabs(nil, strings.HasSuffix(name, "!"))
-	case "bco", "bclose-others", "buffer-close-others", "bco!", "bclose-others!", "buffer-close-others!":
-		if a.desk.CurTab() == nil {
-			return nil
-		}
-		return a.CloseTabs(a.desk.CurTab(), strings.HasSuffix(name, "!"))
-	case "fmt", "format":
-		return a.formatNow()
-	case "signature", "sig":
-		return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText()))
-	case "action", "code-action", "ca":
-		return a.codeAction()
-	case "symbol", "sym":
-		return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur()))
-	case "symbol-all", "sym-all":
-		return a.workspaceSymbols()
-	case "copy-rel":
-		return a.CopyActivePath()
-	case "copy-abs":
-		a.copyPath(a.activePath(), true)
-	case "reload", "rl":
-		if t := a.desk.CurTab(); t != nil && t.Kind() == desk.TabText && t.Buf.Path != "" {
-			if err := t.Reload(); err != nil {
-				a.status.Fail(err)
-			} else {
-				a.status.Info(msg.T(dict.Dict.ExReloaded))
-			}
-		}
-	case "sh", "run", "!":
-		if arg == "" {
-			return a.ToggleTerm()
-		}
-		if !a.regions.Layout().TermInPane {
-			a.SetTerm(true)
-			a.SetFocus(regions.FocusTerminal)
-		} else if arg == "hide" {
-			a.out.ui.ShowTerm(false)
-			return nil
-		}
-		a.out.ui.TermRun(arg)
-		return nil
-	case "preview", "md":
-		return a.TogglePreview()
-	case "vsplit", "vs", "split", "sp":
-		return a.SplitOpen()
-	case "only", "on":
-		a.deskDid(a.desk.Unsplit(true))
-		return nil
-	case "gitdiff", "gd", "review":
-		return a.diffDid(a.desk.Diff().Command(arg))
-	case "pr":
-		if n, err := strconv.Atoi(strings.TrimPrefix(arg, "#")); err == nil {
-			return a.diffDid(a.desk.Diff().Compare(n, gitdiff.RightWork))
-		}
-		return a.prPicker()
-	case "grep", "rg":
-		return a.OpenSearchArgs(arg, false)
-	case "replace", "rep":
-		return a.OpenSearchArgs(arg, true)
-	case "lsp-restart":
-		a.lang.Restart()
-		for _, t := range a.desk.All() {
-			if t.Kind() == desk.TabText {
-				a.attachLSP(t)
-			}
-		}
-		a.status.Info(msg.T(dict.Dict.ExLSPRestarted))
-	case "trust":
-		return a.trustCommand()
-	case "config-reload":
-		a.trust.RestrictIfNeeded(a.root, a.single)
-		cfg, err := config.Load(a.root, a.configOptions())
-		if err != nil {
-			// Unlike at startup the editor is running: keep the settings it has
-			// and say what is wrong.
-			if ce, ok := errors.AsType[*config.Error](err); ok {
-				a.status.Fail(msg.ErrOf(msg.T1[fmt.Stringer](dict.Dict.ConfigErrorReload, ce.Summary())))
-			} else {
-				a.status.Fail(err)
-			}
-			return nil
-		}
-		a.cfg = cfg
-		prhost.UseSettings(cfg, a.build().Config)
-		a.out.ui.ConfigRead(a.cfg)
-		a.commands = defaultCommands()
-		a.lang.Configure(a.cfg)
-		a.explorer.UseIcons(a.cfg.Editor.FileIcons)
-		// No theme (or an unknown one) falls back to the default theme, as at startup.
-		if name := a.cfg.Editor.Theme; name == "" || !a.setTheme(name) {
-			a.setTheme(theme.Default().Name)
-			if name != "" {
-				a.status.Fail(msg.Err1(dict.Dict.ExUnknownThemeDefault, name))
-				return nil
-			}
-		}
-		a.status.Info(msg.T1(dict.Dict.ExConfigReloaded, strings.Join(a.cfg.Sources, ", ")))
-		a.status.WarnConfig(a.cfg.Warnings)
-		a.loadKeymap()
-	case "theme":
-		if arg == "" {
-			return a.themePicker()
-		}
-		if !a.setTheme(arg) {
-			a.status.Fail(msg.Err2(dict.Dict.ExUnknownTheme, arg, strings.Join(theme.Names(), ", ")))
-			return nil
-		}
-		a.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
-	case "tree", "explorer":
-		a.SetSide(true)
-		return a.SetFocus(regions.FocusExplorer)
-	default:
-		a.status.Fail(msg.Err1(dict.Dict.ExUnknownCmd, name))
-	}
-	return nil
 }

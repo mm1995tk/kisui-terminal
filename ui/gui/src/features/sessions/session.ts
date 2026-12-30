@@ -41,6 +41,15 @@ import {
 } from "./closing.ts";
 import type { InstallPlan, ShellApi } from "./shell.ts";
 import {
+  changed,
+  connected,
+  focused,
+  listed,
+  listFailed,
+  NO_WORKSPACES,
+  type WorkspaceList,
+} from "./workspaceList.ts";
+import {
   CLOSE_ON_EXIT_CAPABILITY,
   createParams,
   shellParam,
@@ -295,16 +304,8 @@ export class Session {
     return !!this.conn && hasCapability(this.conn.hello, "pane.relay.wait");
   }
   private rev = 0;
-  private _workspaces: HelloResult["workspaces"] = [];
-  /**
-   * workspace.changed で消えたと知ったワークスペースの id（新しいものを後ろに、64 個まで）。workspace.create の返事より先に、
-   * 作ったワークスペースが消えた知らせまで届くことがある（終われば閉じるコマンドがすぐ終わった）ので、作った側が wasRemoved で確かめる
-   */
-  private removedIds: WorkspaceId[] = [];
-  /** shj がフォーカスしているワークスペース（workspace.list と workspace.focus で知る） */
-  private _focus: WorkspaceId | null = null;
-  /** この接続で、workspace.list の答えから shj のフォーカスを知ったか（kisui serve が起動時に戻したワークスペースには、フォーカスが無い） */
-  private _focusKnown = false;
+  /** ワークスペースの一覧と、kisui serve のフォーカス。更新の決まりは workspaceList.ts */
+  private list: WorkspaceList = NO_WORKSPACES;
   private wake?: () => void;
   /** 入れている最中の id（「切る」で askpass の質問を取り消すのに使う） */
   private installId?: string;
@@ -360,19 +361,19 @@ export class Session {
   }
 
   get workspaces(): HelloResult["workspaces"] {
-    return this._workspaces;
+    return this.list.workspaces;
   }
   get connection(): Connection | undefined {
     return this.conn;
   }
   /** shj がフォーカスしているワークスペース。知らないうちは null。 */
   get focus(): WorkspaceId | null {
-    return this._focus;
+    return this.list.focus;
   }
 
   /** 今の接続で、shj のフォーカスを尋ね終えたか。focus が null でも、これが true なら「フォーカスしているものが無い」と分かっている。 */
   get focusKnown(): boolean {
-    return this._focusKnown;
+    return this.list.focusKnown;
   }
 
   onState(h: (s: SessionState) => void): () => void {
@@ -401,7 +402,9 @@ export class Session {
     const gen = this.generation;
     await conn.client.request("workspace.focus", { id });
     if (gen !== this.generation || this.conn !== conn) return;
-    this.setFocus(id);
+    const { focus } = this.list;
+    this.list = focused(this.list, id);
+    if (focus !== id) this.emitFocus();
   }
 
   /**
@@ -471,7 +474,7 @@ export class Session {
 
   /** この接続で、ワークスペース id が消えたと知ったか（workspace.changed の removed。最近の 64 個まで）。 */
   wasRemoved(id: WorkspaceId): boolean {
-    return this.removedIds.includes(id);
+    return this.list.removed.includes(id);
   }
 
   /**
@@ -1010,28 +1013,29 @@ export class Session {
     handoverError?: string,
   ): Promise<void> {
     this.conn = conn;
-    this._focusKnown = false;
-    this._workspaces = conn.hello.workspaces;
+    this.list = connected(this.list, conn.hello.workspaces);
     this.serverId = conn.hello.serverId;
     this.rev = conn.hello.rev;
     // 引き継がれた。session.superseded か、閉じ損ねた接続への not_owner で気づく
     let superseded: SessionState | undefined;
+    /** 今の接続の間だけ、知らせを受ける（閉じた・つなぎ直したあとに届いた、前の接続の知らせは捨てる） */
+    const on: Client["on"] = (method, h) =>
+      conn.client.on(method, (p) => {
+        if (gen === this.generation && this.conn === conn) h(p);
+      });
     const offs = [
       conn.client.on("session.superseded", (p) => {
         superseded = { kind: "superseded", by: p?.by };
         // shj は送ったあと閉じるが、閉じ損ねても待たずにこちらから閉じる
         conn.client.close("superseded by another kisui-terminal");
       }),
-      conn.client.on("workspace.changed", (c) => {
-        this._workspaces = applyWorkspaceChange(this._workspaces, c);
-        if (c.removed?.length)
-          this.removedIds = [...this.removedIds, ...c.removed].slice(-64);
+      on("workspace.changed", (c) => {
+        const { focus } = this.list;
+        this.list = changed(this.list, c);
         this.emitWorkspaces();
-        if (this._focus !== null && c.removed?.includes(this._focus))
-          this.setFocus(null);
+        if (focus !== this.list.focus) this.emitFocus();
       }),
-      conn.client.on("pane.show", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("pane.show", (n) => {
         if (typeof n?.workspaceId !== "string") return;
         const ev: PaneEvent | undefined =
           typeof n.termId === "string"
@@ -1046,15 +1050,13 @@ export class Session {
         if (!ev) return;
         for (const h of [...this.paneHandlers]) h(ev);
       }),
-      conn.client.on("browser.open", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("browser.open", (n) => {
         if (typeof n?.workspaceId !== "string" || typeof n.url !== "string")
           return;
         for (const h of [...this.paneHandlers])
           h({ kind: "open-url", workspaceId: n.workspaceId, url: n.url });
       }),
-      conn.client.on("mic.start", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("mic.start", (n) => {
         if (
           typeof n?.id !== "string" ||
           typeof n.pane !== "string" ||
@@ -1071,78 +1073,66 @@ export class Session {
             program,
           });
       }),
-      conn.client.on("mic.stop", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("mic.stop", (n) => {
         if (typeof n?.id !== "string") return;
         for (const h of [...this.paneHandlers])
           h({ kind: "mic-stop", id: n.id });
       }),
-      conn.client.on("update.check", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("update.check", (n) => {
         if (typeof n?.id !== "string") return;
         for (const h of [...this.paneHandlers])
           h({ kind: "update-check", id: n.id });
       }),
-      conn.client.on("pane.open", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("pane.open", (n) => {
         const ev = parsePaneOpen(n);
         if (!ev) return;
         for (const h of [...this.paneHandlers]) h({ kind: "open-tab", ...ev });
       }),
-      conn.client.on("pane.relay", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("pane.relay", (n) => {
         const ev = parsePaneRelay(n);
         if (!ev) return;
         for (const h of [...this.paneHandlers]) h({ kind: "relay", ...ev });
       }),
-      conn.client.on("pane.relayCancel", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("pane.relayCancel", (n) => {
         if (typeof n?.id !== "string") return;
         for (const h of [...this.paneHandlers])
           h({ kind: "relay-cancel", id: n.id });
       }),
-      conn.client.on("window.run", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("window.run", (n) => {
         const ev = parseWindowRun(n);
         if (!ev) return;
         for (const h of [...this.paneHandlers])
           h({ kind: "window-run", ...ev });
       }),
-      conn.client.on("window.runCancel", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("window.runCancel", (n) => {
         if (typeof n?.id !== "string") return;
         for (const h of [...this.paneHandlers])
           h({ kind: "window-run-cancel", id: n.id });
       }),
-      conn.client.on("db.propose", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("db.propose", (n) => {
         const ev = parseDbPropose(n);
         if (!ev) return;
         for (const h of [...this.paneHandlers])
           h({ kind: "db-propose", ...ev });
       }),
-      conn.client.on("db.proposeCancel", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("db.proposeCancel", (n) => {
         if (typeof n?.id !== "string") return;
         for (const h of [...this.paneHandlers])
           h({ kind: "db-propose-cancel", id: n.id });
       }),
-      conn.client.on("proxy.flow", (n) => {
-        if (gen !== this.generation || this.conn !== conn) return;
+      on("proxy.flow", (n) => {
         if (typeof n?.scope !== "string" || typeof n.flow?.id !== "number")
           return;
         for (const h of [...this.proxyHandlers]) h(n);
       }),
       ...(["app.message", "app.exit", "app.again"] as const).map((method) =>
-        conn.client.on(method, (params) => {
-          if (gen !== this.generation || this.conn !== conn) return;
+        on(method, (params) => {
           const e = { method, params } as AppEvent;
           for (const h of [...this.appHandlers]) h(e);
         }),
       ),
       ...(["term.output", "term.exit", "term.title"] as const).map((method) =>
-        conn.client.on(method, (params) => {
-          if (gen !== this.generation || this.conn !== conn) return;
+        on(method, (params) => {
           const e = { method, params } as TermEvent;
           for (const h of [...this.termHandlers]) h(e);
         }),
@@ -1177,30 +1167,22 @@ export class Session {
     void this.fetchFocus(conn, gen);
   }
 
-  private setFocus(id: WorkspaceId | null): void {
-    if (this._focus === id) return;
-    this._focus = id;
-    this.emitFocus();
-  }
-
   private emitFocus(): void {
-    for (const h of [...this.focusHandlers]) h(this._focus);
+    for (const h of [...this.focusHandlers]) h(this.list.focus);
   }
 
   private async fetchFocus(conn: Connection, gen: number): Promise<void> {
     try {
       const r = await conn.client.request("workspace.list", {});
       if (gen !== this.generation || this.conn !== conn) return;
-      this._workspaces = r.workspaces;
+      this.list = listed(this.list, r);
       this.emitWorkspaces();
-      this._focusKnown = true;
-      this._focus = r.focus;
       this.emitFocus();
     } catch (e) {
       // 切れたなら onClose が見る。フォーカスが分からないだけで、帯は出せる
       // 尋ね終えたことにして、ほかのマシンの行に入れるようにする（フォーカスは分からないまま）
       if (gen === this.generation && this.conn === conn) {
-        this._focusKnown = true;
+        this.list = listFailed(this.list);
         this.emitFocus();
       }
       this.opts.onDiscard?.(
@@ -1211,20 +1193,8 @@ export class Session {
   }
 
   private emitWorkspaces(): void {
-    for (const h of [...this.workspaceHandlers]) h(this._workspaces);
+    for (const h of [...this.workspaceHandlers]) h(this.list.workspaces);
   }
-}
-
-/** workspace.changed を一覧に当てる。 */
-export function applyWorkspaceChange(
-  workspaces: HelloResult["workspaces"],
-  change: Notifications["workspace.changed"],
-): HelloResult["workspaces"] {
-  const ws = new Map(workspaces.map((w) => [w.id, w]));
-  for (const w of change.added ?? []) ws.set(w.id, w);
-  for (const w of change.updated ?? []) ws.set(w.id, w);
-  for (const id of change.removed ?? []) ws.delete(id);
-  return [...ws.values()];
 }
 
 /**

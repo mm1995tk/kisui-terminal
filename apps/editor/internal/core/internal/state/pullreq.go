@@ -41,6 +41,15 @@ func (a *State) pullDid(outcomes []pullreq.Outcome) []Effect {
 
 				Discards: false,
 			})
+		case pullreq.Pick:
+			a.status.Clear()
+			items := make([]palette.Item, len(o.Rows))
+			for i, r := range o.Rows {
+				items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
+			}
+			effs = append(effs, a.pal.Pick(msg.T(dict.Dict.DiffPRs), items, func(i int) []Effect {
+				return a.pullDid(o.OnPick(i))
+			})...)
 		case pullreq.Trust:
 			if a.trust.AsksForPR(a.root) {
 				a.trust.AskForPR()
@@ -89,20 +98,11 @@ func (a *State) diffChanged(o gitdiff.Outcome) []Effect {
 		a.desk.Follow()
 	case gitdiff.Follow:
 		a.desk.Follow()
-	case gitdiff.PickPR:
-		a.status.Clear()
-		items := make([]palette.Item, len(o.Rows))
-		for i, r := range o.Rows {
-			items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
-		}
-		return a.pal.Pick(msg.T(dict.Dict.DiffPRs), items, func(i int) []Effect {
-			return a.diffDid(a.desk.Diff().Picked(o.Rows[i]))
-		})
 	case gitdiff.Chosen:
 		return a.openChosen(o)
 	case gitdiff.Notice:
 		a.status.Say(o.Msg, o.Bad)
-	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull:
+	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.PickPR, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull:
 		// done by pullreq.State.DiffDid
 	}
 	return nil
@@ -235,11 +235,10 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	b.ApplyEdits([]buffer.Edit{edit})
 	a.desk.PutCursor(t, buffer.Pos{Row: row, Col: 0})
 	a.review().CloseCard()
-	cmd, err := a.saveTab(t)
-	if err == nil {
+	if err := a.saveTab(t); err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
-	return Batch(cmd, a.SetFocus(regions.FocusEditor))
+	return a.SetFocus(regions.FocusEditor)
 }
 
 // HandleComposerKey handles a key press in the review comment editor.

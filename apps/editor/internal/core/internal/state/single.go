@@ -33,14 +33,3 @@ func NewSingle(p Port, file string, b Build) (*State, error) {
 // singleBlocked reports whether key opens something single-file mode does not
 // have: the terminal.
 func singleBlocked(key string) bool { return key == "ctrl+`" }
-
-// singleBlockedCommand reports whether the ":" command is unavailable in
-// single-file mode.
-func singleBlockedCommand(name string) bool {
-	switch name {
-	case "o", "open", "e", "edit", "n", "new", "vsplit", "vs", "split", "sp", "only", "on", "sh", "run", "!", "gitdiff", "gd", "review",
-		"pr", "grep", "rg", "replace", "rep", "tree", "explorer", "lsp-restart":
-		return true
-	}
-	return false
-}

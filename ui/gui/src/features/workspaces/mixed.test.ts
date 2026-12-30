@@ -4,11 +4,18 @@ import { describe, it } from "node:test";
 
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import {
+  joinTab,
+  leaveTab,
+  settle,
+  dropTab,
+  moveTabBefore,
+  moveTabStep,
+  moveTabTo,
+} from "./membership.ts";
+import {
   changedTargets,
   displayTabs,
-  joinTab,
   leafRef,
-  leaveTab,
   mixedOf,
   paneKey,
   paneOfKey,
@@ -16,18 +23,12 @@ import {
   setSharedTree,
   sharedTree,
   stepDisplay,
-  tidy,
 } from "./mixed.ts";
 import {
   browserKey,
   dbKey,
-  dropTerm,
-  moveTabBefore,
-  moveTabStep,
-  moveTabTo,
   parseGws,
   refKey,
-  removePage,
   termKey,
   type Gws,
   type GwsState,
@@ -179,21 +180,21 @@ describe("leaveTab", () => {
   });
 });
 
-describe("tidy", () => {
+describe("組を、今ある中身に合わせる", () => {
   it("閉じた中身の Pane を外し、中身が 1 つになった組を外す", () => {
-    const a = tidy(removePage(three(), browserKey("b1")));
+    const a = dropTab(three(), browserKey("b1"));
     assert.deepEqual(
       a.list[0].mixed?.[0].tree,
       right(leaf(p("t1")), down(leaf(p("t2")), leaf(D))),
     );
-    const b = tidy(dropTerm(a, "dev", "w1"));
+    const b = dropTab(a, termKey("dev", "w1"));
     assert.equal(b.list[0].mixed, undefined);
     assert.deepEqual(keys(b), [[D], [T2]]);
   });
 
   it("変わらなければ、同じ記録を返す", () => {
     const s = three();
-    assert.equal(tidy(s), s);
+    assert.equal(settle(s, s), s);
   });
 });
 
@@ -254,7 +255,7 @@ describe("閉じたあと・順に回る", () => {
       { leaf: p("t1"), plain: leaf(p("t1")), dir: "right" },
       leaf(p("t1", "w2")),
     );
-    const s = dropTerm(joined, "dev", "w1");
+    const s = dropTab(joined, termKey("dev", "w1"));
     assert.deepEqual(s.list[0].term, { target: "dev", ws: "w2" });
   });
 

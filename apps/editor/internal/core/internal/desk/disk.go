@@ -1,9 +1,30 @@
 package desk
 
 import (
+	"slices"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
+
+// Save writes t to its file. What follows from files being written is done for all of them
+// together, with TakeWritten.
+func (s *State) Save(t *Tab) error {
+	if err := t.Buf.Save(); err != nil {
+		return err
+	}
+	if !slices.Contains(s.written, t) {
+		s.written = append(s.written, t)
+	}
+	return nil
+}
+
+// TakeWritten is the tabs that Save wrote since the last call. They may be closed.
+func (s *State) TakeWritten() []*Tab {
+	ts := s.written
+	s.written = nil
+	return ts
+}
 
 // noTimer is the timed version of a tab whose auto-save timer fired without saving, so
 // that TimeSaves gives it again. No buffer has it as its version.

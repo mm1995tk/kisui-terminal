@@ -261,3 +261,54 @@ func TestFailedCheckoutPutsTheChangesBack(t *testing.T) {
 		t.Errorf("#%d opened after a checkout that failed", d.Diff().Pr().Number)
 	}
 }
+
+// r in the list of changes reads the list again, and with a pull request compared with,
+// the pull request in its place: each once.
+func TestReload(t *testing.T) {
+	behind := prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
+	for _, c := range []struct {
+		name        string
+		base, right string
+		pr          *prdata.Info
+		sync        prdata.Sync
+		want        string
+	}{
+		{name: "against HEAD", base: gitdiff.BaseHead, right: gitdiff.RightWork, pr: nil, sync: behind, want: "list"},
+		{name: "a base with no pull request", base: gitdiff.BasePR, right: gitdiff.RightWork, pr: nil, sync: behind, want: "list"},
+		{name: "a pull request", base: gitdiff.BasePR, right: gitdiff.RightWork, pr: pull(7), sync: prdata.Sync{Known: true, Ahead: 0, Behind: 0, NotFetched: false}, want: "pull request"},
+		{name: "a pull request against HEAD", base: gitdiff.BasePR, right: gitdiff.RightHead, pr: pull(7), sync: prdata.Sync{Known: true, Ahead: 0, Behind: 0, NotFetched: false}, want: "pull request"},
+		{name: "a pull request with commits of its own", base: gitdiff.BasePR, right: gitdiff.RightWork, pr: pull(7), sync: behind, want: "pull"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, d := waits(t, 7, 0)
+			d.Diff().Show(c.base, c.right, c.pr)
+			*review.PartsForTest(&s.review).Sync = c.sync
+			if got := reads(s.Reload(d)); !slices.Equal(got, []string{c.want}) {
+				t.Errorf("read %q, want %q", got, c.want)
+			}
+			if got := reads(s.DiffDid(d, d.Diff().Reload())); !slices.Equal(got, []string{"list"}) {
+				t.Errorf("after a save: read %q, want the list", got)
+			}
+		})
+	}
+}
+
+// reads names what the work among outs reads or runs.
+func reads(outs []Outcome) []string {
+	var got []string
+	for _, o := range outs {
+		if r, ok := o.(Run); ok {
+			switch r.Do().(type) {
+			case Changes:
+				got = append(got, "list")
+			case Found:
+				got = append(got, "pull request")
+			case Pulled:
+				got = append(got, "pull")
+			case OfBranch, List, CheckedOut, Reviewed, Viewed, Sent:
+				got = append(got, "something else")
+			}
+		}
+	}
+	return got
+}
