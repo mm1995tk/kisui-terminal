@@ -5,7 +5,6 @@ package server
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -172,30 +171,12 @@ func (s *Server) createPane(p termCreateParams) (any, error) {
 	if derr != nil {
 		return nil, derr
 	}
-	// 足す場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする
-	s.ws.recomputeMu.Lock()
-	defer s.ws.recomputeMu.Unlock()
-	place, perr := s.ws.planSplit(p.WorkspaceID, want.Target, want.Dir)
-	if perr != nil {
-		code := rpc.CodeBusy
-		switch {
-		case errors.Is(perr, errNoWorkspace), errors.Is(perr, errNoPane):
-			code = rpc.CodeNotFound
-		case errors.Is(perr, errBadDir):
-			code = rpc.CodeInvalidParams
-		}
-		return nil, rpc.Errorf(code, "%v", perr)
-	}
-	sh, serr := s.ws.shellFor(p.WorkspaceID, p.Shell)
-	if serr != nil {
-		return nil, serr
-	}
-	n, err := s.startPane(paneStart{
+	n, err := s.ws.createPane(want, p.Shell, paneStart{
 		id:         "",
 		cols:       p.Cols,
 		rows:       p.Rows,
 		dir:        dir,
-		shell:      sh,
+		shell:      "",
 		env:        env,
 		wsID:       p.WorkspaceID,
 		argv:       nil,
@@ -207,9 +188,6 @@ func (s *Server) createPane(p termCreateParams) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	s.ws.rememberShell(p.WorkspaceID, p.Shell)
-	s.ws.placePane(p.WorkspaceID, n.id, place)
-	s.ws.recomputeLocked()
 	st := n.prog.State()
 	return map[string]any{"termId": n.id, "pid": st.PID, "cwd": st.Folder}, nil
 }
@@ -265,9 +243,7 @@ func (s *Server) restartPane(p *pane, shell *string) (any, error) {
 	}); err != nil {
 		return nil, err
 	}
-	s.ws.recomputeMu.Lock()
 	s.ws.rememberShell(wsID, shell)
-	s.ws.recomputeMu.Unlock()
 	s.log.Info("term restarted", "termId", p.id, "pid", st.PID, "cwd", dir)
 	return map[string]any{"pid": st.PID, "cwd": st.Folder}, nil
 }

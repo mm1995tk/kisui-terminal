@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -94,6 +95,40 @@ func (w *wsManager) checkRoom(wsID string) error {
 		}
 	}
 	return fmt.Errorf("%w: every pane of the tab is too small to split (at least %d columns or %d rows must be left)", errTooSmall, minSplitCols, minSplitRows)
+}
+
+// createPane は term.create。ワークスペース ps.wsID の、want の場所に、ターミナルを足す。asked は要求に付いたシェル（shellFor。
+// ps.shell は、これで決めたものに替える）。場所を決めるのと作るのを、recompute と同じロックで 1 つずつにする。
+func (w *wsManager) createPane(want splitParams, asked *string, ps paneStart) (*pane, error) {
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	place, err := w.planSplit(ps.wsID, want.Target, want.Dir)
+	if err != nil {
+		return nil, splitRefusal(err)
+	}
+	if ps.shell, err = w.shellFor(ps.wsID, asked); err != nil {
+		return nil, err
+	}
+	p, err := w.srv.startPane(ps)
+	if err != nil {
+		return nil, err
+	}
+	w.rememberShellLocked(ps.wsID, asked)
+	w.placePane(ps.wsID, p.id, place)
+	w.recomputeLocked()
+	return p, nil
+}
+
+// splitRefusal は、planSplit の断り方。
+func splitRefusal(err error) *rpc.Error {
+	code := rpc.CodeBusy
+	switch {
+	case errors.Is(err, errNoWorkspace), errors.Is(err, errNoPane):
+		code = rpc.CodeNotFound
+	case errors.Is(err, errBadDir):
+		code = rpc.CodeInvalidParams
+	}
+	return rpc.Errorf(code, "%v", err)
 }
 
 // planSplit は recomputeMu を持って呼ぶ。wsID のワークスペースに足す新しい欄の場所を確かめる。

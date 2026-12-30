@@ -183,6 +183,64 @@ func (w *wsManager) has(id string) bool {
 	return w.reg[id] != nil
 }
 
+// focusOn は workspace.focus。recompute と同じロックの中で、まだワークスペースがあるのを確かめてから移す。無ければ false。
+func (w *wsManager) focusOn(id string) bool {
+	w.recomputeMu.Lock()
+	defer w.recomputeMu.Unlock()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.reg[id] == nil {
+		return false
+	}
+	w.focus = id
+	return true
+}
+
+// wsTab は、kisui pane list に出す、ワークスペース 1 つのこと。
+type wsTab struct {
+	seq  int
+	name string
+	gws  gwsRef
+}
+
+// tabs は、ワークスペースの id ごとの wsTab。
+func (w *wsManager) tabs() map[string]wsTab {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := make(map[string]wsTab, len(w.reg))
+	for id, st := range w.reg {
+		name := st.label
+		// 名前をつけていないタブは、フォルダの名前（フォーカスしているペインの cwd から求めたもの。Window の帯と同じ）
+		if x := w.list[id]; name == "" && x != nil && x.Name != nil {
+			name = *x.Name
+		}
+		out[id] = wsTab{seq: st.seq, name: name, gws: st.gws}
+	}
+	return out
+}
+
+// placedExtra は、ワークスペース wsID の、自分の場所を持つ、ターミナルでない欄。
+type placedExtra struct {
+	extraPane
+
+	wsID string
+}
+
+// placedExtras は、自分の場所を持つ、ターミナルでない欄の全部（ターミナルの場所に出しているもの（Over）を除く）。
+func (w *wsManager) placedExtras() []placedExtra {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []placedExtra
+	for id, st := range w.reg {
+		for _, e := range st.extras {
+			if e.Over == "" {
+				out = append(out, placedExtra{extraPane: e, wsID: id})
+			}
+		}
+	}
+	return out
+}
+
 // create はワークスペースを作り、最初のターミナルを、ワークスペース from のフォーカスしているペインのシェルの cwd
 // （Window が、今のタブから新しいタブを作るときに渡す。focus.go の paneCwd）で始める。from が無い・その cwd が使えないときは
 // dir（絶対パスのフォルダ）、dir が無い・フォルダでないときは、Window が渡したマシンの始めのフォルダ startDir（shell.go）、
@@ -839,19 +897,9 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		}
 		return map[string]any{"reason": reason}, nil, true
 	}
-	// workspace.focus。recompute と同じロックの中で、まだワークスペースがあるのを確かめてから移す。
-	w.recomputeMu.Lock()
-	w.mu.Lock()
-	st := w.reg[p.ID]
-	w.mu.Unlock()
-	if st == nil {
-		w.recomputeMu.Unlock()
+	if !w.focusOn(p.ID) {
 		return nil, rpc.Errorf(rpc.CodeNotFound, "no such workspace: %s", p.ID), true
 	}
-	w.mu.Lock()
-	w.focus = p.ID
-	w.mu.Unlock()
-	w.recomputeMu.Unlock()
 	rev := ss.srv.bumpRev()
 	return map[string]any{"rev": rev}, nil, true
 }
