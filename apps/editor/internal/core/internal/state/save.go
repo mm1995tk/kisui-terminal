@@ -10,31 +10,37 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
+// What saves a file says on the status line how it went, and gives the reason when a
+// file could not be written to a caller that goes on only when it was.
+
+// shown is the Effects of a save whose caller does not ask how it went.
+func shown(effs []Effect, _ error) []Effect { return effs }
+
 // save writes the current file, asking for a name when it has none.
-func (a *State) save() []Effect {
+func (a *State) save() ([]Effect, error) {
 	t := a.CurText()
 	if t == nil {
-		return nil
+		return nil, nil
 	}
 	if t.Buf.Path == "" {
-		return a.saveAs()
+		return a.saveAs(), nil
 	}
 	return a.saveTab(t)
 }
 
-func (a *State) saveTab(t *Tab) []Effect {
-	if !a.writeTab(t) {
-		return nil
+// saveTab writes t to its file, and does what follows from it.
+func (a *State) saveTab(t *Tab) ([]Effect, error) {
+	if err := a.writeTab(t); err != nil {
+		return nil, err
 	}
-	return Batch(a.settleMarks(t), a.afterSave())
+	return Batch(a.settleMarks(t), a.afterSave()), nil
 }
 
-// writeTab writes t to its file and tells the language servers. The answer
-// is false when it could not be written (the reason is on the status line).
-func (a *State) writeTab(t *Tab) bool {
+// writeTab writes t to its file and tells the language servers.
+func (a *State) writeTab(t *Tab) error {
 	if err := t.Buf.Save(); err != nil {
 		a.status.Fail(err)
-		return false
+		return err
 	}
 	cs, _ := a.clientsFor(t)
 	a.SyncLSP()
@@ -43,25 +49,26 @@ func (a *State) writeTab(t *Tab) bool {
 	}
 	a.explorer.LoadGitStatus()
 	a.status.Info(msg.T1(dict.Dict.Saved, a.Rel(t.Buf.Path)))
-	return true
+	return nil
 }
 
-// saveAll writes every changed file. The answer is the writes of the marks
-// file for the marks whose lines moved (settleMarks).
-func (a *State) saveAll() []Effect {
+// saveAll writes every changed file, up to the first that cannot be written. The
+// Effects are the writes of the marks file for the marks whose lines moved
+// (settleMarks).
+func (a *State) saveAll() ([]Effect, error) {
 	n := 0
 	var marks []Effect
 	for _, t := range a.tabs.All() {
 		if t.dirty() && t.Buf.Path != "" {
-			if !a.writeTab(t) {
-				return marks
+			if err := a.writeTab(t); err != nil {
+				return marks, err
 			}
 			marks = Batch(marks, a.settleMarks(t))
 			n++
 		}
 	}
 	a.status.Info(msg.T1(dict.Dict.SavedMany, n))
-	return marks
+	return marks, nil
 }
 
 func (a *State) saveAs() []Effect {
@@ -98,7 +105,7 @@ func (a *State) saveTo(t *Tab, v string) []Effect {
 	isNew := t.Buf.Path != v
 	t.Buf.SetPath(v)
 	t.Hl = syntax.NewHighlighter(v)
-	cmd := a.saveTab(t)
+	cmd := shown(a.saveTab(t))
 	if isNew {
 		a.attachLSP(t)
 	}
@@ -144,5 +151,5 @@ func (a *State) handleAutoSave(m AutoSaveDue) []Effect {
 	if t.Buf.DiskChanged() {
 		return nil // never overwrite another process's change silently
 	}
-	return a.saveTab(t)
+	return shown(a.saveTab(t))
 }

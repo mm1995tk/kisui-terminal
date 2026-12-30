@@ -175,7 +175,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if n := a.marksOn(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
-	effs := a.saveTab(tb)
+	effs := shown(a.saveTab(tb))
 	runMarkWrites(t, a, effs)
 	if m := a.marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)

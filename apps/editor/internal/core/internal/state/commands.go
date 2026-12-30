@@ -27,9 +27,9 @@ type Command struct {
 
 func defaultCommands() []Command {
 	return []Command{
-		{Name: msg.T(dict.Dict.CommandSave), Key: msg.S("Ctrl+S / Space b s"), run: func(a *State) []Effect { return a.save() }},
+		{Name: msg.T(dict.Dict.CommandSave), Key: msg.S("Ctrl+S / Space b s"), run: func(a *State) []Effect { return shown(a.save()) }},
 		{Name: msg.T(dict.Dict.CommandSaveAs), Key: msg.S(""), run: func(a *State) []Effect { return a.saveAs() }},
-		{Name: msg.T(dict.Dict.CommandSaveAll), Key: msg.S("Space b S"), run: func(a *State) []Effect { return a.saveAll() }},
+		{Name: msg.T(dict.Dict.CommandSaveAll), Key: msg.S("Space b S"), run: func(a *State) []Effect { return shown(a.saveAll()) }},
 		{Name: msg.T(dict.Dict.CommandNewFile), Key: msg.S("Space b n"), run: func(a *State) []Effect { return a.newFile() }},
 		{Name: msg.T(dict.Dict.CommandOpenFile), Key: msg.S("Space f"), run: func(a *State) []Effect { return a.pal.Show(a.root, "") }},
 		{Name: msg.T(dict.Dict.CommandCopyRel), Key: msg.T(dict.Dict.CommandCopyRelKey), run: func(a *State) []Effect { return a.CopyActivePath() }},
@@ -131,9 +131,9 @@ func (a *State) ExecCommand(line string) []Effect {
 			}
 			return nil
 		}
-		return a.save()
+		return shown(a.save())
 	case "wa", "write-all":
-		return a.saveAll()
+		return shown(a.saveAll())
 	case "q", "quit", "qa", "quit-all":
 		if d := a.dirtyCount(); d > 0 {
 			a.refuse(msg.T1(dict.Dict.ExQuitUnsaved, d))
@@ -143,8 +143,7 @@ func (a *State) ExecCommand(line string) []Effect {
 	case "q!", "quit!", "qa!", "quit-all!":
 		return a.exit()
 	case "wq", "x", "write-quit", "x!", "wq!":
-		a.save()
-		if a.status.Err {
+		if _, err := a.save(); err != nil {
 			return nil
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
@@ -153,8 +152,7 @@ func (a *State) ExecCommand(line string) []Effect {
 		}
 		return a.exit()
 	case "wqa", "xa", "write-quit-all":
-		a.saveAll()
-		if a.status.Err {
+		if _, err := a.saveAll(); err != nil {
 			return nil
 		}
 		return a.exit()

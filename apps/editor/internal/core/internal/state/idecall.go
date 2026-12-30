@@ -272,10 +272,11 @@ func (a *State) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 			return ok(map[string]any{"success": false, "message": "Document not open: " + p})
 		}
 		if t.dirty() {
-			cmd = a.saveTab(t)
-			if a.status.Err {
-				return fail(msg.T1[fmt.Stringer](dict.Dict.IDECantSave, a.status.Msg))
+			effs, err := a.saveTab(t)
+			if err != nil {
+				return fail(msg.T1[fmt.Stringer](dict.Dict.IDECantSave, msg.Of(err)))
 			}
+			cmd = effs
 		}
 		return ide.Reply{Content: []ide.Content{ide.JSON(map[string]any{"success": true, "filePath": p, "saved": true})}, Err: nil}, cmd, false
 	case "openDiff":

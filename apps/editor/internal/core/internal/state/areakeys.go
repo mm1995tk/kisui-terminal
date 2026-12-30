@@ -940,20 +940,22 @@ func (a *State) areaItems(ar Area) []KeyItem {
 // activeArea is the place that gets the next key, as HandleKey routes it, or
 // AreaNone when that is not a place with its own keys.
 func (a *State) activeArea() Area {
-	switch {
-	case a.leaving != nil:
+	if a.leaving != nil {
 		return AreaNone
-	case a.search.Open:
+	}
+	switch a.takerInside() {
+	case takerSearch:
 		return AreaSearch
-	case a.pal.Open || a.review.Composing() || a.confirm != nil:
-		return AreaNone
-	case a.proposals.Len() > 0:
+	case takerProposal:
 		return AreaProposal
-	case a.agent.Context != nil || a.cmd.Open || a.InResizeMode():
-		return AreaNone
-	case a.finding():
+	case takerFind:
 		return AreaFind
-	case a.review.CardTakesKeys():
+	case takerLeaving, takerTrust, takerPalette, takerComposer, takerConfirm, takerContext, takerCmdline, takerResizeMode:
+		return AreaNone
+	case takerNone:
+		// the place with the focus, after the switch
+	}
+	if a.review.CardTakesKeys() {
 		return AreaCard
 	}
 	switch a.focus {

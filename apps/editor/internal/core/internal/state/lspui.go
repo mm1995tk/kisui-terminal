@@ -451,7 +451,7 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 			in.tab.Buf.ApplyEdits(lspdata.EditsIn(in.tab.Buf, in.edits))
 		}
 		if in.save {
-			return a.saveTab(in.tab)
+			return shown(a.saveTab(in.tab))
 		}
 		a.status.Info(msg.T(dict.Dict.Formatted))
 	case lspErrMsg:
