@@ -88,12 +88,40 @@ func (m *appManager) unsettled() []*app {
 	return slices.AppendSeq(slices.Collect(maps.Values(m.m)), maps.Keys(m.leaving))
 }
 
+func (m *appManager) pause(undo *undoList) error {
+	if err := m.pauseApps(undo); err != nil {
+		return err
+	}
+	return m.pauseRuns(undo)
+}
+
+func (m *appManager) collect(st *handoverState, fds *fdList, accepts []string) error {
+	if err := m.collectApps(st, fds, accepts); err != nil {
+		return err
+	}
+	return m.collectRuns(st, fds, accepts)
+}
+
+func (m *appManager) adopt(st *handoverState, ft *fdTable) error {
+	if err := m.adoptApps(st, ft); err != nil {
+		return err
+	}
+	return m.adoptRuns(st, ft)
+}
+
+func (m *appManager) resume() {
+	for _, a := range m.all() {
+		a.run()
+	}
+	m.startRuns()
+}
+
 // pauseApps は App の読み書きを止める。終わった App は、ペインを閉じ終えるまで待つ（ペインだけを次の serve に渡さないように）。
 // 待つ間に始め直した App（AppAgainLine）も止める。
-func (s *Server) pauseApps(undo *undoList) error {
+func (m *appManager) pauseApps(undo *undoList) error {
 	frozen := map[*app]bool{}
 	for {
-		rest := slices.DeleteFunc(s.apps.unsettled(), func(a *app) bool { return frozen[a] })
+		rest := slices.DeleteFunc(m.unsettled(), func(a *app) bool { return frozen[a] })
 		if len(rest) == 0 {
 			return nil
 		}
@@ -108,8 +136,8 @@ func (s *Server) pauseApps(undo *undoList) error {
 }
 
 // collectApps は、止めた App を渡す形にする。accepts は、新しい serve が受け取れるもの（handoverMsg.Accepts）。
-func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) error {
-	for _, a := range s.apps.all() { // 止めている間に終わったものは、もう入っていない
+func (m *appManager) collectApps(st *handoverState, fds *fdList, accepts []string) error {
+	for _, a := range m.all() { // 止めている間に終わったものは、もう入っていない
 		if !slices.Contains(accepts, acceptsApps) {
 			return errSuccessorNoApps
 		}
@@ -134,8 +162,8 @@ func (s *Server) collectApps(st *handoverState, fds *fdList, accepts []string) e
 	return nil
 }
 
-// adoptApps は動いている App を受け取る。読み書きは startAdopted で始める。
-func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
+// adoptApps は動いている App を受け取る。読み書きは resume で始める。
+func (m *appManager) adoptApps(st *handoverState, ft *fdTable) error {
 	for _, h := range st.Apps {
 		conn, err := ft.unixConn(h.FD, "app")
 		if err != nil {
@@ -153,7 +181,7 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 			conn.Close()
 			return fmt.Errorf("app %s: %w", h.ID, err)
 		}
-		a := newApp(s.apps, h.Workspace, h.ID, conn, stderr, nil, p)
+		a := newApp(m, h.Workspace, h.ID, conn, stderr, nil, p)
 		a.queue, a.partial, a.received, a.unsaved, a.leaves = h.Queue, h.Partial, h.Received, h.Unsaved, h.Leaves
 		a.again = h.Again
 		if h.ExitCode != nil {
@@ -162,21 +190,21 @@ func (s *Server) adoptApps(st *handoverState, ft *fdTable) error {
 		if h.Gone {
 			close(a.gone)
 		}
-		s.apps.m[a.id] = a
+		m.m[a.id] = a
 	}
 	return nil
 }
 
-// dropApps は、次の serve に渡した（または、受け取ったが動かさない）App と、App を待つプログラムの、こちらの fd を閉じる。どちらも
+// release は、次の serve に渡した（または、受け取ったが動かさない）App と、App を待つプログラムの、こちらの fd を閉じる。どちらも
 // 動き続ける。
-func (s *Server) dropApps() {
-	for _, a := range s.apps.all() {
+func (m *appManager) release() {
+	for _, a := range m.all() {
 		a.conn.Close()
 		if a.stderr != nil {
 			a.stderr.Close()
 		}
 	}
-	for _, r := range s.apps.allRuns() {
+	for _, r := range m.allRuns() {
 		r.conn.Close()
 	}
 }

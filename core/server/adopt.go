@@ -5,14 +5,10 @@ package server
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"net"
 	"os"
 	"slices"
-	"sync"
 	"time"
-
-	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
 // adoptStateTimeout は、hello を送ってから状態が届くまで待つ時間。
@@ -203,125 +199,19 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 		primaryLn:   nil,
 		primaryPath: "",
 	}
-	if err := srv.adoptTerms(st, ft); err != nil {
-		return nil, err
-	}
-	srv.adoptWorkspaces(st)
-	if err := srv.adoptPrimary(st, ft); err != nil {
-		return nil, err
-	}
-	srv.adoptProxy(st, ft)
-	if err := srv.adoptApps(st, ft); err != nil {
-		return nil, err
-	}
-	if err := srv.adoptAppRuns(st, ft); err != nil {
-		return nil, err
+	for _, p := range srv.handoverParts() {
+		if err := p.adopt(st, ft); err != nil {
+			return nil, err
+		}
 	}
 	return srv, nil
 }
 
-// adoptTerms はペインと、その中のものを作り直す。
-func (s *Server) adoptTerms(st *handoverState, ft *fdTable) error {
-	s.panes.next = st.NextTerm
-	for _, ht := range st.Terms {
-		t, err := s.adoptTerm(ht, ft)
-		if err != nil {
-			return fmt.Errorf("terminal %s: %w", ht.ID, err)
-		}
-		s.panes.list[ht.ID] = &pane{
-			id: ht.ID, wsID: ht.Workspace, token: ht.Token, ancestors: ht.Ancestors, prog: t,
-			mu: sync.Mutex{}, name: ht.Name, keepOnExit: ht.KeepOnExit, standIn: false,
-		}
-	}
-	return nil
-}
-
-// adoptTerm は、ペイン 1 つの中のものを作り直す。
-func (s *Server) adoptTerm(ht handoverTerm, ft *fdTable) (*apphost.Program, error) {
-	var ptmx *os.File
-	if ht.Alive {
-		var err error
-		if ptmx, err = ft.take(ht.FD, "/dev/ptmx"); err != nil {
-			return nil, err
-		}
-	}
-	return s.terms.Adopt(ht.ID, apphost.TerminalHandover{
-		Alive: ht.Alive, PID: ht.PID, Cwd: ht.Cwd, Title: ht.Title, Cols: ht.Cols, Rows: ht.Rows,
-		PTY:       ptmx,
-		RingStart: ht.RingStart,
-		Ring:      ht.Ring,
-		Sent:      ht.Sent,
-		Acked:     ht.Acked,
-		Screen:    ht.Screen,
-	})
-}
-
-// adoptWorkspaces はワークスペースを作り直す。
-func (s *Server) adoptWorkspaces(st *handoverState) {
-	w := s.ws
-	w.next, w.nextExtra, w.focus = st.NextWorkspace, st.NextExtra, st.Focus
-	for _, hw := range st.Workspaces {
-		x := &wsState{
-			id:        hw.ID,
-			seq:       hw.Seq,
-			focus:     hw.Focus,
-			focusTerm: hw.FocusTerm,
-			folder:    hw.Folder,
-			label:     hw.Label,
-			shell:     hw.Shell,
-			gws:       hw.Gws,
-			extras:    s.knownExtras(hw.Extras),
-			places:    maps.Clone(hw.Places),
-			layout:    oldLayout(hw.Layout),
-		}
-		for i, e := range x.extras {
-			x.extras[i].EnvPath = hw.AppPaths[e.ID]
-			x.extras[i].Ancestors = hw.ExtraAncestors[e.ID]
-		}
-		w.reg[x.id] = x
-	}
-}
-
-// adoptPrimary は serve-primary.rpc の待ち受けを受け取る。ペインの shj が名乗った接続（この serve は使わない）を渡す、
-// 前の版の serve からなら、その接続は閉じる。
-func (s *Server) adoptPrimary(st *handoverState, ft *fdTable) error {
-	if st.PrimaryLn >= 0 {
-		ln, err := ft.listener(st.PrimaryLn, "serve-primary.rpc")
-		if err != nil {
-			return err
-		}
-		s.adopted.primaryLn, s.adopted.primaryPath = ln, st.PrimaryPath
-	}
-	for _, l := range st.Links {
-		c, err := ft.conn(l.FD, "announced connection")
-		if err != nil {
-			return err
-		}
-		c.Close()
-	}
-	return nil
-}
-
 // startAdopted は引き継いだものを動かし始める（Serve から、接続を受ける前に呼ぶ）。
-func (s *Server) startAdopted(ad *adoption) {
-	s.panes.mu.Lock()
-	for _, p := range s.panes.list {
-		if p.prog.State().Alive {
-			p.prog.Handover.Resume()
-		}
+func (s *Server) startAdopted() {
+	for _, p := range s.handoverParts() {
+		p.resume()
 	}
-	s.panes.mu.Unlock()
-	if ad.primaryLn != nil {
-		s.servePrimary(ad.primaryLn, ad.primaryPath)
-	} else {
-		s.startPrimary()
-	}
-	s.ws.recompute()
-	s.startAdoptedProxy()
-	for _, a := range s.apps.all() {
-		a.run()
-	}
-	s.startAppRuns()
 	// 終わっているのに残っているペインは、残す印（keepOnExit）のあるものを除いて閉じる。この serve は、終わったペインを自分で
 	// 閉じる（programExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
 	// つながっていない間に終わったものが残っていることがある
@@ -336,18 +226,10 @@ func (s *Server) startAdopted(ad *adoption) {
 
 // dropAdopted は、動かし始める前にやめたときに、受け取ったものを閉じる（シェルに合図は送らない）。
 func (s *Server) dropAdopted() {
-	for _, p := range s.panes.all() {
-		p.prog.Handover.Release()
-	}
 	s.ln.SetUnlinkOnClose(false)
 	s.ln.Close()
-	s.dropApps()
-	s.proxy.shutdown()
-	if ad := s.adopted; ad != nil {
-		if ad.primaryLn != nil {
-			ad.primaryLn.SetUnlinkOnClose(false)
-			ad.primaryLn.Close()
-		}
+	for _, p := range s.handoverParts() {
+		p.release()
 	}
 }
 

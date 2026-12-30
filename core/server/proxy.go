@@ -55,7 +55,7 @@ const (
 const maxProxyScopes = 64
 
 // Window が決める scope には使えない頭。paneScopePrefix は、ターミナルのペインの scope。wsScopePrefix は、前の版の serve が
-// ワークスペースごとに通していた scope（引き継ぎで受け取る。adoptProxy）。
+// ワークスペースごとに通していた scope（引き継ぎで受け取る。adopt）。
 const (
 	paneScopePrefix = "pane:"
 	wsScopePrefix   = "ws:"
@@ -518,8 +518,10 @@ type handoverProxy struct {
 	FD        int    `json:"fd"`
 }
 
-func (s *Server) collectProxy(st *handoverState, fds *fdList) error {
-	m := s.proxy
+// pause は何もしない。通している最中の接続は渡さないので、止めずに古い serve の側で切れる。
+func (m *proxyManager) pause(*undoList) error { return nil }
+
+func (m *proxyManager) collect(st *handoverState, fds *fdList, _ []string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, sc := range m.scopes {
@@ -537,27 +539,26 @@ func (s *Server) collectProxy(st *handoverState, fds *fdList) error {
 	return nil
 }
 
-// adoptProxy は受け取った待ち受け口で scope を作り直す。動かし始めるのは startAdopted。
+// adopt は受け取った待ち受け口で scope を作り直す。動かし始めるのは resume。
 // 認証局が読めないときは、プロキシだけをあきらめる（ターミナルの引き継ぎは止めない）。
-func (s *Server) adoptProxy(st *handoverState, ft *fdTable) {
-	m := s.proxy
+func (m *proxyManager) adopt(st *handoverState, ft *fdTable) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, hp := range st.Proxy {
 		f, err := ft.take(hp.FD, "proxy")
 		if err != nil {
-			s.log.Warn("handover: proxy", "scope", hp.Scope, "err", err)
+			m.srv.log.Warn("handover: proxy", "scope", hp.Scope, "err", err)
 			continue
 		}
 		ln, err := net.FileListener(f)
 		f.Close()
 		if err != nil {
-			s.log.Warn("handover: proxy", "scope", hp.Scope, "err", err)
+			m.srv.log.Warn("handover: proxy", "scope", hp.Scope, "err", err)
 			continue
 		}
 		ca, err := m.loadCA()
 		if err != nil {
-			s.log.Warn("handover: proxy", "scope", hp.Scope, "err", err)
+			m.srv.log.Warn("handover: proxy", "scope", hp.Scope, "err", err)
 			ln.Close()
 			continue
 		}
@@ -568,17 +569,20 @@ func (s *Server) adoptProxy(st *handoverState, ft *fdTable) {
 			sc.setLayers(nil)
 		}
 	}
+	return nil
 }
 
-// startAdoptedProxy は引き継いだ scope の待ち受けを始める。
-func (s *Server) startAdoptedProxy() {
-	m := s.proxy
+// resume は引き継いだ scope の待ち受けを始める。
+func (m *proxyManager) resume() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, sc := range m.scopes {
 		m.serve(sc)
 	}
 }
+
+// release は、待ち受け口のこちらの分を閉じる。次の serve に渡したものは、あちらの fd で動き続ける。
+func (m *proxyManager) release() { m.shutdown() }
 
 // releaseError は proxy.release の断り方。
 func releaseError(err error, id int64) error {

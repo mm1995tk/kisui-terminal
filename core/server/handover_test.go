@@ -309,7 +309,7 @@ func TestAdoptClosesAnnouncedConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	var s Server
-	if err := s.adoptPrimary(&st, newFDTable([]int{fd})); err != nil {
+	if err := (primaryHandover{srv: &s}).adopt(&st, newFDTable([]int{fd})); err != nil {
 		t.Fatal(err)
 	}
 	_ = shj.SetReadDeadline(time.Now().Add(5 * time.Second))
@@ -591,7 +591,9 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	}
 	s.ws = newWSManager(s)
 	s.backends = newBackends(s)
-	s.adoptWorkspaces(&st)
+	if err := s.ws.adopt(&st, nil); err != nil {
+		t.Fatal(err)
+	}
 	x := s.ws.reg["w1"]
 	if x == nil {
 		t.Fatal("no workspace")
@@ -605,7 +607,9 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		t.Errorf("the layout for the window: %s", got)
 	}
 	var next handoverState
-	s.collectWorkspaces(&next)
+	if err := s.ws.collect(&next, nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	if len(next.Workspaces) != 1 || string(next.Workspaces[0].Layout) != layout {
 		t.Errorf("the layout for the next serve: %+v", next.Workspaces)
 	}

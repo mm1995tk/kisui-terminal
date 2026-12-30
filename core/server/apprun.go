@@ -303,9 +303,9 @@ type handoverAppRun struct {
 	Reason    string    `json:"reason,omitempty"`
 }
 
-// pauseAppRuns は、待っているプログラムとの接続の読みを止める。
-func (s *Server) pauseAppRuns(undo *undoList) error {
-	for _, r := range s.apps.allRuns() {
+// pauseRuns は、待っているプログラムとの接続の読みを止める。
+func (m *appManager) pauseRuns(undo *undoList) error {
+	for _, r := range m.allRuns() {
 		r.mu.Lock()
 		if r.ended {
 			r.mu.Unlock()
@@ -324,10 +324,10 @@ func (s *Server) pauseAppRuns(undo *undoList) error {
 	return nil
 }
 
-// collectAppRuns は、止めた接続を渡す形にする。受け取れない（古い）serve には、引き継がずに動き続ける。
-func (s *Server) collectAppRuns(st *handoverState, fds *fdList, accepts []string) error {
-	for _, r := range s.apps.allRuns() {
-		e, ok := s.ws.extraOf(r.wsID, r.id)
+// collectRuns は、止めた接続を渡す形にする。受け取れない（古い）serve には、引き継がずに動き続ける。
+func (m *appManager) collectRuns(st *handoverState, fds *fdList, accepts []string) error {
+	for _, r := range m.allRuns() {
+		e, ok := m.srv.ws.extraOf(r.wsID, r.id)
 		r.mu.Lock()
 		ended := r.ended
 		r.mu.Unlock()
@@ -338,9 +338,9 @@ func (s *Server) collectAppRuns(st *handoverState, fds *fdList, accepts []string
 		if !slices.Contains(accepts, acceptsAppRuns) {
 			return errSuccessorNoApps
 		}
-		s.apps.mu.Lock()
+		m.mu.Lock()
 		h := handoverAppRun{Workspace: r.wsID, ID: r.id, FD: -1, Launch: *e.Launch, Code: r.code, Reason: r.reason}
-		s.apps.mu.Unlock()
+		m.mu.Unlock()
 		var err error
 		if h.FD, err = fds.add(uc); err != nil {
 			return fmt.Errorf("app %s: %w", r.id, err)
@@ -350,8 +350,8 @@ func (s *Server) collectAppRuns(st *handoverState, fds *fdList, accepts []string
 	return nil
 }
 
-// adoptAppRuns は、待っているプログラムとの接続を受け取る。adoptWorkspaces のあとに呼ぶ。読みは startAdopted で始める。
-func (s *Server) adoptAppRuns(st *handoverState, ft *fdTable) error {
+// adoptRuns は、待っているプログラムとの接続を受け取る。wsManager の adopt のあとに呼ぶ。読みは resume で始める。
+func (m *appManager) adoptRuns(st *handoverState, ft *fdTable) error {
 	for _, h := range st.AppRuns {
 		conn, err := ft.unixConn(h.FD, "app run")
 		if err != nil {
@@ -359,35 +359,29 @@ func (s *Server) adoptAppRuns(st *handoverState, ft *fdTable) error {
 		}
 		r := newAppRun(h.Workspace, h.ID, conn)
 		r.code, r.reason = h.Code, h.Reason
-		s.apps.runs[r.id] = r
-		if x := s.ws.reg[h.Workspace]; x != nil {
-			for i := range x.extras {
-				if x.extras[i].ID == h.ID {
-					x.extras[i].Launch = &h.Launch
-				}
-			}
-		}
+		m.runs[r.id] = r
+		m.srv.ws.relaunch(h.Workspace, h.ID, h.Launch)
 	}
 	return nil
 }
 
-// startAppRuns は、引き継いだ接続を読み始め、待つプログラムのいない App のペイン（前の serve の中でプログラムが終わった）を閉じる。
-func (s *Server) startAppRuns() {
+// startRuns は、引き継いだ接続を読み始め、待つプログラムのいない App のペイン（前の serve の中でプログラムが終わった）を閉じる。
+func (m *appManager) startRuns() {
 	waited := map[string]bool{}
-	for _, r := range s.apps.allRuns() {
+	for _, r := range m.allRuns() {
 		waited[r.id] = true
 		go func() {
-			s.followAppRun(r)
-			if !s.isHandedOver() {
+			m.srv.followAppRun(r)
+			if !m.srv.isHandedOver() {
 				r.conn.Close()
 			}
 		}()
 	}
-	list, _ := s.ws.snapshot()
+	list, _ := m.srv.ws.snapshot()
 	for _, x := range list {
 		for _, e := range x.Extras {
 			if e.Over != "" && !waited[e.ID] {
-				s.ws.closeExtra(x.ID, e.ID)
+				m.srv.ws.closeExtra(x.ID, e.ID)
 			}
 		}
 	}

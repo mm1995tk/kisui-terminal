@@ -261,10 +261,12 @@ func (s *Server) Serve(ctx context.Context) error {
 	defer close(idleDone)
 	s.mu.Lock()
 	ad := s.adopted
-	s.adopted = nil
 	s.mu.Unlock()
 	if ad != nil {
-		s.startAdopted(ad)
+		s.startAdopted()
+		s.mu.Lock()
+		s.adopted = nil
+		s.mu.Unlock()
 	} else {
 		s.ws.restore()
 	}
