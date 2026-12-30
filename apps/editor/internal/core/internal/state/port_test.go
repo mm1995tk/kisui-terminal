@@ -24,8 +24,8 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	t.Setenv("PATH", bin)
 
 	a.CopyText("hello")
-	if f.clip != "hello" || a.editKeys.Register != "hello" {
-		t.Fatalf("clip %q, register %q", f.clip, a.editKeys.Register)
+	if f.clip != "hello" || a.editKeys.Register() != "hello" {
+		t.Fatalf("clip %q, register %q", f.clip, a.editKeys.Register())
 	}
 	if effs := a.openURL("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
@@ -104,8 +104,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
 		a.Update(OpenURLResult{Asked: f.urls[0], Err: err})
-		if a.editKeys.Register != url || a.status.Err {
-			t.Fatalf("%s: clip %q err %v msg %q", name, a.editKeys.Register, a.status.Err, a.status.Msg)
+		if a.editKeys.Register() != url || a.status.Err {
+			t.Fatalf("%s: clip %q err %v msg %q", name, a.editKeys.Register(), a.status.Err, a.status.Msg)
 		}
 	}
 	a := newCoreWithText(t, "x\n")
@@ -129,12 +129,12 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	a.openURL(url)
 	f := a.out.ui.(*testFront)
 	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
-	if a.editKeys.Register != "" || !a.status.Err {
-		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register, a.status.Err)
+	if a.editKeys.Register() != "" || !a.status.Err {
+		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register(), a.status.Err)
 	}
 	a.Update(OpenURLResult{Asked: f.urls[0], Err: errors.New("boom")})
-	if a.editKeys.Register != url || a.status.Err {
-		t.Fatalf("the pull request's answer came last: clip %q err %v", a.editKeys.Register, a.status.Err)
+	if a.editKeys.Register() != url || a.status.Err {
+		t.Fatalf("the pull request's answer came last: clip %q err %v", a.editKeys.Register(), a.status.Err)
 	}
 }
 

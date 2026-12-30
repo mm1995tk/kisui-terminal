@@ -106,7 +106,7 @@ func TestSearchInATextGotShorter(t *testing.T) {
 	b.Version++
 	b.Cur = b.ClampPos(b.Cur)
 	pressKeys(a, "enter", "esc", "x", "y")
-	if got := a.editKeys.Register; got != "one" {
+	if got := a.editKeys.Register(); got != "one" {
 		t.Errorf("x y after the search copied %q", got)
 	}
 }
@@ -240,18 +240,18 @@ func checkRefused(t *testing.T, a *State, side *Tab, why string) {
 	} {
 		before := side.Buf.Text()
 		side.Buf.SelectRange(buffer.Pos{Row: 1, Col: 0}, buffer.Pos{Row: 1, Col: 3})
-		a.editKeys.Register = "kept"
+		a.editKeys.Keep("kept")
 		a.status.Clear()
 		pressKeys(a, ks...)
 		what := strings.Join(ks, " ")
 		if got := a.status.Msg.String(); !a.status.Err || got != why {
 			t.Errorf("%s: the status line says %q, want %q", what, got, why)
 		}
-		if a.editKeys.Mode != editkeys.Normal || a.pal.Open {
-			t.Errorf("%s: mode %v, a list open: %v", what, a.editKeys.Mode, a.pal.Open)
+		if a.editKeys.Mode() != editkeys.Normal || a.pal.Open {
+			t.Errorf("%s: mode %v, a list open: %v", what, a.editKeys.Mode(), a.pal.Open)
 		}
-		if a.editKeys.Register != "kept" {
-			t.Errorf("%s: the register holds %q", what, a.editKeys.Register)
+		if a.editKeys.Register() != "kept" {
+			t.Errorf("%s: the register holds %q", what, a.editKeys.Register())
 		}
 		if side.Buf.SelectedText() != "lin" || side.Buf.Text() != before {
 			t.Errorf("%s: %q is selected of %q", what, side.Buf.SelectedText(), side.Buf.Text())

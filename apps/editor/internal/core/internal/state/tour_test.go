@@ -302,21 +302,21 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "3", Text: ""}, ctl.TourStop{Path: fb, Line: "2", Text: ""}); !r.OK {
 		t.Fatalf("tour: %+v", r)
 	}
-	if a.editKeys.Mode != editkeys.Normal {
-		t.Errorf("mode %v", a.editKeys.Mode)
+	if a.editKeys.Mode() != editkeys.Normal {
+		t.Errorf("mode %v", a.editKeys.Mode())
 	}
 	refused := func(what string, b *buffer.Buffer, text string) {
 		t.Helper()
 		if got := a.status.Msg.String(); !a.status.Err || got != dict.Current().ReadOnlyInTour() {
 			t.Errorf("%s: the status line says %q", what, got)
 		}
-		if b.Text() != text || a.editKeys.Mode != editkeys.Normal {
-			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.editKeys.Mode)
+		if b.Text() != text || a.editKeys.Mode() != editkeys.Normal {
+			t.Errorf("%s: text changed: %v, mode %v", what, b.Text() != text, a.editKeys.Mode())
 		}
 	}
 	b := a.CurText().Buf
 	text := b.Text()
-	a.editKeys.Register = "kept"
+	a.editKeys.Keep("kept")
 	for _, key := range []string{"p", "P", "i", "d", "o", "u"} {
 		a.status.Clear()
 		pressKeys(a, key)

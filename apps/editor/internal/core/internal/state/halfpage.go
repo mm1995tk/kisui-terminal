@@ -5,7 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-// The scrolling that Ctrl+D and Ctrl+U ask for (editkeys.Hold says when): how far
+// The scrolling that Ctrl+D and Ctrl+U ask for (editkeys says when): how far
 // a file can scroll, and which rows of the screen are lines of it, depends on
 // the diff view and on the rows that hang under the lines.
 
@@ -50,7 +50,7 @@ func (a *State) scrollLine(t *Tab, o editkeys.ScrollLine) bool {
 // editor included). Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (a *State) WantKeyReleases() bool {
-	return a.editKeys.Mode != editkeys.Insert && a.focus == FocusEditor && a.CurText() != nil &&
+	return a.editKeys.Mode() != editkeys.Insert && a.focus == FocusEditor && a.CurText() != nil &&
 		!a.overlayOpen() && !a.cmd.Open && !a.find.Open && a.proposals.Len() == 0 && a.agent.Context == nil && !a.review.Composing()
 }
 

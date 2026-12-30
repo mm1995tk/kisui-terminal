@@ -24,7 +24,7 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if len(eff) != 1 || a.lspUI.Hover.Copied() != 0 {
 		t.Fatalf("copy: %v, copied %d", eff, a.lspUI.Hover.Copied())
 	}
-	if got := a.editKeys.Register; got != "boom" {
+	if got := a.editKeys.Register(); got != "boom" {
 		t.Fatalf("clipboard = %q", got)
 	}
 	timer, ok := eff[0].(StartTimer)

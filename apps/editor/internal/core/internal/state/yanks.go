@@ -110,7 +110,7 @@ func (a *State) pickYank(y yanks.Yank, key string) []Effect {
 		a.status.Info(msg.T(dict.Dict.EditingCopied))
 		return nil
 	}
-	a.editKeys.Register = y.Text
+	a.editKeys.Keep(y.Text)
 	t := a.editTab()
 	if t == nil {
 		return nil

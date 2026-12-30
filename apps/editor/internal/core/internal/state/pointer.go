@@ -78,7 +78,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	case onText && word:
 		a.SelectWordAtPointer()
 		a.editKeys.Pick(t.Buf)
-	case col >= 0 && a.editKeys.Mode == editkeys.Insert:
+	case col >= 0 && a.editKeys.Mode() == editkeys.Insert:
 		b := t.Buf
 		if left := a.DiffLeft(t); left != nil {
 			b = left.Buf

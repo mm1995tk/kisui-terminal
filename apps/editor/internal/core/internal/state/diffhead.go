@@ -95,10 +95,10 @@ func (a *State) heads() []*Tab {
 // it may have become so while it was typed in (diff mode switched to HEAD, a tour
 // began).
 func (a *State) leaveReadOnly() {
-	if t := a.sideTab(); a.editKeys.Mode != editkeys.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
+	if t := a.sideTab(); a.editKeys.Mode() != editkeys.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
 		return
 	}
-	a.editKeys.Mode = editkeys.Normal
+	a.editKeys.BackToNormal()
 	a.CloseCompletion()
 }
 

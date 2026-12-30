@@ -32,11 +32,11 @@ func TestEditKeysRemap(t *testing.T) {
 	}
 	pressKeys(a, "q") // unknown command: the key stays unbound
 	pressKeys(a, "i")
-	if a.editKeys.Mode != editkeys.Insert {
+	if a.editKeys.Mode() != editkeys.Insert {
 		t.Fatal("i should enter insert mode")
 	}
 	a.Update(altKey("j"))
-	if a.editKeys.Mode != editkeys.Normal {
+	if a.editKeys.Mode() != editkeys.Normal {
 		t.Fatal("A-j in insert mode should return to normal mode")
 	}
 }
@@ -45,13 +45,13 @@ func TestRepeatLastInsert(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
 	b := a.CurText().Buf
 	pressKeys(a, ".") // nothing recorded yet
-	if a.editKeys.Mode != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
+	if a.editKeys.Mode() != editkeys.Normal || string(b.Lines[0]) != "one" || len(b.Lines) != 4 {
 		t.Fatalf("a first . should do nothing: %q", b.Lines)
 	}
 	pressKeys(a, "o", "f", "o", "o", "esc")
 	pressKeys(a, "j", "j", ".")
-	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.editKeys.Mode != editkeys.Normal {
-		t.Fatalf("o foo then . : %q mode %v", got, a.editKeys.Mode)
+	if got := b.Lines; len(got) != 6 || string(got[1]) != "foo" || string(got[4]) != "foo" || a.editKeys.Mode() != editkeys.Normal {
+		t.Fatalf("o foo then . : %q mode %v", got, a.editKeys.Mode())
 	}
 }
 

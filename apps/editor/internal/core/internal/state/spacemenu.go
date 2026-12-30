@@ -2,7 +2,6 @@ package state
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
@@ -955,17 +954,14 @@ func buildSpaceTree() []keyNode {
 	}
 }
 
-// spaceGroupPending is the Pending of the group key of the first level of the
-// Space tree ("space w"). Pending " " is the first level itself.
-func spaceGroupPending(key string) string { return "space " + key }
-
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).
 func (a *State) spaceLevel() ([]keyNode, *keyNode) {
-	if a.editKeys.Pending == " " {
+	key := a.editKeys.SpaceGroup()
+	if key == "" {
 		return spaceTree, nil
 	}
-	g := findKeyNode(spaceTree, strings.TrimPrefix(a.editKeys.Pending, "space "))
+	g := findKeyNode(spaceTree, key)
 	if g == nil || g.rows == nil {
 		return nil, nil
 	}
@@ -1016,14 +1012,13 @@ func (a *State) usable(n *keyNode) bool {
 	return true
 }
 
-// spaceKey runs key on the level of the Space tree that Pending is at, and
-// clears Pending. What it runs acts on the file (Cur), also with the cursor on
+// spaceKey runs key on the level of the Space tree that waits for it, and
+// leaves the tree. What it runs acts on the file (Cur), also with the cursor on
 // the left side of a diff, except that what edits at the cursor is refused there
-// (editTab): a leaf runs, a group waits for the next key (Pending is the
-// group's). A key that is not a usable row of the level does nothing.
+// (editTab): a leaf runs, a group waits for the next key. A key that is not a usable row of the level does nothing.
 func (a *State) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()
-	a.editKeys.Pending = ""
+	a.editKeys.LeaveSpace()
 	if group != nil && !a.usable(group) {
 		return nil
 	}
@@ -1032,7 +1027,7 @@ func (a *State) spaceKey(key string) []Effect {
 		return nil
 	}
 	if n.rows != nil {
-		a.editKeys.Pending = spaceGroupPending(n.key)
+		a.editKeys.EnterSpace(n.key)
 		return nil
 	}
 	return n.run(a)
@@ -1052,7 +1047,7 @@ func (a *State) spaceKeyAllowed(key string) bool {
 // SpaceMode runs Space and then keys, as if they were pressed one after
 // another: SpaceMode("g", "p") is Space g p.
 func (a *State) SpaceMode(keys ...string) []Effect {
-	a.editKeys.Pending = " "
+	a.editKeys.EnterSpace("")
 	var out []Effect
 	for _, k := range keys {
 		out = append(out, a.spaceKey(k)...)

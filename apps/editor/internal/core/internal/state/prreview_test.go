@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -443,7 +442,7 @@ func TestCardPopup(t *testing.T) {
 // terminal that reports them loses the text an IME commits with Enter.
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
-	a.editKeys.Mode = editkeys.Normal
+	a.editKeys.BackToNormal()
 	if !a.WantKeyReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}

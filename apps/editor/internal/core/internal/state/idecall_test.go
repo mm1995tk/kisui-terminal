@@ -15,7 +15,6 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -331,7 +330,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	a.focus = FocusEditor
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.editKeys.Mode = editkeys.Insert
+	a.editKeys.StartInsert()
 	a.HandleEvent(CompletionMsg{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 1, Col: 0},

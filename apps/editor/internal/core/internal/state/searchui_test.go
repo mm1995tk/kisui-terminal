@@ -69,8 +69,8 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.search.Open || a.editKeys.Search.Cond.Text != c.want {
-				t.Fatalf("open=%v for=%q", a.search.Open, a.editKeys.Search.Cond.Text)
+			if a.search.Open || a.editKeys.Search().Cond.Text != c.want {
+				t.Fatalf("open=%v for=%q", a.search.Open, a.editKeys.Search().Cond.Text)
 			}
 			if pressKeys(a, "/"); (dicttest.Is(a.find.Input.Placeholder, dict.Dict.FindTitle)) != (c.want == "") {
 				t.Errorf("the empty find box shows %+v", a.find.Input.Placeholder)

@@ -427,9 +427,9 @@ func (a *State) handleLSPReply(ev lspReply) []Effect {
 	case locationsMsg:
 		return a.lspDid(lspui.Locations(in.title, in.locs, a.Rel, a.lineOf))
 	case CompletionMsg:
-		a.lspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.editKeys.Mode == editkeys.Insert)
+		a.lspUI.TakeCompletion(lspui.CompletionReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert)
 	case signatureMsg:
-		return a.lspDid(a.lspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode == editkeys.Insert))
+		return a.lspDid(a.lspUI.Sig.Take(lspui.SignatureReply(in), a.shownBuf(), a.editKeys.Mode() == editkeys.Insert))
 	case workspaceEditMsg:
 		a.applyWorkspaceEdit(in.edit)
 	case symbolsMsg:

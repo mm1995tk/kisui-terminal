@@ -38,7 +38,7 @@ func (a *State) pasteInEditor(t *Tab, in keys.Paste) []Effect {
 	if !t.IsText() {
 		return nil
 	}
-	if t.Buf.Refuse() || a.editKeys.Mode != editkeys.Insert {
+	if t.Buf.Refuse() || a.editKeys.Mode() != editkeys.Insert {
 		return nil
 	}
 	if a.FullPreview(t) {
@@ -63,5 +63,5 @@ func (a *State) pasteText() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return a.editKeys.Register
+	return a.editKeys.Register()
 }

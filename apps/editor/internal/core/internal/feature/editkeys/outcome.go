@@ -90,7 +90,7 @@ type HalfPage struct {
 }
 
 // ScrollLine is one line of a held scroll of Buf, as HalfPage says. Give
-// whether it moved to Hold.Scrolled, which says what follows.
+// whether it moved to State.Scrolled, which says what follows.
 type ScrollLine struct {
 	Buf    *buffer.Buffer
 	Dir    int
@@ -99,7 +99,7 @@ type ScrollLine struct {
 }
 
 // NextLine says that a held scroll goes on: when After has passed, give Seq to
-// Hold.Tick.
+// State.Tick.
 type NextLine struct {
 	After time.Duration
 	Seq   int

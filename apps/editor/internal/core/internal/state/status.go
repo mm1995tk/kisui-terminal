@@ -159,11 +159,8 @@ func (a *State) statusMode() (mode string, st style.Style, pending string) {
 	if a.focus != FocusEditor || a.CurText() == nil {
 		return "", "", ""
 	}
-	pending = a.editKeys.Pending
-	if pending == " " {
-		pending = "space"
-	}
-	return a.editKeys.Mode.Label(), modeStyleName(a.editKeys.Mode), pending
+	m := a.editKeys.Mode()
+	return m.Label(), modeStyleName(m), a.editKeys.Pending()
 }
 
 // statusPane is the name of the area other than the editor that has the keys.

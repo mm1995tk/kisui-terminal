@@ -76,7 +76,7 @@ func TestFindBox(t *testing.T) {
 	step("the case told apart", dict.Current().FindCount(1, 2), "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
 	pressKeys(a, "enter")
 	step("Enter", "", "1:2-7* 2:0-5", buffer.Pos{Row: 1, Col: 7})
-	if a.find.Open || b.SelectedText() != "retry" || a.editKeys.Mode != editkeys.Normal {
+	if a.find.Open || b.SelectedText() != "retry" || a.editKeys.Mode() != editkeys.Normal {
 		t.Fatalf("Enter: open %v, %q selected", a.find.Open, b.SelectedText())
 	}
 	pressKeys(a, "n")
@@ -279,8 +279,8 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 					t.Fatal("setup: a text is shown")
 				}
 				a.PressElsewhere()
-				if a.find.Open || a.editKeys.Search != nil {
-					t.Errorf("open %v, looked for %+v", a.find.Open, a.editKeys.Search)
+				if a.find.Open || a.editKeys.Search() != nil {
+					t.Errorf("open %v, looked for %+v", a.find.Open, a.editKeys.Search())
 				}
 			})
 		}
@@ -406,8 +406,8 @@ func TestFindBoxEscAfterAnotherTextCame(t *testing.T) {
 		t.Fatalf("typed on: it says %q, %q selected", got, second.Buf.SelectedText())
 	}
 	pressKeys(a, "esc")
-	if a.find.Open || a.editKeys.Search != nil || litOn(a, second) != "" {
-		t.Errorf("open %v, looked for %+v, lit are %q", a.find.Open, a.editKeys.Search, litOn(a, second))
+	if a.find.Open || a.editKeys.Search() != nil || litOn(a, second) != "" {
+		t.Errorf("open %v, looked for %+v, lit are %q", a.find.Open, a.editKeys.Search(), litOn(a, second))
 	}
 	if second.Buf.Cur != (buffer.Pos{Row: 0, Col: 0}) || second.Buf.SelectedText() != "" {
 		t.Errorf("the second: the cursor at %+v, %q selected", second.Buf.Cur, second.Buf.SelectedText())

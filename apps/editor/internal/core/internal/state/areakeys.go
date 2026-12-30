@@ -74,7 +74,7 @@ var (
 	spaceRow = keyNode{
 		key:   "space",
 		label: dict.Dict.KeySpace,
-		run:   func(a *State) []Effect { a.editKeys.Pending = " "; return nil },
+		run:   func(a *State) []Effect { a.editKeys.EnterSpace(""); return nil },
 		also:  nil,
 		when:  0,
 		ok:    nil,

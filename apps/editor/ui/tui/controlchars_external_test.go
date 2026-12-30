@@ -60,7 +60,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			point(t, a, a.core.CurText().Path(), "1", bad)
 		}),
 		"completion": badPopup(t, core.PopupCompletion, func(a *App) {
-			inside(a).EditKeys.Mode = core.ModeInsert
+			inside(a).EditKeys.StartInsert()
 			b := a.core.CurText().Buf
 			a.core.HandleEvent(core.CompletionMsg{Buf: b, Start: b.Cur, Items: []core.CompletionItem{{
 				Label: bad, Detail: bad, Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,

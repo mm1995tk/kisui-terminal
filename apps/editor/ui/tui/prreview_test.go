@@ -141,8 +141,8 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Error("Space menu lacks v")
 	}
 	press(a, "v")
-	if inside(a).EditKeys.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
-		t.Fatalf("pending=%q", inside(a).EditKeys.Pending)
+	if inside(a).EditKeys.Pending() != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
+		t.Fatalf("pending=%q", inside(a).EditKeys.Pending())
 	}
 	press(a, "C")
 	if inside(a).Review.Composer() == nil || !strings.Contains(inside(a).Review.Composer().Title.String(), "Comment on the file: a.txt") {
@@ -167,8 +167,8 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Error("Space menu shows v outside a pull request")
 	}
 	press(a, "v")
-	if inside(a).EditKeys.Pending != "" {
-		t.Errorf("pending=%q", inside(a).EditKeys.Pending)
+	if inside(a).EditKeys.Pending() != "" {
+		t.Errorf("pending=%q", inside(a).EditKeys.Pending())
 	}
 }
 
@@ -717,40 +717,41 @@ func TestReviewPRURLCommands(t *testing.T) {
 	remote := false
 	isRemoteSession = func() bool { return remote }
 	reset := func() {
-		opened, inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err = "", "", core.MsgS(""), false
+		opened, inside(a).Status.Msg, inside(a).Status.Err = "", core.MsgS(""), false
+		inside(a).EditKeys.Keep("")
 	}
 	const url = "https://github.com/o/r/pull/7"
 
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("y")))
-	if inside(a).EditKeys.Register != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), url) {
-		t.Fatalf("copy: clip %q msg %q", inside(a).EditKeys.Register, inside(a).Status.Msg)
+	if inside(a).EditKeys.Register() != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), url) {
+		t.Fatalf("copy: clip %q msg %q", inside(a).EditKeys.Register(), inside(a).Status.Msg)
 	}
 	reset()
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != url || inside(a).EditKeys.Register != "" || inside(a).Status.Err {
-		t.Fatalf("open: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register, inside(a).Status.Msg)
+	if opened != url || inside(a).EditKeys.Register() != "" || inside(a).Status.Err {
+		t.Fatalf("open: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg)
 	}
 	reset()
 	remote = true
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if opened != "" || inside(a).EditKeys.Register != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), "SSH") {
-		t.Fatalf("ssh: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register, inside(a).Status.Msg)
+	if opened != "" || inside(a).EditKeys.Register() != url || inside(a).Status.Err || !strings.Contains(inside(a).Status.Msg.String(), "SSH") {
+		t.Fatalf("ssh: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg)
 	}
 	remote = false
 	reset()
 	openErr = fmt.Errorf("boom")
 	runCmd(a, cmdOf(a, a.core.ReviewKey("o")))
-	if inside(a).EditKeys.Register != url || inside(a).Status.Err || strings.Contains(inside(a).Status.Msg.String(), "boom") {
-		t.Fatalf("fallback: clip %q msg %q err %v", inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err)
+	if inside(a).EditKeys.Register() != url || inside(a).Status.Err || strings.Contains(inside(a).Status.Msg.String(), "boom") {
+		t.Fatalf("fallback: clip %q msg %q err %v", inside(a).EditKeys.Register(), inside(a).Status.Msg, inside(a).Status.Err)
 	}
 	// Not comparing with a PR base: palette commands only say so.
 	reset()
 	inside(a).Gd.Base = core.BaseHead
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("y")))
 	runCmd(a, cmdOf(a, a.core.ReviewCommand("o")))
-	if opened != "" || inside(a).EditKeys.Register != "" || inside(a).Status.Msg.String() != dict.Current().ReviewNeedPR() {
-		t.Fatalf("needpr: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register, inside(a).Status.Msg)
+	if opened != "" || inside(a).EditKeys.Register() != "" || inside(a).Status.Msg.String() != dict.Current().ReviewNeedPR() {
+		t.Fatalf("needpr: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg)
 	}
 }
 

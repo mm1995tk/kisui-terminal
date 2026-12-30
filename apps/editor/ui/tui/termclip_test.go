@@ -27,8 +27,8 @@ func TestTerminalOSC52Copies(t *testing.T) {
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;5pel5pys6Kqe\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if inside(a).EditKeys.Register != "日本語" {
-		t.Fatalf("clipboard = %q, want 日本語", inside(a).EditKeys.Register)
+	if inside(a).EditKeys.Register() != "日本語" {
+		t.Fatalf("clipboard = %q, want 日本語", inside(a).EditKeys.Register())
 	}
 	if a.toast.on {
 		t.Fatal("a copy by a program (OSC 52) is not a selection: no Copied notice")
@@ -40,12 +40,12 @@ func TestTerminalOSC52Copies(t *testing.T) {
 
 func TestTerminalOSC52TooLarge(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	inside(a).EditKeys.Register = "keep"
+	inside(a).EditKeys.Keep("keep")
 	tab, id := addTermTab(a)
 	tab.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 3<<20) + "\x07"))
 	a.Update(termpanel.OutputMsg{ID: id})
-	if inside(a).EditKeys.Register != "keep" || !inside(a).Status.Err {
-		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", inside(a).EditKeys.Register, inside(a).Status.Msg, inside(a).Status.Err)
+	if inside(a).EditKeys.Register() != "keep" || !inside(a).Status.Err {
+		t.Fatalf("clipboard = %q msg = %q (err=%v); want unchanged and an error", inside(a).EditKeys.Register(), inside(a).Status.Msg, inside(a).Status.Err)
 	}
 }
 
@@ -91,8 +91,8 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if want := "world\n日本"; inside(a).EditKeys.Register != want {
-		t.Fatalf("clipboard = %q, want %q", inside(a).EditKeys.Register, want)
+	if want := "world\n日本"; inside(a).EditKeys.Register() != want {
+		t.Fatalf("clipboard = %q, want %q", inside(a).EditKeys.Register(), want)
 	}
 	if !a.toast.on {
 		t.Fatal("no Copied notice")
@@ -122,7 +122,7 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 	tab, _ := addTermTab(a)
 	a.View()
 	tab.Write([]byte("hello"))
-	inside(a).EditKeys.Register = "keep"
+	inside(a).EditKeys.Keep("keep")
 	l := a.layout()
 	a.HandleMouse(a.locate(l.rightX+1, l.panelY+2, mouse.Event{
 		Action: mouse.Press,
@@ -146,8 +146,8 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).EditKeys.Register != "keep" || a.term.Selected() {
-		t.Fatalf("clipboard = %q selected = %v; a click should not copy", inside(a).EditKeys.Register, a.term.Selected())
+	if inside(a).EditKeys.Register() != "keep" || a.term.Selected() {
+		t.Fatalf("clipboard = %q selected = %v; a click should not copy", inside(a).EditKeys.Register(), a.term.Selected())
 	}
 }
 
@@ -193,7 +193,7 @@ func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if inside(a).EditKeys.Register != "abc" || a.term.Grabbed() {
-		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", inside(a).EditKeys.Register, a.term.Grabbed())
+	if inside(a).EditKeys.Register() != "abc" || a.term.Grabbed() {
+		t.Fatalf("clipboard = %q grab = %v, want abc copied without the program", inside(a).EditKeys.Register(), a.term.Grabbed())
 	}
 }

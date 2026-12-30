@@ -13,7 +13,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -89,7 +88,8 @@ func popupCore(t *testing.T) *State {
 	}
 	a, _ := newTestCore(t, dir, file, 100, 30)
 	resized(a, 100, 30)
-	a.focus, a.editKeys.Mode = FocusEditor, editkeys.Insert
+	a.focus = FocusEditor
+	a.editKeys.StartInsert()
 	return a
 }
 
@@ -125,7 +125,7 @@ func openers() map[view.PopupName]func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
 			a.HandleEvent(signatureMsg{Asked: a.lspUI.Sig.Ask(a.CurText().Buf, false), Help: &help})
 		},
-		view.PopupMenu: func(a *State) { a.editKeys.Mode, a.editKeys.Pending = editkeys.Normal, " " },
+		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
 			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
 			a.fitPalette()
@@ -152,7 +152,7 @@ func openers() map[view.PopupName]func(a *State) {
 			a.trust.AskForPR()
 		},
 		view.PopupCmdline: func(a *State) {
-			a.editKeys.Mode = editkeys.Normal
+			a.editKeys.BackToNormal()
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
@@ -617,7 +617,7 @@ func TestStatusShown(t *testing.T) {
 	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
 		t.Errorf("status = %+v", s)
 	}
-	a.editKeys.Mode = editkeys.Normal
+	a.editKeys.BackToNormal()
 	pressKeys(a, " ")
 	if s = a.StatusShown(); s.Pending != "Space" {
 		t.Errorf("pending = %q", s.Pending)

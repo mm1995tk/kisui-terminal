@@ -47,7 +47,7 @@ type replay struct {
 
 func (s *State) enterInsert() []Outcome {
 	s.dot.rec = nil
-	s.Mode = Insert
+	s.mode = Insert
 	return nil
 }
 
@@ -56,7 +56,7 @@ func (s *State) enterInsert() []Outcome {
 func (s *State) Record(r Record) {
 	switch {
 	case s.dot.rec == nil:
-	case s.Mode == Insert:
+	case s.mode == Insert:
 		s.dot.rec.steps = append(s.dot.rec.steps, insertStep{key: r.Key, completion: false, text: "", back: 0})
 	default:
 		s.dot.last, s.dot.rec = s.dot.rec, nil
@@ -106,7 +106,7 @@ func (s *State) PlayOn(on Shown) []Outcome {
 	}
 	i := p.next
 	p.next++
-	if s.Mode != Insert || i > len(p.insert.steps) {
+	if s.mode != Insert || i > len(p.insert.steps) {
 		s.dot.play = nil
 		return nil
 	}
