@@ -1581,7 +1581,7 @@ func (b *Buffer) ReplaceChars(r rune) {
 		if i > 0 {
 			with = append(with, '\n')
 		}
-		for c := 0; c < len(line); c = NextCol(line, c) {
+		for range clusters(line) {
 			with = append(with, r)
 		}
 	}
@@ -1597,7 +1597,8 @@ func (b *Buffer) ReplaceChars(r rune) {
 }
 
 // FindChar moves to the next/previous occurrence of r on the current line.
-// till stops one character before it. Returns false when not found.
+// till stops one character before it. The cursor goes to the edge of the whole
+// character r is in, marks included. Returns false when not found.
 func (b *Buffer) FindChar(r rune, forward, till, extend bool) bool {
 	l := b.Lines[b.Cur.Row]
 	c := b.Cur.Col
@@ -1606,9 +1607,9 @@ func (b *Buffer) FindChar(r rune, forward, till, extend bool) bool {
 			if l[i] == r {
 				b.startSelect(extend)
 				if till {
-					b.Cur.Col = i
+					b.Cur.Col = max(c, startCol(l, i))
 				} else {
-					b.Cur.Col = i + 1
+					b.Cur.Col = NextCol(l, i)
 				}
 				b.syncWant()
 				return true
@@ -1620,9 +1621,9 @@ func (b *Buffer) FindChar(r rune, forward, till, extend bool) bool {
 		if l[i] == r {
 			b.startSelect(extend)
 			if till {
-				b.Cur.Col = i + 1
+				b.Cur.Col = min(c, NextCol(l, i))
 			} else {
-				b.Cur.Col = i
+				b.Cur.Col = startCol(l, i)
 			}
 			b.syncWant()
 			return true

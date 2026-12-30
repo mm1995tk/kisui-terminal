@@ -1,6 +1,7 @@
 package buffer
 
 import (
+	"iter"
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
@@ -48,31 +49,59 @@ func endCol(line []rune, col int) int {
 	return col
 }
 
+// clusters yields the end of each character of line, from the first one on. It
+// reads the line once: use it, not NextCol again and again, to go over many.
+func clusters(line []rune) iter.Seq[int] {
+	return func(yield func(end int) bool) {
+		end := 0
+		for rest := string(line); rest != ""; {
+			ch, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+			end += utf8.RuneCountInString(ch)
+			if !yield(end) {
+				return
+			}
+			rest = rest[len(ch):]
+		}
+	}
+}
+
 // clusterAt is the range [start, end) of the character that line[i] is part of.
-// It reads the line only from the nearest place before i where a character is
+// It reads the line only between the nearest places around i where a character is
 // sure to begin, so that a step in a long line stays cheap.
 func clusterAt(line []rune, i int) (start, end int) {
-	start = i
-	for !surelyBetween(line, start) {
-		start--
+	from, to := i, i+1
+	for !surelyBetween(line, from) {
+		from--
 	}
-	if surelyBetween(line, i+1) && start == i {
-		return i, i + 1
+	for !surelyBetween(line, to) {
+		to++
 	}
-	for rest := string(line[start:]); ; {
-		ch, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
-		end = start + max(1, utf8.RuneCountInString(ch))
-		if end > i {
-			return start, end
+	start = from
+	if to-from == 1 {
+		return from, to
+	}
+	for n := range clusters(line[from:to]) {
+		if end = from + n; end > i {
+			break
 		}
-		start, rest = end, rest[len(ch):]
+		start = end
 	}
+	return start, end
 }
 
 // surelyBetween reports whether col is between two characters of line, as far as
 // the runes on its two sides alone tell.
 func surelyBetween(line []rune, col int) bool {
-	return col <= 0 || col >= len(line) || standsAlone(line[col-1]) && standsAlone(line[col])
+	return col <= 0 || col >= len(line) || (standsAlone(line[col-1]) || isMark(line[col-1])) && standsAlone(line[col])
+}
+
+// isMark reports whether r only ever belongs to the character before it, and
+// joins nothing after it. It knows the common ones only.
+func isMark(r rune) bool {
+	return 0x300 <= r && r <= 0x36f || // accents
+		r == 0x3099 || r == 0x309a || // the voiced sound marks of kana
+		r == 0xfe0e || r == 0xfe0f || // text or emoji style
+		0x1f3fb <= r && r <= 0x1f3ff // skin colors
 }
 
 // standsAlone reports whether r is never part of one character with another rune
@@ -80,13 +109,16 @@ func surelyBetween(line []rune, col int) bool {
 func standsAlone(r rune) bool {
 	switch {
 	case r < 0x300, // Latin
-		0x370 <= r && r <= 0x482,   // Greek, Cyrillic
-		0x3001 <= r && r <= 0x3029, // the punctuation of Japanese
-		0x3041 <= r && r <= 0x3096, // hiragana
-		0x309b <= r && r <= 0x30ff, // katakana
-		0x3400 <= r && r <= 0x9fff, // kanji
-		0xac00 <= r && r <= 0xd7a3, // hangul
-		0xff01 <= r && r <= 0xff9d: // full and half width forms
+		0x370 <= r && r <= 0x482,     // Greek, Cyrillic
+		0x3001 <= r && r <= 0x3029,   // the punctuation of Japanese
+		0x3041 <= r && r <= 0x3096,   // hiragana
+		0x309b <= r && r <= 0x30ff,   // katakana
+		0x3400 <= r && r <= 0x9fff,   // kanji
+		0xac00 <= r && r <= 0xd7a3,   // hangul
+		0xff01 <= r && r <= 0xff9d,   // full and half width forms
+		0x1f300 <= r && r <= 0x1f3fa, // emoji, around the skin colors
+		0x1f400 <= r && r <= 0x1faff,
+		0x20000 <= r && r <= 0x3fffd: // kanji
 		return true
 	}
 	return false
