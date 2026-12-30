@@ -79,7 +79,7 @@ func (b *Buffer) wordObject(long, around bool) (Pos, Pos, bool) {
 			s, _ = run(s-1, 0) // no trailing space: take the leading space
 		}
 	}
-	return Pos{Row: b.Cur.Row, Col: s}, Pos{Row: b.Cur.Row, Col: e}, true
+	return Pos{Row: b.Cur.Row, Col: startCol(l, s)}, Pos{Row: b.Cur.Row, Col: endCol(l, e)}, true
 }
 
 func (b *Buffer) blankRow(row int) bool {
