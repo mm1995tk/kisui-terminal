@@ -9,8 +9,9 @@ import (
 )
 
 // route.go is the one place that says which of the open things has the keyboard.
-// A key (HandleKey), a paste (HandlePaste), the `?` list (activeArea) and the hover
-// popup (hoverBlocked) all ask here.
+// A key (HandleKey), a paste (HandlePaste), the place where what is typed shows (Typing,
+// takesTyping), the `?` list (activeArea), the hover popup (hoverBlocked) and the scroll
+// of a held key (wantsReleases) all ask here.
 
 // taker is what takes every key and paste, whatever has the focus.
 type taker int
@@ -38,13 +39,6 @@ func (a *State) taker() taker {
 		return takerLeaving
 	case a.trust.Ask() != nil:
 		return takerTrust
-	}
-	return a.takerInside()
-}
-
-// takerInside is taker without the two questions about the whole editor.
-func (a *State) takerInside() taker {
-	switch {
 	case a.search.Open():
 		return takerSearch
 	case a.pal.Open():

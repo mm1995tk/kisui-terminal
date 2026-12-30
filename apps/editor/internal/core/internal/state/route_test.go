@@ -1,6 +1,7 @@
 package state
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
@@ -100,9 +101,22 @@ func takers() []takes {
 	}
 }
 
+// cursorsIn is the text of each field that shows the cursor.
+func cursorsIn(a *State) []string {
+	var out []string
+	for _, p := range a.Popups(popupRoom()) {
+		for _, f := range p.Fields {
+			if f.Focused {
+				out = append(out, f.Text)
+			}
+		}
+	}
+	return out
+}
+
 // Of two things open together, which can be opened in either order, the one before
 // the other takes the paste and the key, once, and the other and the text under them
-// stay as they are.
+// stay as they are. The cursor is where the paste went, or nowhere.
 func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 	all := takers()
 	for i, first := range all {
@@ -126,6 +140,12 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				}
 				if second.typed != nil && second.typed(a) != "" {
 					t.Errorf("%s over %s: the paste went to the second: %q", first.name, second.name, second.typed(a))
+				}
+				if typing := a.Typing().In; (typing != TypingNowhere) != (first.typed != nil) {
+					t.Errorf("%s over %s: typing goes to %d", first.name, second.name, typing)
+				}
+				if got := cursorsIn(a); first.typed == nil && len(got) != 0 || first.typed != nil && !slices.Equal(got, []string{"p"}) {
+					t.Errorf("%s over %s: the fields with the cursor have %q", first.name, second.name, got)
 				}
 				a.HandleKey(textKey("esc"))
 				if first.shown(a) || !second.shown(a) {

@@ -919,10 +919,7 @@ func (a *State) areaItems(ar regions.Area) []shape.KeyItem {
 // activeArea is the place that gets the next key, as HandleKey routes it, or
 // AreaNone when that is not a place with its own keys.
 func (a *State) activeArea() regions.Area {
-	if a.ask.Leaving() {
-		return regions.AreaNone
-	}
-	switch a.takerInside() {
+	switch a.taker() {
 	case takerSearch:
 		return regions.AreaSearch
 	case takerProposal:

@@ -1,6 +1,8 @@
 package state
 
 import (
+	"slices"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -19,6 +21,9 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	var out []view.Popup
 	add := func(p view.Popup, ok bool) {
 		if ok {
+			if !a.takesTyping(p.Name) {
+				p.Fields = unfocused(p.Fields)
+			}
 			out = append(out, p)
 		}
 	}
@@ -45,6 +50,15 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	add(shape.Trust(&a.trust, a.root))
 	add(shape.Cmdline(&a.cmd))
 	add(shape.Confirm(question))
+	return out
+}
+
+// unfocused is fields without the cursor in any of them.
+func unfocused(fields []view.Field) []view.Field {
+	out := slices.Clone(fields)
+	for i := range out {
+		out[i].Focused = false
+	}
 	return out
 }
 

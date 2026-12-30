@@ -217,10 +217,8 @@ func (a *State) BufferPicker() []Effect {
 }
 
 // wantsReleases reports whether Ctrl+D / Ctrl+U would scroll now: the Helix
-// normal or select mode in the editor, with nothing open on top (the comment
-// editor included). Text is not typed there, so losing IME input to
+// normal or select mode in the editor, with nothing open that takes the keys. Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (a *State) wantsReleases() bool {
-	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil &&
-		!a.overlayOpen() && !a.cmd.IsOpen() && !a.find.Open() && a.link.Proposals().Len() == 0 && a.link.Agent().Context() == nil && !a.review().Composing()
+	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil && a.taker() == takerNone
 }

@@ -11,7 +11,7 @@ import (
 
 // hoverBlocked reports whether something that owns the keys is open, so a popup must
 // not appear over it.
-func (a *State) hoverBlocked() bool { return a.ask.Leaving() || a.takerInside() != takerNone }
+func (a *State) hoverBlocked() bool { return a.taker() != takerNone }
 
 // DragHover is the pointer, whose press began on the text of the hover popup
 // (HoverPopup.StartSel), at p of it: the selection goes there, and letting go
