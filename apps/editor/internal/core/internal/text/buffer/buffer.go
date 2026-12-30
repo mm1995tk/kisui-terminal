@@ -767,7 +767,7 @@ func (b *Buffer) Outdent() {
 	}
 }
 
-// Backspace deletes the selection or the rune before the cursor.
+// Backspace deletes the selection or the character before the cursor.
 func (b *Buffer) Backspace() {
 	if b.Refuse() {
 		return
@@ -790,7 +790,7 @@ func (b *Buffer) Backspace() {
 		}
 	}
 	if start.Col > 0 {
-		start.Col--
+		start.Col = PrevCol(b.Lines[start.Row], start.Col)
 	} else {
 		start.Row--
 		start.Col = len(b.Lines[start.Row])
@@ -798,7 +798,7 @@ func (b *Buffer) Backspace() {
 	b.deleteRange(start, b.Cur)
 }
 
-// Delete deletes the selection or the rune after the cursor.
+// Delete deletes the selection or the character after the cursor.
 func (b *Buffer) Delete() {
 	if b.Refuse() {
 		return
@@ -810,7 +810,7 @@ func (b *Buffer) Delete() {
 	}
 	end := b.Cur
 	if end.Col < len(b.Lines[end.Row]) {
-		end.Col++
+		end.Col = NextCol(b.Lines[end.Row], end.Col)
 	} else if end.Row < len(b.Lines)-1 {
 		end = Pos{Row: end.Row + 1, Col: 0}
 	} else {
@@ -941,14 +941,14 @@ func (b *Buffer) MoveCursor(m Move, extend bool) {
 	switch m {
 	case Left:
 		if b.Cur.Col > 0 {
-			b.Cur.Col--
+			b.Cur.Col = PrevCol(b.Lines[b.Cur.Row], b.Cur.Col)
 		} else if b.Cur.Row > 0 {
 			b.Cur.Row--
 			b.Cur.Col = len(b.Lines[b.Cur.Row])
 		}
 	case Right:
 		if b.Cur.Col < len(b.Lines[b.Cur.Row]) {
-			b.Cur.Col++
+			b.Cur.Col = NextCol(b.Lines[b.Cur.Row], b.Cur.Col)
 		} else if b.Cur.Row < len(b.Lines)-1 {
 			b.Cur = Pos{Row: b.Cur.Row + 1, Col: 0}
 		}
@@ -1021,7 +1021,7 @@ func (b *Buffer) StartDrag(row, vis int) {
 	s := Pos{Row: b.Cur.Row, Col: col}
 	e := s
 	if ok {
-		e.Col++
+		e.Col = NextCol(line, col)
 	}
 	dragOrigin2 := dragOrigin{start: s, end: e}
 	b.drag = &dragOrigin2
@@ -1041,8 +1041,8 @@ func (b *Buffer) SetCursorBeside(vis int, right bool) {
 		if right {
 			at += 2
 		}
-		if at > 2*(VisualCol(line, col+1)-VisualCol(line, col)) {
-			col++
+		if next := NextCol(line, col); at > 2*(VisualCol(line, next)-VisualCol(line, col)) {
+			col = next
 		}
 	}
 	b.Cur.Col = col
@@ -1081,7 +1081,7 @@ func (b *Buffer) SetCursorDrag(row, vis int) {
 	b.Anchor = &pos
 	if col, ok := charAtVisual(b.Lines[b.Cur.Row], vis); ok {
 		if p := (Pos{Row: b.Cur.Row, Col: col}); !p.Less(d.start) {
-			b.Cur.Col = col + 1
+			b.Cur.Col = NextCol(b.Lines[b.Cur.Row], col)
 		} else {
 			b.Cur.Col = col
 			a := d.end
@@ -1098,14 +1098,14 @@ func (b *Buffer) SetCursorDrag(row, vis int) {
 // the click landed on, and the position after it.
 type dragOrigin struct{ start, end Pos }
 
-// charAtVisual returns the index of the character that covers screen column
+// charAtVisual returns the start of the character that covers screen column
 // vis; ok is false when vis is at or past the end of the line.
 func charAtVisual(line []rune, vis int) (col int, ok bool) {
 	v := 0
 	for i, r := range line {
 		w := RuneWidth(r, v)
 		if v+w > vis {
-			return i, true
+			return startCol(line, i), true
 		}
 		v += w
 	}
@@ -1145,7 +1145,7 @@ func (b *Buffer) wordLeft() {
 	} else if c > 0 {
 		c--
 	}
-	b.Cur.Col = c
+	b.Cur.Col = startCol(l, c)
 }
 
 func (b *Buffer) wordRight() {
@@ -1165,7 +1165,7 @@ func (b *Buffer) wordRight() {
 	} else if c < len(l) {
 		c++
 	}
-	b.Cur.Col = c
+	b.Cur.Col = endCol(l, c)
 }
 
 func (b *Buffer) syncWant() {
@@ -1251,8 +1251,23 @@ func VisualCol(line []rune, col int) int {
 	return vis
 }
 
-// ColFromVisual converts a screen column into the nearest rune index.
+// ColFromVisual converts a screen column into the nearest rune index between two
+// characters.
 func ColFromVisual(line []rune, target int) int {
+	col := runeFromVisual(line, target)
+	start := startCol(line, col)
+	if start == col {
+		return col
+	}
+	end := NextCol(line, col)
+	if from := VisualCol(line, start); target-from <= (VisualCol(line, end)-from)/2 {
+		return start
+	}
+	return end
+}
+
+// runeFromVisual converts a screen column into the nearest rune index.
+func runeFromVisual(line []rune, target int) int {
 	vis := 0
 	for i, r := range line {
 		w := RuneWidth(r, vis)
@@ -1405,7 +1420,7 @@ func (b *Buffer) WordEnd(extend bool) {
 			c++
 		}
 	}
-	b.Cur.Col = c
+	b.Cur.Col = endCol(l, c)
 	b.syncWant()
 }
 
@@ -1488,7 +1503,7 @@ func (b *Buffer) SelectionOrChar() (Pos, Pos) {
 	s := b.Cur
 	e := s
 	if e.Col < len(b.Lines[e.Row]) {
-		e.Col++
+		e.Col = NextCol(b.Lines[e.Row], e.Col)
 	} else if e.Row+1 < len(b.Lines) {
 		e = Pos{Row: e.Row + 1, Col: 0}
 	}
@@ -1561,16 +1576,19 @@ func (b *Buffer) ReplaceChars(r rune) {
 	if !s.Less(e) {
 		return
 	}
-	old := []rune(b.textRange(s, e))
-	for i, c := range old {
-		if c != '\n' {
-			old[i] = r
+	var with []rune
+	for i, line := range splitLines([]rune(b.textRange(s, e))) {
+		if i > 0 {
+			with = append(with, '\n')
+		}
+		for c := 0; c < len(line); c = NextCol(line, c) {
+			with = append(with, r)
 		}
 	}
 	anchor := b.Anchor
 	b.begin(editOther)
 	b.deleteRange(s, e)
-	b.insertRaw(old)
+	b.insertRaw(with)
 	if anchor != nil {
 		b.Anchor = &s
 	} else {

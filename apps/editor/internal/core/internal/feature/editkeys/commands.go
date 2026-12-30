@@ -207,7 +207,7 @@ func init() {
 		if _, e, ok := b.Selection(); ok {
 			b.Cur = e
 		} else if b.Cur.Col < len(b.Lines[b.Cur.Row]) {
-			b.Cur.Col++
+			b.Cur.Col = buffer.NextCol(b.Lines[b.Cur.Row], b.Cur.Col)
 		}
 		b.ClearSelection()
 		return s.enterInsert()
