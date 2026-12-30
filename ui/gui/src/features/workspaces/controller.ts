@@ -1,7 +1,7 @@
 // GUI のワークスペース（#231）の持ち物と操作。
 // ワークスペースは手元の GUI が持つ。中のターミナルのタブは、各マシンの kisui serve のワークスペース 1 つずつ。
 // 名前・並び・中のタブは記録（KeyValueStore）に覚える（model.ts）。
-// GUI のフォーカス（どのマシンの、どのワークスペースか）、ワークスペースを作る・移る・並べ替える、を受け持つ。閉じるのは closing.ts、名前を変えるのは renaming.ts。
+// GUI のフォーカス（どのマシンの、どのワークスペースか）、ワークスペースを作る・並べ替える、を受け持つ。ターミナルのタブへ移る（返事を待つ）のは switching.ts、閉じるのは closing.ts、名前を変えるのは renaming.ts。
 // 中のタブを足す・閉じる・選ぶのは tabs/controller.ts。
 // 画面にも Tauri にも触らない。キーをターミナルに向ける・サイドバーを開けるのは、受け取った関数に頼む。
 import type { AppStates } from "../apps/states.ts";
@@ -31,7 +31,7 @@ import { grantRemainingText, paneGrants } from "../sessions/paneGrant.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { createWorkspaceClosing } from "./closing.ts";
 import { createWorkspaceRenaming } from "./renaming.ts";
-import { focusWorkspaceAndTerminal } from "./focusWorkspaceAndTerminal.ts";
+import { createWorkspaceSwitching } from "./switching.ts";
 import {
   addBrowserWorkspace,
   addEmptyWorkspace,
@@ -244,90 +244,21 @@ export function createWorkspaces(deps: {
       setCurrentId(gid);
     });
   }
-  let focusSeq = 0;
-  /** workspace.focus の返事を待っている（ワークスペースを移している途中） */
-  let switching = false;
-  /** 移している途中の行き先（switching の間だけ。マシンのワークスペースの key。termKey） */
-  let switchingTo: string | undefined;
   // workspace.step で続けて移っている間か（リーダーを閉じるまで）。この間は App がサイドバーに出すものを隠し、
   // 1 つ移るごとにサイドバーが伸び縮みしないようにする（#140）
   const [walking, setWalking] = createSignal(false);
 
-  /**
-   * kisui serve のフォーカスを GUI のフォーカスに合わせ直す。
-   * GUI のフォーカスのマシンへ、今のワークスペースを workspace.focus で送り直す。送るのは、
-   * inFlightTo を渡したときは、それ（捨てた移動の行き先のマシン）が GUI のフォーカスのマシンのとき
-   * （返事がまだなので、kisui serve のフォーカスは知っているものと違わない）。渡さないときは、知っている kisui serve のフォーカスが違うとき。
-   */
-  function resyncServeFocus(inFlightTo?: string) {
-    const f = focus();
-    const fs = f ? sessions()[f.target] : undefined;
-    if (!f || !fs) return;
-    if (inFlightTo !== undefined ? inFlightTo !== f.target : fs.focus === f.id)
-      return;
-    void fs.focusWorkspace(f.id).catch(() => {});
-  }
-
-  /** 帯を押した。前の知らせを消して、ワークスペースに移る（moveFocus）。 */
-  async function focusWorkspace(target: string, id: WorkspaceId) {
-    if (!sessions()[target]) return;
-    setFocusError(null);
-    await moveFocus(target, id);
-  }
-
-  /**
-   * kisui serve に workspace.focus を送り、受け付けられたら GUI のフォーカスも移す。移れなければ、理由を知らせる。
-   * 出ている知らせは消さない（ほかの操作の続きで移るときに、その操作が出した知らせを残すため）。
-   */
-  async function moveFocus(
-    target: string,
-    id: WorkspaceId,
-    by: Arrival["by"] = "user",
-  ) {
-    const s = sessions()[target];
-    if (!s) return;
-    if (by === "user") arrive(by);
-    const seq = ++focusSeq; // 続けて押したら、最後に押したものだけを使う
-    switching = true;
-    switchingTo = termKey(target, id);
-    try {
-      await s.focusWorkspace(id);
-      if (seq !== focusSeq) return;
-      switching = false;
-      // そのターミナルのタブを持つ GUI のワークスペースに入り、そのタブを出す（右のペインは focus から決まる）
-      const g = gwsOfTerm(untrack(gws), target, id);
-      if (g) enter(g.id, { target, ws: id }, by);
-    } catch (e) {
-      if (seq !== focusSeq) return;
-      switching = false;
-      // フォーカスしているワークスペースを閉じた返事を待つあいだに押して失敗した、など
-      resyncServeFocus();
-      setFocusError({
-        title: T("err.workspace.focus", { machine: labelOf(target) }),
-        error: e instanceof Error ? e.message : String(e),
-      });
-    }
-  }
-
-  /**
-   * 帯を押す・キーでワークスペースを移る。移れたら、そこで最後に使っていたペインにキーを向ける（#151）。
-   * 帯を押すとキーがサイドバー（WebKit では body）に移るので、向け直さないと戻っても打てない。
-   */
-  function switchWorkspace(target: string, id: WorkspaceId) {
-    // マシンにつながっていないタブは移れない。つなぎ直す案内を出す（タブは並びに残してある）
-    if (!sessions()[target] || states()[target]?.kind !== "connected") {
-      cannot(
-        T("err.workspace.focus", { machine: labelOf(target) }),
-        T("cannot.tab.disconnected", { machine: labelOf(target) }),
-      );
-      return Promise.resolve();
-    }
-    return focusWorkspaceAndTerminal(
-      { focusWorkspace, current: focus, focusTerminal },
-      target,
-      id,
-    );
-  }
+  const switching = createWorkspaceSwitching({
+    sessions: deps.sessions,
+    gws,
+    focus,
+    enter,
+    arrive,
+    cannot,
+    setFocusError,
+    focusTerminal,
+  });
+  const { moveFocus, switchWorkspace, goWorkspace } = switching.ops;
 
   /**
    * 見出しの [+]。フォルダ未定のワークスペースを作ってフォーカスし、そのターミナルにキーを向ける。
@@ -589,15 +520,7 @@ export function createWorkspaces(deps: {
     on([states, connectsBegun, pageTabs.ready], () => adoptServeFocus()),
   );
   // GUI のフォーカスが変わったら（移った・閉じたタブの隣が出た）、そのマシンの kisui serve のフォーカスも合わせる
-  // 。移る途中（switching）は、その返事に任せる
-  createEffect(
-    on(focus, (f) => {
-      if (!f || switching) return;
-      const s = untrack(sessions)[f.target];
-      if (!s || untrack(states)[f.target]?.kind !== "connected") return;
-      if (s.focus !== f.id) void s.focusWorkspace(f.id).catch(() => {});
-    }),
-  );
+  createEffect(on(focus, switching.follow));
 
   // 直前に選んでいたワークスペース（workspace.last で戻る先）の GUI のワークスペースの id。
   // ターミナルのタブが無いワークスペースも覚えるので、focus ではなく今いるワークスペースの変化で覚える
@@ -615,32 +538,15 @@ export function createWorkspaces(deps: {
   const currentTarget = (): string | undefined =>
     focus()?.target ?? groups()[0]?.target;
 
-  /**
-   * キーでワークスペースを移る（設定の Shortcut の workspace.step）。移ったら、そのワークスペースの欄にキーを向ける
-   * （kisui serve が動いているワークスペースなら、kisui serve にキーが届く）。
-   */
-  async function goWorkspace(target: string, id: WorkspaceId) {
-    // 返事を待つあいだに続けて押されたら、ここを起点に次を決める（focus() はまだ前のまま）
-    const mine: WorkspaceFocus = { target, id };
-    heading = mine;
-    try {
-      await switchWorkspace(target, id);
-    } finally {
-      if (heading === mine) heading = null;
-    }
-  }
-  /** キーで移っている途中の、向かっている先（返事が返るまで focus() に反映されない）。無ければ null */
-  let heading: WorkspaceFocus | null = null;
-
   /** 設定の Shortcut の workspace.step。サイドバーの次・前のワークスペースへ（1 列の並びで。端では反対の端へ回る）。 */
   function stepWs(step: Step) {
     // つながっていないマシンのタブは移れない（そこで止まらないよう、飛ばす）
     const list = rows().filter((r) => r.health === "up" || r.band.focused);
     // 返事を待つあいだに続けて押されたら、向かっている先から数える（今のワークスペースは、返事が来るまで前のまま）
+    const to = switching.ops.heading();
     const from =
-      (heading
-        ? gwsOfTerm(untrack(gws), heading.target, heading.id)?.id
-        : undefined) ?? untrack(currentId);
+      (to ? gwsOfTerm(untrack(gws), to.target, to.id)?.id : undefined) ??
+      untrack(currentId);
     const id = stepRow(list, from, step);
     const next = list.find((r) => r.gws === id);
     if (!next) return;
@@ -768,29 +674,15 @@ export function createWorkspaces(deps: {
   }
 
   return {
+    ...switching.ops,
     ...closing.ops,
     ...renaming,
     /** GUI のフォーカス（今いるワークスペースで出すターミナルのタブ。無ければ null） */
     focus,
-    /** ワークスペースを移している途中なら、その行き先のターミナルのタブの key（termKey。途中でなければ undefined） */
-    switchingTo: () => (switching ? switchingTo : undefined),
-    /**
-     * 移している途中の移動をやめる（返事は捨て、失敗も知らせない）。行き先のタブが閉じたとき（メモを書くエディタがすぐ終わった）に使う。
-     * kisui serve のフォーカスが GUI のフォーカスと違えば、送り直す
-     */
-    cancelSwitch: () => {
-      if (!switching) return;
-      focusSeq++;
-      switching = false;
-      switchingTo = undefined;
-      resyncServeFocus();
-    },
     /** workspace.step で続けて移っている間か（リーダーを閉じるまで） */
     walking,
     /** リーダーを閉じた。続けて移る間は隠していた、App がサイドバーに出すものを出す */
     endWalk: () => setWalking(false),
-    focusWorkspace,
-    switchWorkspace,
     createWorkspace,
     createMachineWorkspace,
     moveWorkspace,
@@ -816,9 +708,6 @@ export function createWorkspaces(deps: {
     justCreated,
     rows,
     currentTarget,
-    goWorkspace,
-    /** キーで移っている途中の、向かっている先（無ければ null） */
-    heading: () => heading,
     stepWs,
     moveWs,
     /** workspace.nth：サイドバーの上から n 番目（0 始まり）のワークスペースへ移る。足りなければ何もしない */

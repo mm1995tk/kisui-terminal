@@ -117,6 +117,8 @@ function fakeShell(
       connecting?: Promise<void>;
       /** closeOnExit のコマンドが、作った返事のあと、そのタブへのフォーカスの返事より先に終わる */
       exitOnFocus?: boolean;
+      /** workspace.focus の返事を待たせる（ワークスペースの id → 済めば返事をする。断れば、返事も断る） */
+      focusWait?: Map<string, Promise<void>>;
     }
   >,
 ) {
@@ -292,22 +294,29 @@ function fakeShell(
           else reply({ cwd });
           break;
         }
-        case "workspace.focus":
-          if (
-            initial[target]?.exitOnFocus &&
-            closing.has(msg.params.id) &&
-            s.workspaces.some((w) => w.id === msg.params.id)
-          ) {
-            s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
-            s.notify("workspace.changed", { removed: [msg.params.id] });
-          }
-          if (!s.workspaces.some((w) => w.id === msg.params.id)) {
-            fail(`no such workspace: ${msg.params.id}`);
-            break;
-          }
-          s.focus = msg.params.id;
-          reply({ rev: 2 });
+        case "workspace.focus": {
+          const answer = () => {
+            if (
+              initial[target]?.exitOnFocus &&
+              closing.has(msg.params.id) &&
+              s.workspaces.some((w) => w.id === msg.params.id)
+            ) {
+              s.workspaces = s.workspaces.filter((w) => w.id !== msg.params.id);
+              s.notify("workspace.changed", { removed: [msg.params.id] });
+            }
+            if (!s.workspaces.some((w) => w.id === msg.params.id)) {
+              fail(`no such workspace: ${msg.params.id}`);
+              return;
+            }
+            s.focus = msg.params.id;
+            reply({ rev: 2 });
+          };
+          const wait = initial[target]?.focusWait?.get(msg.params.id);
+          // 待たせている間も、次の頼みは受ける（送る側は、前の send が済むまで次を送らない）
+          if (wait) void wait.then(answer, (e) => fail(String(e)));
+          else answer();
           break;
+        }
         case "db.connections":
           reply({ connections: [], problems: [] });
           break;
@@ -851,6 +860,128 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(serve(LOCAL).focus, "b");
     assert.equal(f.workspaces.gws().list.length, 1);
     assert.equal(f.focusError(), null);
+  });
+
+  describe("移る返事を待っている間の操作", () => {
+    /** ローカルに a・b・c があり a にいる。hold(id) は id へ移る返事を待たせ、答える関数を返す。 */
+    async function moving() {
+      const focusWait = new Map<string, Promise<void>>();
+      const x = start({
+        browser: true,
+        serves: { [LOCAL]: { ids: ["a", "b", "c"], focus: "a", focusWait } },
+      });
+      await settle();
+      const { f, ui } = x;
+      const hold = (id: string) => {
+        let resolve!: () => void;
+        let reject!: (why: string) => void;
+        focusWait.set(
+          id,
+          new Promise((yes, no) => {
+            resolve = yes;
+            reject = no;
+          }),
+        );
+        return {
+          reply: async () => {
+            focusWait.delete(id);
+            resolve();
+            await settle();
+          },
+          refuse: async () => {
+            focusWait.delete(id);
+            reject("refused");
+            await settle();
+          },
+        };
+      };
+      const nth = (arg: number) =>
+        f.commands.runCommand({ id: "workspace.nth", arg });
+      const step = (arg: "next" | "prev") =>
+        f.commands.runCommand({ id: "workspace.step", arg });
+      const at = () => f.workspaces.focus()?.id;
+      ui.length = 0;
+      return { f, ui, hold, nth, step, at };
+    }
+
+    it("返事が来るまでは前のワークスペースのまま。来たら移って、キーを向ける", async () => {
+      const { f, ui, hold, nth, at } = await moving();
+      const b = hold("b");
+      nth(1);
+      await settle();
+      assert.equal(at(), "a");
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "b"));
+      assert.deepEqual(ui, []);
+      await b.reply();
+      assert.equal(at(), "b");
+      assert.equal(f.workspaces.switchingTo(), undefined);
+      assert.deepEqual(ui, ["focusTerminal"]);
+    });
+
+    it("続けて選んだら、返事の順によらず、最後に選んだものに移る", async () => {
+      for (const last of ["b", "c"]) {
+        const { f, ui, hold, nth, at } = await moving();
+        const waits = { b: hold("b"), c: hold("c") };
+        nth(1);
+        nth(2);
+        await settle();
+        for (const id of last === "b"
+          ? (["c", "b"] as const)
+          : (["b", "c"] as const))
+          await waits[id].reply();
+        assert.equal(at(), "c", `最後の返事は ${last}`);
+        assert.equal(f.focusError(), null);
+        assert.equal(ui.filter((c) => c === "focusTerminal").length, 1);
+      }
+    });
+
+    it("前に選んだものの失敗は知らせない。最後に選んだものの失敗は知らせ、元の所に留まり、次の操作はできる", async () => {
+      const { f, hold, nth, at } = await moving();
+      const b = hold("b");
+      const c = hold("c");
+      nth(1);
+      nth(2);
+      await settle();
+      await b.refuse();
+      assert.equal(f.focusError(), null);
+      assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "c"));
+      await c.refuse();
+      assert.notEqual(f.focusError(), null);
+      assert.equal(f.workspaces.switchingTo(), undefined);
+      assert.equal(at(), "a");
+      nth(1);
+      await settle();
+      assert.equal(at(), "b");
+      assert.equal(f.focusError(), null);
+    });
+
+    it("キーで続けて移ると、向かっている先から数える。返事が済めば、今いる所から数える", async () => {
+      const { hold, step, at } = await moving();
+      const b = hold("b");
+      step("next");
+      step("next");
+      await settle();
+      assert.equal(at(), "c");
+      await b.reply();
+      assert.equal(at(), "c");
+      step("prev");
+      await settle();
+      assert.equal(at(), "b");
+    });
+
+    it("移るのをやめたら（cancelSwitch）、返事が来ても移らず、失敗も知らせない", async () => {
+      for (const answer of ["reply", "refuse"] as const) {
+        const { f, hold, nth, at } = await moving();
+        const b = hold("b");
+        nth(1);
+        await settle();
+        f.workspaces.cancelSwitch();
+        assert.equal(f.workspaces.switchingTo(), undefined);
+        await b[answer]();
+        assert.equal(at(), "a", answer);
+        assert.equal(f.focusError(), null, answer);
+      }
+    });
   });
 
   it("ワークスペースを閉じる前に、失うものと一緒に 1 回だけ聞く。タブの無いワークスペースは聞かない", async () => {
