@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -43,12 +44,12 @@ func (a *State) cardPopup(r PaneRoom) (p view.Popup, ok bool) {
 	for i := range lines {
 		lines[i].No = top + i
 	}
-	text := readText(c.Thread.ID, plainLines(lines), top, rows, cols, len(doc.Lines))
-	text.Images = TextImages(imagesIn(doc.Images, top, top+rows))
-	keys := a.hintsIn(c.Hint())
+	text := shape.ReadText(c.Thread.ID, shape.PlainLines(lines), top, rows, cols, len(doc.Lines))
+	text.Images = shape.TextImages(imagesIn(doc.Images, top, top+rows))
+	keys := shape.HintsIn(c.Hint())
 	return view.Popup{
 		Name: view.PopupCard, At: a.cardAt(c), Title: "", More: "", Fields: nil,
-		Body: []view.View{text}, Hint: " " + hintLine(keys, keyThenName, "  ") + " ", Keys: keys, From: noHint, Sections: nil,
+		Body: []view.View{text}, Hint: " " + shape.HintLine(keys, shape.KeyThenName, "  ") + " ", Keys: keys, From: shape.NoHint, Sections: nil,
 	}, true
 }
 
@@ -93,24 +94,24 @@ func (a *State) composerPopup(r PaneRoom) (p view.Popup, ok bool) {
 	var body []view.View
 	if rows > 0 {
 		lines, images := a.composerPreview(c.Ta.Value(), cols, rows-1) // its heading takes a row
-		text := readText("", plainLines(lines), 0, len(lines), cols, len(lines))
-		text.Head = view.Caption(style.StyleEditorBg, view.Say(a.say(msg.T(dict.Dict.ReviewPreview)), style.StyleLineNo))
-		text.Images = TextImages(images)
+		text := shape.ReadText("", shape.PlainLines(lines), 0, len(lines), cols, len(lines))
+		text.Head = view.Caption(style.StyleEditorBg, view.Say(shape.Say(msg.T(dict.Dict.ReviewPreview)), style.StyleLineNo))
+		text.Images = shape.TextImages(images)
 		body = []view.View{text}
 	}
-	keys := a.hintsIn(c.Hint())
+	keys := shape.HintsIn(c.Hint())
 	return view.Popup{
-		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: a.say(c.Title), More: "",
+		Name: view.PopupComposer, At: view.AtPlace{Place: view.PlaceBottom}, Title: shape.Say(c.Title), More: "",
 		Fields: []view.Field{{
 			Label:       "",
 			Text:        c.Ta.Value(),
 			Cursor:      c.Ta.Cursor(),
-			Placeholder: a.say(msg.T(dict.Dict.ReviewMarkdownOK)),
+			Placeholder: shape.Say(msg.T(dict.Dict.ReviewMarkdownOK)),
 			Focused:     true,
 			Rows:        c.Ta.Rows(),
 			Cols:        cols,
 			Shown:       c.Ta.Shown(),
 		}},
-		Body: body, Hint: " " + hintLine(keys, keyThenName, "  ") + " ", Keys: keys, From: noHint, Sections: nil,
+		Body: body, Hint: " " + shape.HintLine(keys, shape.KeyThenName, "  ") + " ", Keys: keys, From: shape.NoHint, Sections: nil,
 	}, true
 }

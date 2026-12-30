@@ -10,19 +10,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
-
-// KeyItem is one row of a list of keys (the guide of the Space tree, the `?`
-// list of a place, the foot of the search window): the key and the key of its
-// translated label. Group is set on a group of the Space tree: its key waits
-// for another key instead of running something, and the guide shows it apart
-// from the leaves, as the leader guide of kisui-terminal does.
-type KeyItem struct {
-	Key   string
-	Label dict.Sentence
-	Group bool
-}
 
 // when holds the states a row of the Space tree is usable in. A row with no
 // bit is usable in any state except while the Markdown preview fills the
@@ -1058,8 +1048,8 @@ func (a *State) SpaceMode(keys ...string) []Effect {
 
 // SpaceMenu is the guide of the level of the Space tree waiting for a key: its
 // heading and the rows usable now. ok is false when no level is waiting.
-func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
-	if !a.editKeys.InSpaceTree() || a.pal.Open() || a.cmd.Open {
+func (a *State) SpaceMenu() (title msg.Msg, items []shape.KeyItem, ok bool) {
+	if !a.editKeys.InSpaceTree() || a.pal.Open() || a.cmd.IsOpen() {
 		return msg.S(""), nil, false
 	}
 	rows, group := a.spaceLevel()
@@ -1069,7 +1059,7 @@ func (a *State) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 	}
 	for i := range rows {
 		if a.usable(&rows[i]) {
-			items = append(items, KeyItem{Key: rows[i].key, Label: rows[i].label, Group: rows[i].rows != nil})
+			items = append(items, shape.KeyItem{Key: rows[i].key, Label: rows[i].label, Group: rows[i].rows != nil})
 		}
 	}
 	return title, items, true

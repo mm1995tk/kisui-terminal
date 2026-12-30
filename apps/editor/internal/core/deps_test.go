@@ -19,12 +19,13 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 //
 //	internal/core                   names for ui what they may use (api_*.go), and nothing else
 //	internal/core/internal/state    the editor itself (State): connects the parts
+//	internal/core/internal/shape    makes the shapes the UIs draw from the features
 //	internal/core/internal/feature  one package for each feature
 //	internal/core/internal/external the connections to the outside
 //	internal/core/internal/...      the parts the others are built from (partFolders)
 //
-// state may import all below it. feature and external may import the parts, and
-// neither the other nor one another.
+// state may import all below it. shape may import the features and the parts. feature
+// and external may import the parts, and neither the other nor one another.
 
 // partFolders are the folders of the parts under internal/core/internal, named
 // after what is in them. A folder imports only those before it, and the packages
@@ -115,15 +116,18 @@ func TestLayersOfCore(t *testing.T) {
 		switch at := slices.Index(partFolders, layer); {
 		case layer == "":
 			continue // TestOnlyCoreImportsExternal
-		case layer == "state":
+		case layer == "state" || layer == "shape":
 			if name != "" {
-				t.Errorf("%s: internal/core/internal/state is one package", pkg)
+				t.Errorf("%s: internal/core/internal/%s is one package", pkg, layer)
 			}
-			continue // it may import every layer
+			if layer == "state" {
+				continue // it may import every layer
+			}
+			below = append(slices.Clone(partFolders), "feature")
 		case at >= 0:
 			below = partFolders[:at+1]
 		case layer != "feature" && layer != "external":
-			t.Errorf("%s is in no layer: put it in internal/core/internal/state, under feature or external, or in one of partFolders", pkg)
+			t.Errorf("%s is in no layer: put it in internal/core/internal/state or shape, under feature or external, or in one of partFolders", pkg)
 			continue
 		}
 		if pkg != path.Join("internal/core/internal", layer, name) && !isTestHelper(pkg) {

@@ -1,4 +1,4 @@
-package state
+package shape
 
 import (
 	"fmt"
@@ -6,104 +6,95 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// searchPopup is the search window. Its body is, from the top, the conditions that
+// SearchIn is what the search window is drawn from.
+type SearchIn struct {
+	Panel   *search.Panel
+	Root    string      // the folder that the paths shown are relative to
+	Rows    int         // the rows of the lines found
+	Toggles []ToggleKey // the conditions, in the order of the window
+	Keys    []KeyItem   // the keys of its foot
+}
+
+// ToggleKey is a condition of a search that a key switches: its sign ("Aa") and its
+// name.
+type ToggleKey struct {
+	Key         string
+	Sign, Label dict.Sentence
+	On          bool
+}
+
+// Search is the search window. Its body is, from the top, the conditions that
 // are switched, a line about the search, the lines found beside the file of the
 // selected one, and the keys.
-func (a *State) searchPopup() (p view.Popup, ok bool) {
-	s := a.search
+func Search(in SearchIn) (p view.Popup, ok bool) {
+	s := in.Panel
 	if !s.Open() {
 		return p, false
 	}
 	labels, hints := search.Labels(), search.Placeholders()
 	fields := make([]view.Field, search.NumFields)
 	for i := range search.NumFields {
-		fields[i] = a.field(s.In(i), a.say(labels[i]))
-		fields[i].Placeholder = a.say(hints[i])
+		fields[i] = Field(s.In(i), Say(labels[i]))
+		fields[i].Placeholder = Say(hints[i])
 	}
 	return view.Popup{
-		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: a.say(msg.T(dict.Dict.SearchTitle)), More: "", Fields: fields,
+		Name: view.PopupSearch, At: view.AtPlace{Place: view.PlaceFull}, Title: Say(msg.T(dict.Dict.SearchTitle)), More: "", Fields: fields,
 		Body: []view.View{
-			a.toggleList(regions.AreaSearch, []bool{s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()}, true),
-			readText("", []textline.Line{textline.Plain(0, []style.Span{a.searchStatus()})}, 0, 1, 0, 1),
-			view.Split{Head: view.NoBar(), Border: view.BorderSearch, First: a.searchHits(), Second: a.searchFile(), Active: 0},
-			a.keyList(a.SearchKeys(), view.FlowLine),
+			Toggles(in.Toggles, true),
+			ReadText("", []textline.Line{textline.Plain(0, []style.Span{searchStatus(s)})}, 0, 1, 0, 1),
+			view.Split{Head: view.NoBar(), Border: view.BorderSearch, First: in.hits(), Second: in.file(), Active: 0},
+			KeyList(in.Keys, view.FlowLine),
 		},
-		Hint: "", Keys: nil, From: noHint, Sections: nil,
+		Hint: "", Keys: nil, From: NoHint, Sections: nil,
 	}, true
 }
 
-// The places of the lists of the search window among the lists of its body.
-const (
-	searchTogglesAt = 0
-	searchHitsAt    = 1
-)
-
-// pressSearch is a press on the item row of the list at list of the window.
-func (a *State) pressSearch(list, row int) []Effect {
-	s := a.search
-	if !s.Open() {
-		return nil
-	}
-	switch list {
-	case searchTogglesAt: // in the order of toggleRows
-		toggles := []func() []search.Outcome{s.ToggleCase, s.ToggleWord, s.ToggleRegex, s.ToggleKeepCase}
-		if row >= 0 && row < len(toggles) {
-			return a.searched(toggles[row]())
-		}
-	case searchHitsAt:
-		return a.searched(s.Press(row))
-	}
-	return nil
-}
-
-// toggleList is the conditions of the search in the place ar (AreaSearch, AreaFind)
-// that are switched, each with the key that switches it: its sign ("[Aa]"), with named
-// its name too. on says which of them are on, in the order of toggleRows.
-func (a *State) toggleList(ar regions.Area, on []bool, named bool) view.List {
-	items := make([]view.Item, len(on))
-	for i, n := range toggleRows(ar) {
+// Toggles is the conditions of a search, each with the key that switches it: its sign
+// ("[Aa]"), with named its name too.
+func Toggles(keys []ToggleKey, named bool) view.List {
+	items := make([]view.Item, len(keys))
+	for i, k := range keys {
 		state := view.ToggleOff
-		if on[i] {
+		if k.On {
 			state = view.ToggleOn
 		}
-		label := a.say(msg.T(searchSigns[n.key]))
+		label := Say(msg.T(k.Sign))
 		if named {
-			label += " " + a.say(msg.T(n.label))
+			label += " " + Say(msg.T(k.Label))
 		}
 		items[i] = view.Item{
-			Key: KeyName(n.key), Mark: "", Label: []style.Span{view.Say(label, "")}, Detail: nil, Kind: "", Group: false, Toggle: state, About: nil,
+			Key: KeyName(k.Key), Mark: "", Label: []style.Span{view.Say(label, "")}, Detail: nil, Kind: "", Group: false, Toggle: state, About: nil,
 		}
 	}
 	return view.List{Items: items, Active: -1, Top: 0, Total: len(items), Flow: view.FlowLine, Empty: ""}
 }
 
 // searchStatus is what the search window says about its search.
-func (a *State) searchStatus() style.Span {
-	s := a.search
+func searchStatus(s *search.Panel) style.Span {
 	switch {
 	case s.Res().Err != nil:
-		return view.Say(" "+cells.Visible(FirstLine(s.Res().Err.Error())), style.StyleError)
+		return view.Say(" "+cells.Visible(cells.FirstLine(s.Res().Err.Error())), style.StyleError)
 	case s.In(search.FQuery).Value() == "":
-		return view.Say(a.say(msg.T(dict.Dict.SearchNeedQuery)), style.StyleLineNo)
+		return view.Say(Say(msg.T(dict.Dict.SearchNeedQuery)), style.StyleLineNo)
 	case s.Busy():
-		return view.Say(a.say(msg.T(dict.Dict.SearchSearching)), style.StyleLineNo)
+		return view.Say(Say(msg.T(dict.Dict.SearchSearching)), style.StyleLineNo)
 	}
 	more := msg.S("")
 	if s.Res().Truncated {
 		more = msg.T(dict.Dict.SearchMore)
 	}
-	said := a.say(msg.T3[int, int, fmt.Stringer](dict.Dict.SearchSummary, s.Res().Files, len(s.Res().Hits), more))
+	said := Say(msg.T3[int, int, fmt.Stringer](dict.Dict.SearchSummary, s.Res().Files, len(s.Res().Hits), more))
 	if target, skipped := s.Counts(); s.In(search.FRepl).Value() != "" || skipped > 0 {
-		said += a.say(msg.T2(dict.Dict.SearchReplaceTargets, target, skipped))
+		said += Say(msg.T2(dict.Dict.SearchReplaceTargets, target, skipped))
 	}
 	return view.Say(said, "")
 }
@@ -113,45 +104,50 @@ func (a *State) searchStatus() style.Span {
 // match is seen. The rest of a line of megabytes is left out.
 const hitRoom = 1000
 
-// searchHits is the lines found. The detail of an item is the line without the
+// hits is the lines found. The detail of an item is the line without the
 // space it begins with, and its mark says that it is selected (">") or left out
 // of the replacement ("x").
-func (a *State) searchHits() view.List {
-	s := a.search
+func (in SearchIn) hits() view.List {
+	s := in.Panel
 	hits := s.Res().Hits
 	top := min(s.Scroll(), len(hits))
-	shown := hits[top:min(len(hits), top+a.SearchGeom().BodyH)]
+	shown := hits[top:min(len(hits), top+in.Rows)]
 	items := make([]view.Item, len(shown))
 	for i, h := range shown {
-		selected := top+i == s.Cursor()
-		mark := ""
-		switch {
-		case h.Skip:
-			mark = "x"
-		case selected:
-			mark = ">"
-		}
-		line := []rune(h.Line)
-		lead := 0
-		for lead < len(line) && (line[lead] == ' ' || line[lead] == '\t') {
-			lead++
-		}
-		end := len(line)
-		if len(h.Spans) > 0 {
-			first := h.Spans[0][0]
-			lead = max(min(lead, first), first-hitRoom)
-			end = min(end, first+hitRoom)
-		}
-		items[i] = view.Item{
-			Key: "", Mark: mark, Label: []style.Span{view.Say(fmt.Sprintf("%s:%d", cells.Visible(a.Rel(h.Path)), h.Row+1), besideStyle(selected))},
-			Detail: hitSpans(line, nil, h.Spans, lead, end), Kind: "", Group: false, Toggle: view.ToggleNone, About: aboutHit(cells.Visible(a.Rel(h.Path)), h.Row+1),
-		}
+		items[i] = hitItem(h, in.Root, top+i == s.Cursor())
 	}
 	empty := ""
 	if len(hits) == 0 && s.In(search.FQuery).Value() != "" && !s.Busy() && s.Res().Err == nil {
-		empty = a.say(msg.T(dict.Dict.SearchNoLines))
+		empty = Say(msg.T(dict.Dict.SearchNoLines))
 	}
 	return view.List{Items: items, Active: s.Cursor() - top, Top: top, Total: len(hits), Flow: view.FlowRows, Empty: empty}
+}
+
+// hitItem is the item of the line h that was found, with its path from root.
+func hitItem(h *search.Hit, root string, selected bool) view.Item {
+	mark := ""
+	switch {
+	case h.Skip:
+		mark = "x"
+	case selected:
+		mark = ">"
+	}
+	line := []rune(h.Line)
+	lead := 0
+	for lead < len(line) && (line[lead] == ' ' || line[lead] == '\t') {
+		lead++
+	}
+	end := len(line)
+	if len(h.Spans) > 0 {
+		first := h.Spans[0][0]
+		lead = max(min(lead, first), first-hitRoom)
+		end = min(end, first+hitRoom)
+	}
+	at := cells.Visible(paths.RelTo(root, h.Path))
+	return view.Item{
+		Key: "", Mark: mark, Label: []style.Span{view.Say(fmt.Sprintf("%s:%d", at, h.Row+1), BesideStyle(selected))},
+		Detail: hitSpans(line, nil, h.Spans, lead, end), Kind: "", Group: false, Toggle: view.ToggleNone, About: aboutHit(at, h.Row+1),
+	}
 }
 
 // aboutHit is what the item of a line found in the file at path is about.
@@ -161,16 +157,16 @@ func aboutHit(path string, line int) *view.About {
 	return a
 }
 
-// searchFile is the file of the selected line, around it, and under it what the
+// file is the file of the selected line, around it, and under it what the
 // replacement makes of it. With no line selected it has none.
-func (a *State) searchFile() view.Text {
-	hit := a.search.Cur()
+func (in SearchIn) file() view.Text {
+	hit := in.Panel.Cur()
 	if hit == nil {
-		return readText("", nil, 0, 0, 0, 0)
+		return ReadText("", nil, 0, 0, 0, 0)
 	}
-	file := a.search.View() // read by fitSearch
-	replaced := a.search.In(search.FRepl).Value() != "" && hit.New != hit.Line
-	rows := max(1, a.SearchGeom().BodyH-2) // the heading and the space under it
+	file := in.Panel.View() // read by State.Fit
+	replaced := in.Panel.In(search.FRepl).Value() != "" && hit.New != hit.Line
+	rows := max(1, in.Rows-2) // the heading and the space under it
 	if replaced {
 		rows = max(1, rows-2)
 	}
@@ -195,8 +191,8 @@ func (a *State) searchFile() view.Text {
 			lines = append(lines, from, to)
 		}
 	}
-	text := readText(hit.Path, lines, top, rows, 0, len(file.Lines))
-	text.Head = view.Caption(style.StylePaletteBg, view.Loud(fmt.Sprintf(" %s:%d", cells.Visible(a.Rel(hit.Path)), hit.Row+1), style.StyleHeading))
+	text := ReadText(hit.Path, lines, top, rows, 0, len(file.Lines))
+	text.Head = view.Caption(style.StylePaletteBg, view.Loud(fmt.Sprintf(" %s:%d", cells.Visible(paths.RelTo(in.Root, hit.Path)), hit.Row+1), style.StyleHeading))
 	edit := view.Edit{
 		CurLine: hit.Row, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false,
 		Numbers: len(file.Lines), Found: nil,

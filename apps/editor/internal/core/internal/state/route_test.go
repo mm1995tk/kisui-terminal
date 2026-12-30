@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -81,9 +82,9 @@ func takers() []takes {
 		},
 		{
 			name:  "the command line",
-			open:  func(a *State) { a.openCmdLine("#") },
-			shown: func(a *State) bool { return a.cmd.Open },
-			typed: func(a *State) string { return a.cmd.input.Value() },
+			open:  func(a *State) { a.cmd.Open(cmdline.GoTo, "") },
+			shown: func(a *State) bool { return a.cmd.IsOpen() },
+			typed: func(a *State) string { return a.cmd.Input().Value() },
 		},
 		{
 			name:  "the find box",

@@ -2,8 +2,6 @@ package state
 
 import (
 	"slices"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -12,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -909,11 +908,11 @@ func (a *State) areaKey(ar regions.Area, key string) (effects []Effect, handled 
 }
 
 // areaItems is the rows of ar usable now, as the list shows them.
-func (a *State) areaItems(ar regions.Area) []KeyItem {
-	var items []KeyItem
+func (a *State) areaItems(ar regions.Area) []shape.KeyItem {
+	var items []shape.KeyItem
 	for i := range areaTables[ar].rows {
 		if n := &areaTables[ar].rows[i]; a.rowOK(n) {
-			items = append(items, KeyItem{Key: n.key, Label: n.label, Group: false})
+			items = append(items, shape.KeyItem{Key: n.key, Label: n.label, Group: false})
 		}
 	}
 	return items
@@ -957,7 +956,7 @@ func (a *State) activeArea() regions.Area {
 // KeyHelp is the `?` list of the place that has the keys: its heading and the
 // rows usable now. ok is false when no list is open, or when the place that
 // opened it no longer has the keys.
-func (a *State) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
+func (a *State) KeyHelp() (title msg.Msg, items []shape.KeyItem, ok bool) {
 	ar := a.activeArea()
 	if a.regions.Help() == regions.AreaNone || a.regions.Help() != ar || a.editKeys.InSpaceTree() {
 		return msg.S(""), nil, false
@@ -977,8 +976,8 @@ var searchSigns = map[string]dict.Sentence{
 
 // SearchKeys is the keys of the search window usable now, in the order of its
 // foot, without those of the conditions (toggleRows).
-func (a *State) SearchKeys() []KeyItem {
-	var out []KeyItem
+func (a *State) SearchKeys() []shape.KeyItem {
+	var out []shape.KeyItem
 	for _, it := range a.areaItems(regions.AreaSearch) {
 		if _, toggle := searchSigns[it.Key]; !toggle {
 			out = append(out, it)
@@ -998,36 +997,13 @@ func toggleRows(ar regions.Area) []keyNode {
 	return out
 }
 
-// KeyName is how a list shows key: "ctrl+d" is "Ctrl+D", "enter" is "Enter",
-// and a character stays as it is.
-func KeyName(key string) string {
-	if utf8.RuneCountInString(key) == 1 {
-		return key
+// toggleKeys is toggleRows with whether each condition is on.
+func toggleKeys(ar regions.Area, on ...bool) []shape.ToggleKey {
+	out := make([]shape.ToggleKey, len(on))
+	for i, n := range toggleRows(ar) {
+		out[i] = shape.ToggleKey{Key: n.key, Sign: searchSigns[n.key], Label: n.label, On: on[i]}
 	}
-	parts := strings.Split(key, "+")
-	for i, p := range parts {
-		switch {
-		case p == "pgup":
-			parts[i] = "PgUp"
-		case p == "pgdown":
-			parts[i] = "PgDn"
-		case p == "delete":
-			parts[i] = "Del"
-		case p == "up":
-			parts[i] = "↑"
-		case p == "down":
-			parts[i] = "↓"
-		case p == "left":
-			parts[i] = "←"
-		case p == "right":
-			parts[i] = "→"
-		case utf8.RuneCountInString(p) == 1:
-			parts[i] = strings.ToUpper(p)
-		default:
-			parts[i] = strings.ToUpper(p[:1]) + p[1:]
-		}
-	}
-	return strings.Join(parts, "+")
+	return out
 }
 
 // ---- rows that are more than a call ----

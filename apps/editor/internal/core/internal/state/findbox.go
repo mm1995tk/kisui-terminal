@@ -1,18 +1,14 @@
 package state
 
 import (
-	"github.com/charmbracelet/x/ansi"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // The find box (internal/core/internal/feature/find) in the editor: the keys it takes, what
@@ -186,8 +182,8 @@ const (
 
 // findLists is the keys of the find box, from its table, as it shows them: the
 // conditions, those that close it, and those that go from match to match.
-func (a *State) findLists() [3][]KeyItem {
-	var out [3][]KeyItem
+func (a *State) findLists() [3][]shape.KeyItem {
+	var out [3][]shape.KeyItem
 	for _, it := range a.areaItems(regions.AreaFind) {
 		switch it.Key {
 		case "up", "down":
@@ -199,46 +195,6 @@ func (a *State) findLists() [3][]KeyItem {
 		}
 	}
 	return out
-}
-
-// findPopup is the find box: what is typed, which match the text is at, and the keys.
-func (a *State) findPopup() (p view.Popup, ok bool) {
-	if !a.find.Open() || !a.sideTab().IsText() {
-		return p, false
-	}
-	lists := a.findLists()
-	moves, ends := a.keyList(lists[findMovesAt], view.FlowLine), a.keyList(lists[findEndsAt], view.FlowLine)
-	for i := range moves.Items {
-		moves.Items[i].Label = nil // the arrows say it
-	}
-	on := []bool{a.find.Case(), a.find.Word(), a.find.Regex()}
-	return view.Popup{
-		Name: view.PopupFind, At: view.AtPlace{Place: view.PlaceHead}, Title: "", More: "",
-		Fields: []view.Field{a.field(a.find.Input(), a.say(findLabel()))},
-		Body: []view.View{
-			readText("", []textline.Line{textline.Plain(0, []style.Span{a.findStatus()})}, 0, 1, 0, 1),
-			a.toggleList(regions.AreaFind, on, false),
-			ends,
-			moves,
-		},
-		Hint: "", Keys: nil, From: noHint, Sections: nil,
-	}, true
-}
-
-func findLabel() msg.Msg { return msg.T(dict.Dict.FindLabel) }
-
-// findStatus is what the find box says about its search: "3 / 12".
-func (a *State) findStatus() style.Span {
-	s := a.find.Status(a.sideTab().Buf)
-	switch {
-	case s.Err != nil:
-		return view.Say(cells.Visible(FirstLine(s.Err.Error())), style.StyleError)
-	case s.Empty:
-		return view.Say("", "")
-	case s.Of == 0:
-		return view.Say(a.say(msg.T(dict.Dict.FindNone)), style.StyleError)
-	}
-	return view.Say(a.say(msg.T2(dict.Dict.FindCount, s.At, s.Of)), "")
 }
 
 // pressFind is a press on the item row of the list at list of the find box.
@@ -258,23 +214,14 @@ func (a *State) pressFind(list, row int) []Effect {
 	})
 }
 
-// The least cells of the input of the find box when it is on a row of its own, and the
-// cells beside it for what the box says and its keys.
-const (
-	findInputMin = 20
-	findRoom     = 78
-)
-
-// fitFind sizes the input of the find box, which has w cells, while it is open.
-func (a *State) fitFind(w int) {
-	if a.find.Open() {
-		w -= ansi.StringWidth(a.say(findLabel())) + 1
-		a.find.Input().SetWidth(max(1, min(w, max(findInputMin, w-findRoom))))
+// findIn is what the find box is drawn from.
+func (a *State) findIn() shape.FindIn {
+	lists := a.findLists()
+	return shape.FindIn{
+		Box: &a.find, Text: a.sideTab().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
+		Toggles: toggleKeys(regions.AreaFind, a.find.Case(), a.find.Word(), a.find.Regex()),
 	}
 }
 
-// FindCaretCols is how far into the find box (its label, then what is typed) the
-// cursor is, in cells.
-func (a *State) FindCaretCols() int {
-	return ansi.StringWidth(findLabel().String()) + a.find.Input().Caret()
-}
+// FindCaretCols is how far into the find box the cursor is, in cells.
+func (a *State) FindCaretCols() int { return shape.FindCaretCols(&a.find) }

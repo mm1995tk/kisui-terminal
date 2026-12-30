@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -156,12 +157,15 @@ func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
 	a, f := ideApp(t)
 	a.ask.Open(Question{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: func() []Effect { return nil }, Discards: false})
 	ch, _, _ := ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"})
-	if _, ok := a.proposalPopup(); ok {
+	shown := func() bool {
+		return slices.ContainsFunc(a.Popups(testRoom(false)), func(p view.Popup) bool { return p.Name == view.PopupProposal })
+	}
+	if shown() {
 		t.Error("the proposal is shown over the question")
 	}
 	pressKeys(a, "n")
-	if _, ok := a.proposalPopup(); !ok || a.ask.Asking() {
-		t.Fatalf("after the answer: shown %v, question %v", ok, a.ask.Current())
+	if !shown() || a.ask.Asking() {
+		t.Fatalf("after the answer: shown %v, question %v", shown(), a.ask.Current())
 	}
 	pressKeys(a, "y")
 	if r := <-ch; r.Content[0].Text != "FILE_SAVED" {

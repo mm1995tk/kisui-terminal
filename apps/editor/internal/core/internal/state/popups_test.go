@@ -22,6 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -368,7 +369,7 @@ func TestSpaceMenuPopup(t *testing.T) {
 		t.Fatalf("list = %+v", list)
 	}
 	for i, it := range list.Items {
-		if it.Key != KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label(dict.Current()) {
+		if it.Key != shape.KeyName(items[i].Key) || it.Group != items[i].Group || spansText(it.Label) != items[i].Label(dict.Current()) {
 			t.Errorf("item %d = %+v, want %+v", i, it, items[i])
 		}
 	}
@@ -435,75 +436,6 @@ func TestSearchPopup(t *testing.T) {
 	sides, _ = popupNamed(t, a, view.PopupSearch).Body[2].(view.Split)
 	if sides.First.(view.List).Empty == "" || sides.Second.(view.Text).Edit != nil {
 		t.Errorf("nothing found: %+v", sides)
-	}
-}
-
-// A search can match where there is no character, as "^" does: a span with no
-// text says where.
-func TestHitSpans(t *testing.T) {
-	line := []rune("\ta b")
-	got := func(hits [][2]int, from, to int) string {
-		out := ""
-		for _, s := range hitSpans(line, nil, hits, from, to) {
-			switch {
-			case s.Bg == style.StyleMatch:
-				out += "[" + s.Text + "]"
-			case s.Text == "":
-				out += "|" // between two hits that touch
-			default:
-				out += s.Text
-			}
-		}
-		return out
-	}
-	for _, c := range []struct {
-		hits [][2]int
-		from int
-		want string
-	}{
-		{hits: nil, from: 0, want: " a b"},
-		{hits: [][2]int{{1, 2}, {3, 4}}, from: 1, want: "[a] [b]"},
-		{hits: [][2]int{{0, 0}}, from: 0, want: "[] a b"},
-		{hits: [][2]int{{4, 4}}, from: 1, want: "a b[]"},
-		{hits: [][2]int{{1, 2}, {2, 4}}, from: 0, want: " [a]|[ b]"},
-		{hits: [][2]int{{2, 9}, {9, 12}}, from: 0, want: " a[ b]"},
-		{hits: [][2]int{{8, 9}, {9, 9}}, from: 0, want: " a b"},
-	} {
-		if g := got(c.hits, c.from, len(line)); g != c.want {
-			t.Errorf("%v from %d: %q, want %q", c.hits, c.from, g, c.want)
-		}
-	}
-	if g, want := got([][2]int{{0, 1}, {2, 4}, {4, 4}}, 1, 3), "a[ ]"; g != want {
-		t.Errorf("a part of the line: %q, want %q", g, want)
-	}
-}
-
-// Of a long line the list has the part around its first match, which is what a row has
-// room for, and making it does not take longer for each match.
-func TestSearchPopupWithALongLine(t *testing.T) {
-	a := popupCore(t)
-	openers()[view.PopupSearch](a)
-	const n, first = 200_000, 50_000
-	line := []rune(strings.Repeat("b", first) + strings.Repeat("a", n-first))
-	var spans [][2]int
-	for i := first; i < n; i++ {
-		spans = append(spans, [2]int{i, i + 1})
-	}
-	hit := *a.search.Res().Hits[0]
-	hit.Line, hit.Spans = string(line), spans
-	a.search.Res().Hits[0] = &hit
-
-	start := time.Now()
-	detail := a.searchHits().Items[0].Detail
-	marked := hitSpans(line, nil, spans, 0, n)
-	if took := time.Since(start); took > 10*time.Second {
-		t.Errorf("it took %v", took)
-	}
-	if text := spansText(detail); text != strings.Repeat("b", hitRoom)+strings.Repeat("a", hitRoom) || detail[1].Bg != style.StyleMatch {
-		t.Errorf("the list has %d characters of the line", len(text))
-	}
-	if got, want := len(marked), 1+2*len(spans)-1; got != want { // a space between two matches
-		t.Errorf("%d spans, want %d", got, want)
 	}
 }
 

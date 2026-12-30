@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
@@ -476,11 +477,11 @@ func (a *State) DiffKeys() []view.Hint {
 	case !a.gd.On:
 		return nil
 	case !h.IsZero():
-		return a.hintsIn(h)
+		return shape.HintsIn(h)
 	case a.regions.Focus() == regions.FocusChanges:
-		return a.hintsIn(msg.T(dict.Dict.DiffBarList).Add(a.diffBases()))
+		return shape.HintsIn(msg.T(dict.Dict.DiffBarList).Add(a.diffBases()))
 	}
-	return a.hintsIn(a.diffBases())
+	return shape.HintsIn(a.diffBases())
 }
 
 // ---- per-tab diff view ----

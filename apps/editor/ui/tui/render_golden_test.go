@@ -203,7 +203,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "%", "s", "w", "r", "i")
-		if !inside(a).Cmd.Open {
+		if !inside(a).Cmd.IsOpen() {
 			t.Fatal("the command line is not open")
 		}
 		checkGolden(t, "cmdline", a)

@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -116,7 +117,7 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 	}
 	tag := ""
 	if title.ReadOnly { // the right side is HEAD
-		tag = a.say(msg.T(dict.Dict.DiffReadOnlyTag))
+		tag = shape.Say(msg.T(dict.Dict.DiffReadOnlyTag))
 	}
 	left := a.nameButton(title, view.Loud(name, nameSt), PressCopyPath)
 	bar := view.Row(style.StyleTabBarBg, append(left,
@@ -125,9 +126,9 @@ func (a *State) diffBar(title Title, dv *DiffView, dim bool) view.Bar {
 		view.Say(tag, style.StyleDim),
 	)...)
 	bar.Shrink = len(left) - 1 // the name gives way first
-	bar.Tail = []style.Span{view.Say(a.say(title.Note), noteSt)}
+	bar.Tail = []style.Span{view.Say(shape.Say(title.Note), noteSt)}
 	if !dv.Single { // one pane: there is nothing to switch
-		names := []string{a.say(msg.T(dict.Dict.DiffLayoutSplit)), a.say(msg.T(dict.Dict.DiffLayoutUnified))}
+		names := []string{shape.Say(msg.T(dict.Dict.DiffLayoutSplit)), shape.Say(msg.T(dict.Dict.DiffLayoutUnified))}
 		on := 1
 		if a.gd.Split {
 			on = 0
@@ -147,7 +148,7 @@ func (a *State) headBars() []view.Bar {
 	}
 	bars := []view.Bar{a.compareBar()}
 	if _, _, note := a.gd.DriftSides(); !note.IsZero() {
-		bars = append(bars, view.Caption(style.StyleDiagWarn, view.Loud(" ⚠ "+a.say(note), style.StyleEditorBg)))
+		bars = append(bars, view.Caption(style.StyleDiagWarn, view.Loud(" ⚠ "+shape.Say(note), style.StyleEditorBg)))
 	}
 	return bars
 }
@@ -155,12 +156,12 @@ func (a *State) headBars() []view.Bar {
 // compareBar says what diff mode compares: the left side <- the right side.
 func (a *State) compareBar() view.Bar {
 	branch, pr, right := a.CompareBase()
-	rightSide := []style.Span{view.Say(a.say(msg.T(dict.Dict.DiffWorktree)), "")}
+	rightSide := []style.Span{view.Say(shape.Say(msg.T(dict.Dict.DiffWorktree)), "")}
 	if branch != "" {
-		rightSide = []style.Span{view.Say(a.say(msg.T1(dict.Dict.DiffWorktreeBranch, branch)), "")}
+		rightSide = []style.Span{view.Say(shape.Say(msg.T1(dict.Dict.DiffWorktreeBranch, branch)), "")}
 	}
 	if right == gitdiff.RightHead {
-		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(a.say(msg.T(dict.Dict.DiffReadOnlySide)), style.StyleDim)}
+		rightSide = []style.Span{view.Loud("HEAD", style.StyleStrong), view.Say(shape.Say(msg.T(dict.Dict.DiffReadOnlySide)), style.StyleDim)}
 	}
 	left := []style.Span{view.Say(" ", "")}
 	if pr != nil {
@@ -183,20 +184,20 @@ func (a *State) compareBar() view.Bar {
 			left = append(left, view.Say("  @"+cells.Visible(pr.Author.Login), style.StyleDim))
 		}
 		left = append(left,
-			view.Say(a.say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
+			view.Say(shape.Say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
 			view.Loud(cells.Visible(pr.BaseRefName), style.StyleStrong),
-			view.Say(a.say(msg.T(dict.Dict.DiffPRBase)), ""),
+			view.Say(shape.Say(msg.T(dict.Dict.DiffPRBase)), ""),
 		)
 	} else {
 		left = append(left,
 			view.On(view.Loud(" DIFF ", style.StyleStatusFg), style.StyleAccent),
-			view.Say(a.say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
+			view.Say(shape.Say(msg.T(dict.Dict.DiffComparing)), style.StyleDim),
 			view.Loud("HEAD", style.StyleStrong),
 			view.Say(" ← ", ""),
 		)
 	}
 	bar := view.Row(style.StyleTabBarBg, append(left, rightSide...)...)
-	bar.Keys = a.hintsIn(msg.T(dict.Dict.DiffBarClose))
+	bar.Keys = shape.HintsIn(msg.T(dict.Dict.DiffBarClose))
 	for _, h := range bar.Keys {
 		bar.Right = append(bar.Right, view.Say(h.Key+":", style.StyleDim), view.Loud(h.Name, style.StyleStrong), view.Say(" ", ""))
 	}
@@ -209,7 +210,7 @@ func (a *State) compareBar() view.Bar {
 func (a *State) footBars() []view.Bar {
 	var bars []view.Bar
 	if a.gd.On {
-		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(a.say(a.DiffHelp()), style.StyleDim)))
+		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.DiffHelp()), style.StyleDim)))
 	}
 	return append(bars, a.statusBar())
 }
@@ -228,17 +229,17 @@ func (a *State) statusBar() view.Bar {
 	}
 	if !s.Tour.IsZero() {
 		// the tour and its stop, also when the bubble is closed (#698)
-		left = append(left, view.On(view.Loud(" "+a.say(s.Tour)+" ", style.StyleEditorBg), style.StylePoint))
+		left = append(left, view.On(view.Loud(" "+shape.Say(s.Tour)+" ", style.StyleEditorBg), style.StylePoint))
 	}
 	var parts []string
 	if !s.Restricted.IsZero() {
-		parts = append(parts, a.say(s.Restricted))
+		parts = append(parts, shape.Say(s.Restricted))
 	}
 	if s.Branch != "" {
 		parts = append(parts, "⎇ "+cells.Visible(s.Branch))
 	}
 	if !s.Pane.IsZero() {
-		parts = append(parts, a.say(s.Pane))
+		parts = append(parts, shape.Say(s.Pane))
 	}
 	if s.Errors+s.Warnings > 0 {
 		parts = append(parts, fmt.Sprintf("● %d  ▲ %d", s.Errors, s.Warnings))
@@ -246,10 +247,10 @@ func (a *State) statusBar() view.Bar {
 	said := " " + strings.Join(parts, "  ")
 	right := ""
 	if !s.Position.IsZero() {
-		right = fmt.Sprintf("%s   %s   %s   ", a.say(s.Position), a.say(s.Indent), a.say(s.Language))
+		right = fmt.Sprintf("%s   %s   %s   ", shape.Say(s.Position), shape.Say(s.Indent), shape.Say(s.Language))
 	}
 	if !s.Unsent.IsZero() {
-		right = a.say(s.Unsent) + right
+		right = shape.Say(s.Unsent) + right
 	}
 	right += s.Version + " "
 	bg := style.StyleAccent
@@ -257,12 +258,12 @@ func (a *State) statusBar() view.Bar {
 	case question != nil:
 		bg = style.StyleStatusErrBg
 		right = "" // the question must not be cut off
-		said += "   " + a.say(question.Prompt) + " (" + strings.Join(ask.Keys(), "/") + ")"
+		said += "   " + shape.Say(question.Prompt) + " (" + strings.Join(ask.Keys(), "/") + ")"
 	case !s.Msg.IsZero():
 		if s.MsgErr {
 			bg = style.StyleStatusErrBg
 		}
-		said += "   " + a.say(s.Msg)
+		said += "   " + shape.Say(s.Msg)
 	}
 	bar := view.Row(bg, append(left, view.Say(said, style.StyleStatusFg))...)
 	bar.Shrink = len(left)

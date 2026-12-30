@@ -55,7 +55,7 @@ func (a *State) takerInside() taker {
 		return takerProposal
 	case a.agent.Context() != nil:
 		return takerContext
-	case a.cmd.Open:
+	case a.cmd.IsOpen():
 		return takerCmdline
 	case a.finding():
 		return takerFind
@@ -117,7 +117,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerComposer:
 		a.review.Paste(in.Content)
 	case takerCmdline:
-		return a.cmdlineInput(in), true
+		a.cmd.Type(a.pasted(in))
 	case takerFind:
 		return a.onSide(func(*Tab) []Effect { return a.findInput(in) }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:

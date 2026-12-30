@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -58,7 +59,7 @@ func defaultCommands() []Command {
 		{Name: msg.T(dict.Dict.CommandFind), Key: msg.S("Ctrl+F / /"), run: func(a *State) []Effect {
 			return a.OpenFind(a.sideTab(), false)
 		}},
-		{Name: msg.T(dict.Dict.CommandGoTo), Key: msg.T(dict.Dict.CommandGoToKey), run: func(a *State) []Effect { return a.openCmdLine("#") }},
+		{Name: msg.T(dict.Dict.CommandGoTo), Key: msg.T(dict.Dict.CommandGoToKey), run: func(a *State) []Effect { a.cmd.Open(cmdline.GoTo, ""); return nil }},
 		{Name: msg.T(dict.Dict.CommandBack), Key: msg.S("Ctrl+O / Alt+←"), run: func(a *State) []Effect { return a.jumpMove(a.Cur(), -1) }},
 		{Name: msg.T(dict.Dict.CommandForward), Key: msg.S("Ctrl+I / Alt+→"), run: func(a *State) []Effect { return a.jumpMove(a.Cur(), 1) }},
 		{Name: msg.T(dict.Dict.CommandUndo), Key: msg.S("u / Ctrl+Z"), run: func(a *State) []Effect { a.editBuf(func(b *buffer.Buffer) { b.Undo() }); return nil }},

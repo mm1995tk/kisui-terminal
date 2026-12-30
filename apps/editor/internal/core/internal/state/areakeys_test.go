@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -275,8 +276,8 @@ func TestKeyName(t *testing.T) {
 		"ctrl+d": "Ctrl+D", "alt+enter": "Alt+Enter", "alt+1": "Alt+1", "shift+tab": "Shift+Tab",
 		"enter": "Enter", "esc": "Esc", "space": "Space", "pgdown": "PgDn", "up": "↑",
 	} {
-		if got := KeyName(in); got != want {
-			t.Errorf("KeyName(%q) = %q, want %q", in, got, want)
+		if got := shape.KeyName(in); got != want {
+			t.Errorf("shape.KeyName(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

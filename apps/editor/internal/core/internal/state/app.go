@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -26,7 +27,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -57,8 +57,8 @@ type State struct {
 
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
-	cmd  CmdLine  // the bottom command line ("#" go to line, "s" select; cmdline.go)
-	find find.Box // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
+	cmd  cmdline.State // the bottom command line ("#" go to line, "s" select; cmdline.go)
+	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
 
 	yanks   yanks.History // the texts that were yanked (yanks.go)
 	lspUI   lspui.State   // what is shown of the language servers: the hover, the completion list, the signature help and the project's symbols (lspui.go)
@@ -151,7 +151,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 			app: nil,
 		},
 		find:      find.New(),
-		cmd:       CmdLine{Open: false, kind: "", input: widget.NewInputField(0)},
+		cmd:       cmdline.New(),
 		commands:  commands,
 		releases:  false,
 		restarts:  false,
