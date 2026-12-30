@@ -185,8 +185,7 @@ func (a *State) focusOtherPane() []Effect {
 // hang is what hangs under the lines of t: the notes of its marks, and the room of the
 // bubble of the pointing.
 func (a *State) hang(t *desk.Tab) desk.Hang {
-	under := a.under(t) // reads the marks when they were not yet, which moves their generation
-	return desk.Hang{Rows: under, Gen: a.agent.Marks().Gen()}
+	return a.link.Hang(&a.desk, a.regions.Sizes(), t)
 }
 
 // sight is what decides which part of t is in view.

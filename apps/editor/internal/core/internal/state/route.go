@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -52,9 +53,9 @@ func (a *State) takerInside() taker {
 		return takerComposer
 	case a.ask.Asking():
 		return takerConfirm
-	case a.proposals.Len() > 0:
+	case a.link.Proposals().Len() > 0:
 		return takerProposal
-	case a.agent.Context() != nil:
+	case a.link.Agent().Context() != nil:
 		return takerContext
 	case a.cmd.IsOpen():
 		return takerCmdline
@@ -82,9 +83,11 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerComposer:
 		return a.HandleComposerKey(in), true
 	case takerProposal:
-		return a.handleProposalKey(in), true
+		// y accepts, n and Esc reject (AreaProposal)
+		effs, _ := a.areaKey(regions.AreaProposal, in.String())
+		return effs, true
 	case takerContext:
-		return a.HandleContextKey(in), true
+		return a.linkDid(a.link.ContextKey(in)), true
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:

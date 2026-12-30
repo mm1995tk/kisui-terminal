@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 )
@@ -38,6 +39,7 @@ func TestStateHidesItsFields(t *testing.T) {
 func TestPartsHideTheirFields(t *testing.T) {
 	for _, part := range []reflect.Type{
 		reflect.TypeFor[agent.State](),
+		reflect.TypeFor[agentlink.State](),
 		reflect.TypeFor[ask.State[func() []Effect]](),
 		reflect.TypeFor[desk.State](),
 		reflect.TypeFor[desk.Tab](),

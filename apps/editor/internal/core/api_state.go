@@ -1,9 +1,6 @@
 package core
 
 import (
-	"context"
-	"encoding/json"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -86,9 +83,6 @@ type (
 	WaitLSP    = state.WaitLSP
 )
 
-// CtlAnswer is the answer to a CtlCall.
-type CtlAnswer = state.CtlAnswer
-
 // The kinds of a Tab.
 
 // The parts of the screen that take the keys.
@@ -128,20 +122,6 @@ func ControlHandler(send func(any)) ctl.Handler {
 // (state.IDEHandler).
 func IDEHandler(send func(msg any)) ide.Handler { return state.IDEHandler(send) }
 
-// StartIDE starts the IDE server for the workspace folder root, answering through
-// h.
-func StartIDE(root string, h func(ctx context.Context, tool string, args json.RawMessage) ([]ide.Content, error)) (*ide.Server, error) {
-	return state.StartIDE(root, h)
-}
-
-// IDEEnvKeys are the environment variables that point a Claude Code at the IDE
-// server.
-func IDEEnvKeys() []string { return state.IDEEnvKeys() }
-
-// ReachEnv is the environment ("NAME=value") that lets the programs of a terminal
-// beside the editor reach it.
-func ReachEnv() []string { return state.ReachEnv() }
-
 // WatchTimer schedules the next look at the files on disk.
 func WatchTimer() Effect { return state.WatchTimer() }
 
@@ -150,10 +130,6 @@ func KeyTableLabels() []dict.Sentence { return state.KeyTableLabels() }
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string { return state.DiagColor(sev) }
-
-// SetIDEEnv makes a Claude Code started from this process connect to the IDE
-// server on port.
-func SetIDEEnv(port int) { state.SetIDEEnv(port) }
 
 // LimitImageCells sets the largest number of rows or columns an image may span.
 func LimitImageCells(n int) { state.LimitImageCells(n) }

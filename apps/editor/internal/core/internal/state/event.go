@@ -2,7 +2,6 @@ package state
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -47,7 +47,7 @@ type HoverDwell struct{ Seq int }
 // for the answer, which the core hands back as a ReplyCtl Effect.
 type CtlCall struct {
 	Req   ctl.Request
-	Reply chan<- CtlAnswer
+	Reply chan<- agentlink.Answer
 }
 
 func (CtlCall) isEvent() {}
@@ -81,6 +81,10 @@ type symbolsSettled struct{ typed lspui.SymbolsTyped }
 // PullReply is what came of a Run of comparing with a pull request.
 type PullReply struct{ Reply pullreq.Reply }
 
+// AgentReply is what came of something to do for an agent off the main loop, or later.
+type AgentReply struct{ Reply agentlink.Reply }
+
+func (AgentReply) isEvent()     {}
 func (PullReply) isEvent()      {}
 func (LspEventMsg) isEvent()    {}
 func (LSPReply) isEvent()       {}
@@ -112,18 +116,14 @@ type WaitLSP struct{ From <-chan lsp.Event }
 // ReplyCtl hands the answer to a CtlCall back to the control socket. The
 // channel is buffered, so carrying it out never blocks.
 type ReplyCtl struct {
-	To   chan<- CtlAnswer
-	Resp CtlAnswer
+	To   chan<- agentlink.Answer
+	Resp agentlink.Answer
 }
 
 // IDECall is a tool call from Claude Code over the IDE connection. The caller
 // waits for the answer, which the core hands back as a ReplyIDE Effect. Most
 // calls are answered at once; OpenDiff is answered when the user decides.
-type IDECall struct {
-	Tool  string
-	Args  json.RawMessage
-	Reply chan<- ide.Reply
-}
+type IDECall agentlink.Call
 
 // IDECancel withdraws a pending IDECall whose client went away.
 type IDECancel struct{ Reply chan<- ide.Reply }
@@ -197,26 +197,23 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return a.HoverDwell(ev)
 	case SearchTick:
 		return a.searched(a.search.Settled(ev.typed))
-	case PointFade:
-		a.agent.Point().Faded(ev.seq)
-		return nil
 	case TitleCopiedFade:
 		a.copied.faded(ev)
 		return nil
 	case HoverCopiedFade:
 		a.lang.Popups().Hover().CopiedFaded(ev.copied)
 		return nil
-	case MarksSaved:
-		return a.agentDid(a.marks().Saved(ev.MarksWrite))
+	case AgentReply:
+		return a.linkDid(a.link.Take(ev.Reply))
 	case SearchDone:
 		a.search.Take(ev.found)
 		return nil
 	case CtlCall:
 		return a.handleCtl(ev)
 	case IDECall:
-		return a.handleIDE(ev)
+		return a.linkDid(a.link.TakeCall(&a.desk, &a.lang, agentlink.Call(ev)))
 	case IDECancel:
-		a.cancelProposal(ev.Reply)
+		a.link.Withdraw(ev.Reply)
 		return nil
 	case HighlightMsg:
 		ev.H.Apply(syntax.Lexed(ev))

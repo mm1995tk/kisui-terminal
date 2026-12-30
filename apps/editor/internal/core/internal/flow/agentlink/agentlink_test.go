@@ -1,0 +1,217 @@
+package agentlink
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
+)
+
+// linked is the agents of a new folder with a.txt and b.txt, 20 lines each, of which none is
+// open.
+func linked(t *testing.T) (s *State, d *desk.State, fa, fb string) {
+	t.Helper()
+	t.Setenv("XDG_STATE_HOME", t.TempDir()) // the marks file
+	dir := t.TempDir()
+	fa, fb = filepath.Join(dir, "a.txt"), filepath.Join(dir, "b.txt")
+	for _, f := range []string{fa, fb} {
+		if err := os.WriteFile(f, []byte(strings.Repeat("line\n", 20)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := desk.New(desk.Place{Root: dir, Top: "", Single: false}, nil)
+	link := New(dir, false, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	return &link, &files, fa, fb
+}
+
+func screen() frame.Sizes {
+	return frame.Sizes{
+		ScreenW: 80, ScreenH: 24, EditRows: 20, EditorCols: 80, TextCols: 80,
+		DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0,
+	}
+}
+
+// noDiags is no language server.
+type noDiags struct{}
+
+func (noDiags) Diagnosed() []string                     { return nil }
+func (noDiags) Diagnostics(string) []lspdata.Diagnostic { return nil }
+
+// call calls tool with args, and gives what is asked of the editor and where the answer of
+// a proposal comes.
+func call(t *testing.T, s *State, d *desk.State, tool string, args map[string]string) ([]Outcome, chan ide.Reply) {
+	t.Helper()
+	b, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	to := make(chan ide.Reply, 2) // room for a second answer, which must not come
+	return s.TakeCall(d, noDiags{}, Call{Tool: tool, Args: b, Reply: to}), to
+}
+
+// told is the answers among outs.
+func told(outs []Outcome) []ide.Reply {
+	var rs []ide.Reply
+	for _, o := range outs {
+		if o, ok := o.(Tell); ok {
+			rs = append(rs, o.Reply)
+		}
+	}
+	return rs
+}
+
+func proposed(t *testing.T, s *State, d *desk.State, f, name string) chan ide.Reply {
+	t.Helper()
+	outs, to := call(t, s, d, "openDiff", map[string]string{
+		"old_file_path": f, "new_file_path": f, "new_file_contents": "new\n", "tab_name": name,
+	})
+	if len(outs) != 0 || len(to) != 0 {
+		t.Fatalf("answered before the person decided: %v", outs)
+	}
+	return to
+}
+
+// Whatever ends a proposal, the call that waits for it is answered once: what comes after
+// (the client closing the diff, another key) finds nothing to answer.
+func TestProposalIsAnsweredOnce(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		end  func(s *State, d *desk.State)
+		want string
+	}{
+		{name: "accepted", end: func(s *State, _ *desk.State) { s.Accept() }, want: "FILE_SAVED"},
+		{name: "rejected", end: func(s *State, _ *desk.State) { s.Reject() }, want: "DIFF_REJECTED"},
+		{name: "closed by name", end: func(s *State, d *desk.State) { call(t, s, d, "close_tab", map[string]string{"tab_name": "x"}) }, want: "DIFF_REJECTED"},
+		{name: "closed with all", end: func(s *State, d *desk.State) { call(t, s, d, "closeAllDiffTabs", nil) }, want: "DIFF_REJECTED"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, d, fa, _ := linked(t)
+			to := proposed(t, s, d, fa, "x")
+			c.end(s, d)
+			if len(to) != 1 {
+				t.Fatalf("%d answers", len(to))
+			}
+			if r := <-to; r.Err != nil || r.Content[0].Text != c.want {
+				t.Errorf("answer %+v, want %s", r, c.want)
+			}
+			s.Accept()
+			s.Reject()
+			call(t, s, d, "close_tab", map[string]string{"tab_name": "x"})
+			s.Withdraw(to)
+			if len(to) != 0 || s.Proposals().Len() != 0 {
+				t.Errorf("answered again: %d, waiting %d", len(to), s.Proposals().Len())
+			}
+		})
+	}
+}
+
+// A client that went away is not answered, and the next proposal gets the decision.
+func TestWithdrawnProposalIsNotAnswered(t *testing.T) {
+	s, d, fa, fb := linked(t)
+	gone, next := proposed(t, s, d, fa, "gone"), proposed(t, s, d, fb, "next")
+	s.Withdraw(gone)
+	s.Accept()
+	if len(gone) != 0 || len(next) != 1 {
+		t.Errorf("answers: %d to the one that left, %d to the next", len(gone), len(next))
+	}
+}
+
+// saveDocument is answered once it is known how the save went.
+func TestSaveDocumentAnswersHowItWent(t *testing.T) {
+	s, d, fa, _ := linked(t)
+	if _, ok := d.Open(fa); !ok {
+		t.Fatal("not opened")
+	}
+	d.CurText().Buf.Insert("x")
+	outs, _ := call(t, s, d, "saveDocument", map[string]string{"filePath": "a.txt"})
+	if len(outs) != 1 {
+		t.Fatalf("outcomes %v", outs)
+	}
+	save, ok := outs[0].(Save)
+	if !ok || save.Tab != d.CurText() {
+		t.Fatalf("outcome %#v", outs[0])
+	}
+	if rs := told(save.Then(nil)); len(rs) != 1 || rs[0].Err != nil {
+		t.Errorf("saved: %+v", rs)
+	}
+	if rs := told(save.Then(errors.New("disk full"))); len(rs) != 1 || rs[0].Err == nil || !strings.Contains(rs[0].Err.Error(), "disk full") {
+		t.Errorf("not saved: %+v", rs)
+	}
+}
+
+func stop(path, line string) ctl.TourStop { return ctl.TourStop{Path: path, Line: line, Text: "look"} }
+
+func tour(s *State, d *desk.State, stops ...ctl.TourStop) Answer {
+	r, _ := s.BeginTour(d, screen(), ctl.Request{Cmd: "tour", Op: "", Path: "", Line: "", Text: "", Stops: stops})
+	return r
+}
+
+// A tour with a stop that cannot be shown changes nothing: the one running goes on.
+func TestTourWithABadStopLeavesTheOneRunning(t *testing.T) {
+	s, d, fa, fb := linked(t)
+	if r := tour(s, d, stop(fa, "3"), stop(fb, "5")); !r.OK {
+		t.Fatalf("refused: %v", r.Error)
+	}
+	running := s.Agent().Tour()
+	if r := tour(s, d, stop(fb, "1"), stop(fb, "99")); r.OK {
+		t.Error("a line that is not there was taken")
+	}
+	if s.Agent().Tour() != running || d.CurText().Path() != fa {
+		t.Errorf("tour %v on %s", s.Agent().Tour(), d.CurText().Path())
+	}
+}
+
+// A stop whose file went away since the tour began is told, and the tour stays where it is.
+func TestTourStaysWhenTheNextStopIsGone(t *testing.T) {
+	s, d, fa, fb := linked(t)
+	tour(s, d, stop(fa, "3"), stop(fb, "5"))
+	if err := os.Remove(fb); err != nil {
+		t.Fatal(err)
+	}
+	outs := s.StepTour(d, screen(), 1)
+	if len(outs) != 1 || s.Agent().Tour().At != 0 || d.CurText().Path() != fa {
+		t.Fatalf("outcomes %v, at %d on %s", outs, s.Agent().Tour().At, d.CurText().Path())
+	}
+	if n, ok := outs[0].(Notice); !ok || !n.Bad || !dicttest.In(n.Msg.String(), dict.Dict.ControlPointNoFile) {
+		t.Errorf("told %#v", outs[0])
+	}
+}
+
+func TestCommandsOfAnAgent(t *testing.T) {
+	for _, c := range []struct {
+		line    string
+		unsaved bool
+		command string
+		may     bool
+	}{
+		{line: " :w ", unsaved: false, command: "w", may: true},
+		{line: ":theme nord", unsaved: false, command: "theme nord", may: true},
+		{line: ":pr #12", unsaved: false, command: "pr #12", may: true},
+		{line: ":reload", unsaved: false, command: "reload", may: true},
+		{line: ":reload", unsaved: true, command: "reload", may: false},
+		{line: ":bc", unsaved: true, command: "bc", may: false},
+		{line: ":w", unsaved: true, command: "w", may: true},
+		{line: ":q", unsaved: false, command: "q", may: false},
+		{line: ":bc!", unsaved: false, command: "bc!", may: false},
+		{line: ":theme", unsaved: false, command: "theme", may: false},
+		{line: ":pr next", unsaved: false, command: "pr next", may: false},
+		{line: ":symbol x", unsaved: false, command: "symbol x", may: false},
+		{line: " : ", unsaved: false, command: "", may: false},
+	} {
+		command, _, why := Command(c.line, c.unsaved)
+		if command != c.command || why.IsZero() != c.may {
+			t.Errorf("%q (unsaved %v) = %q, refused with %q", c.line, c.unsaved, command, why)
+		}
+	}
+}

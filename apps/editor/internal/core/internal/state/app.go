@@ -6,21 +6,19 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
@@ -56,11 +54,10 @@ type State struct {
 	yanks  yanks.History  // the texts that were yanked (yanks.go)
 	lang   language.State // the language servers, and what is shown of them (language.go)
 	snip   snippet.State  // the snippet of a completion being filled in
-	agent  agent.State    // what agents show (the lines pointed at, the tour and the marks) and the context to send to one (agent.go)
 	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
 
-	proposals proposal.State // the changes Claude Code asks to make (ideproposal.go)
-	pulls     pullreq.State  // the branch checked out, the pull request compared with and its review (pullreq.go)
+	link  agentlink.State // the coding agents: what they show, the changes they ask to make, and the IDE connection (agent.go)
+	pulls pullreq.State   // the branch checked out, the pull request compared with and its review (pullreq.go)
 
 	status   statusline.State // the message of the status line
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
@@ -82,7 +79,7 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.marks() // the marks of agents kept for the folder (mark.go)
+	a.link.ReadMarks()
 	if file != "" && a.OpenFile(file) {
 		a.regions.SetFocus(regions.FocusEditor)
 	}
@@ -138,26 +135,24 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		single:   single,
 		out: outside{
 			ui:  portOrNop(p),
-			ide: ideLink{server: nil, sel: ide.SelectionTracker{}, asked: nil},
 			app: nil,
 		},
-		find:      find.New(),
-		cmd:       cmdline.New(),
-		commands:  commands,
-		releases:  false,
-		restarts:  false,
-		desk:      desk.New(desk.Place{Root: root, Top: repo.Top, Single: single}, sh.buffers()),
-		pulls:     pullreq.New(root, repo),
-		editKeys:  editkeys.State{},
-		yanks:     yanks.History{},
-		lang:      language.New(cfg, root),
-		snip:      snippet.State{},
-		agent:     agent.State{},
-		copied:    titleCopied{path: "", seq: 0},
-		proposals: proposal.State{},
-		status:    statusline.State{},
-		ask:       ask.State[func() []Effect]{},
-		lineFlip:  false,
+		find:     find.New(),
+		cmd:      cmdline.New(),
+		commands: commands,
+		releases: false,
+		restarts: false,
+		desk:     desk.New(desk.Place{Root: root, Top: repo.Top, Single: single}, sh.buffers()),
+		pulls:    pullreq.New(root, repo),
+		editKeys: editkeys.State{},
+		yanks:    yanks.History{},
+		lang:     language.New(cfg, root),
+		snip:     snippet.State{},
+		copied:   titleCopied{path: "", seq: 0},
+		link:     agentlink.New(root, single, sh.Build.Config),
+		status:   statusline.State{},
+		ask:      ask.State[func() []Effect]{},
+		lineFlip: false,
 	}
 	a := &core
 	if cfg.Editor.Theme != "" {

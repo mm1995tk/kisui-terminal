@@ -38,7 +38,7 @@ func (a *State) Focus() regions.Focus { return a.regions.Focus() }
 func (a *State) FollowsPointer() bool { return a.cfg.Editor.MouseHover }
 
 // SetIDE hands the editor the Claude Code IDE server it answers.
-func (a *State) SetIDE(s *ide.Server) { a.out.ide.SetServer(s) }
+func (a *State) SetIDE(s *ide.Server) { a.link.Serve(s) }
 
 // ---- the status line ----
 
@@ -231,8 +231,8 @@ func PartsOf(a *State) Parts {
 		Cmd:       &a.cmd,
 		Find:      &a.find,
 		LspUI:     a.lang.Popups(),
-		Agent:     &a.agent,
-		Proposals: &a.proposals,
+		Agent:     a.link.Agent(),
+		Proposals: a.link.Proposals(),
 		Review:    a.review(),
 		Status:    &a.status,
 		LineFlip:  &a.lineFlip,

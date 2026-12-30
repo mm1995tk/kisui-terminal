@@ -181,8 +181,8 @@ func TestTerminalInPane(t *testing.T) {
 	if len(f.termRuns) != 1 || f.termShows != "hide" {
 		t.Fatalf("hide: runs %v shows %q", f.termRuns, f.termShows)
 	}
-	a.agent.OfferContext("ctx")
-	a.HandleContextKey(keys.Key{
+	a.link.Agent().OfferContext("ctx")
+	a.HandleKey(keys.Key{
 		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,

@@ -140,10 +140,10 @@ func openers() map[view.PopupName]func(a *State) {
 			a.fitSearch()
 		},
 		view.PopupContext: func(a *State) {
-			a.agent.OfferContext("a.txt:1\n\tx" + nasty + "\n")
+			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
 		},
 		view.PopupProposal: func(a *State) {
-			a.proposals.Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
+			a.link.Proposals().Add("x", a.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
 		},
 		view.PopupKeys: func(a *State) {
 			a.SetSide(true)
@@ -381,8 +381,8 @@ func TestSpaceMenuPopup(t *testing.T) {
 // the text they are in.
 func TestProposalPopup(t *testing.T) {
 	a := popupCore(t)
-	a.proposals.Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
-	a.proposals.Add("y", a.CurText().Path(), "one\n", "1\n")
+	a.link.Proposals().Add("x", a.CurText().Path(), "one\ntwo\nthree\n", "one\n2\nthree\n")
+	a.link.Proposals().Add("y", a.CurText().Path(), "one\n", "1\n")
 	p := popupNamed(t, a, view.PopupProposal)
 	if p.Title != dict.Current().ProposalTitle("a.txt") || p.More != dict.Current().ProposalWaiting(1) {
 		t.Errorf("title = %q", p.Title)
@@ -443,9 +443,9 @@ func TestSearchPopup(t *testing.T) {
 
 func TestContextPopupScrolls(t *testing.T) {
 	a := popupCore(t)
-	a.agent.OfferContext(strings.Repeat("line\n", 200))
-	a.agent.Context().Scroll = 1000
-	a.fitContext()
+	a.link.Agent().OfferContext(strings.Repeat("line\n", 200))
+	a.link.Agent().Context().Scroll = 1000
+	a.link.Fit(a.regions.Sizes().PopupH())
 	text := popupText(t, popupNamed(t, a, view.PopupContext))
 	if vw := text.View; vw.Total != 200 || vw.Top != 200-vw.Rows || len(text.Lines) != vw.Rows || text.Lines[0].No != vw.Top {
 		t.Errorf("view = %+v, %d lines", text.View, len(text.Lines))
