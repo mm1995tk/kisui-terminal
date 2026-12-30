@@ -349,6 +349,45 @@ func TestCallContextAndClose(t *testing.T) {
 	close(block)
 }
 
+// closeHook calls before just before the connection under a Conn is closed.
+type closeHook struct {
+	io.ReadWriteCloser
+	before func()
+}
+
+func (h closeHook) Close() error {
+	h.before()
+	return h.ReadWriteCloser.Close()
+}
+
+// Close cancels the ctx of the Handlers only after the connection is closed, so
+// that what a Handler returns because of the cancel never reaches the peer.
+func TestCloseBeforeCancel(t *testing.T) {
+	a, b := Pipe()
+	handlerCtx := make(chan context.Context, 1)
+	var atClose error
+	cb := NewConn(closeHook{ReadWriteCloser: b, before: func() { atClose = (<-handlerCtx).Err() }}, JSON{MaxLine: 0},
+		func(ctx context.Context, _ *Message) (any, error) {
+			handlerCtx <- ctx
+			<-ctx.Done()
+			return nil, nil
+		})
+	ca := NewConn(a, JSON{MaxLine: 0}, nil)
+	defer ca.Close()
+	errc := make(chan error, 1)
+	go func() { errc <- ca.Call(context.Background(), "slow", nil, nil) }()
+	for len(handlerCtx) == 0 { // wait until the request is in the Handler
+		time.Sleep(time.Millisecond)
+	}
+	cb.Close()
+	if atClose != nil {
+		t.Errorf("the ctx of the Handler was canceled before the connection was closed: %v", atClose)
+	}
+	if err := <-errc; !errors.Is(err, ErrClosed) {
+		t.Errorf("call: got %v, want ErrClosed", err)
+	}
+}
+
 func TestBadLineGetsParseErrorReply(t *testing.T) {
 	a, b := Pipe()
 	c := NewConn(b, JSON{MaxLine: 0}, nil)
