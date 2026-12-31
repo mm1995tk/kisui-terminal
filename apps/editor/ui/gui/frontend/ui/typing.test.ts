@@ -26,6 +26,9 @@ function field(mac = false) {
     /** 画面で選んでいる字 */
     picked: "",
     getSelection: () => page.picked,
+    /** 画面で選んでいる字を写した回数 */
+    copies: 0,
+    execCommand: () => ++page.copies,
     // 字の幅を測る canvas は無い。全角の字は、どれも同じ幅とみなす
     createElement: () => ({ getContext: () => null }),
   };
@@ -102,7 +105,8 @@ describe("Typing", () => {
     assert.deepEqual(cmd("f", "KeyF", { ctrlKey: true }), []);
     assert.deepEqual(cmd("S", "KeyS", { shiftKey: true }), []);
     f.page.picked = "説明";
-    assert.deepEqual(cmd("c", "KeyC"), [], "選んだ字のコピーは WebView がする");
+    assert.deepEqual(cmd("c", "KeyC"), []);
+    assert.equal(f.page.copies, 1, "選んだ字のコピーは画面がする");
     f.page.picked = "";
     assert.deepEqual(cmd("c", "KeyC"), ["key c"]);
     f.on("blur");

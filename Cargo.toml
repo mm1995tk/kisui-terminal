@@ -64,15 +64,12 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
   "libc",
   # Window の地のリキッドグラス（window_ground.rs）。古い macOS では NSVisualEffectView
   "NSAppearance",
-  # 画面が使わなかったキーを、メニューに渡す（edit_keys.rs）
-  "NSApplication",
   "NSColor",
   "NSColorSpace",
   # Cmd+A などのキーを、Edit メニューより先に画面に渡す（edit_keys.rs）
   "NSEvent",
   "NSGlassEffectView",
   "NSGraphics",
-  "NSMenu",
   "NSPanel",
   "NSPasteboard",
   "NSResponder",

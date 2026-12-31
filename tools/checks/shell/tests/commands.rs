@@ -55,6 +55,8 @@ fn every_command_checks_its_caller() {
     const APP_SCREEN: &[&str] = &[
         "ui_language",
         "pane_gap",
+        // エディタは Detached Window にも置ける
+        "edit_keys_to_screen",
         // Window の地の面と画像
         "window_plates",
         "window_image",
