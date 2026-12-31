@@ -202,7 +202,7 @@ func (f *framer) tree(v core.Tree) any {
 	f.seen[v.ID] = true
 	t := f.s.trees[v.ID]
 	if t == nil {
-		none := tree{told: false, nodes: nil, rows: nil}
+		none := tree{told: false, nodes: nil}
 		t = &none
 		f.s.trees[v.ID] = t
 	}
