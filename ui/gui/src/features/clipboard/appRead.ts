@@ -5,16 +5,23 @@
 // プログラムが、この PC でコピーしたもの（パスワードなど）を読めてしまう。どのマシンの App かは、App の言うことではなく、Window が
 // つないだ相手（target）で決める。
 import { T } from "../../i18n/index.ts";
+import { IS_MAC } from "../commands/guiKeys.ts";
 import { LOCAL } from "../sessions/shell.ts";
 import { READ_TEXT } from "./clipboard.ts";
 import type { ClipboardOs } from "./clipboardBridge.ts";
+
+/**
+ * 断るときの案内に書く、代わりに押すキー。エディタの状態行は、収まらない文の後ろを切るので、案内はこのキーから始める。
+ */
+const PASTE_KEY = IS_MAC ? "Cmd+V" : "Ctrl+Shift+V";
 
 /** マシン target の App に渡す、クリップボードの文字（文字が無ければ空）。渡さないなら、人に見せる理由を持って失敗する。 */
 export async function readForApp(
   os: Pick<ClipboardOs, "readFirst">,
   target: string,
 ): Promise<string> {
-  if (target !== LOCAL) throw new Error(T("clipboardApp.err.remote"));
+  if (target !== LOCAL)
+    throw new Error(T("clipboardApp.err.remote", { key: PASTE_KEY }));
   const item = await os.readFirst([READ_TEXT]);
   return item ? new TextDecoder().decode(item.data) : "";
 }
@@ -42,4 +49,4 @@ export function createAppClipboard(
 
 /** Detached Window の画面の答え。クリップボードを読む殻の命令は Main Window の画面だけのものなので、いつも断る。 */
 export const refuseClipboard = (): Promise<string> =>
-  Promise.reject(new Error(T("clipboardApp.err.detached")));
+  Promise.reject(new Error(T("clipboardApp.err.detached", { key: PASTE_KEY })));

@@ -800,9 +800,9 @@ export const ja: Record<Key, string> = {
   "clipboardCli.err.denied":
     "kisui-terminal で許されなかったので、クリップボードの履歴を読みませんでした",
   "clipboardApp.err.remote":
-    "リモートの Machine のエディタには、この PC のクリップボードを読ませません。入力モード（i）にしてから、Cmd+V（macOS 以外は Ctrl+Shift+V）で貼り付けてください",
+    "i を押してから {key} で貼り付けます（リモートの Machine のエディタは、この PC のクリップボードを読めません）",
   "clipboardApp.err.detached":
-    "Detached Window では、このキーでクリップボードを読めません。入力モード（i）にしてから、Cmd+V（macOS 以外は Ctrl+Shift+V）で貼り付けてください",
+    "i を押してから {key} で貼り付けます（Detached Window のエディタは、クリップボードを読めません）",
   "proxyCli.err.kind":
     "Tab「{tab}」は Database tab です。プロキシに通せるのは Terminal tab と Browser tab だけです。",
   "proxyCli.err.held":
