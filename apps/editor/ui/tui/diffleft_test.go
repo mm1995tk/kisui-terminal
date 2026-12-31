@@ -20,7 +20,7 @@ func leftDiffApp(t *testing.T) *App {
 	t.Helper()
 	a, _ := gitDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
-	a.core.DiffFor(a.core.Facts().Cur.Text())
+	a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 	return a
 }
 
@@ -109,7 +109,7 @@ func TestLeftSideMouse(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
 	g := a.dvGeom(l)
-	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	dv := a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 	// the display row of the base line "b" (index 1)
 	y := g.Top + dv.OldRow(1) - dv.Start(a.core.Facts().Cur.Text().Buf.ScrollRow)
 	press := func(x, y int) {
@@ -189,7 +189,7 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 	})
 	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
 	inside(a).Desk.Diff().Command("split")
-	a.core.Apply(func() []core.Effect { a.core.FocusDiffSide(true); return nil })
+	a.core.Apply(func() []core.Effect { a.core.TwoPanes().FocusDiffSide(true); return nil })
 	keys(a, "G") // the last base line
 	view := ansi.Strip(a.render())
 	if !strings.Contains(view, "bottom") {
@@ -229,7 +229,7 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
 	g := a.dvGeom(l)
-	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	dv := a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 	right := a.core.Facts().Cur.Text()
 	press := func(x, y, clicks int) {
 		a.HandleMouse(a.locate(x, y, mouse.Event{
@@ -293,7 +293,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	l := a.layout()
 	g := a.dvGeom(l)
 	right := a.core.Facts().Cur.Text()
-	dv := a.core.DiffFor(right)
+	dv := a.core.TwoPanes().DiffFor(right)
 	row := func(i int) int { return g.Top + i - dv.Start(right.Buf.ScrollRow) }
 	double := func(x, y int) {
 		for _, c := range []int{1, 2} {
@@ -360,7 +360,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	}
 	// unified: a deleted line is not on the right side
 	inside(a).Desk.Diff().Command("unified")
-	dv = a.core.DiffFor(right)
+	dv = a.core.TwoPanes().DiffFor(right)
 	g = a.dvGeom(l)
 	noNew = -1
 	for i, r := range dv.Rows() {

@@ -343,7 +343,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 
 	pressKeys(a, "n") // to b.txt, which has a change
 	text = typed.Buf.Text()
-	if _, err := a.save(); err != nil {
+	if _, err := a.saves().Save(); err != nil {
 		t.Fatal(err)
 	}
 	if disk, _ := os.ReadFile(fb); a.desk.CurText() != typed || typed.Dirty() || string(disk) != text {

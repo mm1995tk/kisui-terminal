@@ -3,7 +3,6 @@ package state
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -16,13 +15,20 @@ func (a *State) filesCommand(c excmd.Files) []Effect {
 	switch c.Do {
 	case excmd.Save:
 		if t := a.desk.CurText(); t != nil && c.Arg != "" {
-			return a.saveTo(t, c.Arg)
+			return a.saves().SaveTo(t, c.Arg)
 		}
-		return shown(a.save())
+		return shown(a.saves().Save())
 	case excmd.SaveAll:
 		a.files().SaveAll()
 	case excmd.Open:
-		return a.openNamed(c.Arg)
+		if c.Arg == "" {
+			return a.pal.Show(a.root, "") // for the person to pick one
+		}
+		p := c.Arg
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(a.root, p)
+		}
+		a.files().GoTo(p, nil)
 	case excmd.New:
 		if c.Arg == "" {
 			a.status.Fail(msg.Err(dict.Dict.ExNewFileUsage))
@@ -30,45 +36,19 @@ func (a *State) filesCommand(c excmd.Files) []Effect {
 		}
 		return a.explored(a.explorer.CreateFile(c.Arg))
 	case excmd.Close:
-		return a.CloseTab(c.Force)
+		return a.Closing().Close(c.Force)
 	case excmd.CloseAll:
-		return a.CloseTabs(nil, c.Force)
+		return a.Closing().CloseAllBut(nil, c.Force)
 	case excmd.CloseOthers:
 		if t := a.desk.CurTab(); t != nil {
-			return a.CloseTabs(t, c.Force)
+			return a.Closing().CloseAllBut(t, c.Force)
 		}
 	case excmd.Reload:
-		a.reloadFile()
+		a.saves().Reload()
 	case excmd.CopyRel:
 		return a.CopyActivePath()
 	case excmd.CopyAbs:
 		a.copyPath(a.activePath(), true)
 	}
 	return nil
-}
-
-// openNamed opens the file at p, from the folder of the editor on, or lets the person
-// pick one when p is "".
-func (a *State) openNamed(p string) []Effect {
-	if p == "" {
-		return a.pal.Show(a.root, "")
-	}
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(a.root, p)
-	}
-	a.files().GoTo(p, nil)
-	return nil
-}
-
-// reloadFile reads the current file from the disk again, whatever is not saved.
-func (a *State) reloadFile() {
-	t := a.desk.CurTab()
-	if t == nil || t.Kind() != desk.TabText || t.Buf.Path == "" {
-		return
-	}
-	if err := t.Reload(); err != nil {
-		a.status.Fail(err)
-		return
-	}
-	a.status.Info(msg.T(dict.Dict.ExReloaded))
 }

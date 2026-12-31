@@ -187,7 +187,7 @@ func (OpenURLResult) isEvent()   {}
 func (a *State) HandleEvent(ev Event) []Effect {
 	switch ev := ev.(type) {
 	case AutoSaveDue:
-		return a.handleAutoSave(ev)
+		return a.saves().Due(ev)
 	case WatchTick:
 		return a.handleWatch()
 	case HoldScrollTick:

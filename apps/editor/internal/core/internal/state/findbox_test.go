@@ -225,7 +225,7 @@ func TestFindBoxInSelectMode(t *testing.T) {
 func TestFindBoxInOnePaneOfTwo(t *testing.T) {
 	a := newFindCore(t, "ab\n")
 	left := a.desk.CurText()
-	a.SplitOpen()
+	a.TwoPanes().Split()
 	a.pal.Close()
 	if err := os.WriteFile(filepath.Join(a.root, "b.txt"), []byte("ba\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -251,7 +251,7 @@ func TestCountGoesWithTheTextSearched(t *testing.T) {
 		t.Errorf("after a press on the same text: the box is open %v, %q; want %q", a.find.Open(), a.status.Msg(), want)
 	}
 
-	a.SplitOpen()
+	a.TwoPanes().Split()
 	a.pal.Close()
 	if err := os.WriteFile(filepath.Join(a.root, "b.txt"), []byte("ba\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -259,7 +259,7 @@ func TestCountGoesWithTheTextSearched(t *testing.T) {
 	a.files().Open(filepath.Join(a.root, "b.txt"))
 	pressKeys(a, "/", "a")
 	other := a.desk.Other()
-	a.Apply(func() []Effect { a.PressElsewhere(); return a.FocusPane(0) })
+	a.Apply(func() []Effect { a.PressElsewhere(); a.TwoPanes().Focus(0); return nil })
 	if a.desk.Cur() != other || a.find.Open() || !a.status.Msg().IsZero() {
 		t.Errorf("after a press on the other pane: moved %v, the box is open %v, %q", a.desk.Cur() == other, a.find.Open(), a.status.Msg())
 	}
@@ -275,7 +275,7 @@ func TestFindBoxInADiff(t *testing.T) {
 		t.Errorf("on the left: lit are %q, %q in the file", l, r)
 	}
 	pressKeys(a, "esc")
-	a.SetDiffSide(false)
+	a.TwoPanes().SetDiffSide(false)
 	pressKeys(a, "/")
 	paste(a, "line")
 	if l, r := litOn(a, left), litOn(a, right); l != "" || r != "0:0-4* 1:0-4" {
@@ -292,7 +292,7 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 		goes func(a *State) []Effect
 	}{
 		{what: "an image in its place", goes: func(a *State) []Effect { a.files().Open(filepath.Join(a.root, pic)); return nil }},
-		{what: "no tab left", goes: func(a *State) []Effect { return a.closeTab(a.desk.CurTab()) }},
+		{what: "no tab left", goes: func(a *State) []Effect { return a.Closing().closeTab(a.desk.CurTab()) }},
 	} {
 		for _, r := range []struct {
 			how string
@@ -331,7 +331,7 @@ func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			a := newFindCore(t, "ab ab\n")
 			pressKeys(a, "/", "a")
-			a.closeTab(a.desk.CurTab())
+			a.Closing().closeTab(a.desk.CurTab())
 			a.regions.SetFocus(regions.FocusEditor)
 			do(a)
 			if a.find.Open() {
@@ -402,14 +402,14 @@ func TestFindBoxWhenItsTextChanges(t *testing.T) {
 // cursor is on.
 func TestFindBoxWhenADiffComes(t *testing.T) {
 	a, right, left := shortenedApp(t)
-	a.Apply(func() []Effect { a.SetDiffSide(false); return nil })
+	a.Apply(func() []Effect { a.TwoPanes().SetDiffSide(false); return nil })
 	pressKeys(a, "/")
 	paste(a, "line")
 	for _, c := range []struct {
 		onLeft bool
 		says   string
 	}{{onLeft: true, says: "9"}, {onLeft: false, says: "2"}} {
-		a.Apply(func() []Effect { a.SetDiffSide(c.onLeft); return nil })
+		a.Apply(func() []Effect { a.TwoPanes().SetDiffSide(c.onLeft); return nil })
 		if got := findSays(a); !strings.HasSuffix(got, "/ "+c.says) {
 			t.Errorf("on the left %v: it says %q, want of %s", c.onLeft, got, c.says)
 		}

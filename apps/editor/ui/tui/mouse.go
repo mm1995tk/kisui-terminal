@@ -136,7 +136,7 @@ func (a *App) focusUnderPointer(l layout, msg mouse.Event) (layout, mouse.Event)
 	if msg.Region != mouse.RegionOther || msg.Action != mouse.Press || msg.Button != mouse.Left && msg.Button != mouse.WheelUp && msg.Button != mouse.WheelDown {
 		return l, msg
 	}
-	a.core.FocusPane(1 - a.core.Facts().Side)
+	a.core.TwoPanes().Focus(1 - a.core.Facts().Side)
 	// The pane under the pointer is the focused one now. Its corner has not
 	// moved, so Row and Col stay; only the name of the region changes.
 	msg.Region = mouse.RegionEditor
@@ -259,7 +259,7 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core
 		g := a.dvGeom(l)
 		switch {
 		case msg.Col >= g.BarX-l.rightX:
-			if dv := a.core.DiffFor(t); dv != nil {
+			if dv := a.core.TwoPanes().DiffFor(t); dv != nil {
 				dv.BarClick(t.Buf, g, y)
 			}
 			return nil
@@ -326,7 +326,7 @@ func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int
 	// the text starts below the title (and the find box), after the line numbers
 	// of its side
 	left := core.GutterWidth(t.Buf)
-	if dv := a.core.DiffFor(t); dv != nil {
+	if dv := a.core.TwoPanes().DiffFor(t); dv != nil {
 		if base {
 			left = core.GutterWidthFor(len(dv.Old()))
 		} else {
@@ -375,7 +375,7 @@ func (a *App) overText(l layout, x, y int) (onText, base bool) {
 	if t == nil || f.Cur.Full || y < l.editY || y >= l.editY+l.editH || x < l.rightX {
 		return false, false
 	}
-	if a.core.DiffFor(t) == nil {
+	if a.core.TwoPanes().DiffFor(t) == nil {
 		return x < l.rightX+a.editW(t, l), false
 	}
 	g := a.dvGeom(l)

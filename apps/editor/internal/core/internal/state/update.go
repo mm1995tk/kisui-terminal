@@ -47,7 +47,7 @@ func (a *State) round(effs []Effect) []Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return Batch(effs, a.settleSaves(), a.ScheduleAutoSave(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
+	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
 }
 
 // sideDoc is the text that the cursor is in, nil when it is in none.
@@ -175,9 +175,9 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	}
 	switch key {
 	case "ctrl+q":
-		return a.Quit()
+		return a.Leaving().Quit()
 	case "ctrl+s", "super+s":
-		return shown(a.save())
+		return shown(a.saves().Save())
 	case "ctrl+`":
 		a.stage().ToggleTerm()
 		return nil
@@ -214,7 +214,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		}
 		switch key {
 		case "q", "esc":
-			return a.CloseTab(true)
+			return a.Closing().Close(true)
 		case "space":
 			a.editKeys.EnterSpace("")
 		}
@@ -241,7 +241,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 func (a *State) terminalKey(in keys.Key) []Effect {
 	switch in.String() {
 	case "ctrl+q":
-		return a.Quit()
+		return a.Leaving().Quit()
 	case "ctrl+`":
 		a.stage().ToggleTerm()
 		return nil

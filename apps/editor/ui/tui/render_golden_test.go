@@ -85,7 +85,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("split", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.SplitOpen()
+		a.core.TwoPanes().Split()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 		if !inside(a).Desk.IsSplit() {

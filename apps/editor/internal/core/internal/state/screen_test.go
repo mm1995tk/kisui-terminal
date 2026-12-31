@@ -66,7 +66,7 @@ func TestScreenOfTwoPanes(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	a.SplitOpen()
+	a.TwoPanes().Split()
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPanes || s.Active != a.desk.PaneSide() {
 		t.Errorf("main = %+v", a.Screen(testRoom(true)).Main)
@@ -84,7 +84,7 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
 	a.SetSizes(frame.Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
-	a.SplitOpen()
+	a.TwoPanes().Split()
 	a.ExecCommand("o b.txt")
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
 	if !ok || a.activePath() != filepath.Join(dir, "b.txt") {

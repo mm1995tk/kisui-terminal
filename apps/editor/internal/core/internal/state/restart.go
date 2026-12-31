@@ -18,25 +18,25 @@ type RestartReported struct{ On bool }
 // Restart ends the program for the UI to start it again. It refuses while
 // something is in no file: changes that are not saved, and review comments that
 // are not sent.
-func (a *State) Restart() []Effect {
-	if n := a.dirtyCount(); n > 0 {
-		a.status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
+func (l Leaving) Restart() []Effect {
+	if n := l.Unsaved(); n > 0 {
+		l.Files.Status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
 	}
-	if n, writing := a.pulls.Review().Discards(0); n > 0 || writing {
-		a.status.Fail(msg.Err(dict.Dict.RestartUnsent))
+	if n, writing := l.Review.Discards(0); n > 0 || writing {
+		l.Files.Status.Fail(msg.Err(dict.Dict.RestartUnsent))
 		return nil
 	}
-	left, err := session.Of(&a.desk, a.explorer, &a.regions).Encode()
+	left, err := session.Of(l.Files.Desk, l.Files.Tree, l.Files.Stage.Regions).Encode()
 	if err != nil {
-		a.status.Fail(err)
+		l.Files.Status.Fail(err)
 		return nil
 	}
-	a.out.ui.Restart(left)
-	return a.leave()
+	l.UI.Restart(left)
+	return l.leave()
 }
 
-// Resume goes on from what the editor whose place this one takes left (Restart).
+// Resume goes on from what the editor whose place this one takes left (Leaving.Restart).
 // It is for right after the start.
 func (a *State) Resume(left []byte) []Effect {
 	s, ok := session.Decode(left)

@@ -47,14 +47,14 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	}
 	if a.desk.DiffFileOf(t) != nil {
 		if !base {
-			a.SetDiffSide(false)
+			a.TwoPanes().SetDiffSide(false)
 		}
 		if th := a.threadAt(t, base, row, col); th != nil {
 			a.Reviews().ShowCard(th, t.Buf.Path, false)
 			return nil, false
 		}
 		// the base side: the cursor moves there and selects, and it cannot change
-		if base && !a.SetDiffSide(true) {
+		if base && !a.TwoPanes().SetDiffSide(true) {
 			return nil, false
 		}
 	}
@@ -77,7 +77,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 // threadAt is the review thread whose mark is at row and col of the diff of t
 // (pullreq.State.ThreadAt).
 func (a *State) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
-	return a.pulls.ThreadAt(&a.desk, t, a.DiffFor(t), base, row, col)
+	return a.pulls.ThreadAt(&a.desk, t, a.TwoPanes().DiffFor(t), base, row, col)
 }
 
 // RestOnText is the pointer moving over the current text with no button held, at

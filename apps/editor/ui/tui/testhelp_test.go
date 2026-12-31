@@ -97,7 +97,7 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 		}
 	}
 	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
-	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	dv := a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}

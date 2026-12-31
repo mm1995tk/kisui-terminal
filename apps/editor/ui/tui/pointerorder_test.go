@@ -38,7 +38,7 @@ func textCell(a *App, row, col int) (x, y int) {
 func TestTheQuestionOfTheTrustTakesEveryPress(t *testing.T) {
 	a := newTestApp(t, "one\ntwo\n")
 	inside(a).Pal.Show(*inside(a).Root, "")
-	a.core.AskQuit()
+	a.core.Leaving().AskQuit()
 	inside(a).Trust.AskForPR()
 	x, y := textCell(a, 1, 1)
 	for _, b := range []mouse.Button{mouse.Left, mouse.Right, mouse.WheelDown} {

@@ -61,7 +61,7 @@ func TestKeyOf(t *testing.T) {
 // A press in the other pane gives it the keys, and moves its cursor.
 func TestPressInTheOtherPane(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": numbered(9)})
-	s.apply(s.core.SplitOpen)
+	s.apply(s.core.TwoPanes().Split)
 	press(s, "esc")
 	w.take(t, s.frame())
 	if _, ok := w.lines["1.text"]; !ok {
@@ -96,7 +96,7 @@ func TestPressOnTheRightHalf(t *testing.T) {
 func TestPressInAWiderPane(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": strings.Repeat(strings.Repeat("words ", 11)+"\n", 60)})
 	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{"panes":0.8}}`)
-	s.apply(s.core.SplitOpen)
+	s.apply(s.core.TwoPanes().Split)
 	press(s, "esc")
 	for _, c := range []struct {
 		clicks     int
@@ -105,7 +105,7 @@ func TestPressInAWiderPane(t *testing.T) {
 		{clicks: 1, start: core.Pos{Row: 40, Col: 50}, end: core.Pos{Row: 41, Col: 61}},
 		{clicks: 2, start: core.Pos{Row: 40, Col: 48}, end: core.Pos{Row: 41, Col: 61}},
 	} {
-		s.apply(func() []core.Effect { return s.core.FocusPane(1) }) // the narrow one
+		s.apply(func() []core.Effect { s.core.TwoPanes().Focus(1); return nil }) // the narrow one
 		w.take(t, s.frame())
 		if inside(s).Desk.PaneSide() != 1 {
 			t.Fatal("the narrow pane does not have the keys")

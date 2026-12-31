@@ -83,7 +83,7 @@ func (f Facts) Of(t *desk.Tab) PaneFacts {
 func (a *State) Facts() Facts {
 	hover := a.lang.Popups().Hover()
 	return Facts{
-		Root: a.root, Single: a.single, Field: a.isField(), Unsaved: a.dirtyCount() > 0,
+		Root: a.root, Single: a.single, Field: a.isField(), Unsaved: a.Leaving().Unsaved() > 0,
 
 		Focus: a.regions.Focus(), Overlaid: a.overlayOpen(), FollowsPointer: a.cfg.Editor.MouseHover, WantsReleases: a.wantsReleases(),
 

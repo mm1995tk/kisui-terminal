@@ -76,7 +76,7 @@ func TestSideCursor(t *testing.T) {
 func TestFactsOfATab(t *testing.T) {
 	a := popupCore(t)
 	was := a.desk.CurText()
-	a.SplitOpen()
+	a.TwoPanes().Split()
 	next := filepath.Join(a.root, "next.txt")
 	if err := os.WriteFile(next, []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)

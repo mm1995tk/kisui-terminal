@@ -150,10 +150,6 @@ func (f diffFollowup) changed(o gitdiff.Outcome) {
 			f.files.Stage.Focus(regions.FocusExplorer)
 		}
 		f.files.Desk.Follow()
-	case gitdiff.Crossed:
-		f.files.Keys.BackToNormal()
-		f.files.Lang.Popups().CloseCompletion()
-		f.files.Desk.Follow()
 	case gitdiff.Follow:
 		f.files.Desk.Follow()
 	case gitdiff.Chosen:

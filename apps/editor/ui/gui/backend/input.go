@@ -98,7 +98,7 @@ func (s *Session) handle(m schema.Request) {
 			s.apply(func() []core.Effect { return s.forField(m) })
 		}
 	case "close":
-		if s.apply(s.core.AskQuit); !s.leaving {
+		if s.apply(s.core.Leaving().AskQuit); !s.leaving {
 			s.tell(schema.AskingMsg{T: "asking"})
 		}
 	}
@@ -106,7 +106,7 @@ func (s *Session) handle(m schema.Request) {
 
 // askedInWindow tells the core whether the window asks about discarding the changes.
 func (s *Session) askedInWindow(on bool) {
-	s.apply(func() []core.Effect { s.core.AskedInWindow(on); return nil })
+	s.apply(func() []core.Effect { s.core.Leaving().AskedInWindow(on); return nil })
 }
 
 // keysInSide reports whether the keys go to the side.
@@ -232,25 +232,24 @@ func (s *Session) press(m schema.Request) []core.Effect {
 	if t == nil {
 		return nil
 	}
-	var effs []core.Effect
 	if s.split && t.side != c.Facts().Side {
-		effs = c.FocusPane(t.side)
+		c.TwoPanes().Focus(t.side)
 		s.measure() // the core has the widths of the pane that had the keys
 	}
 	if t.tab != c.Facts().Cur.Tab || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
-		return effs
+		return nil
 	}
 	defer c.KeepScroll() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
 		c.PreviewSelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key
-		return effs
+		return nil
 	}
-	more, drag := c.PressText(t.base, m.Row, m.Col, m.Right, m.Clicks >= 2)
+	effs, drag := c.PressText(t.base, m.Row, m.Col, m.Right, m.Clicks >= 2)
 	if drag {
 		s.drag.key = m.Key
 	}
-	return append(effs, more...)
+	return effs
 }
 
 // dragged is the pointer moving with its button held, or letting it go.

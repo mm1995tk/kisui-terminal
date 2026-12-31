@@ -219,7 +219,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		t.Fatalf("point: %+v", r)
 	}
 	tb := a.desk.CurText()
-	if tb.Buf.Path != file || a.desk.Diff().Left() || a.DiffFor(tb) == nil {
+	if tb.Buf.Path != file || a.desk.Diff().Left() || a.TwoPanes().DiffFor(tb) == nil {
 		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left())
 	}
 	g := frame.DiffGeom{
@@ -230,7 +230,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		RightX: 0,
 		BarX:   0,
 	}
-	panes := diffPanes(a, tb, a.DiffFor(tb), g)
+	panes := diffPanes(a, tb, a.TwoPanes().DiffFor(tb), g)
 	var lit []string
 	for _, p := range panes {
 		for _, l := range p.Lines {
@@ -314,7 +314,7 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	if !a.desk.Diff().HeadShown() {
 		t.Fatal("HEAD is not shown on the right")
 	}
-	a.CloseTab(true)
+	a.Closing().Close(true)
 	// The working tree is shorter than HEAD (20 lines): the lines of HEAD count.
 	os.WriteFile(file, []byte("a\nb\n"), 0o644)
 	if r, _ := pointCall(a, file, "15", "x"); !r.OK {

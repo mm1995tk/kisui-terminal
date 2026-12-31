@@ -80,7 +80,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.TogglePreview) }, texts: []string{"0.preview", "0.text"}},
 		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.Facts().Cur.Text().Preview().Restore(core.PreviewFull) }, texts: []string{"0.preview"}},
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
-			s.apply(s.core.SplitOpen)
+			s.apply(s.core.TwoPanes().Split)
 			press(s, "esc")
 			s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
 		}, texts: []string{"0.text", "1.text"}},

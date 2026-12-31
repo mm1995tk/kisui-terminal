@@ -86,7 +86,7 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 		}
 	}
 	for name, q := range map[string]question{
-		"closing the pane":           {ask: func(a *State) { a.Apply(a.AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
+		"closing the pane":           {ask: func(a *State) { a.Apply(a.Leaving().AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
 		"Ctrl+Q":                     {ask: press("ctrl+q"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space b d":                  {ask: press("space", "b", "d"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space q q, then Space q Q":  {ask: press("space", "q", "q"), discard: []string{"space", "q", "Q"}, keep: []string{"esc"}},
@@ -221,7 +221,7 @@ func TestAutoSaveAfterQuickAnswer(t *testing.T) {
 	pressKeys(a, "i", "x", "esc")
 	tb := a.desk.CurText()
 	due := AutoSaveDue{SaveDue: desk.Due(tb)}
-	a.Apply(a.AskQuit)
+	a.Apply(a.Leaving().AskQuit)
 	pressKeys(a, "n")
 	if a.Update(due); tb.Buf.Dirty {
 		t.Error("the timer that was running does not save")
