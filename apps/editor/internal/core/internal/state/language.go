@@ -37,7 +37,7 @@ type Language struct {
 	accepts Completions
 	palette *Palette // the lists to pick from, and the new name
 	status  *statusline.State
-	edits   Edits
+	edits   stage.Edits
 	copies  HoverCopies
 	pages   WebPages // those that a server wants shown
 }
@@ -156,12 +156,12 @@ func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []Eff
 		case lspui.Resolve:
 			effs = append(effs, x.did(x.servers.Resolve(from, o))...)
 		case lspui.Edit:
-			if x.edits.refusedByTour() {
+			if x.edits.RefusedByTour() {
 				return effs // what comes after builds on the edit
 			}
-			x.edits.apply(o.Files)
+			x.edits.Apply(o.Files)
 		case lspui.Execute:
-			if x.edits.refusedByTour() {
+			if x.edits.RefusedByTour() {
 				return effs
 			}
 			effs = append(effs, x.did(x.servers.Execute(x.desk, from, o))...)
