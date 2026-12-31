@@ -108,7 +108,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerLeaving, takerConfirm:
 		return answerKey(&a.ask, in.String()), true
 	case takerTrust:
-		return a.folderTrust().key(in.String()), true
+		return a.comparing().pullDid(a.folderTrust().key(in.String())), true
 	case takerSearch:
 		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:

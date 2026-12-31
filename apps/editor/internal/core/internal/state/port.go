@@ -3,7 +3,6 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
@@ -45,8 +44,6 @@ type PanesPort interface {
 	// The UI answers with a Layout.
 	ShowSide(on bool)
 	ShowTerm(on bool)
-	// DragBorder starts a drag of the border r with the pointer.
-	DragBorder(r frame.ResizeTarget)
 	// StartResize starts moving the borders with the keys; ResizeKey takes the
 	// keys while Layout.ResizeMode is on; ResetPanes puts the borders back.
 	// The UI answers with a Layout.
@@ -104,27 +101,26 @@ type DisplayPort interface {
 // nopPort is the Port of a core whose UI has not set one: it does nothing.
 type nopPort struct{}
 
-func (nopPort) WriteClipboard(string)         {}
-func (nopPort) OpenURL(URLToOpen)             {}
-func (nopPort) Exit()                         {}
-func (nopPort) Restart([]byte)                {}
-func (nopPort) ShowSide(bool)                 {}
-func (nopPort) ShowTerm(bool)                 {}
-func (nopPort) DragBorder(frame.ResizeTarget) {}
-func (nopPort) StartResize()                  {}
-func (nopPort) ResizeKey(string)              {}
-func (nopPort) ResetPanes()                   {}
-func (nopPort) TermFocus(bool)                {}
-func (nopPort) TermToggle()                   {}
-func (nopPort) TermKey(keys.Key)              {}
-func (nopPort) TermRun(string)                {}
-func (nopPort) TermPaste(string)              {}
-func (nopPort) TermCd(string)                 {}
-func (nopPort) TermClose()                    {}
-func (nopPort) ImageClosed(uint32)            {}
-func (nopPort) SetPalette(*theme.Theme)       {}
-func (nopPort) ConfigRead(*settings.Config)   {}
-func (nopPort) SelectionCopied()              {}
+func (nopPort) WriteClipboard(string)       {}
+func (nopPort) OpenURL(URLToOpen)           {}
+func (nopPort) Exit()                       {}
+func (nopPort) Restart([]byte)              {}
+func (nopPort) ShowSide(bool)               {}
+func (nopPort) ShowTerm(bool)               {}
+func (nopPort) StartResize()                {}
+func (nopPort) ResizeKey(string)            {}
+func (nopPort) ResetPanes()                 {}
+func (nopPort) TermFocus(bool)              {}
+func (nopPort) TermToggle()                 {}
+func (nopPort) TermKey(keys.Key)            {}
+func (nopPort) TermRun(string)              {}
+func (nopPort) TermPaste(string)            {}
+func (nopPort) TermCd(string)               {}
+func (nopPort) TermClose()                  {}
+func (nopPort) ImageClosed(uint32)          {}
+func (nopPort) SetPalette(*theme.Theme)     {}
+func (nopPort) ConfigRead(*settings.Config) {}
+func (nopPort) SelectionCopied()            {}
 
 // portOrNop is p, or a Port that does nothing when p is nil.
 func portOrNop(p Port) Port {

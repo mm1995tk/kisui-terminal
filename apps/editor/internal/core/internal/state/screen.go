@@ -46,7 +46,7 @@ func (a *State) fitPane(t *desk.Tab, r frame.PaneRoom) {
 	if !t.IsText() {
 		return
 	}
-	a.TwoPanes().DiffFor(t)
+	a.DiffSides().DiffFor(t)
 	if r.PreviewCols > 0 {
 		a.Preview().Fit(t, r.PreviewCols)
 	}

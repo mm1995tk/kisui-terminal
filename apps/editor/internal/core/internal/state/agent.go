@@ -7,11 +7,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -26,18 +29,28 @@ import (
 // status line. What they ask through the control socket is in ctl.go.
 type Agents struct {
 	Link    *agentlink.State
+	Desk    *desk.State
 	Files   stage.Files
+	Disk    stage.Disk // an agent may ask to save a file
+	Tree    *explorer.Tree
+	Stage   stage.Stage
+	Lang    *language.State // the selection that an agent is told of has diagnostics
 	Snippet *snippet.State
 	Palette *Palette // the list of the marks
+	Status  *statusline.State
+	Root    string // the folder that a path is told from
 }
 
 // Agents is the coding agents with what follows from what they do.
 func (a *State) Agents() Agents {
-	return Agents{Link: &a.link, Files: a.files(), Snippet: &a.snip, Palette: a.pal}
+	return Agents{
+		Link: &a.link, Desk: &a.desk, Files: a.files(), Disk: a.disk(), Tree: a.explorer, Stage: a.stage(), Lang: &a.lang,
+		Snippet: &a.snip, Palette: a.pal, Status: &a.status, Root: a.root,
+	}
 }
 
 // sizes is the sizes of the screen, which what an agent shows is fitted to.
-func (x Agents) sizes() frame.Sizes { return x.Files.Stage.Regions.Sizes() }
+func (x Agents) sizes() frame.Sizes { return x.Stage.Regions.Sizes() }
 
 // did does what the outcomes of the agents ask of the editor.
 func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
@@ -53,24 +66,24 @@ func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.Placed:
 			// The popups that hang from the cursor, and a completion that would replace
 			// up to it, belong to where it was.
-			x.Files.Lang.PlaceLeft()
+			x.Lang.PlaceLeft()
 			x.Snippet.End()
 		case agentlink.Focus:
-			x.Files.Stage.Focus(regions.FocusEditor)
+			x.Stage.Focus(regions.FocusEditor)
 		case agentlink.Pick:
-			effs = append(effs, x.Palette.Pick(msg.T(dict.Dict.MarkListTitle), markItems(x.Files.Root, o.Marks), func(i int) []Effect {
-				return x.did(x.Link.OpenMark(x.Files.Desk, x.sizes(), x.Files.Desk.Cur(), o.Marks[i]))
+			effs = append(effs, x.Palette.Pick(msg.T(dict.Dict.MarkListTitle), markItems(x.Root, o.Marks), func(i int) []Effect {
+				return x.did(x.Link.OpenMark(x.Desk, x.sizes(), x.Desk.Cur(), o.Marks[i]))
 			})...)
 		case agentlink.Paste:
-			x.Files.Stage.Paste(o.Text)
+			x.Stage.Paste(o.Text)
 		case agentlink.Accepted:
-			x.Files.Tree.RefreshIn(2) // the agent writes the file after its answer
+			x.Tree.RefreshIn(2) // the agent writes the file after its answer
 		case agentlink.Save:
-			effs = append(effs, x.did(o.Then(x.Files.Save(o.Tab)))...)
+			effs = append(effs, x.did(o.Then(x.Disk.Save(o.Tab)))...)
 		case agentlink.Tell:
 			effs = append(effs, ReplyIDE{To: o.To, Reply: o.Reply})
 		case agentlink.Notice:
-			x.Files.Status.Say(o.Msg, o.Bad)
+			x.Status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -81,12 +94,12 @@ func (x Agents) decided(outs []proposal.Outcome) []Effect { return x.did(x.Link.
 
 // toured does what the outcomes of the tour ask.
 func (x Agents) toured(outs []agent.Outcome) []Effect {
-	return x.did(x.Link.TourDid(x.Files.Desk, x.sizes(), outs))
+	return x.did(x.Link.TourDid(x.Desk, x.sizes(), outs))
 }
 
 // SendContext tells an agent the place in the file that the person is at.
 func (x Agents) SendContext() []Effect {
-	return x.did(x.Link.SendContext(x.Files.Desk, x.Files.Lang))
+	return x.did(x.Link.SendContext(x.Desk, x.Lang))
 }
 
 // markItems is ms as the palette lists them, with their paths from root.
@@ -109,13 +122,13 @@ func markItems(root string, ms []agent.PlacedMark) []palette.Item {
 // stepMark moves to the next mark (by = 1) or the previous one (by = -1) after the cursor
 // of from.
 func (x Agents) stepMark(from *desk.Tab, by int) []Effect {
-	return x.did(x.Link.StepMark(x.Files.Desk, x.sizes(), from, by))
+	return x.did(x.Link.StepMark(x.Desk, x.sizes(), from, by))
 }
 
 // markHint is the keys of the marks, shown at the foot while the cursor of
 // the editor is on a line with a mark; nothing otherwise.
 func (x Agents) markHint() msg.Msg {
-	if x.Files.Stage.Regions.Focus() != regions.FocusEditor || !x.Link.OnMark(x.Files.Desk) {
+	if x.Stage.Regions.Focus() != regions.FocusEditor || !x.Link.OnMark(x.Desk) {
 		return msg.S("")
 	}
 	return msg.T(dict.Dict.MarkHint)

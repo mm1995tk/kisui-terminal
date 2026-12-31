@@ -1,23 +1,23 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Leaving ends the program, so that nothing that is not saved is lost without the person
 // agreeing to it.
 type Leaving struct {
-	Files  stage.Files
+	Desk   *desk.State
 	Saves  Saves
 	Ask    *ask.State[func() []Effect]
 	Link   *agentlink.State // the marks, written down before the end
-	Review *review.State    // its comments that are not sent
+	Status *statusline.State
 	UI     leavingUI
 	Field  bool // a field of another App, which keeps the text
 }
@@ -26,13 +26,12 @@ type Leaving struct {
 type leavingUI interface {
 	TermClose()
 	Exit()
-	Restart(left []byte)
 }
 
 // Leaving is what ends the program.
 func (a *State) Leaving() Leaving {
 	return Leaving{
-		Files: a.files(), Saves: a.saves(), Ask: &a.ask, Link: &a.link, Review: a.pulls.Review(), UI: a.out.ui, Field: a.embedded != nil,
+		Desk: &a.desk, Saves: a.saves(), Ask: &a.ask, Link: &a.link, Status: &a.status, UI: a.out.ui, Field: a.embedded != nil,
 	}
 }
 
@@ -40,7 +39,7 @@ func (a *State) Leaving() Leaving {
 // files with unsaved changes.
 func (l Leaving) refuse(why msg.Msg) {
 	l.Ask.Refuse(why)
-	l.Files.Status.Fail(msg.ErrOf(why))
+	l.Status.Fail(msg.ErrOf(why))
 }
 
 // Quit ends the program, asking first when files have unsaved changes.
@@ -81,7 +80,7 @@ func (l Leaving) leave() []Effect {
 // exit says the program may end (the Port's Exit).
 func (l Leaving) exit() []Effect {
 	l.Ask.Leave()
-	for _, t := range l.Files.Desk.TakeWritten() { // no round comes that would settle them
+	for _, t := range l.Desk.TakeWritten() { // no round comes that would settle them
 		l.Link.SettleMarks(t)
 	}
 	l.Link.Agent().Marks().Flush() // a write of the marks file that has not run yet would be lost
@@ -94,7 +93,7 @@ func (l Leaving) Unsaved() int {
 	if l.Field { // the App it is in keeps the text
 		return 0
 	}
-	return l.Files.Desk.Unsaved(nil)
+	return l.Desk.Unsaved(nil)
 }
 
 // Command carries out the ":" command c, which ends the program.
@@ -121,7 +120,7 @@ func (l Leaving) saveAndQuit(force bool) []Effect {
 		return effs // asking for the name of a text that has none
 	}
 	if d := l.Unsaved(); d > 0 && !force {
-		l.Files.Status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
+		l.Status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
 		return nil
 	}
 	return l.exit()
@@ -130,11 +129,11 @@ func (l Leaving) saveAndQuit(force bool) []Effect {
 // saveAllAndQuit saves every changed file and ends the editor, unless one was not
 // written.
 func (l Leaving) saveAllAndQuit() []Effect {
-	if err := l.Files.SaveAll(); err != nil {
+	if err := l.Saves.Disk.SaveAll(); err != nil {
 		return nil
 	}
 	if d := l.Unsaved(); d > 0 { // they have no file name to be saved under
-		l.Files.Status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))
+		l.Status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))
 		return nil
 	}
 	return l.exit()

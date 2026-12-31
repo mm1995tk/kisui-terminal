@@ -33,7 +33,7 @@ func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
 	})
 	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
 	tb := a.desk.CurText()
-	return a, tb, a.TwoPanes().DiffFor(tb)
+	return a, tb, a.DiffSides().DiffFor(tb)
 }
 
 // A card hangs where the mark of its thread is, on a row of the diff: a thread of
@@ -64,7 +64,7 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 	same := &thread2
 	at := func(th *prdata.Thread) string {
-		a.Reviews().ShowCard(th, tb.Path(), false)
+		a.pulls.Review().OpenOnMark(th, a.desk.RepoPath(tb.Path()), false)
 		p := popupNamed(t, a, view.PopupCard)
 		at, ok := p.At.(view.AtText)
 		if !ok {
@@ -72,7 +72,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		}
 		return fmt.Sprintf("%s %d", at.ID, at.Row)
 	}
-	file, base := tb.Path(), diffPanes(a, tb, a.TwoPanes().DiffFor(tb), frame.DiffGeom{
+	file, base := tb.Path(), diffPanes(a, tb, a.DiffSides().DiffFor(tb), frame.DiffGeom{
 		H:      10,
 		LeftW:  40,
 		RightW: 40,
@@ -91,7 +91,7 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 	// one pane: on the row that shows the line, a deleted one too
 	a.desk.Diff().Command("unified")
-	a.TwoPanes().DiffFor(tb)
+	a.DiffSides().DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
 	}

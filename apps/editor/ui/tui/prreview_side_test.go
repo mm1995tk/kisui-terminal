@@ -30,7 +30,7 @@ func sideApp(t *testing.T) *App {
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
 	inside(a).Desk.Diff().Command("split")
-	a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
+	a.core.DiffSides().DiffFor(a.core.Facts().Cur.Text())
 	cm := func(s string) []core.PrComment {
 		return []core.PrComment{{Author: "rev", Body: s, Created: time.Time{}}}
 	}
@@ -151,7 +151,7 @@ func TestOpenThreadOnCursorSide(t *testing.T) {
 	// unified: the row of an unchanged line shows the threads of both sides
 	keys(a, "space", "w", "l")
 	inside(a).Desk.Diff().Command("unified")
-	a.core.TwoPanes().DiffFor(tb)
+	a.core.DiffSides().DiffFor(tb)
 	tb.Buf.SetCursor(9, 0, false) // lineh: head line 10, base line 8
 	inside(a).Review.CloseCard()
 	coretest.SpaceMode(a.core, "v", "t")
@@ -166,7 +166,7 @@ func TestMarkerClickPerSide(t *testing.T) {
 	tb := a.core.Facts().Cur.Text()
 	l := a.layout()
 	g := a.dvGeom(l)
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	press := func(x, y int) {
 		inside(a).Review.CloseCard()
 		a.HandleMouse(a.locate(x, y, mouse.Event{
@@ -243,7 +243,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	if x, y := boxAt(); x != wx || y != wy || !inside(a).Panes.Texts.OnThread(tb, left10) {
 		t.Errorf("card of left line 10 with the cursor on it is at %d,%d; want under the cursor, %d,%d", x, y, wx, wy)
 	}
-	if dv := a.core.TwoPanes().DiffFor(tb); cy != a.dvGeom(l).Top+dv.OldRow(9)-dv.Start(tb.Buf.ScrollRow) {
+	if dv := a.core.DiffSides().DiffFor(tb); cy != a.dvGeom(l).Top+dv.OldRow(9)-dv.Start(tb.Buf.ScrollRow) {
 		t.Errorf("the cursor is drawn on row %d, not on the row of left line 10", cy)
 	}
 }

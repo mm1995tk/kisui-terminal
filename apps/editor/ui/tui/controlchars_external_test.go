@@ -71,7 +71,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			inside(a).Pal.Pick(core.MsgS("t"), items, func(int) []core.Effect { return nil })
 		}),
 		"review card": badPopup(t, core.PopupCard, func(a *App) {
-			a.core.Reviews().ShowCard(&thread, "a.txt", false)
+			inside(a).Review.OpenOnMark(&thread, "a.txt", false)
 		}),
 		"comment title": badPopup(t, core.PopupComposer, func(a *App) {
 			inside(a).Review.Compose(core.MsgS(bad), "", nil, nil)

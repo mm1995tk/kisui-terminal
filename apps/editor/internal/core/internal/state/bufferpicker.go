@@ -15,17 +15,21 @@ import (
 
 // BufferPicker lists the open tabs, and shows the one that is picked.
 type BufferPicker struct {
+	Desk  *desk.State
 	Files stage.Files
 	Pal   *Palette
+	Root  string // the folder that a path is told from
 }
 
 // BufferPicker is the list of the open tabs.
-func (a *State) BufferPicker() BufferPicker { return BufferPicker{Files: a.files(), Pal: a.pal} }
+func (a *State) BufferPicker() BufferPicker {
+	return BufferPicker{Desk: &a.desk, Files: a.files(), Pal: a.pal, Root: a.root}
+}
 
 // Pick lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
 func (x BufferPicker) Pick() []Effect {
-	tabs := x.Files.Desk.Recent()
+	tabs := x.Desk.Recent()
 	items := make([]palette.Item, len(tabs))
 	for i, t := range tabs {
 		label := t.Title()
@@ -46,7 +50,7 @@ func (x BufferPicker) Pick() []Effect {
 
 // rel is the path of t from the root, as it is shown.
 func (x BufferPicker) rel(t *desk.Tab) string {
-	return cells.Visible(paths.RelTo(x.Files.Root, t.Path()))
+	return cells.Visible(paths.RelTo(x.Root, t.Path()))
 }
 
 // about is what the row of t is about.

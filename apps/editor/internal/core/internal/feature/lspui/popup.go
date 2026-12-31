@@ -204,18 +204,16 @@ func (hp *HoverPopup) FocusSection(i int) {
 
 // Copy copies section i (y copies the current one, the copy icon of a heading
 // its section): the diagnostic's message, the signature's code or the doc's
-// text. The icon of the section shows the copy until CopiedFaded.
-func (hp *HoverPopup) Copy(i int) []Outcome {
+// text. The icon of the section shows the copy until CopiedFaded. ok is false
+// when there is nothing to copy.
+func (hp *HoverPopup) Copy(i int) (c Copied, ok bool) {
 	text := HoverSectionText(hp.text, hp.sec.diags, i)
 	if text == "" {
-		return nil
+		return c, false
 	}
 	hp.sec.copiedSeq++
 	hp.sec.copied = i + 1
-	return []Outcome{
-		Copied{Text: text, seq: hp.sec.copiedSeq},
-		Notice{Msg: msg.T(dict.Dict.CopiedHover), Bad: false},
-	}
+	return Copied{Text: text, seq: hp.sec.copiedSeq}, true
 }
 
 // CopiedFaded puts the copy icon of the copy c back when it is still the one
@@ -259,7 +257,10 @@ func (hp *HoverPopup) Key(key string) (outs []Outcome, handled bool) {
 	case "ctrl+u", "pgup":
 		hp.ScrollBy(-5)
 	case "y":
-		return hp.Copy(hp.sec.focus), true
+		if c, ok := hp.Copy(hp.sec.focus); ok {
+			outs = []Outcome{c}
+		}
+		return outs, true
 	case "tab":
 		hp.NextSection()
 	case "z":
@@ -306,27 +307,27 @@ func (hp *HoverPopup) RestedOn(pt ScreenPt) bool {
 // pos (ok: there is one), whose word is word (ok: there is one). inBox says
 // it is on the open hover popup. It leaves a popup that the pointer is
 // reading or whose word it is still on; otherwise the hover of the word is to
-// be asked for after the pointer has rested a while (Dwell).
-func (hp *HoverPopup) Rest(pos buffer.Pos, word WordSpan, ok, inBox bool) []Outcome {
+// be asked for after the pointer has rested a while: wait is true, and d is that wait.
+func (hp *HoverPopup) Rest(pos buffer.Pos, word WordSpan, ok, inBox bool) (d Dwell, wait bool) {
 	hp.pos, hp.posOK = pos, ok
 	if hp.text != "" && inBox {
-		return nil // reading it (the wheel scrolls it); whatever hides below is not asked about
+		return d, false // reading it (the wheel scrolls it); whatever hides below is not asked about
 	}
 	if hp.text != "" && hp.at != nil {
 		// A pointer popup also stays while the pointer is on the word it describes.
 		if ok && word == hp.word {
-			return nil
+			return d, false
 		}
 		hp.Close()
 	} else if ok && word == hp.word {
-		return nil // the timer for this word is already running
+		return d, false // the timer for this word is already running
 	}
 	hp.StaleMouse()
 	if !ok {
-		return nil
+		return d, false
 	}
 	hp.word = word
-	return []Outcome{Dwell{After: hoverDelay, Seq: hp.seq}}
+	return Dwell{After: hoverDelay, Seq: hp.seq}, true
 }
 
 // MouseHover is the word under a resting pointer that a language server is

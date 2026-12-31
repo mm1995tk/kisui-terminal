@@ -441,7 +441,7 @@ func TestCardPopup(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
-	a.Reviews().ShowCard(&thread, a.desk.CurText().Path(), false)
+	a.pulls.Review().OpenOnMark(&thread, a.desk.RepoPath(a.desk.CurText().Path()), false)
 	a.pulls.Review().Card().ScrollBy(99)
 	r := popupRoom()
 	p := popupNamed(t, a, view.PopupCard)

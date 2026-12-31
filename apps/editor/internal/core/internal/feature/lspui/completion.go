@@ -164,7 +164,10 @@ func (s *State) CompletionKey(key string, b *buffer.Buffer) (outs []Outcome, han
 		s.comp.move(1)
 		return nil, true
 	case "tab", "enter":
-		return s.AcceptCompletion(), true
+		if in, ok := s.AcceptCompletion(); ok {
+			outs = []Outcome{in}
+		}
+		return outs, true
 	case "esc":
 		s.comp = nil
 	}
@@ -173,9 +176,9 @@ func (s *State) CompletionKey(key string, b *buffer.Buffer) (outs []Outcome, han
 
 // PickCompletion closes the list to insert the candidate i of all of them, if the
 // list can be used on b, the file shown (nil: none), and has one there.
-func (s *State) PickCompletion(i int, b *buffer.Buffer) []Outcome {
+func (s *State) PickCompletion(i int, b *buffer.Buffer) (in Insert, ok bool) {
 	if !s.Completing(b) || i < 0 || i >= len(s.comp.items) {
-		return nil
+		return in, false
 	}
 	s.comp.sel = i
 	return s.AcceptCompletion()
@@ -184,12 +187,12 @@ func (s *State) PickCompletion(i int, b *buffer.Buffer) []Outcome {
 // move moves the selection by d candidates, around the ends.
 func (c *CompletionPopup) move(d int) { c.sel = (c.sel + d + len(c.items)) % len(c.items) }
 
-// AcceptCompletion closes the list to insert the selected candidate.
-func (s *State) AcceptCompletion() []Outcome {
+// AcceptCompletion closes the list to insert the selected candidate, if there is one.
+func (s *State) AcceptCompletion() (in Insert, ok bool) {
 	c := s.comp
 	s.comp = nil
 	if c == nil || len(c.items) == 0 {
-		return nil
+		return in, false
 	}
 	it := c.items[c.sel]
 	b := c.buf
@@ -205,7 +208,7 @@ func (s *State) AcceptCompletion() []Outcome {
 	if b.Cur.Less(start) {
 		start = b.Cur
 	}
-	return []Outcome{Insert{Start: start, Text: text, Snippet: it.InsertTextFormat == 2}}
+	return Insert{Start: start, Text: text, Snippet: it.InsertTextFormat == 2}, true
 }
 
 // filterCompletions is the candidates of all that the typed prefix matches,
