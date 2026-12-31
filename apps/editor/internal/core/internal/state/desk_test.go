@@ -50,7 +50,7 @@ func TestCloseAllAndOthers(t *testing.T) {
 
 // atRows is the sight of t in an editor rows high.
 func atRows(a *State, t *desk.Tab, cols, rows int) desk.Sight {
-	v := a.sight(t)
+	v := a.texts().Sight(t)
 	v.Sizes.TextCols, v.Sizes.EditRows = cols, rows
 	return v
 }
@@ -60,7 +60,7 @@ func fit(a *State, t *desk.Tab, cols, rows int) { a.desk.Fit(t, atRows(a, t, col
 
 // textRow is the row of the view that the plain editor shows line of t on.
 func textRow(a *State, t *desk.Tab, line int) int {
-	return a.hang(t).Rows.RowOf(t.Buf.ScrollRow, line)
+	return a.texts().Hang(t).Rows.RowOf(t.Buf.ScrollRow, line)
 }
 
 // maxScroll is the last scroll of t in an editor rows high.

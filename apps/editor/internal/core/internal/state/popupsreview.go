@@ -26,7 +26,7 @@ func (a *State) fitReview(r frame.PaneRoom) {
 // cardAt is where the review card c hangs.
 func (a *State) cardAt(c *review.Card) view.Anchor {
 	if t := a.desk.CurText(); t != nil && t.Path() != "" && a.desk.RepoPath(t.Path()) == c.Path() {
-		if at, ok := a.markAt(t, c.Thread()); ok && c.OnMark() {
+		if at, ok := a.texts().Mark(t, c.Thread()); ok && c.OnMark() {
 			return at
 		}
 		if a.CursorOnThread(t, c.Thread()) {

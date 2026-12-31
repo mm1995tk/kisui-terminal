@@ -19,9 +19,9 @@ func (a *State) completionPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	c := a.lang.Popups().Completion()
 	if a.isField() {
 		// a field is only a few rows high, and its list goes beyond it
-		return shape.Completion(c, a.textAt(t, c.Start()), fieldListRows, t.Buf.Cur.Col-c.Start().Col), true
+		return shape.Completion(c, a.texts().At(t, c.Start()), fieldListRows, t.Buf.Cur.Col-c.Start().Col), true
 	}
-	return shape.Completion(c, a.textAt(t, t.Buf.Cur), max(3, r.Rows/2), 0), true
+	return shape.Completion(c, a.texts().At(t, t.Buf.Cur), max(3, r.Rows/2), 0), true
 }
 
 // signaturePopup is the signature of the call the cursor is in. A completion or a
@@ -43,7 +43,7 @@ func (a *State) hoverView(r frame.PaneRoom) lspui.HoverView {
 		return a.lang.Popups().Hover().View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
 	t := a.desk.CurText()
-	above := a.textAt(t, a.lang.Popups().Anchor(t.Buf)).Row - a.desk.TextTop(t, a.hang(t))
+	above := a.texts().At(t, a.lang.Popups().Anchor(t.Buf)).Row - a.desk.TextTop(t, a.texts().Hang(t))
 	return a.lang.Popups().Hover().View(w, max(min(h, max(above, r.Rows-above-1)-a.regions.Sizes().PopupPad/2), 6))
 }
 
@@ -68,7 +68,7 @@ func (a *State) hoverPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	hp, t := a.lang.Popups().Hover(), a.desk.CurText()
 	var at view.Anchor = view.AtPlace{Place: view.PlaceMiddle}
 	if !hp.Zoomed() {
-		at = a.textAt(t, a.lang.Popups().Anchor(t.Buf))
+		at = a.texts().At(t, a.lang.Popups().Anchor(t.Buf))
 	}
 	return shape.Hover(hp, a.hoverView(r), at, a.cfg.Editor.FileIcons), true
 }
