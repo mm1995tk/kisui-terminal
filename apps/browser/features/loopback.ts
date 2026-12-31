@@ -5,8 +5,8 @@
 // （base。`k<でたらめな字>.localhost`。proxy.start が返す）で開く。プロキシが、別名を元のホストに戻して送る。
 // 別名は人に見せない：タブは元の URL を覚え、ページから届いた URL は fromAlias で戻してから書く。
 //
-// 同じ対応を、プロキシ（Go の services/proxy/loopback.go）と、ページに入れるスクリプト（browser_loopback.js）も持つ。
-// services/proxy/testdata/loopback.json の例で、Go とここの両方を確かめる。
+// 同じ対応を、プロキシ（Go の core/proxy/loopback.go）と、ページに入れるスクリプト（browser_loopback.js）も持つ。
+// core/proxy/testdata/loopback.json の例で、Go とここの両方を確かめる。
 
 /** host が、base の別名か。 */
 const isAlias = (host: string, base: string) =>

@@ -1,5 +1,5 @@
 // Package proxyscope は、プロキシ（proxy.*。#409）で、通す単位（scope）ごとの待ち受け口と記録を持つ。Window が選んだ Pane の
-// HTTP・HTTPS の通信を、このマシンで動かすプロキシ（services/proxy）に通して記録する。取り決めは docs/design/gui-protocol.md の
+// HTTP・HTTPS の通信を、このマシンで動かすプロキシ（core/proxy）に通して記録する。取り決めは docs/design/gui-protocol.md の
 // 「プロキシ」。
 //
 // 通す単位（scope）ごとに、待ち受け口（127.0.0.1 の空いているポート）と記録を 1 つずつ持つ。
@@ -28,7 +28,7 @@ import (
 	"sync"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/services/proxy"
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 // layerHTTP は、傍受する層のうち、HTTP・HTTPS（WebSocket の始まりを含む）。SQL と TCP はまだ無い。
