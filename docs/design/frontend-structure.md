@@ -156,7 +156,7 @@ apps/
 - 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
 - **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`apps/i18n.test.ts`）。
-- **殻（Rust）も同じ分け方にする。** `apps/<名前>/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`ui/gui/src-tauri/tests/crates.rs` が見張る）。
+- **殻（Rust）も同じ分け方にする。** `apps/<名前>/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
 - `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/ui/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
 - **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
@@ -273,10 +273,12 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | `ui/gui/src/panes/architecture.test.ts`               | `panes/` は `panes/` の外のコードを読まない                                                                                                                                                                                                                                              |
 | `ui-kit/architecture.test.ts`                         | `ui-kit/` は `ui-kit/` の外のコードを読まない                                                                                                                                                                                                                                            |
 | `apps/architecture.test.ts`                           | App はほかの App・Window の画面・登録表を読まない、外の実装と Tauri の API を読むのは App の `infrastructure/` だけ                                                                                                                                                                      |
-| `ui/gui/src/ui/main-window/cssOrder.test.ts`          | メインウィンドウの CSS の並び                                                                                                                                                                                                                                                            |
+| `tools/checks/window/cssClasses.test.ts` | 同じクラス名を、2 つ以上の CSS ファイルが飾っていない（読む順で見た目が変わるため。CSS Modules は見ない） |
 | `ui/gui/src/ui/main-window/sidebar/zoomGuard.test.ts` | サイドバーの `zoom: 0.84` の中で、画面の値（`getBoundingClientRect`・`clientX`/`clientY`）を、`cssZoom.ts` を通さずに `style` の位置・大きさ・`transform` に書かない（決まりは `ui/gui/src/ui/main-window/cssZoom.ts` の頭のコメント）                                                   |
 | `ui/gui/src/features/compose.test.ts`                 | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること                                                                                                                     |
 | `ui-kit/ime.test.ts`                                  | `ui/gui/src/`・`ui-kit/`・`apps/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                                                                                                                                                                                     |
-| `ui/gui/src/ui/windowShow.test.ts`                    | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                                                                                                                                |
+| `tools/checks/window/windowShow.test.ts`                    | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                                                                                                                                |
+
+リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。
 
 ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む（`ime`・`windowShow` は `ui-kit/` と `apps/` も）（`zoomGuard` は `sidebar/` の下だけ）。ファイルを移しても、見る範囲から外れない。

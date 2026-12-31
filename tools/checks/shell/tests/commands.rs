@@ -1,19 +1,24 @@
 //! 画面が呼べる命令（`#[tauri::command]`）の見張り。命令は、殻の crate（kisui 自身と App ごと）に分かれているので、全部のソースを読む。
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// 命令を持つ crate のソースのフォルダ（この crate からの相対）。crate を足したら、ここにも足す。
+/// 命令を持つ crate のソースのフォルダ（リポジトリの根からの相対）。crate を足したら、ここにも足す。
 const SOURCES: &[&str] = &[
-    "src",
-    "../shell/src",
-    "../../../apps/browser/shell/src",
-    "../../../apps/db/shell/src",
+    "ui/gui/src-tauri/src",
+    "ui/gui/shell/src",
+    "apps/browser/shell/src",
+    "apps/db/shell/src",
 ];
+
+/// リポジトリの根
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
 
 /// ソースの中の命令（`#[tauri::command]` の付いた fn）の名前と、その本文。
 fn commands() -> BTreeMap<String, String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = root();
     let mut out = BTreeMap::new();
     for path in SOURCES
         .iter()
@@ -151,7 +156,7 @@ fn every_command_checks_its_caller() {
 /// `generate_handler!` に並べた命令が、ソースの中の命令と同じ（確かめていない命令を並べていない）。
 #[test]
 fn the_handler_lists_the_checked_commands() {
-    let main = include_str!("../src/main.rs");
+    let main = std::fs::read_to_string(root().join("ui/gui/src-tauri/src/main.rs")).unwrap();
     let at = main.find("generate_handler![").unwrap();
     let list = &main[at + "generate_handler![".len()..];
     let list = &list[..list.find(']').unwrap()];
@@ -169,7 +174,7 @@ fn the_handler_lists_the_checked_commands() {
 // Tauri の API を外の URL に渡さない：どの capability にも `remote`（外の URL に権限を渡す指定）を書かない。
 #[test]
 fn no_capability_for_remote_pages() {
-    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities");
+    let dir = root().join("ui/gui/src-tauri/capabilities");
     for e in std::fs::read_dir(dir).unwrap() {
         let s = std::fs::read_to_string(e.unwrap().path()).unwrap();
         let v: serde_json::Value = serde_json::from_str(&s).unwrap();

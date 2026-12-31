@@ -2069,6 +2069,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kisui-shell-checks"
+version = "0.0.0"
+dependencies = [
+ "kisui-shell",
+ "serde_json",
+]
+
+[[package]]
 name = "kisui-terminal"
 version = "0.3.0"
 dependencies = [

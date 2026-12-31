@@ -33,6 +33,8 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
+      # 画面のソースを読む検査（npm test）
+      ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
       ../../ui-kit
       # Tab に並べる App（裏の処理の Go のコードと、殻の Rust のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
@@ -80,6 +82,8 @@ let
       ../../apps/db/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
+      # 殻のソースを読む検査。これも workspace の member
+      ../../tools/checks/shell
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json
@@ -133,6 +137,7 @@ pkgs.rustPlatform.buildRustPackage {
     "--package=kisui-shell"
     "--package=kisui-browser-shell"
     "--package=kisui-db-shell"
+    "--package=kisui-shell-checks"
   ];
 
   # release の画面は埋め込んだ Web を使う（cargo tauri build が自動で付ける feature）

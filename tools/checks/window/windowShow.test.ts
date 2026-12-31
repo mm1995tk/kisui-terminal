@@ -4,7 +4,7 @@
 // この順番を Dialog ごとに手で守る作りは、#162 と #272 で 2 回壊れた。
 // keyed なら子が受け取るのは値そのもので、閉じたあとでも読める。
 //
-// このテストは、ui/gui/src の .tsx の <Show when={x()}> のうち、子が関数で、setX(null)
+// この検査は、画面の .tsx の <Show when={x()}> のうち、子が関数で、setX(null)
 // （その signal を空にして閉じる操作）があるものが、すべて keyed であることを確かめる。
 // 閉じる操作は、同じファイルにあるものと、機能の持ち物（features/ の .ts）にあるものの両方を見る
 // （Dialog を出しているかは features/ の controller が持ち、画面はその名前のまま取り出して使う。例：
@@ -13,11 +13,9 @@
 // 出している間に値が変わる表示（リーダーのメニューの道筋、マスコットの絵など）は、閉じる操作を
 // 持たないので当たらない。そうした表示は keyed にすると変わるたびに作り直すので、keyed にしない。
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { appFiles } from "#apps/testFiles.ts";
-import { kitFiles } from "#ui-kit/testFiles.ts";
+import { files, read } from "./files.ts";
 
 /** src の中の、子が関数の <Show> の開きタグ（`<Show` から `>` まで）を返す */
 function functionChildShows(src: string): string[] {
@@ -62,7 +60,7 @@ function whenOf(tag: string): string {
  * 出している間に値が変わり続ける表示で、keyed にすると変わるたびに作り直してしまう。
  */
 const NOT_WINDOWS: Record<string, Record<string, string>> = {
-  "ui/main-window/mascot/MascotCarrier.tsx": {
+  "ui/gui/src/ui/main-window/mascot/MascotCarrier.tsx": {
     "frame()": "マスコットの絵のこま。動いている間、絵が替わるたびに値が変わる",
   },
 };
@@ -116,39 +114,32 @@ describe("Dialog の <Show>", () => {
     ]);
   });
 
-  const root = new URL("../", import.meta.url);
-  const all = readdirSync(root, { recursive: true, encoding: "utf8" });
-  const files = all
-    .filter((f) => f.endsWith(".tsx"))
-    .sort()
-    .map((f): [string, URL] => [f, new URL(f, root)])
-    .concat([...kitFiles(/\.tsx$/), ...appFiles(/\.tsx$/)]);
-  // Dialog を出しているかを持つ、機能の持ち物（features/ と apps/*/features/ の .ts。テストは除く）
-  const featureFiles = all
-    .filter((f) => /^features\/.*\.ts$/.test(f) && !/\.test\.ts$/.test(f))
-    .sort();
-  const closers = [
-    ...featureFiles.map((f) => new URL(f, root)),
-    ...[...appFiles(/^features\/.*\.ts$/)]
-      .filter(([f]) => !/\.test\.ts$/.test(f))
-      .map(([, url]) => url),
-  ]
-    .map((url) => readFileSync(url, "utf8"))
-    .join("\n");
+  // Dialog を出しているかを持つ、機能の持ち物（ui/gui/src/features/ と apps/*/features/ の .ts。テストは除く）
+  const features = files("ts").filter(
+    (f) => /\/features\//.test(f) && !f.endsWith(".test.ts"),
+  );
+  const closers = features.map(read).join("\n");
+  const screens = files("tsx");
 
-  it("ui/gui/src の .tsx と、features/ の持ち物を読んでいる", () => {
-    const names = files.map(([f]) => f);
-    assert.ok(names.includes("ui/main-window/page.tsx"));
-    assert.ok(names.includes("ui/main-window/workspaces/WorkspaceDialogs.tsx"));
-    assert.ok(names.includes("apps/db/ui/DbDialogs.tsx"));
-    assert.ok(featureFiles.includes("features/workspaces/controller.ts"));
+  it("画面の .tsx と、features/ の持ち物を読んでいる", () => {
+    for (const f of [
+      "ui/gui/src/ui/main-window/page.tsx",
+      "ui/gui/src/ui/main-window/workspaces/WorkspaceDialogs.tsx",
+      "apps/db/ui/DbDialogs.tsx",
+      ...Object.keys(NOT_WINDOWS),
+    ])
+      assert.ok(screens.includes(f), f);
+    assert.ok(
+      features.includes("ui/gui/src/features/workspaces/controller.ts"),
+    );
     assert.match(closers, /setConfirmClose\(null\)/);
   });
 
-  for (const [file, url] of files) {
+  for (const file of screens)
     it(`${file} の、Dialog の <Show> は keyed`, () => {
-      const src = readFileSync(url, "utf8");
-      assert.deepEqual(unkeyedWindows(src, NOT_WINDOWS[file], closers), []);
+      assert.deepEqual(
+        unkeyedWindows(read(file), NOT_WINDOWS[file], closers),
+        [],
+      );
     });
-  }
 });

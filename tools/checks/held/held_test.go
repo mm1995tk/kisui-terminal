@@ -1,4 +1,4 @@
-package stylecheck
+package held
 
 import (
 	"fmt"
@@ -142,6 +142,17 @@ func TestHeld(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("stopped at the lines %v, want %v", got, want)
+	}
+}
+
+// The code of the editor keeps the rule.
+func TestEditor(t *testing.T) {
+	found, err := Check("../../../apps/editor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range found {
+		t.Error(f)
 	}
 }
 
