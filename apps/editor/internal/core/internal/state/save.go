@@ -50,7 +50,7 @@ func (a *State) settleSaves() []Effect {
 		effs = Batch(effs, a.linkDid(a.link.SettleMarks(t)))
 	}
 	if a.desk.Diff().On() {
-		effs = Batch(effs, a.ReloadChanges())
+		effs = Batch(effs, a.Diffs().Reload())
 	}
 	return effs
 }

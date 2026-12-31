@@ -240,7 +240,7 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 	case a.copyButtonHit(l, msg):
 		return a.core.CopyActivePath()
 	case msg.Row == 0 && a.diffHeaderShown(): // the header of a diff, in the place of the title row
-		a.core.PressDiffHeader()
+		a.core.Diffs().PressHeader()
 	case msg.Row >= top && msg.Row < top+l.editH:
 		return a.pressText(l, msg, x, y, double)
 	}

@@ -124,7 +124,7 @@ func TestScenes(t *testing.T) {
 			sc.say(`{"t":"press","key":"0.text","row":2,"col":3,"clicks":2}`)
 		}},
 		{name: "diff", file: "a.txt", git: true, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.ToggleGitDiff)
+			sc.s.apply(sc.s.core.Diffs().Toggle)
 			sc.wait(func() bool { return !*coretest.DiffParts(inside(sc.s).Desk.Diff()).Loading })
 			sc.say(`{"t":"node","key":"changes","row":0,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.base","row":2,"col":3,"clicks":1}`)

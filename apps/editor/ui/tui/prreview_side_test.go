@@ -276,7 +276,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	// a suggestion replaces lines of the file: none on the base, and not
 	// one made of line 10 of the file
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        's',
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -288,7 +288,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 		t.Errorf("suggestion block on a line of the base: %q", v)
 	}
 	inside(a).Review.Composer().Input().SetValue("なぜ消しますか")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -330,7 +330,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 		t.Fatalf("no editor for a range: %s", inside(a).Status.Msg())
 	}
 	inside(a).Review.Composer().Input().SetValue("range")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,

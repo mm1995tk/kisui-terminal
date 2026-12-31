@@ -161,14 +161,14 @@ func openers() map[view.PopupName]func(a *State) {
 			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
-			a.review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
+			a.pulls.Review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
 		},
 		view.PopupCard: func(a *State) {
 			thread := prdata.Thread{
 				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
 				File: false, Resolved: false, Outdated: false, Pending: false,
 			}
-			a.ShowCard(&thread, a.desk.CurText().Path(), false)
+			a.Reviews().ShowCard(&thread, a.desk.CurText().Path(), false)
 		},
 	}
 }
@@ -459,7 +459,7 @@ func TestComposerPopup(t *testing.T) {
 	r := popupRoom()
 	a.fitPopups(r)
 	f := popupNamed(t, a, view.PopupComposer).Fields[0]
-	if f.Rows != a.review().Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
+	if f.Rows != a.pulls.Review().Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
 		t.Errorf("field = %+v", f)
 	}
 	for rows, preview := range map[int]bool{9: false, 30: true} {

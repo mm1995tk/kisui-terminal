@@ -187,7 +187,7 @@ func TestLeftSideReachesALongDeletion(t *testing.T) {
 		coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 		return nil
 	})
-	a.core.OpenChange(inside(a).Desk.Diff().File())
+	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
 	inside(a).Desk.Diff().Command("split")
 	a.core.Apply(func() []core.Effect { a.core.FocusDiffSide(true); return nil })
 	keys(a, "G") // the last base line

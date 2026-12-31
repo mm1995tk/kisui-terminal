@@ -38,12 +38,12 @@ func (a *State) exec(w excmd.Written) []Effect {
 	case excmd.Language:
 		return a.languageCommand(c.Do)
 	case excmd.Diff:
-		return a.diffDid(a.desk.Diff().Command(c.Arg))
+		return a.comparing().diffDid(a.desk.Diff().Command(c.Arg))
 	case excmd.PullRequest:
 		if n, ok := c.Number(); ok {
-			return a.diffDid(a.desk.Diff().Compare(n, gitdiff.RightWork))
+			return a.comparing().diffDid(a.desk.Diff().Compare(n, gitdiff.RightWork))
 		}
-		return a.prPicker()
+		return a.comparing().diffDid(a.desk.Diff().AskPR())
 	case excmd.Search:
 		return a.OpenSearchArgs(c.Arg, c.Replace)
 	case excmd.Layout:

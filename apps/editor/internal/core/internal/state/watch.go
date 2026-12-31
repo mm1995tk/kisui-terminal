@@ -32,7 +32,7 @@ func (a *State) handleWatch() []Effect {
 	}
 	reload := a.checkDiskChanges()
 	a.explorer.Tick(reload)
-	return Batch([]Effect{WatchTimer()}, a.diffDid(a.desk.Diff().Tick(reload)))
+	return Batch([]Effect{WatchTimer()}, a.comparing().diffDid(a.desk.Diff().Tick(reload)))
 }
 
 // checkDiskChanges follows edits other processes (e.g. an AI agent) made to

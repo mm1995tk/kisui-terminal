@@ -80,7 +80,7 @@ func (a *State) Screen(r frame.Room) view.Screen {
 func (a *State) footBars() []view.Bar {
 	var bars []view.Bar
 	if a.desk.Diff().On() {
-		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.diffKeys().Help()), style.StyleDim)))
+		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.Diffs().keys(a.markHint()).Help()), style.StyleDim)))
 	}
 	return append(bars, shape.StatusBar(a.StatusOf(), a.ask.Current()))
 }

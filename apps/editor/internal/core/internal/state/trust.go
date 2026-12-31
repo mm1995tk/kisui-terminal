@@ -20,9 +20,9 @@ func (a *State) trustDid(outcomes []trust.Outcome) []Effect {
 		case trust.Trusted:
 			a.useTrusted(o)
 		case trust.OpenPR:
-			effs = append(effs, a.pullDid(a.pulls.OpenWaiting(&a.desk))...)
+			effs = append(effs, a.comparing().pullDid(a.pulls.OpenWaiting(&a.desk))...)
 		case trust.FetchPR:
-			effs = append(effs, a.pullDid(a.pulls.ReadUnfetched(&a.desk))...)
+			effs = append(effs, a.comparing().pullDid(a.pulls.ReadUnfetched(&a.desk))...)
 		case trust.Notice:
 			a.status.Say(o.Msg, false)
 		}

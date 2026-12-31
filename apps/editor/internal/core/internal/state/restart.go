@@ -23,7 +23,7 @@ func (a *State) Restart() []Effect {
 		a.status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
 	}
-	if n, writing := a.review().Discards(0); n > 0 || writing {
+	if n, writing := a.pulls.Review().Discards(0); n > 0 || writing {
 		a.status.Fail(msg.Err(dict.Dict.RestartUnsent))
 		return nil
 	}
@@ -49,7 +49,7 @@ func (a *State) Resume(left []byte) []Effect {
 		return nil
 	}
 	a.explorer.Restore(s.Folders, s.Selected)
-	effs := a.diffDid(s.Compare(a.desk.Diff()))
+	effs := a.comparing().diffDid(s.Compare(a.desk.Diff()))
 	if s.SideBar != a.regions.Layout().SideShown {
 		a.stage().ShowSide(s.SideBar)
 	}

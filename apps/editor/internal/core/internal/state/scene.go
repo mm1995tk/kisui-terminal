@@ -47,7 +47,7 @@ func (a *State) languagePopups() scene.Language {
 
 // reviewPopups is the popups of the review.
 func (a *State) reviewPopups() scene.Review {
-	return scene.Review{Texts: a.texts(), Previews: a.previews(), Review: a.review()}
+	return scene.Review{Texts: a.texts(), Previews: a.previews(), Review: a.pulls.Review()}
 }
 
 // PaneView is what the pane of t shows in the room r. current says whether it is the pane

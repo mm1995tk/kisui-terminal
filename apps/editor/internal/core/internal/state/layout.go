@@ -37,7 +37,7 @@ func (a *State) editorBorder() frame.ResizeTarget {
 	switch t := a.desk.CurText(); {
 	case t == nil:
 	case a.desk.DiffFileOf(t) != nil:
-		if a.splitShown() {
+		if a.desk.Diff().SplitShown(a.desk.DiffFileOf(t)) {
 			return frame.ResizeDiff
 		}
 	case t.Preview().Mode() == markdown.PreviewSplit:

@@ -102,7 +102,7 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	gitIn(t, *inside(a).Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
 	inside(a).Desk.Diff().Command("split")
-	a.core.OpenChange(inside(a).Desk.Diff().File())
+	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
 	tb := a.core.Facts().Cur.Text()
 	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) == 2 && (panes[0].Dim || !panes[1].Dim) {

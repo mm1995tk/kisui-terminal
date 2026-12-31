@@ -54,8 +54,12 @@ func init() {
 		regions.AreaTree: placeOf(dict.Dict.KeyTreeTitle, true, explorer.Keys, func(a *State) explorer.Place {
 			return explorer.Place{Tree: a.explorer, Half: (a.regions.Sizes().ScreenH - 3) / 2}
 		}, (*State).explored),
-		regions.AreaChanges:  placeOf(dict.Dict.KeyChangesTitle, true, gitdiff.Keys, func(a *State) *gitdiff.State { return a.desk.Diff() }, (*State).diffDid),
-		regions.AreaCard:     placeOf(dict.Dict.KeyCardTitle, false, review.Keys, (*State).review, (*State).reviewed),
+		regions.AreaChanges: placeOf(dict.Dict.KeyChangesTitle, true, gitdiff.Keys, func(a *State) *gitdiff.State { return a.desk.Diff() }, func(a *State, outs []gitdiff.Outcome) []Effect {
+			return a.comparing().diffDid(outs)
+		}),
+		regions.AreaCard: placeOf(dict.Dict.KeyCardTitle, false, review.Keys, func(a *State) *review.State { return a.pulls.Review() }, func(a *State, outs []review.Outcome) []Effect {
+			return a.comparing().reviewed(outs)
+		}),
 		regions.AreaProposal: placeOf(dict.Dict.KeyProposalTitle, false, proposal.Keys, func(a *State) *proposal.State { return a.link.Proposals() }, (*State).decided),
 		regions.AreaSearch:   placeOf(nil, false, search.Keys, func(a *State) *search.Panel { return a.search }, (*State).searched),
 		regions.AreaFind: placeOf(nil, false, find.Keys, func(a *State) *find.Box { return &a.find }, func(a *State, outs []find.Outcome) []Effect {

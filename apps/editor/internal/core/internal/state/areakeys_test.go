@@ -180,10 +180,10 @@ func TestCardKeyHelp(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	*review.PartsForTest(a.review()).Threads = []*prdata.Thread{th}
-	a.review().OpenCard(th, "a.txt")
+	*review.PartsForTest(a.pulls.Review()).Threads = []*prdata.Thread{th}
+	a.pulls.Review().OpenCard(th, "a.txt")
 	checkHelp(t, a, regions.AreaCard)
-	if a.review().Card() == nil {
+	if a.pulls.Review().Card() == nil {
 		t.Fatal("closing the list closed the card")
 	}
 	label := func(key string) msg.Msg {
@@ -209,8 +209,8 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
 	pressKeys(a, "l")
-	if a.review().Card() != nil || helpKeys(a) != nil || a.desk.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v list=%v col=%d", a.review().Card() != nil, helpKeys(a), a.desk.CurText().Buf.Cur.Col)
+	if a.pulls.Review().Card() != nil || helpKeys(a) != nil || a.desk.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.pulls.Review().Card() != nil, helpKeys(a), a.desk.CurText().Buf.Cur.Col)
 	}
 }
 

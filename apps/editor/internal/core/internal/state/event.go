@@ -227,7 +227,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case OpenURLResult:
 		return a.handleOpenURLResult(ev)
 	case PullReply:
-		return a.pullDid(a.pulls.Take(&a.desk, ev.Reply))
+		return a.comparing().pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]Effect{WaitLSP{From: a.lang.Events()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
