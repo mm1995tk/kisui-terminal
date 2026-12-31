@@ -178,7 +178,7 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 // Point is the pointer doing act while a selection of the Markdown preview is
 // dragged (PreviewDragging), wherever the pointer goes. taken is false when the act is
 // not part of the drag.
-func (p Preview) Point(act PointerAct, at OverPreview) (effs []event.Effect, taken bool) {
+func (p Preview) Point(act ops.PointerAct, at OverPreview) (effs []event.Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
 			p.kept.EndDrag() // the release was lost

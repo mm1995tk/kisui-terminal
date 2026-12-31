@@ -15,6 +15,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
+// CopiedFor is how long a copy icon shows that what it copies was copied before it goes back.
+const CopiedFor = 1500 * time.Millisecond
+
 // Copies is how the editor copies any text: to the register of the modal editing, to the
 // user's clipboard, and to the history of yanks.
 type Copies struct {

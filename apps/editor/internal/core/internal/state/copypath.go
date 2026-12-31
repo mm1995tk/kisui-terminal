@@ -1,16 +1,10 @@
 package state
 
 import (
-	"time"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 )
-
-// titleCopiedFor is how long the copy icon of the title row shows that the
-// path was copied before it goes back.
-const titleCopiedFor = 1500 * time.Millisecond
 
 // titleCopied is the copy icon of a title row showing that the path of a file
 // was just copied.
@@ -60,7 +54,7 @@ func (x CurPath) CopyRel() []event.Effect {
 	if p == "" {
 		return nil
 	}
-	return []event.Effect{event.StartTimer{After: titleCopiedFor, Fire: x.icon.show(p)}}
+	return []event.Effect{event.StartTimer{After: ops.CopiedFor, Fire: x.icon.show(p)}}
 }
 
 // CopyAbs copies the absolute path of the current file, as ":copy-abs" does.

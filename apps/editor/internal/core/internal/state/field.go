@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -57,7 +58,7 @@ type Field struct {
 	files   stage.Files
 	keys    *editkeys.State
 	servers *language.State // has the list of the candidates; there are no servers
-	accepts Completions
+	accepts ops.Completions
 	taken   bool // something else than the text has the keys, such as the palette (taker)
 }
 
@@ -143,7 +144,7 @@ func (x Field) Offer(n, from int, items []FieldItem) {
 	x.servers.Popups().Offer(b, field.PosAt(b, from), all)
 	if x.asked.Answered(n) {
 		if in, ok := x.servers.Popups().AcceptCompletion(); ok {
-			x.accepts.insert(in)
+			x.accepts.Insert(in)
 		}
 	}
 }

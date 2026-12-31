@@ -5,6 +5,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -70,9 +72,9 @@ type (
 	// Resting is where a pointer with no button held is.
 	Resting = state.Resting
 	// PointerAct is what the pointer did.
-	PointerAct = state.PointerAct
+	PointerAct = ops.PointerAct
 	// OverHover is what of the hover popup the pointer is on.
-	OverHover = state.OverHover
+	OverHover = langserver.OverHover
 	// OverPreview is where the pointer is in the Markdown preview.
 	OverPreview = state.OverPreview
 )

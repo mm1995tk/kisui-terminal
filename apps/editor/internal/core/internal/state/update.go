@@ -48,7 +48,7 @@ func (a *State) round(effs []event.Effect) []event.Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().did(a.lang.Semantic(a.desk.All())))
+	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().Did(a.lang.Semantic(a.desk.All())))
 }
 
 // sideDoc is the text of d that the cursor is in, nil when it is in none.
@@ -169,10 +169,10 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 	}
 	if at == placeText {
 		if outs, handled := a.lang.Popups().Hover().Key(key); handled {
-			return a.language().popupsDid(outs)
+			return a.language().PopupsDid(outs)
 		}
 		if outs, handled := a.lang.CompletionKey(&a.desk, key); handled {
-			return a.language().popupsDid(outs)
+			return a.language().PopupsDid(outs)
 		}
 		if a.snip.Key(key, a.textKeys().typedInto()) {
 			a.desk.Follow()

@@ -328,12 +328,12 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	at(t, a, 0, 2, fa, 2)
 
 	a.status.Clear()
-	a.language().popupsDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
+	a.language().PopupsDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
 	refused("an edit of a language server", b, text)
 
 	a.status.Clear()
 	action := []lspui.Outcome{lspui.Edit{Files: nil}, lspui.Execute{Command: lspdata.Command{Title: "", Command: "x", Arguments: nil}}}
-	if effs := a.language().popupsDid(action); len(effs) != 0 {
+	if effs := a.language().PopupsDid(action); len(effs) != 0 {
 		t.Error("the command of a code action runs without its edit")
 	}
 	refused("a code action", b, text)
