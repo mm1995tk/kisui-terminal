@@ -8,20 +8,23 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // sizes is a screen with room for a text of 60 columns and 20 rows.
 func sizes() frame.Sizes {
-	var s frame.Sizes
-	s.ScreenW, s.ScreenH, s.EditorCols, s.TextCols, s.EditRows = 100, 30, 70, 60, 20
-	return s
+	return frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 70, TextCols: 60, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0}
 }
 
 // shown is the texts of an editor with only f.txt open, which holds text, and its tab.
@@ -115,5 +118,55 @@ func TestCursorOnEitherSideOfADiff(t *testing.T) {
 	}
 	if base := x.AtBase(tab, left.Buf.Cur); base != got {
 		t.Errorf("AtBase = %+v, Cursor = %+v", base, got)
+	}
+}
+
+// panesOf is the panes of the editor whose texts are x, in normal mode.
+func panesOf(x Texts) Panes {
+	var cfg config.Config
+	root := x.Desk.Top()
+	lang, pulls, box := language.New(&cfg, root), pullreq.New(root, worktree.Repo{Top: root, Branch: ""}), find.New()
+	return Panes{
+		Texts: x, Previews: Previews{Kept: x.Desk.Previews(), Command: ""}, Keys: new(editkeys.State), Lang: &lang, Pulls: &pulls, Find: &box, Set: &cfg.Editor,
+		Root: root, Single: false, Copied: "", Relative: false, Typing: false,
+	}
+}
+
+func TestTitleOfAPane(t *testing.T) {
+	x, tab := shown(t, "one\n")
+	p := panesOf(x)
+	p.Root = filepath.Dir(x.Desk.Top())
+	within := filepath.Join(filepath.Base(x.Desk.Top()), "f.txt")
+	if got := p.Title(tab); got.Text != within || got.Copied || !got.Copy {
+		t.Errorf("title = %+v, want the path from the root", got)
+	}
+	p.Copied = tab.Path()
+	if !p.Title(tab).Copied {
+		t.Error("the title does not show that its path was copied")
+	}
+	p.Single = true
+	if got := p.Title(tab).Text; got != "f.txt" {
+		t.Errorf("in single-file mode: %q", got)
+	}
+	if p.Title(nil) != nil {
+		t.Error("a title with no file open")
+	}
+}
+
+// The cursor is drawn as that of the focused pane only while the keys go to the text.
+func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
+	x, tab := shown(t, "one\n")
+	p := panesOf(x)
+	if !p.look(true).Focused || p.look(false).Focused {
+		t.Error("the pane does not say whether it is focused")
+	}
+	p.Typing = true
+	if p.look(true).Focused {
+		t.Error("focused while the command line is typed in")
+	}
+	p.Typing = false
+	p.Find.Show(tab.Buf, "", false, nil)
+	if p.look(true).Focused {
+		t.Error("focused while the find box is typed in")
 	}
 }

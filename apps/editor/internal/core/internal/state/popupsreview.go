@@ -14,7 +14,7 @@ import (
 func (a *State) fitReview(r frame.PaneRoom) {
 	if cols, maxH, ok := review.Size(r.Width, r.Rows); ok && a.review().CardShown() {
 		c := a.review().Card()
-		c.Fit(len(shape.CardDoc(c, cols, a.MermaidLines).Lines), maxH)
+		c.Fit(len(shape.CardDoc(c, cols, a.previews().Diagram).Lines), maxH)
 	}
 	if a.review().Composing() {
 		ta := a.review().Composer().Input()
@@ -29,7 +29,7 @@ func (a *State) cardAt(c *review.Card) view.Anchor {
 		if at, ok := a.texts().Mark(t, c.Thread()); ok && c.OnMark() {
 			return at
 		}
-		if a.CursorOnThread(t, c.Thread()) {
+		if a.texts().OnThread(t, c.Thread()) {
 			return a.CursorAt(t)
 		}
 	}
@@ -53,7 +53,7 @@ func (a *State) cardPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 		return p, false
 	}
 	c := a.review().Card()
-	return shape.Card(c, shape.CardDoc(c, cols, a.MermaidLines), a.cardAt(c), cols, maxH), true
+	return shape.Card(c, shape.CardDoc(c, cols, a.previews().Diagram), a.cardAt(c), cols, maxH), true
 }
 
 // composerPopup is the comment editor.
@@ -63,5 +63,5 @@ func (a *State) composerPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
 	}
 	c := a.review().Composer()
 	cols, rows := a.composerSize(r, c.Input())
-	return shape.Composer(c, cols, rows, a.MermaidLines), true
+	return shape.Composer(c, cols, rows, a.previews().Diagram), true
 }

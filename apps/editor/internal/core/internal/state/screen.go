@@ -3,16 +3,15 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
-// screen.go puts the shapes the UIs draw (package shape) together: the panes of the
-// editor here, the side bar in sidebar.go and what is over them in popups.go. A UI
-// draws the shapes and knows no feature.
+// screen.go is what a UI draws in a frame, but for what is over the panes (popups.go): Fit
+// brings the state up to date for it, and Screen puts the parts that package scene makes
+// together. A UI draws the shapes and knows no feature.
 
 // Fit brings what depends on the room r and on what is open up to date for the frame
 // about to be drawn: the diffs and the Markdown previews of the panes, the scrolls,
@@ -64,67 +63,16 @@ func (a *State) keepCursorIn(t *desk.Tab, r frame.PaneRoom) {
 // Screen is what is on the screen now, except the popups over it and the
 // terminal panel, which is the UI's own.
 func (a *State) Screen(r frame.Room) view.Screen {
+	var side view.View // nil while it is not on screen
+	if a.regions.Layout().SideShown {
+		side = a.side().View(r)
+	}
 	return view.Screen{
 		Head: shape.HeadBars(a.desk.Diff(), a.pulls.Branch()),
-		Side: a.sideView(r),
-		Main: a.mainView(r),
+		Side: side,
+		Main: a.panes().Both(r, a.focusIn(regions.FocusEditor)),
 		Foot: a.footBars(),
 	}
-}
-
-func (a *State) mainView(r frame.Room) view.View {
-	cur := a.PaneView(a.desk.Cur(), r.Main, true)
-	if !r.Split {
-		return cur
-	}
-	other := a.PaneView(a.desk.Other(), r.Other, false)
-	if a.desk.PaneSide() == 0 {
-		return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: cur, Second: other, Active: 0}
-	}
-	return view.Split{Head: view.NoBar(), Border: view.BorderPanes, First: other, Second: cur, Active: 1}
-}
-
-// PaneView is what the pane of t shows in the room r: the file, its diff, its
-// Markdown preview, an image, or the first screen when no file is open.
-// current says whether it is the pane the editor is in.
-func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View {
-	focused := current && a.focusIn(regions.FocusEditor)
-	switch {
-	case t == nil:
-		return shape.Welcome(r)
-	case t.Kind() == desk.TabImage:
-		return shape.Image(t.Image(), r, shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons))
-	}
-	if dv := a.DiffOf(t); dv != nil {
-		return a.DiffSource(t, dv).Shown(a.look(focused), r, a.cfg.Editor.FileIcons)
-	}
-	head := shape.TitleBar(a.TitleOf(t), current, a.cfg.Editor.FileIcons)
-	switch t.Preview().Mode() {
-	case markdown.PreviewFull:
-		return a.previewView(t, r, head)
-	case markdown.PreviewSplit:
-		return view.Split{
-			Head:   head,
-			Border: view.BorderPreview,
-			First:  shape.Text(a.TextSource(t), a.look(focused), r, view.NoBar()),
-			Second: a.previewView(t, r, view.NoBar()),
-			Active: 0,
-		}
-	case markdown.PreviewOff:
-		// handled after the switch
-	}
-	return shape.Text(a.TextSource(t), a.look(focused), r, head)
-}
-
-// previewView is the Markdown preview of t.
-func (a *State) previewView(t *desk.Tab, r frame.PaneRoom, head view.Bar) view.Text {
-	p := a.BuildPreviewPane(t, r.PreviewCols, r.Rows)
-	from, rows := p.Viewport.Top, *p.Preview
-	if h := r.HoldPreview; h.From < h.To {
-		h = h.OrView(0, 0, p.Viewport.Total)
-		from, rows = h.From, a.desk.Previews().Part(a.mdShown(t, r.PreviewCols), h.From, h.To)
-	}
-	return shape.Preview(p, from, rows, head)
 }
 
 // footBars is what is below everything: the keys of diff mode, and the status
