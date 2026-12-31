@@ -40,7 +40,7 @@ type State struct {
 func New(at Place, files *buffer.Pool) State {
 	return State{
 		at: at, files: files,
-		tabs: panes.State[*Tab]{}, jumps: jumplist.List{}, diff: gitdiff.NewState(), written: nil, previews: markdown.NewState(), follow: false, fitted: fitted{tab: nil, marks: 0, shown: false, diff: false},
+		tabs: panes.State[*Tab]{}, jumps: jumplist.List{}, diff: gitdiff.NewState(), written: nil, previews: markdown.NewState(), follow: false, fitted: fitted{tab: nil, marks: 0, shown: false, diff: false, rows: 0},
 	}
 }
 

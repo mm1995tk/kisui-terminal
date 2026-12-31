@@ -60,6 +60,7 @@ func TestCursorStaysInViewWhenTheDiffArrives(t *testing.T) {
 	fit(a, tab, cols, rows)
 	settle(a, effs)
 	fit(a, tab, cols, rows)
+	fit(a, tab, cols, rows-3) // the bars of the diff take rows
 	if tab.Buf.ScrollRow != 0 {
 		t.Errorf("the view that was scrolled away went to line %d", tab.Buf.ScrollRow)
 	}
