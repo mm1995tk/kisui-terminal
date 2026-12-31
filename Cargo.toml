@@ -5,7 +5,7 @@ members = [
   "ui/gui/src-tauri",
   "ui/gui/shell",
   "apps/db/ui/gui/shell",
-  "apps/browser/ui/gui/shell",
+  "apps/browser/ui/shell",
   "apps/terminal/core/emulator/wasm",
   "tools/checks/shell",
 ]

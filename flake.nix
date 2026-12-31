@@ -147,7 +147,7 @@
                 ./Cargo.lock
                 ./ui/gui/src-tauri
                 ./ui/gui/shell
-                ./apps/browser/ui/gui/shell
+                ./apps/browser/ui/shell
                 ./apps/db/ui/gui/shell
                 ./apps/terminal/core/emulator/wasm
                 ./tools/checks/shell

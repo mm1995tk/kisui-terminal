@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { bookmarkKey } from "#apps/browser/ui/gui/frontend/features/bookmarks.ts";
+import { bookmarkKey } from "#apps/browser/ui/frontend/features/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
 import { settingsKey, shortcutsKey } from "../settings/keys.ts";
@@ -18,8 +18,8 @@ import {
   type Place,
 } from "./placeKeys.ts";
 import { setLang } from "../../i18n/index.ts";
-import { imageKey } from "#apps/media/ui/gui/frontend/ui/imageView.ts";
-import { videoKey } from "#apps/media/ui/gui/frontend/features/media.ts";
+import { imageKey } from "#apps/media/ui/frontend/ui/imageView.ts";
+import { videoKey } from "#apps/media/ui/frontend/features/media.ts";
 import { proxyEditKey, proxyPanelKey } from "../proxy/keys.ts";
 import {
   dbEditorKey,

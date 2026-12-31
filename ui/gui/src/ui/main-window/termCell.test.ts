@@ -89,7 +89,7 @@ describe("サイドバーの幅の上限と、ターミナルの列の数（#501
   it("字の列の外側の幅は、terminal.css の余白とスクロールバーの幅と同じ", () => {
     const css = readFileSync(
       new URL(
-        "../../../../../apps/terminal/ui/gui/frontend/ui/terminal.css",
+        "../../../../../apps/terminal/ui/frontend/ui/terminal.css",
         import.meta.url,
       ),
       "utf8",

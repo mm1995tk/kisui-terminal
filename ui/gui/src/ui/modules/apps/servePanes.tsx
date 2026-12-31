@@ -58,7 +58,7 @@ export function servePanes(deps: {
   onFront?: (id: string) => void;
   /**
    * ターミナルでないペインを描く。ペインの部品（動画・画像・PDF）は画面ごとに違うので、置く画面が渡す（Main Window は
-   * apps/media/ui/gui/frontend/ui/ の部品）
+   * apps/media/ui/frontend/ui/ の部品）
    */
   renderExtra: (p: ExtraPaneView) => JSX.Element;
   onCloseExtra: (id: string) => void;

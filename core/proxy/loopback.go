@@ -13,7 +13,7 @@ package proxy
 //	127.0.0.1           ip4--127-0-0-1.<base>
 //	[::1]               ip6--1.<base>
 //
-// 同じ対応を、画面（apps/browser/ui/gui/frontend/features/loopback.ts）と、ページに入れるスクリプト（apps/browser/ui/gui/shell/src/browser_loopback.js）も
+// 同じ対応を、画面（apps/browser/ui/frontend/features/loopback.ts）と、ページに入れるスクリプト（apps/browser/ui/shell/src/browser_loopback.js）も
 // 持つ。testdata/loopback.json の例で、Go と TypeScript の両方を確かめる。
 //
 // 名前の終わりを `.localhost` にするのは、WebKit がこの名前のページを、localhost と同じく安全な文脈（secure context）として

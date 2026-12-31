@@ -8,7 +8,7 @@
 // Dialog の Key footer（KeyFooter）の行の見出し（`<Dialog>.foot.<名前>`。「選んでいるタブ」など、その行の操作が何に効くか）は説明の文で、日本語の Dialog では日本語、
 // 英語の Dialog では英語。行の中の操作（`<Dialog>.keys.<名前>`）は操作の名前で、どちらの言語でも英語（#487）。
 //
-// App の表（`apps/<名前>/ui/gui/frontend/i18n/`）の分は、キーの名前の決まりはここのもの（OPERATION_NAME_PATTERNS）を使い、名指しの分は App の operationNames.ts に書く。
+// App の表（`apps/<名前>/…/frontend/i18n/`）の分は、キーの名前の決まりはここのもの（OPERATION_NAME_PATTERNS）を使い、名指しの分は App の operationNames.ts に書く。
 //
 // 迷ったら「その言葉でその操作を指すか」で決める。指すなら操作の名前（ここに足す）。
 // i18n.test.ts が、ここにあるキーの ja.ts の文が en.ts と同じことを確かめる。

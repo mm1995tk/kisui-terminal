@@ -29,7 +29,7 @@ describe("画面の CSS は、色を直に書かず、tokens.css の役割の名
     for (const f of [
       "ui-kit/components/glass/glass.css",
       "ui/gui/src/ui/main-window/sidebar/sidebar.css",
-      "apps/browser/ui/gui/frontend/ui/browser.css",
+      "apps/browser/ui/frontend/ui/browser.css",
     ])
       assert.ok(cssFiles.includes(f), f);
   });
