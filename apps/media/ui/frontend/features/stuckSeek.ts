@@ -48,8 +48,11 @@ export function watchStuckSeek(v: SeekingVideo): StuckSeekWatch {
    * 無い動画では確かめない（同じ絵が長く続く動画では、正しく移動しても、コマの時刻が離れているため）
    */
   let stuck = false;
-  /** 移動を終わらせるために再生しているところか。muted は、終わったら戻す値 */
-  let nudging: { muted: boolean } | undefined;
+  /**
+   * 移動を終わらせるために再生しているところか。muted は、終わったら戻す値。
+   * playing は、再生が本当に始まったか。始まる前に pause() すると、WebKit は、その後で再生を始めてしまうことがある
+   */
+  let nudging: { muted: boolean; playing: boolean } | undefined;
 
   const stopWatching = () => {
     clearTimeout(timer);
@@ -74,7 +77,12 @@ export function watchStuckSeek(v: SeekingVideo): StuckSeekWatch {
     });
   };
   const pauseIfDone = () => {
-    if (nudging && arrived && !v.seeking) v.pause();
+    if (nudging?.playing && arrived && !v.seeking) v.pause();
+  };
+  const onPlaying = () => {
+    if (!nudging) return;
+    nudging.playing = true;
+    pauseIfDone();
   };
   const check = () => {
     const done = !v.seeking && (arrived || !stuck);
@@ -84,7 +92,7 @@ export function watchStuckSeek(v: SeekingVideo): StuckSeekWatch {
       return;
     }
     stuck = true;
-    nudging = { muted: v.muted };
+    nudging = { muted: v.muted, playing: false };
     v.muted = true;
     timer = setTimeout(() => v.pause(), NUDGE_LIMIT_MS);
     v.play().catch(end);
@@ -100,6 +108,7 @@ export function watchStuckSeek(v: SeekingVideo): StuckSeekWatch {
   };
   v.addEventListener("seeking", onSeeking);
   v.addEventListener("seeked", pauseIfDone);
+  v.addEventListener("playing", onPlaying);
   v.addEventListener("pause", end);
   return {
     toggle: () => {
@@ -114,6 +123,7 @@ export function watchStuckSeek(v: SeekingVideo): StuckSeekWatch {
     dispose: () => {
       v.removeEventListener("seeking", onSeeking);
       v.removeEventListener("seeked", pauseIfDone);
+      v.removeEventListener("playing", onPlaying);
       v.removeEventListener("pause", end);
       if (nudging) v.pause();
       end();

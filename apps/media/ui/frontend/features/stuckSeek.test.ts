@@ -35,6 +35,10 @@ class Video extends EventTarget {
   cancelVideoFrameCallback() {
     this.frame = undefined;
   }
+  /** 頼まれた再生が、本当に始まる */
+  begin() {
+    this.dispatchEvent(new Event("playing"));
+  }
   seek(to: number) {
     this.currentTime = to;
     this.seeking = true;
@@ -64,6 +68,7 @@ describe("watchStuckSeek", () => {
     s.v.seek(11);
     mock.timers.tick(SEEK_WAIT_MS);
     assert.deepEqual([s.v.paused, s.v.muted], [false, true]);
+    s.v.begin();
     return s;
   };
 
@@ -84,11 +89,23 @@ describe("watchStuckSeek", () => {
     assert.equal(v.paused, true);
   });
 
+  it("コマが先に出ても、再生が本当に始まるまでは止めない（始まる前に止めると、後から再生が始まるため）", () => {
+    const { v } = start();
+    v.seek(11);
+    mock.timers.tick(SEEK_WAIT_MS);
+    v.done();
+    v.show(11);
+    assert.equal(v.paused, false);
+    v.begin();
+    assert.deepEqual([v.paused, v.muted], [true, false]);
+  });
+
   it("消音にしていた動画は、消音のままにする", () => {
     const { v } = start();
     v.muted = true;
     v.seek(11);
     mock.timers.tick(SEEK_WAIT_MS);
+    v.begin();
     v.done();
     v.show(11);
     assert.deepEqual([v.paused, v.muted], [true, true]);
@@ -114,6 +131,7 @@ describe("watchStuckSeek", () => {
     v.done();
     mock.timers.tick(SEEK_WAIT_MS);
     assert.equal(v.plays, 2);
+    v.begin();
     v.show(6);
     assert.equal(v.paused, true);
     v.seek(16);
