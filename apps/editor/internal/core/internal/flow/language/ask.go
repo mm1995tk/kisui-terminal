@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/formatter"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -130,10 +131,18 @@ func (s *State) Execute(d *desk.State, from Server, o lspui.Execute) []Outcome {
 	})
 }
 
-// Format asks for the edits that format t; save says that it is saved after them.
+// Format has t formatted by the command that the settings name for its language, or
+// without one by its server; save says that it is saved after that.
 func (s *State) Format(d *desk.State, t *desk.Tab, save bool) []Outcome {
 	if !t.IsText() {
 		return nil
+	}
+	if t.Lang() != nil && t.Lang().Formatter != nil {
+		by, in, name := t.Lang().Formatter, t.Buf.Text(), s.rel(t.Buf.Path)
+		return ask(func(context.Context) Reply { // the command has a time limit of its own
+			out, err := formatter.Run(by, s.root, name, in)
+			return Rewritten{Tab: t, In: in, Out: out, Err: err, Save: save}
+		})
 	}
 	unit := t.Buf.IndentUnit()
 	return s.request(d, t, "documentFormattingProvider", func(ctx context.Context, c *lsp.Client) (Reply, error) {

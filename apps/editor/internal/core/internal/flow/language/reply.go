@@ -12,6 +12,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Reply is what a server answered to an Ask, for Take. It carries what the request was
@@ -34,6 +36,14 @@ type (
 		Tab   *desk.Tab
 		Edits []lspdata.TextEdit
 		Save  bool
+	}
+	// Rewritten is what a formatter command made of In, the text of Tab, or Err; Save as in
+	// Formatting.
+	Rewritten struct {
+		Tab     *desk.Tab
+		In, Out string
+		Err     error
+		Save    bool
 	}
 
 	locations struct {
@@ -62,6 +72,7 @@ func (Completion) isReply()     {}
 func (Signature) isReply()      {}
 func (Semantic) isReply()       {}
 func (Formatting) isReply()     {}
+func (Rewritten) isReply()      {}
 func (locations) isReply()      {}
 func (symbols) isReply()        {}
 func (projectSymbols) isReply() {}
@@ -95,6 +106,8 @@ func (s *State) Take(r Reply, d *desk.State, typing bool) []Outcome {
 			r.Tab.Buf.ApplyEdits(lspdata.EditsIn(r.Tab.Buf, r.Edits))
 		}
 		return []Outcome{Formatted{Tab: r.Tab, Save: r.Save}}
+	case Rewritten:
+		return rewritten(r)
 	case locations:
 		return shown(nil, lspui.Locations(r.title, r.locs, s.rel, func(path string, n int) string { return lineOf(d.All(), path, n) }))
 	case symbols:
@@ -111,6 +124,22 @@ func (s *State) Take(r Reply, d *desk.State, typing bool) []Outcome {
 		return failed(r.err)
 	}
 	return nil
+}
+
+// rewritten replaces only the lines that the formatter changed, as one undo step, so the
+// cursor and the scroll stay where they were. A text that was edited meanwhile is left.
+func rewritten(r Rewritten) []Outcome {
+	b := r.Tab.Buf
+	switch {
+	case r.Err != nil:
+		return failed(r.Err)
+	case b.Text() != r.In:
+		return failed(msg.Err(dict.Dict.FormatterStale))
+	}
+	if edit, ok := b.EditTo(r.Out); ok {
+		b.ApplyEdits([]buffer.Edit{edit})
+	}
+	return []Outcome{Formatted{Tab: r.Tab, Save: r.Save}}
 }
 
 // TakeEvent takes something a server sent on its own: a diagnostic, a message, an edit
