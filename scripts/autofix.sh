@@ -8,7 +8,7 @@
 #   ts-unused-imports → 使われていない import を、TypeScript の言語サーバーの「Remove Unused Imports」で消す。
 #                       TypeScript 7.0 の言語サーバーは、ほかのヒントには修正を出さない
 #   cargo clippy      → rust-analyzer が出す clippy と rustc の警告のうち、機械で当てられる提案（machine-applicable）を当てる
-#   build-emulator    → emulator/ が変わったときだけ、emulator.wasm を作り直す（checks.emulator-wasm が見る）
+#   build-emulator    → apps/terminal/core/emulator/wasm/ が変わったときだけ、emulator.wasm を作り直す（checks.emulator-wasm が見る）
 #   deadnix           → Nix の使われていない let と引数を消す（nil・nixd が出すヒントと同じもの）。関数の引数の名前（{ pkgs, ... }:）は消さない。
 #                       呼ぶ側（callPackage など）が名前で渡すので、消すと呼べなくなることがあるため
 #   nix fmt           → 書き換えたものを整える。最後に置く
@@ -16,9 +16,9 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 scripts/gopls-hints-fix.sh
-node scripts/ts-unused-imports.mjs tsconfig.json extension/tsconfig.json
+node scripts/ts-unused-imports.mjs tsconfig.json apps/browser/extension/tsconfig.json
 cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets
-if ! git diff --quiet -- emulator; then
+if ! git diff --quiet -- apps/terminal/core/emulator/wasm; then
 	scripts/build-emulator.sh
 fi
 git ls-files -z '*.nix' | xargs -0 deadnix --edit --no-lambda-pattern-names

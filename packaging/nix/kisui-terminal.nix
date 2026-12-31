@@ -48,8 +48,8 @@ let
       ../../apps/editor/ui/gui/backend/testdata
       ../../apps/media/ui/gui/frontend
       ../../apps/terminal/ui/gui/frontend
-      # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
-      ../../extension
+      # npm test が拡張機能の JavaScript の型も検査する（tsc -p apps/browser/extension）
+      ../../apps/browser/extension
       # startupBackground.test.ts が窓の背景色を読む
       ../../ui/gui/src-tauri/tauri.conf.json
       # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
@@ -80,7 +80,7 @@ let
       ../../apps/browser/ui/gui/shell
       ../../apps/db/ui/gui/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
-      ../../emulator
+      ../../apps/terminal/core/emulator/wasm
       # 殻のソースを読む検査。これも workspace の member
       ../../tools/checks/shell
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる

@@ -1,5 +1,5 @@
 // Package emulator は、coneko-term（GUI と同じ端末エミュレーター）を wasm で動かして、画面の状態を持つ。
-// wasm は emulator/ の Rust から作ったもの（scripts/build-emulator.sh）で、wazero で動かす（cgo は使わない）。
+// wasm は apps/terminal/core/emulator/wasm/ の Rust から作ったもの（scripts/build-emulator.sh）で、wazero で動かす（cgo は使わない）。
 //
 // エミュレーターは端末の問い合わせ（DA・DECRQM など）に返事をしない。返事を作っても Write が捨てる。
 // 返事をするのは GUI の coneko-term だけにするため。

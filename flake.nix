@@ -131,7 +131,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は apps/terminal/core/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（apps/terminal/core/emulator/wasm/ の Rust）。Go は apps/terminal/core/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -149,7 +149,7 @@
                 ./ui/gui/shell
                 ./apps/browser/ui/gui/shell
                 ./apps/db/ui/gui/shell
-                ./emulator
+                ./apps/terminal/core/emulator/wasm
                 ./tools/checks/shell
               ];
             };
@@ -175,7 +175,7 @@
             '';
             dontFixup = true;
           };
-          # 外のブラウザの拡張機能（パスキーのログインの Cookie を送る。extension/）。ストアに上げる zip も作る
+          # 外のブラウザの拡張機能（パスキーのログインの Cookie を送る。apps/browser/extension/）。ストアに上げる zip も作る
           extensionDrv = import ./packaging/nix/extension.nix { inherit pkgs; };
           kisuiDrv = mkKisui { };
           kisuiNightlyDrv = mkKisui { channel = "nightly"; };
@@ -291,11 +291,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした apps/terminal/core/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
+            # コミットした apps/terminal/core/emulator/emulator.wasm が apps/terminal/core/emulator/wasm/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
               if ! cmp ${emulatorWasm}/emulator.wasm ${./apps/terminal/core/emulator/emulator.wasm}; then
-                echo "apps/terminal/core/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+                echo "apps/terminal/core/emulator/emulator.wasm が apps/terminal/core/emulator/wasm/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out

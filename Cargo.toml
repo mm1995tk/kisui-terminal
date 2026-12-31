@@ -6,7 +6,7 @@ members = [
   "ui/gui/shell",
   "apps/db/ui/gui/shell",
   "apps/browser/ui/gui/shell",
-  "emulator",
+  "apps/terminal/core/emulator/wasm",
   "tools/checks/shell",
 ]
 resolver = "2"

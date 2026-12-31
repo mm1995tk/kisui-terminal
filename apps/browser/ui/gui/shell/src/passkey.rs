@@ -146,7 +146,7 @@ fn error(code: &str, message: &str) -> Value {
 
 /// host `host` が許可サイトの項目 `site` に当たるか。`github.com` は host が完全に同じときだけ、
 /// `.google.com` は `google.com` とそのすべてのサブドメイン（`accounts.google.com`）に当たる。
-/// 拡張機能の `extension/lib.js` の `inSite` と、ページに入れる browser_passkey.js も同じ決まり。
+/// 拡張機能の `apps/browser/extension/lib.js` の `inSite` と、ページに入れる browser_passkey.js も同じ決まり。
 pub fn site_matches(host: &str, site: &str) -> bool {
     match site.strip_prefix('.') {
         Some(base) => host == base || host.ends_with(site),
@@ -156,7 +156,7 @@ pub fn site_matches(host: &str, site: &str) -> bool {
 
 /// `u` が許可サイトのページなら、当たった項目（`passkey_sites` に書いた形）。http・https だけ。
 /// いくつも当たれば、host と完全に同じもの、次に `.` の後ろの長いもの（細かいもの）。
-/// 拡張機能の `extension/lib.js` の `siteOf` も同じ決まり。
+/// 拡張機能の `apps/browser/extension/lib.js` の `siteOf` も同じ決まり。
 pub fn site_of(u: &Url, sites: &[String]) -> Option<String> {
     if !matches!(u.scheme(), "http" | "https") {
         return None;

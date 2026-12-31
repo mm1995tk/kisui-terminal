@@ -1,4 +1,4 @@
-// 拡張機能（extension/）のテスト。npm run test:extension で回す。
+// 拡張機能（apps/browser/extension/）のテスト。npm run test:extension で回す。
 // lib.js・background.js・page.js はブラウザの大域のスクリプトなので、vm の中で読む。background.js にはブラウザの API の偽物を、page.js にはページの navigator の偽物を渡す。
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -1075,10 +1075,7 @@ test("page.js は、ほかの拡張機能がこちらの包みを呼び戻して
 });
 
 test("Firefox の id は kisui-terminal の受け口が許すものと同じ", () => {
-  const rs = readFileSync(
-    join(dir, "../apps/browser/ui/gui/shell/src/passkey.rs"),
-    "utf8",
-  );
+  const rs = readFileSync(join(dir, "../ui/gui/shell/src/passkey.rs"), "utf8");
   const id = rs.match(/FIREFOX_EXTENSION_ID: &str = "([^"]+)"/)![1];
   assert.equal(base.browser_specific_settings.gecko.id, id);
 });
@@ -1176,7 +1173,7 @@ test("build は firefox/ と zip を作り、manifest の指すファイルが�
       assert.ok(files.has(r), r);
       assert.ok(readdirSync(join(out, "firefox", dirname(r))).length > 0, r);
     }
-    // zip の中身は extension/ のファイルそのもの
+    // zip の中身は apps/browser/extension/ のファイルそのもの
     for (const [f, data] of files)
       assert.deepEqual(data, readFileSync(join(dir, f)), f);
     // 同じソースからは同じ zip

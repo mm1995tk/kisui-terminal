@@ -149,6 +149,7 @@ apps/
 apps/<名前>/                # kisui 本体（根の core/ と ui/）と同じ分け方。無いものは置かない
   app/                      # cmd/kisui が App を登録する入口（Go）
   core/                     # 裏の処理（Go）。画面も端末も知らない
+  extension/                # ブラウザだけ。パスキーのログインを内蔵ブラウザに戻す、Firefox の拡張機能（docs/browser-extension.md）
   ui/                       # 人が触れるもの。使い方ごとに 1 つ
     cli/                    # `kisui <名前>` のコマンド（Go）
     gui/                    # Window
