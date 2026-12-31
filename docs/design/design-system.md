@@ -11,20 +11,20 @@ kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・
 最初のセットは「Dialog（カード）とボタン」。真ん中に出す Dialog と右下の知らせは 18 のファイルで使われ、いちばん広く共有されている。
 そのうち、意味の決まりが #306 の未確定に触れないものだけを、部品として決めた。
 
-| 入れたもの                               | 実装                                                                                                                               | Storybook                                                        |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 共通の値                                 | `ui-kit/styles/tokens.css`（読み取りは `tokens.ts`）                                                                               | `styles/Tokens`（色・状態・余白・字・角）                        |
-| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                            | `styles/Tokens/States`、`components/Button` の各状態             |
-| リキッドグラスの面                       | `ui-kit/components/glass/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                             | `components/Glass`                                               |
-| ボタン                                   | `ui-kit/components/button/Button.tsx`・`button.css`                                                                                | `components/Button`                                              |
-| Dialog の枠と中の部分                    | `ui-kit/components/card/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css`      | `components/ModalCard`                                           |
-| 入力欄（形だけ）                         | `ui-kit/components/input/Field.tsx` の `Field`・`Input`                                                                            | `components/Field`                                               |
-| 選択肢の欄（数が決まっていて少ないもの） | `ui-kit/components/input/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                          | `components/ChoiceField`                                         |
-| その場の入力欄                           | `ui-kit/components/input/InlineInput.tsx`・`inline-input.css`                                                                      | `components/InlineInput`                                         |
-| 確かめる問い                             | 行の中は `ui-kit/components/confirm/ConfirmInline.tsx`、Dialog は `ConfirmCard.tsx`。キーの決まりは `confirmKey.ts`、`confirm.css` | `modules/closing/CloseCard`・`main-window/db/DbConnectionPicker` |
-| キー操作のヒント                         | `ui-kit/components/key-guide/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                                   | `main-window/sessions/MachineDialog` など、ヒントのある Dialog   |
-| Dialog の Key footer（共通フッタ）       | `ui-kit/components/key-guide/KeyFooter.tsx` の `KeyFooter`（#306）                                                                 | 同上                                                             |
-| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                                    | `main-window/…`                                                  |
+| 入れたもの                               | 実装                                                                                                                               | Storybook                                                              |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 共通の値                                 | `ui-kit/styles/tokens.css`（読み取りは `tokens.ts`）                                                                               | `styles/Tokens`（色・状態・余白・字・角）                              |
+| 状態の決まり                             | `tokens.css` の `--state-*`・`--connection-*`、この文書                                                                            | `styles/Tokens/States`、`components/Button` の各状態                   |
+| リキッドグラスの面                       | `ui-kit/components/glass/Glass.tsx` の `glass()`・`Glass`、`glass.css`                                                             | `components/Glass`                                                     |
+| ボタン                                   | `ui-kit/components/button/Button.tsx`・`button.css`                                                                                | `components/Button`                                                    |
+| Dialog の枠と中の部分                    | `ui-kit/components/card/Card.tsx` の `ModalCard`・`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`、`card.css`      | `components/ModalCard`                                                 |
+| 入力欄（形だけ）                         | `ui-kit/components/input/Field.tsx` の `Field`・`Input`                                                                            | `components/Field`                                                     |
+| 選択肢の欄（数が決まっていて少ないもの） | `ui-kit/components/input/ChoiceField.tsx`（キーの決まりは `features/commands/choiceKeys.ts`）、`card.css`                          | `components/ChoiceField`                                               |
+| その場の入力欄                           | `ui-kit/components/input/InlineInput.tsx`・`inline-input.css`                                                                      | `components/InlineInput`                                               |
+| 確かめる問い                             | 行の中は `ui-kit/components/confirm/ConfirmInline.tsx`、Dialog は `ConfirmCard.tsx`。キーの決まりは `confirmKey.ts`、`confirm.css` | `modules/closing/CloseCard`・`main-window/db/DbConnectionPicker`       |
+| キー操作のヒント                         | `ui-kit/components/key-guide/KeyHints.tsx` の `KeyHints`・`Kbd`、`key-hints.css`                                                   | `main-window/dialogs/sessions/MachineDialog` など、ヒントのある Dialog |
+| Dialog の Key footer（共通フッタ）       | `ui-kit/components/key-guide/KeyFooter.tsx` の `KeyFooter`（#306）                                                                 | 同上                                                                   |
+| 組み合わせた Dialog                      | 下の「組み合わせの例」の Dialog                                                                                                    | `main-window/…`                                                        |
 
 Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS のクラスを付けて直に書かない）。Dialog の中の見出し・本文・ボタンの並び・入力欄も、`Card.tsx` と `Field.tsx` の部品を使う。
 
@@ -240,7 +240,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **`ConfirmInline`**：行の要素に `data-confirming` を付けると、行の地と枠が壊す操作の色になる（`confirm.css`）。キーは、行を持つ一覧が `takeConfirmKey` で受ける。確かめている間の Key footer は `confirmFooter`（`ui/modules/commands/confirmFooter.ts`）。別の行を押したら、問いをやめてその行を選ぶ。消すと一緒に起きることは、Key footer の `note` に `.confirm-note` の文で添える。
 - **`ConfirmBelow`**：幅の狭い行（サイドバーの帯・タブの行）で、行のすぐ下に、失うものの文と問いを出す。キーを受ける一覧が無い所では `takeFocus` を付けると、フォーカスを取って自分で `y`・`n`・`Esc` を受け、フォーカスがほかへ移ったら聞くのをやめる。
 - **`ConfirmCard`**：フォーカスは Dialog そのものに置く。`yes`・`no`・`always` はボタンの字。`danger` は、消す・終わらせる・捨てる操作（ボタンが赤い）。`asked` は、プログラムの頼みなど、ユーザーの操作と関係なく開くとき（打つ手が止まるまで `y` と `a` を受けない）。`canAllow` は、出てから少しの間、許すボタンを押せなくする（`features/allowDelay.ts`）。
-- **組み合わせの例**：`modules/closing/CloseCard`・`main-window/mic/MicDialog`（`ConfirmCard`）、`main-window/workspace-context/WorkspaceContextDialog` の `ConfirmRemove`・`main-window/db/DbConnectionPicker` の `Removing`（`ConfirmInline`）、`main-window/sidebar/CloseAsk`（`ConfirmBelow`）。
+- **組み合わせの例**：`modules/closing/CloseCard`・`main-window/dialogs/mic/MicDialog`（`ConfirmCard`）、`main-window/dialogs/workspace-context/WorkspaceContextDialog` の `ConfirmRemove`・`main-window/db/DbConnectionPicker` の `Removing`（`ConfirmInline`）、`main-window/sidebar/CloseAsk`（`ConfirmBelow`）。
 
 ### 共通フッタ（`KeyFooter`）
 
@@ -260,18 +260,18 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - `note`：行の上に出す知らせ（操作できない理由など。`role` を付けた `CardText`）。
 - **`?` の一覧**：Dialog のキーの全部の表（今効かない操作・どの Dialog でも同じキー・別のキーを含む）。`placeKeys.ts` の表（`placeKeys()`。使うときに今の言語で作る）に書き、Dialog のキーの判定が `?` を受けて `openKeyList(場所)` を呼ぶ。Dialog の場所（`isWindowPlace`）は、その Dialog のキーだけを出す。閉じると、下の Dialog の、`?` を押す前にフォーカスがあった所へ戻る（`ModalCard` が戻す）。
 - **Dialog の枠を自分で持つ中身**（履歴の一覧 `HistoryPanel`。外から開く小さな Window にも出る）は、`CardFooter` の中に `KeyHints` を自分で置く（「コピーしました」の知らせの入れ物と一緒に）。
-- **組み合わせの例**：`main-window/sidebar/switcher/SwitcherFooter`（行。列と状態で替わる）、`main-window/tab-window/DbWindow`・`BrowserWindow`・`PanesDialog`（知らせと 2 行。ペインの Dialog は、分ける向きを待つ間だけ別の 1 行）、`main-window/sessions/MachineDialog`（知らせと 2 行。名前を打つ間は見出しだけ）、`main-window/content/browser/BookmarkDialog`（1 行）、選ぶだけの小さな Dialog（`MachinePicker`・`TabMovePicker`・`WorkspaceKindPicker`・`MascotDialog`・`DbConnectionPicker`・`DbExportDialog`。見出しだけの 1 行）。
+- **組み合わせの例**：`main-window/sidebar/switcher/SwitcherFooter`（行。列と状態で替わる）、`main-window/dialogs/tab-window/DbWindow`・`BrowserWindow`・`PanesDialog`（知らせと 2 行。ペインの Dialog は、分ける向きを待つ間だけ別の 1 行）、`main-window/dialogs/sessions/MachineDialog`（知らせと 2 行。名前を打つ間は見出しだけ）、`main-window/content/browser/BookmarkDialog`（1 行）、選ぶだけの小さな Dialog（`MachinePicker`・`TabMovePicker`・`WorkspaceKindPicker`・`MascotDialog`・`DbConnectionPicker`・`DbExportDialog`。見出しだけの 1 行）。
 
 ## 組み合わせの例
 
 どれもアプリの Window そのもの（見本だけの作り直しではない）。Storybook では、外への頼みだけを偽物にして出す。
 
-| Dialog                                                                         | 組み合わせ                                                                                                                                                                                                | Storybook                                  |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| ワークスペースを閉じる確認（`modules/closing/CloseCard.tsx`）                  | `ConfirmCard`・見出しと本文・やめると赤い主ボタン                                                                                                                                                         | `modules/closing/CloseCard`                |
-| kisui を入れるかの確認（`main-window/sessions/InstallCard.tsx`）               | `ConfirmCard`・本文・前に失敗した理由・ボタン                                                                                                                                                             | `main-window/sessions/InstallCard`         |
-| ファイルの転送を許すかの確認（`main-window/file-transfer/TransferDialog.tsx`） | `ConfirmCard`・本文・許すと読まれるものの一覧（`.transfer-list`。項目を省かず、多いときは一覧の中だけがスクロールする。Tab で一覧にフォーカスを移すと、ブラウザのふつうのキーで動く）・許さないと主ボタン | `main-window/file-transfer/TransferDialog` |
-| 新しい版の知らせ（`main-window/notifications/UpdateBar.tsx`）                  | 右下の知らせ・本文・失敗の理由・処理中の主ボタン                                                                                                                                                          | `main-window/notifications/UpdateBar`      |
+| Dialog                                                                                 | 組み合わせ                                                                                                                                                                                                | Storybook                                          |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| ワークスペースを閉じる確認（`modules/closing/CloseCard.tsx`）                          | `ConfirmCard`・見出しと本文・やめると赤い主ボタン                                                                                                                                                         | `modules/closing/CloseCard`                        |
+| kisui を入れるかの確認（`main-window/dialogs/sessions/InstallCard.tsx`）               | `ConfirmCard`・本文・前に失敗した理由・ボタン                                                                                                                                                             | `main-window/dialogs/sessions/InstallCard`         |
+| ファイルの転送を許すかの確認（`main-window/dialogs/file-transfer/TransferDialog.tsx`） | `ConfirmCard`・本文・許すと読まれるものの一覧（`.transfer-list`。項目を省かず、多いときは一覧の中だけがスクロールする。Tab で一覧にフォーカスを移すと、ブラウザのふつうのキーで動く）・許さないと主ボタン | `main-window/dialogs/file-transfer/TransferDialog` |
+| 新しい版の知らせ（`main-window/notifications/UpdateBar.tsx`）                          | 右下の知らせ・本文・失敗の理由・処理中の主ボタン                                                                                                                                                          | `main-window/notifications/UpdateBar`              |
 
 ## #306 との対応
 

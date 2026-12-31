@@ -1,6 +1,6 @@
 // `kisui workspace context add`・`kisui global-context add` の頼みを、許すかを人に聞く列。頼みが重なったら 1 つずつ順に出す（列は askQueue.ts。clipboard/clipboardPrompt.ts と同じ）。
 // そのたびに聞き、答えを覚えない（人が中身を見て許したものだけが Workspace context に入るように）。
-// 画面に出すのは ui/main-window/workspace-context/ContextAddDialog.tsx。画面にも Tauri にも触らない。
+// 画面に出すのは ui/main-window/dialogs/workspace-context/ContextAddDialog.tsx。画面にも Tauri にも触らない。
 import { createAskQueue, type Asked, type Asking } from "../askQueue.ts";
 import type { ContextInfo } from "./contextCommands.ts";
 

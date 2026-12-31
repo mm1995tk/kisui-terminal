@@ -2,7 +2,7 @@
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
 // 実際にキーを受ける判定は、場所ごとのファイル（apps/media/ui/gui/frontend/features/media.ts・apps/media/ui/gui/frontend/ui/imageView.ts・
 // features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/ui/gui/frontend/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
-// ui/main-window/tab-window/panesDialogKey.ts・apps/db/ui/gui/frontend/ui/dbWindowKey.ts・apps/browser/ui/gui/frontend/ui/browserWindowKey.ts・apps/db/ui/gui/frontend/features/keys.ts）にあり、
+// ui/main-window/dialogs/tab-window/panesDialogKey.ts・apps/db/ui/gui/frontend/ui/dbWindowKey.ts・apps/browser/ui/gui/frontend/ui/browserWindowKey.ts・apps/db/ui/gui/frontend/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は panesDialogKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
 // まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。

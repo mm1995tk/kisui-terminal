@@ -51,7 +51,7 @@ import {
 } from "./notifications/CopiedToast.tsx";
 import { ScaleToast, showScale } from "./notifications/ScaleToast.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
-import { WorkspaceDialogs } from "./workspaces/WorkspaceDialogs.tsx";
+import { WorkspaceDialogs } from "./dialogs/workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
 import { ContentArea } from "./content/ContentArea.tsx";
 import { tabAppSetup } from "../../registry/tabApps.ts";
@@ -64,20 +64,20 @@ import {
   PROGRAM_APP,
 } from "../../registry/views.tsx";
 // ここまで
-import { ClipboardDialog } from "./clipboard/ClipboardDialog.tsx";
+import { ClipboardDialog } from "./dialogs/clipboard/ClipboardDialog.tsx";
 import {
   ClipboardHistoryDialog,
   openClipboardHistory,
-} from "./clipboard/ClipboardHistoryDialog.tsx";
+} from "./dialogs/clipboard/ClipboardHistoryDialog.tsx";
 import { leaderPath, LeaderMenu } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
-import { TransferDialog } from "./file-transfer/TransferDialog.tsx";
-import { MicDialog } from "./mic/MicDialog.tsx";
+import { TransferDialog } from "./dialogs/file-transfer/TransferDialog.tsx";
+import { MicDialog } from "./dialogs/mic/MicDialog.tsx";
 import { createFocus } from "./focus.ts";
 import { createGuiKeys } from "./keys.ts";
 import { canReplay, replayKey } from "./replayKey.ts";
-import { MascotDialog } from "./mascot/MascotDialog.tsx";
-import { SettingsDialogs } from "./settings/SettingsDialogs.tsx";
+import { MascotDialog } from "./dialogs/mascot/MascotDialog.tsx";
+import { SettingsDialogs } from "./dialogs/settings/SettingsDialogs.tsx";
 import { copyAndNotify } from "./notifications/copiedNotice.ts";
 import { Notices } from "./notifications/Notices.tsx";
 import { createNotices } from "./notifications/notices.ts";
@@ -87,11 +87,14 @@ import { createAppSide } from "./sidebar/appSide.ts";
 import { createSwitching } from "./sidebar/switcher/createSwitching.ts";
 import { ResizeBar } from "./ResizeBar.tsx";
 import { sizeOf } from "./panes.ts";
-import { ConfigError } from "./sessions/ConfigError.tsx";
-import { SessionDialogs } from "./sessions/SessionDialogs.tsx";
-import { TabWindows, type OpenTabWindow } from "./tab-window/TabWindows.tsx";
-import { WorkspaceContextDialog } from "./workspace-context/WorkspaceContextDialog.tsx";
-import { ContextAddDialog } from "./workspace-context/ContextAddDialog.tsx";
+import { ConfigError } from "./ConfigError.tsx";
+import { SessionDialogs } from "./dialogs/sessions/SessionDialogs.tsx";
+import {
+  TabWindows,
+  type OpenTabWindow,
+} from "./dialogs/tab-window/TabWindows.tsx";
+import { WorkspaceContextDialog } from "./dialogs/workspace-context/WorkspaceContextDialog.tsx";
+import { ContextAddDialog } from "./dialogs/workspace-context/ContextAddDialog.tsx";
 
 /**
  * 起動したら、先に手元の設定ファイルの [[gui.machines]] を読む。間違いがあれば、場所・行・理由だけを出して、ほかは何もしない

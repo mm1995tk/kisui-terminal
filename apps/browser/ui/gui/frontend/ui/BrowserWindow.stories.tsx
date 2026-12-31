@@ -19,7 +19,7 @@ const page: BrowserTab = {
 };
 
 const meta = {
-  title: "main-window/tab-window/BrowserWindow",
+  title: "main-window/dialogs/tab-window/BrowserWindow",
   component: BrowserWindow,
   args: {
     shown: () => page,

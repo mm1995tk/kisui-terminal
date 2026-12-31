@@ -289,7 +289,7 @@ Dialog でない所（ペイン）：
 
 ## 6. 実行画面で確かめる手順
 
-macOS か、画面のある Linux で `nix run .#dev`（か nightly）を動かして見る。Storybook（`npm run storybook`）でも、Dialog の Key footer は見られる（`main-window/sessions/MachineDialog`・`main-window/sidebar/WorkspaceSwitcher`・`main-window/tab-window/DbWindow`・`main-window/workspaces/WorkspaceKindPicker`・`modules/clipboard-history/HistoryPanel`）。
+macOS か、画面のある Linux で `nix run .#dev`（か nightly）を動かして見る。Storybook（`npm run storybook`）でも、Dialog の Key footer は見られる（`main-window/dialogs/sessions/MachineDialog`・`main-window/sidebar/WorkspaceSwitcher`・`main-window/dialogs/tab-window/DbWindow`・`main-window/dialogs/workspaces/WorkspaceKindPicker`・`modules/clipboard-history/HistoryPanel`）。
 
 Key footer と `?`（4.7）：
 

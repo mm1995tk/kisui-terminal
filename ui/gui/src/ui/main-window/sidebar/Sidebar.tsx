@@ -6,7 +6,7 @@
 // フォーカスしている帯の下には、Pane の App が出すもの（ファイルの木・スキーマの木など。ui/gui/src/panes/app.ts の PaneSidebar）を出す。無ければ帯だけ。
 // スクロールしても、上にフォーカスしている帯を固定する（D3）。
 // マシンごとの色（D4）は帯の --machine-color に入れ、フォーカスの輪郭に使う。
-// ヘッダーの [×] は、押すと onClose を呼ぶ（ワークスペースを閉じる。中のターミナルのタブも閉じる。確認の Dialog は ui/main-window/workspaces/WorkspaceDialogs.tsx が出す）。
+// ヘッダーの [×] は、押すと onClose を呼ぶ（ワークスペースを閉じる。中のターミナルのタブも閉じる。確認の Dialog は ui/main-window/dialogs/workspaces/WorkspaceDialogs.tsx が出す）。
 // フォーカスしているワークスペースが無いとき（1 つも無いときなど）は、Workspace switcher を開くボタンと「+ ワークスペースを作る」（onNew。どのマシンに作るかは features/workspaces/controller.ts が決め、Dialog で選ばせる）だけを出す。
 // マシンの操作（足す・名前を変える・外す・切る・つなぎ直す）は、サイドバーではなくマシンのダイアログ（リーダーの m）にある。
 // ワークスペースのヘッダーの右クリックのメニューの「名前を変える」と、ヘッダーの鉛筆のボタンは、onRenameWorkspace を呼ぶ。

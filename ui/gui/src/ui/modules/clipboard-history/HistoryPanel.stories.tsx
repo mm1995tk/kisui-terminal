@@ -17,7 +17,7 @@ const meta = {
     onPutBack: fn(async () => true),
     onClose: fn(),
   },
-  // メインウィンドウの履歴の Dialog（ui/main-window/clipboard/ClipboardHistoryDialog.tsx）と同じく、真ん中のカードに入れる
+  // メインウィンドウの履歴の Dialog（ui/main-window/dialogs/clipboard/ClipboardHistoryDialog.tsx）と同じく、真ん中のカードに入れる
   render: (args) => (
     <ModalCard label={T("history.label")} onCancel={args.onClose}>
       <HistoryPanel {...args} />

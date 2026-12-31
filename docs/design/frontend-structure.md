@@ -52,16 +52,20 @@ ui/gui/src/
       content/
         ContentArea.tsx
         proxy/              # プロキシのパネル（通信の一覧と中身。#409）
-      sessions/             # 接続先を足す・管理する・認証の Dialog
-      workspaces/           # 作る・閉じる・タブを移すときの Dialog
-      tab-window/           # ペインの Dialog（リーダーの p）と、App の Dialog（リーダーの a）を出す所（App の Dialog は `apps/` の中）
-      clipboard/            # メインウィンドウの中の履歴の Dialog・読み取りの許可の確認
-      workspace-context/    # Workspace context の Dialog（リーダーの r・g。#607）と、kisui workspace context add を許すかを聞く Dialog
-      file-transfer/
-      mascot/
-      settings/             # 設定の Dialog（リーダーの `,`）と、その Shortcut の Dialog
       notifications/        # 右下の知らせ、トースト、新しい版の知らせ
       commands/             # リーダーの案内
+      mascot/               # リーダーの案内を運ぶキャラクター
+      ConfigError.tsx       # 手元の設定ファイルに間違いがあるときの画面
+      dialogs/              # 上に重ねて出す Dialog。機能ごとに 1 つ
+        sessions/           # 接続先を足す・管理する・認証
+        workspaces/         # 作る・閉じる・タブを移すとき
+        tab-window/         # ペインの Dialog（リーダーの p）と、App の Dialog（リーダーの a）を出す所（App の Dialog は `apps/` の中）
+        clipboard/          # メインウィンドウの中の履歴・読み取りの許可の確認
+        workspace-context/  # Workspace context（リーダーの r・g。#607）と、kisui workspace context add を許すかの確認
+        file-transfer/      # ファイルの転送を許すかの確認
+        mic/                # マイクを使うのを許すかの確認
+        mascot/             # キャラクターを選ぶ
+        settings/           # 設定（リーダーの `,`）と、その Shortcut
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
       page.tsx              # 入口。Main Window の画面が渡す並びのとおりに、Pane を並べる
       programOutside.ts     # ターミナルの部品に渡す、この画面でできること（ProgramOutside）
@@ -172,9 +176,10 @@ apps/<名前>/                # kisui 本体（根の core/ と ui/）と同じ�
 置き場の名前についての決まり：
 
 - `ui/` の直下は、Window 1 つにフォルダ 1 つ（`main-window/`・`detached-window/`・`clipboard-window/`）と、どの Window も使う部品（`modules/`）。
-- `ui/detached-window/` は Detached Window の画面。メインウィンドウ・クリップボードの履歴の Window とは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`ui/main-window/tab-window/`（ペインの Dialog と App の Dialog）とは別のもの。
+- `ui/detached-window/` は Detached Window の画面。メインウィンドウ・クリップボードの履歴の Window とは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`ui/main-window/dialogs/tab-window/`（ペインの Dialog と App の Dialog）とは別のもの。
 - `ui/main-window/` はメインウィンドウ全体。`ui/clipboard-window/` は、kisui-terminal の外から開くクリップボードの履歴の Window。メインウィンドウの中の Dialog（ダイアログ）は `clipboard-window/` に置かない。
-- 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`ui/main-window/workspaces/` と `ui/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
+- `ui/main-window/` の直下は、画面のどこか（サイドバー・中身・知らせなど）で分ける。上に重ねて出す Dialog は `dialogs/` の下に、機能ごとに置く。
+- 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`ui/main-window/dialogs/workspaces/` と `ui/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
 - `layout.tsx` と `page.tsx` は置き方の決まりで、Next.js や自動のルーティングを入れたのではない。`layout.tsx` は割り付けだけ、`page.tsx` は何を出すかを持つ。
 - `features/workspaces/tabs/` は、ターミナルのタブ・ブラウザのタブ・DB のタブを合わせたタブ全体の、追加・削除・並び順・選択を持つ。`apps/browser/ui/gui/frontend/features/` は、ブラウザのタブ 1 つずつのページの操作・ブックマーク・ダウンロードを持つ。`apps/db/ui/gui/frontend/features/` は、DB のタブ 1 つずつの中身（書きかけの SQL・結果）と SQL の実行を持つ。
 
@@ -256,20 +261,20 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 画面から、対応する部品・機能・外への頼みをたどる例：
 
-| 画面                            | 部品（`apps/` のほかは `ui/main-window/` から）                       | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
-| ------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| サイドバーの帯とタブの行        | `sidebar/workspaces/`                                                 | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`ShellApi`                       |
-| ターミナルのペイン              | `apps/terminal/ui/gui/frontend/ui/`・`apps/media/ui/gui/frontend/ui/` | `apps/terminal/ui/gui/frontend/features/`・`serve-panes/`・`clipboard/`・`file-transfer/`              | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
-| ブラウザのページ                | `apps/browser/ui/gui/frontend/ui/`                                    | `apps/browser/ui/gui/frontend/features/`                                                               | `BrowserOs`                                       |
-| プロキシのパネル                | `content/proxy/`                                                      | `proxy/`                                                                                               | `ShellApi`（kisui serve へ）・`BrowserOs`         |
-| マシンのダイアログ・足す Dialog | `sessions/`                                                           | `sessions/`                                                                                            | `ShellApi`                                        |
-| Workspace switcher              | `workspaces/`                                                         | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
-| リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`                               | `commands/`                                                                                            | —                                                 |
-| ペインの Dialog                 | `ui/modules/panes-dialog/`                                            | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `ShellApi`（kisui serve へ）                      |
-| App の Dialog（DB）             | `tab-window/`                                                         | `commands/`（種類の決め方）・`apps/db/ui/gui/frontend/features/`（結果のタブの行と、タブの操作）       | `ShellApi`（kisui serve へ）                      |
-| App の Dialog（ブラウザ）       | `tab-window/`                                                         | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
-| クリップボードの履歴            | `clipboard/`、外から開く履歴の Window は `ui/clipboard-window/`       | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
-| Workspace context の Dialog     | `workspace-context/`                                                  | `workspace-context/`                                                                                   | `WorkspaceContextOs`                              |
+| 画面                            | 部品（`apps/` のほかは `ui/main-window/` から）                         | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
+| ------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| サイドバーの帯とタブの行        | `sidebar/workspaces/`                                                   | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`ShellApi`                       |
+| ターミナルのペイン              | `apps/terminal/ui/gui/frontend/ui/`・`apps/media/ui/gui/frontend/ui/`   | `apps/terminal/ui/gui/frontend/features/`・`serve-panes/`・`clipboard/`・`file-transfer/`              | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
+| ブラウザのページ                | `apps/browser/ui/gui/frontend/ui/`                                      | `apps/browser/ui/gui/frontend/features/`                                                               | `BrowserOs`                                       |
+| プロキシのパネル                | `content/proxy/`                                                        | `proxy/`                                                                                               | `ShellApi`（kisui serve へ）・`BrowserOs`         |
+| マシンのダイアログ・足す Dialog | `dialogs/sessions/`                                                     | `sessions/`                                                                                            | `ShellApi`                                        |
+| Workspace switcher              | `workspaces/`                                                           | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
+| リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`                                 | `commands/`                                                                                            | —                                                 |
+| ペインの Dialog                 | `ui/modules/panes-dialog/`                                              | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `ShellApi`（kisui serve へ）                      |
+| App の Dialog（DB）             | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方）・`apps/db/ui/gui/frontend/features/`（結果のタブの行と、タブの操作）       | `ShellApi`（kisui serve へ）                      |
+| App の Dialog（ブラウザ）       | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
+| クリップボードの履歴            | `dialogs/clipboard/`、外から開く履歴の Window は `ui/clipboard-window/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
+| Workspace context の Dialog     | `dialogs/workspace-context/`                                            | `workspace-context/`                                                                                   | `WorkspaceContextOs`                              |
 
 ## CSS の並び
 
