@@ -1,13 +1,14 @@
 package server
 
-// プロキシ（proxy.*。#409）を serve につなぐ所。scope ごとの待ち受け口と記録は core/internal/proxyscope が持つ。取り決めは
+// プロキシ（proxy.*。#409）を serve につなぐ所。scope ごとの待ち受け口と記録は core/server/internal/proxyscope が持つ。取り決めは
 // docs/design/gui-protocol.md の「プロキシ」。
 
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
 )
 
 // CapProxy は session.hello の capabilities に入れる、proxy.* を受けられる印。
@@ -55,13 +56,13 @@ type proxyHandover struct{ table *proxyscope.Table }
 // pause は何もしない。通している最中の接続は渡さないので、止めずに古い serve の側で切れる。
 func (h proxyHandover) pause(*undoList) error { return nil }
 
-func (h proxyHandover) collect(st *handoverState, fds *fdList, _ []string) (err error) {
-	st.Proxy, err = h.table.Collect(fds.add)
+func (h proxyHandover) collect(st *handoverState, fds *unixsock.FDList, _ []string) (err error) {
+	st.Proxy, err = h.table.Collect(fds.Add)
 	return err
 }
 
-func (h proxyHandover) adopt(st *handoverState, ft *fdTable) error {
-	h.table.Adopt(st.Proxy, ft.take)
+func (h proxyHandover) adopt(st *handoverState, ft *unixsock.FDTable) error {
+	h.table.Adopt(st.Proxy, ft.Take)
 	return nil
 }
 

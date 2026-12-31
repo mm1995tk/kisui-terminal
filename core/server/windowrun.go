@@ -21,8 +21,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // CapWindowRun は、Window が session.hello の capabilities に入れる、window.run を受けられる印。

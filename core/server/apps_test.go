@@ -19,8 +19,10 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // fakeAppName は、テストの実行ファイル自身が動かす App（TestMain が fakeApp を呼ぶ）。
@@ -784,7 +786,7 @@ func TestAdoptedAppExitCode(t *testing.T) {
 		{`{"exitCode":0}`, 0, false},
 		{`{"exitCode":2,"gone":true}`, 2, true},
 	} {
-		mine, theirs, err := socketpair("app")
+		mine, theirs, err := unixsock.Pair("app")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -799,7 +801,7 @@ func TestAdoptedAppExitCode(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.apps.adoptApps(&st, newFDTable([]int{fd})); err != nil {
+		if err := srv.apps.adoptApps(&st, unixsock.NewFDTable([]int{fd})); err != nil {
 			t.Fatal(err)
 		}
 		a := srv.apps.m["x9"]
@@ -1062,14 +1064,18 @@ func TestAppAgainFails(t *testing.T) {
 	_, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
 	w.open()
-	real := executable
-	executable = func() (string, error) { return "", errors.New("no executable") }
-	t.Cleanup(func() { executable = real })
+	missing := true
+	install.SetExecutableForTest(t, func() (string, error) {
+		if missing {
+			return "", errors.New("no executable")
+		}
+		return os.Executable()
+	})
 	w.send(again(`{"n":1}`))
 	if e := w.waitExit(); e.Code != -1 || !strings.Contains(e.Error, "no executable") {
 		t.Errorf("app.exit: %+v", e)
 	}
-	executable = real
+	missing = false
 	w.open()
 	if got := w.left(); got != `{"n":1}` {
 		t.Errorf("the app that a person started again got %q", got)

@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // lockedBuf はログを溜める（ログは別の goroutine から書かれる）。

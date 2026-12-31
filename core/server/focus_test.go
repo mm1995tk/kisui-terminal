@@ -10,7 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // waitCwd は、ターミナル id のシェルの cwd が dir になるまで待つ（serve が見回りで読むまで）。

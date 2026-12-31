@@ -11,7 +11,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 func start(t *testing.T) (*Server, string) {

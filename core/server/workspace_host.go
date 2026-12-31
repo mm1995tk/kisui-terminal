@@ -1,11 +1,11 @@
 package server
 
-// ワークスペースの表（core/internal/workspace）に、この serve ができることを渡す。表は Server を知らず、workspace.Deps に書いたことだけを頼む。
+// ワークスペースの表（core/server/internal/workspace）に、この serve ができることを渡す。表は Server を知らず、workspace.Deps に書いたことだけを頼む。
 
 import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // workspace.Deps は、この serve をワークスペースの表に渡す形にする。

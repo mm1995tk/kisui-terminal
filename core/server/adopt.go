@@ -10,7 +10,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // adoptStateTimeout は、hello を送ってから状態が届くまで待つ時間。
@@ -64,7 +65,7 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 	if m.Type != "state" || m.State == nil {
 		return nil, fmt.Errorf("handover: unexpected message %q", m.Type)
 	}
-	fds, err := recvFDs(conn, m.State.FDs)
+	fds, err := unixsock.RecvFDs(conn, m.State.FDs)
 	if err != nil {
 		return nil, fmt.Errorf("handover: %w", err)
 	}
@@ -100,83 +101,14 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 	return srv, nil
 }
 
-// fdTable は受け取った fd。take で 1 つずつ使い、失敗したら closeUnused で使っていないものを閉じる。
-type fdTable struct {
-	fds  []int
-	used []bool
-}
-
-func newFDTable(fds []int) *fdTable { return &fdTable{fds: fds, used: make([]bool, len(fds))} }
-
-// take は i 番目の fd を *os.File にする（以後の持ち主は呼んだ側）。
-func (ft *fdTable) take(i int, name string) (*os.File, error) {
-	if i < 0 || i >= len(ft.fds) || ft.used[i] {
-		return nil, fmt.Errorf("bad file descriptor index %d", i)
-	}
-	ft.used[i] = true
-	return os.NewFile(uintptr(ft.fds[i]), name), nil
-}
-
-// listener は i 番目の fd を待ち受けにする。自分で作ったときと同じく、閉じたら消すようにする。
-func (ft *fdTable) listener(i int, name string) (*net.UnixListener, error) {
-	f, err := ft.take(i, name)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	ln, err := net.FileListener(f)
-	if err != nil {
-		return nil, err
-	}
-	ul, ok := ln.(*net.UnixListener)
-	if !ok {
-		ln.Close()
-		return nil, fmt.Errorf("%s is not a Unix socket", name)
-	}
-	ul.SetUnlinkOnClose(true)
-	return ul, nil
-}
-
-// conn は i 番目の fd を接続にする。
-func (ft *fdTable) conn(i int, name string) (net.Conn, error) {
-	f, err := ft.take(i, name)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	return net.FileConn(f)
-}
-
-// unixConn は i 番目の fd を Unix ソケットの接続にする。
-func (ft *fdTable) unixConn(i int, name string) (*net.UnixConn, error) {
-	c, err := ft.conn(i, name)
-	if err != nil {
-		return nil, err
-	}
-	uc, ok := c.(*net.UnixConn)
-	if !ok {
-		c.Close()
-		return nil, fmt.Errorf("%s is not a Unix socket", name)
-	}
-	return uc, nil
-}
-
-func (ft *fdTable) closeUnused() {
-	for i, fd := range ft.fds {
-		if !ft.used[i] {
-			closeFD(fd)
-		}
-	}
-}
-
 // adoptState は受け取った状態から Server を作る。まだ何も読まない。失敗したら受け取ったものを全部閉じる
 // （シェルに合図は送らない。古い serve が動き続ける）。
 func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err error) {
-	ft := newFDTable(fds)
+	ft := unixsock.NewFDTable(fds)
 	var srv *Server
 	defer func() {
 		if err != nil {
-			ft.closeUnused()
+			ft.CloseUnused()
 			if srv != nil {
 				srv.dropAdopted()
 			}
@@ -191,7 +123,7 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 	if len(fds) != st.FDs {
 		return nil, fmt.Errorf("got %d file descriptors, want %d", len(fds), st.FDs)
 	}
-	ln, err := ft.listener(st.Listener, "serve.rpc")
+	ln, err := ft.Listener(st.Listener, "serve.rpc")
 	if err != nil {
 		return nil, err
 	}
@@ -234,5 +166,3 @@ func (s *Server) dropAdopted() {
 		p.release()
 	}
 }
-
-func closeFD(fd int) { _ = os.NewFile(uintptr(fd), "").Close() }

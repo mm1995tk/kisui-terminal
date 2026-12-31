@@ -22,7 +22,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // CapAppOver は、Window が session.hello の capabilities に入れる、ターミナルの場所に App を出せる（ExtraPane.over を知っている）印。
@@ -124,7 +125,7 @@ func launchEnv(env []string) []string {
 }
 
 // runOver は、ターミナル e.Over の場所に出す App のペイン e を足して、App を始める。始められなければ、ペインを外す。
-// c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（peerSession）。
+// c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（unixsock.PeerSession）。
 // App は Window の app.open を待たずに始める（始められない理由を、頼んだプログラムに返すため）。
 func (s *Server) runOver(c net.Conn, e workspace.Extra) (*appRun, error) {
 	p, err := s.panes.Get(e.Over)
@@ -135,7 +136,7 @@ func (s *Server) runOver(c net.Conn, e workspace.Extra) (*appRun, error) {
 	if !over.Alive {
 		return nil, errNotAPane
 	}
-	if sid, err := peerSession(c); err != nil {
+	if sid, err := unixsock.PeerSession(c); err != nil {
 		return nil, fmt.Errorf("the session of the asking program: %w", err)
 	} else if sid != over.PID {
 		return nil, errOtherSession
@@ -272,7 +273,7 @@ func (m *appManager) pauseRuns(undo *undoList) error {
 }
 
 // collectRuns は、止めた接続を渡す形にする。受け取れない（古い）serve には、引き継がずに動き続ける。
-func (m *appManager) collectRuns(st *handoverState, fds *fdList, accepts []string) error {
+func (m *appManager) collectRuns(st *handoverState, fds *unixsock.FDList, accepts []string) error {
 	for _, r := range m.allRuns() {
 		e, ok := m.srv.ws.ExtraOf(r.wsID, r.id)
 		r.mu.Lock()
@@ -289,7 +290,7 @@ func (m *appManager) collectRuns(st *handoverState, fds *fdList, accepts []strin
 		h := handoverAppRun{Workspace: r.wsID, ID: r.id, FD: -1, Launch: *e.Launch, Code: r.code, Reason: r.reason}
 		m.mu.Unlock()
 		var err error
-		if h.FD, err = fds.add(uc); err != nil {
+		if h.FD, err = fds.Add(uc); err != nil {
 			return fmt.Errorf("app %s: %w", r.id, err)
 		}
 		st.AppRuns = append(st.AppRuns, h)
@@ -298,9 +299,9 @@ func (m *appManager) collectRuns(st *handoverState, fds *fdList, accepts []strin
 }
 
 // adoptRuns は、待っているプログラムとの接続を受け取る。workspace.Manager の adopt のあとに呼ぶ。読みは resume で始める。
-func (m *appManager) adoptRuns(st *handoverState, ft *fdTable) error {
+func (m *appManager) adoptRuns(st *handoverState, ft *unixsock.FDTable) error {
 	for _, h := range st.AppRuns {
-		conn, err := ft.unixConn(h.FD, "app run")
+		conn, err := ft.UnixConn(h.FD, "app run")
 		if err != nil {
 			return fmt.Errorf("app %s: %w", h.ID, err)
 		}

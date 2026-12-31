@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // micDial は kisui arecord が録り始めるところ。返事の 1 行と、そのあとを読む口を返す。

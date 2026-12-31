@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 )
 
 // acceptsApps は、handoverMsg.Accepts に入れる、動いている App（handoverState.Apps）を受け取れる印。
@@ -95,14 +96,14 @@ func (m *appManager) pause(undo *undoList) error {
 	return m.pauseRuns(undo)
 }
 
-func (m *appManager) collect(st *handoverState, fds *fdList, accepts []string) error {
+func (m *appManager) collect(st *handoverState, fds *unixsock.FDList, accepts []string) error {
 	if err := m.collectApps(st, fds, accepts); err != nil {
 		return err
 	}
 	return m.collectRuns(st, fds, accepts)
 }
 
-func (m *appManager) adopt(st *handoverState, ft *fdTable) error {
+func (m *appManager) adopt(st *handoverState, ft *unixsock.FDTable) error {
 	if err := m.adoptApps(st, ft); err != nil {
 		return err
 	}
@@ -136,7 +137,7 @@ func (m *appManager) pauseApps(undo *undoList) error {
 }
 
 // collectApps は、止めた App を渡す形にする。accepts は、新しい serve が受け取れるもの（handoverMsg.Accepts）。
-func (m *appManager) collectApps(st *handoverState, fds *fdList, accepts []string) error {
+func (m *appManager) collectApps(st *handoverState, fds *unixsock.FDList, accepts []string) error {
 	for _, a := range m.all() { // 止めている間に終わったものは、もう入っていない
 		if !slices.Contains(accepts, acceptsApps) {
 			return errSuccessorNoApps
@@ -149,11 +150,11 @@ func (m *appManager) collectApps(st *handoverState, fds *fdList, accepts []strin
 		}
 		a.mu.Unlock()
 		var err error
-		if h.FD, err = fds.add(a.conn); err != nil {
+		if h.FD, err = fds.Add(a.conn); err != nil {
 			return fmt.Errorf("app %s: %w", a.id, err)
 		}
 		if a.stderr != nil {
-			if h.Stderr, err = fds.add(a.stderr); err != nil {
+			if h.Stderr, err = fds.Add(a.stderr); err != nil {
 				return fmt.Errorf("app %s: %w", a.id, err)
 			}
 		}
@@ -163,15 +164,15 @@ func (m *appManager) collectApps(st *handoverState, fds *fdList, accepts []strin
 }
 
 // adoptApps は動いている App を受け取る。読み書きは resume で始める。
-func (m *appManager) adoptApps(st *handoverState, ft *fdTable) error {
+func (m *appManager) adoptApps(st *handoverState, ft *unixsock.FDTable) error {
 	for _, h := range st.Apps {
-		conn, err := ft.unixConn(h.FD, "app")
+		conn, err := ft.UnixConn(h.FD, "app")
 		if err != nil {
 			return fmt.Errorf("app %s: %w", h.ID, err)
 		}
 		var stderr *os.File
 		if h.Stderr >= 0 {
-			if stderr, err = ft.take(h.Stderr, "app stderr"); err != nil {
+			if stderr, err = ft.Take(h.Stderr, "app stderr"); err != nil {
 				conn.Close()
 				return fmt.Errorf("app %s: %w", h.ID, err)
 			}

@@ -8,7 +8,8 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // paneHandover は、ペインの表と、中のものを作り直すターミナル。
@@ -31,13 +32,13 @@ func (h paneHandover) pause(undo *undoList) error {
 }
 
 // collect はターミナル（リング・画面の状態の書き出し・生きていれば PTY の master）。
-func (h paneHandover) collect(st *handoverState, fds *fdList, _ []string) error {
+func (h paneHandover) collect(st *handoverState, fds *unixsock.FDList, _ []string) error {
 	st.NextTerm = h.panes.LastID()
 	for _, p := range h.panes.All() {
 		x, fd := p.Prog.Handover.Collect(), -1
 		if x.PTY != nil {
 			var err error
-			if fd, err = fds.add(x.PTY); err != nil {
+			if fd, err = fds.Add(x.PTY); err != nil {
 				return fmt.Errorf("terminal %s: %w", p.ID, err)
 			}
 		}
@@ -67,7 +68,7 @@ func (h paneHandover) collect(st *handoverState, fds *fdList, _ []string) error 
 }
 
 // adopt はペインと、その中のものを作り直す。
-func (h paneHandover) adopt(st *handoverState, ft *fdTable) error {
+func (h paneHandover) adopt(st *handoverState, ft *unixsock.FDTable) error {
 	panes := make([]*workspace.Pane, 0, len(st.Terms))
 	for _, ht := range st.Terms {
 		t, err := h.adoptTerm(ht, ft)
@@ -81,11 +82,11 @@ func (h paneHandover) adopt(st *handoverState, ft *fdTable) error {
 }
 
 // adoptTerm は、ペイン 1 つの中のものを作り直す。
-func (h paneHandover) adoptTerm(ht handoverTerm, ft *fdTable) (*apphost.Program, error) {
+func (h paneHandover) adoptTerm(ht handoverTerm, ft *unixsock.FDTable) (*apphost.Program, error) {
 	var ptmx *os.File
 	if ht.Alive {
 		var err error
-		if ptmx, err = ft.take(ht.FD, "/dev/ptmx"); err != nil {
+		if ptmx, err = ft.Take(ht.FD, "/dev/ptmx"); err != nil {
 			return nil, err
 		}
 	}

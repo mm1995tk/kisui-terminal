@@ -1,4 +1,4 @@
-package server
+package install
 
 import (
 	"crypto/rand"
@@ -37,14 +37,11 @@ const (
 	currentLinkShj   = "shj"
 )
 
-// executable は os.Executable（テストで差し替える）。
-var executable = os.Executable
-
-// pointCurrent は、版によらないフォルダの kisui と shj を、この kisui serve の実行ファイルと同梱の shj に
+// PointCurrent は、版によらないフォルダの kisui と shj を、この kisui serve の実行ファイルと同梱の shj に
 // 向け直し、そのフォルダを返す。この実行ファイルが kisui でないとき（go test・go run など）は何もせず空を返す
 // （開発中に、使っている kisui-terminal のリンクを書き換えないように）。
 // 同梱の shj が無ければ shj のリンクを消す（PATH のほかの shj が使われる）。
-func pointCurrent() (string, error) {
+func PointCurrent() (string, error) {
 	exe := kisuiExecutable()
 	if exe == "" {
 		return "", nil

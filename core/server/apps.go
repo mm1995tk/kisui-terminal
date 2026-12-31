@@ -13,7 +13,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,8 +24,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // EnvAppWorkspace は、App に渡す、ペインのあるワークスペースの id の環境変数。
@@ -181,11 +182,11 @@ func (m *appManager) startAgain(a *app) error {
 
 // start は、ペイン e の App のプロセスを始める。まだ読み書きはしない（app.run で始める）。
 func (m *appManager) start(wsID string, e workspace.Extra) (*app, error) {
-	exe, err := executable()
+	exe, err := install.Executable()
 	if err != nil {
 		return nil, err
 	}
-	mine, theirs, err := socketpair("app")
+	mine, theirs, err := unixsock.Pair("app")
 	if err != nil {
 		return nil, err
 	}
@@ -323,28 +324,6 @@ func (m *appManager) viewerGone(ss *session) {
 			m.closeFieldLocked(a)
 		}
 	}
-}
-
-// socketpair は Unix ソケットの組。mine はこちらで使う端、theirs は子のプロセスに渡す端（渡したら閉じる）。
-func socketpair(name string) (mine *net.UnixConn, theirs *os.File, err error) {
-	syscall.ForkLock.RLock()
-	pair, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
-	if err == nil {
-		syscall.CloseOnExec(pair[0])
-		syscall.CloseOnExec(pair[1])
-	}
-	syscall.ForkLock.RUnlock()
-	if err != nil {
-		return nil, nil, err
-	}
-	f, theirs := os.NewFile(uintptr(pair[0]), name), os.NewFile(uintptr(pair[1]), name)
-	defer f.Close()
-	c, err := net.FileConn(f)
-	if err != nil {
-		theirs.Close()
-		return nil, nil, err
-	}
-	return c.(*net.UnixConn), theirs, nil
 }
 
 // unlinkedTemp は、名前を消した一時的なファイル（App の標準エラー出力。持っているプロセスがいなくなれば消える）。

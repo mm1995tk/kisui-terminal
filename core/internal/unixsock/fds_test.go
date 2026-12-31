@@ -1,11 +1,11 @@
-package server
+package unixsock
 
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -58,7 +58,7 @@ func TestSendFDsGivesUp(t *testing.T) {
 	}
 }
 
-// 直前の 1 通がバッファに残っている間に fd を送っても、全部届く（macOS では、残りの場所が足りないと EMSGSIZE になる）。
+// 直前に書いたものがバッファに残っている間に fd を送っても、全部届く（macOS では、残りの場所が足りないと EMSGSIZE になる）。
 func TestSendFDsRightAfterAFrame(t *testing.T) {
 	const n = 30
 	fds := make([]int, n)
@@ -68,7 +68,7 @@ func TestSendFDsRightAfterAFrame(t *testing.T) {
 	// macOS の Unix ドメインソケットの既定のバッファ（8 KiB）の前後と、それよりずっと大きいもの
 	for _, size := range []int{7900, 8000, 8100, 8150, 100_000} {
 		t.Run(fmt.Sprint(size), func(t *testing.T) {
-			a, f, err := socketpair("test")
+			a, f, err := Pair("test")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,25 +82,17 @@ func TestSendFDsRightAfterAFrame(t *testing.T) {
 			defer b.Close()
 			sent := make(chan error, 1)
 			go func() {
-				err := writeFrame(a, handoverMsg{
-					Type:     "error",
-					Error:    strings.Repeat("x", size),
-					Versions: nil,
-					PID:      0,
-					State:    nil,
-					Accepts:  nil,
-				})
+				_, err := a.Write(make([]byte, size))
 				if err == nil {
-					err = sendFDs(a, fds)
+					err = SendFDs(a, fds)
 				}
 				sent <- err
 			}()
 			time.Sleep(50 * time.Millisecond) // 相手が読み始める前に、送る側をバッファいっぱいまで進める
-			var m handoverMsg
-			if err := readFrame(b, &m); err != nil {
+			if _, err := io.ReadFull(b, make([]byte, size)); err != nil {
 				t.Fatal(err)
 			}
-			got, err := recvFDs(b, n)
+			got, err := RecvFDs(b, n)
 			if err != nil {
 				t.Error(err)
 			}
