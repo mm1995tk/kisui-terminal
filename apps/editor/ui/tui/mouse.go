@@ -173,7 +173,7 @@ func (a *App) turnWheel(l layout, msg mouse.Event, wheel int, shiftSideways bool
 	case msg.Region == mouse.RegionNone:
 		// the diff mode header and help lines
 	case msg.Region == mouse.RegionExplorer:
-		a.core.WheelSide(msg.Row, l.bodyH, wheel)
+		a.core.SideBar().Wheel(msg.Row, l.bodyH, wheel)
 	case msg.Region == mouse.RegionTerminal:
 		a.term.Wheel(msg, msg.Col, msg.Row, wheel)
 	case msg.Region == mouse.RegionEditor && (a.overPreview(l, msg) || a.core.Facts().Cur.Full):
@@ -227,7 +227,7 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 
 	switch msg.Region {
 	case mouse.RegionExplorer:
-		return a.core.ClickSide(msg.Row, double)
+		return a.core.SideBar().Click(msg.Row, double)
 	case mouse.RegionTerminal:
 		return a.core.SetFocus(core.FocusTerminal)
 	case mouse.RegionEditor:
@@ -272,13 +272,13 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core
 	}
 	if t.Preview().Mode() != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
 		if msg.Col == l.rightW-1 && a.previewAreaW(t, l) > 0 {
-			a.core.PreviewBarClick(t, a.previewW(t, l), l.editH, row)
+			a.core.Preview().BarClick(t, a.previewW(t, l), l.editH, row)
 			return nil
 		}
 		// the preview text is read-only; a drag selects and copies it
 		if px, py := a.previewOrigin(t, l); x >= px {
 			// a click with no drag on the summary of a <details> opens or closes it
-			a.core.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top() + y - py, Col: x - px})
+			a.core.Preview().SelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top() + y - py, Col: x - px})
 		}
 		return nil
 	}

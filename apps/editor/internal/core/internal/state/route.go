@@ -4,8 +4,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // route.go is the one place that says which of the open things has the keyboard.
@@ -128,20 +126,10 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerFind:
 		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.pasted(in)); return nil }), true
 	case takerResizeMode:
-		a.resizeKey(in.String())
+		a.Regions().resizeKey(in.String())
 		return nil, true
 	}
 	return nil, false
-}
-
-// resizeKey is a key of the resize mode: the front end moves the border.
-func (a *State) resizeKey(key string) {
-	if a.regions.ResizeKey(key) {
-		a.status.Clear()
-	} else {
-		a.status.Info(msg.T(dict.Dict.ResizeHint))
-	}
-	a.out.ui.ResizeKey(key)
 }
 
 // pasteTo is keyTo for a paste: what takes no text ignores it.

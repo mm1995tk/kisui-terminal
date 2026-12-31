@@ -94,7 +94,7 @@ func takers() []takes {
 		},
 		{
 			name:  "the resize mode",
-			open:  func(a *State) { a.StartResize() },
+			open:  func(a *State) { a.Regions().StartResize() },
 			shown: func(a *State) bool { return a.regions.Layout().ResizeMode },
 			typed: nil,
 		},

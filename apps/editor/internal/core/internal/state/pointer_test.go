@@ -123,11 +123,11 @@ func TestWholeTrees(t *testing.T) {
 	if len(files.Nodes) != len(a.explorer.Flat()) || files.Top != 0 {
 		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat()))
 	}
-	a.PressNode(shape.TreeFiles, 0, false) // dir opens
+	a.SideBar().PressNode(shape.TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {
 		t.Errorf("%d nodes after a press on the folder", n)
 	}
-	a.PressNode(shape.TreeFiles, 2, true)
+	a.SideBar().PressNode(shape.TreeFiles, 2, true)
 	if tb := a.desk.Cur(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
 		t.Errorf("a double press opened %v, focus %v", tb, a.regions.Focus())
 	}
@@ -139,11 +139,11 @@ func TestWholeTrees(t *testing.T) {
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
 		t.Fatalf("changes = %+v", changes)
 	}
-	g.PressNode(shape.TreeChanges, 1, false)
+	g.SideBar().PressNode(shape.TreeChanges, 1, false)
 	if tb := g.desk.Cur(); tb == nil || tb.Title() != "new.txt" {
 		t.Errorf("a press on the second change shows %v", tb)
 	}
-	g.PressNode(shape.TreeChanges, 9, false) // below the last one
+	g.SideBar().PressNode(shape.TreeChanges, 9, false) // below the last one
 	if g.regions.Focus() != regions.FocusChanges {
 		t.Errorf("focus = %v", g.regions.Focus())
 	}
@@ -151,7 +151,7 @@ func TestWholeTrees(t *testing.T) {
 
 func TestPressAndDragOnText(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.Regions().SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	tb := a.desk.CurText()
 	press := func(row, col int, word bool) buffer.Pos {
 		if _, drag := a.PressText(false, row, col, false, word); !drag {
@@ -188,7 +188,7 @@ func TestPressAndDragOnText(t *testing.T) {
 // nearer to; in normal mode it stays on the character.
 func TestPressBesideACharacter(t *testing.T) {
 	a := newCoreWithText(t, "one two\n\tthree\nあいう\n")
-	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.Regions().SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	b := a.desk.CurText().Buf
 	for _, c := range []struct {
 		name           string
@@ -234,7 +234,7 @@ func TestPressBesideACharacter(t *testing.T) {
 // where it says, and only a drag stops at the edge of the view.
 func TestPressOutOfTheView(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("some words in a line\n", 200))
-	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.Regions().SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 14, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	tb := a.desk.CurText()
 	for _, c := range []struct {
 		row, col int
@@ -261,7 +261,7 @@ func TestPressOutOfTheView(t *testing.T) {
 	}
 
 	d, tb, _, _ := longDeletionDiff(t, true) // lines 20 to 59 of the base are gone
-	d.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
+	d.Regions().SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 20, DiffBaseCols: 20, PopupPad: 0, PopupPadCols: 0})
 	d.PressText(true, 55, 6, false, false)
 	if l := d.desk.DiffLeft(tb); l == nil || l.Buf.Cur != (buffer.Pos{Row: 55, Col: 6}) {
 		t.Errorf("a press on row 55 puts the cursor of the base at %+v", l)
@@ -275,7 +275,7 @@ func TestPressOutOfTheView(t *testing.T) {
 // A press on the base side of a diff takes the cursor there.
 func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a, tb, _, _ := longDeletionDiff(t, true)
-	a.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
+	a.Regions().SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
 	a.Scroll().To(tb, 20, 0)
 	a.PressText(true, 25, 3, false, false)
 	l := a.desk.DiffLeft(tb)

@@ -131,7 +131,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 			a := mustNew(dir, path)
 			tb := a.core.Facts().Cur.Text()
 			tb.Preview().Restore(mode)
-			loadImages(a, a.core.SyncPreview())
+			loadImages(a, a.core.Preview().Sync())
 			for _, width := range []int{100, 76, 120} {
 				a.Update(tea.WindowSizeMsg{Width: width, Height: 30})
 				a.fit()

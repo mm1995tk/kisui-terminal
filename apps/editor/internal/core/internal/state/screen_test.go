@@ -37,7 +37,7 @@ func TestScreenOfAFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	a.SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.Regions().SetSizes(frame.Sizes{ScreenW: 80, ScreenH: 24, EditRows: 10, EditorCols: 60, TextCols: 40, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	a.SetFocus(regions.FocusEditor)
 	s := a.Screen(testRoom(false))
 	text, ok := s.Main.(view.Text)
@@ -83,7 +83,7 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
-	a.SetSizes(frame.Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.Regions().SetSizes(frame.Sizes{ScreenW: 200, ScreenH: 24, EditRows: 10, EditorCols: 160, TextCols: 70, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	a.TwoPanes().Split()
 	a.ExecCommand("o b.txt")
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
@@ -118,7 +118,7 @@ func TestScreenOfAPreview(t *testing.T) {
 	a := newCoreAt(dir, file)
 	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewSplit)
-	a.FitPreview(tb, 30)
+	a.Preview().Fit(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPreview {
 		t.Fatalf("main = %+v", a.Screen(testRoom(false)).Main)

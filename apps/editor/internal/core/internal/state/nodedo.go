@@ -30,51 +30,51 @@ const (
 	NodeCd       NodeAct = "cd" // take the terminal to the folder
 )
 
-// DoNode does act with the node id (view.Node.ID) of the file tree, which it
+// Do does act with the node id (view.Node.ID) of the file tree, which it
 // selects. The menu opened on row i of all the nodes; the tree may have changed
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
-func (a *State) DoNode(i int, id string, act NodeAct) []Effect {
-	e := a.explorer
-	is := func(n *explorer.Node) bool { return shape.NodeID(a.root, n) == id }
+func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
+	e, status := t.Files.Tree, t.Files.Status
+	is := func(n *explorer.Node) bool { return shape.NodeID(t.Files.Root, n) == id }
 	if i < 0 || i >= len(e.Flat()) || !is(e.Flat()[i]) {
 		i = slices.IndexFunc(e.Flat(), is)
 	}
 	if i < 0 {
-		a.status.Fail(msg.Err1(dict.Dict.TreeNodeGone, cells.Visible(id)))
+		status.Fail(msg.Err1(dict.Dict.TreeNodeGone, cells.Visible(id)))
 		return nil
 	}
 	e.SelectRow(i)
 	n := e.Flat()[i]
-	effs := a.SetFocus(regions.FocusExplorer)
+	t.Files.Stage.Focus(regions.FocusExplorer)
 	switch act {
 	case NodeCopyName:
-		a.CopyText(n.Name)
-		a.status.Info(msg.T1(dict.Dict.PathCopied, n.Name))
+		t.Copy(n.Name)
+		status.Info(msg.T1(dict.Dict.PathCopied, n.Name))
 	case NodeCopyRel:
-		a.copyPath(n.Path, false)
+		t.CopyPath(n.Path, false)
 	case NodeCopyAbs:
-		a.copyPath(n.Path, true)
+		t.CopyPath(n.Path, true)
 	case NodeNewFile:
-		effs = append(effs, a.explored(e.NewFileHere())...)
+		return t.did(e.NewFileHere())
 	case NodeNewDir:
-		effs = append(effs, a.explored(e.NewFolderHere())...)
+		return t.did(e.NewFolderHere())
 	case NodeRename:
-		effs = append(effs, a.explored(e.Rename())...)
+		return t.did(e.Rename())
 	case NodeDelete:
-		effs = append(effs, a.explored(e.Delete())...)
+		return t.did(e.Delete())
 	case NodeCd:
 		if !n.IsDir() {
 			break
 		}
 		if !typable(n.Path) {
-			a.status.Fail(msg.Err1(dict.Dict.TermCDControl, cells.Visible(n.Name)))
+			status.Fail(msg.Err1(dict.Dict.TermCDControl, cells.Visible(n.Name)))
 			break
 		}
-		a.status.Clear() // why the last one was refused; what refuses this one comes back
-		a.out.ui.TermCd(n.Path)
+		status.Clear() // why the last one was refused; what refuses this one comes back
+		t.Term.TermCd(n.Path)
 	}
-	return effs
+	return nil
 }
 
 // typable reports whether path can be typed into a shell: a control character edits

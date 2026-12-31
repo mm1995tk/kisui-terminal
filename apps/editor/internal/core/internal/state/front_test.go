@@ -99,7 +99,7 @@ func (f *testFront) push() {
 	if f.c == nil {
 		return
 	}
-	f.c.SetLayout(frame.Layout{
+	f.c.Regions().SetLayout(frame.Layout{
 		SideShown:     f.side,
 		TermShown:     f.term,
 		ResizeMode:    f.resize,
@@ -107,7 +107,7 @@ func (f *testFront) push() {
 		ExplorerShare: 0,
 	})
 	if f.w > 0 {
-		f.c.SetSizes(f.sizes())
+		f.c.Regions().SetSizes(f.sizes())
 	}
 }
 
@@ -131,7 +131,7 @@ func (f *testFront) editRows() int {
 	if f.term {
 		panelH = frame.Clamp((f.h-1)*2/5, 6, max(6, f.h-8))
 	}
-	return max(0, top+f.c.bodyH()-editY-panelH)
+	return max(0, top+f.c.SideBar().bodyH()-editY-panelH)
 }
 
 // newTestCore is a State rooted at dir, drawn by a testFront of w x h cells.

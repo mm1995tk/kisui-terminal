@@ -181,15 +181,15 @@ func TestScenes(t *testing.T) {
 			sc.keys("n", "esc")
 		}},
 		{name: "preview", file: "b.md", git: false, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.TogglePreview)
+			sc.s.apply(sc.s.core.Preview().Toggle)
 			sc.frame()
 			sc.say(`{"t":"press","key":"0.preview","row":2,"col":0,"clicks":1}`, `{"t":"drag","key":"0.preview","row":2,"col":4}`)
 			sc.say(`{"t":"release","key":"0.preview","row":2,"col":4}`)
-			sc.s.apply(sc.s.core.TogglePreview)
+			sc.s.apply(sc.s.core.Preview().Toggle)
 			sc.frame()
 		}},
 		{name: "resize", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.StartResize)
+			sc.s.apply(sc.s.core.Regions().StartResize)
 			sc.keys("l", "=", "esc")
 			sc.s.apply(func() []core.Effect { inside(sc.s).Stage.ToggleTerm(); return nil })
 			sc.frame()

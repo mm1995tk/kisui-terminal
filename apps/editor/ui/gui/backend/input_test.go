@@ -164,7 +164,7 @@ func TestWrongSizes(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# a\n\n---\n\n| a | b |\n|---|---|\n| c | d |\n"})
 	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
 	press(s, "i", "x", "esc")
-	s.apply(s.core.TogglePreview)
+	s.apply(s.core.Preview().Toggle)
 	for _, n := range []string{"-9", "2000000000000", "9000000000000000000"} {
 		size := strings.ReplaceAll(`{"t":"size","cols":N,"rows":N,"main":{"cols":N,"rows":N},"side":{"cols":N,"rows":N},"borders":{"preview":N,"panes":N},"cellW":N,"cellH":N}`, "N", n)
 		send(s, size)
@@ -189,7 +189,7 @@ func TestResizeKeys(t *testing.T) {
 		}
 		return m.Borders
 	}
-	s.apply(s.core.StartResize)
+	s.apply(s.core.Regions().StartResize)
 	press(s, "l")
 	if got := shares(); len(got) != 1 || got[core.BorderSide] != 26.0/120 {
 		t.Errorf("right moves %v, want the side bar to 26 of 120", got)
@@ -207,8 +207,8 @@ func TestResizeKeys(t *testing.T) {
 		t.Errorf("after esc a key moves %v", got)
 	}
 	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
-	s.apply(s.core.TogglePreview)
-	s.apply(s.core.StartResize)
+	s.apply(s.core.Preview().Toggle)
+	s.apply(s.core.Regions().StartResize)
 	press(s, "h")
 	if got := shares(); got[core.BorderPreview] >= 0.5 || got[core.BorderPreview] < 0.4 {
 		t.Errorf("left moves %v, want the preview wider", got)
@@ -313,7 +313,7 @@ func TestPointerAndScrollOnAnImage(t *testing.T) {
 func TestDragInThePreview(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": strings.Repeat("words\n\n", 100)})
 	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
-	s.apply(s.core.TogglePreview)
+	s.apply(s.core.Preview().Toggle)
 	w.take(t, s.frame())
 	send(s, `{"t":"press","key":"0.preview","row":2,"col":0,"clicks":1}`)
 	for range 3 {

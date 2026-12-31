@@ -20,7 +20,7 @@ var deskOperations = operations{
 	"file_picker":             func(a *State) []Effect { return a.pal.Show(a.root, "") },
 	"command_palette":         func(a *State) []Effect { return a.pal.Show(a.root, ">") },
 	"buffer_picker":           (*State).BufferPicker,
-	"new_file":                (*State).newFile,
+	"new_file":                func(a *State) []Effect { return a.Tree().newFile() },
 	"save_as":                 func(a *State) []Effect { return a.saves().SaveAs() },
 	"quit_editor":             func(a *State) []Effect { return a.Leaving().Quit() },
 	"restart_editor":          func(a *State) []Effect { return a.Leaving().Restart() },

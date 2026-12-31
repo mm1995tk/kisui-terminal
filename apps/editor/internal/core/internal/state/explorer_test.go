@@ -81,20 +81,20 @@ func TestClickSideOnTheTree(t *testing.T) {
 	}
 	y := row("a.txt")
 	a.SetFocus(regions.FocusEditor)
-	a.ClickSide(y, false)
+	a.SideBar().Click(y, false)
 	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() {
 		t.Fatalf("a press: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
-	a.ClickSide(y, true)
+	a.SideBar().Click(y, true)
 	if a.regions.Focus() != regions.FocusEditor || a.desk.All()[0].Transient() {
 		t.Fatalf("a double press: focus %v", a.regions.Focus())
 	}
-	a.ClickSide(row("big.txt"), true)
+	a.SideBar().Click(row("big.txt"), true)
 	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 {
 		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
 	a.SetFocus(regions.FocusEditor)
-	a.ClickSide(0, false)
+	a.SideBar().Click(0, false)
 	if a.regions.Focus() != regions.FocusExplorer {
 		t.Errorf("a press on the title: focus %v", a.regions.Focus())
 	}
@@ -163,7 +163,7 @@ func TestNewFileCommand(t *testing.T) {
 	if a.activePath() != filepath.Join(dir, "dir", "x.txt") || a.regions.Focus() != regions.FocusEditor {
 		t.Errorf(":new shows %q, focus %v", a.activePath(), a.regions.Focus())
 	}
-	a.newFile()
+	a.Tree().newFile()
 	if got := a.pal.Input().Value(); got != dir+"/" {
 		t.Errorf("Space b n starts at %q", got)
 	}

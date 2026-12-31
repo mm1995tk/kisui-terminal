@@ -6,13 +6,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
-
-// The Markdown preview (internal/core/internal/feature/markdown) in the editor: what it
-// is told of the tabs, and what the editor does about what happened in it.
 
 // MermaidStartMsg fires when a mermaid diagram has been in a document for a
 // moment: it is time to draw it.
@@ -24,8 +25,32 @@ type MermaidDoneMsg markdown.DiagramDone
 // MdImageDoneMsg is an image of the Markdown preview, loaded from Path.
 type MdImageDoneMsg markdown.ImageDone
 
-// previewed does what the outcomes of the Markdown preview ask of the editor.
-func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
+// Preview is the Markdown preview (internal/core/internal/feature/markdown) in the editor:
+// what it is told of the tabs, and what the editor does about what happened in it.
+type Preview struct {
+	Shown  scene.Previews // what the previews share, and how they are drawn
+	Desk   *desk.State
+	Pulls  *pullreq.State // the texts of the review have diagrams too
+	Keys   *editkeys.State
+	Popups *lspui.State
+	Status *statusline.State
+	UI     DisplayPort
+
+	// Copy copies text: the history of yanks, the register and the clipboard together, and
+	// no part of the preview.
+	Copy func(text string)
+}
+
+// Preview is the Markdown preview.
+func (a *State) Preview() Preview {
+	return Preview{
+		Shown: a.previews(), Desk: &a.desk, Pulls: &a.pulls, Keys: &a.editKeys, Popups: a.lang.Popups(),
+		Status: &a.status, UI: a.out.ui, Copy: a.CopyText,
+	}
+}
+
+// did does what the outcomes of the Markdown preview ask of the editor.
+func (p Preview) did(outcomes []markdown.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -36,120 +61,120 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 		case markdown.Load:
 			effs = append(effs, async(func() Event { return MdImageDoneMsg(o.Run()) })...)
 		case markdown.Closed:
-			a.out.ui.ImageClosed(o.ID)
+			p.UI.ImageClosed(o.ID)
 		case markdown.Copied:
-			a.CopyText(o.Text)
-			a.status.Info(msg.T1(dict.Dict.PreviewSelCopied, utf8.RuneCountInString(o.Text)))
-			a.out.ui.SelectionCopied()
+			p.Copy(o.Text)
+			p.Status.Info(msg.T1(dict.Dict.PreviewSelCopied, utf8.RuneCountInString(o.Text)))
+			p.UI.SelectionCopied()
 		}
 	}
 	return effs
 }
 
-// TogglePreview cycles off → beside the buffer → full width → off.
-func (a *State) TogglePreview() []Effect {
-	t := a.desk.CurText()
+// Toggle cycles off → beside the buffer → full width → off.
+func (p Preview) Toggle() []Effect {
+	t := p.Desk.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
-		a.status.Fail(msg.Err(dict.Dict.PreviewNeedMd))
+		p.Status.Fail(msg.Err(dict.Dict.PreviewNeedMd))
 		return nil
 	}
-	a.desk.NextPreview(t)
-	a.lang.Popups().CloseCompletion()
-	a.lang.Popups().Hover().Close() // popups are anchored to the hidden buffer
-	if t.Preview().Mode() == markdown.PreviewFull && a.editKeys.Mode() == editkeys.Insert {
-		a.editKeys.BackToNormal() // keystrokes must not edit a buffer that is not visible
+	p.Desk.NextPreview(t)
+	p.Popups.CloseCompletion()
+	p.Popups.Hover().Close() // popups are anchored to the hidden buffer
+	if t.Preview().Mode() == markdown.PreviewFull && p.Keys.Mode() == editkeys.Insert {
+		p.Keys.BackToNormal() // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }
 
-// ShowPreview shows the preview beside the buffer of the current file, as the
+// Show shows the preview beside the buffer of the current file, as the
 // first press of the preview key does. It is for the start with --preview: a
 // file that is not Markdown stays as it is, with no message.
-func (a *State) ShowPreview() {
-	t := a.desk.CurText()
+func (p Preview) Show() {
+	t := p.Desk.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) || t.Preview().Mode() != markdown.PreviewOff {
 		return
 	}
-	a.TogglePreview()
+	p.Toggle()
 }
 
-// SyncPreview starts loading the images of the visible preview and drawing the
+// Sync starts loading the images of the visible preview and drawing the
 // mermaid blocks on screen. The lists are cached per buffer version, so each
 // call only does a few map lookups and a stat of each image.
-func (a *State) SyncPreview() []Effect {
+func (p Preview) Sync() []Effect {
 	var images []Effect
-	if t := a.desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
-		images = a.previewed(a.desk.Previews().SyncImages(t.Buf.Path, t.Preview().Images(t.Buf)))
+	if t := p.Desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
+		images = p.did(p.Shown.Kept.SyncImages(t.Buf.Path, t.Preview().Images(t.Buf)))
 	}
-	diagrams := a.previewed(a.desk.Previews().SyncDiagrams(a.cfg.Editor.MermaidCommand, a.wantedMermaid()))
+	diagrams := p.did(p.Shown.Kept.SyncDiagrams(p.Shown.Command, p.diagrams()))
 	return Batch(images, diagrams)
 }
 
-// wantedMermaid returns the mermaid blocks on screen: in the current tab's
+// diagrams returns the mermaid blocks on screen: in the current tab's
 // preview, and in an open review comment or comment editor.
-func (a *State) wantedMermaid() []string {
+func (p Preview) diagrams() []string {
 	var out []string
-	if t := a.desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
+	if t := p.Desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		out = t.Preview().Diagrams(t.Buf)
 	}
-	return append(append([]string(nil), out...), a.pulls.Diagrams()...)
+	return append(append([]string(nil), out...), p.Pulls.Diagrams()...)
 }
 
-// HandleMermaidStart has a diagram drawn, unless it left the file meanwhile.
-func (a *State) HandleMermaidStart(m MermaidStartMsg) []Effect {
-	return a.previewed(a.desk.Previews().Due(markdown.Diagram(m), a.cfg.Editor.MermaidCommand, a.wantedMermaid()))
+// StartDiagram has a diagram drawn, unless it left the file meanwhile.
+func (p Preview) StartDiagram(m MermaidStartMsg) []Effect {
+	return p.did(p.Shown.Kept.Due(markdown.Diagram(m), p.Shown.Command, p.diagrams()))
 }
 
-// HandleMermaidDone keeps a drawn diagram for the preview.
-func (a *State) HandleMermaidDone(m MermaidDoneMsg) { a.desk.Previews().Drawn(markdown.DiagramDone(m)) }
+// DiagramDone keeps a drawn diagram for the preview.
+func (p Preview) DiagramDone(m MermaidDoneMsg) { p.Shown.Kept.Drawn(markdown.DiagramDone(m)) }
 
-// HandleMDImageDone keeps a loaded image for the preview, unless the file
+// ImageDone keeps a loaded image for the preview, unless the file
 // changed meanwhile.
-func (a *State) HandleMDImageDone(m MdImageDoneMsg) []Effect {
-	return a.previewed(a.desk.Previews().Loaded(markdown.ImageDone(m)))
+func (p Preview) ImageDone(m MdImageDoneMsg) []Effect {
+	return p.did(p.Shown.Kept.Loaded(markdown.ImageDone(m)))
 }
 
-// FitPreview brings t's preview up to date for width w. The front end calls it
+// Fit brings t's preview up to date for width w. The front end calls it
 // before drawing (fit), so drawing it (scene.Previews.Pane) only reads it.
-func (a *State) FitPreview(t *desk.Tab, w int) { a.desk.Previews().Fit(a.previews().Of(t, w)) }
+func (p Preview) Fit(t *desk.Tab, w int) { p.Shown.Kept.Fit(p.Shown.Of(t, w)) }
 
-// PreviewBarClick scrolls t's Markdown preview, w text columns by h rows,
+// BarClick scrolls t's Markdown preview, w text columns by h rows,
 // to the rendered rows represented by bar cell i, leaving the editor cursor.
-func (a *State) PreviewBarClick(t *desk.Tab, w, h, i int) {
+func (p Preview) BarClick(t *desk.Tab, w, h, i int) {
 	if i < 0 || i >= h {
 		return
 	}
-	p := a.previews().Pane(t, w, h)
-	rows := p.Viewport.Rows
+	pane := p.Shown.Pane(t, w, h)
+	rows := pane.Viewport.Rows
 	if i >= rows {
 		return
 	}
-	t.Preview().ScrollTo(min(gitdiff.BarTarget(i, rows, p.Viewport.Total), p.Viewport.Total-rows))
+	t.Preview().ScrollTo(min(gitdiff.BarTarget(i, rows, pane.Viewport.Total), pane.Viewport.Total-rows))
 }
 
-// PreviewSelStart starts a selection at cell p of t's preview, w columns of
+// SelStart starts a selection at the cell at of t's preview, w columns of
 // text wide.
-func (a *State) PreviewSelStart(t *desk.Tab, w int, p markdown.TextPos) {
-	a.desk.Previews().SelStart(a.previews().Of(t, w), p)
+func (p Preview) SelStart(t *desk.Tab, w int, at markdown.TextPos) {
+	p.Shown.Kept.SelStart(p.Shown.Of(t, w), at)
 }
 
-// PreviewSelMove moves the end of the selection being dragged to cell p of
+// SelMove moves the end of the selection being dragged to the cell at of
 // t's preview, w columns of text wide. The release copies the text it covers.
-func (a *State) PreviewSelMove(t *desk.Tab, w int, p markdown.TextPos, release bool) []Effect {
-	return a.previewed(a.desk.Previews().SelMove(a.previews().Of(t, w), p, release))
+func (p Preview) SelMove(t *desk.Tab, w int, at markdown.TextPos, release bool) []Effect {
+	return p.did(p.Shown.Kept.SelMove(p.Shown.Of(t, w), at, release))
 }
 
-// DragPreview follows a drag that began on the text of t's preview, which has rows
-// rows of it in view from row top on, to p. Past the top or the bottom of the
+// Drag follows a drag that began on the text of t's preview, which has rows
+// rows of it in view from row top on, to at. Past the top or the bottom of the
 // view it scrolls the preview by a row.
-func (a *State) DragPreview(t *desk.Tab, w, top, rows int, p markdown.TextPos, release bool) []Effect {
+func (p Preview) Drag(t *desk.Tab, w, top, rows int, at markdown.TextPos, release bool) []Effect {
 	switch {
-	case p.Row < top:
-		p.Row = max(0, top-1)
-		a.ScrollPreview(t, p.Row)
-	case p.Row >= top+rows:
-		p.Row = top + rows
-		a.ScrollPreview(t, top+1)
+	case at.Row < top:
+		at.Row = max(0, top-1)
+		t.Preview().ScrollTo(at.Row)
+	case at.Row >= top+rows:
+		at.Row = top + rows
+		t.Preview().ScrollTo(top + 1)
 	}
-	return a.PreviewSelMove(t, w, p, release)
+	return p.SelMove(t, w, at, release)
 }

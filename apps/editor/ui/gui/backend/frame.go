@@ -111,7 +111,7 @@ func (s *Session) measure() (room core.Room, side int) {
 		other = s.paneRoom(f.Other.Tab, widths[1-side])
 	}
 	room = core.Room{Main: s.paneRoom(f.Cur.Tab, widths[side]), Other: other, Split: split, SideRows: s.size.Side.Rows, Whole: true}
-	c.SetSizes(core.Sizes{
+	c.Regions().SetSizes(core.Sizes{
 		ScreenW: s.size.Cols, ScreenH: s.size.Rows, EditRows: room.Main.Rows, EditorCols: cols, TextCols: room.Main.Cols, DiffBaseCols: room.Main.Diff.LeftW,
 		PopupPad: popupPad, PopupPadCols: popupPadCols,
 	})
