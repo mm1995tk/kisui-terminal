@@ -132,7 +132,7 @@ type reviewFollowup struct {
 	stage  stage.Stage
 	popups *lspui.State // closed by the comment editor
 	review *review.State
-	edits  Edits
+	edits  stage.Edits
 	pal    *Palette
 	status *statusline.State
 }
@@ -183,7 +183,7 @@ func (f reviewFollowup) gotoThread(o review.Goto) {
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
 func (f reviewFollowup) applySuggestion(o review.Apply) {
 	d, status := f.desk, f.status
-	if f.edits.refusedByTour() {
+	if f.edits.RefusedByTour() {
 		return
 	}
 	if !f.files.Open(filepath.Join(d.Top(), o.Path)) {

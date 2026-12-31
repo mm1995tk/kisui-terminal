@@ -24,7 +24,7 @@ type SearchWindow struct {
 	desk     *desk.State // the open texts are searched as they are now, not as they are on disk
 	files    stage.Files
 	keys     *editkeys.State // n and N go on with what was looked for
-	edits    Edits
+	edits    stage.Edits
 	status   *statusline.State
 	sizes    frame.Sizes
 	root     string          // the folder that is searched
@@ -61,10 +61,10 @@ func (x SearchWindow) did(outcomes []search.Outcome) []Effect {
 		case search.Chosen:
 			x.showChosen(o)
 		case search.Replace:
-			if x.edits.refusedByTour() {
+			if x.edits.RefusedByTour() {
 				continue
 			}
-			effs = append(effs, x.did(x.panel.Replaced(o, x.edits.replace(o.Files)))...)
+			effs = append(effs, x.did(x.panel.Replaced(o, x.edits.Replace(o.Files)))...)
 		case search.Notice:
 			x.status.Say(o.Msg, o.Bad)
 		}

@@ -235,7 +235,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
 		if key == "p" && a.link.Agent().Tour().At == 0 {
-			a.edits().refusedByTour() // there is no stop before: the person means to paste
+			a.edits().RefusedByTour() // there is no stop before: the person means to paste
 		}
 		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {
 			return cmd
