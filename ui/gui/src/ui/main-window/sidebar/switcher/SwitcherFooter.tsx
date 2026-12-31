@@ -17,7 +17,7 @@ export function SwitcherFooter(props: { switcher: Switcher }): JSX.Element {
       <KeyFooter
         note={
           // ワークスペースの行には、失うものの文を置く幅が無いので、ここに出す（タブの行は、行のすぐ下に出る）
-          <Show when={ask()?.key === undefined && closeLossText(ask()?.loss)}>
+          <Show when={ask()?.key === undefined && closeLossText(ask()?.losses)}>
             {(n) => (
               <CardText role="alert" class="confirm-note">
                 {n()}

@@ -19,12 +19,7 @@ import {
 } from "../../sessions/closing.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { tabAfter } from "../afterClose.ts";
-import {
-  worstOf,
-  type AskPlace,
-  type CloseAsk,
-  type CloseLoss,
-} from "../closeAsk.ts";
+import { type AskPlace, type CloseAsk } from "../closeAsk.ts";
 import {
   createCloseConsents,
   inOneTab,
@@ -131,17 +126,29 @@ export function createTabClosing(deps: {
     const sure = consent ?? consents.open(refs, inOneTab(mixed));
     const left = () => refs.filter((r) => sure.has(refKey(r)));
     let asked = false;
-    /** 失うもの losses（無ければ、App が知らせたもの loss）を見せて聞く。答えは、残っている中身にだけ効く */
-    const ask = (loss: CloseLoss, losses: Losses = new Map()) => {
+    /**
+     * 残っている中身が失うもの（ターミナルのものと、App が知らせたもの）を全部見せて、1 回で聞く。答えは、残っている中身にだけ効く。
+     * refused は、閉じようとして断られて、もう分かっている失うもの
+     */
+    const ask = async (refused: Losses = new Map()) => {
+      const turn = asks;
+      const losses = left().some((r) => r.kind === "term")
+        ? new Map([...(await consents.losses(left())), ...refused])
+        : refused;
+      if (turn !== asks) return; // 待つ間に、聞くのをやめた・別のものを聞いた
       if (!left().length) return; // 待つ間に、全部が Tab から出た
-      sure.approve(losses, typeof loss === "object" ? left() : []);
       asked = true;
-      setConfirmCloseTab({ ...at, name, loss, refs, consent: sure });
+      setConfirmCloseTab({
+        ...at,
+        name,
+        losses: sure.approve(losses, left()),
+        refs,
+        consent: sure,
+      });
     };
     try {
-      const held = sure.unasked(left());
-      if (held) {
-        ask(held);
+      if (sure.unasked(left())) {
+        await ask();
         return;
       }
       for (const r of refs) {
@@ -149,20 +156,13 @@ export function createTabClosing(deps: {
         if (r.kind !== "term" || !sure.has(rk)) continue;
         const done = await closeTermTabNow(r.target, r.ws, sure.forceOf(rk));
         if (done === "running" || done === "unsaved") {
-          // 残りが失うものも一緒に調べて、1 回で聞く
-          const turn = asks;
-          const losses = new Map([
-            ...(await consents.losses(left())),
-            [rk, done] as const,
-          ]);
-          if (turn === asks) ask(worstOf([...losses.values()]) ?? done, losses);
+          await ask(new Map([[rk, done]]));
           return;
         }
       }
       // 待つ間に、書きかけの SQL ができていたら、捨てる前に聞く
-      const late = sure.unasked(left());
-      if (late) {
-        ask(late);
+      if (sure.unasked(left())) {
+        await ask();
         return;
       }
       for (const r of left()) if (r.kind !== "term") closeContent(r);

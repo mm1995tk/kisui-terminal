@@ -56,14 +56,14 @@ const ROW: Row = {
 function Demo(props: {
   width: number;
   key?: string;
-  loss?: CloseLoss;
+  losses?: readonly CloseLoss[];
 }): JSX.Element {
   const ask = (key?: string): CloseAsk => ({
     place: "sidebar",
     gws: "g1",
     key,
     name: "kisui-terminal",
-    loss: props.loss,
+    losses: props.losses ?? [],
   });
   const [asking, setAsking] = createSignal<CloseAsk | null>(ask(props.key));
   return (
@@ -100,9 +100,9 @@ type Story = StoryObj<typeof meta>;
 export const Workspace: Story = {};
 
 /** プログラムが動いているタブを閉じる（タブの行の ✕）。その行のすぐ下で聞く。 */
-export const Tab: Story = { args: { key: "t2", loss: "running" } };
+export const Tab: Story = { args: { key: "t2", losses: ["running"] } };
 
 /** サイドバーが狭いとき。問いとボタンが折り返す。 */
 export const Narrow: Story = {
-  args: { key: "t2", loss: "unsaved", width: 170 },
+  args: { key: "t2", losses: ["unsaved"], width: 170 },
 };
