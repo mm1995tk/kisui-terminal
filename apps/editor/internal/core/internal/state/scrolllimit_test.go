@@ -57,8 +57,8 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 	}
 	f.push() // the sizes of the editor in the diff mode
 	tb := a.desk.CurText()
-	if (a.DiffFor(tb) != nil) != diff {
-		t.Fatalf("diff view = %v, want %v", a.DiffFor(tb) != nil, diff)
+	if (a.TwoPanes().DiffFor(tb) != nil) != diff {
+		t.Fatalf("diff view = %v, want %v", a.TwoPanes().DiffFor(tb) != nil, diff)
 	}
 	return a, tb
 }
@@ -67,7 +67,7 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 // the last row of the view is on screen, which is the lowest the view may go.
 func lastRowOnBottom(a *State, tb *desk.Tab, s int) (ok bool, detail string) {
 	rows, h, start := len(tb.Buf.Lines), a.regions.Sizes().EditRows, func(s int) int { return s }
-	if dv := a.DiffFor(tb); dv != nil {
+	if dv := a.TwoPanes().DiffFor(tb); dv != nil {
 		rows, h, start = len(dv.Rows()), max(0, a.regions.Sizes().EditRows), dv.Start
 	}
 	shown := func(s int) bool { return start(s)+h >= rows }
@@ -82,7 +82,7 @@ var scrollRoutes = []struct {
 	only string // "", "plain" or "diff"
 	run  func(t *testing.T, a *State, tb *desk.Tab)
 }{
-	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) { a.WheelEditor(10000) }},
+	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) { a.Scroll().Wheel(10000) }},
 	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.desk.Follow()
@@ -117,7 +117,7 @@ var scrollRoutes = []struct {
 		fit(a, tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
 	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
-		if dv := a.DiffFor(tb); dv != nil {
+		if dv := a.TwoPanes().DiffFor(tb); dv != nil {
 			g := frame.DiffGeom{
 				Top:    2,
 				H:      max(0, a.regions.Sizes().EditRows),
@@ -129,7 +129,7 @@ var scrollRoutes = []struct {
 			dv.BarClick(tb.Buf, g, g.Top+g.H-1)
 			return
 		}
-		a.TextBarClick(tb, a.regions.Sizes().EditRows, a.regions.Sizes().EditRows-1)
+		a.Scroll().PressBar(tb, a.regions.Sizes().EditRows, a.regions.Sizes().EditRows-1)
 	}},
 }
 

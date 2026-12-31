@@ -102,12 +102,12 @@ func TestSingleQuitAndClose(t *testing.T) {
 		t.Fatal(":q did not quit")
 	}
 	a, _ = newSingleApp(t, "a.txt", "hello\n")
-	if !isQuit(a.effectCmd(a.core.CloseTab(false)...)) {
+	if !isQuit(a.effectCmd(a.core.Closing().Close(false)...)) {
 		t.Fatal("closing the file did not quit")
 	}
 	a, _ = newSingleApp(t, "a.txt", "hello\n")
 	inside(a).Desk.All()[0].Buf.Insert("x")
-	if isQuit(a.effectCmd(a.core.CloseTab(false)...)) {
+	if isQuit(a.effectCmd(a.core.Closing().Close(false)...)) {
 		t.Fatal("closing a modified file quit without asking")
 	}
 	if isQuit(a.effectCmd(a.core.ExecCommand("q")...)) {
@@ -116,7 +116,7 @@ func TestSingleQuitAndClose(t *testing.T) {
 	if isQuit(a.effectCmd(a.core.HandleKey(textKey("n"))...)) || a.core.Facts().Cur.Text() == nil {
 		t.Fatal("n quit")
 	}
-	a.core.CloseTab(false)
+	a.core.Closing().Close(false)
 	if !isQuit(a.effectCmd(a.core.HandleKey(textKey("y"))...)) {
 		t.Fatal("y did not quit")
 	}

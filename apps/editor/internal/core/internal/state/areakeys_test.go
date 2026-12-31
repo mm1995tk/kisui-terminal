@@ -42,6 +42,9 @@ func TestKeysOfPlacesAreWellFormed(t *testing.T) {
 
 func wellFormed[T, O any](t *testing.T, name string, table keys.Table[T, O]) {
 	t.Helper()
+	if len(table) == 0 {
+		t.Errorf("%s has no keys", name)
+	}
 	seen := map[string]bool{} // whether the row with the key has an OK
 	for _, r := range table {
 		if r.Label == nil || r.Run == nil {
@@ -180,10 +183,10 @@ func TestCardKeyHelp(t *testing.T) {
 		Pending:  false,
 	}
 	th := &thread
-	*review.PartsForTest(a.review()).Threads = []*prdata.Thread{th}
-	a.review().OpenCard(th, "a.txt")
+	*review.PartsForTest(a.pulls.Review()).Threads = []*prdata.Thread{th}
+	a.pulls.Review().OpenCard(th, "a.txt")
 	checkHelp(t, a, regions.AreaCard)
-	if a.review().Card() == nil {
+	if a.pulls.Review().Card() == nil {
 		t.Fatal("closing the list closed the card")
 	}
 	label := func(key string) msg.Msg {
@@ -209,8 +212,8 @@ func TestCardKeyHelp(t *testing.T) {
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
 	pressKeys(a, "l")
-	if a.review().Card() != nil || helpKeys(a) != nil || a.desk.CurText().Buf.Cur.Col != 1 {
-		t.Errorf("l: card=%v list=%v col=%d", a.review().Card() != nil, helpKeys(a), a.desk.CurText().Buf.Cur.Col)
+	if a.pulls.Review().Card() != nil || helpKeys(a) != nil || a.desk.CurText().Buf.Cur.Col != 1 {
+		t.Errorf("l: card=%v list=%v col=%d", a.pulls.Review().Card() != nil, helpKeys(a), a.desk.CurText().Buf.Cur.Col)
 	}
 }
 
@@ -248,10 +251,10 @@ func TestEditorHasNoKeyHelp(t *testing.T) {
 // the selected line only when there is one.
 func TestSearchKeysFollowTheHits(t *testing.T) {
 	a := newCoreWithText(t, "needle\n")
-	a.OpenSearch(search.FQuery)
+	a.SearchWindow().Open(search.FQuery)
 	ks := func() []string {
 		var out []string
-		for _, it := range a.SearchKeys() {
+		for _, it := range a.SearchWindow().Foot() {
 			out = append(out, it.Key)
 		}
 		return out
@@ -272,7 +275,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 		t.Errorf("a hit: %v", got)
 	}
 	// ? is typed into the field, not a list
-	a.HandleSearchKey(textKey("?"))
+	a.SearchWindow().Take(textKey("?"))
 	if a.search.In(search.FQuery).Value() != "?" || a.regions.Help() != regions.AreaNone {
 		t.Errorf("? in the search window: field %q, list %d", a.search.In(search.FQuery).Value(), a.regions.Help())
 	}

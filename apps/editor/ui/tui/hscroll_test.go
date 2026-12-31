@@ -167,7 +167,7 @@ func TestHScrollSplitDiffMovesBaseSideAndHidesCaret(t *testing.T) {
 		t.Fatalf("caret hidden before scrolling")
 	}
 	for range 10 {
-		a.core.ScrollCols(tab, 200)
+		a.core.Scroll().Cols(tab, 200)
 	}
 	view := ansi.Strip(a.render())
 	if !strings.Contains(view, "oldold") && !strings.Contains(view, "9old") {

@@ -21,12 +21,12 @@ func paneTab(src string) *desk.Tab {
 
 // diffPanes is the panes of the diff dv of t that g lays out, as they are in view.
 func diffPanes(a *State, t *desk.Tab, dv *desk.DiffView, g frame.DiffGeom) []shape.Pane {
-	d := a.panes().Diff(t, dv)
+	d := a.Panes().Diff(t, dv)
 	return d.Panes(g, d.InView(g))
 }
 
 // textPane is the pane of the text of t, w columns wide and h rows high.
 func textPane(a *State, t *desk.Tab, w, h int) shape.Pane {
-	s := a.panes().Text(t)
+	s := a.Panes().Text(t)
 	return s.Pane(w, h, s.InView(h))
 }

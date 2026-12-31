@@ -116,7 +116,7 @@ func (s *State) plainKey(k keys.Key, on Shown, count int, hadCount bool) []Outco
 	case "*":
 		if text := b.SelectedText(); text != "" && !strings.Contains(text, "\n") {
 			s.search = match.New(match.Cond{Text: text, Case: false, Word: false, Regex: false})
-			return append([]Outcome{Leap{From: b.Cur}}, s.Found(b)...)
+			return []Outcome{Leap{From: b.Cur}, s.Found(b)}
 		}
 
 	// --- prefixes ---

@@ -181,7 +181,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if n := a.link.Notes(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
-	effs := a.Apply(func() []Effect { return shown(a.save()) })
+	effs := a.Apply(func() []Effect { return shown(a.saves().Save()) })
 	runMarkWrites(t, a, effs)
 	if m := a.link.Agent().Marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
@@ -199,7 +199,7 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 	tb := a.desk.CurText()
 	tb.Buf.ScrollRow = 0
 	tb.Buf.SetCursor(14, 0, false)
-	a.FollowCursor()
+	a.Scroll().Follow()
 	fit(a, tb, 80, 20)
 	if r := textRow(a, tb, 14); r >= 20-3 {
 		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
@@ -245,7 +245,7 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 	if total, _ := desk.BarRows(tb, a.texts().Hang(tb)); total != 151 {
 		t.Errorf("rows = %d, want 151", total)
 	}
-	a.TextBarClick(tb, 20, 19)
+	a.Scroll().PressBar(tb, 20, 19)
 	if want := maxScroll(a, tb, 20); tb.Buf.ScrollRow != want {
 		t.Errorf("scroll = %d, want %d", tb.Buf.ScrollRow, want)
 	}
@@ -263,7 +263,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	a.files().Open(file)
 	tb := a.desk.CurText()
-	dv := a.DiffFor(tb)
+	dv := a.TwoPanes().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -288,7 +288,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	// a change of the marks makes the view again
 	markCall(t, a, "clear", "", "", "")
-	if dv := a.DiffFor(tb); len(dv.Rows()) != i+3 || dv.Rows()[i+1].Note {
+	if dv := a.TwoPanes().DiffFor(tb); len(dv.Rows()) != i+3 || dv.Rows()[i+1].Note {
 		t.Errorf("rows after clear = %+v", dv.Rows())
 	}
 }
@@ -507,12 +507,12 @@ func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.stepMark(a.desk.Cur(), 1)
+	a.Agents().stepMark(a.desk.Cur(), 1)
 	if a.regions.Focus() != regions.FocusEditor || a.desk.CurText().Buf.Cur.Row != 49 {
 		t.Errorf("after Space k n: focus %v, row %d", a.regions.Focus(), a.desk.CurText().Buf.Cur.Row)
 	}
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.linkDid(a.link.PickMark(&a.desk))
+	a.Agents().did(a.link.PickMark(&a.desk))
 	a.pal.Close()
 	a.pal.OnPick(0)
 	if a.regions.Focus() != regions.FocusEditor {

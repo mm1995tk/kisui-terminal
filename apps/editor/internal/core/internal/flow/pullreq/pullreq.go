@@ -60,7 +60,7 @@ func (s *State) DiffDid(d *desk.State, outs []gitdiff.Outcome) []Outcome {
 		case gitdiff.Closed:
 			s.review.CloseCard()
 			left = append(left, InDiff{Out: o})
-		case gitdiff.Crossed, gitdiff.Follow, gitdiff.Chosen, gitdiff.ToTree, gitdiff.Leave, gitdiff.Notice:
+		case gitdiff.Follow, gitdiff.Chosen, gitdiff.ToTree, gitdiff.Leave, gitdiff.Notice:
 			left = append(left, InDiff{Out: o})
 		case gitdiff.Again:
 			left = append(left, s.Reload(d)...)

@@ -17,8 +17,8 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 	a.desk.CurText().Buf.Insert("y")
 	a.pal.Show(a.root, ">")
 	a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
-	a.AskQuit()
-	a.AskQuit()
+	a.Leaving().AskQuit()
+	a.Leaving().AskQuit()
 	if p := popupNamed(t, a, view.PopupConfirm); p.Title != dict.Current().CloseAsk(1) {
 		t.Fatalf("asked %q", p.Title)
 	}
@@ -73,8 +73,8 @@ func TestAskQuitAfterQuit(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.desk.CurText().Buf.Insert("y")
 	f := a.out.ui.(*testFront)
-	a.Quit()
-	a.AskQuit()
+	a.Leaving().Quit()
+	a.Leaving().AskQuit()
 	if f.exited {
 		t.Fatal("closed without an answer")
 	}

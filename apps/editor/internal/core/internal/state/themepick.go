@@ -1,8 +1,11 @@
 package state
 
 import (
+	"strings"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -12,18 +15,39 @@ import (
 // rebuilds what it draws with.
 func ActivateTheme(t *theme.Theme) { theme.Activate(t) }
 
-// setTheme switches the active theme by name.
-func (a *State) setTheme(name string) bool {
+// Themes changes the theme while the editor runs.
+type Themes struct {
+	UI      DisplayPort
+	Status  *statusline.State
+	Palette *Palette // the list to pick from
+}
+
+// set switches the active theme by name.
+func (x Themes) set(name string) bool {
 	t, ok := theme.Lookup(name)
 	if !ok {
 		return false
 	}
-	a.out.ui.SetPalette(t)
+	x.UI.SetPalette(t)
 	return true
 }
 
-// themePicker opens a list of the built-in themes.
-func (a *State) themePicker() []Effect {
+// choose changes to the theme called name, or says that there is none. Without a name the
+// person picks one.
+func (x Themes) choose(name string) []Effect {
+	if name == "" {
+		return x.pick()
+	}
+	if !x.set(name) {
+		x.Status.Fail(msg.Err2(dict.Dict.ExUnknownTheme, name, strings.Join(theme.Names(), ", ")))
+		return nil
+	}
+	x.Status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
+	return nil
+}
+
+// pick opens a list of the built-in themes.
+func (x Themes) pick() []Effect {
 	items := make([]palette.Item, 0, len(theme.All))
 	names := theme.Names()
 	for _, n := range names {
@@ -37,9 +61,9 @@ func (a *State) themePicker() []Effect {
 			About:  nil,
 		})
 	}
-	return a.pal.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
-		a.setTheme(names[i])
-		a.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
+	return x.Palette.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
+		x.set(names[i])
+		x.Status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 		return nil
 	})
 }

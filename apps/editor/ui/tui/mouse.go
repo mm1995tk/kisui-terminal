@@ -29,8 +29,8 @@ func (a *App) termMouse(l layout, msg mouse.Event) (cmd []core.Effect, ok bool) 
 	inBody := msg.Region == mouse.RegionTerminal && x >= 0 && x < l.fullW && y >= 0
 	r := a.term.Pointer(msg, inBody)
 	if r.Copied != "" {
-		a.core.CopyText(r.Copied)
-		a.core.Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(r.Copied)))
+		a.core.Copies().Text(r.Copied)
+		a.core.StatusLine().Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(r.Copied)))
 		a.SelectionCopied()
 	}
 	if r.Focus {
@@ -76,18 +76,18 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	}
 	if owner != "" {
 		b, ok := a.popup(owner, l)
-		a.core.PointOwner(act, !ok || b.Has(a.screenCell(l, msg)))
+		a.core.PopupPointer().PointOwner(act, !ok || b.Has(a.screenCell(l, msg)))
 		return nil
 	}
 	l, msg = a.focusUnderPointer(l, msg)
 	x, y := a.screenCell(l, msg)
 	if a.core.Facts().PreviewDragging {
-		if effs, taken := a.core.PointPreview(act, a.overPreviewText(l, x, y)); taken {
+		if effs, taken := a.core.Preview().Point(act, a.overPreviewText(l, x, y)); taken {
 			return effs
 		}
 	}
 	if a.core.Facts().HoverSelecting {
-		if effs, taken := a.core.SelectHover(act, a.overHover(l, x, y)); taken {
+		if effs, taken := a.core.HoverPointer().Select(act, a.overHover(l, x, y)); taken {
 			return effs
 		}
 	}
@@ -100,10 +100,10 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	if !a.ptr.wheelAxis.allow(msg, shiftSideways) {
 		return nil
 	}
-	if effs, taken := a.core.PointHover(act, a.overHover(l, x, y)); taken {
+	if effs, taken := a.core.HoverPointer().Point(act, a.overHover(l, x, y)); taken {
 		return effs
 	}
-	if a.core.PointPopups(act, act.Press && a.onCard(l, x, y)) {
+	if a.core.PopupPointer().Point(act, act.Press && a.onCard(l, x, y)) {
 		return nil
 	}
 	if msg.Action == mouse.Press && a.turnWheel(l, msg, act.Wheel, shiftSideways) {
@@ -136,7 +136,7 @@ func (a *App) focusUnderPointer(l layout, msg mouse.Event) (layout, mouse.Event)
 	if msg.Region != mouse.RegionOther || msg.Action != mouse.Press || msg.Button != mouse.Left && msg.Button != mouse.WheelUp && msg.Button != mouse.WheelDown {
 		return l, msg
 	}
-	a.core.FocusPane(1 - a.core.Facts().Side)
+	a.core.TwoPanes().Focus(1 - a.core.Facts().Side)
 	// The pane under the pointer is the focused one now. Its corner has not
 	// moved, so Row and Col stay; only the name of the region changes.
 	msg.Region = mouse.RegionEditor
@@ -163,7 +163,7 @@ func (a *App) turnWheel(l layout, msg mouse.Event, wheel int, shiftSideways bool
 		hwheel = wheel / wheelRows * core.HscrollWheel
 	}
 	if hwheel != 0 && a.inEditorText(l, msg) {
-		a.core.ScrollCols(a.core.Facts().Cur.Tab, hwheel)
+		a.core.Scroll().Cols(a.core.Facts().Cur.Tab, hwheel)
 		return true
 	}
 	if wheel == 0 {
@@ -173,14 +173,14 @@ func (a *App) turnWheel(l layout, msg mouse.Event, wheel int, shiftSideways bool
 	case msg.Region == mouse.RegionNone:
 		// the diff mode header and help lines
 	case msg.Region == mouse.RegionExplorer:
-		a.core.WheelSide(msg.Row, l.bodyH, wheel)
+		a.core.SideBar().Wheel(msg.Row, l.bodyH, wheel)
 	case msg.Region == mouse.RegionTerminal:
 		a.term.Wheel(msg, msg.Col, msg.Row, wheel)
 	case msg.Region == mouse.RegionEditor && (a.overPreview(l, msg) || a.core.Facts().Cur.Full):
-		p := a.core.BuildPreviewPane(a.core.Facts().Cur.Text(), a.previewW(a.core.Facts().Cur.Text(), l), l.editH)
-		a.core.WheelPreview(core.Clamp(wheel, -p.Viewport.Rows, p.Viewport.Rows))
+		p := a.core.Panes().Previews.Pane(a.core.Facts().Cur.Text(), a.previewW(a.core.Facts().Cur.Text(), l), l.editH)
+		a.core.Scroll().WheelPreview(core.Clamp(wheel, -p.Viewport.Rows, p.Viewport.Rows))
 	default:
-		a.core.WheelEditor(wheel)
+		a.core.Scroll().Wheel(wheel)
 	}
 	return true
 }
@@ -223,11 +223,11 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 		}
 		return nil // on the rest of its row
 	}
-	a.core.LeaveFind()
+	a.core.FindBox().Leave()
 
 	switch msg.Region {
 	case mouse.RegionExplorer:
-		return a.core.ClickSide(msg.Row, double)
+		return a.core.SideBar().Click(msg.Row, double)
 	case mouse.RegionTerminal:
 		return a.core.SetFocus(core.FocusTerminal)
 	case mouse.RegionEditor:
@@ -238,76 +238,74 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 	top := l.editY - l.top
 	switch {
 	case a.copyButtonHit(l, msg):
-		return a.core.CopyActivePath()
+		return a.core.CurPath().CopyRel()
 	case msg.Row == 0 && a.diffHeaderShown(): // the header of a diff, in the place of the title row
-		a.core.PressDiffHeader()
+		a.core.Diffs().PressHeader()
 	case msg.Row >= top && msg.Row < top+l.editH:
-		return a.pressText(l, msg, x, y, double)
+		a.pressText(l, msg, x, y, double)
 	}
 	return nil
 }
 
 // pressText is a left press on the current text: on a side of its diff, its
 // preview, a scroll bar or the text itself.
-func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core.Effect {
+func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) {
 	t := a.core.Facts().Cur.Text()
 	if t == nil {
-		return nil
+		return
 	}
 	row := msg.Row - (l.editY - l.top)
 	if a.core.Facts().Of(t).Diff != nil {
 		g := a.dvGeom(l)
 		switch {
 		case msg.Col >= g.BarX-l.rightX:
-			if dv := a.core.DiffFor(t); dv != nil {
+			if dv := a.core.TwoPanes().DiffFor(t); dv != nil {
 				dv.BarClick(t.Buf, g, y)
 			}
-			return nil
 		case msg.Col >= g.RightX-l.rightX:
-			return a.pressInEditor(l, msg, false, double)
+			a.pressInEditor(l, msg, false, double)
 		case msg.Col >= g.LeftW: // the line between the sides
-			return nil
+		default:
+			a.pressInEditor(l, msg, true, double)
 		}
-		return a.pressInEditor(l, msg, true, double)
+		return
 	}
 	if t.Preview().Mode() != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
 		if msg.Col == l.rightW-1 && a.previewAreaW(t, l) > 0 {
-			a.core.PreviewBarClick(t, a.previewW(t, l), l.editH, row)
-			return nil
+			a.core.Preview().BarClick(t, a.previewW(t, l), l.editH, row)
+			return
 		}
 		// the preview text is read-only; a drag selects and copies it
 		if px, py := a.previewOrigin(t, l); x >= px {
 			// a click with no drag on the summary of a <details> opens or closes it
-			a.core.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top() + y - py, Col: x - px})
+			a.core.Preview().SelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top() + y - py, Col: x - px})
 		}
-		return nil
+		return
 	}
 	if ew := a.editW(t, l); ew > 0 && msg.Col == ew { // the scroll bar
-		a.core.TextBarClick(t, l.editH, row)
-		return nil
+		a.core.Scroll().PressBar(t, l.editH, row)
+		return
 	}
-	return a.pressInEditor(l, msg, false, double)
+	a.pressInEditor(l, msg, false, double)
 }
 
 // pressInEditor is a left press on the text of the editor, on the base side of its
-// diff when base is set (State.PressText); a drag may follow.
-func (a *App) pressInEditor(l layout, msg mouse.Event, base, double bool) []core.Effect {
+// diff when base is set (TextPointer.Press); a drag may follow.
+func (a *App) pressInEditor(l layout, msg mouse.Event, base, double bool) {
 	a.pushSizes() // another pane can have the focus since the last message
 	before := a.core.Facts().Card
 	row, col := a.textPlace(l, msg.Row, msg.Col, base)
 	// a terminal does not tell which half of the cell the pointer is on
-	effs, drag := a.core.PressText(base, row, col, false, double)
-	if drag {
+	if a.core.TextPointer().Press(base, row, col, false, double) {
 		a.ptr.dragging = true
 	}
 	x, y := a.screenCell(l, msg)
 	a.cardFromCell(before, x, y)
-	return effs
 }
 
 // mouseToCursor moves the cursor to the cell (row, col) of the pane, on the side
 // of its diff that it is on, or extends the selection to it. It reports whether
-// the pointer is on text (State.PointAt).
+// the pointer is on text (TextPointer.PointAt).
 func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 	t := a.core.Facts().Cur.Text()
 	if t == nil {
@@ -315,7 +313,7 @@ func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 	}
 	row, col = a.textPlace(l, row, col, a.core.Facts().Cur.Left != nil)
 	a.pushSizes() // another pane can have the focus since the last message
-	return a.core.PointAt(row, col, extend)
+	return a.core.TextPointer().PointAt(row, col, extend)
 }
 
 // textPlace is where the cell (row, col), counted from the corner of the pane, is
@@ -326,7 +324,7 @@ func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int
 	// the text starts below the title (and the find box), after the line numbers
 	// of its side
 	left := core.GutterWidth(t.Buf)
-	if dv := a.core.DiffFor(t); dv != nil {
+	if dv := a.core.TwoPanes().DiffFor(t); dv != nil {
 		if base {
 			left = core.GutterWidthFor(len(dv.Old()))
 		} else {
@@ -336,7 +334,7 @@ func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int
 	if col -= left; col >= 0 {
 		col += t.Buf.ScrollCol
 	}
-	return a.core.TextTop(t) + row - (l.editY - l.top), col
+	return a.core.Scroll().Top(t) + row - (l.editY - l.top), col
 }
 
 // passiveMotion handles pointer movement with no button held. It never moves
@@ -349,7 +347,7 @@ func (a *App) passiveMotion(l layout, msg mouse.Event) []core.Effect {
 	x, y := a.screenCell(l, msg)
 	r := a.resting(l, x, y)
 	before := a.core.Facts().Card
-	effs := a.core.Rest(r)
+	effs := a.core.TextPointer().Rest(r)
 	a.cardFromCell(before, x, y)
 	return effs
 }
@@ -375,7 +373,7 @@ func (a *App) overText(l layout, x, y int) (onText, base bool) {
 	if t == nil || f.Cur.Full || y < l.editY || y >= l.editY+l.editH || x < l.rightX {
 		return false, false
 	}
-	if a.core.DiffFor(t) == nil {
+	if a.core.TwoPanes().DiffFor(t) == nil {
 		return x < l.rightX+a.editW(t, l), false
 	}
 	g := a.dvGeom(l)
@@ -425,7 +423,7 @@ func (a *App) copyButtonHit(l layout, msg mouse.Event) bool {
 		return false
 	}
 	t := a.core.Facts().Cur.Tab
-	head := headOf(a.core.PaneView(t, a.paneRoom(t, l), true))
+	head := headOf(a.core.Panes().Pane(t, a.paneRoom(t, l), true, false))
 	return draw.BarAction(head, l.rightW, msg.Col) == core.PressCopyPath
 }
 

@@ -33,7 +33,7 @@ func drive(a *App, cmd tea.Cmd) {
 func TestSearchPanelLayout(t *testing.T) {
 	a := newTestApp(t, "foo\n")
 	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	drive(a, cmdOf(a, a.core.OpenSearch(core.FQuery)))
+	drive(a, cmdOf(a, a.core.SearchWindow().Open(core.FQuery)))
 	a.fit()
 	b := boxOf(t, a, core.PopupSearch)
 	x, y, box := b.X, b.Y, b.Rows
@@ -56,7 +56,7 @@ func TestSearchPanelLayout(t *testing.T) {
 func TestSearchFieldKeepsCursorCell(t *testing.T) {
 	a := newTestApp(t, "foo\n")
 	a.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
-	drive(a, cmdOf(a, a.core.OpenSearch(core.FQuery)))
+	drive(a, cmdOf(a, a.core.SearchWindow().Open(core.FQuery)))
 	// field box width is 26, so the text area is 22 cells wide.
 	for _, n := range []int{20, 21, 22, 23, 30} {
 		inside(a).Search.In(core.FQuery).SetValue(strings.Repeat("a", n))
@@ -84,7 +84,7 @@ func TestSearchPanelFlow(t *testing.T) {
 	other := filepath.Join(*inside(a).Root, "b.txt")
 	os.WriteFile(other, []byte("foo three\n"), 0o644)
 
-	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
+	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => X", true)))
 	if !inside(a).Search.Open() {
 		t.Fatal("panel must open")
 	}
@@ -97,7 +97,7 @@ func TestSearchPanelFlow(t *testing.T) {
 	}
 
 	// leave the first line out, then replace the rest
-	a.core.HandleSearchKey(core.Key{
+	a.core.SearchWindow().Take(core.Key{
 		Code:        'x',
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -108,7 +108,7 @@ func TestSearchPanelFlow(t *testing.T) {
 	if !inside(a).Search.Res().Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.HandleSearchKey(core.Key{
+	drive(a, cmdOf(a, a.core.SearchWindow().Take(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModAlt,
 		ShiftedCode: 0,
@@ -139,11 +139,11 @@ func TestSearchPanelFlow(t *testing.T) {
 
 func TestSearchPanelOpenHit(t *testing.T) {
 	a := newTestApp(t, "one\ntwo\nthree needle\n")
-	drive(a, cmdOf(a, a.core.OpenSearchArgs("needle", false)))
+	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("needle", false)))
 	if len(inside(a).Search.Res().Hits) != 1 {
 		t.Fatalf("hits = %+v", inside(a).Search.Res().Hits)
 	}
-	a.core.HandleSearchKey(core.Key{
+	a.core.SearchWindow().Take(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -159,11 +159,11 @@ func TestSearchPanelOpenHit(t *testing.T) {
 
 func TestSearchReplaceOne(t *testing.T) {
 	a := newTestApp(t, "foo one\nbar\nfoo two\nfoo three\n")
-	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
+	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => X", true)))
 	if len(inside(a).Search.Res().Hits) != 3 {
 		t.Fatalf("hits = %d", len(inside(a).Search.Res().Hits))
 	}
-	a.core.HandleSearchKey(core.Key{
+	a.core.SearchWindow().Take(core.Key{
 		Code:        KeyDown,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -171,7 +171,7 @@ func TestSearchReplaceOne(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
+	drive(a, cmdOf(a, a.core.SearchWindow().Take(altKey(string('1')))))
 	if !inside(a).Search.Open() {
 		t.Fatal("panel must stay open")
 	}
@@ -188,8 +188,8 @@ func TestSearchReplaceOne(t *testing.T) {
 
 func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	a := newTestApp(t, "foo one\nfoo two\n")
-	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => X", true)))
-	a.core.HandleSearchKey(core.Key{
+	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => X", true)))
+	a.core.SearchWindow().Take(core.Key{
 		Code:        'x',
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -200,7 +200,7 @@ func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	if !inside(a).Search.Res().Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
+	drive(a, cmdOf(a, a.core.SearchWindow().Take(altKey(string('1')))))
 	if got := a.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "X one\nfoo two") {
 		t.Fatalf("text = %q", got)
 	}
@@ -211,8 +211,8 @@ func TestSearchReplaceOneExcludedLine(t *testing.T) {
 
 func TestSearchReplaceOneStillMatching(t *testing.T) {
 	a := newTestApp(t, "foo\nfoo\n")
-	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo => foobar", true)))
-	drive(a, cmdOf(a, a.core.HandleSearchKey(altKey(string('1')))))
+	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => foobar", true)))
+	drive(a, cmdOf(a, a.core.SearchWindow().Take(altKey(string('1')))))
 	if h := inside(a).Search.Cur(); h == nil || h.Row != 1 {
 		t.Fatalf("cursor must move past the replaced line: %+v", h)
 	}
@@ -227,13 +227,13 @@ func TestSearchKeysLine(t *testing.T) {
 	for w, all := range map[int]bool{240: true, 70: false} {
 		a := newTestApp(t, "foo\n")
 		a.Update(tea.WindowSizeMsg{Width: w, Height: 30})
-		drive(a, cmdOf(a, a.core.OpenSearch(core.FQuery)))
+		drive(a, cmdOf(a, a.core.SearchWindow().Open(core.FQuery)))
 		a.fit()
 		box := boxOf(t, a, core.PopupSearch).Rows
 		foot := strings.TrimRight(strings.Trim(ansi.Strip(box[len(box)-2]), "│"), " ")
 		var line string
 		shown := 0
-		for i, k := range a.core.SearchKeys() {
+		for i, k := range a.core.SearchWindow().Foot() {
 			if i > 0 {
 				line += " "
 			}
@@ -242,7 +242,7 @@ func TestSearchKeysLine(t *testing.T) {
 				shown = i + 1
 			}
 		}
-		if shown == 0 || all != (shown == len(a.core.SearchKeys())) {
+		if shown == 0 || all != (shown == len(a.core.SearchWindow().Foot())) {
 			t.Errorf("%d cells: the foot is %q, %d whole keys of %q", w, foot, shown, line)
 		}
 	}

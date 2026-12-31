@@ -17,7 +17,7 @@ func yankKey(code rune, mod keys.Mod) keys.Key {
 
 func yankPopup(t *testing.T, a *State) (list view.List, text view.Text, p view.Popup) {
 	t.Helper()
-	a.fitPalette()
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	p = popupNamed(t, a, view.PopupPalette)
 	return p.Body[0].(view.List), p.Body[1].(view.Text), p
 }
@@ -57,14 +57,14 @@ func TestYankHistory(t *testing.T) {
 	}
 
 	pressKeys(a, " ", "r")
-	a.fitPalette()
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	a.HandleKey(yankKey(keys.KeyEnter, 0))
 	if got := b.Text(); got != "one\none\ntwo\nthree\n" {
 		t.Errorf("pasted after: %q", got)
 	}
 
 	pressKeys(a, " ", "r")
-	a.fitPalette()
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	before := b.Text()
 	a.HandleKey(yankKey('y', keys.ModCtrl))
 	if a.pal.Open() || b.Text() != before || a.editKeys.Register() != "two\n" || !dicttest.Is(a.status.Msg(), dict.Dict.EditingCopied) {
@@ -94,7 +94,7 @@ func TestInsertCopyKeepsItsPlace(t *testing.T) {
 func TestLongYankScrolls(t *testing.T) {
 	a := popupCore(t)
 	a.editKeys.BackToNormal()
-	a.CopyText(strings.Repeat("x\n", 30))
+	a.Copies().Text(strings.Repeat("x\n", 30))
 	pressKeys(a, " ", "r")
 	_, text, p := yankPopup(t, a)
 	if len(p.Keys) != 5 || text.View.Total != 30 || len(text.Lines) >= 30 {
@@ -104,7 +104,7 @@ func TestLongYankScrolls(t *testing.T) {
 	if _, text, _ = yankPopup(t, a); text.View.Top != text.View.Rows {
 		t.Errorf("a page down: top %d of %d rows", text.View.Top, text.View.Rows)
 	}
-	a.ScrollPopup(view.PopupPalette, 100)
+	a.PopupPointer().Scroll(view.PopupPalette, 100)
 	if _, text, _ = yankPopup(t, a); text.View.Top != 30-text.View.Rows {
 		t.Errorf("at the end: top %d", text.View.Top)
 	}

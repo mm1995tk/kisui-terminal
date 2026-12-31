@@ -651,7 +651,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		a, dir := tsgoProject(t, f, "", "")
 		ta := open(t, a, filepath.Join(dir, "a.ts"))
 		path := ta.Buf.Path
-		a.CloseTab(true)
+		a.Closing().Close(true)
 		tc := open(t, a, filepath.Join(dir, "c.ts"))
 		(<-f.calls).reply <- goVersion
 		resolve(t, a)
@@ -749,7 +749,7 @@ func TestTSGoConfigReload(t *testing.T) {
 	f.only(t, "tsgo", tsgoBin)
 	// closing goes to the server the tab is open on
 	open(t, a, tb.Buf.Path)
-	a.CloseTab(true)
+	a.Closing().Close(true)
 	srv.waitFor(t, "textDocument/didClose", tb.Buf.Path)
 	// a tab opened after it follows the new settings
 	tc := open(t, a, filepath.Join(dir, "c.ts"))

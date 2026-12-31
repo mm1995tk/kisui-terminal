@@ -74,7 +74,7 @@ func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 	a.desk.MarkJump(a.desk.Cur()) // other.txt
 	a.files().Open(first)
 	for len(a.desk.All()) > 0 {
-		a.CloseTab(true)
+		a.Closing().Close(true)
 	}
 	os.Remove(gone)
 	a.files().Open(first)

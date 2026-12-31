@@ -29,7 +29,7 @@ func splitApp(t *testing.T) (*State, []string) {
 
 func TestSplitCloseFileCollapses(t *testing.T) {
 	a, ps := splitApp(t)
-	a.CloseTab(true)
+	a.Closing().Close(true)
 	a.Update(keys.Key{
 		Code:        keys.KeyEscape,
 		ShiftedCode: 0,

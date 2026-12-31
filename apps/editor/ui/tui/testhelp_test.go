@@ -96,8 +96,8 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 			*coretest.DiffParts(inside(a).Desk.Diff()).Sel = i
 		}
 	}
-	a.core.OpenChange(inside(a).Desk.Diff().File())
-	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
+	dv := a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -252,7 +252,7 @@ func writePNG(t *testing.T, path string, w, h int) {
 	f.Close()
 }
 
-// loadImages reads the images that effs ask for (SyncPreview) and hands them to
+// loadImages reads the images that effs ask for (Preview.Sync) and hands them to
 // the preview.
 func loadImages(a *App, effs []core.Effect) {
 	for _, e := range effs {
@@ -342,7 +342,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 		Host: "",
 	}
 	pr := &info
-	a.core.ShowDiff(core.BasePR, pr)
+	a.core.Diffs().Show(core.BasePR, pr)
 	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, pr)
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file

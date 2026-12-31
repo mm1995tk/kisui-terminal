@@ -86,7 +86,7 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	inside(a).Cfg.Editor.IndentGuides = true
 
 	inside(a).Desk.Diff().Command("split")
-	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
@@ -105,14 +105,14 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	}
 
 	inside(a).Desk.Diff().Command("unified")
-	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))
 	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
 		t.Errorf("unified deleted line guides = %v, want %v", got, want)
 	}
 
 	inside(a).Cfg.Editor.IndentGuides = false
 	inside(a).Desk.Diff().Command("split")
-	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
 	}
@@ -145,7 +145,7 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
-	dv := a.core.DiffFor(tb)
+	dv := a.core.TwoPanes().DiffFor(tb)
 	inside(a).Cfg.Editor.IndentGuides = true
 	panes := diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
 	p := panes[len(panes)-1]
@@ -223,7 +223,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
 	inside(a).Cfg.Editor.IndentGuides = true
-	lines := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))[0].Lines
+	lines := diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))[0].Lines
 	want := map[string]bool{"    a()": true, "    b()": true, "    c()": true, "    d()": false}
 	for _, ln := range lines {
 		text := ""
@@ -241,7 +241,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	}
 
 	// scrolled so that the deleted line is the first one shown
-	dv := a.core.DiffFor(tb)
+	dv := a.core.TwoPanes().DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	g.H = 1
 	dv.SetTop(tb.Buf, dv.NewRow(1)+1, g.H) // one row below "    a()"

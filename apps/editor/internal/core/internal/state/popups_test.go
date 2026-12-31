@@ -114,7 +114,7 @@ func openers() map[view.PopupName]func(a *State) {
 		a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items}})
 	}
 	return map[view.PopupName]func(a *State){
-		view.PopupFind: func(a *State) { a.OpenFind(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
+		view.PopupFind: func(a *State) { a.FindBox().Open(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
 		view.PopupPoint: func(a *State) {
 			if r, _ := pointCall(a, a.desk.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
@@ -131,13 +131,13 @@ func openers() map[view.PopupName]func(a *State) {
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
 			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
-			a.fitPalette()
+			a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 		},
 		view.PopupSearch: func(a *State) {
-			for _, e := range a.OpenSearchArgs("two => 2", true) {
+			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
-			a.fitSearch()
+			a.SearchWindow().fit()
 		},
 		view.PopupContext: func(a *State) {
 			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
@@ -161,14 +161,14 @@ func openers() map[view.PopupName]func(a *State) {
 			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
-			a.review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
+			a.pulls.Review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
 		},
 		view.PopupCard: func(a *State) {
 			thread := prdata.Thread{
 				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
 				File: false, Resolved: false, Outdated: false, Pending: false,
 			}
-			a.ShowCard(&thread, a.desk.CurText().Path(), false)
+			a.Reviews().ShowCard(&thread, a.desk.CurText().Path(), false)
 		},
 	}
 }
@@ -256,7 +256,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 	a := popupCore(t)
 	open := openers()
 	open[view.PopupSignature](a)
-	cur := a.CursorAt(a.desk.CurText())
+	cur := a.texts().Cursor(a.desk.CurText())
 	cur.Above = true
 	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
 		t.Errorf("the signature is above the cursor: %+v", got.At)
@@ -320,7 +320,7 @@ func TestHoverPopup(t *testing.T) {
 		t.Errorf("the file got shorter: %+v", at)
 	}
 	*lspui.HoverPartsForTest(a.lang.Popups()).At = nil
-	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.desk.CurText()) {
+	if at := popupNamed(t, a, view.PopupHover).At; at != a.texts().Cursor(a.desk.CurText()) {
 		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
 	}
 	a.lang.Popups().Hover().ToggleZoom()
@@ -331,10 +331,10 @@ func TestHoverPopup(t *testing.T) {
 
 func TestPalettePopup(t *testing.T) {
 	a := popupCore(t)
-	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
+	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
 	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
-	a.fitPalette()
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	p := popupNamed(t, a, view.PopupPalette)
 	if f := p.Fields[0]; f.Text != ">qt" || f.Cursor != 3 || f.Label != " > " || !f.Focused {
 		t.Errorf("field = %+v", f)
@@ -362,7 +362,7 @@ func TestPalettePopup(t *testing.T) {
 func TestSpaceMenuPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupMenu](a)
-	_, items, ok := a.SpaceMenu()
+	_, items, ok := a.SpaceMenu().Guide()
 	if !ok {
 		t.Fatal("no guide after Space")
 	}
@@ -409,7 +409,7 @@ func TestProposalPopup(t *testing.T) {
 func TestSearchPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupSearch](a)
-	for _, e := range a.searched(a.search.ToggleCase()) {
+	for _, e := range a.SearchWindow().did(a.search.ToggleCase()) {
 		a.HandleEvent(e.(RunSearch).Run())
 	}
 	p := popupNamed(t, a, view.PopupSearch)
@@ -459,7 +459,7 @@ func TestComposerPopup(t *testing.T) {
 	r := popupRoom()
 	a.fitPopups(r)
 	f := popupNamed(t, a, view.PopupComposer).Fields[0]
-	if f.Rows != a.review().Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
+	if f.Rows != a.pulls.Review().Composer().Input().Rows() || f.Cols != r.Main.Width-6 || len(f.Shown) != 3 || f.Cursor != len([]rune(f.Text)) {
 		t.Errorf("field = %+v", f)
 	}
 	for rows, preview := range map[int]bool{9: false, 30: true} {
@@ -478,7 +478,7 @@ func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 	openers()[view.PopupComposer](a)
 	s := a.regions.Sizes()
 	s.PopupPadCols = 6
-	a.SetSizes(s)
+	a.Regions().SetSizes(s)
 	r := popupRoom()
 	r.Main.Rows = 30
 	a.fitPopups(r)
@@ -516,7 +516,7 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 
 func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 	a := popupCore(t)
-	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
+	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
 	if err := os.MkdirAll(filepath.Join(a.root, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -547,13 +547,13 @@ func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 func TestStatusShown(t *testing.T) {
 	a := popupCore(t)
 	a.status.Info(msg.S(" saved "))
-	s := a.StatusShown()
+	s := a.StatusOf().Shown()
 	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
 		t.Errorf("status = %+v", s)
 	}
 	a.editKeys.BackToNormal()
 	pressKeys(a, " ")
-	if s = a.StatusShown(); s.Pending != "Space" {
+	if s = a.StatusOf().Shown(); s.Pending != "Space" {
 		t.Errorf("pending = %q", s.Pending)
 	}
 }

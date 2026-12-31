@@ -11,30 +11,33 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ke
 
 const lineFlipKey = '\\'
 
-func (a *State) flipLineNumbers() {
-	if !a.releases {
-		a.lineFlip = !a.lineFlip
+// lineFlip is the line numbers shown the other way.
+type lineFlip struct{ on bool }
+
+// press is \ being pressed. releases says that the terminal reports key releases.
+func (f *lineFlip) press(releases bool) {
+	if !releases {
+		f.on = !f.on
 		return
 	}
-	a.lineFlip = true // a repeat while held changes nothing
+	f.on = true // a repeat while held changes nothing
 }
 
-// lineFlipOtherKey ends the flip when a key other than \ is pressed while
+// otherKey ends the flip when a key other than \ is pressed while
 // the terminal reports key releases.
-func (a *State) lineFlipOtherKey(msg keys.Key) {
-	if a.releases && msg.Code != lineFlipKey {
-		a.lineFlip = false
+func (f *lineFlip) otherKey(msg keys.Key, releases bool) {
+	if releases && msg.Code != lineFlipKey {
+		f.on = false
 	}
 }
 
-// lineFlipRelease ends the flip when \ is let go.
-func (a *State) lineFlipRelease(msg keys.Key) {
+// released ends the flip when \ is let go.
+func (f *lineFlip) released(msg keys.Key) {
 	if msg.Code == lineFlipKey {
-		a.lineFlip = false
+		f.on = false
 	}
 }
 
-// relativeLineNumbers reports whether line numbers count from the cursor line.
-func (a *State) relativeLineNumbers() bool {
-	return (a.cfg.Editor.LineNumber == "relative") != a.lineFlip
-}
+// relative reports whether line numbers count from the cursor line. setting is
+// editor.line-number.
+func (f *lineFlip) relative(setting string) bool { return (setting == "relative") != f.on }

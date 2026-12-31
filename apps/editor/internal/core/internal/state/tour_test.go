@@ -327,23 +327,23 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	at(t, a, 0, 2, fa, 2)
 
 	a.status.Clear()
-	a.lspDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
+	a.language().popupsDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
 	refused("an edit of a language server", b, text)
 
 	a.status.Clear()
 	action := []lspui.Outcome{lspui.Edit{Files: nil}, lspui.Execute{Command: lspdata.Command{Title: "", Command: "x", Arguments: nil}}}
-	if effs := a.lspDid(action); len(effs) != 0 {
+	if effs := a.language().popupsDid(action); len(effs) != 0 {
 		t.Error("the command of a code action runs without its edit")
 	}
 	refused("a code action", b, text)
 
 	a.status.Clear()
-	a.searched([]search.Outcome{search.Replace{Files: nil}})
+	a.SearchWindow().did([]search.Outcome{search.Replace{Files: nil}})
 	refused("a replacement in the files", b, text)
 
 	pressKeys(a, "n") // to b.txt, which has a change
 	text = typed.Buf.Text()
-	if _, err := a.save(); err != nil {
+	if _, err := a.saves().Save(); err != nil {
 		t.Fatal(err)
 	}
 	if disk, _ := os.ReadFile(fb); a.desk.CurText() != typed || typed.Dirty() || string(disk) != text {

@@ -1,7 +1,7 @@
 package server
 
 // ターミナルのペインを足す・始め直す・閉じる。どこに・どのシェルを・どの環境変数で始めるかは、ここ（本体）が決め、
-// PTY とプロセスは中のもの（apphost.Program。apps/terminal）が持つ。
+// PTY とプロセスは中のもの（apphost.Program）が持つ。
 
 import (
 	"encoding/json"

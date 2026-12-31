@@ -85,7 +85,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("split", func(t *testing.T) {
 		a := goldenApp(t)
-		a.core.SplitOpen()
+		a.core.TwoPanes().Split()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 		if !inside(a).Desk.IsSplit() {
@@ -193,7 +193,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("search", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, cmdOf(a, a.core.OpenSearchArgs("fmt", false)))
+		drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("fmt", false)))
 		if !inside(a).Search.Open() || len(inside(a).Search.Res().Hits) == 0 {
 			t.Fatalf("search not showing hits: open=%v", inside(a).Search.Open())
 		}
@@ -211,7 +211,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("find", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, a.effectCmd(a.core.OpenFind(a.core.Facts().Cur.Tab, false)...))
+		a.core.FindBox().Open(a.core.Facts().Cur.Tab, false)
 		keys(a, "f", "m", "t")
 		if !inside(a).Find.Open() {
 			t.Fatal("the find box is not open")
@@ -254,7 +254,7 @@ func TestLineStates(t *testing.T) {
 	keys(a, "i", "x", "esc")
 	inside(a).Status.Say(core.MsgS("失敗"), true)
 
-	if ti := a.core.TitleOf(a.core.Facts().Cur.Tab); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
+	if ti := a.core.Panes().Title(a.core.Facts().Cur.Tab); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)
 	}
 	if p := textPane(a.core, a.core.Facts().Cur.Tab, 40, 3); p.Title.Text != "a.txt" || !p.Title.Dirty {

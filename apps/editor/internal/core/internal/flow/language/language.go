@@ -69,6 +69,18 @@ func text(t *desk.Tab) *buffer.Buffer {
 // that d shows.
 func (s *State) Completing(d *desk.State) bool { return s.popups.Completing(text(d.CurText())) }
 
+// CompletionKey hands key to the completion list over the file that d shows. handled is
+// false when the key is not for it.
+func (s *State) CompletionKey(d *desk.State, key string) (outs []lspui.Outcome, handled bool) {
+	return s.popups.CompletionKey(key, text(d.CurText()))
+}
+
+// PickCompletion accepts the candidate at row of the completion list over the file that d
+// shows.
+func (s *State) PickCompletion(d *desk.State, row int) []lspui.Outcome {
+	return s.popups.PickCompletion(row, text(d.CurText()))
+}
+
 // SignatureShown reports whether the signature help is open and still belongs to the row
 // of the cursor.
 func (s *State) SignatureShown(d *desk.State) bool {

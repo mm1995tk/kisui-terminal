@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -41,6 +42,32 @@ func (x Side) changesFrom(first, rows int) gitdiff.ChangesList {
 			Marks:   x.Link.MarkCount(filepath.Join(top, path)),
 		}
 	})
+}
+
+// Cursor is the selected row of the list that has the keys when on has the focus, counted
+// from the top of the side bar, which is h rows high, and how many levels down its name is.
+// ok is false when it is out of view, and when neither list has them. A floating window over
+// the side bar does not take the cursor away, as it does OnTree and OnChanges.
+func (x Side) Cursor(on regions.Focus, h int) (row, depth int, ok bool) {
+	switch on {
+	case regions.FocusExplorer:
+		e := x.Tree
+		if e.Sel() >= e.Scroll() && e.Sel() < min(len(e.Flat()), e.Scroll()+x.TreeRows-1) {
+			return 1 + e.Sel() - e.Scroll(), e.Flat()[e.Sel()].Depth(), true // the first row is its title
+		}
+	case regions.FocusChanges:
+		if !x.Desk.Diff().On() {
+			break
+		}
+		for i, r := range x.Changes(h - x.TreeRows).Rows {
+			if r.Selected {
+				return x.TreeRows + 1 + i, r.Depth, true
+			}
+		}
+	case regions.FocusEditor, regions.FocusTerminal:
+		// not in the side bar
+	}
+	return 0, 0, false
 }
 
 // View is the side bar in the room r.

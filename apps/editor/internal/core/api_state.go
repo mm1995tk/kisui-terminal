@@ -42,7 +42,7 @@ type (
 	Facts = state.Facts
 	// PaneFacts is what a UI reads of a pane.
 	PaneFacts = state.PaneFacts
-	// Typing is where the text that is typed goes (State.Typing).
+	// Typing is where the text that is typed goes (State.Caret).
 	Typing = state.Typing
 	// TypingIn is what that text goes into.
 	TypingIn = state.TypingIn

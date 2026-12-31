@@ -30,35 +30,35 @@ func (s *Session) forField(m schema.Request) []core.Effect {
 	c := s.core
 	switch m.T {
 	case "fieldStart":
-		c.StartField(m.Text)
+		c.Field().Start(m.Text)
 		s.took(m.N)
 	case "fieldSet":
-		c.SetField(m.Text)
+		c.Field().Set(m.Text)
 		s.took(m.N)
 	case "fieldPick":
-		text, _, _ := c.FieldText()
-		from, to := c.FieldPicked()
+		text, _, _ := c.Field().Text()
+		from, to := c.Field().Picked()
 		s.tell(schema.FieldPickedMsg{T: "fieldPicked", N: m.N, Text: text, From: from, To: to})
 	case "fieldOffer":
 		items := make([]core.FieldItem, len(m.Items))
 		for i, it := range m.Items {
 			items[i] = core.FieldItem{Label: it.Label, Detail: it.Detail, Insert: it.Insert}
 		}
-		return c.OfferField(m.N, m.From, items)
+		return c.Field().Offer(m.N, m.From, items)
 	}
 	return nil
 }
 
 // took remembers that the window has the text as it is, its n-th.
 func (s *Session) took(n int) {
-	_, tab, ver := s.core.FieldText()
+	_, tab, ver := s.core.Field().Text()
 	s.field = fieldTold{n: n, tab: tab, ver: ver}
 }
 
 // tellField tells the window the text of the field, if it changed since it was
 // told last.
 func (s *Session) tellField() {
-	text, tab, ver := s.core.FieldText()
+	text, tab, ver := s.core.Field().Text()
 	if tab == s.field.tab && ver == s.field.ver {
 		return
 	}

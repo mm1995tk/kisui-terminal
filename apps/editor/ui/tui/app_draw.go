@@ -307,7 +307,7 @@ func (a *App) fitImagesOf(t *core.Tab, l layout) {
 		a.sendImagePane(t, l.rightW, l.editH)
 	case t.Kind() == core.TabText:
 		if pw := a.previewW(t, l); pw > 0 {
-			a.sendTextImages(core.TextImages(a.core.BuildPreviewPane(t, pw, l.editH).Preview.Images), pw)
+			a.sendTextImages(core.TextImages(a.core.Panes().Previews.Pane(t, pw, l.editH).Preview.Images), pw)
 		}
 	}
 }

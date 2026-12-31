@@ -75,7 +75,7 @@ func (a *App) pushLayout() {
 	if a.core == nil {
 		return
 	}
-	a.core.SetLayout(core.Layout{
+	a.core.Regions().SetLayout(core.Layout{
 		SideShown: a.areas.showSide, TermShown: a.areas.showTerm, ExplorerShare: a.areas.explorerPct,
 		ResizeMode: a.areas.resizeMode, TermInPane: false,
 	})

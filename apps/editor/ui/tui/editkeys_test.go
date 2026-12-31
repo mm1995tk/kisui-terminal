@@ -58,7 +58,7 @@ func TestSpaceMenuFiltersItems(t *testing.T) {
 	keys(a, "esc")
 	a.core.Facts().Cur.Text().Preview().Restore(core.PreviewOff)
 
-	a.core.CloseTab(true)
+	a.core.Closing().Close(true)
 	keys(a, "space")
 	v = a.render()
 	if !strings.Contains(v, "Open file") || strings.Contains(v, "Copy") || strings.Contains(v, "Paste") {

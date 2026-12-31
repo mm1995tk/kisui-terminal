@@ -66,7 +66,7 @@ func TestFieldStartsReadyToType(t *testing.T) {
 		t.Errorf("the window is told its own text: %s", w.last["fieldText"])
 	}
 	press(s, "u")
-	if text, _, _ := s.core.FieldText(); text != "select 1" {
+	if text, _, _ := s.core.Field().Text(); text != "select 1" {
 		t.Errorf("the text it starts with was undone: %q", text)
 	}
 	if s.core.Facts().Unsaved {
@@ -182,7 +182,7 @@ func TestFieldCompletion(t *testing.T) {
 		t.Errorf("shown: %s", got)
 	}
 	press(s, "down", "tab")
-	if text, _, _ := s.core.FieldText(); text != `a "Order"` {
+	if text, _, _ := s.core.Field().Text(); text != `a "Order"` {
 		t.Errorf("accepting gives %q", text)
 	}
 	if _, now := heard(t, s, w, "fieldComplete"); now {
@@ -194,18 +194,18 @@ func TestFieldCompletion(t *testing.T) {
 	press(s, "s")
 	offer(0, `[{"label":"select"},{"label":"sum"}]`)
 	press(s, "u", "tab")
-	if text, _, _ := s.core.FieldText(); text != "su" {
+	if text, _, _ := s.core.Field().Text(); text != "su" {
 		t.Errorf("Tab takes a candidate of the text before: %q", text)
 	}
 	offer(0, `[{"label":"sum"}]`)
-	if text, _, _ := s.core.FieldText(); text != "sum" {
+	if text, _, _ := s.core.Field().Text(); text != "sum" {
 		t.Errorf("the answer is not accepted: %q", text)
 	}
 	press(s, "x")
 	offer(0, `[{"label":"sumx1"}]`)
 	press(s, "y", "tab", "z")
 	offer(0, `[{"label":"sumxyz1"}]`)
-	if text, _, _ := s.core.FieldText(); text != "sumxyz" {
+	if text, _, _ := s.core.Field().Text(); text != "sumxyz" {
 		t.Errorf("a key after Tab does not go before it: %q", text)
 	}
 	send(s, `{"t":"fieldStart","n":3,"text":""}`)
@@ -216,7 +216,7 @@ func TestFieldCompletion(t *testing.T) {
 	press(s, " ")
 	offer(10, `[{"label":"x"}]`)
 	press(s, "enter")
-	if text, _, _ := s.core.FieldText(); text != "a \"Order\" \n" {
+	if text, _, _ := s.core.Field().Text(); text != "a \"Order\" \n" {
 		t.Errorf("Enter gives %q", text)
 	}
 	press(s, "b")
@@ -280,11 +280,11 @@ func TestFieldInsertKeys(t *testing.T) {
 	hold("ctrl", "b")
 	press(s, "y")
 	hold("super", "s")
-	if text, _, _ := s.core.FieldText(); text != "xabyc" {
+	if text, _, _ := s.core.Field().Text(); text != "xabyc" {
 		t.Errorf("Ctrl+A, E and B: the text is %q", text)
 	}
 	hold("super", "backspace")
-	if text, _, _ := s.core.FieldText(); text != "c" {
+	if text, _, _ := s.core.Field().Text(); text != "c" {
 		t.Errorf("Cmd+Backspace: the text is %q", text)
 	}
 	send(s, `{"t":"ctrlHeld","on":true}`)
@@ -319,7 +319,7 @@ func TestFieldInsertKeys(t *testing.T) {
 // only one, and the field in use.
 func TestFieldStaysOnItsText(t *testing.T) {
 	s, _ := newField(t, "select 1;\nselect 2;\nselect 3;")
-	_, tab, _ := s.core.FieldText()
+	_, tab, _ := s.core.Field().Text()
 	for _, keys := range [][]string{
 		{"g", "e", "ctrl+o"}, {"ctrl+i"}, {"g", "g"}, {"g", "a"}, {"g", "d"}, {"g", "r"}, {"g", "n"}, {"g", "p"}, {"K"}, {"f2"},
 		{"]", "d"}, {"[", "d"}, {"]", "g"}, {"m", "m"}, {":"}, {"ctrl+w"}, {"ctrl+p"}, {"ctrl+b"}, {"ctrl+q"}, {"ctrl+s"}, {"ctrl+`"}, {"?"},
@@ -332,7 +332,7 @@ func TestFieldStaysOnItsText(t *testing.T) {
 			press(s, k)
 		}
 		press(s, "esc", "esc")
-		if text, now, _ := s.core.FieldText(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Desk.All()) != 1 {
+		if text, now, _ := s.core.Field().Text(); now != tab || text != "select 1;\nselect 2;\nselect 3;" || len(inside(s).Desk.All()) != 1 {
 			t.Fatalf("%v: the text is %q of %d tabs", keys, text, len(inside(s).Desk.All()))
 		}
 	}

@@ -56,7 +56,7 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 
 func TestWatchDisabled(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.cfg.Editor.WatchFiles = false
+	a.settings.cfg.Editor.WatchFiles = false
 	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	a.Update(WatchTick{})

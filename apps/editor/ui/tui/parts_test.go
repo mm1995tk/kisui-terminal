@@ -11,21 +11,28 @@ import (
 // parts_test.go draws one part of the frame at a time, the way renderFrame
 // does.
 
+// paneView is what the pane of t shows in the room r. current says whether it is the pane
+// the editor is in.
+func (a *App) paneView(t *core.Tab, r core.PaneRoom, current bool) core.View {
+	f := a.core.Facts()
+	return a.core.Panes().Pane(t, r, current, current && f.Focus == core.FocusEditor && !f.Overlaid)
+}
+
 // renderPane is the pane of t in layout l, with the bar above it.
 func (a *App) renderPane(t *core.Tab, l layout, current bool) []string {
-	return a.drawPane(t, a.core.PaneView(t, a.paneRoom(t, l), current), l, current)
+	return a.drawPane(t, a.paneView(t, a.paneRoom(t, l), current), l, current)
 }
 
 // renderText is what renderPane shows below the bar.
 func (a *App) renderText(t *core.Tab, l layout) []string {
-	return a.drawBody(t, a.core.PaneView(t, a.paneRoom(t, l), true), l, l.rightW)
+	return a.drawBody(t, a.paneView(t, a.paneRoom(t, l), true), l, l.rightW)
 }
 
 // renderTitle is the bar above the pane of t, w cells wide.
 func (a *App) renderTitle(t *core.Tab, w int) string { return draw.Bar(a.titleBar(t), w) }
 
 func (a *App) titleBar(t *core.Tab) core.Bar {
-	return headOf(a.core.PaneView(t, a.paneRoom(t, a.layout()), true))
+	return headOf(a.paneView(t, a.paneRoom(t, a.layout()), true))
 }
 
 // renderPreview is the Markdown preview of t alone, w x h cells with its
@@ -33,8 +40,8 @@ func (a *App) titleBar(t *core.Tab) core.Bar {
 func (a *App) renderPreview(t *core.Tab, w, h int) []string {
 	r := a.paneRoom(t, a.layout())
 	r.PreviewCols, r.Rows = max(0, w-1), h
-	v, ok := a.core.PaneView(t, r, true).(core.Text)
-	if s, split := a.core.PaneView(t, r, true).(core.Split); split {
+	v, ok := a.paneView(t, r, true).(core.Text)
+	if s, split := a.paneView(t, r, true).(core.Split); split {
 		v, ok = s.Second.(core.Text)
 	}
 	if !ok {
@@ -78,7 +85,7 @@ func (a *App) renderStatus() string {
 func (a *App) drawLines(t *core.Tab, w, h int) []string {
 	r := a.paneRoom(t, a.layout())
 	r.Cols, r.Rows = w, h
-	v, ok := a.core.PaneView(t, r, true).(core.Text)
+	v, ok := a.paneView(t, r, true).(core.Text)
 	if !ok {
 		return nil
 	}
@@ -118,7 +125,7 @@ func filesTree(t *testing.T, e *core.Explorer, h int) core.Tree {
 	coretest.SetTree(a.core, e)
 	r := a.room(a.layout())
 	r.SideRows = h
-	a.core.SetSizes(core.Sizes{ScreenW: 100, ScreenH: h + 1, EditRows: 0, EditorCols: 0, TextCols: 0, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
+	a.core.Regions().SetSizes(core.Sizes{ScreenW: 100, ScreenH: h + 1, EditRows: 0, EditorCols: 0, TextCols: 0, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0})
 	tree, _ := a.core.Screen(r).Side.(core.Tree)
 	return tree
 }

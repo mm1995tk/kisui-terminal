@@ -32,8 +32,8 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		forgejo := host == prdata.Forgejo
 		// a line
 		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-		a.SpaceMode("v", "c")
-		if a.review().Composer() == nil {
+		SpaceMode(a, "v", "c")
+		if a.pulls.Review().Composer() == nil {
 			t.Fatalf("host %q: no comment on a line (%s)", host, a.status.Msg().String())
 		}
 		pressKeys(a, "esc")
@@ -41,16 +41,16 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		pos := buffer.Pos{Row: 8, Col: 0}
 		a.desk.CurText().Buf.Anchor = &pos
 		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
-		a.SpaceMode("v", "c")
-		if refused := a.review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoRange); refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.review().Composer() != nil, a.status.Msg().String())
+		SpaceMode(a, "v", "c")
+		if refused := a.pulls.Review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoRange); refused != forgejo {
+			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.pulls.Review().Composer() != nil, a.status.Msg().String())
 		}
 		pressKeys(a, "esc")
 		a.desk.CurText().Buf.Anchor = nil
 		// a whole file
-		a.SpaceMode("v", "C")
-		if refused := a.review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoFile); refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.review().Composer() != nil, a.status.Msg().String())
+		SpaceMode(a, "v", "C")
+		if refused := a.pulls.Review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoFile); refused != forgejo {
+			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.pulls.Review().Composer() != nil, a.status.Msg().String())
 		}
 		pressKeys(a, "esc")
 		// the mark is said to be kept here
@@ -113,7 +113,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 	pr := *a.desk.Diff().Pr()
 	pr.ID, pr.Host, pr.HeadRefOid = "42", prdata.GitLab, glabfake.Head
 	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &pr
-	a.review().Show(&pr)
+	a.pulls.Review().Show(&pr)
 	calls := fakeGlab(t, glabfake.New().Answer)
 	// posts are the runs that change something on the host since the last look
 	posts := func() []string {
@@ -127,7 +127,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		return out
 	}
 	submit := func(text string) []Effect {
-		a.review().Composer().Input().SetValue(text)
+		a.pulls.Review().Composer().Input().SetValue(text)
 		return a.HandleKey(keys.Key{
 			Code:        keys.KeyEnter,
 			Mod:         keys.ModCtrl,
@@ -143,16 +143,16 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		if len(effs) != 1 {
 			t.Fatalf("%s: effects = %#v", what, effs)
 		}
-		loads := *review.PartsForTest(a.review()).Seq
+		loads := *review.PartsForTest(a.pulls.Review()).Seq
 		effs = a.HandleEvent(runOf(t, effs))
-		if !dicttest.Is(a.status.Msg(), says) || a.status.Bad() || len(effs) != 1 || *review.PartsForTest(a.review()).Seq != loads+1 {
-			t.Errorf("%s: says %s, %d effects, load %d after %d", what, a.status.Msg().String(), len(effs), *review.PartsForTest(a.review()).Seq, loads)
+		if !dicttest.Is(a.status.Msg(), says) || a.status.Bad() || len(effs) != 1 || *review.PartsForTest(a.pulls.Review()).Seq != loads+1 {
+			t.Errorf("%s: says %s, %d effects, load %d after %d", what, a.status.Msg().String(), len(effs), *review.PartsForTest(a.pulls.Review()).Seq, loads)
 		}
 	}
 	card := func(p *prdata.Thread) {
-		a.review().OpenCard(p, p.Path)
+		a.pulls.Review().OpenCard(p, p.Path)
 	}
-	*review.PartsForTest(a.review()).Pending = []*prdata.Thread{{
+	*review.PartsForTest(a.pulls.Review()).Pending = []*prdata.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
 		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
@@ -162,7 +162,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		Outdated: false,
 		Pending:  true,
 	}}
-	a.SpaceMode("v", "R")
+	SpaceMode(a, "v", "R")
 	effs := submit("all in all")
 	if !dicttest.Is(a.status.Msg(), dict.Dict.ReviewSubmitting) || len(posts()) != 0 {
 		t.Errorf("sent on the main loop: %s", a.status.Msg().String())
@@ -176,8 +176,8 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 			drafts++
 		}
 	}
-	if drafts != 2 || published != 1 || len(*review.PartsForTest(a.review()).Pending) != 0 {
-		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(*review.PartsForTest(a.review()).Pending))
+	if drafts != 2 || published != 1 || len(*review.PartsForTest(a.pulls.Review()).Pending) != 0 {
+		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(*review.PartsForTest(a.pulls.Review()).Pending))
 	}
 	thread := prdata.Thread{
 		Path:     "a.go",
@@ -209,7 +209,7 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
 	a.root, *pullreq.PartsForTest(&a.pulls).Root, pullreq.PartsForTest(&a.pulls).Repo.Branch = root, root, "feature"
-	effs := a.SpaceMode("g", "p")
+	effs := SpaceMode(a, "g", "p")
 	if a.status.Msg().String() != dict.Current().DiffFindingPR() || calls() != "" {
 		t.Errorf("asked on the main loop: %s", a.status.Msg().String())
 	}
@@ -219,7 +219,7 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
 	}
-	a.fitPalette() // as drawing the list does
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands) // as drawing the list does
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyDown,
 		Mod:         0,

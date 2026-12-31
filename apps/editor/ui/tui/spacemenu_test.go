@@ -52,7 +52,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 func TestMenuMarksGroups(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	inside(a).EditKeys.EnterSpace("")
-	_, items, _ := a.core.SpaceMenu()
+	_, items, _ := a.core.SpaceMenu().Guide()
 	box := ansi.Strip(strings.Join(boxOf(t, a, core.PopupMenu).Rows, "\n"))
 	for _, it := range items {
 		label := it.Label(dict.Current())

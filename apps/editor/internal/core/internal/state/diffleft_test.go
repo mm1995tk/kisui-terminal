@@ -34,9 +34,9 @@ func shortenedApp(t *testing.T) (a *State, right, left *desk.Tab) {
 	os.WriteFile(file, []byte("line 1\nline 2\n"), 0o644)
 	a = newCoreAt(dir, file)
 	resized(a, 120, 40)
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	a.regions.SetFocus(regions.FocusEditor)
-	if !a.SetDiffSide(true) {
+	if !a.TwoPanes().SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
 	right = a.desk.CurText()
@@ -63,8 +63,8 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 		{
 			what: "search from the command palette",
 			open: func(a *State) {
-				i := slices.IndexFunc(a.commands, func(c palette.Command) bool { return dicttest.Is(c.Name, dict.Dict.CommandFind) })
-				a.operate(a.commands[i].Cmd, a.commands[i].Ex)
+				i := slices.IndexFunc(a.settings.commands, func(c palette.Command) bool { return dicttest.Is(c.Name, dict.Dict.CommandFind) })
+				a.operate(a.settings.commands[i].Cmd, a.settings.commands[i].Ex)
 			},
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
@@ -140,7 +140,7 @@ func TestMarkFromTheLeftSide(t *testing.T) {
 	if a.desk.Diff().Left() || right.Buf.Cur.Row != 1 || right.Buf.ScrollCol != 0 {
 		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.desk.Diff().Left(), right.Buf.Cur.Row, right.Buf.ScrollCol)
 	}
-	a.SetDiffSide(true)
+	a.TwoPanes().SetDiffSide(true)
 	if a.files().Jump(left, -1, a.texts().Hang); left.Buf.Cur.Row != 6 {
 		t.Errorf("the way back: row %d", left.Buf.Cur.Row)
 	}
@@ -170,8 +170,8 @@ func twoShortened(t *testing.T) *State {
 	a.regions.SetFocus(regions.FocusEditor)
 	resized(a, 120, 40)
 	a.Apply(func() []Effect { a.files().Open(filepath.Join(dir, "b.txt")); return nil })
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
-	a.DiffFor(a.desk.CurText()) // as drawing does
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
+	a.TwoPanes().DiffFor(a.desk.CurText()) // as drawing does
 	return a
 }
 
@@ -179,14 +179,14 @@ func twoShortened(t *testing.T) *State {
 // file, also when its diff is out of date because HEAD has moved since.
 func TestJumpBackToTheLeftSideAfterACommit(t *testing.T) {
 	a := twoShortened(t)
-	if !a.SetDiffSide(true) {
+	if !a.TwoPanes().SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
 	a.desk.Side().Buf.Cur = buffer.Pos{Row: 25, Col: 0}
 	pressKeys(a, "g", "a")
 	gitIn(t, a.root, "commit", "-q", "-m", "c", "c.txt")
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
-	a.SetDiffSide(true)
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
+	a.TwoPanes().SetDiffSide(true)
 	if a.desk.Cur().Title() != "a.txt" || a.desk.Side() == a.desk.Cur() {
 		t.Fatalf("setup: %s, left side %v", a.desk.Cur().Title(), a.desk.Side() != a.desk.Cur())
 	}
@@ -202,11 +202,11 @@ func TestJumpBackToAFileOnlySeenOnTheRight(t *testing.T) {
 	a := twoShortened(t)
 	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 5, Col: 0}
 	pressKeys(a, "g", "a")
-	if !a.SetDiffSide(true) {
+	if !a.TwoPanes().SetDiffSide(true) {
 		t.Fatal("setup: no left side")
 	}
 	ctrlO(a)
-	a.DiffFor(a.desk.CurText()) // as drawing does
+	a.TwoPanes().DiffFor(a.desk.CurText()) // as drawing does
 	if a.desk.Cur().Title() != "b.txt" || a.desk.Cur().Buf.Cur.Row != 5 || a.desk.Side().Buf.Cur.Row != 15 {
 		t.Errorf("back in %s, row %d, left side at %d", a.desk.Cur().Title(), a.desk.Cur().Buf.Cur.Row, a.desk.Side().Buf.Cur.Row)
 	}
@@ -273,9 +273,9 @@ func TestTheLeftSideCannotBeEdited(t *testing.T) {
 	checkRefused(t, a, left, dict.Current().DiffReadOnlyLeft())
 
 	for _, name := range []string{dict.Current().CommandUndo(), dict.Current().CommandRedo(), dict.Current().CommandToggleComment(), dict.Current().CommandRename(), dict.Current().CommandFormat(), dict.Current().CommandCodeAction()} {
-		i := slices.IndexFunc(a.commands, func(c palette.Command) bool { return c.Name.String() == name })
+		i := slices.IndexFunc(a.settings.commands, func(c palette.Command) bool { return c.Name.String() == name })
 		a.status.Clear()
-		a.Apply(func() []Effect { return a.operate(a.commands[i].Cmd, a.commands[i].Ex) })
+		a.Apply(func() []Effect { return a.operate(a.settings.commands[i].Cmd, a.settings.commands[i].Ex) })
 		if got := a.status.Msg().String(); got != dict.Current().DiffReadOnlyLeft() {
 			t.Errorf("%s: the status line says %q", name, got)
 		}
@@ -306,7 +306,7 @@ func TestPasteOnTheLeftSide(t *testing.T) {
 // what is typed is.
 func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
 	a, right, left := shortenedApp(t)
-	a.OpenFind(left, false)
+	a.FindBox().Open(left, false)
 	a.Update(keys.Paste{Content: "line 4"})
 	if got := left.Buf.SelectedText(); got != "line 4" || left.Buf.Cur.Row != 3 {
 		t.Errorf("%q is selected on the left, the cursor at %+v", got, left.Buf.Cur)

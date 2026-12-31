@@ -41,7 +41,7 @@ func (f Files) Did(outcomes []desk.Outcome) {
 				f.ImageClosed(o.Tab.Image().Id)
 			}
 		case desk.Turned:
-			f.leftText()
+			f.LeftText()
 		case desk.Reveal:
 			f.Reveal(o.Path)
 		case desk.Notice:
@@ -52,8 +52,8 @@ func (f Files) Did(outcomes []desk.Outcome) {
 	}
 }
 
-// leftText ends what belongs to the text that was typed in.
-func (f Files) leftText() {
+// LeftText ends what belongs to the text that was typed in.
+func (f Files) LeftText() {
 	f.Keys.BackToNormal()
 	f.Lang.Popups().CloseCompletion()
 }
@@ -165,7 +165,7 @@ func (f Files) CloseAllBut(keep *desk.Tab) { f.closed(f.Desk.CloseAllBut(keep)) 
 // and then the file tree has the keys.
 func (f Files) closed(outs []desk.Outcome) {
 	f.Did(outs)
-	f.leftText()
+	f.LeftText()
 	if !f.Stage.Single && len(f.Desk.All()) == 0 && f.Stage.Regions.Focus() == regions.FocusEditor {
 		f.Stage.Focus(regions.FocusExplorer)
 	}
@@ -177,7 +177,7 @@ func (f Files) closed(outs []desk.Outcome) {
 func (f Files) LeaveReadOnly() {
 	t := f.Desk.Side()
 	if f.Keys.Mode() == editkeys.Insert && (t.ReadOnlyShown() || t.IsText() && t.Buf.Locked) {
-		f.leftText()
+		f.LeftText()
 	}
 }
 

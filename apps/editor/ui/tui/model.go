@@ -50,7 +50,7 @@ var _ tea.Model = (*App)(nil)
 func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if ws, ok := msg.(tea.WindowSizeMsg); ok {
 		a.w, a.h = ws.Width, ws.Height
-		a.core.SetSizes(core.Sizes{
+		a.core.Regions().SetSizes(core.Sizes{
 			ScreenW:      a.w,
 			ScreenH:      a.h,
 			EditRows:     0,

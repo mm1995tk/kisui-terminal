@@ -1,5 +1,5 @@
 // Package handover は、kisui serve の引き継ぎ（docs/design/gui-protocol.md）で、読みの goroutine を止めて次の serve に渡し、
-// 受け取ったプロセスの終わりを知るための道具。本体（core/server）と、ペインの中で動くものを持つ App（apps/terminal）が使う。
+// 受け取ったプロセスの終わりを知るための道具。本体と、ペインの中で動くものを持つ側の、どちらからも使う。
 package handover
 
 import (

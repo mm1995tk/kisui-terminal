@@ -79,6 +79,10 @@ func Completed(b *core.Buffer, start core.Pos, items []core.CompletionItem) core
 	return state.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
 }
 
+// LexTabs starts lexing the texts of c whose colors are behind, as it does itself after
+// every event.
+func LexTabs(c *core.State) []core.Effect { return state.LexTabs(Inside(c).Desk) }
+
 // PullParts is the parts of what an editor knows of pull requests.
 func PullParts(s *pullreq.State) pullreq.Parts { return pullreq.PartsForTest(s) }
 
@@ -97,3 +101,6 @@ func ReadChanges(c *core.State, base, right string, pr *prdata.Info) {
 	in := Inside(c)
 	c.HandleEvent(PullReplied(pullreq.Changes(gitdiff.Load(in.Desk.Diff().Gen(), *in.Root, base, right, pr))))
 }
+
+// SpaceMode runs Space and then keys in c: SpaceMode(c, "g", "p") is Space g p.
+func SpaceMode(c *core.State, keys ...string) []core.Effect { return state.SpaceMode(c, keys...) }

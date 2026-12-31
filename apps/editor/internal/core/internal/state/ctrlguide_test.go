@@ -5,7 +5,7 @@ import "testing"
 // The guide of Ctrl is there while Ctrl is held in insert mode, with nothing over the text.
 func TestCtrlGuide(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	shown := func() bool { _, _, ok := a.ctrlGuide(); return ok }
+	shown := func() bool { _, _, ok := a.textKeys().ctrlGuide(); return ok }
 	a.HoldCtrl(true)
 	if shown() {
 		t.Error("shown in normal mode")

@@ -2,7 +2,7 @@
 // directory, `~/.config/kisui-terminal/` (`kisui-terminal-nightly/` for a
 // nightly kisui), from the files listed in files. This package reads only the
 // keys of kisui itself: [server] and ui-language (Load). An App reads its own
-// keys from the same files (ReadFiles; apps/db/core/connection). The window reads
+// keys from the same files (ReadFiles). The window reads
 // [[gui.machines]] from the same files in the same order
 // (ui/gui/shell/src/config.rs), and [server] start_dir and shell too,
 // to pass them to `kisui serve` with each new terminal. What the window
