@@ -1,4 +1,4 @@
-package config
+package settings
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 func TestProjectLanguages(t *testing.T) {
@@ -479,14 +480,8 @@ func loadWith(root string, o Options) *Config {
 	return c
 }
 
-// testValue is a section's setting that counts how it was merged.
-type testValue struct{ merged []bool }
-
-func (v *testValue) Merge(raw map[string]any, user bool) {
-	if _, ok := raw["colour"]; ok {
-		v.merged = append(v.merged, user)
-	}
-}
+// testValue is a section's setting that keeps every value it was given.
+type testValue struct{ colours []string }
 
 // A section's keys are checked with the core's, shared tables included, and
 // its Value reads each file in order.
@@ -502,21 +497,20 @@ func TestSections(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("colour = \"blue\"\n"), 0o644)
 	sec := Section{
 		Name: "test",
-		Schema: map[string]Field{
-			"colour": String(),
-			"editor": Table(map[string]Field{"size": Int()}),
-		},
-		New: func() Value {
-			testValue2 := testValue{merged: nil}
-			return &testValue2
+		New: func() (any, config.Bound) {
+			v := testValue{colours: nil}
+			return &v, config.Of(
+				config.With("colour", func(v *testValue, colour string) { v.colours = append(v.colours, colour) }, config.Text),
+				config.Ignored[testValue]("editor.size", config.Int),
+			).On(&v)
 		},
 	}
 	c, err := Load(root, Options{Sections: []Section{sec}, DirSuffix: "", NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := c.Value("test").(*testValue); len(v.merged) != 2 || !v.merged[0] || v.merged[1] {
-		t.Fatalf("merged = %v, want the user's file then the project's", v.merged)
+	if v := c.Value("test").(*testValue); !slices.Equal(v.colours, []string{"red", "blue"}) {
+		t.Fatalf("colours = %v, want the user's file then the project's", v.colours)
 	}
 	if c.Editor.WatchFiles {
 		t.Fatal("the core's key of a table the section shares was not read")
@@ -691,15 +685,5 @@ func TestChosenMarks(t *testing.T) {
 		if l := c.Languages[name]; l.ServersChosen != want {
 			t.Errorf("%s chosen = %v", name, l.ServersChosen)
 		}
-	}
-
-	// A project's command is a mistake (Load refuses the file), but a table it
-	// wrote is still marked when merged.
-	c = load(t.TempDir())
-	c.mergeLanguagesRaw(map[string]any{"language-server": map[string]any{
-		"typescript-language-server": map[string]any{"command": "x"},
-	}}, "/p/.shijimi-editor/languages.toml", false)
-	if s := c.Servers["typescript-language-server"]; s.Command != "typescript-language-server" || !s.Customized || s.CommandChosen {
-		t.Fatalf("project command = %+v", s)
 	}
 }

@@ -5,8 +5,8 @@ package statusline
 import (
 	"fmt"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -51,9 +51,9 @@ func (s *State) Clear() { s.Say(msg.S(""), false) }
 
 // WarnConfig tells which keys of the configuration files were ignored because this
 // version does not read them (they may be for a newer version), ws
-// (config.Config.Warnings). The editor runs as usual.
-func (s *State) WarnConfig(ws []config.Problem) {
+// (settings.Config.Warnings). The editor runs as usual.
+func (s *State) WarnConfig(ws []settings.Problem) {
 	if len(ws) > 0 {
-		s.Say(msg.T1[fmt.Stringer](dict.Dict.ConfigWarningIgnored, config.Summary(ws)), true)
+		s.Say(msg.T1[fmt.Stringer](dict.Dict.ConfigWarningIgnored, settings.Summary(ws)), true)
 	}
 }

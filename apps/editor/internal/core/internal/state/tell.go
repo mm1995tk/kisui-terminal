@@ -1,7 +1,6 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
@@ -23,6 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
@@ -109,7 +109,7 @@ func (a *State) PointerLeft() { a.lang.Popups().Hover().StaleMouse() }
 // Parts is the fields of State, for the tests of the UIs (core/coretest).
 type Parts struct {
 	Root      *string
-	Cfg       *config.Config
+	Cfg       *settings.Config
 	Regions   *regions.State
 	Explorer  *explorer.Tree
 	Pal       *Palette
@@ -166,7 +166,7 @@ func PartsOf(a *State) Parts {
 
 // SetParts puts cfg and tree in the place of the configuration and the file tree of
 // a, for the tests of the UIs; nil leaves the one there.
-func SetParts(a *State, cfg *config.Config, tree *explorer.Tree) {
+func SetParts(a *State, cfg *settings.Config, tree *explorer.Tree) {
 	if cfg != nil {
 		a.cfg = cfg
 	}

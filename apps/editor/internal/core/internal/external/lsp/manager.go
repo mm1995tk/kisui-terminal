@@ -4,15 +4,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Manager starts language servers on demand and keeps their diagnostics.
 type Manager struct {
-	Cfg     *config.Config
+	Cfg     *settings.Config
 	root    string
 	clients map[string]*Client // key: server name + "\x00" + root
 	failed  map[string]bool
@@ -23,11 +23,11 @@ type Manager struct {
 	// Env is how tsgo is looked for, and Launch starts a server; the tests
 	// replace them.
 	Env    TSGoEnv
-	Launch func(s *config.Server, root string, events chan<- Event) (*Client, error)
+	Launch func(s *settings.Server, root string, events chan<- Event) (*Client, error)
 }
 
 // NewManager is a manager with no server running, for the files under root.
-func NewManager(cfg *config.Config, root string) *Manager {
+func NewManager(cfg *settings.Config, root string) *Manager {
 	m := Manager{
 		Cfg:     cfg,
 		root:    root,
@@ -48,7 +48,7 @@ func (m *Manager) Events() <-chan Event { return m.events }
 // Clients returns the running clients of slots for the file at path, of
 // language l, starting them if needed. Errors (e.g. server binary missing) are
 // returned once per server. A slot still waiting has no client.
-func (m *Manager) Clients(l *config.Language, path string, slots []Slot) ([]*Client, []error) {
+func (m *Manager) Clients(l *settings.Language, path string, slots []Slot) ([]*Client, []error) {
 	var out []*Client
 	var errs []error
 	root := l.FindRoot(path, m.root)
@@ -100,7 +100,7 @@ func (m *Manager) clientFor(name, root string) (*Client, error) {
 // Running is the names of the servers of slots that run for the file at path,
 // of language l, joined with commas; "…" follows one that is not ready yet. It
 // starts none.
-func (m *Manager) Running(l *config.Language, path string, slots []Slot) string {
+func (m *Manager) Running(l *settings.Language, path string, slots []Slot) string {
 	var names []string
 	root := l.FindRoot(path, m.root)
 	for _, s := range slots {

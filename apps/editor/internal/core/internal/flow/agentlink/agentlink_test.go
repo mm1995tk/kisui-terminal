@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -32,7 +32,7 @@ func linked(t *testing.T) (s *State, d *desk.State, fa, fb string) {
 		}
 	}
 	files := desk.New(desk.Place{Root: dir, Top: "", Single: false}, nil)
-	link := New(dir, false, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	link := New(dir, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	return &link, &files, fa, fb
 }
 

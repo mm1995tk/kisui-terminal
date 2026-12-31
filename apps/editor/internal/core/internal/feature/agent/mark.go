@@ -15,8 +15,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -90,7 +90,7 @@ type MarksWrite struct {
 // MarksFile is where the marks of the folder root are kept: a file named by
 // the folder under marks/ in the user's state directory (paths.StateDir), next to
 // the list of trusted folders.
-func MarksFile(o config.Options, root string) (string, bool) {
+func MarksFile(o settings.Options, root string) (string, bool) {
 	dir, ok := paths.StateDir(o)
 	if !ok {
 		return "", false
@@ -115,7 +115,7 @@ type markJSON struct {
 }
 
 // readMarks reads the marks kept for the folder root.
-func readMarks(o config.Options, root string) *markState {
+func readMarks(o settings.Options, root string) *markState {
 	state := markState{
 		root: root,
 		file: "",
@@ -256,7 +256,7 @@ func (am *Marks) Gen() int { return am.gen }
 // they are kept. Every other use of the marks comes after it. Single-file mode
 // (single) has none: it has no folder of its own (its root is the folder of the
 // file), and none of the keys of the marks (Space k).
-func (am *Marks) Read(root string, single bool, config func() config.Options) {
+func (am *Marks) Read(root string, single bool, config func() settings.Options) {
 	switch {
 	case single:
 		if am.state == nil {

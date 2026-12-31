@@ -9,6 +9,7 @@ package launch
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 // Name is the name of Section in core.Config.Value.
@@ -27,14 +28,27 @@ func Default() *Settings {
 	return &settings
 }
 
-// Section is the part of config.toml that Settings are read from. ConfigOptions
-// registers it with the core, and Of gives the value.
+// keys are the keys of config.toml that Settings are read from.
+var keys = config.Of(
+	config.At("ui-language", func(s *Settings) *dict.Lang { return &s.UILanguage }, config.Then(config.Text, uiLanguage)),
+)
+
+func uiLanguage(code string) (dict.Lang, error) {
+	lang, ok := dict.ParseLang(code)
+	if !ok {
+		return lang, config.NotOneOf{Values: []string{string(dict.En), string(dict.Ja)}}
+	}
+	return lang, nil
+}
+
+// Section is how the core reads Settings together with its own. ConfigOptions
+// registers it, and Of gives the value.
 var Section = core.ConfigSection{
 	Name: Name,
-	Schema: map[string]core.ConfigField{
-		"ui-language": core.ConfigString().Check(checkUILanguage),
+	New: func() (any, config.Bound) {
+		s := Default()
+		return s, keys.On(s)
 	},
-	New: func() core.ConfigValue { return Default() },
 }
 
 // Of is the shared settings of c: the defaults when c did not read them
@@ -48,20 +62,4 @@ func Of(c *core.Config) *Settings {
 		c.SetValue(Name, s)
 	}
 	return s
-}
-
-// Merge reads the shared keys of a decoded config.toml or config.local.toml.
-func (s *Settings) Merge(raw map[string]any, user bool) {
-	v, _ := raw["ui-language"].(string)
-	if lang, ok := dict.ParseLang(v); ok {
-		s.UILanguage = lang
-	}
-}
-
-func checkUILanguage(v any) core.Msg {
-	s, _ := v.(string)
-	if _, ok := dict.ParseLang(s); !ok {
-		return core.MsgT1(dict.Dict.ConfigErrorOneOf, string(dict.En+", "+dict.Ja))
-	}
-	return core.MsgS("")
 }

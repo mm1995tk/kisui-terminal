@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -61,7 +61,7 @@ type response struct {
 type Client struct {
 	Name   string
 	Root   string
-	server *config.Server
+	server *settings.Server
 
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
@@ -90,7 +90,7 @@ type Client struct {
 
 // Start launches a server and performs the initialize handshake in the
 // background. Events (diagnostics, messages) are sent to events.
-func Start(s *config.Server, root string, events chan<- Event) (*Client, error) {
+func Start(s *settings.Server, root string, events chan<- Event) (*Client, error) {
 	if s.Command == "" {
 		return nil, msg.Err1(dict.Dict.LSPNoCommand, s.Name)
 	}
@@ -130,7 +130,7 @@ func Start(s *config.Server, root string, events chan<- Event) (*Client, error) 
 // Connect is Start for a server the client did not start: it reads the
 // server's messages from r and writes to w (the tests' servers). The server
 // is dead once r ends.
-func Connect(s *config.Server, root string, r io.Reader, w io.WriteCloser, events chan<- Event) *Client {
+func Connect(s *settings.Server, root string, r io.Reader, w io.WriteCloser, events chan<- Event) *Client {
 	c := newClient(s, root, w, events)
 	go func() {
 		c.readLoop(bufio.NewReader(r))
@@ -140,7 +140,7 @@ func Connect(s *config.Server, root string, r io.Reader, w io.WriteCloser, event
 	return c
 }
 
-func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Event) *Client {
+func newClient(s *settings.Server, root string, w io.WriteCloser, events chan<- Event) *Client {
 	client := Client{
 		Name: s.Name, Root: root, server: s, stdin: w,
 		wait: map[int]chan response{}, events: events,

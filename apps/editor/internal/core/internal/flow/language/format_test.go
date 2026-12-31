@@ -5,21 +5,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // formattedBy is a text whose language has the formatter f, and the servers it is formatted
 // through.
-func formattedBy(t *testing.T, f *config.Formatter, text string) (*State, *desk.State, *desk.Tab) {
+func formattedBy(t *testing.T, f *settings.Formatter, text string) (*State, *desk.State, *desk.Tab) {
 	t.Helper()
 	dir := t.TempDir()
 	s, d := served(t, dir, func(string, json.RawMessage) any { return nil })
 	tab := tabOf(t, dir, "a.txt", text)
 	d.Add(tab)
-	lang := config.Language{
+	lang := settings.Language{
 		Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: f, IndentUnit: "",
 	}
 	tab.Speak(&lang)
@@ -30,7 +30,7 @@ func formattedBy(t *testing.T, f *config.Formatter, text string) (*State, *desk.
 // step of undo that leaves the cursor.
 func TestFormatterCommand(t *testing.T) {
 	// upper-cases stdin, and echoes the buffer name on the first line
-	formatter := config.Formatter{Command: "sh", Args: []string{"-c", `echo "$1"; tr a-z A-Z`, "sh", "%{buffer_name}"}}
+	formatter := settings.Formatter{Command: "sh", Args: []string{"-c", `echo "$1"; tr a-z A-Z`, "sh", "%{buffer_name}"}}
 	s, d, tab := formattedBy(t, &formatter, "one\ntwo\nthree\n")
 	b := tab.Buf
 	b.Cur = buffer.Pos{Row: 2, Col: 2}
@@ -52,11 +52,11 @@ func TestFormatterCommand(t *testing.T) {
 
 func TestFormatterFailureKeepsText(t *testing.T) {
 	for _, c := range []struct {
-		formatter config.Formatter
+		formatter settings.Formatter
 		said      string
 	}{
-		{formatter: config.Formatter{Command: "sh", Args: []string{"-c", "echo boom >&2; echo garbage; exit 3"}}, said: "boom"},
-		{formatter: config.Formatter{Command: "shijimi-no-such-formatter", Args: nil}, said: "shijimi-no-such-formatter"},
+		{formatter: settings.Formatter{Command: "sh", Args: []string{"-c", "echo boom >&2; echo garbage; exit 3"}}, said: "boom"},
+		{formatter: settings.Formatter{Command: "shijimi-no-such-formatter", Args: nil}, said: "shijimi-no-such-formatter"},
 	} {
 		s, d, tab := formattedBy(t, &c.formatter, "one\n")
 		outs := s.Take(answer(t, s.Format(d, tab, true)), d, false)
@@ -74,7 +74,7 @@ func TestFormatterFailureKeepsText(t *testing.T) {
 
 // What was typed while the formatter ran stays.
 func TestFormatterLeavesATextEditedMeanwhile(t *testing.T) {
-	formatter := config.Formatter{Command: "tr", Args: []string{"a-z", "A-Z"}}
+	formatter := settings.Formatter{Command: "tr", Args: []string{"a-z", "A-Z"}}
 	s, d, tab := formattedBy(t, &formatter, "one\n")
 	reply := answer(t, s.Format(d, tab, true))
 	tab.Buf.Insert("x")

@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -22,7 +22,7 @@ func panelOver(t *testing.T, files map[string]string, args string) (p *Panel, ro
 			t.Fatal(err)
 		}
 	}
-	def := config.Search{Include: nil, Exclude: nil}
+	def := settings.Search{Include: nil, Exclude: nil}
 	p = NewPanel(def)
 	run = func(outs []Outcome) {
 		t.Helper()

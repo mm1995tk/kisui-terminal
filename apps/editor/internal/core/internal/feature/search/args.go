@@ -3,13 +3,13 @@ package search
 import (
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // parseGrepArgs splits `[-x globs] [-i globs] query` (also --exclude=globs /
 // --include=globs). Globs are comma separated. Flags add to the [search]
 // defaults from config.
-func parseGrepArgs(arg string, def config.Search) (q string, include, exclude []string) {
+func parseGrepArgs(arg string, def settings.Search) (q string, include, exclude []string) {
 	include = append(include, def.Include...)
 	exclude = append(exclude, def.Exclude...)
 	rest := strings.TrimSpace(arg)

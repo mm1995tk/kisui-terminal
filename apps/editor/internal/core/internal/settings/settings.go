@@ -1,7 +1,7 @@
-// Package config loads shijimi settings. Language and language-server
+// Package settings loads shijimi settings. Language and language-server
 // definitions use a format compatible with Helix's languages.toml, so an
 // existing Helix `languages.toml` works when copied to `~/.config/shijimi-editor/`.
-package config
+package settings
 
 import (
 	"errors"
@@ -9,16 +9,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/BurntSushi/toml"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 // Server describes how to start a language server.
@@ -140,11 +136,11 @@ type Config struct {
 	Warnings []Problem
 
 	// values are what the sections of Options.Sections read, by name.
-	values map[string]Value
+	values map[string]any
 }
 
 // Load merges built-in defaults, the user's `~/.config/shijimi-editor/`
-// (`~/.config/shijimi-editor-nightly/` for a nightly build, see Options and userDir), and
+// (`~/.config/shijimi-editor-nightly/` for a nightly build, see Options and UserDir), and
 // the project's `.shijimi-editor/` directory (later ones win). Helix's own config
 // directories are not read. In each directory `config.local.toml` is applied
 // after `config.toml`, and `languages.local.toml` after `languages.toml`: the
@@ -180,13 +176,10 @@ func Load(root string, o Options) (*Config, error) {
 		values:    nil,
 	}
 	c := &config2
-	schema, values := withSections(o.Sections)
+	sections, values := readSections(o.Sections)
 	c.values = values
 	var probs []Problem
-	if err := c.mergeLanguages(defaultLanguages); err != nil {
-		// the built-in table is part of the program; a mistake in it is a bug
-		panic(err)
-	}
+	c.mergeLanguages(builtinLanguages(), true)
 
 	// user marks the user's own directory, the only one the user-only settings are read from.
 	type configDir struct {
@@ -196,35 +189,41 @@ func Load(root string, o Options) (*Config, error) {
 	// the files of a directory, in the order they are applied: a .local.toml after the .toml of the same name
 	files := []struct {
 		name   string
-		schema map[string]field
 		config bool // config.*, otherwise languages.*
 	}{
-		{name: "config.toml", schema: schema, config: true},
-		{name: "config.local.toml", schema: schema, config: true},
-		{name: "languages.toml", schema: languagesSchema, config: false},
-		{name: "languages.local.toml", schema: languagesSchema, config: false},
+		{name: "config.toml", config: true},
+		{name: "config.local.toml", config: true},
+		{name: "languages.toml", config: false},
+		{name: "languages.local.toml", config: false},
 	}
 	var dirs []configDir
-	if d, ok := userConfigDir(); ok {
-		dirs = append(dirs, configDir{path: userDir(d, o), user: true})
+	if d, ok := UserDir(o); ok {
+		dirs = append(dirs, configDir{path: d, user: true})
 	}
+
 	if !o.NoProject {
 		dirs = append(dirs, configDir{path: filepath.Join(root, ".shijimi-editor"), user: false})
 	}
 	for _, dir := range dirs {
 		for _, f := range files {
 			path := filepath.Join(dir.path, f.name)
-			raw, ps, ok := readTOML(path, f.schema, dir.user)
-			probs = append(probs, ps...)
-			if !ok {
+			file, err := config.Load(path)
+			if errors.Is(err, fs.ErrNotExist) {
 				continue
 			}
-			if f.config {
-				c.mergeConfigRaw(raw, dir.user)
-				c.Sources = append(c.Sources, path)
-			} else {
-				c.mergeLanguagesRaw(raw, path, dir.user)
+			if err != nil {
+				probs = append(probs, unread(path, err))
+				continue
 			}
+			c.Sources = append(c.Sources, path)
+			if f.config {
+				keys := append(configKeys(dir.user).On(c), sections...)
+				probs = append(probs, problemsOf(path, keys.Fill(file))...)
+				continue
+			}
+			var langs languagesFile
+			probs = append(probs, problemsOf(path, languagesKeys(dir.user).On(&langs).Fill(file))...)
+			c.mergeLanguages(langs, false)
 		}
 	}
 	var errs []Problem
@@ -242,221 +241,28 @@ func Load(root string, o Options) (*Config, error) {
 	return c, nil
 }
 
-// mergeConfigRaw applies a decoded config.toml or config.local.toml. user is whether
-// it is from the user's own directory.
-func (c *Config) mergeConfigRaw(raw map[string]any, user bool) {
-	c.mergeEditorRaw(raw, user)
-	for _, v := range c.values {
-		v.Merge(raw, user)
-	}
-	if user {
-		c.mergeKeysRaw(raw)
-		c.mergePRRaw(raw)
-	}
-}
-
-func (c *Config) mergePRRaw(raw map[string]any) {
-	pr, _ := raw["pr"].(map[string]any)
-	hosts, ok := pr["hosts"].(map[string]any)
-	if !ok {
-		return
-	}
-	for k, v := range hosts {
-		s, ok := v.(string)
-		if !ok {
-			continue
-		}
-		if c.PR.Hosts == nil {
-			c.PR.Hosts = map[string]string{}
-		}
-		c.PR.Hosts[strings.ToLower(strings.TrimSpace(k))] = s
-	}
-}
-
-// tomlPrefix is the place the decoder puts at the start of its messages.
-var tomlPrefix = regexp.MustCompile(`^toml: (line \d+ ?)?(\(last key "[^"]*"\))?:? ?`)
-
-// readTOML reads and checks a TOML file. found is false when the file does not
-// exist or cannot be decoded; the problems are returned either way.
-func readTOML(path string, schema map[string]field, user bool) (raw map[string]any, probs []Problem, found bool) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, false
-		}
-		return nil, []Problem{{
-			File:    path,
-			Reason:  msg.T1(dict.Dict.ConfigErrorRead, err.Error()),
-			Line:    0,
-			Key:     "",
-			Warning: false,
-		}}, false
-	}
-	if _, err := toml.Decode(string(data), &raw); err != nil {
-		line, reason := 0, err.Error()
-		if pe, ok := errors.AsType[toml.ParseError](err); ok {
-			line = pe.Position.Line
-			reason = pe.Message
-			if reason == "" {
-				reason = tomlPrefix.ReplaceAllString(err.Error(), "")
-			}
-			// The decoder counts the newline that ended the line as part of the
-			// next one when it was not expected there.
-			if line > 1 && strings.Contains(reason, `'\n'`) {
-				line--
-			}
-		}
-		p := Problem{
-			File:    path,
-			Reason:  msg.T1(dict.Dict.ConfigErrorSyntax, reason),
-			Line:    line,
-			Key:     "",
-			Warning: false,
-		}
-		return nil, []Problem{p}, false
-	}
-	return raw, validate(raw, schema, path, string(data), user), true
-}
-
 // UserDir returns the user's own configuration directory, such as
 // ~/.config/shijimi-editor, for messages that tell where to write a setting.
-func UserDir(o Options) (string, bool) {
-	d, ok := userConfigDir()
-	if !ok {
-		return "", false
-	}
-	return userDir(d, o), true
-}
+//
+// A nightly build that has no `shijimi-editor-nightly` directory reads
+// `shijimi-editor`; creating the directory makes the two builds independent.
+// The directory is under ~/.config on macOS too, unlike os.UserConfigDir, so
+// that it matches Helix and the files the home-manager module writes with
+// xdg.configFile.
+func UserDir(o Options) (string, bool) { return config.Dir("shijimi-editor", o.DirSuffix) }
 
-// userDir returns the user's own configuration directory under the config
-// home: `shijimi-editor`, or `shijimi-editor-nightly` for a nightly build. A
-// nightly build that has no `shijimi-editor-nightly` directory reads
-// `shijimi-editor` instead, so that trying the nightly needs no copying of the
-// settings; creating the directory makes the two builds independent.
-func userDir(configHome string, o Options) string {
-	d := filepath.Join(configHome, "shijimi-editor"+o.DirSuffix)
-	if o.DirSuffix != "" {
-		if st, err := os.Stat(d); err != nil || !st.IsDir() {
-			return filepath.Join(configHome, "shijimi-editor")
-		}
-	}
-	return d
-}
-
-// userConfigDir returns $XDG_CONFIG_HOME, or ~/.config when it is unset or not
-// an absolute path, on every OS. Unlike os.UserConfigDir it does not use ~/Library/Application
-// Support on macOS, so it matches Helix and the files the home-manager module
-// writes with xdg.configFile.
-func userConfigDir() (string, bool) {
-	if d := os.Getenv("XDG_CONFIG_HOME"); filepath.IsAbs(d) {
-		return d, true
-	}
-	home, err := os.UserHomeDir()
+// builtinLanguages is the built-in languages.toml. It is part of the program: a
+// mistake in it is a bug.
+func builtinLanguages() languagesFile {
+	var langs languagesFile
+	file, err := config.Parse(defaultLanguages)
 	if err != nil {
-		return "", false
+		panic(err)
 	}
-	return filepath.Join(home, ".config"), true
-}
-
-func (c *Config) mergeKeysRaw(raw map[string]any) {
-	keys, ok := raw["keys"].(map[string]any)
-	if !ok {
-		return
+	if ps := languagesKeys(true).On(&langs).Fill(file); len(ps) > 0 {
+		panic(ps[0].Err)
 	}
-	for _, mode := range []string{"normal", "insert", "select"} {
-		tbl, ok := keys[mode].(map[string]any)
-		if !ok {
-			continue
-		}
-		dst := &c.Keys.Normal
-		switch mode {
-		case "insert":
-			dst = &c.Keys.Insert
-		case "select":
-			dst = &c.Keys.Select
-		}
-		for k, v := range tbl {
-			s, ok := v.(string)
-			if !ok {
-				continue
-			}
-			if *dst == nil {
-				*dst = map[string]string{}
-			}
-			(*dst)[k] = strings.TrimSpace(s)
-		}
-	}
-}
-
-// mayChooseCommands is whether raw may choose a command the editor runs
-// (mermaid-command): only the user's own directory may.
-func (c *Config) mergeEditorRaw(raw map[string]any, mayChooseCommands bool) {
-	if sr, ok := raw["search"].(map[string]any); ok {
-		if v, ok := sr["exclude"]; ok {
-			c.Search.Exclude = stringList(v)
-		}
-		if v, ok := sr["include"]; ok {
-			c.Search.Include = stringList(v)
-		}
-	}
-	if v, ok := raw["theme"].(string); ok {
-		c.Editor.Theme = v
-	}
-	ed, _ := raw["editor"].(map[string]any)
-	if v, ok := ed["line-number"].(string); ok {
-		c.Editor.LineNumber = v
-	}
-	if v, ok := ed["file-icons"].(bool); ok {
-		c.Editor.FileIcons = v
-	}
-	if v, ok := ed["mouse-hover"].(bool); ok {
-		c.Editor.MouseHover = v
-	}
-	if ig, ok := ed["indent-guides"].(map[string]any); ok {
-		if v, ok := ig["render"].(bool); ok {
-			c.Editor.IndentGuides = v
-		}
-	}
-	if v, ok := ed["theme"].(string); ok {
-		c.Editor.Theme = v
-	}
-	if v, ok := ed["mermaid-command"].(string); ok && mayChooseCommands {
-		c.Editor.MermaidCommand = v
-	}
-	if v, ok := ed["watch-files"].(bool); ok {
-		c.Editor.WatchFiles = v
-	}
-	if as, ok := ed["auto-save"].(map[string]any); ok {
-		if ad, ok := as["after-delay"].(map[string]any); ok {
-			if v, ok := ad["enable"].(bool); ok {
-				c.Editor.AutoSave = v
-			}
-			if v, ok := ad["timeout"].(int64); ok && v > 0 {
-				c.Editor.AutoSaveDelay = time.Duration(v) * time.Millisecond
-			}
-		}
-	}
-}
-
-func stringList(v any) []string {
-	list, _ := v.([]any)
-	var out []string
-	for _, x := range list {
-		if s, ok := x.(string); ok && s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// mergeLanguages applies the built-in languages.toml.
-func (c *Config) mergeLanguages(data string) error {
-	var raw map[string]any
-	if _, err := toml.Decode(data, &raw); err != nil {
-		return err
-	}
-	c.mergeLanguagesRaw(raw, "", true)
-	return nil
+	return langs
 }
 
 // mergeConfig merges a language server's config key by key; values in over
@@ -480,66 +286,46 @@ func mergeConfig(base, over any) any {
 	return out
 }
 
-// mergeLanguagesRaw applies a decoded languages.toml. mayChooseCommands is
-// whether it may choose what runs (a server's command, args and environment, and
-// a formatter): the built-in one and the user's own directory may. source is
-// the file's path, "" for the built-in one.
-func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseCommands bool) {
-	builtin := source == ""
-	if !builtin {
-		c.Sources = append(c.Sources, source)
-	}
-	if servers, ok := raw["language-server"].(map[string]any); ok {
-		for name, v := range servers {
-			m, _ := v.(map[string]any)
-			s := c.Servers[name]
-			if s == nil {
-				server := Server{
-					Name:          name,
-					Command:       "",
-					Args:          nil,
-					Env:           nil,
-					Config:        nil,
-					Customized:    false,
-					CommandChosen: false,
-				}
-				s = &server
-				c.Servers[name] = s
+// mergeLanguages applies a languages.toml. builtin is whether it is the built-in
+// one.
+func (c *Config) mergeLanguages(f languagesFile, builtin bool) {
+	for name, t := range f.servers {
+		s := c.Servers[name]
+		if s == nil {
+			server := Server{
+				Name:          name,
+				Command:       "",
+				Args:          nil,
+				Env:           nil,
+				Config:        nil,
+				Customized:    false,
+				CommandChosen: false,
 			}
-			if !builtin {
-				s.Customized = true
-			}
-			if cmd, ok := m["command"].(string); ok && mayChooseCommands {
-				s.Command = cmd
-				s.CommandChosen = !builtin
-			}
-			if args, ok := m["args"]; ok && mayChooseCommands {
-				s.Args = strings_(args)
-			}
-			if env, ok := m["environment"].(map[string]any); ok && mayChooseCommands {
-				s.Env = map[string]string{}
-				for k, v := range env {
-					if sv, ok := v.(string); ok {
-						s.Env[k] = sv
-					}
-				}
-			}
-			if cfg, ok := m["config"]; ok {
-				s.Config = mergeConfig(s.Config, cfg)
-			}
+			s = &server
+			c.Servers[name] = s
+		}
+		if !builtin {
+			s.Customized = true
+		}
+		if t.command != nil {
+			s.Command = *t.command
+			s.CommandChosen = !builtin
+		}
+		if t.args != nil {
+			s.Args = *t.args
+		}
+		if t.env != nil {
+			s.Env = *t.env
+		}
+		if t.config != nil {
+			s.Config = mergeConfig(s.Config, *t.config)
 		}
 	}
-	langs, _ := asList(raw["language"])
-	for _, item := range langs {
-		m, _ := item.(map[string]any)
-		name, _ := m["name"].(string)
-		if name == "" {
-			continue
-		}
-		l := c.Languages[name]
+	for _, t := range f.languages {
+		l := c.Languages[t.name]
 		if l == nil {
 			language := Language{
-				Name:          name,
+				Name:          t.name,
 				LanguageID:    "",
 				FileTypes:     nil,
 				Globs:         nil,
@@ -550,68 +336,41 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 				Formatter:     nil,
 			}
 			l = &language
-			c.Languages[name] = l
+			c.Languages[t.name] = l
 		}
-		if v, ok := m["language-id"].(string); ok {
-			l.LanguageID = v
+		if t.languageID != nil {
+			l.LanguageID = *t.languageID
 		}
-		if v, ok := m["file-types"].([]any); ok {
+		if t.fileTypes != nil {
 			l.FileTypes, l.Globs = nil, nil
-			for _, ft := range v {
-				switch ft := ft.(type) {
-				case string:
-					l.FileTypes = append(l.FileTypes, ft)
-				case map[string]any:
-					if g, ok := ft["glob"].(string); ok {
-						l.Globs = append(l.Globs, g)
-					}
+			for _, ft := range *t.fileTypes {
+				switch {
+				case ft.glob != nil:
+					l.Globs = append(l.Globs, *ft.glob)
+				case ft.name != nil:
+					l.FileTypes = append(l.FileTypes, *ft.name)
 				}
 			}
 		}
-		if v, ok := m["roots"]; ok {
-			l.Roots = strings_(v)
+		if t.roots != nil {
+			l.Roots = *t.roots
 		}
-		if v, ok := m["language-servers"].([]any); ok {
+		if t.servers != nil {
 			l.Servers = nil
 			l.ServersChosen = !builtin
-			for _, s := range v {
-				switch s := s.(type) {
-				case string:
-					l.Servers = append(l.Servers, s)
-				case map[string]any:
-					if n, ok := s["name"].(string); ok {
-						l.Servers = append(l.Servers, n)
-					}
+			for _, s := range *t.servers {
+				if s.name != nil {
+					l.Servers = append(l.Servers, *s.name)
 				}
 			}
 		}
-		if f, ok := m["formatter"].(map[string]any); ok && mayChooseCommands {
-			if cmd, _ := f["command"].(string); cmd != "" {
-				formatter := Formatter{Command: cmd, Args: strings_(f["args"])}
-				l.Formatter = &formatter
-			}
+		if t.formatter != nil && t.formatter.Command != "" {
+			l.Formatter = t.formatter
 		}
-		if ind, ok := m["indent"].(map[string]any); ok {
-			if u, ok := ind["unit"].(string); ok {
-				l.IndentUnit = u
-			}
+		if t.indentUnit != nil {
+			l.IndentUnit = *t.indentUnit
 		}
 	}
-}
-
-func strings_(v any) []string {
-	var out []string
-	switch v := v.(type) {
-	case []any:
-		for _, x := range v {
-			if s, ok := x.(string); ok {
-				out = append(out, s)
-			}
-		}
-	case []string:
-		out = v
-	}
-	return out
 }
 
 // LanguageFor returns the language for a file path, or nil.

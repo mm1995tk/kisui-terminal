@@ -6,11 +6,11 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -46,9 +46,9 @@ func (a *State) takeTheme(name string) {
 // they cannot be read it keeps those it has and says what is wrong.
 func (a *State) reloadConfig() {
 	a.trust.RestrictIfNeeded(a.root, a.single)
-	cfg, err := config.Load(a.root, a.configOptions())
+	cfg, err := settings.Load(a.root, a.configOptions())
 	if err != nil {
-		if ce, ok := errors.AsType[*config.Error](err); ok {
+		if ce, ok := errors.AsType[*settings.Error](err); ok {
 			a.status.Fail(msg.ErrOf(msg.T1[fmt.Stringer](dict.Dict.ConfigErrorReload, ce.Summary())))
 		} else {
 			a.status.Fail(err)

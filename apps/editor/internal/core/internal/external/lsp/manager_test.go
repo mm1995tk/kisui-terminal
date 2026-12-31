@@ -9,20 +9,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // typescript is a manager with the built-in settings, whose servers answer
 // nothing, and the language TypeScript. onPath are the commands on PATH, and
 // version is what `tsc --version` prints.
-func typescript(t *testing.T, version string, onPath ...string) (*lsp.Manager, *config.Language) {
+func typescript(t *testing.T, version string, onPath ...string) (*lsp.Manager, *settings.Language) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	root := t.TempDir()
-	cfg, err := config.Load(root, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	cfg, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestFillWaitingSlot(t *testing.T) {
 		m, l := typescript(t, c.version, "tsc")
 		var command string
 		launch := m.Launch
-		m.Launch = func(s *config.Server, root string, events chan<- lsp.Event) (*lsp.Client, error) {
+		m.Launch = func(s *settings.Server, root string, events chan<- lsp.Event) (*lsp.Client, error) {
 			command = s.Command
 			return launch(s, root, events)
 		}
@@ -144,7 +144,7 @@ func TestFoundAfterRestart(t *testing.T) {
 // Why a server does not start is told once, until a restart.
 func TestClientsTellAnErrorOnce(t *testing.T) {
 	m, l := typescript(t, "", "tsgo")
-	m.Launch = func(*config.Server, string, chan<- lsp.Event) (*lsp.Client, error) { return nil, errors.New("boom") }
+	m.Launch = func(*settings.Server, string, chan<- lsp.Event) (*lsp.Client, error) { return nil, errors.New("boom") }
 	slots := m.ServersFor(l)
 	for i, want := range []int{1, 0} {
 		if cs, errs := m.Clients(l, "a.ts", slots); len(cs) != 0 || len(errs) != want {

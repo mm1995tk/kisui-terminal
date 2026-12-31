@@ -8,8 +8,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -28,7 +28,7 @@ type keymap struct {
 // tells the names of the commands the editor has besides those here. An
 // unknown command name or an unreadable key is reported in the warnings and
 // skipped, so the key keeps its default.
-func (s *State) Bind(k config.Keys, isLeaf func(name string) bool) (warnings []msg.Msg) {
+func (s *State) Bind(k settings.Keys, isLeaf func(name string) bool) (warnings []msg.Msg) {
 	normal := map[string]binding{}
 	for key, name := range defaultKeys {
 		normal[key] = binding{name: name, ex: ""}

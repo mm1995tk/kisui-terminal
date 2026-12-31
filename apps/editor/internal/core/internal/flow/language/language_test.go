@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -52,7 +52,7 @@ func tabOf(t *testing.T, dir, name, src string) *desk.Tab {
 func served(t *testing.T, dir string, answer lsptest.Answer) (*State, *desk.State) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	cfg, err := config.Load(dir, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	cfg, err := settings.Load(dir, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
