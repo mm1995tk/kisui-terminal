@@ -23,7 +23,7 @@ func (a *State) previews() scene.Previews {
 func (a *State) Panes() scene.Panes {
 	return scene.Panes{
 		Texts: a.texts(), Previews: a.previews(), Keys: &a.editKeys, Lang: &a.lang, Pulls: &a.pulls, Find: &a.find, Set: &a.cfg.Editor,
-		Root: a.root, Single: a.single, Copied: a.copied.path, Relative: a.relativeLineNumbers(), Typing: a.cmd.IsOpen(),
+		Root: a.root, Single: a.single, Copied: a.copied.path, Relative: a.lineFlip.relative(a.cfg.Editor.LineNumber), Typing: a.cmd.IsOpen(),
 	}
 }
 

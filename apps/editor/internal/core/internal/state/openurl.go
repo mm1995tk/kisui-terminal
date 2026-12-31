@@ -46,7 +46,7 @@ func (a *State) openURL(url string) []Effect {
 
 // copyPRURL copies the URL of the pull request being reviewed.
 func (a *State) copyPRURL() []Effect {
-	a.CopyText(a.desk.Diff().Pr().URL)
+	a.Copies().Text(a.desk.Diff().Pr().URL)
 	a.status.Info(msg.T1(dict.Dict.ReviewURLCopied, a.desk.Diff().Pr().URL))
 	return nil
 }
@@ -64,10 +64,10 @@ func (a *State) handleOpenURLResult(ev OpenURLResult) []Effect {
 	url := ev.Asked.URL
 	switch {
 	case ev.Err != nil && ev.Asked.CopyIfNot && errors.Is(ev.Err, RemoteSessionError{}):
-		a.CopyText(url)
+		a.Copies().Text(url)
 		a.status.Info(msg.T1(dict.Dict.ReviewSSHCopied, url))
 	case ev.Err != nil && ev.Asked.CopyIfNot:
-		a.CopyText(url)
+		a.Copies().Text(url)
 		a.status.Info(msg.T1(dict.Dict.ReviewOpenFailedCopied, url))
 	case errors.Is(ev.Err, RemoteSessionError{}):
 		a.status.Fail(msg.Err(dict.Dict.OpenRemote))

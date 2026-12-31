@@ -103,7 +103,7 @@ func (x SearchWindow) OpenArgs(arg string, replace bool) []Effect {
 }
 
 // Take takes a key or a paste while the window is open: a key of its table (search.Keys),
-// or what is typed into the focused field. in is as a one-line field takes it (State.pasted).
+// or what is typed into the focused field. in is as a one-line field takes it (Pasting.field).
 func (x SearchWindow) Take(in keys.Event) []Effect {
 	if k, ok := in.(keys.Key); ok {
 		if outs, handled := search.Keys.Run(x.Panel, k.String()); handled {

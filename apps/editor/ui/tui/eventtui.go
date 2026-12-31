@@ -73,7 +73,7 @@ func (a *App) handleTermEvent(ev tea.Msg) {
 	case c.TooLarge:
 		a.core.StatusLine().Fail(core.MsgErr(dict.Dict.TermCopyTooBig))
 	default:
-		a.core.CopyText(c.Text)
+		a.core.Copies().Text(c.Text)
 		a.core.StatusLine().Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(c.Text)))
 	}
 	if !a.term.Running() && a.areas.showTerm {

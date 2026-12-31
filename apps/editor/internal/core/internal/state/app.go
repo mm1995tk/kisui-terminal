@@ -63,7 +63,7 @@ type State struct {
 
 	status   statusline.State // the message of the status line
 	ctrlHeld bool             // Ctrl has been held for a while (HoldCtrl)
-	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
+	lineFlip lineFlip         // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *field.State // what a field of another App has; nil = not a field (field.go)
 	single   bool         // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
@@ -156,7 +156,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		status:   statusline.State{},
 		ask:      ask.State[func() []Effect]{},
 		ctrlHeld: false,
-		lineFlip: false,
+		lineFlip: lineFlip{on: false},
 	}
 	a := &core
 	if cfg.Editor.Theme != "" {
@@ -169,7 +169,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
 	a.status.WarnConfig(a.cfg.Warnings)
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 }
 
 // Close stops language servers; call after the program exits.

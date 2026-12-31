@@ -109,15 +109,15 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 	a.explorer.Reveal(at("a.txt"))
 	pressKeys(a, "a")
 	answer(t, a, dict.Dict.NewFile, "made.txt")
-	if a.activePath() != at("made.txt") || a.regions.Focus() != regions.FocusEditor {
-		t.Fatalf("a: shows %q, focus %v", a.activePath(), a.regions.Focus())
+	if a.CurPath().path() != at("made.txt") || a.regions.Focus() != regions.FocusEditor {
+		t.Fatalf("a: shows %q, focus %v", a.CurPath().path(), a.regions.Focus())
 	}
 
 	a.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "renamed.txt")
-	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Renamed) || a.status.Bad() {
-		t.Errorf("r: the tab is on %q, status %+v", a.activePath(), a.status)
+	if a.CurPath().path() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Renamed) || a.status.Bad() {
+		t.Errorf("r: the tab is on %q, status %+v", a.CurPath().path(), a.status)
 	}
 	if n := a.explorer.Selected(); n == nil || n.Path != at("renamed.txt") {
 		t.Errorf("r: the tree is on %+v", n)
@@ -125,8 +125,8 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "a.txt")
-	if a.activePath() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Exists) || !a.status.Bad() {
-		t.Errorf("r to a file that exists: %q, status %+v", a.activePath(), a.status)
+	if a.CurPath().path() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Exists) || !a.status.Bad() {
+		t.Errorf("r to a file that exists: %q, status %+v", a.CurPath().path(), a.status)
 	}
 
 	// one key answers whether to delete, and Enter and d are not an answer
@@ -160,8 +160,8 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 func TestNewFileCommand(t *testing.T) {
 	a, dir := explorerApp(t)
 	a.ExecCommand("new dir/x.txt")
-	if a.activePath() != filepath.Join(dir, "dir", "x.txt") || a.regions.Focus() != regions.FocusEditor {
-		t.Errorf(":new shows %q, focus %v", a.activePath(), a.regions.Focus())
+	if a.CurPath().path() != filepath.Join(dir, "dir", "x.txt") || a.regions.Focus() != regions.FocusEditor {
+		t.Errorf(":new shows %q, focus %v", a.CurPath().path(), a.regions.Focus())
 	}
 	a.Tree().newFile()
 	if got := a.pal.Input().Value(); got != dir+"/" {

@@ -29,7 +29,7 @@ func (a *App) termMouse(l layout, msg mouse.Event) (cmd []core.Effect, ok bool) 
 	inBody := msg.Region == mouse.RegionTerminal && x >= 0 && x < l.fullW && y >= 0
 	r := a.term.Pointer(msg, inBody)
 	if r.Copied != "" {
-		a.core.CopyText(r.Copied)
+		a.core.Copies().Text(r.Copied)
 		a.core.StatusLine().Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(r.Copied)))
 		a.SelectionCopied()
 	}
@@ -238,7 +238,7 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 	top := l.editY - l.top
 	switch {
 	case a.copyButtonHit(l, msg):
-		return a.core.CopyActivePath()
+		return a.core.CurPath().CopyRel()
 	case msg.Row == 0 && a.diffHeaderShown(): // the header of a diff, in the place of the title row
 		a.core.Diffs().PressHeader()
 	case msg.Row >= top && msg.Row < top+l.editH:

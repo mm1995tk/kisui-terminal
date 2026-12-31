@@ -88,7 +88,7 @@ func PartsOf(a *State) Parts {
 		Proposals: a.link.Proposals(),
 		Review:    a.pulls.Review(),
 		Status:    &a.status,
-		LineFlip:  &a.lineFlip,
+		LineFlip:  &a.lineFlip.on,
 		Commands:  &a.commands,
 		Previews:  a.desk.Previews(),
 		Panes:     a.Panes(),

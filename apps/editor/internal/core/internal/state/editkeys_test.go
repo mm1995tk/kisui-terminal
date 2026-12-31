@@ -243,7 +243,7 @@ var (
 func TestDotStopsInAnotherFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"A-left": "jump_backward"}, Select: nil}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
@@ -268,7 +268,7 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	path := a.desk.CurText().Buf.Path
 	a.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	pressKeys(a, "i", "x", "esc", "i")
 	a.Update(f4) // asks about the unsaved change, and stays in insert mode
 	pressKeys(a, "n", "esc")

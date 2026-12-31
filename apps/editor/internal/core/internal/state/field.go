@@ -159,11 +159,3 @@ func (a *State) fieldTyped(in any, ver int) {
 		a.askField(false)
 	}
 }
-
-// syntaxName is the file name that decides the syntax of t.
-func (a *State) syntaxName(t *desk.Tab) string {
-	if a.embedded != nil {
-		return a.embedded.Name()
-	}
-	return t.Buf.Path
-}

@@ -71,5 +71,5 @@ func (a *State) reloadConfig() {
 	}
 	a.status.Info(msg.T1(dict.Dict.ExConfigReloaded, strings.Join(a.cfg.Sources, ", ")))
 	a.status.WarnConfig(a.cfg.Warnings)
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 }

@@ -35,17 +35,14 @@ type Preview struct {
 	Popups *lspui.State
 	Status *statusline.State
 	UI     DisplayPort
-
-	// Copy copies text: the history of yanks, the register and the clipboard together, and
-	// no part of the preview.
-	Copy func(text string)
+	Copy   Copies
 }
 
 // Preview is the Markdown preview.
 func (a *State) Preview() Preview {
 	return Preview{
 		Shown: a.previews(), Desk: &a.desk, Pulls: &a.pulls, Keys: &a.editKeys, Popups: a.lang.Popups(),
-		Status: &a.status, UI: a.out.ui, Copy: a.CopyText,
+		Status: &a.status, UI: a.out.ui, Copy: a.Copies(),
 	}
 }
 
@@ -63,7 +60,7 @@ func (p Preview) did(outcomes []markdown.Outcome) []Effect {
 		case markdown.Closed:
 			p.UI.ImageClosed(o.ID)
 		case markdown.Copied:
-			p.Copy(o.Text)
+			p.Copy.Text(o.Text)
 			p.Status.Info(msg.T1(dict.Dict.PreviewSelCopied, utf8.RuneCountInString(o.Text)))
 			p.UI.SelectionCopied()
 		}
