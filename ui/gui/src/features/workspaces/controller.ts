@@ -130,6 +130,8 @@ export function createWorkspaces(deps: {
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal: () => void;
+  /** 人が選んだ移動が、移らないまま終わった */
+  gaveUp: () => void;
   /** ページから押したときに覚えた「キーを戻す先」を捨てる（新しいタブのページの検索欄にキーを向けるのを、ページに戻させない） */
   forgetPageReturn: () => void;
   /** 閉じているサイドバーを開ける（帯の中の入力欄は、閉じたままでは見えず、フォーカスも取れない） */
@@ -258,6 +260,7 @@ export function createWorkspaces(deps: {
     cannot,
     setFocusError,
     focusTerminal,
+    gaveUp: deps.gaveUp,
   });
   const { moveFocus, switchWorkspace, goWorkspace } = switching.ops;
 

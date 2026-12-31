@@ -12,6 +12,7 @@ import { newTermLink } from "#apps/terminal/features/link.ts";
 import type { CommandUi } from "./commands/run.ts";
 import type { TabAppParts } from "../registry/tabApps.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";
+import { createTypeahead } from "./workspaces/typeahead.ts";
 import type { KeyValueStore } from "./keyValueStore.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
 import type {
@@ -683,8 +684,11 @@ function start(opts: {
   const store = opts.store ?? memoryStore();
   /** 画面の側に頼まれたこと（届いた順） */
   const ui: string[] = [];
+  /** 移らないまま終わった移動を受け取るもの（テストが入れる） */
+  const hooks: { gaveUp?: () => void } = {};
   const featureUi: FeatureUi = {
     focusTerminal: () => void ui.push("focusTerminal"),
+    gaveUpMoving: () => hooks.gaveUp?.(),
     forgetPageReturn: () => void ui.push("forgetPageReturn"),
     revealSidebar: () => void ui.push("revealSidebar"),
     focusFind: () => void ui.push("focusFind"),
@@ -785,6 +789,7 @@ function start(opts: {
   });
   return {
     f,
+    hooks,
     /** アプリを終える */
     quit,
     ui,
@@ -910,7 +915,16 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         f.commands.runCommand({ id: "workspace.step", arg });
       const at = () => f.workspaces.focus()?.id;
       ui.length = 0;
-      return { f, ui, serve: () => serve(LOCAL), hold, nth, step, at };
+      return {
+        f,
+        ui,
+        hooks: x.hooks,
+        serve: () => serve(LOCAL),
+        hold,
+        nth,
+        step,
+        at,
+      };
     }
 
     it("返事が来るまでは前のワークスペースのまま。来たら移って、キーを向ける", async () => {
@@ -952,6 +966,50 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.equal(to(), undefined);
       await c.reply();
     });
+
+    // 移る前に終わった移動のために打ったキーは残さない
+    for (const how of [
+      "断られた",
+      "ページのタブを開いてやめた",
+      "kisui のコマンドの移動に代わられた",
+    ] as const)
+      it(`前の移動が終わった（${how}）あと、もう一度移ると、前に打ったキーは打たない`, async () => {
+        const { f, hooks, hold, nth, at } = await moving();
+        const typed: string[] = [];
+        const t = createTypeahead<string>({
+          movingTo: f.workspaces.typingTo,
+          shown: () => {
+            const r = f.workspaces.shownContent();
+            return r?.kind === "term" ? termKey(r.target, r.ws) : undefined;
+          },
+          replay: (k) => typed.push(`${at()}:${k}`),
+        });
+        hooks.gaveUp = t.gaveUp;
+        t.focusing();
+        t.focused(true);
+        const b = hold("b");
+        nth(1);
+        await settle();
+        assert.equal(t.take("x"), true);
+        if (how === "断られた") await b.refuse();
+        else if (how === "ページのタブを開いてやめた") {
+          f.workspaces.chosen();
+          await b.reply();
+        } else {
+          await f.workspaces.moveFocus(LOCAL, "c", "app");
+          await b.reply();
+        }
+        assert.notEqual(at(), "b");
+        const b2 = hold("b");
+        nth(1);
+        await settle();
+        assert.equal(t.take("y"), true);
+        await b2.reply();
+        assert.equal(at(), "b");
+        t.focusing();
+        t.focused(true);
+        assert.deepEqual(typed, ["b:y"]);
+      });
 
     it("続けて選んだら、返事の順によらず、最後に選んだものに移る", async () => {
       for (const last of ["b", "c"]) {

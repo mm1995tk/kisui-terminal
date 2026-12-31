@@ -141,6 +141,8 @@ export interface FeaturePorts {
 export interface FeatureUi {
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal(): void;
+  /** 人が選んだ移動が、移らないまま終わった（待つ間に打たれたキーを捨てる） */
+  gaveUpMoving(): void;
   /** ページから押したときに覚えた「キーを戻す先」を捨てる */
   forgetPageReturn(): void;
   /** 閉じているサイドバーを開ける */
@@ -307,6 +309,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     shownPages,
     setFocusError,
     focusTerminal,
+    gaveUp: () => ui.gaveUpMoving(),
     forgetPageReturn,
     revealSidebar: () => ui.revealSidebar(),
     proxiedTerm: (target, ws) =>
