@@ -486,11 +486,9 @@ func TestCtrlGuideKeysWork(t *testing.T) {
 		text, cur := e.b.Text(), e.b.Cur
 		outs := e.press("ctrl+" + strings.ToLower(k.Name))
 		does := slices.ContainsFunc(outs, func(o Outcome) bool {
-			switch o.(type) {
-			case Do, Copied:
-				return true
-			}
-			return false
+			_, do := o.(Do)
+			_, copied := o.(Copied)
+			return do || copied
 		})
 		if !does && e.b.Text() == text && e.b.Cur == cur {
 			t.Errorf("Ctrl+%s does nothing", k.Name)
