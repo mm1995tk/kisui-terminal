@@ -15,7 +15,7 @@ func (a *State) Diffs() comparing.Diffs {
 }
 
 // DiffKeys is the keys of diff mode for a UI that has buttons for the rest.
-func (a *State) DiffKeys() []view.Hint { return a.Diffs().Keys(a.Agents().markHint()).Hints() }
+func (a *State) DiffKeys() []view.Hint { return a.Diffs().Keys(a.Agents().MarkHint()).Hints() }
 
 func (a *State) handleChangesKey(msg keys.Key) []event.Effect {
 	key := msg.String()

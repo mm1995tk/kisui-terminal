@@ -1,12 +1,9 @@
 package state
 
 import (
-	"path/filepath"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -21,32 +18,9 @@ func (a *State) handleCtl(m event.CtlCall) []event.Effect {
 	case "exec":
 		answer, effs = a.ctlExec(m.Req.Line)
 	default:
-		answer, effs = a.Agents().asked(m.Req)
+		answer, effs = a.Agents().Asked(m.Req)
 	}
 	return append([]event.Effect{event.ReplyCtl{To: m.Reply, Resp: answer}}, effs...)
-}
-
-// asked does what a request of the control socket has an agent show.
-func (x Agents) asked(r ctl.Request) (agentlink.Answer, []event.Effect) {
-	var answer agentlink.Answer
-	var outs []agentlink.Outcome
-	switch r.Cmd {
-	case "open":
-		// Open the file (an absolute path) and give the keys to the editor.
-		if !filepath.IsAbs(r.Path) || !x.files.GoTo(r.Path, nil) {
-			return agentlink.CantOpen(r.Path), nil
-		}
-		return agentlink.Done(msg.S("")), nil
-	case "point":
-		answer, outs = x.link.Point(x.desk, x.sizes(), r)
-	case "tour":
-		answer, outs = x.link.BeginTour(x.desk, x.sizes(), r)
-	case "mark":
-		answer, outs = x.link.Mark(x.desk, r)
-	default:
-		answer = agentlink.Refused(msg.T(dict.Dict.ControlUnknownCmd).Add(r.Cmd))
-	}
-	return answer, x.did(outs)
 }
 
 // ctlExec runs a ":" command for the control socket and reports how it went.

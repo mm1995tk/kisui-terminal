@@ -6,6 +6,6 @@
 // features agent and proposal.
 //
 // Nothing here runs off the main loop, moves the focus, saves a file or writes the status
-// line: the methods give back what is left to do as Outcomes, which state does (Agents.did in
+// line: the methods give back what is left to do as Outcomes, which state does (Agents.Did in
 // internal/core/internal/state/agent.go).
 package agentlink

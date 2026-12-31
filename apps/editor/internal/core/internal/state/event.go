@@ -29,14 +29,14 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 		a.lang.Popups().Hover().CopiedFaded(ev.Copied)
 		return nil
 	case event.AgentReply:
-		return a.Agents().did(a.link.Take(ev.Reply))
+		return a.Agents().Did(a.link.Take(ev.Reply))
 	case event.SearchDone:
 		a.search.Take(ev.Found)
 		return nil
 	case event.CtlCall:
 		return a.handleCtl(ev)
 	case event.IDECall:
-		return a.Agents().did(a.link.TakeCall(&a.desk, &a.lang, agentlink.Call(ev)))
+		return a.Agents().Did(a.link.TakeCall(&a.desk, &a.lang, agentlink.Call(ev)))
 	case event.IDECancel:
 		a.link.Withdraw(ev.Reply)
 		return nil

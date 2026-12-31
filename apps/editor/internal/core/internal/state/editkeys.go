@@ -90,9 +90,9 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	case editkeys.PrevDiagnostic:
 		return a.language().Did(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
-		return a.Agents().stepMark(t, 1)
+		return a.Agents().StepMark(t, 1)
 	case editkeys.PrevMark:
-		return a.Agents().stepMark(t, -1)
+		return a.Agents().StepMark(t, -1)
 	case editkeys.JumpBackward:
 		a.files().Jump(t, -1, a.texts().Hang)
 	case editkeys.JumpForward:

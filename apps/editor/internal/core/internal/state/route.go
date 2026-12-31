@@ -137,7 +137,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []event.Effect, handled bool)
 		effs, _ := a.areaKey(regions.AreaProposal, in.String())
 		return effs, true
 	case takerContext:
-		return a.Agents().did(a.link.ContextKey(in)), true
+		return a.Agents().Did(a.link.ContextKey(in)), true
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []event.Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
