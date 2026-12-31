@@ -21,7 +21,7 @@ func TestRowsAndOperationsGoTogether(t *testing.T) {
 			t.Errorf("%s does %q and %q: a row has a name or a : command", row, name, line)
 		case name != "" && named[name] == nil:
 			t.Errorf("%s: there is no operation %q", row, name)
-		case line != "" && excmd.Parse(line).Command == excmd.Command(excmd.Unknown{}):
+		case line != "" && excmd.Parse(line).What == excmd.Command(excmd.Unknown{}):
 			t.Errorf("%s: there is no command :%s", row, line)
 		}
 		reached[name] = true

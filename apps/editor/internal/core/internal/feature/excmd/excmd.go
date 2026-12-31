@@ -130,7 +130,7 @@ func (Settings) command()    {}
 
 // Written is a command as it was written.
 type Written struct {
-	Command
+	What   Command
 	Name   string // the name it was called by
 	Folder bool   // it needs a folder: single-file mode does not have it
 }
@@ -220,14 +220,14 @@ var byName = func() map[string]called {
 // the command is given.
 func Parse(line string) Written {
 	if n, err := strconv.Atoi(line); err == nil {
-		return Written{Command: GoTo{Line: n}, Name: line, Folder: false}
+		return Written{What: GoTo{Line: n}, Name: line, Folder: false}
 	}
 	name, arg, _ := strings.Cut(line, " ")
 	c, ok := byName[name]
 	if !ok {
-		return Written{Command: Unknown{}, Name: name, Folder: false}
+		return Written{What: Unknown{}, Name: name, Folder: false}
 	}
-	return Written{Command: c.read(strings.TrimSpace(arg), c.force), Name: name, Folder: c.folder}
+	return Written{What: c.read(strings.TrimSpace(arg), c.force), Name: name, Folder: c.folder}
 }
 
 // Number is what the command is given as the number of a pull request, 12 or #12.

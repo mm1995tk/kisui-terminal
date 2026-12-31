@@ -26,7 +26,7 @@ func (a *State) exec(w excmd.Written) []Effect {
 		a.status.Fail(msg.Err1(dict.Dict.ExNoSubst, w.Name))
 		return nil
 	}
-	switch c := w.Command.(type) {
+	switch c := w.What.(type) {
 	case excmd.Unknown:
 		a.status.Fail(msg.Err1(dict.Dict.ExUnknownCmd, w.Name))
 	case excmd.GoTo:

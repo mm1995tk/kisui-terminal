@@ -113,7 +113,7 @@ func TestShowOpensAFileAtALine(t *testing.T) {
 
 // ">" lists the commands and runs the one that matches, by its place among all.
 func TestShowRunsACommand(t *testing.T) {
-	commands := []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S")}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q")}}
+	commands := []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: "w"}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: "q"}}
 	s := newState()
 	s.Show(t.TempDir(), ">")
 	s.Fit(commands, 60)
