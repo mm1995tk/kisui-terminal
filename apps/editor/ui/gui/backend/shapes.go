@@ -100,7 +100,7 @@ func sectionsOf(ss []core.Section) []schema.Section {
 
 // footOf is the bars below everything, and what is in them.
 func footOf(c *core.State, bars []core.Bar) schema.FootMsg {
-	s := c.StatusShown()
+	s := c.StatusOf().Shown()
 	return schema.FootMsg{
 		T: "foot", Bars: barsOf(bars), Keys: hintsOf(c.DiffKeys()),
 		Status: schema.Status{
@@ -148,14 +148,18 @@ func (s *Session) editOf(v core.Text, tab *core.Tab, base bool) *schema.Edit {
 	}
 	b, cursors := tab.Buf, e.Cursors
 	if base {
-		if dv := s.core.DiffOf(tab); dv != nil && dv.Left != nil {
+		if dv := s.core.Panes().Texts.DiffOf(tab); dv != nil && dv.Left != nil {
 			b = dv.Left.Buf
 		} else {
 			b, cursors = nil, nil
 		}
 	}
+	place := s.core.Panes().Texts.At
+	if base {
+		place = s.core.Panes().Texts.AtBase
+	}
 	at := func(p core.Pos) schema.Point {
-		w := s.core.PlaceOf(tab, base, p)
+		w := place(tab, p)
 		return schema.Point{Row: w.Row, Col: w.Col}
 	}
 	row, lit := -1, e.Lit
@@ -278,7 +282,7 @@ func (f *framer) inPopup(v core.View, name core.PopupName) any {
 func (f *framer) popupText(v core.Text, name core.PopupName) schema.TextView {
 	var selected func(core.PaneLine) (from, to int)
 	if c := f.s.core; name == core.PopupHover && c.Facts().HoverSelected {
-		selected = func(l core.PaneLine) (int, int) { return c.HoverSelCols(l.No, v.View.Cols) }
+		selected = func(l core.PaneLine) (int, int) { return c.HoverPopup().SelCols(l.No, v.View.Cols) }
 	}
 	var numbers *schema.Edit
 	if v.Edit != nil { // the lines have numbers

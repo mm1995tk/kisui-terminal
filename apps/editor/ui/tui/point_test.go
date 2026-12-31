@@ -230,7 +230,7 @@ func TestPointBubbleLeavesTheLinesInView(t *testing.T) {
 func TestScrollToTheEndUnderABubble(t *testing.T) {
 	a := newTestApp(t, strings.TrimSuffix(numbered(100), "\n"))
 	point(t, a, a.core.Facts().Cur.Text().Buf.Path, "98", "the words")
-	a.core.WheelEditor(100)
+	a.core.Scroll().Wheel(100)
 	rows := frameRows(a)
 	at := rowWith(rows, "╰")
 	if at < 0 || !strings.Contains(rows[at+1], "line 99 ") || !strings.Contains(rows[at+2], "line 100 ") {

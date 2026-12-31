@@ -110,7 +110,7 @@ func (a *State) HandleMDImageDone(m MdImageDoneMsg) []Effect {
 }
 
 // FitPreview brings t's preview up to date for width w. The front end calls it
-// before drawing (fit), so BuildPreviewPane only reads it.
+// before drawing (fit), so drawing it (scene.Previews.Pane) only reads it.
 func (a *State) FitPreview(t *desk.Tab, w int) { a.desk.Previews().Fit(a.previews().Of(t, w)) }
 
 // PreviewBarClick scrolls t's Markdown preview, w text columns by h rows,
@@ -119,7 +119,7 @@ func (a *State) PreviewBarClick(t *desk.Tab, w, h, i int) {
 	if i < 0 || i >= h {
 		return
 	}
-	p := a.BuildPreviewPane(t, w, h)
+	p := a.previews().Pane(t, w, h)
 	rows := p.Viewport.Rows
 	if i >= rows {
 		return

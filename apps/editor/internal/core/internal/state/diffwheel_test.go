@@ -69,18 +69,18 @@ func TestWheelDiffScrollsThroughDeletionRowByRow(t *testing.T) {
 		a, tb, dv, h := longDeletionDiff(t, split)
 		last := len(dv.Rows()) - h
 		for want := 1; want <= last; want++ {
-			a.WheelEditor(1)
+			a.Scroll().Wheel(1)
 			fit(a, tb, 80, a.regions.Sizes().EditRows)
 			if got := dv.Start(tb.Buf.ScrollRow); got != want {
 				t.Fatalf("split %v: wheel down to row %d, the view starts at %d", split, want, got)
 			}
 		}
-		a.WheelEditor(1)
+		a.Scroll().Wheel(1)
 		if got := dv.Start(tb.Buf.ScrollRow); got != last {
 			t.Errorf("split %v: wheel down past the end starts at %d, want %d", split, got, last)
 		}
 		for want := last - 1; want >= 0; want-- {
-			a.WheelEditor(-1)
+			a.Scroll().Wheel(-1)
 			fit(a, tb, 80, a.regions.Sizes().EditRows)
 			if got := dv.Start(tb.Buf.ScrollRow); got != want {
 				t.Fatalf("split %v: wheel up to row %d, the view starts at %d", split, want, got)
@@ -116,7 +116,7 @@ func TestDiffBarClickStopsInDeletion(t *testing.T) {
 // into it: back on the same line, the view starts at that line.
 func TestDiffScrollForgetsRowsInDeletion(t *testing.T) {
 	a, tb, dv, _ := longDeletionDiff(t, true)
-	a.WheelEditor(25) // row 25, six rows into the deletion below line 19
+	a.Scroll().Wheel(25) // row 25, six rows into the deletion below line 19
 	fit(a, tb, 80, a.regions.Sizes().EditRows)
 	if got := dv.Start(tb.Buf.ScrollRow); got != 25 {
 		t.Fatalf("the wheel put the view at %d, want 25", got)

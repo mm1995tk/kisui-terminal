@@ -24,10 +24,10 @@ func (a *State) Fit(r frame.Room) {
 	}
 	if !r.Whole { // a UI that scrolls by itself keeps these where they are
 		if !a.focusIn(regions.FocusEditor) {
-			a.keepCursorIn(a.desk.Cur(), r.Main)
+			keepCursorIn(&a.desk, a.desk.Cur(), r.Main)
 		}
 		if r.Split {
-			a.keepCursorIn(a.desk.Other(), r.Other)
+			keepCursorIn(&a.desk, a.desk.Other(), r.Other)
 		}
 	}
 	if t := a.desk.CurText(); t != nil {
@@ -52,10 +52,10 @@ func (a *State) fitPane(t *desk.Tab, r frame.PaneRoom) {
 	}
 }
 
-// keepCursorIn scrolls t, which is not being edited, to its cursor: the width of its
+// keepCursorIn scrolls t, a tab of d that is not being edited, to its cursor: the width of its
 // pane can have changed under it.
-func (a *State) keepCursorIn(t *desk.Tab, r frame.PaneRoom) {
-	if t.IsText() && !a.desk.FullPreview(t) {
+func keepCursorIn(d *desk.State, t *desk.Tab, r frame.PaneRoom) {
+	if t.IsText() && !d.FullPreview(t) {
 		desk.ShowCursor(t.Buf, r.Cols, r.Rows)
 	}
 }
@@ -70,17 +70,17 @@ func (a *State) Screen(r frame.Room) view.Screen {
 	return view.Screen{
 		Head: shape.HeadBars(a.desk.Diff(), a.pulls.Branch()),
 		Side: side,
-		Main: a.panes().Both(r, a.focusIn(regions.FocusEditor)),
-		Foot: a.footBars(),
+		Main: a.Panes().Both(r, a.focusIn(regions.FocusEditor)),
+		Foot: footBars(a.Diffs().keys(a.markHint()), a.StatusOf(), a.ask.Current()),
 	}
 }
 
-// footBars is what is below everything: the keys of diff mode, and the status
-// line.
-func (a *State) footBars() []view.Bar {
+// footBars is what is below everything: the keys of diff mode, and the status line with
+// the question q (nil: none).
+func footBars(keys shape.DiffKeys, s shape.Status, q *Question) []view.Bar {
 	var bars []view.Bar
-	if a.desk.Diff().On() {
-		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(a.Diffs().keys(a.markHint()).Help()), style.StyleDim)))
+	if keys.Diff.On() {
+		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(keys.Help()), style.StyleDim)))
 	}
-	return append(bars, shape.StatusBar(a.StatusOf(), a.ask.Current()))
+	return append(bars, shape.StatusBar(s, q))
 }

@@ -141,7 +141,7 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				if second.typed != nil && second.typed(a) != "" {
 					t.Errorf("%s over %s: the paste went to the second: %q", first.name, second.name, second.typed(a))
 				}
-				if typing := a.Typing().In; (typing != TypingNowhere) != (first.typed != nil) {
+				if typing := a.Caret().Typing().In; (typing != TypingNowhere) != (first.typed != nil) {
 					t.Errorf("%s over %s: typing goes to %d", first.name, second.name, typing)
 				}
 				if got := cursorsIn(a); first.typed == nil && len(got) != 0 || first.typed != nil && !slices.Equal(got, []string{"p"}) {

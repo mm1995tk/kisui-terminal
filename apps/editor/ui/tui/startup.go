@@ -9,4 +9,4 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 func (a *App) SetIDE(s *core.IDEServer) { a.core.SetIDE(s) }
 
 // Fail shows err on the status line.
-func (a *App) Fail(err error) { a.core.Fail(err) }
+func (a *App) Fail(err error) { a.core.StatusLine().Fail(err) }

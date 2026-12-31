@@ -92,7 +92,7 @@ func (s *Session) handle(m schema.Request) {
 	case "opened":
 		s.opened(m.Error)
 	case "terminalFailed":
-		s.apply(func() []core.Effect { s.core.Fail(errors.New(m.Error)); return nil })
+		s.apply(func() []core.Effect { s.core.StatusLine().Fail(errors.New(m.Error)); return nil })
 	case "fieldStart", "fieldSet", "fieldPick", "fieldOffer":
 		if s.core.Facts().Field {
 			s.apply(func() []core.Effect { return s.forField(m) })
@@ -201,7 +201,7 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 			return c.RestOnText(t.base, m.Row, m.Col)
 		}
 	case "leave":
-		c.PointerLeft()
+		c.HoverPopup().StaleMouse() // an open popup stays: the pointer may be going to it
 	case "node":
 		if !s.covered(true) {
 			c.PressElsewhere()
@@ -239,7 +239,7 @@ func (s *Session) press(m schema.Request) []core.Effect {
 	if t.tab != c.Facts().Cur.Tab || !t.tab.IsText() { // another tab, which the window does not show yet, or no text
 		return nil
 	}
-	defer c.KeepScroll() // what is pressed is in view: the window does not scroll for it
+	defer c.Scroll().Stay() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
 		c.PreviewSelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key
@@ -277,7 +277,8 @@ func hoverPt(m schema.Request) core.HoverPt {
 
 // pressPopup is a press on the text of a popup.
 func (s *Session) pressPopup(m schema.Request) {
-	if m.Name == core.PopupHover && s.core.StartHoverSel(hoverPt(m)) {
+	if m.Name == core.PopupHover && s.core.Facts().HoverOpen {
+		s.core.HoverPopup().StartSel(hoverPt(m))
 		s.drag.name = m.Name
 	}
 }
@@ -287,7 +288,7 @@ func (s *Session) pressPopup(m schema.Request) {
 // sendImage sends the image called blob.
 func (s *Session) sendImage(blob string) {
 	answer := func(data string) { s.tell(schema.ImageMsg{T: "image", Blob: blob, Data: data}) }
-	v := s.core.BlobImage(blob)
+	v := s.core.Images().Named(blob)
 	if v == nil || v.Img == nil {
 		answer("")
 		return

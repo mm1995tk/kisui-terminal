@@ -120,7 +120,7 @@ func TestPreviewSelectionGoneWhenEdited(t *testing.T) {
 	}
 	a.core.Facts().Cur.Text().Buf.Insert("x")
 	t2 := a.core.Facts().Cur.Text()
-	if s0, s1 := a.core.PreviewSelCols(t2, a.previewW(t2, l), 0, textRow("xhello world")); s0 != s1 {
+	if s0, s1 := a.core.Panes().Previews.SelCols(t2, a.previewW(t2, l), 0, textRow("xhello world")); s0 != s1 {
 		t.Fatal("the selection should be gone once the text changed")
 	}
 }

@@ -91,8 +91,8 @@ func TestBuildImagePane(t *testing.T) {
 	}
 	v := &imageView
 	a := appWithTabs(t, nil, core.NewImageTab(v))
-	p := a.core.BuildImagePane(inside(a).Desk.All()[0], 30, 12)
-	if p.Image == nil || a.core.BlobImage(p.Image.Blob) != v {
+	p := core.ImagePane(inside(a).Desk.All()[0].Image(), 30, 12)
+	if p.Image == nil || a.core.Images().Named(p.Image.Blob) != v {
 		t.Fatalf("the Blob does not name the image: %+v", p.Image)
 	}
 	want := core.PaneImage{Blob: p.Image.Blob, Width: 400, Height: 300, Format: "png", Size: 2048}
@@ -122,7 +122,7 @@ func TestBuildImagePane(t *testing.T) {
 	}
 	bad := &imageView2
 	inside(a).Desk.Add(core.NewImageTab(bad))
-	p = a.core.BuildImagePane(inside(a).Desk.All()[1], 30, 4)
+	p = core.ImagePane(inside(a).Desk.All()[1].Image(), 30, 4)
 	if p.Image != nil || !strings.Contains(p.Caption.String(), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}

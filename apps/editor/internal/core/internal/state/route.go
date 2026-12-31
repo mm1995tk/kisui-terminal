@@ -11,7 +11,7 @@ import (
 // route.go is the one place that says which of the open things has the keyboard.
 // First taker, and when nothing takes every key, keysAt.
 // A key (HandleKey), a paste (HandlePaste), the place where what is typed shows (Typing,
-// takesTyping), the `?` list (activeArea), the hover popup (hoverBlocked) and the scroll
+// taker.typesInto), the `?` list (activeArea), the hover popup (hoverBlocked) and the scroll
 // of a held key (wantsReleases) all ask here.
 
 // taker is what takes every key and paste, whatever has the focus.

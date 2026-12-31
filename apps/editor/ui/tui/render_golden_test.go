@@ -254,7 +254,7 @@ func TestLineStates(t *testing.T) {
 	keys(a, "i", "x", "esc")
 	inside(a).Status.Say(core.MsgS("失敗"), true)
 
-	if ti := a.core.TitleOf(a.core.Facts().Cur.Tab); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
+	if ti := a.core.Panes().Title(a.core.Facts().Cur.Tab); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)
 	}
 	if p := textPane(a.core, a.core.Facts().Cur.Tab, 40, 3); p.Title.Text != "a.txt" || !p.Title.Dirty {

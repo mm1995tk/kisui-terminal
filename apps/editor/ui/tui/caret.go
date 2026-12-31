@@ -26,7 +26,7 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // otherwise the middle of the editor area (the first screen without a file, a
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
-	if row, depth, ok := a.core.SideCursor(); ok {
+	if row, depth, ok := a.core.Caret().Side(); ok {
 		return sideRowX(depth, l), l.top + row, true
 	}
 	if l.fullW <= 0 || a.w <= 0 || a.h <= 1 {
@@ -39,7 +39,7 @@ func (a *App) restPos(l layout) (x, y int, ok bool) {
 
 // caretPos is the screen cell where typed text goes, if any.
 func (a *App) caretPos(l layout) (x, y int, ok bool) {
-	switch at := a.core.Typing(); at.In {
+	switch at := a.core.Caret().Typing(); at.In {
 	case core.TypingComposer:
 		return a.composerCaret(at, l)
 	case core.TypingCmdline:

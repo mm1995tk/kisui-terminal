@@ -469,7 +469,7 @@ func TestCardPopup(t *testing.T) {
 	if !strings.HasPrefix(p.Hint, " r reply  ") {
 		t.Errorf("hint = %q", p.Hint)
 	}
-	row, _ := a.DiffOf(a.desk.CurText()).RowOf(thread.Lines.End())
+	row, _ := a.texts().DiffOf(a.desk.CurText()).RowOf(thread.Lines.End())
 	if p.At != (view.AtText{ID: a.desk.CurText().Path(), Row: row, Rows: 1, Col: 0, Above: false}) {
 		t.Errorf("a card opened from a mark hangs from its line: %+v", p.At)
 	}

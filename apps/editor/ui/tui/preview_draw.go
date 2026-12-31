@@ -16,7 +16,7 @@ func (a *App) markPreview(t *core.Tab, v core.Text, rows []string, w int) {
 		if i >= len(rows) || slices.ContainsFunc(v.Images, func(im core.TextImage) bool { return l.No >= im.Row && l.No < im.Row+im.Rows }) {
 			continue
 		}
-		if s0, s1 := a.core.PreviewSelCols(t, w-1, l.No, core.Line{No: l.No, Spans: l.Spans}); s0 < s1 {
+		if s0, s1 := a.core.Panes().Previews.SelCols(t, w-1, l.No, core.Line{No: l.No, Spans: l.Spans}); s0 < s1 {
 			// the selection is drawn reversed, as in the terminal panel
 			rows[i] = draw.Reversed(ansi.Cut(rows[i], 0, w-1), s0, s1) + ansi.Cut(rows[i], w-1, w)
 		}

@@ -73,8 +73,8 @@ func TestPreviewDrawsADiagram(t *testing.T) {
 	if effs := a.HandleEvent(onlyEffect[Run](t, a.HandleEvent(wait.Fire)).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
-	images := a.BuildPreviewPane(a.desk.CurText(), 40, 20).Preview.Images
-	if len(images) != 1 || a.BlobImage(images[0].Image.Blob) == nil {
+	images := a.previews().Pane(a.desk.CurText(), 40, 20).Preview.Images
+	if len(images) != 1 || a.Images().Named(images[0].Image.Blob) == nil {
 		t.Fatalf("the diagram is not in the preview: %+v", images)
 	}
 }
@@ -102,7 +102,7 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 	if effs := a.HandleEvent(onlyEffect[Run](t, a.SyncPreview()).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
-	shown := a.BlobImage(picture.BlobFile + filepath.Join(dir, "a.png"))
+	shown := a.Images().Named(picture.BlobFile + filepath.Join(dir, "a.png"))
 	if shown == nil || len(f.closed) != 0 {
 		t.Fatalf("shown %v, closed %v", shown, f.closed)
 	}
@@ -117,7 +117,7 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 func TestPreviewCopiesTheSelection(t *testing.T) {
 	a, f, _ := coreWithPreview(t, "```go\nfunc main() {  }\n```\n")
 	tb := a.desk.CurText()
-	info := a.BuildPreviewPane(tb, 40, 20).Preview
+	info := a.previews().Pane(tb, 40, 20).Preview
 	a.PreviewSelStart(tb, 40, markdown.TextPos{Row: 0, Col: 0})
 	if effs := a.PreviewSelMove(tb, 40, markdown.TextPos{Row: info.Rows - 1, Col: 39}, true); effs != nil {
 		t.Fatalf("got %#v", effs)
