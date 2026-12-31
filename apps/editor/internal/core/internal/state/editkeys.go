@@ -147,11 +147,11 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.PrevMark:
 		return a.stepMark(t, -1)
 	case editkeys.JumpBackward:
-		return a.jump(t, -1)
+		a.files().Jump(t, -1, a.texts().Hang)
 	case editkeys.JumpForward:
-		return a.jump(t, 1)
+		a.files().Jump(t, 1, a.texts().Hang)
 	case editkeys.LastFile:
-		a.deskDid(a.desk.ShowLast(t))
+		a.files().Did(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
 		a.toggleComment(t)
 	case editkeys.ScrollLeft:
@@ -216,9 +216,8 @@ func (a *State) BufferPicker() []Effect {
 		}
 	}
 	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
-		a.desk.MarkJump(a.desk.Cur())
-		a.deskDid(a.desk.ShowHere(tabs[i]))
-		return a.SetFocus(regions.FocusEditor)
+		a.files().GoToTab(tabs[i])
+		return nil
 	})
 }
 

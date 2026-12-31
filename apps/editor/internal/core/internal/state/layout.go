@@ -74,7 +74,7 @@ func (a *State) layoutCommand(c excmd.Layout) []Effect {
 	case excmd.Split:
 		return a.SplitOpen()
 	case excmd.Unsplit:
-		a.deskDid(a.desk.Unsplit(true))
+		a.files().Did(a.desk.Unsplit(true))
 	case excmd.Tree:
 		a.stage().ToSide(regions.FocusExplorer)
 	}

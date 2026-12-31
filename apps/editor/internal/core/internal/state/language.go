@@ -10,7 +10,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -128,11 +127,8 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 	files, n := 0, 0
 	for uri, edits := range we {
 		path := lspdata.Path(uri)
-		if !a.OpenFile(path) {
-			continue
-		}
-		t := a.desk.CurTab() // the file, not the HEAD view diff mode may show in its place
-		if t == nil || t.Kind() != desk.TabText {
+		t, _ := a.files().OpenText(path)
+		if t == nil {
 			continue
 		}
 		t.Buf.ApplyEdits(lspdata.EditsIn(t.Buf, edits))
@@ -144,15 +140,12 @@ func (a *State) applyWorkspaceEdit(we lspdata.WorkspaceEdit) {
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
 func (a *State) jumpTo(l lspdata.Location) []Effect {
-	a.desk.MarkJump(a.desk.Cur())
-	if !a.OpenFile(lspdata.Path(l.URI)) {
-		return nil
-	}
-	t := a.desk.Cur()
-	p := lspdata.PosIn(t.Buf, l.Range.Start)
-	t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
-	a.desk.Follow()
-	return a.SetFocus(regions.FocusEditor)
+	a.files().GoTo(lspdata.Path(l.URI), func(t *desk.Tab) {
+		p := lspdata.PosIn(t.Buf, l.Range.Start)
+		t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
+		a.desk.Follow()
+	})
+	return nil
 }
 
 // showDocument shows the file or the web page at uri, because a server wants it.
@@ -160,9 +153,7 @@ func (a *State) showDocument(uri string) []Effect {
 	if !strings.HasPrefix(uri, "file:") {
 		return a.openURL(uri)
 	}
-	if a.OpenFile(lspdata.Path(uri)) {
-		return a.SetFocus(regions.FocusEditor)
-	}
+	a.files().Show(lspdata.Path(uri), nil)
 	return nil
 }
 
@@ -176,17 +167,6 @@ func (a *State) insertCompletion(in lspui.Insert) {
 		return
 	}
 	a.editKeys.InsertCompletion(b, start, in.Text)
-}
-
-// attachLSP opens t on the language servers of its language, which single-file mode does
-// without.
-func (a *State) attachLSP(t *desk.Tab) {
-	if a.single {
-		return
-	}
-	for _, err := range a.lang.Attach(t) {
-		a.status.Fail(err)
-	}
 }
 
 // ---- what the person asks for ----
@@ -286,7 +266,7 @@ func (a *State) restartLSP() {
 	a.lang.Restart()
 	for _, t := range a.desk.All() {
 		if t.Kind() == desk.TabText {
-			a.attachLSP(t)
+			a.files().Attach(t)
 		}
 	}
 	a.status.Info(msg.T(dict.Dict.ExLSPRestarted))
@@ -296,7 +276,7 @@ func (a *State) restartLSP() {
 // told.
 func (a *State) formatted(t *desk.Tab, save bool) []Effect {
 	if save {
-		a.saveTab(t)
+		a.files().Save(t)
 		return nil
 	}
 	a.status.Info(msg.T(dict.Dict.Formatted))

@@ -444,7 +444,7 @@ func TestSavingReadsTheChangesOnce(t *testing.T) {
 		{line: "only", want: 0},
 	} {
 		a, file := gitDiffApp(t)
-		a.OpenFile(filepath.Join(filepath.Dir(file), "new.txt"))
+		a.files().Open(filepath.Join(filepath.Dir(file), "new.txt"))
 		for _, tb := range a.desk.All() {
 			tb.Buf.Insert("x")
 		}

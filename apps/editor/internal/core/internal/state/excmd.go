@@ -30,7 +30,7 @@ func (a *State) exec(w excmd.Written) []Effect {
 	case excmd.Unknown:
 		a.status.Fail(msg.Err1(dict.Dict.ExUnknownCmd, w.Name))
 	case excmd.GoTo:
-		return a.goToLine(c.Line)
+		a.files().GoToLine(a.desk.Cur(), c.Line)
 	case excmd.Files:
 		return a.filesCommand(c)
 	case excmd.Leave:

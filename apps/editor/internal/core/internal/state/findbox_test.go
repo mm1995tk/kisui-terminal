@@ -230,7 +230,7 @@ func TestFindBoxInOnePaneOfTwo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(a.root, "b.txt"), []byte("ba\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.OpenFile(filepath.Join(a.root, "b.txt"))
+	a.files().Open(filepath.Join(a.root, "b.txt"))
 	right := a.desk.CurText()
 	if left == right {
 		t.Fatal("setup: one pane")
@@ -256,7 +256,7 @@ func TestCountGoesWithTheTextSearched(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(a.root, "b.txt"), []byte("ba\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.OpenFile(filepath.Join(a.root, "b.txt"))
+	a.files().Open(filepath.Join(a.root, "b.txt"))
 	pressKeys(a, "/", "a")
 	other := a.desk.Other()
 	a.Apply(func() []Effect { a.PressElsewhere(); return a.FocusPane(0) })
@@ -291,7 +291,7 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 		what string
 		goes func(a *State) []Effect
 	}{
-		{what: "an image in its place", goes: func(a *State) []Effect { a.OpenFile(filepath.Join(a.root, pic)); return nil }},
+		{what: "an image in its place", goes: func(a *State) []Effect { a.files().Open(filepath.Join(a.root, pic)); return nil }},
 		{what: "no tab left", goes: func(a *State) []Effect { return a.closeTab(a.desk.CurTab()) }},
 	} {
 		for _, r := range []struct {
@@ -353,7 +353,7 @@ func TestFindBoxWhenAnotherTextComes(t *testing.T) {
 	if got := findSays(a); got != dict.Current().FindCount(2, 3) {
 		t.Fatalf("setup: it says %q", got)
 	}
-	a.Apply(func() []Effect { a.OpenFile(filepath.Join(a.root, "b.txt")); return nil })
+	a.Apply(func() []Effect { a.files().Open(filepath.Join(a.root, "b.txt")); return nil })
 	second := a.desk.CurText()
 	if got := findSays(a); got != dict.Current().FindCount(0, 4) {
 		t.Errorf("it says %q", got)
@@ -430,7 +430,7 @@ func TestFindBoxEscAfterAnotherTextCame(t *testing.T) {
 		t.Fatal(err)
 	}
 	pressKeys(a, "/", "a", "down")
-	a.Apply(func() []Effect { a.OpenFile(path); return nil })
+	a.Apply(func() []Effect { a.files().Open(path); return nil })
 	second := a.desk.CurText()
 	pressKeys(a, "b")
 	if got := findSays(a); got != dict.Current().FindCount(1, 2) || second.Buf.SelectedText() != "ab" {
@@ -486,11 +486,11 @@ func TestFindBoxWhenAnImageComes(t *testing.T) {
 	pic := filepath.Join(a.root, "x.png")
 	writePNG(t, pic)
 	pressKeys(a, "/", "a", "b", "enter", "/", "c")
-	a.Apply(func() []Effect { a.OpenFile(pic); return nil })
+	a.Apply(func() []Effect { a.files().Open(pic); return nil })
 	if a.find.Open() || a.desk.Cur().IsText() {
 		t.Fatalf("open %v, a text is shown %v", a.find.Open(), a.desk.Cur().IsText())
 	}
-	a.Apply(func() []Effect { a.OpenFile(tab.Path()); return nil })
+	a.Apply(func() []Effect { a.files().Open(tab.Path()); return nil })
 	if a.desk.CurText() != tab || a.find.Open() {
 		t.Fatalf("back on the text: open %v", a.find.Open())
 	}

@@ -6,7 +6,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
@@ -37,8 +36,6 @@ func (a *State) gotoLineInput(t *desk.Tab, v string) []Effect {
 	if err != nil || n < 1 || !t.IsText() {
 		return nil
 	}
-	a.desk.MarkJump(t)
-	t.Buf.GotoLine(n)
-	a.desk.Follow()
-	return a.SetFocus(regions.FocusEditor)
+	a.files().GoToLine(t, n)
+	return nil
 }

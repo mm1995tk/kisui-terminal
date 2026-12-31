@@ -81,7 +81,7 @@ func TestFactsOfATab(t *testing.T) {
 	if err := os.WriteFile(next, []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.OpenFile(next)
+	a.files().Open(next)
 	f := a.Facts()
 	if !f.Split || f.Cur.Tab == was || f.Other.Tab != was {
 		t.Fatalf("not two files side by side: %+v beside %+v", f.Cur, f.Other)

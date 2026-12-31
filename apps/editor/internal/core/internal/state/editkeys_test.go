@@ -238,7 +238,7 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
-	a.OpenFile(other)
+	a.files().Open(other)
 	a.desk.MarkJump(a.desk.Cur()) // of b.txt
 	a.desk.ShowHere(a.desk.All()[0])
 	pressKeys(a, "i", "x")
@@ -268,7 +268,7 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	if a.desk.CurText() != nil || a.editKeys.Mode() != editkeys.Normal {
 		t.Fatalf("the file is still shown: %v, mode %v", a.desk.CurText(), a.editKeys.Mode())
 	}
-	a.OpenFile(path)
+	a.files().Open(path)
 	a.SetFocus(regions.FocusEditor)
 	pressKeys(a, "i", "y", "esc", ".")
 	if got := a.desk.CurText().Buf.Text(); got != "yyxone\n" {

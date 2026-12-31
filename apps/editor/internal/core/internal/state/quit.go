@@ -100,7 +100,7 @@ func (a *State) saveAndQuit(force bool) []Effect {
 // saveAllAndQuit saves every changed file and ends the editor, unless one was not
 // written.
 func (a *State) saveAllAndQuit() []Effect {
-	if err := a.saveAll(); err != nil {
+	if err := a.files().SaveAll(); err != nil {
 		return nil
 	}
 	if d := a.dirtyCount(); d > 0 { // they have no file name to be saved under

@@ -5,12 +5,10 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // Palette is the palette (internal/core/internal/feature/palette) with what follows its
@@ -77,11 +75,8 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 				effs = append(effs, a.pal.onSubmit(o.Text)...)
 			}
 		case palette.Open:
-			a.desk.MarkJump(a.desk.Cur())
-			if a.OpenFile(filepath.Join(a.root, o.File)) {
-				a.gotoPlace(a.desk.CurText(), o.Line, o.Col)
-				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
-			}
+			files := a.files()
+			files.GoTo(filepath.Join(a.root, o.File), func(t *desk.Tab) { files.PutAt(t, o.Line, o.Col) })
 		case palette.Run:
 			effs = append(effs, a.operate(a.commands[o.Index].Cmd, a.commands[o.Index].Ex)...)
 		case palette.Line:
@@ -91,21 +86,6 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		}
 	}
 	return effs
-}
-
-// gotoPlace puts the cursor of t on line and col, counted from 1 and kept in the
-// text. Without a line (0) it stays where it is.
-func (a *State) gotoPlace(t *desk.Tab, line, col int) {
-	if t == nil || line == 0 {
-		return
-	}
-	b := t.Buf
-	b.GotoLine(line)
-	if col > 0 {
-		row := b.Cur.Row
-		b.SetCursor(row, buffer.VisualCol(b.Lines[row], min(col-1, len(b.Lines[row]))), false)
-	}
-	a.desk.Follow()
 }
 
 // paletteInput passes a key or a paste to the open palette.

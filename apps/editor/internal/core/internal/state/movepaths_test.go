@@ -16,7 +16,7 @@ func TestMovePathsFollowsRename(t *testing.T) {
 	os.MkdirAll(sub, 0o755)
 	inner := filepath.Join(sub, "in.txt")
 	os.WriteFile(inner, []byte("x\n"), 0o644)
-	a.OpenFile(inner)
+	a.files().Open(inner)
 	moved := filepath.Join(dir, "moved")
 	a.desk.Move(sub, moved)
 	got := ""

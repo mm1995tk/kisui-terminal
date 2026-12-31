@@ -40,11 +40,7 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 
 // showChosen shows a line that was found in the editor.
 func (a *State) showChosen(c search.Chosen) []Effect {
-	a.desk.MarkJump(a.desk.Cur())
-	if !a.OpenFile(c.Path) {
-		return nil
-	}
-	if t := a.desk.CurText(); t != nil {
+	a.files().GoTo(c.Path, func(t *desk.Tab) {
 		t.Buf.GotoLine(c.Hit.Row + 1)
 		h := c.Hit // the file may have changed since it was found
 		h.Row, h.End = t.Buf.Cur.Row, min(h.End, len(t.Buf.Lines[t.Buf.Cur.Row]))
@@ -52,9 +48,9 @@ func (a *State) showChosen(c search.Chosen) []Effect {
 		a.editKeys.Reach(t.Buf, h)
 		a.editKeys.SearchFor(match.New(c.Cond), false)
 		a.edited(t, a.editKeys.Found(t.Buf))
-	}
-	a.desk.Follow()
-	return a.SetFocus(regions.FocusEditor)
+		a.desk.Follow()
+	})
+	return nil
 }
 
 // replaceIn replaces the lines found in files. Each file is opened as a buffer
@@ -63,12 +59,12 @@ func (a *State) showChosen(c search.Chosen) []Effect {
 func (a *State) replaceIn(files []search.FileHits) search.Edited {
 	var done search.Edited
 	for _, f := range files {
-		if !a.OpenFile(f.Path) {
+		t, ok := a.files().OpenText(f.Path)
+		if !ok {
 			done.NotOpened(a.Rel(f.Path))
 			continue
 		}
-		t := a.desk.CurTab() // the file, not the HEAD view diff mode may show in its place
-		if t == nil || t.Kind() != desk.TabText {
+		if t == nil {
 			continue
 		}
 		if edits := done.Plan(f, t.Buf.Lines); len(edits) > 0 {

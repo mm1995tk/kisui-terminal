@@ -40,8 +40,8 @@ func (a *State) round(effs []Effect) []Effect {
 	a.findTab()
 	a.desk.SyncHeads()
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
-	a.leaveReadOnly()
-	a.deskDid(a.desk.TakeRefused())
+	a.files().LeaveReadOnly()
+	a.files().Did(a.desk.TakeRefused())
 	a.status.Settle(a.sideDoc())
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())

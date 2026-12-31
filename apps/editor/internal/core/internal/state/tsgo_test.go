@@ -295,7 +295,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string
 
 func open(t *testing.T, a *State, path string) *desk.Tab {
 	t.Helper()
-	if !a.OpenFile(path) {
+	if !a.files().Open(path) {
 		t.Fatalf("open %s: %s", path, a.status.Msg().String())
 	}
 	return a.desk.CurText()
@@ -711,8 +711,8 @@ func TestTSGoResolvingDoesNotBlock(t *testing.T) {
 	a, dir := tsgoProject(t, f, "", "")
 	done := make(chan struct{})
 	go func() {
-		a.OpenFile(filepath.Join(dir, "a.ts"))
-		a.OpenFile(filepath.Join(dir, "b.tsx"))
+		a.files().Open(filepath.Join(dir, "a.ts"))
+		a.files().Open(filepath.Join(dir, "b.tsx"))
 		a.lang.Sync(a.desk.All())
 		a.lang.Running(a.desk.Cur())
 		close(done)

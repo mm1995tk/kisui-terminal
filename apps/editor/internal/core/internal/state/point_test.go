@@ -212,7 +212,7 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	other := filepath.Join(a.root, "new.txt")
-	a.OpenFile(other)
+	a.files().Open(other)
 	*gitdiff.PartsForTest(a.desk.Diff()).Left = true
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
 	if r, _ := pointCall(a, file, "4", "added"); !r.OK {

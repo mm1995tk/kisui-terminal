@@ -19,7 +19,7 @@ func spaceApp(t *testing.T) (*State, *testFront, string) {
 		t.Fatal(err)
 	}
 	a, front := newTestCore(t, dir, "", 120, 40)
-	if !a.OpenFile(f) {
+	if !a.files().Open(f) {
 		t.Fatal("open")
 	}
 	a.SetFocus(regions.FocusEditor)
