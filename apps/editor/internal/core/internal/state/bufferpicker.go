@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -18,7 +19,7 @@ import (
 type BufferPicker struct {
 	desk  *desk.State
 	files stage.Files
-	pal   *Palette
+	pal   *ops.Palette
 	root  string // the folder that a path is told from
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -651,7 +652,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			if a.desk.Diff().Pr().Number != 7 || !a.ask.Asking() || a.ask.Current().Prompt.String() != want {
 				t.Fatalf("#%d is shown, asked %+v, want %s", a.desk.Diff().Pr().Number, a.ask.Current(), want)
 			}
-			if answerKey(&a.ask, "n"); a.desk.Diff().Pr().Number != 7 || len(*review.PartsForTest(a.pulls.Review()).Pending) != before+1 {
+			if ops.AnswerKey(&a.ask, "n"); a.desk.Diff().Pr().Number != 7 || len(*review.PartsForTest(a.pulls.Review()).Pending) != before+1 {
 				t.Errorf("after n: #%d is shown with %d comments", a.desk.Diff().Pr().Number, len(*review.PartsForTest(a.pulls.Review()).Pending))
 			}
 			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.pulls.Branch()); a.status.Msg().String() != want {

@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 )
 
@@ -27,7 +28,7 @@ type PopupPointer struct {
 	popups *lspui.State  // the hover popup and the completion list
 	review *review.State // the card
 	find   FindBox
-	pal    *Palette
+	pal    *ops.Palette
 	search *search.Panel
 	trust  *trust.State
 }
@@ -125,7 +126,7 @@ func (x PopupPointer) Scroll(name view.PopupName, by int) {
 	case view.PopupSearch:
 		x.search.Move(by)
 	case view.PopupPalette:
-		x.pal.yanks.Scroll(by)
+		x.pal.Yanks().Scroll(by)
 	case view.PopupCompletion, view.PopupFind, view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys,
 		view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// moved with the keys

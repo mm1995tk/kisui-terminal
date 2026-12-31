@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -37,7 +38,7 @@ type Agents struct {
 	stage   stage.Stage
 	lang    *language.State // the selection that an agent is told of has diagnostics
 	snippet *snippet.State
-	palette *Palette // the list of the marks
+	palette *ops.Palette // the list of the marks
 	status  *statusline.State
 	root    string // the folder that a path is told from
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
@@ -16,7 +17,7 @@ import (
 type HoverPointer struct {
 	popup  *lspui.HoverPopup
 	copies HoverCopies
-	pages  WebPages // opens a link
+	pages  ops.WebPages // opens a link
 }
 
 // HoverPointer is the pointer while the hover popup may be open.
@@ -83,7 +84,7 @@ func (x HoverPointer) Select(act PointerAct, h OverHover) (effs []event.Effect, 
 	live := hover.SelLive()
 	x.Drag(h.At, act.Release)
 	if act.Release && live && !hover.HasSel() && h.Link != "" {
-		x.pages.open(h.Link)
+		x.pages.Open(h.Link)
 	}
 	return nil, true
 }

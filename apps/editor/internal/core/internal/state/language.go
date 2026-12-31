@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -31,11 +32,11 @@ type Language struct {
 	files   stage.Files
 	disk    stage.Disk // a file is formatted to be saved
 	accepts Completions
-	palette *Palette // the lists to pick from, and the new name
+	palette *ops.Palette // the lists to pick from, and the new name
 	status  *statusline.State
 	edits   stage.Edits
 	copies  HoverCopies
-	pages   WebPages // those that a server wants shown
+	pages   ops.WebPages // those that a server wants shown
 }
 
 // language is the language servers with what follows from their answers.
@@ -56,7 +57,7 @@ func (a *State) language() Language {
 
 // HoverCopies is what the person copies from the hover popup.
 type HoverCopies struct {
-	copy   Copies
+	copy   ops.Copies
 	ui     event.DisplayPort
 	status *statusline.State
 }
@@ -179,7 +180,7 @@ func (x Language) jumpTo(l lspdata.Location) {
 // showDocument shows the file or the web page at uri, because a server wants it.
 func (x Language) showDocument(uri string) []event.Effect {
 	if !strings.HasPrefix(uri, "file:") {
-		return x.pages.open(uri)
+		return x.pages.Open(uri)
 	}
 	x.files.Show(lspdata.Path(uri), nil)
 	return nil
@@ -239,7 +240,7 @@ func (x Language) workspaceSymbols() []event.Effect {
 	if !ok {
 		return x.did(outs)
 	}
-	return x.palette.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []event.Effect {
+	return x.palette.PickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []event.Effect {
 		return x.popupsDid(x.servers.Popups().Symbols().Picked(i))
 	})
 }

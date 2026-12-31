@@ -23,6 +23,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
@@ -43,7 +44,7 @@ type State struct {
 	explorer *explorer.Tree // the file tree (explorer.go)
 	out      outside        // what it reaches outside itself (outside.go)
 	shared   *Shared        // what the process has one of (open files, the build)
-	pal      *Palette
+	pal      *ops.Palette
 	search   *search.Panel
 	desk     desk.State                       // the open files, what the one or two panes show of them, and diff mode (desk.go)
 	ask      ask.State[func() []event.Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
@@ -132,7 +133,7 @@ func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 		settings: inUse{cfg: cfg, commands: commands},
 		explorer: tree,
 		shared:   sh,
-		pal:      newPalette(),
+		pal:      ops.NewPalette(),
 		search:   search.NewPanel(cfg.Search),
 		regions:  regions.Start(focus),
 		embedded: nil,

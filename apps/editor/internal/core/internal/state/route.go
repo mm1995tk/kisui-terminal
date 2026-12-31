@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 )
 
 // route.go is the one place that says which of the open things has the keyboard.
@@ -122,7 +123,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []event.Effect, handled bool)
 	case takerNone:
 		return nil, false
 	case takerLeaving, takerConfirm:
-		return answerKey(&a.ask, in.String()), true
+		return ops.AnswerKey(&a.ask, in.String()), true
 	case takerTrust:
 		return a.comparing().pullDid(a.folderTrust().key(in.String())), true
 	case takerSearch:

@@ -87,7 +87,7 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	}
 	// Space b puts the chosen file in the focused pane; the other pane keeps its file
 	a.core.BufferPicker().Pick()
-	inside(a).Pal.OnPick(0)
+	inside(a).Pal.Picked(0)
 	inside(a).Pal.Close()
 	a.Update(core.Key{
 		Code:        KeyEscape,

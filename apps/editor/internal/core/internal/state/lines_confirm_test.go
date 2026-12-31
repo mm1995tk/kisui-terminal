@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 )
 
@@ -13,7 +14,7 @@ func TestConfirmPopup(t *testing.T) {
 	if ps := a.Popups(testRoom(false)); len(ps) != 0 {
 		t.Fatalf("nothing is asked: %+v", ps)
 	}
-	a.ask.Open(Question{Prompt: msg.S("close a.txt?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
+	a.ask.Open(ops.Question{Prompt: msg.S("close a.txt?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
 	p := popupNamed(t, a, view.PopupConfirm)
 	if len(p.Body) != 1 || p.Title != "close a.txt?" {
 		t.Fatalf("popup = %+v", p)

@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
@@ -37,7 +38,7 @@ func PlainLine(no int, spans []core.Span) core.PaneLine { return textline.Plain(
 type Parts = state.Parts
 
 // Question is a question answered with y or n on the status line.
-type Question = state.Question
+type Question = ops.Question
 
 // Inside is the parts of c, which the UIs do not see: a test puts the editor into a
 // state with them, and looks at what an operation of the UI did.

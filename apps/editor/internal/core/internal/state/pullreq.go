@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -37,7 +38,7 @@ type comparing struct {
 	pulls  *pullreq.State
 	trust  *trust.State
 	ask    *ask.State[func() []event.Effect]
-	pal    *Palette
+	pal    *ops.Palette
 	status *statusline.State
 	root   string
 	diff   diffFollowup
@@ -73,7 +74,7 @@ func (c comparing) pullDid(outcomes []pullreq.Outcome) []event.Effect {
 		case pullreq.Run:
 			effs = append(effs, event.Async(func() event.Event { return event.PullReply{Reply: o.Do()} })...)
 		case pullreq.Ask:
-			c.ask.Open(Question{
+			c.ask.Open(ops.Question{
 				Prompt: o.Prompt,
 				Yes:    o.Yes,
 				No:     o.No,
@@ -134,7 +135,7 @@ type reviewFollowup struct {
 	popups *lspui.State // closed by the comment editor
 	review *review.State
 	edits  stage.Edits
-	pal    *Palette
+	pal    *ops.Palette
 	status *statusline.State
 }
 
@@ -239,8 +240,8 @@ var reviewOperations = operations{
 	"review_approve":         reviewing(func(a *State) []event.Effect { return a.Reviews().startSubmit(review.Approve) }),
 	"review_request_changes": reviewing(func(a *State) []event.Effect { return a.Reviews().startSubmit(review.RequestChanges) }),
 	"review_comment_only":    reviewing(func(a *State) []event.Effect { return a.Reviews().startSubmit(review.CommentOnly) }),
-	"copy_pr_url":            reviewing(quiet(func(a *State) { a.webPages().copyPR(a.desk.Diff().Pr().URL) })),
-	"open_pr_url":            reviewing(quiet(func(a *State) { a.webPages().openPR(a.desk.Diff().Pr().URL) })),
+	"copy_pr_url":            reviewing(quiet(func(a *State) { a.webPages().CopyPR(a.desk.Diff().Pr().URL) })),
+	"open_pr_url":            reviewing(quiet(func(a *State) { a.webPages().OpenPR(a.desk.Diff().Pr().URL) })),
 }
 
 // reviewing is do while a pull request is compared with; otherwise it says where reviewing

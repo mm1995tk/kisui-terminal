@@ -30,7 +30,7 @@ func TestThemeCommand(t *testing.T) {
 	if !a.pal.Open() || len(a.pal.Rows()) != len(names) {
 		t.Fatalf("the list of themes: open %v, %d items", a.pal.Open(), len(a.pal.Rows()))
 	}
-	a.pal.OnPick(slices.Index(names, "dark-plus"))
+	a.pal.Picked(slices.Index(names, "dark-plus"))
 	if theme.Current() != &theme.DarkPlus || a.status.Msg().String() != dict.Current().ExThemeIs("dark-plus") {
 		t.Errorf("picked dark-plus: theme %s, status %q", theme.Current().Name, a.status.Msg().String())
 	}

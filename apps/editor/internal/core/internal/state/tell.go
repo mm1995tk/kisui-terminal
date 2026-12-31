@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -50,7 +51,7 @@ type Parts struct {
 	Cfg       *settings.Config
 	Regions   *regions.State
 	Explorer  *explorer.Tree
-	Pal       *Palette
+	Pal       *ops.Palette
 	Search    *search.Panel
 	Desk      *desk.State
 	Pulls     *pullreq.State

@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
@@ -19,9 +20,9 @@ type FileTree struct {
 	files  stage.Files
 	stage  stage.Stage
 	ask    *ask.State[func() []event.Effect]
-	pal    *Palette
+	pal    *ops.Palette
 	term   event.TerminalPort
-	copy   Copies // copies the names and the paths of the nodes
+	copy   ops.Copies // copies the names and the paths of the nodes
 	status *statusline.State
 	root   string
 }
@@ -54,12 +55,12 @@ func (t FileTree) did(outcomes []explorer.Outcome) []event.Effect {
 				return t.did(tree.Answered(o, v))
 			})...)
 		case explorer.Confirm:
-			t.ask.Open(Question{
+			t.ask.Open(ops.Question{
 				Prompt: o.Question,
 				Yes:    o.Yes,
 				No:     o.No,
 				OnYes:  func() []event.Effect { return t.did(tree.Confirmed(o)) },
-				OnNo:   nothing,
+				OnNo:   ops.Nothing,
 
 				Discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
 			})

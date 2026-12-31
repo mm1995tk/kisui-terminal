@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -25,7 +26,7 @@ type Editing struct {
 	desk     *desk.State
 	texts    scene.Texts // where the text is on the screen, and how far it is scrolled
 	status   *statusline.State
-	copy     Copies
+	copy     ops.Copies
 	cmd      *cmdline.State
 	lang     *language.State // the completion and the signature help follow what is typed
 	field    *field.State    // the field that the text is of; nil = not a field
@@ -77,9 +78,9 @@ func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Eff
 		case editkeys.Leap:
 			d.MarkJumpFrom(t, o.From)
 		case editkeys.Copied:
-			x.copy.yanked(t, o.Text, o.At)
+			x.copy.Yanked(t, o.Text, o.At)
 		case editkeys.Yanked:
-			x.copy.keep(t, o.Text, o.At)
+			x.copy.Keep(t, o.Text, o.At)
 		case editkeys.Prompt:
 			x.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:

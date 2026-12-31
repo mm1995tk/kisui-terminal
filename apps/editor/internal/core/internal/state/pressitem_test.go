@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 )
 
@@ -32,7 +33,7 @@ func TestPressItem(t *testing.T) {
 
 	picked := -1
 	a.pal.Pick(msg.S("which"), []palette.Item{{Label: msg.S("a"), Detail: msg.S(""), About: nil}, {Label: msg.S("b"), Detail: msg.S(""), About: nil}}, func(i int) []event.Effect { picked = i; return nil })
-	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+	a.pal.FitIn(a.regions.Sizes(), a.settings.commands)
 	press(a, view.PopupPalette, 0, 2)
 	if !a.pal.Open() || picked != -1 {
 		t.Error("a press on no row closed the palette")
@@ -71,7 +72,7 @@ func TestPressItemOfConfirm(t *testing.T) {
 	for row, want := range []string{"yes", "no"} {
 		got := ""
 		answer := func(s string) func() []event.Effect { return func() []event.Effect { got = s; return nil } }
-		a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: answer("yes"), OnNo: answer("no"), Discards: false})
+		a.ask.Open(ops.Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: answer("yes"), OnNo: answer("no"), Discards: false})
 		a.PressItem(view.PopupConfirm, 0, 2)
 		a.PressItem(view.PopupConfirm, 0, row)
 		if got != want || a.ask.Asking() {

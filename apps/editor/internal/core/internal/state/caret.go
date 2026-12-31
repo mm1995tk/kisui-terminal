@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -46,7 +47,7 @@ type Caret struct {
 	regions  *regions.State
 	side     scene.Side
 	search   *search.Panel
-	pal      *Palette
+	pal      *ops.Palette
 	paletteW int // the width of the window of the palette
 	review   *review.State
 	cmd      *cmdline.State
@@ -56,7 +57,7 @@ type Caret struct {
 // Caret is where the keys are on the screen now.
 func (a *State) Caret() Caret {
 	return Caret{
-		taker: a.taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: paletteWidth(a.regions.Sizes()),
+		taker: a.taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: ops.PaletteWidth(a.regions.Sizes()),
 		review: a.pulls.Review(), cmd: &a.cmd, find: &a.find,
 	}
 }

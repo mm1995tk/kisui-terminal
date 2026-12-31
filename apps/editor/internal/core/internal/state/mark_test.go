@@ -363,7 +363,7 @@ func TestMarkList(t *testing.T) {
 		t.Errorf("items = %s", s)
 	}
 	a.pal.Close()
-	a.pal.OnPick(0)
+	a.pal.Picked(0)
 	if tb := a.desk.CurText(); tb.Buf.Path != fa || tb.Buf.Cur.Row != 49 {
 		t.Errorf("picked: %s:%d", tb.Buf.Path, tb.Buf.Cur.Row+1)
 	}
@@ -515,7 +515,7 @@ func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a.regions.SetFocus(regions.FocusExplorer)
 	a.Agents().did(a.link.PickMark(&a.desk))
 	a.pal.Close()
-	a.pal.OnPick(0)
+	a.pal.Picked(0)
 	if a.regions.Focus() != regions.FocusEditor {
 		t.Errorf("after a pick from the list: focus %v", a.regions.Focus())
 	}

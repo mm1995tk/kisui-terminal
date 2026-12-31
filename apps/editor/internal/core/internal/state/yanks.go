@@ -7,8 +7,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -22,31 +24,36 @@ import (
 
 // YankPicker lists the history of yanks, and copies or pastes the text that is picked.
 type YankPicker struct {
-	copy Copies // has the history and the register
-	desk *desk.State
-	pal  *Palette
+	history *yanks.History
+	copy    ops.Copies
+	keys    *editkeys.State // has the register
+	desk    *desk.State
+	pal     *ops.Palette
+	status  *statusline.State
+	root    string // the folder that a path is told from
 }
 
 // YankPicker is the list of the history of yanks.
 func (a *State) YankPicker() YankPicker {
-	return YankPicker{copy: a.Copies(), desk: &a.desk, pal: a.pal}
+	return YankPicker{
+		history: &a.yanks, copy: a.Copies(), keys: &a.editKeys, desk: &a.desk, pal: a.pal, status: &a.status, root: a.root,
+	}
 }
 
 // pick is Space r: pick a text of the history, to paste or copy it.
 func (x YankPicker) pick() []event.Effect {
-	shown := yanks.NewList(x.copy.yanks)
+	shown := yanks.NewList(x.history)
 	list := shown.All()
 	if len(list) == 0 {
-		x.copy.status.Info(msg.T(dict.Dict.YankNone))
+		x.status.Info(msg.T(dict.Dict.YankNone))
 		return nil
 	}
 	items := make([]palette.Item, len(list))
 	for i, y := range list {
 		items[i] = x.item(y)
 	}
-	effs := x.pal.Pick(msg.T(dict.Dict.YankTitle), items, nil)
+	effs := x.pal.PickYank(msg.T(dict.Dict.YankTitle), items, shown)
 	x.pal.PickAlsoWith("shift+enter", "ctrl+y")
-	x.pal.yanks = shown
 	return effs
 }
 
@@ -57,7 +64,7 @@ func (x YankPicker) item(y yanks.Yank) palette.Item {
 	when := msg.Ago(y.At)
 	detail, path, others := when, "", ""
 	if y.Path != "" {
-		path = cells.Visible(paths.RelTo(x.copy.root, y.Path))
+		path = cells.Visible(paths.RelTo(x.root, y.Path))
 		detail = msg.Cat(filepath.Base(y.Path), ":", y.Line, "  ", when)
 	}
 	if more > 0 {
@@ -92,25 +99,14 @@ func cutLine(s string) string {
 // pasted in.
 func (x YankPicker) picked(y yanks.Yank, key string) (on *desk.Tab, outcomes []editkeys.Outcome) {
 	if key == "ctrl+y" {
-		x.copy.only(y.Text)
-		x.copy.status.Info(msg.T(dict.Dict.EditingCopied))
+		x.copy.Only(y.Text)
+		x.status.Info(msg.T(dict.Dict.EditingCopied))
 		return nil, nil
 	}
-	x.copy.keys.Keep(y.Text)
+	x.keys.Keep(y.Text)
 	t := x.desk.Editable()
 	if t == nil {
 		return nil, nil
 	}
 	return t, editkeys.Put(t.Buf, y.Text, key == "enter")
-}
-
-// fitYanks makes the text under the list that of the selected row, and as high
-// as a screen of screenH rows has room for.
-func (p *Palette) fitYanks(screenH int) {
-	if p.yanks == nil {
-		return
-	}
-	_, items, _ := p.InView()
-	const around = 8 // the rows of the palette besides the two, and those above it
-	p.yanks.Fit(p.Selected(), screenH-len(items)-around)
 }

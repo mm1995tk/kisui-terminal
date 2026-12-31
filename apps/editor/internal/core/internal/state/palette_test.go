@@ -63,7 +63,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Detail: msg.S(""),
 		About:  nil,
 	}}, nil)
-	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+	a.pal.FitIn(a.regions.Sizes(), a.settings.commands)
 	for _, c := range []struct {
 		key  keys.Key
 		want int
