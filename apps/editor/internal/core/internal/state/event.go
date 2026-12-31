@@ -195,7 +195,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case HoverDwell:
 		return a.HoverDwell(ev)
 	case SearchTick:
-		return a.searched(a.search.Settled(ev.typed))
+		return a.SearchWindow().did(a.search.Settled(ev.typed))
 	case TitleCopiedFade:
 		a.copied.faded(ev)
 		return nil
@@ -230,12 +230,12 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return a.comparing().pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
-		return append([]Effect{WaitLSP{From: a.lang.Events()}}, a.langDid(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
+		return append([]Effect{WaitLSP{From: a.lang.Events()}}, a.language().did(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
 	case LSPReply:
-		return a.langDid(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
+		return a.language().did(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
 	case symbolsSettled:
 		if a.pal.Live() {
-			return a.lspDid(a.lang.Popups().Symbols().Settled(ev.typed))
+			return a.language().popupsDid(a.lang.Popups().Symbols().Settled(ev.typed))
 		}
 	}
 	return nil

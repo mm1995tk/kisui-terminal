@@ -281,7 +281,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 			InsertTextFormat: 0,
 		}},
 	}})
-	if !a.Completing() {
+	if !a.lang.Completing(&a.desk) {
 		t.Fatal("no completion popup")
 	}
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {

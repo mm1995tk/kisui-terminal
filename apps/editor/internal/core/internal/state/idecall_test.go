@@ -351,13 +351,13 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 			InsertTextFormat: 0,
 		}},
 	}})
-	if !a.Completing() {
+	if !a.lang.Completing(&a.desk) {
 		t.Fatal("no completion popup")
 	}
 	if _, r, _ := ideCallRaw(a, "openFile", map[string]any{"filePath": "a.txt", "startText": "line 15"}); r.Err != nil {
 		t.Fatalf("openFile: %+v", r)
 	}
-	if a.Completing() {
+	if a.lang.Completing(&a.desk) {
 		t.Error("the popup of the old word is still drawn")
 	}
 	n := len(tb.Buf.Lines)

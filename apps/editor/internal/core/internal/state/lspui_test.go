@@ -38,7 +38,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 		TextEdit:         nil,
 		InsertTextFormat: format,
 	}}}})
-	if !a.Completing() {
+	if !a.lang.Completing(&a.desk) {
 		t.Fatal("no completion list")
 	}
 	return a
@@ -66,7 +66,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 	}
 	pressKeys(a, "o")
 	erase()
-	if !a.Completing() {
+	if !a.lang.Completing(&a.desk) {
 		t.Error("the list closed inside its word")
 	}
 	erase()
@@ -168,18 +168,18 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var a *State
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
-	request(t, a, a.langDid(a.lang.Definition(&a.desk, a.desk.Cur())))
+	request(t, a, a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())))
 	if a.status.Msg().String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Bad() {
 		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
-	request(t, a, a.langDid(a.lang.Definition(&a.desk, a.desk.Cur())))
+	request(t, a, a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())))
 	if got := a.desk.CurText().Buf.Cur.Row; got != 2 || a.pal.Open() {
 		t.Errorf("one: row %d, list %v", got, a.pal.Open())
 	}
 	a.desk.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
-	request(t, a, a.langDid(a.lang.Definition(&a.desk, a.desk.Cur())))
+	request(t, a, a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())))
 	if !a.pal.Open() || len(a.pal.Rows()) != 2 || a.pal.Rows()[1].Label.String() != "a.go:4" || a.pal.Rows()[1].Detail.String() != "var y int" {
 		t.Fatalf("two: %+v", a.pal.Rows())
 	}
@@ -218,7 +218,7 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 		}
 		return nil
 	})
-	request(t, a, a.codeAction())
+	request(t, a, a.language().codeAction())
 	if len(a.pal.Rows()) != 2 || a.pal.Rows()[0].Label.String() != "fix" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
@@ -244,7 +244,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 		json.Unmarshal(params, &p)
 		return []any{map[string]any{"name": p.Query + "un", "kind": 12, "location": place(a, 2)}}
 	})
-	a.workspaceSymbols()
+	a.language().workspaceSymbols()
 	effs := a.HandlePaste(keys.Paste{Content: "r"})
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v", effs)
@@ -286,7 +286,7 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 		t.Errorf("step: %+v, said %s", got, a.status.Msg())
 	}
 	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
-	a.langDid(a.lang.ListDiagnostics())
+	a.language().did(a.lang.ListDiagnostics())
 	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "a.txt:2 hm" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}

@@ -36,7 +36,7 @@ func (a *State) exec(w excmd.Written) []Effect {
 	case excmd.Leave:
 		return a.Leaving().Command(c)
 	case excmd.Language:
-		return a.languageCommand(c.Do)
+		return a.language().command(c.Do)
 	case excmd.Diff:
 		return a.comparing().diffDid(a.desk.Diff().Command(c.Arg))
 	case excmd.PullRequest:
@@ -45,7 +45,7 @@ func (a *State) exec(w excmd.Written) []Effect {
 		}
 		return a.comparing().diffDid(a.desk.Diff().AskPR())
 	case excmd.Search:
-		return a.OpenSearchArgs(c.Arg, c.Replace)
+		return a.SearchWindow().OpenArgs(c.Arg, c.Replace)
 	case excmd.Layout:
 		return a.layoutCommand(c)
 	case excmd.Settings:

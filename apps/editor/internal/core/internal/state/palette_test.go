@@ -101,7 +101,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		key  keys.Key
 		want int
 	}{{key: ctrlJ, want: 1}, {key: ctrlK, want: 0}, {key: ctrlN, want: 1}, {key: ctrlP, want: 0}} {
-		a.lang.Popups().CompletionKey(c.key.String(), a.shownBuf())
+		a.lang.CompletionKey(&a.desk, c.key.String())
 		if a.lang.Popups().Completion().Sel() != c.want {
 			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lang.Popups().Completion().Sel(), c.want)
 		}

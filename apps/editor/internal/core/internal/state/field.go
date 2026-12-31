@@ -58,7 +58,7 @@ func (a *State) StartField(text string) {
 		b.ForgetUndo()
 		b.SetCursor(0, 0, false)
 	}
-	a.CloseCompletion()
+	a.lang.Popups().CloseCompletion()
 	a.embedded.Restart()
 	a.files().Did(a.desk.Restart(b, a.embedded.Name()))
 	if text == "" {
@@ -73,7 +73,7 @@ func (a *State) SetField(text string) {
 	if text == b.Text() {
 		return
 	}
-	a.CloseCompletion()
+	a.lang.Popups().CloseCompletion()
 	last := len(b.Lines) - 1
 	b.ClearExtra()
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
@@ -110,7 +110,7 @@ func (a *State) askField(explicit bool) {
 // cursor has moved on from is dropped.
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	b := a.desk.CurText().Buf
-	if !a.embedded.Current(n, b) || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
+	if !a.embedded.Current(n, b) || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.FindBox().takesKeys() {
 		return nil
 	}
 	all := make([]lspdata.CompletionItem, len(items))
@@ -119,7 +119,7 @@ func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 	}
 	a.lang.Popups().Offer(b, field.PosAt(b, from), all)
 	if a.embedded.Answered(n) {
-		return a.lspDid(a.lang.Popups().AcceptCompletion())
+		return a.language().popupsDid(a.lang.Popups().AcceptCompletion())
 	}
 	return nil
 }
@@ -127,11 +127,11 @@ func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 // fieldKey is what the field does with a key before the editor has it. handled
 // means that the key is done with.
 func (a *State) fieldKey(k keys.Key) (handled bool) {
-	outs, handled := a.embedded.Key(k.String(), a.Completing())
+	outs, handled := a.embedded.Key(k.String(), a.lang.Completing(&a.desk))
 	for _, o := range outs {
 		switch o.(type) {
 		case field.CloseList:
-			a.CloseCompletion()
+			a.lang.Popups().CloseCompletion()
 		case field.Escaped:
 			if a.fieldIdle() {
 				a.out.app.FieldEscaped()
@@ -145,7 +145,7 @@ func (a *State) fieldKey(k keys.Key) (handled bool) {
 func (a *State) fieldIdle() bool {
 	b := a.desk.CurText().Buf
 	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lang.Popups().Hover().Open() &&
-		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
+		!a.pal.Open() && !a.cmd.IsOpen() && !a.FindBox().takesKeys() && a.ask.Current() == nil
 }
 
 // fieldTyped follows what the key or the paste in did to the text, whose version

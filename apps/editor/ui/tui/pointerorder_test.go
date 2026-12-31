@@ -51,7 +51,7 @@ func TestTheQuestionOfTheTrustTakesEveryPress(t *testing.T) {
 
 func TestPressAroundTheSearch(t *testing.T) {
 	a := newTestApp(t, "foo 1\nfoo 2\nfoo 3\nfoo 4\nfoo 5\n")
-	drive(a, cmdOf(a, a.core.OpenSearchArgs("foo", true)))
+	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo", true)))
 	a.fit()
 	b := boxOf(t, a, core.PopupSearch)
 	buttonAt(a, mouse.WheelDown, b.X, b.Y)

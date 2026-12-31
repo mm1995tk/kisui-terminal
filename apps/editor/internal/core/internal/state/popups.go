@@ -27,7 +27,7 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 		}
 	}
 	if a.find.Open() && a.desk.Side().IsText() {
-		add(shape.Find(a.findIn()), true)
+		add(shape.Find(a.FindBox().shown()), true)
 	}
 	lang, review := a.languagePopups(), a.reviewPopups()
 	add(a.texts().PointPopup(r.Main.Cols))
@@ -41,7 +41,7 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	ctrl, rows, open := a.ctrlGuide()
 	add(shape.Keys(view.PopupMenu, ctrl, rows, open))
 	add(shape.Palette(&a.pal.State, a.pal.yanks))
-	add(shape.Search(a.searchIn()))
+	add(shape.Search(a.SearchWindow().shown(a.SearchKeys())))
 	add(shape.Context(a.link.Agent().Context(), agentlink.ContextRows(a.regions.Sizes().PopupH())))
 	question := a.ask.Current()
 	if question == nil { // it gets the keys, and the same y would seem to accept the change
@@ -70,7 +70,7 @@ func unfocused(fields []view.Field) []view.Field {
 func (a *State) fitPopups(r frame.Room) {
 	fitHover(a.languagePopups(), r.Main)
 	a.fitPalette()
-	a.fitSearch()
+	a.SearchWindow().fit()
 	a.link.Fit(a.regions.Sizes().PopupH())
 	shape.FitFind(&a.find, r.Main.Width)
 	a.cmd.Fit(a.regions.Sizes().ScreenW)

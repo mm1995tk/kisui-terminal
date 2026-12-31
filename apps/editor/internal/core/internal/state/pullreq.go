@@ -10,7 +10,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -48,7 +47,7 @@ func (a *State) comparing() comparing {
 		ask:    &a.ask,
 		pal:    a.pal,
 		diff:   diffFollowup{files: files, link: &a.link},
-		review: reviewFollowup{files: files, review: a.pulls.Review(), link: &a.link, pal: a.pal},
+		review: reviewFollowup{files: files, review: a.pulls.Review(), edits: a.edits(), pal: a.pal},
 	}
 }
 
@@ -116,7 +115,7 @@ func (c comparing) reviewed(outcomes []review.Outcome) []Effect {
 type reviewFollowup struct {
 	files  stage.Files
 	review *review.State
-	link   *agentlink.State // a tour allows no edits
+	edits  Edits
 	pal    *Palette
 }
 
@@ -166,9 +165,7 @@ func (f reviewFollowup) gotoThread(o review.Goto) {
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
 func (f reviewFollowup) applySuggestion(o review.Apply) {
 	d, status := f.files.Desk, f.files.Status
-	if f.link.Agent().Tour() != nil {
-		// asked before the file is opened: the lock of round has not come to it yet
-		status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
+	if f.edits.refusedByTour() {
 		return
 	}
 	if !f.files.Open(filepath.Join(d.Top(), o.Path)) {

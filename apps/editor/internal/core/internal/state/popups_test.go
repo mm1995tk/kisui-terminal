@@ -114,7 +114,7 @@ func openers() map[view.PopupName]func(a *State) {
 		a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items}})
 	}
 	return map[view.PopupName]func(a *State){
-		view.PopupFind: func(a *State) { a.OpenFind(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
+		view.PopupFind: func(a *State) { a.FindBox().Open(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
 		view.PopupPoint: func(a *State) {
 			if r, _ := pointCall(a, a.desk.CurText().Path(), "2", nasty); !r.OK {
 				panic(r.Error)
@@ -134,10 +134,10 @@ func openers() map[view.PopupName]func(a *State) {
 			a.fitPalette()
 		},
 		view.PopupSearch: func(a *State) {
-			for _, e := range a.OpenSearchArgs("two => 2", true) {
+			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
-			a.fitSearch()
+			a.SearchWindow().fit()
 		},
 		view.PopupContext: func(a *State) {
 			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
@@ -409,7 +409,7 @@ func TestProposalPopup(t *testing.T) {
 func TestSearchPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupSearch](a)
-	for _, e := range a.searched(a.search.ToggleCase()) {
+	for _, e := range a.SearchWindow().did(a.search.ToggleCase()) {
 		a.HandleEvent(e.(RunSearch).Run())
 	}
 	p := popupNamed(t, a, view.PopupSearch)

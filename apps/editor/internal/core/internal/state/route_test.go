@@ -42,7 +42,7 @@ func takers() []takes {
 		},
 		{
 			name:  "the project search",
-			open:  func(a *State) { a.OpenSearch(search.FQuery) },
+			open:  func(a *State) { a.SearchWindow().Open(search.FQuery) },
 			shown: func(a *State) bool { return a.search.Open() },
 			typed: func(a *State) string { return a.search.In(search.FQuery).Value() },
 		},
@@ -88,7 +88,7 @@ func takers() []takes {
 		},
 		{
 			name:  "the find box",
-			open:  func(a *State) { a.OpenFind(a.desk.Cur(), false) },
+			open:  func(a *State) { a.FindBox().Open(a.desk.Cur(), false) },
 			shown: func(a *State) bool { return a.find.Open() },
 			typed: func(a *State) string { return a.find.Input().Value() },
 		},

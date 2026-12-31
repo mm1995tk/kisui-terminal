@@ -13,7 +13,7 @@ func TestTextPopupsLeaveTheKeysToTheFocus(t *testing.T) {
 			a := answered(t, "x = fo", "foobar", 1)
 			front := a.out.ui.(*testFront)
 			a.Apply(func() []Effect { return a.SetFocus(f) })
-			if a.Completing() {
+			if a.lang.Completing(&a.desk) {
 				t.Errorf("focus %d: the list is still open", f)
 			}
 			pressKeys(a, "enter")

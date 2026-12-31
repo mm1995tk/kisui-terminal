@@ -306,7 +306,7 @@ func TestPasteOnTheLeftSide(t *testing.T) {
 // what is typed is.
 func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
 	a, right, left := shortenedApp(t)
-	a.OpenFind(left, false)
+	a.FindBox().Open(left, false)
 	a.Update(keys.Paste{Content: "line 4"})
 	if got := left.Buf.SelectedText(); got != "line 4" || left.Buf.Cur.Row != 3 {
 		t.Errorf("%q is selected on the left, the cursor at %+v", got, left.Buf.Cur)

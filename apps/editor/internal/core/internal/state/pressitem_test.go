@@ -20,12 +20,12 @@ func TestPressItem(t *testing.T) {
 	a.editKeys.StartInsert()
 	openers()[view.PopupCompletion](a)
 	press(a, view.PopupCompletion, 0, 99)
-	if !a.Completing() {
+	if !a.lang.Completing(&a.desk) {
 		t.Fatal("a press on no candidate closed the list")
 	}
 	want := a.lang.Popups().Completion().Items()[1].Label
 	press(a, view.PopupCompletion, 0, 1)
-	if text := a.desk.CurText().Buf.Text(); a.Completing() || !strings.HasPrefix(text, want) {
+	if text := a.desk.CurText().Buf.Text(); a.lang.Completing(&a.desk) || !strings.HasPrefix(text, want) {
 		t.Errorf("a press on the candidate %q made %q", want, text)
 	}
 
@@ -47,7 +47,7 @@ func TestPressItemOfSearch(t *testing.T) {
 	press := func(list, row int) []Effect {
 		return a.Apply(func() []Effect { return a.PressItem(view.PopupSearch, list, row) })
 	}
-	for _, e := range a.OpenSearchArgs("needle", false) {
+	for _, e := range a.SearchWindow().OpenArgs("needle", false) {
 		a.HandleEvent(e.(RunSearch).Run())
 	}
 	press(0, 0)

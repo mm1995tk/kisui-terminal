@@ -22,11 +22,11 @@ func TestTypingFollowsWhatIsOpen(t *testing.T) {
 		{name: "the text", do: func() {}, want: TypingText},
 		{name: "the terminal", do: func() { a.SetFocus(regions.FocusTerminal) }, want: TypingTerminal},
 		{name: "the file tree", do: func() { a.SetFocus(regions.FocusExplorer) }, want: TypingNowhere},
-		{name: "the find box", do: func() { a.SetFocus(regions.FocusEditor); a.OpenFind(a.desk.CurText(), false) }, want: TypingFind},
+		{name: "the find box", do: func() { a.SetFocus(regions.FocusEditor); a.FindBox().Open(a.desk.CurText(), false) }, want: TypingFind},
 		{name: "the terminal, with the find box open", do: func() { a.SetFocus(regions.FocusTerminal) }, want: TypingTerminal},
 		{name: "the find box again", do: func() { a.SetFocus(regions.FocusEditor) }, want: TypingFind},
 		{name: "the palette over it", do: func() { a.pal.Show(a.root, "") }, want: TypingPalette},
-		{name: "the project search over it", do: func() { a.OpenSearch(search.FQuery) }, want: TypingSearch},
+		{name: "the project search over it", do: func() { a.SearchWindow().Open(search.FQuery) }, want: TypingSearch},
 	}
 	for _, s := range steps {
 		if s.do(); a.Caret().Typing().In != s.want {
