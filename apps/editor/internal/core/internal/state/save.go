@@ -23,7 +23,7 @@ func (a *State) settleSaves() []event.Effect {
 	}
 	var effs []event.Effect
 	for _, t := range written {
-		effs = event.Batch(effs, a.Agents().did(a.link.SettleMarks(t)))
+		effs = event.Batch(effs, a.Agents().Did(a.link.SettleMarks(t)))
 	}
 	if a.desk.Diff().On() {
 		effs = event.Batch(effs, a.Diffs().Reload())

@@ -61,10 +61,10 @@ func init() {
 			return a.comparing().Reviewed(outs)
 		}),
 		regions.AreaProposal: placeOf(dict.Dict.KeyProposalTitle, false, proposal.Keys, func(a *State) *proposal.State { return a.link.Proposals() }, func(a *State, outs []proposal.Outcome) []event.Effect {
-			return a.Agents().decided(outs)
+			return a.Agents().Decided(outs)
 		}),
 		regions.AreaTour: placeOf(dict.Dict.KeyTourTitle, false, agent.TourKeys, func(a *State) *agent.State { return a.link.Agent() }, func(a *State, outs []agent.Outcome) []event.Effect {
-			return a.Agents().toured(outs)
+			return a.Agents().Toured(outs)
 		}),
 	}
 }
