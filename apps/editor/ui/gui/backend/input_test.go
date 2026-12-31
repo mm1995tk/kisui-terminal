@@ -552,3 +552,21 @@ func TestSmallWindow(t *testing.T) {
 	w.take(t, s.frame())
 	w.same(t, s, "in a window of a cell")
 }
+
+// The window has the clipboard: Space p asks it, and what is typed meanwhile waits.
+func TestReadClipboard(t *testing.T) {
+	s, w := open(t, map[string]string{"a.txt": "ab\n"})
+	press(s, "space", "p", "i", "c")
+	if got := next(t, s, w, "readClipboard"); got != `{"t":"readClipboard","n":1}` {
+		t.Fatalf("asked %q", got)
+	}
+	send(s, `{"t":"clipboard","n":1,"text":"XY"}`)
+	if got := s.core.Facts().Cur.Text().Buf.Text(); got != "acXYb\n" {
+		t.Errorf("pasted %q", got)
+	}
+	press(s, "esc", "space", "p")
+	send(s, `{"t":"clipboard","n":2,"error":"not for a remote machine"}`)
+	if st := inside(s).Status; !st.Bad() || !strings.Contains(st.Msg().String(), "not for a remote machine") {
+		t.Errorf("status %q", st.Msg())
+	}
+}

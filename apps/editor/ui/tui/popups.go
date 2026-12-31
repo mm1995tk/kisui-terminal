@@ -41,7 +41,7 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 	b = draw.Box{Rows: rows, X: x, Y: y, Of: p}
 	if p.Name == core.PopupHover && a.core.Facts().HoverSelected {
 		b = b.Mark(func(row int) (int, int) {
-			return a.core.HoverPointer().Popup.SelCols(row, p.Body[0].(core.Text).View.Cols)
+			return a.core.HoverPointer().Selected(row, p.Body[0].(core.Text).View.Cols)
 		})
 	}
 	return b, true

@@ -2,7 +2,10 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
@@ -10,29 +13,36 @@ import (
 // TwoPanes moves the cursor between the two panes, and between the two sides of the diff,
 // which diff mode has in place of the panes.
 type TwoPanes struct {
-	Files stage.Files
-	Texts scene.Texts
-	Pal   *Palette // asks for the file of a pane that has none
+	desk  *desk.State
+	files stage.Files
+	stage stage.Stage
+	sides DiffSides
+	pal   *Palette // asks for the file of a pane that has none
+	root  string
+	cols  int // the columns there are for the two
 }
 
 // TwoPanes is what moves the cursor between the panes and the sides of the diff.
 func (a *State) TwoPanes() TwoPanes {
-	return TwoPanes{Files: a.files(), Texts: a.texts(), Pal: a.pal}
+	return TwoPanes{
+		desk: &a.desk, files: a.files(), stage: a.stage(), sides: a.DiffSides(), pal: a.pal, root: a.root,
+		cols: a.regions.Sizes().EditorCols,
+	}
 }
 
 // Split splits the editor area. The file stays in the left pane, and the
 // right pane, which gets the focus, shows the last file (ga) or, with none,
 // asks for a file.
 func (x TwoPanes) Split() []Effect {
-	outs, ok := x.Files.Desk.Split(x.Texts.Sizes.EditorCols)
-	x.Files.Did(outs)
+	outs, ok := x.desk.Split(x.cols)
+	x.files.Did(outs)
 	switch {
 	case !ok:
 		return nil
-	case x.Files.Desk.CurTab() == nil:
-		return x.Pal.Show(x.Files.Root, "")
+	case x.desk.CurTab() == nil:
+		return x.pal.Show(x.root, "")
 	}
-	x.Files.Stage.Focus(regions.FocusEditor)
+	x.stage.Focus(regions.FocusEditor)
 	return nil
 }
 
@@ -40,52 +50,67 @@ func (x TwoPanes) Split() []Effect {
 // the two sides of the diff in place of the panes.
 func (x TwoPanes) Focus(side int) {
 	if x.onDiff() {
-		x.FocusDiffSide(side == 0)
+		x.sides.FocusDiffSide(side == 0)
 		return
 	}
-	x.Files.ToPane(side)
+	x.files.ToPane(side)
 }
 
 // FocusOther moves the focus to the other pane.
 func (x TwoPanes) FocusOther() {
 	if x.onDiff() {
-		x.FocusDiffSide(!x.Files.Desk.Diff().Left())
+		x.sides.FocusDiffSide(!x.desk.Diff().Left())
 		return
 	}
-	x.Focus(x.Files.Desk.OtherSide())
+	x.Focus(x.desk.OtherSide())
 }
 
 // onDiff reports whether the two sides of the diff are in place of the panes.
-func (x TwoPanes) onDiff() bool { return x.Files.Desk.Diff().On() && !x.Files.Stage.Single }
+func (x TwoPanes) onDiff() bool { return x.desk.Diff().On() && !x.stage.Single }
 
 // ---- the diff of a tab ----
 
+// DiffSides is the diff of a text, and the side of it that the cursor is on.
+type DiffSides struct {
+	desk   *desk.State
+	texts  scene.Texts // what hangs under the lines
+	stage  stage.Stage
+	keys   *editkeys.State // the modal editing, and the popups of what is typed, end with the side
+	popups *lspui.State
+	status *statusline.State
+}
+
+// DiffSides is the diff of a text with the cursor on one of its sides.
+func (a *State) DiffSides() DiffSides {
+	return DiffSides{desk: &a.desk, texts: a.texts(), stage: a.stage(), keys: &a.editKeys, popups: a.lang.Popups(), status: &a.status}
+}
+
 // DiffFor is the up-to-date diff view of t, or nil outside diff mode
 // (desk.State.DiffFor).
-func (x TwoPanes) DiffFor(t *desk.Tab) *desk.DiffView {
-	if x.Files.Desk.DiffFileOf(t) == nil {
+func (x DiffSides) DiffFor(t *desk.Tab) *desk.DiffView {
+	if x.desk.DiffFileOf(t) == nil {
 		return nil // what hangs under its lines need not be made out
 	}
-	return x.Files.Desk.DiffFor(t, x.Texts.Hang(t))
+	return x.desk.DiffFor(t, x.texts.Hang(t))
 }
 
 // SetDiffSide moves the cursor to the left side (left) or the right side of
 // the diff of the current file, and reports whether it can: there is a left
 // side only in the side by side diff of a file that is in the base.
-func (x TwoPanes) SetDiffSide(left bool) bool {
-	t := x.Files.Desk.CurText()
-	f := x.Files.Desk.DiffFileOf(t)
+func (x DiffSides) SetDiffSide(left bool) bool {
+	t := x.desk.CurText()
+	f := x.desk.DiffFileOf(t)
 	if f == nil {
 		return false
 	}
-	turned, why := x.Files.Desk.Diff().Cross(f, left)
+	turned, why := x.desk.Diff().Cross(f, left)
 	if !why.IsZero() {
-		x.Files.Status.Info(why)
+		x.status.Info(why)
 		return false
 	}
 	if turned {
-		x.Files.LeftText()
-		x.Files.Desk.Follow()
+		stage.LeftText(x.keys, x.popups)
+		x.desk.Follow()
 	}
 	x.DiffFor(t)
 	return true
@@ -93,8 +118,8 @@ func (x TwoPanes) SetDiffSide(left bool) bool {
 
 // FocusDiffSide is SetDiffSide for the keys: it puts the focus on the editor
 // too.
-func (x TwoPanes) FocusDiffSide(left bool) {
+func (x DiffSides) FocusDiffSide(left bool) {
 	if x.SetDiffSide(left) {
-		x.Files.Stage.Focus(regions.FocusEditor)
+		x.stage.Focus(regions.FocusEditor)
 	}
 }

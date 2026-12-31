@@ -89,6 +89,8 @@ func (s *Session) handle(m schema.Request) {
 		s.apply(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
+	case "clipboard":
+		s.clipboard(m)
 	case "opened":
 		s.opened(m.Error)
 	case "terminalFailed":
@@ -201,11 +203,11 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 			return c.TextPointer().RestOnText(t.base, m.Row, m.Col)
 		}
 	case "leave":
-		c.HoverPointer().Popup.StaleMouse() // an open popup stays: the pointer may be going to it
+		c.HoverPointer().Elsewhere() // an open popup stays: the pointer may be going to it
 	case "node":
 		if !s.covered(true) {
 			c.PopupPointer().PressElsewhere()
-			return c.SideBar().PressNode(m.Key, m.Row, m.Clicks >= 2)
+			return c.SidePointer().PressNode(m.Key, m.Row, m.Clicks >= 2)
 		}
 	case "item":
 		return c.PressItem(m.Name, m.List, m.Row)
@@ -256,7 +258,7 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 	c, t := s.core, s.texts[s.drag.key]
 	switch {
 	case s.drag.name != "":
-		return c.HoverPointer().Drag(hoverPt(m), m.T == "release")
+		c.HoverPointer().Drag(hoverPt(m), m.T == "release")
 	case t == nil || t.tab != c.Facts().Cur.Tab:
 	case t.preview:
 		return c.Preview().Drag(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
@@ -277,7 +279,7 @@ func hoverPt(m schema.Request) core.HoverPt {
 // pressPopup is a press on the text of a popup.
 func (s *Session) pressPopup(m schema.Request) {
 	if m.Name == core.PopupHover && s.core.Facts().HoverOpen {
-		s.core.HoverPointer().Popup.StartSel(hoverPt(m))
+		s.core.HoverPointer().Begin(hoverPt(m))
 		s.drag.name = m.Name
 	}
 }

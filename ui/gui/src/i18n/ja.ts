@@ -799,6 +799,10 @@ export const ja: Record<Key, string> = {
     "最後にダウンロードしたファイルは「{last}」で、「{name}」ではないので、開きませんでした。名前を確かめて、もう一度指してください。",
   "clipboardCli.err.denied":
     "kisui-terminal で許されなかったので、クリップボードの履歴を読みませんでした",
+  "clipboardApp.err.remote":
+    "i を押してから {key} で貼り付けます（リモートの Machine のエディタは、この PC のクリップボードを読めません）",
+  "clipboardApp.err.detached":
+    "i を押してから {key} で貼り付けます（Detached Window のエディタは、クリップボードを読めません）",
   "proxyCli.err.kind":
     "Tab「{tab}」は Database tab です。プロキシに通せるのは Terminal tab と Browser tab だけです。",
   "proxyCli.err.held":

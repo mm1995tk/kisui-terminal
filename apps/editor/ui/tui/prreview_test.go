@@ -52,7 +52,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 			t.Errorf("clean: view lacks %q", s)
 		}
 	}
-	dv := a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
+	dv := a.core.DiffSides().DiffFor(a.core.Facts().Cur.Text())
 	if mark := inside(a).Panes.Marked(a.core.Facts().Cur.Text()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
 		t.Error("no marker on line 10")
 	}
@@ -225,7 +225,7 @@ func TestMarkerClickOpensCard(t *testing.T) {
 	l := a.layout()
 	g := a.dvGeom(l)
 	tb := a.core.Facts().Cur.Text()
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	y := g.Top + dv.NewRow(9) - dv.Start(tb.Buf.ScrollRow)
 	a.HandleMouse(a.locate(g.RightX, y, mouse.Event{
 		Button: mouse.Left,
@@ -480,7 +480,7 @@ func markerCell(a *App, row int) (x, y int) {
 	a.render()
 	g := a.dvGeom(a.layout())
 	tb := a.core.Facts().Cur.Text()
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	return g.RightX, g.Top + dv.NewRow(row) - dv.Start(tb.Buf.ScrollRow)
 }
 
@@ -641,7 +641,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 		t.Fatal("b.txt not opened")
 	}
 	tb := a.core.Facts().Cur.Text()
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	if dv == nil || !dv.Single() {
 		t.Fatalf("new file against a PR is not one pane: %+v", dv)
 	}

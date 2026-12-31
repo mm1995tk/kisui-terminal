@@ -22,6 +22,21 @@ var _ core.Port = (*Session)(nil)
 // WriteClipboard puts text on the clipboard of the machine the window is on.
 func (s *Session) WriteClipboard(text string) { s.tell(schema.TextMsg{T: "copy", Text: text}) }
 
+// ReadClipboard asks the window for the clipboard of the machine it is on, which answers
+// with "clipboard". The window decides whether this editor may have it.
+func (s *Session) ReadClipboard(n int) {
+	s.tell(schema.ReadClipboardMsg{T: "readClipboard", N: n})
+}
+
+// clipboard gives the core what the window answered.
+func (s *Session) clipboard(m schema.Request) {
+	var err error
+	if m.Error != "" {
+		err = errors.New(m.Error)
+	}
+	s.update(core.ClipboardRead{N: m.N, Text: m.Text, Err: err})
+}
+
 // OpenURL has the window open u, which answers with "opened".
 func (s *Session) OpenURL(u core.URLToOpen) {
 	s.opening = append(s.opening, u)
@@ -62,9 +77,6 @@ func (s *Session) pushLayout() {
 		s.core.Regions().SetLayout(s.layout)
 	}
 }
-
-// DragBorder does nothing: the window drags the borders by itself.
-func (s *Session) DragBorder(core.ResizeTarget) {}
 
 // StartResize starts moving the borders with the keys.
 func (s *Session) StartResize() {

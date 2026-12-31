@@ -21,31 +21,31 @@ import (
 
 // YankPicker lists the history of yanks, and copies or pastes the text that is picked.
 type YankPicker struct {
-	Copy Copies // has the history and the register
-	Desk *desk.State
-	Pal  *Palette
+	copy Copies // has the history and the register
+	desk *desk.State
+	pal  *Palette
 }
 
 // YankPicker is the list of the history of yanks.
 func (a *State) YankPicker() YankPicker {
-	return YankPicker{Copy: a.Copies(), Desk: &a.desk, Pal: a.pal}
+	return YankPicker{copy: a.Copies(), desk: &a.desk, pal: a.pal}
 }
 
 // pick is Space r: pick a text of the history, to paste or copy it.
 func (x YankPicker) pick() []Effect {
-	shown := yanks.NewList(x.Copy.Yanks)
+	shown := yanks.NewList(x.copy.yanks)
 	list := shown.All()
 	if len(list) == 0 {
-		x.Copy.Status.Info(msg.T(dict.Dict.YankNone))
+		x.copy.status.Info(msg.T(dict.Dict.YankNone))
 		return nil
 	}
 	items := make([]palette.Item, len(list))
 	for i, y := range list {
 		items[i] = x.item(y)
 	}
-	effs := x.Pal.Pick(msg.T(dict.Dict.YankTitle), items, nil)
-	x.Pal.PickAlsoWith("shift+enter", "ctrl+y")
-	x.Pal.yanks = shown
+	effs := x.pal.Pick(msg.T(dict.Dict.YankTitle), items, nil)
+	x.pal.PickAlsoWith("shift+enter", "ctrl+y")
+	x.pal.yanks = shown
 	return effs
 }
 
@@ -56,7 +56,7 @@ func (x YankPicker) item(y yanks.Yank) palette.Item {
 	when := msg.Ago(y.At)
 	detail, path, others := when, "", ""
 	if y.Path != "" {
-		path = cells.Visible(paths.RelTo(x.Copy.Root, y.Path))
+		path = cells.Visible(paths.RelTo(x.copy.root, y.Path))
 		detail = msg.Cat(filepath.Base(y.Path), ":", y.Line, "  ", when)
 	}
 	if more > 0 {
@@ -91,12 +91,12 @@ func cutLine(s string) string {
 // pasted in.
 func (x YankPicker) picked(y yanks.Yank, key string) (on *desk.Tab, outcomes []editkeys.Outcome) {
 	if key == "ctrl+y" {
-		x.Copy.only(y.Text)
-		x.Copy.Status.Info(msg.T(dict.Dict.EditingCopied))
+		x.copy.only(y.Text)
+		x.copy.status.Info(msg.T(dict.Dict.EditingCopied))
 		return nil, nil
 	}
-	x.Copy.Keys.Keep(y.Text)
-	t := x.Desk.Editable()
+	x.copy.keys.Keep(y.Text)
+	t := x.desk.Editable()
 	if t == nil {
 		return nil, nil
 	}

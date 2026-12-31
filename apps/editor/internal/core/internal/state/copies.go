@@ -17,16 +17,16 @@ import (
 // Copies is how the editor copies any text: to the register of the modal editing, to the
 // user's clipboard, and to the history of yanks.
 type Copies struct {
-	Yanks  *yanks.History
-	Keys   *editkeys.State // has the register
-	System SystemPort      // has the clipboard
-	Status *statusline.State
-	Root   string // the folder that a path is told from
+	yanks  *yanks.History
+	keys   *editkeys.State // has the register
+	system SystemPort      // has the clipboard
+	status *statusline.State
+	root   string // the folder that a path is told from
 }
 
 // Copies is what copies a text.
 func (a *State) Copies() Copies {
-	return Copies{Yanks: &a.yanks, Keys: &a.editKeys, System: a.out.ui, Status: &a.status, Root: a.root}
+	return Copies{yanks: &a.yanks, keys: &a.editKeys, system: a.out.ui, status: &a.status, root: a.root}
 }
 
 // Text puts s in the register of the modal editing and on the user's clipboard (the
@@ -38,8 +38,8 @@ func (c Copies) Text(s string) {
 
 // only is Text for a text that the history of yanks has already.
 func (c Copies) only(s string) {
-	c.Keys.Keep(s)
-	c.System.WriteClipboard(s)
+	c.keys.Keep(s)
+	c.system.WriteClipboard(s)
 }
 
 // keep adds text, which is from at on in t, to the history. t is nil for a
@@ -49,7 +49,7 @@ func (c Copies) keep(t *desk.Tab, text string, at buffer.Pos) {
 	if t.IsText() && t.Buf.Path != "" {
 		path, line = t.Buf.Path, at.Row+1
 	}
-	c.Yanks.Add(yanks.Yank{Text: text, Path: path, Line: line, At: time.Now()})
+	c.yanks.Add(yanks.Yank{Text: text, Path: path, Line: line, At: time.Now()})
 }
 
 // yanked is only for text, which is from at on in t, with its row in the history.
@@ -66,14 +66,14 @@ func (c Copies) selection(t *desk.Tab) {
 	}
 	s, e := t.Buf.SelectionOrChar()
 	c.yanked(t, t.Buf.TextRange(s, e), s)
-	c.Status.Info(msg.T(dict.Dict.EditingCopied))
+	c.status.Info(msg.T(dict.Dict.EditingCopied))
 }
 
 // Path copies p to the clipboard (relative to the root unless abs) and
 // shows what was copied.
 func (c Copies) Path(p string, abs bool) {
 	if p == "" {
-		c.Status.Fail(msg.Err(dict.Dict.NoPathFile))
+		c.status.Fail(msg.Err(dict.Dict.NoPathFile))
 		return
 	}
 	if abs {
@@ -81,8 +81,8 @@ func (c Copies) Path(p string, abs bool) {
 			p = ap
 		}
 	} else {
-		p = paths.RelTo(c.Root, p)
+		p = paths.RelTo(c.root, p)
 	}
 	c.Text(p)
-	c.Status.Info(msg.T1(dict.Dict.PathCopied, p))
+	c.status.Info(msg.T1(dict.Dict.PathCopied, p))
 }

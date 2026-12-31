@@ -168,7 +168,7 @@ func openers() map[view.PopupName]func(a *State) {
 				ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 2), Comments: []prdata.Comment{{Author: nasty, Body: nasty, Created: time.Time{}}},
 				File: false, Resolved: false, Outdated: false, Pending: false,
 			}
-			a.Reviews().ShowCard(&thread, a.desk.CurText().Path(), false)
+			a.pulls.Review().OpenOnMark(&thread, a.desk.RepoPath(a.desk.CurText().Path()), false)
 		},
 	}
 }

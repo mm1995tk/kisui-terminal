@@ -1,29 +1,30 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // SideBar is the side bar: the file tree, and in the diff mode the list of changes below
-// it. It is how high the two are, and the pointer on them.
+// it. It is how high the two are and how far they are scrolled; a press on them is SidePointer.
 type SideBar struct {
-	Regions   *regions.State
-	Diff      *gitdiff.State
-	Tree      FileTree
-	comparing comparing // does what the outcomes of diff mode ask
+	regions *regions.State
+	diff    *gitdiff.State
+	tree    *explorer.Tree
 }
 
 // SideBar is the side bar.
 func (a *State) SideBar() SideBar {
-	return SideBar{Regions: &a.regions, Diff: a.desk.Diff(), Tree: a.Tree(), comparing: a.comparing()}
+	return SideBar{regions: &a.regions, diff: a.desk.Diff(), tree: a.explorer}
 }
 
 // heights is the height of the side bar, and of the file tree in it
 // (regions.State.SideHeights).
 func (s SideBar) heights() (body, tree int) {
-	return s.Regions.SideHeights(s.Diff.On(), s.Diff.BandRows())
+	return s.regions.SideHeights(s.diff.On(), s.diff.BandRows())
 }
 
 // bodyH is the height of the side bar.
@@ -41,9 +42,9 @@ func (s SideBar) treeH() int {
 // fit keeps the file tree's selection on screen, and fits the list of
 // changes below it in the diff mode; bodyH is the height of the side bar.
 func (s SideBar) fit(bodyH int) {
-	s.Tree.Files.Tree.EnsureVisible(s.treeH() - 1)
-	if s.Diff.On() {
-		s.Diff.Fit(bodyH - s.treeH() - 1)
+	s.tree.EnsureVisible(s.treeH() - 1)
+	if s.diff.On() {
+		s.diff.Fit(bodyH - s.treeH() - 1)
 	}
 }
 
@@ -51,40 +52,54 @@ func (s SideBar) fit(bodyH int) {
 // files below it in the diff mode, which row (of the screen's body) is over.
 // bodyH is the height of the body.
 func (s SideBar) Wheel(row, bodyH, wheel int) {
-	if s.Diff.On() && row >= s.treeH() {
-		s.Diff.Wheel(wheel, bodyH-s.treeH()-1)
+	if s.diff.On() && row >= s.treeH() {
+		s.diff.Wheel(wheel, bodyH-s.treeH()-1)
 	} else {
-		s.Tree.Files.Tree.Wheel(wheel, s.treeH()-1)
+		s.tree.Wheel(wheel, s.treeH()-1)
 	}
+}
+
+// SidePointer is a press on the side bar: it chooses a node of the file tree or of the list
+// of changes, which opens a file.
+type SidePointer struct {
+	bar       SideBar
+	tree      FileTree
+	comparing comparing // does what the outcomes of diff mode ask
+	stage     stage.Stage
+}
+
+// SidePointer is what a press on the side bar does.
+func (a *State) SidePointer() SidePointer {
+	return SidePointer{bar: a.SideBar(), tree: a.Tree(), comparing: a.comparing(), stage: a.stage()}
 }
 
 // Click is a left press on row sy of the side bar (double: the second
 // press of a double click).
-func (s SideBar) Click(sy int, double bool) []Effect {
-	if s.Diff.On() && sy >= s.treeH() {
-		if sy > s.treeH() {
-			if outs := s.Diff.Click(sy - 1 - s.treeH()); outs != nil {
+func (s SidePointer) Click(sy int, double bool) []Effect {
+	if h := s.bar.treeH(); s.bar.diff.On() && sy >= h {
+		if sy > h {
+			if outs := s.bar.diff.Click(sy - 1 - h); outs != nil {
 				return s.comparing.diffDid(outs)
 			}
 		}
-		s.Tree.Files.Stage.Focus(regions.FocusChanges)
+		s.stage.Focus(regions.FocusChanges)
 		return nil
 	}
-	return s.Tree.did(s.Tree.Files.Tree.Click(sy-1, double))
+	return s.tree.did(s.bar.tree.Click(sy-1, double))
 }
 
 // PressNode is a left press on node i of all the nodes of the tree id (double:
 // the second press of a double click). It is Click for a UI that scrolls the
 // trees by itself.
-func (s SideBar) PressNode(id string, i int, double bool) []Effect {
+func (s SidePointer) PressNode(id string, i int, double bool) []Effect {
 	switch id {
 	case shape.TreeFiles:
-		return s.Tree.did(s.Tree.Files.Tree.ClickNode(i, double))
+		return s.tree.did(s.bar.tree.ClickNode(i, double))
 	case shape.TreeChanges:
-		if outs := s.Diff.ClickNode(i); outs != nil {
+		if outs := s.bar.diff.ClickNode(i); outs != nil {
 			return s.comparing.diffDid(outs)
 		}
-		s.Tree.Files.Stage.Focus(regions.FocusChanges)
+		s.stage.Focus(regions.FocusChanges)
 	}
 	return nil
 }

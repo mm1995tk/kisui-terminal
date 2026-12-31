@@ -19,7 +19,7 @@ func (a *State) filesCommand(c excmd.Files) []Effect {
 		}
 		return shown(a.saves().Save())
 	case excmd.SaveAll:
-		a.files().SaveAll()
+		a.disk().SaveAll()
 	case excmd.Open:
 		if c.Arg == "" {
 			return a.pal.Show(a.root, "") // for the person to pick one

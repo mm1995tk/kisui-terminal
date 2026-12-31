@@ -2,6 +2,7 @@ package language
 
 import (
 	"context"
+	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/formatter"
@@ -31,31 +32,36 @@ func (s *State) request(d *desk.State, t *desk.Tab, capability string, f func(ct
 	if c == nil {
 		return failed(msg.Err1(dict.Dict.LSPUnsupported, capability))
 	}
+	return []Outcome{s.asked(d, c, f)}
+}
+
+// asked asks c with f. When it fails the person is told.
+func (s *State) asked(d *desk.State, c *lsp.Client, f func(ctx context.Context, c *lsp.Client) (Reply, error)) Ask {
 	s.Sync(d.All())
-	return ask(func(ctx context.Context) Reply {
+	return Ask{Run: func(ctx context.Context) Reply {
 		r, err := f(ctx, c)
 		if err != nil {
 			return problem{err: err}
 		}
 		return r
-	})
+	}}
 }
 
 // quietly is request for what the person did not ask for by name: nothing is told when
 // it cannot be asked, nor when it fails.
-func (s *State) quietly(d *desk.State, t *desk.Tab, capability string, f func(ctx context.Context, c *lsp.Client) (Reply, error)) []Outcome {
+func (s *State) quietly(d *desk.State, t *desk.Tab, capability string, f func(ctx context.Context, c *lsp.Client) (Reply, error)) []Ask {
 	c := s.clientWith(t, capability)
 	if c == nil {
 		return nil
 	}
 	s.Sync(d.All())
-	return ask(func(ctx context.Context) Reply {
+	return []Ask{{Run: func(ctx context.Context) Reply {
 		r, err := f(ctx, c)
 		if err != nil {
 			return nil
 		}
 		return r
-	})
+	}}}
 }
 
 // Definition asks where what the cursor of t is on is defined, or on its definition
@@ -169,7 +175,7 @@ func (s *State) Hover(d *desk.State, t *desk.Tab) []Outcome {
 
 // Dwelt asks about the word that the pointer has rested on since the Dwell seq, when it
 // is still there.
-func (s *State) Dwelt(d *desk.State, seq int) []Outcome {
+func (s *State) Dwelt(d *desk.State, seq int) []Ask {
 	t := d.CurText()
 	asked, ok := s.popups.Hover().Dwelt(seq, text(t))
 	if !ok {
@@ -187,12 +193,16 @@ func (s *State) Completion(d *desk.State, t *desk.Tab) []Outcome {
 	if !t.IsText() {
 		return nil
 	}
-	start := lspui.WordStart(t.Buf)
-	pos := t.Buf.Cur
-	return s.request(d, t, "completionProvider", func(ctx context.Context, c *lsp.Client) (Reply, error) {
-		items, err := c.Completion(ctx, t.Buf.Path, lspdata.PosOf(t.Buf, pos))
-		return Completion{Buf: t.Buf, Start: start, Items: items}, err
-	})
+	return s.request(d, t, "completionProvider", completionAt(t.Buf))
+}
+
+// completionAt asks what can be typed where the cursor of b is now.
+func completionAt(b *buffer.Buffer) func(ctx context.Context, c *lsp.Client) (Reply, error) {
+	start, pos := lspui.WordStart(b), b.Cur
+	return func(ctx context.Context, c *lsp.Client) (Reply, error) {
+		items, err := c.Completion(ctx, b.Path, lspdata.PosOf(b, pos))
+		return Completion{Buf: b, Start: start, Items: items}, err
+	}
 }
 
 // Signature asks for the signature of the call that the cursor of t is in, because the
@@ -215,13 +225,13 @@ func (s *State) signature(t *desk.Tab, manual bool) func(ctx context.Context, c 
 
 // Typed opens or refreshes the signature help and the completion list after r was typed
 // into t. Typing does not report a missing or starting server.
-func (s *State) Typed(d *desk.State, t *desk.Tab, r rune) []Outcome {
+func (s *State) Typed(d *desk.State, t *desk.Tab, r rune) []Ask {
 	return append(s.signatureTyped(d, t, r), s.completionTyped(d, t, r)...)
 }
 
 // signatureTyped keeps the signature help in step with a typed rune: ")" closes it, a
 // trigger character (re)opens it.
-func (s *State) signatureTyped(d *desk.State, t *desk.Tab, r rune) []Outcome {
+func (s *State) signatureTyped(d *desk.State, t *desk.Tab, r rune) []Ask {
 	if r == ')' {
 		s.popups.Sig().Close()
 		return nil
@@ -235,18 +245,17 @@ func (s *State) signatureTyped(d *desk.State, t *desk.Tab, r rune) []Outcome {
 	return nil
 }
 
-func (s *State) completionTyped(d *desk.State, t *desk.Tab, r rune) []Outcome {
-	if s.popups.CompletionTyped(r) || s.clientWith(t, "completionProvider") == nil {
+func (s *State) completionTyped(d *desk.State, t *desk.Tab, r rune) []Ask {
+	if s.popups.CompletionTyped(r) {
+		return nil
+	}
+	c := s.clientWith(t, "completionProvider")
+	if c == nil {
 		return nil
 	}
 	cs, _ := s.clientsFor(t)
-	for _, c := range cs {
-		if c.IsCompletionTrigger(r) {
-			return s.Completion(d, t)
-		}
-	}
-	if lspui.WordBegun(t.Buf, r) {
-		return s.Completion(d, t)
+	if slices.ContainsFunc(cs, func(c *lsp.Client) bool { return c.IsCompletionTrigger(r) }) || lspui.WordBegun(t.Buf, r) {
+		return []Ask{s.asked(d, c, completionAt(t.Buf))}
 	}
 	return nil
 }

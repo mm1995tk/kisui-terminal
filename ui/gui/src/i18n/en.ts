@@ -801,6 +801,10 @@ export const en = {
     'The last downloaded file is "{last}", not "{name}", so nothing was opened. Check the name and give it again.',
   "clipboardCli.err.denied":
     "The clipboard history was not read, because it was not allowed in kisui-terminal",
+  "clipboardApp.err.remote":
+    "Press i, then {key} to paste (an editor on a remote machine cannot read the clipboard of this computer)",
+  "clipboardApp.err.detached":
+    "Press i, then {key} to paste (an editor in a Detached Window cannot read the clipboard)",
   "proxyCli.err.kind":
     'Tab "{tab}" is a database tab. Only terminal tabs and browser tabs go through the proxy.',
   "proxyCli.err.held":

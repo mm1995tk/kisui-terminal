@@ -72,6 +72,8 @@ export interface SqlField {
   view: TextField;
   /** 欄のエディタとやりとりする口 */
   port: AppPort;
+  /** この PC のクリップボードの文字を読む（欄のエディタは、この PC で動く） */
+  readClipboard: () => Promise<string>;
 }
 
 /** 候補の種類の字（候補の右に出す）。 */
@@ -288,6 +290,7 @@ export function DbTabView(props: {
               if (props.run.running) props.onCancel();
             }}
             onCopy={props.onCopyCells}
+            readClipboard={props.field.readClipboard}
             within={() => query}
           />
         </div>

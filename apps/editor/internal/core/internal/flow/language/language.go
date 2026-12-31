@@ -77,7 +77,7 @@ func (s *State) CompletionKey(d *desk.State, key string) (outs []lspui.Outcome, 
 
 // PickCompletion accepts the candidate at row of the completion list over the file that d
 // shows.
-func (s *State) PickCompletion(d *desk.State, row int) []lspui.Outcome {
+func (s *State) PickCompletion(d *desk.State, row int) (in lspui.Insert, ok bool) {
 	return s.popups.PickCompletion(row, text(d.CurText()))
 }
 

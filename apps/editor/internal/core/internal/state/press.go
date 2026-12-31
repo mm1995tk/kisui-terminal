@@ -29,7 +29,9 @@ func (a *State) Press(action string) []Effect {
 func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	switch name {
 	case view.PopupCompletion:
-		return a.language().popupsDid(a.lang.PickCompletion(&a.desk, row))
+		if in, ok := a.lang.PickCompletion(&a.desk, row); ok {
+			a.completions().insert(in)
+		}
 	case view.PopupPalette:
 		if a.pal.Open() {
 			return a.paletteDid(a.pal.Choose(row))

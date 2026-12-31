@@ -17,6 +17,8 @@ import {
 } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
+import { readForApp } from "../../features/clipboard/appRead.ts";
+import { LOCAL } from "../../features/sessions/shell.ts";
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";
 import {
   interceptKeys,
@@ -367,6 +369,9 @@ function MainWindow(props: {
   const tabApps = createTabApps({
     apps,
     os: ports.tabApps,
+    // この Window でコピーして、まだ OS に書けていない文字があれば、それ
+    readClipboard: async () =>
+      clipboard.unwritten ?? readForApp(ports.clipboard, LOCAL),
     browser,
     tabPanes,
     focusUi,

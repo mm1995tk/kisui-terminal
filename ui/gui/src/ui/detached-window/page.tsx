@@ -59,6 +59,7 @@ import type {
   SplitDir,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
+import { refuseClipboard } from "../../features/clipboard/appRead.ts";
 import { T } from "../../i18n/index.ts";
 import { startPaneFocus } from "../modules/startPaneFocus.ts";
 import { othersText, servePanes } from "../modules/apps/servePanes.tsx";
@@ -251,6 +252,7 @@ export function DetachedWindowPage(props: {
         void detachedProgramOutside.clipboard
           .write({ kind: "text", text })
           .catch(() => {}),
+      readClipboard: refuseClipboard,
       copied: () => {},
       terminal: (act, text) => terminal(act, text),
       store: undefined,

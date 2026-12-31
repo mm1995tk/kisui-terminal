@@ -509,6 +509,8 @@ export type FromEditor =
   | ScrollMsg
   | { t: "copy"; text: string }
   | { t: "openUrl"; text: string }
+  /** この PC のクリップボードの文字を聞いている。同じ n の clipboard で答える */
+  | { t: "readClipboard"; n: number }
   | TitleMsg
   | ImageMsg
   | TerminalMsg
@@ -620,6 +622,8 @@ export type ToEditor =
   /** 変更を捨てて閉じてよいかを、kisui が利用者に聞いている間か（その間、shj は自動で保存しない） */
   | { t: "discardAsked"; on: boolean }
   | { t: "opened"; error: string }
+  /** readClipboard への答え。渡さないときは、error に、人に見せる理由を入れる */
+  | { t: "clipboard"; n: number; text: string; error: string }
   | { t: "terminalFailed"; error: string }
   | { t: "close" }
   /** 欄を、字 text で始める。n は、画面が渡した字の番号 */

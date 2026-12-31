@@ -16,6 +16,11 @@ import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 export interface AppOutside {
   /** OS のクリップボードに書く */
   copy(text: string): void;
+  /**
+   * この PC の OS のクリップボードの文字（無ければ空）。App に渡してよいかは、置かれた画面が決め、渡さないなら、画面には出さず、
+   * 理由を持って失敗する
+   */
+  readClipboard(): Promise<string>;
   /** 選んだ文字をコピーした（「コピーしました」を出す） */
   copied(): void;
   /**

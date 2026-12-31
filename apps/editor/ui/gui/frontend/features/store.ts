@@ -48,6 +48,7 @@ export interface Shapes {
 export type Outside =
   | { do: "copy"; text: string }
   | { do: "openUrl"; url: string }
+  | { do: "readClipboard"; n: number }
   | {
       do: "terminal";
       act: TerminalDo;
@@ -181,6 +182,9 @@ export class EditorStore {
         return;
       case "openUrl":
         ch.outside.push({ do: "openUrl", url: m.text });
+        return;
+      case "readClipboard":
+        ch.outside.push({ do: "readClipboard", n: m.n });
         return;
       case "title":
         ch.outside.push({

@@ -32,7 +32,7 @@ type StatusLine struct {
 
 // Status is the status line as it is now.
 func (x StatusLine) Status() shape.Status {
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	var mode, pending string
 	var st style.Style
 	if x.Focus == regions.FocusEditor && d.CurText() != nil {
@@ -52,7 +52,7 @@ func (x StatusLine) Status() shape.Status {
 	}
 	m, bad, keys := x.message()
 	return shape.Status{
-		Mode: mode, Style: st, Pending: pending, Tour: x.Texts.Link.Agent().Tour().Status(), Pane: shape.FocusName(x.Focus),
+		Mode: mode, Style: st, Pending: pending, Tour: x.Texts.link.Agent().Tour().Status(), Pane: shape.FocusName(x.Focus),
 		Restricted: x.Trust.StatusMark(), Branch: x.Pulls.Branch(), Errors: errs, Warnings: warns, Msg: m, MsgErr: bad, Keys: keys,
 		Cursor: cursor, Position: position, Indent: indent, Language: lang, Unsent: x.Pulls.Unsent(d), Version: x.Version,
 	}
@@ -61,7 +61,7 @@ func (x StatusLine) Status() shape.Status {
 // message is the message of the status line, whether it is an error, and whether it
 // is a list of keys.
 func (x StatusLine) message() (m msg.Msg, bad, keys bool) {
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	switch {
 	case x.Asking:
 		// the question takes the place of the message (shape.StatusBar)

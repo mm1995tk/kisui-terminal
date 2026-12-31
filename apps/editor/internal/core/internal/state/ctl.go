@@ -29,7 +29,7 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 // asked opens diff mode against HEAD for the control socket, and the file path in it unless
 // that is "".
 func (c comparing) asked(path string) (agentlink.Answer, []Effect) {
-	effs := c.diffDid(c.files.Desk.Diff().Open(gitdiff.BaseHead))
+	effs := c.diffDid(c.desk.Diff().Open(gitdiff.BaseHead))
 	if path != "" && !c.files.Show(path, nil) {
 		return agentlink.CantOpen(path), effs
 	}
@@ -43,16 +43,16 @@ func (x Agents) asked(r ctl.Request) (agentlink.Answer, []Effect) {
 	switch r.Cmd {
 	case "open":
 		// Open the file (an absolute path) and give the keys to the editor.
-		if !filepath.IsAbs(r.Path) || !x.Files.GoTo(r.Path, nil) {
+		if !filepath.IsAbs(r.Path) || !x.files.GoTo(r.Path, nil) {
 			return agentlink.CantOpen(r.Path), nil
 		}
 		return agentlink.Done(msg.S("")), nil
 	case "point":
-		answer, outs = x.Link.Point(x.Files.Desk, x.sizes(), r)
+		answer, outs = x.link.Point(x.desk, x.sizes(), r)
 	case "tour":
-		answer, outs = x.Link.BeginTour(x.Files.Desk, x.sizes(), r)
+		answer, outs = x.link.BeginTour(x.desk, x.sizes(), r)
 	case "mark":
-		answer, outs = x.Link.Mark(x.Files.Desk, r)
+		answer, outs = x.link.Mark(x.desk, r)
 	default:
 		answer = agentlink.Refused(msg.T(dict.Dict.ControlUnknownCmd).Add(r.Cmd))
 	}

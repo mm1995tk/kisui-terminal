@@ -1,8 +1,12 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -11,54 +15,59 @@ import (
 // FolderTrust is the trust of the folder (internal/core/internal/feature/trust) in the
 // editor: what is read and started again once it is answered whether the folder is trusted.
 type FolderTrust struct {
-	State     *trust.State
-	Files     stage.Files
-	Config    Configuration
-	Servers   Language
-	Search    *search.Panel
-	comparing comparing // a pull request may wait for the answer
+	state   *trust.State
+	config  Configuration // the folder may have settings of its own
+	servers stage.Servers
+	search  *search.Panel
+	tree    *explorer.Tree
+	desk    *desk.State
+	pulls   *pullreq.State // a pull request may wait for the answer
+	status  *statusline.State
+	root    string
 }
 
 // folderTrust is the trust of the folder with what follows from the answers about it.
 func (a *State) folderTrust() FolderTrust {
 	return FolderTrust{
-		State: &a.trust, Files: a.files(), Config: a.configuration(), Servers: a.language(), Search: a.search, comparing: a.comparing(),
+		state: &a.trust, config: a.configuration(), servers: a.servers(), search: a.search, tree: a.explorer, desk: &a.desk,
+		pulls: &a.pulls, status: &a.status, root: a.root,
 	}
 }
 
-// did does what the outcomes of the trust of the folder ask of the editor.
-func (f FolderTrust) did(outcomes []trust.Outcome) []Effect {
-	var effs []Effect
+// did does what the outcomes of the trust of the folder ask of the editor. It gives back
+// what is left to do for the pull request that waited for the answer (comparing.pullDid).
+func (f FolderTrust) did(outcomes []trust.Outcome) []pullreq.Outcome {
+	var pulls []pullreq.Outcome
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case trust.Restricted:
-			f.Config.reload()
+			f.config.reload()
 		case trust.Trusted:
 			f.useTrusted(o)
 		case trust.OpenPR:
-			effs = append(effs, f.comparing.pullDid(f.comparing.pulls.OpenWaiting(f.Files.Desk))...)
+			pulls = append(pulls, f.pulls.OpenWaiting(f.desk)...)
 		case trust.FetchPR:
-			effs = append(effs, f.comparing.pullDid(f.comparing.pulls.ReadUnfetched(f.Files.Desk))...)
+			pulls = append(pulls, f.pulls.ReadUnfetched(f.desk)...)
 		case trust.Notice:
-			f.Files.Status.Say(o.Msg, false)
+			f.status.Say(o.Msg, false)
 		}
 	}
-	return effs
+	return pulls
 }
 
 // useTrusted reads and starts what was left out while the folder was not
 // trusted, and says so.
 func (f FolderTrust) useTrusted(t trust.Trusted) {
-	status := f.Files.Status
+	status := f.status
 	status.Clear()
-	f.Config.reload()
+	f.config.reload()
 	// the mistake in the project's settings, if any, stays on the status line
 	reloadMsg, reloadErr := status.Msg(), status.Bad()
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
-	f.Search.SetDefaults(f.Config.InUse.cfg.Search)
-	f.Servers.restart()
-	f.Files.Tree.LoadGitStatus()
+	f.search.SetDefaults(f.config.inUse.cfg.Search)
+	f.servers.Restart(f.desk.All())
+	f.tree.LoadGitStatus()
 	switch {
 	case t.Err != nil:
 		status.Fail(t.Err)
@@ -70,14 +79,14 @@ func (f FolderTrust) useTrusted(t trust.Trusted) {
 }
 
 // key takes the keys while the question is open.
-func (f FolderTrust) key(key string) []Effect {
-	return f.did(f.State.Key(f.Config.Build, f.Files.Root, key))
+func (f FolderTrust) key(key string) []pullreq.Outcome {
+	return f.did(f.state.Key(f.config.build, f.root, key))
 }
 
 // command is :trust.
-func (f FolderTrust) command() []Effect {
-	if f.Files.Stage.Single {
+func (f FolderTrust) command() []pullreq.Outcome {
+	if f.config.single {
 		return nil
 	}
-	return f.did(f.State.Command(f.Config.Build, f.Files.Root))
+	return f.did(f.state.Command(f.config.build, f.root))
 }

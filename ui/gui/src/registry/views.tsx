@@ -48,6 +48,8 @@ type BrowserAppDeps = Parameters<typeof createBrowserApp>[0];
 export interface TabAppViewDeps {
   apps: TabAppParts;
   os: TabAppsOs;
+  /** この PC のクリップボードの文字を読む（この PC で動く App の欄のため） */
+  readClipboard: () => Promise<string>;
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled。#202） */
   browser: boolean;
   tabPanes: Pick<TabPanes, "shown" | "activate">;
@@ -75,7 +77,11 @@ export function createTabApps(deps: TabAppViewDeps): {
     apps: {
       db: {
         view: (props) => {
-          const field = { view: EditorField, port: deps.apps.sqlFieldPort() };
+          const field = {
+            view: EditorField,
+            port: deps.apps.sqlFieldPort(),
+            readClipboard: deps.readClipboard,
+          };
           return <DbApp {...props} db={db} field={field} />;
         },
       },

@@ -10,21 +10,21 @@ import (
 
 // texts is where things are in the texts that the panes show.
 func (a *State) texts() scene.Texts {
-	return scene.Texts{Desk: &a.desk, Link: &a.link, Sizes: a.regions.Sizes()}
+	return scene.NewTexts(&a.desk, &a.link, a.regions.Sizes())
 }
 
 // previews is the Markdown previews.
 func (a *State) previews() scene.Previews {
-	return scene.Previews{Kept: a.desk.Previews(), Command: a.settings.cfg.Editor.MermaidCommand}
+	return scene.NewPreviews(a.desk.Previews(), a.settings.cfg.Editor.MermaidCommand)
 }
 
 // Panes is the panes of the editor. A UI that draws or measures a part of one asks it, its
 // Texts and its Previews.
 func (a *State) Panes() scene.Panes {
-	return scene.Panes{
-		Texts: a.texts(), Previews: a.previews(), Keys: &a.editKeys, Lang: &a.lang, Pulls: &a.pulls, Find: &a.find, Set: &a.settings.cfg.Editor,
+	return scene.NewPanes(a.texts(), a.previews(), scene.PaneParts{
+		Keys: &a.editKeys, Lang: &a.lang, Pulls: &a.pulls, Find: &a.find, Set: &a.settings.cfg.Editor,
 		Root: a.root, Single: a.single, Copied: a.copied.path, Relative: a.lineFlip.relative(a.settings.cfg.Editor.LineNumber), Typing: a.cmd.IsOpen(),
-	}
+	})
 }
 
 // side is the side bar.
@@ -46,4 +46,4 @@ func (a *State) reviewPopups() scene.Review {
 }
 
 // Images is the images that the parts of the screen name.
-func (a *State) Images() scene.Images { return scene.Images{Desk: &a.desk} }
+func (a *State) Images() scene.Images { return scene.NewImages(&a.desk) }

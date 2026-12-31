@@ -15,30 +15,35 @@ import (
 // Texts is where things are in the texts that the panes show. What hangs under the lines
 // of a text moves the rows below it, so every place asks for that first.
 type Texts struct {
-	Desk  *desk.State
-	Link  *agentlink.State
-	Sizes frame.Sizes
+	desk  *desk.State
+	link  *agentlink.State
+	sizes frame.Sizes
+}
+
+// NewTexts is the texts of d on a screen of sizes. l has what hangs under their lines.
+func NewTexts(d *desk.State, l *agentlink.State, sizes frame.Sizes) Texts {
+	return Texts{desk: d, link: l, sizes: sizes}
 }
 
 // Hang is what hangs under the lines of t: the notes of its marks, and the room of the
 // bubble of the pointing.
-func (x Texts) Hang(t *desk.Tab) desk.Hang { return x.Link.Hang(x.Desk, x.Sizes, t) }
+func (x Texts) Hang(t *desk.Tab) desk.Hang { return x.link.Hang(x.desk, x.sizes, t) }
 
 // Sight is what decides which part of t is in view.
-func (x Texts) Sight(t *desk.Tab) desk.Sight { return desk.Sight{Sizes: x.Sizes, Hang: x.Hang(t)} }
+func (x Texts) Sight(t *desk.Tab) desk.Sight { return desk.Sight{Sizes: x.sizes, Hang: x.Hang(t)} }
 
 // DiffOf is the diff view that t shows, nil when it shows none (desk.State.DiffOf).
 func (x Texts) DiffOf(t *desk.Tab) *desk.DiffView {
-	if x.Desk.DiffFileOf(t) == nil {
+	if x.desk.DiffFileOf(t) == nil {
 		return nil // what hangs under its lines need not be made out
 	}
-	return x.Desk.DiffOf(t, x.Hang(t))
+	return x.desk.DiffOf(t, x.Hang(t))
 }
 
 // At is where the character at p of t's buffer is in the text that the pane of t shows.
 func (x Texts) At(t *desk.Tab, p buffer.Pos) view.AtText {
 	return view.AtText{
-		ID: t.Path(), Row: x.Desk.RowAt(t, p.Row, x.Hang(t)), Rows: 1,
+		ID: t.Path(), Row: x.desk.RowAt(t, p.Row, x.Hang(t)), Rows: 1,
 		Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false,
 	}
 }
@@ -64,7 +69,7 @@ func atBase(t *desk.Tab, dv *desk.DiffView, base *buffer.Buffer, p buffer.Pos) v
 // Cursor is where the cursor is in the texts that the pane of t shows: in that of the base
 // while it is on the left side of a diff.
 func (x Texts) Cursor(t *desk.Tab) view.AtText {
-	left, dv := x.Desk.DiffLeft(t), x.DiffOf(t)
+	left, dv := x.desk.DiffLeft(t), x.DiffOf(t)
 	if left == nil || dv == nil || len(dv.Old()) == 0 {
 		return x.At(t, t.Buf.Cur)
 	}
@@ -90,23 +95,23 @@ func (x Texts) Mark(t *desk.Tab, th *prdata.Thread) (at view.AtText, ok bool) {
 // PointPopup is the bubble of the pointing, under the lines it points at, in a pane cols
 // cells wide.
 func (x Texts) PointPopup(cols int) (p view.Popup, ok bool) {
-	t := x.Desk.CurText()
-	rows := x.Link.BubbleRows(x.Desk, x.Sizes, t)
+	t := x.desk.CurText()
+	rows := x.link.BubbleRows(x.desk, x.sizes, t)
 	if rows == 0 {
 		return p, false
 	}
-	start, end, _ := x.Link.Bubble(t)
+	start, end, _ := x.link.Bubble(t)
 	at := x.At(t, buffer.Pos{Row: start, Col: 0})
 	at.Rows += x.At(t, buffer.Pos{Row: end, Col: 0}).Row - at.Row
-	if _, noted := x.Link.Notes(t)[end]; noted {
+	if _, noted := x.link.Notes(t)[end]; noted {
 		at.Rows++ // the note row of the last line
 	}
-	return shape.Point(x.Link.Agent().Point().Cur(), at, rows, cols), true
+	return shape.Point(x.link.Agent().Point().Cur(), at, rows, cols), true
 }
 
 // OnThread reports whether the cursor of the diff of t is on the row, and in the pane, that
 // shows the mark of th.
 func (x Texts) OnThread(t *desk.Tab, th *prdata.Thread) bool {
 	t = t.File()
-	return t != nil && pullreq.CursorOnThread(x.Desk, t, x.DiffOf(t), th)
+	return t != nil && pullreq.CursorOnThread(x.desk, t, x.DiffOf(t), th)
 }

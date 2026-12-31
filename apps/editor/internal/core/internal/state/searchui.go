@@ -20,29 +20,31 @@ import (
 
 // SearchWindow searches the project with its window, and shows and replaces what is found.
 type SearchWindow struct {
-	Panel    *search.Panel
-	Desk     *desk.State // the open texts are searched as they are now, not as they are on disk
-	Files    stage.Files
-	Keys     *editkeys.State // n and N go on with what was looked for
-	Edits    Edits
-	Status   *statusline.State
-	Sizes    frame.Sizes
-	Root     string          // the folder that is searched
-	Defaults settings.Search // the globs that a search begins with
+	panel    *search.Panel
+	desk     *desk.State // the open texts are searched as they are now, not as they are on disk
+	files    stage.Files
+	keys     *editkeys.State // n and N go on with what was looked for
+	edits    Edits
+	status   *statusline.State
+	sizes    frame.Sizes
+	root     string          // the folder that is searched
+	single   bool            // single-file mode, which has no project
+	defaults settings.Search // the globs that a search begins with
 }
 
 // SearchWindow is the project search with the files it is about.
 func (a *State) SearchWindow() SearchWindow {
 	return SearchWindow{
-		Panel:    a.search,
-		Desk:     &a.desk,
-		Files:    a.files(),
-		Keys:     &a.editKeys,
-		Edits:    a.edits(),
-		Status:   &a.status,
-		Sizes:    a.regions.Sizes(),
-		Root:     a.root,
-		Defaults: a.settings.cfg.Search,
+		panel:    a.search,
+		desk:     &a.desk,
+		files:    a.files(),
+		keys:     &a.editKeys,
+		edits:    a.edits(),
+		status:   &a.status,
+		sizes:    a.regions.Sizes(),
+		root:     a.root,
+		single:   a.single,
+		defaults: a.settings.cfg.Search,
 	}
 }
 
@@ -54,17 +56,17 @@ func (x SearchWindow) did(outcomes []search.Outcome) []Effect {
 		case search.Typed:
 			effs = append(effs, StartTimer{After: o.After, Fire: SearchTick{typed: o}})
 		case search.Wanted:
-			root, open := x.Root, x.Desk.Texts()
+			root, open := x.root, x.desk.Texts()
 			effs = append(effs, RunSearch{Run: func() Event { return SearchDone{found: o.Run(root, open)} }})
 		case search.Chosen:
 			x.showChosen(o)
 		case search.Replace:
-			if x.Edits.refusedByTour() {
+			if x.edits.refusedByTour() {
 				continue
 			}
-			effs = append(effs, x.did(x.Panel.Replaced(o, x.Edits.replace(o.Files)))...)
+			effs = append(effs, x.did(x.panel.Replaced(o, x.edits.replace(o.Files)))...)
 		case search.Notice:
-			x.Status.Say(o.Msg, o.Bad)
+			x.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -72,73 +74,73 @@ func (x SearchWindow) did(outcomes []search.Outcome) []Effect {
 
 // showChosen shows a line that was found in the editor.
 func (x SearchWindow) showChosen(c search.Chosen) {
-	x.Files.GoTo(c.Path, func(t *desk.Tab) {
+	x.files.GoTo(c.Path, func(t *desk.Tab) {
 		t.Buf.GotoLine(c.Hit.Row + 1)
 		h := c.Hit // the file may have changed since it was found
 		h.Row, h.End = t.Buf.Cur.Row, min(h.End, len(t.Buf.Lines[t.Buf.Cur.Row]))
 		h.Start = min(h.Start, h.End)
-		x.Keys.Reach(t.Buf, h)
-		x.Keys.SearchFor(match.New(c.Cond), false)
-		x.Status.About(t.Buf.Doc, x.Keys.Found(t.Buf).Msg)
-		x.Desk.Follow()
+		x.keys.Reach(t.Buf, h)
+		x.keys.SearchFor(match.New(c.Cond), false)
+		x.status.About(t.Buf.Doc, x.keys.Found(t.Buf).Msg)
+		x.desk.Follow()
 	})
 }
 
 // Open shows the window with the conditions of the last use.
 func (x SearchWindow) Open(field int) []Effect {
-	if x.Files.Stage.Single {
+	if x.single {
 		return nil
 	}
-	return x.did(x.Panel.Show(field))
+	return x.did(x.panel.Show(field))
 }
 
 // OpenArgs opens the window for the arguments of `:grep` or (replace)
 // `:replace`.
 func (x SearchWindow) OpenArgs(arg string, replace bool) []Effect {
-	if x.Files.Stage.Single {
+	if x.single {
 		return nil
 	}
-	return x.did(x.Panel.ShowArgs(arg, replace, x.Defaults))
+	return x.did(x.panel.ShowArgs(arg, replace, x.defaults))
 }
 
 // Take takes a key or a paste while the window is open: a key of its table (search.Keys),
-// or what is typed into the focused field. in is as a one-line field takes it (Pasting.field).
+// or what is typed into the focused field.
 func (x SearchWindow) Take(in keys.Event) []Effect {
 	if k, ok := in.(keys.Key); ok {
-		if outs, handled := search.Keys.Run(x.Panel, k.String()); handled {
+		if outs, handled := search.Keys.Run(x.panel, k.String()); handled {
 			return x.did(outs)
 		}
 	}
-	return x.did(x.Panel.Input(in))
+	return x.did(x.panel.Input(in))
 }
 
 // geom is where the parts of the search window are on screen.
 func (x SearchWindow) geom() search.Geom {
-	return search.GeomOn(x.Sizes.ScreenW, x.Sizes.ScreenH)
+	return search.GeomOn(x.sizes.ScreenW, x.sizes.ScreenH)
 }
 
 // fit brings the window, while it is open, up to date for the frame about
 // to be drawn, and reads the file its preview is missing: from the open buffer
 // if there is one.
 func (x SearchWindow) fit() {
-	if !x.Panel.Open() {
+	if !x.panel.Open() {
 		return
 	}
-	x.Panel.Fit(x.geom())
-	path, ok := x.Panel.Unread()
+	x.panel.Fit(x.geom())
+	path, ok := x.panel.Unread()
 	if !ok {
 		return
 	}
-	if t := x.Desk.TextAt(path); t != nil {
-		x.Panel.SetView(path, t.Buf.Lines, t.Syntax().Colors(t.Buf))
+	if t := x.desk.TextAt(path); t != nil {
+		x.panel.SetView(path, t.Buf.Lines, t.Syntax().Colors(t.Buf))
 		return
 	}
 	b, err := buffer.Open(path)
 	if err != nil {
-		x.Panel.SetView(path, nil, nil)
+		x.panel.SetView(path, nil, nil)
 		return
 	}
-	x.Panel.SetView(path, b.Lines, syntax.Now(path, b))
+	x.panel.SetView(path, b.Lines, syntax.Now(path, b))
 }
 
 // The places of the lists of the search window among the lists of its body.
@@ -149,7 +151,7 @@ const (
 
 // press is a press on the item row of the list at list of the window.
 func (x SearchWindow) press(list, row int) []Effect {
-	s := x.Panel
+	s := x.panel
 	if !s.Open() {
 		return nil
 	}
@@ -169,7 +171,7 @@ func (x SearchWindow) press(list, row int) []Effect {
 // the conditions (toggleKeys).
 func (x SearchWindow) Foot() []shape.KeyItem {
 	var out []shape.KeyItem
-	for _, it := range keyItems(search.Keys.Items(x.Panel)) {
+	for _, it := range keyItems(search.Keys.Items(x.panel)) {
 		if _, toggle := searchSigns[it.Key]; !toggle {
 			out = append(out, it)
 		}
@@ -179,9 +181,9 @@ func (x SearchWindow) Foot() []shape.KeyItem {
 
 // shown is what the search window is drawn from.
 func (x SearchWindow) shown() shape.SearchIn {
-	s := x.Panel
+	s := x.panel
 	return shape.SearchIn{
-		Panel: s, Root: x.Root, Rows: x.geom().BodyH, Keys: x.Foot(),
+		Panel: s, Root: x.root, Rows: x.geom().BodyH, Keys: x.Foot(),
 		Toggles: toggleKeys(search.Keys.All(), s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()),
 	}
 }

@@ -24,7 +24,7 @@ func restarted(t *testing.T, a *State) *State {
 	a.Update(RestartReported{On: true})
 	f := a.out.ui.(*testFront)
 	a.SetFocus(a.regions.Focus())
-	a.Apply(a.Leaving().Restart)
+	a.Apply(a.Restarting().Restart)
 	if !f.exited || f.left == nil {
 		t.Fatalf("it did not end: %s", a.status.Msg())
 	}
@@ -148,7 +148,7 @@ func TestRestartRefuses(t *testing.T) {
 	if a.ask.MayDiscard() {
 		t.Error("auto-save waits after the refusal")
 	}
-	if err := a.files().SaveAll(); err != nil {
+	if err := a.disk().SaveAll(); err != nil {
 		t.Fatal(err)
 	}
 	var th prdata.Thread

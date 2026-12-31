@@ -126,13 +126,13 @@ func TestAcceptCompletion(t *testing.T) {
 	b := typing("x := fo")
 	s := completing(t, b, item("foo"), item("fop"))
 	s.comp.move(-1) // around the end
-	outs := s.AcceptCompletion()
+	got, ok := s.AcceptCompletion()
 	want := Insert{Start: buffer.Pos{Row: 0, Col: 5}, Text: "fop", Snippet: false}
-	if len(outs) != 1 || outs[0] != want || s.comp != nil {
-		t.Fatalf("accepted %#v, list %+v", outs, s.comp)
+	if !ok || got != want || s.comp != nil {
+		t.Fatalf("accepted %#v %v, list %+v", got, ok, s.comp)
 	}
-	if outs := s.AcceptCompletion(); outs != nil {
-		t.Errorf("no list: %#v", outs)
+	if in, ok := s.AcceptCompletion(); ok {
+		t.Errorf("no list: %#v", in)
 	}
 
 	// The server says which text it replaces, in the syntax of a snippet.
@@ -142,10 +142,10 @@ func TestAcceptCompletion(t *testing.T) {
 	}, NewText: "foo($1)"}
 	it := item("foo")
 	it.TextEdit, it.InsertTextFormat = &edit, 2
-	outs = completing(t, b, it).AcceptCompletion()
+	got, ok = completing(t, b, it).AcceptCompletion()
 	want = Insert{Start: buffer.Pos{Row: 0, Col: 0}, Text: "foo($1)", Snippet: true}
-	if len(outs) != 1 || outs[0] != want {
-		t.Errorf("accepted %#v", outs)
+	if !ok || got != want {
+		t.Errorf("accepted %#v %v", got, ok)
 	}
 }
 
@@ -270,16 +270,12 @@ func TestHoverOfThePointer(t *testing.T) {
 	b := typing("one two")
 	hp := &closed().hover
 	pos, word := buffer.Pos{Row: 0, Col: 5}, NewWordSpan(0, 4, 7)
-	outs := hp.Rest(pos, word, true, false)
-	if len(outs) != 1 {
-		t.Fatalf("rest: %#v", outs)
-	}
-	d, ok := outs[0].(Dwell)
+	d, ok := hp.Rest(pos, word, true, false)
 	if !ok || d.After != hoverDelay {
-		t.Fatalf("rest: %#v", outs)
+		t.Fatalf("rest: %#v %v", d, ok)
 	}
-	if outs := hp.Rest(pos, word, true, false); outs != nil {
-		t.Errorf("the same word again: %#v", outs)
+	if d, ok := hp.Rest(pos, word, true, false); ok {
+		t.Errorf("the same word again: %#v", d)
 	}
 	asked, ok := hp.Dwelt(d.Seq, b)
 	if !ok || asked.Pos() != pos || asked.word != word {
@@ -325,11 +321,10 @@ func TestHoverAtTheCursorWithNothingToShow(t *testing.T) {
 func TestCopyHoverSection(t *testing.T) {
 	hp := &closed().hover
 	hp.Show("docs", nil)
-	first := hp.Copy(0)[0].(Copied)
-	outs := hp.Copy(0)
-	again, ok := outs[0].(Copied)
-	if !ok || again.Text != "docs" || len(outs) != 2 || hp.Copied() != 0 {
-		t.Fatalf("copy: %#v, icon %d", outs, hp.Copied())
+	first, _ := hp.Copy(0)
+	again, ok := hp.Copy(0)
+	if !ok || again.Text != "docs" || hp.Copied() != 0 {
+		t.Fatalf("copy: %#v %v, icon %d", again, ok, hp.Copied())
 	}
 	hp.CopiedFaded(first)
 	if hp.Copied() != 0 {
@@ -339,8 +334,8 @@ func TestCopyHoverSection(t *testing.T) {
 	if hp.Copied() != -1 {
 		t.Error("the icon did not go back")
 	}
-	if outs := hp.Copy(9); outs != nil {
-		t.Errorf("no such section: %#v", outs)
+	if c, ok := hp.Copy(9); ok {
+		t.Errorf("no such section: %#v", c)
 	}
 }
 
@@ -425,8 +420,8 @@ func TestCompletionListOfAnotherPlace(t *testing.T) {
 		b := typing("a")
 		s := completing(t, b, item("aa"), item("ab"))
 		now := shown(b)
-		if outs := s.PickCompletion(1, now); outs != nil || !s.CompletionOpen() {
-			t.Errorf("%s: a press gives %#v, open %v", what, outs, s.CompletionOpen())
+		if ins, ok := s.PickCompletion(1, now); ok || !s.CompletionOpen() {
+			t.Errorf("%s: a press gives %#v, open %v", what, ins, s.CompletionOpen())
 		}
 		if outs, handled := s.CompletionKey("enter", now); outs != nil || handled || s.CompletionOpen() {
 			t.Errorf("%s: Enter gives %#v, handled %v, open %v", what, outs, handled, s.CompletionOpen())
@@ -441,12 +436,12 @@ func TestPickCompletion(t *testing.T) {
 	b := typing("a")
 	s := completing(t, b, item("aa"), item("ab"))
 	for _, i := range []int{-1, 2} {
-		if outs := s.PickCompletion(i, b); outs != nil || !s.CompletionOpen() {
-			t.Errorf("no candidate %d: %#v, open %v", i, outs, s.CompletionOpen())
+		if ins, ok := s.PickCompletion(i, b); ok || !s.CompletionOpen() {
+			t.Errorf("no candidate %d: %#v, open %v", i, ins, s.CompletionOpen())
 		}
 	}
-	if outs := s.PickCompletion(1, b); len(outs) != 1 || outs[0].(Insert).Text != "ab" || s.CompletionOpen() {
-		t.Errorf("the second: %#v, open %v", outs, s.CompletionOpen())
+	if ins, ok := s.PickCompletion(1, b); !ok || ins.Text != "ab" || s.CompletionOpen() {
+		t.Errorf("the second: %#v, open %v", ins, s.CompletionOpen())
 	}
 }
 
@@ -463,7 +458,7 @@ func TestKeysOfTheHover(t *testing.T) {
 		{key: "pgup", handled: true, open: true, scroll: 0, focus: 0, zoomed: false, outs: 0},
 		{key: "tab", handled: true, open: true, scroll: 2, focus: 1, zoomed: false, outs: 0},
 		{key: "z", handled: true, open: true, scroll: 2, focus: 0, zoomed: true, outs: 0},
-		{key: "y", handled: true, open: true, scroll: 2, focus: 0, zoomed: false, outs: 2},
+		{key: "y", handled: true, open: true, scroll: 2, focus: 0, zoomed: false, outs: 1},
 		{key: "esc", handled: true, open: false, scroll: 2, focus: 0, zoomed: false, outs: 0},
 		{key: "j", handled: false, open: false, scroll: 2, focus: 0, zoomed: false, outs: 0},
 	} {

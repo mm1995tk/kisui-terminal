@@ -219,7 +219,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		t.Fatalf("point: %+v", r)
 	}
 	tb := a.desk.CurText()
-	if tb.Buf.Path != file || a.desk.Diff().Left() || a.TwoPanes().DiffFor(tb) == nil {
+	if tb.Buf.Path != file || a.desk.Diff().Left() || a.DiffSides().DiffFor(tb) == nil {
 		t.Fatalf("not the diff of a.txt: path=%s left=%v", tb.Buf.Path, a.desk.Diff().Left())
 	}
 	g := frame.DiffGeom{
@@ -230,7 +230,7 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 		RightX: 0,
 		BarX:   0,
 	}
-	panes := diffPanes(a, tb, a.TwoPanes().DiffFor(tb), g)
+	panes := diffPanes(a, tb, a.DiffSides().DiffFor(tb), g)
 	var lit []string
 	for _, p := range panes {
 		for _, l := range p.Lines {

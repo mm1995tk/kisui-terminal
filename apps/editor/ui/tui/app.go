@@ -30,6 +30,7 @@ type App struct {
 	ptr         pointerState // what the pointer is doing (inputtea.go)
 	askReleases bool         // key releases were asked for in the last View
 	quitting    bool         // tea.Quit was returned (see exit)
+	clipAsked   int          // the read of the clipboard the core asked for (ReadClipboard); 0 = none
 	later       []tea.Cmd    // work the core asked for through the Port, started by the next effectCmd
 
 }
@@ -79,6 +80,7 @@ func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (
 		},
 		askReleases: false,
 		quitting:    false,
+		clipAsked:   0,
 		later:       nil,
 	}
 	a := &app
