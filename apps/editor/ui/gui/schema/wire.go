@@ -194,6 +194,13 @@ type TextMsg struct {
 	Text string `json:"text"`
 }
 
+// ReadClipboardMsg asks for the text on the clipboard of the computer the window is on;
+// clipboard answers with the same N.
+type ReadClipboardMsg struct {
+	T string `json:"t"` // readClipboard
+	N int    `json:"n"`
+}
+
 // TitleMsg is what the pane is called: the file being edited, and the folder.
 type TitleMsg struct {
 	T      string `json:"t"` // title
@@ -563,6 +570,8 @@ type Request struct {
 	On bool `json:"on"`
 
 	// opened: how an openUrl went; Error is empty when it worked.
+	// clipboard: the answer to the readClipboard N: Text, or in Error why the window does
+	// not give it.
 	// terminalFailed: why the window did not do what a terminal message asked.
 	Error string `json:"error"`
 

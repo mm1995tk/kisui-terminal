@@ -181,6 +181,7 @@ func (MermaidStartMsg) isEvent() {}
 func (MermaidDoneMsg) isEvent()  {}
 func (MdImageDoneMsg) isEvent()  {}
 func (OpenURLResult) isEvent()   {}
+func (ClipboardRead) isEvent()   {}
 
 // HandleEvent is the core's entry for Events: it takes one and answers with the
 // Effects to carry out. The front end calls it from its update loop.
@@ -227,6 +228,8 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case OpenURLResult:
 		a.webPages().tried(ev)
 		return nil
+	case ClipboardRead:
+		return a.clipboardRead(ev)
 	case PullReply:
 		return a.comparing().pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:

@@ -56,6 +56,7 @@ type State struct {
 	yanks  yanks.History  // the texts that were yanked (yanks.go)
 	lang   language.State // the language servers, and what is shown of them (language.go)
 	snip   snippet.State  // the snippet of a completion being filled in
+	clip   clipWait       // the clipboard being read for a paste (paste.go)
 	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
 
 	link  agentlink.State // the coding agents: what they show, the changes they ask to make, and the IDE connection (agent.go)
@@ -149,6 +150,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		yanks:    yanks.History{},
 		lang:     language.New(cfg, root),
 		snip:     snippet.State{},
+		clip:     clipWait{n: 0, on: false, to: clipAfter, tab: nil, at: takerNone, rest: nil, held: nil},
 		copied:   titleCopied{path: "", seq: 0},
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},

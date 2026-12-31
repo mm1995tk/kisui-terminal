@@ -106,7 +106,11 @@ function Demo(props: {
   /** SQL の入力欄のエディタの見本の始まり方 */
   field?: Parameters<typeof fakeField>[0];
 }): JSX.Element {
-  const field = { view: EditorField, port: fakeField(props.field) };
+  const field = {
+    view: EditorField,
+    port: fakeField(props.field),
+    readClipboard: async () => "",
+  };
   const [sql, setSql] = createSignal(props.sql);
   const [run, setRun] = createSignal<DbRun>(EMPTY_RUN);
   let count = 0;

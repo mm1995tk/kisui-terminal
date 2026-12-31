@@ -202,6 +202,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 		}},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
+			a.Update(ClipboardRead{N: f.reads[0], Text: "", Err: NoClipboardError{}}) // Ctrl+V falls back on the register
 			return f.clip == wideLine && strings.HasPrefix(a.desk.CurText().Buf.Text(), wideLine+wideLine)
 		}},
 	} {

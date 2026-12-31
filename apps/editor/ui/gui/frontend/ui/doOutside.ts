@@ -26,6 +26,12 @@ export function doOutside(
         () => send({ t: "opened", error: "" }),
         (e: unknown) => send({ t: "opened", error: reason(e) }),
       );
+    case "readClipboard":
+      return void outside.readClipboard().then(
+        (text) => send({ t: "clipboard", n: o.n, text, error: "" }),
+        (e: unknown) =>
+          send({ t: "clipboard", n: o.n, text: "", error: reason(e) }),
+      );
     case "terminal":
       return void outside
         .terminal(o.act, o.text, o.env)
