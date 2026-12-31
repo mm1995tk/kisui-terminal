@@ -5,7 +5,7 @@
 // タブを選ぶと、グリッドの画面すべてがそのページになり、ターミナルのタブを選ぶと、ターミナルのグリッドになる。
 // タブは、開いたときのターミナルのタブのマシン（target）とワークスペース（workspace）を覚える（リモートの localhost の中継で使う。#203。
 // 持ち主のワークスペースが分からなくなったタブを、そのターミナルのタブのワークスペースに入れるのにも使う）。
-// 開いていたタブ（ワークスペースと URL）は、殻がデータのフォルダに覚える（browser.rs の StoredTabs と同じ形。畳んだ印は GUI のワークスペースが覚えるので、
+// 開いていたタブ（ワークスペースと URL）は、native 側がデータのフォルダに覚える（browser.rs の StoredTabs と同じ形。畳んだ印は GUI のワークスペースが覚えるので、
 // collapsed は空で書く）。
 // シークレットのタブ（#204）は覚えない（閉じるとログインが消え、再起動しても戻さない）。
 
@@ -36,7 +36,7 @@ export interface BrowserTab {
   incognito?: boolean;
   /** ページが開いた新しい Window のタブ（#204）の、開いた元のタブ。ページが自分を閉じたら、ここへ戻る。覚えない */
   opener?: string;
-  /** 殻がもう webview を作ってある（ページが開いた新しい Window。#204）。画面は作らずに、そのまま使う。覚えない */
+  /** native 側がもう webview を作ってある（ページが開いた新しい Window。#204）。画面は作らずに、そのまま使う。覚えない */
   made?: boolean;
   /**
    * ページの表示の大きさ（#205。1 が元の大きさ。無ければ 1）。タブごとに持ち、ページを移っても変わらない。覚える（再起動しても戻す）
@@ -51,34 +51,34 @@ export interface BrowserTab {
    */
   proxy?: PageProxy;
   /**
-   * ページの favicon（#237。殻が読んだ 32×32 の PNG の data: URL）。無ければ・読み込み中は無し（サイドバーは地球のアイコンを出す）。
+   * ページの favicon（#237。native 側が読んだ 32×32 の PNG の data: URL）。無ければ・読み込み中は無し（サイドバーは地球のアイコンを出す）。
    * 覚えない（シークレットのタブの favicon をディスクに残さないため。どのタブも、ページを読み込めばまた取れる）
    */
   favicon?: string;
   /**
    * ページの読み込みが、ページが出る前に失敗した（#432。loadError.ts）。あれば、画面はそのタブのページを隠して理由を出す。
-   * 次の読み込みを頼んだ・ページが替わったら消える（殻の onTabLoadCleared）。覚えない
+   * 次の読み込みを頼んだ・ページが替わったら消える（native 側の onTabLoadCleared）。覚えない
    */
   loadError?: LoadError;
   /**
-   * ページを読み込み中で、進み具合（0〜100。#449）。無ければ読み込み中でない。殻が OS の WebView の状態を読んで知らせる（onTabLoading）。
+   * ページを読み込み中で、進み具合（0〜100。#449）。無ければ読み込み中でない。native 側が OS の WebView の状態を読んで知らせる（onTabLoading）。
    * 画面は URL バーの下の端に線を出し、↻ を「×」に替える。覚えない
    */
   loading?: { progress: number };
   /**
-   * 戻る先・進む先があるか（#450）。無ければ、どちらも無い（開いた直後）。殻が OS の WebView の履歴を読んで知らせる（onTabHistory）。
+   * 戻る先・進む先があるか（#450）。無ければ、どちらも無い（開いた直後）。native 側が OS の WebView の履歴を読んで知らせる（onTabHistory）。
    * 画面は URL バーの ←・→ を、先が無いときは押せない見た目にする。覚えない
    */
   history?: { back: boolean; forward: boolean };
   /**
-   * ページが Detached Window（タブを 1 つ表示する別の Window。#608）にある（Window のラベル。前に出すのに使う。#614）。殻が、移した・戻したときに知らせる（onTabDetached）。
+   * ページが Detached Window（タブを 1 つ表示する別の Window。#608）にある（Window のラベル。前に出すのに使う。#614）。native 側が、移した・戻したときに知らせる（onTabDetached）。
    * ある間、Main Window の画面はページを置かない・見せない・隠さない（ページはこの Window に無い）。覚えない
    * （再起動したら、Main Window のタブに戻る）
    */
   detached?: string;
   /**
    * ページが答えを待っている問い（`alert()`・`confirm()`・`prompt()`。pageAsk.ts）。あれば、画面はそのページの Pane に帯を出し、サイドバーの
-   * 行に印を付ける。殻が、出た・無くなったを知らせる（onTabAsk）。ページが Detached Window にある間は、その Window が受ける。覚えない
+   * 行に印を付ける。native 側が、出た・無くなったを知らせる（onTabAsk）。ページが Detached Window にある間は、その Window が受ける。覚えない
    */
   ask?: PageAsk;
 }
@@ -89,7 +89,7 @@ export interface TabsState {
   tabs: readonly BrowserTab[];
 }
 
-/** 殻が覚える形（browser.rs の StoredTabs）。 */
+/** native 側が覚える形（browser.rs の StoredTabs）。 */
 export interface StoredTabs {
   tabs: {
     id: string;
@@ -152,7 +152,7 @@ export function updateTab(
     next.proxy?.scope === t.proxy?.scope &&
     next.proxy?.port === t.proxy?.port &&
     next.detached === t.detached &&
-    // 殻は、ページを置き直すたびに同じ問いを送り直す（番号が同じなら、入れかけの字を残す）
+    // native 側は、ページを置き直すたびに同じ問いを送り直す（番号が同じなら、入れかけの字を残す）
     next.ask?.id === t.ask?.id
   )
     return s;
@@ -178,7 +178,7 @@ export function hostOf(url: string): string {
   }
 }
 
-/** 殻に覚えさせる形。 */
+/** native 側に覚えさせる形。 */
 export function toStored(s: TabsState): StoredTabs {
   return {
     tabs: s.tabs
@@ -197,7 +197,7 @@ export function toStored(s: TabsState): StoredTabs {
   };
 }
 
-/** 殻が覚えていたもの。形の違うもの・重なりは捨てる。 */
+/** native 側が覚えていたもの。形の違うもの・重なりは捨てる。 */
 export function fromStored(v: unknown): TabsState {
   if (typeof v !== "object" || v === null) return EMPTY_TABS;
   const o = v as Partial<StoredTabs>;

@@ -25,7 +25,7 @@ import { anyAskEach } from "../features/sessions/paneApproval.ts";
 import { paneGrantActive } from "../features/sessions/paneGrant.ts";
 import { dbKey, dbRefLabel, dbTabsOf } from "../features/workspaces/model.ts";
 
-/** Tab に置く App が、外（Tauri の殻）に頼むこと。 */
+/** Tab に置く App が、外（Tauri の native 側）に頼むこと。 */
 export interface TabAppsOs {
   /** 内蔵ブラウザのタブ */
   browser: BrowserOs;

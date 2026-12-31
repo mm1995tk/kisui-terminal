@@ -29,7 +29,7 @@ import { createShownPages } from "./shownPages.ts";
 
 type Off = () => void;
 
-/** Detached Window の画面が、出している Tab の並びについて、外（Tauri の殻）に頼むこと。 */
+/** Detached Window の画面が、出している Tab の並びについて、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedTabOs {
   /** 操作を、Main Window の画面に渡してもらう。 */
   send(message: FromDetachedTab): Promise<void>;

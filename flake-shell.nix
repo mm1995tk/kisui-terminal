@@ -28,7 +28,7 @@ in
       pkgs.mysql84
       # Web 画面（package.json はリポジトリの根）
       pkgs.nodejs_26
-      # 殻（ui/gui/src-tauri と ui/gui/shell。Cargo.toml の workspace はリポジトリの根）
+      # native 側（ui/gui/src-tauri と ui/gui/native。Cargo.toml の workspace はリポジトリの根）
       pkgs.cargo
       pkgs.rustc
       # emulator（wasm）のリンク
@@ -39,7 +39,7 @@ in
       pkgs.clippy
       pkgs.deadnix
     ]
-    # Linux で殻をビルドし tauri dev で動かすための WebView 周りのライブラリ（nix build .#kisui-terminal と同じもの）
+    # Linux で native 側をビルドし tauri dev で動かすための WebView 周りのライブラリ（nix build .#kisui-terminal と同じもの）
     ++ lib.optionals stdenv.hostPlatform.isLinux [
       pkgs.webkitgtk_4_1
       pkgs.gtk3
@@ -49,8 +49,8 @@ in
       pkgs.glib-networking
       pkgs.librsvg
     ]
-    # macOS で殻をリンクする SDK。nixpkgs の既定（apple-sdk、14.x）でなく、配る版（build.yml。runner の Xcode）と
-    # 同じ世代にする。古い SDK にリンクした殻では、記録するプロキシに通したタブの HTTPS が NSURLErrorDomain -1200 で失敗する。
+    # macOS で native 側をリンクする SDK。nixpkgs の既定（apple-sdk、14.x）でなく、配る版（build.yml。runner の Xcode）と
+    # 同じ世代にする。古い SDK にリンクした native 側では、記録するプロキシに通したタブの HTTPS が NSURLErrorDomain -1200 で失敗する。
     # runner（macos-latest）の Xcode の SDK が上がったら、ここも上げる（packaging/nix/kisui-terminal.nix も同じ）
     ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.apple-sdk_26 ];
 

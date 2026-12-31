@@ -1,4 +1,4 @@
-// Detached Window に出している Tab の並びの中継（detachedTab.ts）と、その画面の側（detachedTabScreen.ts）を、偽の殻でつないで確かめる（#753）。
+// Detached Window に出している Tab の並びの中継（detachedTab.ts）と、その画面の側（detachedTabScreen.ts）を、偽の native 側でつないで確かめる（#753）。
 import assert from "node:assert/strict";
 import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
 import { registerHooks } from "node:module";
@@ -38,7 +38,7 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-/** Main Window の画面の側と、Window d1 の画面の側を、偽の殻でつなぐ。held は、Window d1 が持つ中身。machines は、帯に出すマシン。 */
+/** Main Window の画面の側と、Window d1 の画面の側を、偽の native 側でつなぐ。held は、Window d1 が持つ中身。machines は、帯に出すマシン。 */
 async function pair(
   held: TabRef[],
   mixed: boolean,

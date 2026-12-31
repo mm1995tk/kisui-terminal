@@ -5,7 +5,7 @@ import type {
   LocalDbConnections,
 } from "../features/connectionForm.ts";
 
-/** 手元の PC の config.local.toml の DB の接続を読む・書くのは、殻（config_db.rs）。書けなければ殻の EditError（{ kind, detail }）で reject する。 */
+/** 手元の PC の config.local.toml の DB の接続を読む・書くのは、native 側（config_db.rs）。書けなければ native 側の EditError（{ kind, detail }）で reject する。 */
 export const tauriDbConfig: DbConfigFiles = {
   list: () => invoke<LocalDbConnections>("config_db_connections"),
   edit: (edit) =>

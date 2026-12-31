@@ -1,5 +1,5 @@
-// Detached Window に置いた、内蔵ブラウザのタブのページ（#608）の置き場所の世話。ページは、殻がこの Window に移した子の webview で、
-// 画面（DOM）の上に重なる。Pane の四角を測って殻に渡し、隠す間（1 つの Pane だけを出している間・Dialog の間）は隠す。
+// Detached Window に置いた、内蔵ブラウザのタブのページ（#608）の置き場所の世話。ページは、native 側がこの Window に移した子の webview で、
+// 画面（DOM）の上に重なる。Pane の四角を測って native 側に渡し、隠す間（1 つの Pane だけを出している間・Dialog の間）は隠す。
 // 上に重なるものは、Main Window（pageViews.ts）と同じく、画面から探す（../overlay.ts の決まり）。出す側は、ページのことを気にしなくてよい。
 // - Dialog（<dialog> が開いている）：どれでも、出ている間はページを隠す。
 // - 浮かべるもの（data-overlay。リーダーの案内・右クリックのメニュー・知らせ）：macOS ではページを縮めずに、画面をページより前に
@@ -40,7 +40,7 @@ interface Area {
   rect: () => Bounds | undefined;
   /** ページの角の丸み（CSS ピクセル） */
   radius: () => number;
-  /** 殻に渡した場所。隠していれば null、まだ何も渡していなければ undefined */
+  /** native 側に渡した場所。隠していれば null、まだ何も渡していなければ undefined */
   placed?: Placement | null;
   /** これより前には、置き直さない（置けなかったあと） */
   retryAt: number;
@@ -78,7 +78,7 @@ export function createDetachedPages(deps: {
   const askFocus = new Map<string, () => void>();
   function setAsk(id: string, ask: PageAsk | null): void {
     setAsks((was) => {
-      // 殻は、ページを置き直すたびに同じ問いを送り直す（番号が同じなら、入れかけの字を残す）
+      // native 側は、ページを置き直すたびに同じ問いを送り直す（番号が同じなら、入れかけの字を残す）
       if (was.get(id)?.id === ask?.id) return was;
       const now = new Map(was);
       if (ask) now.set(id, ask);
@@ -141,7 +141,7 @@ export function createDetachedPages(deps: {
   }
 
   // Pane の四角が変わるのは、Window の大きさのほかに、入れ替え・Pane border・案内などもある。ページがある間は毎フレーム見て、
-  // 変わったときだけ殻に送る（Main Window の pageViews.ts と同じ）
+  // 変わったときだけ native 側に送る（Main Window の pageViews.ts と同じ）
   createEffect(() => {
     if (count() === 0) return;
     let raf = requestAnimationFrame(function tick(now) {
@@ -225,7 +225,7 @@ export function createDetachedPages(deps: {
   onMount(() => {
     void os
       .onPageHeld(() => {
-        // 問いは、ページを置くと、殻が送り直す
+        // 問いは、ページを置くと、native 側が送り直す
         setAsks(new Map());
         // ページが移ってきた・作り直された（プロキシが替わった。#614）。隠れているので、場所が同じでも置き直す
         for (const a of areas.values()) {

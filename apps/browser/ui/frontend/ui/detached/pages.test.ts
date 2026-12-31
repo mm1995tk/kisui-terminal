@@ -63,7 +63,7 @@ afterEach(() => {
 
 /** 左半分のページ b1 を出したところまで進める。native は、画面をページより前に出せる OS（macOS）か */
 async function setup({ native = true } = {}) {
-  /** 殻に頼んだこと（ページの高さ・隠す・前に出す層） */
+  /** native 側に頼んだこと（ページの高さ・隠す・前に出す層） */
   const calls: (number | "hide" | "ui" | "pages")[] = [];
   const focused: string[] = [];
   let backs = 0;

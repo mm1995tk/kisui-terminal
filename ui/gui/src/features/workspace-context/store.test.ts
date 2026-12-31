@@ -23,8 +23,8 @@ const B = url("https://b.example/");
 const C = url("https://c.example/");
 
 /**
- * 殻が項目を直すことの偽物：題の前後の空白を削って間の空白を 1 つにし、http・https でない URL と、制御文字のある題・パスは断る
- * （本物の決まりは、殻の context_rule.rs）。
+ * native 側が項目を直すことの偽物：題の前後の空白を削って間の空白を 1 つにし、http・https でない URL と、制御文字のある題・パスは断る
+ * （本物の決まりは、native 側の context_rule.rs）。
  */
 const fakeFix = async (item: ContextItem): Promise<unknown> => {
   const control = /[\u0000-\u001f]/;
@@ -73,7 +73,7 @@ function start(
     said?: string[];
     ran?: [string, string[], boolean][];
     /** 別の Window で開く（#617）：できるか、開いた URL、知らせた問題 */
-    /** problems は、右下の知らせ（開けなかった理由・殻が覚えたファイルを片付けたこと） */
+    /** problems は、右下の知らせ（開けなかった理由・native 側が覚えたファイルを片付けたこと） */
     window?: { can: boolean; opened: string[]; problems?: string[] };
   } = {},
 ) {
@@ -302,7 +302,7 @@ describe("Workspace context の持ち物", () => {
     assert.deepEqual(opened, [M.id, M.id]);
   });
 
-  it("editMemo は、殻が題を直す答えを待つ間に Dialog が閉じたら、覚えも書き始めもしない", async () => {
+  it("editMemo は、native 側が題を直す答えを待つ間に Dialog が閉じたら、覚えも書き始めもしない", async () => {
     const M: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
@@ -449,7 +449,7 @@ describe("Workspace context の持ち物", () => {
   });
 });
 
-describe("足す・直す項目は、殻に正しい形に直してもらってから覚える", () => {
+describe("足す・直す項目は、native 側に正しい形に直してもらってから覚える", () => {
   it("add と replace は、直した項目を覚え、それを返す", async () => {
     const fake = slowOs([A]);
     const ctx = start(fake.os);
@@ -467,7 +467,7 @@ describe("足す・直す項目は、殻に正しい形に直してもらって�
     assert.deepEqual(fake.saved[GID], [A, again]);
   });
 
-  it("直せないもの・殻が答えられないとき・形の違う答えは、覚えずに理由を返す", async () => {
+  it("直せないもの・native 側が答えられないとき・形の違う答えは、覚えずに理由を返す", async () => {
     const fake = slowOs([A]);
     const ctx = start(fake.os);
     ctx.openDialog();
@@ -487,7 +487,7 @@ describe("足す・直す項目は、殻に正しい形に直してもらって�
       const odd = await ctx.add(B);
       assert.ok(odd && "error" in odd, JSON.stringify(answer));
     }
-    // 殻が直したと答えたものが、ここの決まりに合わなければ、覚えない
+    // native 側が直したと答えたものが、ここの決まりに合わなければ、覚えない
     fake.os.fix = async () => ({ item: url("https://b.example/a b") });
     const disagree = await ctx.add(B);
     assert.ok(disagree && "error" in disagree);
@@ -512,7 +512,7 @@ describe("足す・直す項目は、殻に正しい形に直してもらって�
   });
 });
 
-describe("殻が覚えたファイルを片付けたことを知らせる", () => {
+describe("native 側が覚えたファイルを片付けたことを知らせる", () => {
   const tidied = (pending: boolean, more: object = {}) => ({
     workspaces: { [GID]: [A] },
     fixed: 1,
@@ -570,7 +570,7 @@ describe("殻が覚えたファイルを片付けたことを知らせる", () =
     assert.notEqual(window.problems[0], window.problems[1]);
   });
 
-  it("覚えるときに殻が片付けたものも知らせる", async () => {
+  it("覚えるときに native 側が片付けたものも知らせる", async () => {
     const window = { can: true, opened: [], problems: [] as string[] };
     const ctx = start(
       osOf(
@@ -784,7 +784,7 @@ describe("Workspace context のメモ（#612）", () => {
     assert.notEqual(ctx.dialog(), null);
   });
 
-  it("殻が断ったとき・形の違う答えのときは、理由を返し、ペインを作らない", async () => {
+  it("native 側が断ったとき・形の違う答えのときは、理由を返し、ペインを作らない", async () => {
     const memo: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
@@ -816,7 +816,7 @@ describe("Workspace context のメモ（#612）", () => {
 });
 
 describe("Workspace context のメモの二度押し（#612）", () => {
-  it("殻の答えを待つ間に重ねて開いても、タブは 1 つだけ", async () => {
+  it("native 側の答えを待つ間に重ねて開いても、タブは 1 つだけ", async () => {
     const memo: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
@@ -845,7 +845,7 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     assert.deepEqual(ran, [[GID, ["/bin/sh"], false]]);
   });
 
-  it("殻が closeOnExit を付けたプレビュー（shj --preview）は、閉じたら元のタブへ戻る", async () => {
+  it("native 側が closeOnExit を付けたプレビュー（shj --preview）は、閉じたら元のタブへ戻る", async () => {
     const memo: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
@@ -865,7 +865,7 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     assert.deepEqual(ran, [[GID, ["/bin/sh", "-c", "shj --preview"], true]]);
   });
 
-  it("殻の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
+  it("native 側の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
     const memo: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
@@ -910,7 +910,7 @@ describe("Global context（#736）", () => {
     assert.deepEqual(fake.saved, { [GID]: [A], [GLOBAL]: [C] });
   });
 
-  it("メモは、Global context のメモとして殻に頼む", async () => {
+  it("メモは、Global context のメモとして native 側に頼む", async () => {
     const fake = slowOs([]);
     const asked: [string, string][] = [];
     fake.os.memo = async (workspace, _id, mode) => {

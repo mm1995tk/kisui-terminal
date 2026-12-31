@@ -1,5 +1,5 @@
-// 前の起動で Detached Window にあったタブを開き直す（features/workspaces/restoreDetached.ts）の、殻とのやりとりの本物（#616）。
-// 殻の命令は shell/src/detached_place.rs。位置と大きさは殻が持ち、画面には渡さない。
+// 前の起動で Detached Window にあったタブを開き直す（features/workspaces/restoreDetached.ts）の、native 側とのやりとりの本物（#616）。
+// native 側の命令は native/src/detached_place.rs。位置と大きさは native 側が持ち、画面には渡さない。
 import { invoke } from "@tauri-apps/api/core";
 
 import type {

@@ -48,7 +48,7 @@ const tlsOptions = () =>
 type TextKey = "name" | "host" | "port" | "user" | "database" | "tlsCa";
 
 /**
- * 足す・直す Dialog。onSubmit は「Save」と Enter で呼ぶ（入れた字をそのまま渡す。確かめるのは殻）。
+ * 足す・直す Dialog。onSubmit は「Save」と Enter で呼ぶ（入れた字をそのまま渡す。確かめるのは native 側）。
  * busy の間（書いている最中）は入力とボタンを止める。onCancel は「Cancel」と Esc で呼ぶ。
  */
 export function DbConnectionEditor(props: {

@@ -1,4 +1,4 @@
-// BrowserOs（apps/browser/ui/frontend/features/os.ts）の本物。内蔵ブラウザのタブ（#202）の、Tauri の殻（apps/browser/ui/shell/src/browser.rs）の命令と知らせ。
+// BrowserOs（apps/browser/ui/frontend/features/os.ts）の本物。内蔵ブラウザのタブ（#202）の、Tauri の native 側（apps/browser/ui/native/src/browser.rs）の命令と知らせ。
 // それぞれが何をするかは、BrowserOs の説明にある。
 
 import type { DownloadDone } from "#gui/features/apps/downloads.ts";
@@ -9,7 +9,7 @@ import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 import type { BrowserOs, RefusedMove, TabPopup } from "../features/os.ts";
 import type { PageAskEvent } from "../features/pageAsk.ts";
 
-/** BrowserOs の本物。殻の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
+/** BrowserOs の本物。native 側の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
 export const tauriBrowser: BrowserOs = {
   openTab: (tab, url, keys, incognito, b, proxy, proxyCa, proxyLoopback) =>
     invoke("browser_open", {

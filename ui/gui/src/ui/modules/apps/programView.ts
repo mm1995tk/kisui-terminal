@@ -20,7 +20,7 @@ import type { UrlClick } from "../../../features/urlOpen.ts";
 
 /**
  * プログラムを描く部品が、置かれた画面に頼むこと。画面（Main Window・Detached Window）ごとに、できることが違う
- * （OS のクリップボード・ファイル転送・OS の通知の殻の命令と、人に聞く Dialog は、Main Window の画面のもの）ので、
+ * （OS のクリップボード・ファイル転送・OS の通知の native 側の命令と、人に聞く Dialog は、Main Window の画面のもの）ので、
  * 部品は本物を直に読まず、ここから受け取る。
  */
 export interface ProgramOutside {

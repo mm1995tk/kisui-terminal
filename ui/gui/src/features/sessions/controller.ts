@@ -1,9 +1,9 @@
 // マシンへの接続の持ち物と操作（C3〜C7）。サイドバーに出るのは「ローカル」と、設定ファイルの [[gui.machines]] のマシンだけ。起動時は、そのどれにも自動でつなぐ（C5）。
-// マシンを足す・名前を変える・外す・ターミナルの始め方（始めるフォルダとシェル。termDefaults.ts）を変える（殻が config.local.toml に書く）、
+// マシンを足す・名前を変える・外す・ターミナルの始め方（始めるフォルダとシェル。termDefaults.ts）を変える（native 側が config.local.toml に書く）、
 // つなぐ・切る・つなぎ直す、ssh の質問（パスワードなど）への答えを受け持つ。
 // つないだマシンごとに、接続（Session）・ターミナル（TermGroups）を 1 組ずつ持つ。
 // 一覧やフォーカスの知らせを受けたあとにワークスペースの側ですること（フォーカスを直す・最初のワークスペースを作る・ペインの頼み）は hooks で外へ渡す。
-// 画面にも Tauri にも触らない。殻への頼み（設定ファイルへの書き込みも）は ShellApi（shell.ts）、色の記録は KeyValueStore で受け取る。
+// 画面にも Tauri にも触らない。native 側への頼み（設定ファイルへの書き込みも）は NativeApi（native.ts）、色の記録は KeyValueStore で受け取る。
 import { T } from "../../i18n/index.ts";
 import {
   createEffect,
@@ -45,8 +45,8 @@ import {
   LOCAL,
   type AskpassRequest,
   type MachineEdit,
-  type ShellApi,
-} from "./shell.ts";
+  type NativeApi,
+} from "./native.ts";
 import { statusLine, type MachineStatus } from "./status.ts";
 import {
   shellProblem,
@@ -76,7 +76,7 @@ export type Sessions = ReturnType<typeof createSessions>;
 
 /** 接続の持ち物を作る。起動したら「ローカル」と設定ファイルのマシンにつなぎ、マシンごとの接続・状態・ワークスペースの一覧を持つ。 */
 export function createSessions(deps: {
-  api: ShellApi;
+  api: NativeApi;
   /** マシンの色などの記録の置き場 */
   store: KeyValueStore | undefined;
   /** 手元の設定ファイルのマシン（起動のときに読んだもの） */
@@ -92,7 +92,7 @@ export function createSessions(deps: {
   const { api, store, hooks } = deps;
   // ~/.ssh/config のホスト（マシンを足すときの候補）
   const [hosts, setHosts] = createSignal<string[]>([]);
-  // 設定ファイルのマシン（サイドバーには、これと「ローカル」だけを出す）。Dialog で書き換えるたびに、殻が返す一覧に置き換える
+  // 設定ファイルのマシン（サイドバーには、これと「ローカル」だけを出す）。Dialog で書き換えるたびに、native 側が返す一覧に置き換える
   const [machines, setMachines] = createSignal<Machine[]>(
     fromConfig(deps.config),
   );

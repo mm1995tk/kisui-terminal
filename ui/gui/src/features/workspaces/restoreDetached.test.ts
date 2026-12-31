@@ -93,7 +93,7 @@ describe("前の起動で Detached Window にあったタブを開き直す（#6
     );
   });
 
-  it("タブが戻ったら 1 度だけ移し、無くなったタブ・移せなかったタブは殻に捨てさせる", async () => {
+  it("タブが戻ったら 1 度だけ移し、無くなったタブ・移せなかったタブは native 側に捨てさせる", async () => {
     const calls: string[] = [];
     let connected = false;
     const r = new DetachedRestorer({

@@ -6,7 +6,7 @@
 // つないだ相手（target）で決める。
 import { T } from "../../i18n/index.ts";
 import { IS_MAC } from "../commands/guiKeys.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { READ_TEXT } from "./clipboard.ts";
 import type { ClipboardOs } from "./clipboardBridge.ts";
 
@@ -47,6 +47,6 @@ export function createAppClipboard(
   };
 }
 
-/** Detached Window の画面の答え。クリップボードを読む殻の命令は Main Window の画面だけのものなので、いつも断る。 */
+/** Detached Window の画面の答え。クリップボードを読む native 側の命令は Main Window の画面だけのものなので、いつも断る。 */
 export const refuseClipboard = (): Promise<string> =>
   Promise.reject(new Error(T("clipboardApp.err.detached", { key: PASTE_KEY })));

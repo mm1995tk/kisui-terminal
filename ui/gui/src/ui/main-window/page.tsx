@@ -18,7 +18,7 @@ import {
 
 import { T } from "../../i18n/index.ts";
 import { readForApp } from "../../features/clipboard/appRead.ts";
-import { LOCAL } from "../../features/sessions/shell.ts";
+import { LOCAL } from "../../features/sessions/native.ts";
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";
 import {
   interceptKeys,
@@ -100,10 +100,10 @@ import { ContextAddDialog } from "./dialogs/workspace-context/ContextAddDialog.t
  * 起動したら、先に手元の設定ファイルの [[gui.machines]] を読む。間違いがあれば、場所・行・理由だけを出して、ほかは何もしない
  * （どこにもつながない）。読めたら、前の版が localStorage に記録した「Window で足したマシン」を config.local.toml に移し（初めの 1 度だけ）、
  * 本体（MainWindow）を出す。
- * ports は外（Tauri の殻・記録）への頼みの本物で、index.tsx が組み立てて渡す。
+ * ports は外（Tauri の native 側・記録）への頼みの本物で、index.tsx が組み立てて渡す。
  */
 export function MainWindowPage(props: { ports: Ports }): JSX.Element {
-  const api = props.ports.shell;
+  const api = props.ports.native;
   const [loaded, setLoaded] = createSignal<
     | {
         config: ConfigMachine[];
@@ -400,7 +400,7 @@ function MainWindow(props: {
   });
   const keys = createGuiKeys({
     els,
-    shell: ports.shell,
+    native: ports.native,
     onTabKey: apps.onPageKey,
     resizeMode: resize.resizeMode,
     resizeKey: resize.resizeKey,

@@ -1,6 +1,6 @@
-// 内蔵ブラウザのブックマーク（#205）の持ち物。すべてのワークスペースで共有し、殻がデータのフォルダに覚える（bookmarks.ts）。
+// 内蔵ブラウザのブックマーク（#205）の持ち物。すべてのワークスペースで共有し、native 側がデータのフォルダに覚える（bookmarks.ts）。
 // Firefox のブックマーク（#543）は読むだけ。
-// 画面にも Tauri にも触らない。殻への頼みは BrowserOs（os.ts）で受け取り、短い知らせは showToast に頼む。
+// 画面にも Tauri にも触らない。native 側への頼みは BrowserOs（os.ts）で受け取り、短い知らせは showToast に頼む。
 import { T } from "../i18n/index.ts";
 import {
   createEffect,

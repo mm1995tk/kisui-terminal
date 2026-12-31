@@ -1,5 +1,5 @@
-// Detached Window に置いた Terminal tab の中継（detachedRelay.ts。#609）を、偽の殻と偽の kisui serve で確かめる。
-// 殻が確かめること（ほかのタブのものを断る）は、殻のテスト（shell/src/detached_term.rs）が見る。
+// Detached Window に置いた Terminal tab の中継（detachedRelay.ts。#609）を、偽の native 側と偽の kisui serve で確かめる。
+// native 側が確かめること（ほかのタブのものを断る）は、native 側のテスト（native/src/detached_term.rs）が見る。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -28,7 +28,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 const b64 = (s: string) => encodeBase64(enc.encode(s));
 
-/** 待っている処理（殻への頼み・返事）が済むまで待つ。 */
+/** 待っている処理（native 側への頼み・返事）が済むまで待つ。 */
 async function settle(): Promise<void> {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 }
@@ -81,8 +81,8 @@ function fakeSession() {
 }
 
 /**
- * Main Window の画面の側（TermRelay）と、偽の殻。殻の代わりに、渡されたものを順に覚える（deliver は、次の回まで待たせる
- * ことで、殻への頼みが 1 つずつであることを見る）。
+ * Main Window の画面の側（TermRelay）と、偽の native 側。native 側の代わりに、渡されたものを順に覚える（deliver は、次の回まで待たせる
+ * ことで、native 側への頼みが 1 つずつであることを見る）。
  */
 function fakeMain(
   opts: {
@@ -144,7 +144,7 @@ function fakeMain(
   };
 }
 
-/** Main Window の側と、Detached Window の画面の側（DetachedTermClient）を、偽の殻でつなぐ。refuse は、殻が断るものを決める。 */
+/** Main Window の側と、Detached Window の画面の側（DetachedTermClient）を、偽の native 側でつなぐ。refuse は、native 側が断るものを決める。 */
 async function fakePair(
   refuse: (m: FromDetached) => string | undefined = () => undefined,
 ) {
@@ -281,7 +281,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
         ["t1", output("t1", 2, "c").params],
       ],
     );
-    // 殻への頼みは 1 つずつ：最初の 1 つのあとは、溜まった分をまとめて送る
+    // native 側への頼みは 1 つずつ：最初の 1 つのあとは、溜まった分をまとめて送る
     assert.deepEqual(
       main.delivered.map((d) => d.messages.length),
       [1, 2],
@@ -468,7 +468,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     assert.deepEqual(main.sent(), [
       { kind: "state", workspace: null, connected: false },
     ]);
-    // 閉じたことは殻の知らせで届き、そこで忘れる
+    // 閉じたことは native 側の知らせで届き、そこで忘れる
     main.relay.moved({ machine: "m1", workspace: "w1", label: null });
     assert.equal(main.relay.holder("m1", "w1"), undefined);
     assert.equal(main.changes(), 2);
@@ -549,7 +549,7 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     );
   });
 
-  it("殻が断った要求（ほかのタブのターミナルへの入力）は、kisui serve に届かず、not_found で失敗する。一緒に送ったほかの要求は通る", async () => {
+  it("native 側が断った要求（ほかのタブのターミナルへの入力）は、kisui serve に届かず、not_found で失敗する。一緒に送ったほかの要求は通る", async () => {
     const { main, client } = await fakePair((m) =>
       m.kind === "request" && (m.params as { termId?: string }).termId === "t9"
         ? "term.input: not a terminal of this window's tab"
@@ -594,7 +594,7 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     const client = new DetachedTermClient(os, "c1");
     await client.start();
     await settle();
-    assert.deepEqual(sent, [], "タブを持つ前の hello は、殻に断られる");
+    assert.deepEqual(sent, [], "タブを持つ前の hello は、native 側に断られる");
     holding = true;
     held?.();
     await settle();
@@ -603,7 +603,7 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     assert.equal(held, undefined, "やめたら、聞くのもやめる");
   });
 
-  it("殻に渡せなかった要求（この Window がタブを持っていない）は失敗する。やめたあとの要求も失敗する", async () => {
+  it("native 側に渡せなかった要求（この Window がタブを持っていない）は失敗する。やめたあとの要求も失敗する", async () => {
     const os: DetachedTermOs = {
       send: async () => {
         throw new Error("no terminal tab in this window");
@@ -655,7 +655,7 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
       main.serve.acks.map((a) => a.seq),
       [...main.serve.acks.map((a) => a.seq)].sort((a, b) => a - b),
     );
-    // 殻への頼みは 1 つずつで、溜まった分はまとめる（出力 1 つごとに殻を呼ばない）
+    // native 側への頼みは 1 つずつで、溜まった分はまとめる（出力 1 つごとに native 側を呼ばない）
     assert.ok(main.delivered.length < N / 10, `${main.delivered.length}`);
   });
 
@@ -813,8 +813,8 @@ describe("TermRelay：Detached Window の画面が読み込み直されたとき
 });
 
 describe("DetachedTermClient：画面が読み込み直されたとき", () => {
-  /** 殻の代わり。送られたものを覚え、渡す口を返す。 */
-  function fakeShell() {
+  /** native 側の代わり。送られたものを覚え、渡す口を返す。 */
+  function fakeNative() {
     const sent: FromDetached[] = [];
     let deliver: ((messages: ToDetached[]) => void) | undefined;
     const os: DetachedTermOs = {
@@ -831,13 +831,13 @@ describe("DetachedTermClient：画面が読み込み直されたとき", () => {
   }
 
   it("前の画面の要求への返事（同じ id でも、付いている client が違う）は捨てる。送る順番を待っていた返事と、hello が届く前に送られた返事のどちらも", async () => {
-    const shell = fakeShell();
-    const client = new DetachedTermClient(shell.os, "new");
+    const native = fakeNative();
+    const client = new DetachedTermClient(native.os, "new");
     await client.start();
     let got: unknown;
     void client.request("term.attach", { termId: "t2" }).then((r) => (got = r));
     await settle();
-    assert.deepEqual(shell.sent, [
+    assert.deepEqual(native.sent, [
       { kind: "hello", client: "new" },
       {
         kind: "request",
@@ -847,12 +847,12 @@ describe("DetachedTermClient：画面が読み込み直されたとき", () => {
       },
     ]);
     // 読み込み直す前の画面（client は old）が出した、同じ id の要求への返事が、遅れて届く
-    shell.deliver([
+    native.deliver([
       { kind: "reply", id: 1, client: "old", result: { seq: 111 } },
     ]);
     await settle();
     assert.equal(got, undefined);
-    shell.deliver([
+    native.deliver([
       { kind: "reply", id: 1, client: "new", result: { seq: 222 } },
     ]);
     await settle();
@@ -860,18 +860,18 @@ describe("DetachedTermClient：画面が読み込み直されたとき", () => {
   });
 
   it("動き出す（hello を送る）前の要求は失敗する（返事の宛先を、Main Window の画面がまだ知らない）", async () => {
-    const shell = fakeShell();
-    const client = new DetachedTermClient(shell.os);
+    const native = fakeNative();
+    const client = new DetachedTermClient(native.os);
     await assert.rejects(client.request("term.list", {}), /not started/);
     client.ackTerm("t1", 1);
     await settle();
-    assert.equal(shell.sent.length, 0);
+    assert.equal(native.sent.length, 0);
     // 画面ごとに、違う client を名乗る
     await client.start();
-    const other = new DetachedTermClient(shell.os);
+    const other = new DetachedTermClient(native.os);
     await other.start();
     await settle();
-    const names = shell.sent.map((m) => m.kind === "hello" && m.client);
+    const names = native.sent.map((m) => m.kind === "hello" && m.client);
     assert.equal(names.length, 2);
     assert.notEqual(names[0], names[1]);
   });

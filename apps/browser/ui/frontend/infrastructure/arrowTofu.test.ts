@@ -1,11 +1,11 @@
-// 内蔵ブラウザのページに入れるスクリプト（apps/browser/ui/shell/src/browser_keys.js。#285）が、macOS が矢印キーに使う私用領域の文字
+// 内蔵ブラウザのページに入れるスクリプト（apps/browser/ui/native/src/browser_keys.js。#285）が、macOS が矢印キーに使う私用領域の文字
 // （U+F700〜U+F74F）の入力だけを止めることを確かめる。ブラウザの代わりに、必要な部分だけを持つ偽物を渡して動かす。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 const src = readFileSync(
-  new URL("../../shell/src/browser_keys.js", import.meta.url),
+  new URL("../../native/src/browser_keys.js", import.meta.url),
   "utf8",
 )
   .replace("__KISUI_NONCE__", '"n"')

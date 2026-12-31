@@ -16,7 +16,7 @@ import {
   IS_MAC,
   type KeyLike,
 } from "../../features/commands/guiKeys.ts";
-import type { ShellApi } from "../../features/sessions/shell.ts";
+import type { NativeApi } from "../../features/sessions/native.ts";
 import { isOperationKey } from "../../features/workspaces/lastTab.ts";
 import type { TermGroup } from "../../features/serve-panes/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
@@ -30,7 +30,7 @@ export type GuiKeys = ReturnType<typeof createGuiKeys>;
 /** メインウィンドウのキーの受け取りを始める。window の keydown を capture で受け、コマンドの表に当たるキーを runCommand に渡す。出すのをやめたら受け取りもやめる。 */
 export function createGuiKeys(deps: {
   els: WindowEls;
-  shell: Pick<ShellApi, "onCloseRequest" | "windowClose">;
+  native: Pick<NativeApi, "onCloseRequest" | "windowClose">;
   /** ページにキーがあるときに押されたキーの知らせ（内蔵ブラウザを使わないなら undefined） */
   onTabKey: TabAppFeatures["onPageKey"];
   resizeMode: Accessor<boolean>;
@@ -60,7 +60,7 @@ export function createGuiKeys(deps: {
 }) {
   const { els, resizeMode, resizeKey, shownBrowserTab, termGroup, runCommand } =
     deps;
-  const api = deps.shell;
+  const api = deps.native;
   const { returnToPageLater } = deps.focusUi;
   /**
    * 要素 at にキーがあるとき、Cmd+W（Mac）が今の欄を閉じるか。ページのタブ（ブラウザのタブ・DB のタブ）だけを出している間は、

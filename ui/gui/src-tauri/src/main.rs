@@ -6,21 +6,21 @@ use std::sync::Arc;
 use tauri::webview::PageLoadEvent;
 use tauri::{Manager, RunEvent, WindowEvent};
 
-use kisui_browser_shell::{bookmarks, browser, browser_dialog, download, machine_host, passkey};
-use kisui_db_shell::{config_db, detached_db, export};
-use kisui_shell::askpass::AskpassServer;
-use kisui_shell::commands::AppState;
-use kisui_shell::connection::Connections;
-use kisui_shell::detached_window::Held;
+use kisui_browser_native::{bookmarks, browser, browser_dialog, download, machine_host, passkey};
+use kisui_db_native::{config_db, detached_db, export};
+use kisui_native::askpass::AskpassServer;
+use kisui_native::commands::AppState;
+use kisui_native::connection::Connections;
+use kisui_native::detached_window::Held;
 #[cfg(target_os = "linux")]
-use kisui_shell::page_frame;
-use kisui_shell::{
+use kisui_native::page_frame;
+use kisui_native::{
     askpass, caller, clipboard_history, clipboard_popup, commands, config, detached_place,
     detached_tab, detached_term, detached_window, edit_keys, locate, mascot, media_permission,
     menu, notify, open_url, transfer, update, version, window_ground, workspace_context,
 };
 #[cfg(target_os = "macos")]
-use kisui_shell::{closed_window, first_responder, key_repeat, webview};
+use kisui_native::{closed_window, first_responder, key_repeat, webview};
 
 /// tauri の設定（tauri.conf.json）。内蔵ブラウザの DevTools（ブラウザのタブの Dialog の `i`。#205）のために tauri の feature `devtools` を入れて
 /// いるので、release では、メイン Window（kisui-terminal の画面）の DevTools を切る（タブのページだけで使う。browser.rs の tab_builder）。
@@ -107,7 +107,7 @@ fn main() {
             if webview.label() == caller::MAIN {
                 show_main_window(webview.app_handle());
             } else {
-                // 殻が作った Detached Window のラベルでなければ、何もしない
+                // native 側が作った Detached Window のラベルでなければ、何もしない
                 detached_window::show(webview.app_handle(), webview.label());
             }
         })

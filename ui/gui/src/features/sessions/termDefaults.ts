@@ -6,7 +6,7 @@
 // 設定は、要求のたびに読み直す（controller.ts）。kisui serve を止めずに、設定を変えた次のターミナルから効くようにするため。
 //
 // - どちらも、そのマシンでのパス。~ と ~/x は、そのマシンのホーム（開くのは、そのマシンの kisui serve）。
-// - 手元では、リモートのパスが有るかを確かめられない。ここで確かめるのは形だけ（startDirProblem・shellProblem。殻の config.rs と同じ決まり）。
+// - 手元では、リモートのパスが有るかを確かめられない。ここで確かめるのは形だけ（startDirProblem・shellProblem。native 側の config.rs と同じ決まり）。
 //   有るかを確かめるのは kisui serve で、フォルダが無ければそのマシンの [server] start_dir（無ければホーム）で始め、
 //   シェルが実行できなければ、別のシェルに替えずに断る（理由を知らせに出す）。
 // - 書いていないマシンは、今までどおり（そのマシンの [server] start_dir、無ければホーム。シェルは、そのマシンの [server] shell、無ければ $SHELL）。
@@ -14,9 +14,9 @@
 
 import { T } from "../../i18n/index.ts";
 import type { ConfigMachine } from "./machines.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 
-/** マシン 1 台の分。書いていない項目は無い（null・undefined。殻の config.rs の TermDefaults と同じ形）。 */
+/** マシン 1 台の分。書いていない項目は無い（null・undefined。native 側の config.rs の TermDefaults と同じ形）。 */
 export interface TermDefaults {
   /** 始めるフォルダ（start_dir） */
   startDir?: string | null;
@@ -42,7 +42,7 @@ export const TERM_DIR_CAPABILITY = "term.create.dir";
 /** pane.cwd（ペインのシェルの今の作業ディレクトリを答える。今のペインのフォルダを Workspace context に登録する。#610）を受けられる kisui serve の印。 */
 export const PANE_CWD_CAPABILITY = "pane.cwd";
 
-/** 設定のうち、ここで使う部分（殻の config_gui の結果）。 */
+/** 設定のうち、ここで使う部分（native 側の config_gui の結果）。 */
 export interface TermDefaultsConfig {
   machines: readonly ConfigMachine[];
   localTerminal?: TermDefaults | null;

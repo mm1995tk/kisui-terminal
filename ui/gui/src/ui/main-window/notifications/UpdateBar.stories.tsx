@@ -1,6 +1,6 @@
 // 組み合わせの例：右下の知らせ（UpdateBar.tsx。新しい版）を、アプリと同じ部品・CSS・字・翻訳で出す（#315）。
 // 後ろを触れたままのカード（.card-notice）・本文・失敗の理由（.card-error）・処理中のボタン（Button の busy）の組み合わせ。
-// 新しい版の持ち物は本物（features/updates/store.ts の createUpdates）で、殻への頼み（UpdatesOs）だけを偽物にする。
+// 新しい版の持ち物は本物（features/updates/store.ts の createUpdates）で、native 側への頼み（UpdatesOs）だけを偽物にする。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
@@ -10,13 +10,13 @@ import {
 } from "../../../features/updates/store.ts";
 import { UpdateBar } from "./UpdateBar.tsx";
 
-/** 殻の「入れ替えて起動し直す」。story ごとに偽物を渡す */
+/** native 側の「入れ替えて起動し直す」。story ごとに偽物を渡す */
 type Args = { install: UpdatesOs["install"] };
 
 /** 答えない（入れ替えている最中のまま） */
 const never = () => new Promise<void>(() => {});
 
-/** 新しい版がある殻の偽物と、それを使う本物の持ち物。story を出すたびに作り直す */
+/** 新しい版がある native 側の偽物と、それを使う本物の持ち物。story を出すたびに作り直す */
 function updatesWith(install: UpdatesOs["install"]) {
   return createUpdates({
     check: async () => ({ current: "0.8.2", version: "0.9.0", notes: null }),

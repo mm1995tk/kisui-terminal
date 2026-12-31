@@ -1,5 +1,5 @@
-// タブを Detached Window へ移す・戻す操作（features/workspaces/detach.ts）の、殻とのやりとりの本物（#614）。
-// Tauri の殻（ui/gui/shell/）の命令と知らせ。タブの種類ごとの命令は、土台（#608 browser.rs・#609 detached_term.rs・#611 detached_db.rs）が持つ。
+// タブを Detached Window へ移す・戻す操作（features/workspaces/detach.ts）の、native 側とのやりとりの本物（#614）。
+// Tauri の native 側（ui/gui/native/）の命令と知らせ。タブの種類ごとの命令は、土台（#608 browser.rs・#609 detached_term.rs・#611 detached_db.rs）が持つ。
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -31,7 +31,7 @@ export const tauriDetach: DetachOs = {
     listen<DetachedAskEvent>("detached-request", (e) => h(e.payload)),
 };
 
-/** Detached Window の画面が、Main Window の画面に頼む（殻の detached_request。タブを戻す・ワークスペースやタブを切り替える）。 */
+/** Detached Window の画面が、Main Window の画面に頼む（native 側の detached_request。タブを戻す・ワークスペースやタブを切り替える）。 */
 export function tauriDetachedRequest(): (op: DetachedRequest) => Promise<void> {
   return (op) => invoke("detached_request", { op });
 }

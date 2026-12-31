@@ -1,10 +1,10 @@
 // 内蔵ブラウザのタブで、ページの読み込みが（ページが出る前に）失敗したときの、画面に出す形（#432）。
-// 殻（apps/browser/ui/shell/src/browser_load.rs）が OS の WebView から失敗を受けて、理由を分類して知らせる。
+// native 側（apps/browser/ui/native/src/browser_load.rs）が OS の WebView から失敗を受けて、理由を分類して知らせる。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
 import type { Key } from "../i18n/index.ts";
 
-/** 失敗の理由の分類（殻の Reason と同じ名前）。 */
+/** 失敗の理由の分類（native 側の Reason と同じ名前）。 */
 export type LoadReason =
   | "cert-untrusted"
   | "cert-expired"
@@ -42,7 +42,7 @@ const REASON_KEYS: Record<LoadReason, Key> = {
   other: "browser.loadFailed.other",
 };
 
-/** 理由の文の鍵。殻が知らない分類を送ってきたら、「そのほか」。 */
+/** 理由の文の鍵。native 側が知らない分類を送ってきたら、「そのほか」。 */
 export function reasonKey(reason: string): Key {
   return Object.hasOwn(REASON_KEYS, reason)
     ? REASON_KEYS[reason as LoadReason]
@@ -54,7 +54,7 @@ export function isCertReason(reason: string): boolean {
   return reason.startsWith("cert-");
 }
 
-/** 殻の知らせから、タブに持たせる形を作る。知らせの URL が空なら、タブの今の URL を使う。 */
+/** native 側の知らせから、タブに持たせる形を作る。知らせの URL が空なら、タブの今の URL を使う。 */
 export function toLoadError(
   e: { url: string; reason: string; detail: string },
   tabUrl: string,

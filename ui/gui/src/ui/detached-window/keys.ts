@@ -2,7 +2,7 @@
 // タブに行える操作だけの木（features/commands/commands.ts の detachedLeader）を使う。リーダーを通さない Shortcut は、タブの中身が
 // 自分で受ける（page.tsx が、ui/gui/src/features/serve-panes/detachedKeys.ts で受ける）。リサイズモードの中は、キーをすべてリサイズモードに渡す。
 // キーは、画面（window）の keydown の捕獲で受ける。画面より先に、中身（ターミナルなど）が読む前に取るため。
-// 内蔵ブラウザのページにキーがあるときは、殻がキーをこの画面に移して知らせてくる（onPageKey）ので、同じ受け方に渡す。
+// 内蔵ブラウザのページにキーがあるときは、native 側がキーをこの画面に移して知らせてくる（onPageKey）ので、同じ受け方に渡す。
 import { createSignal, onCleanup } from "solid-js";
 
 import {
@@ -51,7 +51,7 @@ export function createDetachedKeys(deps: {
   mac: boolean;
   hasTab: () => boolean;
   control: TabControl;
-  /** Main Window に頼む（殻が、Main Window を前に出して処理する） */
+  /** Main Window に頼む（native 側が、Main Window を前に出して処理する） */
   request: (op: DetachedRequest) => void;
 }) {
   const [state, setState] = createSignal<RouterState>(IDLE);

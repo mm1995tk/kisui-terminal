@@ -6,7 +6,7 @@ import {
   type WindowCaller,
 } from "#gui/features/commands/windowRun.ts";
 import type { Machine } from "#gui/features/sessions/machines.ts";
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import {
   browserKey,
   termKey,
@@ -310,7 +310,7 @@ describe("kisui browser の受け持ち", () => {
     ]);
   });
 
-  it("external・devtools・login は人の画面を開く。login は殻の断りを理由にする", async () => {
+  it("external・devtools・login は人の画面を開く。login は native 側の断りを理由にする", async () => {
     const { run, calls } = setup();
     await run("browser.external", { tab: "tpage" });
     await run("browser.devtools", { tab: "tpage" });

@@ -16,7 +16,7 @@ import { glass } from "#ui-kit/components/glass/Glass.tsx";
 
 /** kisui-terminal の外から開く履歴の Window の中身。出し直されるたびに一覧を作り直し、Esc で Window を隠す。 */
 export function ClipboardWindowPage(props: {
-  /** Window の出し入れとクリップボードへの書き込み（殻への頼み） */
+  /** Window の出し入れとクリップボードへの書き込み（native 側への頼み） */
   os: ClipboardPopupOs;
   /** 履歴を読む */
   list: ListClipboardHistory;

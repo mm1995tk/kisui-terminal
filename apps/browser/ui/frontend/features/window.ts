@@ -163,7 +163,7 @@ export function browserWindowTitle(t: BrowserTab): string {
 }
 
 /**
- * 外のブラウザでのログイン（`s`・browser.login・`kisui browser login`）が使えなかった理由の文。r は殻の答え（opened 以外）、url はタブの URL。
+ * 外のブラウザでのログイン（`s`・browser.login・`kisui browser login`）が使えなかった理由の文。r は native 側の答え（opened 以外）、url はタブの URL。
  * 答えの種類を足したら、ここに足し忘れると型で分かる。
  */
 export function loginRefusal(

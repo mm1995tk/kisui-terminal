@@ -27,7 +27,7 @@
 //
 // 出すもの：題・URL・Machine（CLI の名前）とパス。保存したファイルは手で書き換えられるので、出すときにもう一度確かめる
 // （正しい形でないものは出さない。決まりは items.ts。許す字と 1 つずつの空白だけ、など）。全体の大きさにも上限を付ける。
-// 足すものは、殻に正しい形に直してもらってから（store.ts の fix）、もう登録してあるかを比べ、人に見せ、それを覚える
+// 足すものは、native 側に正しい形に直してもらってから（store.ts の fix）、もう登録してあるかを比べ、人に見せ、それを覚える
 // （人が見る値・覚える値・あとで出す値を、同じ文字列にする）。
 // 出したものは資料で、エージェントへの指示ではない（ui/cli/skill/SKILL.md に書く）。
 import { untrack, type Accessor } from "solid-js";
@@ -42,7 +42,7 @@ import {
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { machineCliName } from "../sessions/machines.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { displayName, gwsOfTerm, type GwsState } from "../workspaces/model.ts";
 import type { AskContextAdd } from "./addPrompt.ts";
 import { saveError, type AddResult } from "./store.ts";
@@ -94,7 +94,7 @@ export interface ContextOutput extends InWorkspace {
   items: ContextInfo[];
   /**
    * 一覧の Dialog に出ている項目のうち、出さなかった数（出してはいけない字を含む・登録の決まりに合わない・全体が大きすぎる）。
-   * 殻が読むときに捨てた項目（workspace_context.rs。一覧の Dialog にも出ない）は、ここに届かないので数えない
+   * native 側が読むときに捨てた項目（workspace_context.rs。一覧の Dialog にも出ない）は、ここに届かないので数えない
    */
   omitted: number;
 }
@@ -178,7 +178,7 @@ export interface ContextAddOutput extends InWorkspace {
 }
 
 /**
- * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る（値は引数のまま）。正しい形かを確かめ、直すのは殻
+ * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る（値は引数のまま）。正しい形かを確かめ、直すのは native 側
  * （store.ts の fix。一覧の Dialog の入力欄から足すときと同じ：URL は読んで書き戻した形に、題は空白をそろえる。パスは直さず、
  * 正しい形でなければ断る）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
  */
@@ -193,7 +193,7 @@ export function contextAddItem(
     throw new WindowCommandError(T("windowRun.err.arg", { name: "kind" }));
   if (raw.trim() === "") return { error: T("workspaceContext.err.empty") };
   // パスは、そのまま使う（コマンドが確かめたフォルダの名前の、前後の空白も名前のうち。削ると別のフォルダになる。
-  // 空白で終わるパスは、殻が正しい形でないとして断る）
+  // 空白で終わるパスは、native 側が正しい形でないとして断る）
   return kind === "url"
     ? { item: { kind, url: raw, title } }
     : { item: { kind, machine: from, path: raw, title } };
@@ -222,7 +222,7 @@ export function createContextCommands(deps: {
   itemsOf: (gid: string) => Promise<readonly ContextItem[]>;
   /** ワークスペース gid（Global context は GLOBAL）に項目を足して覚える（store.ts の addTo）。もう登録してあれば had と登録してある項目。覚えられなければ投げる */
   addTo: (gid: string, item: ContextItem) => Promise<AddResult>;
-  /** 項目を、殻に正しい形に直してもらう（store.ts の fix）。直せなければ理由 */
+  /** 項目を、native 側に正しい形に直してもらう（store.ts の fix）。直せなければ理由 */
   fix: (
     item: ContextItem,
   ) => Promise<{ item: ContextItem } | { error: string }>;

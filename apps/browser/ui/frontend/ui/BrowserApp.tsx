@@ -36,7 +36,7 @@ interface Shared {
     setUrlBarFocus: (id: string, focus: (() => void) | undefined) => void;
     setFindFocus: (focus: () => void) => void;
   };
-  /** ページの中の字を探す（殻への頼み） */
+  /** ページの中の字を探す（native 側への頼み） */
   findInTab: BrowserOs["findInTab"];
 }
 

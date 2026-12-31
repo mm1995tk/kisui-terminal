@@ -7,7 +7,7 @@
 // 並びは記録の順で、設定ファイルのマシンの後ろに続く（前の版のサイドバーと同じ並び）。
 //
 // config.local.toml に書けない（読み取り専用・壊れている、など）ときは、そこで止め、印を付けない（次の起動でまた移す）。
-// そのときは、移せなかったマシンを知らせに出す。殻の確かめで断られた 1 台（使えない名前など）は飛ばして続け、知らせに出す。
+// そのときは、移せなかったマシンを知らせに出す。native 側の確かめで断られた 1 台（使えない名前など）は飛ばして続け、知らせに出す。
 // 起動のとき、Dialog を出す前に 1 度だけ呼ぶ（ui/main-window/page.tsx）。
 
 import { T } from "../../i18n/index.ts";
@@ -20,7 +20,7 @@ import {
   type ConfigMachine,
   type Machine,
 } from "./machines.ts";
-import type { ShellApi } from "./shell.ts";
+import type { NativeApi } from "./native.ts";
 
 /** 記録を config.local.toml に移し終えた印（localStorage のキー。値は "1"）。 */
 export const MOVED_KEY = "kisui-terminal.machinesMoved";
@@ -39,11 +39,11 @@ export function recordsToMove(
 }
 
 /**
- * 前の版の記録を config.local.toml に移し、移したあとのマシンの一覧（殻の config_gui の machines と同じ形）を返す。
+ * 前の版の記録を config.local.toml に移し、移したあとのマシンの一覧（native 側の config_gui の machines と同じ形）を返す。
  * 移せなかったマシンがあれば、知らせ（problem）も返す。移すものが無ければ、config をそのまま返す。
  */
 export async function moveMachineRecords(deps: {
-  api: Pick<ShellApi, "editMachine">;
+  api: Pick<NativeApi, "editMachine">;
   store: KeyValueStore | undefined;
   config: ConfigMachine[];
 }): Promise<{ machines: ConfigMachine[]; problem?: Problem }> {

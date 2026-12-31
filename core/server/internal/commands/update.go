@@ -3,7 +3,7 @@ package commands
 // kisui update（欄の中のコマンド。#94）。アプリに新しい版を調べ直させ、アプリの答えを kisui update に返す。
 //
 // serve は update.check {id} を GUI（owner）に通知し、GUI が update.result {id, status, ...} の通知で答えるのを待つ。
-// 調べるのも知らせを出すのも GUI（殻の updater）で、serve は取り次ぐだけ。ssh 先の serve も同じ道で、手元の GUI が調べる。
+// 調べるのも知らせを出すのも GUI（native 側の updater）で、serve は取り次ぐだけ。ssh 先の serve も同じ道で、手元の GUI が調べる。
 
 import (
 	"encoding/json"

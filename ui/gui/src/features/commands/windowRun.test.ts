@@ -8,7 +8,7 @@ import {
   createWindowRun,
   WindowCommandError,
 } from "./windowRun.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 
 const rq = (
   command: string,

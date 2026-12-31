@@ -16,7 +16,7 @@ import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import type { PageOpener, PageTabs } from "../../apps/pageTabs.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
-import { LOCAL } from "../../sessions/shell.ts";
+import { LOCAL } from "../../sessions/native.ts";
 import { contentAfter } from "../afterClose.ts";
 import type { TermStart, Workspaces } from "../controller.ts";
 import type { ShownPages } from "../shownPages.ts";

@@ -1,5 +1,5 @@
-// 内蔵ブラウザのブックマーク（#205）。すべてのワークスペースで共有し、殻がデータのフォルダの `browser-bookmarks.json` に覚える
-// （apps/browser/ui/shell/src/bookmarks.rs。形は Bookmark と同じ）。並びは新しく足したものが先。同じ URL は 1 つだけ持つ。
+// 内蔵ブラウザのブックマーク（#205）。すべてのワークスペースで共有し、native 側がデータのフォルダの `browser-bookmarks.json` に覚える
+// （apps/browser/ui/native/src/bookmarks.rs。形は Bookmark と同じ）。並びは新しく足したものが先。同じ URL は 1 つだけ持つ。
 // ブラウザのタブの Dialog（リーダーの `a`）の `b` で今のページを足し、`B` で一覧のダイアログ（BookmarkDialog.tsx）を開く。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 
@@ -57,7 +57,7 @@ export function filterBookmarks(
   });
 }
 
-/** 殻が読んだもの。形の違うもの・同じ URL の 2 つ目は捨てる。 */
+/** native 側が読んだもの。形の違うもの・同じ URL の 2 つ目は捨てる。 */
 export function fromLoaded(v: unknown): Bookmark[] {
   if (!Array.isArray(v)) return [];
   const out: Bookmark[] = [];
@@ -107,14 +107,14 @@ export function bookmarkKey(
   return null;
 }
 
-/** Firefox のブックマークを読めなかった理由（#265）。殻の `FirefoxProblem`。 */
+/** Firefox のブックマークを読めなかった理由（#265）。native 側の `FirefoxProblem`。 */
 export type FirefoxProblem = {
   path: string;
   reason: string;
   needsPermission: boolean;
 };
 
-/** 殻が返した Firefox のブックマークの読み込みから、読めなかった理由を取り出す。無い・形が違うときは undefined。 */
+/** native 側が返した Firefox のブックマークの読み込みから、読めなかった理由を取り出す。無い・形が違うときは undefined。 */
 export function firefoxProblemFromLoaded(
   v: unknown,
 ): FirefoxProblem | undefined {

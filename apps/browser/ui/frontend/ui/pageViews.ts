@@ -4,12 +4,12 @@
 // 子の webview は画面（DOM）より上に重なるので、ダイアログを出している間は隠し、ほかの重なるものは、それぞれが自分に付けた印
 // （data-overlay・data-overlay-top。overlay.ts の OVERLAY_SELECTORS）のとおりに避ける。
 // macOS は、浮かべるもの（Notice・リーダーの案内・メニュー・ページ内検索の欄・トースト。data-overlay）をページを縮めずに重ねる
-// （画面をページより前に出し、ページはすりガラス越しに見える。操作はできない。殻の browser_layer）。どれか 1 つのページに重なれば、
+// （画面をページより前に出し、ページはすりガラス越しに見える。操作はできない。native 側の browser_layer）。どれか 1 つのページに重なれば、
 // 出しているページのどれもが、画面の後ろに回る（画面は 1 枚なので）。
 // 子の webview はタブごとに 1 つで、初めて出すときに作る。ほかのワークスペースに移る・ほかの Tab に替えるときは隠すだけで、
 // ページはそのまま残す（戻ったときに、読んでいた所から続けられる）。タブを閉じたら壊す。
 // Detached Window へ移したタブ（#608。tab.detached）は、ページがこの Window に無い。その間は置かない・見せない・隠さない・
-// キーを向けない（殻も断る）。戻ってきたら、置き直して見せる。
+// キーを向けない（native 側も断る）。戻ってきたら、置き直して見せる。
 import {
   createEffect,
   createSignal,
@@ -48,13 +48,13 @@ interface View {
   state: "opening" | "open" | "failed";
   /** 作ったときの URL（開けなかったタブは、URL が変わったら作り直す） */
   url: string;
-  /** 今見せている場所（殻に渡したもの）。隠していれば null */
+  /** 今見せている場所（native 側に渡したもの）。隠していれば null */
   shown: Placement | null;
   /** 作ったときのプロキシの待ち受け口（#409。通していなければ undefined）。タブのものと違ったら、作り直す */
   proxy: number | undefined;
 }
 
-/** 殻が「まだ前の webview が残っている」と断ったときに、待って作り直す回数と間隔（プロキシを替えて作り直すとき）。 */
+/** native 側が「まだ前の webview が残っている」と断ったときに、待って作り直す回数と間隔（プロキシを替えて作り直すとき）。 */
 const REOPEN_TRIES = 20;
 const REOPEN_WAIT_MS = 50;
 
@@ -72,7 +72,7 @@ function rectOf(el: Element): Bounds {
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
-/** 四角（rectOf で測ったもの）を、殻に渡す場所にする。四角を数えた viewport の、今の大きさを添える */
+/** 四角（rectOf で測ったもの）を、native 側に渡す場所にする。四角を数えた viewport の、今の大きさを添える */
 function placeOf(b: Bounds, zoom: number): Placement {
   return placeIn(
     b,
@@ -95,7 +95,7 @@ export interface PageStatus {
   ground: string | undefined;
 }
 
-/** 画面の並びが変わるのを、ページが先に動くまで待つ長さの上限（ミリ秒）。殻が答えなくても、画面は変える */
+/** 画面の並びが変わるのを、ページが先に動くまで待つ長さの上限（ミリ秒）。native 側が答えなくても、画面は変える */
 export const AHEAD_MS = 100;
 
 /** createPageViews が返す持ち物。 */
@@ -185,9 +185,9 @@ export function createPageViews(props: {
   /** 画面の並びが変わる前に、ページだけを先に動かしているか（moveAhead）。その間、見回りはページを動かさない */
   let ahead = false;
 
-  /** ページの上に浮かべるものを、縮めずに重ねられるか（macOS。殻が答える）。分かるまでは false（縮めて避ける） */
+  /** ページの上に浮かべるものを、縮めずに重ねられるか（macOS。native 側が答える）。分かるまでは false（縮めて避ける） */
   let native = false;
-  /** 今、前に出している層。殻に頼んでいない・ページを出していなければ null */
+  /** 今、前に出している層。native 側に頼んでいない・ページを出していなければ null */
   let front: "ui" | "pages" | null = null;
   /** 画面より前に出してあるページ */
   const inFront = new Set<string>();
@@ -216,7 +216,7 @@ export function createPageViews(props: {
   }
 
   /**
-   * 今の様子で、タブ id のページを置く場所（殻に渡す形。隠すなら null）と、浮かべるもの over がページに重なっているか
+   * 今の様子で、タブ id のページを置く場所（native 側に渡す形。隠すなら null）と、浮かべるもの over がページに重なっているか
    * （これから重なるもの（data-overlay-hold）があるときも、重なっているものとする）。隠すなら、その理由も返す。
    * 重ねられる OS では、浮かべるものでページを縮めない（重なっているかだけ返す）。
    */
@@ -316,7 +316,7 @@ export function createPageViews(props: {
   /**
    * 前に出す層を、floating に合わせる。ids は、今見せているページ（1 つ以上）。画面が前にある間は、
    * いつも透かしておく（透かしていない画面が前にあると、その間、ページの場所が空いて見える）。画面を前に出すときは、透かして
-   * から次のフレームで殻に頼み、ページを前に戻すときは、殻の切り替えが済んでから透かしをやめる。
+   * から次のフレームで native 側に頼み、ページを前に戻すときは、native 側の切り替えが済んでから透かしをやめる。
    */
   function setLayer(ids: readonly string[], floating: boolean) {
     if (!native || layerBusy) return;
@@ -390,7 +390,7 @@ export function createPageViews(props: {
     views.set(tab.id, v);
     refreshStatus();
     // 隠すときも、いったん枠の四角で作る（次の見回りで隠す）。枠の無いタブ（出していない・Detached Window にある。後のものは、
-    // 殻がその Window の中に隠して作り、置くのはその Window の画面）は、場所は仮のもの（隅の小さな四角）でよい
+    // native 側がその Window の中に隠して作り、置くのはその Window の画面）は、場所は仮のもの（隅の小さな四角）でよい
     const area = tab.detached ? undefined : areaOf(tab.id);
     const at = b ?? placeOf(area ?? { x: 0, y: 0, w: 1, h: 1 }, props.zoom());
     try {
@@ -413,7 +413,7 @@ export function createPageViews(props: {
           );
           break;
         } catch (e) {
-          // 作り直すとき、殻が前の webview を壊し終えるまで少しかかる。その間は「もう開いている」と断られるので、待って試し直す
+          // 作り直すとき、native 側が前の webview を壊し終えるまで少しかかる。その間は「もう開いている」と断られるので、待って試し直す
           if (!reopen || tries >= REOPEN_TRIES) throw e;
           await new Promise((r) => setTimeout(r, REOPEN_WAIT_MS));
           if (disposed || views.get(tab.id) !== v) {
@@ -444,7 +444,7 @@ export function createPageViews(props: {
     props.onOpened(tab.id);
     // 作った webview は、画面より前に来る。画面を前に出していたなら、出し直させる
     if (front === "ui") front = null;
-    // 作っている間にタブが Detached Window に移った（戻った）なら、殻が置いた先と画面の思い込みが違うことがあるが、
+    // 作っている間にタブが Detached Window に移った（戻った）なら、native 側が置いた先と画面の思い込みが違うことがあるが、
     // 移すとき・戻すときの知らせ（browser-detached）と見回りが、置き直す
     const heldElsewhere = untrack(
       () => !!props.tabs().find((t) => t.id === tab.id)?.detached,
@@ -498,8 +498,8 @@ export function createPageViews(props: {
     void closeTabView(id).catch(() => {});
   }
 
-  // 閉じたタブの webview を壊す。殻がもう作ってあるタブ（ページが開いた新しい Window。#204）は、作らずにそのまま使う
-  // （殻は隠して渡すので、出すタブなら見回り（tick）が置いて見せる）
+  // 閉じたタブの webview を壊す。native 側がもう作ってあるタブ（ページが開いた新しい Window。#204）は、作らずにそのまま使う
+  // （native 側は隠して渡すので、出すタブなら見回り（tick）が置いて見せる）
   createEffect(() => {
     for (const t of props.tabs())
       if (t.made && !views.has(t.id))
@@ -551,7 +551,7 @@ export function createPageViews(props: {
     }
   });
 
-  // Detached Window へ移したタブ（#608）。殻は、移すとき・戻すときにページを隠すので、「隠している」ことにしておく
+  // Detached Window へ移したタブ（#608）。native 側は、移すとき・戻すときにページを隠すので、「隠している」ことにしておく
   // （戻ってきて、出すタブなら、見回り（tick）が置き直して見せる）
   createEffect(() => {
     for (const t of props.tabs()) {
@@ -648,7 +648,7 @@ export function createPageViews(props: {
 
   /**
    * 画面の並びを、change で変える。その前に、出しているページを、変えた後の場所へ動かしておく。ページは画面とは別の webview で、
-   * 動かすのは殻に頼むので、並びが変わってから頼むと、済むまでの 1〜3 コマ、出てきたもの（サイドバー）にページが重なる。
+   * 動かすのは native 側に頼むので、並びが変わってから頼むと、済むまでの 1〜3 コマ、出てきたもの（サイドバー）にページが重なる。
    * preview は、変えた後の並びにして、元に戻す関数を返す（描かれる前に戻す）。
    */
   async function moveAhead(preview: () => () => void, change: () => void) {
@@ -680,8 +680,8 @@ export function createPageViews(props: {
   }
 
   // 位置が変わるのは、大きさの変化のほかに、サイドバーの幅の変更・Notice の出し入れなどもある。
-  // 出している間は毎フレーム見て、変わったときだけ殻に送る。Window の形だけが変わったとき（測った場所は同じ）は、
-  // 殻（macOS）が自分でページを追従させるので、送り直さない（#442。shell/src/page_frame.rs）
+  // 出している間は毎フレーム見て、変わったときだけ native 側に送る。Window の形だけが変わったとき（測った場所は同じ）は、
+  // native 側（macOS）が自分でページを追従させるので、送り直さない（#442。native/src/page_frame.rs）
   onMount(() => {
     let raf = 0;
     // 浮かべるものを縮めずに重ねられるか。答えが来るまで、また重ねられない OS では、これまでどおり縮めて避ける
@@ -738,14 +738,14 @@ export function createPageViews(props: {
       }
     };
     raf = requestAnimationFrame(tick);
-    // ページを押すと、キーは OS がページに移し、画面には何も届かない。殻の知らせで、キーを向けている Pane を合わせる
+    // ページを押すと、キーは OS がページに移し、画面には何も届かない。native 側の知らせで、キーを向けている Pane を合わせる
     const offs: (() => void)[] = [];
     const keep = (off: () => void) => (disposed ? off() : void offs.push(off));
     void props.os
       .onTabFocus(({ tab }) => {
         if (!isShown(tab) || !pageTookKeys()) return;
         props.onPageFocus(tab);
-        // 問いの答えを待っているページは動かないので、キーは問いに向ける（殻が、問いを出している画面に移す）
+        // 問いの答えを待っているページは動かないので、キーは問いに向ける（native 側が、問いを出している画面に移す）
         if (props.shown().some((t) => t.id === tab && t.ask)) focusPage(tab);
       })
       .then(keep);

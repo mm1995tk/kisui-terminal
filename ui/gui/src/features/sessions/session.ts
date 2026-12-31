@@ -39,7 +39,7 @@ import {
   type CloseForce,
   type CloseRefusal,
 } from "./closing.ts";
-import type { InstallPlan, ShellApi } from "./shell.ts";
+import type { InstallPlan, NativeApi } from "./native.ts";
 import {
   changed,
   connected,
@@ -283,7 +283,7 @@ export const HANDOVER_TIMEOUT_MS = 120000;
  */
 export class Session {
   readonly target: string;
-  private readonly api: ShellApi;
+  private readonly api: NativeApi;
   private readonly opts: Required<
     Omit<SessionOptions, "onDiscard" | "termDefaults">
   > &
@@ -333,7 +333,7 @@ export class Session {
     (n: Notifications["proxy.flow"]) => void
   >();
 
-  constructor(api: ShellApi, target: string, opts: SessionOptions = {}) {
+  constructor(api: NativeApi, target: string, opts: SessionOptions = {}) {
     this.api = api;
     this.target = target;
     this.opts = {

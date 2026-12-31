@@ -1,4 +1,4 @@
-// 機能の持ち物のつなぎ（compose.ts）を、偽の殻（kisui serve の代わり）で動かして確かめる（#313）。
+// 機能の持ち物のつなぎ（compose.ts）を、偽の native 側（kisui serve の代わり）で動かして確かめる（#313）。
 // 動きは機能ごとの controller に分かれているので、controller の境目をまたぐ流れ
 // （接続の知らせ → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、ペインの中のコマンドの頼み → 画面）が、つないだあとも通ることを見る。
 // 画面（.tsx）は node --test では描けないので、画面の側に頼むこと（FeatureUi）は、呼ばれたことを覚えるだけの偽物にする。
@@ -18,8 +18,8 @@ import type { ConfigMachine } from "./sessions/machines.ts";
 import type {
   AskpassRequest,
   ClosedEvent,
-  ShellApi,
-} from "./sessions/shell.ts";
+  NativeApi,
+} from "./sessions/native.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
 import type { ContextItem } from "./workspace-context/items.ts";
 import type { WorkspaceContextOs } from "./workspace-context/store.ts";
@@ -38,7 +38,7 @@ const { createRoot } = await import("solid-js");
 const { createFeatures } = await import("./compose.ts");
 const { tabAppSetup } = await import("../registry/tabApps.ts");
 const { closeAsks } = await import("./workspaces/closeAsk.ts");
-const { LOCAL } = await import("./sessions/shell.ts");
+const { LOCAL } = await import("./sessions/native.ts");
 const { browserKey, dbKey, emptyKey, gwsOfTerm, refKey, termKey, termsOf } =
   await import("./workspaces/model.ts");
 const { loadLastTab } = await import("./workspaces/lastTab.ts");
@@ -90,8 +90,8 @@ interface Serve {
   asked: Record<string, unknown>[];
 }
 
-/** 偽の殻。つなぎ先（target）ごとに Serve を 1 つ持ち、JSON-RPC の要求に答える。 */
-function fakeShell(
+/** 偽の native 側。つなぎ先（target）ごとに Serve を 1 つ持ち、JSON-RPC の要求に答える。 */
+function fakeNative(
   initial: Record<
     string,
     {
@@ -170,7 +170,7 @@ function fakeShell(
   const edit: { fail: boolean; wait?: Promise<void> } = { fail: false };
   // 設定ファイルの [server] の start_dir と shell（Dialog で変えると書き換わる。手で書き換えるふりもできる）
   const local: { terminal: TermDefaults } = { terminal: {} };
-  const api: ShellApi = {
+  const api: NativeApi = {
     listSshHosts: async () => ["host1"],
     configGui: async () => ({
       machines: machines.map((m) => ({ ...m })),
@@ -514,39 +514,39 @@ function fakeShell(
     },
     onAskpassDone: async () => () => {},
   };
-  /** 殻が ssh の質問を Window へ渡したふりをする。 */
+  /** native 側が ssh の質問を Window へ渡したふりをする。 */
   const ask = (e: AskpassRequest) => askeds.forEach((f) => f(e));
   return { api, serveOf, machines, edit, local, ask };
 }
 
-/** 偽のブラウザの殻。覚えているタブを返し、頼まれたことを覚える。 */
+/** 偽のブラウザの native 側。覚えているタブを返し、頼まれたことを覚える。 */
 function fakeBrowser(
   stored: StoredTabs = { tabs: [] } as unknown as StoredTabs,
 ) {
   const calls: string[] = [];
   const off = async () => () => {};
-  /** 殻からの「読み込みが失敗した」の受け手（テストが知らせを送る） */
+  /** native 側からの「読み込みが失敗した」の受け手（テストが知らせを送る） */
   const loadFailed: Parameters<BrowserOs["onTabLoadFailed"]>[0][] = [];
-  /** 殻からの「ページの URL が替わった」の受け手 */
+  /** native 側からの「ページの URL が替わった」の受け手 */
   const page: Parameters<BrowserOs["onTabPage"]>[0][] = [];
-  /** 殻からの「読み込み中」「Esc が押された」の受け手 */
+  /** native 側からの「読み込み中」「Esc が押された」の受け手 */
   const loading: Parameters<BrowserOs["onTabLoading"]>[0][] = [];
   const escape: Parameters<BrowserOs["onTabEscape"]>[0][] = [];
-  /** 殻からの「ページが開こうとした URL を断った」の受け手と、殻に渡したマシンの名前 */
+  /** native 側からの「ページが開こうとした URL を断った」の受け手と、native 側に渡したマシンの名前 */
   const refused: Parameters<BrowserOs["onTabRefused"]>[0][] = [];
   const machineHosts: {
     hosts: Parameters<BrowserOs["tellMachineHosts"]>[0];
     aliases: Parameters<BrowserOs["tellMachineHosts"]>[1];
   }[] = [];
   const history: Parameters<BrowserOs["onTabHistory"]>[0][] = [];
-  /** 殻からの「ページを持つ Window が替わった」「閉じた」の受け手 */
+  /** native 側からの「ページを持つ Window が替わった」「閉じた」の受け手 */
   const detached: Parameters<BrowserOs["onTabDetached"]>[0][] = [];
   const closed: Parameters<BrowserOs["onTabClosed"]>[0][] = [];
-  /** 殻からの「ページが問いを出した」の受け手 */
+  /** native 側からの「ページが問いを出した」の受け手 */
   const ask: Parameters<BrowserOs["onTabAsk"]>[0][] = [];
   const os: BrowserOs = {
     openTab: async () => {},
-    // 殻は、リモートのマシンの localhost を、手元の待ち受けの URL に替えて返す
+    // native 側は、リモートのマシンの localhost を、手元の待ち受けの URL に替えて返す
     resolveTabUrl: async (target, url) =>
       target === LOCAL
         ? url
@@ -638,7 +638,7 @@ function fakeBrowser(
   };
 }
 
-/** Workspace context（#607）を覚える殻の代わり。覚えたものを saved に持つ。 */
+/** Workspace context（#607）を覚える native 側の代わり。覚えたものを saved に持つ。 */
 function fakeContext() {
   const saved: Record<string, ContextItem[]> = {};
   const os: WorkspaceContextOs = {
@@ -647,7 +647,7 @@ function fakeContext() {
       if (items.length > 0) saved[workspace] = [...items];
       else delete saved[workspace];
     },
-    // 殻が項目を直すこと（ここでは、そのまま返す）
+    // native 側が項目を直すこと（ここでは、そのまま返す）
     fix: async (item) => ({ item }),
     memo: async () => ({ kind: "text", text: "" }),
   };
@@ -669,16 +669,16 @@ afterEach(() => {
   for (const d of disposers.splice(0)) d();
 });
 
-/** 機能の持ち物を、偽の殻につないで作る。 */
+/** 機能の持ち物を、偽の native 側につないで作る。 */
 function start(opts: {
-  serves?: Parameters<typeof fakeShell>[0];
+  serves?: Parameters<typeof fakeNative>[0];
   browser?: boolean;
   store?: KeyValueStore;
   stored?: StoredTabs;
   /** 設定ファイルのマシンの ssh の行き先 */
   machines?: string[];
 }) {
-  const shell = fakeShell(opts.serves ?? {});
+  const native = fakeNative(opts.serves ?? {});
   const browser = fakeBrowser(opts.stored);
   const context = fakeContext();
   const store = opts.store ?? memoryStore();
@@ -721,10 +721,10 @@ function start(opts: {
     dismissLastNotice: () => void ui.push("dismissLastNotice"),
   };
   const ports: FeaturePorts = {
-    shell: shell.api,
+    native: native.api,
     store,
     openUrl: async (target, url) => {
-      if (url.includes("unopenable")) throw "no browser"; // 殻の命令の失敗は文字列
+      if (url.includes("unopenable")) throw "no browser"; // native 側の命令の失敗は文字列
       ui.push(`openUrl ${target} ${url}`);
     },
     applyScale: async () => {},
@@ -794,11 +794,11 @@ function start(opts: {
     quit,
     ui,
     store,
-    machines: shell.machines,
-    edit: shell.edit,
-    local: shell.local,
-    ask: shell.ask,
-    serve: shell.serveOf,
+    machines: native.machines,
+    edit: native.edit,
+    local: native.local,
+    ask: native.ask,
+    serve: native.serveOf,
     browserCalls: browser.calls,
     loadFailed: browser.loadFailed,
     page: browser.page,
@@ -1826,7 +1826,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(f.workspaces.focus(), { target: LOCAL, id: "a" });
   });
 
-  /** 殻が覚えている内蔵ブラウザのタブ：出しているページ 1 つ */
+  /** native 側が覚えている内蔵ブラウザのタブ：出しているページ 1 つ */
   const storedPage = (f: Features<TabAppParts>): StoredTabs => {
     const t = f.apps.pages.shownBrowserTab();
     return {
@@ -3218,7 +3218,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.apps.browserTabs.tabs().tabs.length, 1);
   });
 
-  it("内蔵ブラウザ：ページの問い（confirm など）をタブに書き、人の答えだけを殻に返す。答えたら片付けて、キーをページに戻す", async () => {
+  it("内蔵ブラウザ：ページの問い（confirm など）をタブに書き、人の答えだけを native 側に返す。答えたら片付けて、キーをページに戻す", async () => {
     const { f, browserCalls, pageAsk, detached, ui } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
       browser: true,
@@ -3271,7 +3271,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.apps.pages.answerAsk(tab.id, { ok: true, text: "", block: false });
     assert.equal(browserCalls.length, 1);
 
-    // ページが替わった（殻が、問いは無くなったと知らせる）
+    // ページが替わった（native 側が、問いは無くなったと知らせる）
     send(ask(2));
     send(null);
     assert.equal(shown(), undefined);
@@ -3385,7 +3385,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.apps.pages.shownBrowserTab()?.loading, undefined);
   });
 
-  it("内蔵ブラウザ：戻る先・進む先の有無は、殻の知らせのとおりにタブに入る。開いた直後はどちらも無い (#450)", async () => {
+  it("内蔵ブラウザ：戻る先・進む先の有無は、native 側の知らせのとおりにタブに入る。開いた直後はどちらも無い (#450)", async () => {
     const { f, history } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
       browser: true,
@@ -3553,7 +3553,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       /only the localhost of its own machine/,
     );
     assert.equal(tabs().length, was + 1);
-    // ページの中のリンク：殻が断れるよう、名前を渡してある。断られたら、URL はそのままで、理由を出す
+    // ページの中のリンク：native 側が断れるよう、名前を渡してある。断られたら、URL はそのままで、理由を出す
     assert.ok(
       machineHosts
         .at(-1)
@@ -3573,7 +3573,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     );
   });
 
-  it("殻が断ったページの遷移は、出しているページと同じ origin なら、正しい中継で開き直す", async (t) => {
+  it("native 側が断ったページの遷移は、出しているページと同じ origin なら、正しい中継で開き直す", async (t) => {
     t.mock.timers.enable({ apis: ["Date"] });
     const { f, browserCalls, page, refused, machineHosts } = start({
       serves: {
@@ -3648,7 +3648,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       h({ tab: id, url: "https://example.com/", loading: true });
     assert.match(await refuse("http://dev.localhost:3000/b"), /URL bar/);
 
-    // 記録しているタブ：殻に別名を渡す。自分の名前は別名で開き直し、ほかの名前と、新しい Window は断る
+    // 記録しているタブ：native 側に別名を渡す。自分の名前は別名で開き直し、ほかの名前と、新しい Window は断る
     f.apps.pages.submitUrlBar(id, "http://dev.localhost:3000/a");
     await settle();
     f.apps.pages.shownBrowserTab();
@@ -3903,7 +3903,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     assert.deepEqual(f.sessions.targets(), [LOCAL, "host1"]);
 
-    // 質問の文は、つなぎ先のサーバーが決められる（別のマシンの名前も書ける）。Dialog に出すマシンは、殻が渡した行き先で決まる
+    // 質問の文は、つなぎ先のサーバーが決められる（別のマシンの名前も書ける）。Dialog に出すマシンは、native 側が渡した行き先で決まる
     ask({
       requestId: 1,
       conn: "c1",
@@ -3980,7 +3980,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.sessions.termEditing(), null);
     assert.deepEqual([machines[0].startDir, machines[0].shell], [null, null]);
 
-    // ローカル：[server] に書く。殻が断れば（この PC で実行できない）、理由を出して Dialog を閉じない
+    // ローカル：[server] に書く。native 側が断れば（この PC で実行できない）、理由を出して Dialog を閉じない
     await f.sessions.openTermEdit(LOCAL);
     edit.fail = true;
     f.sessions.submitTermEdit("", "~/bin/none");
@@ -4465,7 +4465,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     const scope = `browser:${tab.id}`;
     assert.deepEqual([...serve(LOCAL).proxy.keys()], [scope]);
-    // タブは、プロキシの認証局の証明書を持つ（殻は、これに連なる証明書だけを受け入れる）
+    // タブは、プロキシの認証局の証明書を持つ（native 側は、これに連なる証明書だけを受け入れる）
     assert.deepEqual(f.apps.pages.shownBrowserTab()?.proxy, {
       scope,
       port: 40000,
@@ -4610,7 +4610,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(f.apps.pages.shownBrowserTab()?.proxy, undefined);
     assert.equal(f.proxy.panel(), undefined);
   });
-  it("Workspace context（#607）：リーダーの r で今のワークスペースの一覧を開き、足す・消すと殻が覚える", async () => {
+  it("Workspace context（#607）：リーダーの r で今のワークスペースの一覧を開き、足す・消すと native 側が覚える", async () => {
     const { f, context } = start({
       serves: { [LOCAL]: { ids: ["a"], focus: "a" } },
     });

@@ -3,7 +3,7 @@
 kisui-terminal の Dialog（`ui/gui/`）の画面（Solid + TypeScript）を、どこに何を置くかと、どちら向きに依存してよいかの決まり。#313 で決めた（親は #312）。
 
 - 仕組みは Solid + TypeScript + Vite のまま。DDD の 4 層は持ち込まない。
-- Rust（`ui/gui/shell/`・`ui/gui/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
+- Rust（`ui/gui/native/`・`ui/gui/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
 - ファイルを足す・移すときは、この文書の決まりに合わせる。決まりの一部は、テストが見張る（下の「テストが見張ること」）。
 
 ## 3 つの置き場
@@ -12,7 +12,7 @@ kisui-terminal の Dialog（`ui/gui/`）の画面（Solid + TypeScript）を、�
 | ----------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `ui/`             | 表示と入力。画面の部品、専用の CSS、表示用の状態、キーの受け取り | サイドバー、ターミナルのペイン、Dialog、境目のドラッグ、キーの行き先     |
 | `features/`       | 機能の状態・操作・規則。画面にも Tauri にも触らない              | 接続、ワークスペースとタブ、ブラウザのタブのページ、ツリー、コマンドの表 |
-| `infrastructure/` | 外とのやりとりの実装                                             | Tauri の殻の命令と知らせ、kisui serve との JSON-RPC、webview の記録      |
+| `infrastructure/` | 外とのやりとりの実装                                             | Tauri の native 側の命令と知らせ、kisui serve との JSON-RPC、webview の記録      |
 
 Pane を並べる土台（どの App でも使う、分割の木・並び・枠）は、`panes/` に置く。App からは `#gui/panes/…` で読む。決まりは [panes.md](panes.md)。`features/` が読んでよいのは、`panes/` の規則（`.ts`）だけで、画面の部品（`.tsx`・`.css`・`app.ts`）は読まない。
 
@@ -97,11 +97,11 @@ ui/gui/src/
     compose.ts              # 機能の持ち物（各 controller）を作って、互いをつなぐ
     keyValueStore.ts        # 小さな記録の読み書きの受け口（機能をまたいで使う）
     urlOpen.ts              # URL のクリックの読み方と、開いてよい URL
-    batcher.ts              # 殻への頼みを、順を保ってまとめて送る
+    batcher.ts              # native 側への頼みを、順を保ってまとめて送る
     osNotify.ts             # OS の通知を出してもらう口（機能をまたいで使う）
     problem.ts              # 「できなかったこと」の知らせの形（機能をまたいで使う）
   infrastructure/
-    tauri/                  # TypeScript から Rust（ui/gui/shell/）を呼ぶ受け口
+    tauri/                  # TypeScript から Rust（ui/gui/native/）を呼ぶ受け口
     rpc/                    # kisui serve との JSON-RPC（取り決めの型・エラーコード・クライアント）
     storage/                # webview の localStorage
   i18n/
@@ -155,17 +155,17 @@ apps/<名前>/                # kisui 本体（根の core/ と ui/）と同じ�
   core/                     # 裏の処理（Go）。画面も端末も知らない
   extension/                # ブラウザだけ。パスキーのログインを内蔵ブラウザに戻す、Firefox の拡張機能（docs/browser-extension.md）
   ui/                       # 人が触れるもの
-    shell/                  # Tauri の殻（Rust の crate）のうち、その App の部分。kisui の殻（ui/gui/shell/）だけを使う
+    native/                 # Tauri の native 側（Rust の crate）のうち、その App の部分。kisui の native 側（ui/gui/native/）だけを使う
     frontend/               # 画面のコード（TypeScript）
       features/             # 状態・操作・規則。`ui/gui/src/features/` と同じ決まり
       ui/                   # 表示と入力。`ui/gui/src/ui/` と同じ決まり
-      infrastructure/       # 外への頼みの本物（Tauri の殻の命令と知らせ）。今あるのはブラウザと DB
+      infrastructure/       # 外への頼みの本物（Tauri の native 側の命令と知らせ）。今あるのはブラウザと DB
       i18n/                 # その App だけが使う画面の文（en.ts・ja.ts）と、それを引く `T`（index.ts）。どの App にもある
 
 apps/{db,editor}/ui/        # Window のほかにも使い方がある App だけ、使い方ごとに 1 つに分ける
   cli/                      # コマンド（Go）。db は `kisui db`、editor は `shj`
   tui/                      # 端末の画面（Go）。editor だけ
-  gui/                      # Window。上の shell/ と frontend/ は、この中に入る
+  gui/                      # Window。上の native/ と frontend/ は、この中に入る
 ```
 
 - **`ui/` の下を `gui/`・`cli/`・`tui/` に分けるのは、使い方が 2 つ以上ある App だけ。** Window にしか出ない App（browser・media・terminal）に `gui/` を作っても、中身を 1 段深くするだけで、何も分けない。2 つ目の使い方を足すときに分ける。
@@ -173,7 +173,7 @@ apps/{db,editor}/ui/        # Window のほかにも使い方がある App だ�
 - 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
 - **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/…/frontend/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`apps/i18n.test.ts`）。
-- **殻（Rust）も同じ分け方にする。** `apps/<名前>/…/frontend/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
+- **native 側（Rust）も同じ分け方にする。** `apps/<名前>/…/frontend/infrastructure/` が呼ぶ命令は、その App の `native/` にある。kisui 自身の native 側は `ui/gui/native/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
 - `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/ui/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/clipboard-window/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
 - **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
@@ -208,12 +208,12 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 - `ui/` は `features/` の状態と操作を使う。
 - `features/` は、`ui/` にも、`registry/` にも、`infrastructure/tauri/`・`infrastructure/storage/` にも、Tauri の API（`@tauri-apps/*`）にも依存しない。
-  - 例外は `infrastructure/rpc/` だけ。kisui serve との取り決め（型・エラーコード）と、輸送路を受け取って動く JSON-RPC のクライアントで、Tauri に触らない。輸送路（殻への読み書き）は `ShellApi` で受け取る。
+  - 例外は `infrastructure/rpc/` だけ。kisui serve との取り決め（型・エラーコード）と、輸送路を受け取って動く JSON-RPC のクライアントで、Tauri に触らない。輸送路（native 側への読み書き）は `ShellApi` で受け取る。
 - 外への頼みは、機能の近くにインターフェースを置き、`infrastructure/` がそれを満たす。本物を選んで渡すのは `index.tsx` だけ。App の分の本物は `apps/<名前>/…/frontend/infrastructure/` にあり、`registry/os.ts` がまとめて `index.tsx` に渡す。
 
 | 頼むこと                                            | インターフェース（機能の近く）                                                                                             | 本物                                                          |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| 接続（ssh・kisui attach）と設定                     | `features/sessions/shell.ts` の `ShellApi`                                                                                 | `infrastructure/tauri/shell.ts`                               |
+| 接続（ssh・kisui attach）と設定                     | `features/sessions/native.ts` の `ShellApi`                                                                                 | `infrastructure/tauri/native.ts`                               |
 | 小さな記録                                          | `features/keyValueStore.ts` の `KeyValueStore`                                                                             | `infrastructure/storage/localStorage.ts`                      |
 | 内蔵ブラウザのタブ                                  | `apps/browser/ui/frontend/features/os.ts` の `BrowserOs`                                                               | `apps/browser/ui/frontend/infrastructure/browser.ts`      |
 | Detached Window に置いた内蔵ブラウザのタブのページ  | `apps/browser/ui/frontend/features/detachedPage.ts` の `DetachedPageOs`                                                | `apps/browser/ui/frontend/infrastructure/detachedPage.ts` |
@@ -302,6 +302,6 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | `tools/checks/window/windowShow.test.ts`     | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                            |
 | `tools/checks/window/composingKey.test.ts`   | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ                                                                                                                 |
 | `tools/checks/window/detachedWindow.test.ts` | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように）                                                                     |
-| `ui/gui/src/features/compose.test.ts`        | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
+| `ui/gui/src/features/compose.test.ts`        | 機能の持ち物のつなぎ。偽の native 側（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
 
 リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。

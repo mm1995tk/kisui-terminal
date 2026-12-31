@@ -1,4 +1,4 @@
-// 起動のときに殻へ聞くこと（index.tsx が使う）。
+// 起動のときに native 側へ聞くこと（index.tsx が使う）。
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 

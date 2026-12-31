@@ -1,11 +1,11 @@
-// 内蔵ブラウザのページが出す問い（`alert()`・`confirm()`・`prompt()`）。殻が、ページを止めて画面に知らせ、人の答えをページに返す
-// （apps/browser/ui/shell/src/browser_dialog.rs。決まりは docs/design/browser-and-proxy.md の「ページの問い」）。
+// 内蔵ブラウザのページが出す問い（`alert()`・`confirm()`・`prompt()`）。native 側が、ページを止めて画面に知らせ、人の答えをページに返す
+// （apps/browser/ui/native/src/browser_dialog.rs。決まりは docs/design/browser-and-proxy.md の「ページの問い」）。
 // DOM も Tauri も使わない（node --test で確かめられる）。
 import { T } from "../i18n/index.ts";
 
 /** ページの問い 1 つ。答えるまで、そのページのスクリプトは止まっている。 */
 export interface PageAsk {
-  /** 殻が付けた番号。答えるときに指す（使い回さない） */
+  /** native 側が付けた番号。答えるときに指す（使い回さない） */
   id: number;
   /** `alert` は知らせるだけ、`confirm` は OK か Cancel、`prompt` は字を入れる */
   kind: "alert" | "confirm" | "prompt";
@@ -29,11 +29,11 @@ export interface PageAnswer {
   block: boolean;
 }
 
-/** 殻からの、問いが出た・無くなった（null）知らせ。 */
+/** native 側からの、問いが出た・無くなった（null）知らせ。 */
 export interface PageAskEvent {
   tab: string;
   ask: PageAsk | null;
-  /** 問いにキーを向けるか（ページがキーを持っていたので、殻が画面に移した） */
+  /** 問いにキーを向けるか（ページがキーを持っていたので、native 側が画面に移した） */
   keys: boolean;
 }
 

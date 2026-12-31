@@ -43,7 +43,7 @@ export function DetachedDbApp(
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(copyTimer));
   /**
-   * 結果の表で選んだセルをコピーする。殻の命令は Main Window の画面だけのものなので、webview の Clipboard API を使う。
+   * 結果の表で選んだセルをコピーする。native 側の命令は Main Window の画面だけのものなので、webview の Clipboard API を使う。
    * 使えない・断られたときは、黙らずに 1 行で伝える
    */
   function copyCells(text: string) {

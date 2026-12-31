@@ -5,7 +5,7 @@
 // OS がこのマシン自身につなぎ、WebView が localhost と同じく安全な文脈（secure context）として扱う。ホストがマシンごとに違うので、
 // Cookie と保存したデータも、マシンごとに分かれる。手元のマシンの localhost は、`localhost` のまま。
 
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import { isLoopback } from "./loopback.ts";
 
 /** ホストに使うマシン 1 台。 */
@@ -170,7 +170,7 @@ export function placeOf(
 }
 
 /**
- * 殻が返した、手元の待ち受けの URL opened（`http://127.0.0.1:<ポート>/`）を、見せる URL shown と同じホストで開く形にする。
+ * native 側が返した、手元の待ち受けの URL opened（`http://127.0.0.1:<ポート>/`）を、見せる URL shown と同じホストで開く形にする。
  * マシンの名前が付いていない shown（`http://[::]:3000/` など）では、待ち受けにつながらないことがあるので、opened のまま。
  */
 export function openedAt(shown: string, opened: string): string {

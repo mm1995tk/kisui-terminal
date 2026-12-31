@@ -29,7 +29,7 @@ import {
 } from "#gui/features/commands/windowRun.ts";
 import type { Sessions } from "#gui/features/sessions/controller.ts";
 import { windowReachAllowed } from "#gui/features/sessions/machines.ts";
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import { isOpenableUrl } from "#gui/features/urlOpen.ts";
 import {
   gwsOfTerm,
@@ -226,7 +226,7 @@ export function createBrowserCommands(deps: {
         if (guarded) needNoAskEach(c);
         const why = whyNot(t, op);
         if (why) throw new WindowCommandError(why);
-        // ページ（webview）はタブを初めて出すときに作られる。まだ出していないタブでは、これらは何もできない（殻が生の文で断る・黙って捨てる）
+        // ページ（webview）はタブを初めて出すときに作られる。まだ出していないタブでは、これらは何もできない（native 側が生の文で断る・黙って捨てる）
         if (NEEDS_VIEW.has(op) && !deps.pages.hasPage(t))
           throw new WindowCommandError(
             T("browserCli.err.noView", { tab: e.name }),

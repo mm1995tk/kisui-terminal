@@ -1,5 +1,5 @@
-// Detached Window に置いた Terminal tab の中継（ui/gui/src/features/serve-panes/detachedRelay.ts）の、殻とのやりとりの本物（#609）。
-// Tauri の殻（shell/src/detached_term.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Terminal tab を移す」。
+// Detached Window に置いた Terminal tab の中継（ui/gui/src/features/serve-panes/detachedRelay.ts）の、native 側とのやりとりの本物（#609）。
+// Tauri の native 側（native/src/detached_term.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Terminal tab を移す」。
 //
 // Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、
 // ほかの Window 宛ての知らせも受け取る。同じ文書の「知らせの受け方の決まり」）。

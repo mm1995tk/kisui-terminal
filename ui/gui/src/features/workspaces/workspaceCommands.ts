@@ -25,7 +25,7 @@ import {
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import { windowReachAllowed } from "../sessions/machines.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { keysMayMove, tabEntries } from "./tabs/tabCommands.ts";
 import {
   displayName,

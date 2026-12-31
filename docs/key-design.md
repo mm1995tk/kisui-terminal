@@ -100,7 +100,7 @@ kisui-terminal のキー操作の表。今のキーとマウスの操作の一�
 
 ### 3.2.1 Detached Window のリーダー（#614）
 
-Detached Window（タブを 1 つ表示する別の Window。`docs/design/detached-window.md`）にも、Main Window と同じキー（Mac は Cmd+K、Linux は Ctrl+Shift+K）で入るリーダーがある。木は、その Window にあるタブに行える操作だけで、案内は Window の下の 1 行に出る（`ui/detached-window/DetachedLeaderMenu.tsx`。内蔵ブラウザのページは画面の上に重なる子の webview なので、macOS では、ページを縮めずに、画面をページより前に出して案内を重ねる（殻の `detached_browser_layer`。Main Window の `browser_layer` と同じ重ね方）。重ねる仕組みが無い OS（Linux）では、Main Window と同じく、案内の行の分だけページの下の端を上げて避ける）。リーダーを通さない Shortcut は、この Window では受けない（ターミナルのタブの、ペインを分ける・閉じる・隠す・リサイズモードの Shortcut（4.2）だけは、その Window のターミナルが受ける）。
+Detached Window（タブを 1 つ表示する別の Window。`docs/design/detached-window.md`）にも、Main Window と同じキー（Mac は Cmd+K、Linux は Ctrl+Shift+K）で入るリーダーがある。木は、その Window にあるタブに行える操作だけで、案内は Window の下の 1 行に出る（`ui/detached-window/DetachedLeaderMenu.tsx`。内蔵ブラウザのページは画面の上に重なる子の webview なので、macOS では、ページを縮めずに、画面をページより前に出して案内を重ねる（native 側の `detached_browser_layer`。Main Window の `browser_layer` と同じ重ね方）。重ねる仕組みが無い OS（Linux）では、Main Window と同じく、案内の行の分だけページの下の端を上げて避ける）。リーダーを通さない Shortcut は、この Window では受けない（ターミナルのタブの、ペインを分ける・閉じる・隠す・リサイズモードの Shortcut（4.2）だけは、その Window のターミナルが受ける）。
 
 | 段  | キー | 動き                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | --- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -110,7 +110,7 @@ Detached Window（タブを 1 つ表示する別の Window。`docs/design/detach
 | 1   | `p`  | ペインの Dialog を、この Window の中に開く（Main Window の `p` と同じ）。ターミナルのタブと、種類の違うペインを並べたタブ（#753）のときだけ。ペインの `h` `j` `k` `l` で選ぶ・`Enter` でフォーカスを移す・`H` `J` `K` `L` で入れ替える・`r` でリサイズモードは、Main Window の Dialog と同じキー（5 章の表）。ブラウザ・DB・別のタブを隣に足すのは、Main Window に戻してから行う。App の Dialog（`a`）は、その状態を Main Window が持つので、この Window には無い |
 | 1   | `d`  | このタブを Main Window へ戻す。Detached Window は閉じ、Main Window でそのタブを選んで出す                                                                                                                                                                                                                                                                                                                                                                         |
 
-`w` `t` `n` は、Detached Window に Workspace の一覧もサイドバーも無いので、Main Window を前に出して行う（Detached Window の画面は、Main Window の画面にそう頼むだけで、タブの id などは渡さない。殻の `detached_request`）。Detached Window を閉じると、そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる。
+`w` `t` `n` は、Detached Window に Workspace の一覧もサイドバーも無いので、Main Window を前に出して行う（Detached Window の画面は、Main Window の画面にそう頼むだけで、タブの id などは渡さない。native 側の `detached_request`）。Detached Window を閉じると、そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる。
 
 Main Window から見たとき：
 

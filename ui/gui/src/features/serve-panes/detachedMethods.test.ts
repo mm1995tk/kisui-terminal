@@ -1,5 +1,5 @@
-// Detached Window の画面が中継してもらう要求の項目と、殻が通す項目（shell/src/detached_term.rs の METHODS）が
-// ずれていないことを確かめる。殻が知らない項目を付けると、要求ごと断られ、画面は「もう無い」と受け取る（Cmd+W で閉じなくなった）。
+// Detached Window の画面が中継してもらう要求の項目と、native 側が通す項目（native/src/detached_term.rs の METHODS）が
+// ずれていないことを確かめる。native 側が知らない項目を付けると、要求ごと断られ、画面は「もう無い」と受け取る（Cmd+W で閉じなくなった）。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
@@ -8,8 +8,8 @@ import type { Requests } from "../../infrastructure/rpc/protocol.ts";
 import type { RelayMethod } from "./detachedRelay.ts";
 
 /**
- * 中継する要求の、項目の全部。true は殻が通すもの、false は Detached Window の画面から送ってはいけないもの。
- * 要求か項目を protocol.ts に足すと、ここに書くまで型の検査（tsc）が落ちる。true にしたら、殻の METHODS と
+ * 中継する要求の、項目の全部。true は native 側が通すもの、false は Detached Window の画面から送ってはいけないもの。
+ * 要求か項目を protocol.ts に足すと、ここに書くまで型の検査（tsc）が落ちる。true にしたら、native 側の METHODS と
  * detached_term_methods.json にも足す。
  */
 const FIELDS: {
@@ -52,12 +52,12 @@ const FIELDS: {
   "app.send": { workspaceId: true, id: true, messages: true },
 };
 
-describe("Detached Window の画面が送る項目と、殻が通す項目", () => {
-  it("殻は、画面が送る項目を全部通し、送ってはいけない項目は通さない", () => {
+describe("Detached Window の画面が送る項目と、native 側が通す項目", () => {
+  it("native 側は、画面が送る項目を全部通し、送ってはいけない項目は通さない", () => {
     const shell = JSON.parse(
       readFileSync(
         new URL(
-          "../../../shell/src/detached_term_methods.json",
+          "../../../native/src/detached_term_methods.json",
           import.meta.url,
         ),
         "utf8",

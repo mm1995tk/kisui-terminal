@@ -1,4 +1,4 @@
-// WindowGroundOs（features/windowGround.ts）の本物。Tauri の殻（shell/src/window_ground.rs）の命令と知らせ。
+// WindowGroundOs（features/windowGround.ts）の本物。Tauri の native 側（native/src/window_ground.rs）の命令と知らせ。
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 

@@ -12,7 +12,7 @@ import {
   CardActions,
 } from "#ui-kit/components/card/Card.tsx";
 import type { AskpassMachine } from "../../../../features/sessions/askpass.ts";
-import type { AskpassRequest } from "../../../../features/sessions/shell.ts";
+import type { AskpassRequest } from "../../../../features/sessions/native.ts";
 import { Field, Input } from "#ui-kit/components/input/Field.tsx";
 import styles from "./AskpassDialog.module.css";
 
