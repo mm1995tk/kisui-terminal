@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -120,7 +121,7 @@ const (
 	// LspTimeout is how long a RunLSP may take.
 	LspTimeout = state.LspTimeout
 	// MinSideSectionH is the least height of a section of the diff mode sidebar.
-	MinSideSectionH = state.MinSideSectionH
+	MinSideSectionH = regions.MinSideSectionH
 )
 
 // New creates the core rooted at dir, optionally opening file (state.New).

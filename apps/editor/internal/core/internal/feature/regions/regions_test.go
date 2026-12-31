@@ -47,3 +47,30 @@ func TestResizeKeys(t *testing.T) {
 		}
 	}
 }
+
+// The file tree has the whole side bar but in diff mode, where the list of changes is below
+// it and neither gets smaller than a header and two rows.
+func TestSideHeights(t *testing.T) {
+	for _, c := range []struct {
+		what       string
+		screen     int
+		share      int
+		diff       bool
+		band       int
+		body, tree int
+	}{
+		{what: "no diff", screen: 31, share: 40, diff: false, band: 0, body: 30, tree: 30},
+		{what: "the share it starts with", screen: 33, share: 0, diff: true, band: 0, body: 30, tree: 21},
+		{what: "a notice above", screen: 33, share: 0, diff: true, band: 1, body: 29, tree: 20},
+		{what: "a share of the person", screen: 33, share: 40, diff: true, band: 0, body: 30, tree: 12},
+		{what: "the border at the top", screen: 33, share: 1, diff: true, band: 0, body: 30, tree: MinSideSectionH},
+		{what: "the border at the bottom", screen: 33, share: 100, diff: true, band: 0, body: 30, tree: 30 - MinSideSectionH},
+		{what: "a screen of no rows", screen: 0, share: 0, diff: true, band: 1, body: 0, tree: 0},
+	} {
+		s := Start(FocusEditor)
+		s.sizes.ScreenH, s.layout.ExplorerShare = c.screen, c.share
+		if body, tree := s.SideHeights(c.diff, c.band); body != c.body || tree != c.tree {
+			t.Errorf("%s: %d rows and %d of the tree, want %d and %d", c.what, body, tree, c.body, c.tree)
+		}
+	}
+}

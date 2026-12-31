@@ -263,12 +263,6 @@ func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.re
 
 // ---- the marks ----
 
-// RowThreads are the review threads whose mark is on display row idx of the diff of t, in
-// the pane of the base (left) or the pane of the file.
-func (a *State) RowThreads(t *desk.Tab, idx int, left bool) []*prdata.Thread {
-	return a.pulls.RowThreads(&a.desk, t, a.DiffOf(t), idx, left)
-}
-
 // CommentMark says which display rows of the diff of t, in which pane of it (left is the
 // pane of the base), have the mark of a review thread. It is nil when no row has one.
 func (a *State) CommentMark(t *desk.Tab) func(idx int, left bool) bool {
