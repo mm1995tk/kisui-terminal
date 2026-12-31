@@ -28,11 +28,13 @@ type Sight struct {
 func (v Sight) rows() int { return max(0, v.Sizes.EditRows) }
 
 // fitted is the cursor of the text tab as the last frame showed it: whether it was in
-// view, and the generation of the marks the note rows were placed by.
+// view, the generation of the marks the note rows were placed by, and whether the text was
+// drawn as a diff.
 type fitted struct {
 	tab   *Tab
 	marks int
 	shown bool
+	diff  bool
 }
 
 // Fit scrolls t, the current text tab, to the cursor if something asked to follow it
@@ -41,6 +43,11 @@ func (s *State) Fit(t *Tab, v Sight) {
 	dv := s.DiffFor(t, v.Hang)
 	if dv != nil {
 		dv.DropStaleSub(t.Buf.ScrollRow)
+	}
+	// The diff is read after diff mode opened, when Follow has been used up, and its deleted
+	// lines push the cursor down.
+	if f := s.fitted; f.tab == t && f.shown && !f.diff && dv != nil {
+		s.follow = true
 	}
 	switch {
 	case !s.follow:
@@ -60,7 +67,7 @@ func (s *State) Fit(t *Tab, v Sight) {
 	s.follow = false
 	t.Buf.ScrollRow = frame.Clamp(t.Buf.ScrollRow, 0, s.MaxScroll(t, v))
 	row, ok := s.cursorRow(t, v)
-	s.fitted = fitted{tab: t, marks: v.Hang.Gen, shown: ok && row >= 0 && row < v.Sizes.EditRows}
+	s.fitted = fitted{tab: t, marks: v.Hang.Gen, shown: ok && row >= 0 && row < v.Sizes.EditRows, diff: dv != nil}
 }
 
 // showLeft scrolls the view (the rows of the buffer of t and the columns both sides
