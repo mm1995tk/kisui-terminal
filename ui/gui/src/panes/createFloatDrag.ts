@@ -5,6 +5,9 @@ import type { Rect } from "./tree.ts";
 /** 押してからこれだけ動いたら、動かし始める（px）。帯を押しただけでは動かさない */
 const START = 3;
 
+/** ボタンを離した後の動きが先に届いたとき、離したことが届くのを待つ時間（ms） */
+export const RELEASE_MS = 100;
+
 /** window で受けるときの付け方。途中の要素が止めても受ける */
 const CAPTURE = { capture: true };
 
@@ -48,11 +51,13 @@ export function createFloatDrag(deps: {
       }
       deps.onRect(next(from, x / w, y / h));
     };
+    let released: ReturnType<typeof setTimeout> | undefined;
     const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
-      // 離したことが届かなかった（Window の外で離したなど）
-      if (ev.buttons === 0) return end();
-      follow(ev);
+      if (ev.pointerId !== e.pointerId || released !== undefined) return;
+      // もう離している。離してすぐなら、離したこと（pointerup）が続けて届く（動きながら離すと、最後の動きが先に届くことがある）。
+      // 届かなければ、Window の外で離したなどなので、動かさずに終わる
+      if (ev.buttons === 0) released = setTimeout(end, RELEASE_MS);
+      else follow(ev);
     };
     const up = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
@@ -61,12 +66,16 @@ export function createFloatDrag(deps: {
       end();
     };
     const end = () => {
+      clearTimeout(released);
+      window.removeEventListener("pointerdown", end, CAPTURE);
       window.removeEventListener("pointermove", move, CAPTURE);
       window.removeEventListener("pointerup", up, CAPTURE);
       window.removeEventListener("pointercancel", up, CAPTURE);
     };
     // 帯ではなく window で受ける。速く引くと、最初の動きでもうポインタが帯の外にあり、帯には届かないため
     window.addEventListener("pointermove", move, CAPTURE);
+    // 次に押したら、前のものは終わっている
+    window.addEventListener("pointerdown", end, CAPTURE);
     window.addEventListener("pointerup", up, CAPTURE);
     window.addEventListener("pointercancel", up, CAPTURE);
   }
