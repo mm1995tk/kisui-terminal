@@ -7,6 +7,8 @@ run:
 linters:
   default: none
   enable:
+    # import してよいパッケージ（下の settings）。
+    - depguard
     # enum（iota の定数）の switch が、全部の値を case に持つか。default があっても足りない値は止める。
     - exhaustive
     # //sumtype:decl を付けた閉じたインターフェースの型 switch が、全部の型を case に持つか。
@@ -15,6 +17,566 @@ linters:
     # ゼロ値でも書く（書き忘れと区別するため）。
     - exhaustruct_v5
   settings:
+    # import の向き。規則は「files のファイルは、deny で始まるものを import しない。allow のうち deny より長く合うものは使ってよい」と読む。
+    # 終わりの $ は、そのパッケージだけに合う。規則の理由は desc か、上のコメントにある
+    depguard:
+      rules:
+        # kisui の土台は App を知らない。App を import するのは入口の cmd/kisui だけ（docs/design/panes.md）。テストも同じ
+        base:
+          list-mode: lax
+          files:
+            - "${base-path}/core/**"
+            - "${base-path}/dict/**"
+            - "${base-path}/ui/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/
+              desc: kisui の土台は App を import しない
+        # cmd/kisui が import するのは、App の入口だけ
+        entry:
+          list-mode: lax
+          files:
+            - "${base-path}/cmd/kisui/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/
+              desc: cmd/kisui は App の入口だけを import する
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/db/app$
+            - github.com/mm1995tk/kisui-terminal/apps/media/app$
+            - github.com/mm1995tk/kisui-terminal/apps/terminal/app$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/backend$
+        # App どうしは import しない。App を足したら、その App の規則もここに足す（無いと app-new で止まる）
+        app-db:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/db/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/
+              desc: App はほかの App を import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/db/
+        app-media:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/media/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/
+              desc: App はほかの App を import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/media/
+        app-terminal:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/terminal/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/
+              desc: App はほかの App を import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/terminal/
+        app-new:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/**"
+            - "!${base-path}/apps/db/**"
+            - "!${base-path}/apps/editor/**"
+            - "!${base-path}/apps/media/**"
+            - "!${base-path}/apps/terminal/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/
+              desc: .golangci.yml の depguard に、この App の規則を足す
+        # ターミナルを動かす部分は、画面のライブラリを使わない
+        terminal-term:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/terminal/core/term/**"
+          deny:
+            - pkg: charm.land/
+              desc: term は画面を知らない
+            - pkg: github.com/charmbracelet/
+              desc: term は画面を知らない
+        # 記録するプロキシは、kisui も App も知らない
+        proxy:
+          list-mode: lax
+          files:
+            - "${base-path}/core/proxy/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: core/proxy は、このリポジトリのほかのパッケージを import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/core/proxy
+        # 2 つのアプリが共に使うものは、どちらも知らない
+        support:
+          list-mode: lax
+          files:
+            - "${base-path}/support/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: support/ は、support/ の外を import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/support/
+        # kisui serve は git を動かさない（フォルダの設定に書かれたコマンドを、エディタの信頼の確かめの外で動かさないため）。
+        # ほかのプログラムを動かすのは、自分自身を App か次の serve として起こす所だけ
+        serve-exec:
+          list-mode: lax
+          files:
+            - "${base-path}/core/**"
+            - "!${base-path}/core/server/apps.go"
+            - "!${base-path}/core/server/appproc.go"
+            - "!${base-path}/core/server/handover.go"
+            - "!$test"
+          deny:
+            - pkg: os/exec$
+              desc: kisui serve から、ほかのプログラムを動かさない（git は特に）
+        # shijimi-editor は kisui を import しない（shj を kisui なしで作り、どのターミナルでも動かすため）
+        editor:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/**"
+            - "${base-path}/cmd/shj/**"
+            - "${base-path}/cmd/shijimi/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: shijimi-editor は、support/ のほかの kisui のコードを import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/
+            - github.com/mm1995tk/kisui-terminal/support/
+        # 文の表は、いちばん下にある
+        editor-dict:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/dict/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: dict は、このリポジトリのほかのパッケージを import しない
+        # テストの補助を import するのは、テストだけ。補助を足したら、ここにも足す
+        editor-test-helpers:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/**"
+            - "${base-path}/cmd/**"
+            - "!$test"
+            - "!${base-path}/apps/editor/**/*test/*.go"
+            - "!${base-path}/apps/editor/**/*fake/*.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest
+              desc: テストの補助は、テストだけが import する
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest
+              desc: テストの補助は、テストだけが import する
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake
+              desc: テストの補助は、テストだけが import する
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest
+              desc: テストの補助は、テストだけが import する
+        # core は、UI も、端末の画面のライブラリも、UI が共に使うものも知らない（x/ansi だけは、端末のセルの幅を測る所が残る）
+        editor-core:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/
+              desc: core は UI と端末のライブラリを import しない
+            - pkg: charm.land/
+              desc: core は UI と端末のライブラリを import しない
+            - pkg: github.com/charmbracelet/
+              desc: core は UI と端末のライブラリを import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict
+            - github.com/charmbracelet/x/ansi
+        # UI が共に使うものは、UI を知らない
+        editor-shared:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/**"
+            - "!${base-path}/apps/editor/internal/core/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/
+              desc: internal/ は UI を import しない
+            - pkg: charm.land/
+              desc: internal/ は UI を import しない
+            - pkg: github.com/charmbracelet/
+              desc: internal/ は UI を import しない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/
+        # kisui-terminal の Pane の App は、端末の UI を使わない
+        editor-gui:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/ui/gui/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+              desc: ui/gui は端末の UI を import しない
+            - pkg: charm.land/
+              desc: ui/gui は端末の UI を import しない
+            - pkg: github.com/charmbracelet/
+              desc: ui/gui は端末の UI を import しない
+        # core の層（apps/editor/AGENTS.md の「Layers of core」）。部品のフォルダは、自分より前に並ぶものだけを使う
+        layer-msg:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/msg/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+        layer-settings:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/settings/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+        layer-keys:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/keys/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+        layer-system:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/system/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+        layer-text:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/text/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+        layer-color:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/color/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+        layer-protocol:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/protocol/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+        layer-screen:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/screen/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+        # 機能は、部品だけを使い、ほかの機能を使わない（自分のテストは、自分を import する）
+        layer-feature:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/feature/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+        layer-feature-test:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/feature/**/*_test.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+        layer-external:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/external/**"
+            - "!$test"
+            - "!${base-path}/apps/editor/internal/core/internal/external/**/*test/*.go"
+            - "!${base-path}/apps/editor/internal/core/internal/external/**/*fake/*.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+        layer-external-test:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/external/**/*_test.go"
+            - "${base-path}/apps/editor/internal/core/internal/external/**/*test/*.go"
+            - "${base-path}/apps/editor/internal/core/internal/external/**/*fake/*.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+        layer-desk:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/desk/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+        layer-shape:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/shape/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
+        layer-flow:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/flow/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+        layer-flow-test:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/flow/**/*_test.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
+        layer-scene:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/scene/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
+        layer-stage:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/stage/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage
+        # どの層にも無いフォルダは、何も import できない
+        layer-new:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/**"
+            - "!${base-path}/apps/editor/internal/core/internal/msg/**"
+            - "!${base-path}/apps/editor/internal/core/internal/settings/**"
+            - "!${base-path}/apps/editor/internal/core/internal/keys/**"
+            - "!${base-path}/apps/editor/internal/core/internal/system/**"
+            - "!${base-path}/apps/editor/internal/core/internal/text/**"
+            - "!${base-path}/apps/editor/internal/core/internal/color/**"
+            - "!${base-path}/apps/editor/internal/core/internal/protocol/**"
+            - "!${base-path}/apps/editor/internal/core/internal/screen/**"
+            - "!${base-path}/apps/editor/internal/core/internal/feature/**"
+            - "!${base-path}/apps/editor/internal/core/internal/external/**"
+            - "!${base-path}/apps/editor/internal/core/internal/desk/**"
+            - "!${base-path}/apps/editor/internal/core/internal/shape/**"
+            - "!${base-path}/apps/editor/internal/core/internal/flow/**"
+            - "!${base-path}/apps/editor/internal/core/internal/scene/**"
+            - "!${base-path}/apps/editor/internal/core/internal/stage/**"
+            - "!${base-path}/apps/editor/internal/core/internal/state/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+        # 端末の UI の部品は、App（ui/tui）も bubbletea も知らない。ほかの部品を使うのは draw と termpanel だけ
+        tui-parts:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/ui/tui/internal/**"
+            - "!$test"
+            - "!${base-path}/apps/editor/ui/tui/internal/draw/**"
+            - "!${base-path}/apps/editor/ui/tui/internal/termpanel/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+              desc: 端末の UI の部品は、ほかの部品と App を import しない
+            - pkg: charm.land/bubbletea
+              desc: 端末の UI の部品は、ほかの部品と App を import しない
+        tui-draw:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/ui/tui/internal/draw/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+              desc: 使ってよい部品だけを import する
+            - pkg: charm.land/bubbletea
+              desc: 使ってよい部品だけを import する
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/kittyproto$
+        tui-termpanel:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/ui/tui/internal/termpanel/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+              desc: 使ってよい部品だけを import する
+            - pkg: charm.land/bubbletea
+              desc: 使ってよい部品だけを import する
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/term$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/vt$
+        tui-term:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/ui/tui/internal/term/**"
+            - "!$test"
+          deny:
+            - pkg: charm.land/
+              desc: term は画面を知らない
+            - pkg: github.com/charmbracelet/
+              desc: term は画面を知らない
     exhaustive:
       default-signifies-exhaustive: false
       # 外のパッケージの enum は、値が増えても kisui の動きに関係しないものだけ外す
