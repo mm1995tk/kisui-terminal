@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -21,7 +21,7 @@ const timeout = 10 * time.Second
 // Run gives text as f formats it: text goes to the standard input of the
 // command, which runs in the folder root, and its standard output is the answer.
 // name stands in the arguments for "%{buffer_name}".
-func Run(f *config.Formatter, root, name, text string) (string, error) {
+func Run(f *settings.Formatter, root, name, text string) (string, error) {
 	args := make([]string, len(f.Args))
 	for i, s := range f.Args {
 		args[i] = strings.ReplaceAll(s, "%{buffer_name}", name)

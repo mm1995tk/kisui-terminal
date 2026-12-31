@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -19,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -42,7 +42,7 @@ func shown(t *testing.T, text string) (Texts, *desk.Tab) {
 	if outs, ok := d.Open(path); !ok {
 		t.Fatalf("not opened: %v", outs)
 	}
-	link := agentlink.New(root, false, config.Options{DirSuffix: "", Sections: nil, NoProject: true})
+	link := agentlink.New(root, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: true})
 	return Texts{Desk: &d, Link: &link, Sizes: sizes()}, d.CurText()
 }
 
@@ -125,7 +125,7 @@ func TestCursorOnEitherSideOfADiff(t *testing.T) {
 
 // panesOf is the panes of the editor whose texts are x, in normal mode.
 func panesOf(x Texts) Panes {
-	var cfg config.Config
+	var cfg settings.Config
 	root := x.Desk.Top()
 	lang, pulls, box := language.New(&cfg, root), pullreq.New(root, worktree.Repo{Top: root, Branch: ""}), find.New()
 	return Panes{

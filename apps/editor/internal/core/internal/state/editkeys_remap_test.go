@@ -3,16 +3,16 @@ package state
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 func TestEditKeysRemap(t *testing.T) {
 	a := newCoreWithText(t, "one two\nthree\n")
-	a.cfg.Keys = config.Keys{
+	a.cfg.Keys = settings.Keys{
 		Normal: map[string]string{"h": "move_char_right", "C-x": "no_op", "q": "bogus", "Z": ":write"},
 		Insert: map[string]string{"A-j": "normal_mode"},
 		Select: nil,
@@ -64,7 +64,7 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	if a.desk.Follows() || !a.lineFlip {
 		t.Fatalf("\\ flipping: follow=%v flip=%v", a.desk.Follows(), a.lineFlip)
 	}
-	a.cfg.Keys = config.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
+	a.cfg.Keys = settings.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	a.desk.Stay()
 	pressKeys(a, "\\")
@@ -77,7 +77,7 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 // the conditions of the leaf.
 func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
+	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	if a.status.Bad() {
 		t.Fatalf("keymap: %v", a.status.Msg())
@@ -100,7 +100,7 @@ func TestHoverIsACommand(t *testing.T) {
 // works there (inFull) runs, and one bound to a leaf that does not is refused.
 func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
+	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	a.Update(altKey("r"))
@@ -116,7 +116,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 // A bound leaf command does nothing where the leaf is not usable.
 func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
+	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
 	a.loadKeymap()
 	before := a.regions.Focus()
 	a.Update(altKey("c")) // not in diff mode

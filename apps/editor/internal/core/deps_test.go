@@ -40,7 +40,7 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 // of one folder may import one another.
 var partFolders = []string{
 	"msg",      // a message for the user (one package)
-	"config",   // the settings (one package)
+	"settings", // the settings (one package)
 	"keys",     // what the user types (one package)
 	"system",   // commands, files and git work trees
 	"text",     // the text being edited, and searching and comparing it

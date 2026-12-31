@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // untrusted gives the test a state directory of its own, so that no folder
@@ -49,7 +49,7 @@ func TestTrustCoversTheFolderAndItsSubfolders(t *testing.T) {
 		t.Fatal("a folder outside is trusted")
 	}
 	// a nightly build keeps a list of its own
-	if IsTrusted(config.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}, dir) {
+	if IsTrusted(settings.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}, dir) {
 		t.Fatal("the nightly build shares the list")
 	}
 }

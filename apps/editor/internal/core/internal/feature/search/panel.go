@@ -6,10 +6,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -66,7 +66,7 @@ type Panel struct {
 }
 
 // NewPanel is the closed window, with the globs of the settings.
-func NewPanel(def config.Search) *Panel {
+func NewPanel(def settings.Search) *Panel {
 	panel := Panel{
 		skipped:  map[string]bool{},
 		open:     false,
@@ -132,7 +132,7 @@ func (p *Panel) Scroll() int { return p.scroll }
 func (p *Panel) View() *View { return &p.view }
 
 // SetDefaults puts the globs of the settings into the fields.
-func (p *Panel) SetDefaults(def config.Search) { p.setGlobs(def.Include, def.Exclude) }
+func (p *Panel) SetDefaults(def settings.Search) { p.setGlobs(def.Include, def.Exclude) }
 
 func (p *Panel) setGlobs(include, exclude []string) {
 	p.in[FInclude].SetValue(strings.Join(include, ","))
@@ -167,7 +167,7 @@ func (p *Panel) Show(field int) []Outcome {
 // ShowArgs opens the window for `:grep [-x globs] [-i globs] query` or
 // (replace) `:replace [-x globs] [-i globs] query => replacement`. The globs
 // are added to those of the settings (def).
-func (p *Panel) ShowArgs(arg string, replace bool, def config.Search) []Outcome {
+func (p *Panel) ShowArgs(arg string, replace bool, def settings.Search) []Outcome {
 	field := FQuery
 	if replace {
 		field = FRepl

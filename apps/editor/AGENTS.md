@@ -37,7 +37,7 @@ nix fmt                                       # must leave no changes
   - `internal/core/internal/external`: the connections to the outside (the language servers, the code hosts, the clipboard, the servers the editor runs). Only `state`, `flow` and `desk` import it (and `core`, to name its types), and uses its types as they are, with no interface in between. It is not `core.Port` (`internal/core/internal/state/port.go`), which is what the editor asks of the UI (`docs/design/core-and-ui.md`, section 1).
   - The parts, in folders named after what is in them. A part is written without `state`, `feature` and `external`, however many use it. In this order, a folder imports only those before it, and the packages of one folder may import one another (`partFolders` in `deps_test.go`):
     - `msg`: a message for the user (one package).
-    - `config`: the settings (one package).
+    - `settings`: the settings (one package).
     - `keys`: what the user types (one package).
     - `system`: running commands, and files and git work trees (`extcmd`, `paths`, `regular`, `worktree`).
     - `text`: the text being edited, and searching and comparing it (`buffer`, `diff`, `match`).

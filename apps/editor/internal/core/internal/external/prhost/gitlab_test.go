@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -185,9 +185,9 @@ func TestUsePRSettings(t *testing.T) {
 	if prHostKindOf(root) != hostGitHub {
 		t.Fatal("a host nobody named is not GitHub")
 	}
-	config2 := config.Config{
-		PR: config.PR{Hosts: map[string]string{"git.example.com": "gitlab"}},
-		Editor: config.Editor{
+	config2 := settings.Config{
+		PR: settings.PR{Hosts: map[string]string{"git.example.com": "gitlab"}},
+		Editor: settings.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -198,22 +198,22 @@ func TestUsePRSettings(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
+		Keys:      settings.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    settings.Search{Exclude: nil, Include: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
 	}
-	UseSettings(&config2, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	UseSettings(&config2, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if prHostKindOf(root) != prdata.GitLab {
 		t.Error("the host the settings name is not GitLab")
 	}
 	if dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "shijimi-editor"); prSettings.stateDir != dir {
 		t.Errorf("state directory = %q, want %q", prSettings.stateDir, dir)
 	}
-	config3 := config.Config{
-		Editor: config.Editor{
+	config3 := settings.Config{
+		Editor: settings.Editor{
 			AutoSave:       false,
 			AutoSaveDelay:  0,
 			WatchFiles:     false,
@@ -224,15 +224,15 @@ func TestUsePRSettings(t *testing.T) {
 			IndentGuides:   false,
 			Theme:          "",
 		},
-		Keys:      config.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    config.Search{Exclude: nil, Include: nil},
-		PR:        config.PR{Hosts: nil},
+		Keys:      settings.Keys{Normal: nil, Insert: nil, Select: nil},
+		Search:    settings.Search{Exclude: nil, Include: nil},
+		PR:        settings.PR{Hosts: nil},
 		Languages: nil,
 		Servers:   nil,
 		Sources:   nil,
 		Warnings:  nil,
 	}
-	UseSettings(&config3, config.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	UseSettings(&config3, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if prHostKindOf(root) != hostGitHub {
 		t.Error("the name stayed after the settings lost it")
 	}

@@ -4,11 +4,11 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -21,7 +21,7 @@ type State struct {
 }
 
 // New is the language servers for the files under root, none of them running yet.
-func New(cfg *config.Config, root string) State {
+func New(cfg *settings.Config, root string) State {
 	return State{servers: lsp.NewManager(cfg, root), root: root, popups: lspui.NewState(), symbols: nil}
 }
 
@@ -46,7 +46,7 @@ func (s *State) Running(t *desk.Tab) string {
 }
 
 // Configure makes cfg the settings that a file opened from now on gets its servers from.
-func (s *State) Configure(cfg *config.Config) { s.servers.Cfg = cfg }
+func (s *State) Configure(cfg *settings.Config) { s.servers.Cfg = cfg }
 
 // Restart stops the servers and forgets what they said. The open files have to be
 // attached again.

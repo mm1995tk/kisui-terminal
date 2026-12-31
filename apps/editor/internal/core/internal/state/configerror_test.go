@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -50,7 +50,7 @@ func TestNewFailsOnConfigMistake(t *testing.T) {
 		termShows:   "",
 	}
 	c, err := New(&testFront2, dir, "", testBuild())
-	var ce *config.Error
+	var ce *settings.Error
 	if c != nil || !errors.As(err, &ce) || len(ce.Problems) != 1 {
 		t.Fatalf("core = %v, err = %v", c, err)
 	}

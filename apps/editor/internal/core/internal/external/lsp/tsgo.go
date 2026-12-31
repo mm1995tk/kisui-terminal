@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // TypeScript and JavaScript use TypeScript 7 (the Go port, tsgo) when it is
@@ -102,7 +102,7 @@ func isGoTSC(out string) bool {
 
 // autoTSGo reports whether l's typescript-language-server is replaced by tsgo
 // when tsgo resolves.
-func autoTSGo(cfg *config.Config, l *config.Language) bool {
+func autoTSGo(cfg *settings.Config, l *settings.Language) bool {
 	if l.ServersChosen {
 		return false
 	}
@@ -112,14 +112,14 @@ func autoTSGo(cfg *config.Config, l *config.Language) bool {
 
 // tsgoChosen reports whether the user's own directory set tsgo's command,
 // which is then used as it is.
-func tsgoChosen(cfg *config.Config) bool {
+func tsgoChosen(cfg *settings.Config) bool {
 	s := cfg.Servers[tsgoServer]
 	return s != nil && s.CommandChosen
 }
 
 // ServersFor returns the servers a tab of language l uses, in the order of
 // l.Servers. It starts resolving tsgo when a slot needs it.
-func (m *Manager) ServersFor(l *config.Language) []Slot {
+func (m *Manager) ServersFor(l *settings.Language) []Slot {
 	out := make([]Slot, 0, len(l.Servers))
 	for _, name := range l.Servers {
 		var wait slotWait
@@ -229,7 +229,7 @@ func (m *Manager) Found(r Resolved) bool {
 // Fill gives the waiting slot s its server, once tsgo has resolved, and starts
 // it for the file at path, of language l, if needed (nil when it does not
 // start).
-func (m *Manager) Fill(l *config.Language, path string, s Slot) (Slot, *Client, error) {
+func (m *Manager) Fill(l *settings.Language, path string, s Slot) (Slot, *Client, error) {
 	name := m.nameFor(s.wait)
 	c, err := m.clientFor(name, l.FindRoot(path, m.root))
 	return Slot{Name: name, wait: slotReady}, c, err

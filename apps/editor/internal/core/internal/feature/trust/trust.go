@@ -15,7 +15,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 )
@@ -32,14 +32,14 @@ import (
 // line, under the user's state directory (paths.StateDir). It is not in the
 // configuration directory, which the home-manager module may
 // make read-only.
-func trustFile(o config.Options) (string, bool) {
+func trustFile(o settings.Options) (string, bool) {
 	dir, ok := paths.StateDir(o)
 	return filepath.Join(dir, "trusted-folders"), ok
 }
 
 // trustedFolders reads the list of trusted folders. A missing file is an
 // empty list.
-func trustedFolders(o config.Options) []string {
+func trustedFolders(o settings.Options) []string {
 	path, ok := trustFile(o)
 	if !ok {
 		return nil
@@ -60,7 +60,7 @@ func trustedFolders(o config.Options) []string {
 }
 
 // IsTrusted reports whether dir is a trusted folder or is under one.
-func IsTrusted(o config.Options, dir string) bool {
+func IsTrusted(o settings.Options, dir string) bool {
 	dir = paths.Canonical(dir)
 	for _, t := range trustedFolders(o) {
 		if paths.Within(dir, t) {
@@ -71,7 +71,7 @@ func IsTrusted(o config.Options, dir string) bool {
 }
 
 // Add adds dir to the list of trusted folders.
-func Add(o config.Options, dir string) error {
+func Add(o settings.Options, dir string) error {
 	path, ok := trustFile(o)
 	if !ok {
 		return errors.New("no home directory")
@@ -100,7 +100,7 @@ func Add(o config.Options, dir string) error {
 }
 
 // projectConfigFiles are the files of the project's settings, in
-// .shijimi-editor/ (config.Load reads them).
+// .shijimi-editor/ (settings.Load reads them).
 var projectConfigFiles = []string{"config.toml", "config.local.toml", "languages.toml", "languages.local.toml"}
 
 // hasProjectConfig reports whether root has project settings that restricted

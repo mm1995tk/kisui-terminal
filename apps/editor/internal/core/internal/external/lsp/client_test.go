@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -234,7 +234,7 @@ func TestReadMessageChecksTheHeader(t *testing.T) {
 // A server that breaks the framing is stopped, so that a waiting request
 // returns instead of waiting for its answer forever.
 func TestBrokenFramingStopsTheServer(t *testing.T) {
-	server := config.Server{
+	server := settings.Server{
 		Name:          "broken",
 		Command:       "sh",
 		Args:          []string{"-c", `printf 'Content-Length: nope\r\n\r\n'; exec sleep 60`},
@@ -262,7 +262,7 @@ func TestDocumentNotificationsKeepTheirOrder(t *testing.T) {
 	for range 200 {
 		cr, sw := io.Pipe() // server -> client
 		sr, cw := io.Pipe() // client -> server
-		server := config.Server{
+		server := settings.Server{
 			Name:          "fake",
 			Command:       "fake",
 			Args:          nil,
@@ -328,7 +328,7 @@ func TestDocumentNotificationsKeepTheirOrder(t *testing.T) {
 func TestFailedInitializationDropsQueuedDocuments(t *testing.T) {
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
-	server := config.Server{
+	server := settings.Server{
 		Name:          "fake",
 		Command:       "fake",
 		Args:          nil,

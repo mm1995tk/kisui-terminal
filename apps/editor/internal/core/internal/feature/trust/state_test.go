@@ -8,14 +8,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
-var opts = config.Options{DirSuffix: "", Sections: nil, NoProject: false}
+var opts = settings.Options{DirSuffix: "", Sections: nil, NoProject: false}
 
 // opened is the state of a new folder that is not trusted; with project, it has
 // project settings.

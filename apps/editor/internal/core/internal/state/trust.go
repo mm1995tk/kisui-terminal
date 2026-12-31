@@ -1,9 +1,9 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -54,7 +54,7 @@ func (a *State) useTrusted(t trust.Trusted) {
 
 // configOptions are the options the settings of the folder are read with: in
 // restricted mode, without the project's.
-func (a *State) configOptions() config.Options {
+func (a *State) configOptions() settings.Options {
 	o := a.build().Config
 	o.NoProject = a.trust.Restricted()
 	return o

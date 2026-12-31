@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // testFront is the front end a State is tested with: a screen of a given size
@@ -51,21 +51,21 @@ func (f *testFront) ShowTerm(on bool) {
 }
 func (f *testFront) DragBorder(frame.ResizeTarget) {}
 
-func (f *testFront) TermFocus(on bool)         { f.termFocused = on }
-func (f *testFront) TermKey(k keys.Key)        { f.termKeys = append(f.termKeys, k) }
-func (f *testFront) TermToggle()               { f.termToggled++ }
-func (f *testFront) TermRun(line string)       { f.termRuns = append(f.termRuns, line) }
-func (f *testFront) TermPaste(s string)        { f.termPasted = append(f.termPasted, s) }
-func (f *testFront) TermCd(string)             {}
-func (f *testFront) TermClose()                { f.termClosed = true }
-func (f *testFront) ImageClosed(uint32)        {}
-func (f *testFront) StartResize()              { f.resize = true; f.push() }
-func (f *testFront) ResizeKey(string)          {}
-func (f *testFront) ResetPanes()               {}
-func (f *testFront) SetPalette(t *theme.Theme) { theme.Activate(t) }
-func (f *testFront) Text(m msg.Msg) string     { return m.String() }
-func (f *testFront) ConfigRead(*config.Config) {}
-func (f *testFront) SelectionCopied()          { f.selCopied++ }
+func (f *testFront) TermFocus(on bool)           { f.termFocused = on }
+func (f *testFront) TermKey(k keys.Key)          { f.termKeys = append(f.termKeys, k) }
+func (f *testFront) TermToggle()                 { f.termToggled++ }
+func (f *testFront) TermRun(line string)         { f.termRuns = append(f.termRuns, line) }
+func (f *testFront) TermPaste(s string)          { f.termPasted = append(f.termPasted, s) }
+func (f *testFront) TermCd(string)               {}
+func (f *testFront) TermClose()                  { f.termClosed = true }
+func (f *testFront) ImageClosed(uint32)          {}
+func (f *testFront) StartResize()                { f.resize = true; f.push() }
+func (f *testFront) ResizeKey(string)            {}
+func (f *testFront) ResetPanes()                 {}
+func (f *testFront) SetPalette(t *theme.Theme)   { theme.Activate(t) }
+func (f *testFront) Text(m msg.Msg) string       { return m.String() }
+func (f *testFront) ConfigRead(*settings.Config) {}
+func (f *testFront) SelectionCopied()            { f.selCopied++ }
 
 // sideW is the sidebar's width and rightW the editor area's.
 func (f *testFront) sideW() int {
@@ -230,7 +230,7 @@ func newSingleCore(file string) (*State, error) {
 // testBuild is the Build of a UI that reads the settings the TUI and the GUI share.
 func testBuild() Build {
 	return Build{
-		Config:  config.Options{DirSuffix: "", Sections: nil, NoProject: false},
+		Config:  settings.Options{DirSuffix: "", Sections: nil, NoProject: false},
 		Version: "",
 	}
 }

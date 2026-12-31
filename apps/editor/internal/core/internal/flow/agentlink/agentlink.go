@@ -1,20 +1,20 @@
 package agentlink
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 )
 
 // State is what agents show in the editor, and the Claude Code connected to it.
 type State struct {
 	root    string
-	single  bool           // single-file mode, which has no marks
-	options config.Options // where the marks file is
+	single  bool             // single-file mode, which has no marks
+	options settings.Options // where the marks file is
 
 	agent agent.State // the lines pointed at, the tour, the marks, and the context to send
 
@@ -25,7 +25,7 @@ type State struct {
 }
 
 // New is no agent yet, in the folder root.
-func New(root string, single bool, o config.Options) State {
+func New(root string, single bool, o settings.Options) State {
 	return State{
 		root: root, single: single, options: o,
 		agent:  agent.State{},
