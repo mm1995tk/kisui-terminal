@@ -3,13 +3,11 @@ package state
 import (
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -46,16 +44,6 @@ func (a *State) previewed(outcomes []markdown.Outcome) []Effect {
 		}
 	}
 	return effs
-}
-
-// mdKit is what the previews are made with.
-func (a *State) mdKit() markdown.Kit {
-	return markdown.Kit{Command: a.cfg.Editor.MermaidCommand}
-}
-
-// mdShown is the preview of t, w columns of text wide.
-func (a *State) mdShown(t *desk.Tab, w int) markdown.Shown {
-	return markdown.Shown{Preview: t.Preview(), Buf: t.Buf, Width: w, Kit: a.mdKit()}
 }
 
 // TogglePreview cycles off → beside the buffer → full width → off.
@@ -121,24 +109,9 @@ func (a *State) HandleMDImageDone(m MdImageDoneMsg) []Effect {
 	return a.previewed(a.desk.Previews().Loaded(markdown.ImageDone(m)))
 }
 
-// MermaidLines makes the rows of one diagram (or its placeholder), w columns
-// wide.
-func (a *State) MermaidLines(code string, w int) *markdown.Media {
-	return a.desk.Previews().DiagramLines(a.mdKit(), code, w)
-}
-
 // FitPreview brings t's preview up to date for width w. The front end calls it
 // before drawing (fit), so BuildPreviewPane only reads it.
-func (a *State) FitPreview(t *desk.Tab, w int) { a.desk.Previews().Fit(a.mdShown(t, w)) }
-
-// BuildPreviewPane makes the Pane of the Markdown preview of t, w columns
-// wide and h rows high: the part of the document in view (State.Window). It
-// only keeps the place it is scrolled to in the tab. Viewport.Rows is the text
-// height, shared by scrolling and the scroll bar.
-func (a *State) BuildPreviewPane(t *desk.Tab, w, h int) shape.Pane {
-	info, rows := a.desk.Previews().Window(a.mdShown(t, w), h)
-	return shape.PreviewPane(t.Path(), shape.PlainTitle(t.Title(), t.Dirty()), t.Buf.Cur.Row, w, rows, &info)
-}
+func (a *State) FitPreview(t *desk.Tab, w int) { a.desk.Previews().Fit(a.previews().Of(t, w)) }
 
 // PreviewBarClick scrolls t's Markdown preview, w text columns by h rows,
 // to the rendered rows represented by bar cell i, leaving the editor cursor.
@@ -157,13 +130,13 @@ func (a *State) PreviewBarClick(t *desk.Tab, w, h, i int) {
 // PreviewSelStart starts a selection at cell p of t's preview, w columns of
 // text wide.
 func (a *State) PreviewSelStart(t *desk.Tab, w int, p markdown.TextPos) {
-	a.desk.Previews().SelStart(a.mdShown(t, w), p)
+	a.desk.Previews().SelStart(a.previews().Of(t, w), p)
 }
 
 // PreviewSelMove moves the end of the selection being dragged to cell p of
 // t's preview, w columns of text wide. The release copies the text it covers.
 func (a *State) PreviewSelMove(t *desk.Tab, w int, p markdown.TextPos, release bool) []Effect {
-	return a.previewed(a.desk.Previews().SelMove(a.mdShown(t, w), p, release))
+	return a.previewed(a.desk.Previews().SelMove(a.previews().Of(t, w), p, release))
 }
 
 // DragPreview follows a drag that began on the text of t's preview, which has rows
@@ -179,10 +152,4 @@ func (a *State) DragPreview(t *desk.Tab, w, top, rows int, p markdown.TextPos, r
 		a.ScrollPreview(t, top+1)
 	}
 	return a.PreviewSelMove(t, w, p, release)
-}
-
-// PreviewSelCols returns the columns [s0, s1) of row of t's preview, w
-// columns wide, that are drawn selected; s0 == s1 when none are.
-func (a *State) PreviewSelCols(t *desk.Tab, w int, row int, l style.Line) (int, int) {
-	return a.desk.Previews().SelCols(a.mdShown(t, w), row, l)
 }

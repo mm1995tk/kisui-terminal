@@ -6,10 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 )
 
 // The find box (internal/core/internal/feature/find) in the editor: the keys it takes, what
@@ -101,25 +98,6 @@ func (a *State) LeaveFind() []Effect {
 		return nil
 	}
 	return a.found(t, a.find.Leave())
-}
-
-// ---- the matches in the text ----
-
-// foundIn is the matches on lines, which are of the text of t: those of the find box
-// while it is open, and of the last search while they are shown. Only the text that
-// the cursor is in has any.
-func (a *State) foundIn(t *desk.Tab, lines []textline.Line) []view.Found {
-	if t != a.desk.Side() {
-		return nil
-	}
-	var s *match.Search
-	at := -1
-	if a.find.Open() {
-		s, at = a.find.Current()
-	} else if s = a.editKeys.Lit(t.Buf); s != nil {
-		at = s.Selected(t.Buf)
-	}
-	return find.VisibleHits(t.Buf, s, at, lines)
 }
 
 // ---- the box ----

@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 )
 
@@ -127,6 +128,7 @@ type Parts struct {
 	LineFlip  *bool
 	Commands  *[]palette.Command
 	Previews  *markdown.State
+	Panes     scene.Panes // what the panes are drawn from, as it was when Parts was asked for
 }
 
 // PartsOf is the Parts of a.
@@ -153,6 +155,7 @@ func PartsOf(a *State) Parts {
 		LineFlip:  &a.lineFlip,
 		Commands:  &a.commands,
 		Previews:  a.desk.Previews(),
+		Panes:     a.panes(),
 	}
 }
 

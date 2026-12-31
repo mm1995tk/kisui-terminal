@@ -205,7 +205,7 @@ func (a *State) SideCursor() (row, depth int, ok bool) {
 		if !a.desk.Diff().On() {
 			break
 		}
-		for i, r := range a.changesOf(a.bodyH() - treeH).Rows {
+		for i, r := range a.side().Changes(a.bodyH() - treeH).Rows {
 			if r.Selected {
 				return treeH + 1 + i, r.Depth, true
 			}

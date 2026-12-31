@@ -3,7 +3,6 @@ package state
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -259,16 +258,3 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.review().Key(in)) }
 
 // ---- the marks ----
-
-// CommentMark says which display rows of the diff of t, in which pane of it (left is the
-// pane of the base), have the mark of a review thread. It is nil when no row has one.
-func (a *State) CommentMark(t *desk.Tab) func(idx int, left bool) bool {
-	return a.pulls.CommentMark(&a.desk, t, a.DiffOf(t))
-}
-
-// CursorOnThread reports whether the cursor of the diff of t is on the row, and in the
-// pane, that shows the mark of th.
-func (a *State) CursorOnThread(t *desk.Tab, th *prdata.Thread) bool {
-	t = t.File()
-	return t != nil && pullreq.CursorOnThread(&a.desk, t, a.DiffOf(t), th)
-}

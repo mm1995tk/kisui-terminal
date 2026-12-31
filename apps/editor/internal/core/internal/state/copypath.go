@@ -46,11 +46,6 @@ func (tc *titleCopied) faded(m TitleCopiedFade) {
 	}
 }
 
-// justCopied reports whether the path of the file at p was just copied.
-func (tc *titleCopied) justCopied(p string) bool {
-	return p != "" && tc.path == p
-}
-
 // activePath is the file of the current tab, or "" when it has none.
 func (a *State) activePath() string {
 	if t := a.desk.Cur(); t != nil {

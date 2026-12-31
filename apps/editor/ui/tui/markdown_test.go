@@ -68,7 +68,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 
 	start := diagramOf(t, a.core.SyncPreview())
 	code := start.Code
-	if got := a.testMedia(a.core.MermaidLines(code, 30), 30); !strings.Contains(ansi.Strip(strings.Join(got, "\n")), "描画中") {
+	if got := a.testMedia(inside(a).Panes.Previews.Diagram(code, 30), 30); !strings.Contains(ansi.Strip(strings.Join(got, "\n")), "描画中") {
 		t.Fatalf("pending placeholder expected: %q", got)
 	}
 	msg := cmdOf(a, a.core.HandleMermaidStart(start))()
@@ -77,7 +77,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 		t.Fatalf("msg = %#v", msg)
 	}
 	a.core.HandleMermaidDone(done)
-	lines := a.testMedia(a.core.MermaidLines(code, 30), 30)
+	lines := a.testMedia(inside(a).Panes.Previews.Diagram(code, 30), 30)
 	if len(lines) < 3 || strings.Contains(ansi.Strip(strings.Join(lines, "")), "mermaid") {
 		t.Fatalf("diagram expected, got %d lines", len(lines))
 	}

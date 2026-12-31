@@ -372,7 +372,7 @@ func TestMarkCountInChanges(t *testing.T) {
 	a, file := gitDiffApp(t)
 	markCall(t, a, "add", file, "1", "one")
 	markCall(t, a, "add", file, "2", "two")
-	l := a.changesOf(10)
+	l := a.side().Changes(10)
 	found := false
 	for _, r := range l.Rows {
 		if r.Name == "a.txt" {

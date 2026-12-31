@@ -3,6 +3,7 @@ package scene
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -101,4 +102,11 @@ func (x Texts) PointPopup(cols int) (p view.Popup, ok bool) {
 		at.Rows++ // the note row of the last line
 	}
 	return shape.Point(x.Link.Agent().Point().Cur(), at, rows, cols), true
+}
+
+// OnThread reports whether the cursor of the diff of t is on the row, and in the pane, that
+// shows the mark of th.
+func (x Texts) OnThread(t *desk.Tab, th *prdata.Thread) bool {
+	t = t.File()
+	return t != nil && pullreq.CursorOnThread(x.Desk, t, x.DiffOf(t), th)
 }
