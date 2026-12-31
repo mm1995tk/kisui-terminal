@@ -105,7 +105,7 @@ export function BandItem(props: Handlers & { row: Row }): JSX.Element {
             <ConfirmBelow
               ask={T("confirm.close")}
               label={T("confirm.closeLabel", { name: a().name })}
-              note={closeLossText(a().loss)}
+              note={closeLossText(a().losses)}
               yes={T("confirm.keys.close")}
               no={T("confirm.keys.no")}
               takeFocus

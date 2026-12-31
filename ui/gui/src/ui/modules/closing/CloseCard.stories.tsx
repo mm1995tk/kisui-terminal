@@ -25,22 +25,29 @@ export const Workspace: Story = {};
 
 /** プログラムが動いているタブを閉じるとき。 */
 export const Running: Story = {
-  args: { what: "tab", name: "zsh", loss: "running" },
+  args: { what: "tab", name: "zsh", losses: ["running"] },
 };
 
 /** 保存していない変更のある App があるとき。 */
-export const Unsaved: Story = { args: { loss: "unsaved" } };
+export const Unsaved: Story = { args: { losses: ["unsaved"] } };
 
 /** App が、閉じると失うものを知らせているとき（まだ実行していない SQL がある DB のタブ）。 */
 export const Held: Story = {
   args: {
     what: "tab",
     name: "main",
-    loss: { name: T("db.unrun.name"), what: T("db.unrun") },
+    losses: [{ name: T("db.unrun.name"), what: T("db.unrun") }],
+  },
+};
+
+/** 動いているプログラムと、App が知らせている失うものの両方があるとき。 */
+export const Several: Story = {
+  args: {
+    losses: ["running", { name: T("db.unrun.name"), what: T("db.unrun") }],
   },
 };
 
 /** プログラムが動いているペイン（名前は付いていない）を閉じるとき。 */
 export const Pane: Story = {
-  args: { what: "pane", name: undefined, loss: "running" },
+  args: { what: "pane", name: undefined, losses: ["running"] },
 };

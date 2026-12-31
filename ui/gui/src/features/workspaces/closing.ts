@@ -13,7 +13,7 @@ import {
   type CloseRefusal,
 } from "../sessions/closing.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { heldIn, worstOf, type AskPlace, type CloseAsk } from "./closeAsk.ts";
+import { type AskPlace, type CloseAsk } from "./closeAsk.ts";
 import {
   createCloseConsents,
   inWorkspace,
@@ -106,17 +106,15 @@ export function createWorkspaceClosing(deps: {
     if (turn !== asks || !untrack(gws).list.some((x) => x.id === gid)) return;
     // 調べている間に出た中身は、問いにも入れない
     const tabs = g.tabs.filter((r) => consent.has(refKey(r)));
-    const losses = new Map(got.filter(([key]) => consent.has(key)));
-    consent.approve(losses, tabs);
     setConfirmClose({
       place,
       gws: gid,
       name: displayName(g),
-      loss: worstOf([...losses.values()]) ?? heldIn(tabs, deps.appStates),
+      losses: consent.approve(new Map(got), tabs),
     });
   }
 
-  /** 閉じてよいかの問い（confirmClose）に答えた。確かめたこと（loss）までは、終わらせて閉じる。 */
+  /** 閉じてよいかの問い（confirmClose）に答えた。確かめたこと（losses）までは、終わらせて閉じる。 */
   function answerClose(yes: boolean) {
     const c = untrack(confirmClose);
     const consent = asking;
@@ -189,7 +187,7 @@ export function createWorkspaceClosing(deps: {
     /** 聞いていない中身・聞いていない失うものがあるか */
     const changed = () => {
       const tabs = now()?.tabs ?? [];
-      return tabs.some((r) => !sure.has(refKey(r))) || !!sure.unasked(tabs);
+      return tabs.some((r) => !sure.has(refKey(r))) || sure.unasked(tabs);
     };
     const wasCurrent = untrack(currentId) === gid;
     // 中のタブを閉じている間は、タブが無くなっても「タブがありません」の画面を出さない（閉じ終えたら隣へ移るので）

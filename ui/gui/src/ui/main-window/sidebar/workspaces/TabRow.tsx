@@ -299,7 +299,7 @@ export function TabRow(props: {
           <ConfirmBelow
             ask={T("confirm.close")}
             label={T("confirm.closeLabel", { name: a().name })}
-            note={closeLossText(a().loss)}
+            note={closeLossText(a().losses)}
             yes={T("confirm.keys.close")}
             no={T("confirm.keys.no")}
             takeFocus={props.askTakesFocus}

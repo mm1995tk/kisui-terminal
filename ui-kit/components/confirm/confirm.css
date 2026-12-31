@@ -36,6 +36,7 @@
 .confirm-note {
   color: var(--state-danger);
   font-size: var(--text-label);
+  white-space: pre-line; /* 失うものがいくつもあれば、1 つに 1 行 */
 }
 /* 幅の狭い行のすぐ下に出す問い（ConfirmBelow）。文が収まらなければ折り返す。地と枠は、置く行の側が付ける */
 .confirm-below {

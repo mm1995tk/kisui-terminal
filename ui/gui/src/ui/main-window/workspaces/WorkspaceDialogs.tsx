@@ -46,7 +46,7 @@ export function WorkspaceDialogs(props: {
           <CloseCard
             what={a.key === undefined ? "workspace" : "tab"}
             name={a.name}
-            loss={a.loss}
+            losses={a.losses}
             onYes={() => props.asks.answer("dialog", true)}
             onNo={() => props.asks.answer("dialog", false)}
           />

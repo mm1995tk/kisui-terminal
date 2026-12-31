@@ -1186,7 +1186,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.equal(ask?.place, "sidebar");
     assert.equal(ask?.gws, gid);
     assert.equal(ask?.key, undefined);
-    assert.equal(ask?.loss, "running");
+    assert.equal(ask?.losses[0], "running");
     f.workspaces.answerClose(false);
     await settle();
     assert.equal(f.workspaces.confirmClose(), null);
@@ -1200,7 +1200,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // 動いていなくても、タブがあれば聞く
     const rest = f.workspaces.currentGws()!.id;
     await f.workspaces.askCloseWorkspace(rest);
-    assert.equal(f.workspaces.confirmClose()?.loss, undefined);
+    assert.equal(f.workspaces.confirmClose()?.losses[0], undefined);
     assert.equal(f.workspaces.confirmClose()?.place, "dialog");
     f.workspaces.cancelClose();
     const made = f.workspaces.createEmptyWorkspace("empty");
@@ -1251,7 +1251,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       const { f, ga, gb, ids, move, closes } = await two({ closeWait, busy });
       move("b", ga);
       await f.workspaces.askCloseWorkspace(ga);
-      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      assert.equal(f.workspaces.confirmClose()?.losses[0], "unsaved");
       let done!: () => void;
       closeWait.set("a", new Promise((r) => (done = r)));
       f.workspaces.answerClose(true);
@@ -1267,7 +1267,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.deepEqual(ids(), ["b"]);
       assert.equal(closes(), 1);
       assert.equal(f.workspaces.confirmClose()?.gws, ga);
-      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      assert.equal(f.workspaces.confirmClose()?.losses[0], "unsaved");
     });
 
     it("閉じる返事を待つ間に、聞いていない中身が保存していないものを持ったら、捨てずに聞き直す", async () => {
@@ -1295,7 +1295,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       f.workspaces.answerClose(true);
       await settle();
       assert.deepEqual(ids(), ["b"]);
-      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      assert.equal(f.workspaces.confirmClose()?.losses[0], "unsaved");
       // 聞き直しをやめたら残り、次に閉じるときは、初めから聞く
       f.workspaces.answerClose(false);
       await settle();
@@ -1356,11 +1356,50 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.deepEqual(ids(), ["b"]);
       const loss = f.appStates.lossOf(dbKey("d1"));
       assert.ok(loss);
-      assert.equal(f.workspaces.confirmClose()?.loss, loss);
+      assert.equal(f.workspaces.confirmClose()?.losses[0], loss);
       f.workspaces.answerClose(true);
       await settle();
       assert.ok(!f.workspaces.gws().list.some((g) => g.id === ga));
     });
+
+    for (const busy of ["running", "unsaved"] as const) {
+      it(`ターミナル（${busy}）と、書きかけの SQL がある DB を一緒に閉じるとき、両方の失うものを 1 回で見せる`, async () => {
+        const { f, ga, ids } = await two({ busy: { a: busy } });
+        const db = {
+          kind: "db",
+          id: "d1",
+          target: LOCAL,
+          connection: "main",
+        } as const;
+        f.workspaces.setGws((s) => addPage(s, ga, db));
+        f.apps.db.setDraft("d1", "select 1;");
+        await settle();
+        const held = f.appStates.lossOf(dbKey("d1"));
+        assert.ok(held);
+        await f.workspaces.askCloseWorkspace(ga);
+        assert.deepEqual(f.workspaces.confirmClose()?.losses, [busy, held]);
+        f.workspaces.cancelClose();
+        // 1 つの Tab に並べて、Tab を閉じるときも同じ
+        const a = { pane: paneKey(LOCAL, "a", "t-a") };
+        f.workspaces.setGws((s) =>
+          joinTab(
+            s,
+            ga,
+            { leaf: a.pane, plain: a, dir: "right" },
+            { pane: dbKey("d1") },
+          ),
+        );
+        await settle();
+        const items = f.workspaces.rows().find((r) => r.gws === ga)!.tabs.items;
+        assert.equal(items.length, 1, "joined");
+        await f.tabs.closeTabRow(ga, items[0].key);
+        assert.deepEqual(f.tabs.confirmCloseTab()?.losses, [busy, held]);
+        f.tabs.answerCloseTab(true);
+        await settle();
+        assert.equal(f.tabs.confirmCloseTab(), null);
+        assert.deepEqual(ids(), ["b"]);
+      });
+    }
 
     it("並べた中身のどれもが保存していないものを持つ Tab は、1 回だけ聞いて閉じる", async () => {
       const { f, ga, ids, move } = await two();
@@ -1372,7 +1411,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       );
       await settle();
       await f.tabs.closeTabRow(ga, termKey(LOCAL, "a"));
-      assert.equal(f.tabs.confirmCloseTab()?.loss, "unsaved");
+      assert.equal(f.tabs.confirmCloseTab()?.losses[0], "unsaved");
       f.tabs.answerCloseTab(true);
       await settle();
       assert.equal(f.tabs.confirmCloseTab(), null);
@@ -1400,7 +1439,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       const items = f.workspaces.rows().find((r) => r.gws === ga)!.tabs.items;
       assert.equal(items.length, 1, "joined");
       await f.tabs.closeTabRow(ga, items[0].key);
-      assert.equal(f.tabs.confirmCloseTab()?.loss, "unsaved");
+      assert.equal(f.tabs.confirmCloseTab()?.losses[0], "unsaved");
       let done!: () => void;
       closeWait.set("a", new Promise((r) => (done = r)));
       f.tabs.answerCloseTab(true);
@@ -1422,7 +1461,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     it("後から移ってきたタブは、前の答えでは閉じない。聞き直して、閉じると答えたら、全部閉じる", async () => {
       const { f, ga, ids, closes, move } = await two();
       await f.workspaces.askCloseWorkspace(ga, "sidebar");
-      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      assert.equal(f.workspaces.confirmClose()?.losses[0], "unsaved");
       move("b", ga);
       f.workspaces.answerClose(true);
       await settle();
@@ -1430,7 +1469,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.equal(closes(), 0);
       const ask = f.workspaces.confirmClose();
       assert.deepEqual(
-        [ask?.gws, ask?.place, ask?.loss],
+        [ask?.gws, ask?.place, ask?.losses[0]],
         [ga, "sidebar", "unsaved"],
       );
       f.workspaces.answerClose(true);
@@ -1546,7 +1585,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       await f.workspaces.closeWorkspace(ga, "running", "sidebar");
       assert.deepEqual(ids(), ["b"]);
       assert.equal(closes(), 2);
-      assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+      assert.equal(f.workspaces.confirmClose()?.losses[0], "unsaved");
       f.workspaces.answerClose(true);
       await settle();
       assert.equal(f.focusError(), null);
@@ -1569,10 +1608,10 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     const gid = f.workspaces.currentGws()!.id;
     await f.workspaces.askCloseWorkspace(gid, "switcher");
-    assert.equal(f.workspaces.confirmClose()?.loss, undefined);
+    assert.equal(f.workspaces.confirmClose()?.losses[0], undefined);
     f.workspaces.answerClose(true);
     await settle();
-    assert.equal(f.workspaces.confirmClose()?.loss, "unsaved");
+    assert.equal(f.workspaces.confirmClose()?.losses[0], "unsaved");
     assert.equal(f.workspaces.confirmClose()?.place, "switcher");
     assert.equal(serve(LOCAL).workspaces.length, 1);
     f.workspaces.answerClose(true);
@@ -1600,7 +1639,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     const ask = f.tabs.confirmCloseTab();
     assert.deepEqual(
-      [ask?.place, ask?.gws, ask?.key, ask?.loss, ask?.name],
+      [ask?.place, ask?.gws, ask?.key, ask?.losses[0], ask?.name],
       ["switcher", ga.gws, key, "running", ga.tabs.items[0].title],
     );
     await f.workspaces.closeWorkspaceNow(ga.gws, "running");
@@ -1632,7 +1671,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     f.tabs.answerCloseTab(false);
     assert.equal(discarding(), false);
     await f.workspaces.askCloseWorkspace(gb.gws);
-    assert.equal(f.workspaces.confirmClose()?.loss, "running");
+    assert.equal(f.workspaces.confirmClose()?.losses[0], "running");
     assert.equal(discarding(), false);
   });
 
@@ -1662,7 +1701,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     assert.deepEqual(dbTabs(), ["d1"]);
     f.tabs.closeTabRow(gid, dbKey("d1"), "sidebar");
     assert.equal(
-      f.tabs.confirmCloseTab()?.loss,
+      f.tabs.confirmCloseTab()?.losses[0],
       f.appStates.lossOf(dbKey("d1")),
     );
     assert.ok(f.appStates.lossOf(dbKey("d1")));
@@ -1671,7 +1710,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     // ワークスペースを閉じる問いにも添える
     await f.workspaces.askCloseWorkspace(gid);
     assert.equal(
-      f.workspaces.confirmClose()?.loss,
+      f.workspaces.confirmClose()?.losses[0],
       f.appStates.lossOf(dbKey("d1")),
     );
     f.workspaces.cancelClose();
@@ -2973,7 +3012,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     await settle();
     f.tabs.closeTabRow(g, termKey(LOCAL, split));
     await settle();
-    assert.equal(f.tabs.confirmCloseTab()?.loss, "running");
+    assert.equal(f.tabs.confirmCloseTab()?.losses[0], "running");
     const left = [browserKey(page), termKey(LOCAL, plain)];
     assert.deepEqual(refs(), left);
     assert.equal(f.tabs.currentTabKey(), left[0]);
