@@ -17,7 +17,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
@@ -652,7 +651,7 @@ func withApps(apps Apps) []subcommand.Command {
 func Main(apps Apps) {
 	installed = apps
 	if len(os.Args) >= 2 && (os.Args[1] == "-v" || os.Args[1] == "--version") {
-		fmt.Println("kisui " + buildinfo.Label())
+		fmt.Println("kisui " + versionLabel())
 		return
 	}
 	setLang()

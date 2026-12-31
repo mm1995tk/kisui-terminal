@@ -11,7 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/listeners"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/caret"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/kittyproto"
 )
@@ -44,7 +44,7 @@ func Run(o Options) error {
 	// Single-file mode starts neither the IDE integration nor the control socket.
 	if !o.Single {
 		root, _ := filepath.Abs(o.Dir)
-		others := listeners.Start(app, root, func(m any) { p.Send(m) })
+		others := launch.Listen(app, root, func(m any) { p.Send(m) })
 		closeListeners = others.Close
 		if others.Socket != "" {
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.

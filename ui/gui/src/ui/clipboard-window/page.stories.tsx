@@ -4,12 +4,12 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import type { ClipboardPopupOs } from "../../../features/clipboard/history.ts";
+import type { ClipboardPopupOs } from "../../features/clipboard/history.ts";
 import {
   listOf,
   sampleHistory,
-} from "../../modules/clipboard-history/historyFixtures.ts";
-import { ClipboardUtilityPage } from "./page.tsx";
+} from "../modules/clipboard-history/historyFixtures.ts";
+import { ClipboardWindowPage } from "./page.tsx";
 
 /** 殻の偽物。Window は出し直されず、書き込みはいつもできる。 */
 const fakeOs = (): ClipboardPopupOs => ({
@@ -19,13 +19,13 @@ const fakeOs = (): ClipboardPopupOs => ({
 });
 
 const meta = {
-  title: "utilities/clipboard/ClipboardUtilityPage",
-  component: ClipboardUtilityPage,
+  title: "clipboard-window/ClipboardWindowPage",
+  component: ClipboardWindowPage,
   args: {
     os: fakeOs(),
     list: listOf(() => sampleHistory()),
   },
-} satisfies Meta<typeof ClipboardUtilityPage>;
+} satisfies Meta<typeof ClipboardWindowPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

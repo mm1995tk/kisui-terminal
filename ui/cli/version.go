@@ -1,7 +1,4 @@
-// Package buildinfo is the version of kisui-terminal. The commit and the
-// channel of the build, and how a version is shown, are in support/buildinfo,
-// which shijimi-editor shares.
-package buildinfo
+package cli
 
 import (
 	"strconv"
@@ -10,22 +7,24 @@ import (
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
-// Version is set at build time with
-// -ldflags "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=...".
+// Version is the version of kisui-terminal. The commit and the channel of the build,
+// and how a version is shown, are in support/buildinfo, which shijimi-editor shares.
+// It is set at build time with
+// -ldflags "-X github.com/mm1995tk/kisui-terminal/ui/cli.Version=...".
 var Version = ""
 
-// Label is the build's version as shown to the user, such as
+// versionLabel is the build's version as shown to the user, such as
 // "v0.1 (be64521)", or "v0.1-nightly (be64521)" on the nightly channel.
-func Label() string {
-	v, commit := Resolve()
-	return label(v, commit, buildinfo.Channel)
+func versionLabel() string {
+	v, commit := resolveVersion()
+	return labelOf(v, commit, buildinfo.Channel)
 }
 
-// Resolve is the version and commit of this build before they are formatted
-// by Label. Values missing from ldflags come from the build info: the module
+// resolveVersion is the version and commit of this build before they are formatted
+// by versionLabel. Values missing from ldflags come from the build info: the module
 // version recorded by go install and the commit recorded by go build. Either
 // may be empty.
-func Resolve() (version, commit string) {
+func resolveVersion() (version, commit string) {
 	v := Version
 	if v == "" {
 		v = buildinfo.ModuleVersion()
@@ -33,10 +32,10 @@ func Resolve() (version, commit string) {
 	return v, buildinfo.ResolveCommit()
 }
 
-// label is buildinfo.Label for a version that may be a pseudo-version. That
+// labelOf is buildinfo.Label for a version that may be a pseudo-version. That
 // names a commit after the latest tag, so it is shown as that tag plus "+",
 // such as "v0.2.0+ (a2c02cb)".
-func label(v, commit, ch string) string {
+func labelOf(v, commit, ch string) string {
 	if base, sep, c, ok := buildinfo.CutPseudoVersion(v); ok {
 		if commit == "" {
 			commit = c
