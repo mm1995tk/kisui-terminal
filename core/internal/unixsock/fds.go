@@ -10,6 +10,8 @@ import (
 	"os"
 	"syscall"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
 
 const (
@@ -182,3 +184,14 @@ func (ft *FDTable) CloseUnused() {
 }
 
 func closeFD(fd int) { _ = os.NewFile(uintptr(fd), "").Close() }
+
+// PauseListener は、引き継ぎのために、ln の accept を期限で止める。閉じても消さないようにしておく。戻す処理は undo に渡す。
+func PauseListener(ln *net.UnixListener, undo func(func())) error {
+	ln.SetUnlinkOnClose(false)
+	undo(func() { ln.SetUnlinkOnClose(true) })
+	if err := ln.SetDeadline(handover.PastDeadline); err != nil {
+		return err
+	}
+	undo(func() { _ = ln.SetDeadline(time.Time{}) })
+	return nil
+}

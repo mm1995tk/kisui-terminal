@@ -3,11 +3,9 @@ package server
 // 引き継ぎで、古い serve の仕事を止める（handover.go の手順の 2）。
 
 import (
-	"net"
 	"slices"
-	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 )
 
 // undoList は、止めたものを戻す処理を、止めたのと逆の順に呼ぶ。
@@ -25,7 +23,7 @@ func (u undoList) run() {
 // 待ち受け・PTY の読み・App の読み書き・App を待つプログラムの接続を、期限で止める（閉じない）。戻すときは unfreeze を呼ぶ。
 func (s *Server) freeze() (unfreeze func(), err error) {
 	var undo undoList
-	if err := pauseListener(s.ln, &undo); err != nil {
+	if err := unixsock.PauseListener(s.ln, undo.add); err != nil {
 		undo.run()
 		return nil, err
 	}
@@ -36,17 +34,6 @@ func (s *Server) freeze() (unfreeze func(), err error) {
 		}
 	}
 	return undo.run, nil
-}
-
-// pauseListener は ln の accept を止める。閉じても消さないようにしておく。
-func pauseListener(ln *net.UnixListener, undo *undoList) error {
-	ln.SetUnlinkOnClose(false)
-	undo.add(func() { ln.SetUnlinkOnClose(true) })
-	if err := ln.SetDeadline(handover.PastDeadline); err != nil {
-		return err
-	}
-	undo.add(func() { _ = ln.SetDeadline(time.Time{}) })
-	return nil
 }
 
 func isClosed(c <-chan struct{}) bool {

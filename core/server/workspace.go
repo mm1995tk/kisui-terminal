@@ -52,7 +52,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.Create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, workspace.TabCommand{PaneID: "", Argv: cp.Argv, Env: cp.Env, Name: cp.Name, Shell: cp.Shell, CloseOnExit: cp.CloseOnExit, Ancestors: ss.srv.adoptLineage(cp.Ancestry)})
+		id, termID, err := w.Create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, workspace.TabCommand{PaneID: "", Argv: cp.Argv, Env: cp.Env, Name: cp.Name, Shell: cp.Shell, CloseOnExit: cp.CloseOnExit, Ancestors: ss.srv.commands.AdoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}

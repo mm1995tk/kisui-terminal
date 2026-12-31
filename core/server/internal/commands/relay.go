@@ -1,4 +1,4 @@
-package server
+package commands
 
 // kisui pane の --machine（欄の中のコマンド。#344）。別のマシンのペインへの頼みを、手元の GUI に中継させる。
 // 設計は docs/design/gui-protocol.md の「ペインの中のコマンド」。
@@ -69,8 +69,8 @@ var (
 
 // paneRelayStart は、ペイン p の --machine の付いた rq を GUI に中継させ、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 // GUI には、頼んだペインの id（pane）と、open-tab なら作るタブに持たせる系譜（ancestry）も渡す。相手のマシンの serve は、
-// それで届く範囲を決める（panereach.go）。どのマシンのペインかは、GUI がこの接続の serverId から決める（ここで言う値は信じない）。
-func (s *Server) paneRelayStart(p *workspace.Pane, rq panecmd.Request) (panecmd.Reply, error) {
+// それで届く範囲を決める（reach.go）。どのマシンのペインかは、GUI がこの接続の serverId から決める（ここで言う値は信じない）。
+func (m *Manager) paneRelayStart(p *workspace.Pane, rq panecmd.Request) (panecmd.Reply, error) {
 	machine := strings.TrimSpace(rq.Machine)
 	if machine == "" {
 		return panecmd.Reply{}, errNoMachineName
@@ -118,11 +118,11 @@ func (s *Server) paneRelayStart(p *workspace.Pane, rq panecmd.Request) (panecmd.
 	}
 	params := map[string]any{"machine": machine, "request": out, "pane": p.ID}
 	if rq.Cmd == "open-tab" {
-		params["ancestry"] = s.lineage(p)
+		params["ancestry"] = m.lineage(p)
 	}
 	// 待つのをやめたら（時間切れ・頼んだコマンドが切れた）、GUI に取り下げを知らせる（人に聞いている Window を閉じさせる）
-	withdraw := func(id string) { s.notifyOwner("pane.relayCancel", map[string]any{"id": id}) }
-	return askWindowWithin(s, &s.relays, "pane.relay", params, paneRelayWait, errRelayTimeout, withdraw, func(r paneRelayResult) (panecmd.Reply, error) {
+	withdraw := func(id string) { m.deps.Window.Notify("pane.relayCancel", map[string]any{"id": id}) }
+	return askWindowWithin(m, m.relays, "pane.relay", params, paneRelayWait, errRelayTimeout, withdraw, func(r paneRelayResult) (panecmd.Reply, error) {
 		if r.Reply.Error != "" {
 			return panecmd.Reply{}, errors.New(r.Reply.Error)
 		}
@@ -149,11 +149,8 @@ func relayOpenNames(rq panecmd.Request) (ws, name string, err error) {
 	return ws, name, nil
 }
 
-// paneRelayedNotify は GUI の pane.relayed。いまの GUI（owner）のものだけを受ける。
-func (ss *session) paneRelayedNotify(params json.RawMessage) {
-	if ss.isSuperseded() || ss.needHello() != nil {
-		return
-	}
+// paneRelayed は GUI の pane.relayed。
+func (m *Manager) paneRelayed(params json.RawMessage) {
 	var p struct {
 		ID string `json:"id"`
 		paneRelayResult
@@ -161,42 +158,30 @@ func (ss *session) paneRelayedNotify(params json.RawMessage) {
 	if json.Unmarshal(params, &p) != nil || p.ID == "" {
 		return
 	}
-	ss.srv.relays.deliver(p.ID, p.paneRelayResult)
+	m.relays.Deliver(p.ID, p.paneRelayResult)
 }
 
-// paneRunReq は GUI の pane.run：別のマシンのペインから中継された頼み（read・list・send・keys・close）を、このマシンで行う。
-// 届くのは、頼んだペイン（from）が作ったペインの先だけ（panereach.go）。
+// RunRelayed は GUI の pane.run：別のマシンのペインから中継された頼み（read・list・send・keys・close）を、このマシンで行う。
+// 届くのは、頼んだペイン（from）が作ったペインの先だけ（reach.go）。
 // 断るとき（ペインが無いなど）も、返事の error に理由を入れて返す（GUI はそのまま頼んだマシンに渡す）。
-func (ss *session) paneRunReq(req *rpc.Message) (any, error) {
-	if err := ss.needHello(); err != nil {
-		return nil, err
-	}
+func (m *Manager) RunRelayed(params json.RawMessage) (panecmd.Reply, error) {
 	var p struct {
 		panecmd.Request
 		// From は、頼んだペイン（別のマシンのペイン。GUI が、頼みを送ってきた serve の serverId を付ける）。
 		// 無ければ（古い GUI）、だれが作ったペインにも届かない
 		From workspace.Origin `json:"from"`
 	}
-	if err := json.Unmarshal(req.Params, &p); err != nil {
-		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
+	if err := json.Unmarshal(params, &p); err != nil {
+		return panecmd.Reply{}, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
 	}
 	rq := p.Request
-	r, err, ok := ss.srv.paneOther(rq, p.From, "")
+	r, err, ok := m.paneOther(rq, p.From, "")
 	if !ok {
 		err = fmt.Errorf("%q cannot be done from another machine", rq.Cmd)
 	}
 	if err != nil {
-		r = panecmd.Reply{
-			Error:  err.Error(),
-			OK:     false,
-			Code:   "",
-			ID:     "",
-			Update: nil,
-			Panes:  nil,
-			Text:   "",
-			DB:     nil,
-			Result: nil,
-		}
+		r = failed(err)
+		r.Code = ""
 	}
 	r.OK = r.Error == ""
 	return r, nil

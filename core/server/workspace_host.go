@@ -54,7 +54,7 @@ func (s *Server) needWindow() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.owner == nil {
-		return &paneCmdError{code: panecmd.CodeNoWindow, msg: errNoWindow.Error()}
+		return &apphost.CommandError{Code: panecmd.CodeNoWindow, Msg: apphost.ErrNoWindow.Error()}
 	}
 	return nil
 }

@@ -317,7 +317,7 @@ type TabCommand struct {
 	Shell     string
 	// CloseOnExit なら、argv のコマンドが終わったらペインを閉じる（keepOnExit を付けない。Workspace context のメモを書くエディタ）
 	CloseOnExit bool
-	// Ancestors は、このタブを作らせたペインの系譜（kisui pane open。panereach.go）。Window の操作で作ったタブは空
+	// Ancestors は、このタブを作らせたペインの系譜（kisui pane open。core/server/internal/commands/reach.go）。Window の操作で作ったタブは空
 	Ancestors []Origin
 }
 

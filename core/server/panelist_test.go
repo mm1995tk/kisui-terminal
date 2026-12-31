@@ -59,8 +59,8 @@ func TestPaneCommandsOnExtras(t *testing.T) {
 		if r := do(other, "close", img); !outOfReach(r) {
 			t.Errorf("closing the image from another pane: %+v", r)
 		}
-		for cmd, want := range map[string]error{"read": errNoScreen, "send": errNoInput, "keys": errNoInput} {
-			if r := do(first, cmd, img); r.OK || r.Error != want.Error() {
+		for cmd, want := range map[string]string{"read": "this pane has no text to read", "send": "this pane does not take text or keys", "keys": "this pane does not take text or keys"} {
+			if r := do(first, cmd, img); r.OK || r.Error != want {
 				t.Errorf("%s on the image: %+v", cmd, r)
 			}
 		}

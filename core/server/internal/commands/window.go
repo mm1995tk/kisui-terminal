@@ -1,4 +1,4 @@
-package server
+package commands
 
 // Window に頼む、Pane の中のコマンド（kisui tab など。#511）。設計は docs/design/gui-protocol.md の「ペインの中のコマンド」。
 //
@@ -21,6 +21,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
@@ -59,19 +60,9 @@ var (
 	errWindowArgsSize   = errors.New("the arguments for the window are too long")
 )
 
-// ownerCapabilities は、いまの Window（owner）が session.hello で知らせた capabilities。つながっていなければ ok は false。
-func (s *Server) ownerCapabilities() (caps []string, ok bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.owner == nil {
-		return nil, false
-	}
-	return s.owner.capabilities, true
-}
-
 // windowRunStart は、Pane p（その Terminal tab は wsID）の頼み rq（cmd は "window"）を Window に取り次ぎ、答えを待つ paneCmdLater を返す
 // （待つのは呼ぶ側）。
-func (s *Server) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Request) (panecmd.Reply, error) {
+func (m *Manager) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Request) (panecmd.Reply, error) {
 	if len(rq.Command) > 64 || !windowCommandName.MatchString(rq.Command) {
 		return panecmd.Reply{}, errWindowCommand
 	}
@@ -84,9 +75,9 @@ func (s *Server) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Reque
 	case args[0] != '{' || !json.Valid(args):
 		return panecmd.Reply{}, errWindowArgs
 	}
-	caps, ok := s.ownerCapabilities()
+	caps, ok := m.deps.Window.Capabilities()
 	if !ok {
-		return panecmd.Reply{}, &paneCmdError{code: panecmd.CodeNoWindow, msg: errNoWindow.Error()}
+		return panecmd.Reply{}, &apphost.CommandError{Code: panecmd.CodeNoWindow, Msg: apphost.ErrNoWindow.Error()}
 	}
 	if !slices.Contains(caps, CapWindowRun) {
 		return panecmd.Reply{}, errWindowTooOld
@@ -96,12 +87,12 @@ func (s *Server) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Reque
 		wait = windowRunLongWait
 	}
 	params := map[string]any{"pane": p.ID, "tab": wsID, "command": rq.Command, "args": json.RawMessage(args)}
-	withdraw := func(id string) { s.notifyOwner("window.runCancel", map[string]any{"id": id}) }
-	r, err := askWindowWithin(s, &s.windowRuns, "window.run", params, wait, errWindowRunTimeout, withdraw, func(r windowRunResult) (panecmd.Reply, error) {
+	withdraw := func(id string) { m.deps.Window.Notify("window.runCancel", map[string]any{"id": id}) }
+	r, err := askWindowWithin(m, m.windowRuns, "window.run", params, wait, errWindowRunTimeout, withdraw, func(r windowRunResult) (panecmd.Reply, error) {
 		if r.Error != "" {
 			// not-in-pane は serve だけが付ける（コマンドは「Pane の中でない」と読む）
 			if r.Code != "" && r.Code != panecmd.CodeNotInPane && windowReplyCode.MatchString(r.Code) {
-				return panecmd.Reply{}, &paneCmdError{code: r.Code, msg: r.Error}
+				return panecmd.Reply{}, &apphost.CommandError{Code: r.Code, Msg: r.Error}
 			}
 			return panecmd.Reply{}, errors.New(r.Error)
 		}
@@ -120,17 +111,14 @@ func (s *Server) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Reque
 			DB:     nil,
 		}, nil
 	})
-	if errors.Is(err, errNoWindow) { // 確かめたあとに Window が切れた
-		return r, &paneCmdError{code: panecmd.CodeNoWindow, msg: errNoWindow.Error()}
+	if errors.Is(err, apphost.ErrNoWindow) { // 確かめたあとに Window が切れた
+		return r, &apphost.CommandError{Code: panecmd.CodeNoWindow, Msg: apphost.ErrNoWindow.Error()}
 	}
 	return r, err
 }
 
-// windowRanNotify は Window の window.ran。いまの Window（owner）のものだけを受ける。
-func (ss *session) windowRanNotify(params json.RawMessage) {
-	if ss.isSuperseded() || ss.needHello() != nil {
-		return
-	}
+// windowRan は Window の window.ran。
+func (m *Manager) windowRan(params json.RawMessage) {
 	var p struct {
 		ID string `json:"id"`
 		windowRunResult
@@ -138,5 +126,5 @@ func (ss *session) windowRanNotify(params json.RawMessage) {
 	if json.Unmarshal(params, &p) != nil || p.ID == "" {
 		return
 	}
-	ss.srv.windowRuns.deliver(p.ID, p.windowRunResult)
+	m.windowRuns.Deliver(p.ID, p.windowRunResult)
 }

@@ -2,7 +2,7 @@
 // Unix ソケットで JSON-RPC を話す。設計は docs/design/gui-protocol.md の 3 章。
 //
 // 今あるメソッドは session.* / server.info / server.handover（handover.go）/ term.*（panestart.go）/ proxy.*（proxy.go）/ workspace.*（workspace.go）/
-// pane.*（paneopen.go、panerelay.go、place.go）/ app.*（apps.go）と、
+// pane.*（commands.go、place.go）/ app.*（apps.go）と、
 // 差し込まれた App のもの（db.* など。backend.go）。
 package server
 
@@ -23,8 +23,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
@@ -68,7 +68,7 @@ type Options struct {
 	// Apps は、ペインで動かせる App の名前（apps.go）。この kisui の実行ファイルの `kisui app <名前>` が動かすもの。
 	Apps []string
 	// PaneReachAll は、設定ファイルの [server] pane_reach が "all" か（ペインの中のコマンドが、このマシンの全部のペインに届いてよいか。
-	// panereach.go）。serve は使うたびに呼ぶ（設定を変えたら、serve を止めずに効く）。読めない・間違いがある間は false を返す。
+	// internal/commands/reach.go）。serve は使うたびに呼ぶ（設定を変えたら、serve を止めずに効く）。読めない・間違いがある間は false を返す。
 	// nil なら、いつも false（自分が作ったペインだけ）。
 	PaneReachAll func() bool
 	// StatePath はワークスペースの一覧を保存するファイル。"" なら保存も復元もしない。
@@ -105,17 +105,12 @@ type Server struct {
 	panes      *workspace.Panes
 	terms      apphost.Terminals // 差し込まれたターミナル（Options.Terminal）
 	ws         *workspace.Manager
-	rev        int64                             // サーバー全体の版（mu で守る）
-	stopping   bool                              // stop が始まった
-	primary    *primaryServer                    // ペインの中のプログラムの頼みを受ける口（Serve で開く）
-	updates    windowWaits[panecmd.UpdateResult] // kisui update が GUI の答えを待っている（update.go）
-	opens      windowWaits[paneOpenResult]       // kisui pane open が GUI の答えを待っている（paneopen.go）
-	relays     windowWaits[paneRelayResult]      // kisui pane の --machine が GUI の答えを待っている（panerelay.go）
-	windowRuns windowWaits[windowRunResult]      // Window に頼むコマンド（kisui tab など）が Window の答えを待っている（windowrun.go）
-	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
-	backends   []*backend                        // 差し込まれた App の裏の処理（backend.go）
-	proxy      *proxyscope.Table                 // proxy.* の要求が使うもの（proxy.go）
-	apps       *apps.Manager                     // App のペインのプロセス
+	rev        int64             // サーバー全体の版（mu で守る）
+	stopping   bool              // stop が始まった
+	backends   []*backend        // 差し込まれた App の裏の処理（backend.go）
+	proxy      *proxyscope.Table // proxy.* の要求が使うもの（proxy.go）
+	apps       *apps.Manager     // App のペインのプロセス
+	commands   *commands.Manager // ペインの中のプログラムの頼みを受ける
 
 	// opMu は、状態を変える仕事（GUI の要求・ペインの中のコマンドの頼み・定期の見回り）を読みロックで、
 	// 引き継ぎ（handover.go）を書きロックで持つ。引き継ぐ間は、仕事を止めて状態を固める。
@@ -123,7 +118,7 @@ type Server struct {
 	// 以下は mu で守る。
 	ho         *handoverRun // 進んでいる引き継ぎ。無ければ nil
 	handedOver bool         // 次の serve に引き継いだ。以後は何もしない
-	adopted    *adoption    // 前の serve から引き継いだもの（adopt.go）。Serve で動かし始める
+	adopted    bool         // 前の serve から引き継いで（adopt.go）、まだ動かし始めていない
 	leaveOnce  sync.Once
 }
 
@@ -173,30 +168,6 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		log:      log,
 		ln:       ln,
 		sessions: map[*session]struct{}{},
-		updates: windowWaits[panecmd.UpdateResult]{
-			prefix: "u",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		opens: windowWaits[paneOpenResult]{
-			prefix: "o",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		relays: windowWaits[paneRelayResult]{
-			prefix: "r",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		windowRuns: windowWaits[windowRunResult]{
-			prefix: "x",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
 		defaults: defaults{
 			mu:       sync.Mutex{},
 			read:     false,
@@ -216,15 +187,14 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		ws:         nil,
 		rev:        0,
 		stopping:   false,
-		primary:    nil,
-		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
 		backends:   nil,
 		proxy:      nil,
 		apps:       nil,
+		commands:   nil,
 		opMu:       sync.RWMutex{},
 		ho:         nil,
 		handedOver: false,
-		adopted:    nil,
+		adopted:    false,
 		leaveOnce:  sync.Once{},
 	}
 	srv.panes = workspace.NewPanes()
@@ -233,6 +203,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	srv.backends = newBackends(srv)
 	srv.proxy = proxyscope.New(srv.proxyDeps())
 	srv.apps = apps.New(srv.appsDeps())
+	srv.commands = commands.New(srv.commandsDeps())
 	return srv
 }
 
@@ -266,18 +237,18 @@ func (s *Server) Serve(ctx context.Context) error {
 	s.mu.Lock()
 	ad := s.adopted
 	s.mu.Unlock()
-	if ad != nil {
+	if ad {
 		s.startAdopted()
 		s.mu.Lock()
-		s.adopted = nil
+		s.adopted = false
 		s.mu.Unlock()
 	} else {
 		s.ws.Restore()
 	}
 	go s.watchIdle(idleDone)
 	go s.ws.Watch(idleDone)
-	if ad == nil {
-		s.startPrimary()
+	if !ad {
+		s.commands.Start()
 	}
 	for {
 		c, err := s.ln.Accept()
@@ -324,7 +295,7 @@ func (s *Server) shutdown() {
 	}
 	s.proxy.Shutdown()
 	s.apps.CloseAll()
-	s.stopPrimary()
+	s.commands.Stop()
 	s.closePanes()
 	s.apps.WaitEnding()
 	s.wg.Wait()
@@ -494,24 +465,10 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 	if req.IsNotification() {
 		ss.termNotify(req)
 		switch req.Method {
-		case "update.result":
-			ss.updateNotify(req.Params)
-		case "pane.opened":
-			ss.paneOpenedNotify(req.Params)
-		case "pane.relayed":
-			ss.paneRelayedNotify(req.Params)
-		case "window.ran":
-			ss.windowRanNotify(req.Params)
 		case "app.ack", "app.leave":
 			ss.appNotify(req)
-		case "mic.started":
-			ss.micStartedNotify(req.Params)
-		case "mic.data":
-			ss.micDataNotify(req.Params)
-		case "mic.stopped":
-			ss.micStoppedNotify(req.Params)
 		default:
-			ss.backendNotify(req)
+			ss.answerNotify(req)
 		}
 		return nil, nil // 知らない通知は無視する
 	}
@@ -668,6 +625,16 @@ func cleanCapabilities(in []string) []string {
 		out = append(out, c)
 	}
 	return out
+}
+
+// ownerCapabilities は、いまの Window（owner）が session.hello で知らせた capabilities。つながっていなければ ok は false。
+func (s *Server) ownerCapabilities() (caps []string, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.owner == nil {
+		return nil, false
+	}
+	return s.owner.capabilities, true
 }
 
 // bumpRev はサーバー全体の版を 1 つ進める。

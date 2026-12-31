@@ -116,7 +116,7 @@ type handoverState struct {
 	Proxy []proxyscope.Handed `json:"proxy,omitempty"`
 	// Apps は動いている App（internal/apps/handover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
 	Apps []apps.Handed `json:"apps,omitempty"`
-	// AppRuns は、App のペインが無くなるのを待っているプログラム（apprun.go）。足した項目で、版は上げない。Apps と同じく、受け取れない
+	// AppRuns は、App のペインが無くなるのを待っているプログラム（internal/commands/app.go）。足した項目で、版は上げない。Apps と同じく、受け取れない
 	// serve には引き継がない
 	AppRuns []apps.HandedRun `json:"appRuns,omitempty"`
 }
@@ -135,7 +135,7 @@ type handoverTerm struct {
 	Rows       int    `json:"rows"`
 	Title      string `json:"title"`
 	Name       string `json:"name,omitempty"` // 欄の名前（kisui pane title）
-	// Ancestors は、このペインを作ったペインの系譜（panereach.go）。無ければ、人が Window で開いたペインと同じ扱い
+	// Ancestors は、このペインを作ったペインの系譜（internal/commands/reach.go）。無ければ、人が Window で開いたペインと同じ扱い
 	Ancestors []workspace.Origin `json:"ancestors,omitempty"`
 	Alive     bool               `json:"alive"`
 	RingStart int64              `json:"ringStart"` // Ring の先頭の seq
@@ -145,7 +145,7 @@ type handoverTerm struct {
 	Screen    []byte             `json:"screen"` // 画面の状態の書き出し（seq は RingStart+len(Ring) まで）
 }
 
-// handoverLink は、前の版の serve が渡す、ペインの shj が名乗った接続（primaryHandover の adopt が閉じる）。この serve は渡さない。
+// handoverLink は、前の版の serve が渡す、ペインの shj が名乗った接続（commandsHandover の adopt が閉じる）。この serve は渡さない。
 type handoverLink struct {
 	FD int `json:"fd"`
 }
@@ -158,11 +158,18 @@ func (s *Server) isHandedOver() bool {
 
 // whileServing は、引き継いでいなければ f を読みロックの中で呼ぶ（定期の見回り用）。
 func (s *Server) whileServing(f func()) {
+	_ = s.serving(f)
+}
+
+// serving は whileServing と同じで、もう引き継いでいれば errHandedOver を返す。
+func (s *Server) serving(f func()) error {
 	s.opMu.RLock()
 	defer s.opMu.RUnlock()
-	if !s.isHandedOver() {
-		f()
+	if s.isHandedOver() {
+		return errHandedOver
 	}
+	f()
+	return nil
 }
 
 // waitHandover は、進んでいる引き継ぎがあれば終わるまで待ち、引き継いだかを返す。

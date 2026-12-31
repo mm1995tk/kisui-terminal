@@ -8,23 +8,12 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
-
-// envPath は、env（"NAME=値"）の PATH。無ければ空。
-func envPath(env []string) string {
-	for _, kv := range env {
-		if p, ok := strings.CutPrefix(kv, "PATH="); ok {
-			return p
-		}
-	}
-	return ""
-}
 
 // appTarget は `kisui open --app <name> <パス>` から、App のペインを作る（ID は付けない）。target は、あるファイルかフォルダか、
 // あるフォルダの中のまだ無いファイルの絶対パス。開けるかは App が決める。path は、App に渡す PATH。

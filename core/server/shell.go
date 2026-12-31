@@ -23,6 +23,15 @@ import (
 	"sync"
 )
 
+// CapCreateCommand は session.hello の capabilities に入れる、workspace.create の argv・env・name（kisui pane open）を
+// 受けられる印。古い serve は知らずに無視してシェルを始めるので、GUI はこれを見てから送る。
+const CapCreateCommand = "workspace.create.command"
+
+// CapCreateCloseOnExit は session.hello の capabilities に入れる、workspace.create の closeOnExit（argv のコマンドが終わったら
+// ペインを閉じる。Workspace context のメモを書くエディタ）を受けられる印。古い serve は知らずに無視してペインを残すだけなので、
+// GUI は印が無ければ送らない（送っても害は無い）。
+const CapCreateCloseOnExit = "workspace.create.closeOnExit"
+
 // CapCreateShell は session.hello の capabilities に入れる、workspace.create の startDir・shell と、term.create・term.restart の
 // shell（上の決まり）を受けられる印。古い serve は workspace.create と term.restart の shell を知らずに無視するので、
 // Window はこれを見てから送る。

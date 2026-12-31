@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -40,6 +41,14 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 		}
 		return c.Call(ctx, "gws.set", map[string]any{"tabs": tabs}, nil)
 	}
+	// listed は、別のマシンからの中継の kisui pane list の答え
+	listed := func(srv *Server) []panecmd.PaneInfo {
+		r, err := srv.commands.RunRelayed(json.RawMessage(`{"cmd":"list"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Panes
+	}
 	byID := func(panes []panecmd.PaneInfo) map[string]panecmd.PaneInfo {
 		m := map[string]panecmd.PaneInfo{}
 		for _, p := range panes {
@@ -48,7 +57,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 		return m
 	}
 	// 知らされる前は空
-	if p := byID(srv1.paneList(workspace.Origin{Server: "", Pane: ""}, ""))[ta]; p.Workspace != "" || p.WorkspaceName != "" {
+	if p := byID(listed(srv1))[ta]; p.Workspace != "" || p.WorkspaceName != "" {
 		t.Errorf("before gws.set: %+v", p)
 	}
 	if err := set(c1,
@@ -58,7 +67,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	got := byID(srv1.paneList(workspace.Origin{Server: "", Pane: ""}, ""))
+	got := byID(listed(srv1))
 	if p := got[ta]; p.Workspace != "gaaaaaaaaaa" || p.WorkspaceName != "作業用" || p.Tab != a {
 		t.Errorf("pane of a: %+v", p)
 	}
@@ -78,7 +87,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	if err := set(c1, map[string]any{"workspaceId": "", "id": "gaaaaaaaaaa", "name": "x"}); !errors.As(err, &re) || re.Code != rpc.CodeInvalidParams {
 		t.Errorf("gws.set without a workspaceId: %v", err)
 	}
-	if p := byID(srv1.paneList(workspace.Origin{Server: "", Pane: ""}, ""))[ta]; p.Workspace != "gaaaaaaaaaa" {
+	if p := byID(listed(srv1))[ta]; p.Workspace != "gaaaaaaaaaa" {
 		t.Errorf("after refused gws.set: %+v", p)
 	}
 	// id が使えないタブは、その 1 つだけ対応を空にして、残りは受ける。長すぎる名前は切り、制御文字は空白に替える
@@ -90,7 +99,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 		); err != nil {
 			t.Fatalf("gws.set with the id %q: %v", badID, err)
 		}
-		got := byID(srv1.paneList(workspace.Origin{Server: "", Pane: ""}, ""))
+		got := byID(listed(srv1))
 		if p := got[ta]; p.Workspace != "" || p.WorkspaceName != "" {
 			t.Errorf("the tab of the id %q: %+v", badID, p)
 		}
@@ -101,14 +110,14 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	if err := set(c1, map[string]any{"workspaceId": a, "id": "gaaaaaaaaaa", "name": "a\nb"}); err != nil {
 		t.Fatal(err)
 	}
-	if p := byID(srv1.paneList(workspace.Origin{Server: "", Pane: ""}, ""))[ta]; p.WorkspaceName != "a b" {
+	if p := byID(listed(srv1))[ta]; p.WorkspaceName != "a b" {
 		t.Errorf("a control character in the name: %+v", p)
 	}
 	// 載っていないタブ（b）の対応は消える
 	if err := set(c1, map[string]any{"workspaceId": a, "id": "gaaaaaaaaaa", "name": "名前を変えた"}); err != nil {
 		t.Fatal(err)
 	}
-	got = byID(srv1.paneList(workspace.Origin{Server: "", Pane: ""}, ""))
+	got = byID(listed(srv1))
 	if p := got[ta]; p.WorkspaceName != "名前を変えた" {
 		t.Errorf("renamed: %+v", p)
 	}
@@ -127,7 +136,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	// 起動し直すと、Window がつながる前（gws.set の前）でも、最後に知らされたものが出る
 	srv2, _ := startFastWith(t, withState)
 	waitFor(t, "restored", func() bool {
-		for _, p := range srv2.paneList(workspace.Origin{Server: "", Pane: ""}, "") {
+		for _, p := range listed(srv2) {
 			if p.Tab == a {
 				return p.Workspace == "gaaaaaaaaaa" && p.WorkspaceName == "名前を変えた"
 			}
