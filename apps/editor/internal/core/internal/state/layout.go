@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -85,4 +86,39 @@ var layoutOperations = operations{
 	"toggle_sidebar": quiet((*State).ToggleSide),
 	"resize_window":  (*State).StartResize,
 	"reset_sizes":    quiet((*State).ResetPanes),
+}
+
+// layoutCommand carries out the ":" command c, which is about the regions of the screen.
+func (a *State) layoutCommand(c excmd.Layout) []Effect {
+	switch c.Do {
+	case excmd.Shell:
+		return a.runInTerminal(c.Arg)
+	case excmd.Preview:
+		return a.TogglePreview()
+	case excmd.Split:
+		return a.SplitOpen()
+	case excmd.Unsplit:
+		a.deskDid(a.desk.Unsplit(true))
+	case excmd.Tree:
+		a.SetSide(true)
+		return a.SetFocus(regions.FocusExplorer)
+	}
+	return nil
+}
+
+// runInTerminal runs command in the terminal, which it shows; "hide" hides it, and ""
+// shows or hides it.
+func (a *State) runInTerminal(command string) []Effect {
+	if command == "" {
+		return a.ToggleTerm()
+	}
+	if !a.regions.Layout().TermInPane {
+		a.SetTerm(true)
+		a.SetFocus(regions.FocusTerminal)
+	} else if command == "hide" {
+		a.out.ui.ShowTerm(false)
+		return nil
+	}
+	a.out.ui.TermRun(command)
+	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -259,4 +260,34 @@ var languageOperations = operations{
 	"symbol_picker":           func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
 	"workspace_symbol_picker": (*State).workspaceSymbols,
 	"diagnostics_picker":      func(a *State) []Effect { return a.langDid(a.lang.ListDiagnostics()) },
+}
+
+// languageCommand carries out what a ":" command asks of the language servers.
+func (a *State) languageCommand(do excmd.LanguageDo) []Effect {
+	switch do {
+	case excmd.Format:
+		return a.formatNow()
+	case excmd.Signature:
+		return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText()))
+	case excmd.CodeAction:
+		return a.codeAction()
+	case excmd.Symbols:
+		return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur()))
+	case excmd.AllSymbols:
+		return a.workspaceSymbols()
+	case excmd.RestartLSP:
+		a.restartLSP()
+	}
+	return nil
+}
+
+// restartLSP starts the language servers of the open files again.
+func (a *State) restartLSP() {
+	a.lang.Restart()
+	for _, t := range a.desk.All() {
+		if t.Kind() == desk.TabText {
+			a.attachLSP(t)
+		}
+	}
+	a.status.Info(msg.T(dict.Dict.ExLSPRestarted))
 }

@@ -38,46 +38,83 @@ func (r Answer) Wire() ctl.Response {
 // Command is the ":" command that an agent wrote as line, with or without the ":". why is
 // the reason it may not be run, zero when it may. unsaved says that the file shown has
 // unsaved changes.
-func Command(line string, unsaved bool) (c excmd.Command, why msg.Msg) {
+func Command(line string, unsaved bool) (w excmd.Written, why msg.Msg) {
 	line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), ":"))
-	c = excmd.Parse(line)
+	w = excmd.Parse(line)
 	if line == "" {
-		return c, msg.T(dict.Dict.ControlEmptyCmd)
+		return w, msg.T(dict.Dict.ControlEmptyCmd)
 	}
-	forbidden := msg.Cat(":", c.Name, msg.T(dict.Dict.ControlNoAgent))
-	needsArg := msg.Cat(":", c.Name, msg.T(dict.Dict.ControlNeedArg)) // it would stop at a picker, which only a person can answer
+	switch bar(w.Command, unsaved) {
+	case allowed:
+	case forbidden:
+		return w, msg.Cat(":", w.Name, msg.T(dict.Dict.ControlNoAgent))
+	case needsArg:
+		return w, msg.Cat(":", w.Name, msg.T(dict.Dict.ControlNeedArg))
+	case losesChanges:
+		return w, msg.Cat(msg.T(dict.Dict.ControlUnsavedBefore), w.Name, msg.T(dict.Dict.ControlUnsavedAfter))
+	}
+	return w, msg.S("")
+}
+
+// barred is why an agent may not run a command.
+type barred int
+
+const (
+	allowed      barred = iota // it may: as a person runs it, who is told of an unknown one too
+	forbidden                  // it would end the agent's own session, or throw away unsaved work
+	needsArg                   // it would stop at a picker, which only a person can answer
+	losesChanges               // it would lose the changes of the file shown
+)
+
+// bar is what keeps an agent from running c.
+func bar(c excmd.Command, unsaved bool) barred {
+	when := func(yes bool, b barred) barred {
+		if yes {
+			return b
+		}
+		return allowed
+	}
+	switch c := c.(type) {
+	case excmd.Leave:
+		return forbidden
+	case excmd.Files:
+		return barFiles(c, unsaved)
+	case excmd.Language:
+		switch c.Do {
+		case excmd.Symbols, excmd.AllSymbols, excmd.CodeAction:
+			return needsArg
+		case excmd.Format, excmd.Signature, excmd.RestartLSP:
+		}
+	case excmd.PullRequest:
+		_, ok := c.Number()
+		return when(!ok, needsArg)
+	case excmd.Search:
+		return when(c.Arg == "", needsArg)
+	case excmd.Settings:
+		return when(c.Do == excmd.Theme && c.Arg == "", needsArg)
+	case excmd.Unknown, excmd.GoTo, excmd.Diff, excmd.Layout:
+	}
+	return allowed
+}
+
+func barFiles(c excmd.Files, unsaved bool) barred {
 	switch c.Do {
-	case excmd.Quit, excmd.SaveQuit, excmd.SaveAllQuit: // it would end the agent's own session
-		return c, forbidden
 	case excmd.Close, excmd.CloseAll, excmd.CloseOthers:
-		if c.Force { // it throws away unsaved work
-			return c, forbidden
+		if c.Force {
+			return forbidden
 		}
 		if c.Do == excmd.Close && unsaved {
-			return c, losesChanges(c)
+			return losesChanges
 		}
 	case excmd.Reload:
 		if unsaved {
-			return c, losesChanges(c)
+			return losesChanges
 		}
-	case excmd.Open, excmd.Theme, excmd.Grep, excmd.Replace:
+	case excmd.Open:
 		if c.Arg == "" {
-			return c, needsArg
+			return needsArg
 		}
-	case excmd.PullRequest:
-		if _, ok := c.Number(); !ok {
-			return c, needsArg
-		}
-	case excmd.Symbols, excmd.AllSymbols, excmd.CodeAction:
-		return c, needsArg
-	case excmd.Unknown, excmd.GoToLine, excmd.Save, excmd.SaveAll, excmd.New, excmd.Format, excmd.Signature, excmd.CopyRel, excmd.CopyAbs, excmd.Shell,
-		excmd.Preview, excmd.Split, excmd.Unsplit, excmd.Diff, excmd.RestartLSP, excmd.Trust, excmd.ReloadConfig, excmd.Tree:
-		// as a person runs it, who is told of an unknown one too
+	case excmd.Save, excmd.SaveAll, excmd.New, excmd.CopyRel, excmd.CopyAbs:
 	}
-	return c, msg.S("")
-}
-
-// losesChanges refuses c, which would lose the changes of the file shown.
-func losesChanges(c excmd.Command) msg.Msg {
-	return msg.Cat(msg.T(dict.Dict.ControlUnsavedBefore), c.Name, msg.T(dict.Dict.ControlUnsavedAfter))
+	return allowed
 }
