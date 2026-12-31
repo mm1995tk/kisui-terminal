@@ -153,7 +153,7 @@ func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 		yanks:    yanks.History{},
 		lang:     language.New(cfg, root),
 		snip:     snippet.State{},
-		clip:     clipWait{n: 0, on: false, to: clipAfter, tab: nil, at: takerNone, rest: nil, held: nil},
+		clip:     notWaiting(0),
 		copied:   titleCopied{path: "", seq: 0},
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},

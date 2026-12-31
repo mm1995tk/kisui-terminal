@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -72,7 +74,10 @@ func (x Pasting) typed(t *desk.Tab, in keys.Paste) []editkeys.Outcome {
 
 // The UI reads the clipboard (the Port's ReadClipboard), which can take a while: in
 // kisui-terminal the window has it. What is typed until the answer comes is kept and
-// done after the paste, so that it does not land before it or somewhere else.
+// done after the paste, so that it does not land before it or somewhere else. So is what
+// the pointer does (ByHand): it can show another file, where the keys before it do not
+// belong. What an agent, another process or a server does is not kept: when it has moved
+// the keyboard by the time the answer comes, the paste and the keys are dropped (aim).
 
 // clipTimeout is how long the answer to a ReadClipboard is waited for.
 const clipTimeout = 5 * time.Second
@@ -94,8 +99,49 @@ type clipWait struct {
 	to   clipTarget
 	tab  *desk.Tab // the text it goes in; nil for clipField
 	at   taker     // the field it goes in
+	aim  aim       // what had the keyboard once it was asked for
 	rest []editkeys.Outcome
-	held []any // the keys, their releases and the pastes that came since
+	held []any // the keys, their releases, the pastes and what was done ByHand since
+}
+
+// notWaiting is the clipWait after the n-th read.
+func notWaiting(n int) clipWait {
+	return clipWait{
+		n: n, on: false, to: clipAfter, tab: nil, at: takerNone,
+		aim: aim{set: false, taker: takerNone, at: placeText, tab: nil, doc: nil}, rest: nil, held: nil,
+	}
+}
+
+// aim is where what is typed goes.
+type aim struct {
+	set   bool
+	taker taker
+	at    keyHolder
+	tab   *desk.Tab
+	doc   *buffer.Doc // a tab can show another file
+}
+
+// aim is where what is typed goes now.
+func (a *State) aim() aim {
+	return aim{set: true, taker: a.taker(), at: a.keysAt(), tab: a.desk.Side(), doc: sideDoc(&a.desk)}
+}
+
+// ByHand is Apply for what the person does with the pointer, or has the App of a field do:
+// while the clipboard is read it waits its turn among the keys.
+func (a *State) ByHand(fn func() []event.Effect) []event.Effect {
+	if a.clip.hold(fn) {
+		return nil
+	}
+	return a.Apply(fn)
+}
+
+// StopWaiting does what waits for the clipboard without it: the editor may end.
+func (a *State) StopWaiting() []event.Effect {
+	var effs []event.Effect
+	for a.clip.on { // what waited can read it again
+		effs = append(effs, a.Update(event.ClipboardRead{N: a.clip.n, Text: "", Err: event.NoClipboardError{}})...)
+	}
+	return effs
 }
 
 // hold keeps in for after the paste. It reports false when none is waited for.
@@ -110,6 +156,7 @@ func (w *clipWait) hold(in any) bool {
 func (x Pasting) read(to clipTarget, t *desk.Tab, at taker) []event.Effect {
 	x.wait.n++
 	x.wait.on, x.wait.to, x.wait.tab, x.wait.at = true, to, t, at
+	x.wait.aim.set = false // when the round is over: what asks can still close, as the command line does
 	x.system.ReadClipboard(x.wait.n)
 	late := event.ClipboardRead{N: x.wait.n, Text: "", Err: event.NoClipboardError{}}
 	return []event.Effect{event.StartTimer{After: clipTimeout, Fire: late}}
@@ -149,13 +196,20 @@ func (x Pasting) text(ev event.ClipboardRead, to clipTarget) string {
 func isClipKey(in keys.Key) bool { return in.String() == "ctrl+v" }
 
 // clipboardRead pastes the text of ev where it was asked for, unless that is gone by now,
-// and then does what waited for it.
+// and then does what waited for it, each as a message of its own.
 func (a *State) clipboardRead(ev event.ClipboardRead) []event.Effect {
 	if !a.clip.on || ev.N != a.clip.n {
 		return nil // it was given up
 	}
 	was := a.clip
-	a.clip = clipWait{n: was.n, on: false, to: clipAfter, tab: nil, at: takerNone, rest: nil, held: nil}
+	a.clip = notWaiting(was.n)
+	if was.aim.set && was.aim != a.aim() {
+		a.status.Info(msg.T(dict.Dict.PasteDropped))
+		return a.replay(slices.DeleteFunc(was.held, func(in any) bool {
+			_, released := in.(event.KeyReleased) // of a key that was pressed before
+			return !released
+		}))
+	}
 	var effs []event.Effect
 	if text := a.Pasting().text(ev, was.to); text != "" {
 		effs = a.pasteClipboard(was, text)
@@ -163,8 +217,21 @@ func (a *State) clipboardRead(ev event.ClipboardRead) []event.Effect {
 	if len(was.rest) > 0 {
 		effs = append(effs, a.edited(was.tab, was.rest)...)
 	}
-	for _, in := range was.held {
-		effs = append(effs, a.handle(in)...) // one that reads the clipboard again holds the others
+	if len(was.held) == 0 {
+		return effs
+	}
+	return append(a.round(effs), a.replay(was.held)...)
+}
+
+// replay does what waited for the clipboard. One that reads it again holds the others.
+func (a *State) replay(held []any) []event.Effect {
+	var effs []event.Effect
+	for _, in := range held {
+		if fn, ok := in.(func() []event.Effect); ok {
+			effs = append(effs, a.ByHand(fn)...)
+		} else {
+			effs = append(effs, a.Update(in)...)
+		}
 	}
 	return effs
 }
