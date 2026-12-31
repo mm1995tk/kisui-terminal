@@ -33,7 +33,7 @@ func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []event.Effect {
 			return nil
 		}
 	}
-	return a.edited(t, a.editKeys.Key(in, a.Editing().shown(t)))
+	return a.edited(t, a.editKeys.Key(in, a.Editing().Shown(t)))
 }
 
 // edited does what the outcomes of the modal editing in t ask of the editor: Editing does
@@ -41,7 +41,7 @@ func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []event.Effect {
 func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []event.Effect {
 	var effs []event.Effect
 	for len(outcomes) > 0 {
-		done, on, rest := a.Editing().did(t, outcomes)
+		done, on, rest := a.Editing().Did(t, outcomes)
 		effs, t = append(effs, done...), on
 		if len(rest) == 0 {
 			break
@@ -100,7 +100,7 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	case editkeys.LastFile:
 		a.files().Did(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
-		a.Editing().toggleComment(t)
+		a.Editing().ToggleComment(t)
 	case editkeys.ScrollLeft:
 		a.desk.ScrollHalfScreen(t, -1, a.texts().Sight(t))
 	case editkeys.ScrollRight:
@@ -119,13 +119,13 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 
 // editOperations is the operations on the text.
 var editOperations = operations{
-	"undo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Undo() }) }),
-	"redo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Redo() }) }),
-	"toggle_comments":        quiet(func(a *State) { a.Editing().toggleComment(a.desk.Editable()) }),
+	"undo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Undo() }) }),
+	"redo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Redo() }) }),
+	"toggle_comments":        quiet(func(a *State) { a.Editing().ToggleComment(a.desk.Editable()) }),
 	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().Selection(a.desk.Side()) }),
 	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().beside(clipAfter) },
 	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().beside(clipBefore) },
-	"yank_picker":            func(a *State) []event.Effect { return a.YankPicker().pick() },
+	"yank_picker":            func(a *State) []event.Effect { return a.YankPicker().Pick() },
 	"search":                 quiet(func(a *State) { a.FindBox().Open(a.desk.Side(), false) }),
 	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),
 	"global_search":          func(a *State) []event.Effect { return a.SearchWindow().Open(search.FQuery) },

@@ -1,4 +1,4 @@
-package state
+package editing
 
 import (
 	"path/filepath"
@@ -18,10 +18,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// The history of yanks (internal/core/internal/feature/yanks) in the editor: Space r
-// lists it in the palette, with the whole text of the selected row under the
-// list.
-
 // YankPicker lists the history of yanks, and copies or pastes the text that is picked.
 type YankPicker struct {
 	history *yanks.History
@@ -33,15 +29,16 @@ type YankPicker struct {
 	root    string // the folder that a path is told from
 }
 
-// YankPicker is the list of the history of yanks.
-func (a *State) YankPicker() YankPicker {
-	return YankPicker{
-		history: &a.yanks, copy: a.Copies(), keys: &a.editKeys, desk: &a.desk, pal: a.pal, status: &a.status, root: a.root,
-	}
+// NewYankPicker is the list of the history of yanks.
+func NewYankPicker(
+	history *yanks.History, copy ops.Copies, keys *editkeys.State, desk *desk.State, pal *ops.Palette,
+	status *statusline.State, root string,
+) YankPicker {
+	return YankPicker{history: history, copy: copy, keys: keys, desk: desk, pal: pal, status: status, root: root}
 }
 
-// pick is Space r: pick a text of the history, to paste or copy it.
-func (x YankPicker) pick() []event.Effect {
+// Pick is Space r: pick a text of the history, to paste or copy it.
+func (x YankPicker) Pick() []event.Effect {
 	shown := yanks.NewList(x.history)
 	list := shown.All()
 	if len(list) == 0 {
@@ -94,10 +91,10 @@ func cutLine(s string) string {
 	return s
 }
 
-// picked does what key does with y. y becomes what "p" pastes too, and the
+// Picked does what key does with y. y becomes what "p" pastes too, and the
 // history stays as it is. outcomes is what is left to do in on, the text that y is
 // pasted in.
-func (x YankPicker) picked(y yanks.Yank, key string) (on *desk.Tab, outcomes []editkeys.Outcome) {
+func (x YankPicker) Picked(y yanks.Yank, key string) (on *desk.Tab, outcomes []editkeys.Outcome) {
 	if key == "ctrl+y" {
 		x.copy.Only(y.Text)
 		x.status.Info(msg.T(dict.Dict.EditingCopied))

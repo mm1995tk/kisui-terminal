@@ -15,7 +15,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []event.Effect {
 		switch o := o.(type) {
 		case palette.Picked:
 			if y := a.pal.Yanks(); y != nil {
-				effs = append(effs, a.edited(a.YankPicker().picked(y.All()[o.Index], o.Key))...)
+				effs = append(effs, a.edited(a.YankPicker().Picked(y.All()[o.Index], o.Key))...)
 			} else {
 				effs = append(effs, a.pal.Picked(o.Index)...)
 			}
