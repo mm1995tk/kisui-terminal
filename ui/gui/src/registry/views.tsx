@@ -3,18 +3,18 @@
 
 import { createMemo, Show, type JSX } from "solid-js";
 
-import { createBrowserApp } from "#apps/browser/ui/gui/frontend/ui/BrowserApp.tsx";
+import { createBrowserApp } from "#apps/browser/ui/frontend/ui/BrowserApp.tsx";
 import { EditorField } from "#apps/editor/ui/gui/frontend/ui/EditorField.tsx";
 import { EditorView } from "#apps/editor/ui/gui/frontend/ui/EditorView.tsx";
-import { BookmarkDialog } from "#apps/browser/ui/gui/frontend/ui/BookmarkDialog.tsx";
+import { BookmarkDialog } from "#apps/browser/ui/frontend/ui/BookmarkDialog.tsx";
 import { DbApp } from "#apps/db/ui/gui/frontend/ui/DbApp.tsx";
 import { DbDialogs } from "#apps/db/ui/gui/frontend/ui/DbDialogs.tsx";
 import { DbWindow } from "#apps/db/ui/gui/frontend/ui/DbWindow.tsx";
-import { BrowserWindow } from "#apps/browser/ui/gui/frontend/ui/BrowserWindow.tsx";
-import { newTermLink } from "#apps/terminal/ui/gui/frontend/features/link.ts";
-import { TerminalView } from "#apps/terminal/ui/gui/frontend/ui/TerminalView.tsx";
-import { FileView } from "#apps/media/ui/gui/frontend/ui/FileView.tsx";
-import { VideoView } from "#apps/media/ui/gui/frontend/ui/VideoView.tsx";
+import { BrowserWindow } from "#apps/browser/ui/frontend/ui/BrowserWindow.tsx";
+import { newTermLink } from "#apps/terminal/ui/frontend/features/link.ts";
+import { TerminalView } from "#apps/terminal/ui/frontend/ui/TerminalView.tsx";
+import { FileView } from "#apps/media/ui/frontend/ui/FileView.tsx";
+import { VideoView } from "#apps/media/ui/frontend/ui/VideoView.tsx";
 import type { ProgramApp } from "../ui/modules/apps/programView.ts";
 import type { FileApps } from "../ui/modules/apps/fileApp.ts";
 import type { TabApps } from "../ui/modules/apps/tabApp.ts";

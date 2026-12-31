@@ -6,9 +6,9 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { afterEach, describe, it } from "node:test";
 
-import type { BrowserOs } from "#apps/browser/ui/gui/frontend/features/os.ts";
-import type { StoredTabs } from "#apps/browser/ui/gui/frontend/features/tabs.ts";
-import { newTermLink } from "#apps/terminal/ui/gui/frontend/features/link.ts";
+import type { BrowserOs } from "#apps/browser/ui/frontend/features/os.ts";
+import type { StoredTabs } from "#apps/browser/ui/frontend/features/tabs.ts";
+import { newTermLink } from "#apps/terminal/ui/frontend/features/link.ts";
 import type { CommandUi } from "./commands/run.ts";
 import type { TabAppParts } from "../registry/tabApps.ts";
 import type { FeaturePorts, Features, FeatureUi } from "./compose.ts";

@@ -114,7 +114,7 @@ describe("Dialog の <Show>", () => {
     ]);
   });
 
-  // Dialog を出しているかを持つ、機能の持ち物（ui/gui/src/features/ と apps/*/ui/gui/frontend/features/ の .ts。テストは除く）
+  // Dialog を出しているかを持つ、機能の持ち物（ui/gui/src/features/ と App の frontend/features/ の .ts。テストは除く）
   const features = files("ts").filter(
     (f) => /\/features\//.test(f) && !f.endsWith(".test.ts"),
   );

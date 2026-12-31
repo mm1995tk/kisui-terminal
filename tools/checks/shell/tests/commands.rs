@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 const SOURCES: &[&str] = &[
     "ui/gui/src-tauri/src",
     "ui/gui/shell/src",
-    "apps/browser/ui/gui/shell/src",
+    "apps/browser/ui/shell/src",
     "apps/db/ui/gui/shell/src",
 ];
 

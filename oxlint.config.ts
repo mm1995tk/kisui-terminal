@@ -22,7 +22,7 @@ const gui = (path: string) => `^(#gui/|(\\./)?(\\.\\./)+)(${path})`;
 const tauri: Ban = {
   regex: "^@tauri-apps/",
   message:
-    "Tauri の API を読むのは infrastructure/tauri と apps/<名前>/ui/gui/frontend/infrastructure だけ",
+    "Tauri の API を読むのは infrastructure/tauri と apps/<名前>/…/frontend/infrastructure だけ",
 };
 /** 起動のファイル（ui/gui/src/index.tsx）。各フォルダの i18n/index.ts などとは別 */
 const entry: Ban = {
@@ -137,7 +137,7 @@ const properties = (...list: Property[]): Rules => ({
 
 // ---- App
 
-/** 画面のコードを持つ App。画面のコードは、どの App も apps/<名前>/ui/gui/frontend/ に置く */
+/** 画面のコードを持つ App。画面のコードは、apps/<名前>/ui/frontend/ に置く。cli/ や tui/ もある App は apps/<名前>/ui/gui/frontend/ */
 const APPS = ["browser", "db", "editor", "media", "terminal"];
 
 /** App own の画面のファイルが、どこにあっても守る決まり */
@@ -166,7 +166,7 @@ const ownSentences: Ban = {
 };
 const guiScreen: Ban = { regex: "^#gui/ui/", message: screen.message };
 const ownScreen: Ban = {
-  regex: "^(\\.\\./)+ui/|^#apps/[^/]+/ui/gui/frontend/ui/",
+  regex: "^(\\.\\./)+ui/|^#apps/[^/]+/ui/(gui/)?frontend/ui/",
   message: screen.message,
 };
 /** 自分の infrastructure/ から見た、kisui の外の実装 */
@@ -176,7 +176,7 @@ const guiOutside: Ban = {
 };
 
 const appRules = (own: string) => {
-  const dir = `apps/${own}/ui/gui/frontend`;
+  const dir = `apps/${own}/{ui,ui/gui}/frontend`;
   const common = appCommon(own);
   return [
     {

@@ -12,7 +12,7 @@ const config: StorybookConfig = {
   stories: [
     "../ui/gui/src/**/*.stories.tsx",
     "../ui-kit/**/*.stories.tsx",
-    "../apps/*/ui/gui/frontend/**/*.stories.tsx",
+    "../apps/*/{ui,ui/gui}/frontend/**/*.stories.tsx",
   ],
   // 外のサービスに使い方を送らない
   core: { disableTelemetry: true },
