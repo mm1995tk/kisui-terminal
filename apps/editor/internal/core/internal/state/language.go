@@ -291,3 +291,28 @@ func (a *State) restartLSP() {
 	}
 	a.status.Info(msg.T(dict.Dict.ExLSPRestarted))
 }
+
+// formatted is what follows the text of t being formatted: it is saved, or the person is
+// told.
+func (a *State) formatted(t *desk.Tab, save bool) []Effect {
+	if save {
+		a.saveTab(t)
+		return nil
+	}
+	a.status.Info(msg.T(dict.Dict.Formatted))
+	return nil
+}
+
+// formatNow formats the current file because the person asked for it.
+func (a *State) formatNow() []Effect {
+	if a.desk.Editable() == nil {
+		return nil
+	}
+	return a.Format(false)
+}
+
+// Format formats the current file with its formatter or language server; save
+// saves it afterwards.
+func (a *State) Format(save bool) []Effect {
+	return a.langDid(a.lang.Format(&a.desk, a.desk.Cur(), save))
+}

@@ -46,7 +46,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
 		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
 		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
-			return a.Update(FormatterDoneMsg{tab: tb, in: before, out: "one\n\ntwo\n", Err: nil, save: false})
+			return a.Update(LSPReply{Reply: language.Rewritten{Tab: tb, In: before, Out: "one\n\ntwo\n", Err: nil, Save: false}})
 		}, want: "one\n\ntwo\n"},
 		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
 			return a.Update(LSPReply{Reply: language.Formatting{Tab: tb, Edits: []lspdata.TextEdit{lspEdit}, Save: false}})
