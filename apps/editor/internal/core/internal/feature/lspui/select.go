@@ -20,26 +20,27 @@ func (hp *HoverPopup) StartSel(p HoverPt) {
 	hp.sel = hoverSel{text: hp.text, dragging: true, on: false, a: p, b: p}
 }
 
-// DragSel widens the selection to p. Letting go (release) copies what it covers.
-func (hp *HoverPopup) DragSel(p HoverPt, release bool) []Outcome {
+// DragSel widens the selection to p. Letting go (release) copies what it covers: ok
+// is true, and c is that.
+func (hp *HoverPopup) DragSel(p HoverPt, release bool) (c SelCopied, ok bool) {
 	if !hp.SelLive() {
 		hp.DropSel()
-		return nil
+		return c, false
 	}
 	hp.sel.b = p
 	hp.sel.on = hp.sel.a != hp.sel.b
 	if !release {
-		return nil
+		return c, false
 	}
 	hp.sel.dragging = false
 	if !hp.sel.on {
-		return nil
+		return c, false
 	}
 	text := hp.laid.v.SelText(hp.sel.a, hp.sel.b)
 	if text == "" { // only the blank right of a short line was dragged: the clipboard stays
-		return nil
+		return c, false
 	}
-	return []Outcome{SelCopied{Text: text}}
+	return SelCopied{Text: text}, true
 }
 
 // Selecting reports whether the pointer is making a selection.

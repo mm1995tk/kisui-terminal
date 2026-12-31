@@ -123,11 +123,11 @@ func TestWholeTrees(t *testing.T) {
 	if len(files.Nodes) != len(a.explorer.Flat()) || files.Top != 0 {
 		t.Fatalf("%d nodes from %d, want all %d", len(files.Nodes), files.Top, len(a.explorer.Flat()))
 	}
-	a.SideBar().PressNode(shape.TreeFiles, 0, false) // dir opens
+	a.SidePointer().PressNode(shape.TreeFiles, 0, false) // dir opens
 	if n := len(a.Screen(r).Side.(view.Tree).Nodes); n != len(files.Nodes)+1 {
 		t.Errorf("%d nodes after a press on the folder", n)
 	}
-	a.SideBar().PressNode(shape.TreeFiles, 2, true)
+	a.SidePointer().PressNode(shape.TreeFiles, 2, true)
 	if tb := a.desk.Cur(); tb == nil || tb.Title() != "a.txt" || a.regions.Focus() != regions.FocusEditor {
 		t.Errorf("a double press opened %v, focus %v", tb, a.regions.Focus())
 	}
@@ -139,11 +139,11 @@ func TestWholeTrees(t *testing.T) {
 	if len(changes.Nodes) != 2 || changes.Top != 0 {
 		t.Fatalf("changes = %+v", changes)
 	}
-	g.SideBar().PressNode(shape.TreeChanges, 1, false)
+	g.SidePointer().PressNode(shape.TreeChanges, 1, false)
 	if tb := g.desk.Cur(); tb == nil || tb.Title() != "new.txt" {
 		t.Errorf("a press on the second change shows %v", tb)
 	}
-	g.SideBar().PressNode(shape.TreeChanges, 9, false) // below the last one
+	g.SidePointer().PressNode(shape.TreeChanges, 9, false) // below the last one
 	if g.regions.Focus() != regions.FocusChanges {
 		t.Errorf("focus = %v", g.regions.Focus())
 	}

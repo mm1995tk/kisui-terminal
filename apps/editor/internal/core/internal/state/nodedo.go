@@ -35,8 +35,8 @@ const (
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
 func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
-	e, status := t.Files.Tree, t.Files.Status
-	is := func(n *explorer.Node) bool { return shape.NodeID(t.Files.Root, n) == id }
+	e, status := t.Tree, t.Status
+	is := func(n *explorer.Node) bool { return shape.NodeID(t.Root, n) == id }
 	if i < 0 || i >= len(e.Flat()) || !is(e.Flat()[i]) {
 		i = slices.IndexFunc(e.Flat(), is)
 	}
@@ -46,7 +46,7 @@ func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
 	}
 	e.SelectRow(i)
 	n := e.Flat()[i]
-	t.Files.Stage.Focus(regions.FocusExplorer)
+	t.Stage.Focus(regions.FocusExplorer)
 	switch act {
 	case NodeCopyName:
 		t.Copy.Text(n.Name)

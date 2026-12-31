@@ -167,7 +167,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
 	a.status.WarnConfig(a.settings.cfg.Warnings)
-	a.Editing().bind(a.settings.cfg.Keys)
+	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
 }
 
 // Close stops language servers; call after the program exits.

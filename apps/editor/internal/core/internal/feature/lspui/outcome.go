@@ -87,9 +87,7 @@ type Edit struct{ Files lspdata.WorkspaceEdit }
 // Execute is the command of a code action, for the server that offered it.
 type Execute struct{ Command lspdata.Command }
 
-func (Dwell) isOutcome()         {}
 func (Copied) isOutcome()        {}
-func (SelCopied) isOutcome()     {}
 func (Insert) isOutcome()        {}
 func (Notice) isOutcome()        {}
 func (Goto) isOutcome()          {}

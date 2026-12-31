@@ -33,8 +33,8 @@ type Language struct {
 	Servers *language.State
 	Desk    *desk.State
 	Files   stage.Files
-	Keys    *editkeys.State // repeats an accepted completion
-	Snippet *snippet.State
+	Disk    stage.Disk // a file is formatted to be saved
+	Accepts Completions
 	Palette *Palette // the lists to pick from, and the new name
 	Status  *statusline.State
 	Edits   Edits
@@ -48,12 +48,12 @@ func (a *State) language() Language {
 		Servers: &a.lang,
 		Desk:    &a.desk,
 		Files:   a.files(),
-		Keys:    &a.editKeys,
-		Snippet: &a.snip,
+		Disk:    a.disk(),
+		Accepts: a.completions(),
 		Palette: a.pal,
 		Status:  &a.status,
 		Edits:   a.edits(),
-		Copies:  HoverCopies{Copy: a.Copies(), UI: a.out.ui, Status: &a.status},
+		Copies:  a.hoverCopies(),
 		Pages:   a.webPages(),
 	}
 }
@@ -65,9 +65,15 @@ type HoverCopies struct {
 	Status *statusline.State
 }
 
+// hoverCopies is what copies from the hover popup.
+func (a *State) hoverCopies() HoverCopies {
+	return HoverCopies{Copy: a.Copies(), UI: a.out.ui, Status: &a.status}
+}
+
 // section copies a section of the popup. Its icon shows the copy for a moment.
 func (x HoverCopies) section(o lspui.Copied) []Effect {
 	x.Copy.Text(o.Text)
+	x.Status.Info(msg.T(dict.Dict.CopiedHover))
 	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}}}
 }
 
@@ -78,18 +84,27 @@ func (x HoverCopies) selection(o lspui.SelCopied) {
 	x.UI.SelectionCopied()
 }
 
+// runLSP has the servers asked what is in asks.
+func runLSP(asks []language.Ask) []Effect {
+	var effs []Effect
+	for _, o := range asks {
+		effs = append(effs, RunLSP{Run: func(ctx context.Context) Event {
+			if r := o.Run(ctx); r != nil {
+				return LSPReply{Reply: r}
+			}
+			return nil
+		}})
+	}
+	return effs
+}
+
 // did does what the outcomes of the language servers' part ask of the editor.
 func (x Language) did(outcomes []language.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case language.Ask:
-			effs = append(effs, RunLSP{Run: func(ctx context.Context) Event {
-				if r := o.Run(ctx); r != nil {
-					return LSPReply{Reply: r}
-				}
-				return nil
-			}})
+			effs = append(effs, runLSP([]language.Ask{o})...)
 		case language.Show:
 			effs = append(effs, x.answered(o.From, o.Outs)...)
 		case language.Formatted:
@@ -115,14 +130,10 @@ func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []Eff
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
-		case lspui.Dwell:
-			effs = append(effs, StartTimer{After: o.After, Fire: HoverDwell{Seq: o.Seq}})
 		case lspui.Copied:
 			effs = append(effs, x.Copies.section(o)...)
-		case lspui.SelCopied:
-			x.Copies.selection(o)
 		case lspui.Insert:
-			x.insertCompletion(o)
+			x.Accepts.insert(o)
 		case lspui.Goto:
 			x.jumpTo(o.To)
 		case lspui.MoveCursor:
@@ -192,9 +203,20 @@ func (x Language) showDocument(uri string) []Effect {
 	return nil
 }
 
-// insertCompletion puts the accepted candidate into the current tab, as a step
-// that "." repeats.
-func (x Language) insertCompletion(in lspui.Insert) {
+// Completions puts the candidates of the completion list that are accepted into the text.
+type Completions struct {
+	Desk    *desk.State
+	Keys    *editkeys.State // repeats them
+	Snippet *snippet.State  // fills in one that is a snippet
+}
+
+// completions is what puts an accepted candidate into the text.
+func (a *State) completions() Completions {
+	return Completions{Desk: &a.desk, Keys: &a.editKeys, Snippet: &a.snip}
+}
+
+// insert puts the accepted candidate into the current tab, as a step that "." repeats.
+func (x Completions) insert(in lspui.Insert) {
 	b := x.Desk.CurText().Buf
 	x.Desk.Follow()
 	if in.Snippet {
@@ -254,27 +276,16 @@ func (x Language) command(do excmd.LanguageDo) []Effect {
 	case excmd.AllSymbols:
 		return x.workspaceSymbols()
 	case excmd.RestartLSP:
-		x.restart()
+		x.Disk.Servers.Restart(x.Desk.All())
 	}
 	return nil
-}
-
-// restart starts the language servers of the open files again.
-func (x Language) restart() {
-	x.Servers.Restart()
-	for _, t := range x.Desk.All() {
-		if t.Kind() == desk.TabText {
-			x.Files.Attach(t)
-		}
-	}
-	x.Status.Info(msg.T(dict.Dict.ExLSPRestarted))
 }
 
 // formatted is what follows the text of t being formatted: it is saved, or the person is
 // told.
 func (x Language) formatted(t *desk.Tab, save bool) {
 	if save {
-		x.Files.Save(t)
+		x.Disk.Save(t)
 		return
 	}
 	x.Status.Info(msg.T(dict.Dict.Formatted))

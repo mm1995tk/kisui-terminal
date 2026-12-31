@@ -66,9 +66,6 @@ func (a *App) ShowTerm(on bool) {
 	a.pushLayout()
 }
 
-// DragBorder starts a drag of the border r with the pointer.
-func (a *App) DragBorder(r core.ResizeTarget) { a.areas.resizing = r }
-
 // pushLayout hands the core the regions shown and the shares dragged to now
 // (core.Layout). It runs whenever one changes, and after every message.
 func (a *App) pushLayout() {

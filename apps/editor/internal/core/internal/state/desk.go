@@ -23,7 +23,7 @@ var deskOperations = operations{
 	"new_file":                func(a *State) []Effect { return a.Tree().newFile() },
 	"save_as":                 func(a *State) []Effect { return a.saves().SaveAs() },
 	"quit_editor":             func(a *State) []Effect { return a.Leaving().Quit() },
-	"restart_editor":          func(a *State) []Effect { return a.Leaving().Restart() },
+	"restart_editor":          func(a *State) []Effect { return a.Restarting().Restart() },
 	"jump_backward":           quiet(func(a *State) { a.files().Jump(a.desk.Cur(), -1, a.texts().Hang) }),
 	"jump_forward":            quiet(func(a *State) { a.files().Jump(a.desk.Cur(), 1, a.texts().Hang) }),
 	"goto_last_accessed_file": quiet(func(a *State) { a.files().Did(a.desk.ShowLast(a.desk.Cur())) }),

@@ -5,15 +5,17 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -29,10 +31,14 @@ import (
 // to one another (pullreq.State), ask of the rest.
 type comparing struct {
 	files  stage.Files
+	desk   *desk.State
+	tree   *explorer.Tree
 	pulls  *pullreq.State
 	trust  *trust.State
 	ask    *ask.State[func() []Effect]
 	pal    *Palette
+	status *statusline.State
+	root   string
 	diff   diffFollowup
 	review reviewFollowup
 }
@@ -42,12 +48,19 @@ func (a *State) comparing() comparing {
 	files := a.files()
 	return comparing{
 		files:  files,
+		desk:   &a.desk,
+		tree:   a.explorer,
 		pulls:  &a.pulls,
 		trust:  &a.trust,
 		ask:    &a.ask,
 		pal:    a.pal,
-		diff:   diffFollowup{files: files, link: &a.link},
-		review: reviewFollowup{files: files, review: a.pulls.Review(), edits: a.edits(), pal: a.pal},
+		status: &a.status,
+		root:   a.root,
+		diff:   diffFollowup{files: files, stage: a.stage(), desk: &a.desk, link: &a.link, status: &a.status},
+		review: reviewFollowup{
+			files: files, disk: a.disk(), desk: &a.desk, stage: a.stage(), popups: a.lang.Popups(), review: a.pulls.Review(),
+			edits: a.edits(), pal: a.pal, status: &a.status,
+		},
 	}
 }
 
@@ -69,7 +82,7 @@ func (c comparing) pullDid(outcomes []pullreq.Outcome) []Effect {
 				Discards: false,
 			})
 		case pullreq.Pick:
-			c.files.Status.Clear()
+			c.status.Clear()
 			items := make([]palette.Item, len(o.Rows))
 			for i, r := range o.Rows {
 				items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
@@ -78,21 +91,21 @@ func (c comparing) pullDid(outcomes []pullreq.Outcome) []Effect {
 				return c.pullDid(o.OnPick(i))
 			})...)
 		case pullreq.Trust:
-			if c.trust.AsksForPR(c.files.Root) {
+			if c.trust.AsksForPR(c.root) {
 				c.trust.AskForPR()
 			} else {
-				effs = append(effs, c.pullDid(c.pulls.OpenWaiting(c.files.Desk))...)
+				effs = append(effs, c.pullDid(c.pulls.OpenWaiting(c.desk))...)
 			}
 		case pullreq.Rewritten:
-			c.files.Did(c.files.Desk.Reload()) // also when watching files is off
-			c.files.Tree.Refresh()
-			c.files.Tree.LoadGitStatus()
+			c.files.Did(c.desk.Reload()) // also when watching files is off
+			c.tree.Refresh()
+			c.tree.LoadGitStatus()
 		case pullreq.InDiff:
 			c.diff.changed(o.Out)
 		case pullreq.InReview:
 			effs = append(effs, c.review.changed(o.Out)...)
 		case pullreq.Notice:
-			c.files.Status.Say(o.Msg, o.Bad)
+			c.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -100,12 +113,12 @@ func (c comparing) pullDid(outcomes []pullreq.Outcome) []Effect {
 
 // diffDid does what the outcomes of diff mode ask.
 func (c comparing) diffDid(outcomes []gitdiff.Outcome) []Effect {
-	return c.pullDid(c.pulls.DiffDid(c.files.Desk, outcomes))
+	return c.pullDid(c.pulls.DiffDid(c.desk, outcomes))
 }
 
 // reviewed does what the outcomes of the review ask.
 func (c comparing) reviewed(outcomes []review.Outcome) []Effect {
-	return c.pullDid(c.pulls.ReviewDid(c.files.Desk, outcomes))
+	return c.pullDid(c.pulls.ReviewDid(c.desk, outcomes))
 }
 
 // ---- what follows from the review ----
@@ -114,17 +127,22 @@ func (c comparing) reviewed(outcomes []review.Outcome) []Effect {
 // status line.
 type reviewFollowup struct {
 	files  stage.Files
+	disk   stage.Disk // a suggestion that is applied is saved
+	desk   *desk.State
+	stage  stage.Stage
+	popups *lspui.State // closed by the comment editor
 	review *review.State
 	edits  Edits
 	pal    *Palette
+	status *statusline.State
 }
 
 // changed does what an outcome of the review asks of the editor.
 func (f reviewFollowup) changed(o review.Outcome) []Effect {
 	switch o := o.(type) {
 	case review.Composing:
-		f.files.Lang.Popups().CloseCompletion()
-		f.files.Lang.Popups().Hover().Close()
+		f.popups.CloseCompletion()
+		f.popups.Hover().Close()
 	case review.Pick:
 		items := make([]palette.Item, len(o.Rows))
 		for i, r := range o.Rows {
@@ -139,7 +157,7 @@ func (f reviewFollowup) changed(o review.Outcome) []Effect {
 	case review.Apply:
 		f.applySuggestion(o)
 	case review.Notice:
-		f.files.Status.Say(o.Msg, o.Bad)
+		f.status.Say(o.Msg, o.Bad)
 	case review.Load, review.Reread, review.EditAsked, review.ApplyAsked, review.SetViewed, review.Send, review.Reply, review.Resolve:
 		// done by pullreq.State.ReviewDid
 	}
@@ -149,7 +167,7 @@ func (f reviewFollowup) changed(o review.Outcome) []Effect {
 // gotoThread opens the file of a thread with the cursor on its line. Ctrl+O comes back, unless
 // the cursor does not move: a thread on the base side has no line in the file that is shown.
 func (f reviewFollowup) gotoThread(o review.Goto) {
-	d := f.files.Desk
+	d := f.desk
 	path := filepath.Join(d.Top(), o.Path)
 	if cur := d.CurText(); o.Line <= 0 && cur != nil && cur.Buf.Path == path {
 		f.files.Show(path, nil)
@@ -164,7 +182,7 @@ func (f reviewFollowup) gotoThread(o review.Goto) {
 
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
 func (f reviewFollowup) applySuggestion(o review.Apply) {
-	d, status := f.files.Desk, f.files.Status
+	d, status := f.desk, f.status
 	if f.edits.refusedByTour() {
 		return
 	}
@@ -185,10 +203,10 @@ func (f reviewFollowup) applySuggestion(o review.Apply) {
 	b.ApplyEdits([]buffer.Edit{edit})
 	d.PutCursor(t, buffer.Pos{Row: row, Col: 0})
 	f.review.CloseCard()
-	if err := f.files.Save(t); err == nil {
+	if err := f.disk.Save(t); err == nil {
 		status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
-	f.files.Stage.Focus(regions.FocusEditor)
+	f.stage.Focus(regions.FocusEditor)
 }
 
 // ---- the operations ----
@@ -210,7 +228,7 @@ func (a *State) Reviews() Reviews {
 // reviewOperations is the operations on the review.
 var reviewOperations = operations{
 	"review_comment": reviewing(func(a *State) []Effect {
-		return a.Reviews().commentLines(a.TwoPanes().DiffFor(a.desk.CurText()))
+		return a.Reviews().commentLines(a.DiffSides().DiffFor(a.desk.CurText()))
 	}),
 	"review_file_comment": reviewing(func(a *State) []Effect { return a.Reviews().commentFile() }),
 	"review_thread": reviewing(func(a *State) []Effect {
@@ -266,12 +284,6 @@ func (r Reviews) startSubmit(v review.Verdict) []Effect {
 }
 
 // ---- the comment card and the comment editor ----
-
-// ShowCard opens the review thread th of the file path as a card, from its mark;
-// byPointer says the pointer's hover opened it.
-func (r Reviews) ShowCard(th *prdata.Thread, path string, byPointer bool) {
-	r.pulls.Review().OpenOnMark(th, r.desk.RepoPath(path), byPointer)
-}
 
 // HandleComposerKey handles a key press in the review comment editor.
 func (r Reviews) HandleComposerKey(in keys.Key) []Effect {

@@ -22,13 +22,16 @@ type Themes struct {
 	Palette *Palette // the list to pick from
 }
 
-// set switches the active theme by name.
-func (x Themes) set(name string) bool {
+// themes is what changes the theme.
+func (a *State) themes() Themes { return Themes{UI: a.out.ui, Status: &a.status, Palette: a.pal} }
+
+// setTheme has ui draw with the theme called name. It reports whether there is one.
+func setTheme(ui DisplayPort, name string) bool {
 	t, ok := theme.Lookup(name)
 	if !ok {
 		return false
 	}
-	x.UI.SetPalette(t)
+	ui.SetPalette(t)
 	return true
 }
 
@@ -38,7 +41,7 @@ func (x Themes) choose(name string) []Effect {
 	if name == "" {
 		return x.pick()
 	}
-	if !x.set(name) {
+	if !setTheme(x.UI, name) {
 		x.Status.Fail(msg.Err2(dict.Dict.ExUnknownTheme, name, strings.Join(theme.Names(), ", ")))
 		return nil
 	}
@@ -62,7 +65,7 @@ func (x Themes) pick() []Effect {
 		})
 	}
 	return x.Palette.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
-		x.set(names[i])
+		setTheme(x.UI, names[i])
 		x.Status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 		return nil
 	})

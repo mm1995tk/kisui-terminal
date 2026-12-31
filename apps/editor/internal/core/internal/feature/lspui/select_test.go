@@ -13,14 +13,14 @@ func TestSelectInHover(t *testing.T) {
 	if !hp.Selecting() || hp.HasSel() {
 		t.Fatal("a press alone selects nothing")
 	}
-	if out := hp.DragSel(HoverPt{Row: 1, Col: 4}, false); out != nil || !hp.HasSel() {
+	if out, ok := hp.DragSel(HoverPt{Row: 1, Col: 4}, false); ok || !hp.HasSel() {
 		t.Fatalf("a drag: %#v, selected %v", out, hp.HasSel())
 	}
 	if s0, s1 := hp.SelCols(1, 40); s0 != 0 || s1 != 5 {
 		t.Errorf("columns %d to %d", s0, s1)
 	}
-	out := hp.DragSel(HoverPt{Row: 1, Col: 4}, true)
-	if len(out) != 1 || out[0] != (SelCopied{Text: "hello"}) {
+	out, ok := hp.DragSel(HoverPt{Row: 1, Col: 4}, true)
+	if !ok || out != (SelCopied{Text: "hello"}) {
 		t.Errorf("the release: %#v", out)
 	}
 	if hp.Selecting() || !hp.HasSel() {
@@ -28,13 +28,13 @@ func TestSelectInHover(t *testing.T) {
 	}
 
 	hp.StartSel(HoverPt{Row: 1, Col: 2})
-	if out := hp.DragSel(HoverPt{Row: 1, Col: 2}, true); out != nil {
+	if out, ok := hp.DragSel(HoverPt{Row: 1, Col: 2}, true); ok {
 		t.Errorf("a click copied %#v", out)
 	}
 
 	hp.StartSel(HoverPt{Row: 1, Col: 0})
 	hp.Show("other", nil)
-	if out := hp.DragSel(HoverPt{Row: 1, Col: 3}, true); out != nil || hp.HasSel() || hp.Selecting() {
+	if out, ok := hp.DragSel(HoverPt{Row: 1, Col: 3}, true); ok || hp.HasSel() || hp.Selecting() {
 		t.Errorf("a drag over another text: %#v", out)
 	}
 }

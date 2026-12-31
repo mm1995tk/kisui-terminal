@@ -44,7 +44,7 @@ func (s *Session) forField(m schema.Request) []core.Effect {
 		for i, it := range m.Items {
 			items[i] = core.FieldItem{Label: it.Label, Detail: it.Detail, Insert: it.Insert}
 		}
-		return c.Field().Offer(m.N, m.From, items)
+		c.Field().Offer(m.N, m.From, items)
 	}
 	return nil
 }

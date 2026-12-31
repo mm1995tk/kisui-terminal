@@ -263,7 +263,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	a.files().Open(file)
 	tb := a.desk.CurText()
-	dv := a.TwoPanes().DiffFor(tb)
+	dv := a.DiffSides().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -288,7 +288,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	// a change of the marks makes the view again
 	markCall(t, a, "clear", "", "", "")
-	if dv := a.TwoPanes().DiffFor(tb); len(dv.Rows()) != i+3 || dv.Rows()[i+1].Note {
+	if dv := a.DiffSides().DiffFor(tb); len(dv.Rows()) != i+3 || dv.Rows()[i+1].Note {
 		t.Errorf("rows after clear = %+v", dv.Rows())
 	}
 }
