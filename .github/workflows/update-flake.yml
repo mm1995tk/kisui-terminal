@@ -2,7 +2,7 @@ name: flake.lock を更新する
 
 # 依存を前に進める。日次だけで、push では走らせない。
 #
-# 上げるのは nixpkgs と、coneko-term（npm と emulator/ の crate。scripts/update-coneko-term.sh）。
+# 上げるのは nixpkgs と、coneko-term（npm と apps/terminal/core/emulator/wasm/ の crate。scripts/update-coneko-term.sh）。
 # ほかの input と依存は Dependabot が 7 日待ってから上げる（.github/dependabot.yml）。coneko-term はオーナー自身の
 # ものなので待たない。
 #
@@ -46,7 +46,7 @@ jobs:
         run: |
           if ! nix develop --command scripts/update-coneko-term.sh; then
             echo "::warning::coneko-term を上げられませんでした。今の版のまま進みます"
-            git checkout -- package.json package-lock.json emulator/Cargo.toml Cargo.lock
+            git checkout -- package.json package-lock.json apps/terminal/core/emulator/wasm/Cargo.toml Cargo.lock
           fi
 
       - name: 公開サフィックスの一覧を取り直す
@@ -82,7 +82,7 @@ jobs:
           fi
           parts=()
           git diff --cached --quiet -- flake.lock || parts+=("flake.lock")
-          git diff --cached --quiet -- emulator/Cargo.toml || parts+=("coneko-term")
+          git diff --cached --quiet -- apps/terminal/core/emulator/wasm/Cargo.toml || parts+=("coneko-term")
           git diff --cached --quiet -- ui/gui/shell/assets/public_suffix_list.dat || parts+=("the Public Suffix List")
           msg="Update"
           for i in "${!parts[@]}"; do

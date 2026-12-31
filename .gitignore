@@ -7,6 +7,6 @@ result
 /ui/gui/dist
 /ui/gui/src-tauri/gen
 /ui/gui/src-tauri/binaries
-/extension/dist
+/apps/browser/extension/dist
 /storybook-static
 /tmp

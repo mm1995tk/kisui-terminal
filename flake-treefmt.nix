@@ -30,11 +30,11 @@ _: {
       "ui/gui/**/*.html"
       "ui/gui/**/*.json"
       # 外のブラウザの拡張機能
-      "extension/*.js"
-      "extension/*.mjs"
-      "extension/*.ts"
-      "extension/*.json"
-      "extension/**/*.json"
+      "apps/browser/extension/*.js"
+      "apps/browser/extension/*.mjs"
+      "apps/browser/extension/*.ts"
+      "apps/browser/extension/*.json"
+      "apps/browser/extension/**/*.json"
     ];
   };
   # gomod2nix writes this file; reformatting it only makes the next gomod2nix run show a diff.

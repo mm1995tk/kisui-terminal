@@ -1,12 +1,12 @@
 // 拡張機能を Firefox に入れる形にする（依存は Node だけ）。
 //
-//   node extension/build.mjs [出力のフォルダ]   （既定は extension/dist）
+//   node apps/browser/extension/build.mjs [出力のフォルダ]   （既定は apps/browser/extension/dist）
 //
 // 出力:
 //   firefox/ … Firefox の about:debugging で一時的に入れるフォルダ
 //   kisui-terminal-firefox-<版>.zip … addons.mozilla.org に上げるもの
 //
-// 中身は extension/ のファイルそのもの（manifest.json も。まとめも縮めもしない）。
+// 中身は apps/browser/extension/ のファイルそのもの（manifest.json も。まとめも縮めもしない）。
 // zip の中身の順と時刻を決めておき、同じソースからは同じ zip ができるようにする。
 import {
   mkdirSync,

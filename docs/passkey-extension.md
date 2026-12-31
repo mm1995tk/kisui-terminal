@@ -5,7 +5,7 @@ iCloud キーチェーンや 1Password のパスキーを使えない（macOS �
 そこで、パスキーが要る場面だけ外のブラウザ（Firefox）に移ってログインし、ログインした後の Cookie を内蔵ブラウザに写して戻る。
 パスキーを使わないサイトでも、ユーザーが手で始めれば、同じように外のブラウザ（1Password などの拡張機能が使える）でログインして戻れる（#276。下の「手で始める」）。
 
-この文書は、kisui-terminal（#206。`apps/browser/ui/gui/shell/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
+この文書は、kisui-terminal（#206。`apps/browser/ui/gui/shell/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`apps/browser/extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
 取り決めを変えるときは、両方を合わせて変える。
 
 ## 流れ
@@ -208,7 +208,7 @@ Cookie をほかのプログラムに持ち出す動きは、ログイン情報�
   知らせるだけで（殻が受けて断る）、URL にはタブを作るたびに決める nonce を入れる。nonce を持つスクリプトは、ページの外の世界で動かし、
   ページのスクリプトには読ませない（`docs/design/browser-and-proxy.md`）。外のブラウザで開く URL はページから受け取らず、
   殻がタブの今の URL を読む。真似されても、できるのは許可サイトの今のページを外のブラウザで開くことまで（同じタブからは 3 秒に 1 回）。
-- 拡張機能は、入れるときに 1 回だけ全サイトの権限をもらい、実際に読むのは `sites` の答えにあるサイトだけにする（`extension/background.js`）。
+- 拡張機能は、入れるときに 1 回だけ全サイトの権限をもらい、実際に読むのは `sites` の答えにあるサイトだけにする（`apps/browser/extension/background.js`）。
 
 ## 使えないサイトと場面
 

@@ -4,7 +4,7 @@
 // Firefox の background の scripts（manifest.json の background.scripts。lib.js を先に読む）で読めるよう、
 // ES module にせず、大域の KisuiPasskey に入れる。
 //
-// 型は JSDoc で書き、tsc -p extension（npm test）で検査する。ビルドはしない。
+// 型は JSDoc で書き、tsc -p apps/browser/extension（npm test）で検査する。ビルドはしない。
 
 /**
  * サイト（許可サイトの項目）を待っている受け口
