@@ -53,6 +53,7 @@ import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { Proxy } from "../../../features/proxy/controller.ts";
 import type { ReportProblem } from "../../../features/problem.ts";
 import type { Terminals } from "../../../features/serve-panes/controller.ts";
+import { createAppClipboard } from "../../../features/clipboard/appRead.ts";
 import { T } from "../../../i18n/index.ts";
 import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
@@ -142,14 +143,15 @@ export function ContentArea(props: {
     failed: props.report,
     cellWidth: reportTermCellWidth,
   };
+  const appClipboard = createAppClipboard(ports.clipboard);
   /** マシン target のタブ ws の App のペイン pane（ターミナルの場所に出していれば、そのターミナル）が、この画面に頼むこと */
   const outsideOf = (
     target: string,
     ws: WorkspaceId,
     pane: string,
   ): AppOutside => ({
-    copy: (text) =>
-      void ports.clipboard.write({ kind: "text", text }).catch(() => {}),
+    copy: appClipboard.copy,
+    readClipboard: () => appClipboard.read(target),
     copied: () => copiedNotice.show(),
     openUrl: async (url, by) =>
       by === "app"

@@ -37,6 +37,7 @@ func TestNewFailsOnConfigMistake(t *testing.T) {
 		term:        false,
 		resize:      false,
 		clip:        "",
+		reads:       nil,
 		selCopied:   0,
 		urls:        nil,
 		exited:      false,

@@ -34,6 +34,8 @@ export interface TextFieldProps {
   onEscape: () => void;
   /** クリップボードに書く */
   onCopy: (text: string) => void;
+  /** この PC のクリップボードの文字を読む。読めなければ、理由を持って失敗する */
+  readClipboard: () => Promise<string>;
   /** 補完の一覧などが、欄からはみ出してよい要素 */
   within: () => HTMLElement;
   /** 欄にすることを受け取る（部品が無くなるとき undefined を渡す） */

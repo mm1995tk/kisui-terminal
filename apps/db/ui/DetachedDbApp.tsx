@@ -14,6 +14,7 @@ import {
 } from "solid-js";
 
 import type { FromApp } from "#gui/features/apps/states.ts";
+import { refuseClipboard } from "#gui/features/clipboard/appRead.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
 import { T } from "../i18n/index.ts";
 import type { TabAppProps } from "#gui/ui/modules/apps/tabApp.ts";
@@ -92,7 +93,11 @@ export function DetachedDbApp(
             completion={{ dialect: head().dialect ?? "postgres" }}
             structure={db.structure()}
             onView={(v) => db.op({ kind: "view", view: v })}
-            field={{ view: props.field, port: db.fieldPort }}
+            field={{
+              view: props.field,
+              port: db.fieldPort,
+              readClipboard: refuseClipboard,
+            }}
             focusRef={props.focusRef}
           />
         )}

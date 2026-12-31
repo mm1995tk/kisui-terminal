@@ -84,6 +84,7 @@ export function EditorField(props: TextFieldProps): JSX.Element {
   );
   const outside: AppOutside = {
     copy: (text) => props.onCopy(text),
+    readClipboard: () => props.readClipboard(),
     copied() {},
     openUrl: () => Promise.reject(new Error("not in a field")),
     terminal: () => Promise.reject(new Error("not in a field")),

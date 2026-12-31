@@ -89,6 +89,8 @@ func (s *Session) handle(m schema.Request) {
 		s.apply(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
+	case "clipboard":
+		s.clipboard(m)
 	case "opened":
 		s.opened(m.Error)
 	case "terminalFailed":

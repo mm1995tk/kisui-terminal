@@ -25,6 +25,26 @@ func (a *App) WriteClipboard(s string) {
 	}
 }
 
+// ReadClipboard is answered by readClipboard as soon as the core is done with the message
+// that asked.
+func (a *App) ReadClipboard(n int) { a.clipAsked = n }
+
+// readClipboard answers the reads of the clipboard that the core asked for, through the
+// helper tool of this machine. What was typed while the core waited can ask again.
+func (a *App) readClipboard() []core.Effect {
+	var effs []core.Effect
+	for a.clipAsked != 0 {
+		read := core.ClipboardRead{N: a.clipAsked, Text: "", Err: nil}
+		a.clipAsked = 0
+		text, ok := core.ReadSystemClipboard()
+		if read.Text = text; !ok {
+			read.Err = core.NoClipboardError{}
+		}
+		effs = append(effs, a.core.Update(read)...)
+	}
+	return effs
+}
+
 // openExternal opens a URL in the browser of this machine, and isRemoteSession
 // says whether that would be seen. The tests replace them.
 var (

@@ -67,6 +67,9 @@ func (a *State) handle(msg any) []Effect {
 	case RestartReported:
 		a.restarts = msg.On
 	case KeyReleased:
+		if a.clip.hold(msg) {
+			return nil
+		}
 		a.editKeys.Released(msg.Key)
 		a.lineFlip.released(msg.Key)
 	case keys.Event:
@@ -81,6 +84,9 @@ func (a *State) handle(msg any) []Effect {
 
 // handleInput takes a keys.Event from whichever front end made it.
 func (a *State) handleInput(in keys.Event) []Effect {
+	if a.clip.hold(in) {
+		return nil
+	}
 	switch msg := in.(type) {
 	case keys.Key:
 		a.desk.Previews().DropSel()
@@ -92,14 +98,17 @@ func (a *State) handleInput(in keys.Event) []Effect {
 		if utf8.RuneCountInString(msg.Text) > 1 {
 			var cmds [][]Effect
 			for _, r := range msg.Text {
-				cmds = append(cmds, a.HandleKey(keys.Key{
+				one := keys.Key{
 					Code:        r,
 					Text:        string(r),
 					Mod:         msg.Mod,
 					ShiftedCode: 0,
 					BaseCode:    0,
 					Repeat:      false,
-				}))
+				}
+				if !a.clip.hold(one) {
+					cmds = append(cmds, a.HandleKey(one))
+				}
 			}
 			return Batch(cmds...)
 		}
