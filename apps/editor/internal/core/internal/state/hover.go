@@ -52,4 +52,4 @@ func (a *State) copyHoverSection(i int) []Effect {
 }
 
 // openHoverLink opens a link of the popup that was clicked.
-func (a *State) openHoverLink(url string) { a.openURL(url) }
+func (a *State) openHoverLink(url string) { a.webPages().open(url) }

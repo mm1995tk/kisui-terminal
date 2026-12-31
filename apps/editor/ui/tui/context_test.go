@@ -16,7 +16,7 @@ func TestSendContextPreview(t *testing.T) {
 	a := mustNew(dir, f)
 	a.w, a.h = 100, 30
 	a.pushSizes()
-	if a.core.SendContext(); inside(a).Agent.Context() == nil || !strings.HasPrefix(inside(a).Agent.Context().Text, "a.txt:1\n") {
+	if a.core.Agents().SendContext(); inside(a).Agent.Context() == nil || !strings.HasPrefix(inside(a).Agent.Context().Text, "a.txt:1\n") {
 		t.Fatalf("ctx = %+v", inside(a).Agent.Context())
 	}
 	a.core.HandleKey(core.Key{
@@ -32,7 +32,7 @@ func TestSendContextPreview(t *testing.T) {
 	}
 	b := a.core.Facts().Cur.Text().Buf
 	b.SelectRange(core.Pos{Row: 0, Col: 1}, core.Pos{Row: 1, Col: 2})
-	a.core.SendContext()
+	a.core.Agents().SendContext()
 	if inside(a).Agent.Context() == nil || !strings.HasPrefix(inside(a).Agent.Context().Text, "a.txt:1-2\n```\nne\ntw\n```") {
 		t.Errorf("selection ctx = %+v", inside(a).Agent.Context())
 	}

@@ -141,7 +141,7 @@ func (a *State) settleSaves() []Effect {
 	}
 	var effs []Effect
 	for _, t := range written {
-		effs = Batch(effs, a.linkDid(a.link.SettleMarks(t)))
+		effs = Batch(effs, a.Agents().did(a.link.SettleMarks(t)))
 	}
 	if a.desk.Diff().On() {
 		effs = Batch(effs, a.Diffs().Reload())

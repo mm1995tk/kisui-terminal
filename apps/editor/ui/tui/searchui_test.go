@@ -233,7 +233,7 @@ func TestSearchKeysLine(t *testing.T) {
 		foot := strings.TrimRight(strings.Trim(ansi.Strip(box[len(box)-2]), "│"), " ")
 		var line string
 		shown := 0
-		for i, k := range a.core.SearchKeys() {
+		for i, k := range a.core.SearchWindow().Foot() {
 			if i > 0 {
 				line += " "
 			}
@@ -242,7 +242,7 @@ func TestSearchKeysLine(t *testing.T) {
 				shown = i + 1
 			}
 		}
-		if shown == 0 || all != (shown == len(a.core.SearchKeys())) {
+		if shown == 0 || all != (shown == len(a.core.SearchWindow().Foot())) {
 			t.Errorf("%d cells: the foot is %q, %d whole keys of %q", w, foot, shown, line)
 		}
 	}

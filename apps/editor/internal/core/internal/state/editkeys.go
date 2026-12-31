@@ -24,7 +24,7 @@ func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
 		a.editKeys.BackToNormal() // e.g. after switching back to this tab from insert mode
 		allowed := a.editKeys.WithoutText(in.String())
 		if a.editKeys.InSpaceTree() {
-			allowed = a.spaceKeyAllowed(in.String()) // the tree hides the rows that would edit the hidden buffer
+			allowed = a.SpaceMenu().allows(in.String()) // the tree hides the rows that would edit the hidden buffer
 		}
 		if !allowed {
 			a.editKeys.Forget()
@@ -84,9 +84,9 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.PrevDiagnostic:
 		return a.language().did(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
-		return a.stepMark(t, 1)
+		return a.Agents().stepMark(t, 1)
 	case editkeys.PrevMark:
-		return a.stepMark(t, -1)
+		return a.Agents().stepMark(t, -1)
 	case editkeys.JumpBackward:
 		a.files().Jump(t, -1, a.texts().Hang)
 	case editkeys.JumpForward:

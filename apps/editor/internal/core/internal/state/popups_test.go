@@ -131,7 +131,7 @@ func openers() map[view.PopupName]func(a *State) {
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
 			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
-			a.fitPalette()
+			a.pal.fitIn(a.regions.Sizes(), a.commands)
 		},
 		view.PopupSearch: func(a *State) {
 			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
@@ -334,7 +334,7 @@ func TestPalettePopup(t *testing.T) {
 	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
 	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
-	a.fitPalette()
+	a.pal.fitIn(a.regions.Sizes(), a.commands)
 	p := popupNamed(t, a, view.PopupPalette)
 	if f := p.Fields[0]; f.Text != ">qt" || f.Cursor != 3 || f.Label != " > " || !f.Focused {
 		t.Errorf("field = %+v", f)
@@ -362,7 +362,7 @@ func TestPalettePopup(t *testing.T) {
 func TestSpaceMenuPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupMenu](a)
-	_, items, ok := a.SpaceMenu()
+	_, items, ok := a.SpaceMenu().Guide()
 	if !ok {
 		t.Fatal("no guide after Space")
 	}

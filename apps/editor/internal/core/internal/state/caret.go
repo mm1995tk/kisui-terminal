@@ -56,7 +56,7 @@ type Caret struct {
 // Caret is where the keys are on the screen now.
 func (a *State) Caret() Caret {
 	return Caret{
-		taker: a.taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: a.paletteWidth(),
+		taker: a.taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: paletteWidth(a.regions.Sizes()),
 		review: a.pulls.Review(), cmd: &a.cmd, find: &a.find,
 	}
 }

@@ -220,8 +220,8 @@ var reviewOperations = operations{
 	"review_approve":         reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.Approve) }),
 	"review_request_changes": reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.RequestChanges) }),
 	"review_comment_only":    reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.CommentOnly) }),
-	"copy_pr_url":            reviewing((*State).copyPRURL),
-	"open_pr_url":            reviewing((*State).openPRURL),
+	"copy_pr_url":            reviewing(quiet(func(a *State) { a.webPages().copyPR(a.desk.Diff().Pr().URL) })),
+	"open_pr_url":            reviewing(quiet(func(a *State) { a.webPages().openPR(a.desk.Diff().Pr().URL) })),
 }
 
 // reviewing is do while a pull request is compared with; otherwise it says where reviewing
