@@ -33,14 +33,13 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
-      # 画面のソースを読む検査（npm test）
+      # 画面のソースを読む検査（npm run lint と npm test）
+      ../../oxlint.config.ts
       ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
       ../../ui-kit
       # Tab に並べる App（裏の処理の Go のコードと、殻の Rust のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
-      ../../apps/architecture.test.ts
       ../../apps/i18n.test.ts
-      ../../apps/testFiles.ts
       (fs.difference ../../apps/browser ../../apps/browser/shell)
       (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
       ../../apps/editor/internal/core/internal/screen/cells/widths.json

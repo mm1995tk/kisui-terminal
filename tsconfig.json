@@ -25,6 +25,7 @@
     "tools/checks/window",
     "ui-kit",
     "ui/gui/src",
+    "oxlint.config.ts",
     "vite.config.ts",
     ".storybook"
   ]

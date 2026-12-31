@@ -5,6 +5,7 @@ import { Show, type JSX } from "solid-js";
 import { leaderKeyName } from "../../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../../features/commands/guiKeys.ts";
 import type { Row } from "../../../../features/workspaces/rows.ts";
+import { screenPoint } from "../../cssZoom.ts";
 import type { Handlers } from "../handlers.ts";
 import { ICON } from "../icons.ts";
 import { Nf } from "./parts.tsx";
@@ -126,7 +127,8 @@ export function BandHeader(
           if (!props.onBandMenu) return;
           e.preventDefault();
           // zoom-outside: 右クリックのメニュー（.popup-menu）は .sidebar の外に出るので、画面の値のまま渡す
-          props.onBandMenu(props.row.gws, e.clientX, e.clientY);
+          const { x, y } = screenPoint(e);
+          props.onBandMenu(props.row.gws, x, y);
         }}
       >
         <Show

@@ -20,7 +20,7 @@
 // 選んでも帯・行の位置と高さが変わらないよう、鉛筆・✕・つかむ所は出ていないときも場所を空けておく（sidebar.css）。
 // 組み立ては model.ts、並び順は order.ts、色の決め方は colors.ts、見た目は sidebar.css。
 import { T } from "../../../i18n/index.ts";
-import { cssToScreen, effectiveZoom } from "../cssZoom.ts";
+import { cssToScreen, effectiveZoom, screenBox } from "../cssZoom.ts";
 import {
   createEffect,
   createMemo,
@@ -102,10 +102,10 @@ export function Sidebar(
       let last: HTMLElement | null = null;
       for (const el of nav.querySelectorAll<HTMLElement>("[data-sticky]")) {
         const parent = el.parentElement;
-        const top = el.getBoundingClientRect().top;
+        const top = screenBox(el).top;
         // top（CSS の値）と clientTop は zoom の中の値なので、画面の値に直してから足す（#711）
         const at =
-          nav.getBoundingClientRect().top +
+          screenBox(nav).top +
           cssToScreen(
             nav.clientTop + (parseFloat(getComputedStyle(el).top) || 0),
             effectiveZoom(el),
@@ -113,7 +113,7 @@ export function Sidebar(
         const stuck =
           parent !== null &&
           Math.abs(top - at) < 0.5 &&
-          top > parent.getBoundingClientRect().top + 0.5;
+          top > screenBox(parent).top + 0.5;
         if (stuck) last = el;
         el.toggleAttribute("data-stuck", stuck);
         el.removeAttribute("data-shadow");

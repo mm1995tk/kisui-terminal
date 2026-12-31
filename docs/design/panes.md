@@ -17,8 +17,8 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
    App ────▶  ui/gui/src/panes/
 ```
 
-- `ui/gui/src/panes/` は App を知らない。`ui/gui/src/panes/` の外のコードを読まない（`ui/gui/src/panes/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
-- `ui/gui/src/` で App を知るのは、登録表 `registry/` だけ（`ui/gui/src/architecture.test.ts` が見張る）。
+- `ui/gui/src/panes/` は App を知らない。`ui/gui/src/panes/` の外のコードを読まない（`oxlint.config.ts` の規則が止める）。外のパッケージは `solid-js` だけを使う。
+- `ui/gui/src/` で App を知るのは、登録表 `registry/` だけ（`oxlint.config.ts` の規則が止める）。
 - App は `ui/gui/src/panes/` の取り決め（`ui/gui/src/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
 - 画面の文（i18n）と設定の値は、土台を使う側が渡す（`PaneGrid` の `label`・`othersText`、`gap.ts` の `setPaneGap`）。
 - App からは `#gui/panes/…` で読む（`package.json` の `imports`）。
