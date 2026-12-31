@@ -14,7 +14,7 @@
 // パスが今もフォルダかは、開くときに、そのマシンの kisui serve が確かめる（session.ts の createWorkspaceAt。今のタブのペインで
 // 開くときは term.create の dir。#610）。
 // 今見ているもの（Browser tab のページ・今のペインの作業ディレクトリ）を、入力せずに登録するときの検査（itemFromSeen。#610）もここ。
-// リーダーの `r` で開く一覧の Dialog（ui/main-window/workspace-context/WorkspaceContextDialog.tsx）のキーの判定もここ。
+// リーダーの `r` で開く一覧の Dialog（ui/main-window/dialogs/workspace-context/WorkspaceContextDialog.tsx）のキーの判定もここ。
 // メモ（#612）は Markdown のファイルで、項目は id（`m` と 16 進の 16 字。newMemoId）で指し、パスを持たない。ファイルは殻が
 // Window のある PC のデータのフォルダに置き、開くときに確かめる（workspace_context.rs）。メモの中身を一覧の中に出すときの
 // 整え方（memoShownText）もここ。

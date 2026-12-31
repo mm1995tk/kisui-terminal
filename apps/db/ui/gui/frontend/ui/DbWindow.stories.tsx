@@ -87,7 +87,7 @@ const db = (r: DbRun, elevated: string[] = []) => ({
 });
 
 const meta = {
-  title: "main-window/tab-window/DbWindow",
+  title: "main-window/dialogs/tab-window/DbWindow",
   component: DbWindow,
   args: {
     db: db(run, ["agent → app_rw · 25m"]),

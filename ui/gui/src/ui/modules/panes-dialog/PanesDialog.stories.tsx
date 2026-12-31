@@ -117,7 +117,7 @@ const panes = (zoomed: boolean, canZoom = true, from = source) => ({
 });
 
 const meta = {
-  title: "main-window/tab-window/PanesDialog",
+  title: "main-window/dialogs/tab-window/PanesDialog",
   component: PanesDialog,
   args: {
     panes: panes(false),
