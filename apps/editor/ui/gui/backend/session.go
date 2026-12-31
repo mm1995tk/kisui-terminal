@@ -253,6 +253,9 @@ func (s *Session) update(msg any) { s.run(s.core.Update(msg)) }
 // apply changes the core with do, which is not a message of it.
 func (s *Session) apply(do func() []core.Effect) { s.run(s.core.Apply(do)) }
 
+// byHand is apply for what the person does with the pointer, which keeps its turn among the keys.
+func (s *Session) byHand(do func() []core.Effect) { s.run(s.core.ByHand(do)) }
+
 // encode is m as a line of JSON.
 func encode(m any) []byte {
 	b, err := json.Marshal(m)
