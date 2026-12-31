@@ -19,6 +19,46 @@ func (s *State) Save(t *Tab) error {
 	return nil
 }
 
+// SaveAll writes every changed file that has a name, up to the first that cannot be
+// written, whose reason is err. saved is those that were.
+func (s *State) SaveAll() (saved []*Tab, err error) {
+	for _, t := range s.tabs.All() {
+		if !t.Dirty() || t.Buf.Path == "" {
+			continue
+		}
+		if err := s.Save(t); err != nil {
+			return saved, err
+		}
+		saved = append(saved, t)
+	}
+	return saved, nil
+}
+
+// Texts is the lines of the open files by path. They may differ from the files on disk.
+func (s *State) Texts() map[string][]string {
+	open := map[string][]string{}
+	for _, t := range s.tabs.All() {
+		if t.Kind() == TabText && t.Buf.Path != "" {
+			lines := make([]string, len(t.Buf.Lines))
+			for i, l := range t.Buf.Lines {
+				lines[i] = string(l)
+			}
+			open[t.Buf.Path] = lines
+		}
+	}
+	return open
+}
+
+// TextAt is the open text of the file at path, or nil.
+func (s *State) TextAt(path string) *Tab {
+	for _, t := range s.tabs.All() {
+		if t.Kind() == TabText && t.Buf.Path == path {
+			return t
+		}
+	}
+	return nil
+}
+
 // TakeWritten is the tabs that Save wrote since the last call. They may be closed.
 func (s *State) TakeWritten() []*Tab {
 	ts := s.written
