@@ -9,6 +9,7 @@ import (
 )
 
 // route.go is the one place that says which of the open things has the keyboard.
+// First taker, and when nothing takes every key, keysAt.
 // A key (HandleKey), a paste (HandlePaste), the place where what is typed shows (Typing,
 // takesTyping), the `?` list (activeArea), the hover popup (hoverBlocked) and the scroll
 // of a held key (wantsReleases) all ask here.
@@ -59,6 +60,46 @@ func (a *State) taker() taker {
 		return takerResizeMode
 	}
 	return takerNone
+}
+
+// keyHolder is what has the keys when nothing takes every key (takerNone). What hangs from the
+// text (the hover popup, the completion list, a snippet) has them only in placeText.
+type keyHolder int
+
+const (
+	placeText     keyHolder = iota // the editor area: a text, an image, or the first screen
+	placeTerminal                  // the terminal panel: the shell owns the keyboard, whatever is open over the text
+	placeCard                      // the review card that was not opened by the pointer
+	placeTree                      // the file tree
+	placeChanges                   // the CHANGES list
+)
+
+// keysAt is where the next key goes when nothing takes every key.
+func (a *State) keysAt() keyHolder {
+	focus := a.regions.Focus()
+	if focus != regions.FocusTerminal && a.review().CardTakesKeys() {
+		return placeCard
+	}
+	switch focus {
+	case regions.FocusTerminal:
+		return placeTerminal
+	case regions.FocusExplorer:
+		return placeTree
+	case regions.FocusChanges:
+		return placeChanges
+	case regions.FocusEditor:
+		// after the switch
+	}
+	return placeText
+}
+
+// closeTextPopups closes what hangs from the text and takes keys once the text has lost
+// them: the pointer can move the keys while one is open.
+func (a *State) closeTextPopups() {
+	if a.regions.Focus() != regions.FocusEditor {
+		a.CloseCompletion()
+		a.lang.Popups().Hover().Close()
+	}
 }
 
 // keyTo hands a key to what takes every key. handled is false when nothing does.

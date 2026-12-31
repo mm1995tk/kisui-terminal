@@ -37,6 +37,7 @@ func (a *State) Apply(fn func() []Effect) []Effect {
 // every round owes to effs.
 func (a *State) round(effs []Effect) []Effect {
 	a.desk.Settle()
+	a.closeTextPopups()
 	a.findTab()
 	a.desk.SyncHeads()
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
@@ -137,12 +138,17 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	if effs, handled := a.keyTo(a.taker(), in); handled {
 		return effs
 	}
-	if a.review().CardTakesKeys() {
+	at := a.keysAt()
+	if at == placeTerminal {
+		return a.terminalKey(in)
+	}
+	if at == placeCard {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}
+		at = a.keysAt() // the key closed the card and goes on
 	}
-	if p := a.link.Agent().Point().Cur(); p != nil && p.Bubble && a.regions.Focus() != regions.FocusTerminal {
+	if p := a.link.Agent().Point().Cur(); p != nil && p.Bubble {
 		// The bubble of a pointing closes at a key that does not go to the
 		// terminal (where the person may be talking to the agent): Esc only
 		// closes it, any other key closes it and goes on.
@@ -151,30 +157,17 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 			return nil
 		}
 	}
-	if outs, handled := a.lang.Popups().Hover().Key(key); handled {
-		return a.lspDid(outs)
-	}
-	if outs, handled := a.lang.Popups().CompletionKey(key, a.shownBuf()); handled {
-		return a.lspDid(outs)
-	}
-	if a.snip.Key(key, a.typedInto()) {
-		a.desk.Follow()
-		return nil
-	}
-
-	if a.regions.Focus() == regions.FocusTerminal {
-		// The shell owns the keyboard; only these two stay global. Ctrl+J is not
-		// one of them: many terminals send Shift+Enter as LF, which arrives as
-		// ctrl+j, and the program in the shell takes it as a newline.
-		switch key {
-		case "ctrl+q":
-			return a.Quit()
-		case "ctrl+`":
-			a.stage().ToggleTerm()
+	if at == placeText {
+		if outs, handled := a.lang.Popups().Hover().Key(key); handled {
+			return a.lspDid(outs)
+		}
+		if outs, handled := a.lang.Popups().CompletionKey(key, a.shownBuf()); handled {
+			return a.lspDid(outs)
+		}
+		if a.snip.Key(key, a.typedInto()) {
+			a.desk.Follow()
 			return nil
 		}
-		a.out.ui.TermKey(in)
-		return nil
 	}
 
 	if a.single && singleBlocked(key) {
@@ -190,12 +183,14 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		return nil
 	}
 
-	switch a.regions.Focus() {
-	case regions.FocusExplorer:
+	switch at {
+	case placeTree:
 		return a.HandleExplorerKey(in)
-	case regions.FocusChanges:
+	case placeChanges:
 		return a.handleChangesKey(in)
-	case regions.FocusEditor, regions.FocusTerminal:
+	case placeTerminal, placeCard:
+		// they had the key above
+	case placeText:
 		// the editor's keys, after the switch
 	}
 	t := a.desk.Cur()
@@ -238,4 +233,19 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		}
 	}
 	return a.onSide(func(t *desk.Tab) []Effect { return a.HandleEditKey(t, in) })
+}
+
+// terminalKey is a key while the terminal has the keys. The shell owns the keyboard; only
+// these two stay global. Ctrl+J is not one of them: many terminals send Shift+Enter as LF,
+// which arrives as ctrl+j, and the program in the shell takes it as a newline.
+func (a *State) terminalKey(in keys.Key) []Effect {
+	switch in.String() {
+	case "ctrl+q":
+		return a.Quit()
+	case "ctrl+`":
+		a.stage().ToggleTerm()
+		return nil
+	}
+	a.out.ui.TermKey(in)
+	return nil
 }

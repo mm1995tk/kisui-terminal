@@ -133,15 +133,14 @@ func (a *State) activeArea() regions.Area {
 	case takerNone:
 		// the place with the focus, after the switch
 	}
-	if a.review().CardTakesKeys() {
+	switch a.keysAt() {
+	case placeCard:
 		return regions.AreaCard
-	}
-	switch a.regions.Focus() {
-	case regions.FocusExplorer:
+	case placeTree:
 		return regions.AreaTree
-	case regions.FocusChanges:
+	case placeChanges:
 		return regions.AreaChanges
-	case regions.FocusEditor, regions.FocusTerminal:
+	case placeText, placeTerminal:
 		// decided after the switch
 	}
 	if a.tourHasKeys() {
