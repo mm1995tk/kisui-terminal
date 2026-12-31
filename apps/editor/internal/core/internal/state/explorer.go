@@ -79,3 +79,23 @@ func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 	effs, _ := a.areaKey(regions.AreaTree, key)
 	return effs
 }
+
+// treeOperations is the operations on the file tree.
+var treeOperations = operations{
+	"focus_file_tree": (*State).focusTree,
+	"tree_refresh":    quiet(func(a *State) { a.explorer.Refresh() }),
+	"tree_new_file":   func(a *State) []Effect { return a.explored(a.explorer.NewFileHere()) },
+	"tree_new_folder": func(a *State) []Effect { return a.explored(a.explorer.NewFolderHere()) },
+	"tree_rename":     func(a *State) []Effect { return a.explored(a.explorer.Rename()) },
+	"tree_delete":     func(a *State) []Effect { return a.explored(a.explorer.Delete()) },
+}
+
+// focusTree goes to the file tree, on the file being edited, also after its cursor went
+// elsewhere.
+func (a *State) focusTree() []Effect {
+	a.SetSide(true)
+	if t := a.desk.Cur(); t != nil && t.Path() != "" {
+		a.reveal(t.Path())
+	}
+	return a.SetFocus(regions.FocusExplorer)
+}

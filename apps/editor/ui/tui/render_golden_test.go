@@ -153,7 +153,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("palette-commands", func(t *testing.T) {
 		a := goldenApp(t)
-		*inside(a).Commands = []core.Command{{Name: core.MsgS("Save"), Key: core.MsgS("Ctrl+S")}, {Name: core.MsgS("Save As"), Key: core.MsgS("Ctrl+Shift+S")}, {Name: core.MsgS("Quit"), Key: core.MsgS("Ctrl+Q")}}
+		*inside(a).Commands = []core.Command{{Name: core.MsgS("Save"), Key: core.MsgS("Ctrl+S"), Cmd: "", Ex: ""}, {Name: core.MsgS("Save As"), Key: core.MsgS("Ctrl+Shift+S"), Cmd: "", Ex: ""}, {Name: core.MsgS("Quit"), Key: core.MsgS("Ctrl+Q"), Cmd: "", Ex: ""}}
 		inside(a).Pal.Show(*inside(a).Root, ">")
 		keys(a, "s", "a")
 		checkGolden(t, "palette-commands", a)

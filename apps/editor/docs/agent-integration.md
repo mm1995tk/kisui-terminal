@@ -62,7 +62,7 @@ Issue #13 の検討結果です。機能を 5 つに分け、それぞれ個別�
 - 選択が 200 行を超えるときは、200 行で切って「残り N 行を省略」と書きます（`maxContextLines`）。
 - 貼り付けは末尾に Enter を付けません。送り先のプログラムが括弧付き貼り付け（`ESC[?2004h`）を有効にしているときは、それで包みます。
 - 送り先は、ターミナルパネルのシェルです。シェルが無い（終了した）ときは新しく起動します。
-- キーは `Space a` です。キーは `internal/core/internal/state/spacemenu.go`、コマンドパレットの行は `internal/core/internal/state/commands.go` の表で変えられます。
+- キーは `Space a` です。キーは `internal/core/internal/feature/spacemenu/tree.go`、コマンドパレットの行は `internal/core/internal/feature/palette/commands.go` の表で変えられます。
 
 ## C の実装で決めうちした点
 

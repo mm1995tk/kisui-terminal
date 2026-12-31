@@ -4,14 +4,18 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -83,7 +87,7 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 		case editkeys.Do:
 			effs = append(effs, a.editCommand(t, o.What)...)
 		case editkeys.Leaf:
-			effs = append(effs, spaceCommands[o.Name](a)...)
+			effs = append(effs, a.boundLeaf(o.Name)...)
 			t = a.desk.Cur()
 		case editkeys.Ex:
 			effs = append(effs, a.ExecCommand(o.Line)...)
@@ -171,7 +175,7 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 // loadKeymap builds the keymap from the configuration and reports problems
 // in the status line.
 func (a *State) loadKeymap() {
-	w := a.editKeys.Bind(a.cfg.Keys, isSpaceCommand)
+	w := a.editKeys.Bind(a.cfg.Keys, spacemenu.IsCommand)
 	if len(w) == 0 {
 		return
 	}
@@ -223,4 +227,44 @@ func (a *State) BufferPicker() []Effect {
 // key-release reporting does no harm.
 func (a *State) wantsReleases() bool {
 	return a.editKeys.Mode() != editkeys.Insert && a.regions.Focus() == regions.FocusEditor && a.desk.CurText() != nil && a.taker() == takerNone
+}
+
+// editOperations is the operations on the text.
+var editOperations = operations{
+	"undo":                   quiet(func(a *State) { a.editBuf(func(b *buffer.Buffer) { b.Undo() }) }),
+	"redo":                   quiet(func(a *State) { a.editBuf(func(b *buffer.Buffer) { b.Redo() }) }),
+	"toggle_comments":        quiet(func(a *State) { a.toggleComment(a.desk.Editable()) }),
+	"yank_to_clipboard":      (*State).copySystem,
+	"paste_clipboard_after":  func(a *State) []Effect { return a.pasteSystem(true) },
+	"paste_clipboard_before": func(a *State) []Effect { return a.pasteSystem(false) },
+	"yank_picker":            (*State).yankPicker,
+	"search":                 func(a *State) []Effect { return a.OpenFind(a.desk.Side(), false) },
+	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),
+	"global_search":          func(a *State) []Effect { return a.OpenSearch(search.FQuery) },
+}
+
+// copySystem is Space y: copy the selection (or the character under the
+// cursor) to the system clipboard.
+func (a *State) copySystem() []Effect {
+	if t := a.desk.Side(); t != nil && t.Kind() == desk.TabText {
+		s, e := t.Buf.SelectionOrChar()
+		text := t.Buf.TextRange(s, e)
+		a.keepYank(t, text, s)
+		a.copyOnly(text)
+		a.status.Info(msg.T(dict.Dict.EditingCopied))
+	}
+	return nil
+}
+
+// pasteSystem is Space p / Space P: paste the system clipboard after or
+// before the selection.
+func (a *State) pasteSystem(after bool) []Effect {
+	t := a.desk.Editable()
+	if t == nil {
+		return nil
+	}
+	if s, ok := clipboard.Read(); ok {
+		return a.edited(t, editkeys.Put(t.Buf, s, after))
+	}
+	return nil
 }

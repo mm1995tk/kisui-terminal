@@ -237,3 +237,23 @@ func (a *State) onSide(handle func(t *desk.Tab) []Effect) []Effect {
 	a.desk.OnSide(max(0, a.regions.Sizes().EditRows), func(t *desk.Tab) { effs = handle(t) })
 	return effs
 }
+
+// ---- the operations ----
+
+// deskOperations is the operations on the files that are open and the panes that show them.
+var deskOperations = operations{
+	"file_picker":             func(a *State) []Effect { return a.pal.Show(a.root, "") },
+	"command_palette":         func(a *State) []Effect { return a.pal.Show(a.root, ">") },
+	"buffer_picker":           (*State).BufferPicker,
+	"new_file":                (*State).newFile,
+	"save_as":                 (*State).saveAs,
+	"quit_editor":             (*State).Quit,
+	"restart_editor":          (*State).Restart,
+	"jump_backward":           func(a *State) []Effect { return a.jump(a.desk.Cur(), -1) },
+	"jump_forward":            func(a *State) []Effect { return a.jump(a.desk.Cur(), 1) },
+	"goto_last_accessed_file": quiet(func(a *State) { a.deskDid(a.desk.ShowLast(a.desk.Cur())) }),
+	"jump_view_left":          func(a *State) []Effect { return a.FocusPane(0) },
+	"jump_view_right":         func(a *State) []Effect { return a.FocusPane(1) },
+	"rotate_view":             (*State).focusOtherPane,
+	"wclose":                  quiet(func(a *State) { a.deskDid(a.desk.Unsplit(false)) }),
+}

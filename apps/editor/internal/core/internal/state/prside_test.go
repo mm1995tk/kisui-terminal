@@ -129,7 +129,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		t.Fatal("the HEAD view is not shown")
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-	a.ReviewKey("c")
+	a.SpaceMode("v", "c")
 	if a.review().Composer() == nil {
 		t.Fatalf("no comment editor: %q", a.status.Msg().String())
 	}

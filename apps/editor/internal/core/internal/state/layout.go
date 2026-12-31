@@ -79,3 +79,10 @@ func (a *State) ToggleTerm() []Effect {
 	a.SetTerm(true)
 	return a.SetFocus(regions.FocusTerminal)
 }
+
+// layoutOperations is the operations on the regions of the screen.
+var layoutOperations = operations{
+	"toggle_sidebar": quiet((*State).ToggleSide),
+	"resize_window":  (*State).StartResize,
+	"reset_sizes":    quiet((*State).ResetPanes),
+}

@@ -13,8 +13,6 @@ type (
 	// State is the editor. The UIs hold it, hand it what happens, and draw what it
 	// answers with.
 	State = state.State
-	// Command is an entry of the command palette.
-	Command = state.Command
 	// NodeAct is something to do with a node of the file tree besides opening it.
 	NodeAct = state.NodeAct
 )

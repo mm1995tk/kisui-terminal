@@ -7,9 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 )
 
 // spaceApp is a State with a.txt open in the editor, and its front.
@@ -50,42 +48,12 @@ func TestSpaceTreeFirstLevel(t *testing.T) {
 		t.Errorf("first level = %v, want %v (v shows only while reviewing a PR)", got, want)
 	}
 	var all []string
-	for _, n := range spaceTree {
-		all = append(all, n.key)
+	for _, n := range spacemenu.Tree {
+		all = append(all, n.Key)
 	}
 	if want := []string{"f", "b", "/", "e", "t", "m", "a", "y", "p", "P", "r", "l", "k", "g", "v", "w", "o", "q", "?"}; !slices.Equal(all, want) {
 		t.Errorf("table first level = %v, want %v", all, want)
 	}
-}
-
-// No level has the same key twice, every row has a label, a leaf runs
-// something and a group has rows and a heading.
-func TestSpaceTreeIsWellFormed(t *testing.T) {
-	var walk func(path string, rows []keyNode)
-	walk = func(path string, rows []keyNode) {
-		seen := map[string]bool{}
-		for _, n := range rows {
-			for _, k := range append([]string{n.key}, n.also...) {
-				if seen[k] {
-					t.Errorf("%s%s: key used twice", path, k)
-				}
-				seen[k] = true
-			}
-			if n.label == nil {
-				t.Errorf("%s%s: no label", path, n.key)
-			}
-			switch {
-			case n.rows != nil:
-				if n.run != nil || n.title == nil || len(n.rows) == 0 {
-					t.Errorf("%s%s: a group needs rows and a heading and no run", path, n.key)
-				}
-				walk(path+n.key+" ", n.rows)
-			case n.run == nil:
-				t.Errorf("%s%s: a leaf without run", path, n.key)
-			}
-		}
-	}
-	walk("Space ", spaceTree)
 }
 
 // The guide and the keys come from the table: on every level, every key the
@@ -94,24 +62,24 @@ func TestSpaceTreeIsWellFormed(t *testing.T) {
 func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 	a, front, f := spaceApp(t)
 	notInTable := []string{"k", "c", "z", "Z", "1", "enter", "tab", "ctrl+s"}
-	var check func(path []string, rows []keyNode)
-	check = func(path []string, rows []keyNode) {
+	var check func(path []string, rows []spacemenu.Node)
+	check = func(path []string, rows []spacemenu.Node) {
 		a.SpaceMode(path...)
 		shown := menuKeys(a)
 		a.editKeys.LeaveSpace()
 		for _, k := range shown {
-			if findKeyNode(rows, k) == nil {
+			if spacemenu.Find(rows, k) == nil {
 				t.Errorf("Space %v: the guide shows %q, which is not in the table", path, k)
 			}
 		}
 		for i := range rows {
 			n := &rows[i]
-			if a.usable(n) != slices.Contains(shown, n.key) {
-				t.Errorf("Space %v %s: usable=%v but shown=%v", path, n.key, a.usable(n), slices.Contains(shown, n.key))
+			if n.Usable(a.menuNow()) != slices.Contains(shown, n.Key) {
+				t.Errorf("Space %v %s: usable=%v but shown=%v", path, n.Key, n.Usable(a.menuNow()), slices.Contains(shown, n.Key))
 			}
 		}
 		for _, k := range notInTable {
-			if findKeyNode(rows, k) != nil {
+			if spacemenu.Find(rows, k) != nil {
 				continue
 			}
 			before, focus, side := a.desk.CurText().Buf.Text(), a.regions.Focus(), a.regions.Layout().SideShown
@@ -124,30 +92,19 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 		}
 		for i := range rows {
 			n := &rows[i]
-			if n.rows != nil && a.usable(n) {
-				a.SpaceMode(append(slices.Clone(path), n.key)...)
-				if a.editKeys.SpaceGroup() != n.key {
-					t.Errorf("Space %v %s: the group does not wait (pending %q)", path, n.key, a.editKeys.Pending())
+			if n.Rows != nil && n.Usable(a.menuNow()) {
+				a.SpaceMode(append(slices.Clone(path), n.Key)...)
+				if a.editKeys.SpaceGroup() != n.Key {
+					t.Errorf("Space %v %s: the group does not wait (pending %q)", path, n.Key, a.editKeys.Pending())
 				}
 				a.editKeys.LeaveSpace()
-				check(append(slices.Clone(path), n.key), n.rows)
+				check(append(slices.Clone(path), n.Key), n.Rows)
 			}
 		}
 	}
-	check(nil, spaceTree)
+	check(nil, spacemenu.Tree)
 	if a.desk.CurText() == nil || a.desk.CurText().Path() != f {
 		t.Fatal("the test file is no longer shown")
-	}
-}
-
-// The hover and the line comment are not in the tree: K and Ctrl+C in the
-// editor do those. Space c is gone, and Space k is the marks (shj mark) now.
-func TestSpaceHasNoHoverOrComment(t *testing.T) {
-	if findKeyNode(spaceTree, "c") != nil {
-		t.Error("Space c is still in the tree")
-	}
-	if n := findKeyNode(spaceTree, "k"); n == nil || !dicttest.Is(msg.T(n.label), dict.Dict.SpaceMarks) {
-		t.Errorf("Space k = %+v, want the marks", n)
 	}
 }
 

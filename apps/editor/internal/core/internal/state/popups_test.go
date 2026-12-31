@@ -331,7 +331,7 @@ func TestHoverPopup(t *testing.T) {
 
 func TestPalettePopup(t *testing.T) {
 	a := popupCore(t)
-	a.commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), run: nil}}
+	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
 	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
 	a.fitPalette()
@@ -516,7 +516,7 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 
 func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 	a := popupCore(t)
-	a.commands = []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), run: nil}, {Name: msg.S("Save as"), Key: msg.S(""), run: nil}}
+	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
 	if err := os.MkdirAll(filepath.Join(a.root, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}
