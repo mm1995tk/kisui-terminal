@@ -105,7 +105,7 @@
             });
 
           # kisui（GUI のサーバー。kisui serve / kisui attach）。安定版と nightly 版は同じプログラムで、
-          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。core/buildinfo）
+          # channel だけが違う（設定とソケットの置き場を shj と shj-nightly に合わせる。support/buildinfo）
           mkKisui =
             {
               channel ? "",
@@ -121,11 +121,9 @@
               CGO_ENABLED = 0;
               ldflags = [
                 "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=${version}"
-                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Commit=${commit}"
-                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Channel=${channel}"
-                # kisui の中で動く shj の画面（apps/editor）も、同じチャンネルの設定のフォルダを使う
-                "-X github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo.Commit=${commit}"
-                "-X github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo.Channel=${channel}"
+                # commit と channel は、kisui の中で動く shj の画面（apps/editor）も使う
+                "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=${commit}"
+                "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=${channel}"
               ];
               meta = {
                 description = "kisui, the server of kisui-terminal";
@@ -268,7 +266,7 @@
             formatting = treefmtEval.config.build.check self;
             lint =
               mkLint kisuiDrv "kisui-lint"
-                "./apps/db/... ./apps/media/... ./apps/terminal/... ./cmd/... ./core/... ./dict/... ./ui/...";
+                "./apps/db/... ./apps/media/... ./apps/terminal/... ./cmd/... ./core/... ./dict/... ./support/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {

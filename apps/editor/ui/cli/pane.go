@@ -8,10 +8,10 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // appName is the name under which kisui-terminal knows the editor as an App

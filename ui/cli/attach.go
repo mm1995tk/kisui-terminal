@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // runAttach is "kisui attach": the bridge between stdin/stdout and the socket of
@@ -22,12 +23,12 @@ func runAttach(args []string) int {
 		fmt.Fprintln(os.Stderr, dict.Current().AttachUsage())
 		return 2
 	}
-	sock, err := ctl.ServeSocketPath(buildinfo.Suffix())
+	sock, err := ctl.ServeSocketPath(build.Suffix())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	lock, err := ctl.ServeLockPath(buildinfo.Suffix())
+	lock, err := ctl.ServeLockPath(build.Suffix())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -82,8 +83,8 @@ func attachInfo() *attach.Info {
 
 // channelName is the channel as session.hello and attach.info name it.
 func channelName() string {
-	if buildinfo.IsNightly() {
-		return buildinfo.Nightly
+	if build.IsNightly() {
+		return build.Nightly
 	}
 	return "stable"
 }

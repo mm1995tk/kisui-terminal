@@ -14,8 +14,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // CapDB は session.hello の capabilities に入れる、db.*（DB の接続の一覧と SQL の実行）を受けられる印。
