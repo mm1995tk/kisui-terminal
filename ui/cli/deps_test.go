@@ -24,7 +24,7 @@ func goList(t *testing.T, args ...string) []string {
 // the serve in cmd/kisui.
 func TestTestsOfBaseKnowNoApp(t *testing.T) {
 	const format = `{{$p := .ImportPath}}{{range .TestImports}}{{$p}}={{.}}{{"\n"}}{{end}}{{range .XTestImports}}{{$p}}={{.}}{{"\n"}}{{end}}`
-	for _, line := range goList(t, "-f", format, "../../core/...", "../../dict/...", "../../services/...", "../../ui/...") {
+	for _, line := range goList(t, "-f", format, "../../core/...", "../../dict/...", "../../ui/...") {
 		pkg, dep, _ := strings.Cut(line, "=")
 		if strings.HasPrefix(dep, appsPath) {
 			t.Errorf("the tests of %s import %s", pkg, dep)
@@ -32,12 +32,12 @@ func TestTestsOfBaseKnowNoApp(t *testing.T) {
 	}
 }
 
-// The base of kisui (core, dict, services, ui/...) does not know the apps of apps/: the
+// The base of kisui (core, dict, ui/...) does not know the apps of apps/: the
 // startup entry cmd/kisui hands them to cli.Main. What the base and an app say
 // to each other is JSON between two processes. That an app imports nothing of
 // kisui is checked on its side (apps/editor/ui/cli/deps_test.go).
 func TestBaseKnowsNoApp(t *testing.T) {
-	for _, dep := range goList(t, "-deps", "-f", "{{.ImportPath}}", "../../core/...", "../../dict/...", "../../services/...", "../../ui/...") {
+	for _, dep := range goList(t, "-deps", "-f", "{{.ImportPath}}", "../../core/...", "../../dict/...", "../../ui/...") {
 		if strings.HasPrefix(dep, appsPath) {
 			t.Errorf("the base of kisui imports %s", dep)
 		}

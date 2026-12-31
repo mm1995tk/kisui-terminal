@@ -62,7 +62,7 @@ let
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
       # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
-      ../../services/proxy/testdata/loopback.json
+      ../../core/proxy/testdata/loopback.json
       # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・殻と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json

@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/services/proxy"
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 // Request は proxy.* の要求 1 つに答える。

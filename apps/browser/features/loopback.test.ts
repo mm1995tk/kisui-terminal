@@ -7,7 +7,7 @@ import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
 /** プロキシ（Go）と同じ例。 */
 const cases = JSON.parse(
   readFileSync(
-    new URL("../../../services/proxy/testdata/loopback.json", import.meta.url),
+    new URL("../../../core/proxy/testdata/loopback.json", import.meta.url),
     "utf8",
   ),
 ) as { base: string; aliases: [string, string][]; others: string[] };
