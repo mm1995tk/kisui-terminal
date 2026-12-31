@@ -137,38 +137,52 @@ func matching[T any](now, was []T, j int, same func(now, was T) alike) (n, shift
 type tree struct {
 	told  bool
 	nodes []core.TreeNode
-	rows  []string
 }
 
 // take is held.take for the nodes of the tree key.
 func (t *tree) take(key string, nodes []core.TreeNode) *schema.NodesMsg {
-	if t.told && slices.EqualFunc(t.nodes, nodes, sameNode) {
+	// A folder can move the rest of the tree by any number of rows.
+	// Keep the unchanged ends, even when they moved farther than nearby.
+	old := t.nodes
+	first := 0
+	for first < min(len(old), len(nodes)) && sameNode(old[first], nodes[first]) {
+		first++
+	}
+	if t.told && first == len(nodes) && first == len(old) {
 		return nil
 	}
-	items := make([]schema.TreeNode, len(nodes))
-	rows := make([]string, len(nodes))
-	for i, n := range nodes {
-		items[i] = nodeOf(n)
-		b, err := json.Marshal(items[i])
-		if err != nil {
-			panic(err) // a node is plain data
-		}
-		rows[i] = string(b)
+	end, prev := len(nodes), len(old)
+	for end > first && prev > first && sameNode(old[prev-1], nodes[end-1]) {
+		end--
+		prev--
 	}
 	parts := []schema.NodePart{}
-	for _, r := range runs(rows, t.rows, 0, func(now, was string) alike { return alike{ok: now == was, numbered: false, shift: 0} }) {
+	if first > 0 {
+		parts = append(parts, schema.NodePart{Nodes: nil, Row: 0, N: first})
+	}
+	mid := nodes[first:end]
+	for _, r := range runs(mid, old[first:prev], 0, func(a, b core.TreeNode) alike {
+		return alike{ok: sameNode(a, b), numbered: false, shift: 0}
+	}) {
 		if r.old < 0 {
-			parts = append(parts, schema.NodePart{Nodes: items[r.at : r.at+r.n], Row: 0, N: 0})
+			items := make([]schema.TreeNode, r.n)
+			for i := range items {
+				items[i] = nodeOf(mid[r.at+i])
+			}
+			parts = append(parts, schema.NodePart{Nodes: items, Row: 0, N: 0})
 		} else {
-			parts = append(parts, schema.NodePart{Nodes: nil, Row: r.old, N: r.n})
+			parts = append(parts, schema.NodePart{Nodes: nil, Row: first + r.old, N: r.n})
 		}
 	}
-	t.told, t.nodes, t.rows = true, nodes, rows
+	if end < len(nodes) {
+		parts = append(parts, schema.NodePart{Nodes: nil, Row: prev, N: len(nodes) - end})
+	}
+	t.told, t.nodes = true, nodes
 	m := schema.NodesMsg{T: "nodes", Key: key, Parts: parts}
 	return &m
 }
 
 func sameNode(a, b core.TreeNode) bool {
-	return a.Depth == b.Depth && a.Fold == b.Fold && a.Mark == b.Mark && a.Icon == b.Icon && a.Label == b.Label &&
+	return a.ID == b.ID && a.Depth == b.Depth && a.Fold == b.Fold && a.Mark == b.Mark && a.Icon == b.Icon && a.Label == b.Label &&
 		a.Selected == b.Selected && a.Current == b.Current && slices.Equal(a.Right, b.Right)
 }
