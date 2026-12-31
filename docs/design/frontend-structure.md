@@ -41,6 +41,7 @@ ui/gui/src/
       layout.css
       keys.ts               # 受けるキー（リーダー・Shortcut・リサイズモード）
       focus.ts              # キーの行き先を移す（ターミナル・ページ・App がサイドバーに出したもの）
+      replayKey.ts          # 移っている間に打たれたキーを、移った先のターミナルかエディタに打ち直す
       paneResize.ts         # 境目の大きさとサイドバーの開閉（値の決まりは panes.ts）
       sidebar/
         Sidebar.tsx
@@ -223,6 +224,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | `features/sessions/workspaceList.ts`                                                            | マシンのワークスペースの一覧とフォーカスを、届いた知らせと返事から更新する決まり（状態は持たない。持つのは `session.ts`）                                                                                     |
 | `features/workspaces/controller.ts`                                                             | ワークスペースのフォーカス、作る・並べ替える、今いるワークスペースで出している中身（`shownContent`。画面・コマンド・App は、出しているものの種類をこれで決める）                                              |
 | `features/workspaces/switching.ts`                                                              | ターミナルのタブへ移る（kisui serve の返事を待つ・後から頼んだものが前のものに代わる）                                                                                                                        |
+| `features/workspaces/typeahead.ts`                                                              | ターミナルのタブへ移っている間に打たれたキーを取っておき、移った先に打ち直す（移れなければ捨てる）                                                                                                            |
 | `features/workspaces/closing.ts`                                                                | ワークスペースを閉じる（失うものを聞く・途中で断られたら止める・閉じたあとに隣へ移る）                                                                                                                        |
 | `features/workspaces/membership.ts`                                                             | どの中身がどのワークスペースのどの Tab に属するかを変える決まり（足す・外す・移す・並べる・組から出す・マシンの一覧に合わせる）。並べた組と、最後に使ったターミナルのタブも、ここで合わせる（状態は持たない） |
 | `features/workspaces/closeConsent.ts`                                                           | 閉じてよいと人が承認したことを、中身ごとに持つ（ワークスペースと Tab の両方の閉じる操作が使う。外へ出た中身は、承認から外す）                                                                                 |
@@ -276,12 +278,12 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 
 `npm test` が確かめるもの：
 
-| テスト | 確かめること |
-| --- | --- |
-| `tools/checks/window/cssClasses.test.ts` | 同じクラス名を、2 つ以上の CSS ファイルが飾っていない（読む順で見た目が変わるため。CSS Modules は見ない） |
-| `tools/checks/window/windowShow.test.ts` | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る） |
-| `tools/checks/window/composingKey.test.ts` | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ |
-| `tools/checks/window/detachedWindow.test.ts` | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように） |
-| `ui/gui/src/features/compose.test.ts` | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
+| テスト                                       | 確かめること                                                                                                                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/checks/window/cssClasses.test.ts`     | 同じクラス名を、2 つ以上の CSS ファイルが飾っていない（読む順で見た目が変わるため。CSS Modules は見ない）                                                            |
+| `tools/checks/window/windowShow.test.ts`     | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                            |
+| `tools/checks/window/composingKey.test.ts`   | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ                                                                                                                 |
+| `tools/checks/window/detachedWindow.test.ts` | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように）                                                                     |
+| `ui/gui/src/features/compose.test.ts`        | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
 
 リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。
