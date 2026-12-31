@@ -72,7 +72,7 @@ func (w *wsManager) termIn(wsID, id string) (*pane, bool) {
 	if id == "" {
 		return nil, false
 	}
-	p, err := w.srv.panes.get(id)
+	p, err := w.panes.get(id)
 	if err != nil || p.wsID != wsID {
 		return nil, false
 	}

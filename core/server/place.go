@@ -59,7 +59,7 @@ func validSplitDir(dir string) bool {
 // checkSplit は target を dir に分けてよいか。分けた後の欄が最小の大きさ（minSplitCols 列・minSplitRows 行）を
 // 下回るなら断る。大きさが分かるのはターミナルだけで、ターミナルでない欄は断らない。
 func (w *wsManager) checkSplit(target, dir string) error {
-	p, err := w.srv.panes.get(target)
+	p, err := w.panes.get(target)
 	if err != nil {
 		return nil
 	}
@@ -109,7 +109,7 @@ func (w *wsManager) createPane(want splitParams, asked *string, ps paneStart) (*
 	if ps.shell, err = w.shellFor(ps.wsID, asked); err != nil {
 		return nil, err
 	}
-	p, err := w.srv.startPane(ps)
+	p, err := w.startPane(ps)
 	if err != nil {
 		return nil, err
 	}

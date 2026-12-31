@@ -34,14 +34,14 @@ func (s *Server) programOf(e extraPane) *apphost.Program {
 // programsIn は、ワークスペース wsID の全部のペイン（ターミナルでない欄も）の中で動くもの。
 func (w *wsManager) programsIn(wsID string) []*apphost.Program {
 	var out []*apphost.Program
-	for _, p := range w.srv.panes.in(wsID) {
+	for _, p := range w.panes.in(wsID) {
 		out = append(out, p.prog)
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if st := w.reg[wsID]; st != nil {
 		for _, e := range st.extras {
-			out = append(out, w.srv.programOf(e))
+			out = append(out, w.contents.programOf(e))
 		}
 	}
 	return out

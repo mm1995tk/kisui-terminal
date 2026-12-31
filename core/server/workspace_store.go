@@ -70,13 +70,13 @@ type savedState struct {
 // persist は今のワークスペースの一覧を StatePath に書く。前に書いたのと同じなら書かない。
 // 復元の途中は書かない（途中の一覧で上書きして、残りを失わないため）。
 func (w *wsManager) persist() {
-	path := w.srv.opts.StatePath
+	path := w.statePath
 	if path == "" {
 		return
 	}
 	// serve を止めている途中（shutdown がシェルを終わらせている）は書かない。終わったペインを外した一覧で上書きすると、
 	// 次の起動でそのペインが戻らない
-	if w.srv.isClosed() || w.srv.panes.stopping() {
+	if w.serving.isClosed() || w.panes.stopping() {
 		return
 	}
 	w.mu.Lock()
@@ -124,7 +124,7 @@ func (w *wsManager) persist() {
 	xdata := extras.file(data)
 	if !bytes.Equal(xdata, w.savedExtras) {
 		if err := writeExtras(path, xdata); err != nil {
-			w.srv.log.Warn("save the panes that are not terminals", "path", extrasPath(path), "err", err)
+			w.log.Warn("save the panes that are not terminals", "path", extrasPath(path), "err", err)
 		} else {
 			w.savedExtras = xdata
 		}
@@ -133,7 +133,7 @@ func (w *wsManager) persist() {
 		return
 	}
 	if err := writeFileAtomic(path, data); err != nil {
-		w.srv.log.Warn("save workspaces", "path", path, "err", err)
+		w.log.Warn("save workspaces", "path", path, "err", err)
 		return
 	}
 	w.saved = data
@@ -224,13 +224,13 @@ func loadState(path string) ([]savedWS, error) {
 // ペインそれぞれで、保存した cwd（もう無ければ start_dir）から、保存したシェル（無ければこのマシンの既定）を始める
 // （並びは、同じ id で Window が覚えている）。版 1 のファイル（ペインが無く、フォルダだけ）は、そのフォルダでペイン 1 つを始める。
 func (w *wsManager) restore() {
-	path := w.srv.opts.StatePath
+	path := w.statePath
 	if path == "" {
 		return
 	}
 	list, err := loadState(path)
 	if err != nil {
-		w.srv.log.Warn("workspaces file is not read; starting without workspaces", "path", path, "err", err)
+		w.log.Warn("workspaces file is not read; starting without workspaces", "path", path, "err", err)
 		return
 	}
 	if len(list) == 0 {
@@ -241,7 +241,7 @@ func (w *wsManager) restore() {
 	w.mu.Lock()
 	w.restoring = true
 	w.mu.Unlock()
-	w.srv.panes.reserveSaved(list)
+	w.panes.reserveSaved(list)
 	extras := w.loadExtras(path)
 	for _, x := range list {
 		w.restoreWorkspace(x, extras[x.ID])
@@ -267,13 +267,13 @@ func (w *wsManager) restoreWorkspace(x savedWS, extras restoredExtras) {
 			if fi, err := os.Stat(p.Cwd); err == nil && fi.IsDir() {
 				return p.Cwd
 			}
-			w.srv.log.Warn("the folder of a pane is gone; restored in start_dir", "workspace", x.ID, "folder", p.Cwd)
+			w.log.Warn("the folder of a pane is gone; restored in start_dir", "workspace", x.ID, "folder", p.Cwd)
 		}
 		return w.startDir()
 	}
 	label, err := cleanPaneName(x.Label)
 	if err != nil {
-		w.srv.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
+		w.log.Warn("workspace name is invalid; restored without a name", "workspace", x.ID, "err", err)
 		label = ""
 	}
 	// 保存したときの id -> 作り直したペインの id（ふつうは同じ）
@@ -296,7 +296,7 @@ func (w *wsManager) restoreWorkspace(x savedWS, extras restoredExtras) {
 			ancestors:   nil,
 		})
 		if err != nil {
-			w.srv.log.Warn("restore workspace", "workspace", x.ID, "err", err)
+			w.log.Warn("restore workspace", "workspace", x.ID, "err", err)
 			return
 		}
 		if panes[0].ID != "" {
@@ -305,7 +305,7 @@ func (w *wsManager) restoreWorkspace(x savedWS, extras restoredExtras) {
 		panes = panes[1:]
 	}
 	for _, p := range panes {
-		n, err := w.srv.startPane(paneStart{
+		n, err := w.startPane(paneStart{
 			id:         p.ID,
 			cols:       80,
 			rows:       24,
@@ -320,7 +320,7 @@ func (w *wsManager) restoreWorkspace(x savedWS, extras restoredExtras) {
 			proxy:      false,
 		})
 		if err != nil {
-			w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
+			w.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "err", err)
 			continue
 		}
 		ids[p.ID] = n.id

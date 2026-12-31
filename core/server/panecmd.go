@@ -278,7 +278,12 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 	case "open-tab":
 		return s.paneOpenStart(p, rq)
 	case "split":
-		id, err := s.ws.splitFrom(wsID, rq)
+		// 作ったペインには、打ったペインの系譜を持たせる（打ったペインから届くように。panereach.go）
+		var ancestors []paneOrigin
+		if from, err := s.panes.get(rq.Pane); err == nil {
+			ancestors = s.childAncestors(from)
+		}
+		id, err := s.ws.splitFrom(wsID, rq, ancestors)
 		return panecmd.Reply{
 			ID:     id,
 			OK:     false,
@@ -446,7 +451,8 @@ func cleanPaneName(s string) (string, error) {
 // splitFrom は kisui pane split。rq.Pane の欄を rq.Dir に分け、新しい欄でシェルか rq.Argv を動かす。
 // 分け方と最小の大きさの決まりは GUI で分けるときと同じ（planSplit）。フォルダは rq.Cwd（フォルダでなければ、打った欄の cwd）。
 // rq.Name があれば、新しい欄にその名前を付ける（kisui pane title と同じ決まり。重なれば欄を作らずに断る）。
-func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
+// ancestors は、新しい欄に持たせる系譜（打った欄から届くように。panereach.go）。
+func (w *wsManager) splitFrom(wsID string, rq panecmd.Request, ancestors []paneOrigin) (string, error) {
 	if !validSplitDir(rq.Dir) {
 		return "", fmt.Errorf("%w: %q", errBadDir, rq.Dir)
 	}
@@ -467,11 +473,11 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := w.srv.needWindow(); err != nil {
+	if err := w.window.needWindow(); err != nil {
 		return "", err
 	}
 	// 名前が重ならないことを確かめてから、その名前で作るまでの間、ほかのペインに名前を取らせない（nameMu は recomputeMu より先に取る）
-	panes := w.srv.panes
+	panes := w.panes
 	panes.nameMu.Lock()
 	defer panes.nameMu.Unlock()
 	if err := panes.checkNameLocked(name, ""); err != nil {
@@ -483,12 +489,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// 作ったペインには、打ったペインの系譜を持たせる（打ったペインから届くように。panereach.go）
-	var ancestors []paneOrigin
-	if from, err := panes.get(rq.Pane); err == nil {
-		ancestors = w.srv.childAncestors(from)
-	}
-	p, err := w.srv.startPane(paneStart{
+	p, err := w.startPane(paneStart{
 		id:         "",
 		cols:       startCols,
 		rows:       startRows,
@@ -507,7 +508,7 @@ func (w *wsManager) splitFrom(wsID string, rq panecmd.Request) (string, error) {
 	}
 	w.placePane(wsID, p.id, place)
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": p.id})
+	w.window.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": p.id})
 	return p.id, nil
 }
 

@@ -104,7 +104,7 @@ func (w *wsManager) rememberedShell(wsID string) string {
 		sh = st.shell
 	}
 	w.mu.Unlock()
-	return w.srv.terms.RememberedShell(sh)
+	return w.shells.RememberedShell(sh)
 }
 
 // shellFor は、要求に付いた shell（asked。nil なら付いていない）から、ワークスペース wsID で始めるシェルを決める。
@@ -113,7 +113,7 @@ func (w *wsManager) shellFor(wsID string, asked *string) (string, error) {
 	if asked == nil {
 		return w.rememberedShell(wsID), nil
 	}
-	return w.srv.terms.AskedShell(*asked)
+	return w.shells.AskedShell(*asked)
 }
 
 // rememberShell は、要求に付いた shell（asked。nil なら何もしない）で始められたあとに、ワークスペース wsID のシェルとして

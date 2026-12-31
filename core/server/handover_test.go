@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -511,90 +510,13 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	if len(st.Terms) != 1 || !st.Terms[0].KeepOnExit {
 		t.Fatalf("terms: %+v", st.Terms)
 	}
-	s := &Server{
-		opts: Options{
-			SocketPath:   "",
-			Shj:          Shj{Version: "", Commit: "", Channel: ""},
-			Logger:       nil,
-			IdleStop:     0,
-			IdleCheck:    0,
-			StartDir:     "",
-			Shell:        "",
-			ReadDefaults: nil,
-			ReadIdleStop: nil,
-			PaneReachAll: nil,
-			Apps:         nil,
-			StatePath:    "",
-			CwdInterval:  0,
-			Now:          nil,
-			Terminal:     fakeTerminals(),
-			Backends:     filesApps(),
-			ProxyCADir:   "",
-			ProxyRootCAs: nil,
-		},
-		defaults: defaults{
-			mu:       sync.Mutex{},
-			read:     false,
-			startDir: "",
-			shell:    "",
-		},
-		idle:       idleSetting{mu: sync.Mutex{}, read: false, stop: 0},
-		log:        nil,
-		ln:         nil,
-		serverID:   "",
-		startedAt:  time.Time{},
-		mu:         sync.Mutex{},
-		sessions:   nil,
-		closed:     false,
-		lastClient: time.Time{},
-		owner:      nil,
-		wg:         sync.WaitGroup{},
-		panes:      nil,
-		terms:      nil,
-		ws:         nil,
-		apps:       nil,
-		rev:        0,
-		stopping:   false,
-		primary:    nil,
-		updates: windowWaits[panecmd.UpdateResult]{
-			prefix: "",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		opens: windowWaits[paneOpenResult]{
-			prefix: "",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		relays: windowWaits[paneRelayResult]{
-			prefix: "",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		windowRuns: windowWaits[windowRunResult]{
-			prefix: "",
-			mu:     sync.Mutex{},
-			next:   0,
-			wait:   nil,
-		},
-		mics:       micTable{mu: sync.Mutex{}, next: 0, m: nil},
-		backends:   nil,
-		proxy:      nil,
-		opMu:       sync.RWMutex{},
-		ho:         nil,
-		handedOver: false,
-		adopted:    nil,
-		leaveOnce:  sync.Once{},
-	}
-	s.ws = newWSManager(s)
-	s.backends = newBackends(s)
-	if err := s.ws.adopt(&st, nil); err != nil {
+	host := newFakeWSHost()
+	host.kinds = []string{"pdf"}
+	w := newWSManager(host.deps())
+	if err := w.adopt(&st, nil); err != nil {
 		t.Fatal(err)
 	}
-	x := s.ws.reg["w1"]
+	x := w.reg["w1"]
 	if x == nil {
 		t.Fatal("no workspace")
 	}
@@ -607,7 +529,7 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 		t.Errorf("the layout for the window: %s", got)
 	}
 	var next handoverState
-	if err := s.ws.collect(&next, nil, nil); err != nil {
+	if err := w.collect(&next, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(next.Workspaces) != 1 || string(next.Workspaces[0].Layout) != layout {
