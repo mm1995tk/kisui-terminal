@@ -189,7 +189,7 @@ func TestPressesOnTheFindBox(t *testing.T) {
 		t.Errorf("Enter: open %v, %q selected", a.find.Open(), b.SelectedText())
 	}
 	pressKeys(a, "/", "x")
-	a.Dismiss(view.PopupFind)
+	a.PopupPointer().Dismiss(view.PopupFind)
 	if a.find.Open() {
 		t.Error("a press outside left the box open")
 	}
@@ -246,7 +246,11 @@ func TestFindBoxInOnePaneOfTwo(t *testing.T) {
 func TestCountGoesWithTheTextSearched(t *testing.T) {
 	a := newFindCore(t, "ab\nab\n")
 	pressKeys(a, "/", "a")
-	a.Apply(func() []Effect { a.PressElsewhere(); effs, _ := a.PressText(false, 1, 0, false, false); return effs })
+	a.Apply(func() []Effect {
+		a.PopupPointer().PressElsewhere()
+		a.TextPointer().Press(false, 1, 0, false, false)
+		return nil
+	})
 	if want := dict.Current().EditingFound("a", 1, 2); a.find.Open() || a.status.Msg().String() != want {
 		t.Errorf("after a press on the same text: the box is open %v, %q; want %q", a.find.Open(), a.status.Msg(), want)
 	}
@@ -259,7 +263,7 @@ func TestCountGoesWithTheTextSearched(t *testing.T) {
 	a.files().Open(filepath.Join(a.root, "b.txt"))
 	pressKeys(a, "/", "a")
 	other := a.desk.Other()
-	a.Apply(func() []Effect { a.PressElsewhere(); a.TwoPanes().Focus(0); return nil })
+	a.Apply(func() []Effect { a.PopupPointer().PressElsewhere(); a.TwoPanes().Focus(0); return nil })
 	if a.desk.Cur() != other || a.find.Open() || !a.status.Msg().IsZero() {
 		t.Errorf("after a press on the other pane: moved %v, the box is open %v, %q", a.desk.Cur() == other, a.find.Open(), a.status.Msg())
 	}
@@ -309,7 +313,7 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 				if a.desk.Cur().IsText() {
 					t.Fatal("setup: a text is shown")
 				}
-				a.PressElsewhere()
+				a.PopupPointer().PressElsewhere()
 				if a.find.Open() || a.editKeys.Search() != nil {
 					t.Errorf("open %v, looked for %+v", a.find.Open(), a.editKeys.Search())
 				}
@@ -417,7 +421,7 @@ func TestFindBoxWhenADiffComes(t *testing.T) {
 			t.Errorf("on the left %v: lit are %q on the left, %q on the right", c.onLeft, l, r)
 		}
 	}
-	a.PressElsewhere()
+	a.PopupPointer().PressElsewhere()
 }
 
 // Esc after another text came under the open find box brings that one back to where it

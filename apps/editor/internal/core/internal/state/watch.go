@@ -17,7 +17,7 @@ func WatchTimer() Effect { return StartTimer{After: watchInterval, Fire: WatchTi
 // itself has no servers.
 func (a *State) Begin() []Effect {
 	var effs []Effect
-	if !a.isField() {
+	if a.embedded == nil {
 		effs = append(effs, WatchTimer())
 	}
 	if !a.single {

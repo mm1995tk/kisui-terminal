@@ -14,6 +14,17 @@ func textOf(s string) *buffer.Buffer {
 	return b
 }
 
+// A field has the syntax of its name, and an editor that is not a field that of its files.
+func TestSyntaxName(t *testing.T) {
+	f := New("q.sql")
+	if got := f.SyntaxName("a.go"); got != "q.sql" {
+		t.Errorf("a field: %q", got)
+	}
+	if got := (*State)(nil).SyntaxName("a.go"); got != "a.go" {
+		t.Errorf("no field: %q", got)
+	}
+}
+
 // An answer counts only for the last question, with the text and the cursor as they were.
 func TestCurrent(t *testing.T) {
 	f, b := New("q.sql"), textOf("sel")

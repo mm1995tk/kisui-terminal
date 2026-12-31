@@ -28,7 +28,7 @@ type textKeys struct {
 // textKeys is what the keys that act on the text can do.
 func (a *State) textKeys() textKeys {
 	return textKeys{
-		desk: &a.desk, keys: &a.editKeys, focus: a.regions.Focus(), taker: a.taker(), ctrlHeld: a.ctrlHeld, field: a.isField(),
+		desk: &a.desk, keys: &a.editKeys, focus: a.regions.Focus(), taker: a.taker(), ctrlHeld: a.ctrlHeld, field: a.embedded != nil,
 	}
 }
 

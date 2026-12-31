@@ -295,7 +295,7 @@ func (x Language) formatNow() []Effect {
 // field the App it is in.
 func (a *State) completion(t *desk.Tab) []Effect {
 	if a.embedded != nil && t.IsText() {
-		a.askField(true)
+		a.Field().ask(true)
 		return nil
 	}
 	return a.language().did(a.lang.Completion(&a.desk, t))

@@ -118,17 +118,9 @@ func (x Editing) change(f func(b *buffer.Buffer)) {
 // toggleComment comments the lines of t out, or back in.
 func (x Editing) toggleComment(t *desk.Tab) {
 	if t.IsText() {
-		t.Buf.ToggleComment(syntax.CommentPrefix(x.syntaxName(t)))
+		t.Buf.ToggleComment(syntax.CommentPrefix(x.Field.SyntaxName(t.Buf.Path)))
 		x.Texts.Desk.Follow()
 	}
-}
-
-// syntaxName is the file name that decides the syntax of t.
-func (x Editing) syntaxName(t *desk.Tab) string {
-	if x.Field != nil {
-		return x.Field.Name()
-	}
-	return t.Buf.Path
 }
 
 // bind builds the keymap from the configuration k and reports problems

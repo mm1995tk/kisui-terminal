@@ -32,7 +32,7 @@ type leavingUI interface {
 // Leaving is what ends the program.
 func (a *State) Leaving() Leaving {
 	return Leaving{
-		Files: a.files(), Saves: a.saves(), Ask: &a.ask, Link: &a.link, Review: a.pulls.Review(), UI: a.out.ui, Field: a.isField(),
+		Files: a.files(), Saves: a.saves(), Ask: &a.ask, Link: &a.link, Review: a.pulls.Review(), UI: a.out.ui, Field: a.embedded != nil,
 	}
 }
 

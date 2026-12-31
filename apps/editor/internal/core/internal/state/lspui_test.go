@@ -100,7 +100,7 @@ func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 
 func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	a := newCoreWithText(t, "word\n")
-	effs := a.pointerRests(buffer.Pos{Row: 0, Col: 1}, lspui.NewWordSpan(0, 0, 4), true, false)
+	effs := a.language().popupsDid(a.lang.Popups().Hover().Rest(buffer.Pos{Row: 0, Col: 1}, lspui.NewWordSpan(0, 0, 4), true, false))
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v", effs)
 	}

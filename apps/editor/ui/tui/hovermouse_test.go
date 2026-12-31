@@ -53,7 +53,7 @@ func TestMouseHoverStaleDwellIgnored(t *testing.T) {
 	move(a, l.rightX+gw+1, l.editY)
 	seq := *coretest.HoverParts(inside(a).LspUI).Seq
 	move(a, l.rightX+gw+3, l.editY)
-	if cmd := a.core.HoverDwell(core.HoverDwell{Seq: seq}); cmd != nil {
+	if cmd := a.core.TextPointer().Dwell(core.HoverDwell{Seq: seq}); cmd != nil {
 		t.Fatal("a timer from an earlier cell must be dropped")
 	}
 }
@@ -193,7 +193,7 @@ func TestMouseHoverNeedsEditorFocus(t *testing.T) {
 			t.Fatalf("focus %v: timer started", f)
 		}
 		*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: l.rightX + core.GutterWidth(a.core.Facts().Cur.Text().Buf) + 1, Y: l.editY}
-		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
+		if cmd := a.core.TextPointer().Dwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
 			t.Fatalf("focus %v: dwell sent a request", f)
 		}
 	}
@@ -271,7 +271,7 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 			t.Fatalf("%s: timer started", name)
 		}
 		*coretest.HoverParts(inside(a).LspUI).Cell = core.ScreenPt{X: x, Y: y}
-		if cmd := a.core.HoverDwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
+		if cmd := a.core.TextPointer().Dwell(core.HoverDwell{Seq: *coretest.HoverParts(inside(a).LspUI).Seq}); cmd != nil {
 			t.Fatalf("%s: dwell sent a request", name)
 		}
 	}

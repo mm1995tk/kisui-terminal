@@ -175,3 +175,27 @@ func (p Preview) Drag(t *desk.Tab, w, top, rows int, at markdown.TextPos, releas
 	}
 	return p.SelMove(t, w, at, release)
 }
+
+// OverPreview is where the pointer is in the Markdown preview of the current text,
+// which has Cols columns of text and Height rows: Row and Col count from its corner,
+// and can be outside it.
+type OverPreview struct{ Cols, Height, Row, Col int }
+
+// Point is the pointer doing act while a selection of the Markdown preview is
+// dragged (PreviewDragging), wherever the pointer goes. taken is false when the act is
+// not part of the drag.
+func (p Preview) Point(act PointerAct, at OverPreview) (effs []Effect, taken bool) {
+	if act.Press {
+		if act.Wheel == 0 { // scrolling keeps the selection
+			p.Shown.Kept.EndDrag() // the release was lost
+		}
+		return nil, false
+	}
+	t := p.Desk.CurText()
+	if t == nil || t.Preview().Mode() == markdown.PreviewOff || p.Desk.DiffFileOf(t) != nil {
+		p.Shown.Kept.DropSel()
+		return nil, true
+	}
+	top, rows := t.Preview().Top(), p.Shown.Pane(t, at.Cols, at.Height).Viewport.Rows
+	return p.Drag(t, at.Cols, top, rows, markdown.TextPos{Row: top + at.Row, Col: at.Col}, act.Release), true
+}
