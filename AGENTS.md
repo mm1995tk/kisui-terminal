@@ -23,7 +23,7 @@ npm run lint         # the web UI: must report nothing (oxlint.config.ts)
 npm test             # the web UI
 npm run test:extension  # the browser extension (extension/)
 cargo test           # the Tauri shell
-nix fmt              # must leave no changes (nixfmt / gofmt / taplo / rustfmt / prettier)
+nix fmt              # must leave no changes (nixfmt / gofmt / taplo / rustfmt / oxfmt)
 nix flake check      # what CI runs: formatting, golangci-lint, go test, the build (cargo test), npm test and the extension
 ```
 

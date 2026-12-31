@@ -251,8 +251,7 @@ export function createTabClosing(deps: {
   /** 閉じてよいかの問い（confirmCloseTab）に答えた。閉じるなら、聞いたことまでは終わらせて、残りを続ける。 */
   function answerCloseTab(yes: boolean) {
     const c = untrack(confirmCloseTab);
-    if (yes)
-      setConfirmCloseTab(null); // 承認は、閉じる手順に渡す
+    if (yes) setConfirmCloseTab(null); // 承認は、閉じる手順に渡す
     else cancelCloseTab();
     if (!c) return;
     // タブの行の中の問いに向いていたキーを、ペインに戻す（ほかの所は、出している画面が戻す）

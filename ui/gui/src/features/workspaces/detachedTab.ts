@@ -34,7 +34,7 @@ type Off = () => void;
 /** Detached Window の画面から、Main Window の画面へ（殻の detached_tab.rs の OPS と同じ）。client は、その画面（読み込み 1 回分）を見分ける文字。 */
 export type FromDetachedTab = { client: string } & (
   | /** 画面が動き出した。並びを送ってほしい */ { kind: "hello" }
-    /** 組 id の木を tree にする。seq は、その画面が変えた順（1 から） */
+  /** 組 id の木を tree にする。seq は、その画面が変えた順（1 から） */
   | { kind: "tree"; seq: number; id: string; tree: PaneLayout }
   /** ページ（ブラウザ・DB）の Pane pane（refKey）を閉じる */
   | { kind: "close"; pane: string }

@@ -579,7 +579,13 @@ export function fromLoaded(v: unknown): {
  * copy は URL かパスをコピーする、remove は消す。
  */
 export type ContextAction =
-  "open" | "pane" | "external" | "window" | "edit" | "copy" | "remove";
+  | "open"
+  | "pane"
+  | "external"
+  | "window"
+  | "edit"
+  | "copy"
+  | "remove";
 
 /** 開く操作（一覧の Enter・p・o・w）。直す（e）は開く操作ではない。 */
 export type ContextOpen = Extract<

@@ -23,7 +23,8 @@ export type DetachedPanes = ReturnType<typeof createDetachedPanes>;
 /** Tab の Pane のうち、リサイズモードが使う部分（workspaces/tabPanes.ts が満たす）。 */
 interface ResizablePanes {
   shown: () =>
-    { tree: PaneLayout | undefined; active: string | undefined } | undefined;
+    | { tree: PaneLayout | undefined; active: string | undefined }
+    | undefined;
   bars: () => Bar[];
   setBorder: (key: string, ratio: number) => boolean;
   resizeToward: (pane: string, dir: Direction, steps: number) => boolean;

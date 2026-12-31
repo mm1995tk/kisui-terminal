@@ -161,7 +161,8 @@ function setup(tree?: PaneLayout) {
       groupOf: (target, ws) => {
         version();
         return groups.get(termKey(target, ws)) as unknown as
-          TermGroup | undefined;
+          | TermGroup
+          | undefined;
       },
       termZoom: {
         zoomed: () => false,
