@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -12,9 +13,9 @@ import (
 
 // handleCtl runs a control-socket request. The answer goes out as a ReplyCtl
 // Effect, followed by whatever the command itself asked for.
-func (a *State) handleCtl(m CtlCall) []Effect {
+func (a *State) handleCtl(m event.CtlCall) []event.Effect {
 	var answer agentlink.Answer
-	var effs []Effect
+	var effs []event.Effect
 	switch m.Req.Cmd {
 	case "diff":
 		answer, effs = a.comparing().asked(m.Req.Path)
@@ -23,12 +24,12 @@ func (a *State) handleCtl(m CtlCall) []Effect {
 	default:
 		answer, effs = a.Agents().asked(m.Req)
 	}
-	return append([]Effect{ReplyCtl{To: m.Reply, Resp: answer}}, effs...)
+	return append([]event.Effect{event.ReplyCtl{To: m.Reply, Resp: answer}}, effs...)
 }
 
 // asked opens diff mode against HEAD for the control socket, and the file path in it unless
 // that is "".
-func (c comparing) asked(path string) (agentlink.Answer, []Effect) {
+func (c comparing) asked(path string) (agentlink.Answer, []event.Effect) {
 	effs := c.diffDid(c.desk.Diff().Open(gitdiff.BaseHead))
 	if path != "" && !c.files.Show(path, nil) {
 		return agentlink.CantOpen(path), effs
@@ -37,7 +38,7 @@ func (c comparing) asked(path string) (agentlink.Answer, []Effect) {
 }
 
 // asked does what a request of the control socket has an agent show.
-func (x Agents) asked(r ctl.Request) (agentlink.Answer, []Effect) {
+func (x Agents) asked(r ctl.Request) (agentlink.Answer, []event.Effect) {
 	var answer agentlink.Answer
 	var outs []agentlink.Outcome
 	switch r.Cmd {
@@ -62,7 +63,7 @@ func (x Agents) asked(r ctl.Request) (agentlink.Answer, []Effect) {
 // ctlExec runs a ":" command for the control socket and reports how it went.
 // The command is the same one a person types; failures that exec only
 // shows in the status line are turned into the reply.
-func (a *State) ctlExec(line string) (agentlink.Answer, []Effect) {
+func (a *State) ctlExec(line string) (agentlink.Answer, []event.Effect) {
 	t := a.desk.CurTab()
 	c, why := agentlink.Command(line, t != nil && t.Dirty())
 	if !why.IsZero() {

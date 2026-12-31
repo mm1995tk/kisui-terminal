@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -17,9 +18,9 @@ type FileTree struct {
 	desk   *desk.State
 	files  stage.Files
 	stage  stage.Stage
-	ask    *ask.State[func() []Effect]
+	ask    *ask.State[func() []event.Effect]
 	pal    *Palette
-	term   TerminalPort
+	term   event.TerminalPort
 	copy   Copies // copies the names and the paths of the nodes
 	status *statusline.State
 	root   string
@@ -34,8 +35,8 @@ func (a *State) Tree() FileTree {
 }
 
 // did does what the outcomes of the file tree ask of the editor.
-func (t FileTree) did(outcomes []explorer.Outcome) []Effect {
-	var effs []Effect
+func (t FileTree) did(outcomes []explorer.Outcome) []event.Effect {
+	var effs []event.Effect
 	desk, tree := t.desk, t.tree
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -49,7 +50,7 @@ func (t FileTree) did(outcomes []explorer.Outcome) []Effect {
 		case explorer.Focus:
 			t.stage.Focus(regions.FocusExplorer)
 		case explorer.Ask:
-			effs = append(effs, t.pal.Ask(o.Question, o.Initial, func(v string) []Effect {
+			effs = append(effs, t.pal.Ask(o.Question, o.Initial, func(v string) []event.Effect {
 				return t.did(tree.Answered(o, v))
 			})...)
 		case explorer.Confirm:
@@ -57,7 +58,7 @@ func (t FileTree) did(outcomes []explorer.Outcome) []Effect {
 				Prompt: o.Question,
 				Yes:    o.Yes,
 				No:     o.No,
-				OnYes:  func() []Effect { return t.did(tree.Confirmed(o)) },
+				OnYes:  func() []event.Effect { return t.did(tree.Confirmed(o)) },
 				OnNo:   nothing,
 
 				Discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
@@ -86,7 +87,7 @@ func (t FileTree) did(outcomes []explorer.Outcome) []Effect {
 }
 
 // newFile asks for a name and creates the file in the root.
-func (t FileTree) newFile() []Effect {
+func (t FileTree) newFile() []event.Effect {
 	if t.stage.Single {
 		return nil
 	}
@@ -104,7 +105,7 @@ func (t FileTree) focus() {
 }
 
 // HandleExplorerKey handles a key press while the file tree has the focus.
-func (a *State) HandleExplorerKey(in keys.Key) []Effect {
+func (a *State) HandleExplorerKey(in keys.Key) []event.Effect {
 	key := in.String()
 	if a.editKeys.InSpaceTree() {
 		return a.spaceKey(key)
@@ -117,8 +118,8 @@ func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 var treeOperations = operations{
 	"focus_file_tree": quiet(func(a *State) { a.Tree().focus() }),
 	"tree_refresh":    quiet(func(a *State) { a.explorer.Refresh() }),
-	"tree_new_file":   func(a *State) []Effect { return a.Tree().did(a.explorer.NewFileHere()) },
-	"tree_new_folder": func(a *State) []Effect { return a.Tree().did(a.explorer.NewFolderHere()) },
-	"tree_rename":     func(a *State) []Effect { return a.Tree().did(a.explorer.Rename()) },
-	"tree_delete":     func(a *State) []Effect { return a.Tree().did(a.explorer.Delete()) },
+	"tree_new_file":   func(a *State) []event.Effect { return a.Tree().did(a.explorer.NewFileHere()) },
+	"tree_new_folder": func(a *State) []event.Effect { return a.Tree().did(a.explorer.NewFolderHere()) },
+	"tree_rename":     func(a *State) []event.Effect { return a.Tree().did(a.explorer.Rename()) },
+	"tree_delete":     func(a *State) []event.Effect { return a.Tree().did(a.explorer.Delete()) },
 }

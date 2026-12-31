@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
@@ -25,7 +26,7 @@ import (
 func markCall(t *testing.T, a *State, op, path, line, text string) ctl.Response {
 	t.Helper()
 	ch := make(chan agentlink.Answer, 1)
-	effs := a.Update(CtlCall{Req: ctl.Request{
+	effs := a.Update(event.CtlCall{Req: ctl.Request{
 		Cmd:   "mark",
 		Op:    op,
 		Path:  path,
@@ -35,7 +36,7 @@ func markCall(t *testing.T, a *State, op, path, line, text string) ctl.Response 
 	}, Reply: ch})
 	runMarkWrites(t, a, effs)
 	for _, e := range effs {
-		if rc, ok := e.(ReplyCtl); ok {
+		if rc, ok := e.(event.ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}
 	}
@@ -43,12 +44,12 @@ func markCall(t *testing.T, a *State, op, path, line, text string) ctl.Response 
 }
 
 // runMarkWrites carries out the writes of the marks file among effs.
-func runMarkWrites(t *testing.T, a *State, effs []Effect) {
+func runMarkWrites(t *testing.T, a *State, effs []event.Effect) {
 	t.Helper()
 	for _, e := range effs {
-		if r, ok := e.(Run); ok {
+		if r, ok := e.(event.Run); ok {
 			if ev := r.Run(); ev != nil {
-				if r, ok := ev.(AgentReply); ok {
+				if r, ok := ev.(event.AgentReply); ok {
 					if w, ok := r.Reply.(agentlink.Written); ok && w.Err != nil {
 						t.Fatalf("write: %v", w.Err)
 					}
@@ -181,7 +182,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if n := a.link.Notes(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
-	effs := a.Apply(func() []Effect { return shown(a.saves().Save()) })
+	effs := a.Apply(func() []event.Effect { return shown(a.saves().Save()) })
 	runMarkWrites(t, a, effs)
 	if m := a.link.Agent().Marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
@@ -477,12 +478,12 @@ func keptLine(t *testing.T, a *State) int {
 func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		save func(a *State) []Effect
+		save func(a *State) []event.Effect
 	}{
-		{name: "wa", save: func(a *State) []Effect { return a.ExecCommand("wa") }},
-		{name: "wq", save: func(a *State) []Effect { a.ExecCommand("wq"); return nil }},
-		{name: "x", save: func(a *State) []Effect { a.ExecCommand("x"); return nil }},
-		{name: "wqa", save: func(a *State) []Effect { a.ExecCommand("wqa"); return nil }},
+		{name: "wa", save: func(a *State) []event.Effect { return a.ExecCommand("wa") }},
+		{name: "wq", save: func(a *State) []event.Effect { a.ExecCommand("wq"); return nil }},
+		{name: "x", save: func(a *State) []event.Effect { a.ExecCommand("x"); return nil }},
+		{name: "wqa", save: func(a *State) []event.Effect { a.ExecCommand("wqa"); return nil }},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a, fa, _ := tourApp(t)
@@ -491,7 +492,7 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 			tb := a.desk.CurText()
 			tb.Buf.SetCursor(0, 0, false)
 			tb.Buf.Insert("new\n")
-			runMarkWrites(t, a, a.Apply(func() []Effect { return c.save(a) }))
+			runMarkWrites(t, a, a.Apply(func() []event.Effect { return c.save(a) }))
 			if a.status.Bad() {
 				t.Fatalf("save: %v", a.status.Msg())
 			}

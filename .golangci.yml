@@ -482,6 +482,27 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
+        layer-event:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/event/**"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event
         layer-stage:
           list-mode: lax
           files:
@@ -521,6 +542,7 @@ linters:
             - "!${base-path}/apps/editor/internal/core/internal/shape/**"
             - "!${base-path}/apps/editor/internal/core/internal/flow/**"
             - "!${base-path}/apps/editor/internal/core/internal/scene/**"
+            - "!${base-path}/apps/editor/internal/core/internal/event/**"
             - "!${base-path}/apps/editor/internal/core/internal/stage/**"
             - "!${base-path}/apps/editor/internal/core/internal/state/**"
           deny:

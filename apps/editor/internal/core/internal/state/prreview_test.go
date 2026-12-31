@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
@@ -207,7 +208,7 @@ func TestSubmitNeedsSomething(t *testing.T) {
 
 func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	a, _ := prApp(t)
-	a.HandleEvent(PullReply{Reply: pullreq.Viewed{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{
 		Num:    99,
 		Path:   "a.txt",
 		Viewed: true,
@@ -216,7 +217,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	if (*review.PartsForTest(a.pulls.Review()).Viewed)["a.txt"] {
 		t.Error("viewed answer of another PR applied")
 	}
-	a.HandleEvent(PullReply{Reply: pullreq.Viewed{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{
 		Num:    7,
 		Path:   "a.txt",
 		Viewed: true,
@@ -237,7 +238,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	}
 	p := &thread
 	*review.PartsForTest(a.pulls.Review()).Pending = []*prdata.Thread{p}
-	if cmd := a.HandleEvent(PullReply{Reply: pullreq.Sent{
+	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.Sent{
 		Num:     99,
 		Threads: []*prdata.Thread{p},
 		Done:    msg.S(""),
@@ -271,7 +272,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		Pending:  false,
 	}
 	fresh := &thread3
-	a.HandleEvent(PullReply{Reply: pullreq.Reviewed{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Reviewed{
 		Seq:  4,
 		Num:  7,
 		Data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
@@ -283,7 +284,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 		},
 		Err: nil,
 	}})
-	a.HandleEvent(PullReply{Reply: pullreq.Reviewed{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Reviewed{
 		Seq:  5,
 		Num:  8,
 		Data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
@@ -298,7 +299,7 @@ func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
 	if len(*review.PartsForTest(a.pulls.Review()).Threads) != 0 {
 		t.Fatal("stale review load applied")
 	}
-	a.HandleEvent(PullReply{Reply: pullreq.Reviewed{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Reviewed{
 		Seq:  5,
 		Num:  7,
 		Data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
@@ -504,10 +505,10 @@ func TestComposerAsksNoKeyReleases(t *testing.T) {
 // comparing with HEAD, and shows no pull request. What is being written for the
 // pull request by then, and what its open card does, still go to it.
 func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
-	press := func(a *State, code rune, mod keys.Mod) []Effect {
+	press := func(a *State, code rune, mod keys.Mod) []event.Effect {
 		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 	}
-	write := func(a *State) []Effect {
+	write := func(a *State) []event.Effect {
 		a.pulls.Review().Composer().Input().SetValue("looks fine")
 		return press(a, keys.KeyEnter, keys.ModCtrl)
 	}
@@ -518,8 +519,8 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 	}
 	for _, c := range []struct {
 		what string
-		open func(a *State)          // before the list fails
-		send func(a *State) []Effect // after it
+		open func(a *State)                // before the list fails
+		send func(a *State) []event.Effect // after it
 	}{
 		{
 			what: "a review",
@@ -534,7 +535,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 		{
 			what: "a thread resolved",
 			open: card,
-			send: func(a *State) []Effect { return press(a, 'x', 0) },
+			send: func(a *State) []event.Effect { return press(a, 'x', 0) },
 		},
 	} {
 		t.Run(c.what, func(t *testing.T) {
@@ -571,13 +572,13 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 // after the comment editor closes, once the person agrees to lose what is not
 // sent.
 func TestWritingKeepsItsPullRequest(t *testing.T) {
-	press := func(a *State, code rune, mod keys.Mod) []Effect {
+	press := func(a *State, code rune, mod keys.Mod) []event.Effect {
 		return a.Update(keys.Key{Code: code, Mod: mod, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 	}
 	comes := map[string]func(a *State, pr *prdata.Info){
 		"found": func(a *State, pr *prdata.Info) { prFound(a, pr, false) },
 		"checked out": func(a *State, pr *prdata.Info) {
-			a.HandleEvent(PullReply{Reply: pullreq.CheckedOut{Seq: a.desk.Diff().PrSeq(), PR: pr, Right: gitdiff.RightWork, Err: nil}})
+			a.HandleEvent(event.PullReply{Reply: pullreq.CheckedOut{Seq: a.desk.Diff().PrSeq(), PR: pr, Right: gitdiff.RightWork, Err: nil}})
 		},
 	}
 	for how, come := range comes {
@@ -643,7 +644,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			other := *a.desk.Diff().Pr()
 			other.Number, other.ID = 8, "PR_8"
 			a.comparing().pullDid(a.pulls.Checkout(&a.desk, &other, false, gitdiff.RightWork))
-			ended := PullReply{Reply: pullreq.CheckedOut{Seq: a.desk.Diff().PrSeq(), PR: &other, Right: gitdiff.RightWork, Err: nil}}
+			ended := event.PullReply{Reply: pullreq.CheckedOut{Seq: a.desk.Diff().PrSeq(), PR: &other, Right: gitdiff.RightWork, Err: nil}}
 			write(8)
 			a.HandleEvent(ended)
 			want := dict.Current().DiffDiscardComments(7, before+1, 8)

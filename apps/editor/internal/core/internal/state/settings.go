@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
@@ -20,7 +21,7 @@ import (
 )
 
 // settingsCommand carries out the ":" command c, which is about the settings.
-func (a *State) settingsCommand(c excmd.Settings) []Effect {
+func (a *State) settingsCommand(c excmd.Settings) []event.Effect {
 	switch c.Do {
 	case excmd.Trust:
 		return a.comparing().pullDid(a.folderTrust().command())
@@ -50,7 +51,7 @@ type Configuration struct {
 	status *statusline.State
 
 	// The parts of the editor that have settings.
-	ui   DisplayPort
+	ui   event.DisplayPort
 	lang *language.State
 	tree *explorer.Tree
 	keys *editkeys.State

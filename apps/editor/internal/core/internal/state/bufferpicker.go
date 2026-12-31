@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
@@ -28,7 +29,7 @@ func (a *State) BufferPicker() BufferPicker {
 
 // Pick lists open tabs (Helix "Space b"), the one seen last first and the
 // current one at the end, so that Enter goes back to the file before.
-func (x BufferPicker) Pick() []Effect {
+func (x BufferPicker) Pick() []event.Effect {
 	tabs := x.desk.Recent()
 	items := make([]palette.Item, len(tabs))
 	for i, t := range tabs {
@@ -42,7 +43,7 @@ func (x BufferPicker) Pick() []Effect {
 			About:  x.about(t),
 		}
 	}
-	return x.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
+	return x.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []event.Effect {
 		x.files.GoToTab(tabs[i])
 		return nil
 	})

@@ -1,13 +1,14 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
 // Press does the operation action of a button (view.Button).
-func (a *State) Press(action string) []Effect {
+func (a *State) Press(action string) []event.Effect {
 	switch action {
 	case shape.PressCopyPath:
 		return a.CurPath().CopyRel()
@@ -26,7 +27,7 @@ func (a *State) Press(action string) []Effect {
 // of the list. It does what choosing the item with the keys does. A line of the
 // search is only selected, so that the file beside it shows it; pressing the
 // selected one opens it.
-func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
+func (a *State) PressItem(name view.PopupName, list, row int) []event.Effect {
 	switch name {
 	case view.PopupCompletion:
 		if in, ok := a.lang.PickCompletion(&a.desk, row); ok {

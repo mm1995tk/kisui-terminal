@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
@@ -49,15 +50,15 @@ func (a *State) SearchWindow() SearchWindow {
 }
 
 // did does what the outcomes of the search window ask of the editor.
-func (x SearchWindow) did(outcomes []search.Outcome) []Effect {
-	var effs []Effect
+func (x SearchWindow) did(outcomes []search.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case search.Typed:
-			effs = append(effs, StartTimer{After: o.After, Fire: SearchTick{typed: o}})
+			effs = append(effs, event.StartTimer{After: o.After, Fire: event.SearchTick{Typed: o}})
 		case search.Wanted:
 			root, open := x.root, x.desk.Texts()
-			effs = append(effs, RunSearch{Run: func() Event { return SearchDone{found: o.Run(root, open)} }})
+			effs = append(effs, event.RunSearch{Run: func() event.Event { return event.SearchDone{Found: o.Run(root, open)} }})
 		case search.Chosen:
 			x.showChosen(o)
 		case search.Replace:
@@ -87,7 +88,7 @@ func (x SearchWindow) showChosen(c search.Chosen) {
 }
 
 // Open shows the window with the conditions of the last use.
-func (x SearchWindow) Open(field int) []Effect {
+func (x SearchWindow) Open(field int) []event.Effect {
 	if x.single {
 		return nil
 	}
@@ -96,7 +97,7 @@ func (x SearchWindow) Open(field int) []Effect {
 
 // OpenArgs opens the window for the arguments of `:grep` or (replace)
 // `:replace`.
-func (x SearchWindow) OpenArgs(arg string, replace bool) []Effect {
+func (x SearchWindow) OpenArgs(arg string, replace bool) []event.Effect {
 	if x.single {
 		return nil
 	}
@@ -105,7 +106,7 @@ func (x SearchWindow) OpenArgs(arg string, replace bool) []Effect {
 
 // Take takes a key or a paste while the window is open: a key of its table (search.Keys),
 // or what is typed into the focused field.
-func (x SearchWindow) Take(in keys.Event) []Effect {
+func (x SearchWindow) Take(in keys.Event) []event.Effect {
 	if k, ok := in.(keys.Key); ok {
 		if outs, handled := search.Keys.Run(x.panel, k.String()); handled {
 			return x.did(outs)
@@ -150,7 +151,7 @@ const (
 )
 
 // press is a press on the item row of the list at list of the window.
-func (x SearchWindow) press(list, row int) []Effect {
+func (x SearchWindow) press(list, row int) []event.Effect {
 	s := x.panel
 	if !s.Open() {
 		return nil

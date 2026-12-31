@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -17,7 +18,7 @@ import (
 // file could not be written to a caller that goes on only when it was.
 
 // shown is the Effects of a save whose caller does not ask how it went.
-func shown(effs []Effect, _ error) []Effect { return effs }
+func shown(effs []event.Effect, _ error) []event.Effect { return effs }
 
 // errUnnamed is the reason a text without a file name was not written: the person has to
 // give it a name first. It is never shown.
@@ -27,8 +28,8 @@ var errUnnamed = errors.New("the text has no file name")
 // (auto-save), and reads them again.
 type Saves struct {
 	disk   stage.Disk
-	pal    *Palette                    // asks for the name of a text
-	ask    *ask.State[func() []Effect] // auto-save waits while the person may discard the changes
+	pal    *Palette                          // asks for the name of a text
+	ask    *ask.State[func() []event.Effect] // auto-save waits while the person may discard the changes
 	editor *settings.Editor
 }
 
@@ -39,7 +40,7 @@ func (a *State) saves() Saves {
 
 // Save writes the current file, asking for a name when it has none. Until the name is
 // given its changes are not written, which is errUnnamed.
-func (s Saves) Save() ([]Effect, error) {
+func (s Saves) Save() ([]event.Effect, error) {
 	t := s.disk.Desk.CurText()
 	if t == nil {
 		return nil, nil
@@ -55,7 +56,7 @@ func (s Saves) Save() ([]Effect, error) {
 }
 
 // SaveAs asks for the name to write the current text under.
-func (s Saves) SaveAs() []Effect {
+func (s Saves) SaveAs() []event.Effect {
 	t := s.disk.Desk.CurText()
 	if t == nil {
 		return nil
@@ -68,13 +69,13 @@ func (s Saves) SaveAs() []Effect {
 	if t.Buf.Path != "" {
 		initial = t.Buf.Path
 	}
-	return s.pal.Ask(msg.T(dict.Dict.SaveAs), initial, func(v string) []Effect {
+	return s.pal.Ask(msg.T(dict.Dict.SaveAs), initial, func(v string) []event.Effect {
 		return s.SaveTo(t, v)
 	})
 }
 
 // SaveTo writes t to the file v, from the folder of the editor on.
-func (s Saves) SaveTo(t *desk.Tab, v string) []Effect {
+func (s Saves) SaveTo(t *desk.Tab, v string) []event.Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
 		s.disk.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
@@ -95,19 +96,19 @@ func (s Saves) SaveTo(t *desk.Tab, v string) []Effect {
 // call. The timer is ignored if the buffer changed again before it fires. While
 // the person is asked about discarding the changes none is started, and the first
 // call after they are kept makes up for it.
-func (s Saves) Schedule() []Effect {
+func (s Saves) Schedule() []event.Effect {
 	if !s.editor.AutoSave || s.ask.MayDiscard() {
 		return nil
 	}
-	var effs []Effect
+	var effs []event.Effect
 	for _, d := range s.disk.Desk.TimeSaves() {
-		effs = append(effs, StartTimer{After: s.editor.AutoSaveDelay, Fire: AutoSaveDue{SaveDue: d}})
+		effs = append(effs, event.StartTimer{After: s.editor.AutoSaveDelay, Fire: event.AutoSaveDue{SaveDue: d}})
 	}
 	return effs
 }
 
 // Due does what the timer m of Schedule is for.
-func (s Saves) Due(m AutoSaveDue) []Effect {
+func (s Saves) Due(m event.AutoSaveDue) []event.Effect {
 	if s.ask.MayDiscard() {
 		s.disk.Desk.PutOff(m.SaveDue)
 		return nil
@@ -134,17 +135,17 @@ func (s Saves) Reload() {
 // settleSaves does what follows from the files written in this round: the marks keep the
 // lines they are on now (agentlink.State.SettleMarks), and the list of changes is read
 // again.
-func (a *State) settleSaves() []Effect {
+func (a *State) settleSaves() []event.Effect {
 	written := a.desk.TakeWritten()
 	if len(written) == 0 {
 		return nil
 	}
-	var effs []Effect
+	var effs []event.Effect
 	for _, t := range written {
-		effs = Batch(effs, a.Agents().did(a.link.SettleMarks(t)))
+		effs = event.Batch(effs, a.Agents().did(a.link.SettleMarks(t)))
 	}
 	if a.desk.Diff().On() {
-		effs = Batch(effs, a.Diffs().Reload())
+		effs = event.Batch(effs, a.Diffs().Reload())
 	}
 	return effs
 }

@@ -1,19 +1,16 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 )
 
-// HighlightMsg is a finished lexing of a tab's text.
-type HighlightMsg syntax.Lexed
-
 // LexTabs starts lexing every text tab of d whose colors are behind its text.
-func LexTabs(d *desk.State) []Effect {
-	var cmds [][]Effect
+func LexTabs(d *desk.State) []event.Effect {
+	var cmds [][]event.Effect
 	lex := func(t *desk.Tab) {
 		if run := t.Syntax().Lex(t.Buf); run != nil {
-			cmds = append(cmds, async(func() Event { return HighlightMsg(run()) }))
+			cmds = append(cmds, event.Async(func() event.Event { return event.HighlightMsg(run()) }))
 		}
 	}
 	for _, t := range d.All() {
@@ -24,5 +21,5 @@ func LexTabs(d *desk.State) []Effect {
 	for _, h := range d.Heads() {
 		lex(h)
 	}
-	return Batch(cmds...)
+	return event.Batch(cmds...)
 }

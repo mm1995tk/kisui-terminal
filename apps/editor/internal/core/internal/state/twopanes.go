@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
@@ -29,7 +30,7 @@ func (a *State) TwoPanes() TwoPanes {
 // Split splits the editor area. The file stays in the left pane, and the
 // right pane, which gets the focus, shows the last file (ga) or, with none,
 // asks for a file.
-func (x TwoPanes) Split() []Effect {
+func (x TwoPanes) Split() []event.Effect {
 	outs, ok := x.desk.Split(x.cols)
 	x.files.Did(outs)
 	switch {

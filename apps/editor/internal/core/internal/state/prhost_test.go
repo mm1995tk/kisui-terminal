@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -54,7 +55,7 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		}
 		pressKeys(a, "esc")
 		// the mark is said to be kept here
-		a.HandleEvent(PullReply{Reply: pullreq.Viewed{
+		a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{
 			Num:    7,
 			Path:   "a.txt",
 			Viewed: true,
@@ -126,7 +127,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		*calls = nil
 		return out
 	}
-	submit := func(text string) []Effect {
+	submit := func(text string) []event.Effect {
 		a.pulls.Review().Composer().Input().SetValue(text)
 		return a.HandleKey(keys.Key{
 			Code:        keys.KeyEnter,
@@ -138,7 +139,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		})
 	}
 	// done takes the end of sending and checks what it said and asked for
-	done := func(what string, effs []Effect, says any) {
+	done := func(what string, effs []event.Effect, says any) {
 		t.Helper()
 		if len(effs) != 1 {
 			t.Fatalf("%s: effects = %#v", what, effs)
@@ -249,7 +250,7 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	root, calls := fakeGH(t, `[{"number":7,"title":"one"},{"number":8,"title":"two"}]`)
 	a.root = root
 	*pullreq.PartsForTest(&a.pulls).Root = a.root
-	none := PullReply{Reply: pullreq.OfBranch{Seq: a.desk.Diff().PrSeq(), PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}}
+	none := event.PullReply{Reply: pullreq.OfBranch{Seq: a.desk.Diff().PrSeq(), PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}}
 	list, ok := pullReply(t, a.HandleEvent(none)).(pullreq.List)
 	if !ok || list.Err != nil || len(list.PRs) != 2 || list.Right != gitdiff.RightHead {
 		t.Fatalf("list = %+v", list)
@@ -257,7 +258,7 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--limit\n100\n") {
 		t.Errorf("the list ran gh with %q", got)
 	}
-	if a.HandleEvent(PullReply{Reply: list}); !a.pal.Open() || len(a.pal.Rows()) != 2 {
+	if a.HandleEvent(event.PullReply{Reply: list}); !a.pal.Open() || len(a.pal.Rows()) != 2 {
 		t.Errorf("open=%v items=%d", a.pal.Open(), len(a.pal.Rows()))
 	}
 	t.Setenv("GH_EXIT", "1")

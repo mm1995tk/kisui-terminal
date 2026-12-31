@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -35,7 +36,7 @@ type comparing struct {
 	tree   *explorer.Tree
 	pulls  *pullreq.State
 	trust  *trust.State
-	ask    *ask.State[func() []Effect]
+	ask    *ask.State[func() []event.Effect]
 	pal    *Palette
 	status *statusline.State
 	root   string
@@ -65,19 +66,19 @@ func (a *State) comparing() comparing {
 }
 
 // pullDid does what the outcomes of a pull request ask of the editor.
-func (c comparing) pullDid(outcomes []pullreq.Outcome) []Effect {
-	var effs []Effect
+func (c comparing) pullDid(outcomes []pullreq.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case pullreq.Run:
-			effs = append(effs, async(func() Event { return PullReply{Reply: o.Do()} })...)
+			effs = append(effs, event.Async(func() event.Event { return event.PullReply{Reply: o.Do()} })...)
 		case pullreq.Ask:
 			c.ask.Open(Question{
 				Prompt: o.Prompt,
 				Yes:    o.Yes,
 				No:     o.No,
-				OnYes:  func() []Effect { return c.pullDid(o.OnYes()) },
-				OnNo:   func() []Effect { return c.pullDid(o.OnNo()) },
+				OnYes:  func() []event.Effect { return c.pullDid(o.OnYes()) },
+				OnNo:   func() []event.Effect { return c.pullDid(o.OnNo()) },
 
 				Discards: false,
 			})
@@ -87,7 +88,7 @@ func (c comparing) pullDid(outcomes []pullreq.Outcome) []Effect {
 			for i, r := range o.Rows {
 				items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
 			}
-			effs = append(effs, c.pal.Pick(msg.T(dict.Dict.DiffPRs), items, func(i int) []Effect {
+			effs = append(effs, c.pal.Pick(msg.T(dict.Dict.DiffPRs), items, func(i int) []event.Effect {
 				return c.pullDid(o.OnPick(i))
 			})...)
 		case pullreq.Trust:
@@ -112,12 +113,12 @@ func (c comparing) pullDid(outcomes []pullreq.Outcome) []Effect {
 }
 
 // diffDid does what the outcomes of diff mode ask.
-func (c comparing) diffDid(outcomes []gitdiff.Outcome) []Effect {
+func (c comparing) diffDid(outcomes []gitdiff.Outcome) []event.Effect {
 	return c.pullDid(c.pulls.DiffDid(c.desk, outcomes))
 }
 
 // reviewed does what the outcomes of the review ask.
-func (c comparing) reviewed(outcomes []review.Outcome) []Effect {
+func (c comparing) reviewed(outcomes []review.Outcome) []event.Effect {
 	return c.pullDid(c.pulls.ReviewDid(c.desk, outcomes))
 }
 
@@ -138,7 +139,7 @@ type reviewFollowup struct {
 }
 
 // changed does what an outcome of the review asks of the editor.
-func (f reviewFollowup) changed(o review.Outcome) []Effect {
+func (f reviewFollowup) changed(o review.Outcome) []event.Effect {
 	switch o := o.(type) {
 	case review.Composing:
 		f.popups.CloseCompletion()
@@ -148,7 +149,7 @@ func (f reviewFollowup) changed(o review.Outcome) []Effect {
 		for i, r := range o.Rows {
 			items[i] = palette.Item{Label: r.Label, Detail: r.Detail, About: nil}
 		}
-		return f.pal.Pick(o.Title, items, func(i int) []Effect {
+		return f.pal.Pick(o.Title, items, func(i int) []event.Effect {
 			f.review.Picked(o.Rows[i])
 			return nil
 		})
@@ -227,25 +228,25 @@ func (a *State) Reviews() Reviews {
 
 // reviewOperations is the operations on the review.
 var reviewOperations = operations{
-	"review_comment": reviewing(func(a *State) []Effect {
+	"review_comment": reviewing(func(a *State) []event.Effect {
 		return a.Reviews().commentLines(a.DiffSides().DiffFor(a.desk.CurText()))
 	}),
-	"review_file_comment": reviewing(func(a *State) []Effect { return a.Reviews().commentFile() }),
-	"review_thread": reviewing(func(a *State) []Effect {
+	"review_file_comment": reviewing(func(a *State) []event.Effect { return a.Reviews().commentFile() }),
+	"review_thread": reviewing(func(a *State) []event.Effect {
 		return a.Reviews().openThread(a.texts().DiffOf(a.desk.CurText()))
 	}),
-	"review_toggle_viewed":   reviewing(func(a *State) []Effect { return a.Reviews().toggleViewed() }),
-	"review_approve":         reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.Approve) }),
-	"review_request_changes": reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.RequestChanges) }),
-	"review_comment_only":    reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.CommentOnly) }),
+	"review_toggle_viewed":   reviewing(func(a *State) []event.Effect { return a.Reviews().toggleViewed() }),
+	"review_approve":         reviewing(func(a *State) []event.Effect { return a.Reviews().startSubmit(review.Approve) }),
+	"review_request_changes": reviewing(func(a *State) []event.Effect { return a.Reviews().startSubmit(review.RequestChanges) }),
+	"review_comment_only":    reviewing(func(a *State) []event.Effect { return a.Reviews().startSubmit(review.CommentOnly) }),
 	"copy_pr_url":            reviewing(quiet(func(a *State) { a.webPages().copyPR(a.desk.Diff().Pr().URL) })),
 	"open_pr_url":            reviewing(quiet(func(a *State) { a.webPages().openPR(a.desk.Diff().Pr().URL) })),
 }
 
 // reviewing is do while a pull request is compared with; otherwise it says where reviewing
 // works. The menu of Space has these only then, and the palette always.
-func reviewing(do func(a *State) []Effect) func(*State) []Effect {
-	return func(a *State) []Effect {
+func reviewing(do func(a *State) []event.Effect) func(*State) []event.Effect {
+	return func(a *State) []event.Effect {
 		if !a.desk.Diff().PrShown() {
 			a.status.Info(msg.T(dict.Dict.ReviewNeedPR))
 			return nil
@@ -259,41 +260,41 @@ func (r Reviews) onList() bool { return r.regions.Focus() == regions.FocusChange
 
 // commentLines starts a comment on the cursor line or the selected lines. dv is the
 // up-to-date diff of the current text.
-func (r Reviews) commentLines(dv *desk.DiffView) []Effect {
+func (r Reviews) commentLines(dv *desk.DiffView) []event.Effect {
 	return r.comparing.pullDid(r.pulls.CommentOnLines(r.desk, r.onList(), dv))
 }
 
 // commentFile starts a comment on the whole file.
-func (r Reviews) commentFile() []Effect {
+func (r Reviews) commentFile() []event.Effect {
 	return r.comparing.pullDid(r.pulls.CommentOnFile(r.desk, r.onList()))
 }
 
 // openThread opens the thread on the cursor line as a card, or lets the person pick one of
 // the file's threads. dv is the diff that the current text shows.
-func (r Reviews) openThread(dv *desk.DiffView) []Effect {
+func (r Reviews) openThread(dv *desk.DiffView) []event.Effect {
 	return r.comparing.pullDid(r.pulls.OpenThread(r.desk, r.onList(), dv))
 }
 
-func (r Reviews) toggleViewed() []Effect {
+func (r Reviews) toggleViewed() []event.Effect {
 	return r.comparing.pullDid(r.pulls.ToggleViewed(r.desk, r.onList()))
 }
 
 // startSubmit starts a review of the pull request that says v.
-func (r Reviews) startSubmit(v review.Verdict) []Effect {
+func (r Reviews) startSubmit(v review.Verdict) []event.Effect {
 	return r.comparing.pullDid(r.pulls.StartSend(r.desk, v))
 }
 
 // ---- the comment card and the comment editor ----
 
 // HandleComposerKey handles a key press in the review comment editor.
-func (r Reviews) HandleComposerKey(in keys.Key) []Effect {
+func (r Reviews) HandleComposerKey(in keys.Key) []event.Effect {
 	return r.comparing.reviewed(r.pulls.Review().Key(in))
 }
 
 // handleCardKey handles a key while a card is open: a key of its table
 // (AreaCard), or another key, which closes the card and goes on to whatever
 // has the focus (handled is false).
-func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
+func (a *State) handleCardKey(in keys.Key) ([]event.Effect, bool) {
 	if effs, handled := a.areaKey(regions.AreaCard, in.String()); handled {
 		return effs, true
 	}

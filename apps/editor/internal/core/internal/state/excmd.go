@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -10,7 +11,7 @@ import (
 // The ":" commands (internal/core/internal/feature/excmd) in the editor: what each does.
 
 // ExecCommand runs a Helix-style ":" command, written as line without the ":".
-func (a *State) ExecCommand(line string) []Effect {
+func (a *State) ExecCommand(line string) []event.Effect {
 	if line == "" {
 		return nil
 	}
@@ -18,7 +19,7 @@ func (a *State) ExecCommand(line string) []Effect {
 }
 
 // exec runs the ":" command w: the part of the editor that it is about carries it out.
-func (a *State) exec(w excmd.Written) []Effect {
+func (a *State) exec(w excmd.Written) []event.Effect {
 	if a.embedded != nil { // a field has none: they are for files
 		return nil
 	}

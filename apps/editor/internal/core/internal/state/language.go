@@ -1,12 +1,11 @@
 package state
 
 import (
-	"context"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -23,9 +22,6 @@ import (
 
 // The language servers (internal/core/internal/flow/language) in the editor: what follows
 // from their answers in the files, the palette, the clipboard and the status line.
-
-// LspTimeout is how long a RunLSP may take.
-const LspTimeout = 10 * time.Second
 
 // Language asks the language servers what the person wants to know of the text, and does
 // what their answers and their popups ask of the editor.
@@ -61,7 +57,7 @@ func (a *State) language() Language {
 // HoverCopies is what the person copies from the hover popup.
 type HoverCopies struct {
 	copy   Copies
-	ui     DisplayPort
+	ui     event.DisplayPort
 	status *statusline.State
 }
 
@@ -71,10 +67,10 @@ func (a *State) hoverCopies() HoverCopies {
 }
 
 // section copies a section of the popup. Its icon shows the copy for a moment.
-func (x HoverCopies) section(o lspui.Copied) []Effect {
+func (x HoverCopies) section(o lspui.Copied) []event.Effect {
 	x.copy.Text(o.Text)
 	x.status.Info(msg.T(dict.Dict.CopiedHover))
-	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}}}
+	return []event.Effect{event.StartTimer{After: hoverCopiedFor, Fire: event.HoverCopiedFade{Copied: o}}}
 }
 
 // selection copies the text selected in the popup.
@@ -84,27 +80,13 @@ func (x HoverCopies) selection(o lspui.SelCopied) {
 	x.ui.SelectionCopied()
 }
 
-// runLSP has the servers asked what is in asks.
-func runLSP(asks []language.Ask) []Effect {
-	var effs []Effect
-	for _, o := range asks {
-		effs = append(effs, RunLSP{Run: func(ctx context.Context) Event {
-			if r := o.Run(ctx); r != nil {
-				return LSPReply{Reply: r}
-			}
-			return nil
-		}})
-	}
-	return effs
-}
-
 // did does what the outcomes of the language servers' part ask of the editor.
-func (x Language) did(outcomes []language.Outcome) []Effect {
-	var effs []Effect
+func (x Language) did(outcomes []language.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case language.Ask:
-			effs = append(effs, runLSP([]language.Ask{o})...)
+			effs = append(effs, event.AskServers([]language.Ask{o})...)
 		case language.Show:
 			effs = append(effs, x.answered(o.From, o.Outs)...)
 		case language.Formatted:
@@ -119,15 +101,15 @@ func (x Language) did(outcomes []language.Outcome) []Effect {
 }
 
 // popupsDid does what the outcomes of the popups of the language servers ask of the editor.
-func (x Language) popupsDid(outcomes []lspui.Outcome) []Effect {
+func (x Language) popupsDid(outcomes []lspui.Outcome) []event.Effect {
 	var none language.Server
 	return x.answered(none, outcomes)
 }
 
 // answered is popupsDid for what the server from answered: a code action goes
 // back to the server that offered it.
-func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []Effect {
-	var effs []Effect
+func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case lspui.Copied:
@@ -142,11 +124,11 @@ func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []Eff
 			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
 			x.desk.Follow()
 		case lspui.Pick:
-			effs = append(effs, x.palette.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
+			effs = append(effs, x.palette.Pick(o.Title, rowItems(o.Rows), func(i int) []event.Effect {
 				return x.answered(from, o.Rows[i].Picked())
 			})...)
 		case lspui.SymbolsTyped:
-			effs = append(effs, StartTimer{After: o.After, Fire: symbolsSettled{typed: o}})
+			effs = append(effs, event.StartTimer{After: o.After, Fire: event.SymbolsSettled{Typed: o}})
 		case lspui.SymbolsWanted:
 			effs = append(effs, x.did(x.servers.QuerySymbols(o, x.palette.Input().Value()))...)
 		case lspui.Relist:
@@ -195,7 +177,7 @@ func (x Language) jumpTo(l lspdata.Location) {
 }
 
 // showDocument shows the file or the web page at uri, because a server wants it.
-func (x Language) showDocument(uri string) []Effect {
+func (x Language) showDocument(uri string) []event.Effect {
 	if !strings.HasPrefix(uri, "file:") {
 		return x.pages.open(uri)
 	}
@@ -229,13 +211,13 @@ func (x Completions) insert(in lspui.Insert) {
 // ---- what the person asks for ----
 
 // rename asks for the new name of what the cursor of t is on, and has it renamed.
-func (x Language) rename(t *desk.Tab) []Effect {
+func (x Language) rename(t *desk.Tab) []event.Effect {
 	if !t.IsText() {
 		return nil
 	}
 	pos := t.Buf.Cur
 	old := lspui.WordAt(t.Buf)
-	return x.palette.Ask(msg.T(dict.Dict.NewName), old, func(v string) []Effect {
+	return x.palette.Ask(msg.T(dict.Dict.NewName), old, func(v string) []event.Effect {
 		v = strings.TrimSpace(v)
 		if v == "" || v == old {
 			return nil
@@ -246,24 +228,24 @@ func (x Language) rename(t *desk.Tab) []Effect {
 
 // codeAction lists the quick fixes and refactorings for the selection, or
 // for the cursor position when nothing is selected.
-func (x Language) codeAction() []Effect {
+func (x Language) codeAction() []event.Effect {
 	return x.did(x.servers.Actions(x.desk, x.desk.Editable()))
 }
 
 // workspaceSymbols opens a picker over the project's symbols. The language
 // server does the matching: the list is asked for again as the input changes.
-func (x Language) workspaceSymbols() []Effect {
+func (x Language) workspaceSymbols() []event.Effect {
 	outs, ok := x.servers.OpenSymbols(x.desk, x.desk.Cur())
 	if !ok {
 		return x.did(outs)
 	}
-	return x.palette.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []Effect {
+	return x.palette.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []event.Effect {
 		return x.popupsDid(x.servers.Popups().Symbols().Picked(i))
 	})
 }
 
 // command carries out what a ":" command asks of the language servers.
-func (x Language) command(do excmd.LanguageDo) []Effect {
+func (x Language) command(do excmd.LanguageDo) []event.Effect {
 	switch do {
 	case excmd.Format:
 		return x.formatNow()
@@ -293,7 +275,7 @@ func (x Language) formatted(t *desk.Tab, save bool) {
 
 // formatNow formats the current file, with its formatter or its language server, because the
 // person asked for it.
-func (x Language) formatNow() []Effect {
+func (x Language) formatNow() []event.Effect {
 	if x.desk.Editable() == nil {
 		return nil
 	}
@@ -304,7 +286,7 @@ func (x Language) formatNow() []Effect {
 
 // completion asks what can be typed at the cursor of t: the language server, or for a
 // field the App it is in.
-func (a *State) completion(t *desk.Tab) []Effect {
+func (a *State) completion(t *desk.Tab) []event.Effect {
 	if a.embedded != nil && t.IsText() {
 		a.Field().ask(true)
 		return nil
@@ -314,12 +296,12 @@ func (a *State) completion(t *desk.Tab) []Effect {
 
 // languageOperations is the operations that ask the language servers.
 var languageOperations = operations{
-	"hover":                   func(a *State) []Effect { return a.language().did(a.lang.Hover(&a.desk, a.desk.Cur())) },
-	"goto_definition":         func(a *State) []Effect { return a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())) },
-	"goto_reference":          func(a *State) []Effect { return a.language().did(a.lang.References(&a.desk, a.desk.Cur())) },
-	"rename_symbol":           func(a *State) []Effect { return a.language().rename(a.desk.Editable()) },
-	"code_action":             func(a *State) []Effect { return a.language().codeAction() },
-	"symbol_picker":           func(a *State) []Effect { return a.language().did(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
-	"workspace_symbol_picker": func(a *State) []Effect { return a.language().workspaceSymbols() },
-	"diagnostics_picker":      func(a *State) []Effect { return a.language().did(a.lang.ListDiagnostics()) },
+	"hover":                   func(a *State) []event.Effect { return a.language().did(a.lang.Hover(&a.desk, a.desk.Cur())) },
+	"goto_definition":         func(a *State) []event.Effect { return a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())) },
+	"goto_reference":          func(a *State) []event.Effect { return a.language().did(a.lang.References(&a.desk, a.desk.Cur())) },
+	"rename_symbol":           func(a *State) []event.Effect { return a.language().rename(a.desk.Editable()) },
+	"code_action":             func(a *State) []event.Effect { return a.language().codeAction() },
+	"symbol_picker":           func(a *State) []event.Effect { return a.language().did(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
+	"workspace_symbol_picker": func(a *State) []event.Effect { return a.language().workspaceSymbols() },
+	"diagnostics_picker":      func(a *State) []event.Effect { return a.language().did(a.lang.ListDiagnostics()) },
 }

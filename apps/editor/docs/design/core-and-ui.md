@@ -19,7 +19,7 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 
 ### core が知る相手は Port だけ
 
-`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/internal/state/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
+`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/internal/event/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
 
 1. **どの UI でも同じ意味になる。** 「クリップボードに書く」「終了してよい」「ターミナルでこの行を走らせる」のように、`core` は意味だけを伝える。どう見せるか、どこに出すか（内蔵のパネルか、UI の外のペインか）は UI が決める。
 2. **戻り値を待たない。** `core` は呼んだら先へ進む。答えが要るときは、UI が後から `Event` か `Layout` で `core` に返す。

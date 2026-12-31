@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 )
@@ -99,17 +100,17 @@ var scrollRoutes = []struct {
 		}
 	}},
 	{name: "held half page", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
-		a.Update(ReleasesReported{On: true})
+		a.Update(event.ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
-			a.Update(HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
+			a.Update(event.HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
 		}
 	}},
 	{name: "held half page, view only", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
-		a.Update(ReleasesReported{On: true})
+		a.Update(event.ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
-			a.Update(HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
+			a.Update(event.HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
 		}
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *desk.Tab) {

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -246,7 +247,7 @@ func TestFindBoxInOnePaneOfTwo(t *testing.T) {
 func TestCountGoesWithTheTextSearched(t *testing.T) {
 	a := newFindCore(t, "ab\nab\n")
 	pressKeys(a, "/", "a")
-	a.Apply(func() []Effect {
+	a.Apply(func() []event.Effect {
 		a.PopupPointer().PressElsewhere()
 		a.TextPointer().Press(false, 1, 0, false, false)
 		return nil
@@ -263,7 +264,7 @@ func TestCountGoesWithTheTextSearched(t *testing.T) {
 	a.files().Open(filepath.Join(a.root, "b.txt"))
 	pressKeys(a, "/", "a")
 	other := a.desk.Other()
-	a.Apply(func() []Effect { a.PopupPointer().PressElsewhere(); a.TwoPanes().Focus(0); return nil })
+	a.Apply(func() []event.Effect { a.PopupPointer().PressElsewhere(); a.TwoPanes().Focus(0); return nil })
 	if a.desk.Cur() != other || a.find.Open() || !a.status.Msg().IsZero() {
 		t.Errorf("after a press on the other pane: moved %v, the box is open %v, %q", a.desk.Cur() == other, a.find.Open(), a.status.Msg())
 	}
@@ -293,16 +294,16 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 	const pic = "x.png"
 	for _, c := range []struct {
 		what string
-		goes func(a *State) []Effect
+		goes func(a *State) []event.Effect
 	}{
-		{what: "an image in its place", goes: func(a *State) []Effect { a.files().Open(filepath.Join(a.root, pic)); return nil }},
-		{what: "no tab left", goes: func(a *State) []Effect { return a.Closing().closeTab(a.desk.CurTab()) }},
+		{what: "an image in its place", goes: func(a *State) []event.Effect { a.files().Open(filepath.Join(a.root, pic)); return nil }},
+		{what: "no tab left", goes: func(a *State) []event.Effect { return a.Closing().closeTab(a.desk.CurTab()) }},
 	} {
 		for _, r := range []struct {
 			how string
 			run func(a *State)
 		}{
-			{how: "in a message of its own", run: func(a *State) { a.Apply(func() []Effect { return c.goes(a) }) }},
+			{how: "in a message of its own", run: func(a *State) { a.Apply(func() []event.Effect { return c.goes(a) }) }},
 			{how: "in the message of the press", run: func(a *State) { c.goes(a) }},
 		} {
 			t.Run(c.what+", "+r.how, func(t *testing.T) {
@@ -357,7 +358,7 @@ func TestFindBoxWhenAnotherTextComes(t *testing.T) {
 	if got := findSays(a); got != dict.Current().FindCount(2, 3) {
 		t.Fatalf("setup: it says %q", got)
 	}
-	a.Apply(func() []Effect { a.files().Open(filepath.Join(a.root, "b.txt")); return nil })
+	a.Apply(func() []event.Effect { a.files().Open(filepath.Join(a.root, "b.txt")); return nil })
 	second := a.desk.CurText()
 	if got := findSays(a); got != dict.Current().FindCount(0, 4) {
 		t.Errorf("it says %q", got)
@@ -391,7 +392,7 @@ func TestFindBoxWhenItsTextChanges(t *testing.T) {
 	if err := os.WriteFile(tab.Path(), []byte("ab\nx\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.Apply(func() []Effect {
+	a.Apply(func() []event.Effect {
 		if err := tab.Buf.Reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -406,14 +407,14 @@ func TestFindBoxWhenItsTextChanges(t *testing.T) {
 // cursor is on.
 func TestFindBoxWhenADiffComes(t *testing.T) {
 	a, right, left := shortenedApp(t)
-	a.Apply(func() []Effect { a.DiffSides().SetDiffSide(false); return nil })
+	a.Apply(func() []event.Effect { a.DiffSides().SetDiffSide(false); return nil })
 	pressKeys(a, "/")
 	paste(a, "line")
 	for _, c := range []struct {
 		onLeft bool
 		says   string
 	}{{onLeft: true, says: "9"}, {onLeft: false, says: "2"}} {
-		a.Apply(func() []Effect { a.DiffSides().SetDiffSide(c.onLeft); return nil })
+		a.Apply(func() []event.Effect { a.DiffSides().SetDiffSide(c.onLeft); return nil })
 		if got := findSays(a); !strings.HasSuffix(got, "/ "+c.says) {
 			t.Errorf("on the left %v: it says %q, want of %s", c.onLeft, got, c.says)
 		}
@@ -434,7 +435,7 @@ func TestFindBoxEscAfterAnotherTextCame(t *testing.T) {
 		t.Fatal(err)
 	}
 	pressKeys(a, "/", "a", "down")
-	a.Apply(func() []Effect { a.files().Open(path); return nil })
+	a.Apply(func() []event.Effect { a.files().Open(path); return nil })
 	second := a.desk.CurText()
 	pressKeys(a, "b")
 	if got := findSays(a); got != dict.Current().FindCount(1, 2) || second.Buf.SelectedText() != "ab" {
@@ -490,11 +491,11 @@ func TestFindBoxWhenAnImageComes(t *testing.T) {
 	pic := filepath.Join(a.root, "x.png")
 	writePNG(t, pic)
 	pressKeys(a, "/", "a", "b", "enter", "/", "c")
-	a.Apply(func() []Effect { a.files().Open(pic); return nil })
+	a.Apply(func() []event.Effect { a.files().Open(pic); return nil })
 	if a.find.Open() || a.desk.Cur().IsText() {
 		t.Fatalf("open %v, a text is shown %v", a.find.Open(), a.desk.Cur().IsText())
 	}
-	a.Apply(func() []Effect { a.files().Open(tab.Path()); return nil })
+	a.Apply(func() []event.Effect { a.files().Open(tab.Path()); return nil })
 	if a.desk.CurText() != tab || a.find.Open() {
 		t.Fatalf("back on the text: open %v", a.find.Open())
 	}

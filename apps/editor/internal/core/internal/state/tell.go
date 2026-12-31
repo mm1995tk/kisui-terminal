@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
@@ -53,7 +54,7 @@ type Parts struct {
 	Search    *search.Panel
 	Desk      *desk.State
 	Pulls     *pullreq.State
-	Ask       *ask.State[func() []Effect]
+	Ask       *ask.State[func() []event.Effect]
 	Trust     *trust.State
 	EditKeys  *editkeys.State
 	Cmd       *cmdline.State

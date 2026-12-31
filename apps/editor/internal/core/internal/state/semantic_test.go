@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
@@ -23,7 +24,7 @@ func TestSemanticReply(t *testing.T) {
 	if tb.Syntax().SemanticBehind(tb.Buf) {
 		t.Error("asked again while a request is under way")
 	}
-	a.HandleEvent(LSPReply{Reply: language.Semantic{H: tb.Syntax(), Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
+	a.HandleEvent(event.LSPReply{Reply: language.Semantic{H: tb.Syntax(), Lines: lines, Ok: true, Roles: lspui.SemanticRoles(lines, []lspdata.SemanticToken{{
 		Line:      0,
 		StartChar: 4,
 		Length:    1,

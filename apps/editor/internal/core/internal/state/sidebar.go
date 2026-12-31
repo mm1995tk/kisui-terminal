@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -75,7 +76,7 @@ func (a *State) SidePointer() SidePointer {
 
 // Click is a left press on row sy of the side bar (double: the second
 // press of a double click).
-func (s SidePointer) Click(sy int, double bool) []Effect {
+func (s SidePointer) Click(sy int, double bool) []event.Effect {
 	if h := s.bar.treeH(); s.bar.diff.On() && sy >= h {
 		if sy > h {
 			if outs := s.bar.diff.Click(sy - 1 - h); outs != nil {
@@ -91,7 +92,7 @@ func (s SidePointer) Click(sy int, double bool) []Effect {
 // PressNode is a left press on node i of all the nodes of the tree id (double:
 // the second press of a double click). It is Click for a UI that scrolls the
 // trees by itself.
-func (s SidePointer) PressNode(id string, i int, double bool) []Effect {
+func (s SidePointer) PressNode(id string, i int, double bool) []event.Effect {
 	switch id {
 	case shape.TreeFiles:
 		return s.tree.did(s.bar.tree.ClickNode(i, double))

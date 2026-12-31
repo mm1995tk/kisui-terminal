@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
@@ -92,7 +93,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.files().Open(f)
 	a.editKeys.StartInsert()
-	a.HandleEvent(LSPReply{Reply: language.Completion{
+	a.HandleEvent(event.LSPReply{Reply: language.Completion{
 		Buf:   a.desk.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: make([]lspdata.CompletionItem, 3),
@@ -112,7 +113,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 // "delete to the end of the line".
 func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
+	a.pal.Ask(msg.S("name"), "foo bar", func(string) []event.Effect { return nil })
 	a.pal.Input().SetCursor(3)
 	a.paletteDid(a.pal.Take(keys.Key{
 		Code:        'k',
@@ -167,7 +168,7 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 	}
 
 	var got string
-	a.pal.Ask(msg.S("name"), "", func(v string) []Effect { got = v; return nil })
+	a.pal.Ask(msg.S("name"), "", func(v string) []event.Effect { got = v; return nil })
 	enter("new name")
 	if got != "new name" {
 		t.Errorf("answer %q", got)

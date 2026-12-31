@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
@@ -54,7 +55,7 @@ func (x Editing) shown(t *desk.Tab) editkeys.Shown {
 // did does what the outcomes of the modal editing in t ask, in order, up to the first that
 // asks for a command of the rest of the editor. rest begins with that one, which acts on the
 // tab on, and is empty when there is none.
-func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []Effect, on *desk.Tab, rest []editkeys.Outcome) {
+func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Effect, on *desk.Tab, rest []editkeys.Outcome) {
 	d, popups := x.desk, x.lang.Popups()
 	for len(outcomes) > 0 {
 		left := outcomes
@@ -82,7 +83,7 @@ func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []Effect, o
 		case editkeys.Prompt:
 			x.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
-			asked := runLSP(x.lang.Typed(d, t, o.Rune))
+			asked := event.AskServers(x.lang.Typed(d, t, o.Rune))
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
@@ -104,7 +105,7 @@ func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []Effect, o
 		case editkeys.ScrollLine:
 			outcomes = append(x.keys.Scrolled(d.ScrollLine(t, o, x.texts.Sight(t))), outcomes...)
 		case editkeys.NextLine:
-			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
+			effs = append(effs, event.StartTimer{After: o.After, Fire: event.HoldScrollTick{Seq: o.Seq}})
 		}
 	}
 	return effs, t, nil

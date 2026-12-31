@@ -1,6 +1,10 @@
 package state
 
-import "maps"
+import (
+	"maps"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
+)
 
 // The operations of the editor that have a name: the menu of Space (feature/spacemenu), the
 // palette (feature/palette) and [keys.*] of config.toml say what they do by it, and know
@@ -8,7 +12,7 @@ import "maps"
 // others are ":" commands (feature/excmd).
 
 // operations is what operations do, by name.
-type operations map[string]func(a *State) []Effect
+type operations map[string]func(a *State) []event.Effect
 
 // named is every operation. It is built in init, because an operation can open the menu or
 // the palette, which run others through it.
@@ -28,7 +32,7 @@ func init() {
 
 // operate does what a row of the menu or of the palette does: the operation called name, or
 // without one the ":" command line.
-func (a *State) operate(name, line string) []Effect {
+func (a *State) operate(name, line string) []event.Effect {
 	if name != "" {
 		return named[name](a)
 	}
@@ -36,6 +40,6 @@ func (a *State) operate(name, line string) []Effect {
 }
 
 // quiet is an operation that leaves nothing for the UI to run.
-func quiet(do func(a *State)) func(*State) []Effect {
-	return func(a *State) []Effect { do(a); return nil }
+func quiet(do func(a *State)) func(*State) []event.Effect {
+	return func(a *State) []event.Effect { do(a); return nil }
 }
