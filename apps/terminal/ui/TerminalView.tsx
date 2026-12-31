@@ -110,7 +110,7 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
   // macOS の Cmd+V は、coneko-term が元から送らない
   term.attachCustomKeyEventHandler((e) => {
     if (IS_MAC) {
-      const edit = macEditKey(e);
+      const edit = macEditKey(e, term.mouseReporting());
       if (!edit) return true;
       e.preventDefault();
       if (e.type === "keydown" && !e.repeat) {

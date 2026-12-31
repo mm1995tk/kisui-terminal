@@ -14,10 +14,10 @@ const key = (name: string, more: object = {}) => ({
 });
 
 it("Cmd+A は全部選び、Cmd+C はコピーし、Cmd+X・Z・Shift+Z は何もしない", () => {
-  assert.equal(macEditKey(key("a")), "all");
-  assert.equal(macEditKey(key("c")), "copy");
+  assert.equal(macEditKey(key("a"), false), "all");
+  assert.equal(macEditKey(key("c"), false), "copy");
   for (const e of [key("x"), key("z"), key("Z", { shiftKey: true })])
-    assert.equal(macEditKey(e), "nothing");
+    assert.equal(macEditKey(e, false), "nothing");
 });
 
 it("ほかのキーと、変換中のキーは受けない", () => {
@@ -28,5 +28,10 @@ it("ほかのキーと、変換中のキーは受けない", () => {
     key("a", { altKey: true }),
     key("a", { isComposing: true }),
   ])
-    assert.equal(macEditKey(e), undefined);
+    assert.equal(macEditKey(e, false), undefined);
+});
+
+it("プログラムがマウスを受けている間の Cmd+A は、消せない選択を作らない", () => {
+  assert.equal(macEditKey(key("a"), true), "nothing");
+  assert.equal(macEditKey(key("c"), true), "copy");
 });

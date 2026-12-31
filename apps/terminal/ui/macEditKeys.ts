@@ -9,8 +9,14 @@ import type { KeyLike } from "#gui/features/commands/guiKeys.ts";
 /** all：全部選ぶ。copy：選んである字をコピーする。nothing：ターミナルでは何もしない（音も鳴らさない） */
 export type MacEditKey = "all" | "copy" | "nothing";
 
-/** キー e の動き。Edit メニューのキーでなければ undefined。 */
-export function macEditKey(e: KeyLike): MacEditKey | undefined {
+/**
+ * キー e の動き。Edit メニューのキーでなければ undefined。
+ * programTakesMouse は、中のプログラムがマウスを受けているか。その間は、クリックで選択を消せないので、全部選ばない。
+ */
+export function macEditKey(
+  e: KeyLike,
+  programTakesMouse: boolean,
+): MacEditKey | undefined {
   if (isComposingKey(e) || !e.metaKey || e.ctrlKey || e.altKey)
     return undefined;
   const key = e.key.toLowerCase();
@@ -18,7 +24,7 @@ export function macEditKey(e: KeyLike): MacEditKey | undefined {
   if (e.shiftKey) return undefined;
   switch (key) {
     case "a":
-      return "all";
+      return programTakesMouse ? "nothing" : "all";
     case "c":
       return "copy";
     case "x":
