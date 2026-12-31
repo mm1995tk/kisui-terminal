@@ -128,7 +128,7 @@ ui-kit/
 - `components/` の直下にファイルを置かない。部品の `.tsx`・CSS・見本・テストと、その部品だけのキーの判定は、その部品のフォルダにまとめる。どの部品のものでもない処理は `behaviors/` に置く。
 - ディレクトリの名前は、小文字とハイフンにする（`popup-menu/` など）。
 - 読むときの名前は `#ui-kit/…`。`ui-kit/` の中どうしは、相対のパスで読む。
-- **`ui-kit/` は、このリポジトリのほかのコードを読まない**（`ui-kit/architecture.test.ts` が見張る。見本とテストは除く）。要るものは、使う側が渡す：
+- **`ui-kit/` は、このリポジトリのほかのコードを読まない**（`oxlint.config.ts` の規則が止める。見本とテストは除く）。要るものは、使う側が渡す：
   - 画面の文は props で渡す（`ui-kit/` は i18n を引かない）。
   - Dialog を閉じた後のキーの戻し方は、起動のときに `index.tsx` が `setDialogKeys` で差し込む（`behaviors/dialogKeys.ts`）。
 - マシンや通信の記録のように、kisui の言葉を知っている部品は、`ui-kit/` ではなく `ui/gui/src/ui/modules/` に置く。
@@ -156,7 +156,7 @@ apps/
 - 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
 - **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`apps/i18n.test.ts`）。
-- **殻（Rust）も同じ分け方にする。** `apps/<名前>/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`ui/gui/src-tauri/tests/crates.rs` が見張る）。
+- **殻（Rust）も同じ分け方にする。** `apps/<名前>/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
 - `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/ui/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
 - App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
 - **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
@@ -265,18 +265,23 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 CSS は部品ごとのファイルに分けてあり、ビルドすると、部品を import した順に並ぶ。同じ強さの規則は後のものが勝つので、CSS を持つ部品の import の順を変えると、見た目が変わりうる。順を保つ所には、コメントで書いてある（`page.tsx`・`content/ContentArea.tsx`・`sidebar/Sidebar.tsx`・`sidebar/Panes.tsx`）。
 
-## テストが見張ること
+## 決まりを確かめるもの
 
-| テスト                                                | 見張ること                                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui/gui/src/architecture.test.ts`                     | 依存の向き（`features/` は画面と外の実装に依存しない、Tauri の API は `infrastructure/tauri/` だけ、App を読むのは `registry/` だけ、本物を組み立てるのは `index.tsx` だけ、Detached Window の画面は webview の記録に触らない、Detached Window を作る口を `features/` に置かない、など） |
-| `ui/gui/src/panes/architecture.test.ts`               | `panes/` は `panes/` の外のコードを読まない                                                                                                                                                                                                                                              |
-| `ui-kit/architecture.test.ts`                         | `ui-kit/` は `ui-kit/` の外のコードを読まない                                                                                                                                                                                                                                            |
-| `apps/architecture.test.ts`                           | App はほかの App・Window の画面・登録表を読まない、外の実装と Tauri の API を読むのは App の `infrastructure/` だけ                                                                                                                                                                      |
-| `ui/gui/src/ui/main-window/cssOrder.test.ts`          | メインウィンドウの CSS の並び                                                                                                                                                                                                                                                            |
-| `ui/gui/src/ui/main-window/sidebar/zoomGuard.test.ts` | サイドバーの `zoom: 0.84` の中で、画面の値（`getBoundingClientRect`・`clientX`/`clientY`）を、`cssZoom.ts` を通さずに `style` の位置・大きさ・`transform` に書かない（決まりは `ui/gui/src/ui/main-window/cssZoom.ts` の頭のコメント）                                                   |
-| `ui/gui/src/features/compose.test.ts`                 | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること                                                                                                                     |
-| `ui-kit/ime.test.ts`                                  | `ui/gui/src/`・`ui-kit/`・`apps/` のどのファイルも、かな漢字変換のキーを `isComposingKey` で見分ける                                                                                                                                                                                     |
-| `ui/gui/src/ui/windowShow.test.ts`                    | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                                                                                                                                |
+`npm run lint`（oxlint。規則は `oxlint.config.ts`）が、書いた時点で止めるもの：
 
-ソースを読むテスト（`architecture`・`ime`・`windowShow`）は、どれも `ui/gui/src/` の全部を読む（`ime`・`windowShow` は `ui-kit/` と `apps/` も）（`zoomGuard` は `sidebar/` の下だけ）。ファイルを移しても、見る範囲から外れない。
+- 依存の向き：`features/` は画面と外の実装を読まない、Tauri の API は `infrastructure/` だけ、App を読むのは `registry/` だけ、App はほかの App を読まない、`panes/` と `ui-kit/` は自分の外を読まない。どの規則にも名前の無い新しいフォルダには、一番厳しい決まりが当たる
+- webview の記録（`localStorage`・`sessionStorage`・`indexedDB`）を読むのは `infrastructure/` と `index.tsx` だけ
+- 変換のキーは `ui-kit/ime.ts` の `isComposingKey` で見分ける（`isComposing`・`keyCode` を直に読まない）
+- サイドバーの `zoom: 0.84` の中では、画面の値を `ui/gui/src/ui/main-window/cssZoom.ts` の `screenBox`・`screenPoint` で読む（`getBoundingClientRect`・`clientX`・`clientY` を直に読まない）。CSS に書く前に `screenToCss` を通したかは、レビューで見る
+
+`npm test` が確かめるもの：
+
+| テスト | 確かめること |
+| --- | --- |
+| `tools/checks/window/cssClasses.test.ts` | 同じクラス名を、2 つ以上の CSS ファイルが飾っていない（読む順で見た目が変わるため。CSS Modules は見ない） |
+| `tools/checks/window/windowShow.test.ts` | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る） |
+| `tools/checks/window/composingKey.test.ts` | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ |
+| `tools/checks/window/detachedWindow.test.ts` | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように） |
+| `ui/gui/src/features/compose.test.ts` | 機能の持ち物のつなぎ。偽の殻（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
+
+リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。

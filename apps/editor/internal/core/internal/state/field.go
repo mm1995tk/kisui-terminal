@@ -60,7 +60,7 @@ func (a *State) StartField(text string) {
 	}
 	a.CloseCompletion()
 	a.embedded.Restart()
-	a.deskDid(a.desk.Restart(b, a.embedded.Name()))
+	a.files().Did(a.desk.Restart(b, a.embedded.Name()))
 	if text == "" {
 		a.editKeys.StartInsert()
 	}

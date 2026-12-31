@@ -3,7 +3,6 @@ package state
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -26,20 +25,19 @@ func (a *State) ctl(r ctl.Request) (agentlink.Answer, []Effect) {
 		if r.Path == "" {
 			return agentlink.Done(msg.S("")), effs
 		}
-		if !a.OpenFile(r.Path) {
+		if !a.files().Show(r.Path, nil) {
 			return agentlink.CantOpen(r.Path), effs
 		}
-		return agentlink.Done(msg.S("")), Batch(effs, a.SetFocus(regions.FocusEditor))
+		return agentlink.Done(msg.S("")), effs
 	case "open":
 		// Open the file (an absolute path) and give the keys to the editor.
 		if !filepath.IsAbs(r.Path) {
 			return agentlink.CantOpen(r.Path), nil
 		}
-		a.desk.MarkJump(a.desk.Cur())
-		if !a.OpenFile(r.Path) {
+		if !a.files().GoTo(r.Path, nil) {
 			return agentlink.CantOpen(r.Path), nil
 		}
-		return agentlink.Done(msg.S("")), a.SetFocus(regions.FocusEditor)
+		return agentlink.Done(msg.S("")), nil
 	case "exec":
 		return a.ctlExec(r.Line)
 	case "point":
@@ -67,7 +65,7 @@ func (a *State) ctlExec(line string) (agentlink.Answer, []Effect) {
 	a.status.Clear()
 	before := a.ask.Mark()
 	cmd := a.exec(c)
-	a.deskDid(a.desk.TakeRefused()) // now, not at the end of the round: the answer says it
+	a.files().Did(a.desk.TakeRefused()) // now, not at the end of the round: the answer says it
 	if a.ask.Withdraw(before) {
 		return needsHuman, cmd
 	}

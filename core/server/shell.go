@@ -9,7 +9,7 @@ package server
 //     これも使えなければ、今までどおり [server] start_dir（無ければ ~）。
 //   - workspace.create・term.create・term.restart の shell：始めるシェル（実行できるファイルのパス。~/x も書ける。引数は書けない）。
 //     使えなければ、別のシェルに替えずに invalid_params で断る（data.reason は "shell"）。Window で選んだ値なので、Window に理由を出せる。
-//   - serve は、Window が最後に渡した shell をワークスペースごとに覚える（wsState.shell）。Window を通さずに始まるシェル（止まった serve が
+//   - serve は、Window が最後に渡した shell をワークスペースごとに覚える（workspace パッケージの wsState.shell）。Window を通さずに始まるシェル（止まった serve が
 //     作り直すワークスペース、kisui pane split が足す欄）にも、同じシェルを使うため。shell を付けない要求は、覚えているものを
 //     使う。空の shell（""）は「このマシンの既定に戻す」で、覚えていたものを忘れる。
 //
@@ -20,15 +20,7 @@ package server
 // Window が空（「このマシンの既定」）を渡したときに、起動のときの値でなく、今の設定で決まるようにするため。
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-	"strings"
 	"sync"
-	"unicode"
-
-	"github.com/mm1995tk/kisui-terminal/core/config"
-	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
 // CapCreateShell は session.hello の capabilities に入れる、workspace.create の startDir・shell と、term.create・term.restart の
@@ -45,31 +37,6 @@ const CapCreateRequireDir = "workspace.create.requireDir"
 // 使えなければ断る。#610）を受けられる印。古い serve は dir を知らずに無視し、分けるペインの cwd で始めるので、
 // Window はこれを見てから送る（印が無ければ、パスを今のタブのペインで開く操作を出さない）。
 const CapTermCreateDir = "term.create.dir"
-
-// maxRequiredDir は、requireDir のときの dir の長さの上限（バイト。Window が覚えるパスの上限と同じ）。
-const maxRequiredDir = 4096
-
-// requiredDir は、workspace.create の requireDir のときの dir と、term.create の dir（#610）を確かめて、始めるフォルダ（絶対パス）にする。
-// ~ と ~/x はこのマシンのホーム。空・~user の形・相対パス・制御文字入り・長すぎるもの・フォルダでないものは、invalid_params で断る
-// （data は {reason: "dir", why}。why は "form"（形が違う）か "missing"（フォルダが無い・フォルダでない）。Window がその理由を出す）。
-func requiredDir(v string) (string, *rpc.Error) {
-	refuse := func(why, text string) (string, *rpc.Error) {
-		e := rpc.Errorf(rpc.CodeInvalidParams, "cannot start a terminal in the folder: %s", text)
-		e.Data, _ = json.Marshal(map[string]any{"reason": "dir", "why": why})
-		return "", e
-	}
-	if v == "" || len(v) > maxRequiredDir || strings.ContainsFunc(v, unicode.IsControl) {
-		return refuse("form", "the path is empty, too long, or has a control character")
-	}
-	dir, ok := config.ExpandHome(v)
-	if !ok || !filepath.IsAbs(dir) {
-		return refuse("form", "the path is not an absolute path (only ~ and ~/… are expanded)")
-	}
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return refuse("missing", "there is no such folder, or it is not a folder")
-	}
-	return dir, nil
-}
 
 // defaults は、最後に読めた [server] の start_dir と shell（machineDefaults が持つ）。
 type defaults struct {
@@ -94,64 +61,4 @@ func (s *Server) machineDefaults() (startDir, shell string) {
 		}
 	}
 	return d.startDir, d.shell
-}
-
-// rememberedShell は、ワークスペース wsID で、Window を通さずに始めるシェル。
-func (w *wsManager) rememberedShell(wsID string) string {
-	w.mu.Lock()
-	var sh string
-	if st := w.reg[wsID]; st != nil {
-		sh = st.shell
-	}
-	w.mu.Unlock()
-	return w.shells.RememberedShell(sh)
-}
-
-// shellFor は、要求に付いた shell（asked。nil なら付いていない）から、ワークスペース wsID で始めるシェルを決める。
-// 覚えるのは、そのシェルを始められたあと（rememberShell）。
-func (w *wsManager) shellFor(wsID string, asked *string) (string, error) {
-	if asked == nil {
-		return w.rememberedShell(wsID), nil
-	}
-	return w.shells.AskedShell(*asked)
-}
-
-// rememberShell は、要求に付いた shell（asked。nil なら何もしない）で始められたあとに、ワークスペース wsID のシェルとして
-// 覚え直す（workspaces.json にも書く）。始められなかった要求のシェルは覚えない。
-func (w *wsManager) rememberShell(wsID string, asked *string) {
-	w.recomputeMu.Lock()
-	defer w.recomputeMu.Unlock()
-	w.rememberShellLocked(wsID, asked)
-}
-
-// rememberShellLocked は recomputeMu を持って呼ぶ。
-func (w *wsManager) rememberShellLocked(wsID string, asked *string) {
-	if asked == nil {
-		return
-	}
-	w.mu.Lock()
-	st := w.reg[wsID]
-	changed := st != nil && st.shell != *asked
-	if changed {
-		st.shell = *asked
-	}
-	w.mu.Unlock()
-	if changed {
-		w.persist()
-	}
-}
-
-// usableDir は、Window が渡した startDir（~ と ~/x は、このマシンのホーム）のフォルダ。絶対パスのフォルダでなければ ""。
-func usableDir(v string) string {
-	if v == "" {
-		return ""
-	}
-	dir, ok := config.ExpandHome(v)
-	if !ok || !filepath.IsAbs(dir) {
-		return ""
-	}
-	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-		return ""
-	}
-	return dir
 }

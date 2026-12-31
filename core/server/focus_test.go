@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // waitCwd は、ターミナル id のシェルの cwd が dir になるまで待つ（serve が見回りで読むまで）。
@@ -45,7 +45,7 @@ func TestHelloHasPaneFocus(t *testing.T) {
 // pane.focus でフォーカスを移すと、返事の前に workspace.changed で切り替わる。
 func TestFolderFollowsFocusedPane(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	repo, _ := project(t)
 	repo2, sub2 := project(t)
@@ -71,7 +71,7 @@ func TestFolderFollowsFocusedPane(t *testing.T) {
 	}
 	var told bool
 	for _, raw := range nt.all("workspace.changed") {
-		var m struct{ Updated []wsInfo }
+		var m struct{ Updated []workspace.Info }
 		json.Unmarshal(*raw, &m)
 		for _, u := range m.Updated {
 			told = told || (u.ID == id && u.Folder != nil && *u.Folder == repo2 && u.Focused == split)
@@ -119,7 +119,7 @@ func TestFolderFollowsFocusedPane(t *testing.T) {
 // split の無い term.create と、今のタブから作る新しいタブ（workspace.create の from）は、フォーカスしているペイン。
 func TestNewShellStartsInCwdOfAskedPane(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	_, sub := project(t)
 	_, sub2 := project(t)
@@ -170,7 +170,7 @@ func TestNewShellStartsInCwdOfAskedPane(t *testing.T) {
 // 見回りを待たずに、cd した直後に分けても、そのペインの今の cwd で始まる（頼まれたときに OS から読み直す）。
 func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	_, sub := project(t)
 	// 見回りを止めておく（起動のときの 1 回のあとは、ほぼ読まない）
@@ -189,61 +189,11 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 	}
 }
 
-func TestFocusSource(t *testing.T) {
-	terms := map[string]bool{"t1": true, "t2": true, "t3": true}
-	isTerm := func(id string) bool { return terms[id] }
-	for _, tc := range []struct {
-		name, focus, want string
-		terms             []string
-	}{
-		{"the focused terminal", "t2", "t2", []string{"t1", "t2"}},
-		{"nothing told: the first terminal", "", "t1", []string{"t1", "t2"}},
-		{"the focused pane is gone", "t9", "t3", []string{"t3"}},
-		{"no terminal", "", "", nil},
-	} {
-		if got := focusSource(tc.focus, tc.terms, isTerm); got != tc.want {
-			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
-		}
-	}
-}
-
-// 保存する形（版 2）と、版 1 の読み方。
-func TestLoadStateVersions(t *testing.T) {
-	dir := t.TempDir()
-	load := func(data string) ([]savedWS, error) {
-		p := filepath.Join(dir, "workspaces.json")
-		if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return loadState(p)
-	}
-	if l, err := load(`{"version":1,"workspaces":[{"id":"w1","folder":"/a"}]}`); err != nil || len(l) != 1 || l[0].Folder != "/a" {
-		t.Errorf("version 1: %+v %v", l, err)
-	}
-	v2 := `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1","cwd":"/a"},{"id":"t4","cwd":"/b"}],` +
-		`"layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t4"}},"focus":"t4"}]}`
-	l, err := load(v2)
-	if err != nil || len(l) != 1 || len(l[0].Panes) != 2 || l[0].Panes[1].Cwd != "/b" || l[0].Focus != "t4" || l[0].Layout == nil {
-		t.Fatalf("version 2: %+v %v", l, err)
-	}
-	for name, bad := range map[string]string{
-		"version 3":        `{"version":3,"workspaces":[]}`,
-		"relative cwd":     `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1","cwd":"a"}]}]}`,
-		"pane without id":  `{"version":2,"workspaces":[{"id":"w1","panes":[{"cwd":"/a"}]}]}`,
-		"same pane twice":  `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1"},{"id":"t1"}]}]}`,
-		"unknown property": `{"version":2,"workspaces":[{"id":"w1","nope":1}]}`,
-	} {
-		if _, err := load(bad); err == nil {
-			t.Errorf("%s: read without an error", name)
-		}
-	}
-}
-
 // pane.cwd は、頼んだペインのシェルの今の cwd を、見回りを待たずに答える（#610）。pane が無ければ、フォーカスしているペイン。
 // 無いペイン・別のワークスペースのペイン・無いワークスペースは not_found（ほかのペインの cwd では答えない）。
 func TestPaneCwd(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	_, sub := project(t)
 	_, sub2 := project(t)

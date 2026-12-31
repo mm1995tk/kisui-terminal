@@ -1,5 +1,7 @@
 package server
 
+import "github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+
 // 引き継ぎ（handover.go）で渡すものを、持ち主ごとに分ける。引き継ぐ状態を足すときは、その持ち主の handoverPart だけを直す
 // （渡す形は handoverState）。
 
@@ -20,7 +22,7 @@ type handoverPart interface {
 // handoverParts は、引き継ぐ状態の持ち主の全部。どの段も、この順に呼ぶ：ワークスペースの一覧はペインから、待っているプログラムは
 // ワークスペースから作るので、並べ替えない。
 func (s *Server) handoverParts() []handoverPart {
-	return []handoverPart{paneHandover{panes: s.panes, terms: s.terms}, primaryHandover{srv: s}, s.ws, s.proxy, s.apps}
+	return []handoverPart{paneHandover{panes: s.panes, terms: s.terms}, primaryHandover{srv: s}, workspaceHandover{ws: s.ws}, proxyHandover{table: s.proxy}, s.apps}
 }
 
 // primaryHandover は serve-primary.rpc の待ち受け。
@@ -95,3 +97,26 @@ func (h primaryHandover) release() {
 		ad.primaryLn.Close()
 	}
 }
+
+// workspaceHandover は、ワークスペースの表の引き継ぎ（handoverPart）。
+type workspaceHandover struct{ ws *workspace.Manager }
+
+// pause は何もしない。ワークスペースを変える仕事は、opMu で止まっている。
+func (workspaceHandover) pause(*undoList) error { return nil }
+
+func (h workspaceHandover) collect(st *handoverState, _ *fdList, _ []string) error {
+	t := h.ws.Handover()
+	st.NextWorkspace, st.NextExtra, st.Focus, st.Workspaces = t.Next, t.NextExtra, t.Focus, t.Workspaces
+	return nil
+}
+
+func (h workspaceHandover) adopt(st *handoverState, _ *fdTable) error {
+	h.ws.Adopt(workspace.HandoverTable{Next: st.NextWorkspace, NextExtra: st.NextExtra, Focus: st.Focus, Workspaces: st.Workspaces})
+	return nil
+}
+
+// resume は、引き継いだワークスペースの一覧を作る。
+func (h workspaceHandover) resume() { h.ws.Recompute() }
+
+// release は何もしない。ワークスペースは fd を持たない。
+func (workspaceHandover) release() {}

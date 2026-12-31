@@ -12,7 +12,13 @@
 // zoom の中の CSS の値（transform）とやり取りする所（currentShift で読む・applyDrag と landThenSettle で書く）でだけ、cssZoom.ts で直す（#711）。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { cssToScreen, effectiveZoom, screenToCss } from "../cssZoom.ts";
+import {
+  cssToScreen,
+  effectiveZoom,
+  screenBox,
+  screenPoint,
+  screenToCss,
+} from "../cssZoom.ts";
 
 /** 並びの 1 行（key は行を指すもの、mid は画面での縦の真ん中、span は真ん中を測った要素の高さ）。 */
 export interface DragItem {
@@ -192,8 +198,8 @@ function currentShift(el: HTMLElement, zoom: number): number {
 function measureRows(rows: readonly DragRow[], zoom: number) {
   return rows.map((r) => {
     const shift = currentShift(r.el, zoom);
-    const b = r.el.getBoundingClientRect();
-    const m = r.ref.getBoundingClientRect();
+    const b = screenBox(r.el);
+    const m = screenBox(r.ref);
     return {
       key: r.key,
       el: r.el,
@@ -232,7 +238,7 @@ function placeSlotMarker(
   top: number,
   scroller: HTMLElement,
 ): void {
-  const view = scroller.getBoundingClientRect();
+  const view = screenBox(scroller);
   const t = Math.max(top, view.top);
   const b = Math.min(top + rect.height, view.bottom);
   // zoom-outside: 枠は document.body の直下（makeSlotMarker）で、.sidebar の zoom の外なので、画面の値のまま書く
@@ -307,8 +313,8 @@ export interface DragSpec {
 export function startDrag(e: PointerEvent, spec: DragSpec): void {
   if (e.button !== 0) return;
   e.preventDefault(); // 文字の選択やスクロールを始めない
-  const startY = e.clientY;
-  let y = e.clientY;
+  const startY = screenPoint(e).y;
+  let y = startY;
   let active = false;
   let frame = 0;
   let before: string | null = null;
@@ -337,12 +343,7 @@ export function startDrag(e: PointerEvent, spec: DragSpec): void {
     const top = dropTop(measured, spec.self, before, shifts);
     landing = top - self.top;
     marker ??= makeSlotMarker();
-    placeSlotMarker(
-      marker,
-      self.el.getBoundingClientRect(),
-      top,
-      spec.scroller,
-    );
+    placeSlotMarker(marker, screenBox(self.el), top, spec.scroller);
     for (const el of marked) if (!now.includes(el)) clearRow(el);
     marked = now;
   };
@@ -357,7 +358,7 @@ export function startDrag(e: PointerEvent, spec: DragSpec): void {
   const tick = () => {
     frame = 0;
     if (!active) return;
-    const r = spec.scroller.getBoundingClientRect();
+    const r = screenBox(spec.scroller);
     const dy = edgeScroll(y, r.top, r.bottom);
     if (dy === 0) return;
     spec.scroller.scrollTop += dy;
@@ -366,7 +367,7 @@ export function startDrag(e: PointerEvent, spec: DragSpec): void {
   };
 
   const move = (ev: PointerEvent) => {
-    y = ev.clientY;
+    y = screenPoint(ev).y;
     if (!active) {
       if (Math.abs(y - startY) < DRAG_THRESHOLD) return;
       active = true;

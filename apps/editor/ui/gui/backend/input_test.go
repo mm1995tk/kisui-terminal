@@ -147,7 +147,7 @@ func TestPressBeforeTheViewIsTold(t *testing.T) {
 // be told, is not one on the text that is there now.
 func TestPressOnTheTextBefore(t *testing.T) {
 	s, _ := open(t, map[string]string{"a.txt": numbered(9), "b.txt": numbered(9)})
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "b.txt")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.txt")); return nil })
 	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":2}`, `{"t":"drag","key":"0.text","row":6,"col":2}`)
 	if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != 0 || at.Col != 0 {
 		t.Errorf("the cursor of the other file is at %v", at)
@@ -162,7 +162,7 @@ func TestPressOnTheTextBefore(t *testing.T) {
 // Sizes that no window has do not stop the editor.
 func TestWrongSizes(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": "# a\n\n---\n\n| a | b |\n|---|---|\n| c | d |\n"})
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "b.md")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
 	press(s, "i", "x", "esc")
 	s.apply(s.core.TogglePreview)
 	for _, n := range []string{"-9", "2000000000000", "9000000000000000000"} {
@@ -206,7 +206,7 @@ func TestResizeKeys(t *testing.T) {
 	if got := shares(); got != nil {
 		t.Errorf("after esc a key moves %v", got)
 	}
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "b.md")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
 	s.apply(s.core.TogglePreview)
 	s.apply(s.core.StartResize)
 	press(s, "h")
@@ -247,7 +247,7 @@ func TestImage(t *testing.T) {
 	}
 	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
 	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{},"cellW":8.2,"cellH":17}`)
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "p.png")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
 	blob := ""
 	until(t, s, func() bool {
 		w.take(t, s.frame())
@@ -293,7 +293,7 @@ func TestPointerAndScrollOnAnImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "p.png")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
 	w.take(t, s.frame())
 	if s.core.Facts().Cur.Tab.IsText() || w.lines["0.text"] == nil {
 		t.Fatal("the image is not shown")
@@ -312,7 +312,7 @@ func TestPointerAndScrollOnAnImage(t *testing.T) {
 // A drag past the end of the preview scrolls it, and what it selects is copied.
 func TestDragInThePreview(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": strings.Repeat("words\n\n", 100)})
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "b.md")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
 	s.apply(s.core.TogglePreview)
 	w.take(t, s.frame())
 	send(s, `{"t":"press","key":"0.preview","row":2,"col":0,"clicks":1}`)

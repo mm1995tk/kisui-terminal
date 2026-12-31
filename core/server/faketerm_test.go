@@ -15,8 +15,9 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // 本体（core/server）のテストが使う、偽のターミナル（apphost.Terminals）。
@@ -70,7 +71,7 @@ func (f *fakeTerms) get(id string) *fakeTerm {
 
 // fake は、ペイン id の中の偽のターミナル。ペインが無ければ error。
 func (s *Server) fake(id string) (*fakeTerm, error) {
-	if _, err := s.panes.get(id); err != nil {
+	if _, err := s.panes.Get(id); err != nil {
 		return nil, err
 	}
 	return s.terms.(*fakeTerms).get(id), nil
@@ -162,7 +163,7 @@ func (f *fakeTerms) Request(method string, params json.RawMessage) (any, error) 
 
 // AskedShell は、無いファイルを断る。
 func (f *fakeTerms) AskedShell(asked string) (string, error) {
-	path, err := config.ShellPath(asked)
+	path, err := settings.ShellPath(asked)
 	if asked != "" && err != nil {
 		e := apphost.Errorf(apphost.CodeInvalidParams, "%s: %v", path, err)
 		e.Data = json.RawMessage(`{"reason":"shell"}`)
@@ -174,7 +175,7 @@ func (f *fakeTerms) AskedShell(asked string) (string, error) {
 // RememberedShell は、使えるファイルなら v、無ければ、設定のシェル（それも無ければ /bin/sh）。
 func (f *fakeTerms) RememberedShell(v string) string {
 	for _, sh := range []string{v, f.host.ConfiguredShell()} {
-		if path, err := config.ShellPath(sh); err == nil {
+		if path, err := settings.ShellPath(sh); err == nil {
 			return path
 		}
 	}
@@ -312,7 +313,7 @@ func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 		return t.State(), err
 	}
 	t.mu.Lock()
-	t.st = fakeState{Alive: true, PID: cmd.Process.Pid, Cwd: normalizePath(o.Dir), Cols: o.Cols, Rows: o.Rows}
+	t.st = fakeState{Alive: true, PID: cmd.Process.Pid, Cwd: workspace.NormalizePath(o.Dir), Cols: o.Cols, Rows: o.Rows}
 	t.opts, t.tty, t.busy, t.cmd = o, tty, false, cmd
 	t.mu.Unlock()
 	st := t.State()

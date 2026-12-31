@@ -67,8 +67,10 @@ function machineNamed(
   names: ReadonlyMap<string, string>,
 ): string | undefined {
   const all = [...names];
-  return (all.find(([, name]) => name === written) ??
-    all.find(([target, name]) => marked(target, name) === written))?.[0];
+  return (
+    all.find(([, name]) => name === written) ??
+    all.find(([target, name]) => marked(target, name) === written)
+  )?.[0];
 }
 
 /** マシンを指す名前の全部（machineNamed が読むもの）。同じ名前は 1 つだけ。 */

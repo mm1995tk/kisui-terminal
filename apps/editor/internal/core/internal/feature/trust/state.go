@@ -3,8 +3,8 @@ package trust
 import (
 	"path/filepath"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -55,7 +55,7 @@ const (
 // Open is the state of the folder root as it opens. From here on, the folder's
 // git runs as its trust says, so this comes before the first git that runs in
 // it.
-func Open(o config.Options, root string) State {
+func Open(o settings.Options, root string) State {
 	untrusted := !IsTrusted(o, root)
 	restricted := untrusted && Needed(root)
 	extcmd.Restrict(root, extcmd.ModeOf(untrusted, restricted))
@@ -107,7 +107,7 @@ func (s *State) RestrictIfNeeded(root string, single bool) {
 
 // Command is :trust: it asks whether to trust the folder root, also one that
 // opened without asking.
-func (s *State) Command(o config.Options, root string) []Outcome {
+func (s *State) Command(o settings.Options, root string) []Outcome {
 	if IsTrusted(o, root) {
 		return []Outcome{Notice{Msg: msg.T1(dict.Dict.TrustAlready, root)}}
 	}
@@ -133,7 +133,7 @@ func (s *State) AskForPR() {
 
 // Key takes a key while the question is open: every key goes to it, and nothing
 // else happens until it is answered. o and root are the folder's.
-func (s *State) Key(o config.Options, root, key string) []Outcome {
+func (s *State) Key(o settings.Options, root, key string) []Outcome {
 	q := s.question
 	switch key {
 	case "down", "j", "ctrl+j", "tab":
@@ -173,7 +173,7 @@ func (s *State) dontTrust(root string) []Outcome {
 
 // trust closes the question and trusts the folder root, or with ChoiceParent
 // its parent. The folder's git runs as configured from then on.
-func (s *State) trust(o config.Options, root string, choice int) []Outcome {
+func (s *State) trust(o settings.Options, root string, choice int) []Outcome {
 	q := s.question
 	s.question = nil
 	dir := root

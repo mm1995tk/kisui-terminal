@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // elevateEnv は、権限を強めるテストの舞台：進められる時計と、書き換えられる設定を持つ serve。DB は要らない：
@@ -23,7 +23,7 @@ type elevateEnv struct {
 
 	mu    sync.Mutex
 	now   time.Time
-	conns []config.DBConnection
+	conns []connection.DBConnection
 }
 
 func (e *elevateEnv) advance(d time.Duration) {
@@ -32,13 +32,13 @@ func (e *elevateEnv) advance(d time.Duration) {
 	e.now = e.now.Add(d)
 }
 
-func (e *elevateEnv) setConns(conns ...config.DBConnection) {
+func (e *elevateEnv) setConns(conns ...connection.DBConnection) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.conns = conns
 }
 
-func newElevateEnv(t *testing.T, conns ...config.DBConnection) *elevateEnv {
+func newElevateEnv(t *testing.T, conns ...connection.DBConnection) *elevateEnv {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	e := &elevateEnv{
@@ -50,11 +50,11 @@ func newElevateEnv(t *testing.T, conns ...config.DBConnection) *elevateEnv {
 		mu:    sync.Mutex{},
 	}
 	pw := &db.Passwords{
-		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
-		File:     func(config.DBLogin) (string, bool) { return "", false },
+		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		File:     func(connection.DBLogin) (string, bool) { return "", false },
 	}
 	srv, sock := startDBAt(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) {
+		Connections: func() ([]connection.DBConnection, []settings.Problem) {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			return e.conns, nil
@@ -174,25 +174,25 @@ func (e *elevateEnv) info(variant string) DBConnectionInfo {
 
 // 強められる権限の組：off（しない）は reader（読むだけ）に 30 分まで、reader は free（自由）に 1 時間まで。
 var (
-	elevFree = config.DBPermission{
+	elevFree = connection.DBPermission{
 		Name:       "free",
-		Run:        config.DBRunFree,
+		Run:        connection.DBRunFree,
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	elevReader = config.DBPermission{
+	elevReader = connection.DBPermission{
 		Name:       "reader",
-		Run:        config.DBRunRead,
+		Run:        connection.DBRunRead,
 		ElevateTo:  "free",
 		ElevateMax: time.Hour,
 		Propose:    false,
 		AgentUser:  "",
 	}
-	elevOff = config.DBPermission{
+	elevOff = connection.DBPermission{
 		Name:       "off",
-		Run:        config.DBRunNone,
+		Run:        connection.DBRunNone,
 		ElevateTo:  "reader",
 		ElevateMax: 30 * time.Minute,
 		Propose:    false,
@@ -200,11 +200,11 @@ var (
 	}
 )
 
-func elevConn(variant string) config.DBConnection {
-	return config.DBConnection{
+func elevConn(variant string) connection.DBConnection {
+	return connection.DBConnection{
 		Name:         "shop",
 		Variant:      variant,
-		Kind:         config.DBPostgres,
+		Kind:         connection.DBPostgres,
 		Host:         "localhost",
 		Port:         1,
 		User:         "app",
@@ -227,7 +227,7 @@ func TestDBElevate(t *testing.T) {
 	if e.humanMay("prod") || e.agentMay("prod") {
 		t.Fatal("allowed before elevating")
 	}
-	if i := e.info("prod"); i.Human.Elevate == nil || *i.Human.Elevate != (DBElevate{To: "reader", Run: config.DBRunRead, MaxSeconds: 1800}) || i.Human.Elevated != nil || i.Agent.Elevate == nil || i.Agent.Elevated != nil {
+	if i := e.info("prod"); i.Human.Elevate == nil || *i.Human.Elevate != (DBElevate{To: "reader", Run: connection.DBRunRead, MaxSeconds: 1800}) || i.Human.Elevated != nil || i.Agent.Elevate == nil || i.Agent.Elevated != nil {
 		t.Errorf("before: %+v", i)
 	}
 	// 人の権限を 10 分強める。
@@ -235,10 +235,10 @@ func TestDBElevate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if i.Human.Permission != "reader" || i.Human.Run != config.DBRunRead || !i.ReadOnly || i.Human.Elevated == nil || i.Human.Elevated.From != "off" || i.Human.Elevated.RemainingSeconds != 600 || i.Human.Elevate == nil {
+	if i.Human.Permission != "reader" || i.Human.Run != connection.DBRunRead || !i.ReadOnly || i.Human.Elevated == nil || i.Human.Elevated.From != "off" || i.Human.Elevated.RemainingSeconds != 600 || i.Human.Elevate == nil {
 		t.Errorf("elevated: %+v %+v", i.Human, i.Human.Elevated)
 	}
-	if i.Agent.Elevated != nil || i.Agent.Run != config.DBRunNone {
+	if i.Agent.Elevated != nil || i.Agent.Run != connection.DBRunNone {
 		t.Errorf("the agent beside an elevated human: %+v", i.Agent)
 	}
 	if !e.humanMay("prod") {
@@ -275,7 +275,7 @@ func TestDBElevate(t *testing.T) {
 	}
 	// db.elevateEnd は、時間の前に戻す。強めていなくても間違いにしない。
 	for range 2 {
-		if i, err := e.elevate("db.elevateEnd", map[string]any{"connection": "shop", "variant": "prod", "actor": "agent"}); err != nil || i.Agent.Elevated != nil || i.Agent.Run != config.DBRunNone {
+		if i, err := e.elevate("db.elevateEnd", map[string]any{"connection": "shop", "variant": "prod", "actor": "agent"}); err != nil || i.Agent.Elevated != nil || i.Agent.Run != connection.DBRunNone {
 			t.Errorf("db.elevateEnd: %+v, %v", i.Agent, err)
 		}
 	}
@@ -287,7 +287,7 @@ func TestDBElevate(t *testing.T) {
 // db.elevate の断り方：上限を超える時間・強められない権限は denied、時間の書き方・誰の権限かの間違いは invalid_params。
 func TestDBElevateRefused(t *testing.T) {
 	fixed := elevConn("fixed")
-	fixed.Human, fixed.HumanElevate = elevFree, config.DBPermission{
+	fixed.Human, fixed.HumanElevate = elevFree, connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -295,14 +295,14 @@ func TestDBElevateRefused(t *testing.T) {
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	fixed.Agent, fixed.AgentElevate = config.DBPermission{
+	fixed.Agent, fixed.AgentElevate = connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
-	}, config.DBPermission{
+	}, connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -384,11 +384,11 @@ func TestDBElevateReadOnly(t *testing.T) {
 	c.ReadOnly = true
 	c.Human, c.HumanElevate = elevReader, elevFree
 	e := newElevateEnv(t, c)
-	if i := e.info("prod"); i.Human.Elevate == nil || i.Human.Elevate.Run != config.DBRunRead {
+	if i := e.info("prod"); i.Human.Elevate == nil || i.Human.Elevate.Run != connection.DBRunRead {
 		t.Errorf("before: %+v", i.Human.Elevate)
 	}
 	i, err := e.elevate("db.elevate", map[string]any{"connection": "shop", "variant": "prod", "actor": "human", "duration": "1h"})
-	if err != nil || i.Human.Permission != "free" || i.Human.Run != config.DBRunRead || !i.ReadOnly {
+	if err != nil || i.Human.Permission != "free" || i.Human.Run != connection.DBRunRead || !i.ReadOnly {
 		t.Errorf("elevated on a read-only connection: %+v, %v", i.Human, err)
 	}
 }
@@ -418,7 +418,7 @@ func TestDBElevateSettingsChange(t *testing.T) {
 	// 強めた先の名前はそのままで、中身（run）が変わった。
 	elevate()
 	c = elevConn("prod")
-	c.HumanElevate.Run = config.DBRunFree
+	c.HumanElevate.Run = connection.DBRunFree
 	e.setConns(c)
 	if i := e.info("prod"); i.Human.Elevated != nil || i.Human.Permission != "off" {
 		t.Errorf("the target was rewritten: %+v", i.Human)
@@ -427,7 +427,7 @@ func TestDBElevateSettingsChange(t *testing.T) {
 	// 強められなくなった。
 	elevate()
 	c = elevConn("prod")
-	c.Human.ElevateTo, c.Human.ElevateMax, c.HumanElevate = "", 0, config.DBPermission{
+	c.Human.ElevateTo, c.Human.ElevateMax, c.HumanElevate = "", 0, connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,

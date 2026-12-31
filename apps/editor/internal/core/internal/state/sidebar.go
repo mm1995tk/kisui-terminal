@@ -1,12 +1,7 @@
 package state
 
 import (
-	"path/filepath"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
@@ -79,63 +74,4 @@ func (a *State) PressNode(id string, i int, double bool) []Effect {
 		return a.SetFocus(regions.FocusChanges)
 	}
 	return nil
-}
-
-// ToggleSide shows or hides the sidebar.
-func (a *State) ToggleSide() {
-	if a.single {
-		return
-	}
-	a.SetSide(!a.regions.Layout().SideShown)
-	if !a.regions.Layout().SideShown && (a.regions.Focus() == regions.FocusExplorer || a.regions.Focus() == regions.FocusChanges) {
-		a.SetFocus(regions.FocusEditor)
-	}
-}
-
-// changesOf is the list of changes, h rows high with the title.
-func (a *State) changesOf(h int) gitdiff.ChangesList {
-	return a.changesFrom(a.desk.Diff().Scroll(), max(0, h-1))
-}
-
-// allChanges is the list of changes with all its rows.
-func (a *State) allChanges() gitdiff.ChangesList { return a.changesFrom(0, len(a.desk.Diff().Vis())) }
-
-// changesFrom is the list of changes: rows of it from top on.
-func (a *State) changesFrom(first, rows int) gitdiff.ChangesList {
-	top := a.desk.Top()
-	return a.desk.Diff().Changes(first, rows, a.review().ViewedCount(a.desk.Diff().Files()), func(path string) gitdiff.FileNotes {
-		return gitdiff.FileNotes{
-			Viewed:  a.review().IsViewed(path),
-			Threads: len(a.review().ThreadsIn(path)),
-			Marks:   a.link.MarkCount(filepath.Join(top, path)),
-		}
-	})
-}
-
-// sideView is the side bar in the room r: the file tree, and in the diff mode
-// the list of changes below it. nil while it is not on screen.
-func (a *State) sideView(r frame.Room) view.View {
-	if !a.regions.Layout().SideShown {
-		return nil
-	}
-	h, treeH := r.SideRows, a.explorerH()
-	fileTop, fileRows, changes := a.explorer.Scroll(), max(0, treeH-1), a.changesOf
-	if r.Whole {
-		fileTop, fileRows, changes = 0, len(a.explorer.Flat()), func(int) gitdiff.ChangesList { return a.allChanges() }
-	}
-	open := ""
-	if t := a.desk.Cur(); t != nil {
-		open = t.Path()
-	}
-	files := shape.Files(a.explorer, a.root, open, fileTop, fileRows, a.focusIn(regions.FocusExplorer))
-	if !a.desk.Diff().On() {
-		return files
-	}
-	return view.Split{
-		Head:   view.NoBar(),
-		Border: view.BorderTree,
-		First:  files,
-		Second: shape.Changes(changes(h-treeH), a.focusIn(regions.FocusChanges)),
-		Active: 0,
-	}
 }

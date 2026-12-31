@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // These tests run "kisui serve" with the real Apps in it. This is the only

@@ -6,20 +6,20 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // rememberConn は、DB につながないテストの接続（設定に書いたことにするだけ）。
-var rememberConn = config.DBConnection{
+var rememberConn = connection.DBConnection{
 	Name:     "shop",
-	Kind:     config.DBPostgres,
+	Kind:     connection.DBPostgres,
 	Host:     "db.example.com",
 	Port:     5432,
 	User:     "app",
@@ -28,7 +28,7 @@ var rememberConn = config.DBConnection{
 	ReadOnly: false,
 	TLS:      "",
 	TLSCA:    "",
-	Human: config.DBPermission{
+	Human: connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -36,7 +36,7 @@ var rememberConn = config.DBConnection{
 		ElevateTo:  "",
 		ElevateMax: 0,
 	},
-	Agent: config.DBPermission{
+	Agent: connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -44,7 +44,7 @@ var rememberConn = config.DBConnection{
 		ElevateTo:  "",
 		ElevateMax: 0,
 	},
-	HumanElevate: config.DBPermission{
+	HumanElevate: connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -52,7 +52,7 @@ var rememberConn = config.DBConnection{
 		ElevateTo:  "",
 		ElevateMax: 0,
 	},
-	AgentElevate: config.DBPermission{
+	AgentElevate: connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -65,25 +65,25 @@ var rememberConn = config.DBConnection{
 
 // rememberServer は、conns を設定に書いたことにした serve。キーチェーンとパスワードのファイルは空。
 // remembered は、serve が c の（人のログインの）パスワードを覚えているか。
-func rememberServer(t *testing.T, conns ...config.DBConnection) (srv *dbHarness, sock string, remembered func(c config.DBConnection) bool) {
+func rememberServer(t *testing.T, conns ...connection.DBConnection) (srv *dbHarness, sock string, remembered func(c connection.DBConnection) bool) {
 	t.Helper()
 	pw := &db.Passwords{
-		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
-		File:     func(config.DBLogin) (string, bool) { return "", false },
+		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		File:     func(connection.DBLogin) (string, bool) { return "", false },
 	}
 	srv, sock = startDB(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) { return conns, nil },
+		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
 	})
-	return srv, sock, func(c config.DBConnection) bool {
+	return srv, sock, func(c connection.DBConnection) bool {
 		_, src, err := pw.Find(context.Background(), dbtest.Login(c), nil)
 		return err == nil && src == db.SourceMemory
 	}
 }
 
 // dbRemember は db.remember を送る：c の行き先で打ったパスワード password を渡し直す。
-func dbRemember(t *testing.T, conn *servertest.Conn, c config.DBConnection, password string) (bool, error) {
+func dbRemember(t *testing.T, conn *servertest.Conn, c connection.DBConnection, password string) (bool, error) {
 	t.Helper()
 	var r DBRememberResult
 	err := conn.Call(context.Background(), "db.remember", map[string]any{
@@ -93,7 +93,7 @@ func dbRemember(t *testing.T, conn *servertest.Conn, c config.DBConnection, pass
 }
 
 // mustRemember は、db.remember が覚えることを確かめる。
-func mustRemember(t *testing.T, conn *servertest.Conn, c config.DBConnection, password string) {
+func mustRemember(t *testing.T, conn *servertest.Conn, c connection.DBConnection, password string) {
 	t.Helper()
 	if ok, err := dbRemember(t, conn, c, password); err != nil || !ok {
 		t.Fatalf("db.remember: %v %v", ok, err)
@@ -195,12 +195,12 @@ func TestDBRememberOnlyForTheSameServer(t *testing.T) {
 	_, sock, remembered := rememberServer(t, rememberConn, local, prod)
 	c := helloed(t, sock)
 
-	changed := map[string]func(*config.DBConnection){
-		"host": func(c *config.DBConnection) { c.Host = "evil.example.com" },
-		"port": func(c *config.DBConnection) { c.Port = 6543 },
-		"user": func(c *config.DBConnection) { c.User = "admin" },
-		"kind": func(c *config.DBConnection) { c.Kind = config.DBMySQL },
-		"name": func(c *config.DBConnection) { c.Name = "nosuch" },
+	changed := map[string]func(*connection.DBConnection){
+		"host": func(c *connection.DBConnection) { c.Host = "evil.example.com" },
+		"port": func(c *connection.DBConnection) { c.Port = 6543 },
+		"user": func(c *connection.DBConnection) { c.User = "admin" },
+		"kind": func(c *connection.DBConnection) { c.Kind = connection.DBMySQL },
+		"name": func(c *connection.DBConnection) { c.Name = "nosuch" },
 	}
 	for what, change := range changed {
 		was := rememberConn
@@ -252,9 +252,9 @@ func TestDBRememberOnlyFromTheOwner(t *testing.T) {
 // Window がつなぎ直して db.remember で渡し直すと、人が打ち直さなくてもまた通る。渡し直したものを DB が断ったら忘れる。
 func TestDBCmdUsesTheWindowPasswordWhileItIsConnected(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	conn.Agent = config.DBPermission{
+	conn.Agent = connection.DBPermission{
 		Name:       "r",
-		Run:        config.DBRunRead,
+		Run:        connection.DBRunRead,
 		Propose:    true,
 		AgentUser:  "",
 		ElevateTo:  "",

@@ -217,7 +217,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	// the cursor on right line 10: the card of the thread of left line 10 is not hung there
 	tb.Buf.SetCursor(9, 0, false)
 	inside(a).Review.OpenCard(left10, "a.txt")
-	if a.core.CursorOnThread(tb, left10) {
+	if inside(a).Panes.Texts.OnThread(tb, left10) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}
 	rows := boxOf(t, a, core.PopupCard).Rows
@@ -240,7 +240,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	cx, cy := a.cursorScreen(tb, l)
 	rows = boxOf(t, a, core.PopupCard).Rows
 	wx, wy = draw.PopupPos(l.editArea(), a.w, max(cx-4, l.rightX), cy, rows)
-	if x, y := boxAt(); x != wx || y != wy || !a.core.CursorOnThread(tb, left10) {
+	if x, y := boxAt(); x != wx || y != wy || !inside(a).Panes.Texts.OnThread(tb, left10) {
 		t.Errorf("card of left line 10 with the cursor on it is at %d,%d; want under the cursor, %d,%d", x, y, wx, wy)
 	}
 	if dv := a.core.DiffFor(tb); cy != a.dvGeom(l).Top+dv.OldRow(9)-dv.Start(tb.Buf.ScrollRow) {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -35,8 +35,8 @@ func readIn(root string) *Marks {
 	return &am
 }
 
-func stateOptions() config.Options {
-	return config.Options{DirSuffix: "", Sections: nil, NoProject: false}
+func stateOptions() settings.Options {
+	return settings.Options{DirSuffix: "", Sections: nil, NoProject: false}
 }
 
 // kept is the marks file of the folder root and the marks in it, "line: note"

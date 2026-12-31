@@ -40,8 +40,8 @@ func (a *State) round(effs []Effect) []Effect {
 	a.findTab()
 	a.desk.SyncHeads()
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
-	a.leaveReadOnly()
-	a.deskDid(a.desk.TakeRefused())
+	a.files().LeaveReadOnly()
+	a.files().Did(a.desk.TakeRefused())
 	a.status.Settle(a.sideDoc())
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
@@ -170,7 +170,8 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		case "ctrl+q":
 			return a.Quit()
 		case "ctrl+`":
-			return a.ToggleTerm()
+			a.stage().ToggleTerm()
+			return nil
 		}
 		a.out.ui.TermKey(in)
 		return nil
@@ -185,7 +186,8 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	case "ctrl+s":
 		return shown(a.save())
 	case "ctrl+`":
-		return a.ToggleTerm()
+		a.stage().ToggleTerm()
+		return nil
 	}
 
 	switch a.regions.Focus() {
@@ -206,8 +208,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		case "space":
 			a.editKeys.EnterSpace("")
 		case "esc", "tab":
-			a.SetSide(true)
-			return a.SetFocus(regions.FocusExplorer)
+			a.stage().ToSide(regions.FocusExplorer)
 		}
 		return nil
 	}

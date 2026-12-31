@@ -6,9 +6,9 @@ import "testing"
 // コマンドの役をするためのもの。
 func (s *Server) PaneTokenForTest(t testing.TB, id string) string {
 	t.Helper()
-	p, err := s.panes.get(id)
+	p, err := s.panes.Get(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return p.token
+	return p.Token
 }

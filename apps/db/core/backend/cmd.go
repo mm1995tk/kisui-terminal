@@ -24,7 +24,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
@@ -53,7 +53,7 @@ func (m *manager) Command(ctx context.Context, rq panecmd.Request) (panecmd.Repl
 	login := dbLogin{
 		Connection: rq.Connection,
 		Variant:    rq.Variant,
-		Actor:      string(config.DBAgent),
+		Actor:      string(connection.DBAgent),
 		Password:   nil,
 		QueryID:    "",
 		from:       nil,
@@ -140,7 +140,7 @@ func (m *manager) dbPropose(ctx context.Context, rq panecmd.Request) (panecmd.Re
 	if err != nil {
 		return panecmd.Reply{}, dbCmdError(err)
 	}
-	if acc := m.access(conf, config.DBAgent); !acc.Propose {
+	if acc := m.access(conf, connection.DBAgent); !acc.Propose {
 		return panecmd.Reply{}, &apphost.CommandError{Code: panecmd.CodeDenied,
 			Msg: fmt.Sprintf("the permission of the %s does not allow writing SQL into the input of the connection %s", acc.Actor, conf.Label())}
 	}

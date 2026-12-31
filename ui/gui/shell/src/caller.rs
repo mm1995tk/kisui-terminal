@@ -9,7 +9,7 @@
 //! 検査は 4 つ。どの命令も、どれか（履歴の Window だけの命令は clipboard_popup.rs の `from_popup`）で確かめる。
 //! - `from_main`：Main Window の画面だけ。既定はこちら。
 //! - `from_app_screen`：Main Window と Detached Window の画面。Detached Window で要る命令だけに使う
-//!   （どれかは、ui/gui/src-tauri/tests/commands.rs の `every_command_checks_its_caller` の表にある）。
+//!   （どれかは、tools/checks/shell/tests/commands.rs の `every_command_checks_its_caller` の表にある）。
 //! - `from_ground_screen`：上の 2 つに、履歴の Window の画面を足したもの。地が透けるかを聞く命令（`window_ground`）だけに使う。
 //! - `from_detached`：Detached Window の画面だけ。その Window が今持っているタブについての命令に使う。呼んだ Window の
 //!   ラベルを返すので、命令はそのラベルから相手のタブを決める（画面からタブの id を受け取らない。#608・#609・#611）。

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // lockedBuf はログを溜める（ログは別の goroutine から書かれる）。
@@ -66,7 +67,7 @@ func termCwd(t *testing.T, srv *Server, id string) string {
 // ペインの cwd から求まる。
 func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	state := filepath.Join(t.TempDir(), "state", "workspaces.json")
 	repo, sub := project(t)
@@ -89,7 +90,7 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "saved", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		if err != nil || len(l) != 2 || len(l[1].Panes) != 2 {
 			return false
 		}
@@ -143,14 +144,14 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if xb.Focused != xb.Terms[1] {
 		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[1])
 	}
-	if srv2.panes.count() != 3 {
-		t.Errorf("terminals: %d", srv2.panes.count())
+	if srv2.panes.Count() != 3 {
+		t.Errorf("terminals: %d", srv2.panes.Count())
 	}
 }
 
 // 作り直すペインの id は、保存したときのもの。使えない id（形が違う・重なっている・無い）だけ、保存したどの番号よりも後の番号になる。
 func TestRestoredPaneIDs(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
 	data := `{"version":2,"workspaces":[` +
 		`{"id":"w1"},` +
@@ -176,7 +177,7 @@ func TestRestoredPaneIDs(t *testing.T) {
 		t.Errorf("the old layout of w3: %s", got)
 	}
 	waitFor(t, "the old layout stays in the file", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 3 && l[1].Layout != nil && l[2].Layout == nil
 	})
 	if id := createTerm(t, c, map[string]any{"workspaceId": "w1"}); id != "t11" {
@@ -187,7 +188,7 @@ func TestRestoredPaneIDs(t *testing.T) {
 // 保存したフォルダがもう無いワークスペースは、start_dir（~）で始まり、フォルダもそこになる。
 func TestWorkspaceRestoredWithoutMissingFolder(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	gone := filepath.Join(t.TempDir(), "gone")
 	state := filepath.Join(t.TempDir(), "workspaces.json")
@@ -206,7 +207,7 @@ func TestWorkspaceRestoredWithoutMissingFolder(t *testing.T) {
 	}
 	// 保存し直しても、ワークスペースは消えない（版 2 の形になり、ペインの cwd は start_dir になる）。
 	waitFor(t, "saved", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 1 && l[0].ID == "wkeep" && l[0].Folder == "" && len(l[0].Panes) == 1 && l[0].Panes[0].Cwd == home
 	})
 }
@@ -222,7 +223,7 @@ func TestWorkspacesFileBroken(t *testing.T) {
 		"duplicate id": `{"version":1,"workspaces":[{"id":"w1"},{"id":"w1"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("HOME", normalizePath(t.TempDir()))
+			t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 			state := filepath.Join(t.TempDir(), "workspaces.json")
 			if err := os.WriteFile(state, []byte(content), 0o600); err != nil {
 				t.Fatal(err)
@@ -242,7 +243,7 @@ func TestWorkspacesFileBroken(t *testing.T) {
 			// そのあとはふつうに使え、新しい一覧で書き直す。
 			id, _ := createWS(t, c)
 			waitFor(t, "saved", func() bool {
-				l, err := loadState(state)
+				l, err := workspace.LoadState(state)
 				return err == nil && len(l) == 1 && l[0].ID == id
 			})
 		})
@@ -251,21 +252,21 @@ func TestWorkspacesFileBroken(t *testing.T) {
 
 // ワークスペースを閉じると、保存した一覧からも消える。StatePath が無ければ何も書かない。
 func TestWorkspacesSavedOnChange(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
 	_, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
 	c, _ := termClient(t, sock)
 	a, _ := createWS(t, c)
 	b, _ := createWS(t, c)
 	waitFor(t, "two saved", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 2 && l[0].ID == a && l[1].ID == b
 	})
 	if err := c.Call(context.Background(), "workspace.close", map[string]any{"id": a, "force": true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, "one saved", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 1 && l[0].ID == b
 	})
 	if fi, err := os.Stat(state); err != nil || fi.Mode().Perm() != 0o600 {
@@ -276,7 +277,7 @@ func TestWorkspacesSavedOnChange(t *testing.T) {
 // workspace.rename は名前をつけ、空にすると外す。名前は保存して、止めたあとの次の起動でも出る。
 // 長すぎる名前・制御文字・無い id は断る。
 func TestWorkspaceRenameSavedAndRestored(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
 	withState := func(o *Options) { o.StatePath = state }
 	_, sock1 := startFastWith(t, withState)
@@ -296,7 +297,7 @@ func TestWorkspaceRenameSavedAndRestored(t *testing.T) {
 	if got := listWS(t, c1).find(b).Label; got != "" {
 		t.Errorf("the other workspace has a label: %q", got)
 	}
-	for _, bad := range []string{strings.Repeat("あ", maxPaneName+1), "a\nb"} {
+	for _, bad := range []string{strings.Repeat("あ", workspace.MaxPaneName+1), "a\nb"} {
 		var re *rpc.Error
 		if err := rename(c1, a, bad); !errors.As(err, &re) || re.Code != rpc.CodeInvalidParams {
 			t.Errorf("rename %q: %v", bad, err)
@@ -309,7 +310,7 @@ func TestWorkspaceRenameSavedAndRestored(t *testing.T) {
 		t.Errorf("rename of a missing workspace: %v", err)
 	}
 	waitFor(t, "label saved", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 2 && l[0].Label == "作業用" && l[1].Label == ""
 	})
 	if err := c1.Call(ctx, "server.shutdown", map[string]any{"force": true}, nil); err != nil {
@@ -330,19 +331,7 @@ func TestWorkspaceRenameSavedAndRestored(t *testing.T) {
 		t.Errorf("label after clearing = %q", got)
 	}
 	waitFor(t, "label cleared in the file", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 2 && l[0].Label == ""
 	})
-}
-
-// 名前をつけていない保存は、名前の項目の無い（前の版の）形のまま読める。
-func TestLoadStateWithoutLabel(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "workspaces.json")
-	if err := os.WriteFile(path, []byte(`{"version":1,"workspaces":[{"id":"w1","folder":"/tmp"}]}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	l, err := loadState(path)
-	if err != nil || len(l) != 1 || l[0].Label != "" {
-		t.Fatalf("loadState: %v %+v", err, l)
-	}
 }

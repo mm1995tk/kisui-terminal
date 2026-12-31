@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
-	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // CapDB は session.hello の capabilities に入れる、db.*（DB の接続の一覧と SQL の実行）を受けられる印。
@@ -53,7 +53,7 @@ const dbMaxRunning = 8
 type manager struct {
 	host apphost.Host
 	// load は設定の [[db.connections]] を読む。db.* の要求のたびに呼ぶ（serve を止めずに接続を足せるように）。
-	load      func() ([]config.DBConnection, []kisuiconfig.Problem)
+	load      func() ([]connection.DBConnection, []settings.Problem)
 	passwords *db.Passwords
 	// history は接続ごとの SQL の履歴（ファイル。Dir が "" なら何も残さない）。
 	history *db.History
@@ -76,8 +76,8 @@ type dbRun struct {
 
 // Options は New に渡すもの。
 type Options struct {
-	// Connections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら config.LoadDB。
-	Connections func() ([]config.DBConnection, []kisuiconfig.Problem)
+	// Connections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら connection.LoadDB。
+	Connections func() ([]connection.DBConnection, []settings.Problem)
 	// Passwords は DB の接続のパスワードを探すもの。nil なら OS のキーチェーンと ~/.pgpass・~/.my.cnf を見る。
 	Passwords *db.Passwords
 	// HistoryDir は DB の接続ごとの SQL の履歴を置くフォルダ。"" なら serve.log と同じフォルダの db-history。
@@ -107,7 +107,7 @@ func newManager(host apphost.Host, opts Options) *manager {
 		mu:         sync.Mutex{},
 	}
 	if m.load == nil {
-		m.load = func() ([]config.DBConnection, []kisuiconfig.Problem) { return config.LoadDB(buildinfo.Suffix()) }
+		m.load = func() ([]connection.DBConnection, []settings.Problem) { return connection.LoadDB(buildinfo.Suffix()) }
 	}
 	if m.passwords == nil {
 		m.passwords = &db.Passwords{Keychain: nil, File: nil}
@@ -130,11 +130,11 @@ func historyDir(host apphost.Host, opts Options) string {
 
 // find は名前と環境の変種の接続を設定から探す。変種のある接続は、変種を付けずには見つからない
 // （どの環境かを決めずに、どれかにつなぐことはしない）。無ければ not_found。
-func (m *manager) find(name, variant string) (config.DBConnection, error) {
+func (m *manager) find(name, variant string) (connection.DBConnection, error) {
 	conns, _ := m.load()
-	c, ok := config.FindDB(conns, name, variant)
+	c, ok := connection.FindDB(conns, name, variant)
 	if !ok {
-		return c, apphost.Errorf(apphost.CodeNotFound, "no such connection: %s", config.DBConnection{
+		return c, apphost.Errorf(apphost.CodeNotFound, "no such connection: %s", connection.DBConnection{
 			Name:     name,
 			Variant:  variant,
 			Kind:     "",
@@ -145,7 +145,7 @@ func (m *manager) find(name, variant string) (config.DBConnection, error) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: config.DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -153,7 +153,7 @@ func (m *manager) find(name, variant string) (config.DBConnection, error) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: config.DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -161,7 +161,7 @@ func (m *manager) find(name, variant string) (config.DBConnection, error) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: config.DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -169,7 +169,7 @@ func (m *manager) find(name, variant string) (config.DBConnection, error) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: config.DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -224,7 +224,7 @@ func (m *manager) cancel(id string) bool {
 
 // run は c に password でログインして、そのログインで f を呼ぶ（終われば切る。f が keep を返したら、切るのは f の側）。src は password の出どころで、
 // Window から渡されて通ったものは覚え（remember を呼ぶ）、覚えていて断られたものは忘れる。
-func (m *manager) run(ctx context.Context, c config.DBLogin, password string, src db.Source, remember func(), f func(db.Session) (keep bool, err error)) error {
+func (m *manager) run(ctx context.Context, c connection.DBLogin, password string, src db.Source, remember func(), f func(db.Session) (keep bool, err error)) error {
 	sess, err := db.Open(ctx, c, password)
 	if err != nil {
 		if e, ok := errors.AsType[*db.Error](err); ok && e.Kind == db.KindAuth && src.Typed() {
@@ -248,7 +248,7 @@ func (m *manager) run(ctx context.Context, c config.DBLogin, password string, sr
 // rememberDBPassword は、Window の接続 from が渡したパスワードを覚える。from が今の持ち主でなければ覚えない：
 // 切れた接続・持ち主でなくなった接続の、返事を待っていた要求が後から通っても、忘れたあとに覚え直さない。
 // 持ち主が替わらないようにしたまま（Host.WhileOwner）覚えるので、OwnerGone と前後しない。覚えたら true。
-func (m *manager) rememberDBPassword(from apphost.Client, c config.DBLogin, password string) bool {
+func (m *manager) rememberDBPassword(from apphost.Client, c connection.DBLogin, password string) bool {
 	return m.host.WhileOwner(from, func() { m.passwords.Remember(c, password) })
 }
 
@@ -268,7 +268,7 @@ type dbLogin struct {
 	Password *string `json:"password"`
 	QueryID  string  `json:"queryId"`
 	// Actor は、誰の要求か：省く（""）か "human" は人（Window）、"agent" はコーディングエージェント（kisui db のコマンド）。
-	// 権限はこれで決まる（config.DBConnection.Access）。
+	// 権限はこれで決まる（connection.DBConnection.Access）。
 	Actor string `json:"actor"`
 	// from は、この要求を送った Window の接続（ペインの中のコマンド kisui db の頼みでは nil）。渡されて通ったパスワードは、
 	// from が持ち主の間だけ覚える（manager.rememberDBPassword）。
@@ -278,25 +278,25 @@ type dbLogin struct {
 }
 
 // dbActor は要求の actor を読む。知らない値は、人として通さずに断る（invalid_params）。
-func dbActor(s string) (config.DBActor, error) {
+func dbActor(s string) (connection.DBActor, error) {
 	switch s {
-	case "", string(config.DBHuman):
-		return config.DBHuman, nil
-	case string(config.DBAgent):
-		return config.DBAgent, nil
+	case "", string(connection.DBHuman):
+		return connection.DBHuman, nil
+	case string(connection.DBAgent):
+		return connection.DBAgent, nil
 	}
-	return "", apphost.Errorf(apphost.CodeInvalidParams, "actor must be %q or %q: %q", config.DBHuman, config.DBAgent, s)
+	return "", apphost.Errorf(apphost.CodeInvalidParams, "actor must be %q or %q: %q", connection.DBHuman, connection.DBAgent, s)
 }
 
 // access は、actor が c にしてよいこと。権限の判定はここだけを通る。actor の権限を時間を決めて強めている間（#383。
 // elevate.go）は、c の権限を強めた先に差し替えてから聞く。
-func (m *manager) access(c config.DBConnection, actor config.DBActor) config.DBAccess {
+func (m *manager) access(c connection.DBConnection, actor connection.DBActor) connection.DBAccess {
 	return m.elevated(c, actor).Access(actor)
 }
 
 // errDBDenied は、権限が実行を許さないときの denied。data は {actor, permission}（permission は使った権限の名前。
 // 設定に書いていなければ ""）。
-func errDBDenied(c config.DBConnection, a config.DBAccess) *apphost.Error {
+func errDBDenied(c connection.DBConnection, a connection.DBAccess) *apphost.Error {
 	e := apphost.Errorf(apphost.CodeDenied, "the permission of the %s does not allow running SQL on the connection %s", a.Actor, c.Label())
 	e.Data, _ = json.Marshal(map[string]any{"actor": a.Actor, "permission": a.Permission})
 	return e
@@ -309,7 +309,7 @@ func errDBDenied(c config.DBConnection, a config.DBAccess) *apphost.Error {
 // run は、SQL を実行する要求か（db.query）。実行の段階が「しない」なら、DB につながずに denied で断る。
 // スキーマの一覧（run が false）は段階に関わらず通す（データの行ではなく、テーブルと列の名前と型だけなので）。
 // ログインは、p.Actor のユーザーで、段階が「自由」でなければ読むだけ。f に渡す接続は設定のもの（履歴の鍵と種類に使う）。
-func (m *manager) dbWith(ctx context.Context, p dbLogin, what string, run bool, f func(context.Context, config.DBConnection, db.Session) error) error {
+func (m *manager) dbWith(ctx context.Context, p dbLogin, what string, run bool, f func(context.Context, connection.DBConnection, db.Session) error) error {
 	actor, err := dbActor(p.Actor)
 	if err != nil {
 		return err
@@ -319,7 +319,7 @@ func (m *manager) dbWith(ctx context.Context, p dbLogin, what string, run bool, 
 		return err
 	}
 	acc := m.access(conf, actor)
-	if run && acc.Run == config.DBRunNone {
+	if run && acc.Run == connection.DBRunNone {
 		return errDBDenied(conf, acc)
 	}
 	c := conf.Login(acc)
@@ -408,7 +408,7 @@ func (m *manager) Request(ctx context.Context, from apphost.Client, method strin
 }
 
 // DBConnectionInfo は db.connections が返す接続の 1 つ。設定に書いたものだけで、パスワードは持たない
-// （config.DBConnection にパスワードの欄が無いので、入りようがない）。
+// （connection.DBConnection にパスワードの欄が無いので、入りようがない）。
 // 環境の変種のある接続は、変種ごとに 1 つ（Name が同じで Variant が違うものが、設定に書いた順に続く）。
 type DBConnectionInfo struct {
 	Name     string `json:"name"`
@@ -427,8 +427,8 @@ type DBConnectionInfo struct {
 
 // DBHumanAccess は、人がある接続にしてよいこと。
 type DBHumanAccess struct {
-	Permission string       `json:"permission"` // 使っている権限の名前。設定に書いていなければ ""
-	Run        config.DBRun `json:"run"`        // "none"・"read"・"free"
+	Permission string           `json:"permission"` // 使っている権限の名前。設定に書いていなければ ""
+	Run        connection.DBRun `json:"run"`        // "none"・"read"・"free"
 	// Elevate は、この権限を時間を決めて強められること（#383。強められなければ無い）。Elevated は、今強めていること
 	// （強めていなければ無い）。強めている間、Permission と Run は強めた先のもの。
 	Elevate  *DBElevate  `json:"elevate,omitempty"`
@@ -437,8 +437,8 @@ type DBHumanAccess struct {
 
 // DBAgentAccess は、コーディングエージェントがある接続にしてよいこと。
 type DBAgentAccess struct {
-	Permission string       `json:"permission"`
-	Run        config.DBRun `json:"run"`
+	Permission string           `json:"permission"`
+	Run        connection.DBRun `json:"run"`
 	// Propose は、DB のタブの入力欄に SQL を書いてよいか。
 	Propose bool `json:"propose"`
 	// User は、エージェントがログインする DB のユーザー（権限に agent-user が無ければ、接続の user と同じ）。
@@ -470,11 +470,11 @@ func (m *manager) dbConnections() DBConnectionsResult {
 }
 
 // dbConnectionInfo は、設定の接続 c を、db.connections に入れる形にする（権限を合わせた結果と、強めている状態）。
-func (m *manager) dbConnectionInfo(c config.DBConnection) DBConnectionInfo {
-	h, a := m.access(c, config.DBHuman), m.access(c, config.DBAgent)
+func (m *manager) dbConnectionInfo(c connection.DBConnection) DBConnectionInfo {
+	h, a := m.access(c, connection.DBHuman), m.access(c, connection.DBAgent)
 	info := DBConnectionInfo{
 		Name: c.Name, Variant: c.Variant, Kind: c.Kind, Host: c.Host, Port: c.Port, User: c.User, Database: c.Database,
-		ReadOnly: h.Run == config.DBRunRead,
+		ReadOnly: h.Run == connection.DBRunRead,
 		Human: DBHumanAccess{
 			Permission: h.Permission,
 			Run:        h.Run,
@@ -490,8 +490,8 @@ func (m *manager) dbConnectionInfo(c config.DBConnection) DBConnectionInfo {
 			Elevated:   nil,
 		},
 	}
-	info.Human.Elevate, info.Human.Elevated = m.elevateInfo(c, config.DBHuman)
-	info.Agent.Elevate, info.Agent.Elevated = m.elevateInfo(c, config.DBAgent)
+	info.Human.Elevate, info.Human.Elevated = m.elevateInfo(c, connection.DBHuman)
+	info.Agent.Elevate, info.Agent.Elevated = m.elevateInfo(c, connection.DBAgent)
 	return info
 }
 
@@ -526,7 +526,7 @@ func (m *manager) dbQueryReq(ctx context.Context, from apphost.Client, params js
 	}
 	p.from = from
 	// 人の文だけ。エージェントのログインは、いつも文ごと。
-	if p.Tab != "" && p.Actor != string(config.DBAgent) {
+	if p.Tab != "" && p.Actor != string(connection.DBAgent) {
 		p.tab = &dbTabUse{id: p.Tab, expected: p.LoginKept, sql: p.SQL, kept: false}
 	}
 	return m.dbQuery(ctx, p)
@@ -547,7 +547,7 @@ func (m *manager) dbQuery(ctx context.Context, p dbQueryParams) (*db.Result, err
 		return nil, apphost.Errorf(apphost.CodeInvalidParams, "orderBy is negative")
 	}
 	var res *db.Result
-	err := m.dbWith(ctx, p.dbLogin, "db.query", true, func(ctx context.Context, c config.DBConnection, sess db.Session) error {
+	err := m.dbWith(ctx, p.dbLogin, "db.query", true, func(ctx context.Context, c connection.DBConnection, sess db.Session) error {
 		// 履歴に足すのは、ログインが通って SQL を DB に送ったものだけ。ログインできなかった SQL は実行していないうえ、
 		// password_required のあとに Window が送り直すと同じ SQL が 2 つ残ってしまう。ページを切り替えるための実行（offset あり）と並べ替えるための実行（orderBy あり）も
 		// 残さない：同じ SQL の続きを読むだけで、ページを送るたびに同じ SQL が並んでしまう。
@@ -565,7 +565,7 @@ func (m *manager) dbQuery(ctx context.Context, p dbQueryParams) (*db.Result, err
 			OK:    err == nil,
 			Actor: "",
 		}
-		if p.Actor == string(config.DBAgent) {
+		if p.Actor == string(connection.DBAgent) {
 			entry.Actor = p.Actor
 		}
 		if herr := m.history.Add(db.HistoryKey(c), entry); herr != nil {
@@ -594,7 +594,7 @@ func (m *manager) dbSchemaReq(ctx context.Context, from apphost.Client, params j
 // dbSchema は p の接続のスキーマの一覧を読む。間違いは *apphost.Error。
 func (m *manager) dbSchema(ctx context.Context, p dbLogin) (*db.Catalog, error) {
 	var cat *db.Catalog
-	err := m.dbWith(ctx, p, "db.schema", false, func(ctx context.Context, c config.DBConnection, sess db.Session) error {
+	err := m.dbWith(ctx, p, "db.schema", false, func(ctx context.Context, c connection.DBConnection, sess db.Session) error {
 		var err error
 		cat, err = db.ReadCatalog(ctx, sess, c.Kind)
 		return err
@@ -630,7 +630,7 @@ func (m *manager) dbStructure(ctx context.Context, p dbStructureParams) (*db.Str
 		return nil, apphost.Errorf(apphost.CodeInvalidParams, "table is empty")
 	}
 	var st *db.Structure
-	err := m.dbWith(ctx, p.dbLogin, "db.structure", false, func(ctx context.Context, c config.DBConnection, sess db.Session) error {
+	err := m.dbWith(ctx, p.dbLogin, "db.structure", false, func(ctx context.Context, c connection.DBConnection, sess db.Session) error {
 		var err error
 		st, err = db.ReadStructure(ctx, sess, c.Kind, p.Schema, p.Table)
 		return err
@@ -706,12 +706,12 @@ func (m *manager) dbRememberReq(from apphost.Client, params json.RawMessage) (an
 		return nil, apphost.Errorf(apphost.CodeInvalidParams, "password is missing")
 	}
 	conns, _ := m.load()
-	conf, ok := config.FindDB(conns, p.Connection, p.Variant)
+	conf, ok := connection.FindDB(conns, p.Connection, p.Variant)
 	if !ok {
 		return DBRememberResult{Remembered: false}, nil
 	}
-	c := conf.Login(m.access(conf, config.DBHuman))
-	was := config.DBLogin{
+	c := conf.Login(m.access(conf, connection.DBHuman))
+	was := connection.DBLogin{
 		Name:      p.Connection,
 		Variant:   p.Variant,
 		Kind:      p.Kind,

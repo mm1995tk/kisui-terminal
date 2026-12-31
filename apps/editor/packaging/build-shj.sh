@@ -32,7 +32,7 @@ if [ -n "$(git -C "$root" status --porcelain)" ]; then
   commit="$commit-dirty"
 fi
 # The same ldflags as packaging/nix/shijimi-editor.nix, plus -s -w to drop the symbol table and DWARF
-buildinfo="github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
+buildinfo="github.com/mm1995tk/kisui-terminal/support/buildinfo"
 ldflags="-s -w -X $buildinfo.Commit=$commit -X $buildinfo.Channel=$channel"
 
 # Go's GOOS/GOARCH next to the os/cpu names npm and Node.js use

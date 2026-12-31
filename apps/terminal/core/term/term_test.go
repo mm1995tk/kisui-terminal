@@ -1,7 +1,6 @@
 package term
 
 import (
-	"os/exec"
 	"strings"
 	"sync"
 	"testing"
@@ -65,21 +64,6 @@ func TestStartFailsForMissingShell(t *testing.T) {
 		Rows:  0,
 	}); err == nil {
 		t.Error("want an error")
-	}
-}
-
-// term knows neither the screen nor a front end.
-func TestNoTerminalDeps(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", ".").Output()
-	if err != nil {
-		t.Fatalf("go list -deps: %v", err)
-	}
-	for dep := range strings.FieldsSeq(string(out)) {
-		for _, banned := range []string{"charm.land/", "github.com/charmbracelet/", "github.com/mm1995tk/shijimi-editor/"} {
-			if strings.HasPrefix(dep, banned) {
-				t.Errorf("apps/terminal/core/term depends on %s", dep)
-			}
-		}
 	}
 }
 

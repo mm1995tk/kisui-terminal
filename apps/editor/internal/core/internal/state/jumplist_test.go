@@ -67,17 +67,17 @@ func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 	os.WriteFile(other, []byte("a\nb\n"), 0o644)
 	first := a.desk.CurText().Buf.Path
 
-	a.OpenFile(gone)
+	a.files().Open(gone)
 	a.desk.CurText().Buf.Cur.Row = 0
 	a.desk.MarkJump(a.desk.Cur()) // gone.txt
-	a.OpenFile(other)
+	a.files().Open(other)
 	a.desk.MarkJump(a.desk.Cur()) // other.txt
-	a.OpenFile(first)
+	a.files().Open(first)
 	for len(a.desk.All()) > 0 {
 		a.CloseTab(true)
 	}
 	os.Remove(gone)
-	a.OpenFile(first)
+	a.files().Open(first)
 	a.SetFocus(regions.FocusEditor)
 
 	ctrlO(a)

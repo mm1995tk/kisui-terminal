@@ -17,8 +17,8 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
    App ────▶  ui/gui/src/panes/
 ```
 
-- `ui/gui/src/panes/` は App を知らない。`ui/gui/src/panes/` の外のコードを読まない（`ui/gui/src/panes/architecture.test.ts` が見張る）。外のパッケージは `solid-js` だけを使う。
-- `ui/gui/src/` で App を知るのは、登録表 `registry/` だけ（`ui/gui/src/architecture.test.ts` が見張る）。
+- `ui/gui/src/panes/` は App を知らない。`ui/gui/src/panes/` の外のコードを読まない（`oxlint.config.ts` の規則が止める）。外のパッケージは `solid-js` だけを使う。
+- `ui/gui/src/` で App を知るのは、登録表 `registry/` だけ（`oxlint.config.ts` の規則が止める）。
 - App は `ui/gui/src/panes/` の取り決め（`ui/gui/src/panes/app.ts`）で中身を渡す。App どうしは互いを読まない。
 - 画面の文（i18n）と設定の値は、土台を使う側が渡す（`PaneGrid` の `label`・`othersText`、`gap.ts` の `setPaneGap`）。
 - App からは `#gui/panes/…` で読む（`package.json` の `imports`）。
@@ -153,7 +153,7 @@ cmd/kisui ──▶ apps/<名前>/app        （登録するだけ）
 ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り、メッセージの中身は読まない
 ```
 
-- kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`ui/cli/deps_test.go` と `apps/editor/ui/cli/deps_test.go` が見張る。
+- kisui の土台（`core/`・`ui/cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`.golangci.yml` の `depguard` が見張る。
 - App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
 - 描く component は `AppPort`（`ui/gui/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
 - 枠（`ui/gui/src/ui/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタン・閉じるボタンを出す。
@@ -191,13 +191,13 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 - `Backend` は、`kisui serve` の状態（ワークスペース・ターミナル）を変えない。使えるのは `apphost.Host` にあるものだけ：ログ・時計・状態のフォルダ・Window への頼みと答え（`Ask`）・「今の持ち主の Window のものか」（`WhileOwner`）・開いているファイルのペイン（`Pane`）。
 - `Request` と `Command` は `kisui serve` のロックの外で動くので、長くかかってよい。
 - 持ち主の Window が切れた・入れ替わったら `OwnerGone` が呼ばれる。その Window のために覚えたものは、ここで捨てる。
-- App の設定は、App が自分で読む（`core/config` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/config`）。
+- App の設定は、App が自分で読む（`core/settings` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/connection`）。
 - テストは、本物の `kisui serve` に差し込んで確かめる（`core/server/servertest`）。
 - ターミナル（`apps/terminal`）も差し込む。どの Workspace にも必ず要るもので、`kisui serve` がペインを開く・閉じる・引き継ぐときに直に使うので、口は `Backend` ではなく `apphost.TerminalSpec`（`core/apphost/terminal.go`。`cli.App` の `Terminal`）。
   - ペイン（名前・属するタブ・秘密・系譜。`pane.go`・`panestart.go`）と、どこに・どのコマンドを・どの環境変数で始めるかは `core/server` が持つ。どのシェルで始めるかの決め方と、PTY・プロセス・出力・画面の状態は `apps/terminal/core/backend` が、シェルの始め方（引数・起動ファイルの包み・`pbcopy` などの道具・プロンプトの印）は `apps/terminal/core/shell` が持つ。`core/server` は `apphost.Terminals` と `apphost.Program` だけを、ターミナルの側は `apphost.TerminalHost` だけを使い、互いの中を触らない。Window が渡したシェルは、`core/server` が中を見ずにタブごとに覚え、始めるときに `Terminals.AskedShell`・`RememberedShell` に渡す。
   - ペインの中で動くものは、ターミナルもほかの App も `apphost.Program`（`core/apphost/program.go`）で見る。必ず要るのは、様子（動いているか・題・フォルダ・閉じると失うもの）と、終わらせること。画面の文字を読む・文字とキーを送る・始め直す・動いたまま渡すことは、できるものだけが関数を渡し、できなければ nil にする。画像・動画・PDF と App のプロセスの分は、本体が作る（`core/server/program.go`）。
   - `kisui serve` の引き継ぎでは、ターミナルの側が `apphost.TerminalHandover` を渡し、`core/server` が前と同じ JSON（`handoverTerm`）にして次の `kisui serve` に送る。
-  - テストは 3 か所に分ける。`core/server` のテストは、偽のターミナル（`faketerm_test.go`。プログラムを、端末ではなくソケットにつないで動かす）を差し込む。ターミナルの動き（流量・画面の状態・キー・`cd`）は `apps/terminal` のテストが、`kisui serve` なしで確かめる。本物どうしをつないだ少数の通しのテストは、両方を知ってよい `cmd/kisui` に置く。本体のテストも App を import しない（`ui/cli/deps_test.go`）。ほかの App のテスト（`servertest`）では、ターミナルのペインの中は空。
+  - テストは 3 か所に分ける。`core/server` のテストは、偽のターミナル（`faketerm_test.go`。プログラムを、端末ではなくソケットにつないで動かす）を差し込む。ターミナルの動き（流量・画面の状態・キー・`cd`）は `apps/terminal` のテストが、`kisui serve` なしで確かめる。本物どうしをつないだ少数の通しのテストは、両方を知ってよい `cmd/kisui` に置く。本体のテストも App を import しない（`.golangci.yml` の `depguard`）。ほかの App のテスト（`servertest`）では、ターミナルのペインの中は空。
 
 ### Tab の切り替えを速くする
 

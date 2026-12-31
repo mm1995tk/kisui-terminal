@@ -8,11 +8,11 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -238,7 +238,7 @@ func TestDotStopsInAnotherFile(t *testing.T) {
 	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
-	a.OpenFile(other)
+	a.files().Open(other)
 	a.desk.MarkJump(a.desk.Cur()) // of b.txt
 	a.desk.ShowHere(a.desk.All()[0])
 	pressKeys(a, "i", "x")
@@ -258,7 +258,7 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	f4 := keys.Key{Code: keys.KeyF4, Mod: 0, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
 	a := newCoreWithText(t, "one\n")
 	path := a.desk.CurText().Buf.Path
-	a.cfg.Keys = config.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
+	a.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
 	a.loadKeymap()
 	pressKeys(a, "i", "x", "esc", "i")
 	a.Update(f4) // asks about the unsaved change, and stays in insert mode
@@ -268,7 +268,7 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	if a.desk.CurText() != nil || a.editKeys.Mode() != editkeys.Normal {
 		t.Fatalf("the file is still shown: %v, mode %v", a.desk.CurText(), a.editKeys.Mode())
 	}
-	a.OpenFile(path)
+	a.files().Open(path)
 	a.SetFocus(regions.FocusEditor)
 	pressKeys(a, "i", "y", "esc", ".")
 	if got := a.desk.CurText().Buf.Text(); got != "yyxone\n" {

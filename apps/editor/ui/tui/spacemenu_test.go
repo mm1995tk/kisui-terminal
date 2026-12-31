@@ -20,7 +20,7 @@ func TestKeyHelpFitsALowScreen(t *testing.T) {
 		a := newTestApp(t, "x\n")
 		dict.SetLang(lang)
 		a.Update(tea.WindowSizeMsg{Width: 80, Height: 20})
-		a.core.SetSide(true)
+		inside(a).Stage.ShowSide(true)
 		a.core.SetFocus(core.FocusExplorer)
 		keys(a, "?")
 		title, items, ok := a.core.KeyHelp()

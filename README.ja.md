@@ -326,6 +326,7 @@ nix develop
 npm ci                 # Web 画面（最初と、package-lock.json が変わったとき）
 go test ./...          # kisui と shj
 golangci-lint run      # kisui と shj（.golangci.yml）
+npm run lint           # Web 画面の決まり（oxlint）
 npm test               # Web 画面
 cargo test             # Tauri の殻
 go build -o target/dev/kisui ./cmd/kisui   # Window が起動する kisui（SHIJIMI_KISUI）

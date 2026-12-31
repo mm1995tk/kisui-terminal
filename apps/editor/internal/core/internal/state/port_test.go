@@ -169,7 +169,7 @@ func TestTerminalInPane(t *testing.T) {
 	f.inPane = true
 	f.push()
 
-	a.ToggleTerm()
+	a.stage().ToggleTerm()
 	if f.termToggled != 1 || f.term || a.regions.Focus() != regions.FocusEditor {
 		t.Fatalf("toggled %d, panel %v, focus %v", f.termToggled, f.term, a.regions.Focus())
 	}

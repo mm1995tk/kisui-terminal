@@ -118,7 +118,7 @@ func checkHelp(t *testing.T, a *State, ar regions.Area) {
 
 func TestFileTreeKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.SetSide(true)
+	a.stage().ShowSide(true)
 	a.SetFocus(regions.FocusExplorer)
 	checkHelp(t, a, regions.AreaTree)
 	// another key closes the list and does its work: Esc goes to the editor
@@ -218,7 +218,7 @@ func TestCardKeyHelp(t *testing.T) {
 // moves elsewhere, and does not come back.
 func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.SetSide(true)
+	a.stage().ShowSide(true)
 	a.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "?")
 	a.SetFocus(regions.FocusEditor)

@@ -7,7 +7,7 @@
 // window.open・history・リンク・フォーム・遷移（Navigation API のある WebView だけ）。
 // 替えないもの：HTML に直接書いた img・script など（元の名前のまま、プロキシを通らずに読む）・Worker の中・postMessage の行き先。
 //
-// ホストの対応は、services/proxy/loopback.go と同じ。
+// ホストの対応は、core/proxy/loopback.go と同じ。
 (() => {
   const BASE = "__BASE__";
   const isAlias = (h) => h === BASE || h.endsWith(`.${BASE}`);

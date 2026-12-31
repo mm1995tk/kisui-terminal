@@ -13,6 +13,7 @@ nix develop            # or: direnv allow
 npm ci
 go test ./...          # kisui and shj
 golangci-lint run      # kisui and shj (.golangci.yml)
+npm run lint           # the rules of the web UI (oxlint)
 npm test               # the web UI
 cargo test             # the Tauri shell
 npm run storybook      # the web UI components in a browser (docs/design/storybook.md)

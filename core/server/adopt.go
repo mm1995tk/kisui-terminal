@@ -9,6 +9,8 @@ import (
 	"os"
 	"slices"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // adoptStateTimeout は、hello を送ってから状態が届くまで待つ時間。
@@ -215,13 +217,13 @@ func (s *Server) startAdopted() {
 	// 終わっているのに残っているペインは、残す印（keepOnExit）のあるものを除いて閉じる。この serve は、終わったペインを自分で
 	// 閉じる（programExited）。#552 より前の serve は、分割したターミナルを閉じるのを Window に任せていたので、Window が
 	// つながっていない間に終わったものが残っていることがある
-	for _, p := range s.panes.all() {
-		if !p.prog.State().Alive {
-			s.ws.programExited(p.id, p.prog)
+	for _, p := range s.panes.All() {
+		if !p.Prog.State().Alive {
+			s.ws.ProgramExited(p.ID, p.Prog)
 		}
 	}
 	// この serve の知らない種類のペイン（knownExtras）だけだったワークスペース
-	s.ws.addMissingTerminals(noPanes)
+	s.ws.AddMissingTerminals(workspace.NoPanes)
 }
 
 // dropAdopted は、動かし始める前にやめたときに、受け取ったものを閉じる（シェルに合図は送らない）。

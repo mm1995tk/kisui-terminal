@@ -17,7 +17,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // mySession is a login to MySQL (or MariaDB): one connection of
@@ -33,7 +33,7 @@ type mySession struct {
 	database, schema string
 }
 
-func openMySQL(ctx context.Context, c config.DBLogin, password string) (Session, error) {
+func openMySQL(ctx context.Context, c connection.DBLogin, password string) (Session, error) {
 	cfg := mysql.NewConfig()
 	cfg.User, cfg.Passwd, cfg.DBName = c.User, password, c.Database
 	if strings.HasPrefix(c.Host, "/") {
@@ -83,14 +83,14 @@ func openMySQL(ctx context.Context, c config.DBLogin, password string) (Session,
 // myTLS sets in cfg what the key `tls` of c says. A Unix socket uses no TLS
 // (the settings allow only prefer and disable there), so it is not called for
 // one.
-func myTLS(cfg *mysql.Config, c config.DBLogin) error {
+func myTLS(cfg *mysql.Config, c connection.DBLogin) error {
 	switch c.TLS {
-	case config.DBTLSDisable:
+	case connection.DBTLSDisable:
 		cfg.TLSConfig = "false"
-	case config.DBTLSRequire:
+	case connection.DBTLSRequire:
 		// TLS or no login, without checking the certificate.
 		cfg.TLSConfig = "skip-verify"
-	case config.DBTLSVerify:
+	case connection.DBTLSVerify:
 		// RootCAs nil is the certificate authorities of the OS. ServerName is
 		// what the certificate must be for: the host of the connection.
 		t := &tls.Config{ServerName: c.Host}
@@ -132,7 +132,7 @@ func (s *mySession) kill(ctx context.Context) error {
 
 func (s *mySession) Query(ctx context.Context, query string, o QueryOptions) (*Result, error) {
 	given := query
-	query, err := prepare(config.DBMySQL, query, o)
+	query, err := prepare(connection.DBMySQL, query, o)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (s *mySession) Query(ctx context.Context, query string, o QueryOptions) (*R
 	if len(col.res.Columns) == 0 && !asked {
 		col.res.RowsAffected = s.rowsAffected(qctx)
 	}
-	return finish(config.DBMySQL, given, o, col.res), nil
+	return finish(connection.DBMySQL, given, o, col.res), nil
 }
 
 // useSchema makes schema the database of the session (#378), or the one of the

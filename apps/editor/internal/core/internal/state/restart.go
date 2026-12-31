@@ -43,7 +43,7 @@ func (a *State) Resume(left []byte) []Effect {
 	if !ok {
 		return nil // of a version that this one does not know
 	}
-	s.OpenFiles(&a.desk, a.OpenFile)
+	s.OpenFiles(&a.desk, a.files().Open)
 	if a.single {
 		a.desk.Stay()
 		return nil
@@ -51,7 +51,7 @@ func (a *State) Resume(left []byte) []Effect {
 	a.explorer.Restore(s.Folders, s.Selected)
 	effs := a.diffDid(s.Compare(a.desk.Diff()))
 	if s.SideBar != a.regions.Layout().SideShown {
-		a.SetSide(s.SideBar)
+		a.stage().ShowSide(s.SideBar)
 	}
 	effs = Batch(effs, a.SetFocus(s.Focused(&a.desk)))
 	a.desk.Stay() // each text is scrolled to where it was, with the cursor in view or not

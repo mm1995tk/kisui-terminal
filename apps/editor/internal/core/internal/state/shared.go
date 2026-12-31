@@ -1,7 +1,7 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -10,8 +10,8 @@ import (
 // it uses these values and nothing else.
 type Build struct {
 	// Config tells the configuration which directory is the user's and what its
-	// defaults are (see config.Options).
-	Config config.Options
+	// defaults are (see settings.Options).
+	Config settings.Options
 	// Version is the build's version as the status line shows it and as the
 	// agent is told it, such as "v0.1 (be64521)".
 	Version string
@@ -40,7 +40,7 @@ func NewShared(b Build) *Shared {
 func (a *State) build() Build {
 	if a.shared == nil {
 		return Build{
-			Config:  config.Options{DirSuffix: "", Sections: nil, NoProject: false},
+			Config:  settings.Options{DirSuffix: "", Sections: nil, NoProject: false},
 			Version: "",
 		}
 	}

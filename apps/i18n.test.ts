@@ -5,7 +5,17 @@ import { describe, it } from "node:test";
 import { tableOf } from "#gui/i18n/index.ts";
 import { isOperationNameKey } from "#gui/i18n/operationNames.ts";
 import { checkTables } from "#gui/i18n/tableChecks.ts";
-import { APPS } from "./testFiles.ts";
+
+/** Window の画面のコードを持つ App のフォルダ（apps/editor は Go で、画面のコードは ui/gui/frontend/ にまとめてある）。
+ * 足したら、oxlint.config.ts の APPS・package.json の test・tsconfig.json・flake-treefmt.nix・
+ * packaging/nix/kisui-terminal.nix の webSrc・.storybook/main.ts にも足す。 */
+const APPS = [
+  "browser",
+  "db",
+  "editor/ui/gui/frontend",
+  "media",
+  "terminal",
+] as const;
 
 type Table = Record<string, string>;
 

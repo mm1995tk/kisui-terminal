@@ -19,7 +19,7 @@ func NewSingle(p Port, file string, b Build) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !a.OpenFile(abs) {
+	if !a.files().Open(abs) {
 		m := msg.T(dict.Dict.CantOpenFile)
 		if !a.status.Msg().IsZero() {
 			m = a.status.Msg()

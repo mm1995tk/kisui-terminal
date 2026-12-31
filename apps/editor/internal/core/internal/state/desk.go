@@ -2,7 +2,6 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -11,47 +10,7 @@ import (
 // The desk (internal/core/internal/desk) in the editor: what follows from its files
 // being opened, closed and shown, and what it is told of the marks and the pointing.
 
-// deskDid does what the outcomes of the desk ask of the editor.
-func (a *State) deskDid(outcomes []desk.Outcome) {
-	for _, o := range outcomes {
-		switch o := o.(type) {
-		case desk.Opened:
-			a.editKeys.BackToNormal()
-			a.attachLSP(o.Tab)
-		case desk.Closed:
-			a.lang.Detach(o.Tab)
-			if o.Tab.Image() != nil {
-				a.out.ui.ImageClosed(o.Tab.Image().Id)
-			}
-		case desk.Turned:
-			a.editKeys.BackToNormal()
-			a.CloseCompletion()
-		case desk.Reveal:
-			a.reveal(o.Path)
-		case desk.Notice:
-			a.status.Say(o.Msg, o.Bad)
-		case desk.Failed:
-			a.status.Fail(o.Err)
-		}
-	}
-}
-
-// reveal selects path in the file tree, which single-file mode does not have.
-func (a *State) reveal(path string) {
-	if !a.single {
-		a.explorer.Reveal(path)
-	}
-}
-
 // ---- opening and closing ----
-
-// OpenFile shows the file at path, opening a tab for it unless one is open. It
-// reports whether the file is shown.
-func (a *State) OpenFile(path string) bool {
-	outs, ok := a.desk.Open(path)
-	a.deskDid(outs)
-	return ok
-}
 
 // CloseTab closes the current tab, asking first when it has unsaved changes;
 // force closes it without asking.
@@ -81,7 +40,7 @@ func (a *State) closeTab(t *desk.Tab) []Effect {
 	if !a.desk.Has(t) {
 		return nil
 	}
-	a.tabsClosed(a.desk.Close(t))
+	a.files().Close(t)
 	if a.single {
 		return a.Quit()
 	}
@@ -98,41 +57,8 @@ func (a *State) CloseTabs(keep *desk.Tab, force bool) []Effect {
 		a.refuse(msg.T1(dict.Dict.CloseUnsavedMany, n))
 		return nil
 	}
-	a.tabsClosed(a.desk.CloseAllBut(keep))
+	a.files().CloseAllBut(keep)
 	return nil
-}
-
-// tabsClosed follows the tabs of outs being closed: another file is shown, or none,
-// and then the file tree has the keys.
-func (a *State) tabsClosed(outs []desk.Outcome) {
-	a.deskDid(outs)
-	a.CloseCompletion()
-	a.editKeys.BackToNormal()
-	if !a.single && len(a.desk.All()) == 0 && a.regions.Focus() == regions.FocusEditor {
-		a.SetFocus(regions.FocusExplorer)
-	}
-}
-
-// jump goes back (dir -1) or forward (dir +1) in the positions jumped from. The cursor
-// is in t.
-func (a *State) jump(t *desk.Tab, dir int) []Effect {
-	outs, ok := a.desk.Jump(t, dir, a.hang)
-	a.deskDid(outs)
-	if !ok {
-		return nil
-	}
-	return a.SetFocus(regions.FocusEditor)
-}
-
-// leaveReadOnly ends insert mode when the text the cursor is in takes no edits:
-// it may have become so while it was typed in (diff mode switched to HEAD, a tour
-// began).
-func (a *State) leaveReadOnly() {
-	if t := a.desk.Side(); a.editKeys.Mode() != editkeys.Insert || !t.ReadOnlyShown() && (!t.IsText() || !t.Buf.Locked) {
-		return
-	}
-	a.editKeys.BackToNormal()
-	a.CloseCompletion()
 }
 
 // ---- the two panes ----
@@ -142,7 +68,7 @@ func (a *State) leaveReadOnly() {
 // asks for a file.
 func (a *State) SplitOpen() []Effect {
 	outs, ok := a.desk.Split(a.regions.Sizes().EditorCols)
-	a.deskDid(outs)
+	a.files().Did(outs)
 	switch {
 	case !ok:
 		return nil
@@ -158,12 +84,8 @@ func (a *State) FocusPane(side int) []Effect {
 	if a.desk.Diff().On() && !a.single {
 		return a.FocusDiffSide(side == 0)
 	}
-	outs, ok := a.desk.FocusSide(side)
-	a.deskDid(outs)
-	if !ok {
-		return nil
-	}
-	return a.SetFocus(regions.FocusEditor)
+	a.files().ToPane(side)
+	return nil
 }
 
 // focusOtherPane moves the focus to the other pane.
@@ -176,32 +98,13 @@ func (a *State) focusOtherPane() []Effect {
 
 // ---- the diff of a tab ----
 
-// hang is what hangs under the lines of t: the notes of its marks, and the room of the
-// bubble of the pointing.
-func (a *State) hang(t *desk.Tab) desk.Hang {
-	return a.link.Hang(&a.desk, a.regions.Sizes(), t)
-}
-
-// sight is what decides which part of t is in view.
-func (a *State) sight(t *desk.Tab) desk.Sight {
-	return desk.Sight{Sizes: a.regions.Sizes(), Hang: a.hang(t)}
-}
-
 // DiffFor is the up-to-date diff view of t, or nil outside diff mode
 // (desk.State.DiffFor).
 func (a *State) DiffFor(t *desk.Tab) *desk.DiffView {
 	if a.desk.DiffFileOf(t) == nil {
 		return nil // what hangs under its lines need not be made out
 	}
-	return a.desk.DiffFor(t, a.hang(t))
-}
-
-// DiffOf is DiffFor that changes nothing, for drawing (desk.State.DiffOf).
-func (a *State) DiffOf(t *desk.Tab) *desk.DiffView {
-	if a.desk.DiffFileOf(t) == nil {
-		return nil
-	}
-	return a.desk.DiffOf(t, a.hang(t))
+	return a.desk.DiffFor(t, a.texts().Hang(t))
 }
 
 // SetDiffSide moves the cursor to the left side (left) or the right side of
@@ -249,21 +152,11 @@ var deskOperations = operations{
 	"save_as":                 (*State).saveAs,
 	"quit_editor":             (*State).Quit,
 	"restart_editor":          (*State).Restart,
-	"jump_backward":           func(a *State) []Effect { return a.jump(a.desk.Cur(), -1) },
-	"jump_forward":            func(a *State) []Effect { return a.jump(a.desk.Cur(), 1) },
-	"goto_last_accessed_file": quiet(func(a *State) { a.deskDid(a.desk.ShowLast(a.desk.Cur())) }),
+	"jump_backward":           quiet(func(a *State) { a.files().Jump(a.desk.Cur(), -1, a.texts().Hang) }),
+	"jump_forward":            quiet(func(a *State) { a.files().Jump(a.desk.Cur(), 1, a.texts().Hang) }),
+	"goto_last_accessed_file": quiet(func(a *State) { a.files().Did(a.desk.ShowLast(a.desk.Cur())) }),
 	"jump_view_left":          func(a *State) []Effect { return a.FocusPane(0) },
 	"jump_view_right":         func(a *State) []Effect { return a.FocusPane(1) },
 	"rotate_view":             (*State).focusOtherPane,
-	"wclose":                  quiet(func(a *State) { a.deskDid(a.desk.Unsplit(false)) }),
-}
-
-// goToLine puts the cursor on line n.
-func (a *State) goToLine(n int) []Effect {
-	a.desk.MarkJump(a.desk.Cur())
-	if t := a.desk.CurText(); t != nil {
-		t.Buf.GotoLine(n)
-		a.desk.Follow()
-	}
-	return a.SetFocus(regions.FocusEditor)
+	"wclose":                  quiet(func(a *State) { a.files().Did(a.desk.Unsplit(false)) }),
 }

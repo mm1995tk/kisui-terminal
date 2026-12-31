@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 )
 
@@ -21,12 +21,12 @@ func TestMain(m *testing.M) {
 }
 
 // both runs a test on PostgreSQL and on MySQL.
-func both(t *testing.T, f func(t *testing.T, c config.DBLogin)) {
+func both(t *testing.T, f func(t *testing.T, c connection.DBLogin)) {
 	t.Run("postgres", func(t *testing.T) { f(t, dbtest.Login(dbtest.Postgres(t))) })
 	t.Run("mysql", func(t *testing.T) { f(t, dbtest.Login(dbtest.MySQL(t))) })
 }
 
-func open(t *testing.T, c config.DBLogin) Session {
+func open(t *testing.T, c connection.DBLogin) Session {
 	t.Helper()
 	s, err := Open(context.Background(), c, dbtest.Password)
 	if err != nil {
@@ -68,7 +68,7 @@ func cells(res *Result) [][]string {
 }
 
 // table makes an empty table of its own for a test and returns its name.
-func table(t *testing.T, c config.DBLogin, columns string) string {
+func table(t *testing.T, c connection.DBLogin, columns string) string {
 	t.Helper()
 	name := "t_" + strings.ToLower(strings.NewReplacer("/", "_", "-", "_").Replace(t.Name()))
 	s := open(t, c)
@@ -78,7 +78,7 @@ func table(t *testing.T, c config.DBLogin, columns string) string {
 }
 
 func TestSelect(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
 		res := query(t, s, "SELECT 1 AS one, 'héllo' AS word, NULL AS nothing, 12345678901234567890.5 AS big")
 		var names []string
@@ -139,7 +139,7 @@ func TestTypes(t *testing.T) {
 }
 
 func TestWrite(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		name := table(t, c, "id INT, word VARCHAR(10)")
 		s := open(t, c)
 		res := query(t, s, "INSERT INTO "+name+" VALUES (1, 'a'), (2, 'b'), (3, 'c')")
@@ -160,7 +160,7 @@ func TestWrite(t *testing.T) {
 // A read-only connection refuses a write, and the database is the one that
 // refuses it.
 func TestReadOnly(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		name := table(t, c, "id INT")
 		query(t, open(t, c), "INSERT INTO "+name+" VALUES (1)")
 		ro := c
@@ -196,7 +196,7 @@ func TestReadOnly(t *testing.T) {
 }
 
 func TestQueryError(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
 		_, err := s.Query(context.Background(), "SELECT * FROM no_such_table_here", QueryOptions{
 			MaxRows:  0,
@@ -229,15 +229,15 @@ func TestQueryError(t *testing.T) {
 }
 
 // numbers is a SELECT that gives n rows.
-func numbers(c config.DBLogin, n int) string {
-	if c.Kind == config.DBPostgres {
+func numbers(c connection.DBLogin, n int) string {
+	if c.Kind == connection.DBPostgres {
 		return fmt.Sprintf("SELECT g FROM generate_series(1, %d) AS g", n)
 	}
 	return fmt.Sprintf("WITH RECURSIVE s(g) AS (SELECT 1 UNION ALL SELECT g + 1 FROM s WHERE g < %d) SELECT /*+ SET_VAR(cte_max_recursion_depth = 100000000) */ g FROM s", n)
 }
 
 func TestRowLimit(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		for _, readOnly := range []bool{false, true} {
 			c.ReadOnly = readOnly
 			s := open(t, c)
@@ -284,8 +284,8 @@ func TestRowLimit(t *testing.T) {
 
 // endless is a SELECT that gives its first rows at once and far more rows
 // than anyone reads.
-func endless(t *testing.T, c config.DBLogin) string {
-	if c.Kind == config.DBPostgres {
+func endless(t *testing.T, c connection.DBLogin) string {
+	if c.Kind == connection.DBPostgres {
 		// In FROM, generate_series is built as a whole before its first row.
 		return "SELECT generate_series(1, 2000000000) AS g"
 	}
@@ -299,7 +299,7 @@ func endless(t *testing.T, c config.DBLogin) string {
 // A read-only session does not read a huge result to its end: it stops the
 // statement when the result is full.
 func TestRowLimitStopsReadOnly(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		sql := endless(t, c)
 		c.ReadOnly = true
 		s := open(t, c)
@@ -329,7 +329,7 @@ func TestRowLimitStopsReadOnly(t *testing.T) {
 
 // A long cell is cut, and the result says so.
 func TestCellLimit(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
 		res := query(t, s, fmt.Sprintf("SELECT repeat('é', %d) AS long_one, 'short' AS short_one", maxCellBytes))
 		if !res.TruncatedCells || len(*res.Rows[0][0]) != maxCellBytes || *res.Rows[0][1] != "short" {
@@ -343,10 +343,10 @@ func TestCellLimit(t *testing.T) {
 
 // Ending the context stops the statement in the database, soon.
 func TestCancel(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
 		sleep := "SELECT pg_sleep(30)"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			sleep = "SELECT sleep(30)"
 		}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -360,7 +360,7 @@ func TestCancel(t *testing.T) {
 			Schema:   "",
 			rowLimit: 0,
 		})
-		if c.Kind == config.DBMySQL && err == nil {
+		if c.Kind == connection.DBMySQL && err == nil {
 			// MySQL's sleep() does not fail when it is stopped: it returns 1.
 			if got := cells(res); !reflect.DeepEqual(got, [][]string{{"1"}}) {
 				t.Errorf("rows: %v", got)
@@ -380,11 +380,11 @@ func TestCancel(t *testing.T) {
 
 // A write that is cancelled is undone as a whole.
 func TestCancelWrite(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		name := table(t, c, "id INT")
 		s := open(t, c)
 		slow := "INSERT INTO " + name + " SELECT g FROM generate_series(1, 3) AS g, pg_sleep(10)"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			slow = "INSERT INTO " + name + " SELECT 1 + sleep(10) FROM (SELECT 1 UNION SELECT 2 UNION SELECT 3) AS x"
 		}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -407,7 +407,7 @@ func TestCancelWrite(t *testing.T) {
 }
 
 func TestOpenErrors(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		_, err := Open(context.Background(), c, "wrong")
 		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindAuth {
 			t.Errorf("a wrong password: %v (%+v)", err, e)
@@ -428,10 +428,10 @@ func TestOpenErrors(t *testing.T) {
 // What one session leaves behind does not reach the next: each Open is a
 // login of its own.
 func TestSessionsAreApart(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		a := open(t, c)
 		set, show := "SET application_name = 'mine'", "SHOW application_name"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			set, show = "SET @mine = 'mine'", "SELECT @mine"
 		}
 		query(t, a, set)
@@ -448,9 +448,9 @@ func TestSessionsAreApart(t *testing.T) {
 // a read-only one, on a page and after Settle. The transaction of a statement
 // does not stay open.
 func TestStateStaysInTheSession(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		set, get := "SET my.x = '2'", "SELECT n FROM (VALUES (1), (2), (3)) AS v(n) WHERE n = current_setting('my.x')::int"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			set, get = "SET @x = 2", "SELECT n FROM (SELECT 1 AS n UNION SELECT 2 UNION SELECT 3) AS v WHERE n = @x"
 		}
 		for _, readOnly := range []bool{false, true} {

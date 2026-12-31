@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -57,7 +58,7 @@ func nthWindowRun(t *testing.T, nt *notes, n int) windowRunNote {
 
 // Window に頼むコマンドは、頼んだ Pane とその Terminal tab を添えて window.run で Window に渡り、window.ran の result がそのまま返る。
 func TestWindowRun(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock, CapWindowRun)
 	ws, first := createWS(t, c)
@@ -372,7 +373,7 @@ func TestWindowRun(t *testing.T) {
 
 // Window がつながっていなければ断り、印の無い古い Window には送らない。
 func TestWindowRunNoWindowAndOldWindow(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock) // 印の無い Window
 	_, first := createWS(t, c)
@@ -422,7 +423,7 @@ func TestWindowRunNoWindowAndOldWindow(t *testing.T) {
 
 // 答えが来なければ、時間切れを理由と一緒に返し、取り下げを知らせる。long の頼みは長く待つ。
 func TestWindowRunWithdraws(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	old := windowRunLongWait
 	windowRunLongWait = 300 * time.Millisecond
 	t.Cleanup(func() { windowRunLongWait = old })

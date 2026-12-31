@@ -1,11 +1,6 @@
 package dict_test
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"io/fs"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -71,49 +66,6 @@ func TestParseLang(t *testing.T) {
 	for code, want := range map[string]bool{"en": true, "ja": true, "": false, "fr": false, "EN": false} {
 		if lang, ok := dict.ParseLang(code); ok != want || ok && string(lang) != code {
 			t.Errorf("ParseLang(%q) = %q, %v", code, lang, ok)
-		}
-	}
-}
-
-// Every string is used by some code, and code outside this package holds no
-// Japanese string.
-func TestCodeUsesOnlyDict(t *testing.T) {
-	used := map[string]bool{}
-	fset := token.NewFileSet()
-	err := filepath.WalkDir("../..", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && d.Name() == "manual" || p == filepath.Join("..", "..", "internal", "dict") {
-			return filepath.SkipDir
-		}
-		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-			return nil
-		}
-		f, err := parser.ParseFile(fset, p, nil, 0)
-		if err != nil {
-			return err
-		}
-		ast.Inspect(f, func(n ast.Node) bool {
-			switch n := n.(type) {
-			case *ast.SelectorExpr:
-				used[n.Sel.Name] = true
-			case *ast.BasicLit:
-				if n.Kind == token.STRING && japanese(n.Value) {
-					t.Errorf("%s: Japanese string literal in code: %s", fset.Position(n.Pos()), n.Value)
-				}
-			}
-			return true
-		})
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	texts, _ := strs(dict.En)
-	for name := range texts {
-		if !used[name] {
-			t.Errorf("%s is not used by any code", name)
 		}
 	}
 }

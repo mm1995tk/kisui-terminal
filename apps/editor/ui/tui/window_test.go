@@ -105,7 +105,7 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 	a, ps := splitApp(t)
 	left := inside(a).Desk.All()[0].Path()
-	a.core.OpenFile(left)
+	inside(a).Files.Open(left)
 	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,
@@ -121,7 +121,7 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 
 func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	a, ps := splitApp(t)
-	a.core.OpenFile(ps[1]) // right pane: b -> c
+	inside(a).Files.Open(ps[1]) // right pane: b -> c
 	a.Update(core.Key{
 		Code:        KeyEscape,
 		ShiftedCode: 0,

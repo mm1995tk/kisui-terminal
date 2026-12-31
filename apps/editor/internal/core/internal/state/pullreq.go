@@ -12,9 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -57,7 +54,7 @@ func (a *State) pullDid(outcomes []pullreq.Outcome) []Effect {
 				effs = append(effs, a.pullDid(a.pulls.OpenWaiting(&a.desk))...)
 			}
 		case pullreq.Rewritten:
-			a.deskDid(a.desk.Reload()) // also when watching files is off
+			a.files().Did(a.desk.Reload()) // also when watching files is off
 			a.explorer.Refresh()
 			a.explorer.LoadGitStatus()
 		case pullreq.InDiff:
@@ -85,7 +82,7 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 func (a *State) diffChanged(o gitdiff.Outcome) []Effect {
 	switch o := o.(type) {
 	case gitdiff.Opened:
-		a.SetSide(true)
+		a.stage().ShowSide(true)
 		a.desk.Follow()
 	case gitdiff.Closed:
 		if a.regions.Focus() == regions.FocusChanges {
@@ -221,13 +218,12 @@ func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 
 // gotoThread opens the file of a thread with the cursor on its line.
 func (a *State) gotoThread(o review.Goto) []Effect {
-	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
-		return nil
-	}
-	if t := a.desk.CurText(); t != nil && o.Line > 0 {
-		a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
-	}
-	return a.SetFocus(regions.FocusEditor)
+	a.files().Show(filepath.Join(a.desk.Top(), o.Path), func(t *desk.Tab) {
+		if o.Line > 0 {
+			a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
+		}
+	})
+	return nil
 }
 
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
@@ -235,7 +231,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	if a.refusedByTour() {
 		return nil
 	}
-	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
+	if !a.files().Open(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
 	t := a.desk.CurText()
@@ -252,7 +248,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	b.ApplyEdits([]buffer.Edit{edit})
 	a.desk.PutCursor(t, buffer.Pos{Row: row, Col: 0})
 	a.review().CloseCard()
-	if err := a.saveTab(t); err == nil {
+	if err := a.files().Save(t); err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
 	return a.SetFocus(regions.FocusEditor)
@@ -262,33 +258,3 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.review().Key(in)) }
 
 // ---- the marks ----
-
-// CommentMark says which display rows of the diff of t, in which pane of it (left is the
-// pane of the base), have the mark of a review thread. It is nil when no row has one.
-func (a *State) CommentMark(t *desk.Tab) func(idx int, left bool) bool {
-	return a.pulls.CommentMark(&a.desk, t, a.DiffOf(t))
-}
-
-// CursorOnThread reports whether the cursor of the diff of t is on the row, and in the
-// pane, that shows the mark of th.
-func (a *State) CursorOnThread(t *desk.Tab, th *prdata.Thread) bool {
-	t = t.File()
-	return t != nil && pullreq.CursorOnThread(&a.desk, t, a.DiffOf(t), th)
-}
-
-// markAt is where the mark of thread th is in the panes of t, the tab of its
-// file. Side by side, a thread on the base is in the pane of the base; in one
-// pane it is on the row that shows the line of the base, a deleted one too. ok is
-// false when no row has the mark.
-func (a *State) markAt(t *desk.Tab, th *prdata.Thread) (at view.AtText, ok bool) {
-	dv := a.DiffOf(t)
-	if th.File || th.Outdated || dv == nil {
-		return at, false
-	}
-	idx, ok := dv.RowOf(th.Lines.End())
-	id := t.Path()
-	if th.Lines.Side() == prline.Base && dv.TwoPanes() {
-		id = shape.BasePaneID(id)
-	}
-	return view.AtText{ID: id, Row: idx, Rows: 1, Col: 0, Above: false}, ok
-}

@@ -11,12 +11,13 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // 名乗り・知らない op・読めない行は、理由を付けて断る。版の違いとは言わない（code を付けない）ので、名乗った shj は、
 // kisui の外と同じに動く。
 func TestPrimaryRefusesUnknownRequests(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	path := filepath.Join(filepath.Dir(sock), ctl.ServePrimaryName)
 	waitFor(t, "the socket for the commands in the panes", func() bool { _, err := os.Stat(path); return err == nil })
@@ -53,7 +54,7 @@ func TestPrimaryRefusesUnknownRequests(t *testing.T) {
 
 // どのターミナルのシェルにも、そのターミナルの id と、ワークスペースの id が環境変数で渡る。
 func TestTerminalEnv(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)

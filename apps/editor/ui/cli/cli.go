@@ -7,9 +7,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui"
 )
@@ -35,7 +34,7 @@ func Main() {
 				func(s string) { fmt.Println(s) },
 				func(s string) { fmt.Fprintln(os.Stderr, s) }))
 		}
-		sa, err := args.Parse(os.Args[1:])
+		sa, err := launch.Parse(os.Args[1:])
 		if err != nil {
 			setLangFromConfig(dir)
 			fmt.Fprintln(os.Stderr, err)
@@ -49,8 +48,8 @@ func Main() {
 			exitAfterPane(code, problem)
 		}
 	}
-	if err := tui.Run(tui.Options{Dir: dir, File: file, Single: single, Preview: preview, Build: config.Build()}); err != nil {
-		fmt.Fprintln(os.Stderr, config.ErrText(err)) // a mistake in a configuration file is listed with every file, line and reason
+	if err := tui.Run(tui.Options{Dir: dir, File: file, Single: single, Preview: preview, Build: launch.Build()}); err != nil {
+		fmt.Fprintln(os.Stderr, launch.ErrText(err)) // a mistake in a configuration file is listed with every file, line and reason
 		os.Exit(1)
 	}
 }
@@ -60,6 +59,6 @@ func Main() {
 // here: the commands that run the editor report it, and the others work
 // without settings.
 func setLangFromConfig(dir string) {
-	cfg, _ := core.LoadConfig(dir, config.ConfigOptions())
-	config.SetLangFrom(cfg)
+	cfg, _ := core.LoadConfig(dir, launch.ConfigOptions())
+	launch.SetLangFrom(cfg)
 }

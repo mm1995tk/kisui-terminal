@@ -144,7 +144,7 @@ func TestChangesListClickAndTab(t *testing.T) {
 	if inside(a).Regions.Focus() != core.FocusChanges {
 		t.Errorf("Tab from the tree: focus=%v", inside(a).Regions.Focus())
 	}
-	a.core.ToggleSide()
+	inside(a).Stage.ToggleSide()
 	if inside(a).Regions.Focus() == core.FocusChanges {
 		t.Errorf("focus stays on the hidden list")
 	}

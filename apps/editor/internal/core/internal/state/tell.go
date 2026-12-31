@@ -1,7 +1,6 @@
 package state
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
@@ -21,7 +20,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // tell.go is what a UI may tell the parts of State, whose fields it does not see, and
@@ -52,29 +54,31 @@ func (a *State) KeepScroll() { a.desk.Stay() }
 func (a *State) FollowCursor() { a.desk.Follow() }
 
 // WheelEditor scrolls the current tab by wheel rows.
-func (a *State) WheelEditor(wheel int) { a.desk.Wheel(wheel, a.sight(a.desk.Cur())) }
+func (a *State) WheelEditor(wheel int) { a.desk.Wheel(wheel, a.texts().Sight(a.desk.Cur())) }
 
 // WheelPreview scrolls the Markdown preview of the current tab by wheel rows of the
 // rendered document, and leaves the cursor where it is.
 func (a *State) WheelPreview(wheel int) { a.desk.WheelPreview(wheel) }
 
 // ScrollCols moves the view of t cols columns sideways without moving the cursor.
-func (a *State) ScrollCols(t *desk.Tab, cols int) { a.desk.ScrollCols(t, cols, a.sight(t)) }
+func (a *State) ScrollCols(t *desk.Tab, cols int) { a.desk.ScrollCols(t, cols, a.texts().Sight(t)) }
 
 // ScrollText puts display row row of the text of t at the top of its view, and column
 // col at its left.
-func (a *State) ScrollText(t *desk.Tab, row, col int) { a.desk.ScrollTo(t, row, col, a.sight(t)) }
+func (a *State) ScrollText(t *desk.Tab, row, col int) {
+	a.desk.ScrollTo(t, row, col, a.texts().Sight(t))
+}
 
 // TextBarClick scrolls the plain editor of t, h rows high, to the part of the file that
 // cell i of its scroll bar stands for.
 func (a *State) TextBarClick(t *desk.Tab, h, i int) {
-	v := a.sight(t)
+	v := a.texts().Sight(t)
 	v.Sizes.EditRows = h
 	a.desk.PressBar(t, i, v)
 }
 
 // TextTop is the row at the top of the view of the text of t, counted as AtText.Row is.
-func (a *State) TextTop(t *desk.Tab) int { return a.desk.TextTop(t, a.hang(t)) }
+func (a *State) TextTop(t *desk.Tab) int { return a.desk.TextTop(t, a.texts().Hang(t)) }
 
 // PreviewImage is the image called blob of the Markdown previews.
 func (a *State) PreviewImage(blob string) *picture.View { return a.desk.Previews().Image(blob) }
@@ -105,7 +109,7 @@ func (a *State) PointerLeft() { a.lang.Popups().Hover().StaleMouse() }
 // Parts is the fields of State, for the tests of the UIs (core/coretest).
 type Parts struct {
 	Root      *string
-	Cfg       *config.Config
+	Cfg       *settings.Config
 	Regions   *regions.State
 	Explorer  *explorer.Tree
 	Pal       *Palette
@@ -125,6 +129,9 @@ type Parts struct {
 	LineFlip  *bool
 	Commands  *[]palette.Command
 	Previews  *markdown.State
+	Panes     scene.Panes // what the panes are drawn from, as it was when Parts was asked for
+	Stage     stage.Stage
+	Files     stage.Files
 }
 
 // PartsOf is the Parts of a.
@@ -151,12 +158,15 @@ func PartsOf(a *State) Parts {
 		LineFlip:  &a.lineFlip,
 		Commands:  &a.commands,
 		Previews:  a.desk.Previews(),
+		Panes:     a.panes(),
+		Stage:     a.stage(),
+		Files:     a.files(),
 	}
 }
 
 // SetParts puts cfg and tree in the place of the configuration and the file tree of
 // a, for the tests of the UIs; nil leaves the one there.
-func SetParts(a *State, cfg *config.Config, tree *explorer.Tree) {
+func SetParts(a *State, cfg *settings.Config, tree *explorer.Tree) {
 	if cfg != nil {
 		a.cfg = cfg
 	}

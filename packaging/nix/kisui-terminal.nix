@@ -33,12 +33,13 @@ let
       ../../.storybook
       ../../ui/gui/index.html
       ../../ui/gui/src
+      # 画面のソースを読む検査（npm run lint と npm test）
+      ../../oxlint.config.ts
+      ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
       ../../ui-kit
       # Tab に並べる App（裏の処理の Go のコードと、殻の Rust のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
-      ../../apps/architecture.test.ts
       ../../apps/i18n.test.ts
-      ../../apps/testFiles.ts
       (fs.difference ../../apps/browser ../../apps/browser/shell)
       (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
       ../../apps/editor/internal/core/internal/screen/cells/widths.json
@@ -62,7 +63,7 @@ let
       # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
       # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
-      ../../services/proxy/testdata/loopback.json
+      ../../core/proxy/testdata/loopback.json
       # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・殻と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
@@ -80,6 +81,8 @@ let
       ../../apps/db/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
       ../../emulator
+      # 殻のソースを読む検査。これも workspace の member
+      ../../tools/checks/shell
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json
@@ -133,6 +136,7 @@ pkgs.rustPlatform.buildRustPackage {
     "--package=kisui-shell"
     "--package=kisui-browser-shell"
     "--package=kisui-db-shell"
+    "--package=kisui-shell-checks"
   ];
 
   # release の画面は埋め込んだ Web を使う（cargo tauri build が自動で付ける feature）

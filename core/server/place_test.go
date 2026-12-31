@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
-func beside(target, dir string) panePlace {
-	return panePlace{Target: target, Dir: dir, Replaces: ""}
+func beside(target, dir string) workspace.Place {
+	return workspace.Place{Target: target, Dir: dir, Replaces: ""}
 }
 
 // ペインの数に上限は無い。頼まれた場所は Workspace.places で Window に伝え、並びは持たない。小さすぎるペインは分けられない。
@@ -20,14 +21,14 @@ func TestTermSplitPlaces(t *testing.T) {
 	_, sock := start(t)
 	c, _ := termClient(t, sock)
 	id, first := createWS(t, c)
-	places := func() map[string]panePlace { return listWS(t, c).Workspaces[0].Places }
+	places := func() map[string]workspace.Place { return listWS(t, c).Workspaces[0].Places }
 	if x := listWS(t, c).Workspaces[0]; len(x.Places) != 0 || x.Layout != nil {
 		t.Fatalf("a new workspace: %+v", x)
 	}
 	split := func(target, dir string) string {
 		return createTerm(t, c, map[string]any{"workspaceId": id, "split": map[string]any{"target": target, "dir": dir}})
 	}
-	made := map[string]panePlace{}
+	made := map[string]workspace.Place{}
 	for _, dir := range []string{"right", "down", "left", "up"} {
 		made[split(first, dir)] = beside(first, dir)
 	}
@@ -78,7 +79,7 @@ func TestTermSplitPlaces(t *testing.T) {
 
 // 場所を Window が決めるペイン（kisui open）は、どのペインも右にも下にも分けられないときだけ断る。
 func TestPaneWithoutPlaceNeedsRoom(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	id, first := createWS(t, c)
@@ -104,7 +105,7 @@ func TestPaneWithoutPlaceNeedsRoom(t *testing.T) {
 	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh"}, nil); !isCode(err, rpc.CodeBusy) {
 		t.Errorf("term.create without split in a small tab: %v", err)
 	}
-	if n := srv.panes.count(); n != 1 {
+	if n := srv.panes.Count(); n != 1 {
 		t.Errorf("%d terminals", n)
 	}
 	resize(39, 10) // 下には分けられる
@@ -115,7 +116,7 @@ func TestPaneWithoutPlaceNeedsRoom(t *testing.T) {
 
 // ペインを足す頼みは、並びを持つ Window への頼みなので、Window がつながっていなければ、ペインを作らずに断る。
 func TestSplitNeedsWindow(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	id, first := createWS(t, c)
@@ -136,9 +137,7 @@ func TestSplitNeedsWindow(t *testing.T) {
 			t.Errorf("%s without a window: %+v", cmd, r)
 		}
 	}
-	srv.ws.mu.Lock()
-	defer srv.ws.mu.Unlock()
-	if x := srv.ws.list[id]; len(x.Terms) != 1 || len(x.Extras) != 0 {
-		t.Errorf("panes: %v %v", x.Terms, x.Extras)
+	if l, _ := srv.ws.Snapshot(); len(l) != 1 || l[0].ID != id || len(l[0].Terms) != 1 || len(l[0].Extras) != 0 {
+		t.Errorf("workspaces: %+v", l)
 	}
 }

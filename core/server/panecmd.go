@@ -16,15 +16,12 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"path/filepath"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -211,12 +208,12 @@ var (
 )
 
 // callingPane は、頼み rq の id と秘密が合う、生きているこの serve のターミナルのペイン。無ければ errNotAPane。
-func (s *Server) callingPane(rq panecmd.Request) (*pane, error) {
-	p, err := s.panes.get(rq.Pane)
+func (s *Server) callingPane(rq panecmd.Request) (*workspace.Pane, error) {
+	p, err := s.panes.Get(rq.Pane)
 	if err != nil {
 		return nil, errNotAPane
 	}
-	if p.token == "" || subtle.ConstantTimeCompare([]byte(p.token), []byte(rq.Token)) != 1 || !p.prog.State().Alive || p.wsID == "" {
+	if p.Token == "" || subtle.ConstantTimeCompare([]byte(p.Token), []byte(rq.Token)) != 1 || !p.Prog.State().Alive || p.WorkspaceID == "" {
 		return nil, errNotAPane
 	}
 	return p, nil
@@ -228,20 +225,20 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 	if err != nil {
 		return panecmd.Reply{}, err
 	}
-	wsID := p.wsID
+	wsID := p.WorkspaceID
 	if rq.Machine != "" { // 別のマシンのペイン（--machine）は、手元の GUI に中継させる（panerelay.go）
 		return s.paneRelayStart(p, rq)
 	}
 	if b := s.backendOf(rq.Cmd, "-"); b != nil { // kisui db など（backend.go）
 		return b.backendCmd(rq)
 	}
-	if r, err, ok := s.paneOther(rq, paneOrigin{Pane: p.id, Server: ""}, p.id); ok {
+	if r, err, ok := s.paneOther(rq, workspace.Origin{Pane: p.ID, Server: ""}, p.ID); ok {
 		return r, err
 	}
 	switch rq.Cmd {
 	case "open", "open-app":
 		if rq.Cmd == "open" && panecmd.HasScheme(rq.Target) { // URL は欄にせず、GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる
-			id, err := s.ws.openURL(wsID, rq.Target)
+			id, err := s.ws.OpenURL(wsID, rq.Target)
 			return panecmd.Reply{
 				ID:     id,
 				OK:     false,
@@ -256,14 +253,14 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		}
 		target := s.paneTarget
 		if rq.Cmd == "open-app" {
-			target = func(path string) (extraPane, error) { return s.appTarget(rq.Name, path, envPath(rq.Env)) }
+			target = func(path string) (workspace.Extra, error) { return s.appTarget(rq.Name, path, envPath(rq.Env)) }
 		}
 		e, err := target(rq.Target)
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
 		e.Ancestors = s.childAncestors(p)
-		id, err := s.ws.addExtra(wsID, e)
+		id, err := s.ws.AddExtra(wsID, e)
 		return panecmd.Reply{
 			ID:     id,
 			OK:     false,
@@ -279,11 +276,11 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 		return s.paneOpenStart(p, rq)
 	case "split":
 		// 作ったペインには、打ったペインの系譜を持たせる（打ったペインから届くように。panereach.go）
-		var ancestors []paneOrigin
-		if from, err := s.panes.get(rq.Pane); err == nil {
+		var ancestors []workspace.Origin
+		if from, err := s.panes.Get(rq.Pane); err == nil {
 			ancestors = s.childAncestors(from)
 		}
-		id, err := s.ws.splitFrom(wsID, rq, ancestors)
+		id, err := s.ws.SplitFrom(wsID, rq, ancestors)
 		return panecmd.Reply{
 			ID:     id,
 			OK:     false,
@@ -302,16 +299,16 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 	case "window":
 		return s.windowRunStart(p, wsID, rq)
 	case "title":
-		name, err := cleanPaneName(rq.Title)
+		name, err := workspace.CleanPaneName(rq.Title)
 		if err != nil {
 			return panecmd.Reply{}, err
 		}
-		if err := s.panes.setName(p, name); err != nil {
+		if err := s.panes.SetName(p, name); err != nil {
 			return panecmd.Reply{}, err
 		}
-		s.ws.recompute() // workspace.changed で GUI に届く
+		s.ws.Recompute() // workspace.changed で GUI に届く
 		return panecmd.Reply{
-			ID:     p.id,
+			ID:     p.ID,
 			OK:     false,
 			Error:  "",
 			Code:   "",
@@ -329,7 +326,7 @@ func (s *Server) paneCmd(rq panecmd.Request) (panecmd.Reply, error) {
 // ほかのマシンから GUI が中継した頼み（pane.run）にも使う。caller は頼んだペイン（中継なら、別のマシンのペイン）で、
 // 届くのは caller と、caller が作ったペインの先だけ（panereach.go）。self は list の Self に印を付けるペイン（中継なら空）。
 // ほかの頼みなら ok は false。
-func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (r panecmd.Reply, err error, ok bool) {
+func (s *Server) paneOther(rq panecmd.Request, caller workspace.Origin, self string) (r panecmd.Reply, err error, ok bool) {
 	switch rq.Cmd {
 	case "list":
 		return panecmd.Reply{
@@ -412,7 +409,7 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 			Result: nil,
 		}, err, true
 	}
-	err = s.ws.closePane(p)
+	err = s.ws.ClosePane(p.wsID, p.id, p.prog)
 	return panecmd.Reply{
 		ID:     p.id,
 		OK:     false,
@@ -424,121 +421,4 @@ func (s *Server) paneOther(rq panecmd.Request, caller paneOrigin, self string) (
 		DB:     nil,
 		Result: nil,
 	}, err, true
-}
-
-// maxPaneName は欄の名前の長さの上限（文字数）。
-const maxPaneName = 100
-
-// 名前を断る理由。cleanPaneName が返す（errors.Is で見分けられる）。
-var (
-	errNameTooLong = errors.New("the name is too long")
-	errNameControl = errors.New("the name has a control character")
-)
-
-// cleanPaneName は kisui pane title の名前を確かめる。前後の空白は落とす。空なら名前を外す。
-// 改行などの制御文字と、長すぎる名前は断る。
-func cleanPaneName(s string) (string, error) {
-	s = strings.TrimSpace(s)
-	if utf8.RuneCountInString(s) > maxPaneName {
-		return "", fmt.Errorf("%w (at most %d characters)", errNameTooLong, maxPaneName)
-	}
-	if strings.ContainsFunc(s, unicode.IsControl) {
-		return "", errNameControl
-	}
-	return s, nil
-}
-
-// splitFrom は kisui pane split。rq.Pane の欄を rq.Dir に分け、新しい欄でシェルか rq.Argv を動かす。
-// 分け方と最小の大きさの決まりは GUI で分けるときと同じ（planSplit）。フォルダは rq.Cwd（フォルダでなければ、打った欄の cwd）。
-// rq.Name があれば、新しい欄にその名前を付ける（kisui pane title と同じ決まり。重なれば欄を作らずに断る）。
-// ancestors は、新しい欄に持たせる系譜（打った欄から届くように。panereach.go）。
-func (w *wsManager) splitFrom(wsID string, rq panecmd.Request, ancestors []paneOrigin) (string, error) {
-	if !validSplitDir(rq.Dir) {
-		return "", fmt.Errorf("%w: %q", errBadDir, rq.Dir)
-	}
-	env, err := validCommand(rq.Argv, rq.Env)
-	if err != nil {
-		return "", err
-	}
-	dir := ""
-	if fi, err := os.Stat(rq.Cwd); rq.Cwd != "" && err == nil && fi.IsDir() {
-		dir = rq.Cwd
-	} else {
-		var ok bool
-		if dir, ok = w.paneDir(wsID, rq.Pane); !ok {
-			return "", fmt.Errorf("%w: %s", errNoWorkspace, wsID)
-		}
-	}
-	name, err := cleanPaneName(rq.Name)
-	if err != nil {
-		return "", err
-	}
-	if err := w.window.needWindow(); err != nil {
-		return "", err
-	}
-	// 名前が重ならないことを確かめてから、その名前で作るまでの間、ほかのペインに名前を取らせない（nameMu は recomputeMu より先に取る）
-	panes := w.panes
-	panes.nameMu.Lock()
-	defer panes.nameMu.Unlock()
-	if err := panes.checkNameLocked(name, ""); err != nil {
-		return "", err
-	}
-	w.recomputeMu.Lock()
-	defer w.recomputeMu.Unlock()
-	place, err := w.planSplit(wsID, rq.Pane, rq.Dir)
-	if err != nil {
-		return "", err
-	}
-	p, err := w.startPane(paneStart{
-		id:         "",
-		cols:       startCols,
-		rows:       startRows,
-		dir:        dir,
-		env:        env,
-		wsID:       wsID,
-		argv:       rq.Argv,
-		name:       name,
-		ancestors:  ancestors,
-		shell:      "",
-		keepOnExit: false,
-		proxy:      false,
-	})
-	if err != nil {
-		return "", err
-	}
-	w.placePane(wsID, p.id, place)
-	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.window.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "termId": p.id})
-	return p.id, nil
-}
-
-// validCommand は、新しいペインで動かすコマンド argv（空ならシェル。最初の語は絶対パス）と環境変数 env（"NAME=value"）を
-// 確かめ、env を返す（kisui pane split・kisui pane open）。
-func validCommand(argv, env []string) ([]string, error) {
-	e, err := validEnv(env)
-	if err != nil {
-		return nil, err
-	}
-	if len(argv) > 0 && !filepath.IsAbs(argv[0]) {
-		return nil, fmt.Errorf("not an absolute path: %s", argv[0])
-	}
-	for _, a := range argv {
-		if strings.ContainsRune(a, 0) {
-			return nil, errors.New("the command has a NUL character")
-		}
-	}
-	return e, nil
-}
-
-// validEnv は欄に渡す環境変数（"NAME=value"）を確かめる。名前が空・"=" が無い・NUL を含むものがあれば断る。
-func validEnv(kvs []string) ([]string, error) {
-	var env []string
-	for _, kv := range kvs {
-		k, _, ok := strings.Cut(kv, "=")
-		if !ok || k == "" || strings.ContainsRune(kv, 0) {
-			return nil, fmt.Errorf("invalid env: %q", kv)
-		}
-		env = append(env, kv)
-	}
-	return env, nil
 }

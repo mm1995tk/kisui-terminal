@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
@@ -23,6 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -36,7 +36,7 @@ type State struct {
 	regions regions.State // which region has the keys, which are shown and how big they are
 
 	root     string
-	cfg      *config.Config
+	cfg      *settings.Config
 	releases bool           // the terminal reports key releases (the ReleasesReported input)
 	restarts bool           // the UI can start the editor again (the RestartReported input)
 	explorer *explorer.Tree // the file tree (explorer.go)
@@ -73,7 +73,7 @@ type State struct {
 // UI it is drawn by (nil: one that does nothing). The core has the process-wide parts (Shared) to itself,
 // as in the TUI: Close closes them too.
 //
-// A mistake in a configuration file is an *config.Error and no core: shijimi
+// A mistake in a configuration file is an *settings.Error and no core: shijimi
 // does not start with settings it cannot read as written.
 func New(p Port, dir, file string, b Build) (*State, error) {
 	abs, _ := filepath.Abs(dir)
@@ -82,7 +82,7 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 		return nil, err
 	}
 	a.link.ReadMarks()
-	if file != "" && a.OpenFile(file) {
+	if file != "" && a.files().Open(file) {
 		a.regions.SetFocus(regions.FocusEditor)
 	}
 	a.trust.AskIfRestricted()
@@ -110,7 +110,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
 	o.NoProject = o.NoProject || folder.Restricted()
-	cfg, err := config.Load(root, o)
+	cfg, err := settings.Load(root, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
 	if err != nil {

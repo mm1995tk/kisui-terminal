@@ -12,47 +12,13 @@ package server
 
 import (
 	"encoding/json"
-	"errors"
-	"strings"
-	"unicode"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // CapGwsSet は session.hello の capabilities に入れる、gws.set を受けられる印。Window はこれを見てから送る（古い serve には送らない）。
 const CapGwsSet = "gws.set"
-
-// gwsRef は Window のワークスペース 1 つ（id と、サイドバーに出ている名前）。知らされていなければ空。
-type gwsRef struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-var errNoGwsID = errors.New("the id of the workspace of the window is empty")
-
-// cleanGwsRef は、Window が知らせた（または保存していた）Window のワークスペースを、覚えられる形にする。id が使えない（空・長すぎる・
-// 制御文字がある。cleanPaneName）ときだけ断る。名前は断らずに直す：制御文字は空白に替え、長すぎれば maxPaneName 文字で切る。
-// 名前の決まりは Window が持ち、Window の決まりは serve の unicode.IsControl より狭く（C1 の制御文字を通す）、Window は保存してあった記録を
-// 読むときに長さを確かめ直さないので、ここで断ると、Window からは直せないまま、そのワークスペースが出なくなる。
-func cleanGwsRef(g gwsRef) (gwsRef, error) {
-	id, err := cleanPaneName(g.ID)
-	if err != nil {
-		return gwsRef{}, err
-	}
-	if id == "" {
-		return gwsRef{}, errNoGwsID
-	}
-	name := strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, g.Name))
-	if r := []rune(name); len(r) > maxPaneName {
-		name = strings.TrimSpace(string(r[:maxPaneName]))
-	}
-	return gwsRef{ID: id, Name: name}, nil
-}
 
 // gwsSetReq は Window の gws.set。いまの Window（owner）のものだけを受ける（superseded は handle が先に断る）。
 func (ss *session) gwsSetReq(req *rpc.Message) (any, error) {
@@ -62,39 +28,26 @@ func (ss *session) gwsSetReq(req *rpc.Message) (any, error) {
 	var p struct {
 		Tabs []struct {
 			WorkspaceID string `json:"workspaceId"`
-			gwsRef
+			workspace.GwsRef
 		} `json:"tabs"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)
 	}
-	tabs := make(map[string]gwsRef, len(p.Tabs))
+	tabs := make(map[string]workspace.GwsRef, len(p.Tabs))
 	for _, x := range p.Tabs {
 		if x.WorkspaceID == "" {
 			return nil, rpc.Errorf(rpc.CodeInvalidParams, "a tab has no workspaceId")
 		}
 		// id が使えないタブは、その 1 つだけ対応を空にする（知らせを丸ごと断ると、その 1 つのために、このマシンのほかのタブの
 		// ワークスペースも出なくなり、Window には何も出ないので気づけない）
-		g, err := cleanGwsRef(x.gwsRef)
+		g, err := workspace.CleanGwsRef(x.GwsRef)
 		if err != nil {
 			ss.srv.log.Warn("gws.set: a tab is left without a workspace", "workspace", x.WorkspaceID, "err", err)
 			continue
 		}
 		tabs[x.WorkspaceID] = g
 	}
-	ss.srv.ws.setGws(tabs)
+	ss.srv.ws.SetGws(tabs)
 	return struct{}{}, nil
-}
-
-// setGws は、タブ（この serve のワークスペースの id）ごとの Window のワークスペースを tabs に置き換え、変わっていれば保存する。
-// tabs に無いタブの対応は消す。もう無いタブの分は捨てる。
-func (w *wsManager) setGws(tabs map[string]gwsRef) {
-	w.recomputeMu.Lock() // persist は recompute と同じロックの中で呼ぶ
-	defer w.recomputeMu.Unlock()
-	w.mu.Lock()
-	for id, st := range w.reg {
-		st.gws = tabs[id]
-	}
-	w.mu.Unlock()
-	w.persist()
 }

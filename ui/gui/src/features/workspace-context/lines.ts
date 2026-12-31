@@ -12,7 +12,8 @@ export interface ContextRow {
 
 /** 選べる行。空の区画は、項目の無い行を 1 つ持つ（そこを選んで a m で足せるように） */
 export type ContextLine =
-  ContextRow | { scope: ContextScope; item?: undefined };
+  | ContextRow
+  | { scope: ContextScope; item?: undefined };
 
 /** 一覧の全部の行と、区画ごとの最初の行の番号。 */
 export interface ContextLines {

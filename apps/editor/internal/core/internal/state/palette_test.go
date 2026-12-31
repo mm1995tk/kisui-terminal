@@ -90,7 +90,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	// The popup of the file shown, with the cursor on its word.
 	f := filepath.Join(a.root, "a.txt")
 	os.WriteFile(f, []byte("x\n"), 0o644)
-	a.OpenFile(f)
+	a.files().Open(f)
 	a.editKeys.StartInsert()
 	a.HandleEvent(LSPReply{Reply: language.Completion{
 		Buf:   a.desk.CurText().Buf,

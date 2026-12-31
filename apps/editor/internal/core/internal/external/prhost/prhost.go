@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -80,7 +80,7 @@ func prHostOf(root string) prHost {
 	return githubHost{root: root}
 }
 
-// The kinds of server pull requests are kept on (config.PRHostKinds).
+// The kinds of server pull requests are kept on (settings.PRHostKinds).
 // Those a pull request tells (prdata.Info.Host) are prdata's. Forgejo and
 // Gitea are one host to the editor (forgejoHost): the two names are for the
 // user's settings.
@@ -110,7 +110,7 @@ var prSettings struct {
 
 // UseSettings takes the settings of pull requests from cfg and o. It is
 // called whenever the settings are read.
-func UseSettings(cfg *config.Config, o config.Options) {
+func UseSettings(cfg *settings.Config, o settings.Options) {
 	dir, ok := paths.StateDir(o)
 	if !ok {
 		dir = ""
@@ -141,7 +141,7 @@ func prHostKind(host string, named map[string]string) string {
 	if host == "" {
 		return hostGitHub
 	}
-	if k, ok := named[host]; ok && slices.Contains(config.PRHostKinds, k) {
+	if k, ok := named[host]; ok && slices.Contains(settings.PRHostKinds, k) {
 		return k
 	}
 	if k, ok := knownPRHosts[host]; ok {

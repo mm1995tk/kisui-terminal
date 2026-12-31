@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -87,14 +88,10 @@ func (a *State) PressDiffHeader() {
 func (a *State) OpenChange(f *diff.File) []Effect { return a.diffDid(a.desk.Diff().Choose(f)) }
 
 func (a *State) openChosen(o gitdiff.Chosen) []Effect {
-	a.desk.MarkJump(a.desk.Cur()) // Ctrl+O goes back, also in a file that was open already
-	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
-		return nil
-	}
-	if t := a.desk.CurText(); t != nil {
-		a.desk.ShowFirstChange(t, a.sight(t))
-	}
-	return a.SetFocus(regions.FocusEditor)
+	a.files().GoTo(filepath.Join(a.desk.Top(), o.Path), func(t *desk.Tab) {
+		a.desk.ShowFirstChange(t, a.texts().Sight(t))
+	})
+	return nil
 }
 
 func (a *State) handleChangesKey(msg keys.Key) []Effect {
@@ -115,8 +112,8 @@ func (a *State) focusChangesList() []Effect {
 	if !a.desk.Diff().On() {
 		return a.ToggleGitDiff()
 	}
-	a.SetSide(true)
-	return a.SetFocus(regions.FocusChanges)
+	a.stage().ToSide(regions.FocusChanges)
+	return nil
 }
 
 // diffKeys is what the keys of diff mode are listed from.

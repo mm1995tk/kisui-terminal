@@ -9,7 +9,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -25,7 +24,7 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 	if t == nil {
 		return false
 	}
-	b, onText := a.desk.PointAt(t, row, col, extend, a.sight(t))
+	b, onText := a.desk.PointAt(t, row, col, extend, a.texts().Sight(t))
 	if b != nil {
 		a.editKeys.Pick(b)
 	}
@@ -34,19 +33,6 @@ func (a *State) PointAt(row, col int, extend bool) (onText bool) {
 
 // ScrollPreview puts row row of the Markdown preview of t at the top of its view.
 func (a *State) ScrollPreview(t *desk.Tab, row int) { t.Preview().ScrollTo(row) }
-
-// PlaceOf is where the character at p is in the text of t, or when base is set,
-// where the character at p of the base is in the text beside it.
-func (a *State) PlaceOf(t *desk.Tab, base bool, p buffer.Pos) view.AtText {
-	dv := a.DiffOf(t)
-	if !base || dv == nil || dv.Left == nil || len(dv.Old()) == 0 {
-		return a.textAt(t, p)
-	}
-	return view.AtText{
-		ID: shape.BasePaneID(t.Path()), Row: dv.OldRow(p.Row), Rows: 1,
-		Col: buffer.VisualCol(dv.Left.Buf.Lines[p.Row], p.Col), Above: false,
-	}
-}
 
 // PressText is a left press on the current text at row and col, on the base side
 // of its diff when base is set: the cursor goes there, and a drag (DragText) may
@@ -154,7 +140,7 @@ func (a *State) rest(r Resting) []Effect {
 	ok := false
 	if onText {
 		var cols textline.Cols
-		pos, cols, ok = a.desk.WordAt(t, r.Row, r.Col, a.hang(t))
+		pos, cols, ok = a.desk.WordAt(t, r.Row, r.Col, a.texts().Hang(t))
 		word = lspui.NewWordSpan(pos.Row, cols.Start, cols.End)
 	}
 	return a.pointerRests(pos, word, ok, r.OnHover)

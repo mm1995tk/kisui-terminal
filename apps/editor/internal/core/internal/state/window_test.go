@@ -19,9 +19,9 @@ func splitApp(t *testing.T) (*State, []string) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	a.OpenFile(ps[0])
+	a.files().Open(ps[0])
 	a.desk.Settle()
-	a.OpenFile(a.desk.All()[0].Path())
+	a.files().Open(a.desk.All()[0].Path())
 	a.desk.Settle()
 	pressKeys(a, "space", "w", "v")
 	return a, ps

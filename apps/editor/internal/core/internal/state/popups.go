@@ -3,17 +3,14 @@ package state
 import (
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-// popups.go turns what is open over the screen into view.Popup: the small ones
-// here, those of the language servers in popupslsp.go, of the review of a pull
-// request in popupsreview.go, and those that hang from no text in package shape.
+// popups.go says which popups are over the screen and in which order. What each looks like
+// is in package scene for those that hang from a text, and in package shape for the others.
 
 // Popups is what is over the screen now, in the room r, from the bottom to the
 // top.
@@ -30,12 +27,13 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	if a.find.Open() && a.desk.Side().IsText() {
 		add(shape.Find(a.findIn()), true)
 	}
-	add(a.pointPopup(r.Main))
-	add(a.completionPopup(r.Main))
-	add(a.hoverPopup(r.Main))
-	add(a.signaturePopup())
-	add(a.cardPopup(r.Main))
-	add(a.composerPopup(r.Main))
+	lang, review := a.languagePopups(), a.reviewPopups()
+	add(a.texts().PointPopup(r.Main.Cols))
+	add(lang.Completion(r.Main))
+	add(lang.Hover(r.Main))
+	add(lang.Signature())
+	add(review.Card(r.Main))
+	add(review.Composer(r.Main))
 	menu, rows, open := a.SpaceMenu()
 	add(shape.Keys(view.PopupMenu, menu, rows, open))
 	add(shape.Palette(&a.pal.State, a.pal.yanks))
@@ -75,44 +73,31 @@ func (a *State) fitPopups(r frame.Room) {
 	a.fitReview(r.Main)
 }
 
-// ---- where a popup hangs ----
-
-// textAt is where the character at p of t's buffer is in the text that the pane
-// of t shows.
-func (a *State) textAt(t *desk.Tab, p buffer.Pos) view.AtText {
-	return view.AtText{ID: t.Path(), Row: a.desk.RowAt(t, p.Row, a.hang(t)), Rows: 1, Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false}
-}
-
-// CursorAt is where the cursor is in the texts that the pane of t shows: in that
-// of the base while it is on the left side of a diff.
-func (a *State) CursorAt(t *desk.Tab) view.AtText {
-	lt, dv := a.desk.DiffLeft(t), a.DiffOf(t)
-	if lt == nil || dv == nil || len(dv.Old()) == 0 {
-		return a.textAt(t, t.Buf.Cur)
+// fitHover keeps the scroll of the hover popup inside its rows in the room r. A
+// popup that opens again starts without the old selection.
+func (a *State) fitHover(r frame.PaneRoom) {
+	hover := a.lang.Popups().Hover()
+	if !hover.Open() && !hover.Selecting() {
+		hover.DropSel()
 	}
-	cur := lt.Buf.Cur
-	return view.AtText{
-		ID: shape.BasePaneID(t.Path()), Row: dv.OldRow(cur.Row), Rows: 1,
-		Col: buffer.VisualCol(lt.Buf.Lines[cur.Row], cur.Col), Above: false,
+	if a.lang.HoverShown(&a.desk) {
+		hover.Fit(a.languagePopups().HoverIn(r))
 	}
 }
 
-// ---- the parts of a popup ----
-
-// ---- the popups ----
-
-// pointPopup is the bubble of the pointing, under the lines it points at.
-func (a *State) pointPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
-	t := a.desk.CurText()
-	rows := a.link.BubbleRows(&a.desk, a.regions.Sizes(), t)
-	if rows == 0 {
-		return p, false
+// fitReview keeps the scroll of the open review card inside its rows in the room
+// r (the keys scroll it without an upper bound), and gives the text of the
+// comment editor its width.
+func (a *State) fitReview(r frame.PaneRoom) {
+	popups := a.reviewPopups()
+	if a.review().CardShown() {
+		if rows, most, ok := popups.CardIn(r); ok {
+			a.review().Card().Fit(rows, most)
+		}
 	}
-	start, end, _ := a.link.Bubble(t)
-	at := a.textAt(t, buffer.Pos{Row: start, Col: 0})
-	at.Rows += a.textAt(t, buffer.Pos{Row: end, Col: 0}).Row - at.Row
-	if _, noted := a.link.Notes(t)[end]; noted {
-		at.Rows++ // the note row of the last line
+	if a.review().Composing() {
+		ta := a.review().Composer().Input()
+		cols, _ := popups.ComposerSize(r, ta)
+		ta.SetWidth(cols)
 	}
-	return shape.Point(a.link.Agent().Point().Cur(), at, rows, r.Cols), true
 }

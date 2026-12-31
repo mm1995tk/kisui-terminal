@@ -3,8 +3,8 @@ package editkeys
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -22,7 +22,7 @@ func TestDefaultKeysRunCommands(t *testing.T) {
 // others of the editor, or a ":" command; what is none of them is reported.
 func TestBind(t *testing.T) {
 	e := edit("one\n")
-	w := e.Bind(config.Keys{
+	w := e.Bind(settings.Keys{
 		Normal: map[string]string{"A-f": "file_picker", "Z": ":write a", "h": "bogus", "nokey": "no_op", "x": ": "},
 		Select: map[string]string{"Z": "yank"},
 		Insert: map[string]string{"A-o": "open_below"},
@@ -46,7 +46,7 @@ func TestBind(t *testing.T) {
 
 func TestSelectKeysInheritNormal(t *testing.T) {
 	e := edit("one\ntwo\nthree\n")
-	e.Bind(config.Keys{
+	e.Bind(settings.Keys{
 		Normal: map[string]string{"j": "move_char_right"},
 		Select: map[string]string{"j": "extend_line_below"},
 		Insert: nil,
@@ -74,7 +74,7 @@ func TestDotRepeatsAChange(t *testing.T) {
 
 func TestDotOnAnotherKey(t *testing.T) {
 	e := edit("x\n")
-	e.Bind(config.Keys{Normal: map[string]string{"q": "repeat_last_insert"}, Insert: nil, Select: nil}, func(string) bool { return false })
+	e.Bind(settings.Keys{Normal: map[string]string{"q": "repeat_last_insert"}, Insert: nil, Select: nil}, func(string) bool { return false })
 	b := e.b
 	e.press("A", "!", "esc", "q")
 	if string(b.Lines[0]) != "x!!" {
@@ -84,7 +84,7 @@ func TestDotOnAnotherKey(t *testing.T) {
 
 func TestKeysWhileTheTextIsNotShown(t *testing.T) {
 	e := edit("one\n")
-	e.Bind(config.Keys{Normal: map[string]string{"q": "file_picker", "w": "yank", "Q": ":w"}, Select: nil, Insert: nil},
+	e.Bind(settings.Keys{Normal: map[string]string{"q": "file_picker", "w": "yank", "Q": ":w"}, Select: nil, Insert: nil},
 		func(name string) bool { return name == "file_picker" })
 	for k, want := range map[string]bool{"j": true, "g": true, "5": true, "space": true, "ctrl+d": true, "q": true, "w": false, "Q": false, "d": false, "i": false} {
 		if got := e.WithoutText(k); got != want {

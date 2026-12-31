@@ -15,14 +15,12 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case explorer.Open:
-			if a.OpenFile(o.Path) {
-				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
-			} else {
+			if !a.files().Show(o.Path, nil) {
 				effs = append(effs, a.explored(a.explorer.NotOpened(o))...)
 			}
 		case explorer.Peek:
 			outs, _ := a.desk.OpenTransient(o.Path)
-			a.deskDid(outs)
+			a.files().Did(outs)
 		case explorer.Focus:
 			effs = append(effs, a.SetFocus(regions.FocusExplorer)...)
 		case explorer.Ask:
@@ -93,9 +91,9 @@ var treeOperations = operations{
 // focusTree goes to the file tree, on the file being edited, also after its cursor went
 // elsewhere.
 func (a *State) focusTree() []Effect {
-	a.SetSide(true)
+	a.stage().ShowSide(true)
 	if t := a.desk.Cur(); t != nil && t.Path() != "" {
-		a.reveal(t.Path())
+		a.files().Reveal(t.Path())
 	}
 	return a.SetFocus(regions.FocusExplorer)
 }

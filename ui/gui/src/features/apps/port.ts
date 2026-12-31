@@ -47,4 +47,9 @@ export type CloseAnswer = "asked" | "unready" | "silent";
  * run と paste は、人が決めた行をそのまま打つ。cd は、シェルのほかのプログラムが前面にいれば断られ、打ちかけの行は消える
  */
 export type AppTerminalAct =
-  "toggle" | "show" | "hide" | "run" | "paste" | "cd";
+  | "toggle"
+  | "show"
+  | "hide"
+  | "run"
+  | "paste"
+  | "cd";

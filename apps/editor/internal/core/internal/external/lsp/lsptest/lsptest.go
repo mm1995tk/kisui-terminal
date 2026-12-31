@@ -10,8 +10,8 @@ import (
 	"net/textproto"
 	"strconv"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // Answer gives the result of a request, a value to write as JSON.
@@ -20,8 +20,8 @@ type Answer func(method string, params json.RawMessage) any
 // Start starts, in place of lsp.Start, a server that says it has capabilities
 // and answers every other request with answer. It is called on a goroutine of
 // the server, one request at a time.
-func Start(capabilities map[string]any, answer Answer) func(*config.Server, string, chan<- lsp.Event) (*lsp.Client, error) {
-	return func(s *config.Server, root string, events chan<- lsp.Event) (*lsp.Client, error) {
+func Start(capabilities map[string]any, answer Answer) func(*settings.Server, string, chan<- lsp.Event) (*lsp.Client, error) {
+	return func(s *settings.Server, root string, events chan<- lsp.Event) (*lsp.Client, error) {
 		fromServer, toClient := io.Pipe()
 		fromClient, toServer := io.Pipe()
 		go serve(fromClient, toClient, func(method string, params json.RawMessage) any {

@@ -77,7 +77,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 			t.Fatal("no bubble")
 		}
 		holdsTheView(t, a, func(row int) { tb.Buf.ScrollRow = row }, len(tb.Buf.Lines))
-		total, _ := desk.BarRows(tb, a.hang(tb))
+		total, _ := desk.BarRows(tb, a.texts().Hang(tb))
 		if got := held(a, 0, 0, 10000); len(got) != total {
 			t.Errorf("%d rows, want %d", len(got), total)
 		}
@@ -105,7 +105,7 @@ func TestScrollTextToADisplayRow(t *testing.T) {
 	}
 	b, fa, _ := tourApp(t)
 	markCall(t, b, "add", fa, "3", "look")
-	b.OpenFile(fa)
+	b.files().Open(fa)
 	tb = b.desk.CurText()
 	for row, top := range []int{0, 1, 2, 2, 4, 5} { // the note is no place to start: its line is
 		if b.ScrollText(tb, row, 0); b.TextTop(tb) != top {

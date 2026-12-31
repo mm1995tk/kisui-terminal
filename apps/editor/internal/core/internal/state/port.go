@@ -2,9 +2,9 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // Port is the one interface the core knows its UI by (docs/design/core-and-ui.md,
@@ -94,7 +94,7 @@ type DisplayPort interface {
 	// had mistakes, so that they are reported in the user's language) and at
 	// :config-reload. The UI takes its own settings from cfg, such as the UI
 	// language, and applies them.
-	ConfigRead(cfg *config.Config)
+	ConfigRead(cfg *settings.Config)
 	// SelectionCopied says text selected with the mouse (in the hover popup, a
 	// Markdown preview or the terminal panel) was copied,
 	// so that the UI shows a notice the person sees.
@@ -123,7 +123,7 @@ func (nopPort) TermCd(string)                 {}
 func (nopPort) TermClose()                    {}
 func (nopPort) ImageClosed(uint32)            {}
 func (nopPort) SetPalette(*theme.Theme)       {}
-func (nopPort) ConfigRead(*config.Config)     {}
+func (nopPort) ConfigRead(*settings.Config)   {}
 func (nopPort) SelectionCopied()              {}
 
 // portOrNop is p, or a Port that does nothing when p is nil.

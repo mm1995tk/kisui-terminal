@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/services/proxy"
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 func TestParseProxy(t *testing.T) {

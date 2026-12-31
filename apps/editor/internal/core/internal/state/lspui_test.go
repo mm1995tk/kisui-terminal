@@ -131,7 +131,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 	}, answer)
 	t.Cleanup(language.ServersForTest(&a.lang).StopAll)
 	resized(a, 100, 30)
-	if !a.OpenFile(f) {
+	if !a.files().Open(f) {
 		t.Fatal("a.go did not open")
 	}
 	a.regions.SetFocus(regions.FocusEditor)

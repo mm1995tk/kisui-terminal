@@ -25,11 +25,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
-
-// kindApp は App のペインの種類。どの App かは extraPane.App。
-const kindApp = "app"
 
 // EnvAppWorkspace は、App に渡す、ペインのあるワークスペースの id の環境変数。
 const EnvAppWorkspace = "KISUI_WORKSPACE"
@@ -56,7 +54,7 @@ func newAppManager(srv *Server) *appManager {
 }
 
 // open は、ペイン e の App を（動いていなければ始めて）返す。
-func (m *appManager) open(wsID string, e extraPane) (*app, error) {
+func (m *appManager) open(wsID string, e workspace.Extra) (*app, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -110,9 +108,9 @@ func (m *appManager) openField(id string, f appField) (*app, error) {
 	if id == "" || m.m[id] != nil || f.Name == "" || f.Name != filepath.Base(f.Name) || strings.HasPrefix(f.Name, "-") {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid field: %q %q", id, f.Name)
 	}
-	e := extraPane{
-		ID: id, Kind: kindApp, App: f.App, Path: "", Over: "", MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
-		Launch: &appLaunch{Args: []string{AppFieldFlag, f.Name}, Dir: string(filepath.Separator), Env: appEnv(os.Environ())},
+	e := workspace.Extra{
+		ID: id, Kind: workspace.KindApp, App: f.App, Path: "", Over: "", MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
+		Launch: &workspace.AppLaunch{Args: []string{AppFieldFlag, f.Name}, Dir: string(filepath.Separator), Env: appEnv(os.Environ())},
 	}
 	a, err := m.start("", e)
 	if err != nil {
@@ -155,7 +153,7 @@ func (m *appManager) unsaved(id string) bool {
 }
 
 // state は、ペイン e の App の様子（apphost.Program.State）。
-func (m *appManager) state(e extraPane) apphost.State {
+func (m *appManager) state(e workspace.Extra) apphost.State {
 	st := apphost.State{Alive: false, PID: 0, Title: filepath.Base(e.Path), Folder: appDir(e.Path), Loses: apphost.LosesNothing}
 	if a := m.get(e.ID); a != nil {
 		st.Alive, st.PID = true, a.process.Pid
@@ -169,7 +167,7 @@ func (m *appManager) state(e extraPane) apphost.State {
 // startAgain は、始め直すことを頼んで終わった a（AppAgainLine）のペインで、App を始め、Window に知らせる。ペインがもう無ければ、
 // 何もしない。
 func (m *appManager) startAgain(a *app) error {
-	e, ok := m.srv.ws.extraOf(a.wsID, a.id)
+	e, ok := m.srv.ws.ExtraOf(a.wsID, a.id)
 	if !ok {
 		return nil
 	}
@@ -182,7 +180,7 @@ func (m *appManager) startAgain(a *app) error {
 }
 
 // start は、ペイン e の App のプロセスを始める。まだ読み書きはしない（app.run で始める）。
-func (m *appManager) start(wsID string, e extraPane) (*app, error) {
+func (m *appManager) start(wsID string, e workspace.Extra) (*app, error) {
 	exe, err := executable()
 	if err != nil {
 		return nil, err
@@ -199,7 +197,7 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 	}
 	l := e.Launch
 	if l == nil {
-		l = &appLaunch{Args: []string{e.Path}, Dir: appDir(e.Path), Env: append(appEnv(os.Environ()), m.srv.proxy.envFor(wsID)...)}
+		l = &workspace.AppLaunch{Args: []string{e.Path}, Dir: appDir(e.Path), Env: appEnv(os.Environ())}
 		if e.EnvPath != "" {
 			l.Env = append(l.Env, "PATH="+e.EnvPath)
 		}
@@ -392,17 +390,17 @@ func envPath(env []string) string {
 
 // appTarget は `kisui open --app <name> <パス>` から、App のペインを作る（ID は付けない）。target は、あるファイルかフォルダか、
 // あるフォルダの中のまだ無いファイルの絶対パス。開けるかは App が決める。path は、App に渡す PATH。
-func (s *Server) appTarget(name, target, path string) (extraPane, error) {
+func (s *Server) appTarget(name, target, path string) (workspace.Extra, error) {
 	if !slices.Contains(s.opts.Apps, name) {
-		return extraPane{}, fmt.Errorf("no such app: %q", name)
+		return workspace.Extra{}, fmt.Errorf("no such app: %q", name)
 	}
 	if !filepath.IsAbs(target) {
-		return extraPane{}, fmt.Errorf("not an absolute path: %s", target)
+		return workspace.Extra{}, fmt.Errorf("not an absolute path: %s", target)
 	}
 	if _, err := os.Stat(appDir(target)); err != nil {
-		return extraPane{}, err
+		return workspace.Extra{}, err
 	}
-	return extraPane{ID: "", Kind: kindApp, App: name, Path: target, Over: "", MIME: "", Size: 0, EnvPath: path, Ancestors: nil, Launch: nil}, nil
+	return workspace.Extra{ID: "", Kind: workspace.KindApp, App: name, Path: target, Over: "", MIME: "", Size: 0, EnvPath: path, Ancestors: nil, Launch: nil}, nil
 }
 
 // appRequest は app.open・app.send。扱わないメソッドは handled == false。
@@ -424,10 +422,10 @@ func (ss *session) appRequest(req *rpc.Message) (res any, err error, handled boo
 		return nil, invalidParams(err), true
 	}
 	field := p.WorkspaceID == "" // 欄は、どのワークスペースのものでもない
-	var e extraPane
+	var e workspace.Extra
 	if !field {
 		var ok bool
-		if e, ok = ss.srv.ws.extraOf(p.WorkspaceID, p.ID); !ok || e.Kind != kindApp {
+		if e, ok = ss.srv.ws.ExtraOf(p.WorkspaceID, p.ID); !ok || e.Kind != workspace.KindApp {
 			return nil, rpc.Errorf(rpc.CodeNotFound, "no such app pane: %s", p.ID), true
 		}
 	}

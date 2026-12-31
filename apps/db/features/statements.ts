@@ -82,8 +82,7 @@ export function splitStatements(
       while (i < sql.length) {
         if (escapes && sql[i] === "\\") i += 2;
         else if (sql[i] === c) {
-          if (sql[i + 1] === c)
-            i += 2; // '' は引用符 1 つの字
+          if (sql[i + 1] === c) i += 2; // '' は引用符 1 つの字
           else break;
         } else i++;
       }

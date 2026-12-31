@@ -6,11 +6,11 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -41,7 +41,7 @@ type Tab struct {
 type textPart struct {
 	Buf      *buffer.Buffer // the text; the desk does not change which one it is
 	colors   *syntax.Highlighter
-	lang     *config.Language
+	lang     *settings.Language
 	timedVer int  // buffer version an auto-save timer was last scheduled for, or noTimer
 	conflict bool // changed on disk while holding unsaved edits (already reported)
 
@@ -219,10 +219,10 @@ func (t *Tab) Reload() error {
 // ---- the language servers of the tab ----
 
 // Lang is the language of a text tab, nil when none is set for it.
-func (t *Tab) Lang() *config.Language { return t.lang }
+func (t *Tab) Lang() *settings.Language { return t.lang }
 
 // Speak sets the language of t, and the indent its settings say.
-func (t *Tab) Speak(l *config.Language) {
+func (t *Tab) Speak(l *settings.Language) {
 	t.lang = l
 	if l != nil && l.IndentUnit != "" {
 		t.Buf.SetIndentUnit(l.IndentUnit)

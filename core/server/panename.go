@@ -11,75 +11,40 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // 名前を断る理由と、ペインが見つからない理由（errors.Is で見分けられる）。
 var (
-	errNameTaken     = errors.New("the name is already used by another pane")
-	errNameLikeID    = errors.New("the name looks like the id of a pane (t or x and a number)")
 	errNoSuchPane    = errors.New("no pane has this name or id")
 	errPaneAmbiguous = errors.New("more than one pane has this name")
 )
 
-// paneIDLike はペインの id の形（"t" と番号。ターミナルでない欄は "x" と番号）。名前には使えない。
-var paneIDLike = regexp.MustCompile(`^[tx][0-9]+$`)
-
-// checkNameLocked は、ペイン self（新しいペインなら ""）に name（cleanPaneName を通したもの）を付けてよいかを確かめる。
-// 空（名前を外す）はよい。nameMu を持って呼ぶ。
-func (l *paneTable) checkNameLocked(name, self string) error {
-	if name == "" {
-		return nil
-	}
-	if paneIDLike.MatchString(name) {
-		return fmt.Errorf("%w: %q", errNameLikeID, name)
-	}
-	for _, p := range l.all() {
-		if p.id != self && p.getName() == name {
-			return fmt.Errorf("%w (%s): %q", errNameTaken, p.id, name)
-		}
-	}
-	return nil
-}
-
-// setName はペイン p に名前 name（cleanPaneName を通したもの）を付ける。ほかのペインの名前と重なるか、id の形なら断る。
-func (l *paneTable) setName(p *pane, name string) error {
-	l.nameMu.Lock()
-	defer l.nameMu.Unlock()
-	if err := l.checkNameLocked(name, p.id); err != nil {
-		return err
-	}
-	p.mu.Lock()
-	p.name = name
-	p.mu.Unlock()
-	return nil
-}
-
-// listedPane は、kisui pane のコマンドが指すペイン 1 つ。ターミナルと、自分の場所を持つ、ターミナルでない欄（extraPane。Over の
+// listedPane は、kisui pane のコマンドが指すペイン 1 つ。ターミナルと、自分の場所を持つ、ターミナルでない欄（workspace.Extra。Over の
 // あるものは、そのターミナルの中のものなので入れない）。
 type listedPane struct {
 	id, wsID, name string
 	kind, path     string // panecmd.PaneInfo の Kind と Path
-	ancestors      []paneOrigin
+	ancestors      []workspace.Origin
 	prog           *apphost.Program
 }
 
 // listedPanes は、この serve のペインの全部。
 func (s *Server) listedPanes() []listedPane {
 	var out []listedPane
-	for _, p := range s.panes.all() {
-		out = append(out, listedPane{id: p.id, wsID: p.wsID, name: p.getName(), kind: panecmd.KindTerminal, path: "", ancestors: p.ancestors, prog: p.prog})
+	for _, p := range s.panes.All() {
+		out = append(out, listedPane{id: p.ID, wsID: p.WorkspaceID, name: p.Name(), kind: panecmd.KindTerminal, path: "", ancestors: p.Ancestors, prog: p.Prog})
 	}
-	for _, x := range s.ws.placedExtras() {
+	for _, x := range s.ws.PlacedExtras() {
 		kind := x.Kind
-		if kind == kindApp {
+		if kind == workspace.KindApp {
 			kind = x.App
 		}
-		out = append(out, listedPane{id: x.ID, wsID: x.wsID, name: "", kind: kind, path: x.Path, ancestors: x.Ancestors, prog: s.programOf(x.extraPane)})
+		out = append(out, listedPane{id: x.ID, wsID: x.WorkspaceID, name: "", kind: kind, path: x.Path, ancestors: x.Ancestors, prog: s.programOf(x.Extra)})
 	}
 	return out
 }
@@ -107,8 +72,8 @@ func (s *Server) findPane(target string) (listedPane, error) {
 // （panereach.go。自分と、自分が作ったペインの先。設定で広げていれば全部）を、ワークスペースを作った順に、
 // その中は、ターミナル、ターミナルでない欄の順に、それぞれ作った順（id の順）にして返す。self は頼んだターミナル。Window のワークスペース（Workspace・WorkspaceName）は、
 // Window が最後に知らせたもの（gws.go。Window が閉じていても出す。知らされていなければ空）。
-func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
-	tabs := s.ws.tabs()
+func (s *Server) paneList(caller workspace.Origin, self string) []panecmd.PaneInfo {
+	tabs := s.ws.Tabs()
 	out := []panecmd.PaneInfo{}
 	for _, x := range s.listedPanes() {
 		if !s.canReach(caller, x) {
@@ -137,12 +102,12 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 			}
 		}
 		tab := tabs[p.Tab]
-		p.TabName, p.Workspace, p.WorkspaceName = tab.name, tab.gws.ID, tab.gws.Name
+		p.TabName, p.Workspace, p.WorkspaceName = tab.Name, tab.Gws.ID, tab.Gws.Name
 		out = append(out, p)
 	}
 	seq := func(p panecmd.PaneInfo) int {
 		if x, ok := tabs[p.Tab]; ok {
-			return x.seq
+			return x.Seq
 		}
 		return math.MaxInt // ワークスペースの無いターミナルは最後に
 	}
@@ -159,7 +124,7 @@ func (s *Server) paneList(caller paneOrigin, self string) []panecmd.PaneInfo {
 			}
 			return -1
 		}
-		return cmp.Or(termIDNum(a.ID)-termIDNum(b.ID), extraIDNum(a.ID)-extraIDNum(b.ID))
+		return cmp.Or(workspace.TermIDNum(a.ID)-workspace.TermIDNum(b.ID), workspace.ExtraIDNum(a.ID)-workspace.ExtraIDNum(b.ID))
 	})
 	return out
 }

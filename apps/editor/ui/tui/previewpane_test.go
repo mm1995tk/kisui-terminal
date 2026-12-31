@@ -173,7 +173,7 @@ func TestPreviewPaneImages(t *testing.T) {
 
 func TestPreviewMermaidFallback(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "```mermaid\nA-->B\n```\n")
-	m := a.core.MermaidLines("A-->B", 30)
+	m := inside(a).Panes.Previews.Diagram("A-->B", 30)
 	if m.Image != nil || len(m.Lines) == 0 {
 		t.Fatalf("a diagram not drawn yet shows its source: %+v", m)
 	}

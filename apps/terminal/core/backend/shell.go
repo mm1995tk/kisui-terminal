@@ -10,7 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/term"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // defaultShell は、このマシンの既定のシェル。[server] shell が実行できるファイルでなければ（無い、実行の許可が無い）、
@@ -20,7 +20,7 @@ func (m *manager) defaultShell() string {
 	if sh == "" {
 		return term.DefaultShell()
 	}
-	path, err := config.ShellPath(sh)
+	path, err := settings.ShellPath(sh)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err == nil {
@@ -41,12 +41,12 @@ func (m *manager) AskedShell(asked string) (string, error) {
 	if asked == "" {
 		return m.defaultShell(), nil
 	}
-	path, err := config.ShellPath(asked)
+	path, err := settings.ShellPath(asked)
 	if err == nil {
 		return path, nil
 	}
 	if sh := m.host.ConfiguredShell(); sh != "" {
-		if own, _ := config.ShellPath(sh); own == path {
+		if own, _ := settings.ShellPath(sh); own == path {
 			return m.defaultShell(), nil
 		}
 	}
@@ -65,7 +65,7 @@ func (m *manager) RememberedShell(v string) string {
 	if v == "" {
 		return m.defaultShell()
 	}
-	path, err := config.ShellPath(v)
+	path, err := settings.ShellPath(v)
 	if err != nil {
 		m.log.Warn("the shell of the workspace cannot be run; starting the default shell", "shell", path)
 		return m.defaultShell()

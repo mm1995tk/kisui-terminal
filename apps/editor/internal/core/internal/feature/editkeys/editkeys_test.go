@@ -7,9 +7,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -35,7 +35,7 @@ func edit(text string) *editing {
 		hold: hold{buf: nil, dir: 0, ext: false, code: 0, keep: false, seq: 0},
 		b:    b, releases: false,
 	}
-	e.Bind(config.Keys{Normal: nil, Select: nil, Insert: nil}, func(string) bool { return false })
+	e.Bind(settings.Keys{Normal: nil, Select: nil, Insert: nil}, func(string) bool { return false })
 	return &e
 }
 

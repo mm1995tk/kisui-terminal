@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 func TestHistory(t *testing.T) {
@@ -162,7 +162,7 @@ func TestHistoryNoDir(t *testing.T) {
 // A variant has a history of its own: apart from the other variants, and
 // from a connection without variants that has the same name.
 func TestHistoryKey(t *testing.T) {
-	plain := config.DBConnection{
+	plain := connection.DBConnection{
 		Name:     "shop",
 		Variant:  "",
 		Kind:     "",
@@ -173,7 +173,7 @@ func TestHistoryKey(t *testing.T) {
 		ReadOnly: false,
 		TLS:      "",
 		TLSCA:    "",
-		Human: config.DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -181,7 +181,7 @@ func TestHistoryKey(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		Agent: config.DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -189,7 +189,7 @@ func TestHistoryKey(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: config.DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -197,7 +197,7 @@ func TestHistoryKey(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: config.DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -213,7 +213,7 @@ func TestHistoryKey(t *testing.T) {
 		t.Errorf("without a variant: %q", got)
 	}
 	h := &History{Dir: t.TempDir(), mu: sync.Mutex{}}
-	for _, c := range []config.DBConnection{plain, local, prod} {
+	for _, c := range []connection.DBConnection{plain, local, prod} {
 		if err := h.Add(HistoryKey(c), HistoryEntry{
 			SQL:   "SELECT '" + c.Variant + "'",
 			At:    time.Now(),
@@ -223,7 +223,7 @@ func TestHistoryKey(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, c := range []config.DBConnection{plain, local, prod} {
+	for _, c := range []connection.DBConnection{plain, local, prod} {
 		got, err := h.List(HistoryKey(c), 0)
 		if err != nil || len(got) != 1 || got[0].SQL != "SELECT '"+c.Variant+"'" {
 			t.Errorf("%q: %+v, %v", c.Variant, got, err)

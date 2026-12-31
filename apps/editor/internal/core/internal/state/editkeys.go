@@ -53,8 +53,8 @@ func (a *State) shownText(t *desk.Tab) editkeys.Shown {
 	return editkeys.Shown{
 		Buf:      t.Buf,
 		Rows:     a.regions.Sizes().EditRows,
-		Page:     desk.Sight{Sizes: a.regions.Sizes(), Hang: a.hang(t)}.Page(),
-		LineAt:   func(row int) int { return a.desk.LineOn(t, t.Buf, row, a.hang(t)) },
+		Page:     a.texts().Sight(t).Page(),
+		LineAt:   func(row int) int { return a.desk.LineOn(t, t.Buf, row, a.texts().Hang(t)) },
 		Releases: a.releases,
 	}
 }
@@ -65,7 +65,7 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 	for len(outcomes) > 0 {
 		o := outcomes[0]
 		outcomes = outcomes[1:]
-		t = a.desk.SameSide(t, a.hang)
+		t = a.desk.SameSide(t, a.texts().Hang)
 		switch o := o.(type) {
 		case editkeys.Follow:
 			if o.Cursor {
@@ -115,9 +115,9 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 			}
 			outcomes = append(a.editKeys.PlayOn(on), outcomes...)
 		case editkeys.HalfPage:
-			a.desk.HalfPage(t, o, a.sight(t))
+			a.desk.HalfPage(t, o, a.texts().Sight(t))
 		case editkeys.ScrollLine:
-			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.desk.ScrollLine(t, o, a.sight(t))))...)
+			effs = append(effs, a.edited(t, a.editKeys.Scrolled(a.desk.ScrollLine(t, o, a.texts().Sight(t))))...)
 		case editkeys.NextLine:
 			effs = append(effs, StartTimer{After: o.After, Fire: HoldScrollTick{Seq: o.Seq}})
 		}
@@ -147,17 +147,17 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.PrevMark:
 		return a.stepMark(t, -1)
 	case editkeys.JumpBackward:
-		return a.jump(t, -1)
+		a.files().Jump(t, -1, a.texts().Hang)
 	case editkeys.JumpForward:
-		return a.jump(t, 1)
+		a.files().Jump(t, 1, a.texts().Hang)
 	case editkeys.LastFile:
-		a.deskDid(a.desk.ShowLast(t))
+		a.files().Did(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
 		a.toggleComment(t)
 	case editkeys.ScrollLeft:
-		a.desk.ScrollHalfScreen(t, -1, a.sight(t))
+		a.desk.ScrollHalfScreen(t, -1, a.texts().Sight(t))
 	case editkeys.ScrollRight:
-		a.desk.ScrollHalfScreen(t, 1, a.sight(t))
+		a.desk.ScrollHalfScreen(t, 1, a.texts().Sight(t))
 	case editkeys.FlipLineNumbers:
 		a.flipLineNumbers()
 	case editkeys.Find:
@@ -216,9 +216,8 @@ func (a *State) BufferPicker() []Effect {
 		}
 	}
 	return a.pal.Pick(msg.T(dict.Dict.EditingBuffers), items, func(i int) []Effect {
-		a.desk.MarkJump(a.desk.Cur())
-		a.deskDid(a.desk.ShowHere(tabs[i]))
-		return a.SetFocus(regions.FocusEditor)
+		a.files().GoToTab(tabs[i])
+		return nil
 	})
 }
 

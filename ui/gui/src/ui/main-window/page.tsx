@@ -36,7 +36,7 @@ import { moveMachineRecords } from "../../features/sessions/moveRecords.ts";
 import { paneMachine } from "../../features/sessions/paneMachine.ts";
 import { PortsContext, type Ports } from "../ports.ts";
 // ここから下の、CSS を持つ部品の import は、順を変えない。CSS の規則は import の順に並び、同じ強さの規則は後のものが勝つ。
-// 順は、キーの一覧 → トースト → サイドバー（Workspace switcher も） → 割り付け → ターミナル → 空のワークスペース → 登録した App → リーダーの案内（cssOrder.test.ts が見張る）。
+// 順は、キーの一覧 → トースト → サイドバー（Workspace switcher も） → 割り付け → ターミナル → 空のワークスペース → 登録した App → リーダーの案内。
 import {
   KeyListDialog,
   openKeyList,

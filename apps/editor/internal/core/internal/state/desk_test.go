@@ -23,8 +23,8 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 func TestCloseAllAndOthers(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.root, "b.txt", "c.txt")
-	a.OpenFile(ps[0])
-	a.OpenFile(ps[1])
+	a.files().Open(ps[0])
+	a.files().Open(ps[1])
 	if len(a.desk.All()) != 3 {
 		t.Fatalf("tabs=%d", len(a.desk.All()))
 	}
@@ -41,7 +41,7 @@ func TestCloseAllAndOthers(t *testing.T) {
 	if len(a.desk.All()) != 1 || a.desk.Cur() == nil || a.desk.Cur().Path() != ps[1] {
 		t.Fatalf("bco!: tabs=%d", len(a.desk.All()))
 	}
-	a.OpenFile(ps[0])
+	a.files().Open(ps[0])
 	a.ExecCommand("bca")
 	if len(a.desk.All()) != 0 {
 		t.Fatalf("bca: tabs=%d", len(a.desk.All()))
@@ -50,7 +50,7 @@ func TestCloseAllAndOthers(t *testing.T) {
 
 // atRows is the sight of t in an editor rows high.
 func atRows(a *State, t *desk.Tab, cols, rows int) desk.Sight {
-	v := a.sight(t)
+	v := a.texts().Sight(t)
 	v.Sizes.TextCols, v.Sizes.EditRows = cols, rows
 	return v
 }
@@ -60,7 +60,7 @@ func fit(a *State, t *desk.Tab, cols, rows int) { a.desk.Fit(t, atRows(a, t, col
 
 // textRow is the row of the view that the plain editor shows line of t on.
 func textRow(a *State, t *desk.Tab, line int) int {
-	return a.hang(t).Rows.RowOf(t.Buf.ScrollRow, line)
+	return a.texts().Hang(t).Rows.RowOf(t.Buf.ScrollRow, line)
 }
 
 // maxScroll is the last scroll of t in an editor rows high.

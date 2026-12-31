@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // SkipDirs are the directories that file walks (project search, the file
@@ -26,7 +26,7 @@ func RelTo(root, p string) string {
 // $XDG_STATE_HOME/shijimi-editor (or ~/.local/state/shijimi-editor;
 // shijimi-editor-nightly for a nightly build). ok is false when there is no
 // home directory to put it in.
-func StateDir(o config.Options) (string, bool) {
+func StateDir(o settings.Options) (string, bool) {
 	base := os.Getenv("XDG_STATE_HOME")
 	if !filepath.IsAbs(base) {
 		home, err := os.UserHomeDir()

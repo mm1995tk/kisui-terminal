@@ -2,12 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"os"
-	"strconv"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/args"
 )
 
 // runPaneRead is "kisui pane read <name|id> [--lines <n>] [--machine <machine>]":
@@ -76,55 +76,17 @@ type read struct {
 	lines           int
 }
 
-// parseRead reads the arguments of "kisui pane read": one name or id (not empty),
-// and at most one --lines <n> (or --lines=<n>; n is 0 or more) and one
-// --machine <machine> (or --machine=<machine>) before or after it. A name that
-// starts with "-" comes after "--". It reports false for anything else.
-func parseRead(args []string) (read, bool) {
-	var rd read
-	hasTarget, hasLines := false, false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case !hasTarget && a == "--":
-			if i+2 != len(args) {
-				return read{target: "", machine: "", lines: 0}, false
-			}
-			rd.target, hasTarget = args[i+1], true
-			i++
-		case a == "--lines" || strings.HasPrefix(a, "--lines="):
-			if hasLines {
-				return read{target: "", machine: "", lines: 0}, false
-			}
-			hasLines = true
-			v, eq := strings.CutPrefix(a, "--lines=")
-			if !eq {
-				if i+1 >= len(args) {
-					return read{target: "", machine: "", lines: 0}, false
-				}
-				i++
-				v = args[i]
-			}
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 0 {
-				return read{target: "", machine: "", lines: 0}, false
-			}
-			rd.lines = n
-		case isMachineFlag(a):
-			if rd.machine != "" {
-				return read{target: "", machine: "", lines: 0}, false
-			}
-			m, n := machineFlag(args[i:])
-			if n == 0 {
-				return read{target: "", machine: "", lines: 0}, false
-			}
-			rd.machine = m
-			i += n - 1
-		case len(a) > 0 && a[0] == '-', hasTarget:
-			return read{target: "", machine: "", lines: 0}, false
-		default:
-			rd.target, hasTarget = a, true
-		}
-	}
-	return rd, hasTarget && rd.target != ""
+// readArgs are the arguments of "kisui pane read": one name or id, and before
+// or after it --lines <n> and --machine <machine>. A name that starts with "-"
+// comes after "--".
+var readArgs = args.Of(
+	args.Text("--machine", func(r *read) *string { return &r.machine }),
+	args.Int("--lines", func(r *read) *int { return &r.lines }, 0, math.MaxInt),
+	args.One(func(r *read) *string { return &r.target }),
+)
+
+// parseRead reads readArgs. It reports false when they are wrong.
+func parseRead(argv []string) (read, bool) {
+	rd, err := readArgs.Parse(argv)
+	return rd, err == nil
 }

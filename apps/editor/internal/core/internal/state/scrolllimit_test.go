@@ -113,7 +113,7 @@ var scrollRoutes = []struct {
 		}
 	}},
 	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *desk.Tab) {
-		a.desk.ShowFirstChange(tb, a.sight(tb))
+		a.desk.ShowFirstChange(tb, a.texts().Sight(tb))
 		fit(a, tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
 	}},
 	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {

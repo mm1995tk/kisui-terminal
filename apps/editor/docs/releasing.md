@@ -80,7 +80,7 @@ npm への publish は Trusted Publishing（OIDC）で認証します。npm が�
 2. npm にある `shijimi-editor-nightly` の版の `<sha>` を読み、そこから `shj` の中身が変わっていなければ、何もせずに成功します（`nightly.yml` の `force` を `true` にすると作り直します）。
 3. OS と CPU ごとの `shj-nightly` をビルドし、npm に publish します。`shijimi-editor-<os>-<cpu>` は安定版と共有なので `--tag nightly` で publish し、`latest` は動かしません。`shijimi-editor-nightly` は nightly 専用なので `--tag latest` で publish し、`npm install -g shijimi-editor-nightly` が毎回の nightly の版を入れるようにします。
 
-nightly 版は安定版と同じプログラムで、ビルド時の `-X …/internal/buildinfo.Channel=nightly` だけが違います。バイナリ名は `shj-nightly`（`shijimi-nightly` も）、設定は `~/.config/shijimi-editor-nightly/`、ソケットのディレクトリも別なので、安定版と並べて入れられます。Nix では `nix build .#shijimi-editor-nightly` で作ります。
+nightly 版は安定版と同じプログラムで、ビルド時の `-X …/support/buildinfo.Channel=nightly` だけが違います。バイナリ名は `shj-nightly`（`shijimi-nightly` も）、設定は `~/.config/shijimi-editor-nightly/`、ソケットのディレクトリも別なので、安定版と並べて入れられます。Nix では `nix build .#shijimi-editor-nightly` で作ります。
 
 ## 止める
 

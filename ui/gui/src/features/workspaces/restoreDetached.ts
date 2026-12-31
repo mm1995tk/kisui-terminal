@@ -49,7 +49,9 @@ export interface RestoreView {
 
 /** 覚えていたタブを、今どうするか：待つ・捨てる・開き直す（そのタブ）。 */
 export type RestoreStep =
-  { kind: "wait" } | { kind: "drop" } | { kind: "open"; tab: TabRef };
+  | { kind: "wait" }
+  | { kind: "drop" }
+  | { kind: "open"; tab: TabRef };
 
 const WAIT: RestoreStep = { kind: "wait" };
 const DROP: RestoreStep = { kind: "drop" };

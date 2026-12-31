@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -34,16 +35,16 @@ func paneCmdDo(t *testing.T, sock string, rq panecmd.Request) panecmd.Reply {
 
 func termToken(t *testing.T, srv *Server, id string) string {
 	t.Helper()
-	p, err := srv.panes.get(id)
+	p, err := srv.panes.Get(id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return p.token
+	return p.Token
 }
 
 // どのターミナルにも、ソケット・id・秘密が渡る。秘密はターミナルごとに違う。
 func TestPaneCmdEnv(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
@@ -66,7 +67,7 @@ func TestPaneCmdEnv(t *testing.T) {
 
 // 欄の中から、shj がいなくても、ファイルの種類と URL に合う欄で開ける。id か秘密が合わなければ断る。
 func TestPaneCmdOpen(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
@@ -270,9 +271,9 @@ func TestPaneCmdOpen(t *testing.T) {
 		}
 		return false
 	})
-	list := func() []extraPane {
+	list := func() []workspace.Extra {
 		var l struct {
-			Workspaces []wsInfo `json:"workspaces"`
+			Workspaces []workspace.Info `json:"workspaces"`
 		}
 		if err := c.Call(context.Background(), "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 {
 			t.Fatalf("workspace.list: %v %+v", err, l)
@@ -299,7 +300,7 @@ func TestPaneCmdOpen(t *testing.T) {
 		t.Fatalf("extras after the sniffed pdf: %+v", got)
 	}
 	// Window は、入れ替えた欄を同じ場所に置く
-	if p := listWS(t, c).find(id).Places[r.ID]; p != (panePlace{Target: "", Dir: "", Replaces: ids[pdf]}) {
+	if p := listWS(t, c).find(id).Places[r.ID]; p != (workspace.Place{Target: "", Dir: "", Replaces: ids[pdf]}) {
 		t.Errorf("place of the replaced pane: %+v", p)
 	}
 
@@ -314,7 +315,7 @@ func TestPaneCmdOpen(t *testing.T) {
 
 // 引き継いだあとも、同じ秘密で頼め、欄の中から開いた欄は残る。
 func TestHandoverKeepsPaneCmd(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	wsID, first := createWS(t, c)
@@ -391,7 +392,7 @@ func TestHandoverKeepsPaneCmd(t *testing.T) {
 	handOver(t, c, sock)
 	c2, _ := termClient(t, sock)
 	var l struct {
-		Workspaces []wsInfo `json:"workspaces"`
+		Workspaces []workspace.Info `json:"workspaces"`
 	}
 	if err := c2.Call(context.Background(), "workspace.list", map[string]any{}, &l); err != nil || len(l.Workspaces) != 1 || l.Workspaces[0].ID != wsID ||
 		len(l.Workspaces[0].Extras) != 1 || l.Workspaces[0].Extras[0].ID != r.ID || l.Workspaces[0].Titles[first] != "build" {
@@ -435,7 +436,7 @@ func TestHandoverKeepsPaneCmd(t *testing.T) {
 // kisui pane split は打った欄を分け、コマンドがあれば新しい欄で動かす。小さすぎる欄は断る。
 // kisui pane title は欄に名前を付け、GUI（workspace.list）に出る。
 func TestPaneCmdSplitAndTitle(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
@@ -444,7 +445,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 		rq.Pane, rq.Token = first, token
 		return paneCmdDo(t, sock, rq)
 	}
-	ws := func() wsInfo { return listWS(t, c).Workspaces[0] }
+	ws := func() workspace.Info { return listWS(t, c).Workspaces[0] }
 
 	for _, bad := range []panecmd.Request{
 		{
@@ -589,7 +590,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 		},
 		{
 			Cmd:        "title",
-			Title:      strings.Repeat("あ", maxPaneName+1),
+			Title:      strings.Repeat("あ", workspace.MaxPaneName+1),
 			Pane:       "",
 			Token:      "",
 			Target:     "",
@@ -873,7 +874,7 @@ func TestPaneCmdSplitAndTitle(t *testing.T) {
 
 // kisui update は GUI に update.check を通知し、GUI の update.result を待って返す。
 func TestPaneCmdUpdate(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	_, first := createWS(t, c)
@@ -1000,7 +1001,7 @@ func TestPaneCmdUpdate(t *testing.T) {
 // 名前はマシン（serve）の中で重ならない。kisui pane title も split --name も、ほかのペインの名前と id の形は断る。
 // list は全部のワークスペースのペインを出し、find は名前か id でペインを 1 つに決める。
 func TestPaneCmdNamesAndList(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
 	ws1, p1 := createWS(t, c)
@@ -1136,7 +1137,7 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	}); r.OK || !strings.Contains(r.Error, "id") {
 		t.Fatalf("a name like an id: %+v", r)
 	}
-	before := len(srv.panes.all())
+	before := len(srv.panes.All())
 	for _, name := range []string{"foo", "t1", "a\nb"} {
 		if r := do2(panecmd.Request{
 			Cmd:        "split",
@@ -1169,7 +1170,7 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 			t.Fatalf("split --name %q must be refused: %+v", name, r)
 		}
 	}
-	if n := len(srv.panes.all()); n != before {
+	if n := len(srv.panes.All()); n != before {
 		t.Fatalf("a refused split must not make a pane: %d -> %d", before, n)
 	}
 	r := do2(panecmd.Request{
@@ -1393,16 +1394,15 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 		t.Errorf("find of no pane: %v", err)
 	}
 	// 引き継ぎで受け取った名前は重なっていることがある。そのときは決めない
-	p, _ := srv.panes.get(p1)
-	p.mu.Lock()
-	p.name = "bar"
-	p.mu.Unlock()
+	p, _ := srv.panes.Get(p1)
+	handOver := func(name string) {
+		srv.panes.Adopt(srv.panes.LastID(), []*workspace.Pane{workspace.NewPane(p.ID, p.WorkspaceID, p.Token, name, p.Ancestors, p.Keeps(), p.Prog)})
+	}
+	handOver("bar")
 	if _, err := srv.findPane("bar"); !errors.Is(err, errPaneAmbiguous) {
 		t.Errorf("find of a name that two panes have: %v", err)
 	}
-	p.mu.Lock()
-	p.name = bar // 古い版が付けた、別のペインの id の形の名前
-	p.mu.Unlock()
+	handOver(bar) // 古い版が付けた、別のペインの id の形の名前
 	if _, err := srv.findPane(bar); !errors.Is(err, errPaneAmbiguous) {
 		t.Errorf("find of a name that is the id of another pane: %v", err)
 	}

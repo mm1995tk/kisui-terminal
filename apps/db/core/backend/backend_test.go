@@ -13,30 +13,30 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // dbServer は、conns を設定に書いたことにした serve と、hello を済ませた接続。
 // キーチェーンとパスワードのファイルは空で、pw で差し替えられる。
-func dbServer(t *testing.T, pw *db.Passwords, conns ...config.DBConnection) *servertest.Conn {
+func dbServer(t *testing.T, pw *db.Passwords, conns ...connection.DBConnection) *servertest.Conn {
 	t.Helper()
 	if pw == nil {
 		pw = &db.Passwords{Keychain: nil, File: nil}
 	}
 	if pw.Keychain == nil {
-		pw.Keychain = func(context.Context, config.DBLogin) (string, bool) { return "", false }
+		pw.Keychain = func(context.Context, connection.DBLogin) (string, bool) { return "", false }
 	}
 	if pw.File == nil {
-		pw.File = func(config.DBLogin) (string, bool) { return "", false }
+		pw.File = func(connection.DBLogin) (string, bool) { return "", false }
 	}
 	_, sock := startDB(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) { return conns, nil },
+		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
 	})
@@ -75,7 +75,7 @@ func dbErr(t *testing.T, err error) (code int, data map[string]any) {
 }
 
 // bothDB は PostgreSQL と MySQL の両方でテストを回す。
-func bothDB(t *testing.T, f func(t *testing.T, c config.DBConnection)) {
+func bothDB(t *testing.T, f func(t *testing.T, c connection.DBConnection)) {
 	t.Run("postgres", func(t *testing.T) { f(t, dbtest.Postgres(t)) })
 	t.Run("mysql", func(t *testing.T) { f(t, dbtest.MySQL(t)) })
 }
@@ -98,9 +98,9 @@ func TestDBCapability(t *testing.T) {
 
 // 接続の一覧は設定に書いたものだけで、パスワードはどこから見つかったものも入らない。
 func TestDBConnections(t *testing.T) {
-	conn := config.DBConnection{
+	conn := connection.DBConnection{
 		Name:     "prod",
-		Kind:     config.DBMySQL,
+		Kind:     connection.DBMySQL,
 		Host:     "db.example.com",
 		Port:     3307,
 		User:     "reader",
@@ -109,7 +109,7 @@ func TestDBConnections(t *testing.T) {
 		Variant:  "",
 		TLS:      "",
 		TLSCA:    "",
-		Human: config.DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -117,7 +117,7 @@ func TestDBConnections(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		Agent: config.DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -125,7 +125,7 @@ func TestDBConnections(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: config.DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -133,7 +133,7 @@ func TestDBConnections(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: config.DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -144,8 +144,8 @@ func TestDBConnections(t *testing.T) {
 		Local: false,
 	}
 	pw := &db.Passwords{
-		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "keychain-secret", true },
-		File:     func(config.DBLogin) (string, bool) { return "file-secret", true },
+		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "keychain-secret", true },
+		File:     func(connection.DBLogin) (string, bool) { return "file-secret", true },
 	}
 	pw.Remember(dbtest.Login(conn), "typed-secret")
 	c := dbServer(t, pw, conn)
@@ -166,7 +166,7 @@ func TestDBConnections(t *testing.T) {
 // config.toml に書いた接続が一覧に出て、SQL を実行できる。書き直すと、serve を起動し直さなくても変わる。
 // 間違いのある接続は一覧から外れ、間違いとして返る。
 func TestDBFromConfigFile(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		dir := filepath.Join(t.TempDir(), "kisui-terminal")
 		t.Setenv("XDG_CONFIG_HOME", filepath.Dir(dir))
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -227,7 +227,7 @@ func TestDBFromConfigFile(t *testing.T) {
 
 // パスワードがどこにも無ければ password_required。Window が渡したものが通れば覚え、次からは聞かない。
 func TestDBPasswordFromWindow(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		c := dbServer(t, nil, conn)
 		ctx := context.Background()
 		query := func(extra map[string]any) error {
@@ -257,16 +257,16 @@ func TestDBPasswordFromWindow(t *testing.T) {
 // キーチェーン・ファイルで見つけたパスワードが通れば、何も聞かない。それを DB が断ったら password_required（rejected）で、
 // 見つけた場所を返す。Window が聞いて渡したものが通れば覚え、次からは見つけたものより先に使う。
 func TestDBPasswordFromMachine(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		ctx := context.Background()
 		for _, src := range []string{"keychain", "file"} {
 			found := dbtest.Password
 			find := func() (string, bool) { return found, true }
 			pw := &db.Passwords{Keychain: nil, File: nil}
 			if src == "keychain" {
-				pw.Keychain = func(context.Context, config.DBLogin) (string, bool) { return find() }
+				pw.Keychain = func(context.Context, connection.DBLogin) (string, bool) { return find() }
 			} else {
-				pw.File = func(config.DBLogin) (string, bool) { return find() }
+				pw.File = func(connection.DBLogin) (string, bool) { return find() }
 			}
 			c := dbServer(t, pw, conn)
 			query := func(extra map[string]any) error {
@@ -298,7 +298,7 @@ func TestDBPasswordFromMachine(t *testing.T) {
 
 // read-only = true の接続では UPDATE が失敗し、書いていない接続では通る。
 func TestDBReadOnly(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		ro := conn
 		ro.Name, ro.ReadOnly = "ro", true
 		c := dbServer(t, nil, conn, ro)
@@ -334,7 +334,7 @@ func TestDBReadOnly(t *testing.T) {
 }
 
 func TestDBQueryParams(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		c := dbServer(t, nil, conn)
 		ctx := context.Background()
 		call := func(p map[string]any) (dbResult, error) {
@@ -393,7 +393,7 @@ func TestDBQueryParams(t *testing.T) {
 		}
 		// schema は、スキーマを書かない名前を先に探すスキーマ（#378）。どのユーザーにもあるスキーマで確かめる。
 		which, schema := "SELECT current_schema()", "pg_catalog"
-		if conn.Kind == config.DBMySQL {
+		if conn.Kind == connection.DBMySQL {
 			which, schema = "SELECT DATABASE()", "information_schema"
 		}
 		res, err = call(map[string]any{"connection": conn.Name, "sql": which, "schema": schema})
@@ -409,13 +409,13 @@ func TestDBQueryParams(t *testing.T) {
 
 // db.cancel は、動いている SQL を止める。db.query は db_error（kind は cancelled）で返る。
 func TestDBCancel(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		c := dbServer(t, nil, conn)
 		ctx := context.Background()
 		// 取り消されたら行を書かずに終わる（MySQL の sleep() は止められても間違いにならないので、INSERT で確かめる）。
 		setup := []string{"DROP TABLE IF EXISTS t_server_cancel", "CREATE TABLE t_server_cancel (id INT)"}
 		slow := "INSERT INTO t_server_cancel SELECT 1 FROM pg_sleep(30)"
-		if conn.Kind == config.DBMySQL {
+		if conn.Kind == connection.DBMySQL {
 			// 1 行だけだと、止められた sleep() が 1 を返して INSERT が通ってしまう。
 			slow = "INSERT INTO t_server_cancel SELECT sleep(30) FROM (SELECT 1 UNION SELECT 2 UNION SELECT 3) AS x"
 		}
@@ -459,14 +459,14 @@ func TestDBCancel(t *testing.T) {
 }
 
 // dbServerAt は dbServer に、SQL の履歴を置くフォルダを足したもの。パスワードは dbtest のものがファイルにあることにする。
-func dbServerAt(t *testing.T, historyDir string, conns ...config.DBConnection) *servertest.Conn {
+func dbServerAt(t *testing.T, historyDir string, conns ...connection.DBConnection) *servertest.Conn {
 	t.Helper()
 	pw := &db.Passwords{
-		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
-		File:     func(config.DBLogin) (string, bool) { return dbtest.Password, true },
+		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		File:     func(connection.DBLogin) (string, bool) { return dbtest.Password, true },
 	}
 	_, sock := startDB(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) { return conns, nil },
+		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  historyDir,
 	})
@@ -475,7 +475,7 @@ func dbServerAt(t *testing.T, historyDir string, conns ...config.DBConnection) *
 
 // db.schema は、スキーマ・テーブル（ビューを含む）・列の一覧を返す。パスワードの扱いは db.query と同じ。
 func TestDBSchema(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		c := dbServer(t, nil, conn)
 		ctx := context.Background()
 		// パスワードが無ければ password_required。
@@ -507,7 +507,7 @@ func TestDBSchema(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := "public"
-		if conn.Kind == config.DBMySQL {
+		if conn.Kind == connection.DBMySQL {
 			want = "kisui"
 		}
 		found := map[string]string{}
@@ -524,7 +524,7 @@ func TestDBSchema(t *testing.T) {
 			}
 		}
 		wantT, wantV := "table: id integer, word character varying(5)", "view: id integer"
-		if conn.Kind == config.DBMySQL {
+		if conn.Kind == connection.DBMySQL {
 			wantT, wantV = "table: id int, word varchar(5)", "view: id int"
 		}
 		if found["srv_schema_t"] != wantT || found["srv_schema_v"] != wantV || res.Truncated == nil || *res.Truncated {
@@ -539,11 +539,11 @@ func TestDBSchema(t *testing.T) {
 
 // db.structure は、1 つのテーブルの列・インデックス・外部キーを返す（#379）。パスワードの扱いは db.query と同じ。
 func TestDBStructure(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		c := dbServer(t, nil, conn)
 		ctx := context.Background()
 		schema := "public"
-		if conn.Kind == config.DBMySQL {
+		if conn.Kind == connection.DBMySQL {
 			schema = "kisui"
 		}
 		params := map[string]any{"connection": conn.Name, "schema": schema, "table": "srv_st_c"}
@@ -611,7 +611,7 @@ func TestDBStructure(t *testing.T) {
 
 // SQL を実行すると、その接続の履歴に足される。serve を起動し直しても残り、ほかの接続の履歴には出ない。
 func TestDBHistory(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		dir := t.TempDir()
 		other := conn
 		other.Name = conn.Name + "-other"
@@ -691,10 +691,10 @@ func TestDBHistoryOnlyWhatRan(t *testing.T) {
 	conn := dbtest.Postgres(t)
 	dir := t.TempDir()
 	_, sock := startDB(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) { return []config.DBConnection{conn}, nil },
+		Connections: func() ([]connection.DBConnection, []settings.Problem) { return []connection.DBConnection{conn}, nil },
 		Passwords: &db.Passwords{
-			Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
-			File:     func(config.DBLogin) (string, bool) { return "", false },
+			Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+			File:     func(connection.DBLogin) (string, bool) { return "", false },
 		},
 		HistoryDir: dir,
 	})
@@ -716,7 +716,7 @@ func TestDBHistoryOnlyWhatRan(t *testing.T) {
 // 環境の変種のある接続は、一覧に変種ごとに出て、要求は名前と変種で指す。変種を付けない要求と、無い変種は not_found。
 // 履歴は変種ごとに別で、変種の無い同じ名前の接続（変種を書く前の履歴）とも混ざらない。
 func TestDBVariants(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		ctx := context.Background()
 		local, prod := conn, conn
 		local.Variant, prod.Variant = "local", "prod"
@@ -782,7 +782,7 @@ func TestDBVariants(t *testing.T) {
 
 // Window で入力して通ったパスワードは、変種ごとに覚える：ある変種で通ったものを、別の変種に送らない。
 func TestDBPasswordPerVariant(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		ctx := context.Background()
 		local, prod := conn, conn
 		local.Variant, prod.Variant = "local", "prod"

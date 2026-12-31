@@ -18,12 +18,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -110,7 +110,7 @@ func (f *fakeLSP) version(ctx context.Context, path string) (string, error) {
 	return out, nil
 }
 
-func (f *fakeLSP) start(s *config.Server, root string, events chan<- lsp.Event) (*lsp.Client, error) {
+func (f *fakeLSP) start(s *settings.Server, root string, events chan<- lsp.Event) (*lsp.Client, error) {
 	found := false
 	for name, p := range f.path {
 		if s.Command == name || s.Command == p {
@@ -295,7 +295,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, project string) (*State, string
 
 func open(t *testing.T, a *State, path string) *desk.Tab {
 	t.Helper()
-	if !a.OpenFile(path) {
+	if !a.files().Open(path) {
 		t.Fatalf("open %s: %s", path, a.status.Msg().String())
 	}
 	return a.desk.CurText()
@@ -711,8 +711,8 @@ func TestTSGoResolvingDoesNotBlock(t *testing.T) {
 	a, dir := tsgoProject(t, f, "", "")
 	done := make(chan struct{})
 	go func() {
-		a.OpenFile(filepath.Join(dir, "a.ts"))
-		a.OpenFile(filepath.Join(dir, "b.tsx"))
+		a.files().Open(filepath.Join(dir, "a.ts"))
+		a.files().Open(filepath.Join(dir, "b.tsx"))
 		a.lang.Sync(a.desk.All())
 		a.lang.Running(a.desk.Cur())
 		close(done)

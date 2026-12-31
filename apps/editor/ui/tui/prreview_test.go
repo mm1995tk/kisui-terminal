@@ -53,7 +53,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 		}
 	}
 	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
-	if mark := a.core.CommentMark(a.core.Facts().Cur.Text()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
+	if mark := inside(a).Panes.Marked(a.core.Facts().Cur.Text()); mark == nil || !mark(dv.NewRow(9), false) || mark(dv.NewRow(8), false) {
 		t.Error("no marker on line 10")
 	}
 	orig, _ := os.ReadFile(file)
@@ -65,7 +65,7 @@ func TestStaleFileShowsMarks(t *testing.T) {
 			t.Errorf("stale: view lacks %q", s)
 		}
 	}
-	if a.core.CommentMark(a.core.Facts().Cur.Text()) != nil {
+	if inside(a).Panes.Marked(a.core.Facts().Cur.Text()) != nil {
 		t.Error("markers drawn on a stale file")
 	}
 }
@@ -637,7 +637,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 func TestCommentOnNewFileInOnePane(t *testing.T) {
 	a, _ := prApp(t)
 	b := filepath.Join(inside(a).Desk.Top(), "b.txt")
-	if !a.core.OpenFile(b) {
+	if !inside(a).Files.Open(b) {
 		t.Fatal("b.txt not opened")
 	}
 	tb := a.core.Facts().Cur.Text()

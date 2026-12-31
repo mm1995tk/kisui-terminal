@@ -146,7 +146,7 @@ func openers() map[view.PopupName]func(a *State) {
 			a.link.Proposals().Add("x", a.desk.CurText().Path(), "one\ntwo\n", "one\n\t"+nasty+"\n")
 		},
 		view.PopupKeys: func(a *State) {
-			a.SetSide(true)
+			a.stage().ShowSide(true)
 			a.SetFocus(regions.FocusExplorer)
 			a.HandleKey(textKey("?"))
 		},

@@ -149,7 +149,7 @@ func TestMarksAreKeptForTheFolder(t *testing.T) {
 func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "3", "look")
-	a.OpenFile(fa)
+	a.files().Open(fa)
 	tb := a.desk.CurText()
 	p := textPane(a, tb, 80, 6)
 	var got []string
@@ -166,10 +166,10 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if s := strings.Join(got, " "); s != "1 2 ◆3 note:look 4 5" {
 		t.Errorf("rows = %s", s)
 	}
-	if l, note := a.hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 3); l != 2 || !note {
+	if l, note := a.texts().Hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 3); l != 2 || !note {
 		t.Errorf("row 3 = %d %v", l, note)
 	}
-	if l, note := a.hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 4); l != 3 || note {
+	if l, note := a.texts().Hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 4); l != 3 || note {
 		t.Errorf("row 4 = %d %v", l, note)
 	}
 	if r := textRow(a, tb, 3); r != 4 {
@@ -195,7 +195,7 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 	for _, l := range []string{"10", "11", "12", "13"} {
 		markCall(t, a, "add", fa, l, "n"+l)
 	}
-	a.OpenFile(fa)
+	a.files().Open(fa)
 	tb := a.desk.CurText()
 	tb.Buf.ScrollRow = 0
 	tb.Buf.SetCursor(14, 0, false)
@@ -210,7 +210,7 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 // person scrolled away from the cursor stays where it is.
 func TestMarkRowsKeepTheCursorInView(t *testing.T) {
 	a, fa, _ := tourApp(t)
-	a.OpenFile(fa)
+	a.files().Open(fa)
 	tb := a.desk.CurText()
 	tb.Buf.SetCursor(18, 0, false)
 	fit(a, tb, 80, 20)
@@ -240,9 +240,9 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 	for l := 51; l <= 100; l++ {
 		markCall(t, a, "add", fa, fmt.Sprint(l), "n")
 	}
-	a.OpenFile(fa)
+	a.files().Open(fa)
 	tb := a.desk.CurText()
-	if total, _ := desk.BarRows(tb, a.hang(tb)); total != 151 {
+	if total, _ := desk.BarRows(tb, a.texts().Hang(tb)); total != 151 {
 		t.Errorf("rows = %d, want 151", total)
 	}
 	a.TextBarClick(tb, 20, 19)
@@ -250,7 +250,7 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 		t.Errorf("scroll = %d, want %d", tb.Buf.ScrollRow, want)
 	}
 	tb.Buf.ScrollRow = 60
-	if _, top := desk.BarRows(tb, a.hang(tb)); top != 70 {
+	if _, top := desk.BarRows(tb, a.texts().Hang(tb)); top != 70 {
 		t.Errorf("top = %d, want 70", top)
 	}
 }
@@ -261,7 +261,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	if r := markCall(t, a, "add", file, "4", "why x"); !r.OK {
 		t.Fatalf("add: %+v", r)
 	}
-	a.OpenFile(file)
+	a.files().Open(file)
 	tb := a.desk.CurText()
 	dv := a.DiffFor(tb)
 	if dv == nil {
@@ -298,7 +298,7 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 	markCall(t, a, "add", fa, "50", "a50")
 	markCall(t, a, "add", fa, "20", "a20")
 	markCall(t, a, "add", fb, "3", "b3")
-	a.OpenFile(fa)
+	a.files().Open(fa)
 	a.desk.CurText().Buf.SetCursor(30, 0, false)
 	at := func(path string, row int) {
 		t.Helper()
@@ -335,7 +335,7 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 	if !dicttest.Is(a.status.Msg(), dict.Dict.MarkNoneLine) {
 		t.Errorf("done on a line without a mark: %v", a.status.Msg())
 	}
-	a.OpenFile(fa)
+	a.files().Open(fa)
 	pressKeys(a, "space", "k", "D")
 	if a.link.MarkCount(fa) != 0 {
 		t.Errorf("after D: %d", a.link.MarkCount(fa))
@@ -372,7 +372,7 @@ func TestMarkCountInChanges(t *testing.T) {
 	a, file := gitDiffApp(t)
 	markCall(t, a, "add", file, "1", "one")
 	markCall(t, a, "add", file, "2", "two")
-	l := a.changesOf(10)
+	l := a.side().Changes(10)
 	found := false
 	for _, r := range l.Rows {
 		if r.Name == "a.txt" {
@@ -487,7 +487,7 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a, fa, _ := tourApp(t)
 			markCall(t, a, "add", fa, "3", "look")
-			a.OpenFile(fa)
+			a.files().Open(fa)
 			tb := a.desk.CurText()
 			tb.Buf.SetCursor(0, 0, false)
 			tb.Buf.Insert("new\n")

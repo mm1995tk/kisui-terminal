@@ -30,7 +30,7 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.After:
 			effs = append(effs, StartTimer{After: o.Wait, Fire: AgentReply{Reply: o.Then}})
 		case agentlink.InDesk:
-			a.deskDid(o.Outs)
+			a.files().Did(o.Outs)
 		case agentlink.Placed:
 			// The popups that hang from the cursor, and a completion that would replace
 			// up to it, belong to where it was.
@@ -43,15 +43,11 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 				return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.desk.Cur(), o.Marks[i]))
 			})...)
 		case agentlink.Paste:
-			if !a.regions.Layout().TermInPane {
-				a.SetTerm(true)
-				a.SetFocus(regions.FocusTerminal)
-			}
-			a.out.ui.TermPaste(o.Text)
+			a.stage().Paste(o.Text)
 		case agentlink.Accepted:
 			a.explorer.RefreshIn(2) // the agent writes the file after its answer
 		case agentlink.Save:
-			effs = append(effs, a.linkDid(o.Then(a.saveTab(o.Tab)))...)
+			effs = append(effs, a.linkDid(o.Then(a.files().Save(o.Tab)))...)
 		case agentlink.Tell:
 			effs = append(effs, ReplyIDE{To: o.To, Reply: o.Reply})
 		case agentlink.Notice:

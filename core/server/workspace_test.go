@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 func startFast(t *testing.T) (*Server, string) {
@@ -44,8 +45,8 @@ func (n *notes) all(method string) []*json.RawMessage {
 }
 
 type wsList struct {
-	Workspaces []wsInfo `json:"workspaces"`
-	Focus      *string  `json:"focus"`
+	Workspaces []workspace.Info `json:"workspaces"`
+	Focus      *string          `json:"focus"`
 }
 
 // listWS は workspace.list の結果。
@@ -59,7 +60,7 @@ func listWS(t *testing.T, c *rpc.Conn) wsList {
 }
 
 // find は id のワークスペース。無ければ nil。
-func (l wsList) find(id string) *wsInfo {
+func (l wsList) find(id string) *workspace.Info {
 	for i := range l.Workspaces {
 		if l.Workspaces[i].ID == id {
 			return &l.Workspaces[i]
@@ -91,7 +92,7 @@ func folderOfWS(t *testing.T, c *rpc.Conn, id string) string {
 // project は .git のあるフォルダ（pkg というサブフォルダ付き）。
 func project(t *testing.T) (root, sub string) {
 	t.Helper()
-	root = normalizePath(t.TempDir())
+	root = workspace.NormalizePath(t.TempDir())
 	if err := os.Mkdir(filepath.Join(root, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func needCwd(t *testing.T) {
 // workspace.create はワークスペースと最初のターミナルをすぐ作る。シェルは start_dir（無ければ ~）で始まり、
 // ~ で始まったときもフォルダは ~ になる（git なし）。
 func TestWorkspaceCreateStartsInStartDir(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	_, sock := startFast(t)
 	c, nt := termClient(t, sock)
@@ -176,7 +177,7 @@ func TestWorkspaceStartDirInProjectAndSameFolder(t *testing.T) {
 // 切り替えない。フォーカスしていないターミナルの cd は何も起こさない（ここでは、配置の最初のターミナルがフォーカスの元）。
 func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 	needCwd(t)
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	repo, sub := project(t)
 	repo2, _ := project(t)
@@ -216,9 +217,9 @@ func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 		cd(t, c, first, d)
 		waitFor(t, "cwd "+d, func() bool {
 			tm, _ := srv.prog(first)
-			return tm.State().Folder == normalizePath(d)
+			return tm.State().Folder == workspace.NormalizePath(d)
 		})
-		want := normalizePath(d)
+		want := workspace.NormalizePath(d)
 		waitFor(t, "folder "+d, func() bool { return folderOfWS(t, c, id) == want })
 		if x := listWS(t, c).find(id); x == nil || x.Kind == nil || *x.Kind != "cwd" {
 			t.Fatalf("cd %s: %+v", d, x)
@@ -234,7 +235,7 @@ func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 	}
 	var upd bool
 	for _, raw := range nt.all("workspace.changed") {
-		var m struct{ Updated []wsInfo }
+		var m struct{ Updated []workspace.Info }
 		json.Unmarshal(*raw, &m)
 		for _, u := range m.Updated {
 			upd = upd || (u.ID == id && u.Folder != nil && *u.Folder == repo2)
@@ -248,7 +249,7 @@ func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 // 行き先を指すワークスペースがすでにあっても、まとめない。
 func TestWorkspaceCdDoesNotMerge(t *testing.T) {
 	needCwd(t)
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	repo, _ := project(t)
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
@@ -362,7 +363,7 @@ func TestWorkspaceCloseCheck(t *testing.T) {
 func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 	for name, input := range map[string]string{"exit": "exit\n", "ctrl+d": "\x04"} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("HOME", normalizePath(t.TempDir()))
+			t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 			state := filepath.Join(t.TempDir(), "workspaces.json")
 			srv, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
 			c, nt := termClient(t, sock)
@@ -370,7 +371,7 @@ func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 			id, first := createWS(t, c)
 			other, _ := createWS(t, c)
 			waitFor(t, "two saved", func() bool {
-				l, err := loadState(state)
+				l, err := workspace.LoadState(state)
 				return err == nil && len(l) == 2
 			})
 			// シェルがプロンプトを出して入力を読むようになってから送る（Ctrl+D は、読む前に届くと EOF にならない）
@@ -401,7 +402,7 @@ func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 				t.Errorf("restart after the tab closed: %v", err)
 			}
 			waitFor(t, "one saved", func() bool {
-				l, err := loadState(state)
+				l, err := workspace.LoadState(state)
 				return err == nil && len(l) == 1 && l[0].ID == other
 			})
 		})
@@ -423,33 +424,18 @@ func TestWorkspaceClosesWhileNoClient(t *testing.T) {
 	if err := syscall.Kill(tm.State().PID, syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "closed without a client", func() bool { return srv.ws.count() == 1 })
+	waitFor(t, "closed without a client", func() bool { return srv.ws.Count() == 1 })
 	c2, _ := termClient(t, sock)
 	if l := listWS(t, c2); l.find(id) != nil || l.find(other) == nil {
 		t.Errorf("list after reconnecting: %+v", l)
 	}
 }
 
-func TestTildePath(t *testing.T) {
-	for _, c := range []struct{ p, home, want string }{
-		{"/home/me/workspaces/x", "/home/me", "~/workspaces/x"},
-		{"/home/me", "/home/me", "~"},
-		{"/home/mex/y", "/home/me", "/home/mex/y"},
-		{"/etc/nginx", "/home/me", "/etc/nginx"},
-		{"/etc/nginx", "", "/etc/nginx"},
-		{"/etc/nginx", "/", "/etc/nginx"},
-	} {
-		if got := tildePath(c.p, c.home); got != c.want {
-			t.Errorf("tildePath(%q, %q) = %q, want %q", c.p, c.home, got, c.want)
-		}
-	}
-}
-
 // workspace.create の dir は、最初のターミナルのシェルを始めるフォルダ。フォルダでない・絶対パスでないときは start_dir（~）。
 func TestWorkspaceCreateWithDir(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
-	dir := normalizePath(filepath.Join(home, "proj"))
+	dir := workspace.NormalizePath(filepath.Join(home, "proj"))
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

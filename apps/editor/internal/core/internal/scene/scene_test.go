@@ -1,0 +1,202 @@
+package scene
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
+)
+
+// sizes is a screen with room for a text of 60 columns and 20 rows.
+func sizes() frame.Sizes {
+	return frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 70, TextCols: 60, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0}
+}
+
+// shown is the texts of an editor with only f.txt open, which holds text, and its tab.
+func shown(t *testing.T, text string) (Texts, *desk.Tab) {
+	t.Helper()
+	t.Setenv("XDG_STATE_HOME", t.TempDir()) // the marks
+	root := t.TempDir()
+	path := filepath.Join(root, "f.txt")
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := desk.New(desk.Place{Root: root, Top: root, Single: false}, nil)
+	if outs, ok := d.Open(path); !ok {
+		t.Fatalf("not opened: %v", outs)
+	}
+	link := agentlink.New(root, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: true})
+	return Texts{Desk: &d, Link: &link, Sizes: sizes()}, d.CurText()
+}
+
+// compared puts x into diff mode, side by side, against a base of f.txt that holds old.
+func compared(t *testing.T, x Texts, old string) {
+	t.Helper()
+	root := x.Desk.Top()
+	path := filepath.Join(root, "f.txt")
+	now, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(text []byte) {
+		if err := os.WriteFile(path, text, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(args ...string) {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		cmd.Dir = root
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	write([]byte(old))
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-q", "-m", "base")
+	write(now)
+	g := x.Desk.Diff()
+	for _, o := range g.Show(gitdiff.BaseHead, gitdiff.RightWork, nil) {
+		if r, ok := o.(gitdiff.Read); ok {
+			g.Apply(gitdiff.Load(r.Gen, root, r.Base, r.Right, r.PR), root)
+		}
+	}
+	if !g.Split() {
+		g.ToggleSplit()
+	}
+}
+
+// A mark puts a row under its line, and what is below moves down by it.
+func TestPlaceOfATextCountsWhatHangsUnderItsLines(t *testing.T) {
+	x, tab := shown(t, "one\ntwo\nthree\n")
+	at := buffer.Pos{Row: 2, Col: 1}
+	if got := x.At(tab, at); got.ID != tab.Path() || got.Row != 2 || got.Col != 1 {
+		t.Fatalf("with nothing under the lines: %+v", got)
+	}
+	x.Link.Mark(x.Desk, ctl.Request{Cmd: "mark", Op: "add", Path: tab.Path(), Line: "2", Text: "why", Stops: nil})
+	if got := x.At(tab, at).Row; got != 3 {
+		t.Errorf("below a line with a mark: row %d, want 3", got)
+	}
+	if rows := x.Hang(tab).Rows; rows.Bubble != (hang.Bubble{After: 0, Rows: 0}) {
+		t.Errorf("a bubble with no pointing: %+v", rows.Bubble)
+	}
+}
+
+// The cursor is in the pane of the base only while it is on that side of the diff.
+func TestCursorOnEitherSideOfADiff(t *testing.T) {
+	x, tab := shown(t, "one\nnew\nthree\n")
+	compared(t, x, "one\nthree\n")
+	tab.Buf.SetCursor(2, 1, false)
+	if got := x.Cursor(tab); got.ID != tab.Path() || got.Row != 2 {
+		t.Errorf("on the right side: %+v", got)
+	}
+	x.Desk.Diff().Cross(x.Desk.DiffFileOf(tab), true)
+	x.Desk.DiffFor(tab, x.Hang(tab))
+	left := x.Desk.DiffLeft(tab)
+	if left == nil {
+		t.Fatal("no left side")
+	}
+	left.Buf.SetCursor(1, 2, false)
+	got := x.Cursor(tab)
+	if got.ID != shape.BasePaneID(tab.Path()) || got.Row != 2 || got.Col != 2 {
+		t.Errorf("on the left side: %+v, want the row beside line 3 of the file", got)
+	}
+	if base := x.AtBase(tab, left.Buf.Cur); base != got {
+		t.Errorf("AtBase = %+v, Cursor = %+v", base, got)
+	}
+}
+
+// panesOf is the panes of the editor whose texts are x, in normal mode.
+func panesOf(x Texts) Panes {
+	var cfg settings.Config
+	root := x.Desk.Top()
+	lang, pulls, box := language.New(&cfg, root), pullreq.New(root, worktree.Repo{Top: root, Branch: ""}), find.New()
+	return Panes{
+		Texts: x, Previews: Previews{Kept: x.Desk.Previews(), Command: ""}, Keys: new(editkeys.State), Lang: &lang, Pulls: &pulls, Find: &box, Set: &cfg.Editor,
+		Root: root, Single: false, Copied: "", Relative: false, Typing: false,
+	}
+}
+
+func TestTitleOfAPane(t *testing.T) {
+	x, tab := shown(t, "one\n")
+	p := panesOf(x)
+	p.Root = filepath.Dir(x.Desk.Top())
+	within := filepath.Join(filepath.Base(x.Desk.Top()), "f.txt")
+	if got := p.Title(tab); got.Text != within || got.Copied || !got.Copy {
+		t.Errorf("title = %+v, want the path from the root", got)
+	}
+	p.Copied = tab.Path()
+	if !p.Title(tab).Copied {
+		t.Error("the title does not show that its path was copied")
+	}
+	p.Single = true
+	if got := p.Title(tab).Text; got != "f.txt" {
+		t.Errorf("in single-file mode: %q", got)
+	}
+	if p.Title(nil) != nil {
+		t.Error("a title with no file open")
+	}
+}
+
+// The cursor is drawn as that of the focused pane only while the keys go to the text.
+func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
+	x, tab := shown(t, "one\n")
+	p := panesOf(x)
+	if !p.look(true).Focused || p.look(false).Focused {
+		t.Error("the pane does not say whether it is focused")
+	}
+	p.Typing = true
+	if p.look(true).Focused {
+		t.Error("focused while the command line is typed in")
+	}
+	p.Typing = false
+	p.Find.Show(tab.Buf, "", false, nil)
+	if p.look(true).Focused {
+		t.Error("focused while the find box is typed in")
+	}
+}
+
+// In a field the list hangs from the beginning of the word, since it goes beyond the few
+// rows of the field; elsewhere it hangs from the cursor.
+func TestCompletionHangsFromTheTextTheCursorIsIn(t *testing.T) {
+	x, tab := shown(t, "one\nsel\n")
+	tab.Buf.SetCursor(1, 3, false)
+	lang := panesOf(x).Lang
+	items := make([]lspdata.CompletionItem, 1)
+	items[0].Label = "select"
+	var room frame.PaneRoom
+	lang.Popups().Offer(tab.Buf, buffer.Pos{Row: 1, Col: 0}, items)
+	for _, c := range []struct {
+		field bool
+		col   int
+	}{{field: false, col: 3}, {field: true, col: 0}} {
+		p, ok := Language{Texts: x, Lang: lang, Field: c.field, Icons: false}.Completion(room)
+		if !ok {
+			t.Fatal("no candidates are shown")
+		}
+		if at, _ := p.At.(view.AtText); at.Row != 1 || at.Col != c.col {
+			t.Errorf("field %v: it hangs from %+v, want column %d of the line", c.field, p.At, c.col)
+		}
+	}
+	tab.Buf.SetCursor(0, 0, false)
+	if _, ok := (Language{Texts: x, Lang: lang, Field: false, Icons: false}).Completion(room); ok {
+		t.Error("shown though the cursor left the word")
+	}
+}

@@ -12,7 +12,7 @@
 // DOM を触るのは、行を測る measure*・結果を画面に出す show*・イベントを受け持つ startTabDrag。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
-import { effectiveZoom } from "../../cssZoom.ts";
+import { effectiveZoom, screenBox, screenPoint } from "../../cssZoom.ts";
 import { DRAG_THRESHOLD, edgeScroll } from "../drag.ts";
 
 /** 右の列の 1 行（key は行を指すもの、top・bottom は画面での上端・下端）。 */
@@ -138,10 +138,10 @@ function measureOver(left: HTMLElement, x: number, y: number) {
   return workspaceAt(
     x,
     y,
-    left.getBoundingClientRect(),
+    screenBox(left),
     leftRows(left).map((el) => ({
       gws: el.dataset.gws!,
-      box: el.getBoundingClientRect(),
+      box: screenBox(el),
     })),
   );
 }
@@ -149,7 +149,7 @@ function measureOver(left: HTMLElement, x: number, y: number) {
 /** 右の列のタブの行の位置（いまの DOM を測る）。 */
 function measureTabs(right: HTMLElement): InsertItem[] {
   return tabRows(right).map((el) => {
-    const r = el.getBoundingClientRect();
+    const r = screenBox(el);
     return { key: el.dataset.key!, top: r.top, bottom: r.bottom };
   });
 }
@@ -184,7 +184,7 @@ function showLine(line: HTMLElement, right: Box, y: number | null) {
 
 /** つかんだ行の写し。ポインタについて動く。元の行と同じ大きさになるよう、行の zoom（sidebar.css の .sidebar）を掛ける。 */
 function makeGhost(row: HTMLElement): HTMLElement {
-  const rect = row.getBoundingClientRect();
+  const rect = screenBox(row);
   const box = document.createElement("div");
   box.className = "tab-drag-ghost";
   // 字の色を、元の行（リキッドグラスの面の上）と同じにする
@@ -221,9 +221,8 @@ function makeLine(): HTMLElement {
 export function startTabDrag(e: PointerEvent, spec: TabDragSpec): void {
   if (e.button !== 0) return;
   e.preventDefault(); // 文字の選択やスクロールを始めない
-  const startX = e.clientX;
-  const startY = e.clientY;
-  const rect = spec.row.getBoundingClientRect();
+  const { x: startX, y: startY } = screenPoint(e);
+  const rect = screenBox(spec.row);
   const grab = { x: startX - rect.left, y: startY - rect.top };
   let x = startX;
   let y = startY;
@@ -243,7 +242,7 @@ export function startTabDrag(e: PointerEvent, spec: TabDragSpec): void {
     const over = measureOver(spec.left, x, y);
     // 左の行の上へ来たら、右の列をそのワークスペースのタブに替える（Solid はその場で DOM を書き換えるので、このあとに右の列を測る）
     if (over !== undefined && over !== spec.shown()) spec.onOver(over);
-    const right = spec.right.getBoundingClientRect();
+    const right = screenBox(spec.right);
     target = dropTarget({
       x,
       y,
@@ -262,10 +261,10 @@ export function startTabDrag(e: PointerEvent, spec: TabDragSpec): void {
     frame = 0;
     if (!active) return;
     const scroller = [spec.right, spec.left].find((el) =>
-      inside(el.getBoundingClientRect(), x, y),
+      inside(screenBox(el), x, y),
     );
     if (!scroller) return;
-    const r = scroller.getBoundingClientRect();
+    const r = screenBox(scroller);
     const dy = edgeScroll(y, r.top, r.bottom);
     const before = scroller.scrollTop;
     if (dy !== 0) scroller.scrollTop += dy;
@@ -275,8 +274,7 @@ export function startTabDrag(e: PointerEvent, spec: TabDragSpec): void {
   };
 
   const move = (ev: PointerEvent) => {
-    x = ev.clientX;
-    y = ev.clientY;
+    ({ x, y } = screenPoint(ev));
     if (!active) {
       if (Math.hypot(x - startX, y - startY) < DRAG_THRESHOLD) return;
       active = true;

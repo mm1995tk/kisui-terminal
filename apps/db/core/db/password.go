@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgpassfile"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // Source is where a password came from.
@@ -54,7 +54,7 @@ var ErrPasswordRequired = errors.New("a password is required")
 // on: a password of ~/.my.cnf written for another server does not keep a
 // connection from working.
 //
-// What it is asked for is a login (config.DBLogin), so the password is the
+// What it is asked for is a login (connection.DBLogin), so the password is the
 // one of the user that logs in. A login as the agent's own user (AgentUser)
 // looks in the same places for the password of that user, and
 // never gets the password of the connection's user: the keychain item is in
@@ -65,10 +65,10 @@ var ErrPasswordRequired = errors.New("a password is required")
 type Passwords struct {
 	// Keychain looks a connection up in the keychain. nil means the keychain
 	// of the OS.
-	Keychain func(ctx context.Context, c config.DBLogin) (password string, ok bool)
+	Keychain func(ctx context.Context, c connection.DBLogin) (password string, ok bool)
 	// File looks a connection up in the password file of its kind. nil means
 	// ~/.pgpass and ~/.my.cnf.
-	File func(c config.DBLogin) (password string, ok bool)
+	File func(c connection.DBLogin) (password string, ok bool)
 
 	mu         sync.Mutex
 	remembered map[string]string // by identity
@@ -78,10 +78,10 @@ type Passwords struct {
 // password the window sent with this request, nil when it sent none (an
 // empty password is a password: a login without one). The error is
 // ErrPasswordRequired when there is none anywhere.
-func (p *Passwords) Find(ctx context.Context, c config.DBLogin, typed *string) (string, Source, error) {
+func (p *Passwords) Find(ctx context.Context, c connection.DBLogin, typed *string) (string, Source, error) {
 	keychain, file := p.Keychain, p.File
 	if keychain == nil {
-		keychain = func(ctx context.Context, c config.DBLogin) (string, bool) {
+		keychain = func(ctx context.Context, c connection.DBLogin) (string, bool) {
 			return keychainPassword(ctx, keychainService(c), KeychainAccount(c))
 		}
 	}
@@ -108,7 +108,7 @@ func (p *Passwords) Find(ctx context.Context, c config.DBLogin, typed *string) (
 
 // Remember keeps a typed password that worked, until Forget, ForgetAll or
 // the end of the process.
-func (p *Passwords) Remember(c config.DBLogin, password string) {
+func (p *Passwords) Remember(c connection.DBLogin, password string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.remembered == nil {
@@ -118,7 +118,7 @@ func (p *Passwords) Remember(c config.DBLogin, password string) {
 }
 
 // Forget drops the remembered password of c.
-func (p *Passwords) Forget(c config.DBLogin) {
+func (p *Passwords) Forget(c connection.DBLogin) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.remembered, identity(c))
@@ -140,7 +140,7 @@ func (p *Passwords) ForgetAll() {
 // the user are the same (identity). "kisui serve" asks it before it takes
 // back a password the window kept, so that a password is never sent to
 // another server after the settings were edited.
-func SameLogin(c, was config.DBLogin) bool {
+func SameLogin(c, was connection.DBLogin) bool {
 	return identity(c) == identity(was)
 }
 
@@ -148,7 +148,7 @@ func SameLogin(c, was config.DBLogin) bool {
 // variant) alone but the server and the user too, so that a password is never
 // sent to another server after the settings were edited. Each variant of a
 // connection has its own.
-func identity(c config.DBLogin) string {
+func identity(c connection.DBLogin) string {
 	return strings.Join([]string{c.Name, c.Variant, c.Kind, c.Host, strconv.Itoa(c.Port), c.User}, "\x00")
 }
 
@@ -165,7 +165,7 @@ const KeychainService = "kisui-terminal-db"
 const KeychainAgentService = "kisui-terminal-db-agent"
 
 // keychainService is the service of the keychain item of c.
-func keychainService(c config.DBLogin) string {
+func keychainService(c connection.DBLogin) string {
 	if c.AgentUser {
 		return KeychainAgentService
 	}
@@ -177,11 +177,11 @@ func keychainService(c config.DBLogin) string {
 // ("shop/prod"). Each variant has an item of its own, and the item of one is
 // never tried for another: the password of production is not sent to the
 // server of another environment. The name of a variant holds no slash
-// (config.LoadDB), so the last slash is the border and two variants never
+// (connection.LoadDB), so the last slash is the border and two variants never
 // have the same account. A connection without variants whose own name is
 // "shop/prod" does have the account of that variant; docs/database.md tells
 // the user not to name one so.
-func KeychainAccount(c config.DBLogin) string {
+func KeychainAccount(c connection.DBLogin) string {
 	if c.Variant == "" {
 		return c.Name
 	}
@@ -190,19 +190,19 @@ func KeychainAccount(c config.DBLogin) string {
 
 // filePassword looks c up in the password file of its kind in the home
 // directory.
-func filePassword(c config.DBLogin) (string, bool) {
+func filePassword(c connection.DBLogin) (string, bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", false
 	}
 	switch c.Kind {
-	case config.DBPostgres:
+	case connection.DBPostgres:
 		path := os.Getenv("PGPASSFILE")
 		if path == "" {
 			path = filepath.Join(home, ".pgpass")
 		}
 		return pgpassPassword(path, c)
-	case config.DBMySQL:
+	case connection.DBMySQL:
 		return mycnfPassword(filepath.Join(home, ".my.cnf"), c)
 	}
 	return "", false
@@ -211,7 +211,7 @@ func filePassword(c config.DBLogin) (string, bool) {
 // pgpassPassword looks c up in a pgpass file, with the rules of libpq:
 // `host:port:database:user:password` lines, * for anything, the first match
 // wins. A connection over a Unix socket matches the host "localhost".
-func pgpassPassword(path string, c config.DBLogin) (string, bool) {
+func pgpassPassword(path string, c connection.DBLogin) (string, bool) {
 	f, err := pgpassfile.ReadPassfile(path)
 	if err != nil {
 		return "", false
@@ -226,7 +226,7 @@ func pgpassPassword(path string, c config.DBLogin) (string, bool) {
 
 // postgresDatabase is the database a PostgreSQL connection opens: the one
 // named like the user when none is written.
-func postgresDatabase(c config.DBLogin) string {
+func postgresDatabase(c connection.DBLogin) string {
 	if c.Database == "" {
 		return c.User
 	}
@@ -241,7 +241,7 @@ func postgresDatabase(c config.DBLogin) string {
 // For a login as the agent's own user, [client] has to name that user: a
 // password with no user beside it is taken as the one of the connection's
 // user, and is not tried for the agent's.
-func mycnfPassword(path string, c config.DBLogin) (string, bool) {
+func mycnfPassword(path string, c connection.DBLogin) (string, bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", false
