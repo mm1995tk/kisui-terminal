@@ -163,7 +163,7 @@ func TestNewFileCommand(t *testing.T) {
 	if a.CurPath().path() != filepath.Join(dir, "dir", "x.txt") || a.regions.Focus() != regions.FocusEditor {
 		t.Errorf(":new shows %q, focus %v", a.CurPath().path(), a.regions.Focus())
 	}
-	a.Tree().newFile()
+	a.Tree().NewFile()
 	if got := a.pal.Input().Value(); got != dir+"/" {
 		t.Errorf("Space b n starts at %q", got)
 	}
