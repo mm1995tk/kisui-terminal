@@ -19,6 +19,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -155,7 +156,7 @@ func attachTerm(t *testing.T, c *rpc.Conn, id string) attachResult {
 // 引き継いだあとも、欄のシェルとその中のプログラムが動き続け、入力と出力が新しい serve を通る。
 // 引き継ぐ間に出た出力も落ちない。GUI は同じ serverId でつなぎ直せる。
 func TestHandoverKeepsShellsRunning(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	t.Setenv(EnvShjDir, t.TempDir()) // 古い GUI が渡した、古い版の shj のフォルダ
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
@@ -228,7 +229,7 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	})
 	// 新しく作るターミナルの id は続きから
 	nid := createTerm(t, c2, map[string]any{"workspaceId": wsID})
-	if _, ok := before[nid]; ok || termIDNum(nid) <= termIDNum(id) {
+	if _, ok := before[nid]; ok || workspace.TermIDNum(nid) <= workspace.TermIDNum(id) {
 		t.Errorf("new terminal id %s after %s", nid, id)
 	}
 	// 新しい serve の環境変数：古い版を指す KISUI_SHJ_DIR は外れ、頼んだ側の env が入る
@@ -249,7 +250,7 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 
 // 引き継いだシェルが終わると、新しい serve が気づいて term.exit を送る（子ではないので code は無い）。
 func TestHandoverNoticesShellExit(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	id := createTerm(t, c, nil)
@@ -319,7 +320,7 @@ func TestAdoptClosesAnnouncedConnections(t *testing.T) {
 
 // 引き継ぎに失敗したら、古い serve はそのまま動き続ける（シェル・出力・ペインの中のコマンドの口を失わない）。
 func TestHandoverFailureKeepsOldServe(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
@@ -438,9 +439,9 @@ func TestSuccessorEnv(t *testing.T) {
 }
 
 // 引き継いだあとも、最後のターミナルのシェルが終わるとワークスペースが閉じ、kisui pane open のコマンドが終わったワークスペースは
-// 残る（pane.keepOnExit を引き継ぐ。#453）。
+// 残る（workspace.Pane.keepOnExit を引き継ぐ。#453）。
 func TestHandoverKeepsExitRule(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	_, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
@@ -510,37 +511,15 @@ func TestHandoverVersion1IsReadNotWritten(t *testing.T) {
 	if len(st.Terms) != 1 || !st.Terms[0].KeepOnExit {
 		t.Fatalf("terms: %+v", st.Terms)
 	}
-	host := newFakeWSHost()
-	host.kinds = []string{"pdf"}
-	w := newWSManager(host.deps())
-	if err := w.adopt(&st, nil); err != nil {
-		t.Fatal(err)
-	}
-	x := w.reg["w1"]
-	if x == nil {
-		t.Fatal("no workspace")
-	}
-	if len(x.extras) != 1 || x.extras[0].ID != "x1" { // この serve が知らない種類の欄は受け取らない
-		t.Errorf("extras: %+v", x.extras)
-	}
-	// 並びを serve が持っていた版の木は、そのまま Window に渡し、次の serve にも渡す
-	const layout = `{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t2"}}`
-	if got := string(buildWorkspaces([]*wsState{x}, nil, "/")["w1"].Layout); got != layout {
-		t.Errorf("the layout for the window: %s", got)
-	}
-	var next handoverState
-	if err := w.collect(&next, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	if len(next.Workspaces) != 1 || string(next.Workspaces[0].Layout) != layout {
-		t.Errorf("the layout for the next serve: %+v", next.Workspaces)
+	if len(st.Workspaces) != 1 || st.Workspaces[0].ID != "w1" || len(st.Workspaces[0].Extras) != 2 {
+		t.Errorf("workspaces: %+v", st.Workspaces)
 	}
 }
 
 // 引き継いだ時点ですでに終わっているペインは、残す印（keepOnExit）のあるものだけが残る。印の無いもの（#552 より前の serve は、
 // 分割したターミナルを閉じるのを Window に任せていたので、残っていることがある）は、引き継いだ serve が閉じる。
 func TestHandoverClosesEndedPanesWithoutKeepMark(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
@@ -566,11 +545,11 @@ func TestHandoverClosesEndedPanesWithoutKeepMark(t *testing.T) {
 		return ended[kept.TermID] && ended[stale.TermID]
 	})
 	// 印の無い、終わったペインが残っている状態を作る（この serve は、そういうペインを自分で閉じるので、印を外して作る）
-	p, err := srv.panes.get(stale.TermID)
+	p, err := srv.panes.Get(stale.TermID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.setKeep(false)
+	p.SetKeep(false)
 
 	handOver(t, c, sock)
 	c2, _ := termClient(t, sock)

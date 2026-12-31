@@ -15,21 +15,15 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-)
 
-// paneOrigin は、ペイン 1 つを、マシンをまたいで見分ける名前。
-type paneOrigin struct {
-	// Server は、そのペインの serve の serverId。空なら、この serve
-	Server string `json:"server,omitempty"`
-	// Pane は、その serve でのターミナルの id
-	Pane string `json:"pane"`
-}
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+)
 
 // maxLineage は、受け取る系譜の長さの上限（Window から届く workspace.create の ancestry）。超えた分は古いほうから捨てる。
 const maxLineage = 64
 
 // localOrigin は o を、この serve から見た形にする（この serve の serverId は空にする）。
-func (s *Server) localOrigin(o paneOrigin) paneOrigin {
+func (s *Server) localOrigin(o workspace.Origin) workspace.Origin {
 	if o.Server == s.serverID {
 		o.Server = ""
 	}
@@ -38,21 +32,21 @@ func (s *Server) localOrigin(o paneOrigin) paneOrigin {
 
 // lineage は、ペイン p が作るペインに持たせる系譜（p の系譜に p を足したもの）。外に渡す形で、この serve のペインには
 // serverId を付ける（別のマシンの serve が、どのマシンのペインかを見分けられるように）。
-func (s *Server) lineage(p *pane) []paneOrigin {
-	out := make([]paneOrigin, 0, len(p.ancestors)+1)
-	for _, o := range p.ancestors {
+func (s *Server) lineage(p *workspace.Pane) []workspace.Origin {
+	out := make([]workspace.Origin, 0, len(p.Ancestors)+1)
+	for _, o := range p.Ancestors {
 		if o.Server == "" {
 			o.Server = s.serverID
 		}
 		out = append(out, o)
 	}
-	return append(out, paneOrigin{Server: s.serverID, Pane: p.id})
+	return append(out, workspace.Origin{Server: s.serverID, Pane: p.ID})
 }
 
 // adoptLineage は、受け取った系譜を、ペインが持つ形（この serve のペインは Server が空）にする。
 // 形の合わないものは捨て、長すぎれば新しいほう（作った側に近いほう）を残す。
-func (s *Server) adoptLineage(in []paneOrigin) []paneOrigin {
-	var out []paneOrigin
+func (s *Server) adoptLineage(in []workspace.Origin) []workspace.Origin {
+	var out []workspace.Origin
 	for _, o := range in {
 		if o.Pane == "" || len(o.Pane) > 64 || len(o.Server) > 128 {
 			continue
@@ -72,7 +66,7 @@ func (s *Server) paneReachAll() bool {
 }
 
 // canReach は、caller のペインの中のコマンドが、ペイン p に届いてよいか。caller が p 自身か、p の系譜にあるとき。
-func (s *Server) canReach(caller paneOrigin, p listedPane) bool {
+func (s *Server) canReach(caller workspace.Origin, p listedPane) bool {
 	if s.paneReachAll() {
 		return true
 	}
@@ -87,13 +81,13 @@ func (s *Server) canReach(caller paneOrigin, p listedPane) bool {
 }
 
 // childAncestors は、ペイン p が作るペインが持つ系譜（p の系譜に p を足したもの。この serve から見た形）。
-func (s *Server) childAncestors(p *pane) []paneOrigin {
+func (s *Server) childAncestors(p *workspace.Pane) []workspace.Origin {
 	return s.adoptLineage(s.lineage(p))
 }
 
 // reachable は、caller のペインの中のコマンドが名前か id で指したペイン target を引く。届いてよいペインだけを返す。
 // 全部のペインに届いてよい設定でなければ、無いペインと届かないペインを同じ文で断る（届かないペインがあるかを教えない）。
-func (s *Server) reachable(caller paneOrigin, target string) (listedPane, error) {
+func (s *Server) reachable(caller workspace.Origin, target string) (listedPane, error) {
 	p, err := s.findPane(target)
 	if s.paneReachAll() {
 		return p, err

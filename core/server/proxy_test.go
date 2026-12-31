@@ -20,6 +20,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
@@ -39,7 +40,7 @@ type proxyStarted struct {
 // startProxyServe は、プロキシの認証局をテストのフォルダに置く serve を動かす。roots は行き先を確かめる認証局。
 func startProxyServe(t *testing.T, roots *x509.CertPool) (*Server, string, string) {
 	t.Helper()
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	dir := t.TempDir()
 	srv, sock := startFastWith(t, func(o *Options) { o.ProxyCADir, o.ProxyRootCAs = dir, roots })
 	return srv, sock, dir
@@ -357,7 +358,7 @@ func proxyFlows(t *testing.T, c *rpc.Conn, scope string) []proxy.Summary {
 // serve を引き継いでも、待ち受け口はそのまま使える（環境変数にポートを持つペインが通信できる）。
 func TestHandoverKeepsProxyPorts(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	t.Setenv(handoverProxyDirEnv, dir)
 	_, sock := startFastWith(t, func(o *Options) { o.ProxyCADir = dir })
 	c, _ := termClient(t, sock)

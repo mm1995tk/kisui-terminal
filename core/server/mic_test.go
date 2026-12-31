@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -43,7 +44,7 @@ func readReply(t *testing.T, r *bufio.Reader) panecmd.Reply {
 
 // 許されたら返事のあと Window の音をそのまま流し、切れたら Window に mic.stop を送る。断られたら理由を返す。
 func TestMicStream(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := windowClient(t, sock, CapMic)
 	_, first := createWS(t, c)

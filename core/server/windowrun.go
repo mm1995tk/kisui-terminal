@@ -21,6 +21,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -70,7 +71,7 @@ func (s *Server) ownerCapabilities() (caps []string, ok bool) {
 
 // windowRunStart は、Pane p（その Terminal tab は wsID）の頼み rq（cmd は "window"）を Window に取り次ぎ、答えを待つ paneCmdLater を返す
 // （待つのは呼ぶ側）。
-func (s *Server) windowRunStart(p *pane, wsID string, rq panecmd.Request) (panecmd.Reply, error) {
+func (s *Server) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Request) (panecmd.Reply, error) {
 	if len(rq.Command) > 64 || !windowCommandName.MatchString(rq.Command) {
 		return panecmd.Reply{}, errWindowCommand
 	}
@@ -94,7 +95,7 @@ func (s *Server) windowRunStart(p *pane, wsID string, rq panecmd.Request) (panec
 	if rq.Long {
 		wait = windowRunLongWait
 	}
-	params := map[string]any{"pane": p.id, "tab": wsID, "command": rq.Command, "args": json.RawMessage(args)}
+	params := map[string]any{"pane": p.ID, "tab": wsID, "command": rq.Command, "args": json.RawMessage(args)}
 	withdraw := func(id string) { s.notifyOwner("window.runCancel", map[string]any{"id": id}) }
 	r, err := askWindowWithin(s, &s.windowRuns, "window.run", params, wait, errWindowRunTimeout, withdraw, func(r windowRunResult) (panecmd.Reply, error) {
 		if r.Error != "" {

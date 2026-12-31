@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // fakeShell は、/bin/sh を動かす、name という名前のシェル（どのシェルで始まったかを、パスで見分ける）。
@@ -67,7 +68,7 @@ func TestHelloHasCreateShell(t *testing.T) {
 // workspace.create の startDir は、dir が無い・使えないときに始めるフォルダ（~ はこのマシンのホーム）。
 // dir があればそちらが勝ち、startDir も使えなければ [server] start_dir（無ければ ~）。
 func TestWorkspaceCreateStartDir(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	work, proj := filepath.Join(home, "work"), filepath.Join(home, "proj")
 	for _, d := range []string{work, proj} {
@@ -105,7 +106,7 @@ func TestWorkspaceCreateStartDir(t *testing.T) {
 // shell を付けない term.create も同じシェルになる。shell を付けた term.create・term.restart は、そのシェルで始めて覚え直し、
 // 空の shell はこのマシンの既定（[server] shell）に戻す。
 func TestShellOfWorkspace(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	bin := filepath.Join(home, "bin")
 	one, two, own := fakeShell(t, bin, "one"), fakeShell(t, bin, "two"), fakeShell(t, bin, "own")
@@ -146,24 +147,24 @@ func TestShellOfWorkspace(t *testing.T) {
 	is("workspace.create", first, one)
 	is("split without a shell", split(map[string]any{"workspaceId": id}), one)
 	// kisui pane split と同じ道（Window を通さない）
-	tm, err := srv.ws.startPane(paneStart{
-		id:         "",
-		cols:       80,
-		rows:       24,
-		dir:        home,
-		wsID:       id,
-		shell:      "",
-		env:        nil,
-		argv:       nil,
-		keepOnExit: false,
-		name:       "",
-		ancestors:  nil,
-		proxy:      false,
+	tm, err := srv.ws.StartPane(workspace.PaneStart{
+		ID:          "",
+		Cols:        80,
+		Rows:        24,
+		Dir:         home,
+		WorkspaceID: id,
+		Shell:       "",
+		Env:         nil,
+		Argv:        nil,
+		KeepOnExit:  false,
+		Name:        "",
+		Ancestors:   nil,
+		Proxy:       false,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	is("started by serve", tm.id, one)
+	is("started by serve", tm.ID, one)
 
 	is("split with a shell", split(map[string]any{"workspaceId": id, "shell": two}), two)
 	is("split after that", split(map[string]any{"workspaceId": id}), two)
@@ -195,7 +196,7 @@ func TestShellOfWorkspace(t *testing.T) {
 
 // term.restart も shell を受ける（kisui pane open のコマンドが終わったあとの、Enter で始めるシェル）。
 func TestTermRestartWithShell(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	one := fakeShell(t, filepath.Join(home, "bin"), "one")
 	srv, sock := startFast(t)
@@ -222,7 +223,7 @@ func TestTermRestartWithShell(t *testing.T) {
 // 止まった serve が作り直すワークスペースは、覚えていたシェルで始まる。そのシェルがもう無ければ、このマシンの既定で始まる
 // （ワークスペースは失わない）。
 func TestShellRestoredAfterShutdown(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	bin := filepath.Join(home, "bin")
 	one, gone := fakeShell(t, bin, "one"), fakeShell(t, bin, "gone")
@@ -241,7 +242,7 @@ func TestShellRestoredAfterShutdown(t *testing.T) {
 	}
 	plain, _ := createWS(t, c1)
 	waitFor(t, "saved", func() bool {
-		l, err := loadState(state)
+		l, err := workspace.LoadState(state)
 		return err == nil && len(l) == 3 && l[0].Shell == "~/bin/one" && l[1].Shell == gone && l[2].Shell == ""
 	})
 	if err := c1.Call(context.Background(), "server.shutdown", map[string]any{"force": true}, nil); err != nil {
@@ -272,7 +273,7 @@ func TestShellRestoredAfterShutdown(t *testing.T) {
 // このマシンの既定（[server] の start_dir と shell）は、使うたびに設定を読み直す。設定から消せば、serve を止めずに、
 // 次のターミナルから $SHELL とホームに戻る（Window は、書いていない項目を空で渡す）。読めない間は、最後に読めた値。
 func TestMachineDefaultsAreReadAgain(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	own := fakeShell(t, filepath.Join(home, "bin"), "own")
 	work := filepath.Join(home, "work")
@@ -343,7 +344,7 @@ func TestHelloHasCreateRequireDir(t *testing.T) {
 // workspace.create の requireDir は、dir のフォルダでだけ始める（#607）。~ と ~/x はこのマシンのホーム。
 // 絶対パスのフォルダでなければ、ほかのフォルダ（startDir・start_dir）で始めずに、ワークスペースを作らずに断る。
 func TestWorkspaceCreateRequireDir(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	work := filepath.Join(home, "work")
 	if err := os.Mkdir(work, 0o755); err != nil {
@@ -380,7 +381,7 @@ func TestWorkspaceCreateRequireDir(t *testing.T) {
 		{"~user", "~root", "form"},
 		{"~user/x", "~root/work", "form"},
 		{"control character", work + "\n", "form"},
-		{"too long", "/" + strings.Repeat("a", maxRequiredDir), "form"},
+		{"too long", "/" + strings.Repeat("a", workspace.MaxRequiredDir), "form"},
 		{"gone", filepath.Join(home, "gone"), "missing"},
 		{"~/gone", "~/gone", "missing"},
 		{"a file", file, "missing"},
@@ -427,7 +428,7 @@ func TestHelloHasTermCreateDirAndPaneCwd(t *testing.T) {
 // term.create の dir は、そのフォルダでだけ始めるペインを足す（#610）。~ と ~/x はこのマシンのホーム。シンボリックリンクはたどる。
 // 絶対パスのフォルダでなければ、分けるペインの cwd では始めずに、ペインを足さずに断る。
 func TestTermCreateDir(t *testing.T) {
-	home := normalizePath(t.TempDir())
+	home := workspace.NormalizePath(t.TempDir())
 	t.Setenv("HOME", home)
 	work := filepath.Join(home, "work")
 	if err := os.Mkdir(work, 0o755); err != nil {
@@ -484,7 +485,7 @@ func TestTermCreateDir(t *testing.T) {
 		{"relative", "work", "form"},
 		{"~user", "~root", "form"},
 		{"control character", work + "\n", "form"},
-		{"too long", "/" + strings.Repeat("a", maxRequiredDir), "form"},
+		{"too long", "/" + strings.Repeat("a", workspace.MaxRequiredDir), "form"},
 		{"gone", filepath.Join(home, "gone"), "missing"},
 		{"a file", file, "missing"},
 		{"a link to a file", "~/to-file", "missing"},

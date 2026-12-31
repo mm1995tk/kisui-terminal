@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -46,30 +47,27 @@ var (
 // paneOpenStart は kisui pane open。頼んだペイン p から、rq.Workspace の名前の GUI のワークスペースに、rq.Argv（空ならシェル）を
 // rq.Cwd で動かすタブを足すよう GUI に頼み、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 // 名前・コマンド・フォルダは、GUI に頼む前にここで確かめる（作るときに serve がもう一度確かめる）。
-func (s *Server) paneOpenStart(p *pane, rq panecmd.Request) (panecmd.Reply, error) {
-	// ワークスペースの名前の決まりは、ペインの名前と同じ（wsManager.rename と同じく cleanPaneName で確かめる）
-	ws, err := cleanPaneName(rq.Workspace)
+func (s *Server) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.Reply, error) {
+	// ワークスペースの名前の決まりは、ペインの名前と同じ（workspace.Manager.Rename と同じく workspace.CleanPaneName で確かめる）
+	ws, err := workspace.CleanPaneName(rq.Workspace)
 	if err != nil {
 		return panecmd.Reply{}, fmt.Errorf("the name of the workspace: %w", err)
 	}
 	if ws == "" {
 		return panecmd.Reply{}, errNoWorkspaceName
 	}
-	env, err := validCommand(rq.Argv, rq.Env)
+	env, err := workspace.ValidCommand(rq.Argv, rq.Env)
 	if err != nil {
 		return panecmd.Reply{}, err
 	}
-	name, err := cleanPaneName(rq.Name)
+	name, err := workspace.CleanPaneName(rq.Name)
 	if err != nil {
 		return panecmd.Reply{}, err
 	}
 	if name == "" {
 		return panecmd.Reply{}, errNoPaneName
 	}
-	s.panes.nameMu.Lock()
-	err = s.panes.checkNameLocked(name, "")
-	s.panes.nameMu.Unlock()
-	if err != nil {
+	if err := s.panes.CheckName(name); err != nil {
 		return panecmd.Reply{}, err
 	}
 	dir := rq.Cwd
@@ -78,7 +76,7 @@ func (s *Server) paneOpenStart(p *pane, rq panecmd.Request) (panecmd.Reply, erro
 			return panecmd.Reply{}, fmt.Errorf("not a folder: %s", dir)
 		}
 	} else {
-		dir = p.prog.State().Folder
+		dir = p.Prog.State().Folder
 	}
 	// ancestry は、作るタブのペインに持たせる系譜（打ったペインから届くように。Window が workspace.create にそのまま渡す。panereach.go）
 	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": s.lineage(p)}

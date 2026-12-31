@@ -1,4 +1,4 @@
-package server
+package workspace
 
 // ワークスペースのルート探しと、シェルの cwd の取得。設計は docs/design/gui-protocol.md の「ワークスペース」。
 
@@ -37,8 +37,8 @@ func isHomeOrSlash(p, home string) bool {
 	return p == "/" || (home != "" && p == home)
 }
 
-// normalizePath はシンボリックリンクをたどった絶対パスにする。できなければ Clean しただけ。
-func normalizePath(p string) string {
+// NormalizePath はシンボリックリンクをたどった絶対パスにする。できなければ Clean しただけ。
+func NormalizePath(p string) string {
 	p = filepath.Clean(p)
 	if r, err := filepath.EvalSymlinks(p); err == nil {
 		return r

@@ -6,12 +6,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 func start(t *testing.T) (*Server, string) {
@@ -65,26 +65,21 @@ func startWith(t *testing.T, mod func(*Options)) (*Server, string) {
 
 // prog は、ペイン id の中で動くもの。
 func (s *Server) prog(id string) (*apphost.Program, error) {
-	p, err := s.panes.get(id)
+	p, err := s.panes.Get(id)
 	if err != nil {
 		return nil, err
 	}
-	return p.prog, nil
+	return p.Prog, nil
 }
 
 // swapProg は、ペイン id の中で動くものを wrap が返すものに替える。
 func (s *Server) swapProg(t *testing.T, id string, wrap func(apphost.Program) apphost.Program) {
 	t.Helper()
-	s.panes.mu.Lock()
-	defer s.panes.mu.Unlock()
-	p := s.panes.list[id]
-	if p == nil {
-		t.Fatalf("no terminal %s", id)
+	p, err := s.panes.Get(id)
+	if err != nil {
+		t.Fatal(err)
 	}
-	s.panes.list[id] = &pane{
-		id: p.id, wsID: p.wsID, token: p.token, ancestors: p.ancestors, prog: new(wrap(*p.prog)),
-		mu: sync.Mutex{}, name: p.getName(), keepOnExit: p.keeps(), standIn: false,
-	}
+	s.panes.Adopt(s.panes.LastID(), []*workspace.Pane{workspace.NewPane(p.ID, p.WorkspaceID, p.Token, p.Name(), p.Ancestors, p.Keeps(), new(wrap(*p.Prog)))})
 }
 
 func dial(t *testing.T, sock string) *rpc.Conn {

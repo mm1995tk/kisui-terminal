@@ -16,6 +16,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
@@ -70,7 +71,7 @@ func (f *fakeTerms) get(id string) *fakeTerm {
 
 // fake は、ペイン id の中の偽のターミナル。ペインが無ければ error。
 func (s *Server) fake(id string) (*fakeTerm, error) {
-	if _, err := s.panes.get(id); err != nil {
+	if _, err := s.panes.Get(id); err != nil {
 		return nil, err
 	}
 	return s.terms.(*fakeTerms).get(id), nil
@@ -312,7 +313,7 @@ func (t *fakeTerm) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 		return t.State(), err
 	}
 	t.mu.Lock()
-	t.st = fakeState{Alive: true, PID: cmd.Process.Pid, Cwd: normalizePath(o.Dir), Cols: o.Cols, Rows: o.Rows}
+	t.st = fakeState{Alive: true, PID: cmd.Process.Pid, Cwd: workspace.NormalizePath(o.Dir), Cols: o.Cols, Rows: o.Rows}
 	t.opts, t.tty, t.busy, t.cmd = o, tty, false, cmd
 	t.mu.Unlock()
 	st := t.State()

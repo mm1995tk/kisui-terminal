@@ -1,4 +1,4 @@
-package server
+package workspace
 
 import (
 	"os"
@@ -16,7 +16,7 @@ func mkdir(t *testing.T, p ...string) string {
 }
 
 func TestFindRoot(t *testing.T) {
-	base := normalizePath(t.TempDir())
+	base := NormalizePath(t.TempDir())
 	home := mkdir(t, base, "home")
 
 	gitRepo := mkdir(t, home, "repo")

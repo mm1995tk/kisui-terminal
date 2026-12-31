@@ -431,7 +431,7 @@ func (a *app) finish() {
 	}
 	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
 	if a.mgr.ranOut(a.id, code, reason, leaves) || code == 0 {
-		srv.ws.closeExtra(a.wsID, a.id)
+		srv.ws.CloseExtra(a.wsID, a.id)
 	}
 }
 

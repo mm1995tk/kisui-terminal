@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // kisui pane read は、名前か id で指したペイン（別のワークスペースのものでも）の画面を返し、
 // --lines で scrollback を遡る。
 func TestPaneCmdRead(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
 	_, p1 := createWS(t, c)

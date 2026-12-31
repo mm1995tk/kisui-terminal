@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -299,7 +300,7 @@ func (w *appWindow) panes() []string {
 	var out []string
 	for _, x := range listWS(w.t, w.c).Workspaces {
 		for _, e := range x.Extras {
-			if e.Kind == kindApp {
+			if e.Kind == workspace.KindApp {
 				out = append(out, e.ID)
 			}
 		}
@@ -318,7 +319,7 @@ func appRequestOf(pane, token, name, target string) panecmd.Request {
 // appServer は、fakeApp を動かせる serve と、ワークスペース 1 つを見ている Window。openPane は `kisui open --app fake <file>`。
 func appServer(t *testing.T) (srv *Server, sock string, w *appWindow, openPane func(file string) panecmd.Reply) {
 	t.Helper()
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock = startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
 	w = newAppWindow(t, sock, "", "")
 	var first string
@@ -332,7 +333,7 @@ func appServer(t *testing.T) (srv *Server, sock string, w *appWindow, openPane f
 // startApp は、App のペインを開いて App を始め、開いたファイルを返す。
 func startApp(t *testing.T, w *appWindow, openPane func(string) panecmd.Reply) string {
 	t.Helper()
-	file := filepath.Join(normalizePath(t.TempDir()), "a.txt")
+	file := filepath.Join(workspace.NormalizePath(t.TempDir()), "a.txt")
 	r := openPane(file)
 	if !r.OK {
 		t.Fatalf("open: %+v", r)
@@ -419,7 +420,7 @@ func TestAppPane(t *testing.T) {
 
 // 知らない App と、App の無い serve（配っている版）では、ペインを開かない。
 func TestAppPaneUnknown(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	_, first := createWS(t, c)
@@ -746,7 +747,7 @@ func TestHandoverOfAnEndingApp(t *testing.T) {
 func TestHandoverWaitsForThePaneOfAnEndedApp(t *testing.T) {
 	srv, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
-	srv.ws.mu.Lock() // ペインを閉じる所（closeExtra）で止める
+	release := srv.ws.HoldForTest(t) // ペインを閉じる所（closeExtra）で止める
 	a := srv.apps.get(w.id)
 	if err := a.send([]json.RawMessage{json.RawMessage(`{"exit":0}`)}); err != nil {
 		t.Error(err)
@@ -761,7 +762,7 @@ func TestHandoverWaitsForThePaneOfAnEndedApp(t *testing.T) {
 		paused <- err
 	case <-time.After(100 * time.Millisecond):
 	}
-	srv.ws.mu.Unlock()
+	release()
 	if err := <-paused; err != nil {
 		t.Error(err)
 	}
@@ -1102,7 +1103,7 @@ func TestHandoverWaitsForAnAppStartingAgain(t *testing.T) {
 	srv, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
 	w.open()
-	srv.ws.mu.Lock() // 始め直す所（extraOf）で止める
+	release := srv.ws.HoldForTest(t) // 始め直す所（extraOf）で止める
 	if err := srv.apps.get(w.id).send([]json.RawMessage{json.RawMessage(`{"again":"{}"}`)}); err != nil {
 		t.Error(err)
 	}
@@ -1111,7 +1112,7 @@ func TestHandoverWaitsForAnAppStartingAgain(t *testing.T) {
 	paused := make(chan error, 1)
 	go func() { paused <- srv.apps.pauseApps(&undo) }()
 	time.Sleep(50 * time.Millisecond)
-	srv.ws.mu.Unlock()
+	release()
 	if err := <-paused; err != nil {
 		t.Error(err)
 	}

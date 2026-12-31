@@ -91,7 +91,7 @@ func (s *Server) micPane(rq panecmd.Request) (pane, ws string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	return p.id, p.wsID, nil
+	return p.ID, p.WorkspaceID, nil
 }
 
 // micReady は、マイクを頼める Window（mic.start を受けられるもの）がつながっているか。

@@ -122,3 +122,12 @@ func (l *logFile) trim() error {
 	l.size = int64(len(buf))
 	return nil
 }
+
+// StatePath は workspaces.json の場所（serve.log と同じフォルダ）。
+func StatePath() (string, error) {
+	dir, err := stateDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "workspaces.json"), nil
+}
