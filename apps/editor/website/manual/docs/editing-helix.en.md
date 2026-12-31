@@ -160,7 +160,9 @@ Other keys that work while typing:
 | Key | Action |
 | --- | --- |
 | Arrow keys | Move. Add `Shift` to select |
-| `Ctrl+←` / `Ctrl+→` (`Alt+B` / `Alt+F`) | Move by word. Add `Shift` to select |
+| `Ctrl+B` / `Ctrl+F`, `Ctrl+P` / `Ctrl+N` | Move left / right, up / down. While the completion list is open, `Ctrl+P` / `Ctrl+N` choose a candidate |
+| `Ctrl+A` / `Ctrl+E` | Start / end of line (the same as `Home` / `End`: the start is the first character that is not a space, and the first column when pressed again) |
+| `Ctrl+←` / `Ctrl+→` (`Alt+←` / `Alt+→`, `Alt+B` / `Alt+F`) | Move by word. Add `Shift` to select |
 | `Home` / `End` | Start / end of line. Add `Shift` to select |
 | `Ctrl+Home` / `Ctrl+End` | Start / end of the file. Add `Shift` to select |
 | `PgUp` / `PgDn` | One screen up / down. Add `Shift` to select |
@@ -168,9 +170,24 @@ Other keys that work while typing:
 | `Alt+PgUp` / `Alt+PgDn` | Scroll the view left / right by half a screen without moving the cursor. It stops at the left edge and where the end of the longest line is visible. The horizontal mouse wheel and `Shift` + wheel do the same |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Y` / `Ctrl+Shift+Z` | Redo |
-| `Ctrl+A` | Select all |
-| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste. With no selection, copy and cut take the whole line |
+| `Alt+Delete` | Delete the next word |
+| `Ctrl+C` / `Ctrl+V` | Copy / paste. With no selection, copy takes the whole line |
 | `Ctrl+/` | Toggle a line comment |
+
+On macOS, the `Cmd` keys work as in VS Code too. They work in an editor pane of kisui-terminal, and in terminals that pass `Cmd` keys to the program (those with the kitty keyboard protocol).
+
+| Key | Action |
+| --- | --- |
+| `Cmd+←` / `Cmd+→` | Start / end of line. Add `Shift` to select |
+| `Cmd+↑` / `Cmd+↓` | Start / end of the file. Add `Shift` to select |
+| `Cmd+Backspace` / `Cmd+Delete` | Delete to the start / end of the line. At the start / end, join with the previous / next line |
+| `Cmd+A` / `Cmd+L` | Select all / select the line |
+| `Cmd+C` / `Cmd+X` / `Cmd+V` | Copy / cut / paste. With no selection, copy and cut take the whole line |
+| `Cmd+Z` / `Cmd+Shift+Z` | Undo / redo |
+| `Cmd+Enter` | Add a line below and go to it |
+| `Cmd+/` | Toggle a line comment |
+| `Cmd+F` | Search in the file |
+| `Cmd+S` | Save (in every mode) |
 
 ## Remapping keys
 

@@ -75,7 +75,7 @@ Clicking a file or pressing `l` opens it as a **preview**. A preview is not kept
 
 | Method | Action |
 | --- | --- |
-| `/` / `?` | Search forward / backward. Opens the find box. While you type text (Insert mode), press `Ctrl+F` |
+| `/` / `?` | Search forward / backward. Opens the find box. While you type text (Insert mode), press `Cmd+F` on macOS, or `Esc` first elsewhere |
 | `n` / `N` | Go to the next / previous match |
 | `*` | Search for the word under the cursor |
 

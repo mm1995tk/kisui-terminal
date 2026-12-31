@@ -18,12 +18,51 @@ func (s *State) insertKey(k keys.Key, on Shown) []Outcome {
 	return outs
 }
 
+// sameKeys are the keys of insert mode that do what another key does: the
+// movements of Emacs, which keep the hands on the home position, and the keys
+// of VS Code on macOS (super is Cmd).
+var sameKeys = map[string]string{
+	"ctrl+b": "left",
+	"ctrl+f": "right",
+	"ctrl+p": "up",
+	"ctrl+n": "down",
+	"ctrl+a": "home",
+	"ctrl+e": "end",
+
+	"super+left":        "home",
+	"super+right":       "end",
+	"super+up":          "ctrl+home",
+	"super+down":        "ctrl+end",
+	"shift+super+left":  "shift+home",
+	"shift+super+right": "shift+end",
+	"shift+super+up":    "ctrl+shift+home",
+	"shift+super+down":  "ctrl+shift+end",
+	"super+z":           "ctrl+z",
+	"shift+super+z":     "ctrl+shift+z",
+	"super+c":           "ctrl+c",
+	"super+/":           "ctrl+/",
+
+	"alt+left":        "ctrl+left",
+	"alt+right":       "ctrl+right",
+	"alt+shift+left":  "ctrl+shift+left",
+	"alt+shift+right": "ctrl+shift+right",
+}
+
+// insertKeyName is the name typeKey and modeless know k by.
+func insertKeyName(k keys.Key) string {
+	name := k.String()
+	if same, ok := sameKeys[name]; ok {
+		return same
+	}
+	return name
+}
+
 func (s *State) typeKey(k keys.Key, on Shown) []Outcome {
 	b := on.Buf
 	if bd, ok := s.keymap.insert[k.String()]; ok {
 		return s.run(bd, on, false, 1, false)
 	}
-	switch k.String() {
+	switch insertKeyName(k) {
 	case "esc":
 		s.mode = Normal
 		b.ForEachCursor(b.ClearSelection)
@@ -44,6 +83,8 @@ func (s *State) typeKey(k keys.Key, on Shown) []Outcome {
 			b.DeleteRange(b.Cur, end)
 		})
 		return nil
+	case "super+x":
+		return append([]Outcome{Follow{Cursor: true}, EndCompletion{}}, cut(b)...)
 	}
 	outs := []Outcome{Follow{Cursor: true}}
 	if !b.HasExtra() || !everyCursor(k) {
@@ -60,10 +101,11 @@ func everyCursor(k keys.Key) bool {
 	if keys.Typed(k) != "" {
 		return true
 	}
-	switch k.String() {
+	switch insertKeyName(k) {
 	case "left", "right", "up", "down", "shift+left", "shift+right", "shift+up", "shift+down",
 		"home", "end", "shift+home", "shift+end", "ctrl+left", "ctrl+right", "alt+b", "alt+f",
-		"ctrl+shift+left", "ctrl+shift+right", "enter", "tab", "backspace", "ctrl+h", "delete", "space":
+		"ctrl+shift+left", "ctrl+shift+right", "enter", "tab", "backspace", "ctrl+h", "delete", "space",
+		"super+backspace", "super+delete", "alt+delete", "super+enter":
 		return true
 	}
 	return false
@@ -73,11 +115,7 @@ func everyCursor(k keys.Key) bool {
 // and deletes as editors without modes do.
 func modeless(k keys.Key, on Shown) []Outcome {
 	b := on.Buf
-	switch k.String() {
-	case "alt+left":
-		return do(JumpBackward)
-	case "alt+right":
-		return do(JumpForward)
+	switch insertKeyName(k) {
 	case "alt+pgup":
 		return do(ScrollLeft)
 	case "alt+pgdown":
@@ -149,8 +187,32 @@ func modeless(k keys.Key, on Shown) []Outcome {
 		b.Undo()
 	case "ctrl+y", "ctrl+shift+z":
 		b.Redo()
-	case "ctrl+a":
+	case "super+a":
 		b.SelectAll()
+	case "super+l":
+		b.SelectLine()
+	case "super+enter":
+		b.OpenLine(true)
+	case "super+backspace":
+		if selected(b) || b.Cur.Col == 0 {
+			b.Backspace()
+		} else {
+			b.DeleteRange(buffer.Pos{Row: b.Cur.Row, Col: 0}, b.Cur)
+		}
+	case "super+delete":
+		if end := len(b.Lines[b.Cur.Row]); !selected(b) && b.Cur.Col < end {
+			b.DeleteRange(b.Cur, buffer.Pos{Row: b.Cur.Row, Col: end})
+		} else {
+			b.Delete()
+		}
+	case "alt+delete":
+		if selected(b) {
+			b.Delete()
+			break
+		}
+		start := b.Cur
+		b.MoveCursor(buffer.WordRight, false)
+		b.DeleteRange(start, b.Cur)
 	case "ctrl+c":
 		text := b.SelectedText()
 		at, _, _ := b.Selection()
@@ -160,7 +222,7 @@ func modeless(k keys.Key, on Shown) []Outcome {
 		return append([]Outcome{Copied{Text: text, At: at}}, said(msg.T(dict.Dict.Copied))...)
 	case "ctrl+v":
 		return do(PasteClipboard)
-	case "ctrl+f":
+	case "super+f":
 		return do(Find)
 	case "ctrl+_", "ctrl+/":
 		return do(ToggleComment)
@@ -184,6 +246,53 @@ func modeless(k keys.Key, on Shown) []Outcome {
 		}
 	}
 	return nil
+}
+
+// selected reports whether something is selected at the cursor.
+func selected(b *buffer.Buffer) bool {
+	_, _, ok := b.Selection()
+	return ok
+}
+
+// cut takes away what is selected at each cursor, or its line where nothing is, for
+// the clipboard.
+func cut(b *buffer.Buffer) []Outcome {
+	if b.Refuse() {
+		return nil
+	}
+	// of cursors on one line only the first takes it: what the others are on once it
+	// is gone is another line
+	var again []bool
+	lines := map[int]bool{}
+	b.ForEachCursor(func() {
+		again = append(again, !selected(b) && lines[b.Cur.Row])
+		lines[b.Cur.Row] = lines[b.Cur.Row] || !selected(b)
+	})
+	var text strings.Builder
+	at, i := b.Cur, -1
+	b.ForEachCursor(func() {
+		i++
+		if again[i] {
+			return
+		}
+		if from, to, ok := b.Selection(); ok {
+			at = from
+			text.WriteString(b.DeleteRange(from, to))
+			return
+		}
+		row := b.Cur.Row
+		at = buffer.Pos{Row: row, Col: 0}
+		text.WriteString(string(b.Lines[row]) + "\n")
+		from, to := at, buffer.Pos{Row: row + 1, Col: 0}
+		if row == len(b.Lines)-1 { // the line break to take is the one before
+			to = buffer.Pos{Row: row, Col: len(b.Lines[row])}
+			if row > 0 {
+				from = buffer.Pos{Row: row - 1, Col: len(b.Lines[row-1])}
+			}
+		}
+		b.DeleteRange(from, to)
+	})
+	return append([]Outcome{Copied{Text: text.String(), At: at}}, said(msg.T(dict.Dict.Copied))...)
 }
 
 // Paste types text, pasted in one piece, at every cursor of b.

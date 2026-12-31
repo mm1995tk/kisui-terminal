@@ -9,7 +9,7 @@
 
 import { widthOf } from "../features/cells.ts";
 import type { FieldSpot } from "../features/geometry.ts";
-import { toPress } from "../features/keys.ts";
+import { sendsCmd, toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../../schema/wire.ts";
 import { evenGap, inCols } from "./cellSize.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
@@ -219,16 +219,18 @@ export class Typing {
 
   private keyDown(e: KeyboardEvent): void {
     if (this.composing || isComposingKey(e)) return;
-    // Cmd は画面と OS の Shortcut（貼り付けなど）。ターミナルと同じく送らない
-    if (this.mac && e.metaKey) return;
     if (!this.mac && isPasteKey(e)) return;
     const press = toPress(e, this.mac);
     if (!press) return;
+    const cmd = this.mac && e.metaKey;
+    // ポップアップの中で選んだ字のコピーは、WebView がする
+    if (cmd && (!sendsCmd(press) || (press.code === "c" && picked()))) return;
     e.preventDefault();
     // 確定した字がまだ入力欄に残っていれば、このキーより先に送る
     this.flush();
     if (this.taken?.over) this.taken = undefined;
-    this.pressed.set(e.code, press);
+    // macOS は、Cmd を押している間に離したキーの keyup を送らない
+    if (!cmd) this.pressed.set(e.code, press);
     this.send({ t: "key", press });
   }
 
@@ -245,6 +247,11 @@ export class Typing {
       this.send({ t: "keyup", press: { ...press, repeat: false } });
     this.pressed.clear();
   }
+}
+
+/** 画面の字（ホバーの説明など）を選んでいるか。 */
+function picked(): boolean {
+  return !!document.getSelection()?.toString();
 }
 
 /** Linux・Windows の貼り付けのキー（ターミナルと同じ）。貼り付けた字は paste で来る。 */

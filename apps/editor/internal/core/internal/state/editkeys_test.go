@@ -196,7 +196,10 @@ func TestKeysReachTheEditor(t *testing.T) {
 		{name: "ctrl+c", keys: []keys.Key{ctrlKey('c')}, did: func(a *State, _ *testFront) bool {
 			return strings.HasPrefix(a.desk.CurText().Buf.Text(), "// ") && a.desk.Follows()
 		}},
-		{name: "i ctrl+f", keys: []keys.Key{textKey("i"), ctrlKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
+		{name: "i super+f", keys: []keys.Key{textKey("i"), superKey('f')}, did: func(a *State, _ *testFront) bool { return a.find.Open() }},
+		{name: "super+s", keys: []keys.Key{textKey("iab"), superKey('s')}, did: func(a *State, _ *testFront) bool {
+			return !a.desk.CurText().Dirty() && a.editKeys.Mode() == editkeys.Insert
+		}},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
 			return f.clip == wideLine && strings.HasPrefix(a.desk.CurText().Buf.Text(), wideLine+wideLine)
@@ -224,6 +227,10 @@ func ctrlKey(r rune) keys.Key {
 	return keys.Key{Code: r, Mod: keys.ModCtrl, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
 }
 
+func superKey(r rune) keys.Key {
+	return keys.Key{Code: r, Mod: keys.ModSuper, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
+}
+
 // The keys that scroll half a page; with Alt they move the view only.
 var (
 	ctrlD    = ctrlKey('d')
@@ -235,6 +242,8 @@ var (
 // did when it was typed.
 func TestDotStopsInAnotherFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
+	a.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"A-left": "jump_backward"}, Select: nil}
+	a.loadKeymap()
 	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)

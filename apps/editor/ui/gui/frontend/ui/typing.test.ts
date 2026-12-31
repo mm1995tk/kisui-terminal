@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import type { ToEditor } from "../../schema/wire.ts";
 import { Typing } from "./typing.ts";
 
-function field() {
+function field(mac = false) {
   const el = Object.assign(new EventTarget(), {
     value: "",
     dataset: {} as Record<string, string>,
@@ -23,6 +23,9 @@ function field() {
   });
   const page = {
     activeElement: el as unknown,
+    /** 画面で選んでいる字 */
+    picked: "",
+    getSelection: () => page.picked,
     // 字の幅を測る canvas は無い。全角の字は、どれも同じ幅とみなす
     createElement: () => ({ getContext: () => null }),
   };
@@ -31,7 +34,7 @@ function field() {
   const composed: string[] = [];
   const typing = new Typing(
     el as unknown as HTMLTextAreaElement,
-    false,
+    mac,
     (m: ToEditor) =>
       sent.push(
         m.t === "key"
@@ -48,6 +51,7 @@ function field() {
     el,
     sent,
     composed,
+    page,
     typing,
     on,
     key: (key: string, more: object = {}) =>
@@ -79,6 +83,29 @@ function field() {
 describe("Typing", () => {
   beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
   afterEach(() => mock.timers.reset());
+
+  it("macOS では、insert モードの操作の Cmd のキーだけを送る", () => {
+    const f = field(true);
+    const cmd = (key: string, code = key, more = {}) => {
+      f.key(key, { code, metaKey: true, ...more });
+      return f.sent.splice(0);
+    };
+    assert.deepEqual(cmd("a", "KeyA"), ["key a"]);
+    assert.deepEqual(cmd("Backspace"), ["key backspace"]);
+    assert.deepEqual(cmd("ArrowLeft", "ArrowLeft", { shiftKey: true }), [
+      "key left",
+    ]);
+    assert.deepEqual(cmd("v", "KeyV"), []);
+    assert.deepEqual(cmd("h", "KeyH"), []);
+    assert.deepEqual(cmd("f", "KeyF", { ctrlKey: true }), []);
+    assert.deepEqual(cmd("S", "KeyS", { shiftKey: true }), []);
+    f.page.picked = "説明";
+    assert.deepEqual(cmd("c", "KeyC"), [], "選んだ字のコピーは WebView がする");
+    f.page.picked = "";
+    assert.deepEqual(cmd("c", "KeyC"), ["key c"]);
+    f.on("blur");
+    assert.deepEqual(f.sent, [], "離したことは送らない");
+  });
 
   it("変換の始まりと、確定した字を送ったか・やめたかを知らせる", () => {
     const f = field();
