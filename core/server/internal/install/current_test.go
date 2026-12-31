@@ -1,4 +1,4 @@
-package server
+package install
 
 import (
 	"os"
@@ -29,9 +29,7 @@ func fakeVersion(t *testing.T, name string) string {
 // useExecutable は、この kisui の実行ファイルを path に見せる。
 func useExecutable(t *testing.T, path string) {
 	t.Helper()
-	old := executable
-	executable = func() (string, error) { return path, nil }
-	t.Cleanup(func() { executable = old })
+	SetExecutableForTest(t, func() (string, error) { return path, nil })
 }
 
 // isolateCache は、キャッシュのフォルダをテスト用にする（macOS は $HOME/Library/Caches、Linux は XDG_CACHE_HOME）。
@@ -50,13 +48,13 @@ func TestCurrentFollowsNewVersion(t *testing.T) {
 	v1, v2 := fakeVersion(t, "v1"), fakeVersion(t, "v2")
 
 	useExecutable(t, filepath.Join(v1, "kisui"))
-	dirs := lookupPaneDirs() // 古い版の serve が始めたシェルに渡したもの
-	env := withKisuiPath(nil, dirs)
-	cur := dirs.kisuiDir
+	dirs := Lookup() // 古い版の serve が始めたシェルに渡したもの
+	env := dirs.WithPath(nil)
+	cur := dirs.Kisui
 	if cur == "" || strings.Contains(cur, v1) {
 		t.Fatalf("dir = %q, want a folder independent of the version", cur)
 	}
-	if dirs.shjDir != cur || dirs.kisuiExe != filepath.Join(cur, "kisui") {
+	if dirs.Shj != cur || dirs.KisuiExe != filepath.Join(cur, "kisui") {
 		t.Fatalf("dirs = %+v", dirs)
 	}
 	if p := pathOf(env); strings.Contains(p, v1) || !strings.HasPrefix(p, cur+":") {
@@ -82,7 +80,7 @@ func TestCurrentFollowsNewVersion(t *testing.T) {
 
 	// 新しい版の serve が引き継いで始まる（Serve が向け直す）。古い版のフォルダは消される
 	useExecutable(t, filepath.Join(v2, "kisui"))
-	if _, err := pointCurrent(); err != nil {
+	if _, err := PointCurrent(); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(v1); err != nil {
@@ -108,7 +106,7 @@ func TestCurrentFollowsNewVersion(t *testing.T) {
 	if err := os.Remove(filepath.Join(v2, "shj")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pointCurrent(); err != nil {
+	if _, err := PointCurrent(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(filepath.Join(cur, "shj")); !os.IsNotExist(err) {
@@ -121,11 +119,11 @@ func TestWithKisuiPathUsesCurrent(t *testing.T) {
 	isolateCache(t)
 	v1 := fakeVersion(t, "v1")
 	useExecutable(t, filepath.Join(v1, "kisui"))
-	cur, err := pointCurrent()
+	cur, err := PointCurrent()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := pathOf(withKisuiPath(nil, lookupPaneDirs())); p != cur+":/usr/bin:/bin" {
+	if p := pathOf(Lookup().WithPath(nil)); p != cur+":/usr/bin:/bin" {
 		t.Fatalf("PATH = %q", p)
 	}
 }
@@ -162,15 +160,15 @@ func TestCurrentRefusesUnsafeDir(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			isolateCache(t)
 			useExecutable(t, filepath.Join(v1, "kisui"))
-			cur, err := pointCurrent()
+			cur, err := PointCurrent()
 			if err != nil {
 				t.Fatal(err)
 			}
 			tc.spoil(t, filepath.Dir(cur), cur)
-			if _, err := pointCurrent(); err == nil {
+			if _, err := PointCurrent(); err == nil {
 				t.Fatal("unsafe dir accepted")
 			}
-			if d := lookupPaneDirs(); d.kisuiDir != v1 || d.shjDir != v1 || d.kisuiExe != filepath.Join(v1, "kisui") {
+			if d := Lookup(); d.Kisui != v1 || d.Shj != v1 || d.KisuiExe != filepath.Join(v1, "kisui") {
 				t.Fatalf("dirs = %+v, want those of %q", d, v1)
 			}
 		})
@@ -181,8 +179,8 @@ func TestCurrentRefusesUnsafeDir(t *testing.T) {
 func TestCurrentSkippedWhenNotKisui(t *testing.T) {
 	isolateCache(t)
 	useExecutable(t, filepath.Join(t.TempDir(), "server.test"))
-	if cur, err := pointCurrent(); err != nil || cur != "" {
-		t.Fatalf("pointCurrent = %q, %v", cur, err)
+	if cur, err := PointCurrent(); err != nil || cur != "" {
+		t.Fatalf("PointCurrent = %q, %v", cur, err)
 	}
 }
 
@@ -192,7 +190,7 @@ func TestCurrentFixesGroupWritableDir(t *testing.T) {
 	isolateCache(t)
 	v1 := fakeVersion(t, "v1")
 	useExecutable(t, filepath.Join(v1, "kisui"))
-	cur, err := pointCurrent()
+	cur, err := PointCurrent()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,9 +201,9 @@ func TestCurrentFixesGroupWritableDir(t *testing.T) {
 	if err := os.Chmod(cur, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	got, err := pointCurrent()
+	got, err := PointCurrent()
 	if err != nil || got != cur {
-		t.Fatalf("pointCurrent = %q, %v; want %q", got, err, cur)
+		t.Fatalf("PointCurrent = %q, %v; want %q", got, err, cur)
 	}
 	for p, want := range map[string]os.FileMode{parent: 0o755, cur: 0o755} {
 		fi, err := os.Stat(p)
@@ -216,7 +214,7 @@ func TestCurrentFixesGroupWritableDir(t *testing.T) {
 			t.Fatalf("%s: %v, want %v", p, fi.Mode().Perm(), want)
 		}
 	}
-	if d := lookupPaneDirs(); d.kisuiDir != cur || d.shjDir != cur {
+	if d := Lookup(); d.Kisui != cur || d.Shj != cur {
 		t.Fatalf("dirs = %+v, want %q", d, cur)
 	}
 }
@@ -236,7 +234,7 @@ func TestCurrentChecksBeforeCreating(t *testing.T) {
 	if err := os.Chmod(base, 0o777); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pointCurrent(); err == nil {
+	if _, err := PointCurrent(); err == nil {
 		t.Fatal("unsafe cache dir accepted")
 	}
 	if _, err := os.Lstat(filepath.Join(base, "kisui-terminal")); !os.IsNotExist(err) {
@@ -251,13 +249,13 @@ func TestCurrentSeparatesChannels(t *testing.T) {
 
 	buildinfo.SetForTest(t, "")
 	useExecutable(t, filepath.Join(stable, "kisui"))
-	cs, err := pointCurrent()
+	cs, err := PointCurrent()
 	if err != nil {
 		t.Fatal(err)
 	}
 	buildinfo.SetForTest(t, buildinfo.Nightly)
 	useExecutable(t, filepath.Join(nightly, "kisui"))
-	cn, err := pointCurrent()
+	cn, err := PointCurrent()
 	if err != nil {
 		t.Fatal(err)
 	}

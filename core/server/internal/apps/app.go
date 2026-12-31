@@ -1,6 +1,6 @@
-package server
+package apps
 
-// 動いている App 1 つの、こちらの端の読み書き（apps.go）。
+// 動いている App 1 つの、こちらの端の読み書き（manager.go）。
 //
 //   - Window → App：app.send のメッセージを queue に積み、writeLoop が順に書く。App が遅くても、app.send は待たない。
 //   - App → Window：readLoop が読み、1 回に読めた行をまとめて app.message で送る。Window が app.ack で返した seq から
@@ -8,7 +8,7 @@ package server
 //     たびに全部をもらい直す）。
 //   - App が終わったことは、標準出力の終わり（EOF）と、プロセスの終わり（watch）のどちらかで知る。App の子が、App の標準入力か
 //     標準出力（同じソケット）を持ったまま残っていると、EOF は来ない。プロセスが終わったら、残っている分だけを読んで終わりにする。
-//   - 引き継ぎ（apphandover.go）の間は、2 つとも、読み書きの期限を過去にして止める（frozen）。
+//   - 引き継ぎ（handover.go）の間は、2 つとも、読み書きの期限を過去にして止める（frozen）。
 
 import (
 	"bytes"
@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
@@ -40,9 +41,9 @@ const (
 	appStderrTail = 4 << 10
 )
 
-// app は動いている App 1 つ。
-type app struct {
-	mgr      *appManager
+// App は動いている App 1 つ。
+type App struct {
+	mgr      *Manager
 	wsID, id string
 	conn     *net.UnixConn
 	stderr   *os.File  // App の標準エラー出力が入るファイル。引き継ぎで受け取れなければ nil
@@ -58,16 +59,16 @@ type app struct {
 	received int64  // app.send で受けたメッセージの数（App が始まってから）
 	refusing bool   // app.send を断った。次の app.open まで断り続ける（途中のメッセージだけが抜けないように）
 
-	partial  []byte   // App から読んだ、改行の来ていない分
-	viewer   *session // App を見ている Window（最後に app.open した接続）
-	views    int64    // これまでの app.open の数（appOpenResult.View）
-	sent     int64    // app.message で送った量（seq）
-	acked    int64    // Window が app.ack で返した seq
-	unsaved  bool     // App が最後に知らせた、保存していないものがあるか（AppUnsavedLine）
-	leaves   bool     // App が、自分から終わることを知らせた（AppExitLine）。落ちた・止められたのでない
-	again    []byte   // App が、終わったら始め直すことを頼んだ（AppAgainLine）。次の App に渡す JSON。頼んでいなければ nil
-	exitCode int      // 終了コード。App が知らせたもの（AppExitLine）で、子なら、終わったときに OS から取ったものに替える。まだなら -1
-	broken   error    // こちらから App を止めた理由
+	partial  []byte // App から読んだ、改行の来ていない分
+	viewer   Viewer // App を見ている Window（最後に app.open した接続）
+	views    int64  // これまでの app.open の数（OpenResult.View）
+	sent     int64  // app.message で送った量（seq）
+	acked    int64  // Window が app.ack で返した seq
+	unsaved  bool   // App が最後に知らせた、保存していないものがあるか（apphost.AppUnsavedLine）
+	leaves   bool   // App が、自分から終わることを知らせた（apphost.AppExitLine）。落ちた・止められたのでない
+	again    []byte // App が、終わったら始め直すことを頼んだ（apphost.AppAgainLine）。次の App に渡す JSON。頼んでいなければ nil
+	exitCode int    // 終了コード。App が知らせたもの（apphost.AppExitLine）で、子なら、終わったときに OS から取ったものに替える。まだなら -1
+	broken   error  // こちらから App を止めた理由
 
 	frozen           bool // 引き継ぎのために止めている
 	reading, writing bool // readLoop・writeLoop が、mu を持たずに読み書きしている
@@ -77,8 +78,8 @@ type app struct {
 }
 
 // newApp は、pid のプロセスとつながった conn から app を作る。
-func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File, cmd *exec.Cmd, process *os.Process) *app {
-	a := &app{
+func newApp(m *Manager, wsID, id string, conn *net.UnixConn, stderr *os.File, cmd *exec.Cmd, process *os.Process) *App {
+	a := &App{
 		mgr: m, wsID: wsID, id: id, conn: conn, stderr: stderr, cmd: cmd, process: process,
 		gone: make(chan struct{}), done: make(chan struct{}),
 		mu: sync.Mutex{}, cond: nil, queue: nil, received: 0, refusing: false,
@@ -90,14 +91,14 @@ func newApp(m *appManager, wsID, id string, conn *net.UnixConn, stderr *os.File,
 }
 
 // run は読み書きを始める。
-func (a *app) run() {
+func (a *App) run() {
 	go a.readLoop()
 	go a.writeLoop()
 	go a.watch()
 }
 
 // watch は、プロセスが終わるのを待って、readLoop に知らせる。子なら刈り取る（引き継いだあとの古い serve でも続ける）。
-func (a *app) watch() {
+func (a *App) watch() {
 	if isClosed(a.gone) { // 終わってから引き継いだ。pid は、もう別のプロセスのものかもしれない
 		return
 	}
@@ -125,7 +126,7 @@ func exitStatus(st *os.ProcessState) int {
 
 // setDeadlines は、読み書きの期限を今の状態に合わせる：止める間（frozen）は過去にする。プロセスが終わったら、readLoop がそれを
 // 見るまで、読みだけ過去にする（待っている読みを返す）。a.mu を持って呼ぶ。
-func (a *app) setDeadlines() {
+func (a *App) setDeadlines() {
 	var read, write time.Time
 	if a.frozen {
 		read, write = handover.PastDeadline, handover.PastDeadline
@@ -138,44 +139,16 @@ func (a *app) setDeadlines() {
 }
 
 // change は f で状態を変えて、待っている goroutine を起こす。
-func (a *app) change(f func()) {
+func (a *App) change(f func()) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	f()
 	a.cond.Broadcast()
 }
 
-// AppExitLine は、App が終わるときに標準出力の最後に書く 1 行。App のメッセージ（JSON）とは、JSON でないことで分ける。
-// 引き継いだ App は serve の子ではなく、終了コードを OS から取れないので、これで知る（無ければ、途中で落ちたとみなす）。
-func AppExitLine(code int) string { return fmt.Sprintf("exit %d\n", code) }
-
-// AppUnsavedLine は、ペインを閉じると失われるもの（保存していない編集など）の有無が変わったときに、App が標準出力に書く 1 行。
-// AppExitLine と同じく、JSON でないことでメッセージと分ける。まだ書いていなければ、無いとみなす。ある間は、閉じる前に確かめる
-// （unsavedApp）。
-func AppUnsavedLine(on bool) []byte {
-	if on {
-		return []byte("unsaved 1\n")
-	}
-	return []byte("unsaved 0\n")
-}
-
-// AppAgainLine は、終わったあとで、入っている版の自分を始め直してほしいときに、App が標準出力に書く 1 行。このあと終了コード 0 で
-// 終わると、ペインを閉じずに、この serve の実行ファイルで App を始め直し、left（JSON。中身は App が決める）を渡す（AppResumeFlag）。
-// App のプロセスは serve を新しい版に替えても動き続ける（apphandover.go）ので、これで新しい版に替わる。
-func AppAgainLine(left []byte) []byte { return append(append([]byte(againLine), left...), '\n') }
-
-const againLine = "again "
-
-// AppResumeFlag は、始め直した App の `kisui app` に、App の名前より先に付ける引数。標準入力の初めの 1 行が、前の App が残した
-// もの（AppAgainLine の left）で、App のメッセージはその次の行から始まる。
-const AppResumeFlag = "--resume"
-
-// AppFieldFlag は、ほかの App の画面に置く欄（appField）として始める App の `kisui app <名前>` に付ける引数。次の引数が appField.Name。
-const AppFieldFlag = "--field"
-
-// appOpenResult は app.open の返事。Window は、つなぎ直したとき、PID が前と同じなら（同じ App が動き続けている）、
+// OpenResult は app.open の返事。Window は、つなぎ直したとき、PID が前と同じなら（同じ App が動き続けている）、
 // Received から、返事の来なかった app.send のうちどこまでが届いたかを知って、残りを送り直す。
-type appOpenResult struct {
+type OpenResult struct {
 	PID int `json:"pid"`
 	// Received は、その App が始まってから app.send で受けたメッセージの数
 	Received int64 `json:"received"`
@@ -183,21 +156,21 @@ type appOpenResult struct {
 	View int64 `json:"view"`
 }
 
-// view は app.open。以後、App のメッセージを ss に送る。
-func (a *app) view(ss *session) appOpenResult {
-	var r appOpenResult
+// View は app.open。以後、App のメッセージを v に送る。
+func (a *App) View(v Viewer) OpenResult {
+	var r OpenResult
 	a.change(func() {
-		a.viewer, a.acked, a.refusing = ss, a.sent, false
+		a.viewer, a.acked, a.refusing = v, a.sent, false
 		a.views++
-		r = appOpenResult{PID: a.process.Pid, Received: a.received, View: a.views}
+		r = OpenResult{PID: a.process.Pid, Received: a.received, View: a.views}
 	})
 	return r
 }
 
-// unview は、ss が見ていたなら、見ている Window をいないことにする。
-func (a *app) unview(ss *session) {
+// unview は、v が見ていたなら、見ている Window をいないことにする。
+func (a *App) unview(v Viewer) {
 	a.change(func() {
-		if a.viewer == ss {
+		if a.viewer == v {
 			a.viewer = nil
 		}
 	})
@@ -205,32 +178,32 @@ func (a *app) unview(ss *session) {
 
 // leave は app.leave：Window が、番号 view の app.open で見始めた App を見るのをやめた（別の Tab を出したなど）。そのあとに
 // app.open し直していれば、何もしない。
-func (a *app) leave(ss *session, view int64) {
+func (a *App) leave(v Viewer, view int64) {
 	a.change(func() {
-		if a.viewer == ss && a.views == view {
+		if a.viewer == v && a.views == view {
 			a.viewer = nil
 		}
 	})
 }
 
 // viewed は、見ている Window があるか。
-func (a *app) viewed() bool {
+func (a *App) viewed() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.viewer != nil
 }
 
-// ack は app.ack：Window が seq までを受け取った。
-func (a *app) ack(ss *session, seq int64) {
+// Ack は app.ack：Window が seq までを受け取った。
+func (a *App) Ack(v Viewer, seq int64) {
 	a.change(func() {
-		if a.viewer == ss && seq > a.acked && seq <= a.sent {
+		if a.viewer == v && seq > a.acked && seq <= a.sent {
 			a.acked = seq
 		}
 	})
 }
 
-// send は app.send：messages を、この順に App に書く。書くのは待たない。
-func (a *app) send(messages []json.RawMessage) error {
+// Send は app.send：messages を、この順に App に書く。書くのは待たない。
+func (a *App) Send(messages []json.RawMessage) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.closing || a.ended {
@@ -251,20 +224,20 @@ func (a *app) send(messages []json.RawMessage) error {
 }
 
 // close は App を終わらせる（標準入力を閉じる。appGrace たっても終わらなければ止める）。
-func (a *app) close() {
+func (a *App) close() {
 	a.change(func() { a.closing, a.viewer = true, nil })
 	time.AfterFunc(appGrace, a.kill)
 }
 
 // kill はプロセスを止める。もう終わっていれば何もしない。
-func (a *app) kill() {
+func (a *App) kill() {
 	if !isClosed(a.done) && !isClosed(a.gone) {
 		_ = a.process.Kill()
 	}
 }
 
 // writeLoop は queue を App に書く。
-func (a *app) writeLoop() {
+func (a *App) writeLoop() {
 	for {
 		a.mu.Lock()
 		for a.frozen || (len(a.queue) == 0 && !a.closing && !a.ended) {
@@ -292,7 +265,7 @@ func (a *app) writeLoop() {
 }
 
 // readLoop は App の出力を読んで Window に送り、終わったら後片付けをする。
-func (a *app) readLoop() {
+func (a *App) readLoop() {
 	buf := make([]byte, 64<<10)
 	for {
 		a.mu.Lock()
@@ -324,7 +297,7 @@ func (a *app) readLoop() {
 }
 
 // readRest は、App の書いた分がまだ残っていれば読む。conn.Read と違って待たず、もう無ければ io.EOF を返す。
-func (a *app) readRest(b []byte) (int, error) {
+func (a *App) readRest(b []byte) (int, error) {
 	rc, err := a.conn.SyscallConn()
 	if err != nil {
 		return 0, err
@@ -347,7 +320,7 @@ func (a *app) readRest(b []byte) (int, error) {
 }
 
 // take は読んだ分 b を行に分けて、メッセージを Window に送る。
-func (a *app) take(b []byte) {
+func (a *App) take(b []byte) {
 	i := bytes.LastIndexByte(b, '\n')
 	if i < 0 {
 		a.partial = append(a.partial, b...)
@@ -375,10 +348,10 @@ func (a *app) take(b []byte) {
 			})
 		} else if v, ok := bytes.CutPrefix(line, []byte("unsaved ")); ok {
 			a.change(func() { a.unsaved = string(v) == "1" })
-		} else if v, ok := bytes.CutPrefix(line, []byte(againLine)); ok && json.Valid(v) {
+		} else if v, ok := bytes.CutPrefix(line, []byte(apphost.AgainPrefix)); ok && json.Valid(v) {
 			a.change(func() { a.again = bytes.Clone(v) })
 		} else if len(line) > 0 {
-			a.mgr.srv.log.Warn("app wrote a line that is not JSON", "id", a.id, "bytes", len(line))
+			a.mgr.deps.Log.Warn("app wrote a line that is not JSON", "id", a.id, "bytes", len(line))
 		}
 	}
 	if len(messages) > 0 {
@@ -387,7 +360,7 @@ func (a *app) take(b []byte) {
 }
 
 // deliver は messages（size バイト）を、見ている Window に送る。いなければ捨てる。
-func (a *app) deliver(messages []json.RawMessage, size int64) {
+func (a *App) deliver(messages []json.RawMessage, size int64) {
 	a.mu.Lock()
 	v := a.viewer
 	if v != nil {
@@ -398,14 +371,14 @@ func (a *app) deliver(messages []json.RawMessage, size int64) {
 	if v == nil {
 		return
 	}
-	if v.conn.Notify("app.message", map[string]any{"workspaceId": a.wsID, "id": a.id, "seq": seq, "messages": messages}) != nil {
+	if v.Notify("app.message", map[string]any{"workspaceId": a.wsID, "id": a.id, "seq": seq, "messages": messages}) != nil {
 		a.unview(v)
 	}
 }
 
 // finish は、標準出力が閉じたか、プロセスの終わった App の後片付け。ペインを閉じて終わらせたのでなければ、Window に知らせて、
-// 普通に終わった（終了コード 0）ならペインも閉じる。始め直すことを頼んで終わった App（AppAgainLine）は、同じペインで始め直す。
-func (a *app) finish() {
+// 普通に終わった（終了コード 0）ならペインも閉じる。始め直すことを頼んで終わった App（apphost.AppAgainLine）は、同じペインで始め直す。
+func (a *App) finish() {
 	a.change(func() { a.ended = true })
 	_ = a.conn.CloseWrite()
 	code := a.wait()
@@ -419,8 +392,8 @@ func (a *app) finish() {
 		return
 	}
 	defer a.mgr.settled(a)
-	srv := a.mgr.srv
-	srv.log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
+	d := a.mgr.deps
+	d.Log.Info("app exited", "id", a.id, "pid", a.process.Pid, "code", code)
 	leaves := a.leaves
 	if a.again != nil && code == 0 {
 		err := a.mgr.startAgain(a)
@@ -429,15 +402,15 @@ func (a *app) finish() {
 		}
 		code, reason, leaves = -1, err.Error(), false // ペインは残す。App の残したものは、人が始め直したときに渡る
 	}
-	srv.notifyOwner("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
+	d.Notify("app.exit", map[string]any{"workspaceId": a.wsID, "id": a.id, "code": code, "error": reason})
 	if a.mgr.ranOut(a.id, code, reason, leaves) || code == 0 {
-		srv.ws.CloseExtra(a.wsID, a.id)
+		d.Panes.CloseExtra(a.wsID, a.id)
 	}
 }
 
 // wait はプロセスが終わるのを待ち（appGrace たっても終わらなければ止める）、終了コードを返す。引き継いだ App で、自分から
 // 終わったのでなければ（落ちた・止められた）-1。
-func (a *app) wait() int {
+func (a *App) wait() int {
 	t := time.AfterFunc(appGrace, a.kill)
 	defer t.Stop()
 	a.mu.Lock()
@@ -454,7 +427,7 @@ func (a *app) wait() int {
 }
 
 // reason は app.exit の error：終わった理由。普通に終わったなら空。
-func (a *app) reason(code int) string {
+func (a *App) reason(code int) string {
 	if code == 0 {
 		return ""
 	}

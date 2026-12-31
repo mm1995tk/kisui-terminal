@@ -4,7 +4,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -57,14 +56,12 @@ func (f Files) Did(outcomes []desk.Outcome) {
 	}
 }
 
-// LeftText ends what belongs to the text that was typed in with keys, whose popups are
-// popups.
-func LeftText(keys *editkeys.State, popups *lspui.State) {
-	keys.BackToNormal()
-	popups.CloseCompletion()
+// leftText ends what belongs to the text that was typed in: insert mode and the completion
+// list.
+func (f Files) leftText() {
+	f.keys.BackToNormal()
+	f.servers.Lang.Popups().CloseCompletion()
 }
-
-func (f Files) leftText() { LeftText(f.keys, f.servers.Lang.Popups()) }
 
 // Reveal selects path in the file tree, which single-file mode does not have.
 func (f Files) Reveal(path string) {

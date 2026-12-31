@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // gws.set で Window が知らせた Window のワークスペース（id と名前）は、kisui pane list（このマシンの list と、中継の pane.run）に出る。

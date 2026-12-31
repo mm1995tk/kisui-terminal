@@ -41,7 +41,7 @@ export const KEY_STEP: Readonly<Record<Border, number>> = {
   tabs: 5, // %
 };
 
-/** 右のターミナルに最低限残す列の数（ペインを分けるときの最小の幅。ui/gui/src/panes/tree.ts の MIN_COLS・core/internal/workspace/place.go の minSplitCols と同じ）。 */
+/** 右のターミナルに最低限残す列の数（ペインを分けるときの最小の幅。ui/gui/src/panes/tree.ts の MIN_COLS・core/server/internal/workspace/place.go の minSplitCols と同じ）。 */
 export const MIN_TERM_COLS = 20;
 /** 右のターミナルの、字の列の外側の幅（左右の余白と、スクロールバー。coneko-term の fit が幅から引くものと同じ。styles/monoFont.ts）。 */
 export const TERM_CHROME_WIDTH = TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH;

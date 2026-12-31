@@ -1,7 +1,7 @@
 package server
 
 // フォーカスしているペイン（#550）。設計は docs/design/gui-protocol.md の「フォーカスしているペイン」。
-// 覚え方と使い方は core/internal/workspace/focus.go。
+// 覚え方と使い方は core/server/internal/workspace/focus.go。
 
 import (
 	"encoding/json"

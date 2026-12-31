@@ -16,13 +16,12 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"path/filepath"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // newPaneToken はターミナルの秘密（128 ビットの乱数を 16 進で）。
@@ -32,56 +31,6 @@ func newPaneToken() (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
-}
-
-// paneDirs は、ペインに渡す kisui と shj の場所。
-type paneDirs struct {
-	kisuiDir string // PATH に足す kisui のフォルダ。空なら足さない
-	shjDir   string // シェルの PATH に足す shj のフォルダ（apphost.PaneTools）。空なら足さない
-	kisuiExe string // シェルの道具（pbcopy など）が呼ぶ kisui（apphost.PaneTools）。空なら渡さない
-}
-
-func (d paneDirs) tools() apphost.PaneTools {
-	return apphost.PaneTools{ShjDir: d.shjDir, KisuiExe: d.kisuiExe}
-}
-
-// lookupPaneDirs は、ペインに渡す kisui と shj の場所を決める（版によらないフォルダを向け直す）。
-// 版によらないフォルダ（current.go）を使えるなら、どれもそのフォルダ（版を上げたあとも今の版を起動する）。
-// 使えないとき（ほかのユーザーが書き換えられる場所にあるなど）は、版ごとのフォルダ。
-// 実行ファイルの名前が kisui でないとき（go test など）は、kisui のフォルダと実行ファイルは空。
-func lookupPaneDirs() paneDirs {
-	if cur, err := pointCurrent(); err == nil && cur != "" {
-		return paneDirs{kisuiDir: cur, shjDir: cur, kisuiExe: filepath.Join(cur, currentLinkKisui)}
-	}
-	d := paneDirs{shjDir: bundledShjDir(), kisuiDir: "", kisuiExe: ""}
-	if exe := kisuiExecutable(); exe != "" {
-		d.kisuiDir, d.kisuiExe = filepath.Dir(exe), exe
-	}
-	return d
-}
-
-// withKisuiPath は、kisui のフォルダ（d.kisuiDir）を env の PATH の先頭に足す。欄の中で kisui open を打てるように
-// （Nix のように kisui が PATH に無い配り方でも）。
-func withKisuiPath(env []string, d paneDirs) []string {
-	if d.kisuiDir == "" {
-		return env
-	}
-	return apphost.PrependPath(env, d.kisuiDir)
-}
-
-// kisuiExecutable は、この kisui の実行ファイル（シンボリックリンクはたどる）。名前が kisui でないとき（go test など）は空。
-func kisuiExecutable() string {
-	exe, err := executable()
-	if err != nil {
-		return ""
-	}
-	if r, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = r
-	}
-	if filepath.Base(exe) != "kisui" {
-		return ""
-	}
-	return exe
 }
 
 // paneCmdConn は panecmd.Request 1 つを受けて、panecmd.Reply を返す。

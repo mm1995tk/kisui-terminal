@@ -14,8 +14,8 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // 名前を断る理由と、ペインが見つからない理由（errors.Is で見分けられる）。

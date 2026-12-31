@@ -32,7 +32,7 @@ func filesIn(t *testing.T, f regions.Focus, single bool) shelf {
 		}
 	}
 	var cfg settings.Config
-	d, lang := desk.New(desk.Place{Root: root, Top: "", Single: single}, nil), language.New(&cfg, root)
+	d, lang := desk.New(desk.Place{Root: root, Top: root, Single: single}, nil), language.New(&cfg, root)
 	t.Cleanup(lang.Stop)
 	s, _ := on(f, laid(true, false, false), single)
 	status := new(statusline.State)

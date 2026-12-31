@@ -25,8 +25,8 @@ type TextPointer struct {
 	texts   scene.Texts     // where the text is on the screen
 	keys    *editkeys.State // a text picked with the pointer is picked for the keys too
 	stage   stage.Stage
-	sides   DiffSides      // a press goes to the side of the diff that it is on
-	pulls   *pullreq.State // the marks of the threads in a diff
+	sides   stage.DiffSides // a press goes to the side of the diff that it is on
+	pulls   *pullreq.State  // the marks of the threads in a diff
 	servers *language.State
 	follows bool // a hover opens for a pointer that rests (the setting mouse-hover)
 	covered bool // something that owns the keys is open, so a popup must not appear over it

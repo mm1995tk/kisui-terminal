@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // kisui pane send / keys / close は、名前か id で指したほかのペイン（別のワークスペースのものでも）に効く。

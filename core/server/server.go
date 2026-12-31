@@ -22,10 +22,12 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // Protocol はこのサーバーが話すプロトコルの版。major が違うとつながらない。minor は互換。
@@ -113,7 +115,7 @@ type Server struct {
 	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
 	backends   []*backend                        // 差し込まれた App の裏の処理（backend.go）
 	proxy      *proxyscope.Table                 // proxy.* の要求が使うもの（proxy.go）
-	apps       *appManager                       // App のペインのプロセス（apps.go）
+	apps       *apps.Manager                     // App のペインのプロセス
 
 	// opMu は、状態を変える仕事（GUI の要求・ペインの中のコマンドの頼み・定期の見回り）を読みロックで、
 	// 引き継ぎ（handover.go）を書きロックで持つ。引き継ぐ間は、仕事を止めて状態を固める。
@@ -230,7 +232,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	srv.ws = workspace.New(srv.wsDeps())
 	srv.backends = newBackends(srv)
 	srv.proxy = proxyscope.New(srv.proxyDeps())
-	srv.apps = newAppManager(srv)
+	srv.apps = apps.New(srv.appsDeps())
 	return srv
 }
 
@@ -254,9 +256,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	stop := context.AfterFunc(ctx, func() { s.ln.Close() })
 	defer stop()
 	s.log.Info("serving", "socket", s.opts.SocketPath, "serverId", s.serverID, "pid", os.Getpid())
-	// 版によらないフォルダ（current.go）を、この版の kisui と shj に向け直す。引き継いだときは、
+	// 版によらないフォルダ（install.PointCurrent）を、この版の kisui と shj に向け直す。引き継いだときは、
 	// 前から動いているシェルの shj・pbcopy・pbpaste も、ここから新しい版を起動するようになる。
-	if _, err := pointCurrent(); err != nil {
+	if _, err := install.PointCurrent(); err != nil {
 		s.log.Warn("current dir", "err", err)
 	}
 	idleDone := make(chan struct{})
@@ -321,10 +323,10 @@ func (s *Server) shutdown() {
 		ss.conn.Close()
 	}
 	s.proxy.Shutdown()
-	s.apps.closeAll()
+	s.apps.CloseAll()
 	s.stopPrimary()
 	s.closePanes()
-	s.apps.waitEnding()
+	s.apps.WaitEnding()
 	s.wg.Wait()
 }
 
@@ -368,7 +370,7 @@ func (s *Server) accept(c net.Conn) {
 		}
 		s.lastClient = s.now()
 		s.mu.Unlock()
-		s.apps.viewerGone(ss)
+		s.apps.ViewerGone(ss.conn)
 		if ownerGone {
 			// プロキシで止めている要求（#411）を流す・捨てる相手がいなくなった
 			s.proxy.ReleaseHolds()

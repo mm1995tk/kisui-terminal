@@ -1,6 +1,6 @@
-package server
+package apps
 
-// 引き継ぎ（handover.go）で、動いている App（apps.go）を次の serve に渡す。App は動き続け、App に書き残したものと、読みかけの行も
+// 引き継ぎ（core/server/handover.go）で、動いている Appを次の serve に渡す。App は動き続け、App に書き残したものと、読みかけの行も
 // 渡すので、メッセージは抜けず、途中で切れもしない。
 
 import (
@@ -14,17 +14,18 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 )
 
-// acceptsApps は、handoverMsg.Accepts に入れる、動いている App（handoverState.Apps）を受け取れる印。
-const acceptsApps = "apps"
+// AcceptsApps は、core/server の handoverMsg.Accepts に入れる、動いている App（Handover.Apps）を受け取れる印。
+const AcceptsApps = "apps"
 
-// errSuccessorNoApps は、App が動いているのに、新しい serve が App を受け取れない（App を知らない版）とき。引き継ぐと、App の
+// ErrSuccessorNoApps は、App が動いているのに、新しい serve が App を受け取れない（App を知らない版）とき。引き継ぐと、App の
 // 保存していない編集が失われるので、引き継がずに動き続ける。
-var errSuccessorNoApps = errors.New("the new kisui serve cannot take over the running apps")
+var ErrSuccessorNoApps = errors.New("the new kisui serve cannot take over the running apps")
 
-// handoverApp は動いている App。
-type handoverApp struct {
+// Handed は動いている App。
+type Handed struct {
 	Workspace string `json:"workspace"`
 	ID        string `json:"id"` // ペインの id
 	PID       int    `json:"pid"`
@@ -47,7 +48,7 @@ type handoverApp struct {
 }
 
 // freeze は読み書きを止める。止まらなければ error（読んだものを、遅い Window に送っている間など）。
-func (a *app) freeze() error {
+func (a *App) freeze() error {
 	a.change(func() {
 		a.frozen = true
 		a.setDeadlines()
@@ -67,7 +68,7 @@ func (a *app) freeze() error {
 }
 
 // unfreeze は止めた読み書きを続ける。
-func (a *app) unfreeze() {
+func (a *App) unfreeze() {
 	a.change(func() {
 		a.frozen = false
 		a.setDeadlines()
@@ -75,41 +76,53 @@ func (a *app) unfreeze() {
 }
 
 // all は動いている App。
-func (m *appManager) all() []*app {
+func (m *Manager) all() []*App {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return slices.SortedFunc(maps.Values(m.m), func(a, b *app) int { return strings.Compare(a.id, b.id) })
+	return slices.SortedFunc(maps.Values(m.m), func(a, b *App) int { return strings.Compare(a.id, b.id) })
 }
 
 // unsettled は、動いている App と、終わったがペインの後片付けが済んでいない App（leaving）。
-func (m *appManager) unsettled() []*app {
+func (m *Manager) unsettled() []*App {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return slices.AppendSeq(slices.Collect(maps.Values(m.m)), maps.Keys(m.leaving))
 }
 
-func (m *appManager) pause(undo *undoList) error {
+// Handover は、引き継ぎで渡すもの。
+type Handover struct {
+	Apps []Handed
+	Runs []HandedRun
+}
+
+// Pause は、App と、待っているプログラムの読み書きを止める。閉じない。戻す処理は undo に渡す。
+func (m *Manager) Pause(undo func(func())) error {
 	if err := m.pauseApps(undo); err != nil {
 		return err
 	}
 	return m.pauseRuns(undo)
 }
 
-func (m *appManager) collect(st *handoverState, fds *fdList, accepts []string) error {
-	if err := m.collectApps(st, fds, accepts); err != nil {
-		return err
+// Collect は、止めたものを渡す形にする。fd は fds に足す。accepts は、新しい serve が受け取れるもの（core/server の handoverMsg.Accepts）。
+func (m *Manager) Collect(fds *unixsock.FDList, accepts []string) (Handover, error) {
+	st := Handover{Apps: nil, Runs: nil}
+	if err := m.collectApps(&st, fds, accepts); err != nil {
+		return st, err
 	}
-	return m.collectRuns(st, fds, accepts)
+	err := m.collectRuns(&st, fds, accepts)
+	return st, err
 }
 
-func (m *appManager) adopt(st *handoverState, ft *fdTable) error {
-	if err := m.adoptApps(st, ft); err != nil {
+// Adopt は、渡されたものを受け取る。まだ動かさない。
+func (m *Manager) Adopt(st Handover, ft *unixsock.FDTable) error {
+	if err := m.adoptApps(&st, ft); err != nil {
 		return err
 	}
-	return m.adoptRuns(st, ft)
+	return m.adoptRuns(&st, ft)
 }
 
-func (m *appManager) resume() {
+// Resume は、受け取ったものを動かし始める。
+func (m *Manager) Resume() {
 	for _, a := range m.all() {
 		a.run()
 	}
@@ -117,17 +130,17 @@ func (m *appManager) resume() {
 }
 
 // pauseApps は App の読み書きを止める。終わった App は、ペインを閉じ終えるまで待つ（ペインだけを次の serve に渡さないように）。
-// 待つ間に始め直した App（AppAgainLine）も止める。
-func (m *appManager) pauseApps(undo *undoList) error {
-	frozen := map[*app]bool{}
+// 待つ間に始め直した App（apphost.AppAgainLine）も止める。
+func (m *Manager) pauseApps(undo func(func())) error {
+	frozen := map[*App]bool{}
 	for {
-		rest := slices.DeleteFunc(m.unsettled(), func(a *app) bool { return frozen[a] })
+		rest := slices.DeleteFunc(m.unsettled(), func(a *App) bool { return frozen[a] })
 		if len(rest) == 0 {
 			return nil
 		}
 		for _, a := range rest {
 			frozen[a] = true
-			undo.add(a.unfreeze)
+			undo(a.unfreeze)
 			if err := a.freeze(); err != nil {
 				return err
 			}
@@ -135,25 +148,25 @@ func (m *appManager) pauseApps(undo *undoList) error {
 	}
 }
 
-// collectApps は、止めた App を渡す形にする。accepts は、新しい serve が受け取れるもの（handoverMsg.Accepts）。
-func (m *appManager) collectApps(st *handoverState, fds *fdList, accepts []string) error {
+// collectApps は、止めた App を渡す形にする。accepts は、新しい serve が受け取れるもの（core/server の handoverMsg.Accepts）。
+func (m *Manager) collectApps(st *Handover, fds *unixsock.FDList, accepts []string) error {
 	for _, a := range m.all() { // 止めている間に終わったものは、もう入っていない
-		if !slices.Contains(accepts, acceptsApps) {
-			return errSuccessorNoApps
+		if !slices.Contains(accepts, AcceptsApps) {
+			return ErrSuccessorNoApps
 		}
 		a.mu.Lock()
-		h := handoverApp{
+		h := Handed{
 			Workspace: a.wsID, ID: a.id, PID: a.process.Pid, FD: -1, Stderr: -1,
 			Queue: a.queue, Partial: a.partial, Received: a.received, ExitCode: new(a.exitCode), Gone: isClosed(a.gone),
 			Unsaved: a.unsaved, Leaves: a.leaves, Again: a.again,
 		}
 		a.mu.Unlock()
 		var err error
-		if h.FD, err = fds.add(a.conn); err != nil {
+		if h.FD, err = fds.Add(a.conn); err != nil {
 			return fmt.Errorf("app %s: %w", a.id, err)
 		}
 		if a.stderr != nil {
-			if h.Stderr, err = fds.add(a.stderr); err != nil {
+			if h.Stderr, err = fds.Add(a.stderr); err != nil {
 				return fmt.Errorf("app %s: %w", a.id, err)
 			}
 		}
@@ -163,15 +176,15 @@ func (m *appManager) collectApps(st *handoverState, fds *fdList, accepts []strin
 }
 
 // adoptApps は動いている App を受け取る。読み書きは resume で始める。
-func (m *appManager) adoptApps(st *handoverState, ft *fdTable) error {
+func (m *Manager) adoptApps(st *Handover, ft *unixsock.FDTable) error {
 	for _, h := range st.Apps {
-		conn, err := ft.unixConn(h.FD, "app")
+		conn, err := ft.UnixConn(h.FD, "app")
 		if err != nil {
 			return fmt.Errorf("app %s: %w", h.ID, err)
 		}
 		var stderr *os.File
 		if h.Stderr >= 0 {
-			if stderr, err = ft.take(h.Stderr, "app stderr"); err != nil {
+			if stderr, err = ft.Take(h.Stderr, "app stderr"); err != nil {
 				conn.Close()
 				return fmt.Errorf("app %s: %w", h.ID, err)
 			}
@@ -195,9 +208,9 @@ func (m *appManager) adoptApps(st *handoverState, ft *fdTable) error {
 	return nil
 }
 
-// release は、次の serve に渡した（または、受け取ったが動かさない）App と、App を待つプログラムの、こちらの fd を閉じる。どちらも
+// Release は、次の serve に渡した（または、受け取ったが動かさない）App と、App を待つプログラムの、こちらの fd を閉じる。どちらも
 // 動き続ける。
-func (m *appManager) release() {
+func (m *Manager) Release() {
 	for _, a := range m.all() {
 		a.conn.Close()
 		if a.stderr != nil {
@@ -206,5 +219,14 @@ func (m *appManager) release() {
 	}
 	for _, r := range m.allRuns() {
 		r.conn.Close()
+	}
+}
+
+func isClosed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
 	}
 }

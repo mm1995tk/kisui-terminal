@@ -1,4 +1,4 @@
-package state
+package stage
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
@@ -6,7 +6,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -14,21 +13,21 @@ import (
 // Edits makes edits in files that it opens for them, because a language server or the
 // project search asks for them.
 type Edits struct {
-	files  stage.Files
+	files  Files
 	agent  *agent.State // knows whether there is a tour
 	status *statusline.State
 	root   string // the folder that a path is told from
 }
 
-// edits is what edits files that need not be open.
-func (a *State) edits() Edits {
-	return Edits{files: a.files(), agent: a.link.Agent(), status: &a.status, root: a.root}
+// NewEdits is what edits the files that f opens.
+func NewEdits(f Files, tours *agent.State, root string) Edits {
+	return Edits{files: f, agent: tours, status: f.status, root: root}
 }
 
-// refusedByTour reports whether there is a tour, which allows no edits, and
+// RefusedByTour reports whether there is a tour, which allows no edits, and
 // tells the person so. What opens a file and edits it at once asks this first:
-// the lock of round has not come to that file yet.
-func (x Edits) refusedByTour() bool {
+// the lock that a tour puts on the open files has not come to that file yet.
+func (x Edits) RefusedByTour() bool {
 	if x.agent.Tour() == nil {
 		return false
 	}
@@ -36,8 +35,8 @@ func (x Edits) refusedByTour() bool {
 	return true
 }
 
-// apply makes the edits we, each in its file, which is opened for it.
-func (x Edits) apply(we lspdata.WorkspaceEdit) {
+// Apply makes the edits we, each in its file, which is opened for it.
+func (x Edits) Apply(we lspdata.WorkspaceEdit) {
 	files, n := 0, 0
 	for uri, edits := range we {
 		path := lspdata.Path(uri)
@@ -52,10 +51,10 @@ func (x Edits) apply(we lspdata.WorkspaceEdit) {
 	x.status.Info(msg.T2(dict.Dict.LSPApplied, files, n))
 }
 
-// replace replaces the lines found in files. Each file is opened as a buffer
+// Replace replaces the lines found in files. Each file is opened as a buffer
 // and edited in memory as one undo step; nothing is written to disk until the
 // user saves, so Ctrl+Z / u reverts it.
-func (x Edits) replace(files []search.FileHits) search.Edited {
+func (x Edits) Replace(files []search.FileHits) search.Edited {
 	var done search.Edited
 	for _, f := range files {
 		t, ok := x.files.OpenText(f.Path)
