@@ -88,24 +88,10 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 	return a.SetFocus(regions.FocusEditor), true
 }
 
-// threadAt is the review thread whose mark is at row and col of the diff of t,
-// nil when there is none. The mark is in the first cell of the line numbers.
+// threadAt is the review thread whose mark is at row and col of the diff of t
+// (pullreq.State.ThreadAt).
 func (a *State) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
-	dv := a.DiffFor(t)
-	if dv == nil || !a.desk.Diff().PrShown() {
-		return nil
-	}
-	lines := len(t.Buf.Lines)
-	if base {
-		lines = len(dv.Old())
-	}
-	if col > -textline.GutterWidthFor(lines) {
-		return nil
-	}
-	if ts := a.RowThreads(t, row, base && dv.TwoPanes()); len(ts) > 0 {
-		return ts[0]
-	}
-	return nil
+	return a.pulls.ThreadAt(&a.desk, t, a.DiffFor(t), base, row, col)
 }
 
 // RestOnText is the pointer moving over the current text with no button held, at

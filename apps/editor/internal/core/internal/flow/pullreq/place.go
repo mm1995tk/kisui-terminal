@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 )
 
 // place.go is the one place that says which line of which side of a pull request's diff a
@@ -92,4 +93,24 @@ func (s *State) CommentMark(d *desk.State, t *desk.Tab, dv *desk.DiffView) func(
 // pane, that shows the mark of th.
 func CursorOnThread(d *desk.State, t *desk.Tab, dv *desk.DiffView, th *prdata.Thread) bool {
 	return slices.ContainsFunc(cursorRowLines(d, t, dv), th.MarkAt)
+}
+
+// ThreadAt is the review thread whose mark is at row and col of the diff of t, on the side
+// of the base when base is set, nil when there is none. The mark is in the first cell of
+// the line numbers: col counts from the left end of the text, which they are left of.
+func (s *State) ThreadAt(d *desk.State, t *desk.Tab, dv *desk.DiffView, base bool, row, col int) *prdata.Thread {
+	if dv == nil {
+		return nil
+	}
+	lines := len(t.Buf.Lines)
+	if base {
+		lines = len(dv.Old())
+	}
+	if col > -textline.GutterWidthFor(lines) {
+		return nil
+	}
+	if ts := s.RowThreads(d, t, dv, row, base && dv.TwoPanes()); len(ts) > 0 {
+		return ts[0]
+	}
+	return nil
 }
