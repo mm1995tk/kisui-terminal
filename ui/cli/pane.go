@@ -11,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/args"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
@@ -85,49 +86,20 @@ type split struct {
 	argv      []string
 }
 
-// parseSplit reads the arguments of "kisui pane split": exactly one of --right,
-// --down, --left and --up, at most one --name <name> (or --name=<name>; not
-// empty), then the command (everything from the first word that is not a flag,
-// or after "--"). It reports false for anything else.
-func parseSplit(args []string) (split, bool) {
-	var sp split
-	named := false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--right" || a == "--down" || a == "--left" || a == "--up":
-			if sp.dir != "" {
-				return split{dir: "", name: "", argv: nil}, false
-			}
-			sp.dir = a[2:]
-			continue
-		case a == "--name" || strings.HasPrefix(a, "--name="):
-			if named {
-				return split{dir: "", name: "", argv: nil}, false
-			}
-			named = true
-			if v, ok := strings.CutPrefix(a, "--name="); ok {
-				sp.name = v
-			} else if i+1 < len(args) {
-				i++
-				sp.name = args[i]
-			}
-			if strings.TrimSpace(sp.name) == "" {
-				return split{dir: "", name: "", argv: nil}, false
-			}
-			continue
-		case a == "--":
-			i++
-		case len(a) > 0 && a[0] == '-':
-			return split{dir: "", name: "", argv: nil}, false
-		}
-		sp.argv = args[i:]
-		if len(sp.argv) == 0 {
-			sp.argv = nil
-		}
-		return sp, sp.dir != ""
-	}
-	return sp, sp.dir != ""
+// splitArgs are the arguments of "kisui pane split": a direction and --name
+// <name>, then the command (everything from the first word that is not a flag,
+// or after "--").
+var splitArgs = args.Of(
+	args.Choice(func(s *split) *string { return &s.dir }, "--right", "--down", "--left", "--up"),
+	args.Text("--name", func(s *split) *string { return &s.name }),
+	args.Tail(func(s *split) *[]string { return &s.argv }),
+)
+
+// parseSplit reads splitArgs. It reports false when they are wrong, or when
+// there is no direction.
+func parseSplit(argv []string) (split, bool) {
+	sp, err := splitArgs.Parse(argv)
+	return sp, err == nil && sp.dir != ""
 }
 
 // runPaneTitle is "kisui pane title <name>": the "kisui serve" of the pane it
@@ -186,13 +158,13 @@ func runPaneTitle(args []string) int {
 // machine), of every workspace and tab, each with the workspace of the window
 // (its id and name) and the tab it is in. --json prints them as JSON ({"panes":
 // [panecmd.PaneInfo...]}) for a program to read.
-func runPaneList(args []string) int {
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+func runPaneList(argv []string) int {
+	if subcommand.IsHelp(argv) {
 		fmt.Println(dict.Current().PaneListUsage())
 		return 0
 	}
-	asJSON, machine, ok := parseList(args)
-	if !ok {
+	list, err := listArgs.Parse(argv)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, dict.Current().PaneListUsage())
 		return 2
 	}
@@ -203,7 +175,7 @@ func runPaneList(args []string) int {
 	}
 	r, err := pane.Do(panecmd.Request{
 		Cmd:        "list",
-		Machine:    machine,
+		Machine:    list.machine,
 		Pane:       "",
 		Token:      "",
 		Target:     "",
@@ -233,7 +205,7 @@ func runPaneList(args []string) int {
 		fmt.Fprintln(os.Stderr, paneError(err, dict.Dict.PaneListFailed))
 		return 1
 	}
-	if asJSON {
+	if list.asJSON {
 		err = writePaneListJSON(os.Stdout, r.Panes)
 	} else {
 		err = writePaneList(os.Stdout, r.Panes)
@@ -245,46 +217,17 @@ func runPaneList(args []string) int {
 	return 0
 }
 
-// parseList reads the arguments of "kisui pane list": at most one --json and
-// one --machine <machine>, in any order. It reports false for anything else.
-func parseList(args []string) (asJSON bool, machine string, ok bool) {
-	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--json" && !asJSON:
-			asJSON = true
-		case isMachineFlag(args[i]) && machine == "":
-			var n int
-			if machine, n = machineFlag(args[i:]); n == 0 {
-				return false, "", false
-			}
-			i += n - 1
-		default:
-			return false, "", false
-		}
-	}
-	return asJSON, machine, true
+// paneList is what the arguments of "kisui pane list" say.
+type paneList struct {
+	asJSON  bool
+	machine string
 }
 
-// isMachineFlag reports whether a is "--machine" or "--machine=...".
-func isMachineFlag(a string) bool {
-	return a == "--machine" || strings.HasPrefix(a, "--machine=")
-}
-
-// machineFlag reads "--machine <machine>" or "--machine=<machine>" at the start
-// of args: the machine and the number of words it took (0 when the machine is
-// missing or empty).
-func machineFlag(args []string) (string, int) {
-	v, n := "", 1
-	if after, eq := strings.CutPrefix(args[0], "--machine="); eq {
-		v = after
-	} else if len(args) > 1 {
-		v, n = args[1], 2
-	}
-	if strings.TrimSpace(v) == "" {
-		return "", 0
-	}
-	return v, n
-}
+// listArgs are the arguments of "kisui pane list", in any order.
+var listArgs = args.Of(
+	args.Switch(func(l *paneList) *bool { return &l.asJSON }, "--json"),
+	args.Text("--machine", func(l *paneList) *string { return &l.machine }),
+)
 
 // writePaneListJSON writes the panes as {"panes": [...]}, an empty list as [].
 func writePaneListJSON(w io.Writer, panes []panecmd.PaneInfo) error {
@@ -355,26 +298,33 @@ func runPaneClose(args []string) int {
 	return runPaneTo(args, dict.Dict.PaneCloseUsage, dict.Dict.PaneCloseFailed, "close", 1, 1, func(*panecmd.Request, []string) {})
 }
 
+// paneTo is what the arguments of a command that acts on another pane say.
+type paneTo struct {
+	machine string
+	// words are the pane and what follows it.
+	words []string
+}
+
+// paneToArgs are the arguments of runPaneTo. What follows --machine is taken as
+// it is written, so that a text to type may begin with "-".
+var paneToArgs = args.Of(
+	args.Text("--machine", func(p *paneTo) *string { return &p.machine }),
+	args.Verbatim(func(p *paneTo) *[]string { return &p.words }),
+)
+
 // runPaneTo runs a "kisui pane <cmd> [--machine <machine>] <name|id> ..." that
 // acts on another pane: after the --machine (the pane is on that machine), args
 // has least to most words (most < 0: no limit), the first is the pane, and fill
 // puts the rest in the request. It returns the process exit code.
-func runPaneTo(args []string, usageText dict.Sentence, failed func(dict.Dict, error) string, cmd string, least, most int, fill func(rq *panecmd.Request, rest []string)) int {
+func runPaneTo(argv []string, usageText dict.Sentence, failed func(dict.Dict, error) string, cmd string, least, most int, fill func(rq *panecmd.Request, rest []string)) int {
 	usage := usageText(dict.Current())
-	if len(args) == 1 && (args[0] == "-h" || args[0] == "--help") {
+	if subcommand.IsHelp(argv) {
 		fmt.Println(usage)
 		return 0
 	}
-	machine := ""
-	if len(args) > 0 && isMachineFlag(args[0]) {
-		var n int
-		if machine, n = machineFlag(args); n == 0 {
-			fmt.Fprintln(os.Stderr, usage)
-			return 2
-		}
-		args = args[n:]
-	}
-	if len(args) < least || (most >= 0 && len(args) > most) || args[0] == "" {
+	to, err := paneToArgs.Parse(argv)
+	words := to.words
+	if err != nil || len(words) < least || (most >= 0 && len(words) > most) || words[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2
 	}
@@ -385,8 +335,8 @@ func runPaneTo(args []string, usageText dict.Sentence, failed func(dict.Dict, er
 	}
 	rq := panecmd.Request{
 		Cmd:        cmd,
-		To:         args[0],
-		Machine:    machine,
+		To:         words[0],
+		Machine:    to.machine,
 		Pane:       "",
 		Token:      "",
 		Target:     "",
@@ -411,7 +361,7 @@ func runPaneTo(args []string, usageText dict.Sentence, failed func(dict.Dict, er
 		Probe:      false,
 		Program:    "",
 	}
-	fill(&rq, args[1:])
+	fill(&rq, words[1:])
 	if _, err := pane.Do(rq); err != nil {
 		fmt.Fprintln(os.Stderr, paneError(err, failed))
 		return 1

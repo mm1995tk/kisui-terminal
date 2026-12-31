@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/args"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
@@ -45,87 +46,23 @@ type dbArgs struct {
 	rest    []string
 }
 
+// dbFlags are the flags of the "kisui db" commands; each command takes some.
+var dbFlags = map[string]args.Part[dbArgs]{
+	"--json":     args.Switch(func(a *dbArgs) *bool { return &a.asJSON }, "--json"),
+	"--variant":  args.Text("--variant", func(a *dbArgs) *string { return &a.variant }),
+	"--max-rows": args.Int("--max-rows", func(a *dbArgs) *int { return &a.maxRows }, 1, dbMaxRows),
+}
+
 // parseDB reads the arguments of a "kisui db" command: the flags in allowed
-// ("--json", "--variant", "--max-rows"; each at most once, a flag with a value
-// also as --flag=value) before or between the other words, which it returns in
-// rest. After "--" every word is one of the other words; "-" is one too (the
-// SQL from stdin). It reports false for anything else.
-func parseDB(args []string, allowed ...string) (dbArgs, bool) {
-	var a dbArgs
-	seen := map[string]bool{}
-	for i := 0; i < len(args); i++ {
-		w := args[i]
-		if w == "--" {
-			a.rest = append(a.rest, args[i+1:]...)
-			break
-		}
-		if w == "-" || !strings.HasPrefix(w, "-") {
-			a.rest = append(a.rest, w)
-			continue
-		}
-		flag, value, inline := strings.Cut(w, "=")
-		ok := false
-		for _, f := range allowed {
-			ok = ok || f == flag
-		}
-		if !ok || seen[flag] {
-			return dbArgs{
-				variant: "",
-				asJSON:  false,
-				maxRows: 0,
-				rest:    nil,
-			}, false
-		}
-		seen[flag] = true
-		if flag == "--json" {
-			if inline {
-				return dbArgs{
-					variant: "",
-					asJSON:  false,
-					maxRows: 0,
-					rest:    nil,
-				}, false
-			}
-			a.asJSON = true
-			continue
-		}
-		if !inline {
-			if i+1 >= len(args) {
-				return dbArgs{
-					variant: "",
-					asJSON:  false,
-					maxRows: 0,
-					rest:    nil,
-				}, false
-			}
-			i++
-			value = args[i]
-		}
-		switch flag {
-		case "--variant":
-			if strings.TrimSpace(value) == "" {
-				return dbArgs{
-					variant: "",
-					asJSON:  false,
-					maxRows: 0,
-					rest:    nil,
-				}, false
-			}
-			a.variant = value
-		case "--max-rows":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 1 || n > dbMaxRows {
-				return dbArgs{
-					variant: "",
-					asJSON:  false,
-					maxRows: 0,
-					rest:    nil,
-				}, false
-			}
-			a.maxRows = n
-		}
+// (of dbFlags) before or between the other words, which it returns in rest ("-"
+// is one too: the SQL from stdin). It reports false when they are wrong.
+func parseDB(argv []string, allowed ...string) (dbArgs, bool) {
+	parts := []args.Part[dbArgs]{args.All(func(a *dbArgs) *[]string { return &a.rest })}
+	for _, flag := range allowed {
+		parts = append(parts, dbFlags[flag])
 	}
-	return a, true
+	a, err := args.Of(parts...).Parse(argv)
+	return a, err == nil
 }
 
 // dbCommand runs one "kisui db <name>": it prints the usage for -h, reads the
