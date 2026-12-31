@@ -3,6 +3,7 @@ package route
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
@@ -154,5 +155,57 @@ func TestAimChangesWithThePlace(t *testing.T) {
 	r.Regions.SetFocus(regions.FocusEditor)
 	if r.Aim() != was {
 		t.Error("back in the text is another place")
+	}
+}
+
+// through is what gets a key that everything passes on, with nothing closed by it.
+func through(r Route) []Receiver {
+	var out []Receiver
+	for to := r.Next(Nobody); to != Nobody; to = r.Next(to) {
+		out = append(out, to)
+	}
+	return out
+}
+
+func TestOrderOfTheReceivers(t *testing.T) {
+	r, _ := routed(t)
+	check := func(what string, want ...Receiver) {
+		t.Helper()
+		if got := through(r); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", what, got, want)
+		}
+	}
+	check("a text", Field, Bubble, Hover, Completion, Snippet, Commands, Text)
+	tours(r)
+	check("a tour", Field, Bubble, Hover, Completion, Snippet, Commands, Tour, Text)
+	r.Review.OpenCard(nil, "a.txt")
+	r.Regions.SetFocus(regions.FocusExplorer)
+	check("the card over the tree", Field, Card, Bubble, Commands)
+	r.Review.CloseCard()
+	check("the tree", Field, Bubble, Commands, Tree)
+	r.Regions.SetFocus(regions.FocusChanges)
+	check("the changes", Field, Bubble, Commands, Changes)
+	r.Regions.SetFocus(regions.FocusTerminal)
+	check("the terminal", Field, Terminal, Bubble, Commands)
+	r.Regions.SetFocus(regions.FocusEditor)
+	r.Desk.Close(r.Desk.CurTab())
+	check("the first screen", Field, Bubble, Hover, Completion, Snippet, Commands, FirstScreen)
+	r.Palette.Ask(msg.S("?"), "")
+	if got := through(r); len(got) < 2 || got[1] != Taken {
+		t.Errorf("the palette is not before the rest: %v", got)
+	}
+}
+
+// The card closes as it passes a key on, and the key goes to the place under it.
+func TestKeyThatTheCardPassesOn(t *testing.T) {
+	r, _ := routed(t)
+	r.Regions.SetFocus(regions.FocusExplorer)
+	r.Review.OpenCard(nil, "a.txt")
+	if r.Next(Field) != Card {
+		t.Fatalf("the first is %v", r.Next(Field))
+	}
+	r.Review.CloseCard()
+	if r.Next(Card) != Bubble || r.Next(Commands) != Tree {
+		t.Errorf("after the card: %v, then %v", r.Next(Card), r.Next(Commands))
 	}
 }

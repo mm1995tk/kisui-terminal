@@ -1,7 +1,8 @@
 // Package route says who gets the input: the one place that decides which of the open things
 // has the keyboard. It changes nothing. First Taker, and when nothing takes every key, At. A
-// key, a paste, the place where what is typed shows, the `?` list, the hover popup and the
-// scroll of a held key all ask here.
+// key goes through what can have a use for it in the order of Next. A key, a paste, the place
+// where what is typed shows, the `?` list, the hover popup and the scroll of a held key all ask
+// here.
 package route
 
 import (
