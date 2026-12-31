@@ -31,10 +31,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
+
+// EnvShjDir は install.EnvShjDir（このパッケージの外で使う）。
+const EnvShjDir = install.EnvShjDir
 
 // CapHandover は session.hello の capabilities に入れる、server.handover を受けられる印。
 const CapHandover = "server.handover"
@@ -59,11 +64,6 @@ const (
 	handoverReadyTimeout = 60 * time.Second
 	// maxHandoverFrame は 1 通の上限。
 	maxHandoverFrame = 1 << 30
-	// fdBatch は SCM_RIGHTS 1 回で送る fd の数。
-	fdBatch = 64
-	// fdRoomTimeout・fdRoomPoll は、fd を送る場所がバッファに空くのを待つ時間と、送り直す間隔（sendFDsBy）。
-	fdRoomTimeout = 10 * time.Second
-	fdRoomPoll    = 5 * time.Millisecond
 )
 
 var errHandedOver = errors.New("kisui serve has handed over to another kisui serve; send it again")
@@ -240,7 +240,7 @@ func successorEnv(base []string, env map[string]string) []string {
 	out := slices.DeleteFunc(slices.Clone(base), func(e string) bool {
 		k, _, _ := strings.Cut(e, "=")
 		_, override := env[k]
-		return k == EnvShjDir || override
+		return k == install.EnvShjDir || override
 	})
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		out = append(out, k+"="+env[k])
@@ -337,7 +337,7 @@ func (s *Server) sendState(succ *successor, ver int) (int, error) {
 	}); err != nil {
 		return 0, handoverError(s, "send the state", err)
 	}
-	if err := sendFDs(succ.conn, fds); err != nil {
+	if err := unixsock.SendFDs(succ.conn, fds); err != nil {
 		return 0, handoverError(s, "send the file descriptors", err)
 	}
 	var ready handoverMsg
@@ -403,7 +403,7 @@ type successor struct {
 // 新しい serve は GUI から切り離す（setsid。標準入出力は /dev/null。ログは自分のファイルへ）。
 // 標準エラー出力をパイプにしないのは、古い serve が終わったあとに書かれて新しい serve が死なないように。
 func startSuccessor(exe string, env []string) (*successor, error) {
-	c, theirs, err := socketpair("handover")
+	c, theirs, err := unixsock.Pair("handover")
 	if err != nil {
 		return nil, err
 	}

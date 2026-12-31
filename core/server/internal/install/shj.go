@@ -1,4 +1,4 @@
-package server
+package install
 
 import (
 	"os"

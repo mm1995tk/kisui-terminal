@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // programOf は、欄 e の中で動くもの。

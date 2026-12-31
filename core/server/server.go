@@ -22,10 +22,11 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // Protocol はこのサーバーが話すプロトコルの版。major が違うとつながらない。minor は互換。
@@ -254,9 +255,9 @@ func (s *Server) Serve(ctx context.Context) error {
 	stop := context.AfterFunc(ctx, func() { s.ln.Close() })
 	defer stop()
 	s.log.Info("serving", "socket", s.opts.SocketPath, "serverId", s.serverID, "pid", os.Getpid())
-	// 版によらないフォルダ（current.go）を、この版の kisui と shj に向け直す。引き継いだときは、
+	// 版によらないフォルダ（install.PointCurrent）を、この版の kisui と shj に向け直す。引き継いだときは、
 	// 前から動いているシェルの shj・pbcopy・pbpaste も、ここから新しい版を起動するようになる。
-	if _, err := pointCurrent(); err != nil {
+	if _, err := install.PointCurrent(); err != nil {
 		s.log.Warn("current dir", "err", err)
 	}
 	idleDone := make(chan struct{})

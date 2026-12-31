@@ -1,7 +1,7 @@
 package server
 
 // ターミナルが 1 つも無く、画像や App のペインだけのワークスペース。設計は docs/design/gui-protocol.md の「ターミナルの無いタブ」。
-// 残す・閉じる・フォルダの決め方は core/internal/workspace/bare.go。
+// 残す・閉じる・フォルダの決め方は core/server/internal/workspace/bare.go。
 
 import (
 	"slices"

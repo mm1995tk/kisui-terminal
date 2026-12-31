@@ -19,8 +19,9 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // handoverChildEnv があると、このテストの実行ファイルは `serve --handover` で起動されたとき、
@@ -309,7 +310,7 @@ func TestAdoptClosesAnnouncedConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	var s Server
-	if err := (primaryHandover{srv: &s}).adopt(&st, newFDTable([]int{fd})); err != nil {
+	if err := (primaryHandover{srv: &s}).adopt(&st, unixsock.NewFDTable([]int{fd})); err != nil {
 		t.Fatal(err)
 	}
 	_ = shj.SetReadDeadline(time.Now().Add(5 * time.Second))

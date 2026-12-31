@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // kisui pane open は、確かめてから GUI に pane.open を通知し、GUI の pane.opened を待って返す。

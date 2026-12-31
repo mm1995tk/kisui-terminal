@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/proxy"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // handoverProxyDirEnv は、引き継ぐ側の serve（handoverChild）に渡す、プロキシの認証局のフォルダ。

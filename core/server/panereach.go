@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // maxLineage は、受け取る系譜の長さの上限（Window から届く workspace.create の ancestry）。超えた分は古いほうから捨てる。
