@@ -4,6 +4,7 @@ import { createEffect, Match, onCleanup, Switch, type JSX } from "solid-js";
 import { openKeyList } from "#gui/ui/modules/commands/KeyListDialog.tsx";
 import type { FileAppProps } from "#gui/ui/modules/apps/fileApp.ts";
 import { seekTo, videoKey } from "../features/media.ts";
+import { watchStuckSeek, type StuckSeekWatch } from "../features/stuckSeek.ts";
 import { FileBar } from "./FileBar.tsx";
 import { createFileSource } from "./fileSource.ts";
 import styles from "./media.module.css";
@@ -16,6 +17,7 @@ import styles from "./media.module.css";
 export function VideoView(props: FileAppProps): JSX.Element {
   let view!: HTMLDivElement;
   let video: HTMLVideoElement | undefined;
+  let seekWatch: StuckSeekWatch | undefined;
   const source = createFileSource(
     () => props.pane,
     () => props.read,
@@ -43,8 +45,8 @@ export function VideoView(props: FileAppProps): JSX.Element {
     if (!video) return;
     e.preventDefault();
     e.stopPropagation();
-    if (k.kind === "toggle") void (video.paused ? video.play() : video.pause());
-    else if (k.kind === "mute") video.muted = !video.muted;
+    if (k.kind === "toggle") seekWatch?.toggle();
+    else if (k.kind === "mute") seekWatch?.toggleMute();
     else video.currentTime = seekTo(video.currentTime, k.dt, video.duration);
   };
 
@@ -63,7 +65,11 @@ export function VideoView(props: FileAppProps): JSX.Element {
               <video
                 ref={(el) => {
                   video = el;
+                  const watch = watchStuckSeek(el);
+                  seekWatch = watch;
                   onCleanup(() => {
+                    watch.dispose();
+                    if (seekWatch === watch) seekWatch = undefined;
                     if (video === el) video = undefined;
                   });
                 }}
