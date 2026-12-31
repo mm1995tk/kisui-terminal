@@ -150,6 +150,7 @@
                 ./apps/browser/shell
                 ./apps/db/shell
                 ./emulator
+                ./tools/checks/shell
               ];
             };
             cargoDeps = pkgsX86.rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };
@@ -266,7 +267,7 @@
             formatting = treefmtEval.config.build.check self;
             lint =
               mkLint kisuiDrv "kisui-lint"
-                "./apps/db/... ./apps/media/... ./apps/terminal/... ./cmd/... ./core/... ./dict/... ./support/... ./ui/...";
+                "./apps/db/... ./apps/media/... ./apps/terminal/... ./cmd/... ./core/... ./dict/... ./support/... ./tools/... ./ui/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {

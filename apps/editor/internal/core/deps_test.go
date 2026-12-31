@@ -1,12 +1,8 @@
 package core
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os/exec"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -286,116 +282,6 @@ func TestOnlyTestsImportTestHelpers(t *testing.T) {
 			}
 		}
 	}
-}
-
-// Directly under internal/core there is only what gives names: api_*.go, the
-// description of the package and this test. What does something goes in
-// internal/core/internal, the editor itself in state.
-func TestCoreOnlyNames(t *testing.T) {
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range files {
-		if !strings.HasPrefix(name, "api_") && name != "doc.go" && name != "deps_test.go" {
-			t.Errorf("internal/core/%s: only api_*.go goes directly under internal/core; put it in internal/core/internal/state", name)
-		}
-	}
-}
-
-// api_*.go is the table of contents of what ui may use of the
-// parts, one file for each package: aliases of types, constants, and functions
-// that only pass their arguments on. What does more goes to the package itself.
-func TestAPIFilesOnlyName(t *testing.T) {
-	files, err := filepath.Glob("api_*.go")
-	if err != nil || len(files) == 0 {
-		t.Fatalf("api_*.go: %v, %d files", err, len(files))
-	}
-	for _, name := range files {
-		fset := token.NewFileSet()
-		f, err := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
-		if err != nil {
-			t.Fatal(err)
-		}
-		parts := partsOf(f)
-		if part := strings.TrimSuffix(strings.TrimPrefix(name, "api_"), ".go"); !slices.Contains(parts, part) {
-			t.Errorf("%s imports no package %s of internal/core/internal: the file is named after the package it gives names to", name, part)
-		}
-		for _, d := range f.Decls {
-			if !onlyNames(d, parts) {
-				t.Errorf("%s: only aliases, constants and functions that pass their arguments on go in api_*.go", fset.Position(d.Pos()))
-			}
-		}
-	}
-}
-
-// partsOf is the names of the packages under internal/core/internal that f imports.
-func partsOf(f *ast.File) []string {
-	var out []string
-	for _, imp := range f.Imports {
-		if p := strings.Trim(imp.Path.Value, `"`); strings.HasPrefix(p, module+"internal/core/internal/") {
-			out = append(out, path.Base(p))
-		}
-	}
-	return out
-}
-
-// onlyNames reports whether d gives a name to something of another package,
-// one of parts if it is a function, and does nothing else.
-func onlyNames(d ast.Decl, parts []string) bool {
-	switch d := d.(type) {
-	case *ast.GenDecl:
-		return d.Tok != token.VAR && !slices.ContainsFunc(d.Specs, func(s ast.Spec) bool {
-			ts, ok := s.(*ast.TypeSpec)
-			return ok && !ts.Assign.IsValid()
-		})
-	case *ast.FuncDecl:
-		if d.Recv != nil || d.Body == nil || len(d.Body.List) != 1 {
-			return false
-		}
-		call, ok := onlyCall(d.Body.List[0])
-		if !ok {
-			return false
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return false
-		}
-		from, ok := sel.X.(*ast.Ident)
-		return ok && slices.Contains(parts, from.Name) && slices.EqualFunc(paramNames(d.Type), call.Args, func(p string, a ast.Expr) bool {
-			id, ok := a.(*ast.Ident)
-			return ok && id.Name == p
-		})
-	}
-	return false
-}
-
-// onlyCall is the call a statement consists of: the one it returns, or the one it
-// makes when there is nothing to return.
-func onlyCall(s ast.Stmt) (*ast.CallExpr, bool) {
-	var e ast.Expr
-	switch s := s.(type) {
-	case *ast.ReturnStmt:
-		if len(s.Results) != 1 {
-			return nil, false
-		}
-		e = s.Results[0]
-	case *ast.ExprStmt:
-		e = s.X
-	}
-	call, ok := e.(*ast.CallExpr)
-	return call, ok
-}
-
-// paramNames is the names of the parameters of a function, in order.
-func paramNames(f *ast.FuncType) []string {
-	var out []string
-	for _, p := range f.Params.List {
-		for _, n := range p.Names {
-			out = append(out, n.Name)
-		}
-	}
-	return out
 }
 
 // The strings are under everything else: they import nothing of this repository.

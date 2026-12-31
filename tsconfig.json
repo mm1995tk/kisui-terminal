@@ -22,6 +22,7 @@
     "apps/editor/ui/gui/schema",
     "apps/media",
     "apps/terminal",
+    "tools/checks/window",
     "ui-kit",
     "ui/gui/src",
     "vite.config.ts",

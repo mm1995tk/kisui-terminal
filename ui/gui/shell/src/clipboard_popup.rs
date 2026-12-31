@@ -179,7 +179,7 @@ fn show(app: &AppHandle) {
     platform::focus(&w);
 }
 
-/// カードの角の丸み（tokens.css の `--radius-plate` の元の値と同じ。tokens.test.ts が確かめる）。
+/// カードの角の丸み（tokens.css の `--radius-plate` の元の値と同じ。paneGap.test.ts が確かめる）。
 #[cfg(target_os = "macos")]
 const CARD_RADIUS: f64 = 24.0;
 

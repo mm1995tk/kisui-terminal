@@ -28,6 +28,7 @@ _: {
       "apps/media/**/*.tsx"
       "apps/terminal/**/*.ts"
       "apps/terminal/**/*.tsx"
+      "tools/checks/window/*.ts"
       "ui-kit/**/*.ts"
       "ui-kit/**/*.tsx"
       "ui/gui/**/*.ts"
