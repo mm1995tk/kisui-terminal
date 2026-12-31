@@ -22,7 +22,7 @@ func (a *State) searched(outcomes []search.Outcome) []Effect {
 		case search.Typed:
 			effs = append(effs, StartTimer{After: o.After, Fire: SearchTick{typed: o}})
 		case search.Wanted:
-			root, open := a.root, a.openBufferLines()
+			root, open := a.root, a.desk.Texts()
 			effs = append(effs, RunSearch{Run: func() Event { return SearchDone{found: o.Run(root, open)} }})
 		case search.Chosen:
 			effs = append(effs, a.showChosen(o)...)
@@ -78,22 +78,6 @@ func (a *State) replaceIn(files []search.FileHits) search.Edited {
 	return done
 }
 
-// openBufferLines returns the lines of the open text buffers; they may differ
-// from the files on disk.
-func (a *State) openBufferLines() map[string][]string {
-	open := map[string][]string{}
-	for _, t := range a.desk.All() {
-		if t.Kind() == desk.TabText && t.Buf.Path != "" {
-			lines := make([]string, len(t.Buf.Lines))
-			for i, l := range t.Buf.Lines {
-				lines[i] = string(l)
-			}
-			open[t.Buf.Path] = lines
-		}
-	}
-	return open
-}
-
 // OpenSearch shows the window with the conditions of the last use.
 func (a *State) OpenSearch(field int) []Effect {
 	if a.single {
@@ -142,11 +126,9 @@ func (a *State) fitSearch() {
 	if !ok {
 		return
 	}
-	for _, t := range a.desk.All() {
-		if t.Kind() == desk.TabText && t.Buf.Path == path {
-			a.search.SetView(path, t.Buf.Lines, t.Syntax().Colors(t.Buf))
-			return
-		}
+	if t := a.desk.TextAt(path); t != nil {
+		a.search.SetView(path, t.Buf.Lines, t.Syntax().Colors(t.Buf))
+		return
 	}
 	b, err := buffer.Open(path)
 	if err != nil {

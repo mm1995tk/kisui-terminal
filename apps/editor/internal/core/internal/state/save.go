@@ -44,24 +44,30 @@ func (a *State) saveTab(t *desk.Tab) error {
 		a.status.Fail(err)
 		return err
 	}
-	a.lang.Saved(a.desk.All(), t)
-	a.explorer.LoadGitStatus()
+	a.saved(t)
 	a.status.Info(msg.T1(dict.Dict.Saved, a.Rel(t.Buf.Path)))
 	return nil
 }
 
+// saved tells who follows the files on disk that ts were written.
+func (a *State) saved(ts ...*desk.Tab) {
+	for _, t := range ts {
+		a.lang.Saved(a.desk.All(), t)
+	}
+	if len(ts) > 0 {
+		a.explorer.LoadGitStatus()
+	}
+}
+
 // saveAll writes every changed file that has a name, up to the first that cannot be written.
 func (a *State) saveAll() error {
-	n := 0
-	for _, t := range a.desk.All() {
-		if t.Dirty() && t.Buf.Path != "" {
-			if err := a.saveTab(t); err != nil {
-				return err
-			}
-			n++
-		}
+	ts, err := a.desk.SaveAll()
+	a.saved(ts...)
+	if err != nil {
+		a.status.Fail(err)
+		return err
 	}
-	a.status.Info(msg.T1(dict.Dict.SavedMany, n))
+	a.status.Info(msg.T1(dict.Dict.SavedMany, len(ts)))
 	return nil
 }
 
