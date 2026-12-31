@@ -42,7 +42,7 @@ func (x Review) Card(r frame.PaneRoom) (p view.Popup, ok bool) {
 
 // cardAt is where the card c hangs.
 func (x Review) cardAt(c *review.Card) view.Anchor {
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	if t := d.CurText(); t != nil && t.Path() != "" && d.RepoPath(t.Path()) == c.Path() {
 		if at, ok := x.Texts.Mark(t, c.Thread()); ok && c.OnMark() {
 			return at
@@ -57,7 +57,7 @@ func (x Review) cardAt(c *review.Card) view.Anchor {
 // ComposerSize is review.ComposerSize for the input ta in the room r, without
 // what the frame takes in this UI.
 func (x Review) ComposerSize(r frame.PaneRoom, ta *widget.TextArea) (cols, previewRows int) {
-	return review.ComposerSize(r.Width-x.Texts.Sizes.PopupPadCols, r.Rows-x.Texts.Sizes.PopupPad, ta.Rows())
+	return review.ComposerSize(r.Width-x.Texts.sizes.PopupPadCols, r.Rows-x.Texts.sizes.PopupPad, ta.Rows())
 }
 
 // Composer is the comment editor.

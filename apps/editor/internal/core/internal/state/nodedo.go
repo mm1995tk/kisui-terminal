@@ -35,8 +35,8 @@ const (
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
 func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
-	e, status := t.Tree, t.Status
-	is := func(n *explorer.Node) bool { return shape.NodeID(t.Root, n) == id }
+	e, status := t.tree, t.status
+	is := func(n *explorer.Node) bool { return shape.NodeID(t.root, n) == id }
 	if i < 0 || i >= len(e.Flat()) || !is(e.Flat()[i]) {
 		i = slices.IndexFunc(e.Flat(), is)
 	}
@@ -46,15 +46,15 @@ func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
 	}
 	e.SelectRow(i)
 	n := e.Flat()[i]
-	t.Stage.Focus(regions.FocusExplorer)
+	t.stage.Focus(regions.FocusExplorer)
 	switch act {
 	case NodeCopyName:
-		t.Copy.Text(n.Name)
+		t.copy.Text(n.Name)
 		status.Info(msg.T1(dict.Dict.PathCopied, n.Name))
 	case NodeCopyRel:
-		t.Copy.Path(n.Path, false)
+		t.copy.Path(n.Path, false)
 	case NodeCopyAbs:
-		t.Copy.Path(n.Path, true)
+		t.copy.Path(n.Path, true)
 	case NodeNewFile:
 		return t.did(e.NewFileHere())
 	case NodeNewDir:
@@ -72,7 +72,7 @@ func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
 			break
 		}
 		status.Clear() // why the last one was refused; what refuses this one comes back
-		t.Term.TermCd(n.Path)
+		t.term.TermCd(n.Path)
 	}
 	return nil
 }

@@ -39,17 +39,17 @@ func (tc *titleCopied) faded(m TitleCopiedFade) {
 
 // CurPath copies the path of the file of the current tab.
 type CurPath struct {
-	Desk *desk.State
-	Copy Copies
-	Icon *titleCopied
+	desk *desk.State
+	copy Copies
+	icon *titleCopied
 }
 
 // CurPath is what copies the path of the current file.
-func (a *State) CurPath() CurPath { return CurPath{Desk: &a.desk, Copy: a.Copies(), Icon: &a.copied} }
+func (a *State) CurPath() CurPath { return CurPath{desk: &a.desk, copy: a.Copies(), icon: &a.copied} }
 
 // path is the file of the current tab, or "" when it has none.
 func (x CurPath) path() string {
-	if t := x.Desk.Cur(); t != nil {
+	if t := x.desk.Cur(); t != nil {
 		return t.Path()
 	}
 	return ""
@@ -60,12 +60,12 @@ func (x CurPath) path() string {
 // moment that it was copied.
 func (x CurPath) CopyRel() []Effect {
 	p := x.path()
-	x.Copy.Path(p, false)
+	x.copy.Path(p, false)
 	if p == "" {
 		return nil
 	}
-	return []Effect{StartTimer{After: titleCopiedFor, Fire: x.Icon.show(p)}}
+	return []Effect{StartTimer{After: titleCopiedFor, Fire: x.icon.show(p)}}
 }
 
 // CopyAbs copies the absolute path of the current file, as ":copy-abs" does.
-func (x CurPath) CopyAbs() { x.Copy.Path(x.path(), true) }
+func (x CurPath) CopyAbs() { x.copy.Path(x.path(), true) }

@@ -23,11 +23,16 @@ import (
 type Panes struct {
 	Texts    Texts
 	Previews Previews
-	Keys     *editkeys.State
-	Lang     *language.State // the diagnostics
-	Pulls    *pullreq.State  // what the review says of a file
-	Find     *find.Box
-	Set      *settings.Editor
+	from     PaneParts
+}
+
+// PaneParts is what the panes are drawn from beside the texts and their previews.
+type PaneParts struct {
+	Keys  *editkeys.State
+	Lang  *language.State // the diagnostics
+	Pulls *pullreq.State  // what the review says of a file
+	Find  *find.Box
+	Set   *settings.Editor
 
 	Root     string
 	Single   bool   // single-file mode: a title is only the name
@@ -36,9 +41,14 @@ type Panes struct {
 	Typing   bool   // the command line has the cursor
 }
 
+// NewPanes is the panes that show texts and previews.
+func NewPanes(texts Texts, previews Previews, from PaneParts) Panes {
+	return Panes{Texts: texts, Previews: previews, from: from}
+}
+
 // Both is the panes in the room r. focused says whether the keys go to the current one.
 func (x Panes) Both(r frame.Room, focused bool) view.View {
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	cur := x.Pane(d.Cur(), r.Main, true, focused)
 	if !r.Split {
 		return cur
@@ -63,7 +73,7 @@ func (x Panes) Pane(t *desk.Tab, r frame.PaneRoom, current, focused bool) view.V
 	}
 	look := x.look(focused)
 	if dv := x.Texts.DiffOf(t); dv != nil {
-		return x.Diff(t, dv).Shown(look, r, x.Set.FileIcons)
+		return x.Diff(t, dv).Shown(look, r, x.from.Set.FileIcons)
 	}
 	head := x.head(t, current)
 	switch t.Preview().Mode() {
@@ -85,14 +95,14 @@ func (x Panes) Pane(t *desk.Tab, r frame.PaneRoom, current, focused bool) view.V
 
 // head is the title row of the pane of t.
 func (x Panes) head(t *desk.Tab, current bool) view.Bar {
-	return shape.TitleBar(x.Title(t), current, x.Set.FileIcons)
+	return shape.TitleBar(x.Title(t), current, x.from.Set.FileIcons)
 }
 
 // Text is the text of t, which holds one, with what the editor has on it: the
 // cursors, the diagnostics, the marks, the pointing and the matches of a search.
 func (x Panes) Text(t *desk.Tab) shape.Source {
 	var point *[2]int
-	if s, e, ok := x.Texts.Link.Lit(t); ok {
+	if s, e, ok := x.Texts.link.Lit(t); ok {
 		point = &[2]int{s, e}
 	}
 	return shape.Source{
@@ -101,10 +111,10 @@ func (x Panes) Text(t *desk.Tab) shape.Source {
 		Buf:    t.Buf,
 		Colors: t.Syntax().Colors(t.Buf),
 		// Helix draws the cursor on the last selected character
-		CursorAt:     x.Keys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
+		CursorAt:     x.from.Keys.CursorCell(t.Buf, t.Buf.Anchor, t.Buf.Cur),
 		Extras:       x.extraCursors(t.Buf),
-		IndentGuides: x.Set.IndentGuides,
-		Diags:        x.Lang.Diagnostics(t.Buf.Path),
+		IndentGuides: x.from.Set.IndentGuides,
+		Diags:        x.from.Lang.Diagnostics(t.Buf.Path),
 		Point:        point,
 		Under:        x.Texts.Hang(t).Rows,
 		Found:        func(lines []textline.Line) []view.Found { return x.Matches(t, lines) },
@@ -119,7 +129,7 @@ func (x Panes) extraCursors(b *buffer.Buffer) []shape.ExtraCursor {
 		if r.HasAnchor {
 			anchor = &r.Anchor
 		}
-		c := x.Keys.CursorCell(b, anchor, r.Cur)
+		c := x.from.Keys.CursorCell(b, anchor, r.Cur)
 		sel := view.Range{Start: c, End: c}
 		if r.HasAnchor && r.Anchor != r.Cur {
 			sel = view.Range{Start: r.Start(), End: r.End()}
@@ -133,14 +143,14 @@ func (x Panes) extraCursors(b *buffer.Buffer) []shape.ExtraCursor {
 // while it is open, and of the last search while they are shown. Only the text that
 // the cursor is in has any.
 func (x Panes) Matches(t *desk.Tab, lines []textline.Line) []view.Found {
-	if t != x.Texts.Desk.Side() {
+	if t != x.Texts.desk.Side() {
 		return nil
 	}
 	var s *match.Search
 	at := -1
-	if x.Find.Open() {
-		s, at = x.Find.Current()
-	} else if s = x.Keys.Lit(t.Buf); s != nil {
+	if x.from.Find.Open() {
+		s, at = x.from.Find.Current()
+	} else if s = x.from.Keys.Lit(t.Buf); s != nil {
 		at = s.Selected(t.Buf)
 	}
 	return find.VisibleHits(t.Buf, s, at, lines)
@@ -149,7 +159,7 @@ func (x Panes) Matches(t *desk.Tab, lines []textline.Line) []view.Found {
 // look is how the text of a pane is drawn; focused says whether the pane has the focus.
 func (x Panes) look(focused bool) shape.Look {
 	cursor := style.StyleCursor
-	switch x.Keys.Mode() {
+	switch x.from.Keys.Mode() {
 	case editkeys.Insert:
 		cursor = style.StyleModeInsert
 	case editkeys.Select:
@@ -157,7 +167,7 @@ func (x Panes) look(focused bool) shape.Look {
 	case editkeys.Normal:
 		// the theme's cursor color
 	}
-	return shape.Look{Focused: focused && !x.Find.Open() && !x.Typing, Cursor: cursor, Relative: x.Relative}
+	return shape.Look{Focused: focused && !x.from.Find.Open() && !x.from.Typing, Cursor: cursor, Relative: x.from.Relative}
 }
 
 // Diff is dv, the diff of t, with what the editor has on the two sides of it.
@@ -169,7 +179,7 @@ func (x Panes) Diff(t *desk.Tab, dv *desk.DiffView) shape.Diff {
 		s := x.Text(dv.Left)
 		base = &s
 	}
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	return shape.Diff{
 		View: &dv.View, File: file, Base: base, Mode: d.Diff(),
 		OnBase: d.DiffLeft(t) != nil, Marked: x.Marked(t),
@@ -179,19 +189,19 @@ func (x Panes) Diff(t *desk.Tab, dv *desk.DiffView) shape.Diff {
 // Marked says which display rows of the diff of t, in which pane of it (left is the
 // pane of the base), have the mark of a review thread. It is nil when no row has one.
 func (x Panes) Marked(t *desk.Tab) func(idx int, left bool) bool {
-	return x.Pulls.CommentMark(x.Texts.Desk, t, x.Texts.DiffOf(t))
+	return x.from.Pulls.CommentMark(x.Texts.desk, t, x.Texts.DiffOf(t))
 }
 
 // diffTitle is the title of the diff of t: the path of the file, how much of it changed,
 // and what the review says of it.
 func (x Panes) diffTitle(t *desk.Tab) shape.Title {
-	b, d := t.Buf, x.Texts.Desk
-	title := x.title(paths.RelTo(x.Root, b.Path), t.Dirty(), b.Path)
+	b, d := t.Buf, x.Texts.desk
+	title := x.title(paths.RelTo(x.from.Root, b.Path), t.Dirty(), b.Path)
 	title.ReadOnly = b.ReadOnly
 	if f := d.DiffFileOf(t); f != nil {
 		title.Added, title.Deleted = f.Added, f.Deleted
 	}
-	title.Note = x.Pulls.Note(d, t)
+	title.Note = x.from.Pulls.Note(d, t)
 	title.NoteWarn = d.Diff().PrShown() && d.Diff().IsStale(d.RepoPath(b.Path))
 	return title
 }
@@ -204,8 +214,8 @@ func (x Panes) Title(t *desk.Tab) *shape.Title {
 		return nil
 	}
 	name := t.Title()
-	if !x.Single && t.Path() != "" {
-		name = paths.RelTo(x.Root, t.Path())
+	if !x.from.Single && t.Path() != "" {
+		name = paths.RelTo(x.from.Root, t.Path())
 	}
 	title := x.title(name, t.Dirty(), t.Path())
 	return &title
@@ -214,6 +224,6 @@ func (x Panes) Title(t *desk.Tab) *shape.Title {
 // title is the title text of the file at path, which has a button to copy the path.
 func (x Panes) title(text string, dirty bool, path string) shape.Title {
 	title := shape.PlainTitle(text, dirty)
-	title.Copy, title.Copied = path != "", path != "" && x.Copied == path
+	title.Copy, title.Copied = path != "", path != "" && x.from.Copied == path
 	return title
 }

@@ -43,13 +43,13 @@ func shown(t *testing.T, text string) (Texts, *desk.Tab) {
 		t.Fatalf("not opened: %v", outs)
 	}
 	link := agentlink.New(root, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: true})
-	return Texts{Desk: &d, Link: &link, Sizes: sizes()}, d.CurText()
+	return NewTexts(&d, &link, sizes()), d.CurText()
 }
 
 // compared puts x into diff mode, side by side, against a base of f.txt that holds old.
 func compared(t *testing.T, x Texts, old string) {
 	t.Helper()
-	root := x.Desk.Top()
+	root := x.desk.Top()
 	path := filepath.Join(root, "f.txt")
 	now, err := os.ReadFile(path)
 	if err != nil {
@@ -72,7 +72,7 @@ func compared(t *testing.T, x Texts, old string) {
 	git("add", ".")
 	git("commit", "-q", "-m", "base")
 	write(now)
-	g := x.Desk.Diff()
+	g := x.desk.Diff()
 	for _, o := range g.Show(gitdiff.BaseHead, gitdiff.RightWork, nil) {
 		if r, ok := o.(gitdiff.Read); ok {
 			g.Apply(gitdiff.Load(r.Gen, root, r.Base, r.Right, r.PR), root)
@@ -90,7 +90,7 @@ func TestPlaceOfATextCountsWhatHangsUnderItsLines(t *testing.T) {
 	if got := x.At(tab, at); got.ID != tab.Path() || got.Row != 2 || got.Col != 1 {
 		t.Fatalf("with nothing under the lines: %+v", got)
 	}
-	x.Link.Mark(x.Desk, ctl.Request{Cmd: "mark", Op: "add", Path: tab.Path(), Line: "2", Text: "why", Stops: nil})
+	x.link.Mark(x.desk, ctl.Request{Cmd: "mark", Op: "add", Path: tab.Path(), Line: "2", Text: "why", Stops: nil})
 	if got := x.At(tab, at).Row; got != 3 {
 		t.Errorf("below a line with a mark: row %d, want 3", got)
 	}
@@ -107,9 +107,9 @@ func TestCursorOnEitherSideOfADiff(t *testing.T) {
 	if got := x.Cursor(tab); got.ID != tab.Path() || got.Row != 2 {
 		t.Errorf("on the right side: %+v", got)
 	}
-	x.Desk.Diff().Cross(x.Desk.DiffFileOf(tab), true)
-	x.Desk.DiffFor(tab, x.Hang(tab))
-	left := x.Desk.DiffLeft(tab)
+	x.desk.Diff().Cross(x.desk.DiffFileOf(tab), true)
+	x.desk.DiffFor(tab, x.Hang(tab))
+	left := x.desk.DiffLeft(tab)
 	if left == nil {
 		t.Fatal("no left side")
 	}
@@ -126,27 +126,27 @@ func TestCursorOnEitherSideOfADiff(t *testing.T) {
 // panesOf is the panes of the editor whose texts are x, in normal mode.
 func panesOf(x Texts) Panes {
 	var cfg settings.Config
-	root := x.Desk.Top()
+	root := x.desk.Top()
 	lang, pulls, box := language.New(&cfg, root), pullreq.New(root, worktree.Repo{Top: root, Branch: ""}), find.New()
-	return Panes{
-		Texts: x, Previews: Previews{Kept: x.Desk.Previews(), Command: ""}, Keys: new(editkeys.State), Lang: &lang, Pulls: &pulls, Find: &box, Set: &cfg.Editor,
+	return NewPanes(x, NewPreviews(x.desk.Previews(), ""), PaneParts{
+		Keys: new(editkeys.State), Lang: &lang, Pulls: &pulls, Find: &box, Set: &cfg.Editor,
 		Root: root, Single: false, Copied: "", Relative: false, Typing: false,
-	}
+	})
 }
 
 func TestTitleOfAPane(t *testing.T) {
 	x, tab := shown(t, "one\n")
 	p := panesOf(x)
-	p.Root = filepath.Dir(x.Desk.Top())
-	within := filepath.Join(filepath.Base(x.Desk.Top()), "f.txt")
+	p.from.Root = filepath.Dir(x.desk.Top())
+	within := filepath.Join(filepath.Base(x.desk.Top()), "f.txt")
 	if got := p.Title(tab); got.Text != within || got.Copied || !got.Copy {
 		t.Errorf("title = %+v, want the path from the root", got)
 	}
-	p.Copied = tab.Path()
+	p.from.Copied = tab.Path()
 	if !p.Title(tab).Copied {
 		t.Error("the title does not show that its path was copied")
 	}
-	p.Single = true
+	p.from.Single = true
 	if got := p.Title(tab).Text; got != "f.txt" {
 		t.Errorf("in single-file mode: %q", got)
 	}
@@ -162,12 +162,12 @@ func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
 	if !p.look(true).Focused || p.look(false).Focused {
 		t.Error("the pane does not say whether it is focused")
 	}
-	p.Typing = true
+	p.from.Typing = true
 	if p.look(true).Focused {
 		t.Error("focused while the command line is typed in")
 	}
-	p.Typing = false
-	p.Find.Show(tab.Buf, "", false, nil)
+	p.from.Typing = false
+	p.from.Find.Show(tab.Buf, "", false, nil)
 	if p.look(true).Focused {
 		t.Error("focused while the find box is typed in")
 	}
@@ -178,7 +178,7 @@ func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
 func TestCompletionHangsFromTheTextTheCursorIsIn(t *testing.T) {
 	x, tab := shown(t, "one\nsel\n")
 	tab.Buf.SetCursor(1, 3, false)
-	lang := panesOf(x).Lang
+	lang := panesOf(x).from.Lang
 	items := make([]lspdata.CompletionItem, 1)
 	items[0].Label = "select"
 	var room frame.PaneRoom

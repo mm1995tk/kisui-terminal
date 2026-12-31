@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -30,8 +31,15 @@ import (
 // SetIDE hands the editor the Claude Code IDE server it answers.
 func (a *State) SetIDE(s *ide.Server) { a.link.Serve(s) }
 
+// Notices is what a UI may do with the message of the status line.
+type Notices interface {
+	Info(m msg.Msg)
+	Fail(err error)
+	Clear()
+}
+
 // StatusLine is the message of the status line, where a UI says what it has to say itself.
-func (a *State) StatusLine() *statusline.State { return &a.status }
+func (a *State) StatusLine() Notices { return &a.status }
 
 // ---- the tests of the UIs ----
 

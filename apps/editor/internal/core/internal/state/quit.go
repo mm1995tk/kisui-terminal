@@ -13,13 +13,13 @@ import (
 // Leaving ends the program, so that nothing that is not saved is lost without the person
 // agreeing to it.
 type Leaving struct {
-	Desk   *desk.State
-	Saves  Saves
-	Ask    *ask.State[func() []Effect]
-	Link   *agentlink.State // the marks, written down before the end
-	Status *statusline.State
-	UI     leavingUI
-	Field  bool // a field of another App, which keeps the text
+	desk   *desk.State
+	saves  Saves
+	ask    *ask.State[func() []Effect]
+	link   *agentlink.State // the marks, written down before the end
+	status *statusline.State
+	ui     leavingUI
+	field  bool // a field of another App, which keeps the text
 }
 
 // leavingUI is the part of the Port that ends the program.
@@ -31,15 +31,15 @@ type leavingUI interface {
 // Leaving is what ends the program.
 func (a *State) Leaving() Leaving {
 	return Leaving{
-		Desk: &a.desk, Saves: a.saves(), Ask: &a.ask, Link: &a.link, Status: &a.status, UI: a.out.ui, Field: a.embedded != nil,
+		desk: &a.desk, saves: a.saves(), ask: &a.ask, link: &a.link, status: &a.status, ui: a.out.ui, field: a.embedded != nil,
 	}
 }
 
 // refuse tells why nothing is closed: why names the keys that discard the
 // files with unsaved changes.
 func (l Leaving) refuse(why msg.Msg) {
-	l.Ask.Refuse(why)
-	l.Status.Fail(msg.ErrOf(why))
+	l.ask.Refuse(why)
+	l.status.Fail(msg.ErrOf(why))
 }
 
 // Quit ends the program, asking first when files have unsaved changes.
@@ -62,38 +62,38 @@ func (l Leaving) leaveOrAsk(question func(d dict.Dict, n int) string, discard di
 	if n == 0 {
 		return l.leave()
 	}
-	l.Ask.OpenLeaving(Question{Prompt: msg.T1(question, n), Yes: msg.T(discard), No: msg.T(dict.Dict.ConfirmEdit), OnYes: l.leave, OnNo: nothing, Discards: true})
+	l.ask.OpenLeaving(Question{Prompt: msg.T1(question, n), Yes: msg.T(discard), No: msg.T(dict.Dict.ConfirmEdit), OnYes: l.leave, OnNo: nothing, Discards: true})
 	return nil
 }
 
 // AskedInWindow says whether the window is asking, by itself, about losing the
 // unsaved changes: something larger than the pane (a tab of kisui-terminal) is
 // being closed.
-func (l Leaving) AskedInWindow(on bool) { l.Ask.InWindow(on) }
+func (l Leaving) AskedInWindow(on bool) { l.ask.InWindow(on) }
 
 // leave ends the program and its terminal, whatever is not saved.
 func (l Leaving) leave() []Effect {
-	l.UI.TermClose()
+	l.ui.TermClose()
 	return l.exit()
 }
 
 // exit says the program may end (the Port's Exit).
 func (l Leaving) exit() []Effect {
-	l.Ask.Leave()
-	for _, t := range l.Desk.TakeWritten() { // no round comes that would settle them
-		l.Link.SettleMarks(t)
+	l.ask.Leave()
+	for _, t := range l.desk.TakeWritten() { // no round comes that would settle them
+		l.link.SettleMarks(t)
 	}
-	l.Link.Agent().Marks().Flush() // a write of the marks file that has not run yet would be lost
-	l.UI.Exit()
+	l.link.Agent().Marks().Flush() // a write of the marks file that has not run yet would be lost
+	l.ui.Exit()
 	return nil
 }
 
 // Unsaved is how many tabs have unsaved changes.
 func (l Leaving) Unsaved() int {
-	if l.Field { // the App it is in keeps the text
+	if l.field { // the App it is in keeps the text
 		return 0
 	}
-	return l.Desk.Unsaved(nil)
+	return l.desk.Unsaved(nil)
 }
 
 // Command carries out the ":" command c, which ends the program.
@@ -116,11 +116,11 @@ func (l Leaving) Command(c excmd.Leave) []Effect {
 // saveAndQuit saves the current file and ends the editor, unless the file was not
 // written, or another has unsaved changes and force is off.
 func (l Leaving) saveAndQuit(force bool) []Effect {
-	if effs, err := l.Saves.Save(); err != nil {
+	if effs, err := l.saves.Save(); err != nil {
 		return effs // asking for the name of a text that has none
 	}
 	if d := l.Unsaved(); d > 0 && !force {
-		l.Status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
+		l.status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
 		return nil
 	}
 	return l.exit()
@@ -129,11 +129,11 @@ func (l Leaving) saveAndQuit(force bool) []Effect {
 // saveAllAndQuit saves every changed file and ends the editor, unless one was not
 // written.
 func (l Leaving) saveAllAndQuit() []Effect {
-	if err := l.Saves.Disk.SaveAll(); err != nil {
+	if err := l.saves.disk.SaveAll(); err != nil {
 		return nil
 	}
 	if d := l.Unsaved(); d > 0 { // they have no file name to be saved under
-		l.Status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))
+		l.status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))
 		return nil
 	}
 	return l.exit()

@@ -50,26 +50,26 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 
 // Field is the editor as a field: its text, and the App that completes it.
 type Field struct {
-	Asked   *field.State // which completion it asked the App for
-	Host    FieldHost
-	Desk    *desk.State // has the text
-	Files   stage.Files
-	Keys    *editkeys.State
-	Servers *language.State // has the list of the candidates; there are no servers
-	Accepts Completions
-	Taken   bool // something else than the text has the keys, such as the palette (taker)
+	asked   *field.State // which completion it asked the App for
+	host    FieldHost
+	desk    *desk.State // has the text
+	files   stage.Files
+	keys    *editkeys.State
+	servers *language.State // has the list of the candidates; there are no servers
+	accepts Completions
+	taken   bool // something else than the text has the keys, such as the palette (taker)
 }
 
 // Field is the editor as a field. Only a State that NewField made is one.
 func (a *State) Field() Field {
 	return Field{
-		Asked: a.embedded, Host: a.out.app, Desk: &a.desk, Files: a.files(), Keys: &a.editKeys, Servers: &a.lang,
-		Accepts: a.completions(), Taken: a.taker() != takerNone,
+		asked: a.embedded, host: a.out.app, desk: &a.desk, files: a.files(), keys: &a.editKeys, servers: &a.lang,
+		accepts: a.completions(), taken: a.taker() != takerNone,
 	}
 }
 
 // buf is the text of the field.
-func (x Field) buf() *buffer.Buffer { return x.Desk.CurText().Buf }
+func (x Field) buf() *buffer.Buffer { return x.desk.CurText().Buf }
 
 // Start begins again with text, with nothing to undo: in insert mode when it
 // is empty, to be typed at once, and in normal mode otherwise.
@@ -80,11 +80,11 @@ func (x Field) Start(text string) {
 		b.ForgetUndo()
 		b.SetCursor(0, 0, false)
 	}
-	x.Servers.Popups().CloseCompletion()
-	x.Asked.Restart()
-	x.Files.Did(x.Desk.Restart(b, x.Asked.Name()))
+	x.servers.Popups().CloseCompletion()
+	x.asked.Restart()
+	x.files.Did(x.desk.Restart(b, x.asked.Name()))
 	if text == "" {
-		x.Keys.StartInsert()
+		x.keys.StartInsert()
 	}
 }
 
@@ -95,17 +95,17 @@ func (x Field) Set(text string) {
 	if text == b.Text() {
 		return
 	}
-	x.Servers.Popups().CloseCompletion()
+	x.servers.Popups().CloseCompletion()
 	last := len(b.Lines) - 1
 	b.ClearExtra()
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
 	b.MoveCursor(buffer.DocEnd, false)
-	x.Desk.Follow()
+	x.desk.Follow()
 }
 
 // Text is the text and its version, which another text does not have.
 func (x Field) Text() (text string, tab *desk.Tab, version int) {
-	t := x.Desk.CurText()
+	t := x.desk.CurText()
 	return t.Buf.Text(), t, t.Buf.Version
 }
 
@@ -114,17 +114,17 @@ func (x Field) Text() (text string, tab *desk.Tab, version int) {
 // is not picked.
 func (x Field) Picked() (from, to int) {
 	b := x.buf()
-	if s, e, ok := x.Keys.Picked(b); ok {
+	if s, e, ok := x.keys.Picked(b); ok {
 		return field.OffsetOf(b, s), field.OffsetOf(b, e)
 	}
-	at := field.OffsetOf(b, x.Keys.CursorCell(b, b.Anchor, b.Cur))
+	at := field.OffsetOf(b, x.keys.CursorCell(b, b.Anchor, b.Cur))
 	return at, at
 }
 
 // ask asks the host what can be typed at the cursor.
 func (x Field) ask(explicit bool) {
-	q := x.Asked.Ask(x.buf())
-	x.Host.FieldComplete(q.N, q.Text, q.At, explicit)
+	q := x.asked.Ask(x.buf())
+	x.host.FieldComplete(q.N, q.Text, q.At, explicit)
 }
 
 // Offer shows the answer to the completion n: items, in their order, for the
@@ -132,17 +132,17 @@ func (x Field) ask(explicit bool) {
 // cursor has moved on from is dropped.
 func (x Field) Offer(n, from int, items []FieldItem) {
 	b := x.buf()
-	if !x.Asked.Current(n, b) || x.Keys.Mode() != editkeys.Insert || x.Taken {
+	if !x.asked.Current(n, b) || x.keys.Mode() != editkeys.Insert || x.taken {
 		return
 	}
 	all := make([]lspdata.CompletionItem, len(items))
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
-	x.Servers.Popups().Offer(b, field.PosAt(b, from), all)
-	if x.Asked.Answered(n) {
-		if in, ok := x.Servers.Popups().AcceptCompletion(); ok {
-			x.Accepts.insert(in)
+	x.servers.Popups().Offer(b, field.PosAt(b, from), all)
+	if x.asked.Answered(n) {
+		if in, ok := x.servers.Popups().AcceptCompletion(); ok {
+			x.accepts.insert(in)
 		}
 	}
 }
@@ -150,14 +150,14 @@ func (x Field) Offer(n, from int, items []FieldItem) {
 // key is what the field does with a key before the editor has it. handled
 // means that the key is done with.
 func (x Field) key(k keys.Key) (handled bool) {
-	outs, handled := x.Asked.Key(k.String(), x.Servers.Completing(x.Desk))
+	outs, handled := x.asked.Key(k.String(), x.servers.Completing(x.desk))
 	for _, o := range outs {
 		switch o.(type) {
 		case field.CloseList:
-			x.Servers.Popups().CloseCompletion()
+			x.servers.Popups().CloseCompletion()
 		case field.Escaped:
 			if x.idle() {
-				x.Host.FieldEscaped()
+				x.host.FieldEscaped()
 			}
 		}
 	}
@@ -167,18 +167,18 @@ func (x Field) key(k keys.Key) (handled bool) {
 // idle reports whether Esc has nothing to close or to leave.
 func (x Field) idle() bool {
 	b := x.buf()
-	return x.Keys.Mode() == editkeys.Normal && !x.Keys.Begun() && !b.HasExtra() && !x.Servers.Popups().Hover().Open() &&
-		!x.Taken
+	return x.keys.Mode() == editkeys.Normal && !x.keys.Begun() && !b.HasExtra() && !x.servers.Popups().Hover().Open() &&
+		!x.taken
 }
 
 // typed follows what the key or the paste in did to the text, whose version
 // was ver: it asks for the completion again (field.AsksAfter).
 func (x Field) typed(in any, ver int) {
 	b := x.buf()
-	if x.Keys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
+	if x.keys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
-	if k, ok := in.(keys.Key); ok && field.AsksAfter(k, x.Servers.Popups().CompletionOpen()) {
+	if k, ok := in.(keys.Key); ok && field.AsksAfter(k, x.servers.Popups().CompletionOpen()) {
 		x.ask(false)
 	}
 }
