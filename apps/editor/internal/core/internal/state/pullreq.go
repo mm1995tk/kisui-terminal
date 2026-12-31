@@ -145,21 +145,31 @@ func (a *State) reviewChanged(o review.Outcome) []Effect {
 // review is the review of the pull request compared with.
 func (a *State) review() *review.State { return a.pulls.Review() }
 
-// ---- the Space v menu (its rows are in spaceTree) ----
+// ---- the operations ----
 
-// ReviewCommand runs Space v <key> from the command palette.
-func (a *State) ReviewCommand(key string) []Effect {
-	if !a.desk.Diff().PrShown() {
-		a.status.Info(msg.T(dict.Dict.ReviewNeedPR)) // says where reviewing works
-		return nil
-	}
-	return a.ReviewKey(key)
+// reviewOperations is the operations on the review.
+var reviewOperations = operations{
+	"review_comment":         reviewing((*State).commentLines),
+	"review_file_comment":    reviewing((*State).commentFile),
+	"review_thread":          reviewing((*State).openThread),
+	"review_toggle_viewed":   reviewing((*State).toggleViewed),
+	"review_approve":         reviewing(func(a *State) []Effect { return a.startSubmit(review.Approve) }),
+	"review_request_changes": reviewing(func(a *State) []Effect { return a.startSubmit(review.RequestChanges) }),
+	"review_comment_only":    reviewing(func(a *State) []Effect { return a.startSubmit(review.CommentOnly) }),
+	"copy_pr_url":            reviewing((*State).copyPRURL),
+	"open_pr_url":            reviewing((*State).openPRURL),
 }
 
-// ReviewKey runs Space v <key>.
-func (a *State) ReviewKey(key string) []Effect {
-	a.editKeys.EnterSpace("v")
-	return a.spaceKey(key)
+// reviewing is do while a pull request is compared with; otherwise it says where reviewing
+// works. The menu of Space has these only then, and the palette always.
+func reviewing(do func(a *State) []Effect) func(*State) []Effect {
+	return func(a *State) []Effect {
+		if !a.desk.Diff().PrShown() {
+			a.status.Info(msg.T(dict.Dict.ReviewNeedPR))
+			return nil
+		}
+		return do(a)
+	}
 }
 
 // onList reports whether a command on a file acts on the one selected in CHANGES.

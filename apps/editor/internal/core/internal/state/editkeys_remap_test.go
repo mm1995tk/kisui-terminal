@@ -73,30 +73,6 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	}
 }
 
-// Every leaf of the Space tree can be bound in [keys.*]: it has a command name,
-// or a ":" command that does the same.
-func TestSpaceLeavesHaveCommandNames(t *testing.T) {
-	var walk func(rows []keyNode, path string)
-	walk = func(rows []keyNode, path string) {
-		for _, n := range rows {
-			p := path + n.key
-			if n.rows != nil {
-				walk(n.rows, p+" ")
-				continue
-			}
-			if n.cmd == "" && n.ex == "" {
-				t.Errorf("Space %s (%s) has neither a command name nor a : command", p, n.label(dict.Current()))
-			}
-			if n.cmd != "" {
-				if !isSpaceCommand(n.cmd) {
-					t.Errorf("Space %s: command %q is not registered", p, n.cmd)
-				}
-			}
-		}
-	}
-	walk(spaceTree, "")
-}
-
 // A key bound to a name of a Space leaf does what the leaf does, and honours
 // the conditions of the leaf.
 func TestBindSpaceLeafCommand(t *testing.T) {

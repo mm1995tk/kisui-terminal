@@ -130,3 +130,10 @@ func (a *State) diffKeys() shape.DiffKeys {
 
 // DiffKeys is the keys of diff mode for a UI that has buttons for the rest.
 func (a *State) DiffKeys() []view.Hint { return a.diffKeys().Hints() }
+
+// diffOperations is the operations on diff mode.
+var diffOperations = operations{
+	"toggle_diff_pr":    func(a *State) []Effect { return a.OpenDiff(gitdiff.BasePR) },
+	"toggle_diff_split": quiet((*State).toggleSplit),
+	"focus_changes":     (*State).focusChangesList,
+}

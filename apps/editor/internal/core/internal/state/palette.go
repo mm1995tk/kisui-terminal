@@ -83,7 +83,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
 			}
 		case palette.Run:
-			effs = append(effs, a.commands[o.Index].run(a)...)
+			effs = append(effs, a.operate(a.commands[o.Index].Cmd, a.commands[o.Index].Ex)...)
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
@@ -108,21 +108,12 @@ func (a *State) gotoPlace(t *desk.Tab, line, col int) {
 	a.desk.Follow()
 }
 
-// paletteCommands is the commands as the palette lists them.
-func (a *State) paletteCommands() []palette.Command {
-	cmds := make([]palette.Command, len(a.commands))
-	for i, c := range a.commands {
-		cmds[i] = palette.Command{Name: c.Name, Key: c.Key}
-	}
-	return cmds
-}
-
 // paletteInput passes a key or a paste to the open palette.
 func (a *State) paletteInput(in keys.Event) []Effect {
 	if k, ok := in.(keys.Key); ok && a.pal.yanks.Page(k.String()) {
 		return nil
 	}
-	return a.paletteDid(a.pal.Take(a.pasted(in), a.paletteCommands()))
+	return a.paletteDid(a.pal.Take(a.pasted(in), a.commands))
 }
 
 // paletteWidth is the width of the palette window.
@@ -131,7 +122,7 @@ func (a *State) paletteWidth() int { return frame.Clamp(a.regions.Sizes().Screen
 // fitPalette filters the palette's list and sizes its input, while it is open.
 func (a *State) fitPalette() {
 	if a.pal.Open() {
-		a.pal.Fit(a.paletteCommands(), a.paletteWidth())
+		a.pal.Fit(a.commands, a.paletteWidth())
 		a.fitYanks()
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
@@ -64,7 +65,7 @@ type State struct {
 
 	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
 	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
-	commands []Command
+	commands []palette.Command
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -94,11 +95,11 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 // focus, and there are no commands (the command palette is not reachable in
 // this mode; with no commands, it cannot open the views single-file mode
 // leaves out even if it were).
-func startView(root string, single bool) (*explorer.Tree, regions.Focus, []Command) {
+func startView(root string, single bool) (*explorer.Tree, regions.Focus, []palette.Command) {
 	if single {
 		return explorer.Unread(root), regions.FocusEditor, nil
 	}
-	return explorer.New(root), regions.FocusExplorer, defaultCommands()
+	return explorer.New(root), regions.FocusExplorer, palette.Commands()
 }
 
 // build is what New and NewSingle share: the trust of the folder root, the

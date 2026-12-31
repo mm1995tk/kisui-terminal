@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -244,7 +245,7 @@ func (a *State) reloadConfig() {
 	a.cfg = cfg
 	prhost.UseSettings(cfg, a.build().Config)
 	a.out.ui.ConfigRead(a.cfg)
-	a.commands = defaultCommands()
+	a.commands = palette.Commands()
 	a.lang.Configure(a.cfg)
 	a.explorer.UseIcons(a.cfg.Editor.FileIcons)
 	// No theme (or an unknown one) falls back to the default theme, as at startup.

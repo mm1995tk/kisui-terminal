@@ -248,3 +248,15 @@ func (a *State) shownBuf() *buffer.Buffer {
 	}
 	return nil
 }
+
+// languageOperations is the operations that ask the language servers.
+var languageOperations = operations{
+	"hover":                   func(a *State) []Effect { return a.langDid(a.lang.Hover(&a.desk, a.desk.Cur())) },
+	"goto_definition":         func(a *State) []Effect { return a.langDid(a.lang.Definition(&a.desk, a.desk.Cur())) },
+	"goto_reference":          func(a *State) []Effect { return a.langDid(a.lang.References(&a.desk, a.desk.Cur())) },
+	"rename_symbol":           func(a *State) []Effect { return a.rename(a.desk.Editable()) },
+	"code_action":             (*State).codeAction,
+	"symbol_picker":           func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
+	"workspace_symbol_picker": (*State).workspaceSymbols,
+	"diagnostics_picker":      func(a *State) []Effect { return a.langDid(a.lang.ListDiagnostics()) },
+}
