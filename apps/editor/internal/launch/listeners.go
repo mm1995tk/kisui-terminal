@@ -1,9 +1,4 @@
-// Package listeners starts what listens for others while an editor runs: the IDE
-// integration and the control socket. The screen in a terminal (ui/tui) and the App
-// in a pane of kisui-terminal (ui/gui/backend) share it. It is not in core, because
-// it needs the version of the build and the text in the language of the UI, which
-// core does not know.
-package listeners
+package launch
 
 import (
 	"errors"
@@ -13,8 +8,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
-// Editor is what the listeners need of the editor they are started for.
-type Editor interface {
+// ListeningEditor is what the listeners need of the editor they are started for.
+type ListeningEditor interface {
 	SetIDE(*core.IDEServer)
 	// Fail shows err on the status line.
 	Fail(err error)
@@ -22,7 +17,10 @@ type Editor interface {
 
 // Listeners is what listens for others while an editor runs: the IDE integration,
 // which a Claude Code started from the editor finds by itself, and the control
-// socket of the subcommands of shj.
+// socket of the subcommands of shj. The screen in a terminal (ui/tui) and the App
+// in a pane of kisui-terminal (ui/gui/backend) share it. It is not in core, because
+// it needs the version of the build and shows an error on the status line, which
+// core does not know.
 type Listeners struct {
 	// Socket is the path of the control socket, "" when there is none.
 	Socket string
@@ -30,13 +28,13 @@ type Listeners struct {
 	ctl    *core.CtlServer
 }
 
-// Start starts both for the editor of the folder root ("" when it is not
+// Listen starts both for the editor of the folder root ("" when it is not
 // known), whose loop send hands a message to, and tells the programs that this
 // process starts (core.ReachEnv). Both are best-effort: the editor works
 // without them. A socket directory that is not used (it is not this user's own
 // private directory) is told on the status line, so the user knows why shj
 // commands cannot find this editor. An editor of a single file has neither.
-func Start(e Editor, root string, send func(any)) *Listeners {
+func Listen(e ListeningEditor, root string, send func(any)) *Listeners {
 	none := Listeners{Socket: "", ide: nil, ctl: nil}
 	l := &none
 	if root != "" {

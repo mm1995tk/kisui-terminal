@@ -62,7 +62,7 @@ const paneParts: Ban = {
 };
 
 /** ui/ の中の画面（Window の種類）。互いを読まない */
-const WINDOWS = ["main-window", "detached-window", "utilities"];
+const WINDOWS = ["main-window", "detached-window", "clipboard-window"];
 const windows = (names: readonly string[]): Ban => ({
   regex: `^(#gui/ui/|(\\.\\./)+(ui/)?)(${names.join("|")})(/|$)`,
   message:

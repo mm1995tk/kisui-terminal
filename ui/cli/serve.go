@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
@@ -64,7 +63,7 @@ func runServe(args []string) int {
 	} else {
 		fmt.Fprintln(os.Stderr, err)
 	}
-	ver, commit := buildinfo.Resolve()
+	ver, commit := resolveVersion()
 	chName := channelName()
 	logger := slog.New(slog.NewTextHandler(logw, nil))
 	cfg, err := settings.Load(build.Suffix())

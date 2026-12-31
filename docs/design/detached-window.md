@@ -455,7 +455,7 @@ Detached Window の画面 ◀──detached-window-tab── 殻（宛先を確�
 
 ## 画面のコードの置き場
 
-- `ui/gui/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/utilities/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui-kit/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
+- `ui/gui/src/ui/detached-window/`：Detached Window の画面。`ui/main-window/`・`ui/clipboard-window/` とは互いに読まない。共に使う部品は `ui/modules/`・`ui-kit/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
 - `ui/gui/src/registry/detached.tsx`：Detached Window に出す、内蔵ブラウザのページと DB のタブ。画面（`ui/detached-window/`）は、これを通してだけ App を使う。ページの部品は `apps/browser/ui/detached/`。
 - `ui/gui/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
 - `apps/browser/features/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて殻に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `apps/browser/infrastructure/detachedPage.ts`。

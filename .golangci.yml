@@ -138,6 +138,7 @@ linters:
             - pkg: github.com/mm1995tk/kisui-terminal
               desc: shijimi-editor は、support/ のほかの kisui のコードを import しない
           allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor$
             - github.com/mm1995tk/kisui-terminal/apps/editor/
             - github.com/mm1995tk/kisui-terminal/support/
         # 文の表は、いちばん下にある

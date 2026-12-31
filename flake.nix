@@ -74,7 +74,7 @@
                 (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
                 # Go に埋め込むファイル
                 ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
-                ./apps/editor/internal/buildinfo/VERSION
+                ./apps/editor/VERSION
               ];
             in
             lib.fileset.toSource {
@@ -120,7 +120,7 @@
               subPackages = [ "cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=${version}"
+                "-X github.com/mm1995tk/kisui-terminal/ui/cli.Version=${version}"
                 # commit と channel は、kisui の中で動く shj の画面（apps/editor）も使う
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=${commit}"
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=${channel}"

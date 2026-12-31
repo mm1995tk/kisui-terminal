@@ -1,9 +1,10 @@
 // Package launch is what every way of starting the editor shares, the command
 // (package cli) and the App in a pane of kisui-terminal (package backend): the
 // arguments of a start (Parse), what the core is told about the build (Build),
-// and the setting that the UIs share and the core does not read, the language of
-// the UI text (Settings). How things look that the core draws with, such as line
-// numbers and the theme, are the core's own settings: core.Config.
+// what listens for others while an editor runs (Listen), and the setting that the
+// UIs share and the core does not read, the language of the UI text (Settings).
+// How things look that the core draws with, such as line numbers and the theme,
+// are the core's own settings: core.Config.
 package launch
 
 import (

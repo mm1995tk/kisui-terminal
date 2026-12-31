@@ -48,7 +48,7 @@ func TestMain(m *testing.M) {
 
 // forgetEditors makes the rest of the tests run as if no editor were around. An
 // App that ran in this process (Run) leaves the variables that tell how to reach
-// it (listeners.Start).
+// it (launch.Listen).
 func forgetEditors() {
 	for _, k := range append(core.IDEEnvKeys(), core.EnvSocket) {
 		os.Unsetenv(k)
