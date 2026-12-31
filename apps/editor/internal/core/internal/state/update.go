@@ -170,7 +170,8 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		case "ctrl+q":
 			return a.Quit()
 		case "ctrl+`":
-			return a.ToggleTerm()
+			a.stage().ToggleTerm()
+			return nil
 		}
 		a.out.ui.TermKey(in)
 		return nil
@@ -185,7 +186,8 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	case "ctrl+s":
 		return shown(a.save())
 	case "ctrl+`":
-		return a.ToggleTerm()
+		a.stage().ToggleTerm()
+		return nil
 	}
 
 	switch a.regions.Focus() {
@@ -206,8 +208,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		case "space":
 			a.editKeys.EnterSpace("")
 		case "esc", "tab":
-			a.SetSide(true)
-			return a.SetFocus(regions.FocusExplorer)
+			a.stage().ToSide(regions.FocusExplorer)
 		}
 		return nil
 	}

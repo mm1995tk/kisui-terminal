@@ -106,7 +106,7 @@ func TestRestartKeepsTheTree(t *testing.T) {
 	a.explorer.Toggle(a.explorer.Selected()) // a file: nothing
 	a.explorer.Reveal(ps[0])
 	a.explorer.Restore([]string{filepath.Join(a.root, "x")}, filepath.Join(a.root, "x/y")) // z closed over the open file
-	a.SetSide(false)
+	a.stage().ShowSide(false)
 	a.regions.SetFocus(regions.FocusExplorer)
 	b := restarted(t, a)
 	if got := b.explorer.Expanded(); !slices.Equal(got, []string{filepath.Join(a.root, "x")}) {

@@ -115,8 +115,8 @@ func (a *State) focusChangesList() []Effect {
 	if !a.desk.Diff().On() {
 		return a.ToggleGitDiff()
 	}
-	a.SetSide(true)
-	return a.SetFocus(regions.FocusChanges)
+	a.stage().ToSide(regions.FocusChanges)
+	return nil
 }
 
 // diffKeys is what the keys of diff mode are listed from.

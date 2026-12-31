@@ -65,8 +65,8 @@ func TestResizeKeys(t *testing.T) {
 	}
 
 	// the size is kept across close and reopen
-	a.core.ToggleSide()
-	a.core.ToggleSide()
+	inside(a).Stage.ToggleSide()
+	inside(a).Stage.ToggleSide()
 	if a.layout().sideW != side+resizeStep {
 		t.Fatalf("size lost: %d", a.layout().sideW)
 	}

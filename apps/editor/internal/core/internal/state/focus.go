@@ -1,15 +1,18 @@
 package state
 
-import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
+)
 
-// SetFocus moves the keys to f (always the editor in single-file mode). After
-// the start nothing else moves them, so that the `?` list closes with them.
+// stage is which region has the keys and which are shown.
+func (a *State) stage() stage.Stage {
+	return stage.Stage{Regions: &a.regions, UI: a.out.ui, Single: a.single}
+}
+
+// SetFocus moves the keys to f (always the editor in single-file mode).
 func (a *State) SetFocus(f regions.Focus) []Effect {
-	if a.single {
-		f = regions.FocusEditor
-	}
-	a.regions.SetFocus(f)
-	a.out.ui.TermFocus(f == regions.FocusTerminal)
+	a.stage().Focus(f)
 	return nil
 }
 
