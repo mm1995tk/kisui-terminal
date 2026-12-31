@@ -67,5 +67,5 @@ nix fmt                                       # must leave no changes
 
 - shj is released together with kisui-terminal, from the same commit, by `nightly.yml` and `release.yml`. Read [docs/releasing.md](docs/releasing.md) before you run either: how to choose the version of shj (the input `shj_bump`) is there.
 - The tags and the branch of shj carry its name (`shj-v<version>`, `shj-release`), because `v<version>` and `nightly` are kisui-terminal's. shj has no GitHub Release of its own: its binaries and its notes are in the Release of kisui-terminal.
-- The version is in `internal/buildinfo/VERSION` and nowhere else. Only the release workflow raises it.
+- The version is in `apps/editor/VERSION` and nowhere else. Only the release workflow raises it.
 - The rest (the input `ref`, the `diagnosed` branch, what to do when a request and the procedure disagree) is in [AGENTS.md of the repository](../../AGENTS.md).
