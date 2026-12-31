@@ -255,7 +255,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		t.Fatal("no lookup")
 	}
 	seq := a.desk.Diff().PrSeq()
-	a.comparing().diffDid(a.desk.Diff().Close()) // Space g h before gh answers
+	a.comparing().DiffDid(a.desk.Diff().Close()) // Space g h before gh answers
 	info := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",

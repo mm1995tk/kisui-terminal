@@ -544,6 +544,8 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
         # 操作のパッケージ同士は import しない。両方が使う物は ops そのものに置く
         layer-ops-each:
           list-mode: lax
@@ -566,6 +568,8 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops$
         # どの層にも無いフォルダは、何も import できない
         layer-new:

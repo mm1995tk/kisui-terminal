@@ -644,7 +644,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			}
 			other := *a.desk.Diff().Pr()
 			other.Number, other.ID = 8, "PR_8"
-			a.comparing().pullDid(a.pulls.Checkout(&a.desk, &other, false, gitdiff.RightWork))
+			a.comparing().PullDid(a.pulls.Checkout(&a.desk, &other, false, gitdiff.RightWork))
 			ended := event.PullReply{Reply: pullreq.CheckedOut{Seq: a.desk.Diff().PrSeq(), PR: &other, Right: gitdiff.RightWork, Err: nil}}
 			write(8)
 			a.HandleEvent(ended)

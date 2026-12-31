@@ -35,7 +35,7 @@ func (a *State) folderTrust() FolderTrust {
 }
 
 // did does what the outcomes of the trust of the folder ask of the editor. It gives back
-// what is left to do for the pull request that waited for the answer (comparing.pullDid).
+// what is left to do for the pull request that waited for the answer (comparing.Followup.PullDid).
 func (f FolderTrust) did(outcomes []trust.Outcome) []pullreq.Outcome {
 	var pulls []pullreq.Outcome
 	for _, o := range outcomes {

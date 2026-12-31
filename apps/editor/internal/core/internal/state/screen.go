@@ -72,7 +72,7 @@ func (a *State) Screen(r frame.Room) view.Screen {
 		Head: shape.HeadBars(a.desk.Diff(), a.pulls.Branch()),
 		Side: side,
 		Main: a.Panes().Both(r, a.focusIn(regions.FocusEditor)),
-		Foot: footBars(a.Diffs().keys(a.Agents().markHint()), a.StatusOf(), a.ask.Current()),
+		Foot: footBars(a.Diffs().Keys(a.Agents().markHint()), a.StatusOf(), a.ask.Current()),
 	}
 }
 

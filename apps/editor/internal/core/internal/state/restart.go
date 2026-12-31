@@ -27,7 +27,7 @@ func (a *State) Resume(left []byte) []event.Effect {
 		return nil
 	}
 	a.explorer.Restore(s.Folders, s.Selected)
-	effs := a.comparing().diffDid(s.Compare(a.desk.Diff()))
+	effs := a.comparing().DiffDid(s.Compare(a.desk.Diff()))
 	if s.SideBar != a.regions.Layout().SideShown {
 		a.stage().ShowSide(s.SideBar)
 	}
