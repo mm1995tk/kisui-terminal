@@ -9,9 +9,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
-// popups.go turns what is open over the screen into view.Popup: the small ones
-// here, those of the language servers in popupslsp.go, of the review of a pull
-// request in popupsreview.go, and those that hang from no text in package shape.
+// popups.go says which popups are over the screen and in which order. What each looks like
+// is in package scene for those that hang from a text, and in package shape for the others.
 
 // Popups is what is over the screen now, in the room r, from the bottom to the
 // top.
@@ -28,12 +27,13 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	if a.find.Open() && a.desk.Side().IsText() {
 		add(shape.Find(a.findIn()), true)
 	}
+	lang, review := a.languagePopups(), a.reviewPopups()
 	add(a.texts().PointPopup(r.Main.Cols))
-	add(a.completionPopup(r.Main))
-	add(a.hoverPopup(r.Main))
-	add(a.signaturePopup())
-	add(a.cardPopup(r.Main))
-	add(a.composerPopup(r.Main))
+	add(lang.Completion(r.Main))
+	add(lang.Hover(r.Main))
+	add(lang.Signature())
+	add(review.Card(r.Main))
+	add(review.Composer(r.Main))
 	menu, rows, open := a.SpaceMenu()
 	add(shape.Keys(view.PopupMenu, menu, rows, open))
 	add(shape.Palette(&a.pal.State, a.pal.yanks))
@@ -71,4 +71,33 @@ func (a *State) fitPopups(r frame.Room) {
 	shape.FitFind(&a.find, r.Main.Width)
 	a.cmd.Fit(a.regions.Sizes().ScreenW)
 	a.fitReview(r.Main)
+}
+
+// fitHover keeps the scroll of the hover popup inside its rows in the room r. A
+// popup that opens again starts without the old selection.
+func (a *State) fitHover(r frame.PaneRoom) {
+	hover := a.lang.Popups().Hover()
+	if !hover.Open() && !hover.Selecting() {
+		hover.DropSel()
+	}
+	if a.lang.HoverShown(&a.desk) {
+		hover.Fit(a.languagePopups().HoverIn(r))
+	}
+}
+
+// fitReview keeps the scroll of the open review card inside its rows in the room
+// r (the keys scroll it without an upper bound), and gives the text of the
+// comment editor its width.
+func (a *State) fitReview(r frame.PaneRoom) {
+	popups := a.reviewPopups()
+	if a.review().CardShown() {
+		if rows, most, ok := popups.CardIn(r); ok {
+			a.review().Card().Fit(rows, most)
+		}
+	}
+	if a.review().Composing() {
+		ta := a.review().Composer().Input()
+		cols, _ := popups.ComposerSize(r, ta)
+		ta.SetWidth(cols)
+	}
 }

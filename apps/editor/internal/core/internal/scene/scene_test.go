@@ -15,8 +15,10 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -168,5 +170,33 @@ func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
 	p.Find.Show(tab.Buf, "", false, nil)
 	if p.look(true).Focused {
 		t.Error("focused while the find box is typed in")
+	}
+}
+
+// In a field the list hangs from the beginning of the word, since it goes beyond the few
+// rows of the field; elsewhere it hangs from the cursor.
+func TestCompletionHangsFromTheTextTheCursorIsIn(t *testing.T) {
+	x, tab := shown(t, "one\nsel\n")
+	tab.Buf.SetCursor(1, 3, false)
+	lang := panesOf(x).Lang
+	items := make([]lspdata.CompletionItem, 1)
+	items[0].Label = "select"
+	var room frame.PaneRoom
+	lang.Popups().Offer(tab.Buf, buffer.Pos{Row: 1, Col: 0}, items)
+	for _, c := range []struct {
+		field bool
+		col   int
+	}{{field: false, col: 3}, {field: true, col: 0}} {
+		p, ok := Language{Texts: x, Lang: lang, Field: c.field, Icons: false}.Completion(room)
+		if !ok {
+			t.Fatal("no candidates are shown")
+		}
+		if at, _ := p.At.(view.AtText); at.Row != 1 || at.Col != c.col {
+			t.Errorf("field %v: it hangs from %+v, want column %d of the line", c.field, p.At, c.col)
+		}
+	}
+	tab.Buf.SetCursor(0, 0, false)
+	if _, ok := (Language{Texts: x, Lang: lang, Field: false, Icons: false}).Completion(room); ok {
+		t.Error("shown though the cursor left the word")
 	}
 }

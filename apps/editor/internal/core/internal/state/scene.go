@@ -40,6 +40,16 @@ func (a *State) side() scene.Side {
 	}
 }
 
+// languagePopups is the popups of the language servers.
+func (a *State) languagePopups() scene.Language {
+	return scene.Language{Texts: a.texts(), Lang: &a.lang, Field: a.isField(), Icons: a.cfg.Editor.FileIcons}
+}
+
+// reviewPopups is the popups of the review.
+func (a *State) reviewPopups() scene.Review {
+	return scene.Review{Texts: a.texts(), Previews: a.previews(), Review: a.review()}
+}
+
 // PaneView is what the pane of t shows in the room r. current says whether it is the pane
 // the editor is in.
 func (a *State) PaneView(t *desk.Tab, r frame.PaneRoom, current bool) view.View {
