@@ -182,7 +182,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 // the same line maker (#688).
 func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
-	a.cfg.Editor.IndentGuides = true
+	a.settings.cfg.Editor.IndentGuides = true
 	panes := diffPanes(a, tb, a.TwoPanes().DiffFor(tb), frame.DiffGeom{
 		Top:    1,
 		H:      20,

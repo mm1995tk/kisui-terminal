@@ -15,15 +15,15 @@ func (a *State) texts() scene.Texts {
 
 // previews is the Markdown previews.
 func (a *State) previews() scene.Previews {
-	return scene.Previews{Kept: a.desk.Previews(), Command: a.cfg.Editor.MermaidCommand}
+	return scene.Previews{Kept: a.desk.Previews(), Command: a.settings.cfg.Editor.MermaidCommand}
 }
 
 // Panes is the panes of the editor. A UI that draws or measures a part of one asks it, its
 // Texts and its Previews.
 func (a *State) Panes() scene.Panes {
 	return scene.Panes{
-		Texts: a.texts(), Previews: a.previews(), Keys: &a.editKeys, Lang: &a.lang, Pulls: &a.pulls, Find: &a.find, Set: &a.cfg.Editor,
-		Root: a.root, Single: a.single, Copied: a.copied.path, Relative: a.lineFlip.relative(a.cfg.Editor.LineNumber), Typing: a.cmd.IsOpen(),
+		Texts: a.texts(), Previews: a.previews(), Keys: &a.editKeys, Lang: &a.lang, Pulls: &a.pulls, Find: &a.find, Set: &a.settings.cfg.Editor,
+		Root: a.root, Single: a.single, Copied: a.copied.path, Relative: a.lineFlip.relative(a.settings.cfg.Editor.LineNumber), Typing: a.cmd.IsOpen(),
 	}
 }
 
@@ -37,7 +37,7 @@ func (a *State) side() scene.Side {
 
 // languagePopups is the popups of the language servers.
 func (a *State) languagePopups() scene.Language {
-	return scene.Language{Texts: a.texts(), Lang: &a.lang, Field: a.embedded != nil, Icons: a.cfg.Editor.FileIcons}
+	return scene.Language{Texts: a.texts(), Lang: &a.lang, Field: a.embedded != nil, Icons: a.settings.cfg.Editor.FileIcons}
 }
 
 // reviewPopups is the popups of the review.

@@ -103,8 +103,8 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 // A key the user bound to :bc (C-w, for example) asks in the same way.
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.cfg.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	a.files().Open(writeFiles(t, a.root, "b.txt")[0])
 	a.desk.CurText().Buf.Dirty = true
 	asksToClose(t, a, func() {

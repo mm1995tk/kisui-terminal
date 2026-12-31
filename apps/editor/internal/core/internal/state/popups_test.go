@@ -131,7 +131,7 @@ func openers() map[view.PopupName]func(a *State) {
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
 			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
-			a.pal.fitIn(a.regions.Sizes(), a.commands)
+			a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 		},
 		view.PopupSearch: func(a *State) {
 			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
@@ -331,10 +331,10 @@ func TestHoverPopup(t *testing.T) {
 
 func TestPalettePopup(t *testing.T) {
 	a := popupCore(t)
-	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
+	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
 	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
-	a.pal.fitIn(a.regions.Sizes(), a.commands)
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	p := popupNamed(t, a, view.PopupPalette)
 	if f := p.Fields[0]; f.Text != ">qt" || f.Cursor != 3 || f.Label != " > " || !f.Focused {
 		t.Errorf("field = %+v", f)
@@ -516,7 +516,7 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 
 func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 	a := popupCore(t)
-	a.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
+	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
 	if err := os.MkdirAll(filepath.Join(a.root, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}

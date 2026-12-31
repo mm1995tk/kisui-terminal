@@ -12,12 +12,12 @@ import (
 
 func TestEditKeysRemap(t *testing.T) {
 	a := newCoreWithText(t, "one two\nthree\n")
-	a.cfg.Keys = settings.Keys{
+	a.settings.cfg.Keys = settings.Keys{
 		Normal: map[string]string{"h": "move_char_right", "C-x": "no_op", "q": "bogus", "Z": ":write"},
 		Insert: map[string]string{"A-j": "normal_mode"},
 		Select: nil,
 	}
-	a.Editing().bind(a.cfg.Keys)
+	a.Editing().bind(a.settings.cfg.Keys)
 	if !a.status.Bad() || a.status.Msg().IsZero() {
 		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg())
 	}
@@ -64,8 +64,8 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	if a.desk.Follows() || !a.lineFlip.on {
 		t.Fatalf("\\ flipping: follow=%v flip=%v", a.desk.Follows(), a.lineFlip.on)
 	}
-	a.cfg.Keys = settings.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	a.desk.Stay()
 	pressKeys(a, "\\")
 	if !a.desk.Follows() || a.desk.CurText().Buf.Cur.Row != 1 {
@@ -77,8 +77,8 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 // the conditions of the leaf.
 func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	if a.status.Bad() {
 		t.Fatalf("keymap: %v", a.status.Msg())
 	}
@@ -100,8 +100,8 @@ func TestHoverIsACommand(t *testing.T) {
 // works there (inFull) runs, and one bound to a leaf that does not is refused.
 func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	a.Update(altKey("r"))
 	if a.pal.Open() {
@@ -116,8 +116,8 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 // A bound leaf command does nothing where the leaf is not usable.
 func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
-	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	before := a.regions.Focus()
 	a.Update(altKey("c")) // not in diff mode
 	if a.regions.Focus() != before {
