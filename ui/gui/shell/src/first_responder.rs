@@ -13,14 +13,17 @@
 
 use tauri::{AppHandle, Manager};
 
-/// Window `label` の見張りを始める。Window を作ったあと、見せる前に 1 回だけ呼ぶ。
+/// Window `label` の見張りを始める。Ctrl+Enter も画面に届くようにする（context_menu_key.rs）。Window を作ったあと、見せる前に 1 回だけ呼ぶ。
 pub fn keep_in_web_view(app: &AppHandle, label: &str) -> tauri::Result<()> {
     let Some(screen) = app.get_webview(label) else {
         eprintln!("kisui-terminal: cannot keep the keys in the screen: no webview {label}");
         return Ok(());
     };
     screen.with_webview(|pv| match crate::webview::wk_webview(&pv) {
-        Some((v, _)) => mac::watch(v),
+        Some((v, _)) => {
+            mac::watch(v);
+            crate::context_menu_key::give_to_screen(v);
+        }
         None => eprintln!("kisui-terminal: cannot keep the keys in the screen: no WKWebView"),
     })
 }
