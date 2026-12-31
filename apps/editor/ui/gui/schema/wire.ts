@@ -595,6 +595,8 @@ export type ToEditor =
   | { t: "view"; key: string; top: number; left: number; n: number }
   | { t: "key"; press: KeyPress }
   | { t: "keyup"; press: KeyPress }
+  /** Ctrl だけを、しばらく押したままにしたか。離したら on が偽 */
+  | { t: "ctrlHeld"; on: boolean }
   | { t: "text"; text: string }
   | { t: "paste"; text: string }
   /** right は、桁の右半分を押したか */

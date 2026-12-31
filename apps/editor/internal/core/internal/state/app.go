@@ -62,6 +62,7 @@ type State struct {
 	pulls pullreq.State   // the branch checked out, the pull request compared with and its review (pullreq.go)
 
 	status   statusline.State // the message of the status line
+	ctrlHeld bool             // Ctrl has been held for a while (HoldCtrl)
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *field.State // what a field of another App has; nil = not a field (field.go)
@@ -154,6 +155,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},
 		ask:      ask.State[func() []Effect]{},
+		ctrlHeld: false,
 		lineFlip: false,
 	}
 	a := &core

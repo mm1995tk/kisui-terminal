@@ -49,6 +49,37 @@ const US = new Map<string, readonly [string, string]>([
   ...[...")!@#$%^&*("].map((c, i) => [`Digit${i}`, [`${i}`, c]] as const),
 ]);
 
+/**
+ * shj に送る、macOS の Cmd のキー（insert モードの操作。意味は shj の feature/editkeys/insert.go）。右は、Shift と一緒でも送るか。
+ * ほかの Cmd のキーは、OS（隠す・終了）と WebView（貼り付け）のもの。
+ */
+const CMD = new Map([
+  ["left", true],
+  ["right", true],
+  ["up", true],
+  ["down", true],
+  ["z", true],
+  ["a", false],
+  ["c", false],
+  ["f", false],
+  ["l", false],
+  ["s", false],
+  ["x", false],
+  ["/", false],
+  ["enter", false],
+  ["backspace", false],
+  ["delete", false],
+]);
+
+/** Cmd と一緒に押した press を、shj に送るか。 */
+export function sendsCmd(press: KeyPress): boolean {
+  const shift = CMD.get(press.base || press.code);
+  return (
+    shift !== undefined &&
+    press.mods.every((m) => m === "super" || (m === "shift" && shift))
+  );
+}
+
 /** 1 文字か（サロゲートペアの文字も 1 文字）。 */
 const isChar = (key: string) => [...key].length === 1;
 
