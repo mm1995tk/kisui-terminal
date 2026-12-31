@@ -9,10 +9,16 @@ import { Typing } from "./typing.ts";
 export function TypingField(props: {
   label: string;
   ref: (typing: Typing) => void;
+  /** 打ったキーを受け始めた（on）か、受けなくなった */
+  onFocus: (on: boolean) => void;
   onCompose: (at: Compose, text: string) => void;
 }): JSX.Element {
   const { send } = useEditorUi();
   let el!: HTMLTextAreaElement;
+  const focused = (on: boolean) => {
+    props.onFocus(on);
+    send({ t: "focus", on });
+  };
   const field = (
     <textarea
       class="ed-typing"
@@ -24,8 +30,8 @@ export function TypingField(props: {
       autocapitalize="off"
       spellcheck={false}
       {...{ autocorrect: "off" }}
-      onFocus={() => send({ t: "focus", on: true })}
-      onBlur={() => send({ t: "focus", on: false })}
+      onFocus={() => focused(true)}
+      onBlur={() => focused(false)}
     />
   );
   props.ref(new Typing(el, IS_MAC, send, props.onCompose));
