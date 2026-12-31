@@ -21,7 +21,7 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 	case event.HoverDwell:
 		return a.TextPointer().Dwell(ev)
 	case event.SearchTick:
-		return a.SearchWindow().did(a.search.Settled(ev.Typed))
+		return a.SearchWindow().Did(a.search.Settled(ev.Typed))
 	case event.TitleCopiedFade:
 		a.copied.faded(ev)
 		return nil

@@ -128,7 +128,7 @@ const (
 // conditions, those that close it, and those that go from match to match.
 func (x FindBox) lists() [3][]shape.KeyItem {
 	var out [3][]shape.KeyItem
-	for _, it := range keyItems(find.Keys.Items(x.box)) {
+	for _, it := range shape.KeyItems(find.Keys.Items(x.box)) {
 		switch it.Key {
 		case "up", "down":
 			out[findMovesAt] = append(out[findMovesAt], it)
@@ -160,6 +160,6 @@ func (x FindBox) shown() shape.FindIn {
 	lists := x.lists()
 	return shape.FindIn{
 		Box: x.box, Text: x.desk.Side().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
-		Toggles: toggleKeys(find.Keys.All(), x.box.Case(), x.box.Word(), x.box.Regex()),
+		Toggles: shape.ToggleKeys(find.Keys.All(), x.box.Case(), x.box.Word(), x.box.Regex()),
 	}
 }

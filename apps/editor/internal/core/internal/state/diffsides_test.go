@@ -227,7 +227,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 		Skip:  false,
 	}
 	a.search.Res().Hits = []*search.Hit{&hit}
-	a.SearchWindow().did(a.search.ReplaceAll())
+	a.SearchWindow().Did(a.search.ReplaceAll())
 	if a.status.Bad() {
 		t.Fatalf("msg = %q", a.status.Msg().String())
 	}

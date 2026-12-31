@@ -339,7 +339,7 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	refused("a code action", b, text)
 
 	a.status.Clear()
-	a.SearchWindow().did([]search.Outcome{search.Replace{Files: nil}})
+	a.SearchWindow().Did([]search.Outcome{search.Replace{Files: nil}})
 	refused("a replacement in the files", b, text)
 
 	pressKeys(a, "n") // to b.txt, which has a change

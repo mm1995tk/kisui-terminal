@@ -39,7 +39,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []event.Effect {
 			return a.paletteDid(a.pal.Choose(row))
 		}
 	case view.PopupSearch:
-		return a.SearchWindow().press(list, row)
+		return a.SearchWindow().Press(list, row)
 	case view.PopupFind:
 		a.FindBox().press(list, row)
 	case view.PopupConfirm:
