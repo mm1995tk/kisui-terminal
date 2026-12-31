@@ -5,7 +5,7 @@ iCloud キーチェーンや 1Password のパスキーを使えない（macOS �
 そこで、パスキーが要る場面だけ外のブラウザ（Firefox）に移ってログインし、ログインした後の Cookie を内蔵ブラウザに写して戻る。
 パスキーを使わないサイトでも、ユーザーが手で始めれば、同じように外のブラウザ（1Password などの拡張機能が使える）でログインして戻れる（#276。下の「手で始める」）。
 
-この文書は、kisui-terminal（#206。`apps/browser/shell/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
+この文書は、kisui-terminal（#206。`apps/browser/ui/gui/shell/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
 取り決めを変えるときは、両方を合わせて変える。
 
 ## 流れ
@@ -59,7 +59,7 @@ passkey_sites = ["github.com", "dash.cloudflare.com", ".google.com"]
     そう書いた項目は使わず、理由を右下の Notice に出す（ほかの項目と設定は使う）。kisui-terminal は一覧を同梱して埋め込み、自前のコードで読む（`ui/gui/shell/assets/public_suffix_list.dat` と `ui/gui/shell/src/public_suffix.rs`。更新の手順は CONTRIBUTING.md）。
   - 1 つの host に 2 つ以上の項目が当たれば、host と完全に同じもの、次に `.` の後ろの長いもの（細かいもの）を使う。
     kisui-terminal（外のブラウザに移るか・待っているサイトか）と拡張機能（スクリプトを入れるサイト・手で戻るボタン・自動で送るときのサイトの比べ方）は同じ決まりで当てる。
-  外のブラウザに移るのも、Cookie を受け取るのも、ここに書いたサイトだけ。
+    外のブラウザに移るのも、Cookie を受け取るのも、ここに書いたサイトだけ。
 - 変えたら kisui-terminal を起動し直す（起動したときの設定を使う）。
 - 書いてあれば、kisui-terminal は起動するたびに、受け口のスクリプトと登録のファイルを置き直す（下の「受け口」）。
   一覧を空にするか消して起動すると、置いた登録のファイルを消す。
@@ -75,14 +75,15 @@ passkey_sites = ["github.com", "dash.cloudflare.com", ".google.com"]
   `--native-messaging-host <ソケット>` 付きで起動する sh のスクリプトで、kisui-terminal が起動するたびに書き直す（実行ファイルが動いても追う）。
 - 登録のファイル（`<名前>.json`）を置く場所（Firefox の印のフォルダがあるときだけ置く）：
 
-  | ブラウザ | macOS | Linux |
-  | --- | --- | --- |
-  | Firefox  | `~/Library/Application Support/Mozilla/NativeMessagingHosts/`            | `~/.mozilla/native-messaging-hosts/`（`~/.config/mozilla/` があれば `~/.config/mozilla/native-messaging-hosts/` にも） |
+  | ブラウザ | macOS                                                         | Linux                                                                                                                  |
+  | -------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+  | Firefox  | `~/Library/Application Support/Mozilla/NativeMessagingHosts/` | `~/.mozilla/native-messaging-hosts/`（`~/.config/mozilla/` があれば `~/.config/mozilla/native-messaging-hosts/` にも） |
 
   Linux の `~/.config` は、`$XDG_CONFIG_HOME` が絶対パスならそれ。
   前の版（#433 より前）は、Chrome と Chromium にも登録のファイルを置いていた（macOS は `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/`・`~/Library/Application Support/Chromium/NativeMessagingHosts/`、
   Linux は `~/.config/google-chrome/NativeMessagingHosts/`・`~/.config/chromium/NativeMessagingHosts/` の `<名前>.json`）。今の版はそれを消さないので、要らなければ手で消す。
   残っていると、前の版の拡張機能の id に受け口へつなぐ許可を与え続ける。
+
 - つないでよい拡張機能：`kisui-terminal@mm1995tk.github.io`（拡張機能の `browser_specific_settings.gecko.id`。`passkey.rs` の `FIREFOX_EXTENSION_ID`）。
 - 受け口は、受けたメッセージを、動いている kisui-terminal の Window に渡し、Dialog の答えをそのまま返す。Dialog が動いていなければ `not-running` を返す。
 
@@ -183,14 +184,14 @@ native messaging の決まりどおり、1 つのメッセージは JSON 1 つ�
 { "type": "error", "code": "not-waiting", "message": "…" }
 ```
 
-| `code`        | 意味                                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| `bad-request` | メッセージの形が違う（JSON でない・`type` を知らない・項目の型が違う・Cookie が多すぎる）                     |
-| `not-allowed` | `site` が設定の `passkey_sites` に無い                                                                        |
+| `code`        | 意味                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `bad-request` | メッセージの形が違う（JSON でない・`type` を知らない・項目の型が違う・Cookie が多すぎる）                                       |
+| `not-allowed` | `site` が設定の `passkey_sites` に無い                                                                                          |
 | `not-waiting` | そのサイトに移っていない（パスキーを求められていない・ブラウザの Dialog の `s` で始めていない・10 分を過ぎた・もう 1 回受けた） |
-| `no-cookies`  | 入れられる Cookie が 1 つも無い（待ちは続く）                                                                 |
-| `failed`      | 入れられなかった（移る前のタブを閉じていて、ふつうのタブも開いていない、など）。待ちは終わる                               |
-| `not-running` | kisui-terminal の Dialog が動いていない（受け口が返す）                                                             |
+| `no-cookies`  | 入れられる Cookie が 1 つも無い（待ちは続く）                                                                                   |
+| `failed`      | 入れられなかった（移る前のタブを閉じていて、ふつうのタブも開いていない、など）。待ちは終わる                                    |
+| `not-running` | kisui-terminal の Dialog が動いていない（受け口が返す）                                                                         |
 
 ## 安全のための作り
 

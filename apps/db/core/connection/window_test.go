@@ -13,12 +13,12 @@ import (
 )
 
 // The window checks a [[db.connections]] entry before it writes one to
-// config.local.toml (apps/db/shell/src/config_db.rs, #486), so that it
+// config.local.toml (apps/db/ui/gui/shell/src/config_db.rs, #486), so that it
 // refuses what LoadDB would leave out, for the same reason. Both tests read
 // the same cases: an entry without variants, and the problems (key, code and
 // the arguments of the message) dbConnection gives for it.
 func TestDBConnectionSameAsWindow(t *testing.T) {
-	data, err := os.ReadFile("../../shell/src/config_db_cases.json")
+	data, err := os.ReadFile("../../ui/gui/shell/src/config_db_cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

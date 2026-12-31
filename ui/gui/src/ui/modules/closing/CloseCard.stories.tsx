@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { T } from "#apps/db/i18n/index.ts";
+import { T } from "#apps/db/ui/gui/frontend/i18n/index.ts";
 import { CloseCard } from "./CloseCard.tsx";
 
 const meta = {

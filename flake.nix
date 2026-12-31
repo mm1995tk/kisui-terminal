@@ -147,8 +147,8 @@
                 ./Cargo.lock
                 ./ui/gui/src-tauri
                 ./ui/gui/shell
-                ./apps/browser/shell
-                ./apps/db/shell
+                ./apps/browser/ui/gui/shell
+                ./apps/db/ui/gui/shell
                 ./emulator
                 ./tools/checks/shell
               ];

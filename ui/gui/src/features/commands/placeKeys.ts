@@ -1,8 +1,8 @@
 // 場所のキー（docs/key-design.md の 5 章）の定義。動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
-// 実際にキーを受ける判定は、場所ごとのファイル（apps/media/features/media.ts・apps/media/ui/imageView.ts・
-// features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
-// ui/main-window/tab-window/panesDialogKey.ts・apps/db/ui/dbWindowKey.ts・apps/browser/ui/browserWindowKey.ts・apps/db/features/keys.ts）にあり、
+// 実際にキーを受ける判定は、場所ごとのファイル（apps/media/ui/gui/frontend/features/media.ts・apps/media/ui/gui/frontend/ui/imageView.ts・
+// features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/ui/gui/frontend/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・ui/main-window/sidebar/switcher/switcherKey.ts・
+// ui/main-window/tab-window/panesDialogKey.ts・apps/db/ui/gui/frontend/ui/dbWindowKey.ts・apps/browser/ui/gui/frontend/ui/browserWindowKey.ts・apps/db/ui/gui/frontend/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は panesDialogKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
 // まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。
@@ -70,7 +70,7 @@ const selectRows = (): PlaceKeyRow[] => [
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /**
- * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（apps/media/features/media.ts など）で、
+ * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（apps/media/ui/gui/frontend/features/media.ts など）で、
  * placeKeys.test.ts が、表のキーを判定が受けることを確かめる。
  */
 const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
@@ -177,7 +177,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("↓ ↑", T("place.list.step"), []),
     ],
   },
-  // 内蔵ブラウザのブックマークの一覧（ブラウザのタブの Dialog の B。#205）。判定は apps/browser/features/bookmarks.ts の bookmarkKey（修飾キー付きのものは probes に書けないので、
+  // 内蔵ブラウザのブックマークの一覧（ブラウザのタブの Dialog の B。#205）。判定は apps/browser/ui/gui/frontend/features/bookmarks.ts の bookmarkKey（修飾キー付きのものは probes に書けないので、
   // bookmarks.test.ts で確かめる）
   bookmarks: {
     title: T("place.bookmarks.title"),
@@ -237,7 +237,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.picker.cancel"), []),
     ],
   },
-  // DB の接続を選ぶ Dialog（#347。足す・直す・消すは #486）。判定は apps/db/features/pickerKeys.ts の dbPickerKey
+  // DB の接続を選ぶ Dialog（#347。足す・直す・消すは #486）。判定は apps/db/ui/gui/frontend/features/pickerKeys.ts の dbPickerKey
   dbPicker: {
     title: T("place.dbPicker.title"),
     lead: T("place.dbPicker.lead"),
@@ -379,7 +379,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // DB のタブの Dialog（リーダーの a。#458）。判定は apps/db/ui/dbWindowKey.ts の dbWindowKey
+  // DB のタブの Dialog（リーダーの a。#458）。判定は apps/db/ui/gui/frontend/ui/dbWindowKey.ts の dbWindowKey
   // （表のキーを判定が受けることは、dbWindowKey.test.ts が確かめる）
   dbWindow: {
     title: T("place.dbWindow.title"),
@@ -412,8 +412,8 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // ブラウザのタブの Dialog（リーダーの a。#459）。判定は apps/browser/ui/browserWindowKey.ts の browserWindowKey
-  // （表のキーを判定が受けることは、browserWindowKey.test.ts が確かめる）。字ごとの操作の名前は、Dialog の行と同じ（apps/browser/features/window.ts）
+  // ブラウザのタブの Dialog（リーダーの a。#459）。判定は apps/browser/ui/gui/frontend/ui/browserWindowKey.ts の browserWindowKey
+  // （表のキーを判定が受けることは、browserWindowKey.test.ts が確かめる）。字ごとの操作の名前は、Dialog の行と同じ（apps/browser/ui/gui/frontend/features/window.ts）
   browserWindow: {
     title: T("place.browserWindow.title"),
     lead: T("place.browserWindow.lead"),
@@ -466,7 +466,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // DB のタブの SQL の入力欄（#347）。判定は apps/db/features/keys.ts の dbEditorKey（修飾キー付きのものは probes に書けないので、
+  // DB のタブの SQL の入力欄（#347）。判定は apps/db/ui/gui/frontend/features/keys.ts の dbEditorKey（修飾キー付きのものは probes に書けないので、
   // keys.test.ts で確かめる）。入力欄では `?` は字なので、この一覧はリーダーの `?` で出す
   db: {
     title: T("place.db.title"),
@@ -478,7 +478,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.db.cancel"), []),
     ],
   },
-  // DB のタブの結果の表（#372）。判定は apps/db/features/keys.ts の dbResultKey（修飾キー付きのものは probes に書けないので、
+  // DB のタブの結果の表（#372）。判定は apps/db/ui/gui/frontend/features/keys.ts の dbResultKey（修飾キー付きのものは probes に書けないので、
   // keys.test.ts で確かめる）。表をクリックするかフォーカスを向けたときだけ効く。`[` `]` は結果のタブの切り替え
   // （#404。dbResultTabKey）で、結果のタブの列にキーがあるときも効く
   dbResult: {
@@ -490,7 +490,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("[ / ]", T("place.dbResult.step"), ["[", "]"]),
     ],
   },
-  // DB のタブの履歴の Dialog（DB のタブの Dialog の h。#349・#458）。判定は apps/db/features/keys.ts の dbHistoryKey（修飾キー付きのものは probes に書けないので、
+  // DB のタブの履歴の Dialog（DB のタブの Dialog の h。#349・#458）。判定は apps/db/ui/gui/frontend/features/keys.ts の dbHistoryKey（修飾キー付きのものは probes に書けないので、
   // keys.test.ts で確かめる）
   dbHistory: {
     title: T("place.dbHistory.title"),
@@ -548,7 +548,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.proxyEdit.cancel"), ["Escape"]),
     ],
   },
-  // サイドバーの DB のタブの木（#348・#374）。判定は apps/db/features/keys.ts の dbTreeKey
+  // サイドバーの DB のタブの木（#348・#374）。判定は apps/db/ui/gui/frontend/features/keys.ts の dbTreeKey
   dbTree: {
     title: T("place.dbTree.title"),
     lead: T("place.dbTree.lead"),

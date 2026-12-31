@@ -40,7 +40,7 @@ describe("字を打つ入力欄か（isTextField）", () => {
         " ",
       );
     assert.match(
-      src("apps/terminal/ui/TerminalView.tsx"),
+      src("apps/terminal/ui/gui/frontend/ui/TerminalView.tsx"),
       /class="terminal-host"[^>]*data-keys-only/,
     );
     assert.match(
