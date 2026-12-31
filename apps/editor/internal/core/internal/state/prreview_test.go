@@ -98,17 +98,17 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	a, _ := prApp(t)
 	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	*gitdiff.PartsForTest(a.desk.Diff()).Stale = map[string]bool{"a.txt": true}
-	a.SpaceMode("v", "c")
+	SpaceMode(a, "v", "c")
 	if a.pulls.Review().Composer() != nil || a.status.Msg().String() != dict.Current().ReviewLocalChanged() {
 		t.Errorf("stale: composer=%v msg=%q", a.pulls.Review().Composer() != nil, a.status.Msg().String())
 	}
-	a.SpaceMode("v", "C")
+	SpaceMode(a, "v", "C")
 	if a.pulls.Review().Composer() != nil {
 		t.Error("file comment on a stale file")
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Stale = nil
 	a.desk.CurText().Buf.Insert("x")
-	a.SpaceMode("v", "c")
+	SpaceMode(a, "v", "c")
 	if a.pulls.Review().Composer() != nil || !a.status.Bad() {
 		t.Error("comment on an unsaved buffer")
 	}
@@ -178,7 +178,7 @@ func TestCardKeys(t *testing.T) {
 
 func TestSubmitNeedsSomething(t *testing.T) {
 	a, _ := prApp(t)
-	a.SpaceMode("v", "S")
+	SpaceMode(a, "v", "S")
 	if a.pulls.Review().Composer() == nil {
 		t.Fatal("no editor for the review body")
 	}
@@ -192,7 +192,7 @@ func TestSubmitNeedsSomething(t *testing.T) {
 	}); cmd != nil || !a.status.Bad() {
 		t.Error("empty comment-only review was sent")
 	}
-	a.SpaceMode("v", "A")
+	SpaceMode(a, "v", "A")
 	if cmd := a.Reviews().HandleComposerKey(keys.Key{
 		Code:        keys.KeyEnter,
 		Mod:         keys.ModCtrl,
@@ -491,7 +491,7 @@ func TestComposerAsksNoKeyReleases(t *testing.T) {
 	if !a.textKeys().wantsReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}
-	a.SpaceMode("v", "S")
+	SpaceMode(a, "v", "S")
 	if a.pulls.Review().Composer() == nil {
 		t.Fatal("no editor for the review body")
 	}
@@ -512,7 +512,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 		return press(a, keys.KeyEnter, keys.ModCtrl)
 	}
 	card := func(a *State) {
-		if a.SpaceMode("v", "t"); a.pulls.Review().Card() == nil {
+		if SpaceMode(a, "v", "t"); a.pulls.Review().Card() == nil {
 			t.Fatal("setup: no card")
 		}
 	}
@@ -523,7 +523,7 @@ func TestReviewGoesOutAfterTheListFailed(t *testing.T) {
 	}{
 		{
 			what: "a review",
-			open: func(a *State) { a.SpaceMode("v", "S") },
+			open: func(a *State) { SpaceMode(a, "v", "S") },
 			send: write,
 		},
 		{
@@ -592,7 +592,7 @@ func TestWritingKeepsItsPullRequest(t *testing.T) {
 				fakeGH(t, "{}")
 				a, _ := prApp(t)
 				a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-				if a.SpaceMode("v", c.key); a.pulls.Review().Composer() == nil {
+				if SpaceMode(a, "v", c.key); a.pulls.Review().Composer() == nil {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
 				a.pulls.Review().Composer().Input().SetValue("mine")
@@ -631,7 +631,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			a, _ := prApp(t)
 			write := func(row int) {
 				a.desk.CurText().Buf.Cur = buffer.Pos{Row: row, Col: 0}
-				if a.SpaceMode("v", "c"); a.pulls.Review().Composer() == nil {
+				if SpaceMode(a, "v", "c"); a.pulls.Review().Composer() == nil {
 					t.Fatalf("setup: nothing is written: %s", a.status.Msg().String())
 				}
 				a.pulls.Review().Composer().Input().SetValue("mine")
@@ -650,7 +650,7 @@ func TestCommentWrittenDuringTheSwitch(t *testing.T) {
 			if a.desk.Diff().Pr().Number != 7 || !a.ask.Asking() || a.ask.Current().Prompt.String() != want {
 				t.Fatalf("#%d is shown, asked %+v, want %s", a.desk.Diff().Pr().Number, a.ask.Current(), want)
 			}
-			if a.answer("n"); a.desk.Diff().Pr().Number != 7 || len(*review.PartsForTest(a.pulls.Review()).Pending) != before+1 {
+			if answerKey(&a.ask, "n"); a.desk.Diff().Pr().Number != 7 || len(*review.PartsForTest(a.pulls.Review()).Pending) != before+1 {
 				t.Errorf("after n: #%d is shown with %d comments", a.desk.Diff().Pr().Number, len(*review.PartsForTest(a.pulls.Review()).Pending))
 			}
 			if want := fmt.Sprintf(dict.Current().DiffSwitched(8, "%s"), a.pulls.Branch()); a.status.Msg().String() != want {

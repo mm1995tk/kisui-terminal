@@ -203,14 +203,14 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		a.lang.Popups().Hover().CopiedFaded(ev.copied)
 		return nil
 	case AgentReply:
-		return a.linkDid(a.link.Take(ev.Reply))
+		return a.Agents().did(a.link.Take(ev.Reply))
 	case SearchDone:
 		a.search.Take(ev.found)
 		return nil
 	case CtlCall:
 		return a.handleCtl(ev)
 	case IDECall:
-		return a.linkDid(a.link.TakeCall(&a.desk, &a.lang, agentlink.Call(ev)))
+		return a.Agents().did(a.link.TakeCall(&a.desk, &a.lang, agentlink.Call(ev)))
 	case IDECancel:
 		a.link.Withdraw(ev.Reply)
 		return nil
@@ -225,7 +225,8 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case MdImageDoneMsg:
 		return a.Preview().ImageDone(ev)
 	case OpenURLResult:
-		return a.handleOpenURLResult(ev)
+		a.webPages().tried(ev)
+		return nil
 	case PullReply:
 		return a.comparing().pullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case LspEventMsg:

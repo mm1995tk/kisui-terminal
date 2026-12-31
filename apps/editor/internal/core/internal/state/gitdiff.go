@@ -113,7 +113,7 @@ func (d Diffs) keys(mark msg.Msg) shape.DiffKeys {
 }
 
 // DiffKeys is the keys of diff mode for a UI that has buttons for the rest.
-func (a *State) DiffKeys() []view.Hint { return a.Diffs().keys(a.markHint()).Hints() }
+func (a *State) DiffKeys() []view.Hint { return a.Diffs().keys(a.Agents().markHint()).Hints() }
 
 func (a *State) handleChangesKey(msg keys.Key) []Effect {
 	key := msg.String()

@@ -154,16 +154,16 @@ func TestSpaceGCFocusesChanges(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.SetFocus(core.FocusEditor)
 	a.areas.showSide = false
-	a.core.SpaceMode("g", "c")
+	coretest.SpaceMode(a.core, "g", "c")
 	if inside(a).Regions.Focus() != core.FocusChanges || !a.areas.showSide {
 		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", inside(a).Regions.Focus(), a.areas.showSide)
 	}
-	a.core.SpaceMode("e")
+	coretest.SpaceMode(a.core, "e")
 	if inside(a).Regions.Focus() != core.FocusExplorer {
 		t.Errorf("Space e in diff mode: focus=%v", inside(a).Regions.Focus())
 	}
 	a.core.Diffs().Toggle()
-	a.core.SpaceMode("g", "c")
+	coretest.SpaceMode(a.core, "g", "c")
 	if inside(a).Regions.Focus() != core.FocusExplorer {
 		t.Errorf("Space g c outside diff mode: focus=%v", inside(a).Regions.Focus())
 	}
@@ -176,7 +176,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead {
 		t.Fatal("Space g h with HEAD shown did not keep it")
 	}
-	a.core.SpaceMode("g", "q")
+	coretest.SpaceMode(a.core, "g", "q")
 	if inside(a).Desk.Diff().On() {
 		t.Fatal("Space g q did not close")
 	}
@@ -238,7 +238,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BasePR {
 		t.Errorf("Space g p with the PR shown: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
 	}
-	a.core.SpaceMode("g", "q")
+	coretest.SpaceMode(a.core, "g", "q")
 	if inside(a).Desk.Diff().On() {
 		t.Error("Space g q with the PR shown did not close")
 	}

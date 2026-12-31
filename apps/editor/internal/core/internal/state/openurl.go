@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -33,48 +34,55 @@ func (RemoteSessionError) Error() string { return "remote session" }
 
 var urlFullRe = regexp.MustCompile(`^https?://\S+$`)
 
-// openURL opens url, which a language server asked to show (window/showDocument).
-func (a *State) openURL(url string) []Effect {
+// WebPages opens web pages in the user's browser.
+type WebPages struct {
+	UI     SystemPort
+	Status *statusline.State
+	Copy   Copies
+}
+
+// webPages is what opens web pages.
+func (a *State) webPages() WebPages {
+	return WebPages{UI: a.out.ui, Status: &a.status, Copy: a.Copies()}
+}
+
+// open opens url, which a language server asked to show (window/showDocument).
+func (w WebPages) open(url string) []Effect {
 	url = strings.TrimSpace(url)
 	if !urlFullRe.MatchString(url) {
-		a.status.Fail(msg.Err1(dict.Dict.OpenBadURL, url))
+		w.Status.Fail(msg.Err1(dict.Dict.OpenBadURL, url))
 		return nil
 	}
-	a.out.ui.OpenURL(URLToOpen{URL: url, CopyIfNot: false})
+	w.UI.OpenURL(URLToOpen{URL: url, CopyIfNot: false})
 	return nil
 }
 
-// copyPRURL copies the URL of the pull request being reviewed.
-func (a *State) copyPRURL() []Effect {
-	a.Copies().Text(a.desk.Diff().Pr().URL)
-	a.status.Info(msg.T1(dict.Dict.ReviewURLCopied, a.desk.Diff().Pr().URL))
-	return nil
+// copyPR copies url, that of the pull request being reviewed.
+func (w WebPages) copyPR(url string) {
+	w.Copy.Text(url)
+	w.Status.Info(msg.T1(dict.Dict.ReviewURLCopied, url))
 }
 
-// openPRURL opens the pull request in the browser. Over SSH, or when the
-// opener fails, it copies the URL instead and says so.
-func (a *State) openPRURL() []Effect {
-	a.out.ui.OpenURL(URLToOpen{URL: a.desk.Diff().Pr().URL, CopyIfNot: true})
-	return nil
-}
+// openPR opens url, that of the pull request being reviewed, in the browser. Over SSH, or
+// when the opener fails, it copies the URL instead and says so (tried).
+func (w WebPages) openPR(url string) { w.UI.OpenURL(URLToOpen{URL: url, CopyIfNot: true}) }
 
-// handleOpenURLResult shows how opening a URL went. For the pull request's URL
-// (openPRURL) a failure copies it instead, and says so.
-func (a *State) handleOpenURLResult(ev OpenURLResult) []Effect {
+// tried shows how opening a URL went. For the pull request's URL
+// (openPR) a failure copies it instead, and says so.
+func (w WebPages) tried(ev OpenURLResult) {
 	url := ev.Asked.URL
 	switch {
 	case ev.Err != nil && ev.Asked.CopyIfNot && errors.Is(ev.Err, RemoteSessionError{}):
-		a.Copies().Text(url)
-		a.status.Info(msg.T1(dict.Dict.ReviewSSHCopied, url))
+		w.Copy.Text(url)
+		w.Status.Info(msg.T1(dict.Dict.ReviewSSHCopied, url))
 	case ev.Err != nil && ev.Asked.CopyIfNot:
-		a.Copies().Text(url)
-		a.status.Info(msg.T1(dict.Dict.ReviewOpenFailedCopied, url))
+		w.Copy.Text(url)
+		w.Status.Info(msg.T1(dict.Dict.ReviewOpenFailedCopied, url))
 	case errors.Is(ev.Err, RemoteSessionError{}):
-		a.status.Fail(msg.Err(dict.Dict.OpenRemote))
+		w.Status.Fail(msg.Err(dict.Dict.OpenRemote))
 	case ev.Err != nil:
-		a.status.Fail(ev.Err)
+		w.Status.Fail(ev.Err)
 	default:
-		a.status.Info(msg.T1(dict.Dict.Opened, url))
+		w.Status.Info(msg.T1(dict.Dict.Opened, url))
 	}
-	return nil
 }

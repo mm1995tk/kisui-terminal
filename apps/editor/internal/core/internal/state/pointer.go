@@ -190,7 +190,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 		a.FindBox().press(list, row)
 	case view.PopupConfirm:
 		if keys := ask.Keys(); a.ask.Current() != nil && row >= 0 && row < len(keys) {
-			return a.answer(keys[row])
+			return answerKey(&a.ask, keys[row])
 		}
 	case view.PopupPoint, view.PopupHover, view.PopupSignature, view.PopupCard, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline:
 		// chosen with the keys

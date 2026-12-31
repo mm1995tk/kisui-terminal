@@ -106,13 +106,13 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerLeaving, takerConfirm:
-		return a.answer(in.String()), true
+		return answerKey(&a.ask, in.String()), true
 	case takerTrust:
-		return a.handleTrustKey(in.String()), true
+		return a.folderTrust().key(in.String()), true
 	case takerSearch:
 		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
-		return a.paletteInput(in), true
+		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.commands)), true
 	case takerComposer:
 		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
@@ -120,7 +120,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 		effs, _ := a.areaKey(regions.AreaProposal, in.String())
 		return effs, true
 	case takerContext:
-		return a.linkDid(a.link.ContextKey(in)), true
+		return a.Agents().did(a.link.ContextKey(in)), true
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
@@ -140,7 +140,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerSearch:
 		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
-		return a.paletteInput(in), true
+		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.commands)), true
 	case takerComposer:
 		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:

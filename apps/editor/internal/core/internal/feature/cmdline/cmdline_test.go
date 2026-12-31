@@ -23,3 +23,22 @@ func TestKey(t *testing.T) {
 		}
 	}
 }
+
+func TestLine(t *testing.T) {
+	for _, c := range []struct {
+		text string
+		n    int
+		ok   bool
+	}{
+		{text: "12", n: 12, ok: true},
+		{text: " 12 ", n: 12, ok: true},
+		{text: "", n: 0, ok: false},
+		{text: "0", n: 0, ok: false},
+		{text: "-3", n: -3, ok: false},
+		{text: "1x", n: 0, ok: false},
+	} {
+		if n, ok := (Entered{Kind: GoTo, Text: c.text}).Line(); n != c.n || ok != c.ok {
+			t.Errorf("%q: %d, %v", c.text, n, ok)
+		}
+	}
+}

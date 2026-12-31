@@ -13,44 +13,50 @@ import (
 // handleCtl runs a control-socket request. The answer goes out as a ReplyCtl
 // Effect, followed by whatever the command itself asked for.
 func (a *State) handleCtl(m CtlCall) []Effect {
-	answer, effs := a.ctl(m.Req)
+	var answer agentlink.Answer
+	var effs []Effect
+	switch m.Req.Cmd {
+	case "diff":
+		answer, effs = a.comparing().asked(m.Req.Path)
+	case "exec":
+		answer, effs = a.ctlExec(m.Req.Line)
+	default:
+		answer, effs = a.Agents().asked(m.Req)
+	}
 	return append([]Effect{ReplyCtl{To: m.Reply, Resp: answer}}, effs...)
 }
 
-func (a *State) ctl(r ctl.Request) (agentlink.Answer, []Effect) {
+// asked opens diff mode against HEAD for the control socket, and the file path in it unless
+// that is "".
+func (c comparing) asked(path string) (agentlink.Answer, []Effect) {
+	effs := c.diffDid(c.files.Desk.Diff().Open(gitdiff.BaseHead))
+	if path != "" && !c.files.Show(path, nil) {
+		return agentlink.CantOpen(path), effs
+	}
+	return agentlink.Done(msg.S("")), effs
+}
+
+// asked does what a request of the control socket has an agent show.
+func (x Agents) asked(r ctl.Request) (agentlink.Answer, []Effect) {
 	var answer agentlink.Answer
 	var outs []agentlink.Outcome
 	switch r.Cmd {
-	case "diff":
-		effs := a.comparing().diffDid(a.desk.Diff().Open(gitdiff.BaseHead))
-		if r.Path == "" {
-			return agentlink.Done(msg.S("")), effs
-		}
-		if !a.files().Show(r.Path, nil) {
-			return agentlink.CantOpen(r.Path), effs
-		}
-		return agentlink.Done(msg.S("")), effs
 	case "open":
 		// Open the file (an absolute path) and give the keys to the editor.
-		if !filepath.IsAbs(r.Path) {
-			return agentlink.CantOpen(r.Path), nil
-		}
-		if !a.files().GoTo(r.Path, nil) {
+		if !filepath.IsAbs(r.Path) || !x.Files.GoTo(r.Path, nil) {
 			return agentlink.CantOpen(r.Path), nil
 		}
 		return agentlink.Done(msg.S("")), nil
-	case "exec":
-		return a.ctlExec(r.Line)
 	case "point":
-		answer, outs = a.link.Point(&a.desk, a.regions.Sizes(), r)
+		answer, outs = x.Link.Point(x.Files.Desk, x.sizes(), r)
 	case "tour":
-		answer, outs = a.link.BeginTour(&a.desk, a.regions.Sizes(), r)
+		answer, outs = x.Link.BeginTour(x.Files.Desk, x.sizes(), r)
 	case "mark":
-		answer, outs = a.link.Mark(&a.desk, r)
+		answer, outs = x.Link.Mark(x.Files.Desk, r)
 	default:
 		answer = agentlink.Refused(msg.T(dict.Dict.ControlUnknownCmd).Add(r.Cmd))
 	}
-	return answer, a.linkDid(outs)
+	return answer, x.did(outs)
 }
 
 // ctlExec runs a ":" command for the control socket and reports how it went.

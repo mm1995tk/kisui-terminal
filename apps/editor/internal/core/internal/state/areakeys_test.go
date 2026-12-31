@@ -42,6 +42,9 @@ func TestKeysOfPlacesAreWellFormed(t *testing.T) {
 
 func wellFormed[T, O any](t *testing.T, name string, table keys.Table[T, O]) {
 	t.Helper()
+	if len(table) == 0 {
+		t.Errorf("%s has no keys", name)
+	}
 	seen := map[string]bool{} // whether the row with the key has an OK
 	for _, r := range table {
 		if r.Label == nil || r.Run == nil {
@@ -251,7 +254,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	a.SearchWindow().Open(search.FQuery)
 	ks := func() []string {
 		var out []string
-		for _, it := range a.SearchKeys() {
+		for _, it := range a.SearchWindow().Foot() {
 			out = append(out, it.Key)
 		}
 		return out

@@ -32,7 +32,7 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		forgejo := host == prdata.Forgejo
 		// a line
 		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-		a.SpaceMode("v", "c")
+		SpaceMode(a, "v", "c")
 		if a.pulls.Review().Composer() == nil {
 			t.Fatalf("host %q: no comment on a line (%s)", host, a.status.Msg().String())
 		}
@@ -41,14 +41,14 @@ func TestForgejoLimitsInTheEditor(t *testing.T) {
 		pos := buffer.Pos{Row: 8, Col: 0}
 		a.desk.CurText().Buf.Anchor = &pos
 		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
-		a.SpaceMode("v", "c")
+		SpaceMode(a, "v", "c")
 		if refused := a.pulls.Review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoRange); refused != forgejo {
 			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.pulls.Review().Composer() != nil, a.status.Msg().String())
 		}
 		pressKeys(a, "esc")
 		a.desk.CurText().Buf.Anchor = nil
 		// a whole file
-		a.SpaceMode("v", "C")
+		SpaceMode(a, "v", "C")
 		if refused := a.pulls.Review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoFile); refused != forgejo {
 			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.pulls.Review().Composer() != nil, a.status.Msg().String())
 		}
@@ -162,7 +162,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		Outdated: false,
 		Pending:  true,
 	}}
-	a.SpaceMode("v", "R")
+	SpaceMode(a, "v", "R")
 	effs := submit("all in all")
 	if !dicttest.Is(a.status.Msg(), dict.Dict.ReviewSubmitting) || len(posts()) != 0 {
 		t.Errorf("sent on the main loop: %s", a.status.Msg().String())
@@ -209,7 +209,7 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
 	a.root, *pullreq.PartsForTest(&a.pulls).Root, pullreq.PartsForTest(&a.pulls).Repo.Branch = root, root, "feature"
-	effs := a.SpaceMode("g", "p")
+	effs := SpaceMode(a, "g", "p")
 	if a.status.Msg().String() != dict.Current().DiffFindingPR() || calls() != "" {
 		t.Errorf("asked on the main loop: %s", a.status.Msg().String())
 	}
@@ -219,7 +219,7 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
 	}
-	a.fitPalette() // as drawing the list does
+	a.pal.fitIn(a.regions.Sizes(), a.commands) // as drawing the list does
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyDown,
 		Mod:         0,

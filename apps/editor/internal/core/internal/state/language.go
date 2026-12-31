@@ -39,10 +39,7 @@ type Language struct {
 	Status  *statusline.State
 	Edits   Edits
 	Copies  HoverCopies
-
-	// OpenURL opens a web page that a server wants shown. It is the editor's: the hover
-	// popup opens its links with it too.
-	OpenURL func(url string) []Effect
+	Pages   WebPages // those that a server wants shown
 }
 
 // language is the language servers with what follows from their answers.
@@ -57,7 +54,7 @@ func (a *State) language() Language {
 		Status:  &a.status,
 		Edits:   a.edits(),
 		Copies:  HoverCopies{Copy: a.Copies(), UI: a.out.ui, Status: &a.status},
-		OpenURL: a.openURL,
+		Pages:   a.webPages(),
 	}
 }
 
@@ -189,7 +186,7 @@ func (x Language) jumpTo(l lspdata.Location) {
 // showDocument shows the file or the web page at uri, because a server wants it.
 func (x Language) showDocument(uri string) []Effect {
 	if !strings.HasPrefix(uri, "file:") {
-		return x.OpenURL(uri)
+		return x.Pages.open(uri)
 	}
 	x.Files.Show(lspdata.Path(uri), nil)
 	return nil

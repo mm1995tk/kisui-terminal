@@ -28,7 +28,7 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	if f.clip != "hello" || a.editKeys.Register() != "hello" {
 		t.Fatalf("clip %q, register %q", f.clip, a.editKeys.Register())
 	}
-	if effs := a.openURL("https://a.example"); len(effs) != 0 {
+	if effs := a.webPages().open("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
 	}
 	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.status.Bad() {
@@ -100,7 +100,7 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			Host: "",
 		}
 		*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info
-		a.openPRURL()
+		a.webPages().openPR(a.desk.Diff().Pr().URL)
 		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
@@ -126,8 +126,8 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		Host: "",
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info2
-	a.openPRURL()
-	a.openURL(url)
+	a.webPages().openPR(a.desk.Diff().Pr().URL)
+	a.webPages().open(url)
 	f := a.out.ui.(*testFront)
 	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
 	if a.editKeys.Register() != "" || !a.status.Bad() {
@@ -200,7 +200,7 @@ func TestOpenURLRejectsBadURL(t *testing.T) {
 	for _, bad := range []string{"ftp://x", "foo https://x", "--version https://x", "https://x https://y"} {
 		a := newCoreWithText(t, "x\n")
 		f := a.out.ui.(*testFront)
-		a.openURL(bad)
+		a.webPages().open(bad)
 		if len(f.urls) != 0 || !a.status.Bad() {
 			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.status.Bad())
 		}

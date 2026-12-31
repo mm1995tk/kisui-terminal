@@ -384,7 +384,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 			}
 			a.Diffs().Show(gitdiff.BasePR, &info2)
 		}
-		a.SpaceMode("g", "q")
+		SpaceMode(a, "g", "q")
 		if a.desk.Diff().On() {
 			t.Errorf("Space g q with %s shown did not close", base)
 		}

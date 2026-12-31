@@ -507,12 +507,12 @@ func TestMarkMoveFocusesTheEditor(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "50", "a50")
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.stepMark(a.desk.Cur(), 1)
+	a.Agents().stepMark(a.desk.Cur(), 1)
 	if a.regions.Focus() != regions.FocusEditor || a.desk.CurText().Buf.Cur.Row != 49 {
 		t.Errorf("after Space k n: focus %v, row %d", a.regions.Focus(), a.desk.CurText().Buf.Cur.Row)
 	}
 	a.regions.SetFocus(regions.FocusExplorer)
-	a.linkDid(a.link.PickMark(&a.desk))
+	a.Agents().did(a.link.PickMark(&a.desk))
 	a.pal.Close()
 	a.pal.OnPick(0)
 	if a.regions.Focus() != regions.FocusEditor {

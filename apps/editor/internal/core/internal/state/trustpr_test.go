@@ -116,7 +116,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if all := strings.Join(lines, "\n"); !dicttest.In(all, dict.Dict.TrustPRFetch) || dicttest.In(all, dict.Dict.TrustRestricted) {
 		t.Fatalf("the question does not explain the fetch:\n%s", all)
 	}
-	settle(a, a.handleTrustKey("esc"))
+	settle(a, a.folderTrust().key("esc"))
 	if !a.desk.Diff().PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatalf("shown = %v, fetched = %v", a.desk.Diff().PrShown(), hasCommit(root, pr.HeadRefOid))
 	}
@@ -141,8 +141,8 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 
 // trustIt answers Trust to the question.
 func trustIt(a *State) []Effect {
-	a.handleTrustKey("j") // from Don't trust, the last row, to the first one
-	return a.handleTrustKey("enter")
+	a.folderTrust().key("j") // from Don't trust, the last row, to the first one
+	return a.folderTrust().key("enter")
 }
 
 // Trusting the folder when the pull request opens fetches it and compares.
@@ -172,7 +172,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	settle(a, a.handleTrustKey("esc"))
+	settle(a, a.folderTrust().key("esc"))
 	s := *review.PartsForTest(a.pulls.Review()).Sync
 	if !s.Known || s.Behind != 1 || s.Text().String() != dict.Current().GitHubNotFetchedStale() {
 		t.Fatalf("sync = %+v, text = %s", s, s.Text().String())
@@ -212,7 +212,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 	if a.trust.Ask() == nil {
 		t.Fatal("not asked")
 	}
-	settle(a, a.handleTrustKey("esc"))
+	settle(a, a.folderTrust().key("esc"))
 	if a.ask.Asking() || !a.status.Bad() || a.status.Msg().String() != dict.Current().DiffUntrustedSwitch(7) {
 		t.Fatalf("confirm = %v, msg = %s", a.ask.Asking(), a.status.Msg().String())
 	}
@@ -233,7 +233,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
 	a := newCoreAt(root, "")
 	defer a.Close()
-	a.handleTrustKey("esc") // the question when it opened
+	a.folderTrust().key("esc") // the question when it opened
 	if !a.trust.Restricted() || a.trust.Ask() != nil {
 		t.Fatal("setup: not in restricted mode")
 	}
@@ -241,7 +241,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 	if a.trust.Ask() == nil || a.trust.Ask().Reason != trust.OnPR {
 		t.Fatal("not asked")
 	}
-	settle(a, a.handleTrustKey("esc"))
+	settle(a, a.folderTrust().key("esc"))
 	if !a.trust.Restricted() || !a.desk.Diff().PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatalf("restricted = %v, shown = %v", a.trust.Restricted(), a.desk.Diff().PrShown())
 	}

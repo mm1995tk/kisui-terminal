@@ -4,7 +4,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -166,11 +165,23 @@ func (x SearchWindow) press(list, row int) []Effect {
 	return nil
 }
 
-// shown is what the search window is drawn from. foot is the keys of its foot.
-func (x SearchWindow) shown(foot []shape.KeyItem) shape.SearchIn {
+// Foot is the keys of the window usable now, in the order of its foot, without those of
+// the conditions (toggleKeys).
+func (x SearchWindow) Foot() []shape.KeyItem {
+	var out []shape.KeyItem
+	for _, it := range keyItems(search.Keys.Items(x.Panel)) {
+		if _, toggle := searchSigns[it.Key]; !toggle {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// shown is what the search window is drawn from.
+func (x SearchWindow) shown() shape.SearchIn {
 	s := x.Panel
 	return shape.SearchIn{
-		Panel: s, Root: x.Root, Rows: x.geom().BodyH, Keys: foot,
-		Toggles: toggleKeys(regions.AreaSearch, s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()),
+		Panel: s, Root: x.Root, Rows: x.geom().BodyH, Keys: x.Foot(),
+		Toggles: toggleKeys(search.Keys.All(), s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()),
 	}
 }

@@ -62,7 +62,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Detail: msg.S(""),
 		About:  nil,
 	}}, nil)
-	a.fitPalette()
+	a.pal.fitIn(a.regions.Sizes(), a.commands)
 	for _, c := range []struct {
 		key  keys.Key
 		want int
@@ -81,7 +81,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	}, want: 1}, {key: ctrlN, want: 0}, {key: ctrlP, want: 0}} {
-		a.paletteInput(c.key)
+		a.paletteDid(a.pal.Take(c.key, a.commands))
 		if a.pal.Sel() != c.want {
 			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.pal.Sel(), c.want)
 		}
@@ -114,14 +114,14 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
 	a.pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
 	a.pal.Input().SetCursor(3)
-	a.paletteInput(keys.Key{
+	a.paletteDid(a.pal.Take(keys.Key{
 		Code:        'k',
 		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	})
+	}, a.commands))
 	if got := a.pal.Input().Value(); got != "foo" {
 		t.Errorf("Ctrl+K in a prompt: %q, want %q", got, "foo")
 	}
@@ -194,8 +194,8 @@ func TestQuickOpenAtALine(t *testing.T) {
 		{typed: "a.txt:999", want: buffer.Pos{Row: 3, Col: 0}},
 	} {
 		a.pal.Show(dir, "")
-		a.paletteInput(keys.Paste{Content: c.typed})
-		a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
+		a.paletteDid(a.pal.Take(keys.Paste{Content: c.typed}, a.commands))
+		a.paletteDid(a.pal.Take(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}, a.commands))
 		if tb := a.desk.CurText(); tb == nil || tb.Buf.Cur != c.want {
 			t.Fatalf("%q: tab %v, want the cursor at %v", c.typed, tb, c.want)
 		}
@@ -213,8 +213,8 @@ func TestQuickOpenKeepsTheColumn(t *testing.T) {
 	}
 	a := newCoreAt(dir, "")
 	a.pal.Show(dir, "")
-	a.paletteInput(keys.Paste{Content: "a.txt:2:4"})
-	a.paletteInput(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
+	a.paletteDid(a.pal.Take(keys.Paste{Content: "a.txt:2:4"}, a.commands))
+	a.paletteDid(a.pal.Take(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}, a.commands))
 	b := a.desk.CurText().Buf
 	b.MoveCursor(buffer.Down, false)
 	if want := (buffer.Pos{Row: 2, Col: 6}); b.Cur != want {

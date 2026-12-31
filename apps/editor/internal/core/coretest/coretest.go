@@ -101,3 +101,6 @@ func ReadChanges(c *core.State, base, right string, pr *prdata.Info) {
 	in := Inside(c)
 	c.HandleEvent(PullReplied(pullreq.Changes(gitdiff.Load(in.Desk.Diff().Gen(), *in.Root, base, right, pr))))
 }
+
+// SpaceMode runs Space and then keys in c: SpaceMode(c, "g", "p") is Space g p.
+func SpaceMode(c *core.State, keys ...string) []core.Effect { return state.SpaceMode(c, keys...) }
