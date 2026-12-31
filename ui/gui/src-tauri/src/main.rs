@@ -20,7 +20,7 @@ use kisui_shell::{
     open_url, transfer, update, version, window_ground, workspace_context,
 };
 #[cfg(target_os = "macos")]
-use kisui_shell::{closed_window, first_responder, key_repeat, webview};
+use kisui_shell::{closed_window, edit_keys, first_responder, key_repeat, webview};
 
 /// tauri の設定（tauri.conf.json）。内蔵ブラウザの DevTools（ブラウザのタブの Dialog の `i`。#205）のために tauri の feature `devtools` を入れて
 /// いるので、release では、メイン Window（kisui-terminal の画面）の DevTools を切る（タブのページだけで使う。browser.rs の tab_builder）。
@@ -140,6 +140,7 @@ fn main() {
             {
                 webview::fill_window(app.handle(), caller::MAIN)?;
                 first_responder::keep_in_web_view(app.handle(), caller::MAIN)?;
+                edit_keys::ask_screen_first(app.handle(), caller::MAIN)?;
             }
             // Linux：メインの Window の画面の上に、内蔵ブラウザのページを重ねられるようにする（page_stage.rs）
             #[cfg(target_os = "linux")]

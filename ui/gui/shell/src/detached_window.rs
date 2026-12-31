@@ -345,6 +345,7 @@ fn create(app: &AppHandle, label: &str, place: Option<Place>) -> tauri::Result<(
     #[cfg(target_os = "macos")]
     if let Err(e) = crate::webview::fill_window(app, label)
         .and_then(|()| crate::first_responder::keep_in_web_view(app, label))
+        .and_then(|()| crate::edit_keys::ask_screen_first(app, label))
     {
         let _ = _window.destroy();
         return Err(e);

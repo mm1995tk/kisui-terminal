@@ -66,6 +66,8 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
   "NSAppearance",
   "NSColor",
   "NSColorSpace",
+  # Cmd+A などのキーを、Edit メニューより先に画面に渡す（edit_keys.rs）
+  "NSEvent",
   "NSGlassEffectView",
   "NSGraphics",
   "NSPanel",
