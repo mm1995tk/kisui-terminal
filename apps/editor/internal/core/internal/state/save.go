@@ -34,7 +34,7 @@ type Saves struct {
 
 // saves is what writes the texts to their files.
 func (a *State) saves() Saves {
-	return Saves{Files: a.files(), Pal: a.pal, Ask: &a.ask, Editor: &a.cfg.Editor}
+	return Saves{Files: a.files(), Pal: a.pal, Ask: &a.ask, Editor: &a.settings.cfg.Editor}
 }
 
 // Save writes the current file, asking for a name when it has none. Until the name is

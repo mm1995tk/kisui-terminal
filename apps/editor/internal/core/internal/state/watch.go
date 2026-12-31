@@ -31,7 +31,7 @@ func (a *State) Begin() []Effect {
 // alone.
 func (a *State) handleWatch() []Effect {
 	reloaded := false
-	if a.cfg.Editor.WatchFiles {
+	if a.settings.cfg.Editor.WatchFiles {
 		var outs []desk.Outcome
 		outs, reloaded = a.desk.FollowDisk()
 		a.files().Did(outs)

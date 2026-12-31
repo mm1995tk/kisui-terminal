@@ -112,7 +112,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerSearch:
 		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.commands)), true
+		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.settings.commands)), true
 	case takerComposer:
 		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
@@ -140,7 +140,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerSearch:
 		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.commands)), true
+		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.settings.commands)), true
 	case takerComposer:
 		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:

@@ -242,8 +242,8 @@ var (
 // did when it was typed.
 func TestDotStopsInAnotherFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"A-left": "jump_backward"}, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"A-left": "jump_backward"}, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
@@ -267,8 +267,8 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	f4 := keys.Key{Code: keys.KeyF4, Mod: 0, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
 	a := newCoreWithText(t, "one\n")
 	path := a.desk.CurText().Buf.Path
-	a.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
-	a.Editing().bind(a.cfg.Keys)
+	a.settings.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	pressKeys(a, "i", "x", "esc", "i")
 	a.Update(f4) // asks about the unsaved change, and stays in insert mode
 	pressKeys(a, "n", "esc")

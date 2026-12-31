@@ -42,7 +42,7 @@ func (a *State) SearchWindow() SearchWindow {
 		Status:   &a.status,
 		Sizes:    a.regions.Sizes(),
 		Root:     a.root,
-		Defaults: a.cfg.Search,
+		Defaults: a.settings.cfg.Search,
 	}
 }
 

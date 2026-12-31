@@ -17,7 +17,7 @@ func yankKey(code rune, mod keys.Mod) keys.Key {
 
 func yankPopup(t *testing.T, a *State) (list view.List, text view.Text, p view.Popup) {
 	t.Helper()
-	a.pal.fitIn(a.regions.Sizes(), a.commands)
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	p = popupNamed(t, a, view.PopupPalette)
 	return p.Body[0].(view.List), p.Body[1].(view.Text), p
 }
@@ -57,14 +57,14 @@ func TestYankHistory(t *testing.T) {
 	}
 
 	pressKeys(a, " ", "r")
-	a.pal.fitIn(a.regions.Sizes(), a.commands)
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	a.HandleKey(yankKey(keys.KeyEnter, 0))
 	if got := b.Text(); got != "one\none\ntwo\nthree\n" {
 		t.Errorf("pasted after: %q", got)
 	}
 
 	pressKeys(a, " ", "r")
-	a.pal.fitIn(a.regions.Sizes(), a.commands)
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	before := b.Text()
 	a.HandleKey(yankKey('y', keys.ModCtrl))
 	if a.pal.Open() || b.Text() != before || a.editKeys.Register() != "two\n" || !dicttest.Is(a.status.Msg(), dict.Dict.EditingCopied) {

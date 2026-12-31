@@ -28,7 +28,7 @@ type TextPointer struct {
 func (a *State) TextPointer() TextPointer {
 	return TextPointer{
 		Panes: a.TwoPanes(), Reviews: a.Reviews(), Language: a.language(),
-		Follows: a.cfg.Editor.MouseHover, Covered: a.taker() != takerNone,
+		Follows: a.settings.cfg.Editor.MouseHover, Covered: a.taker() != takerNone,
 	}
 }
 

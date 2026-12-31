@@ -44,7 +44,7 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	if !a.trust.Restricted() || a.trust.Ask() == nil {
 		t.Fatalf("restricted = %v, asked = %v", a.trust.Restricted(), a.trust.Ask() != nil)
 	}
-	if a.cfg.Editor.LineNumber != "absolute" {
+	if a.settings.cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("the project settings were read")
 	}
 	if a.StatusOf().Restricted.IsZero() {
@@ -58,7 +58,7 @@ func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
 	if a.trust.Restricted() || a.trust.Ask() != nil {
 		t.Fatal("still restricted after Trust")
 	}
-	if a.cfg.Editor.LineNumber != "relative" {
+	if a.settings.cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the project settings were not read after Trust")
 	}
 	if !trust.IsTrusted(a.build().Config, dir) {
@@ -79,7 +79,7 @@ func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
 	}
 	// :config-reload keeps the project settings out too
 	a.ExecCommand("config-reload")
-	if a.cfg.Editor.LineNumber != "absolute" {
+	if a.settings.cfg.Editor.LineNumber != "absolute" {
 		t.Fatal("config-reload read the project settings")
 	}
 	if b := newCoreAt(dir, ""); b.trust.Ask() == nil {
@@ -96,8 +96,8 @@ func TestSingleFileModeDoesNotAsk(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if !a.trust.Restricted() || a.trust.Ask() != nil || a.cfg.Editor.LineNumber != "absolute" {
-		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted(), a.trust.Ask() != nil, a.cfg.Editor.LineNumber)
+	if !a.trust.Restricted() || a.trust.Ask() != nil || a.settings.cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted(), a.trust.Ask() != nil, a.settings.cfg.Editor.LineNumber)
 	}
 }
 
@@ -178,11 +178,11 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a.ExecCommand("config-reload")
-	if !a.trust.Restricted() || a.trust.Ask() == nil || a.cfg.Editor.LineNumber != "absolute" {
-		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted(), a.trust.Ask() != nil, a.cfg.Editor.LineNumber)
+	if !a.trust.Restricted() || a.trust.Ask() == nil || a.settings.cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted(), a.trust.Ask() != nil, a.settings.cfg.Editor.LineNumber)
 	}
 	pressKeys(a, "j", "enter")
-	if a.trust.Restricted() || a.cfg.Editor.LineNumber != "relative" {
+	if a.trust.Restricted() || a.settings.cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the settings were not read after Trust")
 	}
 }

@@ -67,7 +67,7 @@ type Parts struct {
 func PartsOf(a *State) Parts {
 	return Parts{
 		Root:      &a.root,
-		Cfg:       a.cfg,
+		Cfg:       a.settings.cfg,
 		Regions:   &a.regions,
 		Explorer:  a.explorer,
 		Pal:       a.pal,
@@ -85,7 +85,7 @@ func PartsOf(a *State) Parts {
 		Review:    a.pulls.Review(),
 		Status:    &a.status,
 		LineFlip:  &a.lineFlip.on,
-		Commands:  &a.commands,
+		Commands:  &a.settings.commands,
 		Previews:  a.desk.Previews(),
 		Panes:     a.Panes(),
 		Stage:     a.stage(),
@@ -97,7 +97,7 @@ func PartsOf(a *State) Parts {
 // a, for the tests of the UIs; nil leaves the one there.
 func SetParts(a *State, cfg *settings.Config, tree *explorer.Tree) {
 	if cfg != nil {
-		a.cfg = cfg
+		a.settings.cfg = cfg
 	}
 	if tree != nil {
 		a.explorer = tree

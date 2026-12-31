@@ -56,7 +56,7 @@ func (f FolderTrust) useTrusted(t trust.Trusted) {
 	reloadMsg, reloadErr := status.Msg(), status.Bad()
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
-	f.Search.SetDefaults((*f.Config.Current).Search)
+	f.Search.SetDefaults(f.Config.InUse.cfg.Search)
 	f.Servers.restart()
 	f.Files.Tree.LoadGitStatus()
 	switch {

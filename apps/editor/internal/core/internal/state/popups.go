@@ -69,7 +69,7 @@ func unfocused(fields []view.Field) []view.Field {
 // their inputs, and what the search window previews.
 func (a *State) fitPopups(r frame.Room) {
 	fitHover(a.languagePopups(), r.Main)
-	a.pal.fitIn(a.regions.Sizes(), a.commands)
+	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	a.SearchWindow().fit()
 	a.link.Fit(a.regions.Sizes().PopupH())
 	shape.FitFind(&a.find, r.Main.Width)

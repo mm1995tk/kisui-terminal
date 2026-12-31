@@ -29,18 +29,22 @@ func (a *State) settingsCommand(c excmd.Settings) []Effect {
 	return nil
 }
 
+// inUse is the settings the editor runs with, and what is made from them. Whoever follows
+// the settings while they can be read again keeps a pointer to it, not to the settings.
+type inUse struct {
+	cfg      *settings.Config
+	commands []palette.Command // of the palette, in the language of the settings
+}
+
 // Configuration reads the settings again while the editor runs, and tells the parts that
 // follow them.
 type Configuration struct {
+	InUse  *inUse           // the settings that reading them again replaces
 	Files  stage.Files      // the folder, and the parts of the editor that have settings
 	Trust  *trust.State     // whether the project's settings may be read
 	Build  settings.Options // where the settings are, as the UI said
 	UI     DisplayPort      // has settings of its own
 	Themes Themes
-
-	// What reading them replaces: the settings of the editor, and the commands of the palette.
-	Current  **settings.Config
-	Commands *[]palette.Command
 
 	Editing Editing // binds the keys of the settings that were read, as at startup
 }
@@ -48,14 +52,13 @@ type Configuration struct {
 // configuration is what reads the settings again.
 func (a *State) configuration() Configuration {
 	return Configuration{
-		Files:    a.files(),
-		Trust:    &a.trust,
-		Build:    a.build().Config,
-		UI:       a.out.ui,
-		Themes:   Themes{UI: a.out.ui, Status: &a.status, Palette: a.pal},
-		Current:  &a.cfg,
-		Commands: &a.commands,
-		Editing:  a.Editing(),
+		InUse:   &a.settings,
+		Files:   a.files(),
+		Trust:   &a.trust,
+		Build:   a.build().Config,
+		UI:      a.out.ui,
+		Themes:  Themes{UI: a.out.ui, Status: &a.status, Palette: a.pal},
+		Editing: a.Editing(),
 	}
 }
 
@@ -81,10 +84,10 @@ func (c Configuration) reload() {
 		}
 		return
 	}
-	*c.Current = cfg
+	c.InUse.cfg = cfg
 	prhost.UseSettings(cfg, c.Build)
 	c.UI.ConfigRead(cfg)
-	*c.Commands = palette.Commands()
+	c.InUse.commands = palette.Commands()
 	c.Files.Lang.Configure(cfg)
 	c.Files.Tree.UseIcons(cfg.Editor.FileIcons)
 	// No theme (or an unknown one) falls back to the default theme, as at startup.
