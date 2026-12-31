@@ -344,9 +344,9 @@
   text-overflow: ellipsis;
 }
 
-/* 名前の後の説明。名前よりずっと先に縮め、名前と右側の切り替えを残す */
+/* 名前の後の説明。名前と右側の切り替えを置いた残りの幅だけを使い、名前より先に縮める */
 .ed-title-part .ed-title-tail {
-  flex: 0 1000 auto;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
