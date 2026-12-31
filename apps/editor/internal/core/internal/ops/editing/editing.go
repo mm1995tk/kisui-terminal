@@ -1,4 +1,4 @@
-package state
+package editing
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
@@ -29,16 +29,19 @@ type Editing struct {
 	releases bool            // the terminal reports key releases
 }
 
-// Editing is the modal editing with the texts it acts on.
-func (a *State) Editing() Editing {
+// NewEditing is the modal editing with the texts it acts on.
+func NewEditing(
+	keys *editkeys.State, desk *desk.State, texts scene.Texts, status *statusline.State, copy ops.Copies,
+	cmd *cmdline.State, lang *language.State, field *field.State, releases bool,
+) Editing {
 	return Editing{
-		keys: &a.editKeys, desk: &a.desk, texts: a.texts(), status: &a.status, copy: a.Copies(), cmd: &a.cmd,
-		lang: &a.lang, field: a.embedded, releases: a.releases,
+		keys: keys, desk: desk, texts: texts, status: status, copy: copy, cmd: cmd, lang: lang, field: field,
+		releases: releases,
 	}
 }
 
-// shown is the text of t as the keys of the editor need to know it.
-func (x Editing) shown(t *desk.Tab) editkeys.Shown {
+// Shown is the text of t as the keys of the editor need to know it.
+func (x Editing) Shown(t *desk.Tab) editkeys.Shown {
 	sight := x.texts.Sight(t)
 	return editkeys.Shown{
 		Buf:      t.Buf,
@@ -49,10 +52,10 @@ func (x Editing) shown(t *desk.Tab) editkeys.Shown {
 	}
 }
 
-// did does what the outcomes of the modal editing in t ask, in order, up to the first that
+// Did does what the outcomes of the modal editing in t ask, in order, up to the first that
 // asks for a command of the rest of the editor. rest begins with that one, which acts on the
 // tab on, and is empty when there is none.
-func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Effect, on *desk.Tab, rest []editkeys.Outcome) {
+func (x Editing) Did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Effect, on *desk.Tab, rest []editkeys.Outcome) {
 	d, popups := x.desk, x.lang.Popups()
 	for len(outcomes) > 0 {
 		left := outcomes
@@ -94,7 +97,7 @@ func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Eff
 			// a loop, not a call for each step: there are as many as keys typed
 			var now editkeys.Shown // a step may have closed the file: with none shown, PlayOn ends the repeat
 			if t.IsText() {
-				now = x.shown(t)
+				now = x.Shown(t)
 			}
 			outcomes = append(x.keys.PlayOn(now), outcomes...)
 		case editkeys.HalfPage:
@@ -108,16 +111,16 @@ func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Eff
 	return effs, t, nil
 }
 
-// change edits, with f, the text that the cursor is in.
-func (x Editing) change(f func(b *buffer.Buffer)) {
+// Change edits, with f, the text that the cursor is in.
+func (x Editing) Change(f func(b *buffer.Buffer)) {
 	if t := x.desk.Editable(); t != nil {
 		f(t.Buf)
 		x.desk.Follow()
 	}
 }
 
-// toggleComment comments the lines of t out, or back in.
-func (x Editing) toggleComment(t *desk.Tab) {
+// ToggleComment comments the lines of t out, or back in.
+func (x Editing) ToggleComment(t *desk.Tab) {
 	if t.IsText() {
 		t.Buf.ToggleComment(syntax.CommentPrefix(x.field.SyntaxName(t.Buf.Path)))
 		x.desk.Follow()

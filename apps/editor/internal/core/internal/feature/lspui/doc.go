@@ -5,8 +5,8 @@
 // from, and the roles that semantic tokens give the text. It takes what a
 // server answered (internal/core/internal/protocol/lspdata) and the file shown, drops the
 // answers that are stale, and gives back what is left to do as Outcomes; package
-// language asks the servers (internal/core/internal/flow/language) and state carries the
-// outcomes out (internal/core/internal/state/language.go). The types the
+// language asks the servers (internal/core/internal/flow/language) and langserver
+// carries the outcomes out (internal/core/internal/ops/langserver). The types the
 // UIs draw are named in internal/core/api_lspui.go.
 package lspui
 
