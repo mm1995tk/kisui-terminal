@@ -5,7 +5,9 @@
 //! 画面には届かない。エディタと SQL の欄は、自分の文章を WebView の入力欄に入れていないので、Edit メニューの操作では何も起きない。
 //!
 //! そこで、画面にキーが向いている間、この 5 つだけは WKWebView に渡す。画面が使わなかった（`preventDefault` しなかった）キーは、WebKit が
-//! 同じ NSEvent をもう 1 度アプリに送る。2 度目は受けないので、メニューが動き、ふつうの入力欄のコピーや全選択は今までどおり効く。
+//! 同じ NSEvent をもう 1 度アプリに送る。2 度目は、メニューが動かず、ふつうのキー（`keyDown:`）として配られる。
+//! それをここでメニューに渡すので、ふつうの入力欄やターミナルのコピーや全選択は、今までどおり効く。wry も、子でない webview では、
+//! 親の view の `keyDown:` で同じことをしている（`WryWebViewParent`）。
 //! Cmd+V は、メニューの Paste から `paste` が画面に届くので、変えない。内蔵ブラウザのページも変えない。
 
 use tauri::{AppHandle, Manager};
@@ -29,11 +31,12 @@ mod mac {
 
     use objc2::rc::{Retained, Weak};
     use objc2::runtime::{AnyClass, Bool, Imp, Sel};
-    use objc2::{class, msg_send, sel, Message};
-    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+    use objc2::{class, msg_send, sel, MainThreadMarker, Message};
+    use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType};
     use objc2_web_kit::WKWebView;
 
     type PerformKeyEquivalent = unsafe extern "C-unwind" fn(&WKWebView, Sel, &NSEvent) -> Bool;
+    type KeyDown = unsafe extern "C-unwind" fn(&WKWebView, Sel, &NSEvent);
 
     // AppKit がキーを配るのも、画面を足すのも、メインスレッド
     thread_local! {
@@ -47,7 +50,7 @@ mod mac {
 
     pub fn add(screen: &WKWebView) {
         if BEFORE.get().is_none() && !install(screen) {
-            eprintln!("kisui-terminal: the Edit menu takes the keys of the screen: the webview has no performKeyEquivalent:");
+            eprintln!("kisui-terminal: the Edit menu takes the keys of the screen: cannot change the webview");
             return;
         }
         SCREENS.with_borrow_mut(|all| {
@@ -56,20 +59,31 @@ mod mac {
         });
     }
 
-    /// wry の webview のクラス（WKWebView の子）の `performKeyEquivalent:` を差し替える。WKWebView そのものは変えない。
+    /// wry の webview のクラス（WKWebView の子）に `keyDown:` を足し、`performKeyEquivalent:` を差し替える。WKWebView そのものは変えない。
     fn install(screen: &WKWebView) -> bool {
-        let sel = sel!(performKeyEquivalent:);
         // SAFETY: `class` は、KVO が差し替えたクラスではなく元のクラスを返す
         let cls: &AnyClass = unsafe { msg_send![screen, class] };
         // wry が自分で持つものだけを差し替える（親から受け継いだものを替えると、WKWebView まで変わる）
-        let Some(method) = cls
-            .instance_methods()
+        let methods = cls.instance_methods();
+        let Some(method) = methods
             .iter()
-            .copied()
-            .find(|m| m.name() == sel)
+            .find(|m| m.name() == sel!(performKeyEquivalent:))
         else {
             return false;
         };
+        // SAFETY: メインスレッドで呼ぶ。足す関数の型は、元のメソッドの型（NSEvent を受けて何も返さない）と同じ
+        let added = unsafe {
+            objc2::ffi::class_addMethod(
+                std::ptr::from_ref(cls).cast_mut(),
+                sel!(keyDown:),
+                std::mem::transmute::<KeyDown, Imp>(key_down),
+                c"v@:@".as_ptr(),
+            )
+        };
+        // 足せなければ（wry が自分で持つようになっていたら）、使われなかったキーをメニューに渡せないので、差し替えもしない
+        if !added.as_bool() {
+            return false;
+        }
         // SAFETY: 差し替える関数の型は、元のメソッドの型（NSEvent を受けて BOOL を返す）と同じ。メインスレッドで呼ぶので、差し替えの
         // 途中でキーは来ない
         unsafe {
@@ -88,9 +102,7 @@ mod mac {
         event: &NSEvent,
     ) -> Bool {
         if is_screen(this) && is_edit_key(event) && crate::first_responder::has_keys(this) {
-            let again =
-                GIVEN.with_borrow(|e| e.as_ref().is_some_and(|e| std::ptr::eq(&**e, event)));
-            if again {
+            if is_given(event) {
                 return Bool::NO;
             }
             GIVEN.set(Some(event.retain()));
@@ -104,6 +116,25 @@ mod mac {
             Some(before) => unsafe { before(this, sel, event) },
             None => Bool::NO,
         }
+    }
+
+    unsafe extern "C-unwind" fn key_down(this: &WKWebView, _: Sel, event: &NSEvent) {
+        if is_given(event) {
+            // 画面が使わなかったキー
+            let menu = MainThreadMarker::new()
+                .and_then(|mtm| NSApplication::sharedApplication(mtm).mainMenu());
+            if let Some(menu) = menu {
+                menu.performKeyEquivalent(event);
+            }
+            return;
+        }
+        // SAFETY: this は WKWebView の子のクラス。足す前と同じ、親の実装を呼ぶ
+        unsafe { msg_send![super(this, class!(WKWebView)), keyDown: event] }
+    }
+
+    /// 1 度画面に渡したキーか。
+    fn is_given(event: &NSEvent) -> bool {
+        GIVEN.with_borrow(|e| e.as_ref().is_some_and(|e| std::ptr::eq(&**e, event)))
     }
 
     fn is_screen(v: &WKWebView) -> bool {
