@@ -81,7 +81,7 @@ func (a *State) reviewed(outcomes []review.Outcome) []Effect {
 func (a *State) diffChanged(o gitdiff.Outcome) []Effect {
 	switch o := o.(type) {
 	case gitdiff.Opened:
-		a.SetSide(true)
+		a.stage().ShowSide(true)
 		a.desk.Follow()
 	case gitdiff.Closed:
 		if a.regions.Focus() == regions.FocusChanges {

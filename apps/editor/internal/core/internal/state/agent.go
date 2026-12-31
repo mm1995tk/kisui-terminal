@@ -43,11 +43,7 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 				return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.desk.Cur(), o.Marks[i]))
 			})...)
 		case agentlink.Paste:
-			if !a.regions.Layout().TermInPane {
-				a.SetTerm(true)
-				a.SetFocus(regions.FocusTerminal)
-			}
-			a.out.ui.TermPaste(o.Text)
+			a.stage().Paste(o.Text)
 		case agentlink.Accepted:
 			a.explorer.RefreshIn(2) // the agent writes the file after its answer
 		case agentlink.Save:

@@ -65,7 +65,7 @@ func TestSideCursor(t *testing.T) {
 		t.Error("the side bar has a cursor without the keys")
 	}
 	a.SetFocus(regions.FocusExplorer)
-	a.SetSide(false)
+	a.stage().ShowSide(false)
 	if _, _, ok := a.SideCursor(); ok {
 		t.Error("a side bar that is not shown has a cursor")
 	}

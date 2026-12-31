@@ -20,6 +20,7 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 //	internal/core                   names for ui what they may use (api_*.go), and nothing else
 //	internal/core/internal/state    the editor itself (State): connects the parts
 //	internal/core/internal/scene    says what is on the screen, and changes nothing
+//	internal/core/internal/stage    opens the files and moves the keys and the cursor
 //	internal/core/internal/flow     one package for each exchange with the outside
 //	internal/core/internal/shape    makes the shapes the UIs draw from the features
 //	internal/core/internal/desk     what is open in the editor, built from the features
@@ -28,7 +29,8 @@ const module = "github.com/mm1995tk/kisui-terminal/apps/editor/"
 //	internal/core/internal/...      the parts the others are built from (partFolders)
 //
 // state may import all below it. scene may import flow, shape, desk, the features and the
-// parts, and not the connections to the outside. flow may import desk, the features, the parts and the
+// parts, stage the same without shape, and neither the other nor the connections to the
+// outside. flow may import desk, the features, the parts and the
 // connections to the outside, and not another flow. desk may import the features, the parts and the
 // connections to the outside. shape may import the features and the parts. feature
 // and external may import the parts, and neither the other nor one another.
@@ -122,7 +124,7 @@ func TestLayersOfCore(t *testing.T) {
 		switch at := slices.Index(partFolders, layer); {
 		case layer == "":
 			continue // TestOnlyCoreImportsExternal
-		case layer == "state" || layer == "scene" || layer == "desk" || layer == "shape":
+		case layer == "state" || layer == "scene" || layer == "stage" || layer == "desk" || layer == "shape":
 			if name != "" {
 				t.Errorf("%s: internal/core/internal/%s is one package", pkg, layer)
 			}
@@ -135,13 +137,15 @@ func TestLayersOfCore(t *testing.T) {
 				below = append(below, "external")
 			case "scene":
 				below = append(below, "desk", "flow", "shape")
+			case "stage":
+				below = append(below, "desk", "flow")
 			}
 		case layer == "flow":
 			below = append(slices.Clone(partFolders), "feature", "external", "desk")
 		case at >= 0:
 			below = partFolders[:at+1]
 		case layer != "feature" && layer != "external":
-			t.Errorf("%s is in no layer: put it in internal/core/internal/state, scene, desk or shape, under flow, feature or external, or in one of partFolders", pkg)
+			t.Errorf("%s is in no layer: put it in internal/core/internal/state, scene, stage, desk or shape, under flow, feature or external, or in one of partFolders", pkg)
 			continue
 		}
 		if pkg != path.Join("internal/core/internal", layer, name) && !isTestHelper(pkg) {

@@ -75,14 +75,3 @@ func (a *State) PressNode(id string, i int, double bool) []Effect {
 	}
 	return nil
 }
-
-// ToggleSide shows or hides the sidebar.
-func (a *State) ToggleSide() {
-	if a.single {
-		return
-	}
-	a.SetSide(!a.regions.Layout().SideShown)
-	if !a.regions.Layout().SideShown && (a.regions.Focus() == regions.FocusExplorer || a.regions.Focus() == regions.FocusChanges) {
-		a.SetFocus(regions.FocusEditor)
-	}
-}

@@ -93,7 +93,7 @@ var treeOperations = operations{
 // focusTree goes to the file tree, on the file being edited, also after its cursor went
 // elsewhere.
 func (a *State) focusTree() []Effect {
-	a.SetSide(true)
+	a.stage().ShowSide(true)
 	if t := a.desk.Cur(); t != nil && t.Path() != "" {
 		a.reveal(t.Path())
 	}

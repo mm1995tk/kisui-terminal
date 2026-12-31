@@ -23,6 +23,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // tell.go is what a UI may tell the parts of State, whose fields it does not see, and
@@ -129,6 +130,7 @@ type Parts struct {
 	Commands  *[]palette.Command
 	Previews  *markdown.State
 	Panes     scene.Panes // what the panes are drawn from, as it was when Parts was asked for
+	Stage     stage.Stage
 }
 
 // PartsOf is the Parts of a.
@@ -156,6 +158,7 @@ func PartsOf(a *State) Parts {
 		Commands:  &a.commands,
 		Previews:  a.desk.Previews(),
 		Panes:     a.panes(),
+		Stage:     a.stage(),
 	}
 }
 

@@ -21,7 +21,7 @@ func TestLayoutInput(t *testing.T) {
 	if a.regions.Layout().SideShown || !a.regions.Layout().TermShown || a.regions.Layout().ExplorerShare != 40 || !a.regions.Layout().ResizeMode {
 		t.Fatalf("layout = %+v", a.regions.Layout())
 	}
-	a.SetSide(true)
+	a.stage().ShowSide(true)
 	if !a.regions.Layout().SideShown || !f.side {
 		t.Fatalf("SetSide: core %v, port %v", a.regions.Layout().SideShown, f.side)
 	}

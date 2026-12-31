@@ -191,7 +191,7 @@ func TestScenes(t *testing.T) {
 		{name: "resize", file: "a.txt", git: false, run: func(sc *scene) {
 			sc.s.apply(sc.s.core.StartResize)
 			sc.keys("l", "=", "esc")
-			sc.s.apply(sc.s.core.ToggleTerm)
+			sc.s.apply(func() []core.Effect { inside(sc.s).Stage.ToggleTerm(); return nil })
 			sc.frame()
 		}},
 	} {
