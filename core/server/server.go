@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
@@ -110,7 +111,7 @@ type Server struct {
 	windowRuns windowWaits[windowRunResult]      // Window に頼むコマンド（kisui tab など）が Window の答えを待っている（windowrun.go）
 	mics       micTable                          // kisui arecord が Window のマイクの音を待っている（mic.go）
 	backends   []*backend                        // 差し込まれた App の裏の処理（backend.go）
-	proxy      *proxyManager                     // proxy.* の要求が使うもの（proxy.go）
+	proxy      *proxyscope.Table                 // proxy.* の要求が使うもの（proxy.go）
 	apps       *appManager                       // App のペインのプロセス（apps.go）
 
 	// opMu は、状態を変える仕事（GUI の要求・ペインの中のコマンドの頼み・定期の見回り）を読みロックで、
@@ -227,7 +228,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	srv.terms = opts.Terminal.New(terminalHost{s: srv})
 	srv.ws = newWSManager(srv.wsDeps())
 	srv.backends = newBackends(srv)
-	srv.proxy = newProxyManager(srv)
+	srv.proxy = proxyscope.New(srv.proxyDeps())
 	srv.apps = newAppManager(srv)
 	return srv
 }
@@ -318,7 +319,7 @@ func (s *Server) shutdown() {
 	for _, ss := range open {
 		ss.conn.Close()
 	}
-	s.proxy.shutdown()
+	s.proxy.Shutdown()
 	s.apps.closeAll()
 	s.stopPrimary()
 	s.closePanes()
@@ -369,7 +370,7 @@ func (s *Server) accept(c net.Conn) {
 		s.apps.viewerGone(ss)
 		if ownerGone {
 			// プロキシで止めている要求（#411）を流す・捨てる相手がいなくなった
-			s.proxy.releaseHolds()
+			s.proxy.ReleaseHolds()
 		}
 		// 状態（ワークスペース・ターミナル）はそのまま残す。
 		s.log.Info("client gone", "reason", fmt.Sprint(ss.conn.Err()))

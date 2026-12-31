@@ -77,7 +77,7 @@ func (s *Server) startPane(a paneStart) (*pane, error) {
 // paneEnv は、ペイン id で始めるプログラムに渡す環境変数。始めるとき（launchPane）と始め直すとき（restartPane）で同じものを渡す。
 // extra は term.create などで頼まれた分（同じ名前なら、プロキシの分より勝つ）。token は kisui のコマンドを通す秘密（pane.token）。
 func (s *Server) paneEnv(id, wsID, token string, extra []string) []string {
-	env := append(s.proxy.envFor(id), extra...)
+	env := append(s.proxy.PaneEnv(id), extra...)
 	// ペインの中の shj のために、すべての欄に渡す（docs/protocol.md。値はその欄の id。KISUI_PANE と同じ）。
 	env = append(slices.Clone(env), ctl.EnvGUIPrimary+"="+id)
 	if wsID != "" {
@@ -95,14 +95,14 @@ func (s *Server) paneEnv(id, wsID, token string, extra []string) []string {
 func (s *Server) launchPane(id string, a paneStart) (*pane, error) {
 	// プロキシに通すペイン（proxy.go。#409）には、プロキシと認証局の環境変数を渡す（paneEnv）
 	if a.proxy {
-		if _, err := s.proxy.start(paneScopePrefix+id, id); err != nil {
+		if err := s.proxy.StartPane(id); err != nil {
 			return nil, err
 		}
 	}
 	started := false
 	defer func() {
 		if !started {
-			s.proxy.closeTerm(id)
+			s.proxy.ClosePane(id)
 		}
 	}()
 	token, err := newPaneToken()
@@ -193,12 +193,12 @@ func (s *Server) releaseWorkspace(wsID string) {
 	for _, p := range s.panes.removeIn(wsID) {
 		s.forget(p)
 	}
-	s.proxy.closeWorkspace(wsID)
+	s.proxy.CloseWorkspace(wsID)
 }
 
 // forget は、表から外したペイン p の中のものを終わらせる。
 func (s *Server) forget(p *pane) {
-	s.proxy.closeTerm(p.id)
+	s.proxy.ClosePane(p.id)
 	p.prog.Discard()
 }
 

@@ -31,6 +31,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
@@ -110,7 +111,7 @@ type handoverState struct {
 	Workspaces    []handoverWS   `json:"workspaces"`
 	Links         []handoverLink `json:"links,omitempty"`
 	// Proxy はプロキシの待ち受け口（#409）。足した項目で、版は上げない（無ければ、プロキシを動かしていない）
-	Proxy []handoverProxy `json:"proxy,omitempty"`
+	Proxy []proxyscope.Handed `json:"proxy,omitempty"`
 	// Apps は動いている App（apphandover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
 	Apps []handoverApp `json:"apps,omitempty"`
 	// AppRuns は、App のペインが無くなるのを待っているプログラム（apprun.go）。足した項目で、版は上げない。Apps と同じく、受け取れない

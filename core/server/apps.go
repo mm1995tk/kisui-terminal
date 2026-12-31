@@ -199,7 +199,7 @@ func (m *appManager) start(wsID string, e extraPane) (*app, error) {
 	}
 	l := e.Launch
 	if l == nil {
-		l = &appLaunch{Args: []string{e.Path}, Dir: appDir(e.Path), Env: append(appEnv(os.Environ()), m.srv.proxy.envFor(wsID)...)}
+		l = &appLaunch{Args: []string{e.Path}, Dir: appDir(e.Path), Env: appEnv(os.Environ())}
 		if e.EnvPath != "" {
 			l.Env = append(l.Env, "PATH="+e.EnvPath)
 		}

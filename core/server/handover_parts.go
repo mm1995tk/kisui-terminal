@@ -20,7 +20,7 @@ type handoverPart interface {
 // handoverParts は、引き継ぐ状態の持ち主の全部。どの段も、この順に呼ぶ：ワークスペースの一覧はペインから、待っているプログラムは
 // ワークスペースから作るので、並べ替えない。
 func (s *Server) handoverParts() []handoverPart {
-	return []handoverPart{paneHandover{panes: s.panes, terms: s.terms}, primaryHandover{srv: s}, s.ws, s.proxy, s.apps}
+	return []handoverPart{paneHandover{panes: s.panes, terms: s.terms}, primaryHandover{srv: s}, s.ws, proxyHandover{table: s.proxy}, s.apps}
 }
 
 // primaryHandover は serve-primary.rpc の待ち受け。

@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/services/proxy"
 )
@@ -56,10 +57,10 @@ func proxyStart(t *testing.T, c *rpc.Conn, params map[string]any) proxyStarted {
 	return r
 }
 
-func proxyScopes(t *testing.T, c *rpc.Conn) []proxyScopeInfo {
+func proxyScopes(t *testing.T, c *rpc.Conn) []proxyscope.Info {
 	t.Helper()
 	var r struct {
-		Scopes []proxyScopeInfo `json:"scopes"`
+		Scopes []proxyscope.Info `json:"scopes"`
 	}
 	if err := c.Call(context.Background(), "proxy.list", map[string]any{}, &r); err != nil {
 		t.Fatal(err)
@@ -571,7 +572,7 @@ func TestProxyHoldAndRelease(t *testing.T) {
 	if a := answer(ch); a != "200 hello from /left" {
 		t.Errorf("after the window left, the client got %q", a)
 	}
-	if sc := srv.proxy.get(st.Scope); sc == nil || sc.px.Holding() {
+	if l := srv.proxy.List(); len(l) != 1 || l[0].Holding {
 		t.Error("still holding after the window left")
 	}
 }
