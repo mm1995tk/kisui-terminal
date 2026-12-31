@@ -479,9 +479,10 @@ func TestCtrlGuideKeysWork(t *testing.T) {
 		e := edit("one two\nthree four\nfive")
 		e.press("i")
 		e.b.SetCursor(1, 6, false)
-		if k.Name == "Y" {
+		switch k.Name {
+		case "Y":
 			e.press("x", "ctrl+z")
-		} else if k.Name == "Z" {
+		case "Z":
 			e.press("x")
 		}
 		text, cur := e.b.Text(), e.b.Cur
