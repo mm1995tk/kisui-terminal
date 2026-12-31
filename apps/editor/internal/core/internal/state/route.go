@@ -125,11 +125,11 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []event.Effect, handled bool)
 	case takerLeaving, takerConfirm:
 		return ops.AnswerKey(&a.ask, in.String()), true
 	case takerTrust:
-		return a.comparing().PullDid(a.folderTrust().key(in.String())), true
+		return a.comparing().PullDid(a.folderTrust().Key(in.String())), true
 	case takerSearch:
 		return a.SearchWindow().Take(in), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(in, a.settings.commands)), true
+		return a.paletteDid(a.pal.Take(in, a.settings.Commands)), true
 	case takerComposer:
 		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
@@ -157,7 +157,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []event.Effect, handled b
 	case takerSearch:
 		return a.SearchWindow().Take(in), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(in, a.settings.commands)), true
+		return a.paletteDid(a.pal.Take(in, a.settings.Commands)), true
 	case takerComposer:
 		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:

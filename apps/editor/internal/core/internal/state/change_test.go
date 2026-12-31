@@ -55,7 +55,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, before)
-			a.settings.cfg.Editor.AutoSave = true
+			a.settings.Config.Editor.AutoSave = true
 			tb := a.desk.CurText()
 			if c.mode == editkeys.Insert {
 				a.editKeys.StartInsert()
@@ -88,7 +88,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 // undo brings back the text before, which is one.
 func TestReloadIsNoChangeToSave(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.settings.cfg.Editor.AutoSave = true
+	a.settings.Config.Editor.AutoSave = true
 	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	effs := a.Update(event.WatchTick{})

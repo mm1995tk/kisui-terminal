@@ -35,7 +35,7 @@ type Preview struct {
 // Preview is the Markdown preview.
 func (a *State) Preview() Preview {
 	return Preview{
-		kept: a.desk.Previews(), command: a.settings.cfg.Editor.MermaidCommand, shown: a.previews(), desk: &a.desk, pulls: &a.pulls, keys: &a.editKeys, popups: a.lang.Popups(),
+		kept: a.desk.Previews(), command: a.settings.Config.Editor.MermaidCommand, shown: a.previews(), desk: &a.desk, pulls: &a.pulls, keys: &a.editKeys, popups: a.lang.Popups(),
 		status: &a.status, ui: a.out.ui, copy: a.Copies(),
 	}
 }
