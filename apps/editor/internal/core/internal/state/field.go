@@ -2,19 +2,19 @@ package state
 
 import (
 	"path/filepath"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-// field.go is the editor as an input field of another App (docs/design/gui-screen.md,
+// The editor as an input field of another App (docs/design/gui-screen.md,
 // 「欄」): it edits one text that is no file. The App (the host) keeps the text, runs
 // it, and knows what can be typed at the cursor; the editor has the keys and the
-// screen. Offsets are UTF-16 units from the start of the text, as the host counts.
+// screen. Offsets are as the host counts (internal/core/internal/feature/field).
 
 // FieldHost is what a field asks of the App it is in.
 type FieldHost interface {
@@ -30,22 +30,6 @@ type FieldHost interface {
 // is accepted.
 type FieldItem struct{ Label, Detail, Insert string }
 
-// fieldState is what a field has besides a core of one file.
-type fieldState struct {
-	name string // a file name, whose ending decides the syntax
-	// asked is the last completion asked for, at the text version ver with the
-	// cursor at cur.
-	asked int
-	ver   int
-	cur   buffer.Pos
-	// answered is the last completion that was answered: the open list is that of the
-	// text only when it is asked.
-	answered int
-	// accept is set when Tab was pressed on a list still to be brought up to date: the
-	// answer is accepted.
-	accept bool
-}
-
 // NewField creates the core as a field. name is a file name, such as "query.sql",
 // whose ending decides the syntax; no file of that name is read or written.
 func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
@@ -54,7 +38,7 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := fieldState{name: name, asked: 0, ver: -1, cur: buffer.Pos{Row: 0, Col: 0}, answered: 0, accept: false}
+	f := field.New(name)
 	a.embedded = &f
 	a.out.app = h
 	a.StartField("")
@@ -70,14 +54,13 @@ func (a *State) isField() bool { return a.embedded != nil }
 func (a *State) StartField(text string) {
 	b := buffer.New()
 	if text != "" {
-		b.InsertBlock(lfOnly(text))
+		b.InsertBlock(field.LFOnly(text))
 		b.ForgetUndo()
 		b.SetCursor(0, 0, false)
 	}
 	a.CloseCompletion()
-	a.embedded.asked++ // an answer still to come is for the text before
-	a.embedded.accept = false
-	a.deskDid(a.desk.Restart(b, a.embedded.name))
+	a.embedded.Restart()
+	a.deskDid(a.desk.Restart(b, a.embedded.Name()))
 	if text == "" {
 		a.editKeys.StartInsert()
 	}
@@ -86,7 +69,7 @@ func (a *State) StartField(text string) {
 // SetField replaces the text, as one step that can be undone.
 func (a *State) SetField(text string) {
 	b := a.desk.CurText().Buf
-	text = lfOnly(text)
+	text = field.LFOnly(text)
 	if text == b.Text() {
 		return
 	}
@@ -96,11 +79,6 @@ func (a *State) SetField(text string) {
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
 	b.MoveCursor(buffer.DocEnd, false)
 	a.desk.Follow()
-}
-
-// lfOnly is text with the line ends the editor has.
-func lfOnly(text string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
 }
 
 // FieldText is the text and its version, which another text does not have.
@@ -115,58 +93,32 @@ func (a *State) FieldText() (text string, tab *desk.Tab, version int) {
 func (a *State) FieldPicked() (from, to int) {
 	b := a.desk.CurText().Buf
 	if s, e, ok := a.editKeys.Picked(b); ok {
-		return offsetOf(b, s), offsetOf(b, e)
+		return field.OffsetOf(b, s), field.OffsetOf(b, e)
 	}
-	at := offsetOf(b, a.editKeys.CursorCell(b, b.Anchor, b.Cur))
+	at := field.OffsetOf(b, a.editKeys.CursorCell(b, b.Anchor, b.Cur))
 	return at, at
-}
-
-// offsetOf is the offset of p in the text of b.
-func offsetOf(b *buffer.Buffer, p buffer.Pos) int {
-	n := lspdata.PosOf(b, p).Character
-	for _, l := range b.Lines[:p.Row] {
-		n += lspdata.ToUTF16(l, len(l)) + 1
-	}
-	return n
-}
-
-// posAt is the place of the offset n in the text of b.
-func posAt(b *buffer.Buffer, n int) buffer.Pos {
-	for row, l := range b.Lines {
-		w := lspdata.ToUTF16(l, len(l))
-		if n <= w || row == len(b.Lines)-1 {
-			return buffer.Pos{Row: row, Col: lspdata.FromUTF16(l, max(0, n))}
-		}
-		n -= w + 1
-	}
-	return buffer.Pos{Row: 0, Col: 0}
 }
 
 // askField asks the host what can be typed at the cursor.
 func (a *State) askField(explicit bool) {
-	f, b := a.embedded, a.desk.CurText().Buf
-	f.asked++
-	f.ver, f.cur = b.Version, b.Cur
-	a.out.app.FieldComplete(f.asked, b.Text(), offsetOf(b, b.Cur), explicit)
+	q := a.embedded.Ask(a.desk.CurText().Buf)
+	a.out.app.FieldComplete(q.N, q.Text, q.At, explicit)
 }
 
 // OfferField shows the answer to the completion n: items, in their order, for the
 // text from the offset from up to the cursor. An answer that the text or the
 // cursor has moved on from is dropped.
 func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
-	f, t := a.embedded, a.desk.CurText()
-	b := t.Buf
-	if n != f.asked || b.Version != f.ver || b.Cur != f.cur || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
+	b := a.desk.CurText().Buf
+	if !a.embedded.Current(n, b) || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
 		return nil
 	}
-	accept := f.accept
-	f.answered, f.accept = n, false
 	all := make([]lspdata.CompletionItem, len(items))
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
-	a.lang.Popups().Offer(b, posAt(b, from), all)
-	if accept {
+	a.lang.Popups().Offer(b, field.PosAt(b, from), all)
+	if a.embedded.Answered(n) {
 		return a.lspDid(a.lang.Popups().AcceptCompletion())
 	}
 	return nil
@@ -175,27 +127,18 @@ func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
 // fieldKey is what the field does with a key before the editor has it. handled
 // means that the key is done with.
 func (a *State) fieldKey(k keys.Key) (handled bool) {
-	key, f := k.String(), a.embedded
-	f.accept = false
-	switch key {
-	case "tab":
-		f.accept = a.Completing() && f.answered != f.asked
-		return f.accept
-	case "ctrl+q", "ctrl+s": // there is nothing to quit or to save
-		return true
-	case "esc":
-		if a.Completing() {
+	outs, handled := a.embedded.Key(k.String(), a.Completing())
+	for _, o := range outs {
+		switch o.(type) {
+		case field.CloseList:
 			a.CloseCompletion()
-			f.asked++ // an answer still to come does not open it again
-			return true
+		case field.Escaped:
+			if a.fieldIdle() {
+				a.out.app.FieldEscaped()
+			}
 		}
-		if a.fieldIdle() {
-			a.out.app.FieldEscaped()
-		}
-	case "enter":
-		a.CloseCompletion() // a new line, also while the list is open
 	}
-	return false
+	return handled
 }
 
 // fieldIdle reports whether Esc has nothing to close or to leave.
@@ -206,21 +149,13 @@ func (a *State) fieldIdle() bool {
 }
 
 // fieldTyped follows what the key or the paste in did to the text, whose version
-// was ver: typing asks for the completion, and taking a character away asks again
-// while the list is open.
+// was ver: it asks for the completion again (field.AsksAfter).
 func (a *State) fieldTyped(in any, ver int) {
 	b := a.desk.CurText().Buf
 	if a.editKeys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
-	k, ok := in.(keys.Key)
-	if !ok {
-		return
-	}
-	switch key := k.String(); {
-	case keys.Typed(k) != "" && key != "enter" && key != "tab":
-		a.askField(false)
-	case (key == "backspace" || key == "ctrl+h") && a.lang.Popups().CompletionOpen():
+	if k, ok := in.(keys.Key); ok && field.AsksAfter(k, a.lang.Popups().CompletionOpen()) {
 		a.askField(false)
 	}
 }
@@ -228,7 +163,7 @@ func (a *State) fieldTyped(in any, ver int) {
 // syntaxName is the file name that decides the syntax of t.
 func (a *State) syntaxName(t *desk.Tab) string {
 	if a.embedded != nil {
-		return a.embedded.name
+		return a.embedded.Name()
 	}
 	return t.Buf.Path
 }
