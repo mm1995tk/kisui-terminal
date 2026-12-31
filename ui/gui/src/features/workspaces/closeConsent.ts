@@ -4,10 +4,16 @@
 // 画面にも Tauri にも触らない。
 import { createEffect, untrack } from "solid-js";
 
-import type { AppStates, Held } from "../apps/states.ts";
+import type { AppStates } from "../apps/states.ts";
 import type { CloseForce, CloseRefusal } from "../sessions/closing.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { CLOSE_CHECK_MS, heldIn } from "./closeAsk.ts";
+import {
+  allHeldIn,
+  CLOSE_CHECK_MS,
+  heldIn,
+  refusalKinds,
+  type CloseLoss,
+} from "./closeAsk.ts";
 import { displayTabs } from "./mixed.ts";
 import { gwsOfTab, type GwsState } from "./model.ts";
 import { refKey, type TabRef } from "./refs.ts";
@@ -44,8 +50,11 @@ type Scope = (s: GwsState, keys: readonly string[]) => readonly string[];
 /** ワークスペース gid の中にあるもの。 */
 export const inWorkspace =
   (gid: string): Scope =>
-  (s, keys) =>
-    keys.filter((key) => gwsOfTab(s, key)?.id === gid);
+  (s, keys) => {
+    const g = s.list.find((x) => x.id === gid);
+    const here = new Set(g?.tabs.map(refKey));
+    return keys.filter((key) => here.has(key));
+  };
 
 /**
  * 1 つの Tab に並んでいるもの。Tab が分かれたら、組（組の id は mixed）に残っているもの。組も無くなって、どちらが元の Tab かを決められなければ、
@@ -71,10 +80,13 @@ export interface CloseConsent {
   has: (key: string) => boolean;
   /** 中身 key のターミナルで、失ってよいもの */
   forceOf: (key: string) => CloseForce;
-  /** refs の App が知らせた失うもののうち、まだ承認していないもの（無ければ undefined） */
-  unasked: (refs: readonly TabRef[]) => Held | undefined;
-  /** 失うもの losses と、refs の App が今知らせている失うものを、承認したことにする */
-  approve: (losses: Losses, refs: readonly TabRef[]) => void;
+  /** refs の App が知らせた失うもののうち、まだ承認していないものがあるか */
+  unasked: (refs: readonly TabRef[]) => boolean;
+  /**
+   * ターミナルの失うもの losses と、refs の App が今知らせている失うものを、承認したことにして、その全部を返す。閉じる側は、返した
+   * ものを全部見せて聞く（見せていないものを承認しないように、見せるものはここでだけ決める）。やめると答えたら end で捨てる。
+   */
+  approve: (losses: Losses, refs: readonly TabRef[]) => CloseLoss[];
   end: () => void;
 }
 
@@ -101,7 +113,11 @@ export function createCloseConsents(deps: {
       sure: Sure = { force: false, held: false },
     ): CloseConsent {
       let approved: Approved = new Map(refs.map((r) => [refKey(r), sure]));
+      /** 最後に見直した記録。同じ記録なら結果も同じなので、見直さない（承認はタブを閉じるたびに、中のタブの数だけ読まれる） */
+      let seen: GwsState | undefined;
       const sync = (s: GwsState) => {
+        if (s === seen) return;
+        seen = s;
         const here = new Set(scope(s, [...approved.keys()]));
         if (here.size < approved.size)
           approved = new Map([...approved].filter(([key]) => here.has(key)));
@@ -114,21 +130,31 @@ export function createCloseConsents(deps: {
       return {
         has: (key) => now().has(key),
         forceOf: (key) => now().get(key)?.force ?? false,
-        unasked: (list) =>
-          heldIn(
-            list.filter((r) => !now().get(refKey(r))?.held),
+        unasked: (list) => {
+          const was = now();
+          return !!heldIn(
+            list.filter((r) => !was.get(refKey(r))?.held),
             appStates,
-          ),
-        approve(losses, list) {
-          const held = new Set(
-            list.filter((r) => heldIn([r], appStates)).map(refKey),
           );
+        },
+        approve(losses, list) {
+          const was = now();
+          // 承認の外へ出たものは、見せない
+          const here = new Map([...losses].filter(([key]) => was.has(key)));
+          const holding = list.filter(
+            (r) => was.has(refKey(r)) && heldIn([r], appStates),
+          );
+          const held = new Set(holding.map(refKey));
           approved = new Map(
-            [...approveLosses(now(), losses)].map(([key, was]) => [
+            [...approveLosses(was, here)].map(([key, sure]) => [
               key,
-              held.has(key) ? { ...was, held: true } : was,
+              held.has(key) ? { ...sure, held: true } : sure,
             ]),
           );
+          return [
+            ...refusalKinds([...here.values()]),
+            ...allHeldIn(holding, appStates),
+          ];
         },
         end: () => void live.delete(sync),
       };

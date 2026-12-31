@@ -103,8 +103,10 @@ func newWSState(id string, seq int, label, shell string) *wsState {
 	}
 }
 
+// wsManager は、ワークスペースの表の持ち主。Server は知らない：使うものは wsDeps（wsdeps.go）が全部。
 type wsManager struct {
-	srv *Server
+	wsDeps
+
 	// recomputeMu は recompute 全体と、フォルダの切り替え・閉じる・フォーカスを 1 つずつにする（通知の順序を保つ）。
 	recomputeMu sync.Mutex
 
@@ -121,10 +123,10 @@ type wsManager struct {
 	savedExtras []byte
 }
 
-func newWSManager(s *Server) *wsManager {
+func newWSManager(deps wsDeps) *wsManager {
 	home, _ := os.UserHomeDir()
 	return &wsManager{
-		srv:         s,
+		wsDeps:      deps,
 		home:        normalizePath(home),
 		reg:         map[string]*wsState{},
 		list:        map[string]*wsInfo{},
@@ -142,7 +144,7 @@ func newWSManager(s *Server) *wsManager {
 // startDir は新しいワークスペースの最初のターミナルが始まるフォルダ（[server] start_dir、無ければ ~）。
 // [server] は、呼ばれるたびに読み直す（shell.go の machineDefaults）。
 func (w *wsManager) startDir() string {
-	if d, _ := w.srv.machineDefaults(); d != "" {
+	if d := w.defaultDir(); d != "" {
 		return d
 	}
 	if w.home != "" {
@@ -265,7 +267,7 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 		}
 		dir = d
 	}
-	if _, err := w.srv.terms.AskedShell(cmd.shell); err != nil {
+	if _, err := w.shells.AskedShell(cmd.shell); err != nil {
 		return "", "", err
 	}
 	name, err := cleanPaneName(cmd.name)
@@ -273,7 +275,7 @@ func (w *wsManager) create(from, dir, startDir string, requireDir bool, cmd tabC
 		return "", "", rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
 	}
 	// 名前が重ならないことを確かめてから、その名前で作るまでの間、ほかのペインに名前を取らせない（nameMu は recomputeMu より先に取る）
-	panes := w.srv.panes
+	panes := w.panes
 	panes.nameMu.Lock()
 	defer panes.nameMu.Unlock()
 	if err := panes.checkNameLocked(name, ""); err != nil {
@@ -327,7 +329,7 @@ func (w *wsManager) createLocked(wsID, dir, label string, cmd tabCommand) (id, t
 	w.next++
 	st := newWSState(wsID, w.next, label, cmd.shell)
 	w.mu.Unlock()
-	p, err := w.srv.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.srv.terms.RememberedShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
+	p, err := w.startPane(paneStart{id: cmd.paneID, cols: startCols, rows: startRows, dir: dir, shell: w.shells.RememberedShell(cmd.shell), env: cmd.env, wsID: st.id, keepOnExit: len(cmd.argv) > 0 && !cmd.closeOnExit, argv: cmd.argv, name: cmd.name, ancestors: cmd.ancestors, proxy: false})
 	if err != nil {
 		return "", "", err
 	}
@@ -352,7 +354,7 @@ func (w *wsManager) programExited(id string, old *apphost.Program) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	// ワークスペースを閉じている途中などで、すでに外されたペインのときは何もしない
-	p, err := w.srv.panes.get(id)
+	p, err := w.panes.get(id)
 	if err != nil || p.prog != old {
 		return
 	}
@@ -363,11 +365,11 @@ func (w *wsManager) programExited(id string, old *apphost.Program) {
 	}
 	// serve を止めている途中（shutdown がシェルを終わらせた）なら何もしない。ここで閉じると、次の起動で作り直す
 	// ワークスペースの一覧（workspaces.json）から消えてしまう
-	if w.srv.panes.stopping() {
+	if w.panes.stopping() {
 		return
 	}
 	if wsID, closed := w.closeTerminalLocked(p); closed {
-		w.srv.log.Info("workspace closed: its last pane exited", "workspace", wsID, "termId", id)
+		w.log.Info("workspace closed: its last pane exited", "workspace", wsID, "termId", id)
 	}
 }
 
@@ -376,7 +378,7 @@ func (w *wsManager) programExited(id string, old *apphost.Program) {
 func (w *wsManager) closeTerminal(id string) {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
-	p, err := w.srv.panes.get(id)
+	p, err := w.panes.get(id)
 	if err != nil {
 		return // もう無い
 	}
@@ -395,10 +397,10 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 	again := p.standIn && !p.keepOnExit
 	p.mu.Unlock()
 	again = again && !p.prog.State().Alive
-	last := w.has(wsID) && !slices.ContainsFunc(w.srv.panes.in(wsID), func(o *pane) bool { return o != p })
+	last := w.has(wsID) && !slices.ContainsFunc(w.panes.in(wsID), func(o *pane) bool { return o != p })
 	switch {
 	case !last:
-	case w.srv.windowTakesBare():
+	case w.window.windowTakesBare():
 		if !w.hasExtraBeside(wsID, p.id) {
 			w.closeLocked(wsID)
 			return wsID, true
@@ -413,7 +415,7 @@ func (w *wsManager) closeTerminalLocked(p *pane) (wsID string, wsClosed bool) {
 			return wsID, false
 		}
 	}
-	w.srv.dropPane(p.id)
+	w.contents.dropPane(p.id)
 	w.closeOver(p.id)
 	w.recomputeLocked()
 	return wsID, false
@@ -437,11 +439,11 @@ func (w *wsManager) replaceShell(p *pane) bool {
 		dir = w.startDir()
 	}
 	cols, rows := p.size()
-	n, err := w.srv.startPane(paneStart{
+	n, err := w.startPane(paneStart{
 		id: "", cols: cols, rows: rows, dir: dir, shell: "", env: nil, wsID: wsID, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
 	})
 	if err != nil {
-		w.srv.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
+		w.log.Warn("start a shell beside an app with unsaved changes", "workspace", wsID, "err", err)
 		return false
 	}
 	n.mu.Lock() // もう終わっていても、programExited は recomputeMu を待つので、この印を見る
@@ -460,7 +462,7 @@ func (w *wsManager) recompute() {
 
 // recomputeLocked は recomputeMu を持って呼ぶ。
 func (w *wsManager) recomputeLocked() {
-	panes := w.srv.panes.all()
+	panes := w.panes.all()
 	w.mu.Lock()
 	states := make([]*wsState, 0, len(w.reg))
 	for _, st := range w.reg {
@@ -471,7 +473,7 @@ func (w *wsManager) recomputeLocked() {
 	}
 	w.mu.Unlock()
 	for _, st := range states {
-		if d := w.srv.extraFolder(st.extras, st.focus); d != "" {
+		if d := w.extraFolder(st.extras, st.focus); d != "" {
 			st.folder = d // ターミナルがあれば使われない（fillFolder）
 		}
 	}
@@ -499,7 +501,7 @@ func (w *wsManager) recomputeLocked() {
 	added, updated, removed := diffWorkspaces(prev, next)
 	w.mu.Unlock()
 	if p := changedParams(added, updated, removed); p != nil {
-		w.srv.notifyOwner("workspace.changed", p)
+		w.window.notifyOwner("workspace.changed", p)
 	}
 	w.persist()
 }
@@ -673,7 +675,7 @@ func ptrEq(a, b *string) bool {
 
 // watch は cwd を 1 秒に 1 回（Options.CwdInterval）読む。done が閉じるまで。
 func (w *wsManager) watch(done <-chan struct{}) {
-	iv := w.srv.opts.CwdInterval
+	iv := w.cwdInterval
 	if iv <= 0 {
 		iv = time.Second
 	}
@@ -684,7 +686,7 @@ func (w *wsManager) watch(done <-chan struct{}) {
 		case <-done:
 			return
 		case <-tk.C:
-			w.srv.whileServing(w.poll)
+			w.serving.whileServing(w.poll)
 		}
 	}
 }
@@ -692,7 +694,7 @@ func (w *wsManager) watch(done <-chan struct{}) {
 // poll は全ターミナルの cwd を読み、一覧を作り直す（recompute）。フォルダは、フォーカスしているペインの cwd から
 // recompute が求めるので、cwd やブランチが変わっていれば、ここで workspace.changed になる。
 func (w *wsManager) poll() {
-	for _, p := range w.srv.panes.all() {
+	for _, p := range w.panes.all() {
 		p.prog.ReadFolder()
 	}
 	w.recompute()
@@ -736,8 +738,7 @@ func (w *wsManager) closeCheck(id string) (string, error) {
 
 // closeLocked は recomputeMu を持って呼ぶ。id のワークスペースのターミナルを全部終わらせ、ワークスペースを忘れて知らせる。
 func (w *wsManager) closeLocked(id string) {
-	w.srv.closePanesIn(id)
-	w.srv.proxy.closeWorkspace(id)
+	w.contents.releaseWorkspace(id)
 	w.mu.Lock()
 	var extras []extraPane
 	if st := w.reg[id]; st != nil {
@@ -746,7 +747,7 @@ func (w *wsManager) closeLocked(id string) {
 	delete(w.reg, id)
 	w.mu.Unlock()
 	for _, e := range extras {
-		w.srv.programOf(e).Discard()
+		w.contents.programOf(e).Discard()
 	}
 	w.recomputeLocked()
 }
@@ -837,7 +838,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, tabCommand{paneID: "", argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, closeOnExit: cp.CloseOnExit, ancestors: w.srv.adoptLineage(cp.Ancestry)})
+		id, termID, err := w.create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, tabCommand{paneID: "", argv: cp.Argv, env: cp.Env, name: cp.Name, shell: cp.Shell, closeOnExit: cp.CloseOnExit, ancestors: ss.srv.adoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}

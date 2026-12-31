@@ -225,7 +225,7 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 	}
 	srv.panes = newPaneTable()
 	srv.terms = opts.Terminal.New(terminalHost{s: srv})
-	srv.ws = newWSManager(srv)
+	srv.ws = newWSManager(srv.wsDeps())
 	srv.backends = newBackends(srv)
 	srv.proxy = newProxyManager(srv)
 	srv.apps = newAppManager(srv)

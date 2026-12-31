@@ -36,9 +36,6 @@ type Item struct {
 // 1; 0 is none.
 type place struct{ line, col int }
 
-// Command is a command as ">" lists it.
-type Command struct{ Name, Key msg.Msg }
-
 // filesUnder is the files under root, relative to it.
 func filesUnder(root string) []string {
 	var files []string

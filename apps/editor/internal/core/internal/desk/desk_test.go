@@ -375,3 +375,51 @@ func TestTakeWritten(t *testing.T) {
 		t.Errorf("given again: %v", ts)
 	}
 }
+
+// SaveAll writes the changed files that have a name, and stops at one that cannot be
+// written.
+func TestSaveAll(t *testing.T) {
+	s, paths := newDesk(t, "a.txt", "b.txt", "c.txt", "d.txt")
+	for _, p := range paths[1:] {
+		open(t, s, p)
+	}
+	unnamed := NewTab(buffer.New())
+	s.Add(unnamed)
+	all := s.All()
+	for _, i := range []int{0, 2, 4} { // b.txt and d.txt are as they are on disk
+		all[i].Buf.Insert("x")
+	}
+	saved, err := s.SaveAll()
+	if err != nil || !slices.Equal(saved, []*Tab{all[0], all[2]}) {
+		t.Fatalf("saved %v, %v", saved, err)
+	}
+	if !slices.Equal(s.TakeWritten(), saved) || !unnamed.Dirty() || s.Unsaved(nil) != 1 {
+		t.Errorf("%d unsaved after it", s.Unsaved(nil))
+	}
+
+	for _, i := range []int{0, 1, 2} {
+		all[i].Buf.Insert("y")
+	}
+	if err := os.Remove(paths[1]); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(paths[1], 0o755); err != nil {
+		t.Fatal(err)
+	}
+	saved, err = s.SaveAll()
+	if err == nil || !slices.Equal(saved, []*Tab{all[0]}) || !all[1].Dirty() || !all[2].Dirty() {
+		t.Errorf("saved %v, %v", saved, err)
+	}
+}
+
+// The texts are as they are in the editor, not on disk.
+func TestTexts(t *testing.T) {
+	s, paths := newDesk(t, "a.txt", "b.txt")
+	s.CurText().Buf.Insert("x")
+	if got := s.Texts(); len(got) != 1 || !slices.Equal(got[paths[0]], []string{"xa.txt", ""}) {
+		t.Errorf("texts: %q", got)
+	}
+	if s.TextAt(paths[0]) != s.CurText() || s.TextAt(paths[1]) != nil || s.TextAt("") != nil {
+		t.Error("the wrong text is at a path")
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -247,4 +248,71 @@ func (a *State) shownBuf() *buffer.Buffer {
 		return t.Buf
 	}
 	return nil
+}
+
+// languageOperations is the operations that ask the language servers.
+var languageOperations = operations{
+	"hover":                   func(a *State) []Effect { return a.langDid(a.lang.Hover(&a.desk, a.desk.Cur())) },
+	"goto_definition":         func(a *State) []Effect { return a.langDid(a.lang.Definition(&a.desk, a.desk.Cur())) },
+	"goto_reference":          func(a *State) []Effect { return a.langDid(a.lang.References(&a.desk, a.desk.Cur())) },
+	"rename_symbol":           func(a *State) []Effect { return a.rename(a.desk.Editable()) },
+	"code_action":             (*State).codeAction,
+	"symbol_picker":           func(a *State) []Effect { return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur())) },
+	"workspace_symbol_picker": (*State).workspaceSymbols,
+	"diagnostics_picker":      func(a *State) []Effect { return a.langDid(a.lang.ListDiagnostics()) },
+}
+
+// languageCommand carries out what a ":" command asks of the language servers.
+func (a *State) languageCommand(do excmd.LanguageDo) []Effect {
+	switch do {
+	case excmd.Format:
+		return a.formatNow()
+	case excmd.Signature:
+		return a.langDid(a.lang.Signature(&a.desk, a.desk.CurText()))
+	case excmd.CodeAction:
+		return a.codeAction()
+	case excmd.Symbols:
+		return a.langDid(a.lang.DocumentSymbols(&a.desk, a.desk.Cur()))
+	case excmd.AllSymbols:
+		return a.workspaceSymbols()
+	case excmd.RestartLSP:
+		a.restartLSP()
+	}
+	return nil
+}
+
+// restartLSP starts the language servers of the open files again.
+func (a *State) restartLSP() {
+	a.lang.Restart()
+	for _, t := range a.desk.All() {
+		if t.Kind() == desk.TabText {
+			a.attachLSP(t)
+		}
+	}
+	a.status.Info(msg.T(dict.Dict.ExLSPRestarted))
+}
+
+// formatted is what follows the text of t being formatted: it is saved, or the person is
+// told.
+func (a *State) formatted(t *desk.Tab, save bool) []Effect {
+	if save {
+		a.saveTab(t)
+		return nil
+	}
+	a.status.Info(msg.T(dict.Dict.Formatted))
+	return nil
+}
+
+// formatNow formats the current file because the person asked for it.
+func (a *State) formatNow() []Effect {
+	if a.desk.Editable() == nil {
+		return nil
+	}
+	return a.Format(false)
+}
+
+// Format formats the current file with its formatter or language server; save
+// saves it afterwards.
+func (a *State) Format(save bool) []Effect {
+	return a.langDid(a.lang.Format(&a.desk, a.desk.Cur(), save))
 }

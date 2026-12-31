@@ -13,31 +13,22 @@ import (
 // The side bar: the file tree, and in the diff mode the list of changes below
 // it.
 
-// MinSideSectionH is the least height of a section of the diff mode sidebar:
-// a header and two rows.
-const MinSideSectionH = 3
-
-// bodyH is the number of rows between the diff mode header and the help and
-// status lines.
-func (a *State) bodyH() int {
-	if a.desk.Diff().On() {
-		return max(0, a.regions.Sizes().ScreenH-3-a.desk.Diff().BandRows())
-	}
-	return max(0, a.regions.Sizes().ScreenH-1)
+// sideHeights is the height of the side bar, and of the file tree in it
+// (regions.State.SideHeights).
+func (a *State) sideHeights() (body, tree int) {
+	return a.regions.SideHeights(a.desk.Diff().On(), a.desk.Diff().BandRows())
 }
 
-// explorerH is the height of the file tree: the user's share of the sidebar
-// (7/10 by default) in diff mode, all of it otherwise. The tree and CHANGES
-// each keep at least MinSideSectionH rows.
+// bodyH is the height of the side bar.
+func (a *State) bodyH() int {
+	body, _ := a.sideHeights()
+	return body
+}
+
+// explorerH is the height of the file tree in it.
 func (a *State) explorerH() int {
-	if a.desk.Diff().On() {
-		body := a.bodyH()
-		if a.regions.Layout().ExplorerShare <= 0 {
-			return body * 7 / 10
-		}
-		return frame.Clamp(body*a.regions.Layout().ExplorerShare/100, MinSideSectionH, max(MinSideSectionH, body-MinSideSectionH))
-	}
-	return a.bodyH()
+	_, tree := a.sideHeights()
+	return tree
 }
 
 // fitSide keeps the file tree's selection on screen, and fits the list of

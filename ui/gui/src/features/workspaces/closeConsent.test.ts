@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createRoot, createSignal } from "solid-js";
 
-import { approveLosses, inOneTab, type Sure } from "./closeConsent.ts";
+import {
+  approveLosses,
+  createCloseConsents,
+  inOneTab,
+  inWorkspace,
+  type Sure,
+} from "./closeConsent.ts";
 import { joinTab, leaveTab } from "./membership.ts";
 import { paneKey } from "./mixed.ts";
 import { termKey, type GwsState } from "./model.ts";
@@ -61,4 +68,43 @@ describe("閉じる承認（closeConsent.ts）", () => {
     // 閉じて無くなったものは、分かれたことにならない
     assert.deepEqual(scope(apart, [key("c"), key("gone")]), [key("c")]);
   });
+
+  it("承認を何度読んでも、所属を見直すのは、記録が変わったときの 1 回だけ", () =>
+    createRoot((dispose) => {
+      const tabs = Array.from({ length: 50 }, (_, i) => ({
+        kind: "term" as const,
+        target: "local",
+        ws: `w${i}`,
+        title: "",
+      }));
+      const [gws, setGws] = createSignal<GwsState>({
+        list: [{ id: "g", tabs } as never],
+      });
+      const consents = createCloseConsents({
+        gws,
+        sessions: { sessions: () => ({}), states: () => ({}) } as never,
+        appStates: { lossOf: () => undefined },
+      });
+      let looked = 0;
+      const scope = inWorkspace("g");
+      const consent = consents.open(tabs, (s, keys) => {
+        looked++;
+        return scope(s, keys);
+      });
+      const readAll = () => {
+        for (const r of tabs) {
+          consent.has(key(r.ws));
+          consent.forceOf(key(r.ws));
+        }
+        consent.unasked(tabs);
+      };
+      readAll();
+      assert.equal(looked, 1);
+      setGws({ list: [{ id: "g", tabs: tabs.slice(1) } as never] });
+      readAll();
+      assert.equal(looked, 2);
+      assert.equal(consent.has(key("w0")), false);
+      assert.equal(consent.has(key("w1")), true);
+      dispose();
+    }));
 });

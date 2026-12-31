@@ -118,7 +118,7 @@ func (s *Server) startAppRun(c net.Conn, rq ctl.AppRequest) (*appRun, error) {
 		ID: "", Kind: kindApp, App: rq.App, Path: rq.Cwd, Over: rq.TermID, MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
 		Launch: &appLaunch{Args: rq.Args, Dir: rq.Cwd, Env: launchEnv(rq.Env)},
 	}
-	return s.ws.runOver(c, e)
+	return s.runOver(c, e)
 }
 
 // launchEnv は、頼んだプログラムの環境変数 env のうち、App に渡すもの。そのターミナルで名乗るためのもの（ctl.EnvGUIPrimary）は、
@@ -133,12 +133,12 @@ func launchEnv(env []string) []string {
 // runOver は、ターミナル e.Over の場所に出す App のペイン e を足して、App を始める。始められなければ、ペインを外す。
 // c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（peerSession）。
 // App は Window の app.open を待たずに始める（始められない理由を、頼んだプログラムに返すため）。
-func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
-	p, err := w.srv.panes.get(e.Over)
+func (s *Server) runOver(c net.Conn, e extraPane) (*appRun, error) {
+	p, err := s.panes.get(e.Over)
 	if err != nil {
 		return nil, err
 	}
-	wsID, over := p.wsID, p.prog.State()
+	over := p.prog.State()
 	if !over.Alive {
 		return nil, errNotAPane
 	}
@@ -147,38 +147,55 @@ func (w *wsManager) runOver(c net.Conn, e extraPane) (*appRun, error) {
 	} else if sid != over.PID {
 		return nil, errOtherSession
 	}
+	var r *appRun
+	err = s.ws.addOver(p.wsID, e, func(e extraPane) error {
+		run := newAppRun(p.wsID, e.ID, c)
+		run.writeMu.Lock()
+		_ = c.SetDeadline(time.Time{}) // 頼みの 1 行を待つための期限（primaryConn）を外す
+		s.apps.addRun(run)
+		if _, err := s.apps.open(p.wsID, e); err != nil {
+			s.apps.dropRun(run)
+			run.writeMu.Unlock()
+			return err
+		}
+		writeLine(c, ctl.AppReply{OK: true, Error: ""})
+		r = run
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	r.writeMu.Unlock() // 一覧に載るまで、終わりを書かせない
+	return r, nil
+}
+
+// addOver は、ターミナル e.Over の場所に出すペイン e を、ワークスペース wsID に足す。id を振ってから start で中身を始め、
+// 始められなければ、足さなかったことにする。1 つのターミナルの場所に出せるのは 1 つだけ。start は recomputeMu を持って呼ぶ。
+func (w *wsManager) addOver(wsID string, e extraPane, start func(e extraPane) error) error {
 	w.recomputeMu.Lock()
 	defer w.recomputeMu.Unlock()
 	w.mu.Lock()
 	st := w.reg[wsID]
 	if st == nil {
 		w.mu.Unlock()
-		return nil, fmt.Errorf("%w: %s", errNoWorkspace, wsID)
+		return fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 	}
 	if slices.ContainsFunc(st.extras, func(x extraPane) bool { return x.Over == e.Over }) {
 		w.mu.Unlock()
-		return nil, errors.New("the terminal already shows an app")
+		return errors.New("the terminal already shows an app")
 	}
 	w.nextExtra++
 	e.ID = fmt.Sprintf("x%d", w.nextExtra)
 	st.extras = append(slices.Clone(st.extras), e)
 	w.mu.Unlock()
-
-	r := newAppRun(wsID, e.ID, c)
-	r.writeMu.Lock()
-	defer r.writeMu.Unlock()
-	_ = c.SetDeadline(time.Time{}) // 頼みの 1 行を待つための期限（primaryConn）を外す
-	w.srv.apps.addRun(r)
-	if _, err := w.srv.apps.open(wsID, e); err != nil {
-		w.srv.apps.dropRun(r)
+	if err := start(e); err != nil {
 		w.mu.Lock()
 		st.extras = slices.DeleteFunc(slices.Clone(st.extras), func(x extraPane) bool { return x.ID == e.ID })
 		w.mu.Unlock()
-		return nil, err
+		return err
 	}
-	writeLine(c, ctl.AppReply{OK: true, Error: ""})
 	w.recomputeLocked()
-	return r, nil
+	return nil
 }
 
 // followAppRun は、頼んだプログラムが終わるか、こちらが接続を閉じるまで待つ。プログラムが終わったら、App のペインを閉じる。
@@ -221,7 +238,7 @@ func (w *wsManager) coverUnsaved(term string) bool {
 		}
 	}
 	w.mu.Unlock()
-	return slices.ContainsFunc(over, func(e extraPane) bool { return w.srv.programOf(e).State().Loses == apphost.LosesUnsaved })
+	return slices.ContainsFunc(over, func(e extraPane) bool { return w.contents.programOf(e).State().Loses == apphost.LosesUnsaved })
 }
 
 // closeOver は、閉じたターミナル term の場所に出していた App のペインを閉じる。recomputeMu を持って呼ぶ（一覧は作り直さない）。
@@ -239,7 +256,7 @@ func (w *wsManager) closeOver(term string) {
 	}
 	w.mu.Unlock()
 	for _, id := range closed {
-		w.srv.apps.close(id)
+		w.contents.closeApp(id)
 	}
 }
 

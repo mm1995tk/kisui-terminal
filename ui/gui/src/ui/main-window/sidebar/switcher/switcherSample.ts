@@ -108,7 +108,7 @@ export function createSample(at: string, start: Row[] = sampleRows()) {
         const r = raw().find((x) => x.gws === gws);
         if (!r || gws === now()) return;
         if (r.tabs.items.length > 0)
-          setAsk({ place: "switcher", gws, name: r.band.title });
+          setAsk({ place: "switcher", gws, name: r.band.title, losses: [] });
         else setRaw((rs) => rs.filter((x) => x.gws !== gws));
       },
     },

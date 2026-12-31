@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -62,8 +63,8 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 		{
 			what: "search from the command palette",
 			open: func(a *State) {
-				i := slices.IndexFunc(a.commands, func(c Command) bool { return dicttest.Is(c.Name, dict.Dict.CommandFind) })
-				a.commands[i].run(a)
+				i := slices.IndexFunc(a.commands, func(c palette.Command) bool { return dicttest.Is(c.Name, dict.Dict.CommandFind) })
+				a.operate(a.commands[i].Cmd, a.commands[i].Ex)
 			},
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
@@ -272,9 +273,9 @@ func TestTheLeftSideCannotBeEdited(t *testing.T) {
 	checkRefused(t, a, left, dict.Current().DiffReadOnlyLeft())
 
 	for _, name := range []string{dict.Current().CommandUndo(), dict.Current().CommandRedo(), dict.Current().CommandToggleComment(), dict.Current().CommandRename(), dict.Current().CommandFormat(), dict.Current().CommandCodeAction()} {
-		i := slices.IndexFunc(a.commands, func(c Command) bool { return c.Name.String() == name })
+		i := slices.IndexFunc(a.commands, func(c palette.Command) bool { return c.Name.String() == name })
 		a.status.Clear()
-		a.Apply(func() []Effect { return a.commands[i].run(a) })
+		a.Apply(func() []Effect { return a.operate(a.commands[i].Cmd, a.commands[i].Ex) })
 		if got := a.status.Msg().String(); got != dict.Current().DiffReadOnlyLeft() {
 			t.Errorf("%s: the status line says %q", name, got)
 		}

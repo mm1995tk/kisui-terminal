@@ -552,7 +552,7 @@ export function DetachedWindowPage(props: {
           <CloseCard
             what="pane"
             name={p.title}
-            loss="running"
+            losses={["running"]}
             onYes={() => answerClosePane(true)}
             onNo={() => answerClosePane(false)}
           />

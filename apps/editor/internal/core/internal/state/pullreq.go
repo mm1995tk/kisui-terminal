@@ -100,9 +100,16 @@ func (a *State) diffChanged(o gitdiff.Outcome) []Effect {
 		a.desk.Follow()
 	case gitdiff.Chosen:
 		return a.openChosen(o)
+	case gitdiff.ToTree:
+		return a.SetFocus(regions.FocusExplorer)
+	case gitdiff.Leave:
+		if len(a.desk.All()) > 0 {
+			return a.SetFocus(regions.FocusEditor)
+		}
+		return a.SetFocus(regions.FocusExplorer)
 	case gitdiff.Notice:
 		a.status.Say(o.Msg, o.Bad)
-	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.PickPR, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull:
+	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.PickPR, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull, gitdiff.Again:
 		// done by pullreq.State.DiffDid
 	}
 	return nil
@@ -129,7 +136,7 @@ func (a *State) reviewChanged(o review.Outcome) []Effect {
 		return a.applySuggestion(o)
 	case review.Notice:
 		a.status.Say(o.Msg, o.Bad)
-	case review.Load, review.Reread, review.SetViewed, review.Send, review.Reply, review.Resolve:
+	case review.Load, review.Reread, review.EditAsked, review.ApplyAsked, review.SetViewed, review.Send, review.Reply, review.Resolve:
 		// done by pullreq.State.ReviewDid
 	}
 	return nil
@@ -138,21 +145,31 @@ func (a *State) reviewChanged(o review.Outcome) []Effect {
 // review is the review of the pull request compared with.
 func (a *State) review() *review.State { return a.pulls.Review() }
 
-// ---- the Space v menu (its rows are in spaceTree) ----
+// ---- the operations ----
 
-// ReviewCommand runs Space v <key> from the command palette.
-func (a *State) ReviewCommand(key string) []Effect {
-	if !a.desk.Diff().PrShown() {
-		a.status.Info(msg.T(dict.Dict.ReviewNeedPR)) // says where reviewing works
-		return nil
-	}
-	return a.ReviewKey(key)
+// reviewOperations is the operations on the review.
+var reviewOperations = operations{
+	"review_comment":         reviewing((*State).commentLines),
+	"review_file_comment":    reviewing((*State).commentFile),
+	"review_thread":          reviewing((*State).openThread),
+	"review_toggle_viewed":   reviewing((*State).toggleViewed),
+	"review_approve":         reviewing(func(a *State) []Effect { return a.startSubmit(review.Approve) }),
+	"review_request_changes": reviewing(func(a *State) []Effect { return a.startSubmit(review.RequestChanges) }),
+	"review_comment_only":    reviewing(func(a *State) []Effect { return a.startSubmit(review.CommentOnly) }),
+	"copy_pr_url":            reviewing((*State).copyPRURL),
+	"open_pr_url":            reviewing((*State).openPRURL),
 }
 
-// ReviewKey runs Space v <key>.
-func (a *State) ReviewKey(key string) []Effect {
-	a.editKeys.EnterSpace("v")
-	return a.spaceKey(key)
+// reviewing is do while a pull request is compared with; otherwise it says where reviewing
+// works. The menu of Space has these only then, and the palette always.
+func reviewing(do func(a *State) []Effect) func(*State) []Effect {
+	return func(a *State) []Effect {
+		if !a.desk.Diff().PrShown() {
+			a.status.Info(msg.T(dict.Dict.ReviewNeedPR))
+			return nil
+		}
+		return do(a)
+	}
 }
 
 // onList reports whether a command on a file acts on the one selected in CHANGES.
@@ -245,12 +262,6 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 func (a *State) HandleComposerKey(in keys.Key) []Effect { return a.reviewed(a.review().Key(in)) }
 
 // ---- the marks ----
-
-// RowThreads are the review threads whose mark is on display row idx of the diff of t, in
-// the pane of the base (left) or the pane of the file.
-func (a *State) RowThreads(t *desk.Tab, idx int, left bool) []*prdata.Thread {
-	return a.pulls.RowThreads(&a.desk, t, a.DiffOf(t), idx, left)
-}
 
 // CommentMark says which display rows of the diff of t, in which pane of it (left is the
 // pane of the base), have the mark of a review thread. It is nil when no row has one.

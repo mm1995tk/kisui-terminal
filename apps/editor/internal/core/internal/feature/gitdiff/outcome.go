@@ -105,6 +105,16 @@ type Pull struct{ Seq int }
 // Chosen is the changed file to open: Path is from the top of the repository.
 type Chosen struct{ Path string }
 
+// Again says that the person asks for the list of changes again. What is read again with it
+// is not known here: a pull request compared with may have moved on.
+type Again struct{}
+
+// ToTree says that the keys go to the file tree.
+type ToTree struct{}
+
+// Leave says that the keys go to the editor, or to the file tree when nothing is open.
+type Leave struct{}
+
 // Notice is a line for the person. Bad marks it as an error.
 type Notice struct {
 	Msg msg.Msg
@@ -126,6 +136,9 @@ func (Switch) isOutcome()       {}
 func (Checkout) isOutcome()     {}
 func (Pull) isOutcome()         {}
 func (Chosen) isOutcome()       {}
+func (Again) isOutcome()        {}
+func (ToTree) isOutcome()       {}
+func (Leave) isOutcome()        {}
 func (Notice) isOutcome()       {}
 
 // said is the Notice of m, which is not an error.

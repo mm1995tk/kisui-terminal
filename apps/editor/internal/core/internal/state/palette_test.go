@@ -156,20 +156,14 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 		t.Errorf("row %d after :3, want 2", got)
 	}
 
-	var ran bool
-	a.commands = []Command{{
-		Name: msg.S("other"),
-		Key:  msg.S(""),
-		run:  func(*State) []Effect { t.Error("ran the wrong command"); return nil },
-	}, {
-		Name: msg.S("wanted"),
-		Key:  msg.S(""),
-		run:  func(*State) []Effect { ran = true; return nil },
-	}}
+	a.commands = []palette.Command{
+		{Name: msg.S("other"), Key: msg.S(""), Cmd: "", Ex: "4"},
+		{Name: msg.S("wanted"), Key: msg.S(""), Cmd: "", Ex: "1"},
+	}
 	a.pal.Show(a.root, ">")
 	enter("want")
-	if !ran {
-		t.Error("the command did not run")
+	if got := a.desk.CurText().Buf.Cur.Row; got != 0 {
+		t.Errorf("row %d after the command that goes to line 1, want 0", got)
 	}
 
 	var got string

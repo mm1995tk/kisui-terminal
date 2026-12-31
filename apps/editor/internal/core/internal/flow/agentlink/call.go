@@ -132,11 +132,11 @@ func (s *State) TakeCall(d *desk.State, found Diagnoses, c Call) []Outcome {
 		return nil
 	case "closeAllDiffTabs":
 		n := s.proposals.Len()
-		return tell(text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n)), s.decided(s.proposals.CloseAll())...)
+		return tell(text(fmt.Sprintf("CLOSED_%d_DIFF_TABS", n)), s.Decided(s.proposals.CloseAll())...)
 	case "close_tab":
 		// Claude Code calls close_tab to clean up after a decision too, when
 		// the diff is already gone.
-		return tell(text("TAB_CLOSED"), s.decided(s.proposals.CloseNamed(args.TabName))...)
+		return tell(text("TAB_CLOSED"), s.Decided(s.proposals.CloseNamed(args.TabName))...)
 	}
 	return tell(refuse(msg.T1(dict.Dict.IDEUnknownTool, c.Tool)))
 }

@@ -39,10 +39,10 @@ func (w *wsManager) rememberFolder(wsID, dir string) {
 }
 
 // extraFolder は、extras のうち id のペインの、中のものが言うフォルダ。無ければ ""。
-func (s *Server) extraFolder(extras []extraPane, id string) string {
+func (w *wsManager) extraFolder(extras []extraPane, id string) string {
 	for _, e := range extras {
 		if e.ID == id {
-			return s.programOf(e).State().Folder
+			return w.contents.programOf(e).State().Folder
 		}
 	}
 	return ""
@@ -58,7 +58,7 @@ func (w *wsManager) bareFolder(wsID, id string) string {
 		extras, from = slices.Clone(st.extras), st.folder
 	}
 	w.mu.Unlock()
-	for _, d := range []string{w.srv.extraFolder(extras, id), from} {
+	for _, d := range []string{w.extraFolder(extras, id), from} {
 		if fi, err := os.Stat(d); d != "" && err == nil && fi.IsDir() {
 			return d
 		}
@@ -79,14 +79,14 @@ func (w *wsManager) addMissingTerminals(want func(extras []extraPane) bool) {
 	w.mu.Unlock()
 	added := false
 	for id, x := range extras {
-		if len(w.srv.panes.in(id)) > 0 || !want(x) {
+		if len(w.panes.in(id)) > 0 || !want(x) {
 			continue
 		}
 		dir, _ := w.paneDir(id, "")
-		if _, err := w.srv.startPane(paneStart{
+		if _, err := w.startPane(paneStart{
 			id: "", cols: startCols, rows: startRows, dir: dir, shell: "", env: nil, wsID: id, argv: nil, keepOnExit: false, name: "", ancestors: nil, proxy: false,
 		}); err != nil {
-			w.srv.log.Warn("start a shell in a workspace without terminals", "workspace", id, "err", err)
+			w.log.Warn("start a shell in a workspace without terminals", "workspace", id, "err", err)
 			continue
 		}
 		added = true

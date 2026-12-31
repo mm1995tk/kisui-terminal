@@ -176,12 +176,11 @@ func Batch(lists ...[]Effect) []Effect { return slices.Concat(lists...) }
 
 // The work that used to travel as a tea.Msg: what the diff and review screens,
 // the formatters, the highlighter and the preview send back from their Run.
-func (FormatterDoneMsg) isEvent() {}
-func (HighlightMsg) isEvent()     {}
-func (MermaidStartMsg) isEvent()  {}
-func (MermaidDoneMsg) isEvent()   {}
-func (MdImageDoneMsg) isEvent()   {}
-func (OpenURLResult) isEvent()    {}
+func (HighlightMsg) isEvent()    {}
+func (MermaidStartMsg) isEvent() {}
+func (MermaidDoneMsg) isEvent()  {}
+func (MdImageDoneMsg) isEvent()  {}
+func (OpenURLResult) isEvent()   {}
 
 // HandleEvent is the core's entry for Events: it takes one and answers with the
 // Effects to carry out. The front end calls it from its update loop.
@@ -225,8 +224,6 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		return nil
 	case MdImageDoneMsg:
 		return a.HandleMDImageDone(ev)
-	case FormatterDoneMsg:
-		return a.handleFormatterDone(ev)
 	case OpenURLResult:
 		return a.handleOpenURLResult(ev)
 	case PullReply:

@@ -95,11 +95,6 @@ func (a *State) markHint() msg.Msg {
 	return msg.T(dict.Dict.MarkHint)
 }
 
-// stepTour moves the tour by stops (1 = next, -1 = previous).
-func (a *State) stepTour(by int) []Effect {
-	return a.linkDid(a.link.StepTour(&a.desk, a.regions.Sizes(), by))
-}
-
 // tourHasKeys reports whether the tour takes n, p, q and ? now: a tour is
 // shown and the editor has the keys in Normal mode, with no key sequence
 // begun and the find box closed.
@@ -117,4 +112,14 @@ func (a *State) refusedByTour() bool {
 	}
 	a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
 	return true
+}
+
+// agentOperations is the operations on what the agents show and are told.
+var agentOperations = operations{
+	"send_to_agent":     (*State).SendContext,
+	"goto_next_mark":    func(a *State) []Effect { return a.stepMark(a.desk.CurText(), 1) },
+	"goto_prev_mark":    func(a *State) []Effect { return a.stepMark(a.desk.CurText(), -1) },
+	"remove_mark":       func(a *State) []Effect { return a.linkDid(a.link.RemoveMark(&a.desk)) },
+	"remove_file_marks": func(a *State) []Effect { return a.linkDid(a.link.RemoveFileMarks(&a.desk)) },
+	"mark_picker":       func(a *State) []Effect { return a.linkDid(a.link.PickMark(&a.desk)) },
 }

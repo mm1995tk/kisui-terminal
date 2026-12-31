@@ -122,23 +122,23 @@ func (w *wsManager) loadExtras(path string) map[string]restoredExtras {
 		err = errors.New("unsupported version")
 	}
 	if err != nil {
-		w.srv.log.Warn("the panes that are not terminals are not restored", "path", extrasPath(path), "err", err)
+		w.log.Warn("the panes that are not terminals are not restored", "path", extrasPath(path), "err", err)
 		return out
 	}
 	if pair, err := os.ReadFile(path); err != nil || hashOf(pair) != st.For {
-		w.srv.log.Info("the panes that are not terminals are not restored: the workspaces file was written without them", "path", path)
+		w.log.Info("the panes that are not terminals are not restored: the workspaces file was written without them", "path", path)
 		return out
 	}
 	used := map[string]bool{}
 	for _, x := range st.Workspaces {
 		r := restoredExtras{panes: nil, focus: x.Focus}
 		for _, p := range x.Panes {
-			e, err := w.srv.reopen(p)
+			e, err := w.contents.reopen(p)
 			if n := extraIDNum(p.ID); err == nil && (n <= 0 || p.ID != fmt.Sprintf("x%d", n) || used[p.ID]) {
 				err = fmt.Errorf("invalid id: %q", p.ID)
 			}
 			if err != nil {
-				w.srv.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "path", p.Path, "err", err)
+				w.log.Warn("restore pane", "workspace", x.ID, "pane", p.ID, "path", p.Path, "err", err)
 				continue
 			}
 			used[p.ID] = true
