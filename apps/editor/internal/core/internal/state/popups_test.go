@@ -139,7 +139,7 @@ func openers() map[view.PopupName]func(a *State) {
 			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
 				a.HandleEvent(e.(event.RunSearch).Run())
 			}
-			a.SearchWindow().fit()
+			a.SearchWindow().Fit()
 		},
 		view.PopupContext: func(a *State) {
 			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
@@ -411,7 +411,7 @@ func TestProposalPopup(t *testing.T) {
 func TestSearchPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupSearch](a)
-	for _, e := range a.SearchWindow().did(a.search.ToggleCase()) {
+	for _, e := range a.SearchWindow().Did(a.search.ToggleCase()) {
 		a.HandleEvent(e.(event.RunSearch).Run())
 	}
 	p := popupNamed(t, a, view.PopupSearch)

@@ -10,7 +10,8 @@ import (
 // language is the language servers with what follows from their answers.
 func (a *State) language() langserver.Language {
 	return langserver.NewLanguage(
-		&a.lang, &a.desk, a.files(), a.disk(), a.completions(), a.pal, &a.status, a.edits(), a.hoverCopies(), a.webPages(),
+		&a.lang, &a.desk, a.files(), a.disk(), a.completions(), a.pal, &a.status, a.edits(), a.hoverCopies(),
+		a.webPages(),
 	)
 }
 

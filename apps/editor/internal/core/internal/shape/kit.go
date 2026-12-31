@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -99,6 +100,15 @@ type KeyItem struct {
 	Key   string
 	Label dict.Sentence
 	Group bool
+}
+
+// KeyItems is rows as a list of keys shows them.
+func KeyItems(rows []keys.Item) []KeyItem {
+	out := make([]KeyItem, len(rows))
+	for i, it := range rows {
+		out[i] = KeyItem{Key: it.Key, Label: it.Label, Group: false}
+	}
+	return out
 }
 
 // KeyName is how a list shows key: "ctrl+d" is "Ctrl+D", "enter" is "Enter",

@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -30,6 +31,34 @@ type ToggleKey struct {
 	Key         string
 	Sign, Label dict.Sentence
 	On          bool
+}
+
+// searchSigns is the signs of the conditions of the two searches, by the keys of the
+// rows that switch them. The line of the conditions shows their keys, so the foot of the
+// search window leaves them out.
+var searchSigns = map[string]dict.Sentence{
+	"alt+c": dict.Dict.SearchSignCase,
+	"alt+w": dict.Dict.SearchSignWord,
+	"alt+r": dict.Dict.SearchSignRegex,
+	"alt+p": dict.Dict.SearchSignPreserve,
+}
+
+// SwitchesSearch reports whether key switches a condition of the two searches.
+func SwitchesSearch(key string) bool {
+	_, ok := searchSigns[key]
+	return ok
+}
+
+// ToggleKeys is those of rows, the keys of one of the two searches, that switch its
+// conditions, with whether each is on.
+func ToggleKeys(rows []keys.Item, on ...bool) []ToggleKey {
+	out := make([]ToggleKey, 0, len(on))
+	for _, it := range rows {
+		if sign, toggle := searchSigns[it.Key]; toggle {
+			out = append(out, ToggleKey{Key: it.Key, Sign: sign, Label: it.Label, On: on[len(out)]})
+		}
+	}
+	return out
 }
 
 // Search is the search window. Its body is, from the top, the conditions that

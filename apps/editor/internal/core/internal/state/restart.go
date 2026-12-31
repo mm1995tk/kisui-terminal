@@ -9,8 +9,7 @@ import (
 // Restarting is what starts the editor again (Space q r).
 func (a *State) Restarting() saving.Restarting {
 	return saving.NewRestarting(
-		a.Leaving(), a.pulls.Review(), &a.status, a.out.ui,
-		&a.desk, a.explorer, &a.regions,
+		a.Leaving(), a.pulls.Review(), &a.status, a.out.ui, &a.desk, a.explorer, &a.regions,
 	)
 }
 

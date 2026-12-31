@@ -99,16 +99,7 @@ func (p keyPlace) list(rows []keys.Item) []shape.KeyItem {
 	if p.space {
 		rows = append(rows, keys.Item{Key: "space", Label: dict.Dict.KeySpace})
 	}
-	return keyItems(append(rows, keys.Item{Key: "?", Label: dict.Dict.KeyHelp}))
-}
-
-// keyItems is rows as a list of keys shows them.
-func keyItems(rows []keys.Item) []shape.KeyItem {
-	out := make([]shape.KeyItem, len(rows))
-	for i, it := range rows {
-		out[i] = shape.KeyItem{Key: it.Key, Label: it.Label, Group: false}
-	}
-	return out
+	return shape.KeyItems(append(rows, keys.Item{Key: "?", Label: dict.Dict.KeyHelp}))
 }
 
 // activeArea is the place that gets the next key, as HandleKey routes it, or
@@ -148,26 +139,4 @@ func (a *State) KeyHelp() (title msg.Msg, items []shape.KeyItem, ok bool) {
 	}
 	p := placeKeys[ar]
 	return msg.T(p.title), p.list(p.items(a)), true
-}
-
-// searchSigns is the signs of the conditions of the two searches, by the keys of the
-// rows that switch them. The line of the conditions shows their keys, so the foot of the
-// search window leaves them out.
-var searchSigns = map[string]dict.Sentence{
-	"alt+c": dict.Dict.SearchSignCase,
-	"alt+w": dict.Dict.SearchSignWord,
-	"alt+r": dict.Dict.SearchSignRegex,
-	"alt+p": dict.Dict.SearchSignPreserve,
-}
-
-// toggleKeys is those of rows, the keys of one of the two searches, that switch its
-// conditions, with whether each is on.
-func toggleKeys(rows []keys.Item, on ...bool) []shape.ToggleKey {
-	out := make([]shape.ToggleKey, 0, len(on))
-	for _, it := range rows {
-		if sign, toggle := searchSigns[it.Key]; toggle {
-			out = append(out, shape.ToggleKey{Key: it.Key, Sign: sign, Label: it.Label, On: on[len(out)]})
-		}
-	}
-	return out
 }

@@ -10,8 +10,7 @@ import (
 // Tree is the file tree.
 func (a *State) Tree() filetree.FileTree {
 	return filetree.NewFileTree(
-		a.explorer, &a.desk, a.files(), a.stage(), &a.ask, a.pal, a.out.ui, a.Copies(),
-		&a.status, a.root,
+		a.explorer, &a.desk, a.files(), a.stage(), &a.ask, a.pal, a.out.ui, a.Copies(), &a.status, a.root,
 	)
 }
 
