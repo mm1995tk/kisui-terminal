@@ -15,7 +15,8 @@ export function KeyGuide(props: { popup: Popup }): JSX.Element {
   const ui = useEditorUi();
   const items = () => listsOf(props.popup.body)[0]?.items ?? [];
   const grid = () => {
-    const r = ui.region();
+    // 置く箱と同じ広さで数える（PopupLayer.tsx の Placed）。SQL の欄では、欄ではなく、その外まで使える
+    const r = ui.corner();
     return guideGrid(
       items().length,
       r.right - r.left - AROUND.width,

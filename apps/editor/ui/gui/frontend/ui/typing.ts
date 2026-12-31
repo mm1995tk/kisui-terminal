@@ -233,9 +233,13 @@ export class Typing {
     const press = toPress(e, this.mac);
     if (!press) return;
     const cmd = this.mac && e.metaKey;
-    // ポップアップの中で選んだ字のコピーは、WebView がする
-    if (cmd && (!sendsCmd(press) || (press.code === "c" && picked()))) return;
+    if (cmd && !sendsCmd(press)) return;
     e.preventDefault();
+    // ポップアップの中で選んだ字のコピー。打っている間はメニューの Copy が動かない（ui-kit/behaviors/editKeys.ts）ので、ここでする
+    if (cmd && press.code === "c" && picked()) {
+      document.execCommand("copy");
+      return;
+    }
     // 確定した字がまだ入力欄に残っていれば、このキーより先に送る
     this.flush();
     if (this.taken?.over) this.taken = undefined;

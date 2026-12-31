@@ -21,6 +21,7 @@ pub mod detached_place;
 pub mod detached_tab;
 pub mod detached_term;
 pub mod detached_window;
+pub mod edit_keys;
 #[cfg(target_os = "macos")]
 pub mod first_responder;
 pub mod install;
