@@ -6,9 +6,9 @@ import (
 	"maps"
 	"time"
 
-	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/schema"
 )
 
@@ -211,7 +211,7 @@ func (s *Session) SetPalette(t *core.Theme) { core.ActivateTheme(t) }
 func (s *Session) ImageClosed(uint32) {}
 
 // ConfigRead takes the language from the settings.
-func (s *Session) ConfigRead(cfg *core.Config) { dict.SetLang(uicfg.Of(cfg).UILanguage) }
+func (s *Session) ConfigRead(cfg *core.Config) { dict.SetLang(launch.Of(cfg).UILanguage) }
 
 // SelectionCopied has the window show a notice.
 func (s *Session) SelectionCopied() { s.tell(schema.CopiedMsg{T: "copied"}) }

@@ -8,9 +8,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/args"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/listeners"
 )
 
@@ -37,17 +36,17 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 	if len(argv) == 2 && argv[0] == FieldFlag {
 		return runField(argv[1], in, out, problems, lines)
 	}
-	a, err := args.Parse(argv)
+	a, err := launch.Parse(argv)
 	if err != nil {
-		cfg, _ := core.LoadConfig(".", config.ConfigOptions()) // for the language
-		config.SetLangFrom(cfg)
+		cfg, _ := core.LoadConfig(".", launch.ConfigOptions()) // for the language
+		launch.SetLangFrom(cfg)
 		fmt.Fprintln(problems, err)
 		return 2
 	}
 	root := ""
 	open := func(p core.Port) (*core.State, error) {
 		if a.Single {
-			c, err := core.NewSingle(p, a.File, config.Build())
+			c, err := core.NewSingle(p, a.File, launch.Build())
 			if err == nil && a.Preview {
 				c.ShowPreview()
 			}
@@ -62,7 +61,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		if left != nil {
 			file = "" // what was open is in left
 		}
-		return core.New(p, dir, file, config.Build())
+		return core.New(p, dir, file, launch.Build())
 	}
 	link := linkIn("", "")
 	started := func(c *core.State, send func(any)) func() {
@@ -84,7 +83,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 	defer signal.Stop(end)
 	host := Host{Started: started, Focused: func() { link.take() }, Unsaved: lines.Unsaved, Again: lines.Again, Left: left, End: end}
 	if err := Serve(open, in, out, host); err != nil {
-		fmt.Fprintln(problems, config.ErrText(err))
+		fmt.Fprintln(problems, launch.ErrText(err))
 		return 1
 	}
 	return 0
@@ -99,7 +98,7 @@ const FieldFlag = "--field"
 // window keeps its text.
 func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) int {
 	open := func(p core.Port, h core.FieldHost) (*core.State, error) {
-		return core.NewField(p, h, name, config.Build())
+		return core.NewField(p, h, name, launch.Build())
 	}
 	end := make(chan os.Signal, 1)
 	signal.Notify(end, syscall.SIGTERM, syscall.SIGHUP)
@@ -107,7 +106,7 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 	started := func(*core.State, func(any)) func() { return func() {} }
 	host := Host{Started: started, Focused: func() {}, Unsaved: lines.Unsaved, Again: nil, Left: nil, End: end}
 	if err := ServeField(open, in, out, host); err != nil {
-		fmt.Fprintln(problems, config.ErrText(err))
+		fmt.Fprintln(problems, launch.ErrText(err))
 		return 1
 	}
 	return 0

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -411,7 +411,7 @@ func mustNew(dir, file string) *App {
 func testBuild() core.Build {
 	return core.Build{
 		Version: "dev",
-		Config:  core.ConfigOptions{Sections: []core.ConfigSection{uicfg.Section}, DirSuffix: "", NoProject: false},
+		Config:  core.ConfigOptions{Sections: []core.ConfigSection{launch.Section}, DirSuffix: "", NoProject: false},
 	}
 }
 
