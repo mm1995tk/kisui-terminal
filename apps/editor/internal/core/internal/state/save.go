@@ -10,7 +10,7 @@ func shown(effs []event.Effect, _ error) []event.Effect { return effs }
 
 // saves is what writes the texts to their files.
 func (a *State) saves() saving.Saves {
-	return saving.NewSaves(a.disk(), a.pal, &a.ask, &a.settings.cfg.Editor)
+	return saving.NewSaves(a.disk(), a.pal, &a.ask, &a.settings.Config.Editor)
 }
 
 // settleSaves does what follows from the files written in this round: the marks keep the

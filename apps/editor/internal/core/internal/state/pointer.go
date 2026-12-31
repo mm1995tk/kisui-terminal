@@ -37,7 +37,7 @@ type TextPointer struct {
 func (a *State) TextPointer() TextPointer {
 	return TextPointer{
 		desk: &a.desk, texts: a.texts(), keys: &a.editKeys, stage: a.stage(), sides: a.DiffSides(), pulls: &a.pulls, servers: &a.lang,
-		follows: a.settings.cfg.Editor.MouseHover, covered: a.taker() != takerNone,
+		follows: a.settings.Config.Editor.MouseHover, covered: a.taker() != takerNone,
 	}
 }
 

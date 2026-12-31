@@ -64,8 +64,8 @@ func TestSearchOnTheLeftSide(t *testing.T) {
 		{
 			what: "search from the command palette",
 			open: func(a *State) {
-				i := slices.IndexFunc(a.settings.commands, func(c palette.Command) bool { return dicttest.Is(c.Name, dict.Dict.CommandFind) })
-				a.operate(a.settings.commands[i].Cmd, a.settings.commands[i].Ex)
+				i := slices.IndexFunc(a.settings.Commands, func(c palette.Command) bool { return dicttest.Is(c.Name, dict.Dict.CommandFind) })
+				a.operate(a.settings.Commands[i].Cmd, a.settings.Commands[i].Ex)
 			},
 			text: "line 4",
 			want: buffer.Pos{Row: 3, Col: 6},
@@ -274,9 +274,9 @@ func TestTheLeftSideCannotBeEdited(t *testing.T) {
 	checkRefused(t, a, left, dict.Current().DiffReadOnlyLeft())
 
 	for _, name := range []string{dict.Current().CommandUndo(), dict.Current().CommandRedo(), dict.Current().CommandToggleComment(), dict.Current().CommandRename(), dict.Current().CommandFormat(), dict.Current().CommandCodeAction()} {
-		i := slices.IndexFunc(a.settings.commands, func(c palette.Command) bool { return c.Name.String() == name })
+		i := slices.IndexFunc(a.settings.Commands, func(c palette.Command) bool { return c.Name.String() == name })
 		a.status.Clear()
-		a.Apply(func() []event.Effect { return a.operate(a.settings.commands[i].Cmd, a.settings.commands[i].Ex) })
+		a.Apply(func() []event.Effect { return a.operate(a.settings.Commands[i].Cmd, a.settings.Commands[i].Ex) })
 		if got := a.status.Msg().String(); got != dict.Current().DiffReadOnlyLeft() {
 			t.Errorf("%s: the status line says %q", name, got)
 		}

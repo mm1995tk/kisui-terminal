@@ -7,15 +7,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // Editing is the modal editing (internal/core/internal/feature/editkeys) in the texts: what
@@ -126,18 +122,4 @@ func (x Editing) toggleComment(t *desk.Tab) {
 		t.Buf.ToggleComment(syntax.CommentPrefix(x.field.SyntaxName(t.Buf.Path)))
 		x.desk.Follow()
 	}
-}
-
-// bindKeys builds the keymap of keys from the configuration k and reports problems in the
-// status line.
-func bindKeys(keys *editkeys.State, status *statusline.State, k settings.Keys) {
-	w := keys.Bind(k, spacemenu.IsCommand)
-	if len(w) == 0 {
-		return
-	}
-	m := w[0]
-	if len(w) > 1 {
-		m = m.Add(msg.T1(dict.Dict.ConfigMoreKeys, len(w)-1))
-	}
-	status.Fail(msg.ErrOf(m))
 }

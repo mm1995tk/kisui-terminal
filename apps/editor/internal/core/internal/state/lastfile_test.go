@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -103,8 +104,8 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 // A key the user bound to :bc (C-w, for example) asks in the same way.
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
-	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
+	a.settings.Config.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
+	configuring.BindKeys(&a.editKeys, &a.status, a.settings.Config.Keys)
 	a.files().Open(writeFiles(t, a.root, "b.txt")[0])
 	a.desk.CurText().Buf.Dirty = true
 	asksToClose(t, a, func() {

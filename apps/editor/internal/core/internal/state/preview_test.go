@@ -46,7 +46,7 @@ func coreWithPreview(t *testing.T, text string) (a *State, f *previewFront, dir 
 	previewFront2 := previewFront{testFront: front, closed: nil}
 	f = &previewFront2
 	a.SetPort(f)
-	a.settings.cfg.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
+	a.settings.Config.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
 	a.Preview().Toggle()
 	return a, f, dir
 }

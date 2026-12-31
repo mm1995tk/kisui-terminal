@@ -33,7 +33,7 @@ func TestPressItem(t *testing.T) {
 
 	picked := -1
 	a.pal.Pick(msg.S("which"), []palette.Item{{Label: msg.S("a"), Detail: msg.S(""), About: nil}, {Label: msg.S("b"), Detail: msg.S(""), About: nil}}, func(i int) []event.Effect { picked = i; return nil })
-	a.pal.FitIn(a.regions.Sizes(), a.settings.commands)
+	a.pal.FitIn(a.regions.Sizes(), a.settings.Commands)
 	press(a, view.PopupPalette, 0, 2)
 	if !a.pal.Open() || picked != -1 {
 		t.Error("a press on no row closed the palette")

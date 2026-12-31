@@ -24,6 +24,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
@@ -38,12 +39,12 @@ type State struct {
 	regions regions.State // which region has the keys, which are shown and how big they are
 
 	root     string
-	settings inUse          // the settings, and what is made from them (settings.go)
-	releases bool           // the terminal reports key releases (the ReleasesReported input)
-	restarts bool           // the UI can start the editor again (the RestartReported input)
-	explorer *explorer.Tree // the file tree (explorer.go)
-	out      outside        // what it reaches outside itself (outside.go)
-	shared   *Shared        // what the process has one of (open files, the build)
+	settings configuring.InUse // the settings, and what is made from them (settings.go)
+	releases bool              // the terminal reports key releases (the ReleasesReported input)
+	restarts bool              // the UI can start the editor again (the RestartReported input)
+	explorer *explorer.Tree    // the file tree (explorer.go)
+	out      outside           // what it reaches outside itself (outside.go)
+	shared   *Shared           // what the process has one of (open files, the build)
 	pal      *ops.Palette
 	search   *search.Panel
 	desk     desk.State                       // the open files, what the one or two panes show of them, and diff mode (desk.go)
@@ -130,7 +131,7 @@ func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 	core := State{
 		root:     root,
 		trust:    folder,
-		settings: inUse{cfg: cfg, commands: commands},
+		settings: configuring.InUse{Config: cfg, Commands: commands},
 		explorer: tree,
 		shared:   sh,
 		pal:      ops.NewPalette(),
@@ -170,8 +171,8 @@ func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
-	a.status.WarnConfig(a.settings.cfg.Warnings)
-	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
+	a.status.WarnConfig(a.settings.Config.Warnings)
+	configuring.BindKeys(&a.editKeys, &a.status, a.settings.Config.Keys)
 }
 
 // Close stops language servers; call after the program exits.

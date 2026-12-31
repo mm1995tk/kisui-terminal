@@ -25,7 +25,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []event.Effect {
 			files := a.files()
 			files.GoTo(filepath.Join(a.root, o.File), func(t *desk.Tab) { files.PutAt(t, o.Line, o.Col) })
 		case palette.Run:
-			effs = append(effs, a.operate(a.settings.commands[o.Index].Cmd, a.settings.commands[o.Index].Ex)...)
+			effs = append(effs, a.operate(a.settings.Commands[o.Index].Cmd, a.settings.Commands[o.Index].Ex)...)
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
