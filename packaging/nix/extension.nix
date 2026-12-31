@@ -7,7 +7,8 @@ let
 in
 pkgs.stdenvNoCC.mkDerivation {
   pname = "kisui-terminal-extension";
-  version = (builtins.fromJSON (builtins.readFile ../../apps/browser/extension/manifest.json)).version;
+  version =
+    (builtins.fromJSON (builtins.readFile ../../apps/browser/extension/manifest.json)).version;
   src = fs.toSource {
     root = ../..;
     fileset = fs.unions [
