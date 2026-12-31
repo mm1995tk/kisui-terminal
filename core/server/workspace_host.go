@@ -35,7 +35,7 @@ func (h workspaceHost) StartPane(a workspace.PaneStart) (*workspace.Pane, error)
 func (h workspaceHost) DropPane(id string)                           { h.s.dropPane(id) }
 func (h workspaceHost) ReleaseWorkspace(wsID string)                 { h.s.releaseWorkspace(wsID) }
 func (h workspaceHost) ProgramOf(e workspace.Extra) *apphost.Program { return h.s.programOf(e) }
-func (h workspaceHost) CloseApp(id string)                           { h.s.apps.close(id) }
+func (h workspaceHost) CloseApp(id string)                           { h.s.apps.Close(id) }
 func (h workspaceHost) KnownExtras(extras []workspace.Extra) []workspace.Extra {
 	return h.s.knownExtras(extras)
 }

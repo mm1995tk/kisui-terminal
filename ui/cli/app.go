@@ -11,7 +11,6 @@ import (
 	"syscall"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
@@ -35,7 +34,7 @@ type App struct {
 // passes on between it and the window (docs/design/gui-protocol.md). args is
 // the path it opens. When in ends, the pane is closed or "kisui serve" is gone,
 // and the app returns soon. It returns the exit code; 0 closes the pane, unless
-// the app asked to be started again (server.AppAgainLine): left is what the one
+// the app asked to be started again (apphost.AppAgainLine): left is what the one
 // before it handed on by that, nil when there was none.
 type Program = func(args []string, left []byte, in io.Reader, out io.Writer) int
 
@@ -80,7 +79,7 @@ var installed Apps
 // runApp is "kisui app [--resume] <name> <path>", which "kisui serve" starts for
 // a pane of kind "app". It is not in the help: it is not for people.
 func runApp(args []string) int {
-	resumes := args[0] == server.AppResumeFlag && len(args) > 1
+	resumes := args[0] == apphost.AppResumeFlag && len(args) > 1
 	if resumes {
 		args = args[1:]
 	}
@@ -108,6 +107,6 @@ func runApp(args []string) int {
 		left, _ = in.ReadBytes('\n') // when it ends here, the app sees the end too
 	}
 	code := run(args, left, in, out)
-	_, _ = io.WriteString(out, server.AppExitLine(code))
+	_, _ = io.WriteString(out, apphost.AppExitLine(code))
 	return code
 }

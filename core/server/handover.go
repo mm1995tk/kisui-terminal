@@ -33,6 +33,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
@@ -88,7 +89,7 @@ type handoverMsg struct {
 	PID      int            `json:"pid,omitempty"`
 	Error    string         `json:"error,omitempty"`
 	State    *handoverState `json:"state,omitempty"`
-	// Accepts は、hello で新しい serve が知らせる、版を上げずに足した項目のうち、受け取れるもの（acceptsApps）。古い版は送らない
+	// Accepts は、hello で新しい serve が知らせる、版を上げずに足した項目のうち、受け取れるもの（apps.AcceptsApps）。古い版は送らない
 	Accepts []string `json:"accepts,omitempty"`
 }
 
@@ -113,11 +114,11 @@ type handoverState struct {
 	Links         []handoverLink                `json:"links,omitempty"`
 	// Proxy はプロキシの待ち受け口（#409）。足した項目で、版は上げない（無ければ、プロキシを動かしていない）
 	Proxy []proxyscope.Handed `json:"proxy,omitempty"`
-	// Apps は動いている App（apphandover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
-	Apps []handoverApp `json:"apps,omitempty"`
+	// Apps は動いている App（internal/apps/handover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
+	Apps []apps.Handed `json:"apps,omitempty"`
 	// AppRuns は、App のペインが無くなるのを待っているプログラム（apprun.go）。足した項目で、版は上げない。Apps と同じく、受け取れない
 	// serve には引き継がない
-	AppRuns []handoverAppRun `json:"appRuns,omitempty"`
+	AppRuns []apps.HandedRun `json:"appRuns,omitempty"`
 }
 
 type handoverTerm struct {
@@ -195,7 +196,7 @@ func (s *Server) leave() {
 		for _, p := range s.handoverParts() {
 			p.release()
 		}
-		s.apps.waitEnding() // ペインを閉じた App は渡していない。終わるまで見届ける
+		s.apps.WaitEnding() // ペインを閉じた App は渡していない。終わるまで見届ける
 		s.wg.Wait()
 		s.log.Info("handed over")
 	})

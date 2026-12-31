@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/creack/pty"
 	"io"
 	"net"
 	"os"
@@ -16,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/creack/pty"
-
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -189,12 +190,12 @@ func TestAppOverTerminal(t *testing.T) {
 	if e := info.Extras[0]; e.Over != term || e.App != fakeAppName || e.Path != filepath.Dir(file) {
 		t.Errorf("the pane of the app: %+v", e)
 	}
-	w.send(echo(1), envAsk("FROM_SHELL"), envAsk(panecmd.EnvPane), envAsk(ctl.EnvGUIPrimary), envAsk("PWD"), envAsk(EnvAppWorkspace))
+	w.send(echo(1), envAsk("FROM_SHELL"), envAsk(panecmd.EnvPane), envAsk(ctl.EnvGUIPrimary), envAsk("PWD"), envAsk(apphost.EnvAppWorkspace))
 	got := w.waitReplies(6)
 	if got[0].Cwd != filepath.Dir(file) {
 		t.Errorf("the folder of the app: %q", got[0].Cwd)
 	}
-	for i, want := range []string{"FROM_SHELL=yes", panecmd.EnvPane + "=" + term, ctl.EnvGUIPrimary + "=", "PWD=" + filepath.Dir(file), EnvAppWorkspace + "=" + w.ws} {
+	for i, want := range []string{"FROM_SHELL=yes", panecmd.EnvPane + "=" + term, ctl.EnvGUIPrimary + "=", "PWD=" + filepath.Dir(file), apphost.EnvAppWorkspace + "=" + w.ws} {
 		if got[i+1].Env != want {
 			t.Errorf("the environment of the app: %q, want %q", got[i+1].Env, want)
 		}
@@ -360,7 +361,7 @@ func TestHandoverKeepsAppRuns(t *testing.T) {
 	srv, sock, w, term, from := overServer(t)
 	p, _ := cover(t, from, w, term)
 	pid := w.open().PID
-	if _, _, err := srv.collect(handoverWriteVersion, []string{acceptsApps}); !errors.Is(err, errSuccessorNoApps) {
+	if _, _, err := srv.collect(handoverWriteVersion, []string{apps.AcceptsApps}); !errors.Is(err, apps.ErrSuccessorNoApps) {
 		t.Errorf("a successor that does not know waiting programs: %v", err)
 	}
 	handOver(t, w.c, sock)

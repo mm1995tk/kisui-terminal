@@ -9,7 +9,7 @@ import (
 	editor "github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/backend"
 	media "github.com/mm1995tk/kisui-terminal/apps/media/app"
 	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
-	"github.com/mm1995tk/kisui-terminal/core/server"
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/ui/cli"
 )
 
@@ -26,7 +26,7 @@ var apps = cli.Apps{
 	},
 	"editor": {
 		Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
-			return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: server.AppUnsavedLine, Again: server.AppAgainLine})
+			return editor.Run(args, left, in, out, os.Stderr, editor.Lines{Unsaved: apphost.AppUnsavedLine, Again: apphost.AppAgainLine})
 		},
 		Backend:  nil,
 		Terminal: nil,

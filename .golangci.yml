@@ -120,8 +120,7 @@ linters:
           list-mode: lax
           files:
             - "${base-path}/core/**"
-            - "!${base-path}/core/server/apps.go"
-            - "!${base-path}/core/server/appproc.go"
+            - "!${base-path}/core/server/internal/apps/*.go"
             - "!${base-path}/core/server/handover.go"
             - "!$test"
           deny:
