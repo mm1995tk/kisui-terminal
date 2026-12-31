@@ -51,7 +51,7 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 	case event.MdImageDoneMsg:
 		return a.Preview().ImageDone(ev)
 	case event.OpenURLResult:
-		a.webPages().tried(ev)
+		a.webPages().Tried(ev)
 		return nil
 	case event.ClipboardRead:
 		return a.clipboardRead(ev)

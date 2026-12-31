@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -28,7 +29,7 @@ type Preview struct {
 	popups  *lspui.State
 	status  *statusline.State
 	ui      event.DisplayPort
-	copy    Copies
+	copy    ops.Copies
 }
 
 // Preview is the Markdown preview.

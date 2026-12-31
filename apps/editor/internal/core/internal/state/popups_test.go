@@ -20,6 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -132,7 +133,7 @@ func openers() map[view.PopupName]func(a *State) {
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
 			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
-			a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+			a.pal.FitIn(a.regions.Sizes(), a.settings.commands)
 		},
 		view.PopupSearch: func(a *State) {
 			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
@@ -159,7 +160,7 @@ func openers() map[view.PopupName]func(a *State) {
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
-			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
+			a.ask.Open(ops.Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
 			a.pulls.Review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
@@ -335,7 +336,7 @@ func TestPalettePopup(t *testing.T) {
 	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
 	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
-	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+	a.pal.FitIn(a.regions.Sizes(), a.settings.commands)
 	p := popupNamed(t, a, view.PopupPalette)
 	if f := p.Fields[0]; f.Text != ">qt" || f.Cursor != 3 || f.Label != " > " || !f.Focused {
 		t.Errorf("field = %+v", f)

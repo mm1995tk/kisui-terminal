@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 )
 
 // takes is something that takes every key while it is open.
@@ -22,8 +23,8 @@ type takes struct {
 
 // takers is all of them, the one that has the keys first when all are open.
 func takers() []takes {
-	question := func() Question {
-		return Question{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), OnYes: nothing, OnNo: nothing, Discards: false}
+	question := func() ops.Question {
+		return ops.Question{Prompt: msg.S("?"), Yes: msg.S("y"), No: msg.S("n"), OnYes: ops.Nothing, OnNo: ops.Nothing, Discards: false}
 	}
 	return []takes{
 		{

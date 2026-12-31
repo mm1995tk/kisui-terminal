@@ -3,6 +3,7 @@ package state
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
@@ -43,7 +44,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []event.Effect {
 		a.FindBox().press(list, row)
 	case view.PopupConfirm:
 		if keys := ask.Keys(); a.ask.Current() != nil && row >= 0 && row < len(keys) {
-			return answerKey(&a.ask, keys[row])
+			return ops.AnswerKey(&a.ask, keys[row])
 		}
 	case view.PopupPoint, view.PopupHover, view.PopupSignature, view.PopupCard, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline:
 		// chosen with the keys

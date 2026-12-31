@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -20,7 +21,7 @@ func ActivateTheme(t *theme.Theme) { theme.Activate(t) }
 type Themes struct {
 	ui      event.DisplayPort
 	status  *statusline.State
-	palette *Palette // the list to pick from
+	palette *ops.Palette // the list to pick from
 }
 
 // themes is what changes the theme.

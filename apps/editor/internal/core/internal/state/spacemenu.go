@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -20,7 +21,7 @@ import (
 // which of its rows can be used now, and its guide. What runs them is State.operate.
 type SpaceMenu struct {
 	keys    *editkeys.State // which level of the menu waits for a key
-	palette *Palette        // hides the guide while it is open, and so does Line
+	palette *ops.Palette    // hides the guide while it is open, and so does Line
 	line    *cmdline.State
 	now     spacemenu.Now // what the menu has to know of the editor
 }

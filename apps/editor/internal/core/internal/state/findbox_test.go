@@ -297,7 +297,7 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 		goes func(a *State) []event.Effect
 	}{
 		{what: "an image in its place", goes: func(a *State) []event.Effect { a.files().Open(filepath.Join(a.root, pic)); return nil }},
-		{what: "no tab left", goes: func(a *State) []event.Effect { return a.Closing().closeTab(a.desk.CurTab()) }},
+		{what: "no tab left", goes: func(a *State) []event.Effect { return a.Closing().Close(true) }},
 	} {
 		for _, r := range []struct {
 			how string
@@ -336,7 +336,7 @@ func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			a := newFindCore(t, "ab ab\n")
 			pressKeys(a, "/", "a")
-			a.Closing().closeTab(a.desk.CurTab())
+			a.Closing().Close(true)
 			a.regions.SetFocus(regions.FocusEditor)
 			do(a)
 			if a.find.Open() {

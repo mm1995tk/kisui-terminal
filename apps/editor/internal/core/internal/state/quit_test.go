@@ -6,6 +6,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -16,7 +17,7 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.desk.CurText().Buf.Insert("y")
 	a.pal.Show(a.root, ">")
-	a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
+	a.ask.Open(ops.Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
 	a.Leaving().AskQuit()
 	a.Leaving().AskQuit()
 	if p := popupNamed(t, a, view.PopupConfirm); p.Title != dict.Current().CloseAsk(1) {

@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
@@ -14,7 +15,7 @@ type TwoPanes struct {
 	files stage.Files
 	stage stage.Stage
 	sides stage.DiffSides
-	pal   *Palette // asks for the file of a pane that has none
+	pal   *ops.Palette // asks for the file of a pane that has none
 	root  string
 	cols  int // the columns there are for the two
 }

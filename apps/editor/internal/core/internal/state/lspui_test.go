@@ -184,7 +184,7 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	if !a.pal.Open() || len(a.pal.Rows()) != 2 || a.pal.Rows()[1].Label.String() != "a.go:4" || a.pal.Rows()[1].Detail.String() != "var y int" {
 		t.Fatalf("two: %+v", a.pal.Rows())
 	}
-	a.pal.OnPick(1)
+	a.pal.Picked(1)
 	if got := a.desk.CurText().Buf.Cur.Row; got != 3 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -223,7 +223,7 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 	if len(a.pal.Rows()) != 2 || a.pal.Rows()[0].Label.String() != "fix" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
-	effs := request(t, a, a.pal.OnPick(0))
+	effs := request(t, a, a.pal.Picked(0))
 	if got := a.desk.CurText().Buf.Text(); got != "package b\n" {
 		t.Errorf("text = %q", got)
 	}
@@ -262,7 +262,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 	if effs := a.HandleEvent(timer.Fire); effs != nil {
 		t.Errorf("the closed list asks: %#v", effs)
 	}
-	a.pal.OnPick(0)
+	a.pal.Picked(0)
 	if got := a.desk.CurText().Buf.Cur.Row; got != 2 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -291,7 +291,7 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "a.txt:2 hm" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
-	a.pal.OnPick(0)
+	a.pal.Picked(0)
 	if got := a.desk.CurText().Buf.Cur.Row; got != 1 {
 		t.Errorf("picked: row %d", got)
 	}

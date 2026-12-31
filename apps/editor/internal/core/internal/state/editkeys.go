@@ -122,7 +122,7 @@ var editOperations = operations{
 	"undo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Undo() }) }),
 	"redo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Redo() }) }),
 	"toggle_comments":        quiet(func(a *State) { a.Editing().toggleComment(a.desk.Editable()) }),
-	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().selection(a.desk.Side()) }),
+	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().Selection(a.desk.Side()) }),
 	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().beside(clipAfter) },
 	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().beside(clipBefore) },
 	"yank_picker":            func(a *State) []event.Effect { return a.YankPicker().pick() },

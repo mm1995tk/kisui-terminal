@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 )
 
 // titleCopiedFor is how long the copy icon of the title row shows that the
@@ -35,7 +36,7 @@ func (tc *titleCopied) faded(m event.TitleCopiedFade) {
 // CurPath copies the path of the file of the current tab.
 type CurPath struct {
 	desk *desk.State
-	copy Copies
+	copy ops.Copies
 	icon *titleCopied
 }
 
