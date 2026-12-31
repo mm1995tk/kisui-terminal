@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -64,4 +65,47 @@ func (a *State) dirtyCount() int {
 		return 0
 	}
 	return a.desk.Unsaved(nil)
+}
+
+// leaveCommand carries out the ":" command c, which ends the program.
+func (a *State) leaveCommand(c excmd.Leave) []Effect {
+	switch c.Do {
+	case excmd.Quit:
+		if d := a.dirtyCount(); d > 0 && !c.Force {
+			a.refuse(msg.T1(dict.Dict.ExQuitUnsaved, d))
+			return nil
+		}
+		return a.exit()
+	case excmd.SaveQuit:
+		return a.saveAndQuit(c.Force)
+	case excmd.SaveAllQuit:
+		return a.saveAllAndQuit()
+	}
+	return nil
+}
+
+// saveAndQuit saves the current file and ends the editor, unless the file was not
+// written, or another has unsaved changes and force is off.
+func (a *State) saveAndQuit(force bool) []Effect {
+	if effs, err := a.save(); err != nil {
+		return effs // asking for the name of a text that has none
+	}
+	if d := a.dirtyCount(); d > 0 && !force {
+		a.status.Fail(msg.Err1(dict.Dict.ExMoreUnsaved, d))
+		return nil
+	}
+	return a.exit()
+}
+
+// saveAllAndQuit saves every changed file and ends the editor, unless one was not
+// written.
+func (a *State) saveAllAndQuit() []Effect {
+	if err := a.saveAll(); err != nil {
+		return nil
+	}
+	if d := a.dirtyCount(); d > 0 { // they have no file name to be saved under
+		a.status.Fail(msg.Err1(dict.Dict.ExUnnamedUnsaved, d))
+		return nil
+	}
+	return a.exit()
 }

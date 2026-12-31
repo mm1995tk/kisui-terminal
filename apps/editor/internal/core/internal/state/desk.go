@@ -257,3 +257,13 @@ var deskOperations = operations{
 	"rotate_view":             (*State).focusOtherPane,
 	"wclose":                  quiet(func(a *State) { a.deskDid(a.desk.Unsplit(false)) }),
 }
+
+// goToLine puts the cursor on line n.
+func (a *State) goToLine(n int) []Effect {
+	a.desk.MarkJump(a.desk.Cur())
+	if t := a.desk.CurText(); t != nil {
+		t.Buf.GotoLine(n)
+		a.desk.Follow()
+	}
+	return a.SetFocus(regions.FocusEditor)
+}
