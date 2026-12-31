@@ -158,6 +158,7 @@ func TestKeysAskForWhatIsNotInTheBuffer(t *testing.T) {
 		{keys: "i f2", want: do(Rename)},
 		{keys: "i super+f", want: do(Find)},
 		{keys: "i ctrl+v", want: do(PasteClipboard)},
+		{keys: "i super+v", want: do(PasteClipboard)},
 	} {
 		e := edit("one two\n")
 		got := e.press(strings.Fields(c.keys)...)
@@ -522,6 +523,11 @@ func TestInsertModeCuts(t *testing.T) {
 	e.press("C")
 	if got := cutKeys(e, "i", "super+x"); got != "one\ntwo\n" || e.b.Text() != "three" {
 		t.Errorf("two cursors: cut %q, text %q", got, e.b.Text())
+	}
+	e = edit("one\ntwo\nthree")
+	e.press("j", "alt+C")
+	if got := cutKeys(e, "i", "super+x"); got != "one\ntwo\n" || e.b.Text() != "three" {
+		t.Errorf("the primary cursor above the other: cut %q, text %q", got, e.b.Text())
 	}
 	e = edit("one\n")
 	e.b.ReadOnly = true

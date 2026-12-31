@@ -1,6 +1,8 @@
 package editkeys
 
 import (
+	"cmp"
+	"slices"
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -40,6 +42,7 @@ var sameKeys = map[string]string{
 	"super+z":           "ctrl+z",
 	"shift+super+z":     "ctrl+shift+z",
 	"super+c":           "ctrl+c",
+	"super+v":           "ctrl+v",
 	"super+/":           "ctrl+/",
 
 	"alt+left":        "ctrl+left",
@@ -263,12 +266,18 @@ func cut(b *buffer.Buffer) []Outcome {
 	// of cursors on one line only the first takes it: what the others are on once it
 	// is gone is another line
 	var again []bool
+	var starts []buffer.Pos // where each was, before anything is gone
 	lines := map[int]bool{}
 	b.ForEachCursor(func() {
 		again = append(again, !selected(b) && lines[b.Cur.Row])
 		lines[b.Cur.Row] = lines[b.Cur.Row] || !selected(b)
+		start := buffer.Pos{Row: b.Cur.Row, Col: 0}
+		if from, _, ok := b.Selection(); ok {
+			start = from
+		}
+		starts = append(starts, start)
 	})
-	var text strings.Builder
+	texts := make([]string, len(starts))
 	at, i := b.Cur, -1
 	b.ForEachCursor(func() {
 		i++
@@ -277,12 +286,12 @@ func cut(b *buffer.Buffer) []Outcome {
 		}
 		if from, to, ok := b.Selection(); ok {
 			at = from
-			text.WriteString(b.DeleteRange(from, to))
+			texts[i] = b.DeleteRange(from, to)
 			return
 		}
 		row := b.Cur.Row
 		at = buffer.Pos{Row: row, Col: 0}
-		text.WriteString(string(b.Lines[row]) + "\n")
+		texts[i] = string(b.Lines[row]) + "\n"
 		from, to := at, buffer.Pos{Row: row + 1, Col: 0}
 		if row == len(b.Lines)-1 { // the line break to take is the one before
 			to = buffer.Pos{Row: row, Col: len(b.Lines[row])}
@@ -292,6 +301,18 @@ func cut(b *buffer.Buffer) []Outcome {
 		}
 		b.DeleteRange(from, to)
 	})
+	// the cursors come with the primary one last, the text in the order of the document
+	order := make([]int, len(starts))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(i, j int) int {
+		return cmp.Or(cmp.Compare(starts[i].Row, starts[j].Row), cmp.Compare(starts[i].Col, starts[j].Col))
+	})
+	var text strings.Builder
+	for _, i := range order {
+		text.WriteString(texts[i])
+	}
 	return append([]Outcome{Copied{Text: text.String(), At: at}}, said(msg.T(dict.Dict.Copied))...)
 }
 
