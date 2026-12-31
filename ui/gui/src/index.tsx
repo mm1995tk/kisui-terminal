@@ -9,6 +9,7 @@ import "#ui-kit/styles/base.css";
 import "#ui-kit/styles/focus.css";
 import "#ui-kit/styles/fonts.ts";
 import { POPUP_LABEL } from "./features/clipboard/history.ts";
+import { IS_MAC } from "./features/commands/guiKeys.ts";
 import { isDetachedWindowLabel } from "./features/workspaces/detachedWindow.ts";
 import { lang, setLang, T } from "./i18n/index.ts";
 import { browserStore } from "./infrastructure/storage/localStorage.ts";
@@ -41,6 +42,7 @@ import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
 import { tauriUpdates } from "./infrastructure/tauri/updates.ts";
 import {
   configPaneGap,
+  editKeysToScreen,
   uiLanguage,
   windowLabel,
 } from "./infrastructure/tauri/window.ts";
@@ -60,8 +62,13 @@ import {
   tauriSettings,
 } from "./infrastructure/tauri/settings.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
+import { watchEditKeys } from "#ui-kit/behaviors/editKeys.ts";
+import { watchCtrlAltKeys } from "#ui-kit/behaviors/ctrlAltKeys.ts";
 import { watchTextInputs } from "#ui-kit/behaviors/textInputDefaults.ts";
 import { watchWebMenu } from "#ui-kit/behaviors/webMenu.ts";
+
+// 日本語入力がオンの間も、Ctrl+Alt のキーをふつうのキーとして受ける（#983）。ほかの所がキーを受け始める前に付ける
+if (IS_MAC) watchCtrlAltKeys(window);
 
 // dragDropEnabled: false なので、OS からのドロップは WebView に届く。受け付けた欄（TerminalView）が止めなかった
 // ドロップは、既定の動き（落とされた URL に画面が置き換わる）にならないよう、ここで断る
@@ -106,6 +113,8 @@ async function readPaneGap() {
     console.error("could not read gui.panes.gap", e);
   }
 }
+// macOS：エディタに打っている間だけ、Edit メニューのキーを、メニューより先に画面が受ける
+if (IS_MAC && label !== POPUP_LABEL) watchEditKeys(document, editKeysToScreen);
 if (label !== POPUP_LABEL) {
   await readPaneGap();
   setAppStyles(document.documentElement);

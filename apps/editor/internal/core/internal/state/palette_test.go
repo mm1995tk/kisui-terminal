@@ -100,7 +100,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	for _, c := range []struct {
 		key  keys.Key
 		want int
-	}{{key: ctrlN, want: 0}, {key: ctrlJ, want: 1}, {key: ctrlP, want: 1}, {key: ctrlK, want: 0}} {
+	}{{key: ctrlJ, want: 1}, {key: ctrlK, want: 0}, {key: ctrlN, want: 1}, {key: ctrlP, want: 0}} {
 		a.lang.Popups().CompletionKey(c.key.String(), a.shownBuf())
 		if a.lang.Popups().Completion().Sel() != c.want {
 			t.Fatalf("completion %v: Sel = %d, want %d", c.key, a.lang.Popups().Completion().Sel(), c.want)

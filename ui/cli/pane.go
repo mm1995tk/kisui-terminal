@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -306,11 +307,26 @@ type paneTo struct {
 }
 
 // paneToArgs are the arguments of runPaneTo. What follows --machine is taken as
-// it is written, so that a text to type may begin with "-".
+// it is written, so that a text to type may begin with "-"; only the "--" before
+// it is left out (afterMark).
 var paneToArgs = args.Of(
 	args.Text("--machine", func(p *paneTo) *string { return &p.machine }),
 	args.Verbatim(func(p *paneTo) *[]string { return &p.words }),
 )
+
+// afterMark is words without the "--" that says "no flag from here on", which
+// may stand before the pane or right after it. A command that needs least words
+// keeps a "--" that it needs as one of them, so that "kisui pane send <pane> --"
+// types "--".
+func afterMark(words []string, least int) []string {
+	if len(words) <= least {
+		return words
+	}
+	if at := slices.Index(words[:2], "--"); at >= 0 {
+		return slices.Concat(words[:at], words[at+1:])
+	}
+	return words
+}
 
 // runPaneTo runs a "kisui pane <cmd> [--machine <machine>] <name|id> ..." that
 // acts on another pane: after the --machine (the pane is on that machine), args
@@ -323,7 +339,7 @@ func runPaneTo(argv []string, usageText dict.Sentence, failed func(dict.Dict, er
 		return 0
 	}
 	to, err := paneToArgs.Parse(argv)
-	words := to.words
+	words := afterMark(to.words, least)
 	if err != nil || len(words) < least || (most >= 0 && len(words) > most) || words[0] == "" {
 		fmt.Fprintln(os.Stderr, usage)
 		return 2

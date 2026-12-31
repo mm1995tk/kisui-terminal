@@ -255,9 +255,31 @@ func TestPaneToArgs(t *testing.T) {
 		{runPaneClose, nil, 2},
 		{runPaneClose, []string{"foo", "bar"}, 2},
 		{runPaneClose, []string{"foo"}, 1},
+		{runPaneSend, []string{"foo", "--", "-n dash"}, 1},
+		{runPaneSend, []string{"--", "foo", "-n dash"}, 1},
+		{runPaneSend, []string{"foo", "--"}, 1},
+		{runPaneSend, []string{"foo", "--", "--"}, 1},
+		{runPaneSend, []string{"foo", "--", "a", "b"}, 2},
+		{runPaneClose, []string{"--", "foo"}, 1},
 	} {
 		if got := c.run(c.args); got != c.want {
 			t.Errorf("%q: %d, want %d", c.args, got, c.want)
+		}
+	}
+}
+
+// One -- before or after the pane says that the rest are not flags. It is not typed, unless
+// it is all there is to type.
+func TestAfterMark(t *testing.T) {
+	for _, c := range []struct{ words, want []string }{
+		{[]string{"foo", "a"}, []string{"foo", "a"}},
+		{[]string{"foo", "--", "-n dash"}, []string{"foo", "-n dash"}},
+		{[]string{"--", "foo", "-n dash"}, []string{"foo", "-n dash"}},
+		{[]string{"foo", "--"}, []string{"foo", "--"}},
+		{[]string{"foo", "--", "--"}, []string{"foo", "--"}},
+	} {
+		if got := afterMark(c.words, 2); !slices.Equal(got, c.want) {
+			t.Errorf("%q: %q, want %q", c.words, got, c.want)
 		}
 	}
 }

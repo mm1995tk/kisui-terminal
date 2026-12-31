@@ -66,6 +66,8 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
   "NSAppearance",
   "NSColor",
   "NSColorSpace",
+  # Cmd+A などのキーを、Edit メニューより先に画面に渡す（edit_keys.rs）
+  "NSEvent",
   "NSGlassEffectView",
   "NSGraphics",
   "NSPanel",
@@ -79,6 +81,8 @@ objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
 objc2-foundation = { version = "=0.3.2", default-features = false, features = [
   "std",
   "NSArray",
+  # Ctrl+Option のキー（ctrl_option_keys.rs）：日本語入力が webview に送る字を読む
+  "NSAttributedString",
   "NSDictionary",
   "NSError",
   "NSString",
@@ -86,6 +90,7 @@ objc2-foundation = { version = "=0.3.2", default-features = false, features = [
   "block2",
   "NSNotification",
   "NSOperation",
+  "NSRange",
   # 押し続けたキーの繰り返し（key_repeat.rs）：アプリの中だけの設定の既定
   "NSUserDefaults",
   "NSValue",

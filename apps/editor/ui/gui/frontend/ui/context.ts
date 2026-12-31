@@ -69,6 +69,8 @@ export interface EditorUi {
   treeTops: Map<string, number>;
   /** かな漢字変換の、打ちかけの字。確定した字を shj が出すまで続く */
   typed: Accessor<Typed | undefined>;
+  /** 打ったキーが、この画面に入るか。別の Pane やほかのアプリへ移っている間は偽 */
+  hasKeys: Accessor<boolean>;
   /** キーを受けている入力欄（打ちかけの字と IME の窓を出す所） */
   setCaret(field: CaretField, on: boolean): void;
   /** ほかの App の中の欄として描いているなら、その欄。エディタの画面では undefined */

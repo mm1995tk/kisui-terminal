@@ -12,6 +12,13 @@ export function configPaneGap(): Promise<number | null> {
   return invoke<number | null>("pane_gap");
 }
 
+/** macOS：Cmd+A・C・X・Z・Shift+Z を、メニューバーの Edit より先にこの画面が受けるか（edit_keys.rs）。 */
+export function editKeysToScreen(on: boolean): void {
+  invoke("edit_keys_to_screen", { on }).catch((e) =>
+    console.error("could not say who takes the keys of the Edit menu", e),
+  );
+}
+
 /** この画面の Window のラベル（Tauri の外では undefined）。 */
 export function windowLabel(): string | undefined {
   try {

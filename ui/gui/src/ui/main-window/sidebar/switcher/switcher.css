@@ -261,6 +261,10 @@
   border-radius: 2px;
   background: var(--glass-mark);
 }
+/* 問いを名前の下に折り返すと、問いの始まりがこの棒に重なるので、確認の間は出さない */
+.switch-row[data-current][data-confirming]::before {
+  display: none;
+}
 
 /* 選んでいるワークスペースにタブが無いとき */
 .switcher-no-tabs {

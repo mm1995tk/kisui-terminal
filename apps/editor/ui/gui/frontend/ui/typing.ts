@@ -9,11 +9,14 @@
 
 import { widthOf } from "../features/cells.ts";
 import type { FieldSpot } from "../features/geometry.ts";
-import { toPress } from "../features/keys.ts";
+import { sendsCmd, toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../../schema/wire.ts";
 import { evenGap, inCols } from "./cellSize.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Compose } from "./createComposing.ts";
+
+/** Ctrl をこれだけ押したままにしたら、案内を出してもらう（ms）。Ctrl+F などを続けて打つ間は出さない長さ */
+export const CTRL_HOLD_MS = 500;
 
 export class Typing {
   private readonly el: HTMLTextAreaElement;
@@ -23,6 +26,10 @@ export class Typing {
   /** 押したことを送ったキー（code ごと）。離したことを送るため */
   private readonly pressed = new Map<string, KeyPress>();
   private composing = false;
+  /** Ctrl を押したままにする時間を待つ間の timer */
+  private ctrlWait: ReturnType<typeof setTimeout> | undefined;
+  /** Ctrl を押したままにしていると、shj に伝えたか */
+  private ctrlHeld = false;
   /** 終わった変換の字。入力欄に入るのを待っている間だけある */
   private ended: string | undefined;
   /**
@@ -83,6 +90,7 @@ export class Typing {
     });
     el.addEventListener("blur", () => {
       this.releaseAll();
+      this.releaseCtrl();
       // ほかのアプリに切り替えただけなら、変換は戻ってから続けられる
       if (this.composing && !this.focused) this.take(el.value);
     });
@@ -218,21 +226,46 @@ export class Typing {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    clearTimeout(this.ctrlWait);
     if (this.composing || isComposingKey(e)) return;
-    // Cmd は画面と OS の Shortcut（貼り付けなど）。ターミナルと同じく送らない
-    if (this.mac && e.metaKey) return;
+    if (e.key === "Control") return this.waitCtrl(e);
     if (!this.mac && isPasteKey(e)) return;
     const press = toPress(e, this.mac);
     if (!press) return;
+    const cmd = this.mac && e.metaKey;
+    if (cmd && !sendsCmd(press)) return;
     e.preventDefault();
+    // ポップアップの中で選んだ字のコピー。打っている間はメニューの Copy が動かない（ui-kit/behaviors/editKeys.ts）ので、ここでする
+    if (cmd && press.code === "c" && picked()) {
+      document.execCommand("copy");
+      return;
+    }
     // 確定した字がまだ入力欄に残っていれば、このキーより先に送る
     this.flush();
     if (this.taken?.over) this.taken = undefined;
-    this.pressed.set(e.code, press);
+    // macOS は、Cmd を押している間に離したキーの keyup を送らない
+    if (!cmd) this.pressed.set(e.code, press);
     this.send({ t: "key", press });
   }
 
+  /** Ctrl だけを押した。このまま押し続けたら、shj に伝える。 */
+  private waitCtrl(e: KeyboardEvent): void {
+    if (this.ctrlHeld || e.shiftKey || e.altKey || e.metaKey) return;
+    this.ctrlWait = setTimeout(() => {
+      this.ctrlHeld = true;
+      this.send({ t: "ctrlHeld", on: true });
+    }, CTRL_HOLD_MS);
+  }
+
+  private releaseCtrl(): void {
+    clearTimeout(this.ctrlWait);
+    if (!this.ctrlHeld) return;
+    this.ctrlHeld = false;
+    this.send({ t: "ctrlHeld", on: false });
+  }
+
   private keyUp(e: KeyboardEvent): void {
+    if (e.key === "Control") this.releaseCtrl();
     const press = this.pressed.get(e.code);
     if (!press) return;
     this.pressed.delete(e.code);
@@ -245,6 +278,11 @@ export class Typing {
       this.send({ t: "keyup", press: { ...press, repeat: false } });
     this.pressed.clear();
   }
+}
+
+/** 画面の字（ホバーの説明など）を選んでいるか。 */
+function picked(): boolean {
+  return !!document.getSelection()?.toString();
 }
 
 /** Linux・Windows の貼り付けのキー（ターミナルと同じ）。貼り付けた字は paste で来る。 */

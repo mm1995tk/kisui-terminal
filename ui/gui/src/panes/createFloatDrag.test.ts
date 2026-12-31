@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
-import { createFloatDrag } from "./createFloatDrag.ts";
+import { createFloatDrag, RELEASE_MS } from "./createFloatDrag.ts";
 import type { Rect } from "./tree.ts";
 
 const RECT: Rect = { x: 0.2, y: 0.2, w: 0.4, h: 0.4 };
@@ -41,9 +41,11 @@ function fire(type: string, x: number, y: number, more: object = {}) {
 describe("createFloatDrag", () => {
   const was = globalThis.window;
   beforeEach(() => {
+    mock.timers.enable({ apis: ["setTimeout"] });
     globalThis.window = new EventTarget() as Window & typeof globalThis;
   });
   afterEach(() => {
+    mock.timers.reset();
     globalThis.window = was;
   });
 
@@ -62,6 +64,31 @@ describe("createFloatDrag", () => {
     fire("pointermove", 400, 400);
     assert.deepEqual(rect(), RECT);
     assert.deepEqual(captured, []);
+  });
+
+  it("最後に動いた所で離したら、そこまで動く。取り消されたときは、離した所へ動かさない", () => {
+    const up = press();
+    fire("pointermove", 390, 210);
+    fire("pointerup", 400, 210, { buttons: 0 });
+    assert.ok(Math.abs(up.rect().x - 0.3) < 1e-9);
+    const cancelled = press();
+    fire("pointermove", 390, 210);
+    fire("pointercancel", 0, 0, { buttons: 0 });
+    assert.ok(Math.abs(cancelled.rect().x - 0.29) < 1e-9);
+  });
+
+  it("離した後の動きが先に届いても、離した所まで動く。離したことが届かなければ、動かさずに終わる", () => {
+    const up = press();
+    fire("pointermove", 390, 210);
+    fire("pointermove", 400, 210, { buttons: 0 });
+    fire("pointerup", 400, 210, { buttons: 0 });
+    assert.ok(Math.abs(up.rect().x - 0.3) < 1e-9);
+    const lost = press();
+    fire("pointermove", 390, 210);
+    fire("pointermove", 500, 210, { buttons: 0 });
+    mock.timers.tick(RELEASE_MS);
+    fire("pointerup", 500, 210, { buttons: 0 });
+    assert.ok(Math.abs(lost.rect().x - 0.29) < 1e-9);
   });
 
   it("離したことが届かなくても、ボタンを押さずに動いたら終わる。ほかのポインタでは動かない", () => {

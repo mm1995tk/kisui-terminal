@@ -3,6 +3,7 @@ package editkeys
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -51,7 +52,7 @@ func key(name string) keys.Key {
 	var held keys.Mod
 	for {
 		mod, rest, ok := strings.Cut(name, "+")
-		m, known := map[string]keys.Mod{"ctrl": keys.ModCtrl, "alt": keys.ModAlt, "shift": keys.ModShift}[mod]
+		m, known := map[string]keys.Mod{"ctrl": keys.ModCtrl, "alt": keys.ModAlt, "shift": keys.ModShift, "super": keys.ModSuper}[mod]
 		if !ok || !known {
 			break
 		}
@@ -60,7 +61,8 @@ func key(name string) keys.Key {
 	}
 	code, named := map[string]rune{
 		"esc": keys.KeyEscape, "space": keys.KeySpace, "tab": keys.KeyTab, "backspace": keys.KeyBackspace,
-		"left": keys.KeyLeft, "pgdown": keys.KeyPgDown, "f2": keys.KeyF2,
+		"left": keys.KeyLeft, "right": keys.KeyRight, "up": keys.KeyUp, "down": keys.KeyDown, "delete": keys.KeyDelete,
+		"enter": keys.KeyEnter, "pgdown": keys.KeyPgDown, "f2": keys.KeyF2, "f12": keys.KeyF12,
 	}[name]
 	text := ""
 	if !named {
@@ -154,9 +156,9 @@ func TestKeysAskForWhatIsNotInTheBuffer(t *testing.T) {
 		{keys: "space f", want: []Outcome{SpaceKey{Key: "f"}}},
 		{keys: "i ctrl+x", want: []Outcome{Do{What: Complete}}},
 		{keys: "i f2", want: do(Rename)},
-		{keys: "i ctrl+f", want: do(Find)},
+		{keys: "i super+f", want: do(Find)},
 		{keys: "i ctrl+v", want: do(PasteClipboard)},
-		{keys: "i alt+left", want: do(JumpBackward)},
+		{keys: "i super+v", want: do(PasteClipboard)},
 	} {
 		e := edit("one two\n")
 		got := e.press(strings.Fields(c.keys)...)
@@ -411,7 +413,129 @@ func TestRegister(t *testing.T) {
 func TestInsertModeCopies(t *testing.T) {
 	e := edit("one\ntwo\n")
 	same(t, "ctrl+c", e.press("i", "ctrl+c"), follow, Copied{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T(dict.Dict.Copied)))
-	same(t, "ctrl+c of a selection", e.press("ctrl+a", "ctrl+c"), follow, Copied{Text: "one\ntwo\n", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T(dict.Dict.Copied)))
+	same(t, "ctrl+c of a selection", e.press("super+a", "ctrl+c"), follow, Copied{Text: "one\ntwo\n", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T(dict.Dict.Copied)))
+}
+
+// The movements of Emacs, and the keys of VS Code on macOS, in insert mode. The cursor
+// starts at the "c" of the second line.
+func TestInsertModeMovesAndDeletes(t *testing.T) {
+	const text = "one\n  ab cd ef\nlast"
+	for _, c := range []struct {
+		keys     string
+		text     string
+		selected string
+		cur      buffer.Pos
+	}{
+		{keys: "ctrl+b", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 4}},
+		{keys: "ctrl+f", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 6}},
+		{keys: "ctrl+p", text: text, selected: "", cur: buffer.Pos{Row: 0, Col: 3}},
+		{keys: "ctrl+n", text: text, selected: "", cur: buffer.Pos{Row: 2, Col: 4}},
+		{keys: "ctrl+a", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 2}},
+		{keys: "ctrl+a ctrl+a", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 0}},
+		{keys: "ctrl+e", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 10}},
+		{keys: "super+left", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 2}},
+		{keys: "super+right", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 10}},
+		{keys: "super+up", text: text, selected: "", cur: buffer.Pos{Row: 0, Col: 0}},
+		{keys: "super+down", text: text, selected: "", cur: buffer.Pos{Row: 2, Col: 4}},
+		{keys: "shift+super+right", text: text, selected: "cd ef", cur: buffer.Pos{Row: 1, Col: 10}},
+		{keys: "shift+super+down", text: text, selected: "cd ef\nlast", cur: buffer.Pos{Row: 2, Col: 4}},
+		{keys: "alt+left", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 2}},
+		{keys: "alt+shift+left", text: text, selected: "ab ", cur: buffer.Pos{Row: 1, Col: 2}},
+		{keys: "super+a", text: text, selected: text, cur: buffer.Pos{Row: 2, Col: 4}},
+		{keys: "super+l", text: text, selected: "  ab cd ef\n", cur: buffer.Pos{Row: 2, Col: 0}},
+		{keys: "super+backspace", text: "one\ncd ef\nlast", selected: "", cur: buffer.Pos{Row: 1, Col: 0}},
+		{keys: "super+backspace super+backspace", text: "onecd ef\nlast", selected: "", cur: buffer.Pos{Row: 0, Col: 3}},
+		{keys: "shift+super+right super+backspace", text: "one\n  ab \nlast", selected: "", cur: buffer.Pos{Row: 1, Col: 5}},
+		{keys: "super+delete", text: "one\n  ab \nlast", selected: "", cur: buffer.Pos{Row: 1, Col: 5}},
+		{keys: "super+delete super+delete", text: "one\n  ab last", selected: "", cur: buffer.Pos{Row: 1, Col: 5}},
+		{keys: "super+backspace super+z", text: text, selected: "", cur: buffer.Pos{Row: 1, Col: 5}},
+		{keys: "super+enter", text: "one\n  ab cd ef\n  \nlast", selected: "", cur: buffer.Pos{Row: 2, Col: 2}},
+		{keys: "super+x", text: "one\nlast", selected: "", cur: buffer.Pos{Row: 1, Col: 0}},
+	} {
+		e := edit(text)
+		e.press("i")
+		e.b.SetCursor(1, 5, false)
+		e.press(strings.Fields(c.keys)...)
+		if e.b.Text() != c.text || e.b.SelectedText() != c.selected || e.b.Cur != c.cur || e.mode != Insert {
+			t.Errorf("%s: text %q, selected %q, cursor %v, mode %v", c.keys, e.b.Text(), e.b.SelectedText(), e.b.Cur, e.mode)
+		}
+	}
+	e := edit(text)
+	e.press("i")
+	e.b.SetCursor(1, 5, false)
+	e.press("alt+delete")
+	if got := e.b.Lines[1]; !strings.HasPrefix(string(got), "  ab ") || strings.Contains(string(got), "cd") {
+		t.Errorf("alt+delete: %q", string(got))
+	}
+}
+
+// Every key that the guide of Ctrl lists does something in insert mode, and one that is
+// bound to something else is not listed.
+func TestCtrlGuideKeysWork(t *testing.T) {
+	for _, k := range AllCtrlKeys() {
+		if k.Name == "S" { // of the whole editor
+			continue
+		}
+		e := edit("one two\nthree four\nfive")
+		e.press("i")
+		e.b.SetCursor(1, 6, false)
+		switch k.Name {
+		case "Y":
+			e.press("x", "ctrl+z")
+		case "Z":
+			e.press("x")
+		}
+		text, cur := e.b.Text(), e.b.Cur
+		outs := e.press("ctrl+" + strings.ToLower(k.Name))
+		does := slices.ContainsFunc(outs, func(o Outcome) bool {
+			_, do := o.(Do)
+			_, copied := o.(Copied)
+			return do || copied
+		})
+		if !does && e.b.Text() == text && e.b.Cur == cur {
+			t.Errorf("Ctrl+%s does nothing", k.Name)
+		}
+	}
+	e := edit("")
+	e.Bind(settings.Keys{Normal: nil, Select: nil, Insert: map[string]string{"C-b": "no_op"}}, func(string) bool { return false })
+	if got := e.CtrlKeys(); len(got) != len(ctrlKeys)-1 || got[0].Name != "F" {
+		t.Errorf("with Ctrl+B bound: %d keys, the first %s", len(got), got[0].Name)
+	}
+}
+
+// Cmd+X takes the lines of the cursors when nothing is selected, each line once.
+func TestInsertModeCuts(t *testing.T) {
+	cutKeys := func(e *editing, keys ...string) string {
+		for _, o := range e.press(keys...) {
+			if c, ok := o.(Copied); ok {
+				return c.Text
+			}
+		}
+		return ""
+	}
+	e := edit("one\ntwo\nthree")
+	if got := cutKeys(e, "i", "super+down", "super+x"); got != "three\n" || e.b.Text() != "one\ntwo" {
+		t.Errorf("the last line: cut %q, text %q", got, e.b.Text())
+	}
+	if got := cutKeys(e, "shift+super+up", "super+x"); got != "one\ntwo" || e.b.Text() != "" {
+		t.Errorf("a selection: cut %q, text %q", got, e.b.Text())
+	}
+	e = edit("one\ntwo\nthree")
+	e.press("C")
+	if got := cutKeys(e, "i", "super+x"); got != "one\ntwo\n" || e.b.Text() != "three" {
+		t.Errorf("two cursors: cut %q, text %q", got, e.b.Text())
+	}
+	e = edit("one\ntwo\nthree")
+	e.press("j", "alt+C")
+	if got := cutKeys(e, "i", "super+x"); got != "one\ntwo\n" || e.b.Text() != "three" {
+		t.Errorf("the primary cursor above the other: cut %q, text %q", got, e.b.Text())
+	}
+	e = edit("one\n")
+	e.b.ReadOnly = true
+	e.mode = Insert
+	if got := cutKeys(e, "super+x"); got != "" || e.b.Text() != "one\n" {
+		t.Errorf("read-only: cut %q, text %q", got, e.b.Text())
+	}
 }
 
 // What is typed says so, for the popups that go with it; with several cursors
@@ -426,7 +550,7 @@ func TestTypingSaysWhatWasTyped(t *testing.T) {
 	if e.b.Text() != "xa\nxb\n" {
 		t.Errorf("text %q", e.b.Text())
 	}
-	same(t, "a key of one cursor", e.press("ctrl+f"), follow, Do{What: Find})
+	same(t, "a key of one cursor", e.press("super+f"), follow, Do{What: Find})
 }
 
 func TestPasteAtEveryCursor(t *testing.T) {
@@ -493,7 +617,7 @@ func TestDotRepeatsAnAcceptedCompletion(t *testing.T) {
 // the rest is not typed.
 func TestDotStopsWhenAStepLeavesInsertMode(t *testing.T) {
 	e := edit("\n")
-	e.press("i", "a", "alt+left", "b", "esc")
+	e.press("i", "a", "f12", "b", "esc")
 	before := e.b.Text()
 	outs := e.Key(key("."), e.shown())
 	for {
@@ -501,7 +625,7 @@ func TestDotStopsWhenAStepLeavesInsertMode(t *testing.T) {
 		if _, ok := last.(PlayOn); !ok {
 			t.Fatalf("ended before the jump: %#v", outs)
 		}
-		if len(rest) > 0 && rest[len(rest)-1] == (Do{What: JumpBackward}) {
+		if len(rest) > 0 && rest[len(rest)-1] == (Do{What: Definition}) {
 			break
 		}
 		outs = e.PlayOn(e.shown())

@@ -157,10 +157,10 @@ func (s *State) CompletionKey(key string, b *buffer.Buffer) (outs []Outcome, han
 		return nil, false
 	}
 	switch key {
-	case "up", "ctrl+k", "shift+tab":
+	case "up", "ctrl+k", "ctrl+p", "shift+tab":
 		s.comp.move(-1)
 		return nil, true
-	case "down", "ctrl+j":
+	case "down", "ctrl+j", "ctrl+n":
 		s.comp.move(1)
 		return nil, true
 	case "tab", "enter":

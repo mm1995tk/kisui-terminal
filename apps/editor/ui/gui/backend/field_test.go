@@ -266,6 +266,55 @@ func TestFieldSpaceTree(t *testing.T) {
 	}
 }
 
+// The keys of insert mode, with Ctrl and with Cmd, and the guide of Ctrl are those of the
+// editor, but there is nothing to save.
+func TestFieldInsertKeys(t *testing.T) {
+	s, w := newField(t, "")
+	hold := func(mod, code string) {
+		send(s, fmt.Sprintf(`{"t":"key","press":{"code":%q,"mods":[%q]}}`, code, mod))
+	}
+	press(s, "a", "b", "c")
+	hold("ctrl", "a")
+	press(s, "x")
+	hold("ctrl", "e")
+	hold("ctrl", "b")
+	press(s, "y")
+	hold("super", "s")
+	if text, _, _ := s.core.FieldText(); text != "xabyc" {
+		t.Errorf("Ctrl+A, E and B: the text is %q", text)
+	}
+	hold("super", "backspace")
+	if text, _, _ := s.core.FieldText(); text != "c" {
+		t.Errorf("Cmd+Backspace: the text is %q", text)
+	}
+	send(s, `{"t":"ctrlHeld","on":true}`)
+	w.take(t, s.frame())
+	var m struct {
+		Popups []struct {
+			Name string `json:"name"`
+			Body []struct {
+				Items []struct {
+					Key string `json:"key"`
+				} `json:"items"`
+			} `json:"body"`
+		} `json:"popups"`
+	}
+	if err := json.Unmarshal(w.last["popups"], &m); err != nil {
+		t.Fatal(err)
+	}
+	keys := ""
+	for _, p := range m.Popups {
+		if p.Name == "menu" {
+			for _, it := range p.Body[0].Items {
+				keys += it.Key
+			}
+		}
+	}
+	if keys != "BFPNAEWUXCVZY/" {
+		t.Errorf("the guide lists %q", keys)
+	}
+}
+
 // The keys that go to other files, or ask a language server, leave the text as the
 // only one, and the field in use.
 func TestFieldStaysOnItsText(t *testing.T) {

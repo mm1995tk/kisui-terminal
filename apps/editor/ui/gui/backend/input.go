@@ -79,6 +79,8 @@ func (s *Session) handle(m schema.Request) {
 		if k, ok := keyOf(m.Press); ok {
 			s.update(core.KeyReleased{Key: k})
 		}
+	case "ctrlHeld":
+		s.apply(func() []core.Effect { s.core.HoldCtrl(m.On); return nil })
 	case "text":
 		s.typed(m.Text)
 	case "paste":
