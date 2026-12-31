@@ -1,12 +1,10 @@
-// Package config holds the setting that the UIs share and the
-// core does not read: the language of the UI text. (How things look that the
-// core draws with, such as line numbers and the theme, are the core's own
-// settings: core.Config.) A UI registers Section in core.ConfigOptions.Sections
-// and reads the value with Of.
-//
-// It is also where the core is told about the build and the settings of the UIs
-// (Build): each way of starting the editor hands the same to the core.
-package config
+// Package launch is what every way of starting the editor shares, the command
+// (package cli) and the App in a pane of kisui-terminal (package backend): the
+// arguments of a start (Parse), what the core is told about the build (Build),
+// and the setting that the UIs share and the core does not read, the language of
+// the UI text (Settings). How things look that the core draws with, such as line
+// numbers and the theme, are the core's own settings: core.Config.
+package launch
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -29,7 +27,8 @@ func Default() *Settings {
 	return &settings
 }
 
-// Section is what the UI registers in core.ConfigOptions.Sections.
+// Section is the part of config.toml that Settings are read from. ConfigOptions
+// registers it with the core, and Of gives the value.
 var Section = core.ConfigSection{
 	Name: Name,
 	Schema: map[string]core.ConfigField{

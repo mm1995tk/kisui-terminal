@@ -4,9 +4,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	uicfg "github.com/mm1995tk/kisui-terminal/apps/editor/internal/config"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme"
 )
 
@@ -124,4 +124,4 @@ func (a *App) hideTermPanel() {
 func (a *App) SetPalette(t *core.Theme) { theme.Apply(t) }
 
 // ConfigRead takes the UI language from the settings and selects it.
-func (a *App) ConfigRead(cfg *core.Config) { dict.SetLang(uicfg.Of(cfg).UILanguage) }
+func (a *App) ConfigRead(cfg *core.Config) { dict.SetLang(launch.Of(cfg).UILanguage) }
