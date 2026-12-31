@@ -166,10 +166,10 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if s := strings.Join(got, " "); s != "1 2 ◆3 note:look 4 5" {
 		t.Errorf("rows = %s", s)
 	}
-	if l, note := a.hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 3); l != 2 || !note {
+	if l, note := a.texts().Hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 3); l != 2 || !note {
 		t.Errorf("row 3 = %d %v", l, note)
 	}
-	if l, note := a.hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 4); l != 3 || note {
+	if l, note := a.texts().Hang(tb).Rows.LineAt(tb.Buf.ScrollRow, 4); l != 3 || note {
 		t.Errorf("row 4 = %d %v", l, note)
 	}
 	if r := textRow(a, tb, 3); r != 4 {
@@ -242,7 +242,7 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 	}
 	a.OpenFile(fa)
 	tb := a.desk.CurText()
-	if total, _ := desk.BarRows(tb, a.hang(tb)); total != 151 {
+	if total, _ := desk.BarRows(tb, a.texts().Hang(tb)); total != 151 {
 		t.Errorf("rows = %d, want 151", total)
 	}
 	a.TextBarClick(tb, 20, 19)
@@ -250,7 +250,7 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 		t.Errorf("scroll = %d, want %d", tb.Buf.ScrollRow, want)
 	}
 	tb.Buf.ScrollRow = 60
-	if _, top := desk.BarRows(tb, a.hang(tb)); top != 70 {
+	if _, top := desk.BarRows(tb, a.texts().Hang(tb)); top != 70 {
 		t.Errorf("top = %d, want 70", top)
 	}
 }

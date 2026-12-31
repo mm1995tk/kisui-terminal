@@ -3,12 +3,10 @@ package state
 import (
 	"slices"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // popups.go turns what is open over the screen into view.Popup: the small ones
@@ -30,7 +28,7 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	if a.find.Open() && a.desk.Side().IsText() {
 		add(shape.Find(a.findIn()), true)
 	}
-	add(a.pointPopup(r.Main))
+	add(a.texts().PointPopup(r.Main.Cols))
 	add(a.completionPopup(r.Main))
 	add(a.hoverPopup(r.Main))
 	add(a.signaturePopup())
@@ -73,46 +71,4 @@ func (a *State) fitPopups(r frame.Room) {
 	shape.FitFind(&a.find, r.Main.Width)
 	a.cmd.Fit(a.regions.Sizes().ScreenW)
 	a.fitReview(r.Main)
-}
-
-// ---- where a popup hangs ----
-
-// textAt is where the character at p of t's buffer is in the text that the pane
-// of t shows.
-func (a *State) textAt(t *desk.Tab, p buffer.Pos) view.AtText {
-	return view.AtText{ID: t.Path(), Row: a.desk.RowAt(t, p.Row, a.hang(t)), Rows: 1, Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false}
-}
-
-// CursorAt is where the cursor is in the texts that the pane of t shows: in that
-// of the base while it is on the left side of a diff.
-func (a *State) CursorAt(t *desk.Tab) view.AtText {
-	lt, dv := a.desk.DiffLeft(t), a.DiffOf(t)
-	if lt == nil || dv == nil || len(dv.Old()) == 0 {
-		return a.textAt(t, t.Buf.Cur)
-	}
-	cur := lt.Buf.Cur
-	return view.AtText{
-		ID: shape.BasePaneID(t.Path()), Row: dv.OldRow(cur.Row), Rows: 1,
-		Col: buffer.VisualCol(lt.Buf.Lines[cur.Row], cur.Col), Above: false,
-	}
-}
-
-// ---- the parts of a popup ----
-
-// ---- the popups ----
-
-// pointPopup is the bubble of the pointing, under the lines it points at.
-func (a *State) pointPopup(r frame.PaneRoom) (p view.Popup, ok bool) {
-	t := a.desk.CurText()
-	rows := a.link.BubbleRows(&a.desk, a.regions.Sizes(), t)
-	if rows == 0 {
-		return p, false
-	}
-	start, end, _ := a.link.Bubble(t)
-	at := a.textAt(t, buffer.Pos{Row: start, Col: 0})
-	at.Rows += a.textAt(t, buffer.Pos{Row: end, Col: 0}).Row - at.Row
-	if _, noted := a.link.Notes(t)[end]; noted {
-		at.Rows++ // the note row of the last line
-	}
-	return shape.Point(a.link.Agent().Point().Cur(), at, rows, r.Cols), true
 }

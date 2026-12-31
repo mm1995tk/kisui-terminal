@@ -92,7 +92,7 @@ func (a *State) openChosen(o gitdiff.Chosen) []Effect {
 		return nil
 	}
 	if t := a.desk.CurText(); t != nil {
-		a.desk.ShowFirstChange(t, a.sight(t))
+		a.desk.ShowFirstChange(t, a.texts().Sight(t))
 	}
 	return a.SetFocus(regions.FocusEditor)
 }

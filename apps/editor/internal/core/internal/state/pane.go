@@ -31,7 +31,7 @@ func (a *State) TextSource(t *desk.Tab) shape.Source {
 		IndentGuides: a.cfg.Editor.IndentGuides,
 		Diags:        a.lang.Diagnostics(t.Buf.Path),
 		Point:        point,
-		Under:        a.hang(t).Rows,
+		Under:        a.texts().Hang(t).Rows,
 		Found:        func(lines []textline.Line) []view.Found { return a.foundIn(t, lines) },
 	}
 }

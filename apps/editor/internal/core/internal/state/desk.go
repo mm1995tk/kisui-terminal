@@ -116,7 +116,7 @@ func (a *State) tabsClosed(outs []desk.Outcome) {
 // jump goes back (dir -1) or forward (dir +1) in the positions jumped from. The cursor
 // is in t.
 func (a *State) jump(t *desk.Tab, dir int) []Effect {
-	outs, ok := a.desk.Jump(t, dir, a.hang)
+	outs, ok := a.desk.Jump(t, dir, a.texts().Hang)
 	a.deskDid(outs)
 	if !ok {
 		return nil
@@ -176,32 +176,13 @@ func (a *State) focusOtherPane() []Effect {
 
 // ---- the diff of a tab ----
 
-// hang is what hangs under the lines of t: the notes of its marks, and the room of the
-// bubble of the pointing.
-func (a *State) hang(t *desk.Tab) desk.Hang {
-	return a.link.Hang(&a.desk, a.regions.Sizes(), t)
-}
-
-// sight is what decides which part of t is in view.
-func (a *State) sight(t *desk.Tab) desk.Sight {
-	return desk.Sight{Sizes: a.regions.Sizes(), Hang: a.hang(t)}
-}
-
 // DiffFor is the up-to-date diff view of t, or nil outside diff mode
 // (desk.State.DiffFor).
 func (a *State) DiffFor(t *desk.Tab) *desk.DiffView {
 	if a.desk.DiffFileOf(t) == nil {
 		return nil // what hangs under its lines need not be made out
 	}
-	return a.desk.DiffFor(t, a.hang(t))
-}
-
-// DiffOf is DiffFor that changes nothing, for drawing (desk.State.DiffOf).
-func (a *State) DiffOf(t *desk.Tab) *desk.DiffView {
-	if a.desk.DiffFileOf(t) == nil {
-		return nil
-	}
-	return a.desk.DiffOf(t, a.hang(t))
+	return a.desk.DiffFor(t, a.texts().Hang(t))
 }
 
 // SetDiffSide moves the cursor to the left side (left) or the right side of

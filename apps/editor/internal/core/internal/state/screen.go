@@ -32,7 +32,7 @@ func (a *State) Fit(r frame.Room) {
 		}
 	}
 	if t := a.desk.CurText(); t != nil {
-		v := a.sight(t)
+		v := a.texts().Sight(t)
 		v.Sizes.TextCols, v.Sizes.EditRows = r.Main.Cols, r.Main.Rows
 		a.desk.Fit(t, v)
 	}

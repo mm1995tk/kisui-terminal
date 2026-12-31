@@ -52,29 +52,31 @@ func (a *State) KeepScroll() { a.desk.Stay() }
 func (a *State) FollowCursor() { a.desk.Follow() }
 
 // WheelEditor scrolls the current tab by wheel rows.
-func (a *State) WheelEditor(wheel int) { a.desk.Wheel(wheel, a.sight(a.desk.Cur())) }
+func (a *State) WheelEditor(wheel int) { a.desk.Wheel(wheel, a.texts().Sight(a.desk.Cur())) }
 
 // WheelPreview scrolls the Markdown preview of the current tab by wheel rows of the
 // rendered document, and leaves the cursor where it is.
 func (a *State) WheelPreview(wheel int) { a.desk.WheelPreview(wheel) }
 
 // ScrollCols moves the view of t cols columns sideways without moving the cursor.
-func (a *State) ScrollCols(t *desk.Tab, cols int) { a.desk.ScrollCols(t, cols, a.sight(t)) }
+func (a *State) ScrollCols(t *desk.Tab, cols int) { a.desk.ScrollCols(t, cols, a.texts().Sight(t)) }
 
 // ScrollText puts display row row of the text of t at the top of its view, and column
 // col at its left.
-func (a *State) ScrollText(t *desk.Tab, row, col int) { a.desk.ScrollTo(t, row, col, a.sight(t)) }
+func (a *State) ScrollText(t *desk.Tab, row, col int) {
+	a.desk.ScrollTo(t, row, col, a.texts().Sight(t))
+}
 
 // TextBarClick scrolls the plain editor of t, h rows high, to the part of the file that
 // cell i of its scroll bar stands for.
 func (a *State) TextBarClick(t *desk.Tab, h, i int) {
-	v := a.sight(t)
+	v := a.texts().Sight(t)
 	v.Sizes.EditRows = h
 	a.desk.PressBar(t, i, v)
 }
 
 // TextTop is the row at the top of the view of the text of t, counted as AtText.Row is.
-func (a *State) TextTop(t *desk.Tab) int { return a.desk.TextTop(t, a.hang(t)) }
+func (a *State) TextTop(t *desk.Tab) int { return a.desk.TextTop(t, a.texts().Hang(t)) }
 
 // PreviewImage is the image called blob of the Markdown previews.
 func (a *State) PreviewImage(blob string) *picture.View { return a.desk.Previews().Image(blob) }

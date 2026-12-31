@@ -12,9 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -274,21 +271,4 @@ func (a *State) CommentMark(t *desk.Tab) func(idx int, left bool) bool {
 func (a *State) CursorOnThread(t *desk.Tab, th *prdata.Thread) bool {
 	t = t.File()
 	return t != nil && pullreq.CursorOnThread(&a.desk, t, a.DiffOf(t), th)
-}
-
-// markAt is where the mark of thread th is in the panes of t, the tab of its
-// file. Side by side, a thread on the base is in the pane of the base; in one
-// pane it is on the row that shows the line of the base, a deleted one too. ok is
-// false when no row has the mark.
-func (a *State) markAt(t *desk.Tab, th *prdata.Thread) (at view.AtText, ok bool) {
-	dv := a.DiffOf(t)
-	if th.File || th.Outdated || dv == nil {
-		return at, false
-	}
-	idx, ok := dv.RowOf(th.Lines.End())
-	id := t.Path()
-	if th.Lines.Side() == prline.Base && dv.TwoPanes() {
-		id = shape.BasePaneID(id)
-	}
-	return view.AtText{ID: id, Row: idx, Rows: 1, Col: 0, Above: false}, ok
 }

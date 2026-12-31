@@ -77,7 +77,7 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 			t.Fatal("no bubble")
 		}
 		holdsTheView(t, a, func(row int) { tb.Buf.ScrollRow = row }, len(tb.Buf.Lines))
-		total, _ := desk.BarRows(tb, a.hang(tb))
+		total, _ := desk.BarRows(tb, a.texts().Hang(tb))
 		if got := held(a, 0, 0, 10000); len(got) != total {
 			t.Errorf("%d rows, want %d", len(got), total)
 		}
