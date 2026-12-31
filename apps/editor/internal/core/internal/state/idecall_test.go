@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -20,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -32,8 +34,8 @@ import (
 func ideCallRaw(a *State, tool string, args any) (chan ide.Reply, ide.Reply, bool) {
 	b, _ := json.Marshal(args)
 	ch := make(chan ide.Reply, 1)
-	for _, e := range a.HandleEvent(IDECall{Tool: tool, Args: b, Reply: ch}) {
-		if r, ok := e.(ReplyIDE); ok {
+	for _, e := range a.HandleEvent(event.IDECall{Tool: tool, Args: b, Reply: ch}) {
+		if r, ok := e.(event.ReplyIDE); ok {
 			r.To <- r.Reply
 		}
 	}
@@ -157,7 +159,7 @@ func TestIDEOpenDiffRejectAndNewFile(t *testing.T) {
 // until the question is answered: a y meant for the proposal cannot answer it.
 func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
 	a, f := ideApp(t)
-	a.ask.Open(Question{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: func() []Effect { return nil }, Discards: false})
+	a.ask.Open(ops.Question{Prompt: msg.S("close?"), Yes: msg.S("Close"), No: msg.S("Keep"), OnYes: nil, OnNo: func() []event.Effect { return nil }, Discards: false})
 	ch, _, _ := ideCallRaw(a, "openDiff", map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "zzz\n", "tab_name": "edit"})
 	shown := func() bool {
 		return slices.ContainsFunc(a.Popups(testRoom(false)), func(p view.Popup) bool { return p.Name == view.PopupProposal })
@@ -235,9 +237,9 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	inTree := func() bool {
 		return slices.ContainsFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return n.Path == made })
 	}
-	a.Update(WatchTick{})
+	a.Update(event.WatchTick{})
 	early := inTree()
-	a.Update(WatchTick{})
+	a.Update(event.WatchTick{})
 	if early || !inTree() {
 		t.Errorf("in the tree after one tick: %v, after two: %v", early, inTree())
 	}
@@ -337,7 +339,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	tb := a.desk.CurText()
 	tb.Buf.SetCursor(1, 4, false)
 	a.editKeys.StartInsert()
-	a.HandleEvent(LSPReply{Reply: language.Completion{
+	a.HandleEvent(event.LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 1, Col: 0},
 		Items: []lspdata.CompletionItem{{

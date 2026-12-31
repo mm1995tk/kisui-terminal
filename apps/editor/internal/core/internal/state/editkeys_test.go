@@ -8,10 +8,12 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -202,7 +204,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 		}},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
-			a.Update(ClipboardRead{N: f.reads[0], Text: "", Err: NoClipboardError{}}) // Ctrl+V falls back on the register
+			a.Update(event.ClipboardRead{N: f.reads[0], Text: "", Err: event.NoClipboardError{}}) // Ctrl+V falls back on the register
 			return f.clip == wideLine && strings.HasPrefix(a.desk.CurText().Buf.Text(), wideLine+wideLine)
 		}},
 	} {
@@ -243,8 +245,8 @@ var (
 // did when it was typed.
 func TestDotStopsInAnotherFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.settings.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"A-left": "jump_backward"}, Select: nil}
-	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
+	a.settings.Config.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"A-left": "jump_backward"}, Select: nil}
+	configuring.BindKeys(&a.editKeys, &a.status, a.settings.Config.Keys)
 	first := a.desk.CurText()
 	other := filepath.Join(a.root, "b.txt")
 	os.WriteFile(other, []byte("two\n"), 0o644)
@@ -268,8 +270,8 @@ func TestDotStopsWhenNoFileIsShown(t *testing.T) {
 	f4 := keys.Key{Code: keys.KeyF4, Mod: 0, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false}
 	a := newCoreWithText(t, "one\n")
 	path := a.desk.CurText().Buf.Path
-	a.settings.cfg.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
-	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
+	a.settings.Config.Keys = settings.Keys{Normal: nil, Insert: map[string]string{"F4": ":bc"}, Select: nil}
+	configuring.BindKeys(&a.editKeys, &a.status, a.settings.Config.Keys)
 	pressKeys(a, "i", "x", "esc", "i")
 	a.Update(f4) // asks about the unsaved change, and stays in insert mode
 	pressKeys(a, "n", "esc")
@@ -293,7 +295,7 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 	asked := func(s string) int {
 		n := 0
 		for _, e := range a.HandleKey(textKey(s)) {
-			if _, ok := e.(RunLSP); ok {
+			if _, ok := e.(event.RunLSP); ok {
 				n++
 			}
 		}

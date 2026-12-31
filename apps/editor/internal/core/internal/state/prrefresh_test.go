@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
@@ -63,12 +64,12 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	gitIn(t, src, "push", "-q", origin, "feature", "feature:refs/pull/7/head")
 
 	// r: nothing known to pull yet, so it reads the pull request again
-	if a.comparing().pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffFindingPR() {
+	if a.comparing().PullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffFindingPR() {
 		t.Fatalf("first r: msg = %s", a.status.Msg().String())
 	}
 	next := *pr
 	next.HeadRefOid = second
-	settle(a, a.HandleEvent(PullReply{Reply: pullreq.Found{
+	settle(a, a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Refresh: true,
@@ -83,12 +84,12 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 
 	// r again pulls
-	effs := a.comparing().pullDid(a.pulls.Reload(&a.desk))
+	effs := a.comparing().PullDid(a.pulls.Reload(&a.desk))
 	if a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("second r: msg = %s", a.status.Msg().String())
 	}
 	for _, e := range effs {
-		if r, ok := e.(Run); ok {
+		if r, ok := e.(event.Run); ok {
 			a.Update(r.Run()) // the pull only; the lookup that follows would call the host
 		}
 	}
@@ -102,7 +103,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 func TestPullEndsAfterTheListFailed(t *testing.T) {
 	a, _ := prApp(t)
 	*review.PartsForTest(a.pulls.Review()).Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
-	if a.comparing().pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
+	if a.comparing().PullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}
 	gitIn(t, a.root, "branch", "-q", "-D", "main")
@@ -110,7 +111,7 @@ func TestPullEndsAfterTheListFailed(t *testing.T) {
 	if a.desk.Diff().PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
-	settle(a, a.Update(PullReply{Reply: pullreq.Pulled{Seq: a.desk.Diff().PrSeq(), Err: nil}}))
+	settle(a, a.Update(event.PullReply{Reply: pullreq.Pulled{Seq: a.desk.Diff().PrSeq(), Err: nil}}))
 	if a.desk.Diff().PrShown() || *gitdiff.PartsForTest(a.desk.Diff()).Loading || !gitdiff.PartsForTest(a.desk.Diff()).Err.IsZero() {
 		t.Errorf("after the pull: %+v", a.desk.Diff())
 	}
@@ -122,13 +123,13 @@ func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	a, file := prApp(t)
 	pr := *a.desk.Diff().Pr()
 	pr.Number, pr.HeadRefName = 8, "other"
-	if a.comparing().pullDid(a.pulls.Checkout(&a.desk, &pr, false, gitdiff.RightWork)); a.status.Msg().String() != dict.Current().DiffCheckout(8) {
+	if a.comparing().PullDid(a.pulls.Checkout(&a.desk, &pr, false, gitdiff.RightWork)); a.status.Msg().String() != dict.Current().DiffCheckout(8) {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}
 	seq := a.desk.Diff().PrSeq()
 	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	gitIn(t, a.root, "checkout", "-q", "-b", "other", "main") // what the checkout does
-	settle(a, a.HandleEvent(PullReply{Reply: pullreq.CheckedOut{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}}))
+	settle(a, a.HandleEvent(event.PullReply{Reply: pullreq.CheckedOut{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}}))
 	if a.pulls.Branch() != "other" || a.status.Msg().String() != dict.Current().DiffSwitched(8, "other") {
 		t.Errorf("on branch %s, msg = %s", a.pulls.Branch(), a.status.Msg().String())
 	}

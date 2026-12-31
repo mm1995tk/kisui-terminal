@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
@@ -11,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -19,7 +21,7 @@ import (
 // which of its rows can be used now, and its guide. What runs them is State.operate.
 type SpaceMenu struct {
 	keys    *editkeys.State // which level of the menu waits for a key
-	palette *Palette        // hides the guide while it is open, and so does Line
+	palette *ops.Palette    // hides the guide while it is open, and so does Line
 	line    *cmdline.State
 	now     spacemenu.Now // what the menu has to know of the editor
 }
@@ -83,7 +85,7 @@ func (m SpaceMenu) Guide() (title msg.Msg, items []shape.KeyItem, ok bool) {
 
 // boundLeaf runs the command name of the menu for a key bound to it, under the conditions
 // that the menu has for it.
-func (a *State) boundLeaf(name string) []Effect {
+func (a *State) boundLeaf(name string) []event.Effect {
 	if !spacemenu.CanRun(name, a.SpaceMenu().now) {
 		return nil
 	}
@@ -93,7 +95,7 @@ func (a *State) boundLeaf(name string) []Effect {
 // spaceKey runs key on the level of the menu that waits for it. What it runs acts on the
 // file (Cur), also with the cursor on the left side of a diff, except that what edits at
 // the cursor is refused there (desk.State.Editable).
-func (a *State) spaceKey(key string) []Effect {
+func (a *State) spaceKey(key string) []event.Effect {
 	if n := a.SpaceMenu().press(key); n != nil {
 		return a.operate(n.Cmd, n.Ex)
 	}
@@ -102,9 +104,9 @@ func (a *State) spaceKey(key string) []Effect {
 
 // SpaceMode runs Space and then keys in a, as if they were pressed one after
 // another, for the tests: SpaceMode(a, "g", "p") is Space g p.
-func SpaceMode(a *State, keys ...string) []Effect {
+func SpaceMode(a *State, keys ...string) []event.Effect {
 	a.editKeys.EnterSpace("")
-	var out []Effect
+	var out []event.Effect
 	for _, k := range keys {
 		out = append(out, a.spaceKey(k)...)
 	}

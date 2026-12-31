@@ -3,14 +3,14 @@ package cli
 import (
 	"fmt"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 )
 
 // printVersion prints the version for --version.
 func printVersion() {
-	fmt.Println("shijimi " + buildinfo.Label())
+	fmt.Println("shijimi " + launch.Version())
 }
 
 // printHelp prints the usage for --help, in the language dict is set to.

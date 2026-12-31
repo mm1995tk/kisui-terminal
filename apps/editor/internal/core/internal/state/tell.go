@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
@@ -20,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -49,11 +51,11 @@ type Parts struct {
 	Cfg       *settings.Config
 	Regions   *regions.State
 	Explorer  *explorer.Tree
-	Pal       *Palette
+	Pal       *ops.Palette
 	Search    *search.Panel
 	Desk      *desk.State
 	Pulls     *pullreq.State
-	Ask       *ask.State[func() []Effect]
+	Ask       *ask.State[func() []event.Effect]
 	Trust     *trust.State
 	EditKeys  *editkeys.State
 	Cmd       *cmdline.State
@@ -75,7 +77,7 @@ type Parts struct {
 func PartsOf(a *State) Parts {
 	return Parts{
 		Root:      &a.root,
-		Cfg:       a.settings.cfg,
+		Cfg:       a.settings.Config,
 		Regions:   &a.regions,
 		Explorer:  a.explorer,
 		Pal:       a.pal,
@@ -93,7 +95,7 @@ func PartsOf(a *State) Parts {
 		Review:    a.pulls.Review(),
 		Status:    &a.status,
 		LineFlip:  &a.lineFlip.on,
-		Commands:  &a.settings.commands,
+		Commands:  &a.settings.Commands,
 		Previews:  a.desk.Previews(),
 		Panes:     a.Panes(),
 		Stage:     a.stage(),
@@ -105,7 +107,7 @@ func PartsOf(a *State) Parts {
 // a, for the tests of the UIs; nil leaves the one there.
 func SetParts(a *State, cfg *settings.Config, tree *explorer.Tree) {
 	if cfg != nil {
-		a.settings.cfg = cfg
+		a.settings.Config = cfg
 	}
 	if tree != nil {
 		a.explorer = tree

@@ -77,13 +77,13 @@ func TestConfigReloadKeepsSettingsOnMistake(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if a.settings.cfg.Editor.LineNumber != "relative" {
+	if a.settings.Config.Editor.LineNumber != "relative" {
 		t.Fatal("setup")
 	}
 	os.WriteFile(file, []byte("[editor]\nline-number = \"absolute\"\nfile-icons = 3\n"), 0o644)
-	cfg := a.settings.cfg
+	cfg := a.settings.Config
 	a.ExecCommand("config-reload")
-	if a.settings.cfg != cfg {
+	if a.settings.Config != cfg {
 		t.Fatal("the settings changed")
 	}
 	if !a.status.Bad() || !strings.Contains(a.status.Msg().String(), file+":3") || !strings.Contains(a.status.Msg().String(), "editor.file-icons") {
@@ -101,8 +101,8 @@ func TestUnknownKeyWarnsAndStarts(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("theme = \"github-dark\"\nfuture-key = 1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if len(a.settings.cfg.Warnings) != 1 || !dicttest.In(a.status.Msg().String(), dict.Dict.ConfigWarningIgnored) || !a.status.Bad() {
-		t.Fatalf("warnings = %+v, msg = %q", a.settings.cfg.Warnings, a.status.Msg().String())
+	if len(a.settings.Config.Warnings) != 1 || !dicttest.In(a.status.Msg().String(), dict.Dict.ConfigWarningIgnored) || !a.status.Bad() {
+		t.Fatalf("warnings = %+v, msg = %q", a.settings.Config.Warnings, a.status.Msg().String())
 	}
 	if _, err := newSingleCore(filepath.Join(dir, "a.txt")); err != nil {
 		t.Fatal(err)

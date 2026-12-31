@@ -3,6 +3,7 @@ package state
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
@@ -15,14 +16,14 @@ import (
 func TestTypingInTheSearchWindowSearches(t *testing.T) {
 	a := newCoreWithText(t, "needle\n")
 	a.SearchWindow().Open(search.FQuery)
-	var typed []Effect
+	var typed []event.Effect
 	for _, r := range "needle" {
 		typed = a.SearchWindow().Take(textKey(string(r)))
 	}
 	if len(typed) != 1 {
 		t.Fatalf("typing must start a wait, got %#v", typed)
 	}
-	wait, ok := typed[0].(StartTimer)
+	wait, ok := typed[0].(event.StartTimer)
 	if !ok {
 		t.Fatalf("got %#v", typed[0])
 	}
@@ -30,7 +31,7 @@ func TestTypingInTheSearchWindowSearches(t *testing.T) {
 	if len(effs) != 1 {
 		t.Fatalf("the end of the wait must start a search, got %#v", effs)
 	}
-	run, ok := effs[0].(RunSearch)
+	run, ok := effs[0].(event.RunSearch)
 	if !ok {
 		t.Fatalf("got %#v", effs[0])
 	}
@@ -57,7 +58,7 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
 			a.editKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
 			for _, e := range a.SearchWindow().OpenArgs("needle", false) {
-				a.HandleEvent(e.(RunSearch).Run())
+				a.HandleEvent(e.(event.RunSearch).Run())
 			}
 			a.search.In(search.FQuery).SetValue(c.query)
 			if c.regex {

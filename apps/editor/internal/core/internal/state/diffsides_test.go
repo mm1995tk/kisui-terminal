@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -36,7 +37,7 @@ func sidesApp(t *testing.T) (*State, string) {
 // loadSides reads the list of the sides diff mode has now, as the answer of
 // Diffs.Reload would, and ends the round (which gives the tabs their HEAD view).
 func loadSides(a *State) {
-	a.Apply(func() []Effect {
+	a.Apply(func() []event.Effect {
 		readChanges(a, a.desk.Diff().Base(), *gitdiff.PartsForTest(a.desk.Diff()).Right, a.desk.Diff().Pr())
 		return nil
 	})
@@ -96,7 +97,7 @@ func TestCycleSides(t *testing.T) {
 	if cmd := a.Diffs().CycleSides(); cmd == nil || a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.desk.Diff().Sides())
 	}
-	a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+	a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
 		Seq: a.desk.Diff().PrSeq(),
 		PRs: []prdata.Summary{{
 			Number:      7,
@@ -128,7 +129,7 @@ func TestCycleSides(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	a.HandleEvent(PullReply{Reply: pullreq.Found{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
@@ -145,7 +146,7 @@ func TestCycleSides(t *testing.T) {
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.Diffs().CycleSides()
-	if a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+	if a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
 		Seq:   a.desk.Diff().PrSeq(),
 		Quiet: true,
 		PRs:   nil,
@@ -226,7 +227,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 		Skip:  false,
 	}
 	a.search.Res().Hits = []*search.Hit{&hit}
-	a.SearchWindow().did(a.search.ReplaceAll())
+	a.SearchWindow().Did(a.search.ReplaceAll())
 	if a.status.Bad() {
 		t.Fatalf("msg = %q", a.status.Msg().String())
 	}
@@ -261,7 +262,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	a.HandleEvent(PullReply{Reply: pullreq.Found{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Right:   gitdiff.RightHead,
@@ -271,7 +272,7 @@ func TestPRFoundOpensWithItsRightSide(t *testing.T) {
 	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) {
 		t.Errorf("sides = %v", a.desk.Diff().Sides())
 	}
-	a.HandleEvent(PullReply{Reply: pullreq.Found{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Pr:      pr,
@@ -291,7 +292,7 @@ func TestHeadCannotBeEdited(t *testing.T) {
 	if a.editKeys.Mode() != editkeys.Insert {
 		t.Fatal("setup: i does not begin to insert in the working tree")
 	}
-	a.Apply(func() []Effect { return a.Diffs().CycleSides() })
+	a.Apply(func() []event.Effect { return a.Diffs().CycleSides() })
 	loadSides(a)
 	if !a.desk.Cur().ReadOnlyShown() || a.editKeys.Mode() != editkeys.Normal {
 		t.Fatalf("HEAD shown: %v, mode %v", a.desk.Cur().ReadOnlyShown(), a.editKeys.Mode())

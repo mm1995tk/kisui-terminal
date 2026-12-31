@@ -38,31 +38,31 @@ let
       ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
       ../../ui-kit
-      # Tab に並べる App（裏の処理の Go のコードと、殻の Rust のコードを除く。apps/editor は、画面のコードと、文字の幅の表と、shj とのやりとりの見本（テストが読む）だけ）
+      # Tab に並べる App の画面のコード（apps/editor は、文字の幅の表と、shj とのやりとりの見本（テストが読む）も）
       ../../apps/i18n.test.ts
-      (fs.difference ../../apps/browser ../../apps/browser/shell)
-      (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/db) ../../apps/db/shell)
+      ../../apps/browser/ui/gui/frontend
+      ../../apps/db/ui/gui/frontend
       ../../apps/editor/internal/core/internal/screen/cells/widths.json
       ../../apps/editor/ui/gui/frontend
       ../../apps/editor/ui/gui/schema/wire.ts
       ../../apps/editor/ui/gui/backend/testdata
-      (fs.fileFilter (f: !f.hasExt "go") ../../apps/media)
-      (fs.difference (fs.fileFilter (f: !f.hasExt "go") ../../apps/terminal) ../../apps/terminal/core)
-      # npm test が拡張機能の JavaScript の型も検査する（tsc -p extension）
-      ../../extension
+      ../../apps/media/ui/gui/frontend
+      ../../apps/terminal/ui/gui/frontend
+      # npm test が拡張機能の JavaScript の型も検査する（tsc -p apps/browser/extension）
+      ../../apps/browser/extension
       # startupBackground.test.ts が窓の背景色を読む
       ../../ui/gui/src-tauri/tauri.conf.json
       # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
       ../../ui/gui/shell/src/clipboard_popup.rs
-      # apps/browser/infrastructure/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
-      ../../apps/browser/shell/src/browser_favicon.js
-      # apps/browser/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
-      ../../apps/browser/shell/src/browser_keys.js
+      # apps/browser/ui/gui/frontend/infrastructure/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
+      ../../apps/browser/ui/gui/shell/src/browser_favicon.js
+      # apps/browser/ui/gui/frontend/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
+      ../../apps/browser/ui/gui/shell/src/browser_keys.js
       # 殻が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
       ../../ui/gui/shell/src/detached_term_methods.json
-      # apps/media/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
+      # apps/media/ui/gui/frontend/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
-      # apps/browser/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
+      # apps/browser/ui/gui/frontend/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../core/proxy/testdata/loopback.json
       # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・殻と同じ答えになることを確かめる
@@ -77,10 +77,10 @@ let
       ../../Cargo.lock
       ../../ui/gui/src-tauri
       ../../ui/gui/shell
-      ../../apps/browser/shell
-      ../../apps/db/shell
+      ../../apps/browser/ui/gui/shell
+      ../../apps/db/ui/gui/shell
       # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
-      ../../emulator
+      ../../apps/terminal/core/emulator/wasm
       # 殻のソースを読む検査。これも workspace の member
       ../../tools/checks/shell
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる

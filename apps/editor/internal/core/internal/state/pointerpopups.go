@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 )
 
@@ -14,20 +15,12 @@ import (
 // HoverPointer.Select while one of the hover popup is, HoverPointer.Point, PopupPointer.Point.
 // What none of them takes is for the panes.
 
-// PointerAct is what the pointer did. A turn of the wheel is a press too, of no
-// button. One that is neither a press nor a release is a move.
-type PointerAct struct {
-	Press, Release bool
-	Left           bool // with the left button
-	Wheel          int  // the rows the wheel turns, down when positive
-}
-
 // PopupPointer is what the pointer closes and scrolls of the popups.
 type PopupPointer struct {
 	popups *lspui.State  // the hover popup and the completion list
 	review *review.State // the card
 	find   FindBox
-	pal    *Palette
+	pal    *ops.Palette
 	search *search.Panel
 	trust  *trust.State
 }
@@ -54,7 +47,7 @@ func (x PopupPointer) owner() view.PopupName {
 // PointOwner is the pointer doing act while Facts.PointerOwner is open. inside says that
 // it is on the popup. The wheel scrolls it, and a press outside it closes it; the
 // question of the trust is answered with keys only.
-func (x PopupPointer) PointOwner(act PointerAct, inside bool) {
+func (x PopupPointer) PointOwner(act ops.PointerAct, inside bool) {
 	owner := x.owner()
 	switch {
 	case owner == "" || owner == view.PopupTrust || !act.Press:
@@ -70,7 +63,7 @@ func (x PopupPointer) PointOwner(act PointerAct, inside bool) {
 // the selection of the hover popup, and closes the review card unless it is on it
 // (onCard); the wheel scrolls the card it is on. taken is false when the act goes on
 // to the panes; the hover that the pointer opened is over then.
-func (x PopupPointer) Point(act PointerAct, onCard bool) (taken bool) {
+func (x PopupPointer) Point(act ops.PointerAct, onCard bool) (taken bool) {
 	if act.Press {
 		x.popups.Hover().DropSel()
 		switch {
@@ -125,7 +118,7 @@ func (x PopupPointer) Scroll(name view.PopupName, by int) {
 	case view.PopupSearch:
 		x.search.Move(by)
 	case view.PopupPalette:
-		x.pal.yanks.Scroll(by)
+		x.pal.Yanks().Scroll(by)
 	case view.PopupCompletion, view.PopupFind, view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys,
 		view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// moved with the keys

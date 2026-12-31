@@ -2,7 +2,7 @@ package stage
 
 import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 
-// UI is what the screen does for the stage. It means what state.Port says of the same names.
+// UI is what the screen does for the stage. It means what event.Port says of the same names.
 type UI interface {
 	ShowSide(on bool)
 	ShowTerm(on bool)

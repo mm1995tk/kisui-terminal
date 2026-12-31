@@ -1,5 +1,5 @@
 // ワークスペース・タブを閉じる前に、人に確かめること。何を・なぜ・どこで聞くかを決める。聞く文と見た目は画面の側
-// （ui/main-window/workspaces/closeAskText.ts）、答えるキーは ui-kit/components/confirm/confirmKey.ts。
+// （ui/main-window/dialogs/workspaces/closeAskText.ts）、答えるキーは ui-kit/components/confirm/confirmKey.ts。
 // いつ聞くかの決まりは docs/design/ui-ux-review.md の 4.5。
 import { untrack } from "solid-js";
 

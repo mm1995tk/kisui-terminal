@@ -2,12 +2,13 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
 // handleCmdlineKey handles a key of the open line, which acts on the text of t.
-func (a *State) handleCmdlineKey(t *desk.Tab, key keys.Key) []Effect {
+func (a *State) handleCmdlineKey(t *desk.Tab, key keys.Key) []event.Effect {
 	entered, handled := a.cmd.Key(key.String())
 	if !handled {
 		a.cmd.Type(key)

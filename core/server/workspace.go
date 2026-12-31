@@ -1,13 +1,13 @@
 package server
 
 // ワークスペース。設計は docs/design/gui-protocol.md の「ワークスペース」。
-// ワークスペースの表は core/internal/workspace が持ち、ここは Window の要求を受けて、表の操作を呼ぶ。
+// ワークスペースの表は core/server/internal/workspace が持ち、ここは Window の要求を受けて、表の操作を呼ぶ。
 
 import (
 	"encoding/json"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // workspaceRequest は workspace.* のうち返事のあるもの。
@@ -52,7 +52,7 @@ func (ss *session) workspaceRequest(req *rpc.Message) (res any, err error, handl
 		if len(req.Params) > 0 {
 			_ = json.Unmarshal(req.Params, &cp) // 形が違えば dir 無し（start_dir）
 		}
-		id, termID, err := w.Create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, workspace.TabCommand{PaneID: "", Argv: cp.Argv, Env: cp.Env, Name: cp.Name, Shell: cp.Shell, CloseOnExit: cp.CloseOnExit, Ancestors: ss.srv.adoptLineage(cp.Ancestry)})
+		id, termID, err := w.Create(cp.From, cp.Dir, cp.StartDir, cp.RequireDir, workspace.TabCommand{PaneID: "", Argv: cp.Argv, Env: cp.Env, Name: cp.Name, Shell: cp.Shell, CloseOnExit: cp.CloseOnExit, Ancestors: ss.srv.commands.AdoptLineage(cp.Ancestry)})
 		if err != nil {
 			return nil, err, true
 		}

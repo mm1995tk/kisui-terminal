@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -20,9 +21,9 @@ import (
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.
-func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []Effect) {
+func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []event.Effect) {
 	ch := make(chan agentlink.Answer, 1)
-	effs := a.Update(CtlCall{Req: ctl.Request{
+	effs := a.Update(event.CtlCall{Req: ctl.Request{
 		Cmd:   "tour",
 		Stops: stops,
 		Op:    "",
@@ -31,7 +32,7 @@ func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []Effect) {
 		Text:  "",
 	}, Reply: ch})
 	for _, e := range effs {
-		if rc, ok := e.(ReplyCtl); ok {
+		if rc, ok := e.(event.ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}
 	}
@@ -327,18 +328,18 @@ func TestFilesAreLockedDuringATour(t *testing.T) {
 	at(t, a, 0, 2, fa, 2)
 
 	a.status.Clear()
-	a.language().popupsDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
+	a.language().PopupsDid([]lspui.Outcome{lspui.Edit{Files: lspdata.WorkspaceEdit{}}})
 	refused("an edit of a language server", b, text)
 
 	a.status.Clear()
 	action := []lspui.Outcome{lspui.Edit{Files: nil}, lspui.Execute{Command: lspdata.Command{Title: "", Command: "x", Arguments: nil}}}
-	if effs := a.language().popupsDid(action); len(effs) != 0 {
+	if effs := a.language().PopupsDid(action); len(effs) != 0 {
 		t.Error("the command of a code action runs without its edit")
 	}
 	refused("a code action", b, text)
 
 	a.status.Clear()
-	a.SearchWindow().did([]search.Outcome{search.Replace{Files: nil}})
+	a.SearchWindow().Did([]search.Outcome{search.Replace{Files: nil}})
 	refused("a replacement in the files", b, text)
 
 	pressKeys(a, "n") // to b.txt, which has a change

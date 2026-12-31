@@ -3,10 +3,10 @@
 //
 // 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
 // ページ（#608）・DB（#611）を、Main Window と同じ土台（ui/gui/src/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
-// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
+// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/gui/frontend/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
 //   App のペインも、同じ中継で描く。ほかのターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
-// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（apps/browser/ui/detached/pages.ts）。URL バーなどの部品は、まだ無い。
-// - DB は、Main Window の画面が持つ中身を描く（apps/db/ui/DetachedDbApp.tsx）。
+// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（apps/browser/ui/gui/frontend/ui/detached/pages.ts）。URL バーなどの部品は、まだ無い。
+// - DB は、Main Window の画面が持つ中身を描く（apps/db/ui/gui/frontend/ui/DetachedDbApp.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
 // そこで行う）・タブを Main Window へ戻す・ペインの操作をする（keys.ts・DetachedLeaderMenu.tsx）。
 // ペインを分ける・閉じる・フォーカスしているペインだけを出す・リサイズモードは、Main Window と同じ Shortcut（detachedKeys.ts）。
@@ -17,7 +17,7 @@
 //   同じ origin の画面で共有されるので、2 か所から書くと壊れる）。記録の受け口（KeyValueStore）を、この画面に渡さない。
 // - `kisui serve` への接続も Main Window の画面が持つ。この画面は Main Window に中継してもらう。
 // - 人に聞く Dialog や知らせ（ssh の質問・OS の通知の答え・「閉じる」の頼みなど）は、Main Window の画面だけが受けて処理する。
-// - メインウィンドウ（ui/main-window/）と常駐ツール（ui/utilities/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
+// - メインウィンドウ（ui/main-window/）とクリップボードの履歴の Window（ui/clipboard-window/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
 import {
   createEffect,
   createMemo,

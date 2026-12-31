@@ -1,11 +1,11 @@
 package server
 
-// ワークスペースの表（core/internal/workspace）に、この serve ができることを渡す。表は Server を知らず、workspace.Deps に書いたことだけを頼む。
+// ワークスペースの表（core/server/internal/workspace）に、この serve ができることを渡す。表は Server を知らず、workspace.Deps に書いたことだけを頼む。
 
 import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // workspace.Deps は、この serve をワークスペースの表に渡す形にする。
@@ -35,7 +35,7 @@ func (h workspaceHost) StartPane(a workspace.PaneStart) (*workspace.Pane, error)
 func (h workspaceHost) DropPane(id string)                           { h.s.dropPane(id) }
 func (h workspaceHost) ReleaseWorkspace(wsID string)                 { h.s.releaseWorkspace(wsID) }
 func (h workspaceHost) ProgramOf(e workspace.Extra) *apphost.Program { return h.s.programOf(e) }
-func (h workspaceHost) CloseApp(id string)                           { h.s.apps.close(id) }
+func (h workspaceHost) CloseApp(id string)                           { h.s.apps.Close(id) }
 func (h workspaceHost) KnownExtras(extras []workspace.Extra) []workspace.Extra {
 	return h.s.knownExtras(extras)
 }
@@ -54,7 +54,7 @@ func (s *Server) needWindow() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.owner == nil {
-		return &paneCmdError{code: panecmd.CodeNoWindow, msg: errNoWindow.Error()}
+		return &apphost.CommandError{Code: panecmd.CodeNoWindow, Msg: apphost.ErrNoWindow.Error()}
 	}
 	return nil
 }

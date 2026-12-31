@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -28,7 +29,7 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	if f.clip != "hello" || a.editKeys.Register() != "hello" {
 		t.Fatalf("clip %q, register %q", f.clip, a.editKeys.Register())
 	}
-	if effs := a.webPages().open("https://a.example"); len(effs) != 0 {
+	if effs := a.webPages().Open("https://a.example"); len(effs) != 0 {
 		t.Fatalf("effects %#v", effs)
 	}
 	if len(f.urls) != 1 || f.urls[0].URL != "https://a.example" || a.status.Bad() {
@@ -42,15 +43,15 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 // How opening went comes back as an event.
 func TestOpenURLResult(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: nil})
+	a.Update(event.OpenURLResult{Asked: event.URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: nil})
 	if a.status.Bad() || a.status.Msg().IsZero() {
 		t.Fatalf("opened: msg %q err %v", a.status.Msg(), a.status.Bad())
 	}
-	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: errors.New("boom")})
+	a.Update(event.OpenURLResult{Asked: event.URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: errors.New("boom")})
 	if !a.status.Bad() {
 		t.Fatalf("failure not shown: %q", a.status.Msg())
 	}
-	a.Update(OpenURLResult{Asked: URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: RemoteSessionError{}})
+	a.Update(event.OpenURLResult{Asked: event.URLToOpen{URL: "https://a.example", CopyIfNot: false}, Err: event.RemoteSessionError{}})
 	if !a.status.Bad() {
 		t.Fatalf("remote not shown as error: %q", a.status.Msg())
 	}
@@ -66,10 +67,10 @@ func TestExitGoesToPort(t *testing.T) {
 }
 
 // runOf runs the one Run in effs, as the front end would, and returns its event.
-func runOf(t *testing.T, effs []Effect) Event {
+func runOf(t *testing.T, effs []event.Effect) event.Event {
 	t.Helper()
 	for _, e := range effs {
-		if r, ok := e.(Run); ok {
+		if r, ok := e.(event.Run); ok {
 			return r.Run()
 		}
 	}
@@ -81,7 +82,7 @@ func runOf(t *testing.T, effs []Effect) Event {
 // URL opened some other way (a language server asks for it) that fails afterwards is an error.
 func TestOpenPRURLCopiesOnFail(t *testing.T) {
 	const url = "https://github.com/o/r/pull/7"
-	for name, err := range map[string]error{"remote": RemoteSessionError{}, "other": errors.New("boom")} {
+	for name, err := range map[string]error{"remote": event.RemoteSessionError{}, "other": errors.New("boom")} {
 		a := newCoreWithText(t, "x\n")
 		f := a.out.ui.(*testFront)
 		info := prdata.Info{
@@ -100,11 +101,11 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 			Host: "",
 		}
 		*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info
-		a.webPages().openPR(a.desk.Diff().Pr().URL)
+		a.webPages().OpenPR(a.desk.Diff().Pr().URL)
 		if len(f.urls) != 1 || f.urls[0].URL != url {
 			t.Fatalf("%s: urls %v", name, f.urls)
 		}
-		a.Update(OpenURLResult{Asked: f.urls[0], Err: err})
+		a.Update(event.OpenURLResult{Asked: f.urls[0], Err: err})
 		if a.editKeys.Register() != url || a.status.Bad() {
 			t.Fatalf("%s: clip %q err %v msg %q", name, a.editKeys.Register(), a.status.Bad(), a.status.Msg())
 		}
@@ -126,14 +127,14 @@ func TestOpenPRURLCopiesOnFail(t *testing.T) {
 		Host: "",
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &info2
-	a.webPages().openPR(a.desk.Diff().Pr().URL)
-	a.webPages().open(url)
+	a.webPages().OpenPR(a.desk.Diff().Pr().URL)
+	a.webPages().Open(url)
 	f := a.out.ui.(*testFront)
-	a.Update(OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
+	a.Update(event.OpenURLResult{Asked: f.urls[1], Err: errors.New("boom")})
 	if a.editKeys.Register() != "" || !a.status.Bad() {
 		t.Fatalf("plain open copied: clip %q err %v", a.editKeys.Register(), a.status.Bad())
 	}
-	a.Update(OpenURLResult{Asked: f.urls[0], Err: errors.New("boom")})
+	a.Update(event.OpenURLResult{Asked: f.urls[0], Err: errors.New("boom")})
 	if a.editKeys.Register() != url || a.status.Bad() {
 		t.Fatalf("the pull request's answer came last: clip %q err %v", a.editKeys.Register(), a.status.Bad())
 	}
@@ -200,7 +201,7 @@ func TestOpenURLRejectsBadURL(t *testing.T) {
 	for _, bad := range []string{"ftp://x", "foo https://x", "--version https://x", "https://x https://y"} {
 		a := newCoreWithText(t, "x\n")
 		f := a.out.ui.(*testFront)
-		a.webPages().open(bad)
+		a.webPages().Open(bad)
 		if len(f.urls) != 0 || !a.status.Bad() {
 			t.Fatalf("%q must be rejected: urls %v err %v", bad, f.urls, a.status.Bad())
 		}

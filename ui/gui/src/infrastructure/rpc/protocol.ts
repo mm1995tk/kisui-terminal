@@ -766,7 +766,7 @@ export interface Requests {
    * （term.create の proxy。"proxy.pane" がある kisui serve だけ。scope は "pane:<id>" になる）。どちらか 1 つを渡す。もう通していれば、
    * 同じ待ち受け口のまま答える（やめていたターミナルは、記録を始め直す）。flows は、それまでに記録した通信（古い順）。
    * loopback を渡すと（scope のときだけ）、localhost・127.0.0.1 などの別名を使い始め、その土台の名前を loopback で返す
-   * （apps/browser/features/loopback.ts。知らない kisui serve は返さない）。別名の指す先は、"local" ならこのマシン、"remote" なら
+   * （apps/browser/ui/gui/frontend/features/loopback.ts。知らない kisui serve は返さない）。別名の指す先は、"local" ならこのマシン、"remote" なら
    * リモートのマシンで、proxy.relay で知らせたポートだけにつなぐ。
    * 断られ方：not_found（通すものとして作ったターミナルではない）、busy（通している数が上限）、internal_error（認証局・待ち受けを作れない）
    */
@@ -1134,7 +1134,7 @@ export interface GwsTab {
 
 /**
  * ペイン 1 つを、マシンをまたいで見分ける名前（serve の paneOrigin）。ペインの中のコマンドが届くペインの範囲を、serve が
- * これで決める（頼んだペインが作ったペインと、その先。core/server/panereach.go）。
+ * これで決める（頼んだペインが作ったペインと、その先。core/server/internal/commands/reach.go）。
  */
 export interface PaneOrigin {
   /** そのペインの serve の serverId。無ければ、受け取った serve 自身 */

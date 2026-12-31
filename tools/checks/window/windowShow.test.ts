@@ -8,7 +8,7 @@
 // （その signal を空にして閉じる操作）があるものが、すべて keyed であることを確かめる。
 // 閉じる操作は、同じファイルにあるものと、機能の持ち物（features/ の .ts）にあるものの両方を見る
 // （Dialog を出しているかは features/ の controller が持ち、画面はその名前のまま取り出して使う。例：
-// features/workspaces/controller.ts の confirmClose を、ui/main-window/workspaces/WorkspaceDialogs.tsx が出す）。
+// features/workspaces/controller.ts の confirmClose を、ui/main-window/dialogs/workspaces/WorkspaceDialogs.tsx が出す）。
 // 画面で別の名前に付け替えると見つけられないので、付け替えない。
 // 出している間に値が変わる表示（リーダーのメニューの道筋、マスコットの絵など）は、閉じる操作を
 // 持たないので当たらない。そうした表示は keyed にすると変わるたびに作り直すので、keyed にしない。
@@ -114,7 +114,7 @@ describe("Dialog の <Show>", () => {
     ]);
   });
 
-  // Dialog を出しているかを持つ、機能の持ち物（ui/gui/src/features/ と apps/*/features/ の .ts。テストは除く）
+  // Dialog を出しているかを持つ、機能の持ち物（ui/gui/src/features/ と apps/*/ui/gui/frontend/features/ の .ts。テストは除く）
   const features = files("ts").filter(
     (f) => /\/features\//.test(f) && !f.endsWith(".test.ts"),
   );
@@ -124,8 +124,8 @@ describe("Dialog の <Show>", () => {
   it("画面の .tsx と、features/ の持ち物を読んでいる", () => {
     for (const f of [
       "ui/gui/src/ui/main-window/page.tsx",
-      "ui/gui/src/ui/main-window/workspaces/WorkspaceDialogs.tsx",
-      "apps/db/ui/DbDialogs.tsx",
+      "ui/gui/src/ui/main-window/dialogs/workspaces/WorkspaceDialogs.tsx",
+      "apps/db/ui/gui/frontend/ui/DbDialogs.tsx",
       ...Object.keys(NOT_WINDOWS),
     ])
       assert.ok(screens.includes(f), f);

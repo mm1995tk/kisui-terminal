@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -25,18 +26,18 @@ type keyPlace struct {
 	title dict.Sentence // the heading of its `?` list
 	space bool          // Space opens the Space tree in it
 	rows  []keys.Item   // every row of its table
-	run   func(a *State, key string) (effs []Effect, handled bool)
+	run   func(a *State, key string) (effs []event.Effect, handled bool)
 	items func(a *State) []keys.Item // the rows usable now
 }
 
 // placeOf is a place whose keys are table: they act on what on gives, and did does what
 // they leave to do.
-func placeOf[T, O any](title dict.Sentence, space bool, table keys.Table[T, O], on func(a *State) T, did func(a *State, outs []O) []Effect) keyPlace {
+func placeOf[T, O any](title dict.Sentence, space bool, table keys.Table[T, O], on func(a *State) T, did func(a *State, outs []O) []event.Effect) keyPlace {
 	return keyPlace{
 		title: title,
 		space: space,
 		rows:  table.All(),
-		run: func(a *State, key string) ([]Effect, bool) {
+		run: func(a *State, key string) ([]event.Effect, bool) {
 			outs, handled := table.Run(on(a), key)
 			return did(a, outs), handled
 		},
@@ -52,18 +53,18 @@ func init() {
 	placeKeys = map[regions.Area]keyPlace{
 		regions.AreaTree: placeOf(dict.Dict.KeyTreeTitle, true, explorer.Keys, func(a *State) explorer.Place {
 			return explorer.Place{Tree: a.explorer, Half: (a.regions.Sizes().ScreenH - 3) / 2}
-		}, func(a *State, outs []explorer.Outcome) []Effect { return a.Tree().did(outs) }),
-		regions.AreaChanges: placeOf(dict.Dict.KeyChangesTitle, true, gitdiff.Keys, func(a *State) *gitdiff.State { return a.desk.Diff() }, func(a *State, outs []gitdiff.Outcome) []Effect {
-			return a.comparing().diffDid(outs)
+		}, func(a *State, outs []explorer.Outcome) []event.Effect { return a.Tree().Did(outs) }),
+		regions.AreaChanges: placeOf(dict.Dict.KeyChangesTitle, true, gitdiff.Keys, func(a *State) *gitdiff.State { return a.desk.Diff() }, func(a *State, outs []gitdiff.Outcome) []event.Effect {
+			return a.comparing().DiffDid(outs)
 		}),
-		regions.AreaCard: placeOf(dict.Dict.KeyCardTitle, false, review.Keys, func(a *State) *review.State { return a.pulls.Review() }, func(a *State, outs []review.Outcome) []Effect {
-			return a.comparing().reviewed(outs)
+		regions.AreaCard: placeOf(dict.Dict.KeyCardTitle, false, review.Keys, func(a *State) *review.State { return a.pulls.Review() }, func(a *State, outs []review.Outcome) []event.Effect {
+			return a.comparing().Reviewed(outs)
 		}),
-		regions.AreaProposal: placeOf(dict.Dict.KeyProposalTitle, false, proposal.Keys, func(a *State) *proposal.State { return a.link.Proposals() }, func(a *State, outs []proposal.Outcome) []Effect {
-			return a.Agents().decided(outs)
+		regions.AreaProposal: placeOf(dict.Dict.KeyProposalTitle, false, proposal.Keys, func(a *State) *proposal.State { return a.link.Proposals() }, func(a *State, outs []proposal.Outcome) []event.Effect {
+			return a.Agents().Decided(outs)
 		}),
-		regions.AreaTour: placeOf(dict.Dict.KeyTourTitle, false, agent.TourKeys, func(a *State) *agent.State { return a.link.Agent() }, func(a *State, outs []agent.Outcome) []Effect {
-			return a.Agents().toured(outs)
+		regions.AreaTour: placeOf(dict.Dict.KeyTourTitle, false, agent.TourKeys, func(a *State) *agent.State { return a.link.Agent() }, func(a *State, outs []agent.Outcome) []event.Effect {
+			return a.Agents().Toured(outs)
 		}),
 	}
 }
@@ -73,7 +74,7 @@ func init() {
 // not one of the place: the caller decides what such a key does (a card closes and passes it
 // on, the other places do nothing). A key whose row is not usable now is handled and does
 // nothing.
-func (a *State) areaKey(ar regions.Area, key string) (effects []Effect, handled bool) {
+func (a *State) areaKey(ar regions.Area, key string) (effects []event.Effect, handled bool) {
 	if a.regions.Help() == ar {
 		a.regions.CloseHelp()
 		if key == "?" || key == "esc" {
@@ -98,16 +99,7 @@ func (p keyPlace) list(rows []keys.Item) []shape.KeyItem {
 	if p.space {
 		rows = append(rows, keys.Item{Key: "space", Label: dict.Dict.KeySpace})
 	}
-	return keyItems(append(rows, keys.Item{Key: "?", Label: dict.Dict.KeyHelp}))
-}
-
-// keyItems is rows as a list of keys shows them.
-func keyItems(rows []keys.Item) []shape.KeyItem {
-	out := make([]shape.KeyItem, len(rows))
-	for i, it := range rows {
-		out[i] = shape.KeyItem{Key: it.Key, Label: it.Label, Group: false}
-	}
-	return out
+	return shape.KeyItems(append(rows, keys.Item{Key: "?", Label: dict.Dict.KeyHelp}))
 }
 
 // activeArea is the place that gets the next key, as HandleKey routes it, or
@@ -147,26 +139,4 @@ func (a *State) KeyHelp() (title msg.Msg, items []shape.KeyItem, ok bool) {
 	}
 	p := placeKeys[ar]
 	return msg.T(p.title), p.list(p.items(a)), true
-}
-
-// searchSigns is the signs of the conditions of the two searches, by the keys of the
-// rows that switch them. The line of the conditions shows their keys, so the foot of the
-// search window leaves them out.
-var searchSigns = map[string]dict.Sentence{
-	"alt+c": dict.Dict.SearchSignCase,
-	"alt+w": dict.Dict.SearchSignWord,
-	"alt+r": dict.Dict.SearchSignRegex,
-	"alt+p": dict.Dict.SearchSignPreserve,
-}
-
-// toggleKeys is those of rows, the keys of one of the two searches, that switch its
-// conditions, with whether each is on.
-func toggleKeys(rows []keys.Item, on ...bool) []shape.ToggleKey {
-	out := make([]shape.ToggleKey, 0, len(on))
-	for _, it := range rows {
-		if sign, toggle := searchSigns[it.Key]; toggle {
-			out = append(out, shape.ToggleKey{Key: it.Key, Sign: sign, Label: it.Label, On: on[len(out)]})
-		}
-	}
-	return out
 }

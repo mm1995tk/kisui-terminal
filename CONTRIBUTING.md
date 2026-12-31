@@ -25,7 +25,7 @@ Everything runs from the root of the repository. To run the app, build a kisui a
 
 ## Rebuilding `apps/terminal/core/emulator/emulator.wasm`
 
-kisui embeds the committed `apps/terminal/core/emulator/emulator.wasm` (the Rust in `emulator/`), so `go build` needs no Rust. When you change `emulator/` or `Cargo.lock`, rebuild it and commit the result; `nix flake check` fails when the committed file and the source disagree.
+kisui embeds the committed `apps/terminal/core/emulator/emulator.wasm` (the Rust in `apps/terminal/core/emulator/wasm/`), so `go build` needs no Rust. When you change `apps/terminal/core/emulator/wasm/` or `Cargo.lock`, rebuild it and commit the result; `nix flake check` fails when the committed file and the source disagree.
 
 The bytes of a wasm depend on the machine that built it (OS and CPU), so it is always built on **x86_64-linux**, with the source paths pinned by `--remap-path-prefix` (see `emulatorWasm` in `flake.nix`). The check runs only on x86_64-linux for the same reason.
 

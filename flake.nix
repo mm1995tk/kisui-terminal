@@ -74,7 +74,7 @@
                 (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
                 # Go に埋め込むファイル
                 ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
-                ./apps/editor/internal/buildinfo/VERSION
+                ./apps/editor/VERSION
               ];
             in
             lib.fileset.toSource {
@@ -120,7 +120,7 @@
               subPackages = [ "cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/core/buildinfo.Version=${version}"
+                "-X github.com/mm1995tk/kisui-terminal/ui/cli.Version=${version}"
                 # commit と channel は、kisui の中で動く shj の画面（apps/editor）も使う
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=${commit}"
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=${channel}"
@@ -131,7 +131,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（emulator/ の Rust）。Go は apps/terminal/core/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（apps/terminal/core/emulator/wasm/ の Rust）。Go は apps/terminal/core/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -147,9 +147,9 @@
                 ./Cargo.lock
                 ./ui/gui/src-tauri
                 ./ui/gui/shell
-                ./apps/browser/shell
-                ./apps/db/shell
-                ./emulator
+                ./apps/browser/ui/gui/shell
+                ./apps/db/ui/gui/shell
+                ./apps/terminal/core/emulator/wasm
                 ./tools/checks/shell
               ];
             };
@@ -175,7 +175,7 @@
             '';
             dontFixup = true;
           };
-          # 外のブラウザの拡張機能（パスキーのログインの Cookie を送る。extension/）。ストアに上げる zip も作る
+          # 外のブラウザの拡張機能（パスキーのログインの Cookie を送る。apps/browser/extension/）。ストアに上げる zip も作る
           extensionDrv = import ./packaging/nix/extension.nix { inherit pkgs; };
           kisuiDrv = mkKisui { };
           kisuiNightlyDrv = mkKisui { channel = "nightly"; };
@@ -291,11 +291,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした apps/terminal/core/emulator/emulator.wasm が emulator/ のソースから作ったものと同じ
+            # コミットした apps/terminal/core/emulator/emulator.wasm が apps/terminal/core/emulator/wasm/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
               if ! cmp ${emulatorWasm}/emulator.wasm ${./apps/terminal/core/emulator/emulator.wasm}; then
-                echo "apps/terminal/core/emulator/emulator.wasm が emulator/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+                echo "apps/terminal/core/emulator/emulator.wasm が apps/terminal/core/emulator/wasm/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out

@@ -7,7 +7,7 @@ const read = (rel: string) =>
   readFileSync(new URL(rel, import.meta.url), "utf8");
 
 describe("起動時の背景色", () => {
-  it("theme.css の --gh-bg・tauri.conf.json の backgroundColor・index.html・apps/terminal/ui/theme.ts が同じ値", () => {
+  it("theme.css の --gh-bg・tauri.conf.json の backgroundColor・index.html・apps/terminal/ui/gui/frontend/ui/theme.ts が同じ値", () => {
     const css = read("../../../ui-kit/styles/theme.css").match(
       /--gh-bg:\s*light-dark\(\s*(#[0-9a-fA-F]{6}),\s*(#[0-9a-fA-F]{6})\s*\)/,
     );
@@ -34,16 +34,16 @@ describe("起動時の背景色", () => {
       assert.equal(m[2]!.toLowerCase(), want);
     }
 
-    const term = read("../../../apps/terminal/ui/theme.ts").match(
-      /background:\s*"(#[0-9a-fA-F]{6})"/,
-    )?.[1];
+    const term = read(
+      "../../../apps/terminal/ui/gui/frontend/ui/theme.ts",
+    ).match(/background:\s*"(#[0-9a-fA-F]{6})"/)?.[1];
     assert.equal(term?.toLowerCase(), want);
   });
 });
 
 describe("ページの上に重ねる間（data-page-overlay。#255）", () => {
   it("html と body のインラインの背景を !important で透かす（無いと、ページの場所が塗られてページが見えない）", () => {
-    const css = read("../../../apps/browser/ui/browser.css");
+    const css = read("../../../apps/browser/ui/gui/frontend/ui/browser.css");
     const rule = css.match(
       /html\[data-page-overlay\],\s*html\[data-page-overlay\] body\s*\{([^}]*)\}/,
     );

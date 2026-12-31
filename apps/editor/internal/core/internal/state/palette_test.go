@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
@@ -62,7 +63,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Detail: msg.S(""),
 		About:  nil,
 	}}, nil)
-	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+	a.pal.FitIn(a.regions.Sizes(), a.settings.Commands)
 	for _, c := range []struct {
 		key  keys.Key
 		want int
@@ -81,7 +82,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	}, want: 1}, {key: ctrlN, want: 0}, {key: ctrlP, want: 0}} {
-		a.paletteDid(a.pal.Take(c.key, a.settings.commands))
+		a.paletteDid(a.pal.Take(c.key, a.settings.Commands))
 		if a.pal.Sel() != c.want {
 			t.Fatalf("palette %v: Sel = %d, want %d", c.key, a.pal.Sel(), c.want)
 		}
@@ -92,7 +93,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 	os.WriteFile(f, []byte("x\n"), 0o644)
 	a.files().Open(f)
 	a.editKeys.StartInsert()
-	a.HandleEvent(LSPReply{Reply: language.Completion{
+	a.HandleEvent(event.LSPReply{Reply: language.Completion{
 		Buf:   a.desk.CurText().Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: make([]lspdata.CompletionItem, 3),
@@ -112,7 +113,7 @@ func TestListRowKeysAreCtrlJK(t *testing.T) {
 // "delete to the end of the line".
 func TestPromptKeepsCtrlKEditing(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.pal.Ask(msg.S("name"), "foo bar", func(string) []Effect { return nil })
+	a.pal.Ask(msg.S("name"), "foo bar", func(string) []event.Effect { return nil })
 	a.pal.Input().SetCursor(3)
 	a.paletteDid(a.pal.Take(keys.Key{
 		Code:        'k',
@@ -121,7 +122,7 @@ func TestPromptKeepsCtrlKEditing(t *testing.T) {
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	}, a.settings.commands))
+	}, a.settings.Commands))
 	if got := a.pal.Input().Value(); got != "foo" {
 		t.Errorf("Ctrl+K in a prompt: %q, want %q", got, "foo")
 	}
@@ -156,7 +157,7 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 		t.Errorf("row %d after :3, want 2", got)
 	}
 
-	a.settings.commands = []palette.Command{
+	a.settings.Commands = []palette.Command{
 		{Name: msg.S("other"), Key: msg.S(""), Cmd: "", Ex: "4"},
 		{Name: msg.S("wanted"), Key: msg.S(""), Cmd: "", Ex: "1"},
 	}
@@ -167,7 +168,7 @@ func TestPaletteAnswersAreDone(t *testing.T) {
 	}
 
 	var got string
-	a.pal.Ask(msg.S("name"), "", func(v string) []Effect { got = v; return nil })
+	a.pal.Ask(msg.S("name"), "", func(v string) []event.Effect { got = v; return nil })
 	enter("new name")
 	if got != "new name" {
 		t.Errorf("answer %q", got)
@@ -194,8 +195,8 @@ func TestQuickOpenAtALine(t *testing.T) {
 		{typed: "a.txt:999", want: buffer.Pos{Row: 3, Col: 0}},
 	} {
 		a.pal.Show(dir, "")
-		a.paletteDid(a.pal.Take(keys.Paste{Content: c.typed}, a.settings.commands))
-		a.paletteDid(a.pal.Take(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}, a.settings.commands))
+		a.paletteDid(a.pal.Take(keys.Paste{Content: c.typed}, a.settings.Commands))
+		a.paletteDid(a.pal.Take(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}, a.settings.Commands))
 		if tb := a.desk.CurText(); tb == nil || tb.Buf.Cur != c.want {
 			t.Fatalf("%q: tab %v, want the cursor at %v", c.typed, tb, c.want)
 		}
@@ -213,8 +214,8 @@ func TestQuickOpenKeepsTheColumn(t *testing.T) {
 	}
 	a := newCoreAt(dir, "")
 	a.pal.Show(dir, "")
-	a.paletteDid(a.pal.Take(keys.Paste{Content: "a.txt:2:4"}, a.settings.commands))
-	a.paletteDid(a.pal.Take(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}, a.settings.commands))
+	a.paletteDid(a.pal.Take(keys.Paste{Content: "a.txt:2:4"}, a.settings.Commands))
+	a.paletteDid(a.pal.Take(keys.Key{Code: keys.KeyEnter, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}, a.settings.Commands))
 	b := a.desk.CurText().Buf
 	b.MoveCursor(buffer.Down, false)
 	if want := (buffer.Pos{Row: 2, Col: 6}); b.Cur != want {

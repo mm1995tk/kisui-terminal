@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // CapGwsSet は session.hello の capabilities に入れる、gws.set を受けられる印。Window はこれを見てから送る（古い serve には送らない）。

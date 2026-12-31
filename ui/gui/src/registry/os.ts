@@ -1,15 +1,15 @@
 // App の登録表のうち、Tab に置く App が外（Tauri の殻）に頼むことの本物。index.tsx が画面に渡す。
 // 言葉を決める前に読み込まれるので、文を使うもの（部品など）は、ここから読まない。
 
-import { tauriBrowser } from "#apps/browser/infrastructure/browser.ts";
-import { tauriDetachedPage } from "#apps/browser/infrastructure/detachedPage.ts";
-import { PAGE_INSET } from "#apps/browser/ui/overlay.ts";
-import { tauriDbConfig } from "#apps/db/infrastructure/dbConfig.ts";
+import { tauriBrowser } from "#apps/browser/ui/gui/frontend/infrastructure/browser.ts";
+import { tauriDetachedPage } from "#apps/browser/ui/gui/frontend/infrastructure/detachedPage.ts";
+import { PAGE_INSET } from "#apps/browser/ui/gui/frontend/ui/overlay.ts";
+import { tauriDbConfig } from "#apps/db/ui/gui/frontend/infrastructure/dbConfig.ts";
 import {
   tauriDbRelay,
   tauriDetachedDb,
-} from "#apps/db/infrastructure/detachedDb.ts";
-import { tauriExportFile } from "#apps/db/infrastructure/export.ts";
+} from "#apps/db/ui/gui/frontend/infrastructure/detachedDb.ts";
+import { tauriExportFile } from "#apps/db/ui/gui/frontend/infrastructure/export.ts";
 import type { DetachedTabAppsOs } from "./detached.tsx";
 import type { TabAppsOs } from "./tabApps.ts";
 

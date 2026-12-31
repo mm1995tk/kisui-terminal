@@ -1,6 +1,6 @@
 package server
 
-// ターミナルのペインの中で動くもの（apphost.Terminals）との受け渡し。ペインの表は core/internal/workspace/pane.go。
+// ターミナルのペインの中で動くもの（apphost.Terminals）との受け渡し。ペインの表は core/server/internal/workspace/pane.go。
 
 import (
 	"log/slog"

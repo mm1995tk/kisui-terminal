@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
@@ -22,6 +23,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
@@ -36,17 +39,17 @@ type State struct {
 	regions regions.State // which region has the keys, which are shown and how big they are
 
 	root     string
-	settings inUse          // the settings, and what is made from them (settings.go)
-	releases bool           // the terminal reports key releases (the ReleasesReported input)
-	restarts bool           // the UI can start the editor again (the RestartReported input)
-	explorer *explorer.Tree // the file tree (explorer.go)
-	out      outside        // what it reaches outside itself (outside.go)
-	shared   *Shared        // what the process has one of (open files, the build)
-	pal      *Palette
+	settings configuring.InUse // the settings, and what is made from them (settings.go)
+	releases bool              // the terminal reports key releases (the ReleasesReported input)
+	restarts bool              // the UI can start the editor again (the RestartReported input)
+	explorer *explorer.Tree    // the file tree (explorer.go)
+	out      outside           // what it reaches outside itself (outside.go)
+	shared   *Shared           // what the process has one of (open files, the build)
+	pal      *ops.Palette
 	search   *search.Panel
-	desk     desk.State                 // the open files, what the one or two panes show of them, and diff mode (desk.go)
-	ask      ask.State[func() []Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
-	trust    trust.State                // whether the folder is trusted, and the questions about it (trust.go)
+	desk     desk.State                       // the open files, what the one or two panes show of them, and diff mode (desk.go)
+	ask      ask.State[func() []event.Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
+	trust    trust.State                      // whether the folder is trusted, and the questions about it (trust.go)
 
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
@@ -76,7 +79,7 @@ type State struct {
 //
 // A mistake in a configuration file is an *settings.Error and no core: shijimi
 // does not start with settings it cannot read as written.
-func New(p Port, dir, file string, b Build) (*State, error) {
+func New(p event.Port, dir, file string, b Build) (*State, error) {
 	abs, _ := filepath.Abs(dir)
 	a, err := build(NewShared(b), p, abs, false)
 	if err != nil {
@@ -107,7 +110,7 @@ func startView(root string, single bool) (*explorer.Tree, regions.Focus, []palet
 // build is what New and NewSingle share: the trust of the folder root, the
 // configuration, and the State with every part it starts with. single is
 // single-file mode.
-func build(sh *Shared, p Port, root string, single bool) (*State, error) {
+func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
 	o.NoProject = o.NoProject || folder.Restricted()
@@ -128,16 +131,16 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	core := State{
 		root:     root,
 		trust:    folder,
-		settings: inUse{cfg: cfg, commands: commands},
+		settings: configuring.InUse{Config: cfg, Commands: commands},
 		explorer: tree,
 		shared:   sh,
-		pal:      newPalette(),
+		pal:      ops.NewPalette(),
 		search:   search.NewPanel(cfg.Search),
 		regions:  regions.Start(focus),
 		embedded: nil,
 		single:   single,
 		out: outside{
-			ui:  portOrNop(p),
+			ui:  event.PortOrNop(p),
 			app: nil,
 		},
 		find:     find.New(),
@@ -154,7 +157,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		copied:   titleCopied{path: "", seq: 0},
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},
-		ask:      ask.State[func() []Effect]{},
+		ask:      ask.State[func() []event.Effect]{},
 		ctrlHeld: false,
 		lineFlip: lineFlip{on: false},
 	}
@@ -168,8 +171,8 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
-	a.status.WarnConfig(a.settings.cfg.Warnings)
-	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
+	a.status.WarnConfig(a.settings.Config.Warnings)
+	configuring.BindKeys(&a.editKeys, &a.status, a.settings.Config.Keys)
 }
 
 // Close stops language servers; call after the program exits.

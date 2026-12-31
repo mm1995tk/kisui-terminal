@@ -7,11 +7,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // windowClient は、capabilities を名乗る Window の役（空なら名乗らない古い Window）。
@@ -60,7 +60,7 @@ func nthWindowRun(t *testing.T, nt *notes, n int) windowRunNote {
 func TestWindowRun(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
-	c, nt := windowClient(t, sock, CapWindowRun)
+	c, nt := windowClient(t, sock, commands.CapWindowRun)
 	ws, first := createWS(t, c)
 	token := termToken(t, srv, first)
 	do := func(rq panecmd.Request) panecmd.Reply {
@@ -418,66 +418,5 @@ func TestWindowRunNoWindowAndOldWindow(t *testing.T) {
 	})
 	if r := paneCmdDo(t, sock, rq); r.OK || r.Code != panecmd.CodeNoWindow || !strings.Contains(r.Error, "not connected") {
 		t.Fatalf("no window: %+v", r)
-	}
-}
-
-// 答えが来なければ、時間切れを理由と一緒に返し、取り下げを知らせる。long の頼みは長く待つ。
-func TestWindowRunWithdraws(t *testing.T) {
-	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
-	old := windowRunLongWait
-	windowRunLongWait = 300 * time.Millisecond
-	t.Cleanup(func() { windowRunLongWait = old })
-	srv, sock := startFast(t)
-	c, nt := windowClient(t, sock, CapWindowRun)
-	_, first := createWS(t, c)
-	start := time.Now()
-	r := paneCmdDo(t, sock, panecmd.Request{
-		Cmd:        "window",
-		Command:    "clipboard.history",
-		Long:       true,
-		Pane:       first,
-		Token:      termToken(t, srv, first),
-		Target:     "",
-		Dir:        "",
-		Argv:       nil,
-		Cwd:        "",
-		Env:        nil,
-		Title:      "",
-		Name:       "",
-		To:         "",
-		Text:       "",
-		Keys:       nil,
-		Lines:      0,
-		Workspace:  "",
-		New:        false,
-		Connection: "",
-		Variant:    "",
-		SQL:        "",
-		MaxRows:    0,
-		Machine:    "",
-		Args:       nil,
-		Probe:      false,
-		Program:    "",
-	})
-	if r.OK || !strings.Contains(r.Error, "did not answer in time") {
-		t.Fatalf("no answer: %+v", r)
-	}
-	if d := time.Since(start); d < 250*time.Millisecond {
-		t.Fatalf("gave up after %v, before the wait", d)
-	}
-	p := nthWindowRun(t, nt, 1)
-	var cancel struct {
-		ID string `json:"id"`
-	}
-	waitFor(t, "window.runCancel", func() bool {
-		cs := nt.all("window.runCancel")
-		if len(cs) != 1 {
-			return false
-		}
-		_ = json.Unmarshal(*cs[0], &cancel)
-		return true
-	})
-	if cancel.ID != p.ID {
-		t.Fatalf("withdraws another request: %q, want %q", cancel.ID, p.ID)
 	}
 }

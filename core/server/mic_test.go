@@ -12,8 +12,9 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // micDial は kisui arecord が録り始めるところ。返事の 1 行と、そのあとを読む口を返す。
@@ -46,7 +47,7 @@ func readReply(t *testing.T, r *bufio.Reader) panecmd.Reply {
 func TestMicStream(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
-	c, nt := windowClient(t, sock, CapMic)
+	c, nt := windowClient(t, sock, commands.CapMic)
 	_, first := createWS(t, c)
 	token := termToken(t, srv, first)
 
@@ -261,7 +262,7 @@ func TestMicStream(t *testing.T) {
 	}); r.OK || !strings.Contains(r.Error, "too old") {
 		t.Fatalf("an old window: %+v", r)
 	}
-	c, _ = windowClient(t, sock, CapMic)
+	c, _ = windowClient(t, sock, commands.CapMic)
 
 	// 秘密が違えば断る
 	_, r = micDial(t, sock, panecmd.Request{

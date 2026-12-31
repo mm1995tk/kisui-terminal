@@ -19,8 +19,9 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // handoverChildEnv があると、このテストの実行ファイルは `serve --handover` で起動されたとき、
@@ -308,8 +309,7 @@ func TestAdoptClosesAnnouncedConnections(t *testing.T) {
 	if err := json.Unmarshal([]byte(data), &st); err != nil {
 		t.Fatal(err)
 	}
-	var s Server
-	if err := (primaryHandover{srv: &s}).adopt(&st, newFDTable([]int{fd})); err != nil {
+	if err := (commandsHandover{commands: nil}).adopt(&st, unixsock.NewFDTable([]int{fd})); err != nil {
 		t.Fatal(err)
 	}
 	_ = shj.SetReadDeadline(time.Now().Add(5 * time.Second))
@@ -455,7 +455,7 @@ func TestHandoverKeepsExitRule(t *testing.T) {
 		TermID string `json:"termId"`
 	}
 	argv := []string{"/bin/sh", "-c", `while [ -e "$0" ]; do sleep 0.05; done`, hold}
-	// ペインを作ったペインの系譜（panereach.go）も、次の serve に渡る
+	// ペインを作ったペインの系譜（internal/commands/reach.go）も、次の serve に渡る
 	ancestry := []map[string]any{{"server": "other", "pane": "t7"}}
 	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": argv, "name": "worker", "ancestry": ancestry}, &cmd); err != nil {
 		t.Fatal(err)

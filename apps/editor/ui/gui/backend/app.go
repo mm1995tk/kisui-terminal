@@ -10,7 +10,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/listeners"
 )
 
 // EnvWorkspace is the variable in which the terminal's server names the
@@ -68,7 +67,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		if a.Single { // as in a terminal, nothing reaches an editor of one file
 			return func() {}
 		}
-		others := listeners.Start(forListeners{c: c}, root, send)
+		others := launch.Listen(forListeners{c: c}, root, send)
 		link = linkIn(os.Getenv(EnvWorkspace), others.Socket)
 		link.take()
 		stop := link.keep()
@@ -112,7 +111,7 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 	return 0
 }
 
-// forListeners is the core as listeners.Start has it.
+// forListeners is the core as launch.Listen has it.
 type forListeners struct{ c *core.State }
 
 func (f forListeners) SetIDE(s *core.IDEServer) { f.c.SetIDE(s) }

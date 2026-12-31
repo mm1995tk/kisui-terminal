@@ -2,8 +2,10 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 )
 
 // route.go is the one place that says which of the open things has the keyboard.
@@ -113,7 +115,7 @@ func (a *State) closeTextPopups() {
 }
 
 // keyTo hands a key to what takes every key. handled is false when nothing does.
-func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
+func (a *State) keyTo(to taker, in keys.Key) (effs []event.Effect, handled bool) {
 	if isClipKey(in) && to.pastes() {
 		return a.Pasting().read(clipField, nil, to), true
 	}
@@ -121,13 +123,13 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerLeaving, takerConfirm:
-		return answerKey(&a.ask, in.String()), true
+		return ops.AnswerKey(&a.ask, in.String()), true
 	case takerTrust:
-		return a.comparing().pullDid(a.folderTrust().key(in.String())), true
+		return a.comparing().PullDid(a.folderTrust().Key(in.String())), true
 	case takerSearch:
 		return a.SearchWindow().Take(in), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(in, a.settings.commands)), true
+		return a.paletteDid(a.pal.Take(in, a.settings.Commands)), true
 	case takerComposer:
 		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
@@ -135,11 +137,11 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 		effs, _ := a.areaKey(regions.AreaProposal, in.String())
 		return effs, true
 	case takerContext:
-		return a.Agents().did(a.link.ContextKey(in)), true
+		return a.Agents().Did(a.link.ContextKey(in)), true
 	case takerCmdline:
-		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
+		return a.onSide(func(t *desk.Tab) []event.Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(in); return nil }), true
+		return a.onSide(func(*desk.Tab) []event.Effect { a.FindBox().Take(in); return nil }), true
 	case takerResizeMode:
 		a.Regions().resizeKey(in.String())
 		return nil, true
@@ -148,20 +150,20 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 }
 
 // pasteTo is keyTo for a paste: what takes no text ignores it.
-func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
+func (a *State) pasteTo(to taker, in keys.Paste) (effs []event.Effect, handled bool) {
 	switch to {
 	case takerNone:
 		return nil, false
 	case takerSearch:
 		return a.SearchWindow().Take(in), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(in, a.settings.commands)), true
+		return a.paletteDid(a.pal.Take(in, a.settings.Commands)), true
 	case takerComposer:
 		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:
 		a.cmd.Type(in)
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(in); return nil }), true
+		return a.onSide(func(*desk.Tab) []event.Effect { a.FindBox().Take(in); return nil }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

@@ -2,7 +2,7 @@ package cli
 
 // "kisui arecord" stands in for arecord (alsa-utils) in a pane of a machine
 // that has no microphone: it records from the microphone of the computer the
-// window runs on, through the "kisui serve" of the pane (core/server/mic.go,
+// window runs on, through the "kisui serve" of the pane (core/server/internal/commands/mic.go,
 // #717). The arecord that kisui-terminal puts on the PATH of its terminals
 // (apps/terminal/core/shell/init/bin/arecord) runs it, so that Claude Code's /voice
 // works in a terminal of a machine over ssh.

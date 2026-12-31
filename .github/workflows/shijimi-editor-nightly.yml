@@ -11,7 +11,7 @@ name: shijimi-editor の nightly 版を配る（nightly.yml が呼ぶ）
 # - npm にある nightly と同じコミットか、その間に shj の中身（apps/editor/・cmd/shj・support/ と go.mod）が変わっていなければ何もしない
 #   （nightly.yml の force で作り直せる）。
 #
-# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/internal/buildinfo/VERSION で、書き換えない。
+# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/VERSION で、書き換えない。
 # タグは打たない。
 
 on:
@@ -53,9 +53,9 @@ jobs:
           FORCE: ${{ inputs.force }}
           SHA: ${{ inputs.ref }}
         run: |
-          # 版の場所は apps/editor/internal/buildinfo/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/ui/internal/buildinfo/VERSION）を読む
-          file=apps/editor/internal/buildinfo/VERSION
-          [ -f "$file" ] || file=apps/editor/ui/internal/buildinfo/VERSION
+          # 版の場所は apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/internal/buildinfo/VERSION）を読む
+          file=apps/editor/VERSION
+          [ -f "$file" ] || file=apps/editor/internal/buildinfo/VERSION
           base=$(cat "$file")
           if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::$file から X.Y.Z 形式の版を読めませんでした: $base"

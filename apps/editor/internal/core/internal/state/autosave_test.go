@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/filetree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -22,14 +24,14 @@ func TestAutoSave(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x")
 	tb := a.desk.CurText()
-	stale := AutoSaveDue{SaveDue: desk.Due(tb)}
+	stale := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 	// a stale timer (buffer edited again afterwards) must not save
 	pressKeys(a, "y")
 	a.Update(stale)
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "one\n" {
 		t.Fatalf("stale timer saved: %q", b)
 	}
-	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
+	a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)})
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "xyone\n" || tb.Buf.Dirty {
 		t.Fatalf("not saved: %q", b)
 	}
@@ -40,7 +42,7 @@ func TestAutoSaveSkipsUnnamed(t *testing.T) {
 	a.desk.Add(desk.NewTab(buffer.New()))
 	pressKeys(a, "i", "x")
 	tb := a.desk.CurText()
-	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
+	a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)})
 	if !tb.Buf.Dirty || tb.Buf.Path != "" {
 		t.Fatal("unnamed buffer must not be auto-saved")
 	}
@@ -60,7 +62,7 @@ func TestNewRequiresName(t *testing.T) {
 		t.Fatalf("path = %q, want %q", tb.Buf.Path, want)
 	}
 	pressKeys(a, "i", "x")
-	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
+	a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)})
 	if b, _ := os.ReadFile(want); string(b) != "x" {
 		t.Fatalf("not saved: %q", b)
 	}
@@ -100,7 +102,7 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 				path := tb.Buf.Path
 				return a, tb, func() string { b, _ := os.ReadFile(path); return string(b) }
 			}
-			due := func(tb *desk.Tab) AutoSaveDue { return AutoSaveDue{SaveDue: desk.Due(tb)} }
+			due := func(tb *desk.Tab) event.AutoSaveDue { return event.AutoSaveDue{SaveDue: desk.Due(tb)} }
 
 			a, tb, onDisk := edited()
 			q.ask(a)
@@ -135,15 +137,15 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 var byOtherThanKeys = map[string]func(a *State){
 	"a paste": func(a *State) { a.Update(keys.Paste{Content: "p"}) },
 	"shj exec": func(a *State) {
-		a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "tree", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
+		a.Update(event.CtlCall{Req: ctl.Request{Cmd: "exec", Line: "tree", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	},
 	"shj exec that is refused": func(a *State) {
-		a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "nosuch", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
+		a.Update(event.CtlCall{Req: ctl.Request{Cmd: "exec", Line: "nosuch", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	},
 	"the menu of the file tree": func(a *State) {
-		a.Apply(func() []Effect {
+		a.Apply(func() []event.Effect {
 			i := slices.IndexFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return !n.IsDir() })
-			return a.Tree().Do(i, shape.NodeID(a.root, a.explorer.Flat()[i]), NodeCopyName)
+			return a.Tree().Do(i, shape.NodeID(a.root, a.explorer.Flat()[i]), filetree.NodeCopyName)
 		})
 	},
 }
@@ -158,7 +160,7 @@ func TestAutoSaveAfterRefusalIsGone(t *testing.T) {
 				a := newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
 				tb := a.desk.CurText()
-				due := AutoSaveDue{SaveDue: desk.Due(tb)}
+				due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 				pressKeys(a, leaf...)
 				if a.Update(due); !tb.Buf.Dirty {
 					t.Fatal("saved while the message names the keys that discard")
@@ -184,7 +186,7 @@ func TestAutoSaveWaitsUntilAnswered(t *testing.T) {
 				a := newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
 				tb := a.desk.CurText()
-				due := AutoSaveDue{SaveDue: desk.Due(tb)}
+				due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 				pressKeys(a, ask...)
 				act(a)
 				a.Update(due)
@@ -206,11 +208,11 @@ func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
 	tb := a.desk.CurText()
-	a.Update(CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
+	a.Update(event.CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.CloseUnsavedMany) {
 		t.Fatalf("the status line says %v", a.status.Msg())
 	}
-	if a.Update(AutoSaveDue{SaveDue: desk.Due(tb)}); tb.Buf.Dirty {
+	if a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)}); tb.Buf.Dirty {
 		t.Error("not saved")
 	}
 }
@@ -220,7 +222,7 @@ func TestAutoSaveAfterQuickAnswer(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
 	tb := a.desk.CurText()
-	due := AutoSaveDue{SaveDue: desk.Due(tb)}
+	due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 	a.Apply(a.Leaving().AskQuit)
 	pressKeys(a, "n")
 	if a.Update(due); tb.Buf.Dirty {
@@ -234,7 +236,7 @@ func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
 	tb := a.desk.CurText()
-	due := AutoSaveDue{SaveDue: desk.Due(tb)}
+	due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 	a.SetFocus(regions.FocusExplorer)
 	a.explorer.Reveal(tb.Buf.Path)
 	if pressKeys(a, "d"); !a.ask.Asking() {

@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // fakeShell は、/bin/sh を動かす、name という名前のシェル（どのシェルで始まったかを、パスで見分ける）。

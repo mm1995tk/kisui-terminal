@@ -59,7 +59,7 @@ export function WindowGround(props: {
   zoom?: () => number;
   /** サイドバーの面も敷くか（Main Window）。開閉と幅は .app が決める */
   sidebar?: boolean;
-  /** 地の要素を受け取る（ページの上に画面を重ねる間、ページの所に穴を空けるため。apps/browser/ui/pageViews.ts） */
+  /** 地の要素を受け取る（ページの上に画面を重ねる間、ページの所に穴を空けるため。apps/browser/ui/gui/frontend/ui/pageViews.ts） */
   ref?: (el: HTMLDivElement) => void;
 }): JSX.Element {
   let root!: HTMLDivElement;

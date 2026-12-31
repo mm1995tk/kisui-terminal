@@ -4,6 +4,8 @@ package server
 // PTY とプロセスは中のもの（apphost.Program）が持つ。
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"slices"
@@ -12,8 +14,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 type termCreateParams struct {
@@ -78,9 +81,9 @@ func (s *Server) launchPane(id string, a workspace.PaneStart) (*workspace.Pane, 
 	}
 	env := s.paneEnv(id, a.WorkspaceID, token, a.Env)
 	// kisui 自身のフォルダも PATH に足す（Nix のように kisui が PATH に無い配り方でも打てるように）。
-	dirs := lookupPaneDirs()
+	dirs := install.Lookup()
 	t, err := s.terms.Start(id, apphost.TerminalOptions{
-		Shell: a.Shell, Argv: a.Argv, Dir: a.Dir, Env: withKisuiPath(env, dirs), Tools: dirs.tools(), Cols: a.Cols, Rows: a.Rows,
+		Shell: a.Shell, Argv: a.Argv, Dir: a.Dir, Env: dirs.WithPath(env), Tools: dirs.Tools(), Cols: a.Cols, Rows: a.Rows,
 	})
 	if err != nil {
 		return nil, err
@@ -190,11 +193,11 @@ func (s *Server) restartPane(p *workspace.Pane, shell *string) (any, error) {
 		return nil, serr
 	}
 	if err := s.panes.WhileIn(p, func() error {
-		dirs := lookupPaneDirs()
+		dirs := install.Lookup()
 		cols, rows := p.Size()
 		var err error
 		if st, err = p.Prog.Restart.Start(apphost.TerminalOptions{
-			Shell: sh, Argv: nil, Dir: dir, Env: withKisuiPath(s.paneEnv(p.ID, wsID, p.Token, nil), dirs), Tools: dirs.tools(), Cols: cols, Rows: rows,
+			Shell: sh, Argv: nil, Dir: dir, Env: dirs.WithPath(s.paneEnv(p.ID, wsID, p.Token, nil)), Tools: dirs.Tools(), Cols: cols, Rows: rows,
 		}); err != nil {
 			return err
 		}
@@ -304,4 +307,13 @@ func (ss *session) termNotify(req *rpc.Message) {
 		return
 	}
 	ss.srv.terms.Ack(req.Params)
+}
+
+// newPaneToken はターミナルの秘密（128 ビットの乱数を 16 進で）。
+func newPaneToken() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }

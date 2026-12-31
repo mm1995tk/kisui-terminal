@@ -1,13 +1,12 @@
 package server
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // kisui pane send / keys / close は、名前か id で指したほかのペイン（別のワークスペースのものでも）に効く。
@@ -380,8 +379,8 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	if l := listWS(t, c).find(ws2).Terms; !slices.Equal(l, []string{p2}) {
 		t.Fatalf("panes after close: %+v", l)
 	}
-	if _, err := srv.findPane("foo"); !errors.Is(err, errNoSuchPane) {
-		t.Fatalf("the name of a closed pane: %v", err)
+	if slices.ContainsFunc(srv.panes.All(), func(p *workspace.Pane) bool { return p.Name() == "foo" }) {
+		t.Fatal("the name of a closed pane is still there")
 	}
 	// どのペインも閉じられる。タブの最後のペインを閉じると、タブ（ワークスペース）も閉じる
 	if r := do1(panecmd.Request{

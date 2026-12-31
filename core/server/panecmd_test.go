@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // paneCmdDo は欄の中のコマンドが serve に頼むところ（kisui open）。
@@ -1383,27 +1382,5 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 		if g.ID != w.ID || g.Name != w.Name || g.Tab != w.Tab || g.Alive != w.Alive || g.Self != w.Self || g.Cwd == "" || g.TabName == "" {
 			t.Errorf("list[%d] = %+v, want %+v", i, g, w)
 		}
-	}
-
-	for target, want := range map[string]string{"foo": p2, "bar": bar, p1: p1} {
-		if got, err := srv.findPane(target); err != nil || got.id != want {
-			t.Errorf("find(%q) = %v %v, want %s", target, got, err, want)
-		}
-	}
-	if _, err := srv.findPane("nope"); !errors.Is(err, errNoSuchPane) {
-		t.Errorf("find of no pane: %v", err)
-	}
-	// 引き継ぎで受け取った名前は重なっていることがある。そのときは決めない
-	p, _ := srv.panes.Get(p1)
-	handOver := func(name string) {
-		srv.panes.Adopt(srv.panes.LastID(), []*workspace.Pane{workspace.NewPane(p.ID, p.WorkspaceID, p.Token, name, p.Ancestors, p.Keeps(), p.Prog)})
-	}
-	handOver("bar")
-	if _, err := srv.findPane("bar"); !errors.Is(err, errPaneAmbiguous) {
-		t.Errorf("find of a name that two panes have: %v", err)
-	}
-	handOver(bar) // 古い版が付けた、別のペインの id の形の名前
-	if _, err := srv.findPane(bar); !errors.Is(err, errPaneAmbiguous) {
-		t.Errorf("find of a name that is the id of another pane: %v", err)
 	}
 }

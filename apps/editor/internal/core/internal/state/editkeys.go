@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -16,7 +17,7 @@ import (
 
 // HandleEditKey implements Helix-style modal editing for text tabs. The key acts
 // on t.
-func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
+func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []event.Effect {
 	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
@@ -32,15 +33,15 @@ func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
 			return nil
 		}
 	}
-	return a.edited(t, a.editKeys.Key(in, a.Editing().shown(t)))
+	return a.edited(t, a.editKeys.Key(in, a.Editing().Shown(t)))
 }
 
 // edited does what the outcomes of the modal editing in t ask of the editor: Editing does
 // what stays in the text, and the commands that reach the rest of the editor are run here.
-func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
-	var effs []Effect
+func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []event.Effect {
+	var effs []event.Effect
 	for len(outcomes) > 0 {
-		done, on, rest := a.Editing().did(t, outcomes)
+		done, on, rest := a.Editing().Did(t, outcomes)
 		effs, t = append(effs, done...), on
 		if len(rest) == 0 {
 			break
@@ -72,26 +73,26 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 }
 
 // editCommand runs a command that a key of the modal editing in t asked for.
-func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
+func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	switch c {
 	case editkeys.Hover:
-		return a.language().did(a.lang.Hover(&a.desk, t))
+		return a.language().Did(a.lang.Hover(&a.desk, t))
 	case editkeys.Definition:
-		return a.language().did(a.lang.Definition(&a.desk, t))
+		return a.language().Did(a.lang.Definition(&a.desk, t))
 	case editkeys.References:
-		return a.language().did(a.lang.References(&a.desk, t))
+		return a.language().Did(a.lang.References(&a.desk, t))
 	case editkeys.Complete:
 		return a.completion(t)
 	case editkeys.Rename:
-		return a.language().rename(t)
+		return a.language().Rename(t)
 	case editkeys.NextDiagnostic:
-		return a.language().did(a.lang.StepDiagnostic(t, 1))
+		return a.language().Did(a.lang.StepDiagnostic(t, 1))
 	case editkeys.PrevDiagnostic:
-		return a.language().did(a.lang.StepDiagnostic(t, -1))
+		return a.language().Did(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
-		return a.Agents().stepMark(t, 1)
+		return a.Agents().StepMark(t, 1)
 	case editkeys.PrevMark:
-		return a.Agents().stepMark(t, -1)
+		return a.Agents().StepMark(t, -1)
 	case editkeys.JumpBackward:
 		a.files().Jump(t, -1, a.texts().Hang)
 	case editkeys.JumpForward:
@@ -99,7 +100,7 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.LastFile:
 		a.files().Did(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
-		a.Editing().toggleComment(t)
+		a.Editing().ToggleComment(t)
 	case editkeys.ScrollLeft:
 		a.desk.ScrollHalfScreen(t, -1, a.texts().Sight(t))
 	case editkeys.ScrollRight:
@@ -118,14 +119,14 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 
 // editOperations is the operations on the text.
 var editOperations = operations{
-	"undo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Undo() }) }),
-	"redo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Redo() }) }),
-	"toggle_comments":        quiet(func(a *State) { a.Editing().toggleComment(a.desk.Editable()) }),
-	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().selection(a.desk.Side()) }),
-	"paste_clipboard_after":  func(a *State) []Effect { return a.Pasting().beside(clipAfter) },
-	"paste_clipboard_before": func(a *State) []Effect { return a.Pasting().beside(clipBefore) },
-	"yank_picker":            func(a *State) []Effect { return a.YankPicker().pick() },
+	"undo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Undo() }) }),
+	"redo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Redo() }) }),
+	"toggle_comments":        quiet(func(a *State) { a.Editing().ToggleComment(a.desk.Editable()) }),
+	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().Selection(a.desk.Side()) }),
+	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().beside(clipAfter) },
+	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().beside(clipBefore) },
+	"yank_picker":            func(a *State) []event.Effect { return a.YankPicker().Pick() },
 	"search":                 quiet(func(a *State) { a.FindBox().Open(a.desk.Side(), false) }),
 	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),
-	"global_search":          func(a *State) []Effect { return a.SearchWindow().Open(search.FQuery) },
+	"global_search":          func(a *State) []event.Effect { return a.SearchWindow().Open(search.FQuery) },
 }

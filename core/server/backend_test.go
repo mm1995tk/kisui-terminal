@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -228,7 +227,4 @@ func TestBackendCommand(t *testing.T) {
 
 	c.Close()
 	waitFor(t, "the window is gone", func() bool { return do("fake-ask", "hi").Error == apphost.ErrNoWindow.Error() })
-	if !errors.Is(errNoWindow, apphost.ErrNoWindow) {
-		t.Error("two errors for the same thing")
-	}
 }

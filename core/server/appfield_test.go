@@ -6,11 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 )
 
 // openField は、欄 w.id を開く。
-func (w *appWindow) openField(name string) (r appOpenResult, err error) {
+func (w *appWindow) openField(name string) (r apps.OpenResult, err error) {
 	p := map[string]any{"workspaceId": "", "id": w.id, "field": map[string]any{"app": fakeAppName, "name": name}}
 	err = w.c.Call(context.Background(), "app.open", p, &r)
 	return r, err
@@ -35,32 +38,27 @@ func TestAppField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.send(echo(5), envAsk(EnvAppWorkspace))
+	w.send(echo(5), envAsk(apphost.EnvAppWorkspace))
 	got := w.waitReplies(2)
-	if got[0].Echo != 5 || got[0].Cwd != string(filepath.Separator) || got[1].Env != EnvAppWorkspace+"=" {
+	if got[0].Echo != 5 || got[0].Cwd != string(filepath.Separator) || got[1].Env != apphost.EnvAppWorkspace+"=" {
 		t.Errorf("replies: %+v", got)
 	}
-	if n := len(srv.apps.all()); n != 0 {
-		t.Errorf("a field is one of the %d apps that are handed over", n)
+	if x, err := srv.apps.Collect(new(unixsock.FDList), []string{apps.AcceptsApps}); err != nil || len(x.Apps) != 0 {
+		t.Errorf("a field is one of the %d apps that are handed over (%v)", len(x.Apps), err)
 	}
-	a := srv.apps.get(w.id)
 	if again, err := w.openField("query.sql"); err != nil || again.PID != r.PID {
 		t.Errorf("opened again: %+v %v, want pid %d", again, err, r.PID)
 	} else if err := w.c.Notify("app.leave", map[string]any{"workspaceId": "", "id": w.id, "view": again.View}); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the end of the field that was left", func() bool { return isClosed(a.done) })
-	if srv.apps.get(w.id) != nil {
-		t.Error("the field that was left is still there")
-	}
+	waitFor(t, "the end of the field that was left", func() bool { return processGone(r.PID) && srv.apps.Get(w.id) == nil })
 
 	w.id, w.seq = "field-2", 0
-	if _, err := w.openField("query.sql"); err != nil {
+	if r, err = w.openField("query.sql"); err != nil {
 		t.Fatal(err)
 	}
-	b := srv.apps.get(w.id)
 	w.c.Close()
-	waitFor(t, "the end of the field whose window is gone", func() bool { return isClosed(b.done) })
+	waitFor(t, "the end of the field whose window is gone", func() bool { return processGone(r.PID) })
 	_ = first
 }
 

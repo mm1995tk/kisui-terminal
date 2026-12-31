@@ -4,10 +4,12 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -34,7 +36,7 @@ type FieldItem struct{ Label, Detail, Insert string }
 
 // NewField creates the core as a field. name is a file name, such as "query.sql",
 // whose ending decides the syntax; no file of that name is read or written.
-func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
+func NewField(p event.Port, h FieldHost, name string, b Build) (*State, error) {
 	b.Config.NoProject = true
 	a, err := build(NewShared(b), p, string(filepath.Separator), true)
 	if err != nil {
@@ -56,7 +58,7 @@ type Field struct {
 	files   stage.Files
 	keys    *editkeys.State
 	servers *language.State // has the list of the candidates; there are no servers
-	accepts Completions
+	accepts ops.Completions
 	taken   bool // something else than the text has the keys, such as the palette (taker)
 }
 
@@ -142,7 +144,7 @@ func (x Field) Offer(n, from int, items []FieldItem) {
 	x.servers.Popups().Offer(b, field.PosAt(b, from), all)
 	if x.asked.Answered(n) {
 		if in, ok := x.servers.Popups().AcceptCompletion(); ok {
-			x.accepts.insert(in)
+			x.accepts.Insert(in)
 		}
 	}
 }

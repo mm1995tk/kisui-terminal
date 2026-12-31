@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
@@ -25,8 +26,14 @@ func (a *State) files() stage.Files {
 	return stage.NewFiles(a.stage(), a.disk(), &a.editKeys, a.out.ui.ImageClosed)
 }
 
+// edits is what edits files that need not be open.
+func (a *State) edits() stage.Edits { return stage.NewEdits(a.files(), a.link.Agent(), a.root) }
+
+// DiffSides is the diff of a text with the cursor on one of its sides.
+func (a *State) DiffSides() stage.DiffSides { return stage.NewDiffSides(a.files(), a.texts().Hang) }
+
 // SetFocus moves the keys to f (always the editor in single-file mode).
-func (a *State) SetFocus(f regions.Focus) []Effect {
+func (a *State) SetFocus(f regions.Focus) []event.Effect {
 	a.stage().Focus(f)
 	return nil
 }

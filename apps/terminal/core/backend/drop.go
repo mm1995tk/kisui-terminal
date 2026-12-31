@@ -22,7 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
-// maxDropSize は、落とせるファイル 1 つの大きさ（バイト）。Window の側（apps/terminal/features/link.ts の MAX_DROP_SIZE）と同じ。
+// maxDropSize は、落とせるファイル 1 つの大きさ（バイト）。Window の側（apps/terminal/ui/gui/frontend/features/link.ts の MAX_DROP_SIZE）と同じ。
 const maxDropSize = 100 << 20
 
 // dropKeep は、置いたファイルを残す時間。

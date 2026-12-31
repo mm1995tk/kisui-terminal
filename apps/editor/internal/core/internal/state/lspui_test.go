@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -28,7 +29,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 	a.editKeys.StartInsert()
 	b := a.desk.CurText().Buf
 	b.Insert(text)
-	a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
+	a.HandleEvent(event.LSPReply{Reply: language.Completion{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
 		Label:            insert,
 		Detail:           "",
 		Kind:             0,
@@ -77,7 +78,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	pressKeys(a, "f", "(")
-	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
+	a.HandleEvent(event.LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 	if !a.lang.SignatureShown(&a.desk) {
 		t.Fatal("no signature")
 	}
@@ -88,11 +89,11 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.HandleEvent(LSPReply{Reply: language.Hover{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.desk.CurText().Buf)}})
+	a.HandleEvent(event.LSPReply{Reply: language.Hover{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.desk.CurText().Buf)}})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.NoHover) || a.status.Bad() {
 		t.Errorf("hover: %+v", a.status)
 	}
-	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, true), Help: nil}})
+	a.HandleEvent(event.LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, true), Help: nil}})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.SignatureNone) || a.status.Bad() {
 		t.Errorf("signature: %+v", a.status)
 	}
@@ -104,11 +105,11 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v", effs)
 	}
-	timer, ok := effs[0].(StartTimer)
+	timer, ok := effs[0].(event.StartTimer)
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(a.lang.Popups()).Seq {
+	if d, ok := timer.Fire.(event.HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(a.lang.Popups()).Seq {
 		t.Errorf("the timer fires %#v", timer.Fire)
 	}
 }
@@ -140,16 +141,16 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 }
 
 // request makes the request that effs asks for and hands the core its reply.
-func request(t *testing.T, a *State, effs []Effect) []Effect {
+func request(t *testing.T, a *State, effs []event.Effect) []event.Effect {
 	t.Helper()
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v (%s)", effs, a.status.Msg())
 	}
-	r, ok := effs[0].(RunLSP)
+	r, ok := effs[0].(event.RunLSP)
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), LspTimeout)
+	ctx, cancel := context.WithTimeout(t.Context(), event.LspTimeout)
 	defer cancel()
 	ev := r.Run(ctx)
 	if ev == nil {
@@ -168,22 +169,22 @@ func TestDefinitionIsGoneTo(t *testing.T) {
 	var a *State
 	var found []any
 	a = withServer(t, "package a\n\nvar x int\nvar y int\n", func(string, json.RawMessage) any { return found })
-	request(t, a, a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())))
+	request(t, a, a.language().Did(a.lang.Definition(&a.desk, a.desk.Cur())))
 	if a.status.Msg().String() != dict.Current().LSPNotFound(msg.T(dict.Dict.LSPDefinition)) || !a.status.Bad() {
 		t.Errorf("none: %+v", a.status)
 	}
 	found = []any{place(a, 2)}
-	request(t, a, a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())))
+	request(t, a, a.language().Did(a.lang.Definition(&a.desk, a.desk.Cur())))
 	if got := a.desk.CurText().Buf.Cur.Row; got != 2 || a.pal.Open() {
 		t.Errorf("one: row %d, list %v", got, a.pal.Open())
 	}
 	a.desk.CurText().Buf.Cur.Row = 0
 	found = []any{place(a, 2), place(a, 3)}
-	request(t, a, a.language().did(a.lang.Definition(&a.desk, a.desk.Cur())))
+	request(t, a, a.language().Did(a.lang.Definition(&a.desk, a.desk.Cur())))
 	if !a.pal.Open() || len(a.pal.Rows()) != 2 || a.pal.Rows()[1].Label.String() != "a.go:4" || a.pal.Rows()[1].Detail.String() != "var y int" {
 		t.Fatalf("two: %+v", a.pal.Rows())
 	}
-	a.pal.OnPick(1)
+	a.pal.Picked(1)
 	if got := a.desk.CurText().Buf.Cur.Row; got != 3 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -218,11 +219,11 @@ func TestCodeActionIsResolvedAndRun(t *testing.T) {
 		}
 		return nil
 	})
-	request(t, a, a.language().codeAction())
+	request(t, a, a.language().CodeAction())
 	if len(a.pal.Rows()) != 2 || a.pal.Rows()[0].Label.String() != "fix" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
-	effs := request(t, a, a.pal.OnPick(0))
+	effs := request(t, a, a.pal.Picked(0))
 	if got := a.desk.CurText().Buf.Text(); got != "package b\n" {
 		t.Errorf("text = %q", got)
 	}
@@ -244,12 +245,12 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 		json.Unmarshal(params, &p)
 		return []any{map[string]any{"name": p.Query + "un", "kind": 12, "location": place(a, 2)}}
 	})
-	a.language().workspaceSymbols()
+	a.language().WorkspaceSymbols()
 	effs := a.HandlePaste(keys.Paste{Content: "r"})
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v", effs)
 	}
-	timer, ok := effs[0].(StartTimer)
+	timer, ok := effs[0].(event.StartTimer)
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
@@ -261,7 +262,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 	if effs := a.HandleEvent(timer.Fire); effs != nil {
 		t.Errorf("the closed list asks: %#v", effs)
 	}
-	a.pal.OnPick(0)
+	a.pal.Picked(0)
 	if got := a.desk.CurText().Buf.Cur.Row; got != 2 {
 		t.Errorf("picked: row %d", got)
 	}
@@ -286,11 +287,11 @@ func TestDiagnosticsAreSteppedThroughAndListed(t *testing.T) {
 		t.Errorf("step: %+v, said %s", got, a.status.Msg())
 	}
 	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
-	a.language().did(a.lang.ListDiagnostics())
+	a.language().Did(a.lang.ListDiagnostics())
 	if len(a.pal.Rows()) != 1 || a.pal.Rows()[0].Label.String() != "a.txt:2 hm" {
 		t.Fatalf("list: %+v", a.pal.Rows())
 	}
-	a.pal.OnPick(0)
+	a.pal.Picked(0)
 	if got := a.desk.CurText().Buf.Cur.Row; got != 1 {
 		t.Errorf("picked: row %d", got)
 	}

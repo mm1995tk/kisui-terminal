@@ -4,6 +4,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -71,13 +72,13 @@ func (a *State) Screen(r frame.Room) view.Screen {
 		Head: shape.HeadBars(a.desk.Diff(), a.pulls.Branch()),
 		Side: side,
 		Main: a.Panes().Both(r, a.focusIn(regions.FocusEditor)),
-		Foot: footBars(a.Diffs().keys(a.Agents().markHint()), a.StatusOf(), a.ask.Current()),
+		Foot: footBars(a.Diffs().Keys(a.Agents().MarkHint()), a.StatusOf(), a.ask.Current()),
 	}
 }
 
 // footBars is what is below everything: the keys of diff mode, and the status line with
 // the question q (nil: none).
-func footBars(keys shape.DiffKeys, s shape.Status, q *Question) []view.Bar {
+func footBars(keys shape.DiffKeys, s shape.Status, q *ops.Question) []view.Bar {
 	var bars []view.Bar
 	if keys.Diff.On() {
 		bars = append(bars, view.Caption(style.StyleSideBg, view.Say(shape.Say(keys.Help()), style.StyleDim)))

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -19,6 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -111,7 +113,7 @@ func openers() map[view.PopupName]func(a *State) {
 				Label: l, Detail: nasty, Kind: 3, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 			})
 		}
-		a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items}})
+		a.HandleEvent(event.LSPReply{Reply: language.Completion{Buf: b, Start: buffer.Pos{Row: 0, Col: 0}, Items: items}})
 	}
 	return map[view.PopupName]func(a *State){
 		view.PopupFind: func(a *State) { a.FindBox().Open(a.desk.CurText(), false); a.find.Input().SetValue("tw") },
@@ -126,18 +128,18 @@ func openers() map[view.PopupName]func(a *State) {
 		},
 		view.PopupSignature: func(a *State) {
 			help := lspdata.SignatureHelp{Label: "f(a " + nasty + ")", ParamStart: 2, ParamEnd: 3}
-			a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
+			a.HandleEvent(event.LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 		},
 		view.PopupMenu: func(a *State) { a.editKeys.BackToNormal(); a.editKeys.EnterSpace("") },
 		view.PopupPalette: func(a *State) {
 			a.pal.Pick(msg.S(nasty), []palette.Item{{Label: msg.S("a.txt"), Detail: msg.S(nasty), About: nil}, {Label: msg.S(nasty), Detail: msg.S(""), About: nil}}, nil)
-			a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+			a.pal.FitIn(a.regions.Sizes(), a.settings.Commands)
 		},
 		view.PopupSearch: func(a *State) {
 			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
-				a.HandleEvent(e.(RunSearch).Run())
+				a.HandleEvent(e.(event.RunSearch).Run())
 			}
-			a.SearchWindow().fit()
+			a.SearchWindow().Fit()
 		},
 		view.PopupContext: func(a *State) {
 			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")
@@ -158,7 +160,7 @@ func openers() map[view.PopupName]func(a *State) {
 			pressKeys(a, "%", "s")
 		},
 		view.PopupConfirm: func(a *State) {
-			a.ask.Open(Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
+			a.ask.Open(ops.Question{Prompt: msg.S(nasty), Yes: msg.S(nasty), No: msg.S(nasty), OnYes: nil, OnNo: nil, Discards: false})
 		},
 		view.PopupComposer: func(a *State) {
 			a.pulls.Review().Compose(msg.S(nasty), "# title\n\n"+nasty, nil, nil)
@@ -278,7 +280,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 func TestSignaturePopupMarksTheParameter(t *testing.T) {
 	a := popupCore(t)
 	help := lspdata.SignatureHelp{Label: "f(a int, b string)", ParamStart: 9, ParamEnd: 17}
-	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
+	a.HandleEvent(event.LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 	sp := popupText(t, popupNamed(t, a, view.PopupSignature)).Lines[0].Spans
 	if len(sp) != 3 || sp[0].Text != "f(a int, " || sp[1].Text != "b string" || sp[1].Style != style.StylePaletteHi || !sp[1].Bold || sp[2].Text != ")" {
 		t.Fatalf("spans = %+v", sp)
@@ -331,10 +333,10 @@ func TestHoverPopup(t *testing.T) {
 
 func TestPalettePopup(t *testing.T) {
 	a := popupCore(t)
-	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
+	a.settings.Commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: ""}}
 	a.pal.Show(a.root, ">")
 	a.HandlePaste(keys.Paste{Content: "qt"})
-	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
+	a.pal.FitIn(a.regions.Sizes(), a.settings.Commands)
 	p := popupNamed(t, a, view.PopupPalette)
 	if f := p.Fields[0]; f.Text != ">qt" || f.Cursor != 3 || f.Label != " > " || !f.Focused {
 		t.Errorf("field = %+v", f)
@@ -353,7 +355,7 @@ func TestPalettePopup(t *testing.T) {
 		t.Errorf("label = %+v, what matched %q", list.Items[0].Label, hit)
 	}
 
-	a.pal.Ask(msg.S("名前"), "x", func(string) []Effect { return nil })
+	a.pal.Ask(msg.S("名前"), "x", func(string) []event.Effect { return nil })
 	if p := popupNamed(t, a, view.PopupPalette); p.Fields[0].Label != " 名前: " || len(p.Body) != 0 {
 		t.Errorf("a question = %+v", p)
 	}
@@ -409,8 +411,8 @@ func TestProposalPopup(t *testing.T) {
 func TestSearchPopup(t *testing.T) {
 	a := popupCore(t)
 	openers()[view.PopupSearch](a)
-	for _, e := range a.SearchWindow().did(a.search.ToggleCase()) {
-		a.HandleEvent(e.(RunSearch).Run())
+	for _, e := range a.SearchWindow().Did(a.search.ToggleCase()) {
+		a.HandleEvent(e.(event.RunSearch).Run())
 	}
 	p := popupNamed(t, a, view.PopupSearch)
 	if len(p.Fields) != search.NumFields || p.Fields[search.FQuery].Text != "two" || len(p.Body) != 4 {
@@ -516,7 +518,7 @@ func TestPopupsHaveTheirParts(t *testing.T) {
 
 func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 	a := popupCore(t)
-	a.settings.commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
+	a.settings.Commands = []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: ""}, {Name: msg.S("Save as"), Key: msg.S(""), Cmd: "", Ex: ""}}
 	if err := os.MkdirAll(filepath.Join(a.root, "sub"), 0o755); err != nil {
 		t.Fatal(err)
 	}

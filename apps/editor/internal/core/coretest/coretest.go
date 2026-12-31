@@ -6,6 +6,7 @@ package coretest
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -13,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
@@ -36,7 +38,7 @@ func PlainLine(no int, spans []core.Span) core.PaneLine { return textline.Plain(
 type Parts = state.Parts
 
 // Question is a question answered with y or n on the status line.
-type Question = state.Question
+type Question = ops.Question
 
 // Inside is the parts of c, which the UIs do not see: a test puts the editor into a
 // state with them, and looks at what an operation of the UI did.
@@ -65,18 +67,18 @@ func HoverParts(s *lspui.State) lspui.HoverParts { return lspui.HoverPartsForTes
 
 // Hovered is the answer text to a hover asked for at the cursor of b.
 func Hovered(text string, b *core.Buffer) core.Event {
-	return state.LSPReply{Reply: language.Hover{Text: text, Mouse: nil, Cursor: lspui.AtCursor(b)}}
+	return event.LSPReply{Reply: language.Hover{Text: text, Mouse: nil, Cursor: lspui.AtCursor(b)}}
 }
 
 // HoveredAt is the answer text to a hover the pointer asked for in b with its dwell seq.
 func HoveredAt(text string, b *core.Buffer, seq int) core.Event {
 	mouse := lspui.MouseHover{Buf: b, Seq: seq}
-	return state.LSPReply{Reply: language.Hover{Text: text, Mouse: &mouse, Cursor: lspui.AtCursor(nil)}}
+	return event.LSPReply{Reply: language.Hover{Text: text, Mouse: &mouse, Cursor: lspui.AtCursor(nil)}}
 }
 
 // Completed is the answer items to a completion of the word that begins at start of b.
 func Completed(b *core.Buffer, start core.Pos, items []core.CompletionItem) core.Event {
-	return state.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
+	return event.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
 }
 
 // LexTabs starts lexing the texts of c whose colors are behind, as it does itself after
@@ -93,7 +95,7 @@ func ReviewParts(s *review.State) review.Parts { return review.PartsForTest(s) }
 type PRFound = pullreq.Found
 
 // PullReplied is what came of something asked about a pull request, r.
-func PullReplied(r pullreq.Reply) core.Event { return state.PullReply{Reply: r} }
+func PullReplied(r pullreq.Reply) core.Event { return event.PullReply{Reply: r} }
 
 // ReadChanges reads the changes of base (or of the pull request pr) against right into the
 // diff mode of c, as it does itself off the main loop.

@@ -2,7 +2,7 @@
 
 内蔵ブラウザでパスキーが要るとき、kisui-terminal は同じ URL を Firefox で開く（`docs/passkey-extension.md`）。
 この拡張機能は、Firefox でログインが済んだら（パスキーが通った、またはタブがログインを終えて着いたらしいページに移った）、そのサイトの Cookie を native messaging で kisui-terminal に送り、タブを閉じる。
-コードは `extension/`。Firefox の拡張機能（Manifest V3。background は `background.scripts`）として書いてある。
+コードは `apps/browser/extension/`。Firefox の拡張機能（Manifest V3。background は `background.scripts`）として書いてある。
 
 ## 動き
 
@@ -49,13 +49,13 @@ Cookie を読むのは、kisui-terminal の答えの `sites` にある項目に�
 
 ## 権限
 
-| 権限                            | 使うところ                                                                                         |
-| ------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `cookies`                       | 許可サイトの Cookie（HttpOnly のものも）を読む                                                     |
-| `nativeMessaging`               | kisui-terminal の受け口とやり取りする                                                              |
-| `scripting`                     | 許可サイトのページに、パスキーが通ったことを知る小さなスクリプトを入れる                           |
-| `storage`                       | kisui-terminal が開いたタブと許可サイトの一覧を、ブラウザを閉じるまで覚える（`storage.session`）   |
-| `https://*/*`（host の権限）    | 許可サイトは利用者が kisui-terminal の設定で決めるので、どのサイトでも読めるよう入れるときに 1 回だけもらう |
+| 権限                         | 使うところ                                                                                                  |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `cookies`                    | 許可サイトの Cookie（HttpOnly のものも）を読む                                                              |
+| `nativeMessaging`            | kisui-terminal の受け口とやり取りする                                                                       |
+| `scripting`                  | 許可サイトのページに、パスキーが通ったことを知る小さなスクリプトを入れる                                    |
+| `storage`                    | kisui-terminal が開いたタブと許可サイトの一覧を、ブラウザを閉じるまで覚える（`storage.session`）            |
+| `https://*/*`（host の権限） | 許可サイトは利用者が kisui-terminal の設定で決めるので、どのサイトでも読めるよう入れるときに 1 回だけもらう |
 
 `http://*/*` は持たない。https のサイトの Cookie のうち Secure の付かないもの（Google の `SID` など）も、Firefox では
 `https://*/*` だけで読める（Firefox のソースの `toolkit/components/extensions/parent/ext-cookies.js` の `query()` と
@@ -73,16 +73,16 @@ Firefox は、入れるときに host の権限を断れる。断ったときは
 
 ```sh
 npm run test:extension     # テスト（nix flake check の checks.extension も同じもの）
-npm run typecheck:extension # JSDoc の型の検査（tsc -p extension。npm test にも入っている。web-test の check が回す）
-npm run build:extension    # extension/dist/ に firefox/ と、addons.mozilla.org に上げる zip を作る
+npm run typecheck:extension # JSDoc の型の検査（tsc -p apps/browser/extension。npm test にも入っている。web-test の check が回す）
+npm run build:extension    # apps/browser/extension/dist/ に firefox/ と、addons.mozilla.org に上げる zip を作る
 nix build .#kisui-terminal-extension   # 同じものを Nix で作る（result/ に出る）
 ```
 
-zip の中身は `extension/` のファイルそのもの（`manifest.json` も。まとめも縮めもしない）。同じソースからは同じバイト列になる（中のファイルの順と時刻を固定している）。
+zip の中身は `apps/browser/extension/` のファイルそのもの（`manifest.json` も。まとめも縮めもしない）。同じソースからは同じバイト列になる（中のファイルの順と時刻を固定している）。
 
-手で入れて試す：`about:debugging#/runtime/this-firefox` の「一時的なアドオンを読み込む」で `extension/dist/firefox/manifest.json` を選ぶ
-  （Firefox を閉じると外れる。署名の無い拡張機能を残しておけるのは Developer Edition・Nightly・ESR だけ）。
-  id（`kisui-terminal@mm1995tk.github.io`）が決まっているので、kisui-terminal の受け口にそのままつながる。
+手で入れて試す：`about:debugging#/runtime/this-firefox` の「一時的なアドオンを読み込む」で `apps/browser/extension/dist/firefox/manifest.json` を選ぶ
+（Firefox を閉じると外れる。署名の無い拡張機能を残しておけるのは Developer Edition・Nightly・ESR だけ）。
+id（`kisui-terminal@mm1995tk.github.io`）が決まっているので、kisui-terminal の受け口にそのままつながる。
 
 ## ストアに出す
 
@@ -96,11 +96,11 @@ CI では触らず、オーナーが AMO の画面で直す（下の「ストア
 `.github/workflows/amo.yml` を起動する（手でも `gh workflow run amo.yml --ref main -f ref=<コミット>` で起動できる）。
 `main` への push では動かない。ワークフローは次のことをする。
 
-1. `extension/manifest.json` の `version` と、AMO で公開中の版（公開の API `https://addons.mozilla.org/api/v5/addons/addon/<id>/` の
+1. `apps/browser/extension/manifest.json` の `version` と、AMO で公開中の版（公開の API `https://addons.mozilla.org/api/v5/addons/addon/<id>/` の
    `current_version`）を比べる。同じなら何もしない。この段は API キーを使わない。
-2. 違えば、`nix build .#kisui-terminal-extension` の `firefox/`（`extension/` のファイルそのもの。まとめも縮めもしない）を、
+2. 違えば、`nix build .#kisui-terminal-extension` の `firefox/`（`apps/browser/extension/` のファイルそのもの。まとめも縮めもしない）を、
    nixpkgs の `web-ext sign --channel listed --approval-timeout 0` で AMO に上げる。送るのは版と、
-   `extension/release-notes.json` のその版のリリースノート（英語 `en-US` と日本語 `ja`）だけ。
+   `apps/browser/extension/release-notes.json` のその版のリリースノート（英語 `en-US` と日本語 `ja`）だけ。
 3. 審査は待たない。結果は AMO からメールで届く。
 
 `main` 以外のブランチのワークフローでは動かさず、`ref` も `main` と `diagnosed`（診断を終えた位置）の上のコミットに限る。PR では動かない。
@@ -109,8 +109,8 @@ CI では触らず、オーナーが AMO の画面で直す（下の「ストア
 同じ版をもう一度上げようとして公開のジョブが落ちる（AMO が同じ版を断る）。審査が済めば、次からは落ちない。
 
 手で上げる（CI が使えないとき）：https://addons.mozilla.org/developers/ の「マイアドオン」で kisui-terminal を開き、
-「新しいバージョンをアップロード」で `extension/dist/kisui-terminal-firefox-<版>.zip`（`npm run build:extension`）を上げる。
-ソースコードの提出を聞かれたら「いいえ」（zip の中は `extension/` のファイルそのもの）。
+「新しいバージョンをアップロード」で `apps/browser/extension/dist/kisui-terminal-firefox-<版>.zip`（`npm run build:extension`）を上げる。
+ソースコードの提出を聞かれたら「いいえ」（zip の中は `apps/browser/extension/` のファイルそのもの）。
 
 済み：版 0.1.0 が自動の審査を通り、公開された（2026-11-18）。0.2.5 までは手で上げた。
 
@@ -133,8 +133,8 @@ secret はこの画面でしか見えない。キーを作り直す（「認証�
 
 ### 版を上げるとき
 
-1. `extension/manifest.json` の `version` を上げる。kisui-terminal の版とは別に数える。
-2. `extension/release-notes.json` に、その版のリリースノートを英語（`en-US`）と日本語（`ja`）で足す。AMO の版の一覧に、
+1. `apps/browser/extension/manifest.json` の `version` を上げる。kisui-terminal の版とは別に数える。
+2. `apps/browser/extension/release-notes.json` に、その版のリリースノートを英語（`en-US`）と日本語（`ja`）で足す。AMO の版の一覧に、
    利用者向けに出る。無いと `npm run test:extension` が落ちる。
 3. 下の履歴に 1 行足す。
 4. PR を `main` に入れると、次の release-gate の回（毎日）に診断を通ったところで AMO に出る。
@@ -149,7 +149,7 @@ secret はこの画面でしか見えない。キーを作り直す（「認証�
 
 ### ストアの説明
 
-名前と短い説明は `extension/_locales/{en,ja}/messages.json` の `extensionName` と `extensionDescription`（ストアは manifest から読む）。
+名前と短い説明は `apps/browser/extension/_locales/{en,ja}/messages.json` の `extensionName` と `extensionDescription`（ストアは manifest から読む）。
 
 下の詳しい説明とプライバシーの欄は、パスワードでのログイン（#276。kisui-terminal のリーダーの `a` → `s`。#459 までは `o s`）も含めた案に直してある。審査に出したあとに直したので、ストアへの反映は公開の後にオーナーが行う（拡張機能そのものは変えていないので、版は上げない）。
 
@@ -171,7 +171,7 @@ secret はこの画面でしか見えない。キーを作り直す（「認証�
 
 カテゴリ：「Privacy & Security」か「Other」。
 スクリーンショットは、実際のブラウザで撮る。
-アイコンは `extension/icons/128.png`（kisui-terminal のアイコン）。
+アイコンは `apps/browser/extension/icons/128.png`（kisui-terminal のアイコン）。
 
 ### プライバシー
 

@@ -9,6 +9,6 @@ import (
 func (a *State) StatusOf() shape.Status {
 	return scene.StatusLine{
 		Texts: a.texts(), Keys: &a.editKeys, Lang: &a.lang, Trust: &a.trust, Pulls: &a.pulls, Line: &a.status,
-		Focus: a.regions.Focus(), Asking: a.ask.Current() != nil, Mark: a.Agents().markHint(), Version: a.build().Version,
+		Focus: a.regions.Focus(), Asking: a.ask.Current() != nil, Mark: a.Agents().MarkHint(), Version: a.build().Version,
 	}.Status()
 }

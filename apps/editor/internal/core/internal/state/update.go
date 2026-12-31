@@ -4,6 +4,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -14,7 +15,7 @@ import (
 // KeyReleased, ReleasesReported, RestartReported, Sizes, Layout), brings the state up to date (transients,
 // split, last tab, LSP, selection) and returns the Effects of the message and
 // the ones every round owes (auto-save, preview, lexing).
-func (a *State) Update(msg any) []Effect {
+func (a *State) Update(msg any) []event.Effect {
 	a.desk.SettleTexts()
 	if a.embedded == nil {
 		return a.round(a.handle(msg))
@@ -28,14 +29,14 @@ func (a *State) Update(msg any) []Effect {
 // Apply is Update for a change that is not a message: fn changes the state
 // (the TUI's mouse handling and terminal events), and the round's bookkeeping follows
 // as after any message.
-func (a *State) Apply(fn func() []Effect) []Effect {
+func (a *State) Apply(fn func() []event.Effect) []event.Effect {
 	a.desk.SettleTexts()
 	return a.round(fn())
 }
 
 // round brings the state up to date after a message and adds the Effects
 // every round owes to effs.
-func (a *State) round(effs []Effect) []Effect {
+func (a *State) round(effs []event.Effect) []event.Effect {
 	a.desk.Settle()
 	a.closeTextPopups()
 	a.FindBox().tab()
@@ -47,7 +48,7 @@ func (a *State) round(effs []Effect) []Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().did(a.lang.Semantic(a.desk.All())))
+	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().Did(a.lang.Semantic(a.desk.All())))
 }
 
 // sideDoc is the text of d that the cursor is in, nil when it is in none.
@@ -58,15 +59,15 @@ func sideDoc(d *desk.State) *buffer.Doc {
 	return nil
 }
 
-func (a *State) handle(msg any) []Effect {
+func (a *State) handle(msg any) []event.Effect {
 	switch msg := msg.(type) {
-	case Event:
+	case event.Event:
 		return a.HandleEvent(msg)
-	case ReleasesReported:
+	case event.ReleasesReported:
 		a.releases = msg.On
-	case RestartReported:
+	case event.RestartReported:
 		a.restarts = msg.On
-	case KeyReleased:
+	case event.KeyReleased:
 		if a.clip.hold(msg) {
 			return nil
 		}
@@ -83,7 +84,7 @@ func (a *State) handle(msg any) []Effect {
 }
 
 // handleInput takes a keys.Event from whichever front end made it.
-func (a *State) handleInput(in keys.Event) []Effect {
+func (a *State) handleInput(in keys.Event) []event.Effect {
 	if a.clip.hold(in) {
 		return nil
 	}
@@ -96,7 +97,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
-			var cmds [][]Effect
+			var cmds [][]event.Effect
 			for _, r := range msg.Text {
 				one := keys.Key{
 					Code:        r,
@@ -110,7 +111,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 					cmds = append(cmds, a.HandleKey(one))
 				}
 			}
-			return Batch(cmds...)
+			return event.Batch(cmds...)
 		}
 		return a.HandleKey(msg)
 	case keys.Paste:
@@ -123,7 +124,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 // HandleKey is the entry for every key press: it closes what a key closes (the
 // pointer's popups, the signature help) and hands the key to whatever takes
 // it: what takes every key while it is open (taker), or the focused region.
-func (a *State) HandleKey(in keys.Key) []Effect {
+func (a *State) HandleKey(in keys.Key) []event.Effect {
 	key := in.String()
 	a.status.Clear()
 	if a.lang.Popups().Sig().Open() && (key == "esc" || !a.lang.SignatureShown(&a.desk)) {
@@ -168,10 +169,10 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	}
 	if at == placeText {
 		if outs, handled := a.lang.Popups().Hover().Key(key); handled {
-			return a.language().popupsDid(outs)
+			return a.language().PopupsDid(outs)
 		}
 		if outs, handled := a.lang.CompletionKey(&a.desk, key); handled {
-			return a.language().popupsDid(outs)
+			return a.language().PopupsDid(outs)
 		}
 		if a.snip.Key(key, a.textKeys().typedInto()) {
 			a.desk.Follow()
@@ -235,19 +236,19 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
 		if key == "p" && a.link.Agent().Tour().At == 0 {
-			a.edits().refusedByTour() // there is no stop before: the person means to paste
+			a.edits().RefusedByTour() // there is no stop before: the person means to paste
 		}
 		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {
 			return cmd
 		}
 	}
-	return a.onSide(func(t *desk.Tab) []Effect { return a.HandleEditKey(t, in) })
+	return a.onSide(func(t *desk.Tab) []event.Effect { return a.HandleEditKey(t, in) })
 }
 
 // terminalKey is a key while the terminal has the keys. The shell owns the keyboard; only
 // these two stay global. Ctrl+J is not one of them: many terminals send Shift+Enter as LF,
 // which arrives as ctrl+j, and the program in the shell takes it as a newline.
-func (a *State) terminalKey(in keys.Key) []Effect {
+func (a *State) terminalKey(in keys.Key) []event.Effect {
 	switch in.String() {
 	case "ctrl+q":
 		return a.Leaving().Quit()

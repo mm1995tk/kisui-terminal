@@ -8,7 +8,6 @@ import (
 	"syscall"
 
 	"github.com/mm1995tk/kisui-terminal/core/attach"
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
@@ -68,7 +67,7 @@ func attachInfo() *attach.Info {
 	if err != nil {
 		return nil
 	}
-	ver, commit := buildinfo.Resolve()
+	ver, commit := resolveVersion()
 	info := &attach.Info{
 		Executable: exe,
 		Version:    ver,

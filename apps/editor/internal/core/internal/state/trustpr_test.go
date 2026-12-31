@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
@@ -19,11 +20,11 @@ import (
 
 // settle carries out effs as the front end would: each Run is called and its
 // event handed to the core, until nothing is left to run.
-func settle(a *State, effs []Effect) {
+func settle(a *State, effs []event.Effect) {
 	for len(effs) > 0 {
 		e := effs[0]
 		effs = effs[1:]
-		if r, ok := e.(Run); ok {
+		if r, ok := e.(event.Run); ok {
 			if ev := r.Run(); ev != nil {
 				effs = append(effs, a.Update(ev)...)
 			}
@@ -82,9 +83,9 @@ func hasCommit(root, oid string) bool {
 }
 
 // prFound hands the core the pull request found, as the lookup would.
-func prFound(a *State, pr *prdata.Info, refresh bool) []Effect {
+func prFound(a *State, pr *prdata.Info, refresh bool) []event.Effect {
 	*gitdiff.PartsForTest(a.desk.Diff()).PrSeq++
-	return a.HandleEvent(PullReply{Reply: pullreq.Found{
+	return a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     pr.Number,
 		Refresh: refresh,
@@ -116,7 +117,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if all := strings.Join(lines, "\n"); !dicttest.In(all, dict.Dict.TrustPRFetch) || dicttest.In(all, dict.Dict.TrustRestricted) {
 		t.Fatalf("the question does not explain the fetch:\n%s", all)
 	}
-	settle(a, a.comparing().pullDid(a.folderTrust().key("esc")))
+	settle(a, a.comparing().PullDid(a.folderTrust().Key("esc")))
 	if !a.desk.Diff().PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatalf("shown = %v, fetched = %v", a.desk.Diff().PrShown(), hasCommit(root, pr.HeadRefOid))
 	}
@@ -140,9 +141,9 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 }
 
 // trustIt answers Trust to the question.
-func trustIt(a *State) []Effect {
-	a.folderTrust().key("j") // from Don't trust, the last row, to the first one
-	return a.comparing().pullDid(a.folderTrust().key("enter"))
+func trustIt(a *State) []event.Effect {
+	a.folderTrust().Key("j") // from Don't trust, the last row, to the first one
+	return a.comparing().PullDid(a.folderTrust().Key("enter"))
 }
 
 // Trusting the folder when the pull request opens fetches it and compares.
@@ -172,13 +173,13 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	a := newCoreAt(root, "")
 	defer a.Close()
 	prFound(a, pr, false)
-	settle(a, a.comparing().pullDid(a.folderTrust().key("esc")))
+	settle(a, a.comparing().PullDid(a.folderTrust().Key("esc")))
 	s := *review.PartsForTest(a.pulls.Review()).Sync
 	if !s.Known || s.Behind != 1 || s.Text().String() != dict.Current().GitHubNotFetchedStale() {
 		t.Fatalf("sync = %+v, text = %s", s, s.Text().String())
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
-	cmd := a.comparing().pullDid(a.pulls.Reload(&a.desk))
+	cmd := a.comparing().PullDid(a.pulls.Reload(&a.desk))
 	if cmd == nil || a.status.Msg().String() != dict.Current().DiffFindingPR() {
 		t.Fatalf("r: msg = %s", a.status.Msg().String())
 	}
@@ -186,7 +187,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 		t.Fatal("r pulled")
 	}
 	// the lookup answers: the review is read again, without asking
-	if settle(a, a.HandleEvent(PullReply{Reply: pullreq.Found{
+	if settle(a, a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Refresh: true,
@@ -212,7 +213,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 	if a.trust.Ask() == nil {
 		t.Fatal("not asked")
 	}
-	settle(a, a.comparing().pullDid(a.folderTrust().key("esc")))
+	settle(a, a.comparing().PullDid(a.folderTrust().Key("esc")))
 	if a.ask.Asking() || !a.status.Bad() || a.status.Msg().String() != dict.Current().DiffUntrustedSwitch(7) {
 		t.Fatalf("confirm = %v, msg = %s", a.ask.Asking(), a.status.Msg().String())
 	}
@@ -220,7 +221,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 		t.Fatal("checked out or stashed")
 	}
 	// even asked directly
-	if settle(a, a.comparing().pullDid(a.pulls.Checkout(&a.desk, pr, true, gitdiff.RightWork))); gitOut(t, root, "stash", "list") != "" {
+	if settle(a, a.comparing().PullDid(a.pulls.Checkout(&a.desk, pr, true, gitdiff.RightWork))); gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("stashed")
 	}
 }
@@ -233,7 +234,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
 	a := newCoreAt(root, "")
 	defer a.Close()
-	a.folderTrust().key("esc") // the question when it opened
+	a.folderTrust().Key("esc") // the question when it opened
 	if !a.trust.Restricted() || a.trust.Ask() != nil {
 		t.Fatal("setup: not in restricted mode")
 	}
@@ -241,7 +242,7 @@ func TestRestrictedPRAsks(t *testing.T) {
 	if a.trust.Ask() == nil || a.trust.Ask().Reason != trust.OnPR {
 		t.Fatal("not asked")
 	}
-	settle(a, a.comparing().pullDid(a.folderTrust().key("esc")))
+	settle(a, a.comparing().PullDid(a.folderTrust().Key("esc")))
 	if !a.trust.Restricted() || !a.desk.Diff().PrShown() || hasCommit(root, pr.HeadRefOid) {
 		t.Fatalf("restricted = %v, shown = %v", a.trust.Restricted(), a.desk.Diff().PrShown())
 	}

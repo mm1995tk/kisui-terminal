@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 )
@@ -24,7 +25,7 @@ func TestWatchReloadsCleanBuffer(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
-	a.Update(WatchTick{})
+	a.Update(event.WatchTick{})
 	if got := tb.Buf.Text(); got != "agent\n" || tb.Dirty() {
 		t.Fatalf("not reloaded: %q dirty=%v", got, tb.Dirty())
 	}
@@ -38,12 +39,12 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 	tb := a.desk.CurText()
 	pressKeys(a, "i", "x")
 	touchLater(t, tb.Buf.Path, "agent\n")
-	a.Update(WatchTick{})
+	a.Update(event.WatchTick{})
 	if got := tb.Buf.Text(); got != "xone\n" || !a.status.Bad() {
 		t.Fatalf("edits lost or no warning: %q", got)
 	}
 	// auto-save must not overwrite the other process's change
-	a.Update(AutoSaveDue{SaveDue: desk.Due(tb)})
+	a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)})
 	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "agent\n" {
 		t.Fatalf("auto-save overwrote disk: %q", b)
 	}
@@ -56,10 +57,10 @@ func TestWatchKeepsUnsavedEdits(t *testing.T) {
 
 func TestWatchDisabled(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.settings.cfg.Editor.WatchFiles = false
+	a.settings.Config.Editor.WatchFiles = false
 	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
-	a.Update(WatchTick{})
+	a.Update(event.WatchTick{})
 	if tb.Buf.Text() != "one\n" {
 		t.Fatal("reloaded while disabled")
 	}
@@ -69,7 +70,7 @@ func TestWatchIgnoresDeletedFile(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	tb := a.desk.CurText()
 	os.Remove(tb.Buf.Path)
-	a.Update(WatchTick{})
+	a.Update(event.WatchTick{})
 	if got := tb.Buf.Text(); got != "one\n" || tb.Dirty() {
 		t.Fatalf("buffer changed after delete: %q", got)
 	}
@@ -99,7 +100,7 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 	}
 	tick := func(n int) {
 		for range n {
-			a.Update(WatchTick{})
+			a.Update(event.WatchTick{})
 		}
 	}
 	hasNode := func(name string) bool {

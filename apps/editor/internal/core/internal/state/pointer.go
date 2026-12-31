@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -25,8 +26,8 @@ type TextPointer struct {
 	texts   scene.Texts     // where the text is on the screen
 	keys    *editkeys.State // a text picked with the pointer is picked for the keys too
 	stage   stage.Stage
-	sides   DiffSides      // a press goes to the side of the diff that it is on
-	pulls   *pullreq.State // the marks of the threads in a diff
+	sides   stage.DiffSides // a press goes to the side of the diff that it is on
+	pulls   *pullreq.State  // the marks of the threads in a diff
 	servers *language.State
 	follows bool // a hover opens for a pointer that rests (the setting mouse-hover)
 	covered bool // something that owns the keys is open, so a popup must not appear over it
@@ -36,7 +37,7 @@ type TextPointer struct {
 func (a *State) TextPointer() TextPointer {
 	return TextPointer{
 		desk: &a.desk, texts: a.texts(), keys: &a.editKeys, stage: a.stage(), sides: a.DiffSides(), pulls: &a.pulls, servers: &a.lang,
-		follows: a.settings.cfg.Editor.MouseHover, covered: a.taker() != takerNone,
+		follows: a.settings.Config.Editor.MouseHover, covered: a.taker() != takerNone,
 	}
 }
 
@@ -107,7 +108,7 @@ func (x TextPointer) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thre
 // row and col, on the base side of its diff when base is set. It never moves the
 // cursor: it starts the wait for the hover of the word there, shows the thread
 // whose mark it rests on, and closes what the pointer opened and left.
-func (x TextPointer) RestOnText(base bool, row, col int) []Effect {
+func (x TextPointer) RestOnText(base bool, row, col int) []event.Effect {
 	return x.rest(Resting{Cell: lspui.ScreenPt{X: col, Y: row}, OnText: true, Base: base, Row: row, Col: col, OnHover: false, OnCard: false})
 }
 
@@ -125,14 +126,14 @@ type Resting struct {
 // Rest is RestOnText for a pointer that can be over something else than the text.
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
-func (x TextPointer) Rest(r Resting) []Effect {
+func (x TextPointer) Rest(r Resting) []event.Effect {
 	if !r.OnCard && (!x.follows || x.covered || x.stage.Regions.Focus() != regions.FocusEditor) {
 		x.pulls.Review().ClosePointerCard()
 	}
 	return x.rest(r)
 }
 
-func (x TextPointer) rest(r Resting) []Effect {
+func (x TextPointer) rest(r Resting) []event.Effect {
 	if !x.follows || x.covered {
 		return nil
 	}
@@ -168,15 +169,15 @@ func (x TextPointer) rest(r Resting) []Effect {
 		word = lspui.NewWordSpan(pos.Row, cols.Start, cols.End)
 	}
 	if d, wait := hover.Rest(pos, word, ok, r.OnHover); wait {
-		return []Effect{StartTimer{After: d.After, Fire: HoverDwell{Seq: d.Seq}}}
+		return []event.Effect{event.StartTimer{After: d.After, Fire: event.HoverDwell{Seq: d.Seq}}}
 	}
 	return nil
 }
 
 // Dwell asks the language server about the word under a pointer that has rested.
-func (x TextPointer) Dwell(ev HoverDwell) []Effect {
+func (x TextPointer) Dwell(ev event.HoverDwell) []event.Effect {
 	if x.stage.Regions.Focus() != regions.FocusEditor || x.covered {
 		return nil
 	}
-	return runLSP(x.servers.Dwelt(x.desk, ev.Seq))
+	return event.AskServers(x.servers.Dwelt(x.desk, ev.Seq))
 }

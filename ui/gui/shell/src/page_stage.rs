@@ -5,7 +5,7 @@
 //! その上に、位置と大きさを決めて重ねる。
 //!
 //! - 画面を入れ直すのは、Window を作ったあと、見せる前の 1 回だけ（`prepare`）。
-//! - ページの角は丸めない。画面が、ページを Pane の角の丸みの内側に測る（apps/browser/ui/overlay.ts の `PAGE_INSET`）。
+//! - ページの角は丸めない。画面が、ページを Pane の角の丸みの内側に測る（apps/browser/ui/gui/frontend/ui/overlay.ts の `PAGE_INSET`）。
 //! - ページは、作ったとき・ほかの Window へ移したときに、tauri が箱に入れる。次に置くとき（`put`）に、箱から出して重ねる。
 //!
 //! すべて GTK のメインスレッドで動く（`with_webview` の閉包）。

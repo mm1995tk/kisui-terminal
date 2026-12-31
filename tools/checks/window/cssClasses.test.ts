@@ -44,9 +44,9 @@ function sharedClasses(files: Record<string, string>): Map<string, string[]> {
   return out;
 }
 
-/** 見ない CSS：Main Window の CSS と同時には読まれないもの（Detached Window と常駐ツールの画面と、見本）と、色の値だけを決めるもの（theme.css） */
+/** 見ない CSS：Main Window の CSS と同時には読まれないもの（Detached Window とクリップボードの履歴の Window の画面と、見本）と、色の値だけを決めるもの（theme.css） */
 const SKIP =
-  /^ui\/gui\/src\/ui\/(detached-window|utilities)\/|-story\.css$|\/styles\/theme\.css$/;
+  /^ui\/gui\/src\/ui\/(detached-window|clipboard-window)\/|-story\.css$|\/styles\/theme\.css$/;
 
 describe("CSS のクラス名", () => {
   const css = files("css").filter(
@@ -54,7 +54,7 @@ describe("CSS のクラス名", () => {
   );
 
   it("同じクラス名を、2 つ以上の CSS ファイルが規則の相手にしていない", () => {
-    assert.ok(css.includes("apps/browser/ui/browser.css"));
+    assert.ok(css.includes("apps/browser/ui/gui/frontend/ui/browser.css"));
     assert.ok(css.includes("ui/gui/src/ui/main-window/sidebar/sidebar.css"));
     assert.deepEqual(
       [...sharedClasses(Object.fromEntries(css.map((f) => [f, read(f)])))],
