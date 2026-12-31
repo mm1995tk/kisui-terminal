@@ -3,9 +3,7 @@ package state
 import (
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -115,12 +113,11 @@ func (a *State) handleInput(in keys.Event) []event.Effect {
 }
 
 // HandleKey is the entry for every key press: it closes what a key closes (the
-// pointer's popups, the signature help) and hands the key to whatever takes
-// it: what takes every key while it is open (taker), or the focused region.
+// pointer's popups, the signature help) and hands the key to what
+// gets one, in the order of route.Next, until one of them has a use for it.
 func (a *State) HandleKey(in keys.Key) []event.Effect {
-	key := in.String()
 	a.status.Clear()
-	if a.lang.Popups().Sig().Open() && (key == "esc" || !a.lang.SignatureShown(&a.desk)) {
+	if a.lang.Popups().Sig().Open() && (in.String() == "esc" || !a.lang.SignatureShown(&a.desk)) {
 		a.lang.Popups().Sig().Close()
 	}
 	if a.lang.Popups().Hover().ByPointer() {
@@ -135,120 +132,10 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 		a.regions.CloseHelp()
 	}
 
-	if a.embedded != nil && a.Field().key(in) {
-		return nil
-	}
-	if effs, handled := a.keyTo(a.route().Taker(), in); handled {
-		return effs
-	}
-	at := a.route().At()
-	if at == route.PlaceTerminal {
-		return a.terminalKey(in)
-	}
-	if at == route.PlaceCard {
-		if cmd, handled := a.handleCardKey(in); handled {
-			return cmd
-		}
-		at = a.route().At() // the key closed the card and goes on
-	}
-	if p := a.link.Agent().Point().Cur(); p != nil && p.Bubble {
-		// The bubble of a pointing closes at a key that does not go to the
-		// terminal (where the person may be talking to the agent): Esc only
-		// closes it, any other key closes it and goes on.
-		a.link.Agent().Point().CloseBubble()
-		if key == "esc" {
-			return nil
+	for to := a.route().Next(route.Nobody); to != route.Nobody; to = a.route().Next(to) {
+		if effs, handled := a.give(to, in); handled {
+			return effs
 		}
 	}
-	if at == route.PlaceText {
-		if outs, handled := a.lang.Popups().Hover().Key(key); handled {
-			return a.language().PopupsDid(outs)
-		}
-		if outs, handled := a.lang.CompletionKey(&a.desk, key); handled {
-			return a.language().PopupsDid(outs)
-		}
-		if a.snip.Key(key, a.textKeys().typedInto()) {
-			a.desk.Follow()
-			return nil
-		}
-	}
-
-	if a.single && singleBlocked(key) {
-		return nil
-	}
-	switch key {
-	case "ctrl+q":
-		return a.Leaving().Quit()
-	case "ctrl+s", "super+s":
-		return shown(a.saves().Save())
-	case "ctrl+`":
-		a.stage().ToggleTerm()
-		return nil
-	}
-
-	switch at {
-	case route.PlaceTree:
-		return a.HandleExplorerKey(in)
-	case route.PlaceChanges:
-		return a.handleChangesKey(in)
-	case route.PlaceTerminal, route.PlaceCard:
-		// they had the key above
-	case route.PlaceText:
-		// the editor's keys, after the switch
-	}
-	t := a.desk.Cur()
-	if t == nil {
-		// The first screen: its keys are those of the Space tree.
-		if a.editKeys.InSpaceTree() {
-			return a.spaceKey(key)
-		}
-		switch key {
-		case "space":
-			a.editKeys.EnterSpace("")
-		case "esc", "tab":
-			a.stage().ToSide(regions.FocusExplorer)
-		}
-		return nil
-	}
-	switch t.Kind() {
-	case desk.TabImage:
-		if a.editKeys.InSpaceTree() {
-			return a.spaceKey(key)
-		}
-		switch key {
-		case "q", "esc":
-			return a.Closing().Close(true)
-		case "space":
-			a.editKeys.EnterSpace("")
-		}
-		return nil
-	case desk.TabText:
-		// the editor's keys, after the switch
-	}
-	if a.route().TourHasKeys() {
-		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
-		// back when it ends); any other key goes on to the editor.
-		if key == "p" && a.link.Agent().Tour().At == 0 {
-			a.edits().RefusedByTour() // there is no stop before: the person means to paste
-		}
-		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {
-			return cmd
-		}
-	}
-	return a.onSide(func(t *desk.Tab) []event.Effect { return a.HandleEditKey(t, in) })
-}
-
-// terminalKey is a key while the terminal has the keys. The shell owns the keyboard; only
-// these two stay global. Ctrl+J is not one of them: many terminals send Shift+Enter as LF,
-// which arrives as ctrl+j, and the program in the shell takes it as a newline.
-func (a *State) terminalKey(in keys.Key) []event.Effect {
-	switch in.String() {
-	case "ctrl+q":
-		return a.Leaving().Quit()
-	case "ctrl+`":
-		a.stage().ToggleTerm()
-		return nil
-	}
-	a.out.ui.TermKey(in)
 	return nil
 }
