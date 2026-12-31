@@ -11,11 +11,17 @@ class FakeKeyboardEvent extends Event {
   }
 }
 
+class FakeCompositionEvent extends Event {}
+
 /** 日本語入力がオンの Mac で、入力欄にキーを打つ所。macOS の WKWebView で記録した順番と値で、イベントを届ける */
 function page() {
   type On = (e: object) => void;
   const watching = new Map<string, On[]>();
   const win = {
+    document: {
+      activeElement: undefined as unknown,
+      body: { dispatchEvent: (e: Event) => field.dispatchEvent(e) },
+    },
     addEventListener: (type: string, on: On) =>
       watching.set(type, [...(watching.get(type) ?? []), on]),
     removeEventListener: (type: string, on: On) =>
@@ -40,6 +46,7 @@ function page() {
   };
   const field = {
     value: "",
+    isConnected: true,
     selectionStart: 0,
     selectionEnd: 0,
     setSelectionRange() {},
@@ -49,11 +56,16 @@ function page() {
       deliver("blur", {});
     },
     dispatchEvent: (e: Event) => {
+      if (e.type === "compositionend") {
+        deliver(e.type, {});
+        return true;
+      }
       const { key, keyCode, ctrlKey, altKey } = e as KeyboardEvent;
       deliver(e.type, { key, keyCode, ctrlKey, altKey, isTrusted: false });
       return true;
     },
   };
+  win.document.activeElement = field;
   const key = (type: string, name: string, at: number, more: object = {}) =>
     deliver(type, {
       key: name,
@@ -68,7 +80,7 @@ function page() {
   /** 変換の字が text になる */
   const compose = (text: string, starts: boolean) => {
     if (starts) deliver("compositionstart", {});
-    deliver("compositionupdate", {});
+    deliver("compositionupdate", { data: text.slice(field.value.length) });
     deliver("beforeinput", {});
     field.value = text;
     deliver("input", {});
@@ -88,7 +100,11 @@ const COMPOSED = ["compositionstart", "compositionupdate", "beforeinput"];
 describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
   const was = globalThis.KeyboardEvent;
   beforeEach(
-    () => void Object.assign(globalThis, { KeyboardEvent: FakeKeyboardEvent }),
+    () =>
+      void Object.assign(globalThis, {
+        KeyboardEvent: FakeKeyboardEvent,
+        CompositionEvent: FakeCompositionEvent,
+      }),
   );
   afterEach(() => void Object.assign(globalThis, { KeyboardEvent: was }));
 
@@ -139,6 +155,48 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
       p.key("keydown", "a", 10);
       assert.deepEqual(p.got, [...COMPOSED, "input", "keydown a 229"]);
     }
+  });
+
+  it("Ctrl と Alt を押したことが届いていなくても、ふつうのキーだけが届く", () => {
+    for (const ends of [false, true]) {
+      const p = page();
+      p.field.value = "ls";
+      p.compose("ls\x0e", true);
+      // 行き先がページに移ると、keydown の前に変換が終わる
+      if (ends) p.deliver("compositionend", {});
+      p.key("keydown", "n", 10, p.mods);
+      assert.deepEqual(p.got, [
+        "compositionstart",
+        "compositionend",
+        "keydown n 78",
+      ]);
+      assert.equal(p.field.value, "ls");
+    }
+  });
+
+  it("制御文字でない字の変換を始めたキーも、入力欄を元に戻す", () => {
+    const p = page();
+    p.compose("1", true);
+    p.key("keydown", "1", 10, { ...p.mods, code: "Digit1" });
+    assert.deepEqual(p.got.slice(-2), ["compositionend", "keydown 1 49"]);
+    assert.equal(p.field.value, "");
+  });
+
+  it("フォーカスがよそへ移っていたら、取り戻さない", () => {
+    const p = page();
+    p.hold();
+    p.compose("\x0e", true);
+    p.win.document.activeElement = {};
+    p.field.focus = () => assert.fail("フォーカスを取り戻した");
+    p.key("keydown", "n", 10, p.mods);
+    assert.deepEqual(p.got, ["keydown n 78"]);
+    assert.equal(p.field.value, "");
+  });
+
+  it("変換が始まらずに、変換中の形のキーだけが届いたら、ふつうのキーにする", () => {
+    const p = page();
+    p.key("keydown", "n", 10, { ...p.mods, target: { isConnected: false } });
+    assert.deepEqual(p.got, ["keydown n 78"]);
   });
 
   it("見張りをやめたら、何もしない", () => {
