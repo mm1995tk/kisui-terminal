@@ -74,7 +74,7 @@ func sameKindExtra(st *wsState, kind string) string {
 // addExtra は e をワークスペースの欄に足し、GUI に出させる（閉じるまで残る）。欄は（App のペインを除いて）種類ごとにワークスペースに 1 つで、
 // 開いてあればその場所で新しいものと入れ替える（開くたびに増えないように）。
 func (w *wsManager) addExtra(wsID string, e extraPane) (string, error) {
-	if err := w.srv.needWindow(); err != nil {
+	if err := w.window.needWindow(); err != nil {
 		return "", err
 	}
 	w.recomputeMu.Lock()
@@ -107,17 +107,17 @@ func (w *wsManager) addExtra(wsID string, e extraPane) (string, error) {
 	// 入れ替えでなければ、場所は Window が決める
 	w.placePane(wsID, e.ID, panePlace{Target: "", Dir: "", Replaces: old})
 	w.recomputeLocked() // workspace.changed が先に届くので、GUI は欄を知っている
-	w.srv.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
+	w.window.notifyOwner("pane.show", map[string]any{"workspaceId": wsID, "extraId": e.ID})
 	return e.ID, nil
 }
 
 // closeExtra はワークスペースの、ターミナルでない欄 id を忘れる。ワークスペースの最後のペインだったら、ワークスペースも閉じる。
 func (w *wsManager) closeExtra(wsID, id string) {
 	// serve を止めている途中に終わった App の欄は、そのまま残す（次の起動で戻すため。programExited と同じ）
-	if !w.srv.isClosed() {
+	if !w.serving.isClosed() {
 		w.forgetExtra(wsID, id)
 	}
-	w.srv.apps.close(id) // 待っているプログラム（apprun.go）には、ペインが消えてから伝わる
+	w.contents.closeApp(id) // 待っているプログラム（apprun.go）には、ペインが消えてから伝わる
 }
 
 // forgetExtra は closeExtra の、一覧から外す部分。
@@ -132,7 +132,7 @@ func (w *wsManager) forgetExtra(wsID, id string) {
 		left = len(st.extras)
 	}
 	w.mu.Unlock()
-	if had && left == 0 && len(w.srv.panes.in(wsID)) == 0 {
+	if had && left == 0 && len(w.panes.in(wsID)) == 0 {
 		w.closeLocked(wsID)
 		return
 	}
@@ -153,7 +153,7 @@ func (w *wsManager) openURL(wsID, u string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("%w: %s", errNoWorkspace, wsID)
 	}
-	if !w.srv.notifyOwner("browser.open", map[string]any{"workspaceId": wsID, "url": u}) {
+	if !w.window.notifyOwner("browser.open", map[string]any{"workspaceId": wsID, "url": u}) {
 		return "", errors.New("no GUI is connected to open the URL")
 	}
 	return "", nil

@@ -30,7 +30,7 @@ func TestOnlyWSManagerTouchesItsFields(t *testing.T) {
 		}
 		parsed = append(parsed, f)
 		ast.Inspect(f, func(n ast.Node) bool {
-			if ts, ok := n.(*ast.TypeSpec); ok && ts.Name.Name == "wsManager" {
+			if ts, ok := n.(*ast.TypeSpec); ok && (ts.Name.Name == "wsManager" || ts.Name.Name == "wsDeps") {
 				for _, x := range ts.Type.(*ast.StructType).Fields.List {
 					for _, name := range x.Names {
 						fields = append(fields, name.Name)
@@ -54,5 +54,58 @@ func TestOnlyWSManagerTouchesItsFields(t *testing.T) {
 			}
 			return true
 		})
+	}
+}
+
+// ワークスペースの表は Server を知らない。使うものは wsDeps の interface と値だけにする（Server を渡すと、表のどこからでも serve の
+// 全部に手が届き、変更の影響が追えなくなる）。
+func TestWSManagerDoesNotKnowServer(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fset := token.NewFileSet()
+	noServer := func(n ast.Node) {
+		ast.Inspect(n, func(n ast.Node) bool {
+			if star, ok := n.(*ast.StarExpr); ok {
+				if id, ok := star.X.(*ast.Ident); ok && (id.Name == "Server" || id.Name == "session") {
+					t.Errorf("%s: wsManager uses *%s", fset.Position(id.Pos()), id.Name)
+				}
+			}
+			return true
+		})
+	}
+	types := []string{"wsManager", "wsDeps", "wsShells", "wsContents", "wsWindow", "wsServing"}
+	seen := 0
+	for _, p := range files {
+		if strings.HasSuffix(p, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, p, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.TypeSpec:
+				if slices.Contains(types, n.Name.Name) {
+					seen++
+					noServer(n)
+				}
+			case *ast.FuncDecl:
+				if n.Recv == nil {
+					return true
+				}
+				if star, ok := n.Recv.List[0].Type.(*ast.StarExpr); ok {
+					if id, ok := star.X.(*ast.Ident); ok && id.Name == "wsManager" {
+						noServer(n)
+					}
+				}
+			}
+			return true
+		})
+	}
+	if seen != len(types) {
+		t.Errorf("found %d of the types %v", seen, types)
 	}
 }

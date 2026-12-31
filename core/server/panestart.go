@@ -52,7 +52,7 @@ type paneStart struct {
 	id         string
 	cols, rows int
 	dir        string // 始めるフォルダ
-	shell      string // 始めるシェル（実行できるファイルの絶対パス）。空なら、ワークスペースが覚えているシェル（shell.go）
+	shell      string // 始めるシェル（実行できるファイルの絶対パス）。wsManager.startPane では、空なら、ワークスペースが覚えているシェル（shell.go）
 	env        []string
 	wsID       string
 	argv       []string // 空でなければ、シェルの代わりに動かすコマンド（kisui pane split・kisui pane open のコマンド）
@@ -71,11 +71,7 @@ func (s *Server) startPane(a paneStart) (*pane, error) {
 	if fi, err := os.Stat(a.dir); err != nil || !fi.IsDir() {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "cwd is not a directory: %s", a.dir)
 	}
-	sh := a.shell
-	if sh == "" {
-		sh = s.ws.rememberedShell(a.wsID)
-	}
-	return s.panes.add(a.id, func(id string) (*pane, error) { return s.launchPane(id, sh, a) })
+	return s.panes.add(a.id, func(id string) (*pane, error) { return s.launchPane(id, a) })
 }
 
 // paneEnv は、ペイン id で始めるプログラムに渡す環境変数。始めるとき（launchPane）と始め直すとき（restartPane）で同じものを渡す。
@@ -95,8 +91,8 @@ func (s *Server) paneEnv(id, wsID, token string, extra []string) []string {
 		panecmd.EnvToken+"="+token)
 }
 
-// launchPane は、シェル sh（a.argv があれば、そのコマンド）を始めて、ペイン id を作る。paneTable.mu を持って呼ぶ（paneTable.add）。
-func (s *Server) launchPane(id, sh string, a paneStart) (*pane, error) {
+// launchPane は、シェル a.shell（a.argv があれば、そのコマンド）を始めて、ペイン id を作る。paneTable.mu を持って呼ぶ（paneTable.add）。
+func (s *Server) launchPane(id string, a paneStart) (*pane, error) {
 	// プロキシに通すペイン（proxy.go。#409）には、プロキシと認証局の環境変数を渡す（paneEnv）
 	if a.proxy {
 		if _, err := s.proxy.start(paneScopePrefix+id, id); err != nil {
@@ -117,13 +113,13 @@ func (s *Server) launchPane(id, sh string, a paneStart) (*pane, error) {
 	// kisui 自身のフォルダも PATH に足す（Nix のように kisui が PATH に無い配り方でも打てるように）。
 	dirs := lookupPaneDirs()
 	t, err := s.terms.Start(id, apphost.TerminalOptions{
-		Shell: sh, Argv: a.argv, Dir: a.dir, Env: withKisuiPath(env, dirs), Tools: dirs.tools(), Cols: a.cols, Rows: a.rows,
+		Shell: a.shell, Argv: a.argv, Dir: a.dir, Env: withKisuiPath(env, dirs), Tools: dirs.tools(), Cols: a.cols, Rows: a.rows,
 	})
 	if err != nil {
 		return nil, err
 	}
 	started = true
-	s.log.Info("term created", "termId", id, "pid", t.State().PID, "shell", sh, "command", len(a.argv) > 0, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
+	s.log.Info("term created", "termId", id, "pid", t.State().PID, "shell", a.shell, "command", len(a.argv) > 0, "cwd", a.dir, "workspace", a.wsID, "keepOnExit", a.keepOnExit)
 	return &pane{
 		id: id, wsID: a.wsID, token: token, ancestors: a.ancestors, prog: t,
 		mu: sync.Mutex{}, name: a.name, keepOnExit: a.keepOnExit, standIn: false,
@@ -192,11 +188,12 @@ func (s *Server) createPane(p termCreateParams) (any, error) {
 	return map[string]any{"termId": n.id, "pid": st.PID, "cwd": st.Folder}, nil
 }
 
-// closePanesIn はワークスペースのターミナルを全部終わらせて忘れる。
-func (s *Server) closePanesIn(wsID string) {
+// releaseWorkspace は、閉じるワークスペース wsID のターミナルを全部終わらせて忘れ、そのワークスペースのプロキシを止める。
+func (s *Server) releaseWorkspace(wsID string) {
 	for _, p := range s.panes.removeIn(wsID) {
 		s.forget(p)
 	}
+	s.proxy.closeWorkspace(wsID)
 }
 
 // forget は、表から外したペイン p の中のものを終わらせる。

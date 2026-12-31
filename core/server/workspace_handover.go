@@ -65,7 +65,7 @@ func (w *wsManager) adopt(st *handoverState, _ *fdTable) error {
 			label:     hw.Label,
 			shell:     hw.Shell,
 			gws:       hw.Gws,
-			extras:    w.srv.knownExtras(hw.Extras),
+			extras:    w.contents.knownExtras(hw.Extras),
 			places:    maps.Clone(hw.Places),
 			layout:    oldLayout(hw.Layout),
 		}
