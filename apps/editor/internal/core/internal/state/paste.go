@@ -38,14 +38,14 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 
 // Pasting puts a text that is pasted, or the one on the clipboard, in a text or a field.
 type Pasting struct {
-	Desk   *desk.State
-	Keys   *editkeys.State // the mode, and the register
-	Status *statusline.State
+	desk   *desk.State
+	keys   *editkeys.State // the mode, and the register
+	status *statusline.State
 }
 
 // Pasting is what pastes.
 func (a *State) Pasting() Pasting {
-	return Pasting{Desk: &a.desk, Keys: &a.editKeys, Status: &a.status}
+	return Pasting{desk: &a.desk, keys: &a.editKeys, status: &a.status}
 }
 
 // typed takes a paste while the editor has the keys: it goes to the
@@ -54,11 +54,11 @@ func (x Pasting) typed(t *desk.Tab, in keys.Paste) []editkeys.Outcome {
 	if !t.IsText() {
 		return nil
 	}
-	if t.Buf.Refuse() || x.Keys.Mode() != editkeys.Insert {
+	if t.Buf.Refuse() || x.keys.Mode() != editkeys.Insert {
 		return nil
 	}
-	if x.Desk.FullPreview(t) {
-		x.Status.Info(msg.T(dict.Dict.FullPreview))
+	if x.desk.FullPreview(t) {
+		x.status.Info(msg.T(dict.Dict.FullPreview))
 		return nil
 	}
 	return editkeys.Paste(t.Buf, in.Content)
@@ -67,7 +67,7 @@ func (x Pasting) typed(t *desk.Tab, in keys.Paste) []editkeys.Outcome {
 // system is Space p / Space P: paste the system clipboard after or
 // before the selection. outcomes is what is left to do in on, the text it is pasted in.
 func (x Pasting) system(after bool) (on *desk.Tab, outcomes []editkeys.Outcome) {
-	t := x.Desk.Editable()
+	t := x.desk.Editable()
 	if t == nil {
 		return nil, nil
 	}
@@ -99,5 +99,5 @@ func (x Pasting) text() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return x.Keys.Register()
+	return x.keys.Register()
 }

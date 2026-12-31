@@ -30,58 +30,58 @@ const LspTimeout = 10 * time.Second
 // Language asks the language servers what the person wants to know of the text, and does
 // what their answers and their popups ask of the editor.
 type Language struct {
-	Servers *language.State
-	Desk    *desk.State
-	Files   stage.Files
-	Disk    stage.Disk // a file is formatted to be saved
-	Accepts Completions
-	Palette *Palette // the lists to pick from, and the new name
-	Status  *statusline.State
-	Edits   Edits
-	Copies  HoverCopies
-	Pages   WebPages // those that a server wants shown
+	servers *language.State
+	desk    *desk.State
+	files   stage.Files
+	disk    stage.Disk // a file is formatted to be saved
+	accepts Completions
+	palette *Palette // the lists to pick from, and the new name
+	status  *statusline.State
+	edits   Edits
+	copies  HoverCopies
+	pages   WebPages // those that a server wants shown
 }
 
 // language is the language servers with what follows from their answers.
 func (a *State) language() Language {
 	return Language{
-		Servers: &a.lang,
-		Desk:    &a.desk,
-		Files:   a.files(),
-		Disk:    a.disk(),
-		Accepts: a.completions(),
-		Palette: a.pal,
-		Status:  &a.status,
-		Edits:   a.edits(),
-		Copies:  a.hoverCopies(),
-		Pages:   a.webPages(),
+		servers: &a.lang,
+		desk:    &a.desk,
+		files:   a.files(),
+		disk:    a.disk(),
+		accepts: a.completions(),
+		palette: a.pal,
+		status:  &a.status,
+		edits:   a.edits(),
+		copies:  a.hoverCopies(),
+		pages:   a.webPages(),
 	}
 }
 
 // HoverCopies is what the person copies from the hover popup.
 type HoverCopies struct {
-	Copy   Copies
-	UI     DisplayPort
-	Status *statusline.State
+	copy   Copies
+	ui     DisplayPort
+	status *statusline.State
 }
 
 // hoverCopies is what copies from the hover popup.
 func (a *State) hoverCopies() HoverCopies {
-	return HoverCopies{Copy: a.Copies(), UI: a.out.ui, Status: &a.status}
+	return HoverCopies{copy: a.Copies(), ui: a.out.ui, status: &a.status}
 }
 
 // section copies a section of the popup. Its icon shows the copy for a moment.
 func (x HoverCopies) section(o lspui.Copied) []Effect {
-	x.Copy.Text(o.Text)
-	x.Status.Info(msg.T(dict.Dict.CopiedHover))
+	x.copy.Text(o.Text)
+	x.status.Info(msg.T(dict.Dict.CopiedHover))
 	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}}}
 }
 
 // selection copies the text selected in the popup.
 func (x HoverCopies) selection(o lspui.SelCopied) {
-	x.Copy.Text(o.Text)
-	x.Status.Info(msg.T1(dict.Dict.CopiedHoverSelection, utf8.RuneCountInString(o.Text)))
-	x.UI.SelectionCopied()
+	x.copy.Text(o.Text)
+	x.status.Info(msg.T1(dict.Dict.CopiedHoverSelection, utf8.RuneCountInString(o.Text)))
+	x.ui.SelectionCopied()
 }
 
 // runLSP has the servers asked what is in asks.
@@ -112,7 +112,7 @@ func (x Language) did(outcomes []language.Outcome) []Effect {
 		case language.ShowDocument:
 			effs = append(effs, x.showDocument(o.URI)...)
 		case language.Failed:
-			x.Status.Fail(o.Err)
+			x.status.Fail(o.Err)
 		}
 	}
 	return effs
@@ -131,42 +131,42 @@ func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []Eff
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case lspui.Copied:
-			effs = append(effs, x.Copies.section(o)...)
+			effs = append(effs, x.copies.section(o)...)
 		case lspui.Insert:
-			x.Accepts.insert(o)
+			x.accepts.insert(o)
 		case lspui.Goto:
 			x.jumpTo(o.To)
 		case lspui.MoveCursor:
 			b := o.In
 			b.Anchor = nil
 			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
-			x.Desk.Follow()
+			x.desk.Follow()
 		case lspui.Pick:
-			effs = append(effs, x.Palette.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
+			effs = append(effs, x.palette.Pick(o.Title, rowItems(o.Rows), func(i int) []Effect {
 				return x.answered(from, o.Rows[i].Picked())
 			})...)
 		case lspui.SymbolsTyped:
 			effs = append(effs, StartTimer{After: o.After, Fire: symbolsSettled{typed: o}})
 		case lspui.SymbolsWanted:
-			effs = append(effs, x.did(x.Servers.QuerySymbols(o, x.Palette.Input().Value()))...)
+			effs = append(effs, x.did(x.servers.QuerySymbols(o, x.palette.Input().Value()))...)
 		case lspui.Relist:
-			if x.Palette.Live() {
-				x.Palette.Relist(rowItems(o.Rows))
+			if x.palette.Live() {
+				x.palette.Relist(rowItems(o.Rows))
 			}
 		case lspui.Resolve:
-			effs = append(effs, x.did(x.Servers.Resolve(from, o))...)
+			effs = append(effs, x.did(x.servers.Resolve(from, o))...)
 		case lspui.Edit:
-			if x.Edits.refusedByTour() {
+			if x.edits.refusedByTour() {
 				return effs // what comes after builds on the edit
 			}
-			x.Edits.apply(o.Files)
+			x.edits.apply(o.Files)
 		case lspui.Execute:
-			if x.Edits.refusedByTour() {
+			if x.edits.refusedByTour() {
 				return effs
 			}
-			effs = append(effs, x.did(x.Servers.Execute(x.Desk, from, o))...)
+			effs = append(effs, x.did(x.servers.Execute(x.desk, from, o))...)
 		case lspui.Notice:
-			x.Status.Say(o.Msg, o.Bad)
+			x.status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
@@ -187,43 +187,43 @@ func rowItems(rows []lspui.Row) []palette.Item {
 
 // jumpTo opens the file of l and puts the cursor at the start of its range.
 func (x Language) jumpTo(l lspdata.Location) {
-	x.Files.GoTo(lspdata.Path(l.URI), func(t *desk.Tab) {
+	x.files.GoTo(lspdata.Path(l.URI), func(t *desk.Tab) {
 		p := lspdata.PosIn(t.Buf, l.Range.Start)
 		t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
-		x.Desk.Follow()
+		x.desk.Follow()
 	})
 }
 
 // showDocument shows the file or the web page at uri, because a server wants it.
 func (x Language) showDocument(uri string) []Effect {
 	if !strings.HasPrefix(uri, "file:") {
-		return x.Pages.open(uri)
+		return x.pages.open(uri)
 	}
-	x.Files.Show(lspdata.Path(uri), nil)
+	x.files.Show(lspdata.Path(uri), nil)
 	return nil
 }
 
 // Completions puts the candidates of the completion list that are accepted into the text.
 type Completions struct {
-	Desk    *desk.State
-	Keys    *editkeys.State // repeats them
-	Snippet *snippet.State  // fills in one that is a snippet
+	desk    *desk.State
+	keys    *editkeys.State // repeats them
+	snippet *snippet.State  // fills in one that is a snippet
 }
 
 // completions is what puts an accepted candidate into the text.
 func (a *State) completions() Completions {
-	return Completions{Desk: &a.desk, Keys: &a.editKeys, Snippet: &a.snip}
+	return Completions{desk: &a.desk, keys: &a.editKeys, snippet: &a.snip}
 }
 
 // insert puts the accepted candidate into the current tab, as a step that "." repeats.
 func (x Completions) insert(in lspui.Insert) {
-	b := x.Desk.CurText().Buf
-	x.Desk.Follow()
+	b := x.desk.CurText().Buf
+	x.desk.Follow()
 	if in.Snippet {
-		x.Snippet.Start(b, in.Start, in.Text)
+		x.snippet.Start(b, in.Start, in.Text)
 		return
 	}
-	x.Keys.InsertCompletion(b, in.Start, in.Text)
+	x.keys.InsertCompletion(b, in.Start, in.Text)
 }
 
 // ---- what the person asks for ----
@@ -235,30 +235,30 @@ func (x Language) rename(t *desk.Tab) []Effect {
 	}
 	pos := t.Buf.Cur
 	old := lspui.WordAt(t.Buf)
-	return x.Palette.Ask(msg.T(dict.Dict.NewName), old, func(v string) []Effect {
+	return x.palette.Ask(msg.T(dict.Dict.NewName), old, func(v string) []Effect {
 		v = strings.TrimSpace(v)
 		if v == "" || v == old {
 			return nil
 		}
-		return x.did(x.Servers.Rename(x.Desk, t, pos, v))
+		return x.did(x.servers.Rename(x.desk, t, pos, v))
 	})
 }
 
 // codeAction lists the quick fixes and refactorings for the selection, or
 // for the cursor position when nothing is selected.
 func (x Language) codeAction() []Effect {
-	return x.did(x.Servers.Actions(x.Desk, x.Desk.Editable()))
+	return x.did(x.servers.Actions(x.desk, x.desk.Editable()))
 }
 
 // workspaceSymbols opens a picker over the project's symbols. The language
 // server does the matching: the list is asked for again as the input changes.
 func (x Language) workspaceSymbols() []Effect {
-	outs, ok := x.Servers.OpenSymbols(x.Desk, x.Desk.Cur())
+	outs, ok := x.servers.OpenSymbols(x.desk, x.desk.Cur())
 	if !ok {
 		return x.did(outs)
 	}
-	return x.Palette.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []Effect {
-		return x.popupsDid(x.Servers.Popups().Symbols().Picked(i))
+	return x.palette.pickLive(msg.T(dict.Dict.SpaceWorkspaceSymbols), func(i int) []Effect {
+		return x.popupsDid(x.servers.Popups().Symbols().Picked(i))
 	})
 }
 
@@ -268,15 +268,15 @@ func (x Language) command(do excmd.LanguageDo) []Effect {
 	case excmd.Format:
 		return x.formatNow()
 	case excmd.Signature:
-		return x.did(x.Servers.Signature(x.Desk, x.Desk.CurText()))
+		return x.did(x.servers.Signature(x.desk, x.desk.CurText()))
 	case excmd.CodeAction:
 		return x.codeAction()
 	case excmd.Symbols:
-		return x.did(x.Servers.DocumentSymbols(x.Desk, x.Desk.Cur()))
+		return x.did(x.servers.DocumentSymbols(x.desk, x.desk.Cur()))
 	case excmd.AllSymbols:
 		return x.workspaceSymbols()
 	case excmd.RestartLSP:
-		x.Disk.Servers.Restart(x.Desk.All())
+		x.disk.Servers.Restart(x.desk.All())
 	}
 	return nil
 }
@@ -285,19 +285,19 @@ func (x Language) command(do excmd.LanguageDo) []Effect {
 // told.
 func (x Language) formatted(t *desk.Tab, save bool) {
 	if save {
-		x.Disk.Save(t)
+		x.disk.Save(t)
 		return
 	}
-	x.Status.Info(msg.T(dict.Dict.Formatted))
+	x.status.Info(msg.T(dict.Dict.Formatted))
 }
 
 // formatNow formats the current file, with its formatter or its language server, because the
 // person asked for it.
 func (x Language) formatNow() []Effect {
-	if x.Desk.Editable() == nil {
+	if x.desk.Editable() == nil {
 		return nil
 	}
-	return x.did(x.Servers.Format(x.Desk, x.Desk.Cur(), false))
+	return x.did(x.servers.Format(x.desk, x.desk.Cur(), false))
 }
 
 // ---- the operations ----

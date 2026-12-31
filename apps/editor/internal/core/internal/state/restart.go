@@ -22,15 +22,15 @@ type RestartReported struct{ On bool }
 
 // Restarting ends the program for another version of the editor to go on from.
 type Restarting struct {
-	Leaving Leaving
-	Review  *review.State // its comments that are not sent
-	Status  *statusline.State
-	UI      restartingUI
+	leaving Leaving
+	review  *review.State // its comments that are not sent
+	status  *statusline.State
+	ui      restartingUI
 
 	// What the next version goes on with.
-	Desk    *desk.State
-	Tree    *explorer.Tree
-	Regions *regions.State
+	desk    *desk.State
+	tree    *explorer.Tree
+	regions *regions.State
 }
 
 // restartingUI is the part of the Port that starts the next version.
@@ -39,8 +39,8 @@ type restartingUI interface{ Restart(left []byte) }
 // Restarting is what starts the editor again.
 func (a *State) Restarting() Restarting {
 	return Restarting{
-		Leaving: a.Leaving(), Review: a.pulls.Review(), Status: &a.status, UI: a.out.ui,
-		Desk: &a.desk, Tree: a.explorer, Regions: &a.regions,
+		leaving: a.Leaving(), review: a.pulls.Review(), status: &a.status, ui: a.out.ui,
+		desk: &a.desk, tree: a.explorer, regions: &a.regions,
 	}
 }
 
@@ -48,21 +48,21 @@ func (a *State) Restarting() Restarting {
 // something is in no file: changes that are not saved, and review comments that
 // are not sent.
 func (r Restarting) Restart() []Effect {
-	if n := r.Leaving.Unsaved(); n > 0 {
-		r.Status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
+	if n := r.leaving.Unsaved(); n > 0 {
+		r.status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
 	}
-	if n, writing := r.Review.Discards(0); n > 0 || writing {
-		r.Status.Fail(msg.Err(dict.Dict.RestartUnsent))
+	if n, writing := r.review.Discards(0); n > 0 || writing {
+		r.status.Fail(msg.Err(dict.Dict.RestartUnsent))
 		return nil
 	}
-	left, err := session.Of(r.Desk, r.Tree, r.Regions).Encode()
+	left, err := session.Of(r.desk, r.tree, r.regions).Encode()
 	if err != nil {
-		r.Status.Fail(err)
+		r.status.Fail(err)
 		return nil
 	}
-	r.UI.Restart(left)
-	return r.Leaving.leave()
+	r.ui.Restart(left)
+	return r.leaving.leave()
 }
 
 // Resume goes on from what the editor whose place this one takes left (Restarting.Restart).

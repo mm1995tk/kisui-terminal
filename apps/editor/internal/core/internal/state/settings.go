@@ -42,42 +42,42 @@ type inUse struct {
 // Configuration reads the settings again while the editor runs, and tells the parts that
 // follow them.
 type Configuration struct {
-	InUse  *inUse           // the settings that reading them again replaces
-	Build  settings.Options // where the settings are, as the UI said
-	Root   string           // the folder, which may have settings of its own
-	Single bool             // single-file mode
-	Trust  *trust.State     // whether the project's settings may be read
-	Status *statusline.State
+	inUse  *inUse           // the settings that reading them again replaces
+	build  settings.Options // where the settings are, as the UI said
+	root   string           // the folder, which may have settings of its own
+	single bool             // single-file mode
+	trust  *trust.State     // whether the project's settings may be read
+	status *statusline.State
 
 	// The parts of the editor that have settings.
-	UI   DisplayPort
-	Lang *language.State
-	Tree *explorer.Tree
-	Keys *editkeys.State
+	ui   DisplayPort
+	lang *language.State
+	tree *explorer.Tree
+	keys *editkeys.State
 }
 
 // configuration is what reads the settings again.
 func (a *State) configuration() Configuration {
 	return Configuration{
-		InUse: &a.settings, Build: a.build().Config, Root: a.root, Single: a.single, Trust: &a.trust, Status: &a.status,
-		UI: a.out.ui, Lang: &a.lang, Tree: a.explorer, Keys: &a.editKeys,
+		inUse: &a.settings, build: a.build().Config, root: a.root, single: a.single, trust: &a.trust, status: &a.status,
+		ui: a.out.ui, lang: &a.lang, tree: a.explorer, keys: &a.editKeys,
 	}
 }
 
 // options are the options the settings of the folder are read with: in
 // restricted mode, without the project's.
 func (c Configuration) options() settings.Options {
-	o := c.Build
-	o.NoProject = c.Trust.Restricted()
+	o := c.build
+	o.NoProject = c.trust.Restricted()
 	return o
 }
 
 // reload reads the settings again. Unlike at startup the editor is running: when
 // they cannot be read it keeps those it has and says what is wrong.
 func (c Configuration) reload() {
-	status := c.Status
-	c.Trust.RestrictIfNeeded(c.Root, c.Single)
-	cfg, err := settings.Load(c.Root, c.options())
+	status := c.status
+	c.trust.RestrictIfNeeded(c.root, c.single)
+	cfg, err := settings.Load(c.root, c.options())
 	if err != nil {
 		if ce, ok := errors.AsType[*settings.Error](err); ok {
 			status.Fail(msg.ErrOf(msg.T1[fmt.Stringer](dict.Dict.ConfigErrorReload, ce.Summary())))
@@ -86,15 +86,15 @@ func (c Configuration) reload() {
 		}
 		return
 	}
-	c.InUse.cfg = cfg
-	prhost.UseSettings(cfg, c.Build)
-	c.UI.ConfigRead(cfg)
-	c.InUse.commands = palette.Commands()
-	c.Lang.Configure(cfg)
-	c.Tree.UseIcons(cfg.Editor.FileIcons)
+	c.inUse.cfg = cfg
+	prhost.UseSettings(cfg, c.build)
+	c.ui.ConfigRead(cfg)
+	c.inUse.commands = palette.Commands()
+	c.lang.Configure(cfg)
+	c.tree.UseIcons(cfg.Editor.FileIcons)
 	// No theme (or an unknown one) falls back to the default theme, as at startup.
-	if name := cfg.Editor.Theme; name == "" || !setTheme(c.UI, name) {
-		setTheme(c.UI, theme.Default().Name)
+	if name := cfg.Editor.Theme; name == "" || !setTheme(c.ui, name) {
+		setTheme(c.ui, theme.Default().Name)
 		if name != "" {
 			status.Fail(msg.Err1(dict.Dict.ExUnknownThemeDefault, name))
 			return
@@ -102,5 +102,5 @@ func (c Configuration) reload() {
 	}
 	status.Info(msg.T1(dict.Dict.ExConfigReloaded, strings.Join(cfg.Sources, ", ")))
 	status.WarnConfig(cfg.Warnings)
-	bindKeys(c.Keys, status, cfg.Keys)
+	bindKeys(c.keys, status, cfg.Keys)
 }

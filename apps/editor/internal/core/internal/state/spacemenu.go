@@ -18,10 +18,10 @@ import (
 // SpaceMenu is the menu of Space (internal/core/internal/feature/spacemenu) in the editor:
 // which of its rows can be used now, and its guide. What runs them is State.operate.
 type SpaceMenu struct {
-	Keys    *editkeys.State // which level of the menu waits for a key
-	Palette *Palette        // hides the guide while it is open, and so does Line
-	Line    *cmdline.State
-	Now     spacemenu.Now // what the menu has to know of the editor
+	keys    *editkeys.State // which level of the menu waits for a key
+	palette *Palette        // hides the guide while it is open, and so does Line
+	line    *cmdline.State
+	now     spacemenu.Now // what the menu has to know of the editor
 }
 
 // SpaceMenu is the menu of Space as the editor is now.
@@ -29,10 +29,10 @@ func (a *State) SpaceMenu() SpaceMenu {
 	t := a.desk.Cur()
 	text := t != nil && t.Kind() == desk.TabText
 	return SpaceMenu{
-		Keys:    &a.editKeys,
-		Palette: a.pal,
-		Line:    &a.cmd,
-		Now: spacemenu.Now{
+		keys:    &a.editKeys,
+		palette: a.pal,
+		line:    &a.cmd,
+		now: spacemenu.Now{
 			Single:      a.single,
 			Field:       a.embedded != nil,
 			Text:        text,
@@ -47,16 +47,16 @@ func (a *State) SpaceMenu() SpaceMenu {
 // allows reports whether key may be pressed over the full-width Markdown preview
 // while the menu waits for it.
 func (m SpaceMenu) allows(key string) bool {
-	return key == "esc" || spacemenu.Press(m.Keys.SpaceGroup(), key, m.Now) != nil
+	return key == "esc" || spacemenu.Press(m.keys.SpaceGroup(), key, m.now) != nil
 }
 
 // press takes key on the level of the menu that waits for it, and leaves the menu; a
 // group waits for the next key. It gives the row to run, or nil when there is none.
 func (m SpaceMenu) press(key string) *spacemenu.Node {
-	n := spacemenu.Press(m.Keys.SpaceGroup(), key, m.Now)
-	m.Keys.LeaveSpace()
+	n := spacemenu.Press(m.keys.SpaceGroup(), key, m.now)
+	m.keys.LeaveSpace()
 	if n != nil && n.Rows != nil {
-		m.Keys.EnterSpace(n.Key)
+		m.keys.EnterSpace(n.Key)
 		return nil
 	}
 	return n
@@ -65,16 +65,16 @@ func (m SpaceMenu) press(key string) *spacemenu.Node {
 // Guide is the guide of the level of the menu waiting for a key: its heading and the
 // rows usable now. ok is false when no level is waiting.
 func (m SpaceMenu) Guide() (title msg.Msg, items []shape.KeyItem, ok bool) {
-	if !m.Keys.InSpaceTree() || m.Palette.Open() || m.Line.IsOpen() {
+	if !m.keys.InSpaceTree() || m.palette.Open() || m.line.IsOpen() {
 		return msg.S(""), nil, false
 	}
-	rows, in := spacemenu.Level(m.Keys.SpaceGroup())
+	rows, in := spacemenu.Level(m.keys.SpaceGroup())
 	title = msg.S(" Space")
 	if in != nil {
 		title = msg.T(in.Title)
 	}
 	for i := range rows {
-		if n := &rows[i]; n.Usable(m.Now) {
+		if n := &rows[i]; n.Usable(m.now) {
 			items = append(items, shape.KeyItem{Key: n.Key, Label: n.Label, Group: n.Rows != nil})
 		}
 	}
@@ -84,7 +84,7 @@ func (m SpaceMenu) Guide() (title msg.Msg, items []shape.KeyItem, ok bool) {
 // boundLeaf runs the command name of the menu for a key bound to it, under the conditions
 // that the menu has for it.
 func (a *State) boundLeaf(name string) []Effect {
-	if !spacemenu.CanRun(name, a.SpaceMenu().Now) {
+	if !spacemenu.CanRun(name, a.SpaceMenu().now) {
 		return nil
 	}
 	return a.operate(name, "")

@@ -22,7 +22,7 @@ const fieldListRows = 8
 
 // Completion is the candidates for the word being typed.
 func (x Language) Completion(r frame.PaneRoom) (p view.Popup, ok bool) {
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	t := d.CurText()
 	if t == nil || d.FullPreview(t) || !x.Lang.Completing(d) {
 		return p, false
@@ -38,7 +38,7 @@ func (x Language) Completion(r frame.PaneRoom) (p view.Popup, ok bool) {
 // Signature is the signature of the call the cursor is in. A completion or a
 // hover takes its place.
 func (x Language) Signature() (p view.Popup, ok bool) {
-	d, up := x.Texts.Desk, x.Lang.Popups()
+	d, up := x.Texts.desk, x.Lang.Popups()
 	if up.CompletionOpen() || up.Hover().Open() || !x.Lang.SignatureShown(d) {
 		return p, false
 	}
@@ -50,13 +50,13 @@ func (x Language) Signature() (p view.Popup, ok bool) {
 // zoomed one takes about two thirds of the pane whatever the text is, and is
 // never narrower than it was.
 func (x Language) HoverIn(r frame.PaneRoom) lspui.HoverView {
-	hover, pad := x.Lang.Popups().Hover(), x.Texts.Sizes.PopupPad/2
+	hover, pad := x.Lang.Popups().Hover(), x.Texts.sizes.PopupPad/2
 	w, h := min(80, r.Width-2), r.Rows*2/3-pad
 	if hover.Zoomed() {
 		return hover.View(max(r.Width*2/3, w, 20), max(h, 8))
 	}
-	t := x.Texts.Desk.CurText()
-	above := x.Texts.At(t, x.Lang.Popups().Anchor(t.Buf)).Row - x.Texts.Desk.TextTop(t, x.Texts.Hang(t))
+	t := x.Texts.desk.CurText()
+	above := x.Texts.At(t, x.Lang.Popups().Anchor(t.Buf)).Row - x.Texts.desk.TextTop(t, x.Texts.Hang(t))
 	return hover.View(w, max(min(h, max(above, r.Rows-above-1)-pad), 6))
 }
 
@@ -64,7 +64,7 @@ func (x Language) HoverIn(r frame.PaneRoom) lspui.HoverView {
 // pointer's for a hover it triggered, the cursor's otherwise), and stands in the
 // middle of the pane while it is zoomed.
 func (x Language) Hover(r frame.PaneRoom) (p view.Popup, ok bool) {
-	d := x.Texts.Desk
+	d := x.Texts.desk
 	if !x.Lang.HoverShown(d) {
 		return p, false
 	}

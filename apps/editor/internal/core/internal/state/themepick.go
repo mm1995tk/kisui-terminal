@@ -17,13 +17,13 @@ func ActivateTheme(t *theme.Theme) { theme.Activate(t) }
 
 // Themes changes the theme while the editor runs.
 type Themes struct {
-	UI      DisplayPort
-	Status  *statusline.State
-	Palette *Palette // the list to pick from
+	ui      DisplayPort
+	status  *statusline.State
+	palette *Palette // the list to pick from
 }
 
 // themes is what changes the theme.
-func (a *State) themes() Themes { return Themes{UI: a.out.ui, Status: &a.status, Palette: a.pal} }
+func (a *State) themes() Themes { return Themes{ui: a.out.ui, status: &a.status, palette: a.pal} }
 
 // setTheme has ui draw with the theme called name. It reports whether there is one.
 func setTheme(ui DisplayPort, name string) bool {
@@ -41,11 +41,11 @@ func (x Themes) choose(name string) []Effect {
 	if name == "" {
 		return x.pick()
 	}
-	if !setTheme(x.UI, name) {
-		x.Status.Fail(msg.Err2(dict.Dict.ExUnknownTheme, name, strings.Join(theme.Names(), ", ")))
+	if !setTheme(x.ui, name) {
+		x.status.Fail(msg.Err2(dict.Dict.ExUnknownTheme, name, strings.Join(theme.Names(), ", ")))
 		return nil
 	}
-	x.Status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
+	x.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 	return nil
 }
 
@@ -64,9 +64,9 @@ func (x Themes) pick() []Effect {
 			About:  nil,
 		})
 	}
-	return x.Palette.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
-		setTheme(x.UI, names[i])
-		x.Status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
+	return x.palette.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
+		setTheme(x.ui, names[i])
+		x.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 		return nil
 	})
 }

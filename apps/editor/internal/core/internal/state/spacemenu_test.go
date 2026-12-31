@@ -74,8 +74,8 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 		}
 		for i := range rows {
 			n := &rows[i]
-			if n.Usable(a.SpaceMenu().Now) != slices.Contains(shown, n.Key) {
-				t.Errorf("Space %v %s: usable=%v but shown=%v", path, n.Key, n.Usable(a.SpaceMenu().Now), slices.Contains(shown, n.Key))
+			if n.Usable(a.SpaceMenu().now) != slices.Contains(shown, n.Key) {
+				t.Errorf("Space %v %s: usable=%v but shown=%v", path, n.Key, n.Usable(a.SpaceMenu().now), slices.Contains(shown, n.Key))
 			}
 		}
 		for _, k := range notInTable {
@@ -92,7 +92,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 		}
 		for i := range rows {
 			n := &rows[i]
-			if n.Rows != nil && n.Usable(a.SpaceMenu().Now) {
+			if n.Rows != nil && n.Usable(a.SpaceMenu().now) {
 				SpaceMode(a, append(slices.Clone(path), n.Key)...)
 				if a.editKeys.SpaceGroup() != n.Key {
 					t.Errorf("Space %v %s: the group does not wait (pending %q)", path, n.Key, a.editKeys.Pending())

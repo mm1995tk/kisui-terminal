@@ -43,16 +43,16 @@ func (x Agents) asked(r ctl.Request) (agentlink.Answer, []Effect) {
 	switch r.Cmd {
 	case "open":
 		// Open the file (an absolute path) and give the keys to the editor.
-		if !filepath.IsAbs(r.Path) || !x.Files.GoTo(r.Path, nil) {
+		if !filepath.IsAbs(r.Path) || !x.files.GoTo(r.Path, nil) {
 			return agentlink.CantOpen(r.Path), nil
 		}
 		return agentlink.Done(msg.S("")), nil
 	case "point":
-		answer, outs = x.Link.Point(x.Desk, x.sizes(), r)
+		answer, outs = x.link.Point(x.desk, x.sizes(), r)
 	case "tour":
-		answer, outs = x.Link.BeginTour(x.Desk, x.sizes(), r)
+		answer, outs = x.link.BeginTour(x.desk, x.sizes(), r)
 	case "mark":
-		answer, outs = x.Link.Mark(x.Desk, r)
+		answer, outs = x.link.Mark(x.desk, r)
 	default:
 		answer = agentlink.Refused(msg.T(dict.Dict.ControlUnknownCmd).Add(r.Cmd))
 	}

@@ -177,7 +177,7 @@ func (f diffFollowup) changed(o gitdiff.Outcome) {
 func (f diffFollowup) openChosen(o gitdiff.Chosen) {
 	d := f.desk
 	f.files.GoTo(filepath.Join(d.Top(), o.Path), func(t *desk.Tab) {
-		texts := scene.Texts{Desk: d, Link: f.link, Sizes: f.stage.Regions.Sizes()}
+		texts := scene.NewTexts(d, f.link, f.stage.Regions.Sizes())
 		d.ShowFirstChange(t, texts.Sight(t))
 	})
 }
