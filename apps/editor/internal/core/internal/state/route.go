@@ -54,7 +54,7 @@ func (a *State) taker() taker {
 		return takerContext
 	case a.cmd.IsOpen():
 		return takerCmdline
-	case a.finding():
+	case a.FindBox().takesKeys():
 		return takerFind
 	case a.regions.Layout().ResizeMode:
 		return takerResizeMode
@@ -97,7 +97,7 @@ func (a *State) keysAt() keyHolder {
 // them: the pointer can move the keys while one is open.
 func (a *State) closeTextPopups() {
 	if a.regions.Focus() != regions.FocusEditor {
-		a.CloseCompletion()
+		a.lang.Popups().CloseCompletion()
 		a.lang.Popups().Hover().Close()
 	}
 }
@@ -112,7 +112,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerTrust:
 		return a.handleTrustKey(in.String()), true
 	case takerSearch:
-		return a.HandleSearchKey(in), true
+		return a.SearchWindow().Take(a.pasted(in)), true
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
@@ -126,7 +126,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { return a.handleFindKey(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.pasted(in)); return nil }), true
 	case takerResizeMode:
 		a.resizeKey(in.String())
 		return nil, true
@@ -150,7 +150,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerSearch:
-		return a.searchInput(in), true
+		return a.SearchWindow().Take(a.pasted(in)), true
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
@@ -158,7 +158,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerCmdline:
 		a.cmd.Type(a.pasted(in))
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { return a.findInput(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.pasted(in)); return nil }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

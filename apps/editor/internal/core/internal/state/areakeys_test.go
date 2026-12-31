@@ -248,7 +248,7 @@ func TestEditorHasNoKeyHelp(t *testing.T) {
 // the selected line only when there is one.
 func TestSearchKeysFollowTheHits(t *testing.T) {
 	a := newCoreWithText(t, "needle\n")
-	a.OpenSearch(search.FQuery)
+	a.SearchWindow().Open(search.FQuery)
 	ks := func() []string {
 		var out []string
 		for _, it := range a.SearchKeys() {
@@ -272,7 +272,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 		t.Errorf("a hit: %v", got)
 	}
 	// ? is typed into the field, not a list
-	a.HandleSearchKey(textKey("?"))
+	a.SearchWindow().Take(textKey("?"))
 	if a.search.In(search.FQuery).Value() != "?" || a.regions.Help() != regions.AreaNone {
 		t.Errorf("? in the search window: field %q, list %d", a.search.In(search.FQuery).Value(), a.regions.Help())
 	}

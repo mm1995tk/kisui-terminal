@@ -99,17 +99,6 @@ func (a *State) tourHasKeys() bool {
 		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
 }
 
-// refusedByTour reports whether there is a tour, which allows no edits, and
-// tells the person so. What opens a file and edits it at once asks this first:
-// the lock of round has not come to that file yet.
-func (a *State) refusedByTour() bool {
-	if a.link.Agent().Tour() == nil {
-		return false
-	}
-	a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
-	return true
-}
-
 // agentOperations is the operations on what the agents show and are told.
 var agentOperations = operations{
 	"send_to_agent":     (*State).SendContext,

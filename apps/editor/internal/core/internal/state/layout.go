@@ -17,7 +17,7 @@ func (a *State) DragBorder(r frame.ResizeTarget) { a.out.ui.DragBorder(r) }
 
 // StartResize starts moving the borders with the keys.
 func (a *State) StartResize() []Effect {
-	a.CloseCompletion()
+	a.lang.Popups().CloseCompletion()
 	a.lang.Popups().Hover().Close()
 	a.regions.StartResize()
 	a.status.Info(msg.T(dict.Dict.ResizeHint))

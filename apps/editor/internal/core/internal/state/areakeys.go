@@ -61,9 +61,12 @@ func init() {
 			return a.comparing().reviewed(outs)
 		}),
 		regions.AreaProposal: placeOf(dict.Dict.KeyProposalTitle, false, proposal.Keys, func(a *State) *proposal.State { return a.link.Proposals() }, (*State).decided),
-		regions.AreaSearch:   placeOf(nil, false, search.Keys, func(a *State) *search.Panel { return a.search }, (*State).searched),
+		regions.AreaSearch: placeOf(nil, false, search.Keys, func(a *State) *search.Panel { return a.search }, func(a *State, outs []search.Outcome) []Effect {
+			return a.SearchWindow().did(outs)
+		}),
 		regions.AreaFind: placeOf(nil, false, find.Keys, func(a *State) *find.Box { return &a.find }, func(a *State, outs []find.Outcome) []Effect {
-			return a.found(a.desk.Side(), outs)
+			a.FindBox().did(a.desk.Side(), outs)
+			return nil
 		}),
 		regions.AreaTour: placeOf(dict.Dict.KeyTourTitle, false, agent.TourKeys, func(a *State) *agent.State { return a.link.Agent() }, (*State).toured),
 	}

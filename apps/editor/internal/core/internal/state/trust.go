@@ -40,7 +40,7 @@ func (a *State) useTrusted(t trust.Trusted) {
 	// the search starts with the project's include and exclude (nothing has
 	// been typed into it: every key went to the question)
 	a.search.SetDefaults(a.cfg.Search)
-	a.restartLSP()
+	a.language().restart()
 	a.explorer.LoadGitStatus()
 	switch {
 	case t.Err != nil:

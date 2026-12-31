@@ -5,99 +5,114 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // The find box (internal/core/internal/feature/find) in the editor: the keys it takes, what
 // the editor does about what happened in it, and the matches in the text.
 
-// OpenFind opens the find box on the text of t, to search towards its end, or with
-// backward towards its start. In insert mode the selected text is in it.
-func (a *State) OpenFind(t *desk.Tab, backward bool) []Effect {
-	if !t.IsText() {
-		return nil
-	}
-	a.SetFocus(regions.FocusEditor)
-	text := ""
-	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && a.editKeys.Mode() == editkeys.Insert {
-		text = t.Buf.SelectedText()
-	}
-	a.find.Show(t.Buf, text, backward, a.editKeys.Search())
-	return nil
+// FindBox searches the text that the cursor is in with the find box.
+type FindBox struct {
+	Box    *find.Box
+	Desk   *desk.State
+	Keys   *editkeys.State // n and N go on with what was looked for
+	Stage  stage.Stage
+	Status *statusline.State
+	Texts  scene.Texts
 }
 
-// finding reports whether the find box has the keys.
-func (a *State) finding() bool { return a.find.Open() && a.regions.Focus() == regions.FocusEditor }
+// FindBox is the find box with the text it searches.
+func (a *State) FindBox() FindBox {
+	return FindBox{Box: &a.find, Desk: &a.desk, Keys: &a.editKeys, Stage: a.stage(), Status: &a.status, Texts: a.texts()}
+}
 
-// findTab is the tab whose text the open find box searches: the one that the cursor is
+// Open opens the find box on the text of t, to search towards its end, or with
+// backward towards its start. In insert mode the selected text is in it.
+func (x FindBox) Open(t *desk.Tab, backward bool) {
+	if !t.IsText() {
+		return
+	}
+	x.Stage.Focus(regions.FocusEditor)
+	text := ""
+	if s, e, ok := t.Buf.Selection(); ok && s.Row == e.Row && x.Keys.Mode() == editkeys.Insert {
+		text = t.Buf.SelectedText()
+	}
+	x.Box.Show(t.Buf, text, backward, x.Keys.Search())
+}
+
+// takesKeys reports whether the find box has the keys.
+func (x FindBox) takesKeys() bool {
+	return x.Box.Open() && x.Stage.Regions.Focus() == regions.FocusEditor
+}
+
+// tab is the tab whose text the open find box searches: the one that the cursor is
 // in, which may be another than the box was opened on, since a file is opened and closed
 // without a key or a press too (by another process, by an agent). It is nil when the box
 // is closed, and closes it when there is no text for it (an image, no tab). What reads
 // the box together with a text gets the text here.
-func (a *State) findTab() *desk.Tab {
-	if !a.find.Open() {
+func (x FindBox) tab() *desk.Tab {
+	if !x.Box.Open() {
 		return nil
 	}
-	t := a.desk.Side()
+	t := x.Desk.Side()
 	if !t.IsText() {
-		a.find.Close()
+		x.Box.Close()
 		return nil
 	}
-	a.find.On(t.Buf)
+	x.Box.On(t.Buf)
 	return t
 }
 
-// handleFindKey handles a key while the find box has the keys: a key of its table
-// (AreaFind), or one typed into it.
-func (a *State) handleFindKey(in keys.Key) []Effect {
-	if a.findTab() == nil {
-		return nil
-	}
-	if effs, handled := a.areaKey(regions.AreaFind, in.String()); handled {
-		return effs
-	}
-	return a.findInput(in)
-}
-
-// findInput passes a key or a paste to the find box.
-func (a *State) findInput(in keys.Event) []Effect {
-	t := a.findTab()
+// Take takes a key or a paste while the find box has the keys: a key of its table
+// (find.Keys), or what is typed into it. in is as a one-line field takes it (State.pasted).
+func (x FindBox) Take(in keys.Event) {
+	t := x.tab()
 	if t == nil {
-		return nil
+		return
 	}
-	return a.found(t, a.find.Type(a.pasted(in)))
+	if k, ok := in.(keys.Key); ok && x.run(t, k.String()) {
+		return
+	}
+	x.did(t, x.Box.Type(in))
 }
 
-// found does what the outcomes of the find box, which searches t, ask of the editor.
-func (a *State) found(t *desk.Tab, outcomes []find.Outcome) []Effect {
-	var effs []Effect
+// run runs a key of the table of the find box, which searches t. handled is false when the
+// key is not in it.
+func (x FindBox) run(t *desk.Tab, key string) (handled bool) {
+	outs, handled := find.Keys.Run(x.Box, key)
+	x.did(t, outs)
+	return handled
+}
+
+// did does what the outcomes of the find box, which searches t, ask of the editor.
+func (x FindBox) did(t *desk.Tab, outcomes []find.Outcome) {
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case find.Reached:
-			a.editKeys.Reach(t.Buf, o.Hit)
-			a.desk.ShowMatch(t, o.Hit.Row, underBox, a.texts().Sight(t.File()))
+			x.Keys.Reach(t.Buf, o.Hit)
+			x.Desk.ShowMatch(t, o.Hit.Row, underBox, x.Texts.Sight(t.File()))
 		case find.Decided:
-			a.desk.MarkJumpFrom(t, o.From)
-			a.editKeys.SearchFor(o.Search, o.Backward)
-			effs = append(effs, a.edited(t, a.editKeys.Found(t.Buf))...)
+			x.Desk.MarkJumpFrom(t, o.From)
+			x.Keys.SearchFor(o.Search, o.Backward)
+			x.Status.About(t.Buf.Doc, x.Keys.Found(t.Buf).Msg)
 		}
 	}
-	return effs
 }
 
 // underBox is the rows at the top of the text that a UI may have the find box over, in
 // a narrow pane too.
 const underBox = 9
 
-// LeaveFind closes the find box because the person goes on elsewhere: a press outside
+// Leave closes the find box because the person goes on elsewhere: a press outside
 // it does what Enter does.
-func (a *State) LeaveFind() []Effect {
-	t := a.findTab()
-	if t == nil {
-		return nil
+func (x FindBox) Leave() {
+	if t := x.tab(); t != nil {
+		x.did(t, x.Box.Leave())
 	}
-	return a.found(t, a.find.Leave())
 }
 
 // ---- the box ----
@@ -109,11 +124,11 @@ const (
 	findMovesAt
 )
 
-// findLists is the keys of the find box, from its table, as it shows them: the
+// lists is the keys of the find box, from its table, as it shows them: the
 // conditions, those that close it, and those that go from match to match.
-func (a *State) findLists() [3][]shape.KeyItem {
+func (x FindBox) lists() [3][]shape.KeyItem {
 	var out [3][]shape.KeyItem
-	for _, it := range a.areaItems(regions.AreaFind) {
+	for _, it := range placeKeys[regions.AreaFind].list(find.Keys.Items(x.Box)) {
 		switch it.Key {
 		case "up", "down":
 			out[findMovesAt] = append(out[findMovesAt], it)
@@ -126,28 +141,25 @@ func (a *State) findLists() [3][]shape.KeyItem {
 	return out
 }
 
-// pressFind is a press on the item row of the list at list of the find box.
-func (a *State) pressFind(list, row int) []Effect {
-	lists := a.findLists()
-	if !a.find.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
-		return nil
+// press is a press on the item row of the list at list of the find box.
+func (x FindBox) press(list, row int) {
+	lists := x.lists()
+	if !x.Box.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
+		return
 	}
-	a.SetFocus(regions.FocusEditor)
-	key := lists[list][row].Key
-	return a.onSide(func(*desk.Tab) []Effect {
-		if a.findTab() == nil {
-			return nil
+	x.Stage.Focus(regions.FocusEditor)
+	x.Desk.OnSide(max(0, x.Texts.Sizes.EditRows), func(*desk.Tab) {
+		if t := x.tab(); t != nil {
+			x.run(t, lists[list][row].Key)
 		}
-		effs, _ := a.areaKey(regions.AreaFind, key)
-		return effs
 	})
 }
 
-// findIn is what the find box is drawn from.
-func (a *State) findIn() shape.FindIn {
-	lists := a.findLists()
+// shown is what the find box is drawn from.
+func (x FindBox) shown() shape.FindIn {
+	lists := x.lists()
 	return shape.FindIn{
-		Box: &a.find, Text: a.desk.Side().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
-		Toggles: toggleKeys(regions.AreaFind, a.find.Case(), a.find.Word(), a.find.Regex()),
+		Box: x.Box, Text: x.Desk.Side().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
+		Toggles: toggleKeys(regions.AreaFind, x.Box.Case(), x.Box.Word(), x.Box.Regex()),
 	}
 }

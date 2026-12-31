@@ -38,7 +38,7 @@ func (a *State) Apply(fn func() []Effect) []Effect {
 func (a *State) round(effs []Effect) []Effect {
 	a.desk.Settle()
 	a.closeTextPopups()
-	a.findTab()
+	a.FindBox().tab()
 	a.desk.SyncHeads()
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.files().LeaveReadOnly()
@@ -47,7 +47,7 @@ func (a *State) round(effs []Effect) []Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.SyncPreview(), LexTabs(&a.desk), a.langDid(a.lang.Semantic(a.desk.All())))
+	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.SyncPreview(), LexTabs(&a.desk), a.language().did(a.lang.Semantic(a.desk.All())))
 }
 
 // sideDoc is the text that the cursor is in, nil when it is in none.
@@ -159,10 +159,10 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	}
 	if at == placeText {
 		if outs, handled := a.lang.Popups().Hover().Key(key); handled {
-			return a.lspDid(outs)
+			return a.language().popupsDid(outs)
 		}
-		if outs, handled := a.lang.Popups().CompletionKey(key, a.shownBuf()); handled {
-			return a.lspDid(outs)
+		if outs, handled := a.lang.CompletionKey(&a.desk, key); handled {
+			return a.language().popupsDid(outs)
 		}
 		if a.snip.Key(key, a.typedInto()) {
 			a.desk.Follow()
@@ -226,7 +226,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
 		if key == "p" && a.link.Agent().Tour().At == 0 {
-			a.refusedByTour() // there is no stop before: the person means to paste
+			a.edits().refusedByTour() // there is no stop before: the person means to paste
 		}
 		if cmd, handled := a.areaKey(regions.AreaTour, key); handled {
 			return cmd

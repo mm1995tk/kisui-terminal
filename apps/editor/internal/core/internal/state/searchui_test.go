@@ -14,10 +14,10 @@ import (
 // through the Effect of the one before.
 func TestTypingInTheSearchWindowSearches(t *testing.T) {
 	a := newCoreWithText(t, "needle\n")
-	a.OpenSearch(search.FQuery)
+	a.SearchWindow().Open(search.FQuery)
 	var typed []Effect
 	for _, r := range "needle" {
-		typed = a.HandleSearchKey(textKey(string(r)))
+		typed = a.SearchWindow().Take(textKey(string(r)))
 	}
 	if len(typed) != 1 {
 		t.Fatalf("typing must start a wait, got %#v", typed)
@@ -56,14 +56,14 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
 			a.editKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
-			for _, e := range a.OpenSearchArgs("needle", false) {
+			for _, e := range a.SearchWindow().OpenArgs("needle", false) {
 				a.HandleEvent(e.(RunSearch).Run())
 			}
 			a.search.In(search.FQuery).SetValue(c.query)
 			if c.regex {
 				a.search.ToggleRegex()
 			}
-			a.HandleSearchKey(keys.Key{
+			a.SearchWindow().Take(keys.Key{
 				Code:        keys.KeyEnter,
 				ShiftedCode: 0,
 				BaseCode:    0,

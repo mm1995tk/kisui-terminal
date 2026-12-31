@@ -58,7 +58,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 			return nil, false
 		}
 	}
-	a.CloseCompletion()
+	a.lang.Popups().CloseCompletion()
 	onText := a.PointAt(row, col, false)
 	switch {
 	case onText && word:
@@ -149,7 +149,7 @@ func (a *State) rest(r Resting) []Effect {
 // PressElsewhere closes what a press outside it closes: the hover popup, the find
 // box and the review card. A UI calls it before it does what the press is on.
 func (a *State) PressElsewhere() {
-	a.LeaveFind()
+	a.FindBox().Leave()
 	a.pulls.Review().CloseCard()
 	a.lang.Popups().Hover().PointerMoved()
 }
@@ -161,7 +161,7 @@ func (a *State) Dismiss(name view.PopupName) {
 	case view.PopupHover, view.PopupCard, view.PopupFind:
 		a.PressElsewhere()
 	case view.PopupCompletion:
-		a.CloseCompletion()
+		a.lang.Popups().CloseCompletion()
 	case view.PopupPalette:
 		a.pal.Close()
 	case view.PopupSearch:
@@ -179,15 +179,15 @@ func (a *State) Dismiss(name view.PopupName) {
 func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
 	switch name {
 	case view.PopupCompletion:
-		return a.lspDid(a.lang.Popups().PickCompletion(row, a.shownBuf()))
+		return a.language().popupsDid(a.lang.PickCompletion(&a.desk, row))
 	case view.PopupPalette:
 		if a.pal.Open() {
 			return a.paletteDid(a.pal.Choose(row))
 		}
 	case view.PopupSearch:
-		return a.pressSearch(list, row)
+		return a.SearchWindow().press(list, row)
 	case view.PopupFind:
-		return a.pressFind(list, row)
+		a.FindBox().press(list, row)
 	case view.PopupConfirm:
 		if keys := ask.Keys(); a.ask.Current() != nil && row >= 0 && row < len(keys) {
 			return a.answer(keys[row])

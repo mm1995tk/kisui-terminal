@@ -50,7 +50,7 @@ func litOn(a *State, t *desk.Tab) string {
 
 // findSays is what the find box says about its search.
 func findSays(a *State) string {
-	return spansText(shape.Find(a.findIn()).Body[0].(view.Text).Lines[0].Spans)
+	return spansText(shape.Find(a.FindBox().shown()).Body[0].(view.Text).Lines[0].Spans)
 }
 
 func paste(a *State, s string) { a.Update(keys.Paste{Content: s}) }

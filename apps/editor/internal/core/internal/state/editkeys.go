@@ -97,14 +97,14 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 		case editkeys.Prompt:
 			a.cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
-			asked := a.langDid(a.lang.Typed(&a.desk, t, o.Rune))
+			asked := a.language().did(a.lang.Typed(&a.desk, t, o.Rune))
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
 		case editkeys.Erased:
 			a.lang.Popups().CompletionErased()
 		case editkeys.EndCompletion:
-			a.CloseCompletion()
+			a.lang.Popups().CloseCompletion()
 		case editkeys.Record:
 			a.editKeys.Record(o)
 		case editkeys.PlayOn:
@@ -129,19 +129,19 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	switch c {
 	case editkeys.Hover:
-		return a.langDid(a.lang.Hover(&a.desk, t))
+		return a.language().did(a.lang.Hover(&a.desk, t))
 	case editkeys.Definition:
-		return a.langDid(a.lang.Definition(&a.desk, t))
+		return a.language().did(a.lang.Definition(&a.desk, t))
 	case editkeys.References:
-		return a.langDid(a.lang.References(&a.desk, t))
+		return a.language().did(a.lang.References(&a.desk, t))
 	case editkeys.Complete:
 		return a.completion(t)
 	case editkeys.Rename:
-		return a.rename(t)
+		return a.language().rename(t)
 	case editkeys.NextDiagnostic:
-		return a.langDid(a.lang.StepDiagnostic(t, 1))
+		return a.language().did(a.lang.StepDiagnostic(t, 1))
 	case editkeys.PrevDiagnostic:
-		return a.langDid(a.lang.StepDiagnostic(t, -1))
+		return a.language().did(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
 		return a.stepMark(t, 1)
 	case editkeys.PrevMark:
@@ -161,9 +161,9 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.FlipLineNumbers:
 		a.flipLineNumbers()
 	case editkeys.Find:
-		return a.OpenFind(t, false)
+		a.FindBox().Open(t, false)
 	case editkeys.FindBackward:
-		return a.OpenFind(t, true)
+		a.FindBox().Open(t, true)
 	case editkeys.PasteClipboard:
 		if s := a.pasteText(); s != "" {
 			t.Buf.InsertBlock(s)
@@ -237,9 +237,9 @@ var editOperations = operations{
 	"paste_clipboard_after":  func(a *State) []Effect { return a.pasteSystem(true) },
 	"paste_clipboard_before": func(a *State) []Effect { return a.pasteSystem(false) },
 	"yank_picker":            (*State).yankPicker,
-	"search":                 func(a *State) []Effect { return a.OpenFind(a.desk.Side(), false) },
+	"search":                 quiet(func(a *State) { a.FindBox().Open(a.desk.Side(), false) }),
 	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),
-	"global_search":          func(a *State) []Effect { return a.OpenSearch(search.FQuery) },
+	"global_search":          func(a *State) []Effect { return a.SearchWindow().Open(search.FQuery) },
 }
 
 // copySystem is Space y: copy the selection (or the character under the

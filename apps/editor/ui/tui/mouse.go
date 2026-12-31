@@ -223,7 +223,7 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 		}
 		return nil // on the rest of its row
 	}
-	a.core.LeaveFind()
+	a.core.FindBox().Leave()
 
 	switch msg.Region {
 	case mouse.RegionExplorer:
