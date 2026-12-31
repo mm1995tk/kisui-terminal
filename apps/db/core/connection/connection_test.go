@@ -1,4 +1,4 @@
-package config
+package connection
 
 import (
 	"os"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
@@ -216,7 +216,7 @@ func TestLoadDBLocalMergeMistakes(t *testing.T) {
 		return "[[db.connections]]\nname = \"" + name + "\"\nkind = \"postgres\"\nuser = \"u\"\n"
 	}
 	broken := func(name string) string { return "[[db.connections]]\nname = \"" + name + "\"\n" }
-	keys := func(probs []config.Problem) string {
+	keys := func(probs []settings.Problem) string {
 		var out []string
 		for _, p := range probs {
 			out = append(out, filepath.Base(p.File)+":"+p.Key)
@@ -304,7 +304,7 @@ func TestLoadDBMistakes(t *testing.T) {
 	}
 	// Load, which runs at startup, does not look at [db]: a mistake here must
 	// not keep kisui serve from starting.
-	if _, err := config.Load(""); err != nil {
+	if _, err := settings.Load(""); err != nil {
 		t.Errorf("Load failed on a mistake in db: %v", err)
 	}
 }
@@ -686,7 +686,7 @@ func TestLoadDBVariantMistakes(t *testing.T) {
 		}
 		// A key that a variant cannot have is said to be no key of a variant:
 		// `kind` is a key of a connection.
-		if name == "kind in variant" && (len(probs) != 1 || !says(probs[0], config.With(dict.Dict.ConfigErrUnknownVariant, strings.Join(dbVariantKeys, ", ")))) {
+		if name == "kind in variant" && (len(probs) != 1 || !says(probs[0], settings.With(dict.Dict.ConfigErrUnknownVariant, strings.Join(dbVariantKeys, ", ")))) {
 			t.Errorf("%s: problems %+v", name, probs)
 		}
 	}

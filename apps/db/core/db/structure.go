@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // Structure is the structure of one table or view: its columns with whether
@@ -162,16 +162,16 @@ func ReadStructure(ctx context.Context, s Session, kind, schema, table string) (
 	var name func(string) string
 	var columns, indexes, fks string
 	switch kind {
-	case config.DBPostgres:
+	case connection.DBPostgres:
 		name, columns, indexes, fks = pgName, pgColumnsSQL, pgIndexesSQL, pgForeignKeysSQL
-	case config.DBMySQL:
+	case connection.DBMySQL:
 		name, columns, indexes, fks = myName, myColumnsSQL, myIndexesSQL, myForeignKeysSQL
 	default:
 		return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", kind), SQLState: ""}
 	}
 	q := func(sql, alias string) (*Result, error) {
 		args := []any{name(schema), name(table)}
-		if kind == config.DBMySQL {
+		if kind == connection.DBMySQL {
 			args = append(args, alias) // the table of information_schema in myWhere
 		}
 		return s.Query(ctx, fmt.Sprintf(sql, args...), QueryOptions{
@@ -240,7 +240,7 @@ func indexesOf(res *Result, kind string) []StructureIndex {
 		}
 		var ix StructureIndex
 		var col string
-		if kind == config.DBPostgres {
+		if kind == connection.DBPostgres {
 			// relname, indisunique, indisprimary, amname, the key
 			if len(row) < 5 {
 				continue
@@ -279,7 +279,7 @@ func indexesOf(res *Result, kind string) []StructureIndex {
 func foreignKeysOf(res *Result, kind string) []StructureForeignKey {
 	out := []StructureForeignKey{}
 	action := func(s string) string {
-		if kind == config.DBPostgres {
+		if kind == connection.DBPostgres {
 			return pgActions[s]
 		}
 		return s

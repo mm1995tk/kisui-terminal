@@ -18,7 +18,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
@@ -734,14 +734,14 @@ func usage(w io.Writer, cmds []subcommand.Command, prefix string) {
 // commands that need nothing else from them. A mistake in the files is not
 // reported here: serve reports it, and the others work without settings.
 func setLang() {
-	cfg, _ := config.Load(build.Suffix())
+	cfg, _ := settings.Load(build.Suffix())
 	dict.SetLang(cfg.UILanguage)
 }
 
-// configErrorText is err for a terminal: a *config.Error gets a heading with
+// configErrorText is err for a terminal: a *settings.Error gets a heading with
 // its count.
 func configErrorText(err error) string {
-	if ce, ok := errors.AsType[*config.Error](err); ok {
+	if ce, ok := errors.AsType[*settings.Error](err); ok {
 		return dict.Current().ConfigErrHead(len(ce.Problems)) + "\n" + ce.Error()
 	}
 	return err.Error()

@@ -22,7 +22,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // testCA makes a certificate authority and a certificate it signs for
@@ -64,8 +64,8 @@ func TestPgTLS(t *testing.T) {
 	// settings say.
 	t.Setenv("PGSSLMODE", "disable")
 	t.Setenv("PGSSLROOTCERT", caFile)
-	c := config.DBLogin{
-		Kind:      config.DBPostgres,
+	c := connection.DBLogin{
+		Kind:      connection.DBPostgres,
 		Host:      "db.example.com",
 		Port:      5432,
 		User:      "u",
@@ -77,7 +77,7 @@ func TestPgTLS(t *testing.T) {
 		TLSCA:     "",
 		AgentUser: false,
 	}
-	for _, mode := range []string{"", config.DBTLSPrefer, config.DBTLSDisable, config.DBTLSRequire} {
+	for _, mode := range []string{"", connection.DBTLSPrefer, connection.DBTLSDisable, connection.DBTLSRequire} {
 		c.TLS = mode
 		cfg, err := pgConfig(c)
 		if err != nil {
@@ -85,11 +85,11 @@ func TestPgTLS(t *testing.T) {
 		}
 		tc := cfg.TLSConfig
 		switch mode {
-		case config.DBTLSDisable:
+		case connection.DBTLSDisable:
 			if tc != nil || len(cfg.Fallbacks) != 0 {
 				t.Errorf("disable uses TLS: %+v, %d fallbacks", tc, len(cfg.Fallbacks))
 			}
-		case config.DBTLSRequire:
+		case connection.DBTLSRequire:
 			// No certificate checked (PGSSLROOTCERT would make it verify-ca),
 			// and no login without TLS.
 			if tc == nil || !tc.InsecureSkipVerify || tc.VerifyPeerCertificate != nil || len(cfg.Fallbacks) != 0 {
@@ -102,7 +102,7 @@ func TestPgTLS(t *testing.T) {
 			}
 		}
 	}
-	c.TLS, c.TLSCA = config.DBTLSVerify, caFile
+	c.TLS, c.TLSCA = connection.DBTLSVerify, caFile
 	cfg, err := pgConfig(c)
 	if err != nil {
 		t.Fatal(err)
@@ -166,14 +166,14 @@ func TestPgTLSHandshake(t *testing.T) {
 	for _, c := range []struct {
 		name, tls, ca, host, want string
 	}{
-		{"verify", config.DBTLSVerify, caFile, "localhost", "tls"},
-		{"verify, another authority", config.DBTLSVerify, otherCA, "localhost", "failed"},
-		{"verify, another host name", config.DBTLSVerify, caFile, "127.0.0.1", "failed"},
-		{"require, another authority", config.DBTLSRequire, "", "localhost", "tls"},
-		{"disable", config.DBTLSDisable, "", "localhost", "plain"},
+		{"verify", connection.DBTLSVerify, caFile, "localhost", "tls"},
+		{"verify, another authority", connection.DBTLSVerify, otherCA, "localhost", "failed"},
+		{"verify, another host name", connection.DBTLSVerify, caFile, "127.0.0.1", "failed"},
+		{"require, another authority", connection.DBTLSRequire, "", "localhost", "tls"},
+		{"disable", connection.DBTLSDisable, "", "localhost", "plain"},
 	} {
-		login := config.DBLogin{
-			Kind:      config.DBPostgres,
+		login := connection.DBLogin{
+			Kind:      connection.DBPostgres,
 			Host:      c.host,
 			Port:      port,
 			User:      "u",
@@ -208,8 +208,8 @@ func TestPgTLSHandshake(t *testing.T) {
 
 func TestMyTLS(t *testing.T) {
 	caFile, _ := testCA(t)
-	c := config.DBLogin{
-		Kind:      config.DBMySQL,
+	c := connection.DBLogin{
+		Kind:      connection.DBMySQL,
 		Host:      "db.example.com",
 		Port:      3306,
 		User:      "u",
@@ -222,10 +222,10 @@ func TestMyTLS(t *testing.T) {
 		AgentUser: false,
 	}
 	for mode, want := range map[string]string{
-		"":                  "preferred",
-		config.DBTLSPrefer:  "preferred",
-		config.DBTLSDisable: "false",
-		config.DBTLSRequire: "skip-verify",
+		"":                      "preferred",
+		connection.DBTLSPrefer:  "preferred",
+		connection.DBTLSDisable: "false",
+		connection.DBTLSRequire: "skip-verify",
 	} {
 		cfg := mysql.NewConfig()
 		c.TLS = mode
@@ -233,7 +233,7 @@ func TestMyTLS(t *testing.T) {
 			t.Errorf("%q: %q %+v %v", mode, cfg.TLSConfig, cfg.TLS, err)
 		}
 	}
-	c.TLS = config.DBTLSVerify
+	c.TLS = connection.DBTLSVerify
 	cfg := mysql.NewConfig()
 	if err := myTLS(cfg, c); err != nil || cfg.TLS == nil || cfg.TLS.InsecureSkipVerify || cfg.TLS.ServerName != "db.example.com" || cfg.TLS.RootCAs != nil {
 		t.Errorf("verify with the authorities of the OS: %+v %v", cfg.TLS, err)

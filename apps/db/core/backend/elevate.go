@@ -5,11 +5,11 @@ package backend
 //
 // 作り：
 //   - 強めてよいかは設定が決める：権限（[db.permissions.<名前>]）の elevate-to（強めた間に使う権限）と
-//     elevate-max（一度に強められる時間の上限）。2 つを書いていない権限は強められない（apps/db/core/config/perm.go）。
+//     elevate-max（一度に強められる時間の上限）。2 つを書いていない権限は強められない（apps/db/core/connection/perm.go）。
 //   - 強めた状態（どの接続の変種の、誰の権限を、いつまで）は、ここ（manager.elevations）のメモリだけに持つ。
 //     ファイルにも、kisui serve の引き継ぎにも渡さない：kisui serve が止まる・引き継がれると、元の権限に戻る。
-//   - 権限の判定は今までどおり 1 か所（manager.access → config.DBConnection.Access）。強めている間は、その前に
-//     接続の権限を強めた先に差し替える（config.DBConnection.Elevated）だけなので、read-only = true の接続は、
+//   - 権限の判定は今までどおり 1 か所（manager.access → connection.DBConnection.Access）。強めている間は、その前に
+//     接続の権限を強めた先に差し替える（connection.DBConnection.Elevated）だけなので、read-only = true の接続は、
 //     強めても「読むだけ」を超えない。
 //   - 強める・戻すを頼めるのは、Window（GUI の接続）の db.elevate と db.elevateEnd だけ。ペインの中のコマンド
 //     （kisui db。cmd.go）には無いので、コーディングエージェントは自分では強められない。
@@ -20,7 +20,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
@@ -30,7 +30,7 @@ const CapDBElevate = "db-elevate"
 // dbElevKey は、強めた状態の持ち方：接続の変種ごと、誰の権限かごと（shop (prod) を強めても shop (dev) は変わらない）。
 type dbElevKey struct {
 	name, variant string
-	actor         config.DBActor
+	actor         connection.DBActor
 }
 
 // dbElevation は、強めた状態の 1 つ。
@@ -39,7 +39,7 @@ type dbElevation struct {
 	// 設定が書き換わって、元の権限が違う名前になったら、または強めた先が名前か中身の違うものになったら、強めた状態を
 	// 捨てる（人が見て許したのと違う権限を、強めたことにしない）。
 	from   string
-	target config.DBPermission
+	target connection.DBPermission
 	// start は強めた時刻、until は元に戻る時刻。
 	start, until time.Time
 }
@@ -49,7 +49,7 @@ type DBElevate struct {
 	// To は、強めた間に使う権限の名前（設定の elevate-to）。
 	To string `json:"to"`
 	// Run は、強めた間の実行の段階（read-only = true の接続では、To が "free" でも "read"）。
-	Run config.DBRun `json:"run"`
+	Run connection.DBRun `json:"run"`
 	// MaxSeconds は、一度に強められる時間の上限（設定の elevate-max。秒）。
 	MaxSeconds int64 `json:"maxSeconds"`
 }
@@ -67,7 +67,7 @@ type DBElevated struct {
 // elevation は、c の actor の権限を今強めているなら、その状態。時間が過ぎたもの・設定が変わって合わなくなったものは、
 // ここで捨てる（時計で消すのではなく、聞かれたときに確かめる）。合うかどうかは、元の権限は名前で、強めた先は中身まで見る。設定の elevate-max が強めた後に短く書き換わったら、
 // 強めた時刻から数えた新しい上限までで終える。
-func (m *manager) elevation(c config.DBConnection, actor config.DBActor) (dbElevation, bool) {
+func (m *manager) elevation(c connection.DBConnection, actor connection.DBActor) (dbElevation, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	k := dbElevKey{c.Name, c.Variant, actor}
@@ -75,7 +75,7 @@ func (m *manager) elevation(c config.DBConnection, actor config.DBActor) (dbElev
 	if !ok {
 		return dbElevation{
 			from: "",
-			target: config.DBPermission{
+			target: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -93,7 +93,7 @@ func (m *manager) elevation(c config.DBConnection, actor config.DBActor) (dbElev
 		delete(m.elevations, k)
 		return dbElevation{
 			from: "",
-			target: config.DBPermission{
+			target: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -112,7 +112,7 @@ func (m *manager) elevation(c config.DBConnection, actor config.DBActor) (dbElev
 		delete(m.elevations, k)
 		return dbElevation{
 			from: "",
-			target: config.DBPermission{
+			target: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -128,7 +128,7 @@ func (m *manager) elevation(c config.DBConnection, actor config.DBActor) (dbElev
 }
 
 // elevated は、c の actor の権限を今強めているなら、権限を強めた先に差し替えた c。強めていなければ c のまま。
-func (m *manager) elevated(c config.DBConnection, actor config.DBActor) config.DBConnection {
+func (m *manager) elevated(c connection.DBConnection, actor connection.DBActor) connection.DBConnection {
 	if _, ok := m.elevation(c, actor); ok {
 		c, _ = c.Elevated(actor)
 	}
@@ -136,7 +136,7 @@ func (m *manager) elevated(c config.DBConnection, actor config.DBActor) config.D
 }
 
 // elevateInfo は、db.connections に入れる、c の actor の権限の「強められること」と「今強めていること」（無ければ nil）。
-func (m *manager) elevateInfo(c config.DBConnection, actor config.DBActor) (can *DBElevate, on *DBElevated) {
+func (m *manager) elevateInfo(c connection.DBConnection, actor connection.DBActor) (can *DBElevate, on *DBElevated) {
 	if target, ok := c.ElevateTarget(actor); ok {
 		ec, _ := c.Elevated(actor)
 		can = &DBElevate{To: target.Name, Run: ec.Access(actor).Run, MaxSeconds: int64(c.Permission(actor).ElevateMax / time.Second)}
@@ -154,7 +154,7 @@ type dbElevateParams struct {
 	Variant    string `json:"variant"`
 	// Actor は、誰の権限を強めるか（"human" か "agent"）。頼んでいるのは、どちらでも人（Window）。省けない。
 	Actor string `json:"actor"`
-	// Duration は強める時間（"30m"・"1h"・"1h30m"。config.ParseDBDuration の書き方）。db.elevateEnd では読まない。
+	// Duration は強める時間（"30m"・"1h"・"1h30m"。connection.ParseDBDuration の書き方）。db.elevateEnd では読まない。
 	Duration string `json:"duration"`
 }
 
@@ -176,12 +176,12 @@ func errDBElevateDenied(reason string, maxSeconds int64, format string, args ...
 }
 
 // dbElevateTarget は db.elevate と db.elevateEnd の引数から、接続と、誰の権限かを読む。
-func (m *manager) dbElevateTarget(params json.RawMessage) (p dbElevateParams, c config.DBConnection, actor config.DBActor, err error) {
+func (m *manager) dbElevateTarget(params json.RawMessage) (p dbElevateParams, c connection.DBConnection, actor connection.DBActor, err error) {
 	if err := json.Unmarshal(params, &p); err != nil {
 		return p, c, "", invalidParams(err)
 	}
 	if p.Actor == "" {
-		return p, c, "", apphost.Errorf(apphost.CodeInvalidParams, "actor is required: whose permission, %q or %q", config.DBHuman, config.DBAgent)
+		return p, c, "", apphost.Errorf(apphost.CodeInvalidParams, "actor is required: whose permission, %q or %q", connection.DBHuman, connection.DBAgent)
 	}
 	if actor, err = dbActor(p.Actor); err != nil {
 		return p, c, "", err
@@ -197,7 +197,7 @@ func (m *manager) dbElevateReq(params json.RawMessage) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	d, ok := config.ParseDBDuration(p.Duration)
+	d, ok := connection.ParseDBDuration(p.Duration)
 	if !ok {
 		return nil, apphost.Errorf(apphost.CodeInvalidParams, "duration must be written like 30m, 1h or 1h30m: %q", p.Duration)
 	}

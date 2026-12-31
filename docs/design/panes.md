@@ -191,7 +191,7 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 - `Backend` は、`kisui serve` の状態（ワークスペース・ターミナル）を変えない。使えるのは `apphost.Host` にあるものだけ：ログ・時計・状態のフォルダ・Window への頼みと答え（`Ask`）・「今の持ち主の Window のものか」（`WhileOwner`）・開いているファイルのペイン（`Pane`）。
 - `Request` と `Command` は `kisui serve` のロックの外で動くので、長くかかってよい。
 - 持ち主の Window が切れた・入れ替わったら `OwnerGone` が呼ばれる。その Window のために覚えたものは、ここで捨てる。
-- App の設定は、App が自分で読む（`core/config` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/config`）。
+- App の設定は、App が自分で読む（`core/settings` の `ReadFiles` が、`config.toml` と `config.local.toml` を順に返す。`apps/db/core/connection`）。
 - テストは、本物の `kisui serve` に差し込んで確かめる（`core/server/servertest`）。
 - ターミナル（`apps/terminal`）も差し込む。どの Workspace にも必ず要るもので、`kisui serve` がペインを開く・閉じる・引き継ぐときに直に使うので、口は `Backend` ではなく `apphost.TerminalSpec`（`core/apphost/terminal.go`。`cli.App` の `Terminal`）。
   - ペイン（名前・属するタブ・秘密・系譜。`pane.go`・`panestart.go`）と、どこに・どのコマンドを・どの環境変数で始めるかは `core/server` が持つ。どのシェルで始めるかの決め方と、PTY・プロセス・出力・画面の状態は `apps/terminal/core/backend` が、シェルの始め方（引数・起動ファイルの包み・`pbcopy` などの道具・プロンプトの印）は `apps/terminal/core/shell` が持つ。`core/server` は `apphost.Terminals` と `apphost.Program` だけを、ターミナルの側は `apphost.TerminalHost` だけを使い、互いの中を触らない。Window が渡したシェルは、`core/server` が中を見ずにタブごとに覚え、始めるときに `Terminals.AskedShell`・`RememberedShell` に渡す。

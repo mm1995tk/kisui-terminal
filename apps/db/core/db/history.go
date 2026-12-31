@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // HistoryEntry is one statement that was run (db.query), by the window or by
@@ -69,9 +69,9 @@ type History struct {
 // HistoryKey is what the history of c is kept under: the name for a
 // connection without variants (so a history from before variants existed is
 // still found), and the name, a NUL and the variant for a variant. A name
-// holds no control character (config.LoadDB), so two connections never share
+// holds no control character (connection.LoadDB), so two connections never share
 // a key.
-func HistoryKey(c config.DBConnection) string {
+func HistoryKey(c connection.DBConnection) string {
 	if c.Variant == "" {
 		return c.Name
 	}

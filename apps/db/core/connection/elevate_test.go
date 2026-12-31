@@ -1,4 +1,4 @@
-package config
+package connection
 
 import (
 	"os"
@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
@@ -75,11 +75,11 @@ func TestLoadDBElevateMistakes(t *testing.T) {
 		perm, key string
 		reason    dict.Sentence
 	}{
-		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", config.With(dict.Dict.ConfigErrNoPermission, "nobody")},
-		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", config.With(dict.Dict.ConfigErrElevateSelf, "p")},
-		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", config.With(dict.Dict.ConfigErrBrokenPermission, "broken")},
-		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", config.With(dict.Dict.ConfigErrElevatePair, "elevate-to")},
-		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", config.With(dict.Dict.ConfigErrElevatePair, "elevate-max")},
+		"no such permission": {"elevate-to = \"nobody\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", settings.With(dict.Dict.ConfigErrNoPermission, "nobody")},
+		"itself":             {"elevate-to = \"p\"\nelevate-max = \"30m\"\n", "db.permissions.p.elevate-to", settings.With(dict.Dict.ConfigErrElevateSelf, "p")},
+		"a broken one":       {"elevate-to = \"broken\"\nelevate-max = \"30m\"\n[db.permissions.broken]\nrun = \"write\"\n", "db.permissions.p.elevate-to", settings.With(dict.Dict.ConfigErrBrokenPermission, "broken")},
+		"no max":             {"elevate-to = \"free\"\n", "db.permissions.p.elevate-max", settings.With(dict.Dict.ConfigErrElevatePair, "elevate-to")},
+		"no target":          {"elevate-max = \"30m\"\n", "db.permissions.p.elevate-to", settings.With(dict.Dict.ConfigErrElevatePair, "elevate-max")},
 		"a number":           {"elevate-to = \"free\"\nelevate-max = 30\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrString},
 		"no unit":            {"elevate-to = \"free\"\nelevate-max = \"30\"\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrDuration},
 		"zero":               {"elevate-to = \"free\"\nelevate-max = \"0m\"\n", "db.permissions.p.elevate-max", dict.Dict.ConfigErrDuration},
@@ -92,7 +92,7 @@ func TestLoadDBElevateMistakes(t *testing.T) {
 		}
 		// the last problem is the one of the connection that names p
 		if !found || len(got) != 1 || got[0].Name != "ok" || probs[len(probs)-1].Key != "db.connections[1].human-permission" ||
-			!says(probs[len(probs)-1], config.With(dict.Dict.ConfigErrBrokenPermission, "p")) {
+			!says(probs[len(probs)-1], settings.With(dict.Dict.ConfigErrBrokenPermission, "p")) {
 			t.Errorf("%s: connections %+v, problems %+v", name, got, probs)
 		}
 	}

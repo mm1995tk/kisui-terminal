@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // Wrapping a statement (#373): to show the rows of a SELECT after the first
@@ -60,7 +60,7 @@ func wrappable(kind, sql string, cols []Column) bool {
 	if len(cols) == 0 || !scan(kind, sql).canWrap() {
 		return false
 	}
-	if kind == config.DBMySQL {
+	if kind == connection.DBMySQL {
 		seen := make(map[string]bool, len(cols))
 		for _, c := range cols {
 			k := strings.ToLower(c.Name)
@@ -105,7 +105,7 @@ func KeepsState(kind, sql string) bool {
 	if scan(kind, sql).first == "set" {
 		return true
 	}
-	if kind != config.DBMySQL {
+	if kind != connection.DBMySQL {
 		return false
 	}
 	prev := ""
@@ -173,7 +173,7 @@ func scan(kind, sql string) stmt {
 // takes a backslash, and so does a PostgreSQL E'...'), `...` (MySQL) and
 // $tag$...$tag$ (PostgreSQL).
 func nextToken(kind, sql string, i int) (tok string, next int, ok bool) {
-	my := kind == config.DBMySQL
+	my := kind == connection.DBMySQL
 	n := len(sql)
 	for i < n {
 		c := sql[i]

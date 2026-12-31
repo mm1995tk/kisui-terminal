@@ -24,7 +24,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // The user every test logs in as, and its password. The MySQL server also
@@ -37,7 +37,7 @@ const (
 // server is one started database server.
 type server struct {
 	once sync.Once
-	conn config.DBConnection
+	conn connection.DBConnection
 	err  error
 	skip string // why it could not be started here
 
@@ -62,24 +62,24 @@ func Stop() {
 
 // Postgres returns a connection to a PostgreSQL server that asks for the
 // password of User (scram-sha-256). The database is named like the user.
-func Postgres(t testing.TB) config.DBConnection {
+func Postgres(t testing.TB) connection.DBConnection {
 	t.Helper()
 	return postgres.get(t, startPostgres)
 }
 
 // MySQL returns a connection to a MySQL server where User has Password and
 // every right on the database "kisui".
-func MySQL(t testing.TB) config.DBConnection {
+func MySQL(t testing.TB) connection.DBConnection {
 	t.Helper()
 	return mysqlSrv.get(t, startMySQL)
 }
 
 // Login is c as a person logs in to it.
-func Login(c config.DBConnection) config.DBLogin {
-	return c.Login(c.Access(config.DBHuman))
+func Login(c connection.DBConnection) connection.DBLogin {
+	return c.Login(c.Access(connection.DBHuman))
 }
 
-func (s *server) get(t testing.TB, start func(*server)) config.DBConnection {
+func (s *server) get(t testing.TB, start func(*server)) connection.DBConnection {
 	t.Helper()
 	s.once.Do(func() { start(s) })
 	if s.skip != "" {
@@ -183,9 +183,9 @@ func startPostgres(s *server) {
 	if s.err = daemon(dir, logPath, "postgres", "-D", data, "-k", dir, "-c", "listen_addresses=", "-c", "fsync=off"); s.err != nil {
 		return
 	}
-	s.conn = config.DBConnection{
+	s.conn = connection.DBConnection{
 		Name:     "pg",
-		Kind:     config.DBPostgres,
+		Kind:     connection.DBPostgres,
 		Host:     dir,
 		Port:     5432,
 		User:     User,
@@ -194,7 +194,7 @@ func startPostgres(s *server) {
 		ReadOnly: false,
 		TLS:      "",
 		TLSCA:    "",
-		Human: config.DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -202,7 +202,7 @@ func startPostgres(s *server) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		Agent: config.DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -210,7 +210,7 @@ func startPostgres(s *server) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: config.DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -218,7 +218,7 @@ func startPostgres(s *server) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: config.DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -266,9 +266,9 @@ func startMySQL(s *server) {
 		"--innodb-flush-log-at-trx-commit=0", "--skip-log-bin"); s.err != nil {
 		return
 	}
-	s.conn = config.DBConnection{
+	s.conn = connection.DBConnection{
 		Name:     "my",
-		Kind:     config.DBMySQL,
+		Kind:     connection.DBMySQL,
 		Host:     sock,
 		Port:     3306,
 		User:     User,
@@ -277,7 +277,7 @@ func startMySQL(s *server) {
 		ReadOnly: false,
 		TLS:      "",
 		TLSCA:    "",
-		Human: config.DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -285,7 +285,7 @@ func startMySQL(s *server) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		Agent: config.DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -293,7 +293,7 @@ func startMySQL(s *server) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: config.DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -301,7 +301,7 @@ func startMySQL(s *server) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: config.DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,

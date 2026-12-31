@@ -1,4 +1,4 @@
-package config
+package connection
 
 import (
 	"maps"
@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 // DBActor is who asks for something on a database connection.
@@ -295,14 +296,42 @@ type dbPermissions struct {
 	broken map[string]bool
 }
 
-// dbPermissionKeys are the keys of a [db.permissions.<name>] entry.
+// permissionKeys are the keys of a [db.permissions.<name>] entry.
+var permissionKeys = config.Of(
+	// It has no default: a permission says how far it goes.
+	config.At("run", func(p *DBPermission) *DBRun { return &p.Run }, config.Then(required, run)),
+	config.At("propose", func(p *DBPermission) *bool { return &p.Propose }, config.Bool),
+	config.At("agent-user", func(p *DBPermission) *string { return &p.AgentUser }, required),
+	config.At("elevate-to", func(p *DBPermission) *string { return &p.ElevateTo }, required),
+	config.At("elevate-max", func(p *DBPermission) *time.Duration { return &p.ElevateMax }, config.Then(required, elevateMax)),
+)
+
+func run(s string) (DBRun, error) {
+	if !slices.Contains(dbRuns, DBRun(s)) {
+		names := make([]string, len(dbRuns))
+		for i, r := range dbRuns {
+			names[i] = string(r)
+		}
+		return "", config.NotOneOf{Values: names}
+	}
+	return DBRun(s), nil
+}
+
+func elevateMax(s string) (time.Duration, error) {
+	d, ok := ParseDBDuration(s)
+	if !ok {
+		return 0, settings.Mistake(dict.Dict.ConfigErrDuration)
+	}
+	return d, nil
+}
+
 var dbPermissionKeys = []string{"run", "propose", "agent-user", "elevate-to", "elevate-max"}
 
 // readDBPermissions reads the value of `db.permissions` of the file at path.
-func readDBPermissions(v any, path string) (perms dbPermissions, probs []config.Problem) {
+func readDBPermissions(v any, path string) (perms dbPermissions, probs []settings.Problem) {
 	t, ok := v.(map[string]any)
 	if !ok {
-		return perms, []config.Problem{{
+		return perms, []settings.Problem{{
 			File:   path,
 			Key:    "db.permissions",
 			Reason: dict.Dict.ConfigErrTable,
@@ -317,7 +346,7 @@ func readDBPermissions(v any, path string) (perms dbPermissions, probs []config.
 			if e.Key != "" {
 				key += "." + e.Key
 			}
-			probs = append(probs, config.Problem{
+			probs = append(probs, settings.Problem{
 				File:   path,
 				Key:    key,
 				Reason: e.Reason,
@@ -340,7 +369,7 @@ func readDBPermissions(v any, path string) (perms dbPermissions, probs []config.
 // that names it is left out: it would otherwise look as if it could be
 // strengthened. Marking one broken can break another that names it, so this
 // goes on until nothing changes.
-func (perms dbPermissions) checkElevateTargets(path string) (probs []config.Problem) {
+func (perms dbPermissions) checkElevateTargets(path string) (probs []settings.Problem) {
 	for changed := true; changed; {
 		changed = false
 		for _, name := range slices.Sorted(maps.Keys(perms.byName)) {
@@ -360,10 +389,10 @@ func (perms dbPermissions) checkElevateTargets(path string) (probs []config.Prob
 			if sentence == nil {
 				continue
 			}
-			probs = append(probs, config.Problem{
+			probs = append(probs, settings.Problem{
 				File:   path,
 				Key:    "db.permissions." + name + ".elevate-to",
-				Reason: config.With(sentence, to),
+				Reason: settings.With(sentence, to),
 				Line:   0,
 			})
 			delete(perms.byName, name)
@@ -376,7 +405,7 @@ func (perms dbPermissions) checkElevateTargets(path string) (probs []config.Prob
 
 // dbPermission reads one [db.permissions.<name>] entry. The Key of a problem
 // is the key inside the entry, "" for the entry itself.
-func dbPermission(name string, v any) (DBPermission, []config.Problem) {
+func dbPermission(name string, v any) (DBPermission, []settings.Problem) {
 	e, ok := v.(map[string]any)
 	if !ok {
 		return DBPermission{
@@ -386,7 +415,7 @@ func dbPermission(name string, v any) (DBPermission, []config.Problem) {
 			AgentUser:  "",
 			ElevateTo:  "",
 			ElevateMax: 0,
-		}, []config.Problem{{
+		}, []settings.Problem{{
 			Reason: dict.Dict.ConfigErrTable,
 			File:   "",
 			Line:   0,
@@ -397,11 +426,6 @@ func dbPermission(name string, v any) (DBPermission, []config.Problem) {
 	if strings.TrimSpace(name) == "" {
 		d.bad("", dict.Dict.ConfigErrRequired)
 	}
-	for _, key := range slices.Sorted(maps.Keys(e)) {
-		if !slices.Contains(dbPermissionKeys, key) {
-			d.bad(key, config.With(dict.Dict.ConfigErrUnknownPermission, strings.Join(dbPermissionKeys, ", ")))
-		}
-	}
 	p := DBPermission{
 		Name:       name,
 		Run:        "",
@@ -410,54 +434,16 @@ func dbPermission(name string, v any) (DBPermission, []config.Problem) {
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	// `run` has no default: a permission says how far it goes.
-	if s, ok := d.str("run", true); ok {
-		if !slices.Contains(dbRuns, DBRun(s)) {
-			names := make([]string, len(dbRuns))
-			for i, r := range dbRuns {
-				names[i] = string(r)
-			}
-			d.bad("run", config.With(dict.Dict.ConfigErrOneOf, strings.Join(names, ", ")))
-		} else {
-			p.Run = DBRun(s)
-		}
-	}
-	if v, has := e["propose"]; has {
-		if b, ok := v.(bool); !ok {
-			d.bad("propose", dict.Dict.ConfigErrBool)
-		} else {
-			p.Propose = b
-		}
-	}
-	if _, has := e["agent-user"]; has {
-		if s, ok := d.str("agent-user", true); ok {
-			p.AgentUser = s
-		}
-	}
+	d.fill(permissionKeys.On(&p), dict.Dict.ConfigErrUnknownPermission, permissionKeys.Names())
+	d.need("run")
 	// `elevate-to` and `elevate-max` go together: one without the other
 	// would be a permission that looks as if it could be strengthened (or as
 	// if it had a limit) and is not.
-	_, hasTo := e["elevate-to"]
-	_, hasMax := e["elevate-max"]
-	if hasTo {
-		if s, ok := d.str("elevate-to", true); ok {
-			p.ElevateTo = s
-		}
-		if !hasMax {
-			d.bad("elevate-max", config.With(dict.Dict.ConfigErrElevatePair, "elevate-to"))
-		}
+	if d.has("elevate-to") && !d.has("elevate-max") {
+		d.bad("elevate-max", settings.With(dict.Dict.ConfigErrElevatePair, "elevate-to"))
 	}
-	if hasMax {
-		if s, ok := d.str("elevate-max", true); ok {
-			if dur, ok := ParseDBDuration(s); ok {
-				p.ElevateMax = dur
-			} else {
-				d.bad("elevate-max", dict.Dict.ConfigErrDuration)
-			}
-		}
-		if !hasTo {
-			d.bad("elevate-to", config.With(dict.Dict.ConfigErrElevatePair, "elevate-max"))
-		}
+	if d.has("elevate-max") && !d.has("elevate-to") {
+		d.bad("elevate-to", settings.With(dict.Dict.ConfigErrElevatePair, "elevate-max"))
 	}
 	return p, d.probs
 }
@@ -478,25 +464,16 @@ func (perms dbPermissions) elevateTarget(p DBPermission) DBPermission {
 	return perms.byName[p.ElevateTo]
 }
 
-// permission reads a key that names a permission (`human-permission`,
-// `agent-permission`): nil when it is not written or is wrong (which is
-// reported). A name nobody defined is a mistake, not "no permission": the
-// connection would otherwise run with other rights than its settings show.
-func (d *dbEntry) permission(key string, perms dbPermissions) *DBPermission {
-	if _, has := d.e[key]; !has {
-		return nil
+// named is the permission that a key names (`human-permission`,
+// `agent-permission`). A name nobody defined is a mistake, not "no permission":
+// the connection would otherwise run with other rights than its settings show.
+func (perms dbPermissions) named(name string) (DBPermission, error) {
+	p, ok := perms.byName[name]
+	switch {
+	case ok:
+		return p, nil
+	case perms.broken[name]:
+		return p, settings.Mistake(settings.With(dict.Dict.ConfigErrBrokenPermission, name))
 	}
-	s, ok := d.str(key, true)
-	if !ok {
-		return nil
-	}
-	if p, ok := perms.byName[s]; ok {
-		return &p
-	}
-	if perms.broken[s] {
-		d.bad(key, config.With(dict.Dict.ConfigErrBrokenPermission, s))
-	} else {
-		d.bad(key, config.With(dict.Dict.ConfigErrNoPermission, s))
-	}
-	return nil
+	return p, settings.Mistake(settings.With(dict.Dict.ConfigErrNoPermission, name))
 }

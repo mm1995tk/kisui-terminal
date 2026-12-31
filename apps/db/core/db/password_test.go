@@ -8,16 +8,16 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // The order of the places a password is looked for: the password the window
 // sent (now, then earlier), the keychain, the password file, and the error
 // when there is none.
 func TestPasswordOrder(t *testing.T) {
-	c := config.DBLogin{
+	c := connection.DBLogin{
 		Name:      "dev",
-		Kind:      config.DBPostgres,
+		Kind:      connection.DBPostgres,
 		Host:      "h",
 		Port:      5432,
 		User:      "u",
@@ -30,13 +30,13 @@ func TestPasswordOrder(t *testing.T) {
 	}
 	inKeychain, inFile := true, true
 	p := &Passwords{
-		Keychain: func(_ context.Context, got config.DBLogin) (string, bool) {
+		Keychain: func(_ context.Context, got connection.DBLogin) (string, bool) {
 			if got != c {
 				t.Errorf("keychain asked for %+v", got)
 			}
 			return "from-keychain", inKeychain
 		},
-		File:       func(config.DBLogin) (string, bool) { return "from-file", inFile },
+		File:       func(connection.DBLogin) (string, bool) { return "from-file", inFile },
 		mu:         sync.Mutex{},
 		remembered: nil,
 	}
@@ -72,16 +72,16 @@ func TestPasswordOrder(t *testing.T) {
 // A remembered password belongs to the server and the user, not to the name
 // alone.
 func TestRememberedPasswordIsPerServer(t *testing.T) {
-	none := func(config.DBLogin) (string, bool) { return "", false }
+	none := func(connection.DBLogin) (string, bool) { return "", false }
 	p := &Passwords{
-		Keychain:   func(context.Context, config.DBLogin) (string, bool) { return "", false },
+		Keychain:   func(context.Context, connection.DBLogin) (string, bool) { return "", false },
 		File:       none,
 		mu:         sync.Mutex{},
 		remembered: nil,
 	}
-	c := config.DBLogin{
+	c := connection.DBLogin{
 		Name:      "dev",
-		Kind:      config.DBMySQL,
+		Kind:      connection.DBMySQL,
 		Host:      "a",
 		Port:      3306,
 		User:      "u",
@@ -107,10 +107,10 @@ func TestPgpass(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pgpass")
 	os.WriteFile(path, []byte("# comment\ndb.example.com:5432:shop:app:p1\nlocalhost:*:*:local:p2\n*:*:*:any:p\\:3\n"), 0o600)
 	for _, c := range []struct {
-		conn config.DBLogin
+		conn connection.DBLogin
 		want string
 	}{
-		{config.DBLogin{
+		{connection.DBLogin{
 			Host:      "db.example.com",
 			Port:      5432,
 			User:      "app",
@@ -123,7 +123,7 @@ func TestPgpass(t *testing.T) {
 			TLSCA:     "",
 			AgentUser: false,
 		}, "p1"},
-		{config.DBLogin{
+		{connection.DBLogin{
 			Host:      "db.example.com",
 			Port:      5433,
 			User:      "app",
@@ -137,7 +137,7 @@ func TestPgpass(t *testing.T) {
 			AgentUser: false,
 		}, ""},
 		// No database: the one named like the user.
-		{config.DBLogin{
+		{connection.DBLogin{
 			Host:      "localhost",
 			Port:      1,
 			User:      "local",
@@ -151,7 +151,7 @@ func TestPgpass(t *testing.T) {
 			AgentUser: false,
 		}, "p2"},
 		// A Unix socket matches localhost.
-		{config.DBLogin{
+		{connection.DBLogin{
 			Host:      "/run/postgresql",
 			Port:      5432,
 			User:      "local",
@@ -164,7 +164,7 @@ func TestPgpass(t *testing.T) {
 			TLSCA:     "",
 			AgentUser: false,
 		}, "p2"},
-		{config.DBLogin{
+		{connection.DBLogin{
 			Host:      "x",
 			Port:      5432,
 			User:      "any",
@@ -177,7 +177,7 @@ func TestPgpass(t *testing.T) {
 			TLSCA:     "",
 			AgentUser: false,
 		}, "p:3"},
-		{config.DBLogin{
+		{connection.DBLogin{
 			Host:      "x",
 			Port:      5432,
 			User:      "nobody",
@@ -196,7 +196,7 @@ func TestPgpass(t *testing.T) {
 			t.Errorf("%+v: %q, %v; want %q", c.conn, got, ok, c.want)
 		}
 	}
-	if _, ok := pgpassPassword(filepath.Join(t.TempDir(), "missing"), config.DBLogin{
+	if _, ok := pgpassPassword(filepath.Join(t.TempDir(), "missing"), connection.DBLogin{
 		Name:      "",
 		Variant:   "",
 		Kind:      "",
@@ -215,7 +215,7 @@ func TestPgpass(t *testing.T) {
 
 func TestMycnf(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "my.cnf")
-	conn := config.DBLogin{
+	conn := connection.DBLogin{
 		Host:      "db",
 		Port:      3306,
 		User:      "app",
@@ -258,10 +258,10 @@ func TestMycnf(t *testing.T) {
 // A login as the agent's own user looks for the password of that user, and
 // never gets the password of the connection's user.
 func TestPasswordOfAgentUser(t *testing.T) {
-	human := config.DBLogin{
+	human := connection.DBLogin{
 		Name:      "shop",
 		Variant:   "prod",
-		Kind:      config.DBMySQL,
+		Kind:      connection.DBMySQL,
 		Host:      "db",
 		Port:      3306,
 		User:      "app",
@@ -304,7 +304,7 @@ func TestPasswordOfAgentUser(t *testing.T) {
 	}
 	// ~/.pgpass is matched by the user.
 	pg, pgAgent := human, agent
-	pg.Kind, pgAgent.Kind = config.DBPostgres, config.DBPostgres
+	pg.Kind, pgAgent.Kind = connection.DBPostgres, connection.DBPostgres
 	pgpass := filepath.Join(t.TempDir(), "pgpass")
 	os.WriteFile(pgpass, []byte("db:3306:*:app:human-pw\ndb:3306:*:bot:agent-pw\n"), 0o600)
 	if pw, _ := pgpassPassword(pgpass, pg); pw != "human-pw" {
@@ -314,9 +314,9 @@ func TestPasswordOfAgentUser(t *testing.T) {
 		t.Errorf("pgpass for the agent's user: %q", pw)
 	}
 	// A typed password that worked is remembered for its user only.
-	none := func(config.DBLogin) (string, bool) { return "", false }
+	none := func(connection.DBLogin) (string, bool) { return "", false }
 	p := &Passwords{
-		Keychain:   func(context.Context, config.DBLogin) (string, bool) { return "", false },
+		Keychain:   func(context.Context, connection.DBLogin) (string, bool) { return "", false },
 		File:       none,
 		mu:         sync.Mutex{},
 		remembered: nil,
@@ -341,8 +341,8 @@ func TestFilePassword(t *testing.T) {
 	t.Setenv("PGPASSFILE", "")
 	os.WriteFile(filepath.Join(home, ".pgpass"), []byte("*:*:*:u:pg-pw\n"), 0o600)
 	os.WriteFile(filepath.Join(home, ".my.cnf"), []byte("[client]\npassword = my-pw\n"), 0o600)
-	if pw, ok := filePassword(config.DBLogin{
-		Kind:      config.DBPostgres,
+	if pw, ok := filePassword(connection.DBLogin{
+		Kind:      connection.DBPostgres,
 		Host:      "h",
 		Port:      5432,
 		User:      "u",
@@ -356,8 +356,8 @@ func TestFilePassword(t *testing.T) {
 	}); !ok || pw != "pg-pw" {
 		t.Errorf("postgres: %q, %v", pw, ok)
 	}
-	if pw, ok := filePassword(config.DBLogin{
-		Kind:      config.DBMySQL,
+	if pw, ok := filePassword(connection.DBLogin{
+		Kind:      connection.DBMySQL,
 		Host:      "h",
 		Port:      3306,
 		User:      "u",
@@ -374,9 +374,9 @@ func TestFilePassword(t *testing.T) {
 	// The zero Passwords uses them (the keychain has nothing outside macOS;
 	// on macOS the test connection is not in it).
 	var p Passwords
-	if pw, src, err := p.Find(context.Background(), config.DBLogin{
+	if pw, src, err := p.Find(context.Background(), connection.DBLogin{
 		Name:      "kisui-test-not-in-keychain",
-		Kind:      config.DBMySQL,
+		Kind:      connection.DBMySQL,
 		Host:      "h",
 		Port:      3306,
 		User:      "u",
@@ -394,9 +394,9 @@ func TestFilePassword(t *testing.T) {
 // Each variant of a connection has a keychain item and a remembered password
 // of its own; a connection without variants keeps the account it had.
 func TestPasswordPerVariant(t *testing.T) {
-	plain := config.DBLogin{
+	plain := connection.DBLogin{
 		Name:      "shop",
-		Kind:      config.DBPostgres,
+		Kind:      connection.DBPostgres,
 		Host:      "h",
 		Port:      5432,
 		User:      "u",
@@ -409,14 +409,14 @@ func TestPasswordPerVariant(t *testing.T) {
 	}
 	local, prod := plain, plain
 	local.Variant, prod.Variant = "local", "prod"
-	for c, want := range map[config.DBLogin]string{plain: "shop", local: "shop/local", prod: "shop/prod"} {
+	for c, want := range map[connection.DBLogin]string{plain: "shop", local: "shop/local", prod: "shop/prod"} {
 		if got := KeychainAccount(c); got != want {
 			t.Errorf("KeychainAccount(%+v) = %q, want %q", c, got, want)
 		}
 	}
-	none := func(config.DBLogin) (string, bool) { return "", false }
+	none := func(connection.DBLogin) (string, bool) { return "", false }
 	p := &Passwords{
-		Keychain:   func(context.Context, config.DBLogin) (string, bool) { return "", false },
+		Keychain:   func(context.Context, connection.DBLogin) (string, bool) { return "", false },
 		File:       none,
 		mu:         sync.Mutex{},
 		remembered: nil,
@@ -426,7 +426,7 @@ func TestPasswordPerVariant(t *testing.T) {
 		t.Errorf("the variant itself: %q, %q, %v", pw, src, err)
 	}
 	// The same server and user, but another variant (or none): not sent.
-	for _, c := range []config.DBLogin{local, plain} {
+	for _, c := range []connection.DBLogin{local, plain} {
 		if _, _, err := p.Find(context.Background(), c, nil); !errors.Is(err, ErrPasswordRequired) {
 			t.Errorf("%q got the password of prod: %v", c.Variant, err)
 		}

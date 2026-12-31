@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 )
 
@@ -15,12 +15,12 @@ import (
 // without a schema in that schema, and the next statement without it does
 // not (#378).
 func TestSchema(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		// A name that must be quoted: a space, a quote of the database's own
 		// kind, and upper case.
 		other, home := `Sch "x" `+"`y`", "kisui"
 		admin := c
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			home = "public"
 		} else {
 			// MySQL's user of the tests may only use the database "kisui";
@@ -34,10 +34,10 @@ func TestSchema(t *testing.T) {
 		defer s.Close()
 		q := func(sql string) { t.Helper(); query(t, s, sql) }
 		quote := pgQuoteIdent
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			quote = myQuoteIdent
 		}
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			q("DROP SCHEMA IF EXISTS " + quote(other) + " CASCADE")
 			q("CREATE SCHEMA " + quote(other))
 		} else {
@@ -97,7 +97,7 @@ func TestSchema(t *testing.T) {
 			}
 		}
 
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			// The search_path of the login stays after the schema, so that
 			// what is found through it is still found.
 			s := open(t, c)
@@ -123,7 +123,7 @@ func TestSchema(t *testing.T) {
 // PostgreSQL (the search_path may name one), and the database refuses it in
 // MySQL (USE).
 func TestSchemaMissing(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
 		_, err := s.Query(context.Background(), "SELECT 1", QueryOptions{
 			Schema:   "no_such_schema_here",
@@ -133,7 +133,7 @@ func TestSchemaMissing(t *testing.T) {
 			Desc:     false,
 			rowLimit: 0,
 		})
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			if err != nil {
 				t.Errorf("postgres: %v", err)
 			}
@@ -152,8 +152,8 @@ func TestSchemaMissing(t *testing.T) {
 
 // adminPassword is the password of the login that prepares TestSchema:
 // the user of the tests in PostgreSQL, root (none) in MySQL.
-func adminPassword(c config.DBLogin) string {
-	if c.Kind == config.DBMySQL {
+func adminPassword(c connection.DBLogin) string {
+	if c.Kind == connection.DBMySQL {
 		return ""
 	}
 	return dbtest.Password
