@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/filetree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pointing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/previewing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
@@ -72,7 +73,7 @@ const (
 // The sizes and places on the screen that the UI and the core tell each other.
 type (
 	// Resting is where a pointer with no button held is.
-	Resting = state.Resting
+	Resting = pointing.Resting
 	// PointerAct is what the pointer did.
 	PointerAct = ops.PointerAct
 	// OverHover is what of the hover popup the pointer is on.

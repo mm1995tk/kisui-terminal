@@ -80,7 +80,7 @@ func helpKeys(a *State) []string {
 // as it was, and that another key closes it and does its work.
 func checkHelp(t *testing.T, a *State, ar regions.Area) {
 	t.Helper()
-	if got := a.activeArea(); got != ar {
+	if got := a.route().Area(); got != ar {
 		t.Fatalf("active area = %d, want %d", got, ar)
 	}
 	if helpKeys(a) != nil {
@@ -110,12 +110,12 @@ func checkHelp(t *testing.T, a *State, ar regions.Area) {
 		seen[k] = true
 	}
 	pressKeys(a, "?")
-	if helpKeys(a) != nil || a.activeArea() != ar {
-		t.Errorf("area %d: ? did not close the list only (area now %d)", ar, a.activeArea())
+	if helpKeys(a) != nil || a.route().Area() != ar {
+		t.Errorf("area %d: ? did not close the list only (area now %d)", ar, a.route().Area())
 	}
 	pressKeys(a, "?", "esc")
-	if helpKeys(a) != nil || a.activeArea() != ar {
-		t.Errorf("area %d: Esc did not close the list only (area now %d)", ar, a.activeArea())
+	if helpKeys(a) != nil || a.route().Area() != ar {
+		t.Errorf("area %d: Esc did not close the list only (area now %d)", ar, a.route().Area())
 	}
 }
 

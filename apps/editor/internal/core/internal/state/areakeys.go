@@ -102,38 +102,11 @@ func (p keyPlace) list(rows []keys.Item) []shape.KeyItem {
 	return shape.KeyItems(append(rows, keys.Item{Key: "?", Label: dict.Dict.KeyHelp}))
 }
 
-// activeArea is the place that gets the next key, as HandleKey routes it, or
-// AreaNone when that is not a place with a `?` list.
-func (a *State) activeArea() regions.Area {
-	switch a.taker() {
-	case takerProposal:
-		return regions.AreaProposal
-	case takerLeaving, takerTrust, takerSearch, takerPalette, takerComposer, takerConfirm, takerContext, takerCmdline, takerFind, takerResizeMode:
-		return regions.AreaNone
-	case takerNone:
-		// the place with the focus, after the switch
-	}
-	switch a.keysAt() {
-	case placeCard:
-		return regions.AreaCard
-	case placeTree:
-		return regions.AreaTree
-	case placeChanges:
-		return regions.AreaChanges
-	case placeText, placeTerminal:
-		// decided after the switch
-	}
-	if a.tourHasKeys() {
-		return regions.AreaTour
-	}
-	return regions.AreaNone
-}
-
 // KeyHelp is the `?` list of the place that has the keys: its heading and the
 // rows usable now. ok is false when no list is open, or when the place that
 // opened it no longer has the keys.
 func (a *State) KeyHelp() (title msg.Msg, items []shape.KeyItem, ok bool) {
-	ar := a.activeArea()
+	ar := a.route().Area()
 	if a.regions.Help() == regions.AreaNone || a.regions.Help() != ar || a.editKeys.InSpaceTree() {
 		return msg.S(""), nil, false
 	}

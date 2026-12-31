@@ -37,7 +37,7 @@ func (a *State) Fit(r frame.Room) {
 		a.desk.Fit(t, v)
 	}
 	if !r.Whole && a.regions.Layout().SideShown {
-		a.SideBar().fit(r.SideRows)
+		a.SideBar().Fit(r.SideRows)
 	}
 	a.fitPopups(r)
 }

@@ -157,7 +157,7 @@ func TestPasteClipboardElsewhere(t *testing.T) {
 			if a.status.Msg().String() == "" {
 				t.Error("nothing is told")
 			}
-			if a.clip.on {
+			if a.clip.On() {
 				t.Error("it still waits")
 			}
 		})

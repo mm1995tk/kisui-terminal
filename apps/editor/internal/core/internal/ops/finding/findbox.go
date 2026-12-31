@@ -1,4 +1,4 @@
-package state
+package finding
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
@@ -12,9 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
-// The find box (internal/core/internal/feature/find) in the editor: the keys it takes, what
-// the editor does about what happened in it, and the matches in the text.
-
 // FindBox searches the text that the cursor is in with the find box.
 type FindBox struct {
 	box    *find.Box
@@ -25,9 +22,11 @@ type FindBox struct {
 	texts  scene.Texts
 }
 
-// FindBox is the find box with the text it searches.
-func (a *State) FindBox() FindBox {
-	return FindBox{box: &a.find, desk: &a.desk, keys: &a.editKeys, stage: a.stage(), status: &a.status, texts: a.texts()}
+// NewFindBox is the find box with the text it searches.
+func NewFindBox(
+	box *find.Box, desk *desk.State, keys *editkeys.State, stage stage.Stage, status *statusline.State, texts scene.Texts,
+) FindBox {
+	return FindBox{box: box, desk: desk, keys: keys, stage: stage, status: status, texts: texts}
 }
 
 // Open opens the find box on the text of t, to search towards its end, or with
@@ -44,10 +43,9 @@ func (x FindBox) Open(t *desk.Tab, backward bool) {
 	x.box.Show(t.Buf, text, backward, x.keys.Search())
 }
 
-// takesKeys reports whether the find box has the keys.
-func (x FindBox) takesKeys() bool {
-	return x.box.Open() && x.stage.Regions.Focus() == regions.FocusEditor
-}
+// Settle has the open find box search the text that the cursor is in now, and closes it when
+// there is none.
+func (x FindBox) Settle() { x.tab() }
 
 // tab is the tab whose text the open find box searches: the one that the cursor is
 // in, which may be another than the box was opened on, since a file is opened and closed
@@ -119,9 +117,9 @@ func (x FindBox) Leave() {
 
 // The places of the lists of the find box among the lists of its body.
 const (
-	findTogglesAt = iota
-	findEndsAt
-	findMovesAt
+	togglesAt = iota
+	endsAt
+	movesAt
 )
 
 // lists is the keys of the find box, from its table, as it shows them: the
@@ -131,18 +129,18 @@ func (x FindBox) lists() [3][]shape.KeyItem {
 	for _, it := range shape.KeyItems(find.Keys.Items(x.box)) {
 		switch it.Key {
 		case "up", "down":
-			out[findMovesAt] = append(out[findMovesAt], it)
+			out[movesAt] = append(out[movesAt], it)
 		case "enter", "esc":
-			out[findEndsAt] = append(out[findEndsAt], it)
+			out[endsAt] = append(out[endsAt], it)
 		default:
-			out[findTogglesAt] = append(out[findTogglesAt], it)
+			out[togglesAt] = append(out[togglesAt], it)
 		}
 	}
 	return out
 }
 
-// press is a press on the item row of the list at list of the find box.
-func (x FindBox) press(list, row int) {
+// Press is a press on the item row of the list at list of the find box.
+func (x FindBox) Press(list, row int) {
 	lists := x.lists()
 	if !x.box.Open() || list < 0 || list >= len(lists) || row < 0 || row >= len(lists[list]) {
 		return
@@ -155,11 +153,11 @@ func (x FindBox) press(list, row int) {
 	})
 }
 
-// shown is what the find box is drawn from.
-func (x FindBox) shown() shape.FindIn {
+// Shown is what the find box is drawn from.
+func (x FindBox) Shown() shape.FindIn {
 	lists := x.lists()
 	return shape.FindIn{
-		Box: x.box, Text: x.desk.Side().Buf, Ends: lists[findEndsAt], Moves: lists[findMovesAt],
+		Box: x.box, Text: x.desk.Side().Buf, Ends: lists[endsAt], Moves: lists[movesAt],
 		Toggles: shape.ToggleKeys(find.Keys.All(), x.box.Case(), x.box.Word(), x.box.Regex()),
 	}
 }

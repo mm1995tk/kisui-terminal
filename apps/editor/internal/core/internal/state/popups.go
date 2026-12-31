@@ -18,17 +18,17 @@ import (
 // top.
 func (a *State) Popups(r frame.Room) []view.Popup {
 	var out []view.Popup
-	taker := a.taker()
+	taker := a.route().Taker()
 	add := func(p view.Popup, ok bool) {
 		if ok {
-			if !taker.typesInto(p.Name) {
+			if !taker.TypesInto(p.Name) {
 				p.Fields = unfocused(p.Fields)
 			}
 			out = append(out, p)
 		}
 	}
 	if a.find.Open() && a.desk.Side().IsText() {
-		add(shape.Find(a.FindBox().shown()), true)
+		add(shape.Find(a.FindBox().Shown()), true)
 	}
 	lang, review := a.languagePopups(), a.reviewPopups()
 	add(a.texts().PointPopup(r.Main.Cols))

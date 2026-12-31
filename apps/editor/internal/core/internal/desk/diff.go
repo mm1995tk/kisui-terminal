@@ -142,6 +142,14 @@ func (s *State) Side() *Tab {
 	return t
 }
 
+// SideDoc is the text that the cursor is in, nil when it is in none.
+func (s *State) SideDoc() *buffer.Doc {
+	if t := s.Side(); t.IsText() {
+		return t.Buf.Doc
+	}
+	return nil
+}
+
 // Editable is the tab that a command that edits the text at the cursor acts on.
 // It is nil when there is none: no text is open, or the one the cursor is in is
 // read-only (a side of a diff), which the person is told.

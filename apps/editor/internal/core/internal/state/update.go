@@ -7,8 +7,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // Update takes a keys.Event or an Event (or one of the front end's notices:
@@ -39,27 +39,17 @@ func (a *State) Apply(fn func() []event.Effect) []event.Effect {
 func (a *State) round(effs []event.Effect) []event.Effect {
 	a.desk.Settle()
 	a.closeTextPopups()
-	a.FindBox().tab()
+	a.FindBox().Settle()
 	a.desk.SyncHeads()
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.files().LeaveReadOnly()
 	a.files().Did(a.desk.TakeRefused())
-	a.status.Settle(sideDoc(&a.desk))
+	a.status.Settle(a.desk.SideDoc())
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	if a.clip.on && !a.clip.aim.set {
-		a.clip.aim = a.aim()
-	}
+	a.clip.Aim(a.route().Aim())
 	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.PreviewMedia().Sync(), LexTabs(&a.desk), a.language().Did(a.lang.Semantic(a.desk.All())))
-}
-
-// sideDoc is the text of d that the cursor is in, nil when it is in none.
-func sideDoc(d *desk.State) *buffer.Doc {
-	if t := d.Side(); t.IsText() {
-		return t.Buf.Doc
-	}
-	return nil
 }
 
 func (a *State) handle(msg any) []event.Effect {
@@ -71,7 +61,7 @@ func (a *State) handle(msg any) []event.Effect {
 	case event.RestartReported:
 		a.restarts = msg.On
 	case event.KeyReleased:
-		if a.clip.hold(msg) {
+		if a.clip.Hold(msg) {
 			return nil
 		}
 		a.editKeys.Released(msg.Key)
@@ -88,7 +78,7 @@ func (a *State) handle(msg any) []event.Effect {
 
 // handleInput takes a keys.Event from whichever front end made it.
 func (a *State) handleInput(in keys.Event) []event.Effect {
-	if a.clip.hold(in) {
+	if a.clip.Hold(in) {
 		return nil
 	}
 	switch msg := in.(type) {
@@ -110,7 +100,7 @@ func (a *State) handleInput(in keys.Event) []event.Effect {
 					BaseCode:    0,
 					Repeat:      false,
 				}
-				if !a.clip.hold(one) {
+				if !a.clip.Hold(one) {
 					cmds = append(cmds, a.HandleKey(one))
 				}
 			}
@@ -139,7 +129,7 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 		a.lang.Popups().Hover().Close()
 	}
 	a.pulls.Review().ClosePointerCard() // the same for a comment card the pointer opened
-	if a.regions.Help() != a.activeArea() {
+	if a.regions.Help() != a.route().Area() {
 		// The `?` list of a place that no longer has the keys (the pointer moved
 		// the focus, a popup came over it) does not come back.
 		a.regions.CloseHelp()
@@ -148,18 +138,18 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 	if a.embedded != nil && a.Field().key(in) {
 		return nil
 	}
-	if effs, handled := a.keyTo(a.taker(), in); handled {
+	if effs, handled := a.keyTo(a.route().Taker(), in); handled {
 		return effs
 	}
-	at := a.keysAt()
-	if at == placeTerminal {
+	at := a.route().At()
+	if at == route.PlaceTerminal {
 		return a.terminalKey(in)
 	}
-	if at == placeCard {
+	if at == route.PlaceCard {
 		if cmd, handled := a.handleCardKey(in); handled {
 			return cmd
 		}
-		at = a.keysAt() // the key closed the card and goes on
+		at = a.route().At() // the key closed the card and goes on
 	}
 	if p := a.link.Agent().Point().Cur(); p != nil && p.Bubble {
 		// The bubble of a pointing closes at a key that does not go to the
@@ -170,7 +160,7 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 			return nil
 		}
 	}
-	if at == placeText {
+	if at == route.PlaceText {
 		if outs, handled := a.lang.Popups().Hover().Key(key); handled {
 			return a.language().PopupsDid(outs)
 		}
@@ -197,13 +187,13 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 	}
 
 	switch at {
-	case placeTree:
+	case route.PlaceTree:
 		return a.HandleExplorerKey(in)
-	case placeChanges:
+	case route.PlaceChanges:
 		return a.handleChangesKey(in)
-	case placeTerminal, placeCard:
+	case route.PlaceTerminal, route.PlaceCard:
 		// they had the key above
-	case placeText:
+	case route.PlaceText:
 		// the editor's keys, after the switch
 	}
 	t := a.desk.Cur()
@@ -235,7 +225,7 @@ func (a *State) HandleKey(in keys.Key) []event.Effect {
 	case desk.TabText:
 		// the editor's keys, after the switch
 	}
-	if a.tourHasKeys() {
+	if a.route().TourHasKeys() {
 		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
 		// back when it ends); any other key goes on to the editor.
 		if key == "p" && a.link.Agent().Tour().At == 0 {

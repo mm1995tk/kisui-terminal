@@ -41,7 +41,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []event.Effect {
 	case view.PopupSearch:
 		return a.SearchWindow().Press(list, row)
 	case view.PopupFind:
-		a.FindBox().press(list, row)
+		a.FindBox().Press(list, row)
 	case view.PopupConfirm:
 		if keys := ask.Keys(); a.ask.Current() != nil && row >= 0 && row < len(keys) {
 			return ops.AnswerKey(&a.ask, keys[row])
