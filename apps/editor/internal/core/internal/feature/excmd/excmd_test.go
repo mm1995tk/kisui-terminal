@@ -7,20 +7,20 @@ func TestParse(t *testing.T) {
 		line string
 		want Written
 	}{
-		{line: "12", want: Written{Command: GoTo{Line: 12}, Name: "12", Folder: false}},
-		{line: "w", want: Written{Command: Files{Do: Save, Arg: "", Force: false}, Name: "w", Folder: false}},
-		{line: "write  a b.txt ", want: Written{Command: Files{Do: Save, Arg: "a b.txt", Force: false}, Name: "write", Folder: false}},
-		{line: "bc!", want: Written{Command: Files{Do: Close, Arg: "", Force: true}, Name: "bc!", Folder: false}},
-		{line: "q!", want: Written{Command: Leave{Do: Quit, Force: true}, Name: "q!", Folder: false}},
-		{line: "x!", want: Written{Command: Leave{Do: SaveQuit, Force: true}, Name: "x!", Folder: false}},
-		{line: "! ls -l", want: Written{Command: Layout{Do: Shell, Arg: "ls -l"}, Name: "!", Folder: true}},
-		{line: "rep a", want: Written{Command: Search{Arg: "a", Replace: true}, Name: "rep", Folder: true}},
-		{line: "sym", want: Written{Command: Language{Do: Symbols}, Name: "sym", Folder: false}},
-		{line: "theme nord", want: Written{Command: Settings{Do: Theme, Arg: "nord"}, Name: "theme", Folder: false}},
-		{line: "gd off", want: Written{Command: Diff{Arg: "off"}, Name: "gd", Folder: true}},
-		{line: "12 x", want: Written{Command: Unknown{}, Name: "12", Folder: false}},
-		{line: "wqa!", want: Written{Command: Unknown{}, Name: "wqa!", Folder: false}},
-		{line: "nosuch thing", want: Written{Command: Unknown{}, Name: "nosuch", Folder: false}},
+		{line: "12", want: Written{What: GoTo{Line: 12}, Name: "12", Folder: false}},
+		{line: "w", want: Written{What: Files{Do: Save, Arg: "", Force: false}, Name: "w", Folder: false}},
+		{line: "write  a b.txt ", want: Written{What: Files{Do: Save, Arg: "a b.txt", Force: false}, Name: "write", Folder: false}},
+		{line: "bc!", want: Written{What: Files{Do: Close, Arg: "", Force: true}, Name: "bc!", Folder: false}},
+		{line: "q!", want: Written{What: Leave{Do: Quit, Force: true}, Name: "q!", Folder: false}},
+		{line: "x!", want: Written{What: Leave{Do: SaveQuit, Force: true}, Name: "x!", Folder: false}},
+		{line: "! ls -l", want: Written{What: Layout{Do: Shell, Arg: "ls -l"}, Name: "!", Folder: true}},
+		{line: "rep a", want: Written{What: Search{Arg: "a", Replace: true}, Name: "rep", Folder: true}},
+		{line: "sym", want: Written{What: Language{Do: Symbols}, Name: "sym", Folder: false}},
+		{line: "theme nord", want: Written{What: Settings{Do: Theme, Arg: "nord"}, Name: "theme", Folder: false}},
+		{line: "gd off", want: Written{What: Diff{Arg: "off"}, Name: "gd", Folder: true}},
+		{line: "12 x", want: Written{What: Unknown{}, Name: "12", Folder: false}},
+		{line: "wqa!", want: Written{What: Unknown{}, Name: "wqa!", Folder: false}},
+		{line: "nosuch thing", want: Written{What: Unknown{}, Name: "nosuch", Folder: false}},
 	} {
 		if got := Parse(c.line); got != c.want {
 			t.Errorf(":%s is %+v, want %+v", c.line, got, c.want)

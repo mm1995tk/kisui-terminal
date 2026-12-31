@@ -44,7 +44,7 @@ func Command(line string, unsaved bool) (w excmd.Written, why msg.Msg) {
 	if line == "" {
 		return w, msg.T(dict.Dict.ControlEmptyCmd)
 	}
-	switch bar(w.Command, unsaved) {
+	switch bar(w.What, unsaved) {
 	case allowed:
 	case forbidden:
 		return w, msg.Cat(":", w.Name, msg.T(dict.Dict.ControlNoAgent))
