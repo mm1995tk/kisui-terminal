@@ -9,8 +9,8 @@ import (
 	"errors"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // Editor is what the listeners need of the editor they are started for.

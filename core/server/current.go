@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // 版によらないフォルダ（current）。

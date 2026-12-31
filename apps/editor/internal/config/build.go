@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // Build is what the core is told about this build: the user's
@@ -23,7 +24,7 @@ func Build() core.Build {
 // directory, and the settings the UIs share.
 func ConfigOptions() core.ConfigOptions {
 	return core.ConfigOptions{
-		DirSuffix: buildinfo.Suffix(),
+		DirSuffix: build.Suffix(),
 		Sections:  []core.ConfigSection{Section},
 		NoProject: false,
 	}

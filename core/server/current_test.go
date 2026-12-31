@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // fakeVersion は、版ごとのフォルダ（~/.cache/kisui-terminal/<版>/ のような）に、名前を出すだけの kisui と shj を作る。

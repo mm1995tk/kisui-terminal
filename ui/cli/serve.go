@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // runServe is "kisui serve": the headless server that GUI clients talk to over
@@ -38,7 +39,7 @@ func runServe(args []string) int {
 			server.RefuseHandover(handover, err)
 		}
 	}
-	sock, err := ctl.ServeSocketPath(buildinfo.Suffix())
+	sock, err := ctl.ServeSocketPath(build.Suffix())
 	if err != nil {
 		refuse(err)
 		fmt.Fprintln(os.Stderr, err)
@@ -60,7 +61,7 @@ func runServe(args []string) int {
 	ver, commit := buildinfo.Resolve()
 	chName := channelName()
 	logger := slog.New(slog.NewTextHandler(logw, nil))
-	cfg, err := config.Load(buildinfo.Suffix())
+	cfg, err := config.Load(build.Suffix())
 	// The language is the process's, set from the settings. It is set before
 	// the mistakes are reported so that they are in the user's language.
 	dict.SetLang(cfg.UILanguage)
@@ -91,7 +92,7 @@ func runServe(args []string) int {
 		IdleStop:   idle(cfg),
 		// [server] idle_stop_days も、使うたびに読み直す
 		ReadIdleStop: func() (time.Duration, bool) {
-			c, err := config.Load(buildinfo.Suffix())
+			c, err := config.Load(build.Suffix())
 			return idle(c), err == nil
 		},
 		StartDir: cfg.StartDir,
@@ -99,7 +100,7 @@ func runServe(args []string) int {
 		// [server] の start_dir と shell は、使うたびに読み直す（設定を変えた次のターミナルから、serve を止めずに効く）。
 		// 間違いのある間は、最後に読めた値のまま
 		ReadDefaults: func() (string, string, bool) {
-			c, err := config.Load(buildinfo.Suffix())
+			c, err := config.Load(build.Suffix())
 			return c.StartDir, c.Shell, err == nil
 		},
 		Apps:     installed.programs(),
@@ -107,7 +108,7 @@ func runServe(args []string) int {
 		Backends: installed.backends(),
 		// [server] pane_reach も、使うたびに読み直す。読めない・間違いがある間は、狭いほう（自分が作ったペインだけ）
 		PaneReachAll: func() bool {
-			c, err := config.Load(buildinfo.Suffix())
+			c, err := config.Load(build.Suffix())
 			return err == nil && c.PaneReach == config.PaneReachAll
 		},
 		IdleCheck:    0,

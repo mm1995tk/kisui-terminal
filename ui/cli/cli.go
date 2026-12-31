@@ -20,6 +20,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
@@ -733,7 +734,7 @@ func usage(w io.Writer, cmds []subcommand.Command, prefix string) {
 // commands that need nothing else from them. A mistake in the files is not
 // reported here: serve reports it, and the others work without settings.
 func setLang() {
-	cfg, _ := config.Load(buildinfo.Suffix())
+	cfg, _ := config.Load(build.Suffix())
 	dict.SetLang(cfg.UILanguage)
 }
 
