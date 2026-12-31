@@ -13,7 +13,7 @@ package server
 //     作り直すワークスペース、kisui pane split が足す欄）にも、同じシェルを使うため。shell を付けない要求は、覚えているものを
 //     使う。空の shell（""）は「このマシンの既定に戻す」で、覚えていたものを忘れる。
 //
-// shell が使えるか・どのシェルで始めるか・このマシンの既定は何かは、ターミナルの側（apphost.Terminals。apps/terminal/core/backend/shell.go）が
+// shell が使えるか・どのシェルで始めるか・このマシンの既定は何かは、ターミナルの側（apphost.Terminals）が
 // 決める。ここは、覚えて渡すだけで、中を見ない。
 //
 // [server] の start_dir と shell は、使うたびに読み直す（machineDefaults）。手元のマシンでは、Window の設定と同じファイルなので、

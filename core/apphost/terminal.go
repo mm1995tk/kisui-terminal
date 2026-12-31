@@ -1,6 +1,6 @@
 package apphost
 
-// ターミナル（ペインの中で、PTY のプログラムを動かすもの。apps/terminal）を kisui serve に差し込む口。
+// ターミナル（ペインの中で、PTY のプログラムを動かすもの）を kisui serve に差し込む口。
 //
 // どのペインがあるか・どこに・どのコマンドを・どの環境変数で始めるかは serve（core/server）が決めて持ち、どのシェルで始めるかの決め方と、
 // PTY・プロセス・出力・画面の状態は差し込まれた側が持つ。serve は PTY やプロセスの持ち方を知らず、Terminals と Program（program.go）だけを使う。
