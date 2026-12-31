@@ -14,4 +14,6 @@ mod cookie_check;
 pub mod download;
 mod favicon;
 pub mod machine_host;
+#[cfg(target_os = "macos")]
+mod page_keys;
 pub mod passkey;
