@@ -3,6 +3,7 @@ package state
 import (
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -68,7 +69,7 @@ func unfocused(fields []view.Field) []view.Field {
 // have up to date for the frame about to be drawn: their scrolls, the widths of
 // their inputs, and what the search window previews.
 func (a *State) fitPopups(r frame.Room) {
-	fitHover(a.languagePopups(), r.Main)
+	fitHover(a.languagePopups(), &a.desk, r.Main)
 	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	a.SearchWindow().fit()
 	a.link.Fit(a.regions.Sizes().PopupH())
@@ -77,14 +78,14 @@ func (a *State) fitPopups(r frame.Room) {
 	fitReview(a.reviewPopups(), r.Main)
 }
 
-// fitHover keeps the scroll of the hover popup of x inside its rows in the room r. A
+// fitHover keeps the scroll of the hover popup of x, over what d shows, inside its rows in the room r. A
 // popup that opens again starts without the old selection.
-func fitHover(x scene.Language, r frame.PaneRoom) {
+func fitHover(x scene.Language, d *desk.State, r frame.PaneRoom) {
 	hover := x.Lang.Popups().Hover()
 	if !hover.Open() && !hover.Selecting() {
 		hover.DropSel()
 	}
-	if x.Lang.HoverShown(x.Texts.Desk) {
+	if x.Lang.HoverShown(d) {
 		hover.Fit(x.HoverIn(r))
 	}
 }

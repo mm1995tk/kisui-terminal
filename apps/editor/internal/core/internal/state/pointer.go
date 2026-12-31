@@ -21,36 +21,36 @@ import (
 
 // TextPointer is what the pointer does to the text of the pane with the focus.
 type TextPointer struct {
-	Desk    *desk.State
-	Texts   scene.Texts     // where the text is on the screen
-	Keys    *editkeys.State // a text picked with the pointer is picked for the keys too
-	Stage   stage.Stage
-	Sides   DiffSides      // a press goes to the side of the diff that it is on
-	Pulls   *pullreq.State // the marks of the threads in a diff
-	Servers *language.State
-	Follows bool // a hover opens for a pointer that rests (the setting mouse-hover)
-	Covered bool // something that owns the keys is open, so a popup must not appear over it
+	desk    *desk.State
+	texts   scene.Texts     // where the text is on the screen
+	keys    *editkeys.State // a text picked with the pointer is picked for the keys too
+	stage   stage.Stage
+	sides   DiffSides      // a press goes to the side of the diff that it is on
+	pulls   *pullreq.State // the marks of the threads in a diff
+	servers *language.State
+	follows bool // a hover opens for a pointer that rests (the setting mouse-hover)
+	covered bool // something that owns the keys is open, so a popup must not appear over it
 }
 
 // TextPointer is the pointer over the text of the pane with the focus.
 func (a *State) TextPointer() TextPointer {
 	return TextPointer{
-		Desk: &a.desk, Texts: a.texts(), Keys: &a.editKeys, Stage: a.stage(), Sides: a.DiffSides(), Pulls: &a.pulls, Servers: &a.lang,
-		Follows: a.settings.cfg.Editor.MouseHover, Covered: a.taker() != takerNone,
+		desk: &a.desk, texts: a.texts(), keys: &a.editKeys, stage: a.stage(), sides: a.DiffSides(), pulls: &a.pulls, servers: &a.lang,
+		follows: a.settings.cfg.Editor.MouseHover, covered: a.taker() != takerNone,
 	}
 }
 
 // PointAt moves the cursor of the current text to row and col, or extends the selection
 // to it (desk.State.PointAt). It reports whether the pointer is on text.
 func (x TextPointer) PointAt(row, col int, extend bool) (onText bool) {
-	d := x.Desk
+	d := x.desk
 	t := d.CurText()
 	if t == nil {
 		return false
 	}
-	b, onText := d.PointAt(t, row, col, extend, x.Texts.Sight(t))
+	b, onText := d.PointAt(t, row, col, extend, x.texts.Sight(t))
 	if b != nil {
-		x.Keys.Pick(b)
+		x.keys.Pick(b)
 	}
 	return onText
 }
@@ -62,45 +62,45 @@ func (x TextPointer) PointAt(row, col int, extend bool) (onText bool) {
 // right half of the cell. word also selects the word there, if the pointer is on
 // text. A press on the mark of a review thread opens the thread, and begins no drag.
 func (x TextPointer) Press(base bool, row, col int, right, word bool) (drag bool) {
-	d := x.Desk
+	d := x.desk
 	t := d.CurText()
 	if t == nil {
 		return false
 	}
 	if d.DiffFileOf(t) != nil {
 		if !base {
-			x.Sides.SetDiffSide(false)
+			x.sides.SetDiffSide(false)
 		}
 		if th := x.threadAt(t, base, row, col); th != nil {
-			x.Pulls.Review().OpenOnMark(th, d.RepoPath(t.Buf.Path), false)
+			x.pulls.Review().OpenOnMark(th, d.RepoPath(t.Buf.Path), false)
 			return false
 		}
 		// the base side: the cursor moves there and selects, and it cannot change
-		if base && !x.Sides.SetDiffSide(true) {
+		if base && !x.sides.SetDiffSide(true) {
 			return false
 		}
 	}
-	x.Servers.Popups().CloseCompletion()
+	x.servers.Popups().CloseCompletion()
 	onText := x.PointAt(row, col, false)
 	switch {
 	case onText && word:
 		d.SelectWord()
-		x.Keys.Pick(t.Buf)
-	case col >= 0 && x.Keys.Mode() == editkeys.Insert:
+		x.keys.Pick(t.Buf)
+	case col >= 0 && x.keys.Mode() == editkeys.Insert:
 		b := t.Buf
 		if left := d.DiffLeft(t); left != nil {
 			b = left.Buf
 		}
 		b.SetCursorBeside(col, right)
 	}
-	x.Stage.Focus(regions.FocusEditor)
+	x.stage.Focus(regions.FocusEditor)
 	return true
 }
 
 // threadAt is the review thread whose mark is at row and col of the diff of t
 // (pullreq.State.ThreadAt).
 func (x TextPointer) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
-	return x.Pulls.ThreadAt(x.Desk, t, x.Sides.DiffFor(t), base, row, col)
+	return x.pulls.ThreadAt(x.desk, t, x.sides.DiffFor(t), base, row, col)
 }
 
 // RestOnText is the pointer moving over the current text with no button held, at
@@ -126,20 +126,20 @@ type Resting struct {
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
 func (x TextPointer) Rest(r Resting) []Effect {
-	if !r.OnCard && (!x.Follows || x.Covered || x.Stage.Regions.Focus() != regions.FocusEditor) {
-		x.Pulls.Review().ClosePointerCard()
+	if !r.OnCard && (!x.follows || x.covered || x.stage.Regions.Focus() != regions.FocusEditor) {
+		x.pulls.Review().ClosePointerCard()
 	}
 	return x.rest(r)
 }
 
 func (x TextPointer) rest(r Resting) []Effect {
-	if !x.Follows || x.Covered {
+	if !x.follows || x.covered {
 		return nil
 	}
-	d, hover := x.Desk, x.Servers.Popups().Hover()
+	d, hover := x.desk, x.servers.Popups().Hover()
 	t := d.CurText()
 	onText := r.OnText && t != nil
-	if x.Stage.Regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
+	if x.stage.Regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
 		if hover.ByPointer() {
 			hover.Close()
 		}
@@ -147,14 +147,14 @@ func (x TextPointer) rest(r Resting) []Effect {
 	}
 	if onText && d.DiffFileOf(t) != nil {
 		if th := x.threadAt(t, r.Base, r.Row, r.Col); th != nil {
-			if x.Pulls.Review().RestOnMark(th, d.RepoPath(t.Buf.Path)) {
+			if x.pulls.Review().RestOnMark(th, d.RepoPath(t.Buf.Path)) {
 				hover.Close()
 			}
 			return nil
 		}
 	}
 	if !r.OnCard {
-		x.Pulls.Review().ClosePointerCard()
+		x.pulls.Review().ClosePointerCard()
 	}
 	if hover.RestedOn(r.Cell) {
 		return nil
@@ -164,7 +164,7 @@ func (x TextPointer) rest(r Resting) []Effect {
 	ok := false
 	if onText {
 		var cols textline.Cols
-		pos, cols, ok = d.WordAt(t, r.Row, r.Col, x.Texts.Hang(t))
+		pos, cols, ok = d.WordAt(t, r.Row, r.Col, x.texts.Hang(t))
 		word = lspui.NewWordSpan(pos.Row, cols.Start, cols.End)
 	}
 	if d, wait := hover.Rest(pos, word, ok, r.OnHover); wait {
@@ -175,8 +175,8 @@ func (x TextPointer) rest(r Resting) []Effect {
 
 // Dwell asks the language server about the word under a pointer that has rested.
 func (x TextPointer) Dwell(ev HoverDwell) []Effect {
-	if x.Stage.Regions.Focus() != regions.FocusEditor || x.Covered {
+	if x.stage.Regions.Focus() != regions.FocusEditor || x.covered {
 		return nil
 	}
-	return runLSP(x.Servers.Dwelt(x.Desk, ev.Seq))
+	return runLSP(x.servers.Dwelt(x.desk, ev.Seq))
 }

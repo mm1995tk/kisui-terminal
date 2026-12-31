@@ -24,28 +24,28 @@ type PointerAct struct {
 
 // PopupPointer is what the pointer closes and scrolls of the popups.
 type PopupPointer struct {
-	Popups *lspui.State  // the hover popup and the completion list
-	Review *review.State // the card
-	Find   FindBox
-	Pal    *Palette
-	Search *search.Panel
-	Trust  *trust.State
+	popups *lspui.State  // the hover popup and the completion list
+	review *review.State // the card
+	find   FindBox
+	pal    *Palette
+	search *search.Panel
+	trust  *trust.State
 }
 
 // PopupPointer is the pointer while popups may be open.
 func (a *State) PopupPointer() PopupPointer {
-	return PopupPointer{Popups: a.lang.Popups(), Review: a.pulls.Review(), Find: a.FindBox(), Pal: a.pal, Search: a.search, Trust: &a.trust}
+	return PopupPointer{popups: a.lang.Popups(), review: a.pulls.Review(), find: a.FindBox(), pal: a.pal, search: a.search, trust: &a.trust}
 }
 
 // owner is the open popup that owns the pointer wherever it is, "" when there
 // is none.
 func (x PopupPointer) owner() view.PopupName {
 	switch {
-	case x.Trust.Ask() != nil:
+	case x.trust.Ask() != nil:
 		return view.PopupTrust
-	case x.Search.Open():
+	case x.search.Open():
 		return view.PopupSearch
-	case x.Pal.Open():
+	case x.pal.Open():
 		return view.PopupPalette
 	}
 	return ""
@@ -72,28 +72,28 @@ func (x PopupPointer) PointOwner(act PointerAct, inside bool) {
 // to the panes; the hover that the pointer opened is over then.
 func (x PopupPointer) Point(act PointerAct, onCard bool) (taken bool) {
 	if act.Press {
-		x.Popups.Hover().DropSel()
+		x.popups.Hover().DropSel()
 		switch {
-		case x.Review.Card() == nil:
+		case x.review.Card() == nil:
 		case onCard:
 			if act.Wheel != 0 {
 				x.Scroll(view.PopupCard, act.Wheel)
 			}
 			return true // reading the card
 		case act.Wheel == 0:
-			x.Review.CloseCard()
+			x.review.CloseCard()
 		}
 	}
-	x.Popups.Hover().PointerMoved()
+	x.popups.Hover().PointerMoved()
 	return false
 }
 
 // PressElsewhere closes what a press outside it closes: the hover popup, the find
 // box and the review card. A UI calls it before it does what the press is on.
 func (x PopupPointer) PressElsewhere() {
-	x.Find.Leave()
-	x.Review.CloseCard()
-	x.Popups.Hover().PointerMoved()
+	x.find.Leave()
+	x.review.CloseCard()
+	x.popups.Hover().PointerMoved()
 }
 
 // Dismiss is a press outside the popup called name, which closes it if it is one
@@ -103,11 +103,11 @@ func (x PopupPointer) Dismiss(name view.PopupName) {
 	case view.PopupHover, view.PopupCard, view.PopupFind:
 		x.PressElsewhere()
 	case view.PopupCompletion:
-		x.Popups.CloseCompletion()
+		x.popups.CloseCompletion()
 	case view.PopupPalette:
-		x.Pal.Close()
+		x.pal.Close()
 	case view.PopupSearch:
-		x.Search.Close()
+		x.search.Close()
 	case view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// closed with the keys
 	}
@@ -117,15 +117,15 @@ func (x PopupPointer) Dismiss(name view.PopupName) {
 func (x PopupPointer) Scroll(name view.PopupName, by int) {
 	switch name {
 	case view.PopupHover:
-		x.Popups.Hover().ScrollBy(by)
+		x.popups.Hover().ScrollBy(by)
 	case view.PopupCard:
-		if c := x.Review.Card(); c != nil {
+		if c := x.review.Card(); c != nil {
 			c.ScrollBy(by)
 		}
 	case view.PopupSearch:
-		x.Search.Move(by)
+		x.search.Move(by)
 	case view.PopupPalette:
-		x.Pal.yanks.Scroll(by)
+		x.pal.yanks.Scroll(by)
 	case view.PopupCompletion, view.PopupFind, view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys,
 		view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
 		// moved with the keys

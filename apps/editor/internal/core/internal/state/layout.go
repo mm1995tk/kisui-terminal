@@ -15,62 +15,62 @@ import (
 // Regions is how the screen is divided: the sizes and the layout that the UI gives, and
 // the borders that the person moves. Which region has the keys and is shown is stage.Stage.
 type Regions struct {
-	State  *regions.State
-	Desk   *desk.State
-	Popups *lspui.State
-	Status *statusline.State
-	UI     PanesPort
+	state  *regions.State
+	desk   *desk.State
+	popups *lspui.State
+	status *statusline.State
+	ui     PanesPort
 }
 
 // Regions is how the screen is divided.
 func (a *State) Regions() Regions {
-	return Regions{State: &a.regions, Desk: &a.desk, Popups: a.lang.Popups(), Status: &a.status, UI: a.out.ui}
+	return Regions{state: &a.regions, desk: &a.desk, popups: a.lang.Popups(), status: &a.status, ui: a.out.ui}
 }
 
 // SetSizes takes the sizes the UI gave. A new screen size makes the scroll
 // follow the cursor again.
 func (r Regions) SetSizes(s frame.Sizes) {
-	if r.State.Resize(s) {
-		r.Desk.Follow()
+	if r.state.Resize(s) {
+		r.desk.Follow()
 	}
 }
 
 // SetLayout takes the layout the UI gave.
-func (r Regions) SetLayout(l frame.Layout) { r.State.LaidOut(l) }
+func (r Regions) SetLayout(l frame.Layout) { r.state.LaidOut(l) }
 
 // StartResize starts moving the borders with the keys.
 func (r Regions) StartResize() []Effect {
-	r.Popups.CloseCompletion()
-	r.Popups.Hover().Close()
-	r.State.StartResize()
-	r.Status.Info(msg.T(dict.Dict.ResizeHint))
-	r.UI.StartResize()
+	r.popups.CloseCompletion()
+	r.popups.Hover().Close()
+	r.state.StartResize()
+	r.status.Info(msg.T(dict.Dict.ResizeHint))
+	r.ui.StartResize()
 	return nil
 }
 
 // resizeKey is a key of the resize mode: the front end moves the border.
 func (r Regions) resizeKey(key string) {
-	if r.State.ResizeKey(key) {
-		r.Status.Clear()
+	if r.state.ResizeKey(key) {
+		r.status.Clear()
 	} else {
-		r.Status.Info(msg.T(dict.Dict.ResizeHint))
+		r.status.Info(msg.T(dict.Dict.ResizeHint))
 	}
-	r.UI.ResizeKey(key)
+	r.ui.ResizeKey(key)
 }
 
 // ResetSizes puts the borders back where they start.
 func (r Regions) ResetSizes() {
-	r.State.ResetShares()
-	r.UI.ResetPanes()
+	r.state.ResetShares()
+	r.ui.ResetPanes()
 }
 
 // editorBorder is the border inside the pane with the focus: the one between the
 // sides of a diff or the one beside the Markdown preview.
 func (r Regions) editorBorder() frame.ResizeTarget {
-	switch t := r.Desk.CurText(); {
+	switch t := r.desk.CurText(); {
 	case t == nil:
-	case r.Desk.DiffFileOf(t) != nil:
-		if r.Desk.Diff().SplitShown(r.Desk.DiffFileOf(t)) {
+	case r.desk.DiffFileOf(t) != nil:
+		if r.desk.Diff().SplitShown(r.desk.DiffFileOf(t)) {
 			return frame.ResizeDiff
 		}
 	case t.Preview().Mode() == markdown.PreviewSplit:
@@ -82,7 +82,7 @@ func (r Regions) editorBorder() frame.ResizeTarget {
 // borderAcross is the border that ← and → move in the resize mode: the one beside
 // what has the keys.
 func (r Regions) borderAcross() frame.ResizeTarget {
-	if r.State.Focus() == regions.FocusEditor {
+	if r.state.Focus() == regions.FocusEditor {
 		if b := r.editorBorder(); b != frame.ResizeNone {
 			return b
 		}

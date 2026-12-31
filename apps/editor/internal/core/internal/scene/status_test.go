@@ -14,7 +14,7 @@ import (
 // that is before the keys of the marks, which diff mode has in another row.
 func TestMessageOfTheStatusLine(t *testing.T) {
 	x, _ := shown(t, "one\n")
-	pulls := pullreq.New(x.Desk.Top(), worktree.Repo{Top: "", Branch: ""})
+	pulls := pullreq.New(x.desk.Top(), worktree.Repo{Top: "", Branch: ""})
 	said := statusline.State{}
 	line := StatusLine{
 		Texts: x, Keys: nil, Lang: nil, Trust: nil, Pulls: &pulls, Line: &said,
