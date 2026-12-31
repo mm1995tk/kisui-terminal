@@ -40,28 +40,45 @@ func (a *State) HoverPointer() langserver.HoverPointer {
 	return langserver.NewHoverPointer(a.lang.Popups().Hover(), a.hoverCopies(), a.webPages())
 }
 
-// Preview is the Markdown preview.
+// Preview is the Markdown preview of the current file.
 func (a *State) Preview() previewing.Preview {
-	return previewing.NewPreview(
-		a.desk.Previews(), a.settings.Config.Editor.MermaidCommand, a.previews(), &a.desk, &a.pulls, &a.editKeys,
-		a.lang.Popups(), &a.status, a.out.ui, a.Copies(),
+	return previewing.NewPreview(&a.desk, &a.editKeys, a.lang.Popups(), &a.status)
+}
+
+// PreviewMedia is the images and the diagrams of the Markdown previews.
+func (a *State) PreviewMedia() previewing.Media {
+	return previewing.NewMedia(
+		a.desk.Previews(), a.settings.Config.Editor.MermaidCommand, &a.desk, &a.pulls, a.out.ui.ImageClosed,
 	)
+}
+
+// PreviewText is the text that the Markdown previews show.
+func (a *State) PreviewText() previewing.Text {
+	return previewing.NewText(a.desk.Previews(), a.previews(), &a.desk, a.Copies(), &a.status, a.out.ui)
 }
 
 // SearchWindow is the project search with the files it is about.
 func (a *State) SearchWindow() searching.SearchWindow {
 	return searching.NewSearchWindow(
-		a.search, &a.desk, a.files(), &a.editKeys, a.edits(), &a.status, a.regions.Sizes(), a.root, a.single,
+		a.search, &a.desk, a.files(), &a.editKeys, a.edits(), &a.status, a.root, a.single,
 		a.settings.Config.Search,
 	)
+}
+
+// SearchView is how the window of the project search is drawn.
+func (a *State) SearchView() searching.SearchView {
+	return searching.NewSearchView(a.search, &a.desk, a.regions.Sizes(), a.root)
 }
 
 // Editing is the modal editing with the texts it acts on.
 func (a *State) Editing() editing.Editing {
 	return editing.NewEditing(
-		&a.editKeys, &a.desk, a.texts(), &a.status, a.Copies(), &a.cmd, &a.lang, a.embedded, a.releases,
+		&a.editKeys, &a.desk, a.texts(), &a.status, a.Copies(), &a.cmd, &a.lang, a.releases,
 	)
 }
+
+// change is the changes to a text that the keys of the modal editing do not make.
+func (a *State) change() editing.Change { return editing.NewChange(&a.desk, a.embedded) }
 
 // YankPicker is the list of the history of yanks.
 func (a *State) YankPicker() editing.YankPicker {

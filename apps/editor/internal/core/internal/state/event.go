@@ -44,12 +44,12 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 		ev.H.Apply(syntax.Lexed(ev))
 		return nil
 	case event.MermaidStartMsg:
-		return a.Preview().StartDiagram(ev)
+		return a.PreviewMedia().StartDiagram(ev)
 	case event.MermaidDoneMsg:
-		a.Preview().DiagramDone(ev)
+		a.PreviewMedia().DiagramDone(ev)
 		return nil
 	case event.MdImageDoneMsg:
-		return a.Preview().ImageDone(ev)
+		return a.PreviewMedia().ImageDone(ev)
 	case event.OpenURLResult:
 		a.webPages().Tried(ev)
 		return nil

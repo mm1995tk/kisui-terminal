@@ -51,7 +51,7 @@ func (a *State) round(effs []event.Effect) []event.Effect {
 	if a.clip.on && !a.clip.aim.set {
 		a.clip.aim = a.aim()
 	}
-	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().Did(a.lang.Semantic(a.desk.All())))
+	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.PreviewMedia().Sync(), LexTabs(&a.desk), a.language().Did(a.lang.Semantic(a.desk.All())))
 }
 
 // sideDoc is the text of d that the cursor is in, nil when it is in none.

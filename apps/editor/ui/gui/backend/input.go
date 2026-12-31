@@ -248,7 +248,7 @@ func (s *Session) press(m schema.Request) []core.Effect {
 	}
 	defer c.Scroll().Stay() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
-		c.Preview().SelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
+		c.PreviewText().SelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key
 		return nil
 	}
@@ -266,7 +266,7 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 		c.HoverPointer().Drag(hoverPt(m), m.T == "release")
 	case t == nil || t.tab != c.Facts().Cur.Tab:
 	case t.preview:
-		return c.Preview().Drag(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
+		c.PreviewText().Drag(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
 	case m.T == "drag":
 		c.TextPointer().PointAt(m.Row, m.Col, true)
 	}

@@ -32,7 +32,7 @@ func open(t *testing.T, files map[string]string) edited {
 	cmd := cmdline.New()
 	f.Keys.Bind(settings.Keys{Normal: nil, Insert: nil, Select: nil}, func(string) bool { return false })
 	return edited{Folder: f, Editing: NewEditing(
-		f.Keys, f.Desk, scene.NewTexts(f.Desk, &link, f.Regions.Sizes()), f.Status, f.Copies(), &cmd, f.Lang, nil, false,
+		f.Keys, f.Desk, scene.NewTexts(f.Desk, &link, f.Regions.Sizes()), f.Status, f.Copies(), &cmd, f.Lang, false,
 	)}
 }
 
@@ -143,25 +143,24 @@ func TestSelectingMatchesOpensTheCommandLine(t *testing.T) {
 func TestToggleComment(t *testing.T) {
 	x := open(t, map[string]string{"a.go": "x\n"})
 	tab := x.Show(t, "a.go")
-	x.ToggleComment(tab)
+	NewChange(x.Desk, nil).ToggleComment(tab)
 	if got := tab.Buf.Text(); got != "// x\n" {
 		t.Errorf("a file: %q", got)
 	}
-	x.ToggleComment(tab)
+	NewChange(x.Desk, nil).ToggleComment(tab)
 	f := field.New("a.sql")
-	x.field = &f
-	x.ToggleComment(tab)
+	NewChange(x.Desk, &f).ToggleComment(tab)
 	if got := tab.Buf.Text(); got != "-- x\n" {
 		t.Errorf("a field: %q", got)
 	}
-	x.ToggleComment(nil) // nothing is open
+	NewChange(x.Desk, nil).ToggleComment(nil) // nothing is open
 }
 
 func TestChangeIsForTheTextThatCanBeEdited(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "one\n"})
-	x.Change(func(*buffer.Buffer) { t.Error("nothing is open") })
+	NewChange(x.Desk, nil).Edit(func(*buffer.Buffer) { t.Error("nothing is open") })
 	tab := x.Show(t, "a.txt")
-	x.Change(func(b *buffer.Buffer) { b.Insert("x") })
+	NewChange(x.Desk, nil).Edit(func(b *buffer.Buffer) { b.Insert("x") })
 	if got := tab.Buf.Text(); got != "xone\n" {
 		t.Errorf("the text is %q", got)
 	}

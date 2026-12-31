@@ -47,7 +47,7 @@ func TestPreviewPaneScrolls(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("paragraph\n\n", 12))
 	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewSplit)
-	a.Preview().Fit(tb, 30) // as the front end does before it draws
+	a.PreviewText().Fit(tb, 30) // as the front end does before it draws
 	p := a.previews().Pane(tb, 30, 8)
 	if p.Viewport.Rows != 6 || p.Viewport.Total != p.Preview.Rows || len(p.Preview.Lines) != 6 {
 		t.Fatalf("viewport = %+v, %d lines", p.Viewport, len(p.Preview.Lines))

@@ -66,17 +66,17 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	a := appWithTabs(t, cfg, core.NewTab(b))
 	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 
-	start := diagramOf(t, a.core.Preview().Sync())
+	start := diagramOf(t, a.core.PreviewMedia().Sync())
 	code := start.Code
 	if got := a.testMedia(inside(a).Panes.Previews.Diagram(code, 30), 30); !strings.Contains(ansi.Strip(strings.Join(got, "\n")), "描画中") {
 		t.Fatalf("pending placeholder expected: %q", got)
 	}
-	msg := cmdOf(a, a.core.Preview().StartDiagram(start))()
+	msg := cmdOf(a, a.core.PreviewMedia().StartDiagram(start))()
 	done, ok := msg.(core.MermaidDoneMsg)
 	if !ok || done.Err != nil {
 		t.Fatalf("msg = %#v", msg)
 	}
-	a.core.Preview().DiagramDone(done)
+	a.core.PreviewMedia().DiagramDone(done)
 	lines := a.testMedia(inside(a).Panes.Previews.Diagram(code, 30), 30)
 	if len(lines) < 3 || strings.Contains(ansi.Strip(strings.Join(lines, "")), "mermaid") {
 		t.Fatalf("diagram expected, got %d lines", len(lines))
@@ -119,16 +119,16 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	a := appWithTabs(t, &config2, core.NewTab(a1), core.NewTab(b1))
 	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 
-	start := diagramOf(t, a.core.Preview().Sync())
+	start := diagramOf(t, a.core.PreviewMedia().Sync())
 	inside(a).Desk.Show(inside(a).Desk.All()[1]) // switch away before the timer fires
-	if cmd := a.core.Preview().StartDiagram(start); cmd != nil {
+	if cmd := a.core.PreviewMedia().StartDiagram(start); cmd != nil {
 		t.Fatal("job for a hidden tab must not start")
 	}
 	if _, ok := coretest.PreviewParts(inside(a).Previews).Mermaid[start.Key]; ok {
 		t.Fatal("job should have been dropped")
 	}
 	inside(a).Desk.Show(inside(a).Desk.All()[0]) // back, without editing
-	if a.core.Preview().Sync() == nil {
+	if a.core.PreviewMedia().Sync() == nil {
 		t.Fatal("job must be re-registered after returning to the tab")
 	}
 	if _, ok := coretest.PreviewParts(inside(a).Previews).Mermaid[start.Key]; !ok {
@@ -355,7 +355,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	if got := plain(); !strings.Contains(got, "読み込み中") || !strings.Contains(got, "🖼 図") {
 		t.Fatalf("pending placeholder expected:\n%s", got)
 	}
-	cmd := a.core.Preview().Sync()
+	cmd := a.core.PreviewMedia().Sync()
 	if cmd == nil {
 		t.Fatal("expected images to load")
 	}
@@ -379,7 +379,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	if !strings.Contains(got, "🖼 外") {
 		t.Fatalf("remote image should stay text:\n%s", got)
 	}
-	if a.core.Preview().Sync() != nil {
+	if a.core.PreviewMedia().Sync() != nil {
 		t.Fatal("loaded images must not load again")
 	}
 }
@@ -415,7 +415,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	// read reads the image, for the preview to take
 	read := func() core.MdImageDoneMsg {
 		t.Helper()
-		effs := a.core.Preview().Sync()
+		effs := a.core.PreviewMedia().Sync()
 		if len(effs) != 1 {
 			t.Fatalf("expected the image to load, got %#v", effs)
 		}
@@ -423,7 +423,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	}
 	load := func() {
 		t.Helper()
-		a.core.Preview().ImageDone(read())
+		a.core.PreviewMedia().ImageDone(read())
 	}
 
 	// written in the document before the file exists
@@ -449,11 +449,11 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	// a result read before the last change is dropped
 	stale := fresh
 	stale.Stamp = old
-	a.core.Preview().ImageDone(stale)
+	a.core.PreviewMedia().ImageDone(stale)
 	if job.Img.RowsFor(30) != first {
 		t.Fatal("stale result must be ignored")
 	}
-	a.core.Preview().ImageDone(fresh)
+	a.core.PreviewMedia().ImageDone(fresh)
 	if job.Img.RowsFor(30) == first {
 		t.Fatal("image should have been read again")
 	}
@@ -462,7 +462,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	b.Undo()
 	b.Insert("text\n")
 	gen := *coretest.PreviewParts(inside(a).Previews).Gen
-	a.core.Preview().Sync()
+	a.core.PreviewMedia().Sync()
 	if len(coretest.PreviewParts(inside(a).Previews).Images) != 0 {
 		t.Fatalf("unused image should be dropped: %v", coretest.PreviewParts(inside(a).Previews).Images)
 	}

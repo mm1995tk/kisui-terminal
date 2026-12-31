@@ -254,7 +254,7 @@ func TestSearchKeysFollowTheHits(t *testing.T) {
 	a.SearchWindow().Open(search.FQuery)
 	ks := func() []string {
 		var out []string
-		for _, it := range a.SearchWindow().Foot() {
+		for _, it := range a.SearchView().Foot() {
 			out = append(out, it.Key)
 		}
 		return out
