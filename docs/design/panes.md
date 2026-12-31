@@ -73,9 +73,9 @@ const pane: PaneContent = {
 Focus frame の出ている Pane と、打った字の行き先は、いつも同じにする。
 
 - Dialog（`ModalCard`）を閉じると、開く前にフォーカスがあった所へ戻る。その間にキーを向ける Pane が替わっていたら（Dialog の中で Pane を足した、など）、前の Pane へは戻さず、今の Pane に向ける（`createPaneFocus.ts` の `holdKeys`。Dialog が開くときに、キーを向けている Pane を覚える）。開く前にキーがあった要素が消えていたときも、今の Pane に向ける。サイドバーから開いた Dialog は、Pane が替わっていてもサイドバーに戻す。
-- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/pageKeys.ts`）。
+- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/gui/frontend/ui/pageKeys.ts`）。
 - 今の Pane の中身がまだキーを受けないとき（ページを開いている途中など）は、前の Pane からキーを外す。打った字が、枠の無い Pane に入ることは無い。
-- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/pageViews.ts`）。
+- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/gui/frontend/ui/pageViews.ts`）。
 
 ### サイドバーに出す
 
@@ -97,7 +97,7 @@ App は、ファイルツリーやテーブルの木のような「中身を選�
 - サイドバーを閉じたら、キーを中に残さない。出している要素がフォーカスを持つ App（DB の木）では、閉じるときに kisui がフォーカスを Pane へ戻すので、App は何もしなくてよい。フォーカスは Pane の中に置いたまま、キーの行き先を App が決めるもの（エディタ）は、`closed()` が真の間、キーを Pane の中のものに向ける。別の Pane へ移っただけなら `closed()` は偽のままなので、戻ったときに続きから使える。
 - 場所の要素は、入れた要素をいっぱいに広げる。中のスクロールは App が受け持つ。 地の色も App が決める：自分の色を敷けばそれが、敷かなければ後ろのリキッドグラスが見える。kisui は、どの App かで見た目を変えない。
 
-例：`apps/db/ui/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/ui/gui/frontend/ui/SideArea.tsx`（ファイルツリーと変更の一覧）。
+例：`apps/db/ui/gui/frontend/ui/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/ui/gui/frontend/ui/SideArea.tsx`（ファイルツリーと変更の一覧）。
 
 ### Pane の上の端の帯
 
@@ -125,7 +125,7 @@ App の名前と、閉じると失うものは、kisui のコードが App に�
 | `title` | Tab の名前（文字だけ）                       | サイドバーのタブの行、ペインの Dialog、名前を変える欄。人が付けた名前があれば、そちらを先に出す                      |
 | `holds` | 閉じると失うもの（呼び名と、文に入れる言葉） | Tab・ワークスペースを閉じるときの問い、`kisui tab close`・`kisui workspace close` が断る理由。空なら、聞かずに閉じる |
 
-- 変わったら、すぐ知らせる。画面に出していない Tab の App も知らせる（閉じるのは、出している Tab だけとは限らない）ので、DB では部品ではなく、持ち物（`apps/db/features/controller.ts`）が知らせる。
+- 変わったら、すぐ知らせる。画面に出していない Tab の App も知らせる（閉じるのは、出している Tab だけとは限らない）ので、DB では部品ではなく、持ち物（`apps/db/ui/gui/frontend/features/controller.ts`）が知らせる。
 - 問いの文は kisui が作り、App は「何を失うか」の言葉だけを渡す。
 
 ### ワークスペースのコンテキスト
@@ -208,7 +208,7 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
 - 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverablePane.tsx`）。
 
-例：`ui/gui/src/ui/modules/apps/servePanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/BrowserApp.tsx`（ブラウザのページ）。
+例：`ui/gui/src/ui/modules/apps/servePanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/gui/frontend/ui/BrowserApp.tsx`（ブラウザのページ）。
 
 ## 空のタブ
 

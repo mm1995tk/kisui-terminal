@@ -16,12 +16,8 @@
   },
   "include": [
     "apps/*.ts",
-    "apps/browser",
-    "apps/db",
-    "apps/editor/ui/gui/frontend",
+    "apps/*/ui/gui/frontend/**/*",
     "apps/editor/ui/gui/schema",
-    "apps/media",
-    "apps/terminal",
     "tools/checks/window",
     "ui-kit",
     "ui/gui/src",

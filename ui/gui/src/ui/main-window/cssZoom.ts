@@ -4,7 +4,7 @@
 // ポインタの位置（clientX・clientY）は zoom が掛かった画面の値で、CSS の height（行の高さなど）は zoom が掛かる前の値。
 // 画面で測った高さをそのまま CSS の値に入れると、0.84 倍に縮んでしまうので、ここで直してから使う。
 //
-// 決まり（zoom の中のコード。sidebar/ と apps/db/ui/tree/）:
+// 決まり（zoom の中のコード。sidebar/ と apps/db/ui/gui/frontend/ui/tree/）:
 //   - 画面の値は、このファイルの screenBox・screenPoint で読む。直に読むと oxlint が止める（oxlint.config.ts。#711・#721）。
 //   - 画面の値を、zoom の中の要素の style（位置・大きさ・transform）に書くときは、先に screenToCss を通す。
 //   - zoom の外（document.body の直下に出すメニューや枠）に書くときは、画面の値のままでよい。

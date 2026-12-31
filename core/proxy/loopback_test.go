@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// 別名の付け方は、画面（apps/browser/features/loopback.ts）と同じ例で確かめる。
+// 別名の付け方は、画面（apps/browser/ui/gui/frontend/features/loopback.ts）と同じ例で確かめる。
 func TestLoopbackAliasesMatchTheWindow(t *testing.T) {
 	data, err := os.ReadFile("testdata/loopback.json")
 	if err != nil {

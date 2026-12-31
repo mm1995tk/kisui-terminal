@@ -1,4 +1,4 @@
-/* Pane の上の端の帯（PaneHead.tsx）。内蔵ブラウザの URL バー（apps/browser/ui/UrlBar.tsx）も、この帯の App の部分に部品を並べたもの。
+/* Pane の上の端の帯（PaneHead.tsx）。内蔵ブラウザの URL バー（apps/browser/ui/gui/frontend/ui/UrlBar.tsx）も、この帯の App の部分に部品を並べたもの。
    Pane の地を塗らずに空けた所に、リキッドグラスの面（glass.css の bar）を描く。ここは、並べ方と大きさだけを決める。
    値は ui-kit/styles/tokens.css の --pane-head-*。 */
 .pane-head {
