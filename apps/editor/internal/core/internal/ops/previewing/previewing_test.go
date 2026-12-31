@@ -24,6 +24,8 @@ import (
 type previewed struct {
 	opstest.Folder
 	Preview
+	Media
+	Text
 }
 
 // open is a folder with files and the image a.png. A diagram is drawn as that image.
@@ -41,9 +43,12 @@ func open(t *testing.T, files map[string]string) previewed {
 	}
 	draw := "cp " + markdown.ShellQuote(f.At("a.png")) + " {out}"
 	kept, pulls := f.Desk.Previews(), pullreq.New(f.Root, worktree.Repo{Top: "", Branch: ""})
-	return previewed{Folder: f, Preview: NewPreview(
-		kept, draw, scene.NewPreviews(kept, draw), f.Desk, &pulls, f.Keys, f.Lang.Popups(), f.Status, f.UI, f.Copies(),
-	)}
+	return previewed{
+		Folder:  f,
+		Preview: NewPreview(f.Desk, f.Keys, f.Lang.Popups(), f.Status),
+		Media:   NewMedia(kept, draw, f.Desk, &pulls, f.UI.ImageClosed),
+		Text:    NewText(kept, scene.NewPreviews(kept, draw), f.Desk, f.Copies(), f.Status, f.UI),
+	}
 }
 
 // beside is the text of the file name with its preview beside it.
@@ -160,16 +165,16 @@ func TestDragThatIsLeft(t *testing.T) {
 		x.SelStart(x.beside(t, "a.md"), 40, markdown.TextPos{Row: 0, Col: 0})
 	}
 	begin()
-	if _, taken := x.Point(ops.PointerAct{Press: true, Release: false, Left: false, Wheel: 1}, at); taken || !x.kept.Dragging() {
-		t.Errorf("the wheel: taken %v, dragging %v", taken, x.kept.Dragging())
+	if taken := x.Point(ops.PointerAct{Press: true, Release: false, Left: false, Wheel: 1}, at); taken || !x.Text.kept.Dragging() {
+		t.Errorf("the wheel: taken %v, dragging %v", taken, x.Text.kept.Dragging())
 	}
-	if _, taken := x.Point(ops.PointerAct{Press: true, Release: false, Left: true, Wheel: 0}, at); taken || x.kept.Dragging() {
-		t.Errorf("a press: taken %v, dragging %v", taken, x.kept.Dragging())
+	if taken := x.Point(ops.PointerAct{Press: true, Release: false, Left: true, Wheel: 0}, at); taken || x.Text.kept.Dragging() {
+		t.Errorf("a press: taken %v, dragging %v", taken, x.Text.kept.Dragging())
 	}
 	begin()
 	x.Folder.Show(t, "b.txt")
-	if _, taken := x.Point(ops.PointerAct{Press: false, Release: true, Left: true, Wheel: 0}, at); !taken || x.kept.Dragging() || x.UI.Told != nil {
-		t.Errorf("another text: taken %v, dragging %v, told %q", taken, x.kept.Dragging(), x.UI.Told)
+	if taken := x.Point(ops.PointerAct{Press: false, Release: true, Left: true, Wheel: 0}, at); !taken || x.Text.kept.Dragging() || x.UI.Told != nil {
+		t.Errorf("another text: taken %v, dragging %v, told %q", taken, x.Text.kept.Dragging(), x.UI.Told)
 	}
 }
 

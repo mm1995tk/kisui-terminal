@@ -118,7 +118,7 @@ func TestScreenOfAPreview(t *testing.T) {
 	a := newCoreAt(dir, file)
 	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewSplit)
-	a.Preview().Fit(tb, 30)
+	a.PreviewText().Fit(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)
 	if !ok || s.Border != view.BorderPreview {
 		t.Fatalf("main = %+v", a.Screen(testRoom(false)).Main)

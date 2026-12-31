@@ -94,7 +94,7 @@ func (a *State) Facts() Facts {
 		FindOpen: a.find.Open(),
 		Card:     a.pulls.Review().Card(), CardShown: a.pulls.Review().CardShown(), CardByPointer: a.pulls.Review().PointerCard(), Composing: a.pulls.Review().Composing(),
 		HoverOpen: hover.Open(), HoverSelecting: hover.Selecting(), HoverSelected: hover.HasSel(),
-		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.PopupPointer().owner(), SearchGeom: a.SearchWindow().Geom(),
+		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.PopupPointer().owner(), SearchGeom: a.SearchView().Geom(),
 	}
 }
 

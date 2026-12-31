@@ -82,8 +82,8 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 	l, msg = a.focusUnderPointer(l, msg)
 	x, y := a.screenCell(l, msg)
 	if a.core.Facts().PreviewDragging {
-		if effs, taken := a.core.Preview().Point(act, a.overPreviewText(l, x, y)); taken {
-			return effs
+		if a.core.PreviewText().Point(act, a.overPreviewText(l, x, y)) {
+			return nil
 		}
 	}
 	if a.core.Facts().HoverSelecting {
@@ -272,13 +272,13 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) {
 	}
 	if t.Preview().Mode() != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
 		if msg.Col == l.rightW-1 && a.previewAreaW(t, l) > 0 {
-			a.core.Preview().BarClick(t, a.previewW(t, l), l.editH, row)
+			a.core.PreviewText().BarClick(t, a.previewW(t, l), l.editH, row)
 			return
 		}
 		// the preview text is read-only; a drag selects and copies it
 		if px, py := a.previewOrigin(t, l); x >= px {
 			// a click with no drag on the summary of a <details> opens or closes it
-			a.core.Preview().SelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top() + y - py, Col: x - px})
+			a.core.PreviewText().SelStart(t, a.previewW(t, l), core.TextPos{Row: t.Preview().Top() + y - py, Col: x - px})
 		}
 		return
 	}

@@ -100,7 +100,7 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	case editkeys.LastFile:
 		a.files().Did(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
-		a.Editing().ToggleComment(t)
+		a.change().ToggleComment(t)
 	case editkeys.ScrollLeft:
 		a.desk.ScrollHalfScreen(t, -1, a.texts().Sight(t))
 	case editkeys.ScrollRight:
@@ -119,9 +119,9 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 
 // editOperations is the operations on the text.
 var editOperations = operations{
-	"undo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Undo() }) }),
-	"redo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Redo() }) }),
-	"toggle_comments":        quiet(func(a *State) { a.Editing().ToggleComment(a.desk.Editable()) }),
+	"undo":                   quiet(func(a *State) { a.change().Edit(func(b *buffer.Buffer) { b.Undo() }) }),
+	"redo":                   quiet(func(a *State) { a.change().Edit(func(b *buffer.Buffer) { b.Redo() }) }),
+	"toggle_comments":        quiet(func(a *State) { a.change().ToggleComment(a.desk.Editable()) }),
 	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().Selection(a.desk.Side()) }),
 	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().beside(clipAfter) },
 	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().beside(clipBefore) },

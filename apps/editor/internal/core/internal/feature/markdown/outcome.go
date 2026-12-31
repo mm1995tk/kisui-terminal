@@ -37,14 +37,10 @@ type Load struct {
 // more.
 type Closed struct{ ID uint32 }
 
-// Copied is the text the person picked in a preview, to put on the clipboard.
-type Copied struct{ Text string }
-
 func (Wait) isOutcome()   {}
 func (Draw) isOutcome()   {}
 func (Load) isOutcome()   {}
 func (Closed) isOutcome() {}
-func (Copied) isOutcome() {}
 
 // State is what the previews share: the diagrams and images they show, and the
 // text picked in one of them. What each preview has of its own is a Preview.

@@ -1,17 +1,14 @@
 package editing
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // Editing is the modal editing (internal/core/internal/feature/editkeys) in the texts: what
@@ -25,17 +22,16 @@ type Editing struct {
 	copy     ops.Copies
 	cmd      *cmdline.State
 	lang     *language.State // the completion and the signature help follow what is typed
-	field    *field.State    // the field that the text is of; nil = not a field
 	releases bool            // the terminal reports key releases
 }
 
 // NewEditing is the modal editing with the texts it acts on.
 func NewEditing(
 	keys *editkeys.State, desk *desk.State, texts scene.Texts, status *statusline.State, copy ops.Copies,
-	cmd *cmdline.State, lang *language.State, field *field.State, releases bool,
+	cmd *cmdline.State, lang *language.State, releases bool,
 ) Editing {
 	return Editing{
-		keys: keys, desk: desk, texts: texts, status: status, copy: copy, cmd: cmd, lang: lang, field: field,
+		keys: keys, desk: desk, texts: texts, status: status, copy: copy, cmd: cmd, lang: lang,
 		releases: releases,
 	}
 }
@@ -109,20 +105,4 @@ func (x Editing) Did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []event.Eff
 		}
 	}
 	return effs, t, nil
-}
-
-// Change edits, with f, the text that the cursor is in.
-func (x Editing) Change(f func(b *buffer.Buffer)) {
-	if t := x.desk.Editable(); t != nil {
-		f(t.Buf)
-		x.desk.Follow()
-	}
-}
-
-// ToggleComment comments the lines of t out, or back in.
-func (x Editing) ToggleComment(t *desk.Tab) {
-	if t.IsText() {
-		t.Buf.ToggleComment(syntax.CommentPrefix(x.field.SyntaxName(t.Buf.Path)))
-		x.desk.Follow()
-	}
 }

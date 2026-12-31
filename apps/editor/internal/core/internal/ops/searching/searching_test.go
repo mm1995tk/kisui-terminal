@@ -20,15 +20,17 @@ import (
 type searched struct {
 	opstest.Folder
 	SearchWindow
+	view  SearchView
 	tours *agent.State
 }
 
 func open(t *testing.T, files map[string]string) searched {
 	t.Helper()
 	f, tours := opstest.Open(t, files), new(agent.State)
-	return searched{Folder: f, tours: tours, SearchWindow: NewSearchWindow(
-		search.NewPanel(settings.Search{Include: nil, Exclude: nil}), f.Desk, f.Files, f.Keys,
-		stage.NewEdits(f.Files, tours, f.Root), f.Status, f.Regions.Sizes(), f.Root, false,
+	panel := search.NewPanel(settings.Search{Include: nil, Exclude: nil})
+	return searched{Folder: f, tours: tours, view: NewSearchView(panel, f.Desk, f.Regions.Sizes(), f.Root), SearchWindow: NewSearchWindow(
+		panel, f.Desk, f.Files, f.Keys,
+		stage.NewEdits(f.Files, tours, f.Root), f.Status, f.Root, false,
 		settings.Search{Include: nil, Exclude: []string{"vendor/**"}},
 	)}
 }
@@ -145,7 +147,7 @@ func TestPreviewOfTheFoundLine(t *testing.T) {
 	x.Show(t, "a.txt").Buf.Insert("typed ")
 	x.finds(t, "two", false)
 	for _, want := range []string{"typed two", "two"} {
-		x.Fit()
+		x.view.Fit()
 		if lines := x.panel.View().Lines; len(lines) == 0 || string(lines[0]) != want {
 			t.Errorf("the preview is %q, want %q", lines, want)
 		}
@@ -159,7 +161,7 @@ func TestPressingInTheWindow(t *testing.T) {
 		t.Error("a press in the closed window does something")
 	}
 	x.finds(t, "two", false)
-	x.Fit()
+	x.view.Fit()
 	x.Press(searchTogglesAt, 1)
 	x.Press(searchTogglesAt, 9)
 	if !x.panel.Word() || x.panel.CaseSens() {
