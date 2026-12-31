@@ -38,10 +38,8 @@ export function createFloatDrag(deps: {
     const [w, h] = [grid.clientWidth || 1, grid.clientHeight || 1];
     let started = slack === 0;
     if (started) el.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== e.pointerId) return;
-      // 離したことが届かなかった（Window の外で離したなど）
-      if (ev.buttons === 0) return end();
+    /** ポインタのある所 ev まで動かす */
+    const follow = (ev: PointerEvent) => {
       const [x, y] = [ev.clientX - e.clientX, ev.clientY - e.clientY];
       if (!started) {
         if (Math.hypot(x, y) < slack) return;
@@ -50,8 +48,17 @@ export function createFloatDrag(deps: {
       }
       deps.onRect(next(from, x / w, y / h));
     };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      // 離したことが届かなかった（Window の外で離したなど）
+      if (ev.buttons === 0) return end();
+      follow(ev);
+    };
     const up = (ev: PointerEvent) => {
-      if (ev.pointerId === e.pointerId) end();
+      if (ev.pointerId !== e.pointerId) return;
+      // 最後の動きは、離したことにまとめられて pointermove が来ないことがあるので、離した所まで動かす
+      if (ev.type === "pointerup") follow(ev);
+      end();
     };
     const end = () => {
       window.removeEventListener("pointermove", move, CAPTURE);

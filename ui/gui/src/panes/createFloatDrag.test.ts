@@ -64,6 +64,17 @@ describe("createFloatDrag", () => {
     assert.deepEqual(captured, []);
   });
 
+  it("最後に動いた所で離したら、そこまで動く。取り消されたときは、離した所へ動かさない", () => {
+    const up = press();
+    fire("pointermove", 390, 210);
+    fire("pointerup", 400, 210, { buttons: 0 });
+    assert.ok(Math.abs(up.rect().x - 0.3) < 1e-9);
+    const cancelled = press();
+    fire("pointermove", 390, 210);
+    fire("pointercancel", 0, 0, { buttons: 0 });
+    assert.ok(Math.abs(cancelled.rect().x - 0.29) < 1e-9);
+  });
+
   it("離したことが届かなくても、ボタンを押さずに動いたら終わる。ほかのポインタでは動かない", () => {
     const { rect } = press();
     fire("pointermove", 400, 400, { pointerId: 2 });
