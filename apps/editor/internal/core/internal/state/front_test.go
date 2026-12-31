@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -22,7 +23,7 @@ type testFront struct {
 	clip        string
 	reads       []int // the reads of the clipboard that were asked for
 	selCopied   int
-	urls        []URLToOpen
+	urls        []event.URLToOpen
 	exited      bool
 	left        []byte // what Restart was given
 	termKeys    []keys.Key
@@ -36,11 +37,11 @@ type testFront struct {
 }
 
 // testFront is also the Port, recording what the core asks of the UI.
-func (f *testFront) WriteClipboard(s string) { f.clip = s }
-func (f *testFront) ReadClipboard(n int)     { f.reads = append(f.reads, n) }
-func (f *testFront) OpenURL(u URLToOpen)     { f.urls = append(f.urls, u) }
-func (f *testFront) Exit()                   { f.exited = true }
-func (f *testFront) Restart(left []byte)     { f.left = left }
+func (f *testFront) WriteClipboard(s string)   { f.clip = s }
+func (f *testFront) ReadClipboard(n int)       { f.reads = append(f.reads, n) }
+func (f *testFront) OpenURL(u event.URLToOpen) { f.urls = append(f.urls, u) }
+func (f *testFront) Exit()                     { f.exited = true }
+func (f *testFront) Restart(left []byte)       { f.left = left }
 
 func (f *testFront) ShowSide(on bool) { f.side = on; f.push() }
 func (f *testFront) ShowTerm(on bool) {

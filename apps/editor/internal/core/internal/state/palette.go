@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -17,9 +18,9 @@ import (
 type Palette struct {
 	palette.State
 
-	OnPick   func(index int) []Effect    // what a pick from the list (Pick) does
-	onSubmit func(value string) []Effect // what the answer to the question (Ask) does
-	yanks    *yanks.List                 // the texts of the rows, while they are those of the history of yanks
+	OnPick   func(index int) []event.Effect    // what a pick from the list (Pick) does
+	onSubmit func(value string) []event.Effect // what the answer to the question (Ask) does
+	yanks    *yanks.List                       // the texts of the rows, while they are those of the history of yanks
 }
 
 func newPalette() *Palette {
@@ -29,14 +30,14 @@ func newPalette() *Palette {
 
 // Show opens the palette on the files under root and the commands, with initial
 // typed in: Space f, or with ">" the command palette.
-func (p *Palette) Show(root, initial string) []Effect {
+func (p *Palette) Show(root, initial string) []event.Effect {
 	p.State.Show(root, initial)
 	p.yanks = nil
 	return nil
 }
 
 // Ask opens the palette as a question; onSubmit receives what is entered.
-func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []Effect) []Effect {
+func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []event.Effect) []event.Effect {
 	p.State.Ask(prompt, initial)
 	p.yanks = nil
 	p.onSubmit = onSubmit
@@ -45,7 +46,7 @@ func (p *Palette) Ask(prompt msg.Msg, initial string, onSubmit func(string) []Ef
 
 // Pick opens the palette as a list to pick from; onPick receives the index into
 // items.
-func (p *Palette) Pick(title msg.Msg, items []palette.Item, onPick func(int) []Effect) []Effect {
+func (p *Palette) Pick(title msg.Msg, items []palette.Item, onPick func(int) []event.Effect) []event.Effect {
 	p.State.Pick(title, items)
 	p.OnPick, p.yanks = onPick, nil
 	return nil
@@ -53,7 +54,7 @@ func (p *Palette) Pick(title msg.Msg, items []palette.Item, onPick func(int) []E
 
 // pickLive is Pick for a list that a language server filters (paletteDid,
 // lspui.Relist).
-func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect) []Effect {
+func (p *Palette) pickLive(title msg.Msg, onPick func(int) []event.Effect) []event.Effect {
 	p.State.PickLive(title)
 	p.OnPick, p.yanks = onPick, nil
 	return nil
@@ -69,8 +70,8 @@ func (p *Palette) Take(in keys.Event, commands []palette.Command) []palette.Outc
 }
 
 // paletteDid does what the outcomes of the palette ask of the editor.
-func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
-	var effs []Effect
+func (a *State) paletteDid(outcomes []palette.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case palette.Picked:

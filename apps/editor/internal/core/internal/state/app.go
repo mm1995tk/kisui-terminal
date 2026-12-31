@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
@@ -44,9 +45,9 @@ type State struct {
 	shared   *Shared        // what the process has one of (open files, the build)
 	pal      *Palette
 	search   *search.Panel
-	desk     desk.State                 // the open files, what the one or two panes show of them, and diff mode (desk.go)
-	ask      ask.State[func() []Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
-	trust    trust.State                // whether the folder is trusted, and the questions about it (trust.go)
+	desk     desk.State                       // the open files, what the one or two panes show of them, and diff mode (desk.go)
+	ask      ask.State[func() []event.Effect] // what the person is asked before something is lost: the y/n questions, and quitting with unsaved changes
+	trust    trust.State                      // whether the folder is trusted, and the questions about it (trust.go)
 
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
@@ -76,7 +77,7 @@ type State struct {
 //
 // A mistake in a configuration file is an *settings.Error and no core: shijimi
 // does not start with settings it cannot read as written.
-func New(p Port, dir, file string, b Build) (*State, error) {
+func New(p event.Port, dir, file string, b Build) (*State, error) {
 	abs, _ := filepath.Abs(dir)
 	a, err := build(NewShared(b), p, abs, false)
 	if err != nil {
@@ -107,7 +108,7 @@ func startView(root string, single bool) (*explorer.Tree, regions.Focus, []palet
 // build is what New and NewSingle share: the trust of the folder root, the
 // configuration, and the State with every part it starts with. single is
 // single-file mode.
-func build(sh *Shared, p Port, root string, single bool) (*State, error) {
+func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 	folder := trust.Open(sh.Build.Config, root) // before the first git the editor runs in it
 	o := sh.Build.Config
 	o.NoProject = o.NoProject || folder.Restricted()
@@ -137,7 +138,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		embedded: nil,
 		single:   single,
 		out: outside{
-			ui:  portOrNop(p),
+			ui:  event.PortOrNop(p),
 			app: nil,
 		},
 		find:     find.New(),
@@ -154,7 +155,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		copied:   titleCopied{path: "", seq: 0},
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},
-		ask:      ask.State[func() []Effect]{},
+		ask:      ask.State[func() []event.Effect]{},
 		ctrlHeld: false,
 		lineFlip: lineFlip{on: false},
 	}

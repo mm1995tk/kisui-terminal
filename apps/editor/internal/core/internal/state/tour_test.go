@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -20,9 +21,9 @@ import (
 )
 
 // tourCall sends "tour" and returns the reply with the Effects of the request.
-func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []Effect) {
+func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []event.Effect) {
 	ch := make(chan agentlink.Answer, 1)
-	effs := a.Update(CtlCall{Req: ctl.Request{
+	effs := a.Update(event.CtlCall{Req: ctl.Request{
 		Cmd:   "tour",
 		Stops: stops,
 		Op:    "",
@@ -31,7 +32,7 @@ func tourCall(a *State, stops ...ctl.TourStop) (ctl.Response, []Effect) {
 		Text:  "",
 	}, Reply: ch})
 	for _, e := range effs {
-		if rc, ok := e.(ReplyCtl); ok {
+		if rc, ok := e.(event.ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}
 	}

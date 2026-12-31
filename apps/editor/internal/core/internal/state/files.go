@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -11,7 +12,7 @@ import (
 // What a ":" command does to the files that are open.
 
 // filesCommand carries out c.
-func (a *State) filesCommand(c excmd.Files) []Effect {
+func (a *State) filesCommand(c excmd.Files) []event.Effect {
 	switch c.Do {
 	case excmd.Save:
 		if t := a.desk.CurText(); t != nil && c.Arg != "" {

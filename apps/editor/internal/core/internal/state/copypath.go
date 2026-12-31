@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 )
 
 // titleCopiedFor is how long the copy icon of the title row shows that the
@@ -17,22 +18,16 @@ type titleCopied struct {
 	seq  int    // bumped on every copy; the timer of an older one is dropped
 }
 
-// TitleCopiedFade puts the copy icon of copy seq back when it is still the
-// one shown.
-type TitleCopiedFade struct{ seq int }
-
-func (TitleCopiedFade) isEvent() {}
-
 // show shows that the path of the file at path was copied, until the TitleCopiedFade that it
 // gives comes back.
-func (tc *titleCopied) show(path string) TitleCopiedFade {
+func (tc *titleCopied) show(path string) event.TitleCopiedFade {
 	tc.seq++
 	tc.path = path
-	return TitleCopiedFade{seq: tc.seq}
+	return event.TitleCopiedFade{Seq: tc.seq}
 }
 
-func (tc *titleCopied) faded(m TitleCopiedFade) {
-	if m.seq == tc.seq {
+func (tc *titleCopied) faded(m event.TitleCopiedFade) {
+	if m.Seq == tc.seq {
 		tc.path = ""
 	}
 }
@@ -58,13 +53,13 @@ func (x CurPath) path() string {
 // CopyRel copies the path of the current file relative to the root, as
 // ":copy-rel" does (the copy icon in the title row), and the icon shows for a
 // moment that it was copied.
-func (x CurPath) CopyRel() []Effect {
+func (x CurPath) CopyRel() []event.Effect {
 	p := x.path()
 	x.copy.Path(p, false)
 	if p == "" {
 		return nil
 	}
-	return []Effect{StartTimer{After: titleCopiedFor, Fire: x.icon.show(p)}}
+	return []event.Effect{event.StartTimer{After: titleCopiedFor, Fire: x.icon.show(p)}}
 }
 
 // CopyAbs copies the absolute path of the current file, as ":copy-abs" does.

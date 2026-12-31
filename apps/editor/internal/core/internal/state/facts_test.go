@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
@@ -44,7 +45,7 @@ func TestPartsHideTheirFields(t *testing.T) {
 	for _, part := range []reflect.Type{
 		reflect.TypeFor[agent.State](),
 		reflect.TypeFor[agentlink.State](),
-		reflect.TypeFor[ask.State[func() []Effect]](),
+		reflect.TypeFor[ask.State[func() []event.Effect]](),
 		reflect.TypeFor[cmdline.State](),
 		reflect.TypeFor[desk.State](),
 		reflect.TypeFor[desk.Tab](),

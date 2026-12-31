@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -167,7 +168,7 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 func TestBranchPRsPicksThePR(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	// none: the list of every pull request is asked for
-	if cmd := a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
 		Seq:   a.desk.Diff().PrSeq(),
 		PRs:   nil,
 		Err:   nil,
@@ -178,7 +179,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	}
 	// one: it is looked up at once, without a list
 	seq := a.desk.Diff().PrSeq()
-	if cmd := a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
 		Seq: seq,
 		PRs: []prdata.Summary{{
 			Number:      4,
@@ -197,7 +198,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.pal.Open())
 	}
 	// several: a list of just those
-	a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+	a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
 		Seq: a.desk.Diff().PrSeq(),
 		PRs: []prdata.Summary{{
 			Number:      4,
@@ -227,7 +228,7 @@ func TestBranchPRsPicksThePR(t *testing.T) {
 	}
 	a.pal.Close()
 	// an answer for an older lookup is dropped
-	if cmd := a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
+	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
 		Seq: a.desk.Diff().PrSeq() - 1,
 		PRs: []prdata.Summary{{
 			Number:      4,
@@ -270,7 +271,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.HandleEvent(PullReply{Reply: pullreq.Found{
+	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     seq,
 		Pr:      &info,
 		Num:     0,
@@ -412,7 +413,7 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 	a.SetFocus(regions.FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.desk.Diff().Gen()
-	if cmd := a.HandleEvent(PullReply{Reply: pullreq.Found(gitdiff.FindPR{
+	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.Found(gitdiff.FindPR{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     3,
 		Refresh: true,
@@ -449,7 +450,7 @@ func TestSavingReadsTheChangesOnce(t *testing.T) {
 			tb.Buf.Insert("x")
 		}
 		gen := a.desk.Diff().Gen()
-		a.Apply(func() []Effect { return a.ExecCommand(c.line) })
+		a.Apply(func() []event.Effect { return a.ExecCommand(c.line) })
 		if got := a.desk.Diff().Gen() - gen; got != c.want {
 			t.Errorf(":%s: the list was read %d times, want %d", c.line, got, c.want)
 		}

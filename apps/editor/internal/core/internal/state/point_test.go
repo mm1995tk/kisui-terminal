@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -25,9 +26,9 @@ import (
 )
 
 // pointCall sends "point" and returns the reply with the Effects of the request.
-func pointCall(a *State, path, lines, text string) (ctl.Response, []Effect) {
+func pointCall(a *State, path, lines, text string) (ctl.Response, []event.Effect) {
 	ch := make(chan agentlink.Answer, 1)
-	effs := a.Update(CtlCall{Req: ctl.Request{
+	effs := a.Update(event.CtlCall{Req: ctl.Request{
 		Cmd:   "point",
 		Path:  path,
 		Line:  lines,
@@ -36,23 +37,23 @@ func pointCall(a *State, path, lines, text string) (ctl.Response, []Effect) {
 		Stops: nil,
 	}, Reply: ch})
 	for _, e := range effs {
-		if rc, ok := e.(ReplyCtl); ok {
+		if rc, ok := e.(event.ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}
 	}
 	return (<-ch).Wire(), effs
 }
 
-func fadeTimer(effs []Effect) (AgentReply, bool) {
+func fadeTimer(effs []event.Effect) (event.AgentReply, bool) {
 	for _, e := range effs {
-		if st, ok := e.(StartTimer); ok {
-			if r, ok := st.Fire.(AgentReply); ok {
+		if st, ok := e.(event.StartTimer); ok {
+			if r, ok := st.Fire.(event.AgentReply); ok {
 				_, fades := r.Reply.(agentlink.Faded)
 				return r, fades && st.After == 3*time.Second
 			}
 		}
 	}
-	return AgentReply{Reply: nil}, false
+	return event.AgentReply{Reply: nil}, false
 }
 
 func numbered(n int) string {
@@ -267,7 +268,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.desk.CurText()
 	a.editKeys.StartInsert()
-	a.HandleEvent(LSPReply{Reply: language.Completion{
+	a.HandleEvent(event.LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: buffer.Pos{Row: 0, Col: 0},
 		Items: []lspdata.CompletionItem{{
@@ -345,7 +346,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(LSPReply{Reply: language.Completion{
+	a.Update(event.LSPReply{Reply: language.Completion{
 		Buf:   tb.Buf,
 		Start: old,
 		Items: []lspdata.CompletionItem{{
@@ -423,7 +424,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	a.Update(LSPReply{Reply: language.Hover{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)}})
+	a.Update(event.LSPReply{Reply: language.Hover{Text: "old docs", Mouse: pending, Cursor: lspui.AtCursor(nil)}})
 	if a.lang.Popups().Hover().Open() {
 		t.Error("the hover asked for before the pointing came over it")
 	}

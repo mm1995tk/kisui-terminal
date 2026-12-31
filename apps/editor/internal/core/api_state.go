@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -21,7 +22,7 @@ type (
 // What a UI gives the core when it makes one.
 type (
 	// Port is the one interface the core knows its UI by.
-	Port = state.Port
+	Port = event.Port
 	// Build is what the UI says about the build it runs in.
 	Build = state.Build
 	// FieldHost is what a field asks of the App it is in.
@@ -29,15 +30,15 @@ type (
 	// FieldItem is a candidate of a FieldHost.
 	FieldItem = state.FieldItem
 	// URLToOpen is a URL the core asks the UI to open.
-	URLToOpen = state.URLToOpen
+	URLToOpen = event.URLToOpen
 	// OpenURLResult is how opening a URLToOpen went.
-	OpenURLResult = state.OpenURLResult
+	OpenURLResult = event.OpenURLResult
 	// ClipboardRead is the answer to a ReadClipboard of the Port.
-	ClipboardRead = state.ClipboardRead
+	ClipboardRead = event.ClipboardRead
 	// NoClipboardError is the Err of a ClipboardRead when there is nothing to read it with.
-	NoClipboardError = state.NoClipboardError
+	NoClipboardError = event.NoClipboardError
 	// RemoteSessionError is the Err of an OpenURLResult when the UI did not try.
-	RemoteSessionError = state.RemoteSessionError
+	RemoteSessionError = event.RemoteSessionError
 )
 
 // What a UI reads of the editor.
@@ -78,36 +79,36 @@ type (
 
 // Event is something that happened outside the input, which the UI hands to the
 // core.
-type Event = state.Event
+type Event = event.Event
 
 // The events.
 type (
-	AutoSaveDue      = state.AutoSaveDue
-	CtlCall          = state.CtlCall
-	HoldScrollTick   = state.HoldScrollTick
-	HoverDwell       = state.HoverDwell
-	KeyReleased      = state.KeyReleased
-	LspEventMsg      = state.LspEventMsg
-	MdImageDoneMsg   = state.MdImageDoneMsg
-	MermaidDoneMsg   = state.MermaidDoneMsg
-	MermaidStartMsg  = state.MermaidStartMsg
-	ReleasesReported = state.ReleasesReported
-	RestartReported  = state.RestartReported
-	TitleCopiedFade  = state.TitleCopiedFade
+	AutoSaveDue      = event.AutoSaveDue
+	CtlCall          = event.CtlCall
+	HoldScrollTick   = event.HoldScrollTick
+	HoverDwell       = event.HoverDwell
+	KeyReleased      = event.KeyReleased
+	LspEventMsg      = event.LspEventMsg
+	MdImageDoneMsg   = event.MdImageDoneMsg
+	MermaidDoneMsg   = event.MermaidDoneMsg
+	MermaidStartMsg  = event.MermaidStartMsg
+	ReleasesReported = event.ReleasesReported
+	RestartReported  = event.RestartReported
+	TitleCopiedFade  = event.TitleCopiedFade
 )
 
 // Effect is what the core asks its UI to do.
-type Effect = state.Effect
+type Effect = event.Effect
 
 // The effects.
 type (
-	ReplyCtl   = state.ReplyCtl
-	ReplyIDE   = state.ReplyIDE
-	Run        = state.Run
-	RunLSP     = state.RunLSP
-	RunSearch  = state.RunSearch
-	StartTimer = state.StartTimer
-	WaitLSP    = state.WaitLSP
+	ReplyCtl   = event.ReplyCtl
+	ReplyIDE   = event.ReplyIDE
+	Run        = event.Run
+	RunLSP     = event.RunLSP
+	RunSearch  = event.RunSearch
+	StartTimer = event.StartTimer
+	WaitLSP    = event.WaitLSP
 )
 
 // The kinds of a Tab.
@@ -123,7 +124,7 @@ type (
 // The sizes and times the UIs share with the core.
 const (
 	// LspTimeout is how long a RunLSP may take.
-	LspTimeout = state.LspTimeout
+	LspTimeout = event.LspTimeout
 	// MinSideSectionH is the least height of a section of the diff mode sidebar.
 	MinSideSectionH = regions.MinSideSectionH
 )

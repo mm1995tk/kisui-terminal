@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -19,7 +20,7 @@ import (
 func ControlHandler(send func(any)) ctl.Handler {
 	return func(req ctl.Request) ctl.Response {
 		reply := make(chan agentlink.Answer, 1)
-		send(CtlCall{Req: req, Reply: reply})
+		send(event.CtlCall{Req: req, Reply: reply})
 		return (<-reply).Wire()
 	}
 }
@@ -32,12 +33,12 @@ func ControlHandler(send func(any)) ctl.Handler {
 func IDEHandler(send func(msg any)) ide.Handler {
 	return func(ctx context.Context, tool string, args json.RawMessage) ([]ide.Content, error) {
 		reply := make(chan ide.Reply, 1)
-		send(IDECall{Tool: tool, Args: args, Reply: reply})
+		send(event.IDECall{Tool: tool, Args: args, Reply: reply})
 		select {
 		case r := <-reply:
 			return r.Content, r.Err
 		case <-ctx.Done():
-			send(IDECancel{Reply: reply})
+			send(event.IDECancel{Reply: reply})
 			return nil, ctx.Err()
 		}
 	}

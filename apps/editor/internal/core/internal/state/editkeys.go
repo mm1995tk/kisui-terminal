@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -16,7 +17,7 @@ import (
 
 // HandleEditKey implements Helix-style modal editing for text tabs. The key acts
 // on t.
-func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
+func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []event.Effect {
 	if t == nil || t.Kind() != desk.TabText {
 		return nil
 	}
@@ -37,8 +38,8 @@ func (a *State) HandleEditKey(t *desk.Tab, in keys.Key) []Effect {
 
 // edited does what the outcomes of the modal editing in t ask of the editor: Editing does
 // what stays in the text, and the commands that reach the rest of the editor are run here.
-func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
-	var effs []Effect
+func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []event.Effect {
+	var effs []event.Effect
 	for len(outcomes) > 0 {
 		done, on, rest := a.Editing().did(t, outcomes)
 		effs, t = append(effs, done...), on
@@ -72,7 +73,7 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 }
 
 // editCommand runs a command that a key of the modal editing in t asked for.
-func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
+func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	switch c {
 	case editkeys.Hover:
 		return a.language().did(a.lang.Hover(&a.desk, t))
@@ -122,10 +123,10 @@ var editOperations = operations{
 	"redo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Redo() }) }),
 	"toggle_comments":        quiet(func(a *State) { a.Editing().toggleComment(a.desk.Editable()) }),
 	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().selection(a.desk.Side()) }),
-	"paste_clipboard_after":  func(a *State) []Effect { return a.Pasting().beside(clipAfter) },
-	"paste_clipboard_before": func(a *State) []Effect { return a.Pasting().beside(clipBefore) },
-	"yank_picker":            func(a *State) []Effect { return a.YankPicker().pick() },
+	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().beside(clipAfter) },
+	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().beside(clipBefore) },
+	"yank_picker":            func(a *State) []event.Effect { return a.YankPicker().pick() },
 	"search":                 quiet(func(a *State) { a.FindBox().Open(a.desk.Side(), false) }),
 	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),
-	"global_search":          func(a *State) []Effect { return a.SearchWindow().Open(search.FQuery) },
+	"global_search":          func(a *State) []event.Effect { return a.SearchWindow().Open(search.FQuery) },
 }

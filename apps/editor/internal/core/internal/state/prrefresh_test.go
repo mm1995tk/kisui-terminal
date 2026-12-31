@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
@@ -68,7 +69,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	next := *pr
 	next.HeadRefOid = second
-	settle(a, a.HandleEvent(PullReply{Reply: pullreq.Found{
+	settle(a, a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Refresh: true,
@@ -88,7 +89,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 		t.Fatalf("second r: msg = %s", a.status.Msg().String())
 	}
 	for _, e := range effs {
-		if r, ok := e.(Run); ok {
+		if r, ok := e.(event.Run); ok {
 			a.Update(r.Run()) // the pull only; the lookup that follows would call the host
 		}
 	}
@@ -110,7 +111,7 @@ func TestPullEndsAfterTheListFailed(t *testing.T) {
 	if a.desk.Diff().PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
-	settle(a, a.Update(PullReply{Reply: pullreq.Pulled{Seq: a.desk.Diff().PrSeq(), Err: nil}}))
+	settle(a, a.Update(event.PullReply{Reply: pullreq.Pulled{Seq: a.desk.Diff().PrSeq(), Err: nil}}))
 	if a.desk.Diff().PrShown() || *gitdiff.PartsForTest(a.desk.Diff()).Loading || !gitdiff.PartsForTest(a.desk.Diff()).Err.IsZero() {
 		t.Errorf("after the pull: %+v", a.desk.Diff())
 	}
@@ -128,7 +129,7 @@ func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	seq := a.desk.Diff().PrSeq()
 	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	gitIn(t, a.root, "checkout", "-q", "-b", "other", "main") // what the checkout does
-	settle(a, a.HandleEvent(PullReply{Reply: pullreq.CheckedOut{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}}))
+	settle(a, a.HandleEvent(event.PullReply{Reply: pullreq.CheckedOut{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}}))
 	if a.pulls.Branch() != "other" || a.status.Msg().String() != dict.Current().DiffSwitched(8, "other") {
 		t.Errorf("on branch %s, msg = %s", a.pulls.Branch(), a.status.Msg().String())
 	}

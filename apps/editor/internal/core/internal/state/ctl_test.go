@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -13,8 +14,8 @@ import (
 
 func ctlCall(a *State, r ctl.Request) ctl.Response {
 	ch := make(chan agentlink.Answer, 1)
-	for _, e := range a.handleCtl(CtlCall{Req: r, Reply: ch}) {
-		if rc, ok := e.(ReplyCtl); ok {
+	for _, e := range a.handleCtl(event.CtlCall{Req: r, Reply: ch}) {
+		if rc, ok := e.(event.ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}
 	}

@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
@@ -15,10 +16,6 @@ import (
 // program ends, and the one that takes its place goes on from what this one left
 // (internal/core/internal/flow/session). It is for a UI whose process outlives an update
 // of the editor: a pane of kisui-terminal.
-
-// RestartReported says whether the UI can start the editor again. As
-// ReleasesReported, it is the front end telling about itself.
-type RestartReported struct{ On bool }
 
 // Restarting ends the program for another version of the editor to go on from.
 type Restarting struct {
@@ -47,7 +44,7 @@ func (a *State) Restarting() Restarting {
 // Restart ends the program for the UI to start it again. It refuses while
 // something is in no file: changes that are not saved, and review comments that
 // are not sent.
-func (r Restarting) Restart() []Effect {
+func (r Restarting) Restart() []event.Effect {
 	if n := r.leaving.Unsaved(); n > 0 {
 		r.status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
@@ -67,7 +64,7 @@ func (r Restarting) Restart() []Effect {
 
 // Resume goes on from what the editor whose place this one takes left (Restarting.Restart).
 // It is for right after the start.
-func (a *State) Resume(left []byte) []Effect {
+func (a *State) Resume(left []byte) []event.Effect {
 	s, ok := session.Decode(left)
 	if !ok {
 		return nil // of a version that this one does not know
@@ -82,7 +79,7 @@ func (a *State) Resume(left []byte) []Effect {
 	if s.SideBar != a.regions.Layout().SideShown {
 		a.stage().ShowSide(s.SideBar)
 	}
-	effs = Batch(effs, a.SetFocus(s.Focused(&a.desk)))
+	effs = event.Batch(effs, a.SetFocus(s.Focused(&a.desk)))
 	a.desk.Stay() // each text is scrolled to where it was, with the cursor in view or not
 	return effs
 }

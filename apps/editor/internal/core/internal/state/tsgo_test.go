@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -328,7 +329,7 @@ func resolve(t *testing.T, a *State) {
 		select {
 		case ev := <-language.ServersForTest(&a.lang).Events():
 			if ev.Resolved != nil {
-				a.HandleEvent(LspEventMsg(ev))
+				a.HandleEvent(event.LspEventMsg(ev))
 				return
 			}
 		case <-timeout:
@@ -672,7 +673,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 		// the search started before the restart answers: it is dropped
 		first.reply <- goVersion
 		resolved := lsp.Resolved{Server: "tsgo", Gen: 0, Path: tscBin}
-		a.HandleEvent(LspEventMsg{
+		a.HandleEvent(event.LspEventMsg{
 			Resolved:    &resolved,
 			Server:      "",
 			URI:         "",
@@ -694,7 +695,7 @@ func TestTSGoTabsOpenedWhileResolving(t *testing.T) {
 			if ev.Resolved == nil {
 				continue
 			}
-			a.HandleEvent(LspEventMsg(ev))
+			a.HandleEvent(event.LspEventMsg(ev))
 			if !tab.AwaitsServer() {
 				break
 			}

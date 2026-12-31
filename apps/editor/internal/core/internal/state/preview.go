@@ -4,6 +4,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -14,16 +15,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
-
-// MermaidStartMsg fires when a mermaid diagram has been in a document for a
-// moment: it is time to draw it.
-type MermaidStartMsg markdown.Diagram
-
-// MermaidDoneMsg is a drawn mermaid diagram, or Err.
-type MermaidDoneMsg markdown.DiagramDone
-
-// MdImageDoneMsg is an image of the Markdown preview, loaded from Path.
-type MdImageDoneMsg markdown.ImageDone
 
 // Preview is the Markdown preview (internal/core/internal/feature/markdown) in the editor:
 // what it is told of the tabs, and what the editor does about what happened in it.
@@ -36,7 +27,7 @@ type Preview struct {
 	keys    *editkeys.State
 	popups  *lspui.State
 	status  *statusline.State
-	ui      DisplayPort
+	ui      event.DisplayPort
 	copy    Copies
 }
 
@@ -49,16 +40,16 @@ func (a *State) Preview() Preview {
 }
 
 // did does what the outcomes of the Markdown preview ask of the editor.
-func (p Preview) did(outcomes []markdown.Outcome) []Effect {
-	var effs []Effect
+func (p Preview) did(outcomes []markdown.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case markdown.Wait:
-			effs = append(effs, StartTimer{After: o.After, Fire: MermaidStartMsg(o.Diagram)})
+			effs = append(effs, event.StartTimer{After: o.After, Fire: event.MermaidStartMsg(o.Diagram)})
 		case markdown.Draw:
-			effs = append(effs, async(func() Event { return MermaidDoneMsg(o.Run()) })...)
+			effs = append(effs, event.Async(func() event.Event { return event.MermaidDoneMsg(o.Run()) })...)
 		case markdown.Load:
-			effs = append(effs, async(func() Event { return MdImageDoneMsg(o.Run()) })...)
+			effs = append(effs, event.Async(func() event.Event { return event.MdImageDoneMsg(o.Run()) })...)
 		case markdown.Closed:
 			p.ui.ImageClosed(o.ID)
 		case markdown.Copied:
@@ -71,7 +62,7 @@ func (p Preview) did(outcomes []markdown.Outcome) []Effect {
 }
 
 // Toggle cycles off → beside the buffer → full width → off.
-func (p Preview) Toggle() []Effect {
+func (p Preview) Toggle() []event.Effect {
 	t := p.desk.CurText()
 	if t == nil || !markdown.IsMarkdown(t.Buf.Path) {
 		p.status.Fail(msg.Err(dict.Dict.PreviewNeedMd))
@@ -100,13 +91,13 @@ func (p Preview) Show() {
 // Sync starts loading the images of the visible preview and drawing the
 // mermaid blocks on screen. The lists are cached per buffer version, so each
 // call only does a few map lookups and a stat of each image.
-func (p Preview) Sync() []Effect {
-	var images []Effect
+func (p Preview) Sync() []event.Effect {
+	var images []event.Effect
 	if t := p.desk.CurText(); t != nil && t.Preview().Mode() != markdown.PreviewOff {
 		images = p.did(p.kept.SyncImages(t.Buf.Path, t.Preview().Images(t.Buf)))
 	}
 	diagrams := p.did(p.kept.SyncDiagrams(p.command, p.diagrams()))
-	return Batch(images, diagrams)
+	return event.Batch(images, diagrams)
 }
 
 // diagrams returns the mermaid blocks on screen: in the current tab's
@@ -120,16 +111,16 @@ func (p Preview) diagrams() []string {
 }
 
 // StartDiagram has a diagram drawn, unless it left the file meanwhile.
-func (p Preview) StartDiagram(m MermaidStartMsg) []Effect {
+func (p Preview) StartDiagram(m event.MermaidStartMsg) []event.Effect {
 	return p.did(p.kept.Due(markdown.Diagram(m), p.command, p.diagrams()))
 }
 
 // DiagramDone keeps a drawn diagram for the preview.
-func (p Preview) DiagramDone(m MermaidDoneMsg) { p.kept.Drawn(markdown.DiagramDone(m)) }
+func (p Preview) DiagramDone(m event.MermaidDoneMsg) { p.kept.Drawn(markdown.DiagramDone(m)) }
 
 // ImageDone keeps a loaded image for the preview, unless the file
 // changed meanwhile.
-func (p Preview) ImageDone(m MdImageDoneMsg) []Effect {
+func (p Preview) ImageDone(m event.MdImageDoneMsg) []event.Effect {
 	return p.did(p.kept.Loaded(markdown.ImageDone(m)))
 }
 
@@ -159,14 +150,14 @@ func (p Preview) SelStart(t *desk.Tab, w int, at markdown.TextPos) {
 
 // SelMove moves the end of the selection being dragged to the cell at of
 // t's preview, w columns of text wide. The release copies the text it covers.
-func (p Preview) SelMove(t *desk.Tab, w int, at markdown.TextPos, release bool) []Effect {
+func (p Preview) SelMove(t *desk.Tab, w int, at markdown.TextPos, release bool) []event.Effect {
 	return p.did(p.kept.SelMove(p.shown.Of(t, w), at, release))
 }
 
 // Drag follows a drag that began on the text of t's preview, which has rows
 // rows of it in view from row top on, to at. Past the top or the bottom of the
 // view it scrolls the preview by a row.
-func (p Preview) Drag(t *desk.Tab, w, top, rows int, at markdown.TextPos, release bool) []Effect {
+func (p Preview) Drag(t *desk.Tab, w, top, rows int, at markdown.TextPos, release bool) []event.Effect {
 	switch {
 	case at.Row < top:
 		at.Row = max(0, top-1)
@@ -186,7 +177,7 @@ type OverPreview struct{ Cols, Height, Row, Col int }
 // Point is the pointer doing act while a selection of the Markdown preview is
 // dragged (PreviewDragging), wherever the pointer goes. taken is false when the act is
 // not part of the drag.
-func (p Preview) Point(act PointerAct, at OverPreview) (effs []Effect, taken bool) {
+func (p Preview) Point(act PointerAct, at OverPreview) (effs []event.Effect, taken bool) {
 	if act.Press {
 		if act.Wheel == 0 { // scrolling keeps the selection
 			p.kept.EndDrag() // the release was lost

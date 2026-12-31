@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -28,7 +29,7 @@ func answered(t *testing.T, text, insert string, format int) *State {
 	a.editKeys.StartInsert()
 	b := a.desk.CurText().Buf
 	b.Insert(text)
-	a.HandleEvent(LSPReply{Reply: language.Completion{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
+	a.HandleEvent(event.LSPReply{Reply: language.Completion{Buf: b, Start: lspui.WordStart(b), Items: []lspdata.CompletionItem{{
 		Label:            insert,
 		Detail:           "",
 		Kind:             0,
@@ -77,7 +78,7 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 
 	help := lspdata.SignatureHelp{Label: "f()", ParamStart: 0, ParamEnd: 0}
 	pressKeys(a, "f", "(")
-	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
+	a.HandleEvent(event.LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, false), Help: &help}})
 	if !a.lang.SignatureShown(&a.desk) {
 		t.Fatal("no signature")
 	}
@@ -88,11 +89,11 @@ func TestPopupsFollowTheKeys(t *testing.T) {
 
 func TestRepliesWithNothingToShowAreSaid(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.HandleEvent(LSPReply{Reply: language.Hover{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.desk.CurText().Buf)}})
+	a.HandleEvent(event.LSPReply{Reply: language.Hover{Text: "", Mouse: nil, Cursor: lspui.AtCursor(a.desk.CurText().Buf)}})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.NoHover) || a.status.Bad() {
 		t.Errorf("hover: %+v", a.status)
 	}
-	a.HandleEvent(LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, true), Help: nil}})
+	a.HandleEvent(event.LSPReply{Reply: language.Signature{Asked: a.lang.Popups().Sig().Ask(a.desk.CurText().Buf, true), Help: nil}})
 	if !dicttest.Is(a.status.Msg(), dict.Dict.SignatureNone) || a.status.Bad() {
 		t.Errorf("signature: %+v", a.status)
 	}
@@ -104,11 +105,11 @@ func TestPointerOnAWordWaitsBeforeItsHover(t *testing.T) {
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v", effs)
 	}
-	timer, ok := effs[0].(StartTimer)
+	timer, ok := effs[0].(event.StartTimer)
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	if d, ok := timer.Fire.(HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(a.lang.Popups()).Seq {
+	if d, ok := timer.Fire.(event.HoverDwell); !ok || d.Seq != *lspui.HoverPartsForTest(a.lang.Popups()).Seq {
 		t.Errorf("the timer fires %#v", timer.Fire)
 	}
 }
@@ -140,16 +141,16 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 }
 
 // request makes the request that effs asks for and hands the core its reply.
-func request(t *testing.T, a *State, effs []Effect) []Effect {
+func request(t *testing.T, a *State, effs []event.Effect) []event.Effect {
 	t.Helper()
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v (%s)", effs, a.status.Msg())
 	}
-	r, ok := effs[0].(RunLSP)
+	r, ok := effs[0].(event.RunLSP)
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), LspTimeout)
+	ctx, cancel := context.WithTimeout(t.Context(), event.LspTimeout)
 	defer cancel()
 	ev := r.Run(ctx)
 	if ev == nil {
@@ -249,7 +250,7 @@ func TestProjectSymbolsAreAskedForAsTheInputChanges(t *testing.T) {
 	if len(effs) != 1 {
 		t.Fatalf("effects = %#v", effs)
 	}
-	timer, ok := effs[0].(StartTimer)
+	timer, ok := effs[0].(event.StartTimer)
 	if !ok {
 		t.Fatalf("effects = %#v", effs)
 	}

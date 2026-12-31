@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
@@ -53,14 +54,14 @@ func (a *State) Agents() Agents {
 func (x Agents) sizes() frame.Sizes { return x.stage.Regions.Sizes() }
 
 // did does what the outcomes of the agents ask of the editor.
-func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
-	var effs []Effect
+func (x Agents) did(outcomes []agentlink.Outcome) []event.Effect {
+	var effs []event.Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case agentlink.Run:
-			effs = append(effs, async(func() Event { return AgentReply{Reply: o.Do()} })...)
+			effs = append(effs, event.Async(func() event.Event { return event.AgentReply{Reply: o.Do()} })...)
 		case agentlink.After:
-			effs = append(effs, StartTimer{After: o.Wait, Fire: AgentReply{Reply: o.Then}})
+			effs = append(effs, event.StartTimer{After: o.Wait, Fire: event.AgentReply{Reply: o.Then}})
 		case agentlink.InDesk:
 			x.files.Did(o.Outs)
 		case agentlink.Placed:
@@ -71,7 +72,7 @@ func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.Focus:
 			x.stage.Focus(regions.FocusEditor)
 		case agentlink.Pick:
-			effs = append(effs, x.palette.Pick(msg.T(dict.Dict.MarkListTitle), markItems(x.root, o.Marks), func(i int) []Effect {
+			effs = append(effs, x.palette.Pick(msg.T(dict.Dict.MarkListTitle), markItems(x.root, o.Marks), func(i int) []event.Effect {
 				return x.did(x.link.OpenMark(x.desk, x.sizes(), x.desk.Cur(), o.Marks[i]))
 			})...)
 		case agentlink.Paste:
@@ -81,7 +82,7 @@ func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.Save:
 			effs = append(effs, x.did(o.Then(x.disk.Save(o.Tab)))...)
 		case agentlink.Tell:
-			effs = append(effs, ReplyIDE{To: o.To, Reply: o.Reply})
+			effs = append(effs, event.ReplyIDE{To: o.To, Reply: o.Reply})
 		case agentlink.Notice:
 			x.status.Say(o.Msg, o.Bad)
 		}
@@ -90,15 +91,15 @@ func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
 }
 
 // decided does what follows from the person's answer to a change that an agent proposes.
-func (x Agents) decided(outs []proposal.Outcome) []Effect { return x.did(x.link.Decided(outs)) }
+func (x Agents) decided(outs []proposal.Outcome) []event.Effect { return x.did(x.link.Decided(outs)) }
 
 // toured does what the outcomes of the tour ask.
-func (x Agents) toured(outs []agent.Outcome) []Effect {
+func (x Agents) toured(outs []agent.Outcome) []event.Effect {
 	return x.did(x.link.TourDid(x.desk, x.sizes(), outs))
 }
 
 // SendContext tells an agent the place in the file that the person is at.
-func (x Agents) SendContext() []Effect {
+func (x Agents) SendContext() []event.Effect {
 	return x.did(x.link.SendContext(x.desk, x.lang))
 }
 
@@ -121,7 +122,7 @@ func markItems(root string, ms []agent.PlacedMark) []palette.Item {
 
 // stepMark moves to the next mark (by = 1) or the previous one (by = -1) after the cursor
 // of from.
-func (x Agents) stepMark(from *desk.Tab, by int) []Effect {
+func (x Agents) stepMark(from *desk.Tab, by int) []event.Effect {
 	return x.did(x.link.StepMark(x.desk, x.sizes(), from, by))
 }
 
@@ -144,10 +145,10 @@ func (a *State) tourHasKeys() bool {
 
 // agentOperations is the operations on what the agents show and are told.
 var agentOperations = operations{
-	"send_to_agent":     func(a *State) []Effect { return a.Agents().SendContext() },
-	"goto_next_mark":    func(a *State) []Effect { return a.Agents().stepMark(a.desk.CurText(), 1) },
-	"goto_prev_mark":    func(a *State) []Effect { return a.Agents().stepMark(a.desk.CurText(), -1) },
-	"remove_mark":       func(a *State) []Effect { return a.Agents().did(a.link.RemoveMark(&a.desk)) },
-	"remove_file_marks": func(a *State) []Effect { return a.Agents().did(a.link.RemoveFileMarks(&a.desk)) },
-	"mark_picker":       func(a *State) []Effect { return a.Agents().did(a.link.PickMark(&a.desk)) },
+	"send_to_agent":     func(a *State) []event.Effect { return a.Agents().SendContext() },
+	"goto_next_mark":    func(a *State) []event.Effect { return a.Agents().stepMark(a.desk.CurText(), 1) },
+	"goto_prev_mark":    func(a *State) []event.Effect { return a.Agents().stepMark(a.desk.CurText(), -1) },
+	"remove_mark":       func(a *State) []event.Effect { return a.Agents().did(a.link.RemoveMark(&a.desk)) },
+	"remove_file_marks": func(a *State) []event.Effect { return a.Agents().did(a.link.RemoveFileMarks(&a.desk)) },
+	"mark_picker":       func(a *State) []event.Effect { return a.Agents().did(a.link.PickMark(&a.desk)) },
 }

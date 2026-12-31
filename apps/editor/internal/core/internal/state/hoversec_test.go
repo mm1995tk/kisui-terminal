@@ -3,6 +3,7 @@ package state
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 )
 
@@ -27,11 +28,11 @@ func TestHoverDiagnosticsOnly(t *testing.T) {
 	if got := a.editKeys.Register(); got != "boom" {
 		t.Fatalf("clipboard = %q", got)
 	}
-	timer, ok := eff[0].(StartTimer)
+	timer, ok := eff[0].(event.StartTimer)
 	if !ok {
 		t.Fatalf("copy: %v", eff)
 	}
-	fade, ok := timer.Fire.(HoverCopiedFade)
+	fade, ok := timer.Fire.(event.HoverCopiedFade)
 	if !ok {
 		t.Fatalf("copy timer fires %T", timer.Fire)
 	}

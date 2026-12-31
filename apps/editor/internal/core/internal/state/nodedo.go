@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -34,7 +35,7 @@ const (
 // selects. The menu opened on row i of all the nodes; the tree may have changed
 // since, and a node that is not there any more is only told of. The tree gets the
 // keys, and what must be asked is asked as for its keys.
-func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
+func (t FileTree) Do(i int, id string, act NodeAct) []event.Effect {
 	e, status := t.tree, t.status
 	is := func(n *explorer.Node) bool { return shape.NodeID(t.root, n) == id }
 	if i < 0 || i >= len(e.Flat()) || !is(e.Flat()[i]) {

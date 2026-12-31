@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
@@ -45,7 +46,7 @@ func (a *State) Diffs() Diffs {
 // Reload recomputes the CHANGES list for the current sides. The list
 // on screen stays as it is until the result arrives; only Show marks it
 // as loading.
-func (d Diffs) Reload() []Effect { return d.comparing.diffDid(d.desk.Diff().Reload()) }
+func (d Diffs) Reload() []event.Effect { return d.comparing.diffDid(d.desk.Diff().Reload()) }
 
 // ---- mode switch ----
 
@@ -53,7 +54,7 @@ func (d Diffs) Reload() []Effect { return d.comparing.diffDid(d.desk.Diff().Relo
 // mode, HEAD <- working tree or the pull request's base <- working tree. It
 // reloads the list when the left side already is base (Space g q closes the
 // mode), and otherwise switches to that pair.
-func (d Diffs) Open(base string) []Effect {
+func (d Diffs) Open(base string) []event.Effect {
 	if d.stage.Single {
 		return nil
 	}
@@ -63,7 +64,7 @@ func (d Diffs) Open(base string) []Effect {
 // CycleSides is Space g x (x in CHANGES): diff mode moves on to the next pair
 // of gitdiff.SideCycle. From HEAD <- working tree it looks up the branch's pull
 // request first, and stays where it is when the branch has none.
-func (d Diffs) CycleSides() []Effect {
+func (d Diffs) CycleSides() []event.Effect {
 	if d.stage.Single {
 		return nil
 	}
@@ -71,11 +72,11 @@ func (d Diffs) CycleSides() []Effect {
 }
 
 // Toggle opens diff mode against HEAD, or closes it.
-func (d Diffs) Toggle() []Effect { return d.comparing.diffDid(d.desk.Diff().Toggle()) }
+func (d Diffs) Toggle() []event.Effect { return d.comparing.diffDid(d.desk.Diff().Toggle()) }
 
 // Show opens the diff mode of the working tree against base (or the pull
 // request pr).
-func (d Diffs) Show(base string, pr *prdata.Info) []Effect {
+func (d Diffs) Show(base string, pr *prdata.Info) []event.Effect {
 	return d.comparing.diffDid(d.desk.Diff().Show(base, gitdiff.RightWork, pr))
 }
 
@@ -91,7 +92,7 @@ func (d Diffs) PressHeader() {
 }
 
 // focusList moves the keys to CHANGES, which opens diff mode while it is off.
-func (d Diffs) focusList() []Effect {
+func (d Diffs) focusList() []event.Effect {
 	if !d.desk.Diff().On() {
 		return d.Toggle()
 	}
@@ -100,7 +101,7 @@ func (d Diffs) focusList() []Effect {
 }
 
 // OpenChange opens the changed file f in the diff view, at its first change.
-func (d Diffs) OpenChange(f *diff.File) []Effect {
+func (d Diffs) OpenChange(f *diff.File) []event.Effect {
 	return d.comparing.diffDid(d.desk.Diff().Choose(f))
 }
 
@@ -116,7 +117,7 @@ func (d Diffs) keys(mark msg.Msg) shape.DiffKeys {
 // DiffKeys is the keys of diff mode for a UI that has buttons for the rest.
 func (a *State) DiffKeys() []view.Hint { return a.Diffs().keys(a.Agents().markHint()).Hints() }
 
-func (a *State) handleChangesKey(msg keys.Key) []Effect {
+func (a *State) handleChangesKey(msg keys.Key) []event.Effect {
 	key := msg.String()
 	if a.editKeys.InSpaceTree() {
 		return a.spaceKey(key)
@@ -127,9 +128,9 @@ func (a *State) handleChangesKey(msg keys.Key) []Effect {
 
 // diffOperations is the operations on diff mode.
 var diffOperations = operations{
-	"toggle_diff_pr":    func(a *State) []Effect { return a.Diffs().Open(gitdiff.BasePR) },
+	"toggle_diff_pr":    func(a *State) []event.Effect { return a.Diffs().Open(gitdiff.BasePR) },
 	"toggle_diff_split": quiet(func(a *State) { a.Diffs().toggleSplit() }),
-	"focus_changes":     func(a *State) []Effect { return a.Diffs().focusList() },
+	"focus_changes":     func(a *State) []event.Effect { return a.Diffs().focusList() },
 }
 
 // ---- what follows from diff mode ----
