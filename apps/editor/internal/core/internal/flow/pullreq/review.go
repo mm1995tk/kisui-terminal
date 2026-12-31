@@ -32,6 +32,10 @@ func (s *State) ReviewDid(d *desk.State, outs []review.Outcome) []Outcome {
 			left = append(left, s.DiffDid(d, d.Diff().Reload())...)
 		case review.Composing, review.Pick, review.Goto, review.Apply, review.Notice:
 			left = append(left, InReview{Out: o})
+		case review.EditAsked:
+			left = append(left, s.editCard(d)...)
+		case review.ApplyAsked:
+			left = append(left, s.applyCard(d)...)
 		case review.SetViewed:
 			left = append(left, run(func() Reply {
 				return Viewed{Num: o.PR.Number, Path: o.Path, Viewed: o.Viewed, Err: prhost.SetViewed(root, o.PR, o.Path, o.Viewed)}
@@ -201,14 +205,14 @@ func (s *State) StartSend(d *desk.State, v review.Verdict) []Outcome {
 	return s.ReviewDid(d, s.review.StartSend(v, d.Diff().Pr()))
 }
 
-// EditCard edits the comment of the card, which is not sent yet.
-func (s *State) EditCard(d *desk.State) []Outcome {
+// editCard edits the comment of the card, which is not sent yet.
+func (s *State) editCard(d *desk.State) []Outcome {
 	c := s.review.Card()
 	return s.ReviewDid(d, s.review.EditCard(suggestFrom(d, c.Path(), c.Thread().Lines)))
 }
 
-// ApplyCard puts the suggestion of the card's thread in the file.
-func (s *State) ApplyCard(d *desk.State) []Outcome {
+// applyCard puts the suggestion of the card's thread in the file.
+func (s *State) applyCard(d *desk.State) []Outcome {
 	stale := takesComments(d, s.review.Card().Path(), nil) != nil
 	return s.ReviewDid(d, s.review.ApplySuggestion(stale))
 }

@@ -72,17 +72,6 @@ func (a *State) findInput(in keys.Event) []Effect {
 	return a.found(t, a.find.Type(a.pasted(in)))
 }
 
-// inFind is what a key of the find box runs.
-func inFind(do func(x *find.Box) []find.Outcome) func(a *State) []Effect {
-	return func(a *State) []Effect {
-		t := a.findTab()
-		if t == nil {
-			return nil
-		}
-		return a.found(t, do(&a.find))
-	}
-}
-
 // found does what the outcomes of the find box, which searches t, ask of the editor.
 func (a *State) found(t *desk.Tab, outcomes []find.Outcome) []Effect {
 	var effs []Effect

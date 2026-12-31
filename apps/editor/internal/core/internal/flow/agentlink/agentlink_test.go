@@ -91,8 +91,8 @@ func TestProposalIsAnsweredOnce(t *testing.T) {
 		end  func(s *State, d *desk.State)
 		want string
 	}{
-		{name: "accepted", end: func(s *State, _ *desk.State) { s.Accept() }, want: "FILE_SAVED"},
-		{name: "rejected", end: func(s *State, _ *desk.State) { s.Reject() }, want: "DIFF_REJECTED"},
+		{name: "accepted", end: func(s *State, _ *desk.State) { s.Decided(s.Proposals().Accept()) }, want: "FILE_SAVED"},
+		{name: "rejected", end: func(s *State, _ *desk.State) { s.Decided(s.Proposals().Reject()) }, want: "DIFF_REJECTED"},
 		{name: "closed by name", end: func(s *State, d *desk.State) { call(t, s, d, "close_tab", map[string]string{"tab_name": "x"}) }, want: "DIFF_REJECTED"},
 		{name: "closed with all", end: func(s *State, d *desk.State) { call(t, s, d, "closeAllDiffTabs", nil) }, want: "DIFF_REJECTED"},
 	} {
@@ -106,8 +106,8 @@ func TestProposalIsAnsweredOnce(t *testing.T) {
 			if r := <-to; r.Err != nil || r.Content[0].Text != c.want {
 				t.Errorf("answer %+v, want %s", r, c.want)
 			}
-			s.Accept()
-			s.Reject()
+			s.Decided(s.Proposals().Accept())
+			s.Decided(s.Proposals().Reject())
 			call(t, s, d, "close_tab", map[string]string{"tab_name": "x"})
 			s.Withdraw(to)
 			if len(to) != 0 || s.Proposals().Len() != 0 {
@@ -122,7 +122,7 @@ func TestWithdrawnProposalIsNotAnswered(t *testing.T) {
 	s, d, fa, fb := linked(t)
 	gone, next := proposed(t, s, d, fa, "gone"), proposed(t, s, d, fb, "next")
 	s.Withdraw(gone)
-	s.Accept()
+	s.Decided(s.Proposals().Accept())
 	if len(gone) != 0 || len(next) != 1 {
 		t.Errorf("answers: %d to the one that left, %d to the next", len(gone), len(next))
 	}
@@ -180,7 +180,7 @@ func TestTourStaysWhenTheNextStopIsGone(t *testing.T) {
 	if err := os.Remove(fb); err != nil {
 		t.Fatal(err)
 	}
-	outs := s.StepTour(d, screen(), 1)
+	outs := s.TourDid(d, screen(), s.Agent().StepTour(1))
 	if len(outs) != 1 || s.Agent().Tour().At != 0 || d.CurText().Path() != fa {
 		t.Fatalf("outcomes %v, at %d on %s", outs, s.Agent().Tour().At, d.CurText().Path())
 	}

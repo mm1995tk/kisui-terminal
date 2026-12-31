@@ -18,9 +18,7 @@ import (
 // when holds the states a row of the Space tree is usable in. A row with no
 // bit is usable in any state except while the Markdown preview fills the
 // editor area (its key could act on a buffer that cannot be seen); inFull lets
-// it work there too, and each other bit narrows the states. Only the Space
-// tree reads it: the rows of a place (areakeys.go) work whenever the place has
-// the keys.
+// it work there too, and each other bit narrows the states.
 type when uint8
 
 const (
@@ -32,10 +30,8 @@ const (
 	inField                    // also in a field of another App
 )
 
-// keyNode is one row of a table of keys: the Space tree, or the table of a
-// place (areaTables). A leaf has run, which its key runs; a group (only in
-// the Space tree) has rows, the next level, and title, the heading of that
-// level's guide. The guide and the keys accepted both come from the table, so
+// keyNode is one row of the Space tree. A leaf has run, which its key runs; a
+// group has rows, the next level, and title, the heading of that level's guide. The guide and the keys accepted both come from the table, so
 // a row added to it is shown and works, and a key that is not in it does
 // nothing there.
 type keyNode struct {
@@ -44,8 +40,7 @@ type keyNode struct {
 	also  []string      // other keys that run the same leaf (not shown in the guide)
 	when  when          // a row in a group also needs the group to be usable
 	// ok, when set, is one more condition for the row to be usable: shown in
-	// the guide and run by its key. Rows of a place may share a key when their
-	// ok never hold at once (a key that means one thing or another by state).
+	// the guide and run by its key.
 	ok  func(a *State) bool
 	run func(a *State) []Effect
 	// cmd is the name of a leaf of the Space tree as a command that [keys.*]
@@ -990,7 +985,7 @@ func (a *State) usable(n *keyNode) bool {
 	if w&prShown != 0 && !a.desk.Diff().PrShown() {
 		return false
 	}
-	if !a.rowOK(n) {
+	if n.ok != nil && !n.ok(a) {
 		return false
 	}
 	if n.rows != nil {
@@ -1120,10 +1115,13 @@ func KeyTableLabels() []dict.Sentence {
 	}
 	walk(spaceTree)
 	for _, ar := range regions.Areas() {
-		if t := areaTables[ar]; t.title != nil {
-			out = append(out, t.title)
+		p := placeKeys[ar]
+		if p.title != nil {
+			out = append(out, p.title)
 		}
-		walk(areaTables[ar].rows)
+		for _, it := range p.list(slices.Clone(p.rows)) {
+			out = append(out, it.Label)
+		}
 	}
 	return out
 }

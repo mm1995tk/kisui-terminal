@@ -6,10 +6,15 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -18,34 +23,38 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
-// Every table of a place is a list of leaves with a label; a key appears
-// twice only on rows whose ok picks one of them; each place but the search
-// window has a heading and a `?` row, and the search window has neither (it
-// types `?`).
-func TestAreaTablesAreWellFormed(t *testing.T) {
+// Every place has its keys, each with a label and something it does; a key appears twice
+// only on rows whose OK picks one of them.
+func TestKeysOfPlacesAreWellFormed(t *testing.T) {
 	for _, ar := range regions.Areas() {
-		tbl, ok := areaTables[ar]
-		if !ok {
-			t.Errorf("area %d has no table", ar)
-			continue
+		if len(placeKeys[ar].rows) == 0 {
+			t.Errorf("area %d has no keys", ar)
 		}
-		seen := map[string]*keyNode{}
-		help := false
-		for i := range tbl.rows {
-			n := &tbl.rows[i]
-			if n.label == nil || n.run == nil || n.rows != nil {
-				t.Errorf("area %d %s: a row needs a label and run, and no rows", ar, n.key)
-			}
-			help = help || n.key == "?"
-			for _, k := range append([]string{n.key}, n.also...) {
-				if p := seen[k]; p != nil && (p.ok == nil || n.ok == nil) {
-					t.Errorf("area %d %s: key used twice without ok on both rows", ar, k)
-				}
-				seen[k] = n
-			}
+	}
+	wellFormed(t, "tree", explorer.Keys)
+	wellFormed(t, "CHANGES", gitdiff.Keys)
+	wellFormed(t, "card", review.Keys)
+	wellFormed(t, "proposal", proposal.Keys)
+	wellFormed(t, "search", search.Keys)
+	wellFormed(t, "find", find.Keys)
+	wellFormed(t, "tour", agent.TourKeys)
+}
+
+func wellFormed[T, O any](t *testing.T, name string, table keys.Table[T, O]) {
+	t.Helper()
+	seen := map[string]bool{} // whether the row with the key has an OK
+	for _, r := range table {
+		if r.Label == nil || r.Run == nil {
+			t.Errorf("%s %s: a row needs a label and Run", name, r.Key)
 		}
-		if wantHelp := ar != regions.AreaSearch && ar != regions.AreaFind; help != wantHelp || (tbl.title != nil) != wantHelp {
-			t.Errorf("area %d: ? row %v and heading %v, want both only outside the two searches", ar, help, tbl.title != nil)
+		for _, k := range append([]string{r.Key}, r.Also...) {
+			if ok, twice := seen[k]; twice && (!ok || r.OK == nil) {
+				t.Errorf("%s %s: key used twice without OK on both rows", name, k)
+			}
+			seen[k] = r.OK != nil
+			if k == "?" || k == "space" && (name == "tree" || name == "CHANGES") {
+				t.Errorf("%s: %s is not a key of the place", name, k)
+			}
 		}
 	}
 }
@@ -64,8 +73,7 @@ func helpKeys(a *State) []string {
 }
 
 // checkHelp presses ? in the place ar has given the keys to, and checks that
-// the list shows exactly the usable rows of its table, that every key it
-// shows picks a row of the table, that ? and Esc close it and leave the place
+// the list shows exactly the usable rows of its table, that ? and Esc close it and leave the place
 // as it was, and that another key closes it and does its work.
 func checkHelp(t *testing.T, a *State, ar regions.Area) {
 	t.Helper()
@@ -81,11 +89,13 @@ func checkHelp(t *testing.T, a *State, ar regions.Area) {
 		t.Fatalf("area %d: ? did not open the list", ar)
 	}
 	var want []string
-	for i := range areaTables[ar].rows {
-		if n := &areaTables[ar].rows[i]; a.rowOK(n) {
-			want = append(want, n.key)
-		}
+	for _, it := range placeKeys[ar].items(a) {
+		want = append(want, it.Key)
 	}
+	if placeKeys[ar].space {
+		want = append(want, "space")
+	}
+	want = append(want, "?")
 	if !slices.Equal(shown, want) {
 		t.Errorf("area %d: the list shows %v, the usable rows are %v", ar, shown, want)
 	}
@@ -95,9 +105,6 @@ func checkHelp(t *testing.T, a *State, ar regions.Area) {
 			t.Errorf("area %d: the list shows %q twice", ar, k)
 		}
 		seen[k] = true
-		if n := a.areaRow(areaTables[ar].rows, k); n == nil || !a.rowOK(n) {
-			t.Errorf("area %d: the list shows %q, which picks no usable row", ar, k)
-		}
 	}
 	pressKeys(a, "?")
 	if helpKeys(a) != nil || a.activeArea() != ar {

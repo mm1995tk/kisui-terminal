@@ -16,11 +16,6 @@ func (s *State) Propose(name, path, oldText, newText string, to chan<- ide.Reply
 	s.asked[s.proposals.Add(name, path, oldText, newText)] = to
 }
 
-// Accept and Reject are the person's decision on the first proposal.
-func (s *State) Accept() []Outcome { return s.decided(s.proposals.Accept()) }
-
-func (s *State) Reject() []Outcome { return s.decided(s.proposals.Reject()) }
-
 // Withdraw drops the proposal whose client, which waited at to, went away.
 func (s *State) Withdraw(to chan<- ide.Reply) {
 	for id, waits := range s.asked {
@@ -31,8 +26,8 @@ func (s *State) Withdraw(to chan<- ide.Reply) {
 	}
 }
 
-// decided answers the calls that wait for the proposals of outs, and tells the person.
-func (s *State) decided(outs []proposal.Outcome) []Outcome {
+// Decided answers the calls that wait for the proposals of outs, and tells the person.
+func (s *State) Decided(outs []proposal.Outcome) []Outcome {
 	var left []Outcome
 	for _, o := range outs {
 		switch o := o.(type) {

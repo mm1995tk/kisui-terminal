@@ -12,7 +12,9 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -196,15 +198,15 @@ func TestPressesOnTheFindBox(t *testing.T) {
 // The keys that both searches have do the same in the two.
 func TestBothSearchesHaveTheSameKeys(t *testing.T) {
 	window := map[string]string{}
-	for _, n := range areaTables[regions.AreaSearch].rows {
-		for _, k := range append([]string{n.key}, n.also...) {
-			window[k] = n.label(dict.Current())
+	for _, r := range search.Keys {
+		for _, k := range append([]string{r.Key}, r.Also...) {
+			window[k] = r.Label(dict.Current())
 		}
 	}
-	for _, n := range areaTables[regions.AreaFind].rows {
-		for _, k := range append([]string{n.key}, n.also...) {
-			if k != "enter" && window[k] != n.label(dict.Current()) {
-				t.Errorf("%s is %s in the find box and %q in the search window", k, n.label(dict.Current()), window[k])
+	for _, r := range find.Keys {
+		for _, k := range append([]string{r.Key}, r.Also...) {
+			if k != "enter" && window[k] != r.Label(dict.Current()) {
+				t.Errorf("%s is %s in the find box and %q in the search window", k, r.Label(dict.Current()), window[k])
 			}
 		}
 	}
