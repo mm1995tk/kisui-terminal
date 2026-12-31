@@ -74,7 +74,7 @@
                 (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
                 # Go に埋め込むファイル
                 ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
-                ./apps/editor/internal/buildinfo/VERSION
+                ./apps/editor/VERSION
               ];
             in
             lib.fileset.toSource {

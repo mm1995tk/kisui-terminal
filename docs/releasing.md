@@ -18,7 +18,7 @@ GitHub が自動で作る一覧（What's Changed。PR の題・作者・リン�
 
 - 同梱する shj は、kisui-terminal と同じコミットの `apps/editor/` から作ります。同じコミットなので、kisui と必ず同じ版の取り決めで動きます。
 - Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `apps/editor/packaging/build-shj.sh` が作ります。
-- 出る版は `apps/editor/internal/buildinfo/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版（コミットの前まで）を書きます。
+- 出る版は `apps/editor/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版（コミットの前まで）を書きます。
 
 ## 上がるもの（`build.yml`）
 
