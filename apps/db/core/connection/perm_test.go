@@ -1,4 +1,4 @@
-package config
+package connection
 
 import (
 	"os"
@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
@@ -266,7 +266,7 @@ agent-permission = "b"
 	if len(got) != 1 || got[0].Name != "x" || got[0].Agent.Run != DBRunRead {
 		t.Errorf("the local permissions: %+v", got)
 	}
-	if len(probs) != 1 || probs[0].Key != "db.connections[1].agent-permission" || !says(probs[0], config.With(dict.Dict.ConfigErrNoPermission, "b")) || !strings.HasSuffix(probs[0].File, "config.toml") {
+	if len(probs) != 1 || probs[0].Key != "db.connections[1].agent-permission" || !says(probs[0], settings.With(dict.Dict.ConfigErrNoPermission, "b")) || !strings.HasSuffix(probs[0].File, "config.toml") {
 		t.Errorf("problems: %+v", probs)
 	}
 }
@@ -276,7 +276,7 @@ agent-permission = "b"
 func TestLoadDBPermissionMistakes(t *testing.T) {
 	dir := userDir(t)
 	const conns = "[[db.connections]]\nname = \"ok\"\nkind = \"postgres\"\nuser = \"u\"\n[[db.connections]]\nname = \"x\"\nkind = \"mysql\"\nuser = \"u\"\n"
-	load := func(body string) ([]DBConnection, []config.Problem, string) {
+	load := func(body string) ([]DBConnection, []settings.Problem, string) {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte(body), 0o644)
 		got, probs := LoadDB("")
 		var texts []string
@@ -297,7 +297,7 @@ func TestLoadDBPermissionMistakes(t *testing.T) {
 	} {
 		got, probs, text := load("[db.permissions.p]\n" + c.perm + conns + "agent-permission = \"p\"\n")
 		if len(got) != 1 || got[0].Name != "ok" || len(probs) != 2 || !strings.Contains(text, c.key+": ") ||
-			probs[1].Key != "db.connections[1].agent-permission" || !says(probs[1], config.With(dict.Dict.ConfigErrBrokenPermission, "p")) {
+			probs[1].Key != "db.connections[1].agent-permission" || !says(probs[1], settings.With(dict.Dict.ConfigErrBrokenPermission, "p")) {
 			t.Errorf("%s: connections %+v, problems %q", name, got, text)
 		}
 	}
@@ -316,7 +316,7 @@ func TestLoadDBPermissionMistakes(t *testing.T) {
 	}
 	// Not a table.
 	got, probs, _ := load("[db]\npermissions = 1\n" + conns + "agent-permission = \"p\"\n")
-	if len(got) != 1 || len(probs) != 2 || probs[0].Key != "db.permissions" || !says(probs[1], config.With(dict.Dict.ConfigErrNoPermission, "p")) {
+	if len(got) != 1 || len(probs) != 2 || probs[0].Key != "db.permissions" || !says(probs[1], settings.With(dict.Dict.ConfigErrNoPermission, "p")) {
 		t.Errorf("permissions = 1: %+v, %+v", got, probs)
 	}
 	got, probs, _ = load("[db.permissions]\np = 1\n" + conns)

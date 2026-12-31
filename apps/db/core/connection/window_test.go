@@ -1,4 +1,4 @@
-package config
+package connection
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/BurntSushi/toml"
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
@@ -83,7 +83,7 @@ func windowReason(t *testing.T, code string, args []string) dict.Sentence {
 		return s
 	}
 	if s := one[code]; s != nil && len(args) == 1 {
-		return config.With(s, args[0])
+		return settings.With(s, args[0])
 	}
 	t.Fatalf("no sentence for %s with %q", code, args)
 	return nil

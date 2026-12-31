@@ -7,23 +7,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // dbCmdServer は、接続 conns を設定に持つ serve と、その GUI の役（c・nt）と、ペインの中のコマンドの役（do）を用意する。
 // password は、ファイル（~/.pgpass など）にあることにするパスワード（nil なら、どこにも無い）。
-func dbCmdServer(t *testing.T, password *string, conns ...config.DBConnection) (srv *dbHarness, sock string, c *servertest.Conn, nt *servertest.Notes, do func(panecmd.Request) panecmd.Reply) {
+func dbCmdServer(t *testing.T, password *string, conns ...connection.DBConnection) (srv *dbHarness, sock string, c *servertest.Conn, nt *servertest.Notes, do func(panecmd.Request) panecmd.Reply) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	pw := &db.Passwords{
-		Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
-		File: func(config.DBLogin) (string, bool) {
+		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		File: func(connection.DBLogin) (string, bool) {
 			if password == nil {
 				return "", false
 			}
@@ -31,7 +31,7 @@ func dbCmdServer(t *testing.T, password *string, conns ...config.DBConnection) (
 		},
 	}
 	srv, sock = startDB(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) { return conns, nil },
+		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
 	})
@@ -43,15 +43,15 @@ func dbCmdServer(t *testing.T, password *string, conns ...config.DBConnection) (
 // kisui db のコマンドは、エージェントの権限の実行の段階に従う：「しない」と権限を書いていない接続は DB につながずに断り、
 // 「読むだけ」は DB が書き込みを断り、「自由」は書ける。スキーマの一覧は、どの段階でも読める。実行した文は、エージェントの文として履歴に残る。
 func TestDBCmdPermission(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
-		variant := func(name string, agent config.DBPermission) config.DBConnection {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
+		variant := func(name string, agent connection.DBPermission) connection.DBConnection {
 			c := conn
 			c.Variant, c.Agent = name, agent
 			return c
 		}
 		password := dbtest.Password
 		_, _, c, _, do := dbCmdServer(t, &password,
-			variant("plain", config.DBPermission{
+			variant("plain", connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -59,25 +59,25 @@ func TestDBCmdPermission(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			}),
-			variant("free", config.DBPermission{
+			variant("free", connection.DBPermission{
 				Name:       "free",
-				Run:        config.DBRunFree,
+				Run:        connection.DBRunFree,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
 				ElevateMax: 0,
 			}),
-			variant("read", config.DBPermission{
+			variant("read", connection.DBPermission{
 				Name:       "r",
-				Run:        config.DBRunRead,
+				Run:        connection.DBRunRead,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
 				ElevateMax: 0,
 			}),
-			variant("none", config.DBPermission{
+			variant("none", connection.DBPermission{
 				Name:       "n",
-				Run:        config.DBRunNone,
+				Run:        connection.DBRunNone,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
@@ -387,9 +387,9 @@ func TestDBCmdPermission(t *testing.T) {
 // 一覧は DB につながずに返し、エージェントにしてよいことが入っている。パスワードがどこにも無ければ、聞かずに断る。
 func TestDBCmdConnectionsAndPassword(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	conn.Agent = config.DBPermission{
+	conn.Agent = connection.DBPermission{
 		Name:       "r",
-		Run:        config.DBRunRead,
+		Run:        connection.DBRunRead,
 		Propose:    true,
 		AgentUser:  "",
 		ElevateTo:  "",
@@ -430,7 +430,7 @@ func TestDBCmdConnectionsAndPassword(t *testing.T) {
 	}
 	if got := list.Connections[0]; got.Name != conn.Name || got.Agent != (DBAgentAccess{
 		Permission: "r",
-		Run:        config.DBRunRead,
+		Run:        connection.DBRunRead,
 		Propose:    true,
 		User:       conn.User,
 		Elevate:    nil,
@@ -475,9 +475,9 @@ func TestDBCmdConnectionsAndPassword(t *testing.T) {
 // コマンドが切れたら（止められた）、動かしていた文を取り消す。
 func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 	conn := dbtest.Postgres(t)
-	conn.Agent = config.DBPermission{
+	conn.Agent = connection.DBPermission{
 		Name:       "r",
-		Run:        config.DBRunRead,
+		Run:        connection.DBRunRead,
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
@@ -532,9 +532,9 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 // kisui db propose は、権限が許すときだけ GUI に db.propose を通知し、GUI の db.proposed を待って返す。
 // 権限を書いていない接続では書ける。人が断れば declined。答えが無ければ時間切れで断り、GUI に取り下げを知らせる。
 func TestDBCmdPropose(t *testing.T) {
-	conn := config.DBConnection{
+	conn := connection.DBConnection{
 		Name:     "shop",
-		Kind:     config.DBPostgres,
+		Kind:     connection.DBPostgres,
 		Host:     "localhost",
 		Port:     5432,
 		User:     "app",
@@ -543,7 +543,7 @@ func TestDBCmdPropose(t *testing.T) {
 		ReadOnly: false,
 		TLS:      "",
 		TLSCA:    "",
-		Human: config.DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -551,7 +551,7 @@ func TestDBCmdPropose(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		Agent: config.DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -559,7 +559,7 @@ func TestDBCmdPropose(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: config.DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -567,7 +567,7 @@ func TestDBCmdPropose(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: config.DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -577,7 +577,7 @@ func TestDBCmdPropose(t *testing.T) {
 		},
 		Local: false,
 	}
-	variant := func(name string, agent config.DBPermission) config.DBConnection {
+	variant := func(name string, agent connection.DBPermission) connection.DBConnection {
 		c := conn
 		c.Variant, c.Agent = name, agent
 		return c
@@ -585,17 +585,17 @@ func TestDBCmdPropose(t *testing.T) {
 	plain := conn
 	plain.Name = "plain"
 	_, _, c, nt, do := dbCmdServer(t, nil, plain,
-		variant("yes", config.DBPermission{
+		variant("yes", connection.DBPermission{
 			Name:       "p",
-			Run:        config.DBRunNone,
+			Run:        connection.DBRunNone,
 			Propose:    true,
 			AgentUser:  "",
 			ElevateTo:  "",
 			ElevateMax: 0,
 		}),
-		variant("no", config.DBPermission{
+		variant("no", connection.DBPermission{
 			Name:       "free",
-			Run:        config.DBRunFree,
+			Run:        connection.DBRunFree,
 			Propose:    false,
 			AgentUser:  "",
 			ElevateTo:  "",
@@ -781,9 +781,9 @@ func TestDBCmdPropose(t *testing.T) {
 
 // GUI がつながっていなければ、kisui db propose は断る。
 func TestDBCmdProposeWithoutWindow(t *testing.T) {
-	conn := config.DBConnection{
+	conn := connection.DBConnection{
 		Name:     "shop",
-		Kind:     config.DBPostgres,
+		Kind:     connection.DBPostgres,
 		Host:     "localhost",
 		Port:     5432,
 		User:     "app",
@@ -792,7 +792,7 @@ func TestDBCmdProposeWithoutWindow(t *testing.T) {
 		ReadOnly: false,
 		TLS:      "",
 		TLSCA:    "",
-		Human: config.DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -800,7 +800,7 @@ func TestDBCmdProposeWithoutWindow(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		Agent: config.DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -808,7 +808,7 @@ func TestDBCmdProposeWithoutWindow(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: config.DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -816,7 +816,7 @@ func TestDBCmdProposeWithoutWindow(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: config.DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,

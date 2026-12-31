@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // Catalog is the schemas of a database, their tables and views, and their
@@ -100,14 +100,14 @@ ORDER BY CAST(s.SCHEMA_NAME AS BINARY), CAST(t.TABLE_NAME AS BINARY), c.ORDINAL_
 )
 
 // ReadCatalog lists the schemas, tables and columns of the database s is
-// logged in to. kind is the kind of the connection (config.DBPostgres or
-// config.DBMySQL). It is two statements on s (the list, then the default
+// logged in to. kind is the kind of the connection (connection.DBPostgres or
+// connection.DBMySQL). It is two statements on s (the list, then the default
 // schema), so its errors are those of Session.Query.
 func ReadCatalog(ctx context.Context, s Session, kind string) (*Catalog, error) {
 	var sql, defaultSQL string
 	var tableKind func(string) TableKind
 	switch kind {
-	case config.DBPostgres:
+	case connection.DBPostgres:
 		sql, defaultSQL = pgCatalogSQL, pgDefaultSchemaSQL
 		tableKind = func(k string) TableKind {
 			if k == "v" || k == "m" {
@@ -115,7 +115,7 @@ func ReadCatalog(ctx context.Context, s Session, kind string) (*Catalog, error) 
 			}
 			return TableKindTable
 		}
-	case config.DBMySQL:
+	case connection.DBMySQL:
 		sql, defaultSQL = myCatalogSQL, myDefaultSchemaSQL
 		tableKind = func(k string) TableKind {
 			if strings.HasSuffix(k, "VIEW") { // VIEW, SYSTEM VIEW

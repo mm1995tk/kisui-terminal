@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/buildinfo"
-	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
@@ -61,7 +61,7 @@ func runServe(args []string) int {
 	ver, commit := buildinfo.Resolve()
 	chName := channelName()
 	logger := slog.New(slog.NewTextHandler(logw, nil))
-	cfg, err := config.Load(build.Suffix())
+	cfg, err := settings.Load(build.Suffix())
 	// The language is the process's, set from the settings. It is set before
 	// the mistakes are reported so that they are in the user's language.
 	dict.SetLang(cfg.UILanguage)
@@ -74,7 +74,7 @@ func runServe(args []string) int {
 		fmt.Fprintln(os.Stderr, configErrorText(err))
 		return 1
 	}
-	idle := func(c *config.Settings) time.Duration { return time.Duration(c.IdleStopDays) * 24 * time.Hour }
+	idle := func(c *settings.Settings) time.Duration { return time.Duration(c.IdleStopDays) * 24 * time.Hour }
 	statePath, err := server.StatePath()
 	if err != nil {
 		logger.Warn("workspaces file", "err", err) // 一覧を保存も復元もしない
@@ -92,7 +92,7 @@ func runServe(args []string) int {
 		IdleStop:   idle(cfg),
 		// [server] idle_stop_days も、使うたびに読み直す
 		ReadIdleStop: func() (time.Duration, bool) {
-			c, err := config.Load(build.Suffix())
+			c, err := settings.Load(build.Suffix())
 			return idle(c), err == nil
 		},
 		StartDir: cfg.StartDir,
@@ -100,7 +100,7 @@ func runServe(args []string) int {
 		// [server] の start_dir と shell は、使うたびに読み直す（設定を変えた次のターミナルから、serve を止めずに効く）。
 		// 間違いのある間は、最後に読めた値のまま
 		ReadDefaults: func() (string, string, bool) {
-			c, err := config.Load(build.Suffix())
+			c, err := settings.Load(build.Suffix())
 			return c.StartDir, c.Shell, err == nil
 		},
 		Apps:     installed.programs(),
@@ -108,8 +108,8 @@ func runServe(args []string) int {
 		Backends: installed.backends(),
 		// [server] pane_reach も、使うたびに読み直す。読めない・間違いがある間は、狭いほう（自分が作ったペインだけ）
 		PaneReachAll: func() bool {
-			c, err := config.Load(build.Suffix())
-			return err == nil && c.PaneReach == config.PaneReachAll
+			c, err := settings.Load(build.Suffix())
+			return err == nil && c.PaneReach == settings.PaneReachAll
 		},
 		IdleCheck:    0,
 		CwdInterval:  0,

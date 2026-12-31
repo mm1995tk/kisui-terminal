@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
@@ -16,22 +16,22 @@ const dbCurrentUser = "SELECT CURRENT_USER"
 // 人の権限：「読むだけ」は DB が書き込みを断り、「しない」は DB につながずに denied、「自由」は書ける。
 // 権限を書いていない接続は、今までどおり read-only に従う。read-only = true は、権限が「自由」でも書けない。
 func TestDBHumanPermission(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
-		free := config.DBPermission{
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
+		free := connection.DBPermission{
 			Name:       "free",
-			Run:        config.DBRunFree,
+			Run:        connection.DBRunFree,
 			Propose:    false,
 			AgentUser:  "",
 			ElevateTo:  "",
 			ElevateMax: 0,
 		}
-		variant := func(name string, human config.DBPermission, readOnly bool) config.DBConnection {
+		variant := func(name string, human connection.DBPermission, readOnly bool) connection.DBConnection {
 			c := conn
 			c.Variant, c.Human, c.ReadOnly = name, human, readOnly
 			return c
 		}
 		c := dbServer(t, nil,
-			variant("plain", config.DBPermission{
+			variant("plain", connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -40,17 +40,17 @@ func TestDBHumanPermission(t *testing.T) {
 				ElevateMax: 0,
 			}, false),
 			variant("free", free, false),
-			variant("read", config.DBPermission{
+			variant("read", connection.DBPermission{
 				Name:       "r",
-				Run:        config.DBRunRead,
+				Run:        connection.DBRunRead,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
 				ElevateMax: 0,
 			}, false),
-			variant("none", config.DBPermission{
+			variant("none", connection.DBPermission{
 				Name:       "n",
-				Run:        config.DBRunNone,
+				Run:        connection.DBRunNone,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
@@ -91,7 +91,7 @@ func TestDBHumanPermission(t *testing.T) {
 			t.Errorf("none: db.schema: %v", err)
 		}
 		schema := "public"
-		if conn.Kind == config.DBMySQL {
+		if conn.Kind == connection.DBMySQL {
 			schema = "kisui"
 		}
 		if err := c.Call(ctx, "db.structure", map[string]any{"connection": conn.Name, "variant": "none", "password": dbtest.Password, "schema": schema, "table": table}, nil); err != nil {
@@ -105,37 +105,37 @@ func TestDBHumanPermission(t *testing.T) {
 		for _, info := range list.Connections {
 			want := map[string]DBHumanAccess{
 				"plain": {
-					Run:        config.DBRunFree,
+					Run:        connection.DBRunFree,
 					Permission: "",
 					Elevate:    nil,
 					Elevated:   nil,
 				},
 				"free": {
 					Permission: "free",
-					Run:        config.DBRunFree,
+					Run:        connection.DBRunFree,
 					Elevate:    nil,
 					Elevated:   nil,
 				},
 				"read": {
 					Permission: "r",
-					Run:        config.DBRunRead,
+					Run:        connection.DBRunRead,
 					Elevate:    nil,
 					Elevated:   nil,
 				},
 				"none": {
 					Permission: "n",
-					Run:        config.DBRunNone,
+					Run:        connection.DBRunNone,
 					Elevate:    nil,
 					Elevated:   nil,
 				},
 				"guarded": {
 					Permission: "free",
-					Run:        config.DBRunRead,
+					Run:        connection.DBRunRead,
 					Elevate:    nil,
 					Elevated:   nil,
 				},
 			}[info.Variant]
-			if info.Human != want || info.ReadOnly != (want.Run == config.DBRunRead) {
+			if info.Human != want || info.ReadOnly != (want.Run == connection.DBRunRead) {
 				t.Errorf("db.connections, %s: %+v, readOnly %v", info.Variant, info.Human, info.ReadOnly)
 			}
 		}
@@ -145,13 +145,13 @@ func TestDBHumanPermission(t *testing.T) {
 // エージェントの要求（actor が "agent"）は、エージェントの権限に従う。権限を書いていない接続では実行できず、
 // スキーマの一覧は読める。人の権限とは別で、人が自由でもエージェントは強くならない。
 func TestDBAgentPermission(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
-		variant := func(name string, agent config.DBPermission, readOnly bool) config.DBConnection {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
+		variant := func(name string, agent connection.DBPermission, readOnly bool) connection.DBConnection {
 			c := conn
 			c.Variant, c.Agent, c.ReadOnly = name, agent, readOnly
-			c.Human = config.DBPermission{
+			c.Human = connection.DBPermission{
 				Name:       "h",
-				Run:        config.DBRunFree,
+				Run:        connection.DBRunFree,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
@@ -159,9 +159,9 @@ func TestDBAgentPermission(t *testing.T) {
 			}
 			return c
 		}
-		free := config.DBPermission{
+		free := connection.DBPermission{
 			Name:       "free",
-			Run:        config.DBRunFree,
+			Run:        connection.DBRunFree,
 			Propose:    true,
 			AgentUser:  "",
 			ElevateTo:  "",
@@ -169,7 +169,7 @@ func TestDBAgentPermission(t *testing.T) {
 		}
 		dir := t.TempDir()
 		c := dbServerAt(t, dir,
-			variant("plain", config.DBPermission{
+			variant("plain", connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -178,17 +178,17 @@ func TestDBAgentPermission(t *testing.T) {
 				ElevateMax: 0,
 			}, false),
 			variant("free", free, false),
-			variant("read", config.DBPermission{
+			variant("read", connection.DBPermission{
 				Name:       "r",
-				Run:        config.DBRunRead,
+				Run:        connection.DBRunRead,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
 				ElevateMax: 0,
 			}, false),
-			variant("none", config.DBPermission{
+			variant("none", connection.DBPermission{
 				Name:       "n",
-				Run:        config.DBRunNone,
+				Run:        connection.DBRunNone,
 				Propose:    false,
 				AgentUser:  "",
 				ElevateTo:  "",
@@ -252,7 +252,7 @@ func TestDBAgentPermission(t *testing.T) {
 		for _, info := range list.Connections {
 			want := map[string]DBAgentAccess{
 				"plain": {
-					Run:        config.DBRunNone,
+					Run:        connection.DBRunNone,
 					Propose:    true,
 					User:       conn.User,
 					Permission: "",
@@ -261,7 +261,7 @@ func TestDBAgentPermission(t *testing.T) {
 				},
 				"free": {
 					Permission: "free",
-					Run:        config.DBRunFree,
+					Run:        connection.DBRunFree,
 					Propose:    true,
 					User:       conn.User,
 					Elevate:    nil,
@@ -269,7 +269,7 @@ func TestDBAgentPermission(t *testing.T) {
 				},
 				"read": {
 					Permission: "r",
-					Run:        config.DBRunRead,
+					Run:        connection.DBRunRead,
 					User:       conn.User,
 					Propose:    false,
 					Elevate:    nil,
@@ -277,7 +277,7 @@ func TestDBAgentPermission(t *testing.T) {
 				},
 				"none": {
 					Permission: "n",
-					Run:        config.DBRunNone,
+					Run:        connection.DBRunNone,
 					User:       conn.User,
 					Propose:    false,
 					Elevate:    nil,
@@ -285,7 +285,7 @@ func TestDBAgentPermission(t *testing.T) {
 				},
 				"guarded": {
 					Permission: "free",
-					Run:        config.DBRunRead,
+					Run:        connection.DBRunRead,
 					Propose:    true,
 					User:       conn.User,
 					Elevate:    nil,
@@ -302,18 +302,18 @@ func TestDBAgentPermission(t *testing.T) {
 // 権限に agent-user があれば、エージェントの要求はそのユーザーでログインする。パスワードはそのユーザーのもので、
 // 人のユーザーで通ったパスワードは使わない。人の要求は、接続のユーザーのまま。
 func TestDBAgentUser(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		ctx := context.Background()
 		// エージェント用のユーザー。PostgreSQL は作る。MySQL は、テスト用のサーバーにある、パスワードの無い root を使う。
 		agentUser, agentPassword := "root", ""
-		if conn.Kind == config.DBPostgres {
+		if conn.Kind == connection.DBPostgres {
 			agentUser, agentPassword = "kisui_agent", "agent pass"
 		}
 		withAgent := conn
 		withAgent.Variant = "a"
-		withAgent.Agent = config.DBPermission{
+		withAgent.Agent = connection.DBPermission{
 			Name:       "bot",
-			Run:        config.DBRunRead,
+			Run:        connection.DBRunRead,
 			AgentUser:  agentUser,
 			Propose:    false,
 			ElevateTo:  "",
@@ -330,7 +330,7 @@ func TestDBAgentUser(t *testing.T) {
 			return res, c.Call(ctx, "db.query", p, &res)
 		}
 		humanPassword := dbtest.Password
-		if conn.Kind == config.DBPostgres {
+		if conn.Kind == connection.DBPostgres {
 			for _, sql := range []string{"DROP ROLE IF EXISTS kisui_agent", "CREATE ROLE kisui_agent LOGIN PASSWORD 'agent pass'"} {
 				if _, err := query("setup", "human", &humanPassword, sql); err != nil {
 					t.Fatalf("%s: %v", sql, err)

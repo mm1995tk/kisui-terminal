@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 )
 
@@ -32,12 +32,12 @@ func findTable(sc *CatalogSchema, name string) *CatalogTable {
 }
 
 func TestCatalog(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		// MySQL's user of the tests may only use the database "kisui", which is
 		// its schema; PostgreSQL makes schemas of its own.
 		schema, empty := "kisui", ""
 		s := open(t, c)
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			schema, empty = "cat_full", "cat_empty"
 			query(t, s, "DROP SCHEMA IF EXISTS cat_full CASCADE")
 			query(t, s, "DROP SCHEMA IF EXISTS cat_empty CASCADE")
@@ -69,7 +69,7 @@ func TestCatalog(t *testing.T) {
 		// The default schema is the one of the login: "public" for PostgreSQL,
 		// the database of the connection for MySQL.
 		wantDefault := "public"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			wantDefault = "kisui"
 		}
 		if cat.DefaultSchema == nil || *cat.DefaultSchema != wantDefault {
@@ -84,7 +84,7 @@ func TestCatalog(t *testing.T) {
 			t.Fatalf("no table: %+v", sc)
 		}
 		want := []CatalogColumn{{"id", "integer"}, {"name", "character varying(20)"}, {"note", "text"}}
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			want = []CatalogColumn{{"id", "int"}, {"name", "varchar(20)"}, {"note", "text"}}
 		}
 		if tb.Kind != TableKindTable || !reflect.DeepEqual(tb.Columns, want) {
@@ -93,7 +93,7 @@ func TestCatalog(t *testing.T) {
 		// A name in another case is a table of its own (PostgreSQL folds the
 		// unquoted name to lower case; MySQL on Linux keeps it).
 		other := "cat_t2"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			other = "cat_T2"
 		}
 		if tb := findTable(sc, other); tb == nil || len(tb.Columns) != 1 {
@@ -106,7 +106,7 @@ func TestCatalog(t *testing.T) {
 		// The type is as the database writes it: the values of an enum and a
 		// quoted type name keep their case.
 		enumType, enumTable := "enum('Active','INACTIVE')", schema+".cat_e"
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			query(t, s, `CREATE TYPE cat_full."Mood" AS ENUM ('Happy')`)
 			query(t, s, `CREATE TABLE cat_full.cat_e (m cat_full."Mood")`)
 			enumType = `cat_full."Mood"`
@@ -152,7 +152,7 @@ func TestCatalogNoDefaultSchema(t *testing.T) {
 
 // The catalog is read on a read-only connection too.
 func TestCatalogReadOnly(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		c.ReadOnly = true
 		cat, err := ReadCatalog(context.Background(), open(t, c), c.Kind)
 		if err != nil || len(cat.Schemas) == 0 {

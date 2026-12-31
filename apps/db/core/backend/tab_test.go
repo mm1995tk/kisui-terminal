@@ -5,22 +5,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	kisuiconfig "github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // tabServer は、conns（ポインタの先を後から変えられる）を設定に書いたことにした serve と、持ち主の接続。
-func tabServer(t *testing.T, conn *config.DBConnection) (*dbHarness, string, *servertest.Conn) {
+func tabServer(t *testing.T, conn *connection.DBConnection) (*dbHarness, string, *servertest.Conn) {
 	t.Helper()
 	srv, sock := startDB(t, Options{
-		Connections: func() ([]config.DBConnection, []kisuiconfig.Problem) { return []config.DBConnection{*conn}, nil },
+		Connections: func() ([]connection.DBConnection, []settings.Problem) { return []connection.DBConnection{*conn}, nil },
 		Passwords: &db.Passwords{
-			Keychain: func(context.Context, config.DBLogin) (string, bool) { return "", false },
-			File:     func(config.DBLogin) (string, bool) { return dbtest.Password, true },
+			Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+			File:     func(connection.DBLogin) (string, bool) { return dbtest.Password, true },
 		},
 		HistoryDir: t.TempDir(),
 	})
@@ -28,7 +28,7 @@ func tabServer(t *testing.T, conn *config.DBConnection) (*dbHarness, string, *se
 }
 
 // tabQuery は、タブ tab で sql を実行して、1 列目の値と loginKept を返す。
-func tabQuery(t *testing.T, c *servertest.Conn, conn config.DBConnection, tab, sql string, kept bool) ([]string, bool, error) {
+func tabQuery(t *testing.T, c *servertest.Conn, conn connection.DBConnection, tab, sql string, kept bool) ([]string, bool, error) {
 	t.Helper()
 	var res struct {
 		dbResult
@@ -45,8 +45,8 @@ func tabQuery(t *testing.T, c *servertest.Conn, conn config.DBConnection, tab, s
 }
 
 // tabSQL は、変数を作る文と、その変数で絞る SELECT。
-func tabSQL(conn config.DBConnection) (set, get string) {
-	if conn.Kind == config.DBMySQL {
+func tabSQL(conn connection.DBConnection) (set, get string) {
+	if conn.Kind == connection.DBMySQL {
 		return "SET @x = 2", "SELECT n FROM (SELECT 1 AS n UNION SELECT 2) AS v WHERE n = @x"
 	}
 	return "SET my.x = '2'", "SELECT n FROM (VALUES (1), (2)) AS v(n) WHERE n = current_setting('my.x', true)::int"
@@ -66,7 +66,7 @@ func wantClosed(t *testing.T, what string, err error) {
 
 // SET の変数は、同じタブの次の文に続き、ほかのタブには渡らない。
 func TestDBTabKeepsTheLoginAfterSet(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		srv, _, c := tabServer(t, &conn)
 		set, get := tabSQL(conn)
 		if _, kept, err := tabQuery(t, c, conn, "a", "SELECT 1", false); err != nil || kept {
@@ -105,7 +105,7 @@ func TestDBTabKeepsTheLoginAfterSet(t *testing.T) {
 // エージェントの文と、タブの id の無い文は、ログインを残さない。
 func TestDBTabOnlyForTheWindow(t *testing.T) {
 	conn := dbtest.MySQL(t)
-	conn.Agent = config.DBPermission{Name: "free", Run: config.DBRunFree, Propose: false, AgentUser: "", ElevateTo: "", ElevateMax: 0}
+	conn.Agent = connection.DBPermission{Name: "free", Run: connection.DBRunFree, Propose: false, AgentUser: "", ElevateTo: "", ElevateMax: 0}
 	srv, _, c := tabServer(t, &conn)
 	for _, p := range []map[string]any{
 		{"connection": conn.Name, "sql": "SET @x = 2"},
@@ -124,7 +124,7 @@ func TestDBTabOnlyForTheWindow(t *testing.T) {
 
 // 残したログインが、使わない時間・権限の変更・DB の側の切断で無くなったら、次の文は実行せずに断る。
 func TestDBTabLoginGone(t *testing.T) {
-	bothDB(t, func(t *testing.T, conn config.DBConnection) {
+	bothDB(t, func(t *testing.T, conn connection.DBConnection) {
 		srv, sock, c := tabServer(t, &conn)
 		set, get := tabSQL(conn)
 		keep := func() {
@@ -165,7 +165,7 @@ func TestDBTabLoginGone(t *testing.T) {
 		wantClosed(t, "another owner", err)
 
 		keep()
-		conn.Human = config.DBPermission{Name: "reader", Run: config.DBRunRead, Propose: false, AgentUser: "", ElevateTo: "", ElevateMax: 0}
+		conn.Human = connection.DBPermission{Name: "reader", Run: connection.DBRunRead, Propose: false, AgentUser: "", ElevateTo: "", ElevateMax: 0}
 		_, _, err = tabQuery(t, c, conn, "a", get, true)
 		wantClosed(t, "the permission changed", err)
 	})

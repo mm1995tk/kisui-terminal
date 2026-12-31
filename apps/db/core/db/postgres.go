@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // pgSession is a login to PostgreSQL. It uses pgconn, the low level of pgx,
@@ -25,7 +25,7 @@ type pgSession struct {
 	schema, path string
 }
 
-func openPostgres(ctx context.Context, c config.DBLogin, password string) (Session, error) {
+func openPostgres(ctx context.Context, c connection.DBLogin, password string) (Session, error) {
 	cfg, err := pgConfig(c)
 	if err != nil {
 		return nil, &Error{Kind: KindConnect, Message: err.Error(), SQLState: ""}
@@ -52,7 +52,7 @@ func openPostgres(ctx context.Context, c config.DBLogin, password string) (Sessi
 
 // pgConfig is the configuration of pgconn for a login to c, without the
 // password.
-func pgConfig(c config.DBLogin) (*pgconn.Config, error) {
+func pgConfig(c connection.DBLogin) (*pgconn.Config, error) {
 	sslmode, sslrootcert := pgTLS(c)
 	// What a connection's settings say (and TLS, the timeout and the
 	// application name) is written here, so that the environment of kisui
@@ -88,13 +88,13 @@ func pgConfig(c config.DBLogin) (*pgconn.Config, error) {
 // what the settings say: with a root certificate, pgconn (like libpq) makes
 // sslmode=require check the certificate authority, and verify-full would use
 // that file and not the one of `tls-ca` or the OS.
-func pgTLS(c config.DBLogin) (sslmode, sslrootcert string) {
+func pgTLS(c connection.DBLogin) (sslmode, sslrootcert string) {
 	switch c.TLS {
-	case config.DBTLSDisable:
+	case connection.DBTLSDisable:
 		return "disable", ""
-	case config.DBTLSRequire:
+	case connection.DBTLSRequire:
 		return "require", ""
-	case config.DBTLSVerify:
+	case connection.DBTLSVerify:
 		// "system" is pgconn's word for the certificate authorities of the OS.
 		if c.TLSCA == "" {
 			return "verify-full", "system"
@@ -133,7 +133,7 @@ func (s *pgSession) Query(ctx context.Context, sql string, o QueryOptions) (*Res
 		return nil, &Error{Kind: KindQuery, Message: "COPY is not supported: there is nowhere to send its data to or take it from", SQLState: ""}
 	}
 	given := sql
-	sql, err := prepare(config.DBPostgres, sql, o)
+	sql, err := prepare(connection.DBPostgres, sql, o)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +176,7 @@ func (s *pgSession) Query(ctx context.Context, sql string, o QueryOptions) (*Res
 		// ROLLBACK would undo a SET too, so that one is committed: the
 		// transaction is read-only either way.
 		end := "ROLLBACK"
-		if err == nil && KeepsState(config.DBPostgres, given) {
+		if err == nil && KeepsState(connection.DBPostgres, given) {
 			end = "COMMIT"
 		}
 		_ = s.exec(qctx, end)
@@ -193,7 +193,7 @@ func (s *pgSession) Query(ctx context.Context, sql string, o QueryOptions) (*Res
 			col.res.Columns[i].Type = names[i]
 		}
 	}
-	return finish(config.DBPostgres, given, o, col.res), nil
+	return finish(connection.DBPostgres, given, o, col.res), nil
 }
 
 // useSchema puts schema first in the search_path of the session (#378), so

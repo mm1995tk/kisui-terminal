@@ -6,17 +6,17 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // TestStructure: ReadStructure gives the columns (with NULL and the
 // default), the indexes and the foreign keys of a table, finds a table whose
 // name needs quoting, and fails for a table that is not there (#379).
 func TestStructure(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		schema := "kisui"
 		quote := myQuoteIdent
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			schema, quote = "st_s", pgQuoteIdent
 		}
 		s := open(t, c)
@@ -27,7 +27,7 @@ func TestStructure(t *testing.T) {
 		// ASCII): the indexes give its name unquoted, like the columns.
 		note := "Note名"
 		qs, qc, qp := quote(schema), quote(child), quote(parent)
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			query(t, s, "DROP SCHEMA IF EXISTS st_s CASCADE")
 			query(t, s, "CREATE SCHEMA st_s")
 		} else {
@@ -43,7 +43,7 @@ func TestStructure(t *testing.T) {
   CONSTRAINT st_fk FOREIGN KEY (pa, pb) REFERENCES `+qs+"."+qp+` (a, b) ON DELETE CASCADE
 )`)
 		query(t, s, "CREATE UNIQUE INDEX st_note ON "+qs+"."+qc+" ("+quote(note)+", pb)")
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			// A key that is an expression gives the expression.
 			query(t, s, "CREATE INDEX st_expr ON "+qs+"."+qc+" (lower("+quote(note)+"), id)")
 		}
@@ -56,11 +56,11 @@ func TestStructure(t *testing.T) {
 			t.Errorf("truncated")
 		}
 		x := "x"
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			x = "'x'::character varying"
 		}
 		intType, varchar := "integer", "character varying(20)"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			intType, varchar = "int", "varchar(20)"
 		}
 		wantCols := []StructureColumn{
@@ -86,7 +86,7 @@ func TestStructure(t *testing.T) {
 			t.Errorf("columns: %+v", st.Columns)
 		}
 		pk := "st \"C'\\`子`_pkey"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			pk = "PRIMARY"
 		}
 		wantIx := []StructureIndex{
@@ -99,7 +99,7 @@ func TestStructure(t *testing.T) {
 				Primary: false,
 			},
 		}
-		if c.Kind == config.DBPostgres {
+		if c.Kind == connection.DBPostgres {
 			wantIx = []StructureIndex{wantIx[0], {
 				Name:    "st_expr",
 				Columns: []string{"lower(\"Note名\"::text)", "id"},
@@ -109,7 +109,7 @@ func TestStructure(t *testing.T) {
 			}, wantIx[1]}
 		}
 		got := st.Indexes
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			// MySQL makes an index for the foreign key, named after it.
 			if len(got) == 3 && got[1].Name == "st_fk" {
 				got = []StructureIndex{got[0], got[2]}

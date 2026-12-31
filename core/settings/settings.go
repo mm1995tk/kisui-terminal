@@ -1,15 +1,15 @@
-// Package config reads the settings of kisui from its own configuration
+// Package settings reads the settings of kisui from its own configuration
 // directory, `~/.config/kisui-terminal/` (`kisui-terminal-nightly/` for a
 // nightly kisui), from the files listed in files. This package reads only the
 // keys of kisui itself: [server] and ui-language (Load). An App reads its own
-// keys from the same files (ReadFiles; apps/db/core/config). The window reads
+// keys from the same files (ReadFiles; apps/db/core/connection). The window reads
 // [[gui.machines]] from the same files in the same order
 // (ui/gui/shell/src/config.rs), and [server] start_dir and shell too,
 // to pass them to `kisui serve` with each new terminal. What the window
 // writes goes to config.local.toml, never to config.toml, so that config.toml
 // can be a read-only file (such as the one home-manager makes). The settings
 // of shj (`~/.config/shijimi-editor/`) are not read.
-package config
+package settings
 
 import (
 	"errors"
@@ -19,9 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/BurntSushi/toml"
-
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 // Settings are kisui's settings.
@@ -44,13 +43,13 @@ type Settings struct {
 	UILanguage dict.Lang
 }
 
-// Default is the settings of a config that says nothing.
 // The values of [server] pane_reach.
 const (
 	PaneReachOwn = "own"
 	PaneReachAll = "all"
 )
 
+// Default is the settings of a config that says nothing.
 func Default() *Settings {
 	return &Settings{
 		IdleStopDays: 7,
@@ -105,32 +104,9 @@ func (e *Error) Error() string {
 	return strings.Join(lines, "\n")
 }
 
-// dirOf is the user's configuration directory called name under
-// $XDG_CONFIG_HOME (or ~/.config): `<name>`, or `<name><suffix>` for a channel
-// (see buildinfo.Suffix). A channel that has no directory of its own reads
-// `<name>`, so that trying the nightly needs no copying of the settings. ok
-// is false when there is no home directory.
-func dirOf(name, suffix string) (dir string, ok bool) {
-	base := os.Getenv("XDG_CONFIG_HOME")
-	if !filepath.IsAbs(base) {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", false
-		}
-		base = filepath.Join(home, ".config")
-	}
-	d := filepath.Join(base, name+suffix)
-	if suffix != "" {
-		if st, err := os.Stat(d); err != nil || !st.IsDir() {
-			return filepath.Join(base, name), true
-		}
-	}
-	return d, true
-}
-
 // UserDir is kisui-terminal's own configuration directory: `kisui-terminal`,
 // or `kisui-terminal<suffix>` for a channel when that exists.
-func UserDir(suffix string) (dir string, ok bool) { return dirOf("kisui-terminal", suffix) }
+func UserDir(suffix string) (dir string, ok bool) { return config.Dir("kisui-terminal", suffix) }
 
 // files are the settings files of a directory, in the order they are
 // applied: config.toml, then config.local.toml on top of it. A key in
@@ -144,12 +120,12 @@ const localFile = "config.local.toml"
 
 // File is one settings file as it was read.
 type File struct {
+	config.File
 	Path string
 	// Local is true for the file the window writes (config.local.toml).
 	Local bool
-	// Raw is what the file says; nil when it could not be read.
-	Raw map[string]any
-	// Problems are the mistakes that kept it from being read.
+	// Problems are the mistakes that kept it from being read; the File is then
+	// empty.
 	Problems []Problem
 }
 
@@ -164,10 +140,11 @@ func ReadFiles(suffix string) []File {
 	var out []File
 	for _, name := range files {
 		path := filepath.Join(dir, name)
-		raw, probs, found := readTOML(path)
-		if found || len(probs) > 0 {
-			out = append(out, File{Path: path, Local: name == localFile, Raw: raw, Problems: probs})
+		f, err := config.Load(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
 		}
+		out = append(out, File{File: f, Path: path, Local: name == localFile, Problems: unread(path, err)})
 	}
 	return out
 }
@@ -181,7 +158,7 @@ func Load(suffix string) (*Settings, error) {
 	var probs []Problem
 	for _, f := range ReadFiles(suffix) {
 		probs = append(probs, f.Problems...)
-		probs = append(probs, s.merge(f.Raw, f.Path)...)
+		probs = append(probs, f.Fill(keys.On(s))...)
 	}
 	if len(probs) > 0 {
 		return s, &Error{Problems: probs}
@@ -189,78 +166,96 @@ func Load(suffix string) (*Settings, error) {
 	return s, nil
 }
 
-// merge applies a decoded file and reports the mistakes in kisui's keys.
-func (s *Settings) merge(raw map[string]any, path string) []Problem {
-	var probs []Problem
-	bad := func(key string, reason dict.Sentence) {
-		probs = append(probs, Problem{
-			File:   path,
-			Key:    key,
-			Reason: reason,
-			Line:   0,
-		})
-	}
-	if v, ok := raw["ui-language"]; ok {
-		if code, ok := v.(string); !ok {
-			bad("ui-language", dict.Dict.ConfigErrString)
-		} else if lang, ok := dict.ParseLang(code); !ok {
-			bad("ui-language", With(dict.Dict.ConfigErrOneOf, string(dict.En+", "+dict.Ja)))
-		} else {
-			s.UILanguage = lang
-		}
-	}
-	srv, ok := raw["server"]
+// keys are the keys of kisui itself.
+var keys = config.Of(
+	config.At("ui-language", func(s *Settings) *dict.Lang { return &s.UILanguage }, config.Then(config.Text, language)),
+	config.At("server.idle_stop_days", func(s *Settings) *int { return &s.IdleStopDays }, config.Then(Integer, days)),
+	config.At("server.start_dir", func(s *Settings) *string { return &s.StartDir }, config.Then(config.Text, folder)),
+	config.At("server.shell", func(s *Settings) *string { return &s.Shell }, config.Then(config.Text, shell)),
+	config.At("server.pane_reach", func(s *Settings) *string { return &s.PaneReach }, config.OneOf(PaneReachOwn, PaneReachAll)),
+)
+
+func language(code string) (dict.Lang, error) {
+	lang, ok := dict.ParseLang(code)
 	if !ok {
-		return probs
+		return lang, config.NotOneOf{Values: []string{string(dict.En), string(dict.Ja)}}
 	}
-	t, ok := srv.(map[string]any)
+	return lang, nil
+}
+
+func days(n int64) (int, error) {
+	if n < 0 {
+		return 0, Mistake(dict.Dict.ConfigErrNonNegative)
+	}
+	return int(n), nil
+}
+
+func folder(v string) (string, error) {
+	dir, ok := ExpandHome(v)
 	if !ok {
-		bad("server", dict.Dict.ConfigErrTable)
-		return probs
+		return "", Mistake(dict.Dict.ConfigErrAbsPath)
 	}
-	if v, ok := t["idle_stop_days"]; ok {
-		if n, ok := Integer(v); !ok {
-			bad("server.idle_stop_days", dict.Dict.ConfigErrInt)
-		} else if n < 0 {
-			bad("server.idle_stop_days", dict.Dict.ConfigErrNonNegative)
-		} else {
-			s.IdleStopDays = int(n)
+	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
+		return "", Mistake(With(dict.Dict.ConfigErrNotDir, dir))
+	}
+	return dir, nil
+}
+
+func shell(v string) (string, error) {
+	sh, err := ShellPath(v)
+	if errors.Is(err, ErrShellNotAbs) {
+		return "", Mistake(dict.Dict.ConfigErrAbsPath)
+	}
+	// A file that is missing or cannot be run is not a mistake of the file:
+	// `kisui serve` must still start (it warns and runs $SHELL instead, each
+	// time it starts a terminal).
+	return sh, nil
+}
+
+// Mistake is a mistake with its own sentence, for a check of the settings.
+type Mistake dict.Sentence
+
+// Error is the sentence in the selected language.
+func (m Mistake) Error() string { return m(dict.Current()) }
+
+// Reason is the sentence of a mistake that package config or a check found.
+func Reason(err error) dict.Sentence {
+	if own, ok := errors.AsType[Mistake](err); ok {
+		return dict.Sentence(own)
+	}
+	if e, ok := errors.AsType[config.NotOneOf](err); ok {
+		return With(dict.Dict.ConfigErrOneOf, strings.Join(e.Values, ", "))
+	}
+	if e, ok := errors.AsType[config.WrongType](err); ok {
+		switch e.Want {
+		case config.KindString:
+			return dict.Dict.ConfigErrString
+		case config.KindBool:
+			return dict.Dict.ConfigErrBool
+		case config.KindInt:
+			return dict.Dict.ConfigErrInt
+		case config.KindTable:
+			return dict.Dict.ConfigErrTable
+		case config.KindTables:
+			return dict.Dict.ConfigErrTables
+		case config.KindFloat, config.KindDateTime, config.KindNull, config.KindArray, config.KindStrings, config.KindStringMap, config.KindStringOrTable, config.KindOther:
+			// no key of kisui is one of these
 		}
 	}
-	if v, ok := t["start_dir"]; ok {
-		str, ok := v.(string)
-		if !ok {
-			bad("server.start_dir", dict.Dict.ConfigErrString)
-		} else if dir, ok := ExpandHome(str); !ok {
-			bad("server.start_dir", dict.Dict.ConfigErrAbsPath)
-		} else if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
-			bad("server.start_dir", With(dict.Dict.ConfigErrNotDir, dir))
-		} else {
-			s.StartDir = dir
+	return With(dict.Dict.ConfigErrRead, err.Error())
+}
+
+// Fill puts what the file says into the structs of b and returns the mistakes.
+// A key that b does not have is not one: the window and the Apps have keys in
+// the same files.
+func (f File) Fill(b config.Bound) []Problem {
+	var out []Problem
+	for _, p := range b.Fill(f.File) {
+		if p.Err != (config.UnknownKey{}) {
+			out = append(out, Problem{File: f.Path, Line: 0, Key: p.Key(), Reason: Reason(p.Err)})
 		}
 	}
-	if v, ok := t["shell"]; ok {
-		if str, ok := v.(string); !ok {
-			bad("server.shell", dict.Dict.ConfigErrString)
-		} else if sh, err := ShellPath(str); errors.Is(err, ErrShellNotAbs) {
-			bad("server.shell", dict.Dict.ConfigErrAbsPath)
-		} else {
-			// A file that is missing or cannot be run is not a mistake of
-			// the file: `kisui serve` must still start (it warns and runs
-			// $SHELL instead, each time it starts a terminal).
-			s.Shell = sh
-		}
-	}
-	if v, ok := t["pane_reach"]; ok {
-		if str, ok := v.(string); !ok {
-			bad("server.pane_reach", dict.Dict.ConfigErrString)
-		} else if str != PaneReachOwn && str != PaneReachAll {
-			bad("server.pane_reach", With(dict.Dict.ConfigErrOneOf, PaneReachOwn+", "+PaneReachAll))
-		} else {
-			s.PaneReach = str
-		}
-	}
-	return probs
+	return out
 }
 
 // Why ShellPath says that a shell cannot be used. The words are for a
@@ -286,20 +281,14 @@ func ShellPath(v string) (path string, err error) {
 	return p, nil
 }
 
-// Integer is v as an integer: TOML decodes one as int64. A float64 with
-// nothing after the point (such as 3.0) is taken too: earlier versions took
-// it (for config.nix, whose numbers come as float64), in config.toml as well,
-// and a file written so must keep working.
-func Integer(v any) (int64, bool) {
-	switch n := v.(type) {
-	case int64:
-		return n, true
-	case float64:
-		if n == float64(int64(n)) {
-			return int64(n), true
-		}
+// Integer is an integer. A float64 with nothing after the point (such as 3.0)
+// is taken too: earlier versions took it (for config.nix, whose numbers come as
+// float64), in config.toml as well, and a file written so must keep working.
+func Integer(x any, at config.Place) (int64, bool) {
+	if n, ok := x.(float64); ok && n == float64(int64(n)) {
+		return int64(n), true
 	}
-	return 0, false
+	return config.Int(x, at)
 }
 
 // ExpandHome turns a path of the settings ([server] start_dir and shell, the
@@ -320,35 +309,13 @@ func ExpandHome(v string) (path string, ok bool) {
 	return "", false
 }
 
-// readTOML decodes a TOML file. found is false when the file does not exist
-// or cannot be decoded; the problems are returned either way.
-func readTOML(path string) (raw map[string]any, probs []Problem, found bool) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, false
-		}
-		return nil, []Problem{{
-			File:   path,
-			Reason: With(dict.Dict.ConfigErrRead, err.Error()),
-			Line:   0,
-			Key:    "",
-		}}, false
+// unread is the problem of a file that could not be read; none for no err.
+func unread(path string, err error) []Problem {
+	if err == nil {
+		return nil
 	}
-	if _, err := toml.Decode(string(data), &raw); err != nil {
-		p := Problem{
-			File:   path,
-			Reason: With(dict.Dict.ConfigErrSyntax, err.Error()),
-			Line:   0,
-			Key:    "",
-		}
-		if pe, ok := errors.AsType[toml.ParseError](err); ok {
-			p.Line = pe.Position.Line
-			if pe.Message != "" {
-				p.Reason = With(dict.Dict.ConfigErrSyntax, pe.Message)
-			}
-		}
-		return nil, []Problem{p}, false
+	if e, ok := errors.AsType[config.SyntaxError](err); ok {
+		return []Problem{{File: path, Line: e.Line, Key: "", Reason: With(dict.Dict.ConfigErrSyntax, e.Text)}}
 	}
-	return raw, nil, true
+	return []Problem{{File: path, Line: 0, Key: "", Reason: With(dict.Dict.ConfigErrRead, err.Error())}}
 }

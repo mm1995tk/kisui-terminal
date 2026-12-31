@@ -27,8 +27,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // CapCreateShell は session.hello の capabilities に入れる、workspace.create の startDir・shell と、term.create・term.restart の
@@ -61,7 +61,7 @@ func requiredDir(v string) (string, *rpc.Error) {
 	if v == "" || len(v) > maxRequiredDir || strings.ContainsFunc(v, unicode.IsControl) {
 		return refuse("form", "the path is empty, too long, or has a control character")
 	}
-	dir, ok := config.ExpandHome(v)
+	dir, ok := settings.ExpandHome(v)
 	if !ok || !filepath.IsAbs(dir) {
 		return refuse("form", "the path is not an absolute path (only ~ and ~/… are expanded)")
 	}
@@ -146,7 +146,7 @@ func usableDir(v string) string {
 	if v == "" {
 		return ""
 	}
-	dir, ok := config.ExpandHome(v)
+	dir, ok := settings.ExpandHome(v)
 	if !ok || !filepath.IsAbs(dir) {
 		return ""
 	}

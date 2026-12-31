@@ -6,7 +6,7 @@
 //!
 //! 書ける設定は [`SETTINGS`] にあるものだけ。画面の一覧は ui/gui/src/features/settings/settings.ts で、同じ名前を使う。
 //! 書く前に、値を確かめ（[`check`]）、さらに書いたあとの設定の全部を起動のときと同じに確かめる（[`config::load_with_local`]）。
-//! `[server]` は、間違いがあると手元の `kisui serve` が起動しないので、`core/config/config.go` と同じ決まりで確かめる。
+//! `[server]` は、間違いがあると手元の `kisui serve` が起動しないので、`core/settings/settings.go` と同じ決まりで確かめる。
 //!
 //! ほかの項目・コメント・並びは変えない。消した項目のすぐ上に続くコメントは、その項目のものとして一緒に消す。空の行より前のコメントは残す
 //! （`[[gui.machines]]` の項目を消すときと同じ。config_list.rs）。

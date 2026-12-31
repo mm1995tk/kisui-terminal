@@ -1,7 +1,7 @@
 // Package db connects `kisui serve` to the databases of the user (MySQL and
 // PostgreSQL) and runs SQL on them. It knows nothing of the protocol the
 // window speaks (package backend does that) and nothing of the settings files
-// (config.LoadDB reads [[db.connections]]).
+// (connection.LoadDB reads [[db.connections]]).
 //
 // The parts:
 //
@@ -30,7 +30,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 // Session is one login to a database. It is not safe for concurrent use.
@@ -42,7 +42,7 @@ type Session interface {
 	// When ctx ends, the database is told to stop the statement and Query
 	// returns an *Error of kind KindCancelled.
 	//
-	// When the session is read-only (config.DBLogin.ReadOnly), the
+	// When the session is read-only (connection.DBLogin.ReadOnly), the
 	// statement runs in a read-only transaction that is rolled back.
 	Query(ctx context.Context, sql string, o QueryOptions) (*Result, error)
 	// Settle ends what must not stay open while the session waits for its
@@ -208,11 +208,11 @@ const connectTimeout = 10 * time.Second
 
 // Open logs in to c with password. The error is an *Error: of kind KindAuth
 // when the database refused the user or the password, else KindConnect.
-func Open(ctx context.Context, c config.DBLogin, password string) (Session, error) {
+func Open(ctx context.Context, c connection.DBLogin, password string) (Session, error) {
 	switch c.Kind {
-	case config.DBPostgres:
+	case connection.DBPostgres:
 		return openPostgres(ctx, c, password)
-	case config.DBMySQL:
+	case connection.DBMySQL:
 		return openMySQL(ctx, c, password)
 	}
 	return nil, &Error{Kind: KindConnect, Message: fmt.Sprintf("unknown kind of database: %q", c.Kind), SQLState: ""}

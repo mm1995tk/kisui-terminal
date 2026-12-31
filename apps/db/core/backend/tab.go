@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/db"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
@@ -48,7 +48,7 @@ type dbTabUse struct {
 
 // dbTab は、DB のタブに残したログイン 1 つ。
 type dbTab struct {
-	login config.DBLogin
+	login connection.DBLogin
 	sess  db.Session
 	// turn は、sess を使う番（db.Session は同時に使えない）。入れられたら使ってよく、使い終わったら取り出す。
 	turn chan struct{}
@@ -65,7 +65,7 @@ func errDBLoginClosed() *apphost.Error {
 
 // useTab は、u のタブに残したログインを使い始める。終わったら leaveTab を呼ぶ。残していなければ nil（u.expected なら断る）。
 // 残したログインが、今の設定と権限のログイン c と違う・もう通じないときは、切って断る。
-func (m *manager) useTab(ctx context.Context, u *dbTabUse, c config.DBLogin) (*dbTab, error) {
+func (m *manager) useTab(ctx context.Context, u *dbTabUse, c connection.DBLogin) (*dbTab, error) {
 	for {
 		m.mu.Lock()
 		t := m.tabs[u.id]
@@ -117,7 +117,7 @@ func (m *manager) leaveTab(id string, t *dbTab) {
 }
 
 // keepTab は、ログイン sess をタブ id に残す。from が持ち主でなくなっていれば残さない（false。rememberDBPassword と同じ理由）。
-func (m *manager) keepTab(from apphost.Client, id string, c config.DBLogin, sess db.Session) bool {
+func (m *manager) keepTab(from apphost.Client, id string, c connection.DBLogin, sess db.Session) bool {
 	return m.host.WhileOwner(from, func() {
 		t := &dbTab{login: c, sess: sess, turn: make(chan struct{}, 1), busy: false, idle: nil}
 		m.mu.Lock()

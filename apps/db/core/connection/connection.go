@@ -1,16 +1,16 @@
-// Package config reads the settings of the database App, [[db.connections]] and
-// [db.permissions], from the settings files of kisui (core/config).
-package config
+// Package connection reads the settings of the database App, [[db.connections]] and
+// [db.permissions], from the settings files of kisui (core/settings).
+package connection
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"unicode"
 
-	"github.com/mm1995tk/kisui-terminal/core/config"
+	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 // The kinds of database a [[db.connections]] entry can name.
@@ -191,7 +191,7 @@ const dbNameMax = 100
 // `kisui serve` (which would end its terminals). For the same reason a mistake
 // here does not stop anything: the entry with the mistake is left out, the
 // others are returned, and the mistakes come back as problems.
-func LoadDB(suffix string) (conns []DBConnection, probs []config.Problem) {
+func LoadDB(suffix string) (conns []DBConnection, probs []settings.Problem) {
 	// The list of each file that has one, and the permissions in use with
 	// their mistakes. Permissions that were replaced take their mistakes with
 	// them.
@@ -203,26 +203,17 @@ func LoadDB(suffix string) (conns []DBConnection, probs []config.Problem) {
 	var (
 		lists     []fileList
 		perms     dbPermissions
-		permProbs []config.Problem
+		permProbs []settings.Problem
 	)
-	for _, f := range config.ReadFiles(suffix) {
+	for _, f := range settings.ReadFiles(suffix) {
+		var t dbFile
 		probs = append(probs, f.Problems...)
-		t, ps := dbTable(f.Raw, f.Path)
-		probs = append(probs, ps...)
-		if v, has := t["permissions"]; has {
-			perms, permProbs = readDBPermissions(v, f.Path)
+		probs = append(probs, f.Fill(dbFileKeys.On(&t))...)
+		if t.permissions != nil {
+			perms, permProbs = readDBPermissions(*t.permissions, f.Path)
 		}
-		if v, has := t["connections"]; has {
-			if l, ok := tables(v); ok {
-				lists = append(lists, fileList{f.Path, f.Local, l})
-			} else {
-				probs = append(probs, config.Problem{
-					File:   f.Path,
-					Key:    "db.connections",
-					Reason: dict.Dict.ConfigErrTables,
-					Line:   0,
-				})
-			}
+		if t.connections != nil {
+			lists = append(lists, fileList{f.Path, f.Local, *t.connections})
 		}
 	}
 	// The entries are read after the loop, with the permissions in use: an
@@ -250,7 +241,7 @@ type dbListEntry struct {
 	// entry has a mistake.
 	conns []DBConnection
 	// probs are the mistakes of the entry, with the file and the full key.
-	probs []config.Problem
+	probs []settings.Problem
 }
 
 // overlayDBEntries puts the entries of a later file over the entries of the
@@ -292,24 +283,19 @@ func overlayDBEntries(base, over []dbListEntry) []dbListEntry {
 	return out
 }
 
-// dbTable takes the table [db] out of a decoded file: nil when the file has
-// none, or when `db` is not a table (which is a problem).
-func dbTable(raw map[string]any, path string) (map[string]any, []config.Problem) {
-	v, ok := raw["db"]
-	if !ok {
-		return nil, nil
-	}
-	t, ok := v.(map[string]any)
-	if !ok {
-		return nil, []config.Problem{{
-			File:   path,
-			Key:    "db",
-			Reason: dict.Dict.ConfigErrTable,
-			Line:   0,
-		}}
-	}
-	return t, nil
+// dbFile is what one file says of the keys of this App; nil for a key it does
+// not have.
+type dbFile struct {
+	permissions *any
+	connections *[]map[string]any
 }
+
+// dbFileKeys are the keys of this App. What is in them is read once every file
+// is (LoadDB).
+var dbFileKeys = config.Of(
+	config.At("db.permissions", func(f *dbFile) **any { return &f.permissions }, config.Maybe(config.Any)),
+	config.At("db.connections", func(f *dbFile) **[]map[string]any { return &f.connections }, config.Maybe(tables)),
+)
 
 // dbConnections reads the entries of [[db.connections]] of the file at path,
 // one dbListEntry for each, in order. local says that the file is
@@ -323,16 +309,16 @@ func dbConnections(list []map[string]any, path string, local bool, perms dbPermi
 		cs, ps := dbConnection(e, perms)
 		name := cs[0].Name
 		if len(ps) == 0 && seen[name] {
-			ps = append(ps, config.Problem{
+			ps = append(ps, settings.Problem{
 				Key:    "name",
-				Reason: config.With(dict.Dict.ConfigErrDupName, name),
+				Reason: settings.With(dict.Dict.ConfigErrDupName, name),
 				File:   "",
 				Line:   0,
 			})
 		}
 		entry := dbListEntry{name: name, conns: nil, probs: nil}
 		for _, p := range ps {
-			entry.probs = append(entry.probs, config.Problem{
+			entry.probs = append(entry.probs, settings.Problem{
 				File:   path,
 				Key:    key + "." + p.Key,
 				Reason: p.Reason,
@@ -351,61 +337,123 @@ func dbConnections(list []map[string]any, path string, local bool, perms dbPermi
 	return out
 }
 
-// tables is v as an array of tables. BurntSushi/toml decodes one as
-// []map[string]any, and the empty array (`x = []`) as []any.
-func tables(v any) ([]map[string]any, bool) {
-	switch l := v.(type) {
-	case []map[string]any:
-		return l, true
-	case []any:
-		out := make([]map[string]any, 0, len(l))
-		for _, e := range l {
-			t, ok := e.(map[string]any)
-			if !ok {
-				return nil, false
-			}
-			out = append(out, t)
-		}
-		return out, true
+// tables is an array of tables, whose keys are read later.
+func tables(x any, at config.Place) ([]map[string]any, bool) {
+	list, ok := config.Items(x)
+	out := make([]map[string]any, 0, len(list))
+	for _, e := range list {
+		t, isTable := e.(map[string]any)
+		ok = ok && isTable
+		out = append(out, t)
 	}
-	return nil, false
+	if !ok {
+		at.Wrong(config.WrongType{Want: config.KindTables, Got: x})
+		return nil, false
+	}
+	return out, true
 }
 
-// dbWhereKeys are the keys that say where a database is, who logs in and
-// what they may do. An entry and a variant can both have them: a variant
-// takes the ones it does not write from its entry.
-var dbWhereKeys = []string{"host", "port", "user", "database", "read-only", "tls", "tls-ca", "human-permission", "agent-permission"}
+// headKeys are the keys of a [[db.connections]] entry that a variant does not
+// have, but for `name`.
+var headKeys = config.Of(
+	config.At("name", func(h *dbHead) *string { return &h.name }, config.Then(required, connectionName)),
+	config.At("kind", func(h *dbHead) *string { return &h.kind }, oneOf(required, DBPostgres, DBMySQL)),
+)
+
+// dbHead is what headKeys say; "" for a key that is missing or wrong.
+type dbHead struct{ name, kind string }
+
+// connectionName is a name of a connection or of a variant.
+func connectionName(s string) (string, error) {
+	if len([]rune(s)) > dbNameMax {
+		return "", settings.Mistake(settings.With(dict.Dict.ConfigErrTooLong, dbNameMax))
+	}
+	return strings.TrimSpace(s), nil
+}
+
+// whereKeys are the keys that say where a database is, who logs in and what
+// they may do. An entry and a variant can both have them: a variant takes the
+// ones it does not write from its entry. perms are the permissions they can
+// name.
+func whereKeys(perms dbPermissions) config.Keys[dbWhere] {
+	permission := config.Maybe(config.Then(required, perms.named))
+	return config.Of(
+		config.At("host", func(w *dbWhere) **string { return &w.host }, config.Maybe(text)),
+		config.At("port", func(w *dbWhere) **int { return &w.port }, config.Maybe(config.Then(settings.Integer, port))),
+		// A user that is written must not be empty, in an entry and in a variant.
+		config.At("user", func(w *dbWhere) **string { return &w.user }, config.Maybe(required)),
+		config.At("database", func(w *dbWhere) **string { return &w.database }, config.Maybe(text)),
+		config.At("read-only", func(w *dbWhere) **bool { return &w.readOnly }, config.Maybe(config.Bool)),
+		config.At("tls", func(w *dbWhere) **string { return &w.tls }, config.Maybe(oneOf(text, dbTLSModes...))),
+		config.At("tls-ca", func(w *dbWhere) **string { return &w.tlsCA }, config.Maybe(config.Then(text, absPath))),
+		config.At("human-permission", func(w *dbWhere) **DBPermission { return &w.human }, permission),
+		config.At("agent-permission", func(w *dbWhere) **DBPermission { return &w.agent }, permission),
+	)
+}
+
+func port(n int64) (int, error) {
+	if n < 1 || n > 65535 {
+		return 0, settings.Mistake(dict.Dict.ConfigErrPort)
+	}
+	return int(n), nil
+}
+
+// absPath is an absolute path or one under ~, as [server] start_dir: a relative
+// path would depend on the folder kisui serve was started in.
+func absPath(s string) (string, error) {
+	p, ok := settings.ExpandHome(s)
+	if !ok {
+		return "", settings.Mistake(dict.Dict.ConfigErrAbsPath)
+	}
+	return p, nil
+}
+
+// text is a string without control characters.
+func text(x any, at config.Place) (string, bool) {
+	return config.Then(config.Text, func(s string) (string, error) {
+		if strings.ContainsFunc(s, unicode.IsControl) {
+			return "", settings.Mistake(dict.Dict.ConfigErrControl)
+		}
+		return s, nil
+	})(x, at)
+}
+
+// required is a text that is not blank.
+func required(x any, at config.Place) (string, bool) {
+	if s, ok := x.(string); ok && strings.TrimSpace(s) == "" {
+		at.Wrong(settings.Mistake(dict.Dict.ConfigErrRequired))
+		return "", false
+	}
+	return text(x, at)
+}
+
+// oneOf is one of values, read with r.
+func oneOf(r config.Read[string], values ...string) config.Read[string] {
+	return config.Then(r, func(s string) (string, error) {
+		if !slices.Contains(values, s) {
+			return "", config.NotOneOf{Values: values}
+		}
+		return s, nil
+	})
+}
 
 // dbKeys are the keys of a [[db.connections]] entry, and dbVariantKeys the
-// keys of a [[db.connections.variants]] entry.
+// keys of a [[db.connections.variants]] entry, in the order a message lists them.
 var (
-	dbKeys        = append([]string{"name", "kind"}, append(slices.Clone(dbWhereKeys), "variants")...)
+	dbWhereKeys   = whereKeys(dbPermissions{byName: nil, broken: nil}).Names()
+	dbKeys        = slices.Concat(headKeys.Names(), dbWhereKeys, []string{"variants"})
 	dbVariantKeys = append([]string{"name"}, dbWhereKeys...)
 )
 
-// unknownDBKeys are the keys of an entry that are not among known, in order.
-// One is a mistake, not something to skip: a misspelt `read-only` would
-// otherwise give a connection that can write while its settings look
-// protected. `password` is not among them: it has a message of its own.
-func unknownDBKeys(e map[string]any, known []string) []string {
-	var out []string
-	for _, key := range slices.Sorted(maps.Keys(e)) {
-		if !slices.Contains(known, key) && key != "password" {
-			out = append(out, key)
-		}
-	}
-	return out
-}
-
-// dbEntry reads the keys of one table: a [[db.connections]] entry or one of
-// its variants. Its problems have the key inside the table.
+// dbEntry is one table whose keys are read: a [[db.connections]] entry, one of
+// its variants, or a permission. Its problems have the key inside the table.
 type dbEntry struct {
 	e     map[string]any
-	probs []config.Problem
+	probs []settings.Problem
 }
 
 func (d *dbEntry) bad(key string, reason dict.Sentence) {
-	d.probs = append(d.probs, config.Problem{
+	d.probs = append(d.probs, settings.Problem{
 		Key:    key,
 		Reason: reason,
 		File:   "",
@@ -413,53 +461,38 @@ func (d *dbEntry) bad(key string, reason dict.Sentence) {
 	})
 }
 
-// str reads a string key. ok is false when it is missing or wrong.
-func (d *dbEntry) str(key string, required bool) (string, bool) {
-	v, has := d.e[key]
-	if !has {
-		if required {
+// has reports whether the table has key, right or wrong.
+func (d *dbEntry) has(key string) bool {
+	_, has := d.e[key]
+	return has
+}
+
+// need reports each of keys that the table does not have.
+func (d *dbEntry) need(keys ...string) {
+	for _, key := range keys {
+		if !d.has(key) {
 			d.bad(key, dict.Dict.ConfigErrRequired)
 		}
-		return "", false
 	}
-	s, ok := v.(string)
-	switch {
-	case !ok:
-		d.bad(key, dict.Dict.ConfigErrString)
-	case strings.TrimSpace(s) == "" && required:
-		d.bad(key, dict.Dict.ConfigErrRequired)
-	case strings.ContainsFunc(s, unicode.IsControl):
-		d.bad(key, dict.Dict.ConfigErrControl)
-	default:
-		return s, true
-	}
-	return "", false
 }
 
-// name reads the key `name`: required, at most dbNameMax characters.
-func (d *dbEntry) name() string {
-	s, ok := d.str("name", true)
-	if !ok {
-		return ""
+// fill reads the table into b. A key that is not in b is a mistake, not
+// something to skip: a misspelt `read-only` would otherwise give a connection
+// that can write while its settings look protected. It is reported with unknown,
+// which gets known, the keys there are.
+func (d *dbEntry) fill(b config.Bound, unknown func(dict.Dict, string) string, known []string) {
+	for _, p := range b.Fill(config.File{Raw: d.e}) {
+		reason := settings.Reason(p.Err)
+		if p.Err == (config.UnknownKey{}) {
+			reason = settings.With(unknown, strings.Join(known, ", "))
+		}
+		d.bad(p.Key(), reason)
 	}
-	if len([]rune(s)) > dbNameMax {
-		d.bad("name", config.With(dict.Dict.ConfigErrTooLong, dbNameMax))
-		return ""
-	}
-	return strings.TrimSpace(s)
 }
 
-// unknown reports the keys that are not among known, with the sentence
-// (which says whose keys known are: a connection's or a variant's), and
-// `password`. The value of a password is not put in the problem.
-func (d *dbEntry) unknown(known []string, sentence func(dict.Dict, string) string) {
-	for _, key := range unknownDBKeys(d.e, known) {
-		d.bad(key, config.With(sentence, strings.Join(known, ", ")))
-	}
-	if _, has := d.e["password"]; has {
-		d.bad("password", dict.Dict.ConfigErrPassword)
-	}
-}
+// noPassword is the key `password` of an entry and of a variant: a mistake with
+// a message of its own, which does not have its value.
+var noPassword = config.Refused[dbHead]("password", settings.Mistake(dict.Dict.ConfigErrPassword))
 
 // dbWhere is what the dbWhereKeys of one table say. A key that is not
 // written (or is wrong, which is reported) is nil.
@@ -476,62 +509,19 @@ type dbWhere struct {
 	humanElevate, agentElevate DBPermission
 }
 
-// where reads the dbWhereKeys. perms are the permissions it can name.
-func (d *dbEntry) where(perms dbPermissions) (w dbWhere) {
-	if w.human = d.permission("human-permission", perms); w.human != nil {
+// done is w after its keys are read from d: what follows from them. perms are the
+// permissions they can name.
+func (w dbWhere) done(d *dbEntry, perms dbPermissions) dbWhere {
+	if w.human != nil {
 		w.humanElevate = perms.elevateTarget(*w.human)
 	}
-	if w.agent = d.permission("agent-permission", perms); w.agent != nil {
+	if w.agent != nil {
 		w.agentElevate = perms.elevateTarget(*w.agent)
 	}
-	if s, ok := d.str("host", false); ok && s != "" {
-		w.host = &s
+	if w.host != nil && *w.host == "" {
+		w.host = nil
 	}
-	if v, has := d.e["port"]; has {
-		if n, ok := config.Integer(v); !ok {
-			d.bad("port", dict.Dict.ConfigErrInt)
-		} else if n < 1 || n > 65535 {
-			d.bad("port", dict.Dict.ConfigErrPort)
-		} else {
-			p := int(n)
-			w.port = &p
-		}
-	}
-	// A user that is written must not be empty, in an entry and in a variant.
-	if _, has := d.e["user"]; has {
-		if s, ok := d.str("user", true); ok {
-			w.user = &s
-		}
-	}
-	if s, ok := d.str("database", false); ok {
-		w.database = &s
-	}
-	if v, has := d.e["read-only"]; has {
-		if b, ok := v.(bool); !ok {
-			d.bad("read-only", dict.Dict.ConfigErrBool)
-		} else {
-			w.readOnly = &b
-		}
-	}
-	if s, ok := d.str("tls", false); ok {
-		if !slices.Contains(dbTLSModes, s) {
-			d.bad("tls", config.With(dict.Dict.ConfigErrOneOf, strings.Join(dbTLSModes, ", ")))
-		} else {
-			w.tls = &s
-		}
-	}
-	if _, has := d.e["tls"]; has && w.tls == nil {
-		w.tlsWrong = true
-	}
-	// An absolute path or one under ~, as [server] start_dir: a relative path
-	// would depend on the folder kisui serve was started in.
-	if s, ok := d.str("tls-ca", false); ok {
-		if p, ok := config.ExpandHome(s); !ok {
-			d.bad("tls-ca", dict.Dict.ConfigErrAbsPath)
-		} else {
-			w.tlsCA = &p
-		}
-	}
+	w.tlsWrong = d.has("tls") && w.tls == nil
 	return w
 }
 
@@ -612,13 +602,24 @@ func (w dbWhere) fill(c *DBConnection) (ok bool) {
 // (`port`, `variants[1].port`). With a problem anywhere, in a variant too,
 // the entry gives no connection: half of the environments of a database
 // would look like the whole.
-func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, probs []config.Problem) {
+func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, probs []settings.Problem) {
 	d := &dbEntry{e: e, probs: nil}
-	d.unknown(dbKeys, dict.Dict.ConfigErrUnknown)
+	var (
+		head     dbHead
+		w        dbWhere
+		variants []map[string]any
+	)
+	d.fill(slices.Concat(
+		append(slices.Clone(headKeys), noPassword).On(&head),
+		whereKeys(perms).On(&w),
+		config.Of(config.At("variants", func(v *[]map[string]any) *[]map[string]any { return v }, tables)).On(&variants),
+	), dict.Dict.ConfigErrUnknown, dbKeys)
+	d.need("name", "kind")
+	w = w.done(d, perms)
 	base := DBConnection{
-		Name:     d.name(),
+		Name:     head.name,
 		Variant:  "",
-		Kind:     "",
+		Kind:     head.kind,
 		Host:     "",
 		Port:     0,
 		User:     "",
@@ -660,21 +661,6 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 		},
 		Local: false,
 	}
-	if s, ok := d.str("kind", true); ok {
-		if s != DBPostgres && s != DBMySQL {
-			d.bad("kind", config.With(dict.Dict.ConfigErrOneOf, DBPostgres+", "+DBMySQL))
-		} else {
-			base.Kind = s
-		}
-	}
-	w := d.where(perms)
-	var variants []map[string]any
-	if v, has := e["variants"]; has {
-		var ok bool
-		if variants, ok = tables(v); !ok {
-			d.bad("variants", dict.Dict.ConfigErrTables)
-		}
-	}
 	// An entry without variants (an empty list is none) is one connection.
 	if len(variants) == 0 {
 		if !w.fill(&base) && e["user"] == nil {
@@ -686,9 +672,14 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 	seen := map[string]bool{}
 	for i, ve := range variants {
 		vd := &dbEntry{e: ve, probs: nil}
-		vd.unknown(dbVariantKeys, dict.Dict.ConfigErrUnknownVariant)
+		var (
+			own      dbHead
+			ownWhere dbWhere
+		)
+		vd.fill(append(config.Of(headKeys[0], noPassword).On(&own), whereKeys(perms).On(&ownWhere)...), dict.Dict.ConfigErrUnknownVariant, dbVariantKeys)
+		vd.need("name")
 		c := base
-		c.Variant = vd.name()
+		c.Variant = own.name
 		// The keychain account of a variant is "name/variant" (apps/db/core/db):
 		// without a slash in the variant, the last slash of an account is the
 		// border, so two variants never share an item.
@@ -696,13 +687,13 @@ func dbConnection(e map[string]any, perms dbPermissions) (conns []DBConnection, 
 			vd.bad("name", dict.Dict.ConfigErrNoSlash)
 		}
 		if c.Variant != "" && seen[c.Variant] {
-			vd.bad("name", config.With(dict.Dict.ConfigErrDupVariant, c.Variant))
+			vd.bad("name", settings.With(dict.Dict.ConfigErrDupVariant, c.Variant))
 		}
 		seen[c.Variant] = true
 		// The user may be written in the entry, in the variant, or in both.
 		// When a written one is wrong, that is the problem to report, not that
 		// it is missing.
-		vw := w.over(vd.where(perms))
+		vw := w.over(ownWhere.done(vd, perms))
 		if !vw.fill(&c) && e["user"] == nil && ve["user"] == nil {
 			vd.bad("user", dict.Dict.ConfigErrRequired)
 		}
@@ -724,13 +715,13 @@ func (d *dbEntry) checkTLS(c DBConnection, w dbWhere) {
 	// it there): a connection that asks for TLS on one would look protected
 	// and not be.
 	if strings.HasPrefix(c.Host, "/") && (c.TLS == DBTLSRequire || c.TLS == DBTLSVerify) {
-		d.bad("tls", config.With(dict.Dict.ConfigErrTLSSocket, DBTLSPrefer+", "+DBTLSDisable))
+		d.bad("tls", settings.With(dict.Dict.ConfigErrTLSSocket, DBTLSPrefer+", "+DBTLSDisable))
 	}
 	// A certificate authority is only used to check a certificate: written
 	// with another mode, it would look like checking and not be.
 	// When `tls` itself is wrong, that is the mistake to fix: c.TLS is then the
 	// default, not what was meant.
 	if w.tlsCA != nil && !w.tlsWrong && c.TLS != DBTLSVerify {
-		d.bad("tls-ca", config.With(dict.Dict.ConfigErrTLSCA, DBTLSVerify))
+		d.bad("tls-ca", settings.With(dict.Dict.ConfigErrTLSCA, DBTLSVerify))
 	}
 }

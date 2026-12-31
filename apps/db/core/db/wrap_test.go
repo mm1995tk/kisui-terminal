@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/db/core/config"
+	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
 )
 
 func TestScan(t *testing.T) {
-	pg, my := config.DBPostgres, config.DBMySQL
+	pg, my := connection.DBPostgres, connection.DBMySQL
 	for _, c := range []struct {
 		kind, sql string
 		want      stmt
@@ -153,7 +153,7 @@ func TestScan(t *testing.T) {
 }
 
 func TestWrappable(t *testing.T) {
-	pg, my := config.DBPostgres, config.DBMySQL
+	pg, my := connection.DBPostgres, connection.DBMySQL
 	cols := func(names ...string) []Column {
 		var out []Column
 		for _, n := range names {
@@ -188,17 +188,17 @@ func TestWrappable(t *testing.T) {
 }
 
 func TestWrapSQL(t *testing.T) {
-	got, err := wrapSQL(config.DBPostgres, "SELECT 1 -- one;\n;", 1000, 1001, 0, false)
+	got, err := wrapSQL(connection.DBPostgres, "SELECT 1 -- one;\n;", 1000, 1001, 0, false)
 	want := "SELECT * FROM (\nSELECT 1\n) AS q LIMIT 1001 OFFSET 1000"
 	if err != nil || got != want {
 		t.Errorf("got %q, %v", got, err)
 	}
 	// A comment at the end of the last line does not swallow the parenthesis.
-	got, _ = wrapSQL(config.DBMySQL, "SELECT 1 -- one", 5, 6, 0, false)
+	got, _ = wrapSQL(connection.DBMySQL, "SELECT 1 -- one", 5, 6, 0, false)
 	if !strings.HasPrefix(got, "SELECT * FROM (\nSELECT 1\n)") {
 		t.Errorf("got %q", got)
 	}
-	if _, err := wrapSQL(config.DBMySQL, "SHOW TABLES", 5, 6, 0, false); err == nil {
+	if _, err := wrapSQL(connection.DBMySQL, "SHOW TABLES", 5, 6, 0, false); err == nil {
 		t.Error("SHOW was wrapped")
 	}
 	// A sorting is an ORDER BY of the position of the column, for either database.
@@ -208,8 +208,8 @@ func TestWrapSQL(t *testing.T) {
 		desc    bool
 		want    string
 	}{
-		{config.DBPostgres, 2, false, "SELECT * FROM (\nSELECT 1, 2\n) AS q ORDER BY 2 LIMIT 11 OFFSET 0"},
-		{config.DBMySQL, 1, true, "SELECT * FROM (\nSELECT 1, 2\n) AS q ORDER BY 1 DESC LIMIT 11 OFFSET 20"},
+		{connection.DBPostgres, 2, false, "SELECT * FROM (\nSELECT 1, 2\n) AS q ORDER BY 2 LIMIT 11 OFFSET 0"},
+		{connection.DBMySQL, 1, true, "SELECT * FROM (\nSELECT 1, 2\n) AS q ORDER BY 1 DESC LIMIT 11 OFFSET 20"},
 	} {
 		offset := 0
 		if c.desc {
@@ -225,7 +225,7 @@ func TestWrapSQL(t *testing.T) {
 // The pages of a SELECT, read with Offset on a real database, follow one
 // another; a statement that cannot be wrapped is refused before it is sent.
 func TestPages(t *testing.T) {
-	both(t, func(t *testing.T, c config.DBLogin) {
+	both(t, func(t *testing.T, c connection.DBLogin) {
 		for _, readOnly := range []bool{false, true} {
 			c.ReadOnly = readOnly
 			s := open(t, c)
@@ -277,7 +277,7 @@ func TestPages(t *testing.T) {
 			t.Errorf("after the last: %+v, %v", res, err)
 		}
 		show := "SHOW TIME ZONE"
-		if c.Kind == config.DBMySQL {
+		if c.Kind == connection.DBMySQL {
 			show = "SHOW TABLES"
 		}
 		if res := query(t, s, show); res.Wrappable {
@@ -300,7 +300,7 @@ func TestPages(t *testing.T) {
 		}
 		// Two columns of one name: PostgreSQL wraps it, MySQL would refuse.
 		dup := query(t, s, "SELECT 1 AS a, 2 AS a")
-		if dup.Wrappable != (c.Kind == config.DBPostgres) {
+		if dup.Wrappable != (c.Kind == connection.DBPostgres) {
 			t.Errorf("two columns named a: wrappable %v", dup.Wrappable)
 		}
 		if dup.Wrappable {
@@ -320,7 +320,7 @@ func TestPages(t *testing.T) {
 }
 
 func TestKeepsState(t *testing.T) {
-	my, pg := config.DBMySQL, config.DBPostgres
+	my, pg := connection.DBMySQL, connection.DBPostgres
 	for _, x := range []struct {
 		kind, sql string
 		want      bool
