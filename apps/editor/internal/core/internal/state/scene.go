@@ -37,7 +37,7 @@ func (a *State) side() scene.Side {
 
 // languagePopups is the popups of the language servers.
 func (a *State) languagePopups() scene.Language {
-	return scene.Language{Texts: a.texts(), Lang: &a.lang, Field: a.isField(), Icons: a.cfg.Editor.FileIcons}
+	return scene.Language{Texts: a.texts(), Lang: &a.lang, Field: a.embedded != nil, Icons: a.cfg.Editor.FileIcons}
 }
 
 // reviewPopups is the popups of the review.

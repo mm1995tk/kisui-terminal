@@ -2,13 +2,11 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -17,75 +15,92 @@ import (
 // text: 0 is the left end of the line however far the view is scrolled sideways,
 // and it is negative over the line numbers, -1 beside the text.
 
+// TextPointer is what the pointer does to the text of the pane with the focus.
+type TextPointer struct {
+	Panes    TwoPanes
+	Reviews  Reviews // the marks of the threads in a diff
+	Language Language
+	Follows  bool // a hover opens for a pointer that rests (the setting mouse-hover)
+	Covered  bool // something that owns the keys is open, so a popup must not appear over it
+}
+
+// TextPointer is the pointer over the text of the pane with the focus.
+func (a *State) TextPointer() TextPointer {
+	return TextPointer{
+		Panes: a.TwoPanes(), Reviews: a.Reviews(), Language: a.language(),
+		Follows: a.cfg.Editor.MouseHover, Covered: a.taker() != takerNone,
+	}
+}
+
 // PointAt moves the cursor of the current text to row and col, or extends the selection
 // to it (desk.State.PointAt). It reports whether the pointer is on text.
-func (a *State) PointAt(row, col int, extend bool) (onText bool) {
-	t := a.desk.CurText()
+func (x TextPointer) PointAt(row, col int, extend bool) (onText bool) {
+	d := x.Panes.Files.Desk
+	t := d.CurText()
 	if t == nil {
 		return false
 	}
-	b, onText := a.desk.PointAt(t, row, col, extend, a.texts().Sight(t))
+	b, onText := d.PointAt(t, row, col, extend, x.Panes.Texts.Sight(t))
 	if b != nil {
-		a.editKeys.Pick(b)
+		x.Panes.Files.Keys.Pick(b)
 	}
 	return onText
 }
 
-// ScrollPreview puts row row of the Markdown preview of t at the top of its view.
-func (a *State) ScrollPreview(t *desk.Tab, row int) { t.Preview().ScrollTo(row) }
-
-// PressText is a left press on the current text at row and col, on the base side
-// of its diff when base is set: the cursor goes there, and a drag (DragText) may
+// Press is a left press on the current text at row and col, on the base side
+// of its diff when base is set: the cursor goes there, and a drag (PointAt) may
 // follow. In insert mode, where the cursor is between two characters, it goes to
 // the side of the character that is nearer; right says that the pointer is on the
 // right half of the cell. word also selects the word there, if the pointer is on
 // text. A press on the mark of a review thread opens the thread, and begins no drag.
-func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Effect, drag bool) {
-	t := a.desk.CurText()
+func (x TextPointer) Press(base bool, row, col int, right, word bool) (drag bool) {
+	d := x.Panes.Files.Desk
+	t := d.CurText()
 	if t == nil {
-		return nil, false
+		return false
 	}
-	if a.desk.DiffFileOf(t) != nil {
+	if d.DiffFileOf(t) != nil {
 		if !base {
-			a.TwoPanes().SetDiffSide(false)
+			x.Panes.SetDiffSide(false)
 		}
-		if th := a.threadAt(t, base, row, col); th != nil {
-			a.Reviews().ShowCard(th, t.Buf.Path, false)
-			return nil, false
+		if th := x.threadAt(t, base, row, col); th != nil {
+			x.Reviews.ShowCard(th, t.Buf.Path, false)
+			return false
 		}
 		// the base side: the cursor moves there and selects, and it cannot change
-		if base && !a.TwoPanes().SetDiffSide(true) {
-			return nil, false
+		if base && !x.Panes.SetDiffSide(true) {
+			return false
 		}
 	}
-	a.lang.Popups().CloseCompletion()
-	onText := a.PointAt(row, col, false)
+	x.Language.Servers.Popups().CloseCompletion()
+	onText := x.PointAt(row, col, false)
 	switch {
 	case onText && word:
-		a.desk.SelectWord()
-		a.editKeys.Pick(t.Buf)
-	case col >= 0 && a.editKeys.Mode() == editkeys.Insert:
+		d.SelectWord()
+		x.Panes.Files.Keys.Pick(t.Buf)
+	case col >= 0 && x.Panes.Files.Keys.Mode() == editkeys.Insert:
 		b := t.Buf
-		if left := a.desk.DiffLeft(t); left != nil {
+		if left := d.DiffLeft(t); left != nil {
 			b = left.Buf
 		}
 		b.SetCursorBeside(col, right)
 	}
-	return a.SetFocus(regions.FocusEditor), true
+	x.Panes.Files.Stage.Focus(regions.FocusEditor)
+	return true
 }
 
 // threadAt is the review thread whose mark is at row and col of the diff of t
 // (pullreq.State.ThreadAt).
-func (a *State) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
-	return a.pulls.ThreadAt(&a.desk, t, a.TwoPanes().DiffFor(t), base, row, col)
+func (x TextPointer) threadAt(t *desk.Tab, base bool, row, col int) *prdata.Thread {
+	return x.Reviews.pulls.ThreadAt(x.Panes.Files.Desk, t, x.Panes.DiffFor(t), base, row, col)
 }
 
 // RestOnText is the pointer moving over the current text with no button held, at
 // row and col, on the base side of its diff when base is set. It never moves the
 // cursor: it starts the wait for the hover of the word there, shows the thread
 // whose mark it rests on, and closes what the pointer opened and left.
-func (a *State) RestOnText(base bool, row, col int) []Effect {
-	return a.rest(Resting{Cell: lspui.ScreenPt{X: col, Y: row}, OnText: true, Base: base, Row: row, Col: col, OnHover: false, OnCard: false})
+func (x TextPointer) RestOnText(base bool, row, col int) []Effect {
+	return x.rest(Resting{Cell: lspui.ScreenPt{X: col, Y: row}, OnText: true, Base: base, Row: row, Col: col, OnHover: false, OnCard: false})
 }
 
 // Resting is where a pointer with no button held is, for a UI that is told of
@@ -102,37 +117,38 @@ type Resting struct {
 // Rest is RestOnText for a pointer that can be over something else than the text.
 // The review card that the pointer opened closes when the pointer leaves it, also
 // while no other popup may open.
-func (a *State) Rest(r Resting) []Effect {
-	if !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.regions.Focus() != regions.FocusEditor) {
-		a.pulls.Review().ClosePointerCard()
+func (x TextPointer) Rest(r Resting) []Effect {
+	if !r.OnCard && (!x.Follows || x.Covered || x.Panes.Files.Stage.Regions.Focus() != regions.FocusEditor) {
+		x.Reviews.pulls.Review().ClosePointerCard()
 	}
-	return a.rest(r)
+	return x.rest(r)
 }
 
-func (a *State) rest(r Resting) []Effect {
-	if !a.cfg.Editor.MouseHover || a.hoverBlocked() {
+func (x TextPointer) rest(r Resting) []Effect {
+	if !x.Follows || x.Covered {
 		return nil
 	}
-	t := a.desk.CurText()
+	d, hover := x.Panes.Files.Desk, x.Language.Servers.Popups().Hover()
+	t := d.CurText()
 	onText := r.OnText && t != nil
-	if a.regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
-		if a.lang.Popups().Hover().ByPointer() {
-			a.lang.Popups().Hover().Close()
+	if x.Panes.Files.Stage.Regions.Focus() != regions.FocusEditor { // the keys belong to something else: a popup must not open over them
+		if hover.ByPointer() {
+			hover.Close()
 		}
 		return nil
 	}
-	if onText && a.desk.DiffFileOf(t) != nil {
-		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
-			if a.pulls.Review().RestOnMark(th, a.desk.RepoPath(t.Buf.Path)) {
-				a.lang.Popups().Hover().Close()
+	if onText && d.DiffFileOf(t) != nil {
+		if th := x.threadAt(t, r.Base, r.Row, r.Col); th != nil {
+			if x.Reviews.pulls.Review().RestOnMark(th, d.RepoPath(t.Buf.Path)) {
+				hover.Close()
 			}
 			return nil
 		}
 	}
 	if !r.OnCard {
-		a.pulls.Review().ClosePointerCard()
+		x.Reviews.pulls.Review().ClosePointerCard()
 	}
-	if a.lang.Popups().Hover().RestedOn(r.Cell) {
+	if hover.RestedOn(r.Cell) {
 		return nil
 	}
 	var pos buffer.Pos
@@ -140,79 +156,16 @@ func (a *State) rest(r Resting) []Effect {
 	ok := false
 	if onText {
 		var cols textline.Cols
-		pos, cols, ok = a.desk.WordAt(t, r.Row, r.Col, a.texts().Hang(t))
+		pos, cols, ok = d.WordAt(t, r.Row, r.Col, x.Panes.Texts.Hang(t))
 		word = lspui.NewWordSpan(pos.Row, cols.Start, cols.End)
 	}
-	return a.pointerRests(pos, word, ok, r.OnHover)
+	return x.Language.popupsDid(hover.Rest(pos, word, ok, r.OnHover))
 }
 
-// PressElsewhere closes what a press outside it closes: the hover popup, the find
-// box and the review card. A UI calls it before it does what the press is on.
-func (a *State) PressElsewhere() {
-	a.FindBox().Leave()
-	a.pulls.Review().CloseCard()
-	a.lang.Popups().Hover().PointerMoved()
-}
-
-// Dismiss is a press outside the popup called name, which closes it if it is one
-// that a press closes.
-func (a *State) Dismiss(name view.PopupName) {
-	switch name {
-	case view.PopupHover, view.PopupCard, view.PopupFind:
-		a.PressElsewhere()
-	case view.PopupCompletion:
-		a.lang.Popups().CloseCompletion()
-	case view.PopupPalette:
-		a.pal.Close()
-	case view.PopupSearch:
-		a.search.Close()
-	case view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
-		// closed with the keys
+// Dwell asks the language server about the word under a pointer that has rested.
+func (x TextPointer) Dwell(ev HoverDwell) []Effect {
+	if x.Panes.Files.Stage.Regions.Focus() != regions.FocusEditor || x.Covered {
+		return nil
 	}
-}
-
-// PressItem is a press on an item of a list of the popup called name: list is
-// the place of the list among those of the popup, row that of the item in all
-// of the list. It does what choosing the item with the keys does. A line of the
-// search is only selected, so that the file beside it shows it; pressing the
-// selected one opens it.
-func (a *State) PressItem(name view.PopupName, list, row int) []Effect {
-	switch name {
-	case view.PopupCompletion:
-		return a.language().popupsDid(a.lang.PickCompletion(&a.desk, row))
-	case view.PopupPalette:
-		if a.pal.Open() {
-			return a.paletteDid(a.pal.Choose(row))
-		}
-	case view.PopupSearch:
-		return a.SearchWindow().press(list, row)
-	case view.PopupFind:
-		a.FindBox().press(list, row)
-	case view.PopupConfirm:
-		if keys := ask.Keys(); a.ask.Current() != nil && row >= 0 && row < len(keys) {
-			return answerKey(&a.ask, keys[row])
-		}
-	case view.PopupPoint, view.PopupHover, view.PopupSignature, view.PopupCard, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys, view.PopupTrust, view.PopupCmdline:
-		// chosen with the keys
-	}
-	return nil
-}
-
-// ScrollPopup is the wheel over the popup called name, by rows.
-func (a *State) ScrollPopup(name view.PopupName, by int) {
-	switch name {
-	case view.PopupHover:
-		a.lang.Popups().Hover().ScrollBy(by)
-	case view.PopupCard:
-		if c := a.pulls.Review().Card(); c != nil {
-			c.ScrollBy(by)
-		}
-	case view.PopupSearch:
-		a.search.Move(by)
-	case view.PopupPalette:
-		a.pal.yanks.Scroll(by)
-	case view.PopupCompletion, view.PopupFind, view.PopupPoint, view.PopupSignature, view.PopupComposer, view.PopupMenu, view.PopupContext, view.PopupProposal, view.PopupKeys,
-		view.PopupTrust, view.PopupCmdline, view.PopupConfirm:
-		// moved with the keys
-	}
+	return x.Language.did(x.Language.Servers.Dwelt(x.Panes.Files.Desk, ev.Seq))
 }

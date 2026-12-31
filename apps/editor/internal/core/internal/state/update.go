@@ -19,9 +19,9 @@ func (a *State) Update(msg any) []Effect {
 	if a.embedded == nil {
 		return a.round(a.handle(msg))
 	}
-	_, _, ver := a.FieldText()
+	_, _, ver := a.Field().Text()
 	effs := a.handle(msg)
-	a.fieldTyped(msg, ver)
+	a.Field().typed(msg, ver)
 	return a.round(effs)
 }
 
@@ -43,16 +43,16 @@ func (a *State) round(effs []Effect) []Effect {
 	a.desk.Lock(a.link.Agent().Tour() != nil) // the stops are lines of the files as they were when the agent wrote it
 	a.files().LeaveReadOnly()
 	a.files().Did(a.desk.TakeRefused())
-	a.status.Settle(a.sideDoc())
+	a.status.Settle(sideDoc(&a.desk))
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
 	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().did(a.lang.Semantic(a.desk.All())))
 }
 
-// sideDoc is the text that the cursor is in, nil when it is in none.
-func (a *State) sideDoc() *buffer.Doc {
-	if t := a.desk.Side(); t.IsText() {
+// sideDoc is the text of d that the cursor is in, nil when it is in none.
+func sideDoc(d *desk.State) *buffer.Doc {
+	if t := d.Side(); t.IsText() {
 		return t.Buf.Doc
 	}
 	return nil
@@ -132,7 +132,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		a.regions.CloseHelp()
 	}
 
-	if a.embedded != nil && a.fieldKey(in) {
+	if a.embedded != nil && a.Field().key(in) {
 		return nil
 	}
 	if effs, handled := a.keyTo(a.taker(), in); handled {

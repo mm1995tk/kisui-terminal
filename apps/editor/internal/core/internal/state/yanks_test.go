@@ -104,7 +104,7 @@ func TestLongYankScrolls(t *testing.T) {
 	if _, text, _ = yankPopup(t, a); text.View.Top != text.View.Rows {
 		t.Errorf("a page down: top %d of %d rows", text.View.Top, text.View.Rows)
 	}
-	a.ScrollPopup(view.PopupPalette, 100)
+	a.PopupPointer().Scroll(view.PopupPalette, 100)
 	if _, text, _ = yankPopup(t, a); text.View.Top != 30-text.View.Rows {
 		t.Errorf("at the end: top %d", text.View.Top)
 	}

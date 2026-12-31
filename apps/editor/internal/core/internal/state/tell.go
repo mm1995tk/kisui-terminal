@@ -33,10 +33,6 @@ func (a *State) SetIDE(s *ide.Server) { a.link.Serve(s) }
 // StatusLine is the message of the status line, where a UI says what it has to say itself.
 func (a *State) StatusLine() *statusline.State { return &a.status }
 
-// HoverPopup is the hover popup, for a UI that knows which cells of its text the pointer
-// is on. What follows from letting go of a selection is DragHover's.
-func (a *State) HoverPopup() *lspui.HoverPopup { return a.lang.Popups().Hover() }
-
 // ---- the tests of the UIs ----
 
 // Parts is the fields of State, for the tests of the UIs (core/coretest).

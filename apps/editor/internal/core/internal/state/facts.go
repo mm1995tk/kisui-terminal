@@ -82,7 +82,7 @@ func (f Facts) Of(t *desk.Tab) PaneFacts {
 func (a *State) Facts() Facts {
 	hover := a.lang.Popups().Hover()
 	return Facts{
-		Root: a.root, Single: a.single, Field: a.isField(), Unsaved: a.Leaving().Unsaved() > 0,
+		Root: a.root, Single: a.single, Field: a.embedded != nil, Unsaved: a.Leaving().Unsaved() > 0,
 
 		Focus: a.regions.Focus(), Overlaid: a.overlayOpen(), FollowsPointer: a.cfg.Editor.MouseHover, WantsReleases: a.textKeys().wantsReleases(),
 
@@ -94,7 +94,7 @@ func (a *State) Facts() Facts {
 		FindOpen: a.find.Open(),
 		Card:     a.pulls.Review().Card(), CardShown: a.pulls.Review().CardShown(), CardByPointer: a.pulls.Review().PointerCard(), Composing: a.pulls.Review().Composing(),
 		HoverOpen: hover.Open(), HoverSelecting: hover.Selecting(), HoverSelected: hover.HasSel(),
-		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.pointerOwner(), SearchGeom: a.SearchWindow().geom(),
+		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.PopupPointer().owner(), SearchGeom: a.SearchWindow().geom(),
 	}
 }
 

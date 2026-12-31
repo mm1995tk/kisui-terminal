@@ -220,7 +220,7 @@ func (s *Session) scrolled(m schema.Request) {
 		return
 	}
 	if t.preview {
-		s.core.ScrollPreview(t.tab, m.Top)
+		t.tab.Preview().ScrollTo(m.Top)
 		t.at = spot{top: max(0, m.Top), left: 0}
 		return
 	}

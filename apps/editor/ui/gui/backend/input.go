@@ -172,7 +172,7 @@ func (s *Session) covered(press bool) bool {
 	if s.core.Facts().PointerOwner == "" {
 		return false
 	}
-	s.core.PointOwner(core.PointerAct{Press: press, Release: false, Left: press, Wheel: 0}, false)
+	s.core.PopupPointer().PointOwner(core.PointerAct{Press: press, Release: false, Left: press, Wheel: 0}, false)
 	return true
 }
 
@@ -198,26 +198,26 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 		return effs
 	case "rest":
 		if t := s.texts[m.Key]; t != nil && !t.preview && t.tab == c.Facts().Cur.Tab && !s.covered(false) {
-			return c.RestOnText(t.base, m.Row, m.Col)
+			return c.TextPointer().RestOnText(t.base, m.Row, m.Col)
 		}
 	case "leave":
-		c.HoverPopup().StaleMouse() // an open popup stays: the pointer may be going to it
+		c.HoverPointer().Popup.StaleMouse() // an open popup stays: the pointer may be going to it
 	case "node":
 		if !s.covered(true) {
-			c.PressElsewhere()
+			c.PopupPointer().PressElsewhere()
 			return c.SideBar().PressNode(m.Key, m.Row, m.Clicks >= 2)
 		}
 	case "item":
 		return c.PressItem(m.Name, m.List, m.Row)
 	case "nodeDo":
 		if !s.covered(true) && m.Key == core.TreeFiles {
-			c.PressElsewhere()
+			c.PopupPointer().PressElsewhere()
 			return c.Tree().Do(m.Row, m.ID, core.NodeAct(m.Do))
 		}
 	case "dismiss":
-		c.Dismiss(m.Name)
+		c.PopupPointer().Dismiss(m.Name)
 	case "popupScroll":
-		c.ScrollPopup(m.Name, m.By)
+		c.PopupPointer().Scroll(m.Name, m.By)
 	case "do":
 		return c.Press(m.Do)
 	}
@@ -227,7 +227,7 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 // press is a press on a text of the panes.
 func (s *Session) press(m schema.Request) []core.Effect {
 	c := s.core
-	c.PressElsewhere()
+	c.PopupPointer().PressElsewhere()
 	t := s.texts[m.Key]
 	if t == nil {
 		return nil
@@ -245,11 +245,10 @@ func (s *Session) press(m schema.Request) []core.Effect {
 		s.drag.key = m.Key
 		return nil
 	}
-	effs, drag := c.PressText(t.base, m.Row, m.Col, m.Right, m.Clicks >= 2)
-	if drag {
+	if c.TextPointer().Press(t.base, m.Row, m.Col, m.Right, m.Clicks >= 2) {
 		s.drag.key = m.Key
 	}
-	return effs
+	return nil
 }
 
 // dragged is the pointer moving with its button held, or letting it go.
@@ -257,12 +256,12 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 	c, t := s.core, s.texts[s.drag.key]
 	switch {
 	case s.drag.name != "":
-		return c.DragHover(hoverPt(m), m.T == "release")
+		return c.HoverPointer().Drag(hoverPt(m), m.T == "release")
 	case t == nil || t.tab != c.Facts().Cur.Tab:
 	case t.preview:
 		return c.Preview().Drag(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
 	case m.T == "drag":
-		c.PointAt(m.Row, m.Col, true)
+		c.TextPointer().PointAt(m.Row, m.Col, true)
 	}
 	return nil
 }
@@ -278,7 +277,7 @@ func hoverPt(m schema.Request) core.HoverPt {
 // pressPopup is a press on the text of a popup.
 func (s *Session) pressPopup(m schema.Request) {
 	if m.Name == core.PopupHover && s.core.Facts().HoverOpen {
-		s.core.HoverPopup().StartSel(hoverPt(m))
+		s.core.HoverPointer().Popup.StartSel(hoverPt(m))
 		s.drag.name = m.Name
 	}
 }

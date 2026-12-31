@@ -193,7 +193,7 @@ func (a *State) HandleEvent(ev Event) []Effect {
 	case HoldScrollTick:
 		return a.edited(a.desk.Cur(), a.editKeys.Tick(ev.Seq))
 	case HoverDwell:
-		return a.HoverDwell(ev)
+		return a.TextPointer().Dwell(ev)
 	case SearchTick:
 		return a.SearchWindow().did(a.search.Settled(ev.typed))
 	case TitleCopiedFade:
