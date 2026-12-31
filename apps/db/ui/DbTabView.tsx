@@ -702,6 +702,8 @@ function ResultTable(props: {
           class={styles.table}
           tabindex={0}
           data-place="dbResult"
+          // Cmd+C を、macOS の Edit メニューより先に受ける（ui-kit/behaviors/editKeys.ts）
+          data-edit-keys=""
           onKeyDown={keydown}
         >
           <Head result={props.result} sort={props.sort} onSort={props.onSort} />
