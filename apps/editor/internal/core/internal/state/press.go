@@ -17,7 +17,7 @@ func (a *State) Press(action string) []event.Effect {
 		a.TwoPanes().FocusOther()
 		return a.CurPath().CopyRel()
 	case shape.PressSplit:
-		a.Diffs().toggleSplit()
+		a.Diffs().ToggleSplit()
 		return nil
 	}
 	return a.HoverPointer().press(action)

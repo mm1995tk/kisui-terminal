@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -18,23 +17,13 @@ func (a *State) handleCtl(m event.CtlCall) []event.Effect {
 	var effs []event.Effect
 	switch m.Req.Cmd {
 	case "diff":
-		answer, effs = a.comparing().asked(m.Req.Path)
+		answer, effs = a.comparing().Asked(m.Req.Path)
 	case "exec":
 		answer, effs = a.ctlExec(m.Req.Line)
 	default:
 		answer, effs = a.Agents().asked(m.Req)
 	}
 	return append([]event.Effect{event.ReplyCtl{To: m.Reply, Resp: answer}}, effs...)
-}
-
-// asked opens diff mode against HEAD for the control socket, and the file path in it unless
-// that is "".
-func (c comparing) asked(path string) (agentlink.Answer, []event.Effect) {
-	effs := c.diffDid(c.desk.Diff().Open(gitdiff.BaseHead))
-	if path != "" && !c.files.Show(path, nil) {
-		return agentlink.CantOpen(path), effs
-	}
-	return agentlink.Done(msg.S("")), effs
 }
 
 // asked does what a request of the control socket has an agent show.

@@ -55,10 +55,10 @@ func init() {
 			return explorer.Place{Tree: a.explorer, Half: (a.regions.Sizes().ScreenH - 3) / 2}
 		}, func(a *State, outs []explorer.Outcome) []event.Effect { return a.Tree().did(outs) }),
 		regions.AreaChanges: placeOf(dict.Dict.KeyChangesTitle, true, gitdiff.Keys, func(a *State) *gitdiff.State { return a.desk.Diff() }, func(a *State, outs []gitdiff.Outcome) []event.Effect {
-			return a.comparing().diffDid(outs)
+			return a.comparing().DiffDid(outs)
 		}),
 		regions.AreaCard: placeOf(dict.Dict.KeyCardTitle, false, review.Keys, func(a *State) *review.State { return a.pulls.Review() }, func(a *State, outs []review.Outcome) []event.Effect {
-			return a.comparing().reviewed(outs)
+			return a.comparing().Reviewed(outs)
 		}),
 		regions.AreaProposal: placeOf(dict.Dict.KeyProposalTitle, false, proposal.Keys, func(a *State) *proposal.State { return a.link.Proposals() }, func(a *State, outs []proposal.Outcome) []event.Effect {
 			return a.Agents().decided(outs)

@@ -43,5 +43,5 @@ func (a *State) handleWatch() []event.Effect {
 		return []event.Effect{WatchTimer()}
 	}
 	a.explorer.Tick(reloaded)
-	return event.Batch([]event.Effect{WatchTimer()}, a.comparing().diffDid(a.desk.Diff().Tick(reloaded)))
+	return event.Batch([]event.Effect{WatchTimer()}, a.comparing().DiffDid(a.desk.Diff().Tick(reloaded)))
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/comparing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
@@ -65,7 +66,7 @@ func (s SideBar) Wheel(row, bodyH, wheel int) {
 type SidePointer struct {
 	bar       SideBar
 	tree      FileTree
-	comparing comparing // does what the outcomes of diff mode ask
+	comparing comparing.Followup // does what the outcomes of diff mode ask
 	stage     stage.Stage
 }
 
@@ -80,7 +81,7 @@ func (s SidePointer) Click(sy int, double bool) []event.Effect {
 	if h := s.bar.treeH(); s.bar.diff.On() && sy >= h {
 		if sy > h {
 			if outs := s.bar.diff.Click(sy - 1 - h); outs != nil {
-				return s.comparing.diffDid(outs)
+				return s.comparing.DiffDid(outs)
 			}
 		}
 		s.stage.Focus(regions.FocusChanges)
@@ -98,7 +99,7 @@ func (s SidePointer) PressNode(id string, i int, double bool) []event.Effect {
 		return s.tree.did(s.bar.tree.ClickNode(i, double))
 	case shape.TreeChanges:
 		if outs := s.bar.diff.ClickNode(i); outs != nil {
-			return s.comparing.diffDid(outs)
+			return s.comparing.DiffDid(outs)
 		}
 		s.stage.Focus(regions.FocusChanges)
 	}

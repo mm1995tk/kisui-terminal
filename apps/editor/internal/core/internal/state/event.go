@@ -56,7 +56,7 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 	case event.ClipboardRead:
 		return a.clipboardRead(ev)
 	case event.PullReply:
-		return a.comparing().pullDid(a.pulls.Take(&a.desk, ev.Reply))
+		return a.comparing().PullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case event.LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
 		return append([]event.Effect{event.WaitLSP{From: a.lang.Events()}}, a.language().did(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)

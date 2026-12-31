@@ -24,7 +24,7 @@ import (
 func (a *State) settingsCommand(c excmd.Settings) []event.Effect {
 	switch c.Do {
 	case excmd.Trust:
-		return a.comparing().pullDid(a.folderTrust().command())
+		return a.comparing().PullDid(a.folderTrust().command())
 	case excmd.ReloadConfig:
 		a.configuration().reload()
 	case excmd.Theme:
