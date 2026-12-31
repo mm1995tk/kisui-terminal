@@ -4,13 +4,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // route.go is the one place that says which of the open things has the keyboard.
+// First taker, and when nothing takes every key, keysAt.
 // A key (HandleKey), a paste (HandlePaste), the place where what is typed shows (Typing,
-// takesTyping), the `?` list (activeArea), the hover popup (hoverBlocked) and the scroll
+// taker.typesInto), the `?` list (activeArea), the hover popup (TextPointer) and the scroll
 // of a held key (wantsReleases) all ask here.
 
 // taker is what takes every key and paste, whatever has the focus.
@@ -43,7 +42,7 @@ func (a *State) taker() taker {
 		return takerSearch
 	case a.pal.Open():
 		return takerPalette
-	case a.review().Composing():
+	case a.pulls.Review().Composing():
 		return takerComposer
 	case a.ask.Asking():
 		return takerConfirm
@@ -53,12 +52,52 @@ func (a *State) taker() taker {
 		return takerContext
 	case a.cmd.IsOpen():
 		return takerCmdline
-	case a.finding():
+	case a.FindBox().takesKeys():
 		return takerFind
 	case a.regions.Layout().ResizeMode:
 		return takerResizeMode
 	}
 	return takerNone
+}
+
+// keyHolder is what has the keys when nothing takes every key (takerNone). What hangs from the
+// text (the hover popup, the completion list, a snippet) has them only in placeText.
+type keyHolder int
+
+const (
+	placeText     keyHolder = iota // the editor area: a text, an image, or the first screen
+	placeTerminal                  // the terminal panel: the shell owns the keyboard, whatever is open over the text
+	placeCard                      // the review card that was not opened by the pointer
+	placeTree                      // the file tree
+	placeChanges                   // the CHANGES list
+)
+
+// keysAt is where the next key goes when nothing takes every key.
+func (a *State) keysAt() keyHolder {
+	focus := a.regions.Focus()
+	if focus != regions.FocusTerminal && a.pulls.Review().CardTakesKeys() {
+		return placeCard
+	}
+	switch focus {
+	case regions.FocusTerminal:
+		return placeTerminal
+	case regions.FocusExplorer:
+		return placeTree
+	case regions.FocusChanges:
+		return placeChanges
+	case regions.FocusEditor:
+		// after the switch
+	}
+	return placeText
+}
+
+// closeTextPopups closes what hangs from the text and takes keys once the text has lost
+// them: the pointer can move the keys while one is open.
+func (a *State) closeTextPopups() {
+	if a.regions.Focus() != regions.FocusEditor {
+		a.lang.Popups().CloseCompletion()
+		a.lang.Popups().Hover().Close()
+	}
 }
 
 // keyTo hands a key to what takes every key. handled is false when nothing does.
@@ -67,40 +106,30 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerLeaving, takerConfirm:
-		return a.answer(in.String()), true
+		return answerKey(&a.ask, in.String()), true
 	case takerTrust:
-		return a.handleTrustKey(in.String()), true
+		return a.folderTrust().key(in.String()), true
 	case takerSearch:
-		return a.HandleSearchKey(in), true
+		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
-		return a.paletteInput(in), true
+		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.settings.commands)), true
 	case takerComposer:
-		return a.HandleComposerKey(in), true
+		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
 		// y accepts, n and Esc reject (AreaProposal)
 		effs, _ := a.areaKey(regions.AreaProposal, in.String())
 		return effs, true
 	case takerContext:
-		return a.linkDid(a.link.ContextKey(in)), true
+		return a.Agents().did(a.link.ContextKey(in)), true
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { return a.handleFindKey(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.Pasting().field(in)); return nil }), true
 	case takerResizeMode:
-		a.resizeKey(in.String())
+		a.Regions().resizeKey(in.String())
 		return nil, true
 	}
 	return nil, false
-}
-
-// resizeKey is a key of the resize mode: the front end moves the border.
-func (a *State) resizeKey(key string) {
-	if a.regions.ResizeKey(key) {
-		a.status.Clear()
-	} else {
-		a.status.Info(msg.T(dict.Dict.ResizeHint))
-	}
-	a.out.ui.ResizeKey(key)
 }
 
 // pasteTo is keyTo for a paste: what takes no text ignores it.
@@ -109,15 +138,15 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerSearch:
-		return a.searchInput(in), true
+		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
-		return a.paletteInput(in), true
+		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.settings.commands)), true
 	case takerComposer:
-		a.review().Paste(in.Content)
+		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:
-		a.cmd.Type(a.pasted(in))
+		a.cmd.Type(a.Pasting().field(in))
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { return a.findInput(in) }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.Pasting().field(in)); return nil }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

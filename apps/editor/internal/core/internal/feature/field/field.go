@@ -35,6 +35,15 @@ func New(name string) State {
 // Name is the file name that decides the syntax.
 func (f *State) Name() string { return f.name }
 
+// SyntaxName is the file name that decides the syntax of a text whose file is path: that of
+// the field, or path when f is nil, which is an editor that is not a field.
+func (f *State) SyntaxName(path string) string {
+	if f == nil {
+		return path
+	}
+	return f.name
+}
+
 // Restart forgets the completion asked for: an answer still to come is for the text before.
 func (f *State) Restart() {
 	f.asked++

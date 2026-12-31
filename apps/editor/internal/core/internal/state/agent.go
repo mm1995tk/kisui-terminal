@@ -8,20 +8,39 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// The coding agents that talk to the editor (internal/core/internal/flow/agentlink): what
-// follows from what they show and ask for in the files, the focus, the palette and the
-// status line, and when the keys of a tour are the tour's. Their ":" commands are in ctl.go.
+// Agents is the coding agents that talk to the editor (internal/core/internal/flow/agentlink):
+// what follows from what they show and ask for in the files, the focus, the palette and the
+// status line. What they ask through the control socket is in ctl.go.
+type Agents struct {
+	Link    *agentlink.State
+	Files   stage.Files
+	Snippet *snippet.State
+	Palette *Palette // the list of the marks
+}
 
-// linkDid does what the outcomes of the agents ask of the editor.
-func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
+// Agents is the coding agents with what follows from what they do.
+func (a *State) Agents() Agents {
+	return Agents{Link: &a.link, Files: a.files(), Snippet: &a.snip, Palette: a.pal}
+}
+
+// sizes is the sizes of the screen, which what an agent shows is fitted to.
+func (x Agents) sizes() frame.Sizes { return x.Files.Stage.Regions.Sizes() }
+
+// did does what the outcomes of the agents ask of the editor.
+func (x Agents) did(outcomes []agentlink.Outcome) []Effect {
 	var effs []Effect
 	for _, o := range outcomes {
 		switch o := o.(type) {
@@ -30,42 +49,53 @@ func (a *State) linkDid(outcomes []agentlink.Outcome) []Effect {
 		case agentlink.After:
 			effs = append(effs, StartTimer{After: o.Wait, Fire: AgentReply{Reply: o.Then}})
 		case agentlink.InDesk:
-			a.files().Did(o.Outs)
+			x.Files.Did(o.Outs)
 		case agentlink.Placed:
 			// The popups that hang from the cursor, and a completion that would replace
 			// up to it, belong to where it was.
-			a.lang.PlaceLeft()
-			a.snip.End()
+			x.Files.Lang.PlaceLeft()
+			x.Snippet.End()
 		case agentlink.Focus:
-			effs = append(effs, a.SetFocus(regions.FocusEditor)...)
+			x.Files.Stage.Focus(regions.FocusEditor)
 		case agentlink.Pick:
-			effs = append(effs, a.pal.Pick(msg.T(dict.Dict.MarkListTitle), a.markItems(o.Marks), func(i int) []Effect {
-				return a.linkDid(a.link.OpenMark(&a.desk, a.regions.Sizes(), a.desk.Cur(), o.Marks[i]))
+			effs = append(effs, x.Palette.Pick(msg.T(dict.Dict.MarkListTitle), markItems(x.Files.Root, o.Marks), func(i int) []Effect {
+				return x.did(x.Link.OpenMark(x.Files.Desk, x.sizes(), x.Files.Desk.Cur(), o.Marks[i]))
 			})...)
 		case agentlink.Paste:
-			a.stage().Paste(o.Text)
+			x.Files.Stage.Paste(o.Text)
 		case agentlink.Accepted:
-			a.explorer.RefreshIn(2) // the agent writes the file after its answer
+			x.Files.Tree.RefreshIn(2) // the agent writes the file after its answer
 		case agentlink.Save:
-			effs = append(effs, a.linkDid(o.Then(a.files().Save(o.Tab)))...)
+			effs = append(effs, x.did(o.Then(x.Files.Save(o.Tab)))...)
 		case agentlink.Tell:
 			effs = append(effs, ReplyIDE{To: o.To, Reply: o.Reply})
 		case agentlink.Notice:
-			a.status.Say(o.Msg, o.Bad)
+			x.Files.Status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
 }
 
-// SendContext tells an agent the place in the file that the person is at.
-func (a *State) SendContext() []Effect { return a.linkDid(a.link.SendContext(&a.desk, &a.lang)) }
+// decided does what follows from the person's answer to a change that an agent proposes.
+func (x Agents) decided(outs []proposal.Outcome) []Effect { return x.did(x.Link.Decided(outs)) }
 
-// markItems is ms as the palette lists them.
-func (a *State) markItems(ms []agent.PlacedMark) []palette.Item {
+// toured does what the outcomes of the tour ask.
+func (x Agents) toured(outs []agent.Outcome) []Effect {
+	return x.did(x.Link.TourDid(x.Files.Desk, x.sizes(), outs))
+}
+
+// SendContext tells an agent the place in the file that the person is at.
+func (x Agents) SendContext() []Effect {
+	return x.did(x.Link.SendContext(x.Files.Desk, x.Files.Lang))
+}
+
+// markItems is ms as the palette lists them, with their paths from root.
+func markItems(root string, ms []agent.PlacedMark) []palette.Item {
 	items := make([]palette.Item, len(ms))
 	for i, m := range ms {
-		at := fmt.Sprintf("%s:%d ", a.Rel(m.Path), m.At+1)
-		about := view.AboutFile(cells.Visible(a.Rel(m.Path)), "")
+		rel := paths.RelTo(root, m.Path)
+		at := fmt.Sprintf("%s:%d ", rel, m.At+1)
+		about := view.AboutFile(cells.Visible(rel), "")
 		about.Lead = utf8.RuneCountInString(at)
 		items[i] = palette.Item{
 			Label:  msg.S(at + cells.Visible(m.Note)),
@@ -78,14 +108,14 @@ func (a *State) markItems(ms []agent.PlacedMark) []palette.Item {
 
 // stepMark moves to the next mark (by = 1) or the previous one (by = -1) after the cursor
 // of from.
-func (a *State) stepMark(from *desk.Tab, by int) []Effect {
-	return a.linkDid(a.link.StepMark(&a.desk, a.regions.Sizes(), from, by))
+func (x Agents) stepMark(from *desk.Tab, by int) []Effect {
+	return x.did(x.Link.StepMark(x.Files.Desk, x.sizes(), from, by))
 }
 
 // markHint is the keys of the marks, shown at the foot while the cursor of
 // the editor is on a line with a mark; nothing otherwise.
-func (a *State) markHint() msg.Msg {
-	if a.regions.Focus() != regions.FocusEditor || !a.link.OnMark(&a.desk) {
+func (x Agents) markHint() msg.Msg {
+	if x.Files.Stage.Regions.Focus() != regions.FocusEditor || !x.Link.OnMark(x.Files.Desk) {
 		return msg.S("")
 	}
 	return msg.T(dict.Dict.MarkHint)
@@ -99,23 +129,12 @@ func (a *State) tourHasKeys() bool {
 		a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !a.find.Open()
 }
 
-// refusedByTour reports whether there is a tour, which allows no edits, and
-// tells the person so. What opens a file and edits it at once asks this first:
-// the lock of round has not come to that file yet.
-func (a *State) refusedByTour() bool {
-	if a.link.Agent().Tour() == nil {
-		return false
-	}
-	a.status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
-	return true
-}
-
 // agentOperations is the operations on what the agents show and are told.
 var agentOperations = operations{
-	"send_to_agent":     (*State).SendContext,
-	"goto_next_mark":    func(a *State) []Effect { return a.stepMark(a.desk.CurText(), 1) },
-	"goto_prev_mark":    func(a *State) []Effect { return a.stepMark(a.desk.CurText(), -1) },
-	"remove_mark":       func(a *State) []Effect { return a.linkDid(a.link.RemoveMark(&a.desk)) },
-	"remove_file_marks": func(a *State) []Effect { return a.linkDid(a.link.RemoveFileMarks(&a.desk)) },
-	"mark_picker":       func(a *State) []Effect { return a.linkDid(a.link.PickMark(&a.desk)) },
+	"send_to_agent":     func(a *State) []Effect { return a.Agents().SendContext() },
+	"goto_next_mark":    func(a *State) []Effect { return a.Agents().stepMark(a.desk.CurText(), 1) },
+	"goto_prev_mark":    func(a *State) []Effect { return a.Agents().stepMark(a.desk.CurText(), -1) },
+	"remove_mark":       func(a *State) []Effect { return a.Agents().did(a.link.RemoveMark(&a.desk)) },
+	"remove_file_marks": func(a *State) []Effect { return a.Agents().did(a.link.RemoveFileMarks(&a.desk)) },
+	"mark_picker":       func(a *State) []Effect { return a.Agents().did(a.link.PickMark(&a.desk)) },
 }

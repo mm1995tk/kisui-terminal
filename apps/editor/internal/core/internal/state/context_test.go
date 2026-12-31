@@ -18,7 +18,7 @@ func TestSendContextLineSelection(t *testing.T) {
 	a := newCoreAt(dir, f)
 	b := a.desk.CurText().Buf
 	b.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 2, Col: 0})
-	a.SendContext()
+	a.Agents().SendContext()
 	want := "a.txt:1-2\n```\none\ntwo\n```\n"
 	if a.link.Agent().Context() == nil || a.link.Agent().Context().Text != want {
 		t.Fatalf("got %+v want %q", a.link.Agent().Context(), want)

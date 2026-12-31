@@ -52,7 +52,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 	pr := &info
 	settle(a, prFound(a, pr, false))
-	if s := *review.PartsForTest(a.review()).Sync; !a.desk.Diff().PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
+	if s := *review.PartsForTest(a.pulls.Review()).Sync; !a.desk.Diff().PrShown() || !s.Known || s.Behind != 0 || s.Ahead != 0 {
 		t.Fatalf("opened: shown=%v sync=%+v", a.desk.Diff().PrShown(), s)
 	}
 
@@ -63,7 +63,7 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	gitIn(t, src, "push", "-q", origin, "feature", "feature:refs/pull/7/head")
 
 	// r: nothing known to pull yet, so it reads the pull request again
-	if a.pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffFindingPR() {
+	if a.comparing().pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffFindingPR() {
 		t.Fatalf("first r: msg = %s", a.status.Msg().String())
 	}
 	next := *pr
@@ -78,12 +78,12 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	if got := a.desk.Diff().Pr().HeadRefOid; got != second {
 		t.Fatalf("the pull request shown still has the old head %s, want %s", got, second)
 	}
-	if s := *review.PartsForTest(a.review()).Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || s.Text().String() != dict.Current().GitHubPRUpdated() {
+	if s := *review.PartsForTest(a.pulls.Review()).Sync; !s.Known || s.Behind != 1 || s.Ahead != 0 || s.Text().String() != dict.Current().GitHubPRUpdated() {
 		t.Fatalf("after the push: sync = %+v, text = %s", s, s.Text().String())
 	}
 
 	// r again pulls
-	effs := a.pullDid(a.pulls.Reload(&a.desk))
+	effs := a.comparing().pullDid(a.pulls.Reload(&a.desk))
 	if a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("second r: msg = %s", a.status.Msg().String())
 	}
@@ -101,12 +101,12 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 // no pull request to read again.
 func TestPullEndsAfterTheListFailed(t *testing.T) {
 	a, _ := prApp(t)
-	*review.PartsForTest(a.review()).Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
-	if a.pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
+	*review.PartsForTest(a.pulls.Review()).Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
+	if a.comparing().pullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}
 	gitIn(t, a.root, "branch", "-q", "-D", "main")
-	settle(a, a.ReloadChanges())
+	settle(a, a.Diffs().Reload())
 	if a.desk.Diff().PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
@@ -122,11 +122,11 @@ func TestCheckoutEndsAfterGoingToHead(t *testing.T) {
 	a, file := prApp(t)
 	pr := *a.desk.Diff().Pr()
 	pr.Number, pr.HeadRefName = 8, "other"
-	if a.pullDid(a.pulls.Checkout(&a.desk, &pr, false, gitdiff.RightWork)); a.status.Msg().String() != dict.Current().DiffCheckout(8) {
+	if a.comparing().pullDid(a.pulls.Checkout(&a.desk, &pr, false, gitdiff.RightWork)); a.status.Msg().String() != dict.Current().DiffCheckout(8) {
 		t.Fatalf("setup: msg = %s", a.status.Msg().String())
 	}
 	seq := a.desk.Diff().PrSeq()
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	gitIn(t, a.root, "checkout", "-q", "-b", "other", "main") // what the checkout does
 	settle(a, a.HandleEvent(PullReply{Reply: pullreq.CheckedOut{Seq: seq, PR: &pr, Right: gitdiff.RightWork, Err: nil}}))
 	if a.pulls.Branch() != "other" || a.status.Msg().String() != dict.Current().DiffSwitched(8, "other") {

@@ -70,6 +70,28 @@ describe("移っている間に打ったキー", () => {
     assert.deepEqual(typed, []);
   });
 
+  it("移らないまま終わったら、続けて何も打たなくても捨てる", () => {
+    const { at, t, typed, arrive } = start();
+    at.movingTo = "b";
+    t.take("x");
+    t.gaveUp();
+    at.movingTo = "b";
+    t.take("y");
+    arrive("b");
+    t.focused(true);
+    assert.deepEqual(typed, ["b:y"]);
+  });
+
+  it("着いた先にキーが届くのを待つ間に、次の移動が終わっても、着いた先のために打ったものは残す", () => {
+    const { at, t, typed, arrive } = start();
+    at.movingTo = "b";
+    t.take("x");
+    arrive("b");
+    t.gaveUp();
+    t.focused(true);
+    assert.deepEqual(typed, ["b:x"]);
+  });
+
   it("待つ間にほかの所へ移ったら捨てる", () => {
     const { at, t, typed, arrive } = start();
     at.movingTo = "b";

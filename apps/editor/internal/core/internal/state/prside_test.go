@@ -33,7 +33,7 @@ func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
 	})
 	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
 	tb := a.desk.CurText()
-	return a, tb, a.DiffFor(tb)
+	return a, tb, a.TwoPanes().DiffFor(tb)
 }
 
 // A card hangs where the mark of its thread is, on a row of the diff: a thread of
@@ -64,7 +64,7 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 	same := &thread2
 	at := func(th *prdata.Thread) string {
-		a.ShowCard(th, tb.Path(), false)
+		a.Reviews().ShowCard(th, tb.Path(), false)
 		p := popupNamed(t, a, view.PopupCard)
 		at, ok := p.At.(view.AtText)
 		if !ok {
@@ -72,7 +72,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		}
 		return fmt.Sprintf("%s %d", at.ID, at.Row)
 	}
-	file, base := tb.Path(), diffPanes(a, tb, a.DiffFor(tb), frame.DiffGeom{
+	file, base := tb.Path(), diffPanes(a, tb, a.TwoPanes().DiffFor(tb), frame.DiffGeom{
 		H:      10,
 		LeftW:  40,
 		RightW: 40,
@@ -91,7 +91,7 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 	// one pane: on the row that shows the line, a deleted one too
 	a.desk.Diff().Command("unified")
-	a.DiffFor(tb)
+	a.TwoPanes().DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
 	}
@@ -129,8 +129,8 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		t.Fatal("the HEAD view is not shown")
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-	a.SpaceMode("v", "c")
-	if a.review().Composer() == nil {
+	SpaceMode(a, "v", "c")
+	if a.pulls.Review().Composer() == nil {
 		t.Fatalf("no comment editor: %q", a.status.Msg().String())
 	}
 	a.HandleKey(keys.Key{
@@ -141,7 +141,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := a.pulls.Review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way

@@ -118,13 +118,13 @@ func TestScenes(t *testing.T) {
 			sc.say(`{"t":"close"}`)
 		}},
 		{name: "split", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.SplitOpen)
+			sc.s.apply(sc.s.core.TwoPanes().Split)
 			sc.keys("esc")
 			sc.say(`{"t":"node","key":"files","row":2,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.text","row":2,"col":3,"clicks":2}`)
 		}},
 		{name: "diff", file: "a.txt", git: true, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.ToggleGitDiff)
+			sc.s.apply(sc.s.core.Diffs().Toggle)
 			sc.wait(func() bool { return !*coretest.DiffParts(inside(sc.s).Desk.Diff()).Loading })
 			sc.say(`{"t":"node","key":"changes","row":0,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.base","row":2,"col":3,"clicks":1}`)
@@ -167,7 +167,7 @@ func TestScenes(t *testing.T) {
 			sc.keys("w", "y", "x", "y", "space", "r", "down", "enter")
 		}},
 		{name: "search", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(func() []core.Effect { return sc.s.core.OpenSearchArgs("println", false) })
+			sc.s.apply(func() []core.Effect { return sc.s.core.SearchWindow().OpenArgs("println", false) })
 			sc.wait(func() bool { return len(inside(sc.s).Search.Res().Hits) > 0 })
 			sc.say(`{"t":"popupScroll","name":"search","by":1}`)
 			sc.say(`{"t":"dismiss","name":"search"}`)
@@ -181,15 +181,15 @@ func TestScenes(t *testing.T) {
 			sc.keys("n", "esc")
 		}},
 		{name: "preview", file: "b.md", git: false, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.TogglePreview)
+			sc.s.apply(sc.s.core.Preview().Toggle)
 			sc.frame()
 			sc.say(`{"t":"press","key":"0.preview","row":2,"col":0,"clicks":1}`, `{"t":"drag","key":"0.preview","row":2,"col":4}`)
 			sc.say(`{"t":"release","key":"0.preview","row":2,"col":4}`)
-			sc.s.apply(sc.s.core.TogglePreview)
+			sc.s.apply(sc.s.core.Preview().Toggle)
 			sc.frame()
 		}},
 		{name: "resize", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.StartResize)
+			sc.s.apply(sc.s.core.Regions().StartResize)
 			sc.keys("l", "=", "esc")
 			sc.s.apply(func() []core.Effect { inside(sc.s).Stage.ToggleTerm(); return nil })
 			sc.frame()

@@ -59,6 +59,15 @@ func (p *Palette) pickLive(title msg.Msg, onPick func(int) []Effect) []Effect {
 	return nil
 }
 
+// Take passes a key or a paste to the open palette. in is as a one-line field takes it
+// (State.pasted).
+func (p *Palette) Take(in keys.Event, commands []palette.Command) []palette.Outcome {
+	if k, ok := in.(keys.Key); ok && p.yanks.Page(k.String()) {
+		return nil
+	}
+	return p.State.Take(in, commands)
+}
+
 // paletteDid does what the outcomes of the palette ask of the editor.
 func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 	var effs []Effect
@@ -66,7 +75,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		switch o := o.(type) {
 		case palette.Picked:
 			if y := a.pal.yanks; y != nil {
-				effs = append(effs, a.pickYank(y.All()[o.Index], o.Key)...)
+				effs = append(effs, a.edited(a.YankPicker().picked(y.All()[o.Index], o.Key))...)
 			} else if a.pal.OnPick != nil {
 				effs = append(effs, a.pal.OnPick(o.Index)...)
 			}
@@ -78,31 +87,24 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 			files := a.files()
 			files.GoTo(filepath.Join(a.root, o.File), func(t *desk.Tab) { files.PutAt(t, o.Line, o.Col) })
 		case palette.Run:
-			effs = append(effs, a.operate(a.commands[o.Index].Cmd, a.commands[o.Index].Ex)...)
+			effs = append(effs, a.operate(a.settings.commands[o.Index].Cmd, a.settings.commands[o.Index].Ex)...)
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
-			effs = append(effs, a.lspDid(a.lang.Popups().Symbols().Typed())...)
+			effs = append(effs, a.language().popupsDid(a.lang.Popups().Symbols().Typed())...)
 		}
 	}
 	return effs
 }
 
-// paletteInput passes a key or a paste to the open palette.
-func (a *State) paletteInput(in keys.Event) []Effect {
-	if k, ok := in.(keys.Key); ok && a.pal.yanks.Page(k.String()) {
-		return nil
-	}
-	return a.paletteDid(a.pal.Take(a.pasted(in), a.commands))
-}
+// paletteWidth is the width of the palette window on a screen of the size s.
+func paletteWidth(s frame.Sizes) int { return frame.Clamp(s.ScreenW*3/5, 30, 100) }
 
-// paletteWidth is the width of the palette window.
-func (a *State) paletteWidth() int { return frame.Clamp(a.regions.Sizes().ScreenW*3/5, 30, 100) }
-
-// fitPalette filters the palette's list and sizes its input, while it is open.
-func (a *State) fitPalette() {
-	if a.pal.Open() {
-		a.pal.Fit(a.commands, a.paletteWidth())
-		a.fitYanks()
+// fitIn filters the list of commands and sizes the input for a screen of the size s, while
+// the palette is open.
+func (p *Palette) fitIn(s frame.Sizes, commands []palette.Command) {
+	if p.Open() {
+		p.Fit(commands, paletteWidth(s))
+		p.fitYanks(s.ScreenH)
 	}
 }

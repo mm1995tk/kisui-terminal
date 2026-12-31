@@ -76,26 +76,26 @@ func (a *App) diffLeftWidth(w int) int {
 func (a *App) ResizeSide(delta int) {
 	a.areas.sideW = a.sideWidth() + delta
 	a.areas.sideW = a.sideWidth()
-	a.core.FollowCursor()
+	a.core.Scroll().Follow()
 }
 
 // ResizeTerm moves the terminal panel's border by delta rows.
 func (a *App) ResizeTerm(delta int) {
 	a.areas.panelH = a.panelHeight() + delta
 	a.areas.panelH = a.panelHeight()
-	a.core.FollowCursor()
+	a.core.Scroll().Follow()
 }
 
 func (a *App) resizePreviewBy(deltaPct int) {
 	a.areas.previewPct = core.Clamp(a.previewPercent()+deltaPct, 10, 90)
-	a.core.FollowCursor()
+	a.core.Scroll().Follow()
 }
 
 // ResetPanes puts the borders back where they start.
 func (a *App) ResetPanes() {
 	a.areas.sideW, a.areas.panelH, a.areas.previewPct, a.areas.diffLeftPct, a.areas.explorerPct = 0, 0, 0, 0, 0
 	a.pushLayout()
-	a.core.FollowCursor()
+	a.core.Scroll().Follow()
 }
 
 // StartResize starts moving the borders with the keys.
@@ -157,12 +157,12 @@ func (a *App) moveBorder(l layout, target core.ResizeTarget, d int) {
 	case core.ResizeDiff:
 		if avail := l.rightW - 2; avail > 0 {
 			a.areas.diffLeftPct = core.Clamp(pctToward(a.dvGeom(l).LeftW+d, avail, d), 1, 99)
-			a.core.FollowCursor()
+			a.core.Scroll().Follow()
 		}
 	case core.ResizePreview:
 		if avail := l.rightW - 1; avail > 0 {
 			a.areas.previewPct = core.Clamp(pctToward(a.editAreaW(a.core.Facts().Cur.Text(), l)+d, avail, d), 10, 90)
-			a.core.FollowCursor()
+			a.core.Scroll().Follow()
 		}
 	case core.ResizeExplorer:
 		if body := a.core.Facts().BodyH; body > 0 {
@@ -180,7 +180,7 @@ func (a *App) ResizeKey(key string) {
 	defer a.pushLayout()
 	if core.ResizeExitKey(key) {
 		a.areas.resizeMode = false
-		a.core.ClearStatus()
+		a.core.StatusLine().Clear()
 		return
 	}
 	l := a.layout()
@@ -200,7 +200,7 @@ func (a *App) ResizeKey(key string) {
 	case "=":
 		a.ResetPanes()
 	}
-	a.core.Info(core.MsgT(dict.Dict.ResizeHint))
+	a.core.StatusLine().Info(core.MsgT(dict.Dict.ResizeHint))
 }
 
 // resizeHit returns the border under (x, y), if any.
@@ -254,5 +254,5 @@ func (a *App) dragResize(l layout, x, y int) {
 	case core.ResizeNone:
 		// nothing to resize
 	}
-	a.core.FollowCursor()
+	a.core.Scroll().Follow()
 }

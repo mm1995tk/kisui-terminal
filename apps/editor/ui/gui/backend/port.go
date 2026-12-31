@@ -59,7 +59,7 @@ func (s *Session) ShowSide(on bool) {
 
 func (s *Session) pushLayout() {
 	if s.core != nil {
-		s.core.SetLayout(s.layout)
+		s.core.Regions().SetLayout(s.layout)
 	}
 }
 

@@ -20,9 +20,6 @@ type Opened struct{}
 // Closed says that diff mode closed.
 type Closed struct{}
 
-// Crossed says that the cursor goes to the other side of the diff (State.Left).
-type Crossed struct{}
-
 // Follow says that the view is laid out another way and is to follow the
 // cursor.
 type Follow struct{}
@@ -123,7 +120,6 @@ type Notice struct {
 
 func (Opened) isOutcome()       {}
 func (Closed) isOutcome()       {}
-func (Crossed) isOutcome()      {}
 func (Follow) isOutcome()       {}
 func (Read) isOutcome()         {}
 func (ReadReview) isOutcome()   {}

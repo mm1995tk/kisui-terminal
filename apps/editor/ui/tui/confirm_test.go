@@ -25,7 +25,7 @@ func TestAnswersOfAQuestion(t *testing.T) {
 			}
 			return ansi.StringWidth(rows[y][:i]), y
 		}
-		a.core.CloseTab(false)
+		a.core.Closing().Close(false)
 		x, y := at("n Keep editing")
 		pressAt(a, x-1, y) // between the two
 		if !inside(a).Ask.Asking() {
@@ -37,7 +37,7 @@ func TestAnswersOfAQuestion(t *testing.T) {
 		if strings.Contains(ansi.Strip(a.render()), "Keep editing") {
 			t.Error("the answers stay")
 		}
-		a.core.CloseTab(false)
+		a.core.Closing().Close(false)
 		x, y = at("y Discard and close")
 		if pressAt(a, x+len("y Discard"), y); inside(a).Ask.Asking() || a.core.Facts().Cur.Text() != nil {
 			t.Errorf("a press on y: asked %v, file %v", inside(a).Ask.Current(), a.core.Facts().Cur.Text())
@@ -50,7 +50,7 @@ func TestAnswerOverThePalette(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	a.core.Facts().Cur.Text().Buf.Insert("x")
 	inside(a).Pal.Show(*inside(a).Root, "")
-	a.core.AskQuit()
+	a.core.Leaving().AskQuit()
 	b := boxOf(t, a, core.PopupConfirm)
 	n := strings.Index(ansi.Strip(b.Rows[0]), "n Keep")
 	if pressAt(a, b.X+n, b.Y); !inside(a).Pal.Open() {

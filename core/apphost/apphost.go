@@ -1,4 +1,4 @@
-// Package apphost は、App（Pane の中で動くもの。apps/<名前>/）の裏の処理を、kisui serve に差し込む口。
+// Package apphost は、App（Pane の中で動くもの）の裏の処理を、kisui serve に差し込む口。
 //
 // kisui serve（core/server）は、どの App があるかを知らない。cmd/kisui が App の Spec を渡し、serve は Spec の名前で始まる
 // 要求・通知・ペインの中のコマンドの頼みを、中を見ずにその App の Backend に渡す。App からは、Host の外のもの（core/server・

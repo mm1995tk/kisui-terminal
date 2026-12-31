@@ -47,7 +47,7 @@ type Pane struct {
 	Dim        bool                  // Kind が KindDiff のとき、HEAD が remote とずれていて、この Pane が HEAD 側。Pane 全体（見出しと変更の帯も）を灰色に落として描く
 }
 
-// PaneImage は画像の Pane の画像。実体は Blob で引く（State.BlobImage）。
+// PaneImage は画像の Pane の画像。実体は Blob で引く（scene.Images.Named）。
 type PaneImage struct {
 	Blob   string
 	Width  int

@@ -1,43 +1,76 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// SetLayout takes the layout the UI gave.
-func (a *State) SetLayout(l frame.Layout) { a.regions.LaidOut(l) }
+// Regions is how the screen is divided: the sizes and the layout that the UI gives, and
+// the borders that the person moves. Which region has the keys and is shown is stage.Stage.
+type Regions struct {
+	State  *regions.State
+	Desk   *desk.State
+	Popups *lspui.State
+	Status *statusline.State
+	UI     PanesPort
+}
 
-// DragBorder starts a drag of the border r with the pointer.
-func (a *State) DragBorder(r frame.ResizeTarget) { a.out.ui.DragBorder(r) }
+// Regions is how the screen is divided.
+func (a *State) Regions() Regions {
+	return Regions{State: &a.regions, Desk: &a.desk, Popups: a.lang.Popups(), Status: &a.status, UI: a.out.ui}
+}
+
+// SetSizes takes the sizes the UI gave. A new screen size makes the scroll
+// follow the cursor again.
+func (r Regions) SetSizes(s frame.Sizes) {
+	if r.State.Resize(s) {
+		r.Desk.Follow()
+	}
+}
+
+// SetLayout takes the layout the UI gave.
+func (r Regions) SetLayout(l frame.Layout) { r.State.LaidOut(l) }
 
 // StartResize starts moving the borders with the keys.
-func (a *State) StartResize() []Effect {
-	a.CloseCompletion()
-	a.lang.Popups().Hover().Close()
-	a.regions.StartResize()
-	a.status.Info(msg.T(dict.Dict.ResizeHint))
-	a.out.ui.StartResize()
+func (r Regions) StartResize() []Effect {
+	r.Popups.CloseCompletion()
+	r.Popups.Hover().Close()
+	r.State.StartResize()
+	r.Status.Info(msg.T(dict.Dict.ResizeHint))
+	r.UI.StartResize()
 	return nil
 }
 
-// ResetPanes puts the borders back where they start.
-func (a *State) ResetPanes() {
-	a.regions.ResetShares()
-	a.out.ui.ResetPanes()
+// resizeKey is a key of the resize mode: the front end moves the border.
+func (r Regions) resizeKey(key string) {
+	if r.State.ResizeKey(key) {
+		r.Status.Clear()
+	} else {
+		r.Status.Info(msg.T(dict.Dict.ResizeHint))
+	}
+	r.UI.ResizeKey(key)
+}
+
+// ResetSizes puts the borders back where they start.
+func (r Regions) ResetSizes() {
+	r.State.ResetShares()
+	r.UI.ResetPanes()
 }
 
 // editorBorder is the border inside the pane with the focus: the one between the
 // sides of a diff or the one beside the Markdown preview.
-func (a *State) editorBorder() frame.ResizeTarget {
-	switch t := a.desk.CurText(); {
+func (r Regions) editorBorder() frame.ResizeTarget {
+	switch t := r.Desk.CurText(); {
 	case t == nil:
-	case a.desk.DiffFileOf(t) != nil:
-		if a.splitShown() {
+	case r.Desk.DiffFileOf(t) != nil:
+		if r.Desk.Diff().SplitShown(r.Desk.DiffFileOf(t)) {
 			return frame.ResizeDiff
 		}
 	case t.Preview().Mode() == markdown.PreviewSplit:
@@ -48,9 +81,9 @@ func (a *State) editorBorder() frame.ResizeTarget {
 
 // borderAcross is the border that ← and → move in the resize mode: the one beside
 // what has the keys.
-func (a *State) borderAcross() frame.ResizeTarget {
-	if a.regions.Focus() == regions.FocusEditor {
-		if b := a.editorBorder(); b != frame.ResizeNone {
+func (r Regions) borderAcross() frame.ResizeTarget {
+	if r.State.Focus() == regions.FocusEditor {
+		if b := r.editorBorder(); b != frame.ResizeNone {
 			return b
 		}
 	}
@@ -60,8 +93,8 @@ func (a *State) borderAcross() frame.ResizeTarget {
 // layoutOperations is the operations on the regions of the screen.
 var layoutOperations = operations{
 	"toggle_sidebar": quiet(func(a *State) { a.stage().ToggleSide() }),
-	"resize_window":  (*State).StartResize,
-	"reset_sizes":    quiet((*State).ResetPanes),
+	"resize_window":  func(a *State) []Effect { return a.Regions().StartResize() },
+	"reset_sizes":    quiet(func(a *State) { a.Regions().ResetSizes() }),
 }
 
 // layoutCommand carries out the ":" command c, which is about the regions of the screen.
@@ -70,9 +103,9 @@ func (a *State) layoutCommand(c excmd.Layout) []Effect {
 	case excmd.Shell:
 		a.stage().Run(c.Arg)
 	case excmd.Preview:
-		return a.TogglePreview()
+		return a.Preview().Toggle()
 	case excmd.Split:
-		return a.SplitOpen()
+		return a.TwoPanes().Split()
 	case excmd.Unsplit:
 		a.files().Did(a.desk.Unsplit(true))
 	case excmd.Tree:

@@ -35,6 +35,8 @@ export function createWorkspaceSwitching(deps: {
   cannot: (title: string, error: string) => void;
   setFocusError: ReportProblem;
   focusTerminal: () => void;
+  /** 人が選んだ移動が、移らないまま終わった（断られた・やめた・行き先のタブが無くなった・ほかの移動に代わられた） */
+  gaveUp: () => void;
 }) {
   const { gws, focus, enter, arrive, cannot, setFocusError, focusTerminal } =
     deps;
@@ -78,6 +80,8 @@ export function createWorkspaceSwitching(deps: {
     if (!s) return;
     if (by === "user") arrive(by);
     const mine: WorkspaceFocus = { target, id };
+    // 人が選んだ移動ではない（作ったタブへ移る・kisui のコマンドで移る）ので、待っていた移動のために打たれたキーは届かない
+    if (chosen?.target !== target || chosen.id !== id) deps.gaveUp();
     pending = mine; // 続けて押したら、最後に押したものだけを使う
     /** 受け付けられたか（この後の失敗は、代わられた移動の失敗ではないので、知らせる） */
     let accepted = false;
@@ -89,9 +93,11 @@ export function createWorkspaceSwitching(deps: {
       // そのターミナルのタブを持つ GUI のワークスペースに入り、そのタブを出す（右のペインは focus から決まる）
       const g = gwsOfTerm(untrack(gws), target, id);
       if (g) enter(g.id, { target, ws: id }, by);
+      else deps.gaveUp();
     } catch (e) {
       if (!accepted && pending !== mine) return;
       pending = null;
+      deps.gaveUp();
       // フォーカスしているワークスペースを閉じた返事を待つあいだに押して失敗した、など
       resyncServeFocus();
       setFocusError({
@@ -157,6 +163,7 @@ export function createWorkspaceSwitching(deps: {
     if (!dropped) return;
     pending = null;
     heading = null;
+    deps.gaveUp();
     const f = focus();
     if (f?.target === dropped.target)
       void sessions()

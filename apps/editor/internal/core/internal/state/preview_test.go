@@ -45,8 +45,8 @@ func coreWithPreview(t *testing.T, text string) (a *State, f *previewFront, dir 
 	previewFront2 := previewFront{testFront: front, closed: nil}
 	f = &previewFront2
 	a.SetPort(f)
-	a.cfg.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
-	a.TogglePreview()
+	a.settings.cfg.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
+	a.Preview().Toggle()
 	return a, f, dir
 }
 
@@ -66,15 +66,15 @@ func onlyEffect[T Effect](t *testing.T, effs []Effect) T {
 // Effect of the one before.
 func TestPreviewDrawsADiagram(t *testing.T) {
 	a, _, _ := coreWithPreview(t, "```mermaid\nA-->B\n```\n")
-	wait := onlyEffect[StartTimer](t, a.SyncPreview())
+	wait := onlyEffect[StartTimer](t, a.Preview().Sync())
 	if wait.After <= 0 {
 		t.Fatalf("it is drawn after %v", wait.After)
 	}
 	if effs := a.HandleEvent(onlyEffect[Run](t, a.HandleEvent(wait.Fire)).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
-	images := a.BuildPreviewPane(a.desk.CurText(), 40, 20).Preview.Images
-	if len(images) != 1 || a.BlobImage(images[0].Image.Blob) == nil {
+	images := a.previews().Pane(a.desk.CurText(), 40, 20).Preview.Images
+	if len(images) != 1 || a.Images().Named(images[0].Image.Blob) == nil {
 		t.Fatalf("the diagram is not in the preview: %+v", images)
 	}
 }
@@ -82,7 +82,7 @@ func TestPreviewDrawsADiagram(t *testing.T) {
 // A diagram whose tab was left while it waited is not drawn.
 func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 	a, _, dir := coreWithPreview(t, "```mermaid\nA-->B\n```\n")
-	wait := onlyEffect[StartTimer](t, a.SyncPreview())
+	wait := onlyEffect[StartTimer](t, a.Preview().Sync())
 	other := filepath.Join(dir, "other.txt")
 	if err := os.WriteFile(other, nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -99,15 +99,15 @@ func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 // told when it leaves the document.
 func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 	a, f, dir := coreWithPreview(t, "![alt](a.png)\n")
-	if effs := a.HandleEvent(onlyEffect[Run](t, a.SyncPreview()).Run()); effs != nil {
+	if effs := a.HandleEvent(onlyEffect[Run](t, a.Preview().Sync()).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
-	shown := a.BlobImage(picture.BlobFile + filepath.Join(dir, "a.png"))
+	shown := a.Images().Named(picture.BlobFile + filepath.Join(dir, "a.png"))
 	if shown == nil || len(f.closed) != 0 {
 		t.Fatalf("shown %v, closed %v", shown, f.closed)
 	}
 	a.desk.CurText().Buf.Insert("text ") // it has no line of its own any more
-	if effs := a.SyncPreview(); effs != nil || !slices.Equal(f.closed, []uint32{shown.Id}) {
+	if effs := a.Preview().Sync(); effs != nil || !slices.Equal(f.closed, []uint32{shown.Id}) {
 		t.Fatalf("got %#v, closed %v, want %d", effs, f.closed, shown.Id)
 	}
 }
@@ -117,9 +117,9 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 func TestPreviewCopiesTheSelection(t *testing.T) {
 	a, f, _ := coreWithPreview(t, "```go\nfunc main() {  }\n```\n")
 	tb := a.desk.CurText()
-	info := a.BuildPreviewPane(tb, 40, 20).Preview
-	a.PreviewSelStart(tb, 40, markdown.TextPos{Row: 0, Col: 0})
-	if effs := a.PreviewSelMove(tb, 40, markdown.TextPos{Row: info.Rows - 1, Col: 39}, true); effs != nil {
+	info := a.previews().Pane(tb, 40, 20).Preview
+	a.Preview().SelStart(tb, 40, markdown.TextPos{Row: 0, Col: 0})
+	if effs := a.Preview().SelMove(tb, 40, markdown.TextPos{Row: info.Rows - 1, Col: 39}, true); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
 	const want = "func main() {  }"
@@ -136,7 +136,7 @@ func TestPreviewCopiesTheSelection(t *testing.T) {
 func TestDragPreviewScrolls(t *testing.T) {
 	a, _, _ := coreWithPreview(t, strings.Repeat("a line\n\n", 40))
 	tb := a.desk.CurText()
-	a.PreviewSelStart(tb, 40, markdown.TextPos{Row: 12, Col: 0})
+	a.Preview().SelStart(tb, 40, markdown.TextPos{Row: 12, Col: 0})
 	for _, c := range []struct {
 		name     string
 		row, top int
@@ -146,7 +146,7 @@ func TestDragPreviewScrolls(t *testing.T) {
 		{name: "below", row: 30, top: 11},
 	} {
 		tb.Preview().ScrollTo(10)
-		if a.DragPreview(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Preview().Top() != c.top {
+		if a.Preview().Drag(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Preview().Top() != c.top {
 			t.Errorf("%s: the top is %d, want %d", c.name, tb.Preview().Top(), c.top)
 		}
 	}

@@ -103,8 +103,8 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 // A key the user bound to :bc (C-w, for example) asks in the same way.
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.cfg.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
-	a.loadKeymap()
+	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
+	a.Editing().bind(a.settings.cfg.Keys)
 	a.files().Open(writeFiles(t, a.root, "b.txt")[0])
 	a.desk.CurText().Buf.Dirty = true
 	asksToClose(t, a, func() {
@@ -127,7 +127,7 @@ func TestCloseAnswersForItsFile(t *testing.T) {
 	a.files().Open(files[0])
 	b := a.desk.CurTab()
 	b.Buf.Dirty = true
-	a.CloseTab(false)
+	a.Closing().Close(false)
 	a.files().Open(files[1])
 	c := a.desk.CurTab()
 	c.Buf.Dirty = true
@@ -136,7 +136,7 @@ func TestCloseAnswersForItsFile(t *testing.T) {
 	}
 
 	// the file is gone when the answer comes
-	a.CloseTab(false)
+	a.Closing().Close(false)
 	n := len(a.desk.All())
 	a.ExecCommand("bc!")
 	if a.desk.Has(c) || len(a.desk.All()) != n-1 {

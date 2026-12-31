@@ -41,7 +41,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	a := driftDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
 	tb := a.core.Facts().Cur.Text()
-	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))
 	left, right := panes[0], panes[1]
 	if !left.Dim || right.Dim {
 		t.Fatalf("pane dim: left=%v right=%v", left.Dim, right.Dim)
@@ -65,7 +65,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	// unified: only what comes from HEAD (the deleted line) is gray
 	inside(a).Desk.Diff().Command("unified")
 	tb = a.core.Facts().Cur.Text()
-	panes = diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))
 	for i, l := range panes[0].Lines {
 		if l.Dim != draw.IsDeletedLine(l) {
 			t.Errorf("unified line %d: dim=%v deleted=%v", i, l.Dim, draw.IsDeletedLine(l))
@@ -102,9 +102,9 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	gitIn(t, *inside(a).Root, "branch", "-f", "main", "HEAD~1")
 	reloadSides(a)
 	inside(a).Desk.Diff().Command("split")
-	a.core.OpenChange(inside(a).Desk.Diff().File())
+	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
 	tb := a.core.Facts().Cur.Text()
-	panes := diffPanes(a.core, tb, a.core.DiffFor(tb), a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, a.core.TwoPanes().DiffFor(tb), a.dvGeom(a.layout()))
 	if len(panes) == 2 && (panes[0].Dim || !panes[1].Dim) {
 		t.Errorf("pane dim: left=%v right=%v", panes[0].Dim, panes[1].Dim)
 	}

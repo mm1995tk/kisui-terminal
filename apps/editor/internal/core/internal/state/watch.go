@@ -2,6 +2,8 @@ package state
 
 import (
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 )
 
 // watchInterval is how often open files are compared with the disk.
@@ -15,7 +17,7 @@ func WatchTimer() Effect { return StartTimer{After: watchInterval, Fire: WatchTi
 // itself has no servers.
 func (a *State) Begin() []Effect {
 	var effs []Effect
-	if !a.isField() {
+	if a.embedded == nil {
 		effs = append(effs, WatchTimer())
 	}
 	if !a.single {
@@ -24,24 +26,19 @@ func (a *State) Begin() []Effect {
 	return effs
 }
 
-// handleWatch runs one WatchTick and schedules the next.
+// handleWatch runs one WatchTick and schedules the next. It follows the edits other
+// processes (e.g. an AI agent) made to open files, unless the settings leave the files
+// alone.
 func (a *State) handleWatch() []Effect {
+	reloaded := false
+	if a.settings.cfg.Editor.WatchFiles {
+		var outs []desk.Outcome
+		outs, reloaded = a.desk.FollowDisk()
+		a.files().Did(outs)
+	}
 	if a.single {
-		a.checkDiskChanges()
 		return []Effect{WatchTimer()}
 	}
-	reload := a.checkDiskChanges()
-	a.explorer.Tick(reload)
-	return Batch([]Effect{WatchTimer()}, a.diffDid(a.desk.Diff().Tick(reload)))
-}
-
-// checkDiskChanges follows edits other processes (e.g. an AI agent) made to
-// open files, unless the settings leave the files alone.
-func (a *State) checkDiskChanges() (reloaded bool) {
-	if !a.cfg.Editor.WatchFiles {
-		return false
-	}
-	outs, reloaded := a.desk.FollowDisk()
-	a.files().Did(outs)
-	return reloaded
+	a.explorer.Tick(reloaded)
+	return Batch([]Effect{WatchTimer()}, a.comparing().diffDid(a.desk.Diff().Tick(reloaded)))
 }

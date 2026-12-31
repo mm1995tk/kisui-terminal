@@ -372,20 +372,20 @@ func TestTick(t *testing.T) {
 // The cursor goes to the left side only where there is one.
 func TestCross(t *testing.T) {
 	g := showing(file("a.go", "modified"), file("new.go", "added"))
-	if outs, ok := g.Cross(g.FileAt("/top/new.go"), true); ok || !dicttest.Is(notice(t, outs), dict.Dict.DiffNoLeft) {
-		t.Errorf("a new file: %#v", outs)
+	if turned, why := g.Cross(g.FileAt("/top/new.go"), true); turned || !dicttest.Is(why, dict.Dict.DiffNoLeft) {
+		t.Errorf("a new file: %v %q", turned, why)
 	}
 	a := g.FileAt("/top/a.go")
-	if outs, ok := g.Cross(a, true); !ok || last(t, outs, 1) != (Crossed{}) || !g.left {
-		t.Errorf("to the left: %#v", outs)
+	if turned, why := g.Cross(a, true); !why.IsZero() || !turned || !g.left {
+		t.Errorf("to the left: %v %q", turned, why)
 	}
-	if outs, ok := g.Cross(a, true); !ok || outs != nil {
-		t.Errorf("there already: %#v", outs)
+	if turned, why := g.Cross(a, true); !why.IsZero() || turned {
+		t.Errorf("there already: %v %q", turned, why)
 	}
 	if last(t, g.ToggleSplit(), 1) != (Follow{}) || g.left || g.split {
 		t.Error("the unified diff has a left side")
 	}
-	if _, ok := g.Cross(a, true); ok {
+	if _, why := g.Cross(a, true); why.IsZero() {
 		t.Error("crossed in the unified diff")
 	}
 }

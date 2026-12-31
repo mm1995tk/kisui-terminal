@@ -48,7 +48,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		if a.Single {
 			c, err := core.NewSingle(p, a.File, launch.Build())
 			if err == nil && a.Preview {
-				c.ShowPreview()
+				c.Preview().Show()
 			}
 			return c, err
 		}
@@ -116,4 +116,4 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 type forListeners struct{ c *core.State }
 
 func (f forListeners) SetIDE(s *core.IDEServer) { f.c.SetIDE(s) }
-func (f forListeners) Fail(err error)           { f.c.Fail(err) }
+func (f forListeners) Fail(err error)           { f.c.StatusLine().Fail(err) }

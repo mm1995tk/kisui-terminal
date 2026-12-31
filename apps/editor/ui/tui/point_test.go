@@ -230,7 +230,7 @@ func TestPointBubbleLeavesTheLinesInView(t *testing.T) {
 func TestScrollToTheEndUnderABubble(t *testing.T) {
 	a := newTestApp(t, strings.TrimSuffix(numbered(100), "\n"))
 	point(t, a, a.core.Facts().Cur.Text().Buf.Path, "98", "the words")
-	a.core.WheelEditor(100)
+	a.core.Scroll().Wheel(100)
 	rows := frameRows(a)
 	at := rowWith(rows, "╰")
 	if at < 0 || !strings.Contains(rows[at+1], "line 99 ") || !strings.Contains(rows[at+2], "line 100 ") {
@@ -265,7 +265,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 		a, file := gitDiffApp(t)
 		*coretest.DiffParts(inside(a).Desk.Diff()).Split = split
 		frameRows(a)
-		dv := a.core.DiffFor(a.core.Facts().Cur.Text())
+		dv := a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 		before := len(dv.Rows())
 		point(t, a, file, "2", "the words")
 		rows := frameRows(a)
@@ -273,7 +273,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 		if at < 0 {
 			t.Fatalf("no bubble (split %v):\n%s", split, strings.Join(rows, "\n"))
 		}
-		dv = a.core.DiffFor(a.core.Facts().Cur.Text())
+		dv = a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text())
 		if len(dv.Rows()) != before+3 {
 			t.Errorf("split %v: %d rows, %d without the bubble", split, len(dv.Rows()), before)
 		}
@@ -287,7 +287,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 		}
 		keys(a, "esc")
 		frameRows(a)
-		if n := len(a.core.DiffFor(a.core.Facts().Cur.Text()).Rows()); n != before {
+		if n := len(a.core.TwoPanes().DiffFor(a.core.Facts().Cur.Text()).Rows()); n != before {
 			t.Errorf("split %v: %d rows after Esc, want %d", split, n, before)
 		}
 	}

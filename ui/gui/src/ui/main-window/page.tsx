@@ -243,6 +243,7 @@ function MainWindow(props: {
       focusTerminal: () => {
         if (!switching.isOpen()) focusUi.focusTerminal();
       },
+      gaveUpMoving: () => typeahead.gaveUp(),
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       revealSidebar: () => {
         if (!untrack(resize.sidebarOpen)) resize.changeSidebarOpen(true);

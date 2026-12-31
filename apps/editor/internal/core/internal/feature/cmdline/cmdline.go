@@ -3,6 +3,9 @@
 package cmdline
 
 import (
+	"strconv"
+	"strings"
+
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -54,6 +57,12 @@ func (s *State) Close() {
 type Entered struct {
 	Kind Kind
 	Text string
+}
+
+// Line is the text as the number of a line, for GoTo. ok is false for anything else.
+func (e Entered) Line() (n int, ok bool) {
+	n, err := strconv.Atoi(strings.TrimSpace(e.Text))
+	return n, err == nil && n >= 1
 }
 
 // Key is a key pressed in the line, in which Enter enters the text. handled is

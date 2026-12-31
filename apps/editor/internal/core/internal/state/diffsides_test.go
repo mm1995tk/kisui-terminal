@@ -34,7 +34,7 @@ func sidesApp(t *testing.T) (*State, string) {
 }
 
 // loadSides reads the list of the sides diff mode has now, as the answer of
-// ReloadChanges would, and ends the round (which gives the tabs their HEAD view).
+// Diffs.Reload would, and ends the round (which gives the tabs their HEAD view).
 func loadSides(a *State) {
 	a.Apply(func() []Effect {
 		readChanges(a, a.desk.Diff().Base(), *gitdiff.PartsForTest(a.desk.Diff()).Right, a.desk.Diff().Pr())
@@ -77,7 +77,7 @@ func TestCycleSides(t *testing.T) {
 	if string(a.desk.CurTab().Buf.Lines[0]) != "local" {
 		t.Error("the file's own buffer changed")
 	}
-	dv := a.DiffFor(h)
+	dv := a.TwoPanes().DiffFor(h)
 	if dv == nil || dv.Rows()[dv.NewRow(9)].Changed != true || dv.Rows()[dv.NewRow(0)].Changed {
 		t.Error("the diff of HEAD does not mark line 10 alone")
 	}
@@ -93,7 +93,7 @@ func TestCycleSides(t *testing.T) {
 	}
 
 	// back to the pull request: the branch's pull request is looked up first
-	if cmd := a.CycleSides(); cmd == nil || a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
+	if cmd := a.Diffs().CycleSides(); cmd == nil || a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
 		t.Fatalf("Space g x from HEAD: cmd=%v sides=%v", cmd, a.desk.Diff().Sides())
 	}
 	a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
@@ -144,7 +144,7 @@ func TestCycleSides(t *testing.T) {
 // and says why.
 func TestCycleSidesWithoutPR(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.CycleSides()
+	a.Diffs().CycleSides()
 	if a.HandleEvent(PullReply{Reply: pullreq.OfBranch{
 		Seq:   a.desk.Diff().PrSeq(),
 		Quiet: true,
@@ -185,7 +185,7 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 		t.Errorf("the file was written: %q", got)
 	}
 	// closing closes the file's tab, not the view
-	a.CloseTab(true)
+	a.Closing().Close(true)
 	if len(a.desk.All()) != 0 || a.desk.Cur() != nil {
 		t.Errorf("tabs left: %d", len(a.desk.All()))
 	}
@@ -195,7 +195,7 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 // stays the HEAD of its file, with its diff.
 func TestHeadSideRefusesSaveAs(t *testing.T) {
 	a, file := sidesApp(t)
-	a.CycleSides()
+	a.Diffs().CycleSides()
 	loadSides(a)
 	a.ExecCommand("w other.txt")
 	if _, err := os.Stat(filepath.Join(a.root, "other.txt")); err == nil {
@@ -213,7 +213,7 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 // view is shown in its place; the HEAD view stays as HEAD has it.
 func TestReplaceWhileHeadSideShown(t *testing.T) {
 	a, file := sidesApp(t)
-	a.CycleSides()
+	a.Diffs().CycleSides()
 	loadSides(a)
 	h := a.desk.Cur()
 	hit := search.Hit{
@@ -226,7 +226,7 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 		Skip:  false,
 	}
 	a.search.Res().Hits = []*search.Hit{&hit}
-	a.searched(a.search.ReplaceAll())
+	a.SearchWindow().did(a.search.ReplaceAll())
 	if a.status.Bad() {
 		t.Fatalf("msg = %q", a.status.Msg().String())
 	}
@@ -291,7 +291,7 @@ func TestHeadCannotBeEdited(t *testing.T) {
 	if a.editKeys.Mode() != editkeys.Insert {
 		t.Fatal("setup: i does not begin to insert in the working tree")
 	}
-	a.Apply(func() []Effect { return a.CycleSides() })
+	a.Apply(func() []Effect { return a.Diffs().CycleSides() })
 	loadSides(a)
 	if !a.desk.Cur().ReadOnlyShown() || a.editKeys.Mode() != editkeys.Normal {
 		t.Fatalf("HEAD shown: %v, mode %v", a.desk.Cur().ReadOnlyShown(), a.editKeys.Mode())

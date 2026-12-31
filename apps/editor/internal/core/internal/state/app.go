@@ -36,7 +36,7 @@ type State struct {
 	regions regions.State // which region has the keys, which are shown and how big they are
 
 	root     string
-	cfg      *settings.Config
+	settings inUse          // the settings, and what is made from them (settings.go)
 	releases bool           // the terminal reports key releases (the ReleasesReported input)
 	restarts bool           // the UI can start the editor again (the RestartReported input)
 	explorer *explorer.Tree // the file tree (explorer.go)
@@ -63,11 +63,10 @@ type State struct {
 
 	status   statusline.State // the message of the status line
 	ctrlHeld bool             // Ctrl has been held for a while (HoldCtrl)
-	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
+	lineFlip lineFlip         // line numbers shown the other way (\ held, or toggled with \)
 
 	embedded *field.State // what a field of another App has; nil = not a field (field.go)
 	single   bool         // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
-	commands []palette.Command
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -128,7 +127,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 	core := State{
 		root:     root,
 		trust:    folder,
-		cfg:      cfg,
+		settings: inUse{cfg: cfg, commands: commands},
 		explorer: tree,
 		shared:   sh,
 		pal:      newPalette(),
@@ -142,7 +141,6 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		},
 		find:     find.New(),
 		cmd:      cmdline.New(),
-		commands: commands,
 		releases: false,
 		restarts: false,
 		desk:     desk.New(desk.Place{Root: root, Top: repo.Top, Single: single}, sh.buffers()),
@@ -156,7 +154,7 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 		status:   statusline.State{},
 		ask:      ask.State[func() []Effect]{},
 		ctrlHeld: false,
-		lineFlip: false,
+		lineFlip: lineFlip{on: false},
 	}
 	a := &core
 	if cfg.Editor.Theme != "" {
@@ -168,8 +166,8 @@ func build(sh *Shared, p Port, root string, single bool) (*State, error) {
 // finishStart is the last of New and NewSingle, once the file is open: the
 // notices about the configuration and the keys it binds.
 func (a *State) finishStart() {
-	a.status.WarnConfig(a.cfg.Warnings)
-	a.loadKeymap()
+	a.status.WarnConfig(a.settings.cfg.Warnings)
+	a.Editing().bind(a.settings.cfg.Keys)
 }
 
 // Close stops language servers; call after the program exits.

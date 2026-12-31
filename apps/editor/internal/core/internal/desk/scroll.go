@@ -28,11 +28,14 @@ type Sight struct {
 func (v Sight) rows() int { return max(0, v.Sizes.EditRows) }
 
 // fitted is the cursor of the text tab as the last frame showed it: whether it was in
-// view, and the generation of the marks the note rows were placed by.
+// view, the generation of the marks the note rows were placed by, whether the text was
+// drawn as a diff, and the rows of the view.
 type fitted struct {
 	tab   *Tab
 	marks int
 	shown bool
+	diff  bool
+	rows  int
 }
 
 // Fit scrolls t, the current text tab, to the cursor if something asked to follow it
@@ -41,6 +44,9 @@ func (s *State) Fit(t *Tab, v Sight) {
 	dv := s.DiffFor(t, v.Hang)
 	if dv != nil {
 		dv.DropStaleSub(t.Buf.ScrollRow)
+	}
+	if s.pushedOut(t, v, dv != nil) {
+		s.follow = true
 	}
 	switch {
 	case !s.follow:
@@ -60,7 +66,20 @@ func (s *State) Fit(t *Tab, v Sight) {
 	s.follow = false
 	t.Buf.ScrollRow = frame.Clamp(t.Buf.ScrollRow, 0, s.MaxScroll(t, v))
 	row, ok := s.cursorRow(t, v)
-	s.fitted = fitted{tab: t, marks: v.Hang.Gen, shown: ok && row >= 0 && row < v.Sizes.EditRows}
+	s.fitted = fitted{tab: t, marks: v.Hang.Gen, shown: ok && row >= 0 && row < v.Sizes.EditRows, diff: dv != nil, rows: v.Sizes.EditRows}
+}
+
+// pushedOut reports whether the cursor of t, which the last frame showed, is out of view
+// since t is drawn as a diff or has fewer rows. Both come after diff mode opened, when Follow
+// has been used up: the diff is read, its deleted lines go above the cursor, and a window
+// measures the rows that its own bars left.
+func (s *State) pushedOut(t *Tab, v Sight, diff bool) bool {
+	f := s.fitted
+	if f.tab != t || !f.shown || (f.diff || !diff) && v.Sizes.EditRows >= f.rows {
+		return false
+	}
+	row, ok := s.cursorRow(t, v)
+	return ok && (row < 0 || row >= v.Sizes.EditRows)
 }
 
 // showLeft scrolls the view (the rows of the buffer of t and the columns both sides

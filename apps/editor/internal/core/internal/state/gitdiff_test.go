@@ -49,12 +49,12 @@ func gitDiffApp(t *testing.T) (*State, string) {
 func TestDiffViewFollowsEdits(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.desk.CurText()
-	if dv := a.DiffFor(tb); dv.Changed()[1] {
+	if dv := a.TwoPanes().DiffFor(tb); dv.Changed()[1] {
 		t.Fatalf("line c should be unchanged")
 	}
 	tb.Buf.SetCursor(1, 0, false)
 	tb.Buf.Insert("Z")
-	dv := a.DiffFor(tb)
+	dv := a.TwoPanes().DiffFor(tb)
 	if !dv.Changed()[1] {
 		t.Errorf("edited line is not marked changed: %v", dv.Changed())
 	}
@@ -67,8 +67,8 @@ func openNewFile(t *testing.T, a *State) *desk.DiffView {
 			*gitdiff.PartsForTest(a.desk.Diff()).Sel = i
 		}
 	}
-	a.OpenChange(a.desk.Diff().File())
-	dv := a.DiffFor(a.desk.CurText())
+	a.Diffs().OpenChange(a.desk.Diff().File())
+	dv := a.TwoPanes().DiffFor(a.desk.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -82,11 +82,11 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BasePR
 	*gitdiff.PartsForTest(a.desk.Diff()).Rev = "other"
-	if dv := a.DiffFor(a.desk.CurText()); !dv.Single() || dv.Rev() != "other" {
+	if dv := a.TwoPanes().DiffFor(a.desk.CurText()); !dv.Single() || dv.Rev() != "other" {
 		t.Errorf("view not rebuilt after switching to PR: %+v", dv)
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BaseHead
-	if dv := a.DiffFor(a.desk.CurText()); !dv.Single() {
+	if dv := a.TwoPanes().DiffFor(a.desk.CurText()); !dv.Single() {
 		t.Error("view not single after switching back to HEAD")
 	}
 }
@@ -94,7 +94,7 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 func TestToggleGitDiffAndKeys(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.desk.Diff().Close()
-	a.ToggleGitDiff()
+	a.Diffs().Toggle()
 	if !a.desk.Diff().On() {
 		t.Fatal("not on")
 	}
@@ -108,7 +108,7 @@ func TestToggleGitDiffAndKeys(t *testing.T) {
 	if *gitdiff.PartsForTest(a.desk.Diff()).Sel != 1 {
 		t.Errorf("sel = %d", *gitdiff.PartsForTest(a.desk.Diff()).Sel)
 	}
-	a.ToggleGitDiff()
+	a.Diffs().Toggle()
 	if a.desk.Diff().On() || a.regions.Focus() == regions.FocusChanges {
 		t.Errorf("not turned off: on=%v focus=%v", a.desk.Diff().On(), a.regions.Focus())
 	}
@@ -254,7 +254,7 @@ func TestStalePRLookupIsDropped(t *testing.T) {
 		t.Fatal("no lookup")
 	}
 	seq := a.desk.Diff().PrSeq()
-	a.closeDiff() // Space g h before gh answers
+	a.comparing().diffDid(a.desk.Diff().Close()) // Space g h before gh answers
 	info := prdata.Info{
 		Number:      3,
 		BaseRefName: "main",
@@ -299,7 +299,7 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.ShowDiff(gitdiff.BasePR, &info)
+	a.Diffs().Show(gitdiff.BasePR, &info)
 	a.ExecCommand("gitdiff ")
 	if !a.desk.Diff().On() || a.desk.Diff().Base() != gitdiff.BaseHead {
 		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.desk.Diff().On(), a.desk.Diff().Base())
@@ -319,7 +319,7 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.ShowDiff(gitdiff.BasePR, &info2)
+	a.Diffs().Show(gitdiff.BasePR, &info2)
 	a.ExecCommand("gitdiff on")
 	if a.desk.Diff().Base() != gitdiff.BaseHead {
 		t.Errorf(":gitdiff on kept base %s", a.desk.Diff().Base())
@@ -338,9 +338,9 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 // reloads it, and Space g q closes it whichever pair is shown.
 func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.OpenDiff(gitdiff.BaseHead)
+	a.Diffs().Open(gitdiff.BaseHead)
 	gen := a.desk.Diff().Gen()
-	if cmd := a.OpenDiff(gitdiff.BaseHead); cmd == nil || !a.desk.Diff().On() || a.desk.Diff().Gen() == gen {
+	if cmd := a.Diffs().Open(gitdiff.BaseHead); cmd == nil || !a.desk.Diff().On() || a.desk.Diff().Gen() == gen {
 		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.desk.Diff().On(), gen, a.desk.Diff().Gen())
 	}
 	info := prdata.Info{
@@ -358,14 +358,14 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.ShowDiff(gitdiff.BasePR, &info)
-	a.OpenDiff(gitdiff.BasePR)
+	a.Diffs().Show(gitdiff.BasePR, &info)
+	a.Diffs().Open(gitdiff.BasePR)
 	if !a.desk.Diff().On() || a.desk.Diff().Base() != gitdiff.BasePR {
 		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.desk.Diff().On(), a.desk.Diff().Base())
 	}
 	for _, base := range []string{gitdiff.BaseHead, gitdiff.BasePR} {
 		if base == gitdiff.BaseHead {
-			a.ShowDiff(gitdiff.BaseHead, nil)
+			a.Diffs().Show(gitdiff.BaseHead, nil)
 		} else {
 			info2 := prdata.Info{
 				Number:      3,
@@ -382,9 +382,9 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 				}{Login: ""},
 				Host: "",
 			}
-			a.ShowDiff(gitdiff.BasePR, &info2)
+			a.Diffs().Show(gitdiff.BasePR, &info2)
 		}
-		a.SpaceMode("g", "q")
+		SpaceMode(a, "g", "q")
 		if a.desk.Diff().On() {
 			t.Errorf("Space g q with %s shown did not close", base)
 		}
@@ -408,7 +408,7 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	a.ShowDiff(gitdiff.BasePR, &info)
+	a.Diffs().Show(gitdiff.BasePR, &info)
 	a.SetFocus(regions.FocusChanges)
 	a.handleChangesKey(textKey("r"))
 	gen := a.desk.Diff().Gen()
@@ -425,9 +425,9 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 // The band that says HEAD has drifted from its remote takes a row of the body.
 func TestTheBandOfADriftTakesARow(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	body := a.bodyH()
+	body := a.SideBar().bodyH()
 	*gitdiff.PartsForTest(a.desk.Diff()).Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
-	if got := a.bodyH(); got != body-1 {
+	if got := a.SideBar().bodyH(); got != body-1 {
 		t.Errorf("%d rows with the band, %d without", got, body)
 	}
 }

@@ -36,7 +36,7 @@ func TestCaretFollowsTyping(t *testing.T) {
 // wide characters as two cells.
 func TestCaretInSearchFields(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.core.OpenSearch(core.FQuery)
+	a.core.SearchWindow().Open(core.FQuery)
 	for f, text := range [core.NumFields]string{"日本語", "置換後", "含める", "除外す"} {
 		inside(a).Search.FocusField(f)
 		inside(a).Search.In(f).SetValue(text)
@@ -83,7 +83,7 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 	check("palette", "日本語")
 	inside(a).Pal.Close()
 
-	a.core.OpenFind(a.core.Facts().Cur.Tab, false)
+	a.core.FindBox().Open(a.core.Facts().Cur.Tab, false)
 	inside(a).Find.Input().SetValue("日本語")
 	inside(a).Find.Input().CursorEnd()
 	check("find", "日本語")
@@ -132,7 +132,7 @@ func TestRestPos(t *testing.T) {
 	l := a.layout()
 
 	// The first screen: no file open.
-	a.core.CloseTab(true)
+	a.core.Closing().Close(true)
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	if _, _, ok := a.caretPos(l); ok {
 		t.Fatal("no file: want no caret")

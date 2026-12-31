@@ -24,7 +24,7 @@ func restarted(t *testing.T, a *State) *State {
 	a.Update(RestartReported{On: true})
 	f := a.out.ui.(*testFront)
 	a.SetFocus(a.regions.Focus())
-	a.Apply(a.Restart)
+	a.Apply(a.Leaving().Restart)
 	if !f.exited || f.left == nil {
 		t.Fatalf("it did not end: %s", a.status.Msg())
 	}
@@ -59,8 +59,8 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	first := a.desk.All()[0]
 	a.desk.Show(first)
 	a.desk.Settle()
-	a.SplitOpen() // a.txt on the left, c.md on the right
-	a.FocusPane(0)
+	a.TwoPanes().Split() // a.txt on the left, c.md on the right
+	a.TwoPanes().Focus(0)
 	a.Apply(func() []Effect { return nil })
 	from := buffer.Pos{Row: 119, Col: 2}
 	first.Buf.Place(buffer.Pos{Row: 120, Col: 4}, &from, 110, 3)
@@ -86,7 +86,7 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	if got, want := namesOf(b.desk.Recent()), slices.DeleteFunc(recent, func(p string) bool { return p == "gone.txt" }); !slices.Equal(got, want) {
 		t.Errorf("recent: %v, want %v", got, want)
 	}
-	if b.dirtyCount() > 0 {
+	if b.Leaving().Unsaved() > 0 {
 		t.Error("something is not saved after the restart")
 	}
 }
@@ -123,7 +123,7 @@ func TestRestartKeepsTheTree(t *testing.T) {
 // Diff mode opens again.
 func TestRestartKeepsDiffMode(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.OpenDiff(gitdiff.BaseHead)
+	a.Diffs().Open(gitdiff.BaseHead)
 	a.SetFocus(regions.FocusChanges)
 	b := restarted(t, a)
 	if !b.desk.Diff().On() || b.desk.Diff().Base() != gitdiff.BaseHead || b.regions.Focus() != regions.FocusChanges {
@@ -152,12 +152,12 @@ func TestRestartRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var th prdata.Thread
-	*review.PartsForTest(a.review()).Num, *review.PartsForTest(a.review()).Pending = 7, []*prdata.Thread{&th}
+	*review.PartsForTest(a.pulls.Review()).Num, *review.PartsForTest(a.pulls.Review()).Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")
 	if f.exited || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsent) {
 		t.Fatalf("with a comment that is not sent: %s", a.status.Msg())
 	}
-	*review.PartsForTest(a.review()).Pending = nil
+	*review.PartsForTest(a.pulls.Review()).Pending = nil
 	pressKeys(a, "space", "q", "r")
 	if !f.exited || f.left == nil {
 		t.Errorf("it did not end: %s", a.status.Msg())

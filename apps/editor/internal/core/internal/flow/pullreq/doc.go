@@ -6,5 +6,5 @@
 //
 // Nothing here runs off the main loop, opens a file, moves the focus, asks a question or
 // writes the status line: the methods give back what is left to do as Outcomes, which
-// state does (pullDid in internal/core/internal/state/pullreq.go).
+// state does (comparing.pullDid in internal/core/internal/state/pullreq.go).
 package pullreq

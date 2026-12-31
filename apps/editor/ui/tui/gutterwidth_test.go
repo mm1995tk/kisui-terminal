@@ -104,7 +104,7 @@ func TestGutterWidthDiffClick(t *testing.T) {
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
 	tb := a.core.Facts().Cur.Text()
-	dv := a.core.DiffFor(tb)
+	dv := a.core.TwoPanes().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}

@@ -1,12 +1,9 @@
 package state
 
 import (
-	"path/filepath"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 )
 
 // titleCopiedFor is how long the copy icon of the title row shows that the
@@ -26,61 +23,43 @@ type TitleCopiedFade struct{ seq int }
 
 func (TitleCopiedFade) isEvent() {}
 
-// CopyActivePath copies the path of the current file relative to the root, as
-// ":copy-rel" does (the copy icon in the title row), and the icon shows for a
-// moment that it was copied.
-func (a *State) CopyActivePath() []Effect {
-	p := a.activePath()
-	a.copyPath(p, false)
-	if p == "" {
-		return nil
-	}
-	a.copied.seq++
-	a.copied.path = p
-	return []Effect{StartTimer{After: titleCopiedFor, Fire: TitleCopiedFade{seq: a.copied.seq}}}
-}
-
 func (tc *titleCopied) faded(m TitleCopiedFade) {
 	if m.seq == tc.seq {
 		tc.path = ""
 	}
 }
 
-// activePath is the file of the current tab, or "" when it has none.
-func (a *State) activePath() string {
-	if t := a.desk.Cur(); t != nil {
+// CurPath copies the path of the file of the current tab.
+type CurPath struct {
+	Desk *desk.State
+	Copy Copies
+	Icon *titleCopied
+}
+
+// CurPath is what copies the path of the current file.
+func (a *State) CurPath() CurPath { return CurPath{Desk: &a.desk, Copy: a.Copies(), Icon: &a.copied} }
+
+// path is the file of the current tab, or "" when it has none.
+func (x CurPath) path() string {
+	if t := x.Desk.Cur(); t != nil {
 		return t.Path()
 	}
 	return ""
 }
 
-// copyPath copies p to the clipboard (relative to the root unless abs) and
-// shows what was copied.
-func (a *State) copyPath(p string, abs bool) {
+// CopyRel copies the path of the current file relative to the root, as
+// ":copy-rel" does (the copy icon in the title row), and the icon shows for a
+// moment that it was copied.
+func (x CurPath) CopyRel() []Effect {
+	p := x.path()
+	x.Copy.Path(p, false)
 	if p == "" {
-		a.status.Fail(msg.Err(dict.Dict.NoPathFile))
-		return
+		return nil
 	}
-	if abs {
-		if ap, err := filepath.Abs(p); err == nil {
-			p = ap
-		}
-	} else {
-		p = a.Rel(p)
-	}
-	a.CopyText(p)
-	a.status.Info(msg.T1(dict.Dict.PathCopied, p))
+	x.Icon.seq++
+	x.Icon.path = p
+	return []Effect{StartTimer{After: titleCopiedFor, Fire: TitleCopiedFade{seq: x.Icon.seq}}}
 }
 
-// CopyText puts s in the register of the modal editing and on the user's clipboard (the
-// Port's WriteClipboard).
-func (a *State) CopyText(s string) {
-	a.keepYank(nil, s, buffer.Pos{Row: 0, Col: 0})
-	a.copyOnly(s)
-}
-
-// copyOnly is CopyText for a text that the history of yanks has already.
-func (a *State) copyOnly(s string) {
-	a.editKeys.Keep(s)
-	a.out.ui.WriteClipboard(s)
-}
+// CopyAbs copies the absolute path of the current file, as ":copy-abs" does.
+func (x CurPath) CopyAbs() { x.Copy.Path(x.path(), true) }

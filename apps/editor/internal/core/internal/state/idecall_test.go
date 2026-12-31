@@ -286,7 +286,7 @@ func TestIDENotifications(t *testing.T) {
 	defer srv.Close()
 	a.link.Serve(srv)
 	a.files().Open(f)
-	if a.SendContext(); a.link.Agent().Context() == nil {
+	if a.Agents().SendContext(); a.link.Agent().Context() == nil {
 		t.Error("without a client the place is offered to paste")
 	}
 	pressKeys(a, "esc")
@@ -313,7 +313,7 @@ func TestIDENotifications(t *testing.T) {
 	if m1["method"] != "selection_changed" || m2["params"].(map[string]any)["selection"].(map[string]any)["start"].(map[string]any)["line"] != float64(1) {
 		t.Errorf("notifications = %v %v", m1, m2)
 	}
-	if a.SendContext(); a.link.Agent().Context() != nil {
+	if a.Agents().SendContext(); a.link.Agent().Context() != nil {
 		t.Fatal("not mentioned")
 	}
 	if m := read(); m["method"] != "at_mentioned" || m["params"].(map[string]any)["lineStart"] != float64(1) {
@@ -351,13 +351,13 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 			InsertTextFormat: 0,
 		}},
 	}})
-	if !a.Completing() {
+	if !a.lang.Completing(&a.desk) {
 		t.Fatal("no completion popup")
 	}
 	if _, r, _ := ideCallRaw(a, "openFile", map[string]any{"filePath": "a.txt", "startText": "line 15"}); r.Err != nil {
 		t.Fatalf("openFile: %+v", r)
 	}
-	if a.Completing() {
+	if a.lang.Completing(&a.desk) {
 		t.Error("the popup of the old word is still drawn")
 	}
 	n := len(tb.Buf.Lines)

@@ -74,7 +74,7 @@ type Options struct {
 	// CwdInterval はシェルの cwd を読む間隔。0 なら 1 秒。
 	CwdInterval time.Duration
 	Now         func() time.Time // nil なら time.Now。テストで差し替える
-	// Terminal は、ターミナルのペインの中のものを動かす側（apps/terminal）。必ず要る。
+	// Terminal は、ターミナルのペインの中のものを動かす側。必ず要る。
 	Terminal *apphost.TerminalSpec
 	// Backends は、差し込む App の裏の処理（backend.go）。
 	Backends []apphost.Spec

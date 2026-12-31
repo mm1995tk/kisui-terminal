@@ -28,7 +28,7 @@ func spaceApp(t *testing.T) (*State, *testFront, string) {
 
 // menuKeys is the keys of the guide waiting now, or nil when none is.
 func menuKeys(a *State) []string {
-	_, items, ok := a.SpaceMenu()
+	_, items, ok := a.SpaceMenu().Guide()
 	if !ok {
 		return nil
 	}
@@ -64,7 +64,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 	notInTable := []string{"k", "c", "z", "Z", "1", "enter", "tab", "ctrl+s"}
 	var check func(path []string, rows []spacemenu.Node)
 	check = func(path []string, rows []spacemenu.Node) {
-		a.SpaceMode(path...)
+		SpaceMode(a, path...)
 		shown := menuKeys(a)
 		a.editKeys.LeaveSpace()
 		for _, k := range shown {
@@ -74,8 +74,8 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 		}
 		for i := range rows {
 			n := &rows[i]
-			if n.Usable(a.menuNow()) != slices.Contains(shown, n.Key) {
-				t.Errorf("Space %v %s: usable=%v but shown=%v", path, n.Key, n.Usable(a.menuNow()), slices.Contains(shown, n.Key))
+			if n.Usable(a.SpaceMenu().Now) != slices.Contains(shown, n.Key) {
+				t.Errorf("Space %v %s: usable=%v but shown=%v", path, n.Key, n.Usable(a.SpaceMenu().Now), slices.Contains(shown, n.Key))
 			}
 		}
 		for _, k := range notInTable {
@@ -83,7 +83,7 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 				continue
 			}
 			before, focus, side := a.desk.CurText().Buf.Text(), a.regions.Focus(), a.regions.Layout().SideShown
-			if effs := a.SpaceMode(append(slices.Clone(path), k)...); len(effs) != 0 || a.editKeys.Pending() != "" {
+			if effs := SpaceMode(a, append(slices.Clone(path), k)...); len(effs) != 0 || a.editKeys.Pending() != "" {
 				t.Errorf("Space %v %s: not in the table but did %v (pending %q)", path, k, effs, a.editKeys.Pending())
 			}
 			if a.desk.CurText() == nil || a.desk.CurText().Buf.Text() != before || a.regions.Focus() != focus || a.regions.Layout().SideShown != side || front.exited {
@@ -92,8 +92,8 @@ func TestSpaceGuideAndKeysComeFromTheTable(t *testing.T) {
 		}
 		for i := range rows {
 			n := &rows[i]
-			if n.Rows != nil && n.Usable(a.menuNow()) {
-				a.SpaceMode(append(slices.Clone(path), n.Key)...)
+			if n.Rows != nil && n.Usable(a.SpaceMenu().Now) {
+				SpaceMode(a, append(slices.Clone(path), n.Key)...)
 				if a.editKeys.SpaceGroup() != n.Key {
 					t.Errorf("Space %v %s: the group does not wait (pending %q)", path, n.Key, a.editKeys.Pending())
 				}
@@ -116,25 +116,25 @@ func TestSpaceGroupLeavesRun(t *testing.T) {
 	if !a.desk.CurText().Dirty() {
 		t.Fatal("the edit did not make the buffer dirty")
 	}
-	a.SpaceMode("b", "s")
+	SpaceMode(a, "b", "s")
 	if b, _ := os.ReadFile(f); string(b) != "xhello\n" || a.desk.CurText().Dirty() {
 		t.Errorf("Space b s did not save: %q", b)
 	}
-	a.SpaceMode("w", "r")
+	SpaceMode(a, "w", "r")
 	if !a.regions.Layout().ResizeMode {
 		t.Error("Space w r did not start the resize mode")
 	}
 	a.regions.ResizeKey("esc")
 	side := a.regions.Layout().SideShown
-	a.SpaceMode("w", "b")
+	SpaceMode(a, "w", "b")
 	if a.regions.Layout().SideShown == side {
 		t.Error("Space w b did not toggle the file tree")
 	}
-	a.SpaceMode("b", "d")
+	SpaceMode(a, "b", "d")
 	if len(a.desk.All()) != 0 {
 		t.Errorf("Space b d did not close the tab: %d tabs", len(a.desk.All()))
 	}
-	a.SpaceMode("q", "q")
+	SpaceMode(a, "q", "q")
 	if !front.exited {
 		t.Error("Space q q did not quit")
 	}
@@ -144,11 +144,11 @@ func TestSpaceGroupLeavesRun(t *testing.T) {
 func TestSpaceQuitKeepsUnsavedChanges(t *testing.T) {
 	a, front, _ := spaceApp(t)
 	pressKeys(a, "i", "x", "esc")
-	a.SpaceMode("q", "q")
+	SpaceMode(a, "q", "q")
 	if front.exited || !a.status.Bad() {
 		t.Errorf("Space q q quit with unsaved changes (msg %q)", a.status.Msg())
 	}
-	a.SpaceMode("q", "Q")
+	SpaceMode(a, "q", "Q")
 	if !front.exited {
 		t.Error("Space q Q did not quit")
 	}
@@ -177,11 +177,11 @@ func TestSpaceTreeInSingleFileMode(t *testing.T) {
 		}
 	}
 	a.editKeys.LeaveSpace()
-	if a.SpaceMode("e"); a.regions.Focus() == regions.FocusExplorer {
+	if SpaceMode(a, "e"); a.regions.Focus() == regions.FocusExplorer {
 		t.Error("Space e ran in single-file mode")
 	}
 	// Save as works here too: the command palette, which also has it, does not
-	if a.SpaceMode("b", "a"); !a.pal.Open() {
+	if SpaceMode(a, "b", "a"); !a.pal.Open() {
 		t.Error("Space b a did not ask for a path in single-file mode")
 	}
 }
@@ -204,7 +204,7 @@ func TestSpaceTreeFocusSelectsTheCurrentFile(t *testing.T) {
 	if n := a.explorer.Selected(); n == nil || n.Name != "a.txt" {
 		t.Fatalf("setup: tree on %+v", n)
 	}
-	a.SpaceMode("e")
+	SpaceMode(a, "e")
 	if a.regions.Focus() != regions.FocusExplorer {
 		t.Fatalf("focus = %v, want the tree", a.regions.Focus())
 	}

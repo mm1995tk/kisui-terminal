@@ -42,7 +42,7 @@ func takers() []takes {
 		},
 		{
 			name:  "the project search",
-			open:  func(a *State) { a.OpenSearch(search.FQuery) },
+			open:  func(a *State) { a.SearchWindow().Open(search.FQuery) },
 			shown: func(a *State) bool { return a.search.Open() },
 			typed: func(a *State) string { return a.search.In(search.FQuery).Value() },
 		},
@@ -55,10 +55,10 @@ func takers() []takes {
 		{
 			name: "the comment editor",
 			open: func(a *State) {
-				a.review().Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
+				a.pulls.Review().Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
 			},
-			shown: func(a *State) bool { return a.review().Composing() },
-			typed: func(a *State) string { return a.review().Composer().Input().Value() },
+			shown: func(a *State) bool { return a.pulls.Review().Composing() },
+			typed: func(a *State) string { return a.pulls.Review().Composer().Input().Value() },
 		},
 		{
 			name:  "a question",
@@ -88,13 +88,13 @@ func takers() []takes {
 		},
 		{
 			name:  "the find box",
-			open:  func(a *State) { a.OpenFind(a.desk.Cur(), false) },
+			open:  func(a *State) { a.FindBox().Open(a.desk.Cur(), false) },
 			shown: func(a *State) bool { return a.find.Open() },
 			typed: func(a *State) string { return a.find.Input().Value() },
 		},
 		{
 			name:  "the resize mode",
-			open:  func(a *State) { a.StartResize() },
+			open:  func(a *State) { a.Regions().StartResize() },
 			shown: func(a *State) bool { return a.regions.Layout().ResizeMode },
 			typed: nil,
 		},
@@ -141,7 +141,7 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				if second.typed != nil && second.typed(a) != "" {
 					t.Errorf("%s over %s: the paste went to the second: %q", first.name, second.name, second.typed(a))
 				}
-				if typing := a.Typing().In; (typing != TypingNowhere) != (first.typed != nil) {
+				if typing := a.Caret().Typing().In; (typing != TypingNowhere) != (first.typed != nil) {
 					t.Errorf("%s over %s: typing goes to %d", first.name, second.name, typing)
 				}
 				if got := cursorsIn(a); first.typed == nil && len(got) != 0 || first.typed != nil && !slices.Equal(got, []string{"p"}) {

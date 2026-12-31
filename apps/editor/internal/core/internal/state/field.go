@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -19,7 +21,7 @@ import (
 // FieldHost is what a field asks of the App it is in.
 type FieldHost interface {
 	// FieldComplete asks what can be typed at the offset at of text. The answer
-	// goes to OfferField with the same n. explicit is set when the person asked.
+	// goes to Field.Offer with the same n. explicit is set when the person asked.
 	FieldComplete(n int, text string, at int, explicit bool)
 	// FieldEscaped says that Esc was pressed with nothing left in the field that
 	// it would close or leave.
@@ -41,129 +43,136 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 	f := field.New(name)
 	a.embedded = &f
 	a.out.app = h
-	a.StartField("")
+	a.Field().Start("")
 	a.finishStart()
 	return a, nil
 }
 
-// isField reports whether this is a field.
-func (a *State) isField() bool { return a.embedded != nil }
+// Field is the editor as a field: its text, and the App that completes it.
+type Field struct {
+	Asked    *field.State // which completion it asked the App for
+	Host     FieldHost
+	Language Language // the text, and the list of the candidates
+	Find     FindBox
+	Cmd      *cmdline.State
+	Ask      *ask.State[func() []Effect]
+}
 
-// StartField begins again with text, with nothing to undo: in insert mode when it
+// Field is the editor as a field. Only a State that NewField made is one.
+func (a *State) Field() Field {
+	return Field{Asked: a.embedded, Host: a.out.app, Language: a.language(), Find: a.FindBox(), Cmd: &a.cmd, Ask: &a.ask}
+}
+
+// buf is the text of the field.
+func (x Field) buf() *buffer.Buffer { return x.Language.Desk.CurText().Buf }
+
+// Start begins again with text, with nothing to undo: in insert mode when it
 // is empty, to be typed at once, and in normal mode otherwise.
-func (a *State) StartField(text string) {
+func (x Field) Start(text string) {
 	b := buffer.New()
 	if text != "" {
 		b.InsertBlock(field.LFOnly(text))
 		b.ForgetUndo()
 		b.SetCursor(0, 0, false)
 	}
-	a.CloseCompletion()
-	a.embedded.Restart()
-	a.files().Did(a.desk.Restart(b, a.embedded.Name()))
+	x.Language.Servers.Popups().CloseCompletion()
+	x.Asked.Restart()
+	x.Language.Files.Did(x.Language.Desk.Restart(b, x.Asked.Name()))
 	if text == "" {
-		a.editKeys.StartInsert()
+		x.Language.Keys.StartInsert()
 	}
 }
 
-// SetField replaces the text, as one step that can be undone.
-func (a *State) SetField(text string) {
-	b := a.desk.CurText().Buf
+// Set replaces the text, as one step that can be undone.
+func (x Field) Set(text string) {
+	b := x.buf()
 	text = field.LFOnly(text)
 	if text == b.Text() {
 		return
 	}
-	a.CloseCompletion()
+	x.Language.Servers.Popups().CloseCompletion()
 	last := len(b.Lines) - 1
 	b.ClearExtra()
 	b.ApplyEdits([]buffer.Edit{{Start: buffer.Pos{Row: 0, Col: 0}, End: buffer.Pos{Row: last, Col: len(b.Lines[last])}, Text: text}})
 	b.MoveCursor(buffer.DocEnd, false)
-	a.desk.Follow()
+	x.Language.Desk.Follow()
 }
 
-// FieldText is the text and its version, which another text does not have.
-func (a *State) FieldText() (text string, tab *desk.Tab, version int) {
-	t := a.desk.CurText()
+// Text is the text and its version, which another text does not have.
+func (x Field) Text() (text string, tab *desk.Tab, version int) {
+	t := x.Language.Desk.CurText()
 	return t.Buf.Text(), t, t.Buf.Version
 }
 
-// FieldPicked is the part of the text the person picked, or the place of the
+// Picked is the part of the text the person picked, or the place of the
 // cursor twice when they picked none. What a motion such as "w" leaves selected
 // is not picked.
-func (a *State) FieldPicked() (from, to int) {
-	b := a.desk.CurText().Buf
-	if s, e, ok := a.editKeys.Picked(b); ok {
+func (x Field) Picked() (from, to int) {
+	b := x.buf()
+	if s, e, ok := x.Language.Keys.Picked(b); ok {
 		return field.OffsetOf(b, s), field.OffsetOf(b, e)
 	}
-	at := field.OffsetOf(b, a.editKeys.CursorCell(b, b.Anchor, b.Cur))
+	at := field.OffsetOf(b, x.Language.Keys.CursorCell(b, b.Anchor, b.Cur))
 	return at, at
 }
 
-// askField asks the host what can be typed at the cursor.
-func (a *State) askField(explicit bool) {
-	q := a.embedded.Ask(a.desk.CurText().Buf)
-	a.out.app.FieldComplete(q.N, q.Text, q.At, explicit)
+// ask asks the host what can be typed at the cursor.
+func (x Field) ask(explicit bool) {
+	q := x.Asked.Ask(x.buf())
+	x.Host.FieldComplete(q.N, q.Text, q.At, explicit)
 }
 
-// OfferField shows the answer to the completion n: items, in their order, for the
+// Offer shows the answer to the completion n: items, in their order, for the
 // text from the offset from up to the cursor. An answer that the text or the
 // cursor has moved on from is dropped.
-func (a *State) OfferField(n, from int, items []FieldItem) []Effect {
-	b := a.desk.CurText().Buf
-	if !a.embedded.Current(n, b) || a.editKeys.Mode() != editkeys.Insert || a.pal.Open() || a.finding() {
+func (x Field) Offer(n, from int, items []FieldItem) []Effect {
+	b := x.buf()
+	if !x.Asked.Current(n, b) || x.Language.Keys.Mode() != editkeys.Insert || x.Language.Palette.Open() || x.Find.takesKeys() {
 		return nil
 	}
 	all := make([]lspdata.CompletionItem, len(items))
 	for i, it := range items {
 		all[i].Label, all[i].Detail, all[i].InsertText = it.Label, it.Detail, it.Insert
 	}
-	a.lang.Popups().Offer(b, field.PosAt(b, from), all)
-	if a.embedded.Answered(n) {
-		return a.lspDid(a.lang.Popups().AcceptCompletion())
+	x.Language.Servers.Popups().Offer(b, field.PosAt(b, from), all)
+	if x.Asked.Answered(n) {
+		return x.Language.popupsDid(x.Language.Servers.Popups().AcceptCompletion())
 	}
 	return nil
 }
 
-// fieldKey is what the field does with a key before the editor has it. handled
+// key is what the field does with a key before the editor has it. handled
 // means that the key is done with.
-func (a *State) fieldKey(k keys.Key) (handled bool) {
-	outs, handled := a.embedded.Key(k.String(), a.Completing())
+func (x Field) key(k keys.Key) (handled bool) {
+	outs, handled := x.Asked.Key(k.String(), x.Language.Servers.Completing(x.Language.Desk))
 	for _, o := range outs {
 		switch o.(type) {
 		case field.CloseList:
-			a.CloseCompletion()
+			x.Language.Servers.Popups().CloseCompletion()
 		case field.Escaped:
-			if a.fieldIdle() {
-				a.out.app.FieldEscaped()
+			if x.idle() {
+				x.Host.FieldEscaped()
 			}
 		}
 	}
 	return handled
 }
 
-// fieldIdle reports whether Esc has nothing to close or to leave.
-func (a *State) fieldIdle() bool {
-	b := a.desk.CurText().Buf
-	return a.editKeys.Mode() == editkeys.Normal && !a.editKeys.Begun() && !b.HasExtra() && !a.lang.Popups().Hover().Open() &&
-		!a.pal.Open() && !a.cmd.IsOpen() && !a.finding() && a.ask.Current() == nil
+// idle reports whether Esc has nothing to close or to leave.
+func (x Field) idle() bool {
+	b := x.buf()
+	return x.Language.Keys.Mode() == editkeys.Normal && !x.Language.Keys.Begun() && !b.HasExtra() && !x.Language.Servers.Popups().Hover().Open() &&
+		!x.Language.Palette.Open() && !x.Cmd.IsOpen() && !x.Find.takesKeys() && x.Ask.Current() == nil
 }
 
-// fieldTyped follows what the key or the paste in did to the text, whose version
+// typed follows what the key or the paste in did to the text, whose version
 // was ver: it asks for the completion again (field.AsksAfter).
-func (a *State) fieldTyped(in any, ver int) {
-	b := a.desk.CurText().Buf
-	if a.editKeys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
+func (x Field) typed(in any, ver int) {
+	b := x.buf()
+	if x.Language.Keys.Mode() != editkeys.Insert || b.Version == ver || b.HasExtra() {
 		return
 	}
-	if k, ok := in.(keys.Key); ok && field.AsksAfter(k, a.lang.Popups().CompletionOpen()) {
-		a.askField(false)
+	if k, ok := in.(keys.Key); ok && field.AsksAfter(k, x.Language.Servers.Popups().CompletionOpen()) {
+		x.ask(false)
 	}
-}
-
-// syntaxName is the file name that decides the syntax of t.
-func (a *State) syntaxName(t *desk.Tab) string {
-	if a.embedded != nil {
-		return a.embedded.Name()
-	}
-	return t.Buf.Path
 }
