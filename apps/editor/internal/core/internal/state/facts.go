@@ -86,8 +86,8 @@ func (a *State) Facts() Facts {
 
 		Focus: a.regions.Focus(), Overlaid: a.overlayOpen(), FollowsPointer: a.cfg.Editor.MouseHover, WantsReleases: a.wantsReleases(),
 
-		Layout: a.regions.Layout(), EditorBorder: a.editorBorder(), BorderAcross: a.borderAcross(),
-		BodyH: a.bodyH(), ExplorerH: a.explorerH(), DiffOn: a.desk.Diff().On(), DiffBandRows: a.desk.Diff().BandRows(),
+		Layout: a.regions.Layout(), EditorBorder: a.Regions().editorBorder(), BorderAcross: a.Regions().borderAcross(),
+		BodyH: a.SideBar().bodyH(), ExplorerH: a.SideBar().treeH(), DiffOn: a.desk.Diff().On(), DiffBandRows: a.desk.Diff().BandRows(),
 
 		Split: a.desk.SplitWanted(), Side: a.desk.PaneSide(), Cur: paneFacts(&a.desk, a.desk.Cur()), Other: paneFacts(&a.desk, a.desk.Other()),
 

@@ -478,7 +478,7 @@ func TestComposerLeavesRoomForItsFrame(t *testing.T) {
 	openers()[view.PopupComposer](a)
 	s := a.regions.Sizes()
 	s.PopupPadCols = 6
-	a.SetSizes(s)
+	a.Regions().SetSizes(s)
 	r := popupRoom()
 	r.Main.Rows = 30
 	a.fitPopups(r)

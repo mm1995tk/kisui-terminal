@@ -77,7 +77,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 			s.apply(func() []core.Effect { return s.core.Press(core.PressSplit) })
 		}, texts: []string{"0.text"}},
 		{name: "image", file: "p.png", begin: nil, texts: []string{"0.text"}},
-		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.TogglePreview) }, texts: []string{"0.preview", "0.text"}},
+		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.Preview().Toggle) }, texts: []string{"0.preview", "0.text"}},
 		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.Facts().Cur.Text().Preview().Restore(core.PreviewFull) }, texts: []string{"0.preview"}},
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.TwoPanes().Split)

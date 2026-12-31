@@ -92,9 +92,9 @@ func TestBuildPreviewPane(t *testing.T) {
 func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	a := previewApp(t, t.TempDir(), strings.Repeat("あ", 30)+"\n")
 	tb := inside(a).Desk.All()[0]
-	a.core.FitPreview(tb, 20)
+	a.core.Preview().Fit(tb, 20)
 	narrow := a.core.Panes().Previews.Pane(tb, 20, 10)
-	a.core.FitPreview(tb, 80)
+	a.core.Preview().Fit(tb, 80)
 	wide := a.core.Panes().Previews.Pane(tb, 80, 10)
 	if len(narrow.Preview.Lines) <= len(wide.Preview.Lines) || tb.Preview().Width() != 80 {
 		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Preview.Lines), len(wide.Preview.Lines), tb.Preview().Width())
@@ -137,7 +137,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	if len(p.Preview.Images) != 0 {
 		t.Fatalf("an image that is not loaded is text: %+v", p.Preview.Images)
 	}
-	loadImages(a, a.core.SyncPreview())
+	loadImages(a, a.core.Preview().Sync())
 	p = a.core.Panes().Previews.Pane(inside(a).Desk.All()[0], 30, 100)
 	ims := p.Preview.Images
 	if len(ims) != 2 {

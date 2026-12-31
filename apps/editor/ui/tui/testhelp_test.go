@@ -252,7 +252,7 @@ func writePNG(t *testing.T, path string, w, h int) {
 	f.Close()
 }
 
-// loadImages reads the images that effs ask for (SyncPreview) and hands them to
+// loadImages reads the images that effs ask for (Preview.Sync) and hands them to
 // the preview.
 func loadImages(a *App, effs []core.Effect) {
 	for _, e := range effs {

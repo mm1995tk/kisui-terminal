@@ -218,12 +218,12 @@ func (a *State) HandleEvent(ev Event) []Effect {
 		ev.H.Apply(syntax.Lexed(ev))
 		return nil
 	case MermaidStartMsg:
-		return a.HandleMermaidStart(ev)
+		return a.Preview().StartDiagram(ev)
 	case MermaidDoneMsg:
-		a.HandleMermaidDone(ev)
+		a.Preview().DiagramDone(ev)
 		return nil
 	case MdImageDoneMsg:
-		return a.HandleMDImageDone(ev)
+		return a.Preview().ImageDone(ev)
 	case OpenURLResult:
 		return a.handleOpenURLResult(ev)
 	case PullReply:

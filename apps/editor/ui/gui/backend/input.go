@@ -205,14 +205,14 @@ func (s *Session) pointer(m schema.Request) []core.Effect {
 	case "node":
 		if !s.covered(true) {
 			c.PressElsewhere()
-			return c.PressNode(m.Key, m.Row, m.Clicks >= 2)
+			return c.SideBar().PressNode(m.Key, m.Row, m.Clicks >= 2)
 		}
 	case "item":
 		return c.PressItem(m.Name, m.List, m.Row)
 	case "nodeDo":
 		if !s.covered(true) && m.Key == core.TreeFiles {
 			c.PressElsewhere()
-			return c.DoNode(m.Row, m.ID, core.NodeAct(m.Do))
+			return c.Tree().Do(m.Row, m.ID, core.NodeAct(m.Do))
 		}
 	case "dismiss":
 		c.Dismiss(m.Name)
@@ -241,7 +241,7 @@ func (s *Session) press(m schema.Request) []core.Effect {
 	}
 	defer c.Scroll().Stay() // what is pressed is in view: the window does not scroll for it
 	if t.preview {
-		c.PreviewSelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
+		c.Preview().SelStart(t.tab, t.cols, core.TextPos{Row: m.Row, Col: m.Col})
 		s.drag.key = m.Key
 		return nil
 	}
@@ -260,7 +260,7 @@ func (s *Session) dragged(m schema.Request) []core.Effect {
 		return c.DragHover(hoverPt(m), m.T == "release")
 	case t == nil || t.tab != c.Facts().Cur.Tab:
 	case t.preview:
-		return c.DragPreview(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
+		return c.Preview().Drag(t.tab, t.cols, t.at.top, t.rows, core.TextPos{Row: m.Row, Col: m.Col}, m.T == "release")
 	case m.T == "drag":
 		c.PointAt(m.Row, m.Col, true)
 	}

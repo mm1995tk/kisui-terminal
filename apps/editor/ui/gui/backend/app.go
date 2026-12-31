@@ -48,7 +48,7 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 		if a.Single {
 			c, err := core.NewSingle(p, a.File, launch.Build())
 			if err == nil && a.Preview {
-				c.ShowPreview()
+				c.Preview().Show()
 			}
 			return c, err
 		}

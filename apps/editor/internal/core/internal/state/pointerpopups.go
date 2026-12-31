@@ -155,5 +155,5 @@ func (a *State) PointPreview(act PointerAct, p OverPreview) (effs []Effect, take
 		return nil, true
 	}
 	top, rows := t.Preview().Top(), a.previews().Pane(t, p.Cols, p.Height).Viewport.Rows
-	return a.DragPreview(t, p.Cols, top, rows, markdown.TextPos{Row: top + p.Row, Col: p.Col}, act.Release), true
+	return a.Preview().Drag(t, p.Cols, top, rows, markdown.TextPos{Row: top + p.Row, Col: p.Col}, act.Release), true
 }

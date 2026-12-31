@@ -21,9 +21,9 @@ func previewSelApp(t *testing.T, src string, full bool) (*App, layout) {
 	os.WriteFile(p, []byte(src), 0o644)
 	a := mustNew(dir, p)
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	a.core.TogglePreview()
+	a.core.Preview().Toggle()
 	if full {
-		a.core.TogglePreview()
+		a.core.Preview().Toggle()
 	}
 	a.render()
 	return a, a.layout()
@@ -198,9 +198,9 @@ func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatal("the click should open it")
 	}
-	a.core.TogglePreview() // closed
-	a.core.TogglePreview()
-	a.core.TogglePreview() // full again
+	a.core.Preview().Toggle() // closed
+	a.core.Preview().Toggle()
+	a.core.Preview().Toggle() // full again
 	a.render()
 	if strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatal("reopening the preview should show it closed again")

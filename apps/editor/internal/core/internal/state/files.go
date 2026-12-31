@@ -34,7 +34,7 @@ func (a *State) filesCommand(c excmd.Files) []Effect {
 			a.status.Fail(msg.Err(dict.Dict.ExNewFileUsage))
 			return nil
 		}
-		return a.explored(a.explorer.CreateFile(c.Arg))
+		return a.Tree().did(a.explorer.CreateFile(c.Arg))
 	case excmd.Close:
 		return a.Closing().Close(c.Force)
 	case excmd.CloseAll:

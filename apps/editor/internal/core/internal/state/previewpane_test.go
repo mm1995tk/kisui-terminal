@@ -21,11 +21,11 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.ShowPreview()
+	c.Preview().Show()
 	if got := c.desk.CurText().Preview().Mode(); got != markdown.PreviewSplit {
 		t.Errorf("markdown: preview = %v, want split", got)
 	}
-	c.ShowPreview() // a second call does not cycle on to the full preview
+	c.Preview().Show() // a second call does not cycle on to the full preview
 	if got := c.desk.CurText().Preview().Mode(); got != markdown.PreviewSplit {
 		t.Errorf("markdown, second call: preview = %v, want split", got)
 	}
@@ -33,7 +33,7 @@ func TestShowPreviewOpensBesideMarkdownOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.ShowPreview()
+	c.Preview().Show()
 	if got := c.desk.CurText().Preview().Mode(); got != markdown.PreviewOff {
 		t.Errorf("not markdown: preview = %v, want off", got)
 	}
@@ -47,7 +47,7 @@ func TestPreviewPaneScrolls(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("paragraph\n\n", 12))
 	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewSplit)
-	a.FitPreview(tb, 30) // as the front end does before it draws
+	a.Preview().Fit(tb, 30) // as the front end does before it draws
 	p := a.previews().Pane(tb, 30, 8)
 	if p.Viewport.Rows != 6 || p.Viewport.Total != p.Preview.Rows || len(p.Preview.Lines) != 6 {
 		t.Fatalf("viewport = %+v, %d lines", p.Viewport, len(p.Preview.Lines))

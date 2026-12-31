@@ -98,7 +98,7 @@ func (a *App) sizes() core.Sizes {
 
 // pushSizes hands the core the sizes the layout has now. It runs after every
 // message, which may have moved a border or opened a panel.
-func (a *App) pushSizes() { a.core.SetSizes(a.sizes()) }
+func (a *App) pushSizes() { a.core.Regions().SetSizes(a.sizes()) }
 
 // inEditorText reports whether the pointer is over the text of the current text
 // tab, where the sideways wheel scrolls it.

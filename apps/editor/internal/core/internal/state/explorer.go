@@ -1,71 +1,100 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
-// The file tree (internal/core/internal/feature/explorer) in the editor: what the editor
-// does about what happened in it.
+// FileTree is the file tree (internal/core/internal/feature/explorer) in the editor: what
+// is done with its nodes, and what the editor does about what happened in it.
+type FileTree struct {
+	Files stage.Files // the tree itself is Files.Tree
+	Ask   *ask.State[func() []Effect]
+	Pal   *Palette
+	Term  TerminalPort
 
-// explored does what the outcomes of the file tree ask of the editor.
-func (a *State) explored(outcomes []explorer.Outcome) []Effect {
+	// Copying is the history of yanks, the register and the clipboard together, and no
+	// part of the tree.
+	Copy     func(text string)           // copies text
+	CopyPath func(path string, abs bool) // copies path, from the root unless abs, and says so
+}
+
+// Tree is the file tree.
+func (a *State) Tree() FileTree {
+	return FileTree{Files: a.files(), Ask: &a.ask, Pal: a.pal, Term: a.out.ui, Copy: a.CopyText, CopyPath: a.copyPath}
+}
+
+// did does what the outcomes of the file tree ask of the editor.
+func (t FileTree) did(outcomes []explorer.Outcome) []Effect {
 	var effs []Effect
+	desk, tree := t.Files.Desk, t.Files.Tree
 	for _, o := range outcomes {
 		switch o := o.(type) {
 		case explorer.Open:
-			if !a.files().Show(o.Path, nil) {
-				effs = append(effs, a.explored(a.explorer.NotOpened(o))...)
+			if !t.Files.Show(o.Path, nil) {
+				effs = append(effs, t.did(tree.NotOpened(o))...)
 			}
 		case explorer.Peek:
-			outs, _ := a.desk.OpenTransient(o.Path)
-			a.files().Did(outs)
+			outs, _ := desk.OpenTransient(o.Path)
+			t.Files.Did(outs)
 		case explorer.Focus:
-			effs = append(effs, a.SetFocus(regions.FocusExplorer)...)
+			t.Files.Stage.Focus(regions.FocusExplorer)
 		case explorer.Ask:
-			effs = append(effs, a.pal.Ask(o.Question, o.Initial, func(v string) []Effect {
-				return a.explored(a.explorer.Answered(o, v))
+			effs = append(effs, t.Pal.Ask(o.Question, o.Initial, func(v string) []Effect {
+				return t.did(tree.Answered(o, v))
 			})...)
 		case explorer.Confirm:
-			a.ask.Open(Question{
+			t.Ask.Open(Question{
 				Prompt: o.Question,
 				Yes:    o.Yes,
 				No:     o.No,
-				OnYes:  func() []Effect { return a.explored(a.explorer.Confirmed(o)) },
+				OnYes:  func() []Effect { return t.did(tree.Confirmed(o)) },
 				OnNo:   nothing,
 
 				Discards: false, // deleting a file is not about what is unsaved: held until then, it would bring the file back
 			})
 		case explorer.Renamed:
-			a.desk.Move(o.From, o.To)
-			effs = append(effs, a.explored(a.explorer.ShowRenamed(o))...)
+			desk.Move(o.From, o.To)
+			effs = append(effs, t.did(tree.ShowRenamed(o))...)
 		case explorer.CopyPath:
-			a.copyPath(o.Path, o.Abs)
+			t.CopyPath(o.Path, o.Abs)
 		case explorer.Next:
 			switch {
-			case a.desk.Diff().On():
-				effs = append(effs, a.SetFocus(regions.FocusChanges)...)
-			case len(a.desk.All()) > 0:
-				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
+			case desk.Diff().On():
+				t.Files.Stage.Focus(regions.FocusChanges)
+			case len(desk.All()) > 0:
+				t.Files.Stage.Focus(regions.FocusEditor)
 			}
 		case explorer.Leave:
-			if len(a.desk.All()) > 0 {
-				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
+			if len(desk.All()) > 0 {
+				t.Files.Stage.Focus(regions.FocusEditor)
 			}
 		case explorer.Notice:
-			a.status.Say(o.Msg, o.Bad)
+			t.Files.Status.Say(o.Msg, o.Bad)
 		}
 	}
 	return effs
 }
 
 // newFile asks for a name and creates the file in the root.
-func (a *State) newFile() []Effect {
-	if a.single {
+func (t FileTree) newFile() []Effect {
+	if t.Files.Stage.Single {
 		return nil
 	}
-	return a.explored(a.explorer.NewFileAtRoot())
+	return t.did(t.Files.Tree.NewFileAtRoot())
+}
+
+// focus goes to the file tree, on the file being edited, also after its cursor went
+// elsewhere.
+func (t FileTree) focus() {
+	t.Files.Stage.ShowSide(true)
+	if cur := t.Files.Desk.Cur(); cur != nil && cur.Path() != "" {
+		t.Files.Reveal(cur.Path())
+	}
+	t.Files.Stage.Focus(regions.FocusExplorer)
 }
 
 // HandleExplorerKey handles a key press while the file tree has the focus.
@@ -80,20 +109,10 @@ func (a *State) HandleExplorerKey(in keys.Key) []Effect {
 
 // treeOperations is the operations on the file tree.
 var treeOperations = operations{
-	"focus_file_tree": (*State).focusTree,
+	"focus_file_tree": quiet(func(a *State) { a.Tree().focus() }),
 	"tree_refresh":    quiet(func(a *State) { a.explorer.Refresh() }),
-	"tree_new_file":   func(a *State) []Effect { return a.explored(a.explorer.NewFileHere()) },
-	"tree_new_folder": func(a *State) []Effect { return a.explored(a.explorer.NewFolderHere()) },
-	"tree_rename":     func(a *State) []Effect { return a.explored(a.explorer.Rename()) },
-	"tree_delete":     func(a *State) []Effect { return a.explored(a.explorer.Delete()) },
-}
-
-// focusTree goes to the file tree, on the file being edited, also after its cursor went
-// elsewhere.
-func (a *State) focusTree() []Effect {
-	a.stage().ShowSide(true)
-	if t := a.desk.Cur(); t != nil && t.Path() != "" {
-		a.files().Reveal(t.Path())
-	}
-	return a.SetFocus(regions.FocusExplorer)
+	"tree_new_file":   func(a *State) []Effect { return a.Tree().did(a.explorer.NewFileHere()) },
+	"tree_new_folder": func(a *State) []Effect { return a.Tree().did(a.explorer.NewFolderHere()) },
+	"tree_rename":     func(a *State) []Effect { return a.Tree().did(a.explorer.Rename()) },
+	"tree_delete":     func(a *State) []Effect { return a.Tree().did(a.explorer.Delete()) },
 }

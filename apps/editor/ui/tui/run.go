@@ -71,7 +71,7 @@ func open(o Options) (*App, error) {
 	}
 	app, err := NewSingle(o.File, o.Build)
 	if err == nil && o.Preview {
-		app.core.ShowPreview()
+		app.core.Preview().Show()
 	}
 	return app, err
 }
