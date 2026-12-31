@@ -26,7 +26,7 @@ var errUnnamed = errors.New("the text has no file name")
 // Saves writes the texts to their files, when the person asks for it and by itself
 // (auto-save), and reads them again.
 type Saves struct {
-	Files  stage.Files
+	Disk   stage.Disk
 	Pal    *Palette                    // asks for the name of a text
 	Ask    *ask.State[func() []Effect] // auto-save waits while the person may discard the changes
 	Editor *settings.Editor
@@ -34,13 +34,13 @@ type Saves struct {
 
 // saves is what writes the texts to their files.
 func (a *State) saves() Saves {
-	return Saves{Files: a.files(), Pal: a.pal, Ask: &a.ask, Editor: &a.settings.cfg.Editor}
+	return Saves{Disk: a.disk(), Pal: a.pal, Ask: &a.ask, Editor: &a.settings.cfg.Editor}
 }
 
 // Save writes the current file, asking for a name when it has none. Until the name is
 // given its changes are not written, which is errUnnamed.
 func (s Saves) Save() ([]Effect, error) {
-	t := s.Files.Desk.CurText()
+	t := s.Disk.Desk.CurText()
 	if t == nil {
 		return nil, nil
 	}
@@ -51,20 +51,20 @@ func (s Saves) Save() ([]Effect, error) {
 		}
 		return effs, nil
 	}
-	return nil, s.Files.Save(t)
+	return nil, s.Disk.Save(t)
 }
 
 // SaveAs asks for the name to write the current text under.
 func (s Saves) SaveAs() []Effect {
-	t := s.Files.Desk.CurText()
+	t := s.Disk.Desk.CurText()
 	if t == nil {
 		return nil
 	}
 	if t.Buf.ReadOnly {
-		s.Files.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
+		s.Disk.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
 		return nil
 	}
-	initial := s.Files.Tree.TargetDir() + string(filepath.Separator)
+	initial := s.Disk.Tree.TargetDir() + string(filepath.Separator)
 	if t.Buf.Path != "" {
 		initial = t.Buf.Path
 	}
@@ -77,7 +77,7 @@ func (s Saves) SaveAs() []Effect {
 func (s Saves) SaveTo(t *desk.Tab, v string) []Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
-		s.Files.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
+		s.Disk.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
 		return nil
 	}
 	v = strings.TrimSpace(v)
@@ -85,9 +85,9 @@ func (s Saves) SaveTo(t *desk.Tab, v string) []Effect {
 		return nil
 	}
 	if !filepath.IsAbs(v) {
-		v = filepath.Join(s.Files.Root, v)
+		v = filepath.Join(s.Disk.Root, v)
 	}
-	s.Files.SaveAs(t, v)
+	s.Disk.SaveAs(t, v)
 	return nil
 }
 
@@ -100,7 +100,7 @@ func (s Saves) Schedule() []Effect {
 		return nil
 	}
 	var effs []Effect
-	for _, d := range s.Files.Desk.TimeSaves() {
+	for _, d := range s.Disk.Desk.TimeSaves() {
 		effs = append(effs, StartTimer{After: s.Editor.AutoSaveDelay, Fire: AutoSaveDue{SaveDue: d}})
 	}
 	return effs
@@ -109,26 +109,26 @@ func (s Saves) Schedule() []Effect {
 // Due does what the timer m of Schedule is for.
 func (s Saves) Due(m AutoSaveDue) []Effect {
 	if s.Ask.MayDiscard() {
-		s.Files.Desk.PutOff(m.SaveDue)
+		s.Disk.Desk.PutOff(m.SaveDue)
 		return nil
 	}
-	if t := s.Files.Desk.TakeDue(m.SaveDue); t != nil {
-		s.Files.Save(t)
+	if t := s.Disk.Desk.TakeDue(m.SaveDue); t != nil {
+		s.Disk.Save(t)
 	}
 	return nil
 }
 
 // Reload reads the current file from the disk again, whatever is not saved.
 func (s Saves) Reload() {
-	t := s.Files.Desk.CurTab()
+	t := s.Disk.Desk.CurTab()
 	if t == nil || t.Kind() != desk.TabText || t.Buf.Path == "" {
 		return
 	}
 	if err := t.Reload(); err != nil {
-		s.Files.Status.Fail(err)
+		s.Disk.Status.Fail(err)
 		return
 	}
-	s.Files.Status.Info(msg.T(dict.Dict.ExReloaded))
+	s.Disk.Status.Info(msg.T(dict.Dict.ExReloaded))
 }
 
 // settleSaves does what follows from the files written in this round: the marks keep the

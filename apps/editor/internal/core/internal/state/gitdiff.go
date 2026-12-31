@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -135,35 +136,38 @@ var diffOperations = operations{
 
 // diffFollowup is what follows from diff mode in the files, the focus and the status line.
 type diffFollowup struct {
-	files stage.Files
-	link  *agentlink.State // what hangs under the lines of a file
+	files  stage.Files
+	stage  stage.Stage
+	desk   *desk.State
+	link   *agentlink.State // what hangs under the lines of a file
+	status *statusline.State
 }
 
 // changed does what an outcome of diff mode asks of the editor.
 func (f diffFollowup) changed(o gitdiff.Outcome) {
 	switch o := o.(type) {
 	case gitdiff.Opened:
-		f.files.Stage.ShowSide(true)
-		f.files.Desk.Follow()
+		f.stage.ShowSide(true)
+		f.desk.Follow()
 	case gitdiff.Closed:
-		if f.files.Stage.Regions.Focus() == regions.FocusChanges {
-			f.files.Stage.Focus(regions.FocusExplorer)
+		if f.stage.Regions.Focus() == regions.FocusChanges {
+			f.stage.Focus(regions.FocusExplorer)
 		}
-		f.files.Desk.Follow()
+		f.desk.Follow()
 	case gitdiff.Follow:
-		f.files.Desk.Follow()
+		f.desk.Follow()
 	case gitdiff.Chosen:
 		f.openChosen(o)
 	case gitdiff.ToTree:
-		f.files.Stage.Focus(regions.FocusExplorer)
+		f.stage.Focus(regions.FocusExplorer)
 	case gitdiff.Leave:
-		if len(f.files.Desk.All()) > 0 {
-			f.files.Stage.Focus(regions.FocusEditor)
+		if len(f.desk.All()) > 0 {
+			f.stage.Focus(regions.FocusEditor)
 		} else {
-			f.files.Stage.Focus(regions.FocusExplorer)
+			f.stage.Focus(regions.FocusExplorer)
 		}
 	case gitdiff.Notice:
-		f.files.Status.Say(o.Msg, o.Bad)
+		f.status.Say(o.Msg, o.Bad)
 	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.PickPR, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull, gitdiff.Again:
 		// done by pullreq.State.DiffDid
 	}
@@ -171,9 +175,9 @@ func (f diffFollowup) changed(o gitdiff.Outcome) {
 
 // openChosen opens the file chosen in CHANGES, at its first change.
 func (f diffFollowup) openChosen(o gitdiff.Chosen) {
-	d := f.files.Desk
+	d := f.desk
 	f.files.GoTo(filepath.Join(d.Top(), o.Path), func(t *desk.Tab) {
-		texts := scene.Texts{Desk: d, Link: f.link, Sizes: f.files.Stage.Regions.Sizes()}
+		texts := scene.Texts{Desk: d, Link: f.link, Sizes: f.stage.Regions.Sizes()}
 		d.ShowFirstChange(t, texts.Sight(t))
 	})
 }

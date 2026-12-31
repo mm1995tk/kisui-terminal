@@ -23,6 +23,14 @@ type TitleCopiedFade struct{ seq int }
 
 func (TitleCopiedFade) isEvent() {}
 
+// show shows that the path of the file at path was copied, until the TitleCopiedFade that it
+// gives comes back.
+func (tc *titleCopied) show(path string) TitleCopiedFade {
+	tc.seq++
+	tc.path = path
+	return TitleCopiedFade{seq: tc.seq}
+}
+
 func (tc *titleCopied) faded(m TitleCopiedFade) {
 	if m.seq == tc.seq {
 		tc.path = ""
@@ -56,9 +64,7 @@ func (x CurPath) CopyRel() []Effect {
 	if p == "" {
 		return nil
 	}
-	x.Icon.seq++
-	x.Icon.path = p
-	return []Effect{StartTimer{After: titleCopiedFor, Fire: TitleCopiedFade{seq: x.Icon.seq}}}
+	return []Effect{StartTimer{After: titleCopiedFor, Fire: x.Icon.show(p)}}
 }
 
 // CopyAbs copies the absolute path of the current file, as ":copy-abs" does.

@@ -81,20 +81,20 @@ func TestClickSideOnTheTree(t *testing.T) {
 	}
 	y := row("a.txt")
 	a.SetFocus(regions.FocusEditor)
-	a.SideBar().Click(y, false)
+	a.SidePointer().Click(y, false)
 	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() {
 		t.Fatalf("a press: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
-	a.SideBar().Click(y, true)
+	a.SidePointer().Click(y, true)
 	if a.regions.Focus() != regions.FocusEditor || a.desk.All()[0].Transient() {
 		t.Fatalf("a double press: focus %v", a.regions.Focus())
 	}
-	a.SideBar().Click(row("big.txt"), true)
+	a.SidePointer().Click(row("big.txt"), true)
 	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 {
 		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
 	}
 	a.SetFocus(regions.FocusEditor)
-	a.SideBar().Click(0, false)
+	a.SidePointer().Click(0, false)
 	if a.regions.Focus() != regions.FocusExplorer {
 		t.Errorf("a press on the title: focus %v", a.regions.Focus())
 	}

@@ -13,13 +13,14 @@ import (
 
 // HoverPointer is what the pointer does to the hover popup.
 type HoverPointer struct {
-	Popup    *lspui.HoverPopup // for a UI that knows which cells of its text the pointer is on
-	Language Language          // copies what is selected, and opens a link
+	Popup  *lspui.HoverPopup
+	Copies HoverCopies
+	Pages  WebPages // opens a link
 }
 
 // HoverPointer is the pointer while the hover popup may be open.
 func (a *State) HoverPointer() HoverPointer {
-	return HoverPointer{Popup: a.lang.Popups().Hover(), Language: a.language()}
+	return HoverPointer{Popup: a.lang.Popups().Hover(), Copies: a.hoverCopies(), Pages: a.webPages()}
 }
 
 // OverHover is what of the hover popup the pointer is on.
@@ -79,19 +80,32 @@ func (x HoverPointer) Select(act PointerAct, h OverHover) (effs []Effect, taken 
 		return nil, true
 	}
 	live := hover.SelLive()
-	effs = x.Drag(h.At, act.Release)
+	x.Drag(h.At, act.Release)
 	if act.Release && live && !hover.HasSel() && h.Link != "" {
-		x.Language.Pages.open(h.Link)
+		x.Pages.open(h.Link)
 	}
-	return effs, true
+	return nil, true
 }
 
 // Drag is the pointer, whose press began on the text of the hover popup
-// (HoverPopup.StartSel), at p of it: the selection goes there, and letting go
-// (release) copies it.
-func (x HoverPointer) Drag(p lspui.HoverPt, release bool) []Effect {
-	return x.Language.popupsDid(x.Popup.DragSel(p, release))
+// (Begin), at p of it: the selection goes there, and letting go (release) copies it.
+func (x HoverPointer) Drag(p lspui.HoverPt, release bool) {
+	if o, ok := x.Popup.DragSel(p, release); ok {
+		x.Copies.selection(o)
+	}
 }
+
+// Begin is a press at p of the text of the hover popup, for a UI that knows which cell of it
+// the pointer is on: a selection begins there, which Drag goes on with.
+func (x HoverPointer) Begin(p lspui.HoverPt) { x.Popup.StartSel(p) }
+
+// Elsewhere is the pointer going to where it is on no text. An open popup stays, since the
+// pointer may be going to it, and one that waits for the pointer to rest does not open.
+func (x HoverPointer) Elsewhere() { x.Popup.StaleMouse() }
+
+// Selected is the columns of row, which is cols wide, of the text of the popup that are
+// selected.
+func (x HoverPointer) Selected(row, cols int) (from, to int) { return x.Popup.SelCols(row, cols) }
 
 // press does the operation action of a button of the popup: the heading of a section makes
 // it the current one, and its copy icon copies the section.
@@ -103,7 +117,9 @@ func (x HoverPointer) press(action string) []Effect {
 	}
 	if s, ok := strings.CutPrefix(action, shape.PressHoverCopy); ok {
 		if i, err := strconv.Atoi(s); err == nil {
-			return x.Language.popupsDid(x.Popup.Copy(i))
+			if o, ok := x.Popup.Copy(i); ok {
+				return x.Copies.section(o)
+			}
 		}
 	}
 	return nil

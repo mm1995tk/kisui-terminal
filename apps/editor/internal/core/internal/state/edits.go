@@ -1,9 +1,9 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -15,20 +15,21 @@ import (
 // project search asks for them.
 type Edits struct {
 	Files  stage.Files
-	Link   *agentlink.State // knows whether there is a tour
+	Agent  *agent.State // knows whether there is a tour
 	Status *statusline.State
+	Root   string // the folder that a path is told from
 }
 
 // edits is what edits files that need not be open.
 func (a *State) edits() Edits {
-	return Edits{Files: a.files(), Link: &a.link, Status: &a.status}
+	return Edits{Files: a.files(), Agent: a.link.Agent(), Status: &a.status, Root: a.root}
 }
 
 // refusedByTour reports whether there is a tour, which allows no edits, and
 // tells the person so. What opens a file and edits it at once asks this first:
 // the lock of round has not come to that file yet.
 func (x Edits) refusedByTour() bool {
-	if x.Link.Agent().Tour() == nil {
+	if x.Agent.Tour() == nil {
 		return false
 	}
 	x.Status.Fail(msg.Err(dict.Dict.ReadOnlyInTour))
@@ -59,7 +60,7 @@ func (x Edits) replace(files []search.FileHits) search.Edited {
 	for _, f := range files {
 		t, ok := x.Files.OpenText(f.Path)
 		if !ok {
-			done.NotOpened(paths.RelTo(x.Files.Root, f.Path))
+			done.NotOpened(paths.RelTo(x.Root, f.Path))
 			continue
 		}
 		if t == nil {

@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -24,16 +25,16 @@ type Editing struct {
 	Status   *statusline.State
 	Copy     Copies
 	Cmd      *cmdline.State
-	Language Language     // the completion and the signature help follow what is typed
-	Field    *field.State // the field that the text is of; nil = not a field
-	Releases bool         // the terminal reports key releases
+	Lang     *language.State // the completion and the signature help follow what is typed
+	Field    *field.State    // the field that the text is of; nil = not a field
+	Releases bool            // the terminal reports key releases
 }
 
 // Editing is the modal editing with the texts it acts on.
 func (a *State) Editing() Editing {
 	return Editing{
 		Keys: &a.editKeys, Texts: a.texts(), Status: &a.status, Copy: a.Copies(), Cmd: &a.cmd,
-		Language: a.language(), Field: a.embedded, Releases: a.releases,
+		Lang: &a.lang, Field: a.embedded, Releases: a.releases,
 	}
 }
 
@@ -52,7 +53,7 @@ func (x Editing) shown(t *desk.Tab) editkeys.Shown {
 // asks for a command of the rest of the editor. rest begins with that one, which acts on the
 // tab on, and is empty when there is none.
 func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []Effect, on *desk.Tab, rest []editkeys.Outcome) {
-	d, popups := x.Texts.Desk, x.Language.Servers.Popups()
+	d, popups := x.Texts.Desk, x.Lang.Popups()
 	for len(outcomes) > 0 {
 		left := outcomes
 		outcomes = outcomes[1:]
@@ -79,7 +80,7 @@ func (x Editing) did(t *desk.Tab, outcomes []editkeys.Outcome) (effs []Effect, o
 		case editkeys.Prompt:
 			x.Cmd.Open(cmdline.Kind(o.Kind[:1]), o.Kind[1:]) // the rest is typed in it
 		case editkeys.Typed:
-			asked := x.Language.did(x.Language.Servers.Typed(d, t, o.Rune))
+			asked := runLSP(x.Lang.Typed(d, t, o.Rune))
 			if !o.Many { // with several cursors no popup opens; what is open or asked for still ends
 				effs = append(effs, asked...)
 			}
@@ -123,10 +124,10 @@ func (x Editing) toggleComment(t *desk.Tab) {
 	}
 }
 
-// bind builds the keymap from the configuration k and reports problems
-// in the status line.
-func (x Editing) bind(k settings.Keys) {
-	w := x.Keys.Bind(k, spacemenu.IsCommand)
+// bindKeys builds the keymap of keys from the configuration k and reports problems in the
+// status line.
+func bindKeys(keys *editkeys.State, status *statusline.State, k settings.Keys) {
+	w := keys.Bind(k, spacemenu.IsCommand)
 	if len(w) == 0 {
 		return
 	}
@@ -134,5 +135,5 @@ func (x Editing) bind(k settings.Keys) {
 	if len(w) > 1 {
 		m = m.Add(msg.T1(dict.Dict.ConfigMoreKeys, len(w)-1))
 	}
-	x.Status.Fail(msg.ErrOf(m))
+	status.Fail(msg.ErrOf(m))
 }

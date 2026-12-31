@@ -291,7 +291,7 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	coretest.ForgetDiff(tb)
 	l := a.layout()
 	g := a.dvGeom(l)
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	view := ansi.Strip(a.render())
 	if !strings.Contains(view, "▐") {
 		t.Errorf("no mark on the bar")
@@ -335,7 +335,7 @@ func TestInlineMarksAreDrawn(t *testing.T) {
 func TestBarClickOutsideTheBarRows(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.Facts().Cur.Text()
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	tb.Buf.ScrollRow = 2
 	dv.BarClick(tb.Buf, g, g.Top-1)
@@ -466,7 +466,7 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.Facts().Cur.Text()
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -493,7 +493,7 @@ func TestDiffPanes(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.Facts().Cur.Text()
 	inside(a).Desk.Diff().Command("split")
-	dv := a.core.TwoPanes().DiffFor(tb)
+	dv := a.core.DiffSides().DiffFor(tb)
 	g := a.dvGeom(a.layout())
 	panes := diffPanes(a.core, tb, dv, g)
 	if len(panes) != 2 {
@@ -525,7 +525,7 @@ func TestDiffPanes(t *testing.T) {
 	}
 
 	inside(a).Desk.Diff().Command("unified")
-	dv = a.core.TwoPanes().DiffFor(tb)
+	dv = a.core.DiffSides().DiffFor(tb)
 	panes = diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
 	if len(panes) != 1 || panes[0].Diff.Side != core.SideUnified {
 		t.Fatalf("unified diff: %+v", panes)

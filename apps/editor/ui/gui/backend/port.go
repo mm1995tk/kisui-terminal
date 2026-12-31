@@ -63,9 +63,6 @@ func (s *Session) pushLayout() {
 	}
 }
 
-// DragBorder does nothing: the window drags the borders by itself.
-func (s *Session) DragBorder(core.ResizeTarget) {}
-
 // StartResize starts moving the borders with the keys.
 func (s *Session) StartResize() {
 	s.layout.ResizeMode = true

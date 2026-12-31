@@ -28,6 +28,7 @@ type SearchWindow struct {
 	Status   *statusline.State
 	Sizes    frame.Sizes
 	Root     string          // the folder that is searched
+	Single   bool            // single-file mode, which has no project
 	Defaults settings.Search // the globs that a search begins with
 }
 
@@ -42,6 +43,7 @@ func (a *State) SearchWindow() SearchWindow {
 		Status:   &a.status,
 		Sizes:    a.regions.Sizes(),
 		Root:     a.root,
+		Single:   a.single,
 		Defaults: a.settings.cfg.Search,
 	}
 }
@@ -86,7 +88,7 @@ func (x SearchWindow) showChosen(c search.Chosen) {
 
 // Open shows the window with the conditions of the last use.
 func (x SearchWindow) Open(field int) []Effect {
-	if x.Files.Stage.Single {
+	if x.Single {
 		return nil
 	}
 	return x.did(x.Panel.Show(field))
@@ -95,7 +97,7 @@ func (x SearchWindow) Open(field int) []Effect {
 // OpenArgs opens the window for the arguments of `:grep` or (replace)
 // `:replace`.
 func (x SearchWindow) OpenArgs(arg string, replace bool) []Effect {
-	if x.Files.Stage.Single {
+	if x.Single {
 		return nil
 	}
 	return x.did(x.Panel.ShowArgs(arg, replace, x.Defaults))

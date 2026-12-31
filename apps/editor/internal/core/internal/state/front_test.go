@@ -49,7 +49,6 @@ func (f *testFront) ShowTerm(on bool) {
 	f.term = on
 	f.push()
 }
-func (f *testFront) DragBorder(frame.ResizeTarget) {}
 
 func (f *testFront) TermFocus(on bool)           { f.termFocused = on }
 func (f *testFront) TermKey(k keys.Key)          { f.termKeys = append(f.termKeys, k) }

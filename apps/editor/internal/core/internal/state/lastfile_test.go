@@ -104,7 +104,7 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	a.settings.cfg.Keys = settings.Keys{Normal: map[string]string{"C-w": ":bc"}, Insert: nil, Select: nil}
-	a.Editing().bind(a.settings.cfg.Keys)
+	bindKeys(&a.editKeys, &a.status, a.settings.cfg.Keys)
 	a.files().Open(writeFiles(t, a.root, "b.txt")[0])
 	a.desk.CurText().Buf.Dirty = true
 	asksToClose(t, a, func() {

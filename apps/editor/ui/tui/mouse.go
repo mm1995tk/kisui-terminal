@@ -227,7 +227,7 @@ func (a *App) pressPane(l layout, msg mouse.Event, x, y int) []core.Effect {
 
 	switch msg.Region {
 	case mouse.RegionExplorer:
-		return a.core.SideBar().Click(msg.Row, double)
+		return a.core.SidePointer().Click(msg.Row, double)
 	case mouse.RegionTerminal:
 		return a.core.SetFocus(core.FocusTerminal)
 	case mouse.RegionEditor:
@@ -259,7 +259,7 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) {
 		g := a.dvGeom(l)
 		switch {
 		case msg.Col >= g.BarX-l.rightX:
-			if dv := a.core.TwoPanes().DiffFor(t); dv != nil {
+			if dv := a.core.DiffSides().DiffFor(t); dv != nil {
 				dv.BarClick(t.Buf, g, y)
 			}
 		case msg.Col >= g.RightX-l.rightX:
@@ -324,7 +324,7 @@ func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int
 	// the text starts below the title (and the find box), after the line numbers
 	// of its side
 	left := core.GutterWidth(t.Buf)
-	if dv := a.core.TwoPanes().DiffFor(t); dv != nil {
+	if dv := a.core.DiffSides().DiffFor(t); dv != nil {
 		if base {
 			left = core.GutterWidthFor(len(dv.Old()))
 		} else {
@@ -373,7 +373,7 @@ func (a *App) overText(l layout, x, y int) (onText, base bool) {
 	if t == nil || f.Cur.Full || y < l.editY || y >= l.editY+l.editH || x < l.rightX {
 		return false, false
 	}
-	if a.core.TwoPanes().DiffFor(t) == nil {
+	if a.core.DiffSides().DiffFor(t) == nil {
 		return x < l.rightX+a.editW(t, l), false
 	}
 	g := a.dvGeom(l)

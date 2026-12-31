@@ -1,6 +1,11 @@
 package state
 
 import (
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/session"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -15,28 +20,52 @@ import (
 // ReleasesReported, it is the front end telling about itself.
 type RestartReported struct{ On bool }
 
+// Restarting ends the program for another version of the editor to go on from.
+type Restarting struct {
+	Leaving Leaving
+	Review  *review.State // its comments that are not sent
+	Status  *statusline.State
+	UI      restartingUI
+
+	// What the next version goes on with.
+	Desk    *desk.State
+	Tree    *explorer.Tree
+	Regions *regions.State
+}
+
+// restartingUI is the part of the Port that starts the next version.
+type restartingUI interface{ Restart(left []byte) }
+
+// Restarting is what starts the editor again.
+func (a *State) Restarting() Restarting {
+	return Restarting{
+		Leaving: a.Leaving(), Review: a.pulls.Review(), Status: &a.status, UI: a.out.ui,
+		Desk: &a.desk, Tree: a.explorer, Regions: &a.regions,
+	}
+}
+
 // Restart ends the program for the UI to start it again. It refuses while
 // something is in no file: changes that are not saved, and review comments that
 // are not sent.
-func (l Leaving) Restart() []Effect {
-	if n := l.Unsaved(); n > 0 {
-		l.Files.Status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
+func (r Restarting) Restart() []Effect {
+	if n := r.Leaving.Unsaved(); n > 0 {
+		r.Status.Fail(msg.Err1(dict.Dict.RestartUnsaved, n))
 		return nil
 	}
-	if n, writing := l.Review.Discards(0); n > 0 || writing {
-		l.Files.Status.Fail(msg.Err(dict.Dict.RestartUnsent))
+	if n, writing := r.Review.Discards(0); n > 0 || writing {
+		r.Status.Fail(msg.Err(dict.Dict.RestartUnsent))
 		return nil
 	}
-	left, err := session.Of(l.Files.Desk, l.Files.Tree, l.Files.Stage.Regions).Encode()
+	left, err := session.Of(r.Desk, r.Tree, r.Regions).Encode()
 	if err != nil {
-		l.Files.Status.Fail(err)
+		r.Status.Fail(err)
 		return nil
 	}
-	l.UI.Restart(left)
-	return l.leave()
+	r.UI.Restart(left)
+	return r.Leaving.leave()
 }
 
-// Resume goes on from what the editor whose place this one takes left (Leaving.Restart).
+// Resume goes on from what the editor whose place this one takes left (Restarting.Restart).
 // It is for right after the start.
 func (a *State) Resume(left []byte) []Effect {
 	s, ok := session.Decode(left)
