@@ -49,7 +49,7 @@ func longDeletionDiff(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffVi
 	a.files().Open(file)
 	resized(a, 100, 30) // the rows to edit again, now that the diff's heading takes one
 	tb := a.desk.CurText()
-	dv := a.DiffFor(tb)
+	dv := a.TwoPanes().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}

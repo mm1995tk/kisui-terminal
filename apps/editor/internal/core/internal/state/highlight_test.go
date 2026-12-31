@@ -114,7 +114,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 
 	check("the text of a tab", textPane(a, tb, 80, 10).Lines[3], "//foo")
 
-	dv := a.DiffFor(tb)
+	dv := a.TwoPanes().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -183,7 +183,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
 	a.cfg.Editor.IndentGuides = true
-	panes := diffPanes(a, tb, a.DiffFor(tb), frame.DiffGeom{
+	panes := diffPanes(a, tb, a.TwoPanes().DiffFor(tb), frame.DiffGeom{
 		Top:    1,
 		H:      20,
 		RightW: 40,

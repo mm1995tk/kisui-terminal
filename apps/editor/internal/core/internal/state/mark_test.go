@@ -181,7 +181,7 @@ func TestMarkRowsOfThePlainEditor(t *testing.T) {
 	if n := a.link.Notes(tb); n[3] != "look" {
 		t.Fatalf("marks after an insert = %v", n)
 	}
-	effs := a.Apply(func() []Effect { return shown(a.save()) })
+	effs := a.Apply(func() []Effect { return shown(a.saves().Save()) })
 	runMarkWrites(t, a, effs)
 	if m := a.link.Agent().Marks().List()[0]; m.Line != 3 {
 		t.Errorf("saved line = %d", m.Line)
@@ -263,7 +263,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	a.files().Open(file)
 	tb := a.desk.CurText()
-	dv := a.DiffFor(tb)
+	dv := a.TwoPanes().DiffFor(tb)
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -288,7 +288,7 @@ func TestMarkRowsOfTheDiff(t *testing.T) {
 	}
 	// a change of the marks makes the view again
 	markCall(t, a, "clear", "", "", "")
-	if dv := a.DiffFor(tb); len(dv.Rows()) != i+3 || dv.Rows()[i+1].Note {
+	if dv := a.TwoPanes().DiffFor(tb); len(dv.Rows()) != i+3 || dv.Rows()[i+1].Note {
 		t.Errorf("rows after clear = %+v", dv.Rows())
 	}
 }

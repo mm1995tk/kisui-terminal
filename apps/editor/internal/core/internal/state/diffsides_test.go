@@ -77,7 +77,7 @@ func TestCycleSides(t *testing.T) {
 	if string(a.desk.CurTab().Buf.Lines[0]) != "local" {
 		t.Error("the file's own buffer changed")
 	}
-	dv := a.DiffFor(h)
+	dv := a.TwoPanes().DiffFor(h)
 	if dv == nil || dv.Rows()[dv.NewRow(9)].Changed != true || dv.Rows()[dv.NewRow(0)].Changed {
 		t.Error("the diff of HEAD does not mark line 10 alone")
 	}
@@ -185,7 +185,7 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 		t.Errorf("the file was written: %q", got)
 	}
 	// closing closes the file's tab, not the view
-	a.CloseTab(true)
+	a.Closing().Close(true)
 	if len(a.desk.All()) != 0 || a.desk.Cur() != nil {
 		t.Errorf("tabs left: %d", len(a.desk.All()))
 	}

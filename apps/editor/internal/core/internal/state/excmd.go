@@ -34,7 +34,7 @@ func (a *State) exec(w excmd.Written) []Effect {
 	case excmd.Files:
 		return a.filesCommand(c)
 	case excmd.Leave:
-		return a.leaveCommand(c)
+		return a.Leaving().Command(c)
 	case excmd.Language:
 		return a.languageCommand(c.Do)
 	case excmd.Diff:

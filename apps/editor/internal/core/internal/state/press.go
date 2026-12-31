@@ -13,7 +13,8 @@ func (a *State) Press(action string) []Effect {
 	case shape.PressCopyPath:
 		return a.CopyActivePath()
 	case shape.PressCopyOther:
-		return append(a.focusOtherPane(), a.CopyActivePath()...)
+		a.TwoPanes().FocusOther()
+		return a.CopyActivePath()
 	case shape.PressSplit:
 		a.Diffs().toggleSplit()
 		return nil

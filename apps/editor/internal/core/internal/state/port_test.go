@@ -60,7 +60,7 @@ func TestOpenURLResult(t *testing.T) {
 func TestExitGoesToPort(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	f := a.out.ui.(*testFront)
-	if effs := a.Quit(); len(effs) != 0 || !f.exited {
+	if effs := a.Leaving().Quit(); len(effs) != 0 || !f.exited {
 		t.Fatalf("effects %#v exited %v", effs, f.exited)
 	}
 }
@@ -155,7 +155,7 @@ func TestTerminalGoesToPort(t *testing.T) {
 	if len(f.termRuns) != 1 || f.termRuns[0] != "echo hi" || !f.termFocused {
 		t.Fatalf("runs %v focused %v", f.termRuns, f.termFocused)
 	}
-	a.Quit()
+	a.Leaving().Quit()
 	if !f.termClosed {
 		t.Fatal("quit left the shell open")
 	}

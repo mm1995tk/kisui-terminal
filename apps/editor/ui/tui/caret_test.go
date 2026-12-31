@@ -132,7 +132,7 @@ func TestRestPos(t *testing.T) {
 	l := a.layout()
 
 	// The first screen: no file open.
-	a.core.CloseTab(true)
+	a.core.Closing().Close(true)
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	if _, _, ok := a.caretPos(l); ok {
 		t.Fatal("no file: want no caret")

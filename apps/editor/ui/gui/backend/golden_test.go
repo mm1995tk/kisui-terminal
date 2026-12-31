@@ -118,7 +118,7 @@ func TestScenes(t *testing.T) {
 			sc.say(`{"t":"close"}`)
 		}},
 		{name: "split", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.SplitOpen)
+			sc.s.apply(sc.s.core.TwoPanes().Split)
 			sc.keys("esc")
 			sc.say(`{"t":"node","key":"files","row":2,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.text","row":2,"col":3,"clicks":2}`)

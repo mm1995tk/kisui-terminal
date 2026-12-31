@@ -49,12 +49,12 @@ func gitDiffApp(t *testing.T) (*State, string) {
 func TestDiffViewFollowsEdits(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.desk.CurText()
-	if dv := a.DiffFor(tb); dv.Changed()[1] {
+	if dv := a.TwoPanes().DiffFor(tb); dv.Changed()[1] {
 		t.Fatalf("line c should be unchanged")
 	}
 	tb.Buf.SetCursor(1, 0, false)
 	tb.Buf.Insert("Z")
-	dv := a.DiffFor(tb)
+	dv := a.TwoPanes().DiffFor(tb)
 	if !dv.Changed()[1] {
 		t.Errorf("edited line is not marked changed: %v", dv.Changed())
 	}
@@ -68,7 +68,7 @@ func openNewFile(t *testing.T, a *State) *desk.DiffView {
 		}
 	}
 	a.Diffs().OpenChange(a.desk.Diff().File())
-	dv := a.DiffFor(a.desk.CurText())
+	dv := a.TwoPanes().DiffFor(a.desk.CurText())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -82,11 +82,11 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BasePR
 	*gitdiff.PartsForTest(a.desk.Diff()).Rev = "other"
-	if dv := a.DiffFor(a.desk.CurText()); !dv.Single() || dv.Rev() != "other" {
+	if dv := a.TwoPanes().DiffFor(a.desk.CurText()); !dv.Single() || dv.Rev() != "other" {
 		t.Errorf("view not rebuilt after switching to PR: %+v", dv)
 	}
 	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BaseHead
-	if dv := a.DiffFor(a.desk.CurText()); !dv.Single() {
+	if dv := a.TwoPanes().DiffFor(a.desk.CurText()); !dv.Single() {
 		t.Error("view not single after switching back to HEAD")
 	}
 }

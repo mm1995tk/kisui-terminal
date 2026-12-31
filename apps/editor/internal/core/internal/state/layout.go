@@ -72,7 +72,7 @@ func (a *State) layoutCommand(c excmd.Layout) []Effect {
 	case excmd.Preview:
 		return a.TogglePreview()
 	case excmd.Split:
-		return a.SplitOpen()
+		return a.TwoPanes().Split()
 	case excmd.Unsplit:
 		a.files().Did(a.desk.Unsplit(true))
 	case excmd.Tree:

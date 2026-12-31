@@ -127,7 +127,7 @@ func TestCloseAnswersForItsFile(t *testing.T) {
 	a.files().Open(files[0])
 	b := a.desk.CurTab()
 	b.Buf.Dirty = true
-	a.CloseTab(false)
+	a.Closing().Close(false)
 	a.files().Open(files[1])
 	c := a.desk.CurTab()
 	c.Buf.Dirty = true
@@ -136,7 +136,7 @@ func TestCloseAnswersForItsFile(t *testing.T) {
 	}
 
 	// the file is gone when the answer comes
-	a.CloseTab(false)
+	a.Closing().Close(false)
 	n := len(a.desk.All())
 	a.ExecCommand("bc!")
 	if a.desk.Has(c) || len(a.desk.All()) != n-1 {

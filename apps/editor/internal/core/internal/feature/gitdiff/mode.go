@@ -148,17 +148,16 @@ func (g *State) ToggleSplit() []Outcome {
 }
 
 // Cross moves the cursor to the left side (left) or the right side of the diff
-// of the changed file f. ok is false when it cannot: there is a left side only
-// in the side by side diff of a file that is in the base.
-func (g *State) Cross(f *diff.File, left bool) (outs []Outcome, ok bool) {
+// of the changed file f. turned is false when it was there already. why, unless it is
+// empty, says that it cannot: there is a left side only in the side by side diff of a
+// file that is in the base.
+func (g *State) Cross(f *diff.File, left bool) (turned bool, why msg.Msg) {
 	if left && !g.SplitShown(f) {
-		return said(msg.T(dict.Dict.DiffNoLeft)), false
+		return false, msg.T(dict.Dict.DiffNoLeft)
 	}
-	if g.left != left {
-		outs = []Outcome{Crossed{}}
-	}
+	turned = g.left != left
 	g.left = left
-	return outs, true
+	return turned, msg.S("")
 }
 
 // SplitShown reports whether the diff of the changed file f has a pane for the

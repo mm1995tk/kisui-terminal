@@ -213,7 +213,7 @@ func (a *State) Reviews() Reviews {
 // reviewOperations is the operations on the review.
 var reviewOperations = operations{
 	"review_comment": reviewing(func(a *State) []Effect {
-		return a.Reviews().commentLines(a.DiffFor(a.desk.CurText()))
+		return a.Reviews().commentLines(a.TwoPanes().DiffFor(a.desk.CurText()))
 	}),
 	"review_file_comment": reviewing(func(a *State) []Effect { return a.Reviews().commentFile() }),
 	"review_thread": reviewing(func(a *State) []Effect {
