@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -23,7 +24,7 @@ func paneIDs(r panecmd.Reply) []string {
 
 // 既定では、ペインの中のコマンドは、自分と、自分が作ったペインの先にだけ届く。
 func TestPaneReachOwn(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	_, p1 := createWS(t, c) // 人が Window で開いたペイン
@@ -416,7 +417,7 @@ func TestPaneReachOwn(t *testing.T) {
 
 // [server] pane_reach = "all" なら、このマシンの全部のペインに届く。設定は使うたびに読む。
 func TestPaneReachAll(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	all := false
 	srv, sock := startFastWith(t, func(o *Options) { o.PaneReachAll = func() bool { return all } })
 	c, _ := termClient(t, sock)
@@ -584,7 +585,7 @@ func TestPaneReachAll(t *testing.T) {
 
 // 別のマシンのペインから中継された頼み（pane.run）と、Window が作るタブ（workspace.create の ancestry）。
 func TestPaneReachAcrossMachines(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	_, human := createWS(t, c)

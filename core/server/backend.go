@@ -15,6 +15,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -65,16 +66,16 @@ func (s *Server) capabilities() []string {
 }
 
 // paneTarget は kisui open の相手（URL でないもの）から欄を作る（ID は付けない）。絶対パスのファイルとして、出せる App に作らせる。
-func (s *Server) paneTarget(target string) (extraPane, error) {
+func (s *Server) paneTarget(target string) (workspace.Extra, error) {
 	if !filepath.IsAbs(target) {
-		return extraPane{}, fmt.Errorf("not an absolute path: %s", target)
+		return workspace.Extra{}, fmt.Errorf("not an absolute path: %s", target)
 	}
 	fi, err := os.Stat(target)
 	if err != nil {
-		return extraPane{}, err
+		return workspace.Extra{}, err
 	}
 	if !fi.Mode().IsRegular() {
-		return extraPane{}, fmt.Errorf("not a file: %s", target)
+		return workspace.Extra{}, fmt.Errorf("not a file: %s", target)
 	}
 	var shows []string
 	for _, b := range s.backends {
@@ -84,22 +85,22 @@ func (s *Server) paneTarget(target string) (extraPane, error) {
 		shows = append(shows, b.files.What)
 		p, ok, err := b.files.Pane(target, fi.Size())
 		if err != nil {
-			return extraPane{}, err
+			return workspace.Extra{}, err
 		}
 		if ok {
-			return extraPane{ID: "", Kind: p.Kind, App: "", Path: p.Path, Over: "", MIME: p.MIME, Size: p.Size, EnvPath: "", Ancestors: nil, Launch: nil}, nil
+			return workspace.Extra{ID: "", Kind: p.Kind, App: "", Path: p.Path, Over: "", MIME: p.MIME, Size: p.Size, EnvPath: "", Ancestors: nil, Launch: nil}, nil
 		}
 	}
 	if len(shows) == 0 {
-		return extraPane{}, fmt.Errorf("kisui cannot show files: %s", target)
+		return workspace.Extra{}, fmt.Errorf("kisui cannot show files: %s", target)
 	}
-	return extraPane{}, fmt.Errorf("kisui cannot show this kind of file (it shows %s): %s", strings.Join(shows, "; "), target)
+	return workspace.Extra{}, fmt.Errorf("kisui cannot show this kind of file (it shows %s): %s", strings.Join(shows, "; "), target)
 }
 
 // knownExtras は、extras のうち、この serve が知っている種類（App のペインと、差し込まれた App のファイルのペイン）のもの。
-func (s *Server) knownExtras(extras []extraPane) []extraPane {
-	return slices.DeleteFunc(slices.Clone(extras), func(e extraPane) bool {
-		return e.Kind != kindApp && !slices.ContainsFunc(s.backends, func(b *backend) bool {
+func (s *Server) knownExtras(extras []workspace.Extra) []workspace.Extra {
+	return slices.DeleteFunc(slices.Clone(extras), func(e workspace.Extra) bool {
+		return e.Kind != workspace.KindApp && !slices.ContainsFunc(s.backends, func(b *backend) bool {
 			return b.files != nil && slices.Contains(b.files.Kinds, e.Kind)
 		})
 	})
@@ -173,7 +174,7 @@ func (h backendHost) WhileOwner(from apphost.Client, f func()) bool {
 }
 
 func (h backendHost) Pane(workspaceID, id string) (apphost.FilePane, bool) {
-	e, ok := h.s.ws.extraOf(workspaceID, id)
+	e, ok := h.s.ws.ExtraOf(workspaceID, id)
 	return apphost.FilePane{Kind: e.Kind, Path: e.Path, MIME: e.MIME, Size: e.Size}, ok
 }
 

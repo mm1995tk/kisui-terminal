@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -45,7 +46,7 @@ func callOK(t *testing.T, c *rpc.Conn, method string, params map[string]any) {
 	}
 }
 
-func extraIDs(x *wsInfo) []string {
+func extraIDs(x *workspace.Info) []string {
 	var out []string
 	for _, e := range x.Extras {
 		out = append(out, e.ID)
@@ -57,7 +58,7 @@ func extraIDs(x *wsInfo) []string {
 // ファイルのフォルダになる。新しいシェルもそこで始まる。最後のペインを閉じると、タブも閉じる。
 func TestWorkspaceWithoutTerminals(t *testing.T) {
 	needCwd(t)
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	repo, sub := project(t)
 	pics, _ := project(t)
 	srv, sock := startFast(t)
@@ -122,7 +123,7 @@ func TestOldWindowGetsTerminals(t *testing.T) {
 	srv, sock := startFast(t)
 	c := bareClient(t, sock)
 	id, first := createWS(t, c)
-	x := openFile(t, srv, sock, first, filepath.Join(normalizePath(t.TempDir()), "a.png"))
+	x := openFile(t, srv, sock, first, filepath.Join(workspace.NormalizePath(t.TempDir()), "a.png"))
 	callOK(t, c, "term.close", map[string]any{"termId": first})
 
 	old, _ := termClient(t, sock)
@@ -145,7 +146,7 @@ func TestHandoverWithoutTerminals(t *testing.T) {
 	id, first := createWS(t, c)
 	cd(t, c, first, sub)
 	waitFor(t, "the folder of the shell", func() bool { return folderOfWS(t, c, id) == repo })
-	openFile(t, srv, sock, first, filepath.Join(normalizePath(t.TempDir()), "a.png"))
+	openFile(t, srv, sock, first, filepath.Join(workspace.NormalizePath(t.TempDir()), "a.png"))
 	callOK(t, c, "term.close", map[string]any{"termId": first})
 	handOver(t, c, sock)
 	c = bareClient(t, sock)
@@ -158,7 +159,7 @@ func TestHandoverWithoutTerminals(t *testing.T) {
 // 画像と App のペインは、起動し直しても同じ id で、同じファイルを開いて戻る。ターミナルの無いタブも、そのまま戻る。
 // 組になる workspaces.json を前の版が書き換えていたら戻さず、ターミナルの無いタブは、最後のフォルダのシェルになる。
 func TestExtrasRestored(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
 	opts := func(o *Options) { o.StatePath, o.Apps = state, []string{fakeAppName} }
 	stop := func(c *rpc.Conn, sock string) {
@@ -168,7 +169,7 @@ func TestExtrasRestored(t *testing.T) {
 	}
 	srv, sock := startFastWith(t, opts)
 	c := bareClient(t, sock)
-	dir := normalizePath(t.TempDir())
+	dir := workspace.NormalizePath(t.TempDir())
 	both, term := createWS(t, c)
 	bare, last := createWS(t, c)
 	img := openFile(t, srv, sock, term, filepath.Join(dir, "a.png"))
@@ -188,7 +189,7 @@ func TestExtrasRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	extras, err := os.ReadFile(extrasPath(state))
+	extras, err := os.ReadFile(workspace.ExtrasPath(state))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,11 +203,11 @@ func TestExtrasRestored(t *testing.T) {
 	if y == nil || len(y.Terms) != 0 || !slices.Equal(extraIDs(y), []string{app.ID}) || y.Focused != app.ID || folderOfWS(t, c, bare) != dir {
 		t.Fatalf("the tab with an app: %+v", y)
 	}
-	if e, ok := srv.ws.extraOf(bare, app.ID); !ok || e.App != fakeAppName || e.EnvPath == "" {
+	if e, ok := srv.ws.ExtraOf(bare, app.ID); !ok || e.App != fakeAppName || e.EnvPath == "" {
 		t.Errorf("the app: %+v", e)
 	}
 	// 新しいペインの番号は、戻したものの先から
-	if id := openFile(t, srv, sock, term, filepath.Join(dir, "b.mp4")); extraIDNum(id) <= extraIDNum(app.ID) {
+	if id := openFile(t, srv, sock, term, filepath.Join(dir, "b.mp4")); workspace.ExtraIDNum(id) <= workspace.ExtraIDNum(app.ID) {
 		t.Errorf("a new pane took the id %s", id)
 	}
 	stop(c, sock)
@@ -215,7 +216,7 @@ func TestExtrasRestored(t *testing.T) {
 	if err := os.WriteFile(state, append(before, '\n'), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(extrasPath(state), extras, 0o600); err != nil {
+	if err := os.WriteFile(workspace.ExtrasPath(state), extras, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, sock = startFastWith(t, opts)
@@ -227,7 +228,7 @@ func TestExtrasRestored(t *testing.T) {
 	if got := termCwd(t, srv, y.Terms[0]); got != dir {
 		t.Errorf("the shell starts in %q, want %q", got, dir)
 	}
-	if _, err := os.Stat(extrasPath(state)); err == nil {
+	if _, err := os.Stat(workspace.ExtrasPath(state)); err == nil {
 		t.Error("the file of the panes stays without panes")
 	}
 }

@@ -3,7 +3,7 @@ package server
 // ターミナルの中のプログラムが、そのターミナルの場所に App を出させる頼み（ctl.AppRequest）。設計は docs/design/gui-protocol.md の
 // 「ターミナルの場所に出す App」。
 //
-//   - App のペインは、ほかの App と同じ extraPane で、どのターミナルを覆うか（Over）を持つ。並びには足さない（Window は、Over の
+//   - App のペインは、ほかの App と同じ workspace.Extra で、どのターミナルを覆うか（Over）を持つ。並びには足さない（Window は、Over の
 //     ターミナルの場所に App を出し、ターミナルは隠す）。
 //   - 頼んだプログラムは、App のペインが無くなるまで、接続を開いたまま待つ。無くなったら、終わり方（ctl.AppResult）を書いて閉じる。
 //   - 待っているプログラムが先に終わったら（ターミナルを閉じた・止められた）、接続が切れるので、App を終わらせる。
@@ -20,9 +20,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // CapAppOver は、Window が session.hello の capabilities に入れる、ターミナルの場所に App を出せる（ExtraPane.over を知っている）印。
@@ -34,13 +34,6 @@ const acceptsAppRuns = "appRuns"
 // errOtherSession は、頼んだプログラムの端末が、覆うターミナルではないとき。そのターミナルの中で別の端末（PTY）を開いた
 // プログラム（script・Neovim の中のターミナル・コーディングエージェント）の中か、ほかのペインで動いている。
 var errOtherSession = errors.New("the program runs in another terminal than the one of the pane")
-
-// appLaunch は、App の始め方。ターミナルの場所に出す App では、頼んだプログラムのもの。
-type appLaunch struct {
-	Args []string `json:"args,omitempty"`
-	Dir  string   `json:"dir"`
-	Env  []string `json:"env,omitempty"`
-}
 
 // appRun は、App のペイン id が無くなるのを待っているプログラムとの接続。
 type appRun struct {
@@ -114,9 +107,9 @@ func (s *Server) startAppRun(c net.Conn, rq ctl.AppRequest) (*appRun, error) {
 	if !slices.Contains(caps, CapAppOver) {
 		return nil, errWindowTooOld
 	}
-	e := extraPane{
-		ID: "", Kind: kindApp, App: rq.App, Path: rq.Cwd, Over: rq.TermID, MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
-		Launch: &appLaunch{Args: rq.Args, Dir: rq.Cwd, Env: launchEnv(rq.Env)},
+	e := workspace.Extra{
+		ID: "", Kind: workspace.KindApp, App: rq.App, Path: rq.Cwd, Over: rq.TermID, MIME: "", Size: 0, EnvPath: "", Ancestors: nil,
+		Launch: &workspace.AppLaunch{Args: rq.Args, Dir: rq.Cwd, Env: launchEnv(rq.Env)},
 	}
 	return s.runOver(c, e)
 }
@@ -133,12 +126,12 @@ func launchEnv(env []string) []string {
 // runOver は、ターミナル e.Over の場所に出す App のペイン e を足して、App を始める。始められなければ、ペインを外す。
 // c は頼んだプログラムとの接続で、プログラムは、そのターミナルのシェルのセッションにいなければならない（peerSession）。
 // App は Window の app.open を待たずに始める（始められない理由を、頼んだプログラムに返すため）。
-func (s *Server) runOver(c net.Conn, e extraPane) (*appRun, error) {
-	p, err := s.panes.get(e.Over)
+func (s *Server) runOver(c net.Conn, e workspace.Extra) (*appRun, error) {
+	p, err := s.panes.Get(e.Over)
 	if err != nil {
 		return nil, err
 	}
-	over := p.prog.State()
+	over := p.Prog.State()
 	if !over.Alive {
 		return nil, errNotAPane
 	}
@@ -148,12 +141,12 @@ func (s *Server) runOver(c net.Conn, e extraPane) (*appRun, error) {
 		return nil, errOtherSession
 	}
 	var r *appRun
-	err = s.ws.addOver(p.wsID, e, func(e extraPane) error {
-		run := newAppRun(p.wsID, e.ID, c)
+	err = s.ws.AddOver(p.WorkspaceID, e, func(e workspace.Extra) error {
+		run := newAppRun(p.WorkspaceID, e.ID, c)
 		run.writeMu.Lock()
 		_ = c.SetDeadline(time.Time{}) // 頼みの 1 行を待つための期限（primaryConn）を外す
 		s.apps.addRun(run)
-		if _, err := s.apps.open(p.wsID, e); err != nil {
+		if _, err := s.apps.open(p.WorkspaceID, e); err != nil {
 			s.apps.dropRun(run)
 			run.writeMu.Unlock()
 			return err
@@ -167,35 +160,6 @@ func (s *Server) runOver(c net.Conn, e extraPane) (*appRun, error) {
 	}
 	r.writeMu.Unlock() // 一覧に載るまで、終わりを書かせない
 	return r, nil
-}
-
-// addOver は、ターミナル e.Over の場所に出すペイン e を、ワークスペース wsID に足す。id を振ってから start で中身を始め、
-// 始められなければ、足さなかったことにする。1 つのターミナルの場所に出せるのは 1 つだけ。start は recomputeMu を持って呼ぶ。
-func (w *wsManager) addOver(wsID string, e extraPane, start func(e extraPane) error) error {
-	w.recomputeMu.Lock()
-	defer w.recomputeMu.Unlock()
-	w.mu.Lock()
-	st := w.reg[wsID]
-	if st == nil {
-		w.mu.Unlock()
-		return fmt.Errorf("%w: %s", errNoWorkspace, wsID)
-	}
-	if slices.ContainsFunc(st.extras, func(x extraPane) bool { return x.Over == e.Over }) {
-		w.mu.Unlock()
-		return errors.New("the terminal already shows an app")
-	}
-	w.nextExtra++
-	e.ID = fmt.Sprintf("x%d", w.nextExtra)
-	st.extras = append(slices.Clone(st.extras), e)
-	w.mu.Unlock()
-	if err := start(e); err != nil {
-		w.mu.Lock()
-		st.extras = slices.DeleteFunc(slices.Clone(st.extras), func(x extraPane) bool { return x.ID == e.ID })
-		w.mu.Unlock()
-		return err
-	}
-	w.recomputeLocked()
-	return nil
 }
 
 // followAppRun は、頼んだプログラムが終わるか、こちらが接続を閉じるまで待つ。プログラムが終わったら、App のペインを閉じる。
@@ -222,41 +186,7 @@ func (s *Server) followAppRun(r *appRun) {
 	defer s.opMu.RUnlock()
 	if !s.isHandedOver() {
 		s.apps.dropRun(r)
-		s.ws.closeExtra(r.wsID, r.id)
-	}
-}
-
-// coverUnsaved は、ターミナル term の場所に出している App に、保存していないものがあるか。
-func (w *wsManager) coverUnsaved(term string) bool {
-	var over []extraPane
-	w.mu.Lock()
-	for _, st := range w.reg {
-		for _, e := range st.extras {
-			if e.Over == term {
-				over = append(over, e)
-			}
-		}
-	}
-	w.mu.Unlock()
-	return slices.ContainsFunc(over, func(e extraPane) bool { return w.contents.programOf(e).State().Loses == apphost.LosesUnsaved })
-}
-
-// closeOver は、閉じたターミナル term の場所に出していた App のペインを閉じる。recomputeMu を持って呼ぶ（一覧は作り直さない）。
-func (w *wsManager) closeOver(term string) {
-	var closed []string
-	w.mu.Lock()
-	for _, st := range w.reg {
-		st.extras = slices.DeleteFunc(slices.Clone(st.extras), func(e extraPane) bool {
-			if e.Over != term {
-				return false
-			}
-			closed = append(closed, e.ID)
-			return true
-		})
-	}
-	w.mu.Unlock()
-	for _, id := range closed {
-		w.contents.closeApp(id)
+		s.ws.CloseExtra(r.wsID, r.id)
 	}
 }
 
@@ -306,18 +236,18 @@ func (m *appManager) allRuns() []*appRun {
 	for _, r := range m.runs {
 		out = append(out, r)
 	}
-	slices.SortFunc(out, func(a, b *appRun) int { return extraIDNum(a.id) - extraIDNum(b.id) })
+	slices.SortFunc(out, func(a, b *appRun) int { return workspace.ExtraIDNum(a.id) - workspace.ExtraIDNum(b.id) })
 	return out
 }
 
 // handoverAppRun は、待っているプログラムとの接続と、そのペインの App の始め方・最後の終わり方。
 type handoverAppRun struct {
-	Workspace string    `json:"workspace"`
-	ID        string    `json:"id"` // ペインの id
-	FD        int       `json:"fd"`
-	Launch    appLaunch `json:"launch"`
-	Code      int       `json:"code"`
-	Reason    string    `json:"reason,omitempty"`
+	Workspace string              `json:"workspace"`
+	ID        string              `json:"id"` // ペインの id
+	FD        int                 `json:"fd"`
+	Launch    workspace.AppLaunch `json:"launch"`
+	Code      int                 `json:"code"`
+	Reason    string              `json:"reason,omitempty"`
 }
 
 // pauseRuns は、待っているプログラムとの接続の読みを止める。
@@ -344,7 +274,7 @@ func (m *appManager) pauseRuns(undo *undoList) error {
 // collectRuns は、止めた接続を渡す形にする。受け取れない（古い）serve には、引き継がずに動き続ける。
 func (m *appManager) collectRuns(st *handoverState, fds *fdList, accepts []string) error {
 	for _, r := range m.allRuns() {
-		e, ok := m.srv.ws.extraOf(r.wsID, r.id)
+		e, ok := m.srv.ws.ExtraOf(r.wsID, r.id)
 		r.mu.Lock()
 		ended := r.ended
 		r.mu.Unlock()
@@ -367,7 +297,7 @@ func (m *appManager) collectRuns(st *handoverState, fds *fdList, accepts []strin
 	return nil
 }
 
-// adoptRuns は、待っているプログラムとの接続を受け取る。wsManager の adopt のあとに呼ぶ。読みは resume で始める。
+// adoptRuns は、待っているプログラムとの接続を受け取る。workspace.Manager の adopt のあとに呼ぶ。読みは resume で始める。
 func (m *appManager) adoptRuns(st *handoverState, ft *fdTable) error {
 	for _, h := range st.AppRuns {
 		conn, err := ft.unixConn(h.FD, "app run")
@@ -377,7 +307,7 @@ func (m *appManager) adoptRuns(st *handoverState, ft *fdTable) error {
 		r := newAppRun(h.Workspace, h.ID, conn)
 		r.code, r.reason = h.Code, h.Reason
 		m.runs[r.id] = r
-		m.srv.ws.relaunch(h.Workspace, h.ID, h.Launch)
+		m.srv.ws.Relaunch(h.Workspace, h.ID, h.Launch)
 	}
 	return nil
 }
@@ -394,11 +324,11 @@ func (m *appManager) startRuns() {
 			}
 		}()
 	}
-	list, _ := m.srv.ws.snapshot()
+	list, _ := m.srv.ws.Snapshot()
 	for _, x := range list {
 		for _, e := range x.Extras {
 			if e.Over != "" && !waited[e.ID] {
-				m.srv.ws.closeExtra(x.ID, e.ID)
+				m.srv.ws.CloseExtra(x.ID, e.ID)
 			}
 		}
 	}

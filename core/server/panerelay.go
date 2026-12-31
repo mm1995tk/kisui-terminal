@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -69,7 +70,7 @@ var (
 // paneRelayStart は、ペイン p の --machine の付いた rq を GUI に中継させ、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 // GUI には、頼んだペインの id（pane）と、open-tab なら作るタブに持たせる系譜（ancestry）も渡す。相手のマシンの serve は、
 // それで届く範囲を決める（panereach.go）。どのマシンのペインかは、GUI がこの接続の serverId から決める（ここで言う値は信じない）。
-func (s *Server) paneRelayStart(p *pane, rq panecmd.Request) (panecmd.Reply, error) {
+func (s *Server) paneRelayStart(p *workspace.Pane, rq panecmd.Request) (panecmd.Reply, error) {
 	machine := strings.TrimSpace(rq.Machine)
 	if machine == "" {
 		return panecmd.Reply{}, errNoMachineName
@@ -94,7 +95,7 @@ func (s *Server) paneRelayStart(p *pane, rq panecmd.Request) (panecmd.Reply, err
 			return panecmd.Reply{}, err
 		}
 		// コマンドとフォルダは相手のマシンのもの。ここでは探せないので、絶対パスで書いてもらう
-		if _, err := validCommand(rq.Argv, rq.Env); err != nil {
+		if _, err := workspace.ValidCommand(rq.Argv, rq.Env); err != nil {
 			return panecmd.Reply{}, err
 		}
 		if rq.Cwd != "" && !filepath.IsAbs(rq.Cwd) {
@@ -115,7 +116,7 @@ func (s *Server) paneRelayStart(p *pane, rq panecmd.Request) (panecmd.Reply, err
 	default:
 		return panecmd.Reply{}, fmt.Errorf("%q does not take a machine", rq.Cmd)
 	}
-	params := map[string]any{"machine": machine, "request": out, "pane": p.id}
+	params := map[string]any{"machine": machine, "request": out, "pane": p.ID}
 	if rq.Cmd == "open-tab" {
 		params["ancestry"] = s.lineage(p)
 	}
@@ -133,13 +134,13 @@ func (s *Server) paneRelayStart(p *pane, rq panecmd.Request) (panecmd.Reply, err
 // relayOpenNames は、別のマシンに開く kisui pane open のワークスペースの名前とペインの名前を確かめる（paneOpenStart と同じ決まり。
 // 名前の重なりは、相手のマシンの serve がタブを作るときに確かめる）。
 func relayOpenNames(rq panecmd.Request) (ws, name string, err error) {
-	if ws, err = cleanPaneName(rq.Workspace); err != nil {
+	if ws, err = workspace.CleanPaneName(rq.Workspace); err != nil {
 		return "", "", fmt.Errorf("the name of the workspace: %w", err)
 	}
 	if ws == "" {
 		return "", "", errNoWorkspaceName
 	}
-	if name, err = cleanPaneName(rq.Name); err != nil {
+	if name, err = workspace.CleanPaneName(rq.Name); err != nil {
 		return "", "", err
 	}
 	if name == "" {
@@ -174,7 +175,7 @@ func (ss *session) paneRunReq(req *rpc.Message) (any, error) {
 		panecmd.Request
 		// From は、頼んだペイン（別のマシンのペイン。GUI が、頼みを送ってきた serve の serverId を付ける）。
 		// 無ければ（古い GUI）、だれが作ったペインにも届かない
-		From paneOrigin `json:"from"`
+		From workspace.Origin `json:"from"`
 	}
 	if err := json.Unmarshal(req.Params, &p); err != nil {
 		return nil, rpc.Errorf(rpc.CodeInvalidParams, "invalid params: %v", err)

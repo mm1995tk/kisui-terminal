@@ -8,12 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // --machine の付いた頼みは、確かめてから GUI に pane.relay を通知し、GUI の pane.relayed を待って返す。
 func TestPaneCmdRelay(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, nt := termClient(t, sock)
 	_, first := createWS(t, c)
@@ -452,15 +453,15 @@ func TestPaneCmdRelay(t *testing.T) {
 
 // pane.run は、別のマシンから GUI が中継した頼みを、このマシンで行う。断るときも返事の error で答える。
 func TestPaneRun(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
 	_, first := createWS(t, c)
-	p, err := srv.panes.get(first)
+	p, err := srv.panes.Get(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.panes.setName(p, "foo"); err != nil {
+	if err := srv.panes.SetName(p, "foo"); err != nil {
 		t.Fatal(err)
 	}
 	run := func(rq map[string]any) panecmd.Reply {
@@ -503,7 +504,7 @@ func TestPaneRun(t *testing.T) {
 
 // 別のマシンへの頼みは、Window の前の人が答えるまで待てる。待つのをやめたら（時間切れ・コマンドが切れた）、GUI に取り下げを知らせる。
 func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	old := paneRelayWait
 	paneRelayWait = 300 * time.Millisecond
 	t.Cleanup(func() { paneRelayWait = old })
@@ -554,9 +555,9 @@ func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
 		t.Fatalf("gave up after %v, before the wait", d)
 	}
 	var relay, cancel struct {
-		ID       string       `json:"id"`
-		Pane     string       `json:"pane"`
-		Ancestry []paneOrigin `json:"ancestry"`
+		ID       string             `json:"id"`
+		Pane     string             `json:"pane"`
+		Ancestry []workspace.Origin `json:"ancestry"`
 	}
 	waitFor(t, "pane.relayCancel", func() bool {
 		rs, cs := nt.all("pane.relay"), nt.all("pane.relayCancel")
@@ -571,7 +572,7 @@ func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
 		t.Fatalf("withdraws another request: %+v %+v", relay, cancel)
 	}
 	// 頼んだペインの id と、作るタブに持たせる系譜（自分の serverId 付き）も渡している
-	want := []paneOrigin{{Server: srv.ServerID(), Pane: first}}
+	want := []workspace.Origin{{Server: srv.ServerID(), Pane: first}}
 	if relay.Pane != first || !slices.Equal(relay.Ancestry, want) {
 		t.Fatalf("pane.relay: %+v, want pane %s and ancestry %+v", relay, first, want)
 	}
@@ -579,7 +580,7 @@ func TestPaneRelayWaitsAndWithdraws(t *testing.T) {
 
 // kisui pane list は、このマシンのペインのうち、そのペインを作った側（openedFrom）も返す。
 func TestPaneListOpenedFrom(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	_, p1 := createWS(t, c)

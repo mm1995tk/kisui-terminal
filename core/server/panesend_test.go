@@ -6,12 +6,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 // kisui pane send / keys / close は、名前か id で指したほかのペイン（別のワークスペースのものでも）に効く。
 func TestPaneCmdSendKeysClose(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock := startFastAll(t)
 	c, nt := termClient(t, sock)
 	_, p1 := createWS(t, c)

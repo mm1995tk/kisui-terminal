@@ -24,6 +24,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -99,9 +100,9 @@ type Server struct {
 	lastClient time.Time // 最後に GUI がつながっていた時刻。ゼロなら一度も無い
 	owner      *session  // いま受けつけている GUI（session.hello を済ませた最新の接続）。無ければ nil
 	wg         sync.WaitGroup
-	panes      *paneTable
+	panes      *workspace.Panes
 	terms      apphost.Terminals // 差し込まれたターミナル（Options.Terminal）
-	ws         *wsManager
+	ws         *workspace.Manager
 	rev        int64                             // サーバー全体の版（mu で守る）
 	stopping   bool                              // stop が始まった
 	primary    *primaryServer                    // ペインの中のプログラムの頼みを受ける口（Serve で開く）
@@ -224,9 +225,9 @@ func newServer(opts Options, ln *net.UnixListener) *Server {
 		adopted:    nil,
 		leaveOnce:  sync.Once{},
 	}
-	srv.panes = newPaneTable()
+	srv.panes = workspace.NewPanes()
 	srv.terms = opts.Terminal.New(terminalHost{s: srv})
-	srv.ws = newWSManager(srv.wsDeps())
+	srv.ws = workspace.New(srv.wsDeps())
 	srv.backends = newBackends(srv)
 	srv.proxy = proxyscope.New(srv.proxyDeps())
 	srv.apps = newAppManager(srv)
@@ -269,10 +270,10 @@ func (s *Server) Serve(ctx context.Context) error {
 		s.adopted = nil
 		s.mu.Unlock()
 	} else {
-		s.ws.restore()
+		s.ws.Restore()
 	}
 	go s.watchIdle(idleDone)
-	go s.ws.watch(idleDone)
+	go s.ws.Watch(idleDone)
 	if ad == nil {
 		s.startPrimary()
 	}
@@ -439,15 +440,15 @@ type HelloParams struct {
 
 // HelloResult は session.hello の結果。workspaces は後の Issue で埋まる（今は空）。
 type HelloResult struct {
-	Protocol     ProtocolVersion `json:"protocol"`
-	Encoding     string          `json:"encoding"`
-	Shj          Shj             `json:"shj"`
-	ServerID     string          `json:"serverId"`
-	StartedAt    time.Time       `json:"startedAt"`
-	Supersedes   *Peer           `json:"supersedes,omitempty"`
-	Capabilities []string        `json:"capabilities"`
-	Workspaces   []*wsInfo       `json:"workspaces"`
-	Rev          int64           `json:"rev"`
+	Protocol     ProtocolVersion   `json:"protocol"`
+	Encoding     string            `json:"encoding"`
+	Shj          Shj               `json:"shj"`
+	ServerID     string            `json:"serverId"`
+	StartedAt    time.Time         `json:"startedAt"`
+	Supersedes   *Peer             `json:"supersedes,omitempty"`
+	Capabilities []string          `json:"capabilities"`
+	Workspaces   []*workspace.Info `json:"workspaces"`
+	Rev          int64             `json:"rev"`
 }
 
 // InfoResult は server.info の結果。idleStopAt は GUI がつながっている間と、止まらない設定（0）のとき null。
@@ -558,8 +559,8 @@ func (ss *session) handle(ctx context.Context, req *rpc.Message) (any, error) {
 			Uptime:       int64(s.now().Sub(s.startedAt) / time.Second),
 			LastClientAt: s.lastClientAt(),
 			IdleStopAt:   s.idleStopAt(),
-			Workspaces:   s.ws.count(),
-			Terminals:    s.panes.count(),
+			Workspaces:   s.ws.Count(),
+			Terminals:    s.panes.Count(),
 		}, nil
 	}
 	return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", req.Method)
@@ -604,7 +605,7 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 	}
 	s := ss.srv
 	if !slices.Contains(p.Capabilities, CapBareWorkspace) {
-		s.ws.addMissingTerminals(anyBare)
+		s.ws.AddMissingTerminals(workspace.AnyBare)
 	}
 	now := time.Now()
 	s.mu.Lock()
@@ -640,7 +641,7 @@ func (ss *session) helloReq(req *rpc.Message) (any, error) {
 			prev.conn.Close()
 		})
 	}
-	wsl, _ := s.ws.snapshot()
+	wsl, _ := s.ws.Snapshot()
 	ss.srv.log.Info("hello", "client", p.Client.Name, "version", p.Client.Version, "kind", p.Client.Kind)
 	return HelloResult{
 		Protocol:     Protocol,

@@ -33,6 +33,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // CapHandover は session.hello の capabilities に入れる、server.handover を受けられる印。
@@ -93,23 +94,23 @@ type handoverMsg struct {
 
 // handoverState は古い serve から新しい serve へ渡す状態。fd は、state の後に送る fd の並びの位置。
 type handoverState struct {
-	Version       int            `json:"version"`
-	SocketPath    string         `json:"socketPath"`
-	FDs           int            `json:"fds"`      // state のあとに送る fd の数
-	Listener      int            `json:"listener"` // serve.rpc の待ち受け
-	PrimaryPath   string         `json:"primaryPath,omitempty"`
-	PrimaryLn     int            `json:"primaryListener"` // serve-primary.rpc の待ち受け。無ければ -1
-	ServerID      string         `json:"serverId"`
-	StartedAt     time.Time      `json:"startedAt"`
-	LastClient    time.Time      `json:"lastClient"`
-	Rev           int64          `json:"rev"`
-	NextTerm      int            `json:"nextTerm"`
-	NextWorkspace int            `json:"nextWorkspace"`
-	NextExtra     int            `json:"nextExtra"`
-	Focus         string         `json:"focus,omitempty"`
-	Terms         []handoverTerm `json:"terms"`
-	Workspaces    []handoverWS   `json:"workspaces"`
-	Links         []handoverLink `json:"links,omitempty"`
+	Version       int                           `json:"version"`
+	SocketPath    string                        `json:"socketPath"`
+	FDs           int                           `json:"fds"`      // state のあとに送る fd の数
+	Listener      int                           `json:"listener"` // serve.rpc の待ち受け
+	PrimaryPath   string                        `json:"primaryPath,omitempty"`
+	PrimaryLn     int                           `json:"primaryListener"` // serve-primary.rpc の待ち受け。無ければ -1
+	ServerID      string                        `json:"serverId"`
+	StartedAt     time.Time                     `json:"startedAt"`
+	LastClient    time.Time                     `json:"lastClient"`
+	Rev           int64                         `json:"rev"`
+	NextTerm      int                           `json:"nextTerm"`
+	NextWorkspace int                           `json:"nextWorkspace"`
+	NextExtra     int                           `json:"nextExtra"`
+	Focus         string                        `json:"focus,omitempty"`
+	Terms         []handoverTerm                `json:"terms"`
+	Workspaces    []workspace.HandoverWorkspace `json:"workspaces"`
+	Links         []handoverLink                `json:"links,omitempty"`
 	// Proxy はプロキシの待ち受け口（#409）。足した項目で、版は上げない（無ければ、プロキシを動かしていない）
 	Proxy []proxyscope.Handed `json:"proxy,omitempty"`
 	// Apps は動いている App（apphandover.go）。足した項目で、版は上げない。受け取れない serve には、App が動いている間は引き継がない
@@ -125,7 +126,7 @@ type handoverTerm struct {
 	FD        int    `json:"fd"` // PTY の master。シェルが終わっていれば -1
 	Cwd       string `json:"cwd"`
 	Workspace string `json:"workspace"`
-	// KeepOnExit は pane.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
+	// KeepOnExit は workspace.Pane.keepOnExit（kisui pane open のコマンド。終わってもペインを閉じない）。
 	// 版 1 の serve は、プライマリターミナルのコマンドにだけ付けて送る（印の意味は同じなので、そのまま読む）
 	KeepOnExit bool   `json:"keepOnExit,omitempty"`
 	Token      string `json:"token,omitempty"` // 欄の中のコマンドの秘密（panecmd）。無ければその欄から kisui open は使えない
@@ -134,35 +135,13 @@ type handoverTerm struct {
 	Title      string `json:"title"`
 	Name       string `json:"name,omitempty"` // 欄の名前（kisui pane title）
 	// Ancestors は、このペインを作ったペインの系譜（panereach.go）。無ければ、人が Window で開いたペインと同じ扱い
-	Ancestors []paneOrigin `json:"ancestors,omitempty"`
-	Alive     bool         `json:"alive"`
-	RingStart int64        `json:"ringStart"` // Ring の先頭の seq
-	Ring      []byte       `json:"ring"`      // リングに残っている出力（seq は RingStart から）
-	Sent      int64        `json:"sent"`
-	Acked     int64        `json:"acked"`
-	Screen    []byte       `json:"screen"` // 画面の状態の書き出し（seq は RingStart+len(Ring) まで）
-}
-
-type handoverWS struct {
-	ID  string `json:"id"`
-	Seq int    `json:"seq"`
-	// Focus・FocusTerm は、フォーカスしているペインと、最後にフォーカスしていたターミナルのペイン（wsState.focus・focusTerm）。
-	// 足した項目で、版は上げない（古い serve は送らないので、Window が知らせ直すまで focusSource が選ぶ）
-	Focus     string      `json:"focus,omitempty"`
-	FocusTerm string      `json:"focusTerm,omitempty"`
-	Folder    string      `json:"folder,omitempty"` // フォルダを求める元の、最後に分かっていたパス（wsState.folder）。古い serve は送らない
-	Label     string      `json:"label,omitempty"`  // ユーザーがつけた名前（wsState.label）。古い serve は送らない
-	Shell     string      `json:"shell,omitempty"`  // Window が最後に渡したシェル（wsState.shell）。古い serve は送らない
-	Gws       gwsRef      `json:"gws,omitzero"`     // Window が最後に知らせた Window のワークスペース（wsState.gws）。古い serve は送らない
-	Extras    []extraPane `json:"extras,omitempty"` // 欄の中から開いた、ターミナルでない欄（wsState.extras）
-	// AppPaths は、App のペインの id ごとの PATH（extraPane.EnvPath）。足した項目で、版は上げない
-	AppPaths map[string]string `json:"appPaths,omitempty"`
-	// ExtraAncestors は、Extras のペインの id ごとの系譜（extraPane.Ancestors）。足した項目で、版は上げない
-	ExtraAncestors map[string][]paneOrigin `json:"extraAncestors,omitempty"`
-	// Layout は、欄の並びを serve が持っていた版（#747 より前）の分割の木（place.go の oldLayout）
-	Layout json.RawMessage `json:"layout,omitempty"`
-	// Places は、足した欄を Window がどこに置くか（wsState.places）。#747 より前の serve は送らない
-	Places map[string]panePlace `json:"places,omitempty"`
+	Ancestors []workspace.Origin `json:"ancestors,omitempty"`
+	Alive     bool               `json:"alive"`
+	RingStart int64              `json:"ringStart"` // Ring の先頭の seq
+	Ring      []byte             `json:"ring"`      // リングに残っている出力（seq は RingStart から）
+	Sent      int64              `json:"sent"`
+	Acked     int64              `json:"acked"`
+	Screen    []byte             `json:"screen"` // 画面の状態の書き出し（seq は RingStart+len(Ring) まで）
 }
 
 // handoverLink は、前の版の serve が渡す、ペインの shj が名乗った接続（primaryHandover の adopt が閉じる）。この serve は渡さない。
@@ -394,8 +373,8 @@ func (s *Server) commit(ho *handoverRun, succ *successor) {
 
 // reapShells は、渡した自分の子のシェルが終わったら刈り取る（このプロセスが残っている間、ゾンビにしないため）。
 func (s *Server) reapShells() {
-	for _, p := range s.panes.all() {
-		p.prog.Handover.Reap()
+	for _, p := range s.panes.All() {
+		p.Prog.Handover.Reap()
 	}
 }
 

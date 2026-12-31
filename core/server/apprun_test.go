@@ -20,6 +20,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -143,7 +144,7 @@ func (w *waiter) result(code int, reason string) {
 // overServer は、fakeApp を動かせる serve と、ターミナルの場所に App を出せる Window と、そのターミナル term と、その中のプログラム from。
 func overServer(t *testing.T) (srv *Server, sock string, w *appWindow, term, from string) {
 	t.Helper()
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	srv, sock = startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
 	w = newAppWindow(t, sock, "", "")
 	w.ws, term = createWS(t, w.c)
@@ -164,7 +165,7 @@ func (w *appWindow) canCover() {
 // cover は、ターミナル term の場所に App を出させて、見る。
 func cover(t *testing.T, from string, w *appWindow, term string) (p *waiter, file string) {
 	t.Helper()
-	file = filepath.Join(normalizePath(t.TempDir()), "a.txt")
+	file = filepath.Join(workspace.NormalizePath(t.TempDir()), "a.txt")
 	p, r := askApp(t, from, appRunRequest(term, file))
 	if !r.OK {
 		t.Fatalf("the app was refused: %s", r.Error)
@@ -263,7 +264,7 @@ func TestAppOverTerminalUnsaved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.ws.closePane(over); !errors.Is(err, errPaneUnsaved) || len(w.panes()) != 1 {
+	if err := srv.ws.ClosePane(over.wsID, over.id, over.prog); !errors.Is(err, workspace.ErrPaneUnsaved) || len(w.panes()) != 1 {
 		t.Errorf("closing the terminal: %v, panes %v", err, w.panes())
 	}
 	p.waits()
@@ -300,7 +301,7 @@ func TestAppOverTerminalWaiterGone(t *testing.T) {
 
 // ターミナルの場所に App を出せないときは、断る（頼んだプログラムは、ターミナルの中で動く）。
 func TestAppOverTerminalRefused(t *testing.T) {
-	t.Setenv("HOME", normalizePath(t.TempDir()))
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	_, sock := startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
 	w := newAppWindow(t, sock, "", "")
 	_, term := createWS(t, w.c)
@@ -333,7 +334,7 @@ func TestAppOverTerminalRefused(t *testing.T) {
 func TestAppOverTerminalOtherSession(t *testing.T) {
 	_, sock, w, term, from := overServer(t)
 	_, other := createWSIn(t, w.c, t.TempDir())
-	file := filepath.Join(normalizePath(t.TempDir()), "a.txt")
+	file := filepath.Join(workspace.NormalizePath(t.TempDir()), "a.txt")
 	for what, from := range map[string]string{
 		"another terminal inside of it":      inTerm(t, w.c, sock, other, askInNestedPTY),
 		"a program outside of the terminals": primaryOf(sock),
@@ -369,7 +370,7 @@ func TestHandoverKeepsAppRuns(t *testing.T) {
 		t.Fatalf("pid after the handover: %+v, want %d", r, pid)
 	}
 	info := listWS(t, w2.c).Workspaces[0]
-	if !slices.ContainsFunc(info.Extras, func(e extraPane) bool { return e.ID == w.id && e.Over == term }) {
+	if !slices.ContainsFunc(info.Extras, func(e workspace.Extra) bool { return e.ID == w.id && e.Over == term }) {
 		t.Errorf("the panes after the handover: %+v", info.Extras)
 	}
 	w2.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil, Again: ""})

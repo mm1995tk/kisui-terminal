@@ -10,10 +10,11 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 )
 
 // programOf は、欄 e の中で動くもの。
-func (s *Server) programOf(e extraPane) *apphost.Program {
+func (s *Server) programOf(e workspace.Extra) *apphost.Program {
 	p := &apphost.Program{
 		State: func() apphost.State {
 			return apphost.State{Alive: true, PID: 0, Title: filepath.Base(e.Path), Folder: appDir(e.Path), Loses: apphost.LosesNothing}
@@ -23,36 +24,10 @@ func (s *Server) programOf(e extraPane) *apphost.Program {
 		Discard:    func() {},
 		Screen:     nil, Input: nil, Restart: nil, Handover: nil,
 	}
-	if e.Kind == kindApp {
+	if e.Kind == workspace.KindApp {
 		p.State = func() apphost.State { return s.apps.state(e) }
 		p.End = func() { s.apps.close(e.ID) }
 		p.Discard = p.End
 	}
 	return p
-}
-
-// programsIn は、ワークスペース wsID の全部のペイン（ターミナルでない欄も）の中で動くもの。
-func (w *wsManager) programsIn(wsID string) []*apphost.Program {
-	var out []*apphost.Program
-	for _, p := range w.panes.in(wsID) {
-		out = append(out, p.prog)
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	if st := w.reg[wsID]; st != nil {
-		for _, e := range st.extras {
-			out = append(out, w.contents.programOf(e))
-		}
-	}
-	return out
-}
-
-// loses は、ワークスペース wsID を閉じると what を失うか。
-func (w *wsManager) loses(wsID string, what apphost.Loss) bool {
-	for _, p := range w.programsIn(wsID) {
-		if p.State().Loses == what {
-			return true
-		}
-	}
-	return false
 }

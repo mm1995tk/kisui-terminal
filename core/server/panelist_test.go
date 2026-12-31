@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/internal/workspace"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -13,7 +14,7 @@ import (
 func TestPaneCommandsOnExtras(t *testing.T) {
 	srv, sock, w, _ := appServer(t)
 	first := listWS(t, w.c).find(w.ws).Terms[0]
-	dir := normalizePath(t.TempDir())
+	dir := workspace.NormalizePath(t.TempDir())
 	img := openFile(t, srv, sock, first, filepath.Join(dir, "a.png"))
 	r := paneCmdDo(t, sock, appRequestOf(first, termToken(t, srv, first), fakeAppName, filepath.Join(dir, "a.txt")))
 	if !r.OK {
@@ -88,11 +89,11 @@ func TestNameLikeExtraID(t *testing.T) {
 	srv, sock := startFast(t)
 	c, _ := termClient(t, sock)
 	_, first := createWS(t, c)
-	p, err := srv.panes.get(first)
+	p, err := srv.panes.Get(first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.panes.setName(p, "x1"); !errors.Is(err, errNameLikeID) {
+	if err := srv.panes.SetName(p, "x1"); !errors.Is(err, workspace.ErrNameLikeID) {
 		t.Errorf("the name x1: %v", err)
 	}
 }
