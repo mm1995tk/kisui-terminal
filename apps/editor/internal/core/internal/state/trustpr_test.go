@@ -123,19 +123,19 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 	if a.trust.Restricted() {
 		t.Fatal("Don't trust put the folder in restricted mode")
 	}
-	if got := (*review.PartsForTest(a.review()).Sync).Text().String(); got != dict.Current().GitHubNotFetchedNoHead() {
+	if got := (*review.PartsForTest(a.pulls.Review()).Sync).Text().String(); got != dict.Current().GitHubNotFetchedNoHead() {
 		t.Fatalf("status = %q", got)
 	}
 	// r: not asked again, still not fetched
 	settle(a, prFound(a, pr, true))
-	if a.trust.Ask() != nil || hasCommit(root, pr.HeadRefOid) || !(*review.PartsForTest(a.review()).Sync).NotFetched {
+	if a.trust.Ask() != nil || hasCommit(root, pr.HeadRefOid) || !(*review.PartsForTest(a.pulls.Review()).Sync).NotFetched {
 		t.Fatalf("asked = %v, fetched = %v", a.trust.Ask() != nil, hasCommit(root, pr.HeadRefOid))
 	}
 	// :trust then fetches the pull request shown
 	a.ExecCommand("trust")
 	settle(a, trustIt(a))
-	if !hasCommit(root, pr.HeadRefOid) || (*review.PartsForTest(a.review()).Sync).NotFetched || !(*review.PartsForTest(a.review()).Sync).Known {
-		t.Fatalf("not fetched after :trust: sync = %+v", *review.PartsForTest(a.review()).Sync)
+	if !hasCommit(root, pr.HeadRefOid) || (*review.PartsForTest(a.pulls.Review()).Sync).NotFetched || !(*review.PartsForTest(a.pulls.Review()).Sync).Known {
+		t.Fatalf("not fetched after :trust: sync = %+v", *review.PartsForTest(a.pulls.Review()).Sync)
 	}
 }
 
@@ -155,7 +155,7 @@ func TestUntrustedPRTrustFetches(t *testing.T) {
 	if !a.desk.Diff().PrShown() || !hasCommit(root, pr.HeadRefOid) {
 		t.Fatal("not fetched after Trust")
 	}
-	if s := *review.PartsForTest(a.review()).Sync; !s.Known || s.NotFetched || s.Text().String() != dict.Current().GitHubPRUpdated() {
+	if s := *review.PartsForTest(a.pulls.Review()).Sync; !s.Known || s.NotFetched || s.Text().String() != dict.Current().GitHubPRUpdated() {
 		t.Fatalf("sync = %+v", s)
 	}
 	if prFound(a, pr, true); a.trust.Ask() != nil {
@@ -173,12 +173,12 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 	defer a.Close()
 	prFound(a, pr, false)
 	settle(a, a.handleTrustKey("esc"))
-	s := *review.PartsForTest(a.review()).Sync
+	s := *review.PartsForTest(a.pulls.Review()).Sync
 	if !s.Known || s.Behind != 1 || s.Text().String() != dict.Current().GitHubNotFetchedStale() {
 		t.Fatalf("sync = %+v, text = %s", s, s.Text().String())
 	}
 	before := gitOut(t, root, "rev-parse", "HEAD")
-	cmd := a.pullDid(a.pulls.Reload(&a.desk))
+	cmd := a.comparing().pullDid(a.pulls.Reload(&a.desk))
 	if cmd == nil || a.status.Msg().String() != dict.Current().DiffFindingPR() {
 		t.Fatalf("r: msg = %s", a.status.Msg().String())
 	}
@@ -220,7 +220,7 @@ func TestUntrustedPROfAnotherBranchIsNotCheckedOut(t *testing.T) {
 		t.Fatal("checked out or stashed")
 	}
 	// even asked directly
-	if settle(a, a.pullDid(a.pulls.Checkout(&a.desk, pr, true, gitdiff.RightWork))); gitOut(t, root, "stash", "list") != "" {
+	if settle(a, a.comparing().pullDid(a.pulls.Checkout(&a.desk, pr, true, gitdiff.RightWork))); gitOut(t, root, "stash", "list") != "" {
 		t.Fatal("stashed")
 	}
 }

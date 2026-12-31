@@ -162,7 +162,7 @@ func TestSpaceGCFocusesChanges(t *testing.T) {
 	if inside(a).Regions.Focus() != core.FocusExplorer {
 		t.Errorf("Space e in diff mode: focus=%v", inside(a).Regions.Focus())
 	}
-	a.core.ToggleGitDiff()
+	a.core.Diffs().Toggle()
 	a.core.SpaceMode("g", "c")
 	if inside(a).Regions.Focus() != core.FocusExplorer {
 		t.Errorf("Space g c outside diff mode: focus=%v", inside(a).Regions.Focus())
@@ -172,7 +172,7 @@ func TestSpaceGCFocusesChanges(t *testing.T) {
 func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	// Space g h with HEAD shown reloads it; Space g q closes the mode
-	a.core.OpenDiff(core.BaseHead)
+	a.core.Diffs().Open(core.BaseHead)
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead {
 		t.Fatal("Space g h with HEAD shown did not keep it")
 	}
@@ -180,12 +180,12 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	if inside(a).Desk.Diff().On() {
 		t.Fatal("Space g q did not close")
 	}
-	a.core.OpenDiff(core.BaseHead)
+	a.core.Diffs().Open(core.BaseHead)
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead {
 		t.Fatal("Space g h did not open")
 	}
 	// Space g looks up the pull request first; the mode is unchanged until then
-	if cmd := a.core.OpenDiff(core.BasePR); cmd == nil || inside(a).Desk.Diff().Base() != core.BaseHead {
+	if cmd := a.core.Diffs().Open(core.BasePR); cmd == nil || inside(a).Desk.Diff().Base() != core.BaseHead {
 		t.Fatalf("Space g p: cmd=%v base=%s", cmd, inside(a).Desk.Diff().Base())
 	}
 	info := core.PrInfo{
@@ -223,7 +223,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	}
 	// Space g h switches back to HEAD; Space g p with the PR shown keeps it,
 	// and Space g q closes
-	a.core.OpenDiff(core.BaseHead)
+	a.core.Diffs().Open(core.BaseHead)
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BaseHead || inside(a).Desk.Diff().Pr() != nil {
 		t.Errorf("Space g h did not switch to HEAD: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
 	}
@@ -234,7 +234,7 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 		Refresh: false,
 		Right:   "",
 	}))
-	a.core.OpenDiff(core.BasePR)
+	a.core.Diffs().Open(core.BasePR)
 	if !inside(a).Desk.Diff().On() || inside(a).Desk.Diff().Base() != core.BasePR {
 		t.Errorf("Space g p with the PR shown: on=%v base=%s", inside(a).Desk.Diff().On(), inside(a).Desk.Diff().Base())
 	}
@@ -428,7 +428,7 @@ func TestOpenChangePutsCursorOnFirstChange(t *testing.T) {
 		if f == nil {
 			t.Fatalf("%s is not in the changes", name)
 		}
-		a.core.OpenChange(f)
+		a.core.Diffs().OpenChange(f)
 		return a.core.Facts().Cur.Text()
 	}
 
@@ -575,11 +575,11 @@ func TestReloadChangesKeepsEmptyListFromFlickering(t *testing.T) {
 	if !strings.Contains(before, "変更はありません") {
 		t.Fatalf("before = %q", before)
 	}
-	a.core.ReloadChanges()
+	a.core.Diffs().Reload()
 	if got := view(); got != before || strings.Contains(got, "読み込み中") {
 		t.Errorf("reload changed the view: %q", got)
 	}
-	a.core.ShowDiff(core.BaseHead, nil)
+	a.core.Diffs().Show(core.BaseHead, nil)
 	if !strings.Contains(view(), "読み込み中") {
 		t.Errorf("showDiff should show loading: %q", view())
 	}
@@ -777,7 +777,7 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 	if !strings.Contains(view, "比較 main（PR の base）← 作業ツリー（feature）") {
 		t.Errorf("PR <- work: header lacks the sides\n%s", view)
 	}
-	a.core.CycleSides()
+	a.core.Diffs().CycleSides()
 	a.core.Apply(func() []core.Effect {
 		coretest.ReadChanges(a.core, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr())
 		return nil

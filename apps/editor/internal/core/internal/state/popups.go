@@ -92,13 +92,13 @@ func (a *State) fitHover(r frame.PaneRoom) {
 // comment editor its width.
 func (a *State) fitReview(r frame.PaneRoom) {
 	popups := a.reviewPopups()
-	if a.review().CardShown() {
+	if a.pulls.Review().CardShown() {
 		if rows, most, ok := popups.CardIn(r); ok {
-			a.review().Card().Fit(rows, most)
+			a.pulls.Review().Card().Fit(rows, most)
 		}
 	}
-	if a.review().Composing() {
-		ta := a.review().Composer().Input()
+	if a.pulls.Review().Composing() {
+		ta := a.pulls.Review().Composer().Input()
 		cols, _ := popups.ComposerSize(r, ta)
 		ta.SetWidth(cols)
 	}

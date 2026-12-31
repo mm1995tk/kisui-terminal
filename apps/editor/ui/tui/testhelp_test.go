@@ -96,7 +96,7 @@ func openNewFile(t *testing.T, a *App) *core.DiffView {
 			*coretest.DiffParts(inside(a).Desk.Diff()).Sel = i
 		}
 	}
-	a.core.OpenChange(inside(a).Desk.Diff().File())
+	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
 	dv := a.core.DiffFor(a.core.Facts().Cur.Text())
 	if dv == nil {
 		t.Fatal("no diff view")
@@ -342,7 +342,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 		Host: "",
 	}
 	pr := &info
-	a.core.ShowDiff(core.BasePR, pr)
+	a.core.Diffs().Show(core.BasePR, pr)
 	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, pr)
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	return a, file

@@ -93,7 +93,7 @@ func (a *State) Facts() Facts {
 		Split: a.desk.SplitWanted(), Side: a.desk.PaneSide(), Cur: a.paneFacts(a.desk.Cur()), Other: a.paneFacts(a.desk.Other()),
 
 		FindOpen: a.find.Open(),
-		Card:     a.review().Card(), CardShown: a.review().CardShown(), CardByPointer: a.review().PointerCard(), Composing: a.review().Composing(),
+		Card:     a.pulls.Review().Card(), CardShown: a.pulls.Review().CardShown(), CardByPointer: a.pulls.Review().PointerCard(), Composing: a.pulls.Review().Composing(),
 		HoverOpen: hover.Open(), HoverSelecting: hover.Selecting(), HoverSelected: hover.HasSel(),
 		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.pointerOwner(), SearchGeom: a.searchGeom(),
 	}
@@ -142,7 +142,7 @@ func (a *State) Typing() Typing {
 	case takerPalette:
 		return Typing{In: TypingPalette, Col: a.pal.CaretCols(), Row: 0, Shown: true, Width: a.paletteWidth()}
 	case takerComposer:
-		x, y, ok := a.review().Composer().Input().CursorCell()
+		x, y, ok := a.pulls.Review().Composer().Input().CursorCell()
 		return Typing{In: TypingComposer, Col: x, Row: y, Shown: ok, Width: 0}
 	case takerCmdline:
 		return in(TypingCmdline, a.cmd.CaretCols())

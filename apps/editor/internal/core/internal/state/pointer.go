@@ -50,7 +50,7 @@ func (a *State) PressText(base bool, row, col int, right, word bool) (effs []Eff
 			a.SetDiffSide(false)
 		}
 		if th := a.threadAt(t, base, row, col); th != nil {
-			a.ShowCard(th, t.Buf.Path, false)
+			a.Reviews().ShowCard(th, t.Buf.Path, false)
 			return nil, false
 		}
 		// the base side: the cursor moves there and selects, and it cannot change
@@ -104,7 +104,7 @@ type Resting struct {
 // while no other popup may open.
 func (a *State) Rest(r Resting) []Effect {
 	if !r.OnCard && (!a.cfg.Editor.MouseHover || a.hoverBlocked() || a.regions.Focus() != regions.FocusEditor) {
-		a.review().ClosePointerCard()
+		a.pulls.Review().ClosePointerCard()
 	}
 	return a.rest(r)
 }
@@ -123,14 +123,14 @@ func (a *State) rest(r Resting) []Effect {
 	}
 	if onText && a.desk.DiffFileOf(t) != nil {
 		if th := a.threadAt(t, r.Base, r.Row, r.Col); th != nil {
-			if a.review().RestOnMark(th, a.desk.RepoPath(t.Buf.Path)) {
+			if a.pulls.Review().RestOnMark(th, a.desk.RepoPath(t.Buf.Path)) {
 				a.lang.Popups().Hover().Close()
 			}
 			return nil
 		}
 	}
 	if !r.OnCard {
-		a.review().ClosePointerCard()
+		a.pulls.Review().ClosePointerCard()
 	}
 	if a.lang.Popups().Hover().RestedOn(r.Cell) {
 		return nil
@@ -150,7 +150,7 @@ func (a *State) rest(r Resting) []Effect {
 // box and the review card. A UI calls it before it does what the press is on.
 func (a *State) PressElsewhere() {
 	a.LeaveFind()
-	a.review().CloseCard()
+	a.pulls.Review().CloseCard()
 	a.lang.Popups().Hover().PointerMoved()
 }
 
@@ -204,7 +204,7 @@ func (a *State) ScrollPopup(name view.PopupName, by int) {
 	case view.PopupHover:
 		a.lang.Popups().Hover().ScrollBy(by)
 	case view.PopupCard:
-		if c := a.review().Card(); c != nil {
+		if c := a.pulls.Review().Card(); c != nil {
 			c.ScrollBy(by)
 		}
 	case view.PopupSearch:

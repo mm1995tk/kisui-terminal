@@ -87,7 +87,7 @@ func TestCommentOnLines(t *testing.T) {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
 	inside(a).Review.Composer().Input().InsertString("前置き")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        's',
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -99,7 +99,7 @@ func TestCommentOnLines(t *testing.T) {
 		t.Errorf("suggestion block: %q", v)
 	}
 	inside(a).Review.Composer().Input().SetValue("見てください")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -161,7 +161,7 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Fatal("file comment not added")
 	}
 	// outside a pull request, the guide has no Space v and the key does nothing
-	a.core.OpenDiff(core.BaseHead)
+	a.core.Diffs().Open(core.BaseHead)
 	press(a, " ")
 	if strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu shows v outside a pull request")
@@ -361,7 +361,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 	a, _ := prApp(t)
 	inside(a).Review.Compose(core.MsgS("t"), "", nil, nil)
 	inside(a).Review.Composer().Input().InsertString("# 見出し")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -370,7 +370,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 		Repeat:      false,
 	})
 	inside(a).Review.Composer().Input().InsertString("本文")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModShift,
 		ShiftedCode: 0,
@@ -579,7 +579,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Resolved: false,
 		Outdated: false,
 	}}
-	a.core.OpenDiff(core.BaseHead)
+	a.core.Diffs().Open(core.BaseHead)
 	a.core.HandleEvent(coretest.PullReplied(coretest.PRFound{
 		Seq:     inside(a).Desk.Diff().PrSeq(),
 		Num:     7,
@@ -654,7 +654,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 		t.Fatalf("no editor: %s", inside(a).Status.Msg())
 	}
 	inside(a).Review.Composer().Input().SetValue("新規ファイルへ")
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
@@ -729,7 +729,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 	if row := input(); !strings.Contains(row, caret(" ")) || !strings.HasPrefix(ansi.Strip(row), "│ 日本語 ") {
 		t.Errorf("no caret after the text: %q", row)
 	}
-	a.core.HandleComposerKey(core.Key{
+	a.core.Reviews().HandleComposerKey(core.Key{
 		Code:        KeyLeft,
 		ShiftedCode: 0,
 		BaseCode:    0,

@@ -59,7 +59,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		return dir
 	}
 	diff := func(t *testing.T, s *Session) {
-		s.apply(s.core.ToggleGitDiff)
+		s.apply(s.core.Diffs().Toggle)
 		until(t, s, func() bool { return !*coretest.DiffParts(inside(s).Desk.Diff()).Loading })
 	}
 	for seed, c := range []struct {

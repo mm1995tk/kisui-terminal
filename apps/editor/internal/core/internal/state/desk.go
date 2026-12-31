@@ -117,7 +117,7 @@ func (a *State) SetDiffSide(left bool) bool {
 		return false
 	}
 	outs, ok := a.desk.Diff().Cross(f, left)
-	a.diffDid(outs)
+	a.comparing().diffDid(outs)
 	if ok {
 		a.DiffFor(t)
 	}

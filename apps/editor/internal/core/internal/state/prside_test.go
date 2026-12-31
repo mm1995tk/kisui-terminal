@@ -64,7 +64,7 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 	same := &thread2
 	at := func(th *prdata.Thread) string {
-		a.ShowCard(th, tb.Path(), false)
+		a.Reviews().ShowCard(th, tb.Path(), false)
 		p := popupNamed(t, a, view.PopupCard)
 		at, ok := p.At.(view.AtText)
 		if !ok {
@@ -130,7 +130,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
 	a.SpaceMode("v", "c")
-	if a.review().Composer() == nil {
+	if a.pulls.Review().Composer() == nil {
 		t.Fatalf("no comment editor: %q", a.status.Msg().String())
 	}
 	a.HandleKey(keys.Key{
@@ -141,7 +141,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := a.pulls.Review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 	// editing a comment of a card goes the same way

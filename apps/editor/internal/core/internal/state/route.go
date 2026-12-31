@@ -44,7 +44,7 @@ func (a *State) taker() taker {
 		return takerSearch
 	case a.pal.Open():
 		return takerPalette
-	case a.review().Composing():
+	case a.pulls.Review().Composing():
 		return takerComposer
 	case a.ask.Asking():
 		return takerConfirm
@@ -77,7 +77,7 @@ const (
 // keysAt is where the next key goes when nothing takes every key.
 func (a *State) keysAt() keyHolder {
 	focus := a.regions.Focus()
-	if focus != regions.FocusTerminal && a.review().CardTakesKeys() {
+	if focus != regions.FocusTerminal && a.pulls.Review().CardTakesKeys() {
 		return placeCard
 	}
 	switch focus {
@@ -116,7 +116,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
-		return a.HandleComposerKey(in), true
+		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
 		// y accepts, n and Esc reject (AreaProposal)
 		effs, _ := a.areaKey(regions.AreaProposal, in.String())
@@ -154,7 +154,7 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
-		a.review().Paste(in.Content)
+		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:
 		a.cmd.Type(a.pasted(in))
 	case takerFind:

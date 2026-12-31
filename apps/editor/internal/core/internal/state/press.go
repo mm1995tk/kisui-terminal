@@ -15,7 +15,7 @@ func (a *State) Press(action string) []Effect {
 	case shape.PressCopyOther:
 		return append(a.focusOtherPane(), a.CopyActivePath()...)
 	case shape.PressSplit:
-		a.toggleSplit()
+		a.Diffs().toggleSplit()
 		return nil
 	}
 	if s, ok := strings.CutPrefix(action, shape.PressHoverSection); ok {

@@ -153,7 +153,7 @@ func PartsOf(a *State) Parts {
 		LspUI:     a.lang.Popups(),
 		Agent:     a.link.Agent(),
 		Proposals: a.link.Proposals(),
-		Review:    a.review(),
+		Review:    a.pulls.Review(),
 		Status:    &a.status,
 		LineFlip:  &a.lineFlip,
 		Commands:  &a.commands,

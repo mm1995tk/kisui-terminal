@@ -55,10 +55,10 @@ func takers() []takes {
 		{
 			name: "the comment editor",
 			open: func(a *State) {
-				a.review().Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
+				a.pulls.Review().Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
 			},
-			shown: func(a *State) bool { return a.review().Composing() },
-			typed: func(a *State) string { return a.review().Composer().Input().Value() },
+			shown: func(a *State) bool { return a.pulls.Review().Composing() },
+			typed: func(a *State) string { return a.pulls.Review().Composer().Input().Value() },
 		},
 		{
 			name:  "a question",

@@ -34,7 +34,7 @@ func shortenedApp(t *testing.T) (a *State, right, left *desk.Tab) {
 	os.WriteFile(file, []byte("line 1\nline 2\n"), 0o644)
 	a = newCoreAt(dir, file)
 	resized(a, 120, 40)
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	a.regions.SetFocus(regions.FocusEditor)
 	if !a.SetDiffSide(true) {
 		t.Fatal("setup: no left side")
@@ -170,7 +170,7 @@ func twoShortened(t *testing.T) *State {
 	a.regions.SetFocus(regions.FocusEditor)
 	resized(a, 120, 40)
 	a.Apply(func() []Effect { a.files().Open(filepath.Join(dir, "b.txt")); return nil })
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	a.DiffFor(a.desk.CurText()) // as drawing does
 	return a
 }
@@ -185,7 +185,7 @@ func TestJumpBackToTheLeftSideAfterACommit(t *testing.T) {
 	a.desk.Side().Buf.Cur = buffer.Pos{Row: 25, Col: 0}
 	pressKeys(a, "g", "a")
 	gitIn(t, a.root, "commit", "-q", "-m", "c", "c.txt")
-	settle(a, a.OpenDiff(gitdiff.BaseHead))
+	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	a.SetDiffSide(true)
 	if a.desk.Cur().Title() != "a.txt" || a.desk.Side() == a.desk.Cur() {
 		t.Fatalf("setup: %s, left side %v", a.desk.Cur().Title(), a.desk.Side() != a.desk.Cur())

@@ -52,7 +52,7 @@ func (a *State) ClickSide(sy int, double bool) []Effect {
 	if a.desk.Diff().On() && sy >= a.explorerH() {
 		if sy > a.explorerH() {
 			if outs := a.desk.Diff().Click(sy - 1 - a.explorerH()); outs != nil {
-				return a.diffDid(outs)
+				return a.comparing().diffDid(outs)
 			}
 		}
 		return a.SetFocus(regions.FocusChanges)
@@ -69,7 +69,7 @@ func (a *State) PressNode(id string, i int, double bool) []Effect {
 		return a.explored(a.explorer.ClickNode(i, double))
 	case shape.TreeChanges:
 		if outs := a.desk.Diff().ClickNode(i); outs != nil {
-			return a.diffDid(outs)
+			return a.comparing().diffDid(outs)
 		}
 		return a.SetFocus(regions.FocusChanges)
 	}

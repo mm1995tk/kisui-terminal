@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
@@ -21,7 +22,7 @@ func (a *State) ctl(r ctl.Request) (agentlink.Answer, []Effect) {
 	var outs []agentlink.Outcome
 	switch r.Cmd {
 	case "diff":
-		effs := a.diffWithHead()
+		effs := a.comparing().diffDid(a.desk.Diff().Open(gitdiff.BaseHead))
 		if r.Path == "" {
 			return agentlink.Done(msg.S("")), effs
 		}
