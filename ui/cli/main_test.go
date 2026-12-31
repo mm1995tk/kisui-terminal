@@ -262,7 +262,7 @@ func TestPaneToArgs(t *testing.T) {
 	}
 }
 
-func TestParseList(t *testing.T) {
+func TestListArgs(t *testing.T) {
 	for _, tc := range []struct {
 		args    []string
 		asJSON  bool
@@ -279,9 +279,9 @@ func TestParseList(t *testing.T) {
 		{[]string{"--machine", "a", "--machine", "b"}, false, "", false},
 		{[]string{"x"}, false, "", false},
 	} {
-		asJSON, machine, ok := parseList(tc.args)
-		if ok != tc.ok || (ok && (asJSON != tc.asJSON || machine != tc.machine)) {
-			t.Errorf("parseList(%q) = %v %q %v, want %v %q %v", tc.args, asJSON, machine, ok, tc.asJSON, tc.machine, tc.ok)
+		list, err := listArgs.Parse(tc.args)
+		if ok := err == nil; ok != tc.ok || (ok && (list.asJSON != tc.asJSON || list.machine != tc.machine)) {
+			t.Errorf("listArgs.Parse(%q) = %+v %v, want %v %q %v", tc.args, list, err, tc.asJSON, tc.machine, tc.ok)
 		}
 	}
 }

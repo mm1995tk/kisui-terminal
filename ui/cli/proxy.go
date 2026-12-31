@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/proxy"
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/args"
 )
 
 // runProxy is "kisui proxy": it runs the recording proxy (package proxy) by
@@ -85,39 +86,25 @@ type proxyOptions struct {
 	verbose bool
 }
 
-// parseProxy reads the arguments of "kisui proxy": at most one --listen <addr>
-// (or --listen=<addr>; host:port, 127.0.0.1 and a free port when it is not
-// given) and -v or --verbose. It reports false for anything else.
-func parseProxy(args []string) (proxyOptions, bool) {
+// proxyArgs are the arguments of "kisui proxy": --listen <addr> (host:port),
+// and -v or --verbose.
+var proxyArgs = args.Of(
+	args.Value("--listen", func(o *proxyOptions) *string { return &o.listen }, hostPort),
+	args.Switch(func(o *proxyOptions) *bool { return &o.verbose }, "-v", "--verbose").Repeatable(),
+)
+
+// hostPort is s, which has to be host:port.
+func hostPort(s string) (string, error) {
+	_, _, err := net.SplitHostPort(s)
+	return s, err
+}
+
+// parseProxy reads proxyArgs: 127.0.0.1 and a free port when no --listen is
+// given. It reports false when they are wrong.
+func parseProxy(argv []string) (proxyOptions, bool) {
 	o := proxyOptions{listen: "127.0.0.1:0", verbose: false}
-	hasListen := false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "-v" || a == "--verbose":
-			o.verbose = true
-		case a == "--listen" || strings.HasPrefix(a, "--listen="):
-			if hasListen {
-				return o, false
-			}
-			hasListen = true
-			v, found := strings.CutPrefix(a, "--listen=")
-			if !found {
-				i++
-				if i >= len(args) {
-					return o, false
-				}
-				v = args[i]
-			}
-			if _, _, err := net.SplitHostPort(v); err != nil {
-				return o, false
-			}
-			o.listen = v
-		default:
-			return o, false
-		}
-	}
-	return o, true
+	err := proxyArgs.ParseInto(&o, argv)
+	return o, err == nil
 }
 
 // proxyIntro is what "kisui proxy" writes first: where it listens, and the

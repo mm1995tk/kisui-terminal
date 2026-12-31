@@ -5,11 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"slices"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/args"
 )
 
 // The commands that ask the window ("kisui tab" and the ones to come). The
@@ -105,53 +104,26 @@ type Flags struct {
 	Rest  []string
 }
 
-// ParseFlags reads args: the flags of value take a value ("--flag v" or
+// ParseFlags reads argv: the flags of value take a value ("--flag v" or
 // "--flag=v"; not blank), the ones of toggle take none. Each may come once,
 // anywhere among the other words; after "--" every word is a plain word (for
 // one that starts with "-"). It reports false for an unknown flag, a flag
 // given twice, or a missing value.
-func ParseFlags(args []string, value, toggle []string) (Flags, bool) {
+func ParseFlags(argv []string, value, toggle []string) (Flags, bool) {
+	parts := []args.Part[Flags]{args.All(func(f *Flags) *[]string { return &f.Rest })}
+	for _, flag := range value {
+		parts = append(parts, args.With(flag, func(f *Flags, v string) error {
+			f.Value[flag] = v
+			_, err := args.NotBlank(v)
+			return err
+		}))
+	}
+	for _, flag := range toggle {
+		parts = append(parts, args.On(func(f *Flags, _ string) { f.On[flag] = true }, flag))
+	}
 	f := Flags{Value: map[string]string{}, On: map[string]bool{}, Rest: nil}
-	has := func(list []string, s string) bool {
-		return slices.Contains(list, s)
-	}
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "--" {
-			f.Rest = append(f.Rest, args[i+1:]...)
-			break
-		}
-		if !strings.HasPrefix(a, "--") {
-			if len(a) > 1 && a[0] == '-' {
-				return Flags{Value: nil, On: nil, Rest: nil}, false
-			}
-			f.Rest = append(f.Rest, a)
-			continue
-		}
-		name, v, inline := strings.Cut(a, "=")
-		switch {
-		case has(value, name):
-			if _, dup := f.Value[name]; dup {
-				return Flags{Value: nil, On: nil, Rest: nil}, false
-			}
-			if !inline {
-				if i+1 >= len(args) {
-					return Flags{Value: nil, On: nil, Rest: nil}, false
-				}
-				i++
-				v = args[i]
-			}
-			if strings.TrimSpace(v) == "" {
-				return Flags{Value: nil, On: nil, Rest: nil}, false
-			}
-			f.Value[name] = v
-		case has(toggle, name) && !inline && !f.On[name]:
-			f.On[name] = true
-		default:
-			return Flags{Value: nil, On: nil, Rest: nil}, false
-		}
-	}
-	return f, true
+	err := args.Of(parts...).ParseInto(&f, argv)
+	return f, err == nil
 }
 
 // IsHelp reports whether args ask for the usage ("-h" or "--help" alone).

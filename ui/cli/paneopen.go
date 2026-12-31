@@ -5,10 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/args"
 )
 
 // runPaneOpen is "kisui pane open --workspace <name> [--new] --name <name>
@@ -110,99 +110,22 @@ type open struct {
 	argv                          []string
 }
 
-// parseOpen reads the arguments of "kisui pane open": --workspace <name> and
-// --name <name> (both once, not empty), at most one --cwd <folder>, --machine
-// <machine> and --new, then the command (everything from the first word that
-// is not a flag, or after "--"). A flag with a value may also be written
-// --flag=value. It reports false for anything else.
-func parseOpen(args []string) (open, bool) {
-	var op open
-	seen := map[string]bool{}
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		flag, value, inline := strings.Cut(a, "=")
-		switch flag {
-		case "--workspace", "--name", "--cwd", "--machine":
-			if seen[flag] {
-				return open{
-					workspace: "",
-					name:      "",
-					cwd:       "",
-					machine:   "",
-					new:       false,
-					argv:      nil,
-				}, false
-			}
-			seen[flag] = true
-			if !inline {
-				if i+1 >= len(args) {
-					return open{
-						workspace: "",
-						name:      "",
-						cwd:       "",
-						machine:   "",
-						new:       false,
-						argv:      nil,
-					}, false
-				}
-				i++
-				value = args[i]
-			}
-			if strings.TrimSpace(value) == "" {
-				return open{
-					workspace: "",
-					name:      "",
-					cwd:       "",
-					machine:   "",
-					new:       false,
-					argv:      nil,
-				}, false
-			}
-			switch flag {
-			case "--workspace":
-				op.workspace = value
-			case "--name":
-				op.name = value
-			case "--machine":
-				op.machine = value
-			default:
-				op.cwd = value
-			}
-			continue
-		case "--new":
-			if seen[flag] || inline {
-				return open{
-					workspace: "",
-					name:      "",
-					cwd:       "",
-					machine:   "",
-					new:       false,
-					argv:      nil,
-				}, false
-			}
-			seen[flag] = true
-			op.new = true
-			continue
-		}
-		switch {
-		case a == "--":
-			i++
-		case len(a) > 0 && a[0] == '-':
-			return open{
-				workspace: "",
-				name:      "",
-				cwd:       "",
-				machine:   "",
-				new:       false,
-				argv:      nil,
-			}, false
-		}
-		if i < len(args) {
-			op.argv = args[i:]
-		}
-		break
-	}
-	return op, op.workspace != "" && op.name != ""
+// openArgs are the arguments of "kisui pane open": the flags, then the command
+// (everything from the first word that is not a flag, or after "--").
+var openArgs = args.Of(
+	args.Text("--workspace", func(o *open) *string { return &o.workspace }),
+	args.Text("--name", func(o *open) *string { return &o.name }),
+	args.Text("--cwd", func(o *open) *string { return &o.cwd }),
+	args.Text("--machine", func(o *open) *string { return &o.machine }),
+	args.Switch(func(o *open) *bool { return &o.new }, "--new"),
+	args.Tail(func(o *open) *[]string { return &o.argv }),
+)
+
+// parseOpen reads openArgs. It reports false when they are wrong, or when
+// --workspace or --name is missing.
+func parseOpen(argv []string) (open, bool) {
+	op, err := openArgs.Parse(argv)
+	return op, err == nil && op.workspace != "" && op.name != ""
 }
 
 // resolveCommand makes the first word of argv a full path, from the PATH of
