@@ -17,6 +17,9 @@ export interface PaneFocus {
   };
 }
 
+/** 後から開く Pane が、キーを受けるのを待つ、いちばん長いフレームの数（約 10 秒） */
+const REFOCUS_FRAMES = 600;
+
 /** 今出ている並びの、holdKeys の答え方 */
 const grids = new Set<(from: Element | null) => () => boolean>();
 
@@ -69,28 +72,41 @@ export function createPaneFocus(deps: {
     return focus !== undefined;
   };
   const isLost = (el: Element | null) => !el || el === document.body;
+  /** refocus を呼んだ回数。後から呼ばれたら、前の呼び出しの待ちをやめる */
+  let turn = 0;
+  let disposed = false;
+  /** 今の Pane が、中身が開くまでキーを受けないもの（ターミナルと App）か */
+  const opensLater = () =>
+    untrack(deps.panes).find((p) => p.id === untrack(deps.active))
+      ?.drawsLater === true;
   /**
-   * 今の Pane にキーを向け直す。足したばかりの Pane は、開くまでキーを受けないので、届かなければ 2 フレーム後にもう一度向ける
-   * （その間に人がほかへ移っていれば、取り戻さない）
+   * 今の Pane にキーを向け直す。足したばかりの Pane は、開くまでキーを受けないので、届かなければ 2 フレーム後にもう一度向ける。
+   * それでも届かず、今の Pane が後から開くものなら、REFOCUS_FRAMES まで 1 フレームごとに向ける（その間に人がほかへ移っていれば、
+   * 取り戻さない）
    */
-  const refocus = () =>
+  const refocus = () => {
+    const mine = ++turn;
     queueMicrotask(() => {
       const from = document.activeElement;
       const still = () => {
         const el = document.activeElement;
-        return el === from || isLost(el);
+        return mine === turn && !disposed && (el === from || isLost(el));
+      };
+      const retry = (left: number) => {
+        if (!still()) return;
+        focusActive();
+        if (left > 0 && isLost(document.activeElement) && opensLater())
+          requestAnimationFrame(() => retry(left - 1));
+        // ページ（子の webview）は、キーを受けても focusIn が来ない
+        else owed = false;
       };
       focusActive();
       if (!still()) return;
       requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (!still()) return;
-          focusActive();
-          // ページ（子の webview）は、キーを受けても focusIn が来ない
-          owed = false;
-        }),
+        requestAnimationFrame(() => retry(REFOCUS_FRAMES)),
       );
     });
+  };
   createEffect(
     on(
       () => ({ panes: deps.panes(), active: deps.active() }),
@@ -107,11 +123,12 @@ export function createPaneFocus(deps: {
           now.panes.some((p) => was.panes.includes(p)) &&
           now.active !== was.active &&
           (!has(now.panes, was.active) || !has(was.panes, now.active));
-        if ((gone && lost) || moved) refocus();
+        // Pane が 1 つも無くなってから、また出た（マシンを切って、つなぎ直した）。無い間は、キーを向ける先が無かった
+        const back = was.panes.length === 0 && now.panes.length > 0;
+        if (((gone || back) && lost) || moved) refocus();
       },
     ),
   );
-  let disposed = false;
   const hold = (from: Element | null) => {
     const was = untrack(deps.active);
     // ページ（子の webview）にキーがあった・前の Dialog から受けたキーを向ける前に、次の Dialog が開いた（Pane に足す DB を選ぶ、など）

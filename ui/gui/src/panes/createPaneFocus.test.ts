@@ -174,6 +174,49 @@ describe("createPaneFocus", () => {
     s.dispose();
   });
 
+  /** フレームを n 回進める */
+  const step = (n: number) => {
+    for (let i = 0; i < n; i++) for (const f of frames.splice(0)) f();
+  };
+
+  it("Pane が全部消えてから、また出たら（マシンを切って、つなぎ直した）、開くのを待って向ける", async () => {
+    const s = setup([t1], "t1");
+    await s.show([], undefined, body);
+    step(5);
+    const again: PaneContent = { ...pane("t1"), drawsLater: true };
+    const shown = s.show([again], "t1", body);
+    s.focus.register(again, () => {}); // まだ開いていない
+    await shown;
+    step(30);
+    assert.equal(page.activeElement, body);
+    s.put(again);
+    step(1);
+    assert.equal((page.activeElement as El).name, "t1");
+    step(1);
+    assert.equal(frames.length, 0);
+    s.dispose();
+  });
+
+  it("Pane が無い間に、人がほかへ移っていれば、また出ても取り戻さない", async () => {
+    const s = setup([t1], "t1");
+    await s.show([], undefined, body);
+    const field = new El("sidebar");
+    assert.deepEqual(await s.show([t2], "t2", field), []);
+    assert.equal(page.activeElement, field);
+    // 開くのを待つ間に移った
+    await s.show([], undefined, body);
+    const late: PaneContent = { ...pane("t3"), drawsLater: true };
+    const shown = s.show([late], "t3", body);
+    s.focus.register(late, () => {});
+    await shown;
+    step(5);
+    page.activeElement = field;
+    s.put(late);
+    step(5);
+    assert.equal(page.activeElement, field);
+    s.dispose();
+  });
+
   it("消した Pane が、キーを向ける Pane として戻ってきたら、その Pane に向ける", async () => {
     const s = setup([t1, x1], "x1");
     assert.deepEqual(await s.show([t1], "t1", body), ["t1"]);
