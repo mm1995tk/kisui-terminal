@@ -7,12 +7,14 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # Web 画面（ui/gui/・ui-kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない
-  programs.prettier = {
+  # Web 画面（ui/gui/・ui-kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
+  programs.oxfmt = {
     enable = true;
     includes = [
       "package.json"
       "tsconfig.json"
+      "oxlint.config.ts"
+      ".oxfmtrc.json"
       "vite.config.ts"
       ".storybook/*.ts"
       ".storybook/*.tsx"

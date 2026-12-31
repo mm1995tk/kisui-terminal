@@ -533,7 +533,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
    * ページのタブ（ブラウザ・DB・空のタブ）を出している間は、裏に Terminal tab が残っていても undefined。
    */
   const shownTerminalTab = ():
-    { gid: string; target: string; ws: WorkspaceId } | undefined => {
+    | { gid: string; target: string; ws: WorkspaceId }
+    | undefined => {
     const g = workspaces.currentGws();
     const r = workspaces.shownContent();
     return g && r?.kind === "term"

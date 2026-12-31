@@ -67,7 +67,13 @@ export type DiffSide = "" | "old" | "new" | "unified";
 
 /** 変更の種類。スクロールバーの印は、このうち added・deleted・modified。 */
 export type MarkKind =
-  "" | "added" | "deleted" | "modified" | "diag" | "thread" | "note";
+  | ""
+  | "added"
+  | "deleted"
+  | "modified"
+  | "diag"
+  | "thread"
+  | "note";
 
 export interface Place {
   row: number;
@@ -327,7 +333,13 @@ export interface AtText {
 }
 
 export type PlaceName =
-  "top" | "full" | "head" | "middle" | "bottom" | "corner" | "foot";
+  | "top"
+  | "full"
+  | "head"
+  | "middle"
+  | "bottom"
+  | "corner"
+  | "foot";
 
 /** 画面の決まった場所。 */
 export interface AtPlace {
