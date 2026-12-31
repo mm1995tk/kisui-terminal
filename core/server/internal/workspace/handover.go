@@ -105,7 +105,7 @@ func (w *Manager) Adopt(t HandoverTable) {
 	}
 }
 
-// Relaunch は、App のペイン id の始め方を戻す（始め方は、待っているプログラムと一緒に渡される。handoverAppRun）。
+// Relaunch は、App のペイン id の始め方を戻す（始め方は、待っているプログラムと一緒に渡される。apps.HandedRun）。
 func (w *Manager) Relaunch(wsID, id string, launch AppLaunch) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

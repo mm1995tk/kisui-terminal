@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
@@ -53,7 +52,7 @@ func TestRunApp(t *testing.T) {
 	if code := runApp([]string{"cat", "a", "b", "c"}); code != 3 {
 		t.Errorf("exit code %d", code)
 	}
-	if got, want := read("out"), "{}\n"+server.AppExitLine(3); got != want {
+	if got, want := read("out"), "{}\n"+apphost.AppExitLine(3); got != want {
 		t.Errorf("stdout %q, want %q", got, want)
 	}
 	if got := read("err"); got != "a stray line\n" {
@@ -69,10 +68,10 @@ func TestRunApp(t *testing.T) {
 		return 0
 	}}
 	os.Stdin, os.Stdout = open("in", "{\"was\":1}\n{}\n"), open("out", "")
-	if code := runApp([]string{server.AppResumeFlag, "again", "a"}); code != 0 {
+	if code := runApp([]string{apphost.AppResumeFlag, "again", "a"}); code != 0 {
 		t.Errorf("exit code %d", code)
 	}
-	if got, want := read("out"), `"{\"was\":1}\n" then "{}\n", ["a"]`+"\n"+server.AppExitLine(0); got != want {
+	if got, want := read("out"), `"{\"was\":1}\n" then "{}\n", ["a"]`+"\n"+apphost.AppExitLine(0); got != want {
 		t.Errorf("an app that takes the place of another wrote %q, want %q", got, want)
 	}
 	if code := runApp([]string{"nope"}); code != 1 || !strings.Contains(read("err"), dict.Current().AppUnknown("nope")) {

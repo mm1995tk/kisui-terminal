@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -50,7 +51,7 @@ func Adopt(opts Options, f *os.File) (*Server, error) {
 		PID:      0,
 		Error:    "",
 		State:    nil,
-		Accepts:  []string{acceptsApps, acceptsAppRuns},
+		Accepts:  []string{apps.AcceptsApps, apps.AcceptsRuns},
 	}); err != nil {
 		return nil, err
 	}
