@@ -6,7 +6,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -23,13 +22,15 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 	if effs, handled := a.pasteTo(to, in); handled {
 		return effs
 	}
-	switch {
-	case a.regions.Focus() == regions.FocusTerminal:
+	switch a.keysAt() {
+	case placeTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
 		a.out.ui.TermPaste(s)
 		return nil
-	case a.regions.Focus() != regions.FocusEditor:
-		return nil
+	case placeCard, placeTree, placeChanges:
+		return nil // no text to put it in
+	case placeText:
+		// after the switch
 	}
 	return a.onSide(func(t *desk.Tab) []Effect { return a.pasteInEditor(t, in) })
 }
