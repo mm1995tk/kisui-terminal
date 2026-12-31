@@ -225,12 +225,12 @@ func TestLocalOnly(t *testing.T) {
 	}
 }
 
-// A mistake in config.local.toml names that file.
+// A mistake in config.local.toml names that file and the line.
 func TestLocalError(t *testing.T) {
 	dir := userDir(t)
 	path := filepath.Join(dir, "config.local.toml")
 	os.WriteFile(path, []byte("[server]\nidle_stop_days = -1\n"), 0o644)
-	if _, err := Load(""); err == nil || !strings.HasPrefix(err.Error(), path+": server.idle_stop_days: ") {
+	if _, err := Load(""); err == nil || !strings.HasPrefix(err.Error(), path+":2: server.idle_stop_days: ") {
 		t.Fatalf("err = %v", err)
 	}
 }

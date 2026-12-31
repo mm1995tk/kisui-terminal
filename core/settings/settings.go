@@ -252,7 +252,7 @@ func (f File) Fill(b config.Bound) []Problem {
 	var out []Problem
 	for _, p := range b.Fill(f.File) {
 		if p.Err != (config.UnknownKey{}) {
-			out = append(out, Problem{File: f.Path, Line: 0, Key: p.Key(), Reason: Reason(p.Err)})
+			out = append(out, Problem{File: f.Path, Line: p.Line, Key: p.Key(), Reason: Reason(p.Err)})
 		}
 	}
 	return out

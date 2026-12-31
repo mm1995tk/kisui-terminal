@@ -66,7 +66,8 @@ export function FieldView(props: { field: Field }): JSX.Element {
     <div
       class="ed-field"
       ref={box}
-      data-focused={props.field.focused ? "" : undefined}
+      // shj の中でこの欄が選ばれていても、キーが別の Pane にある間は、カーソルを出さない
+      data-focused={props.field.focused && ui.hasKeys() ? "" : undefined}
       data-hint={parts().hint ? "" : undefined}
       data-typing={typing() && !typing()!.sent ? "" : undefined}
       data-rows={grid() ? "" : undefined}

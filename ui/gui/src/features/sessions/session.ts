@@ -62,6 +62,7 @@ import {
 import {
   connectShj,
   newId,
+  ConfigMistakeError,
   ShjMissingError,
   type Connection,
 } from "./connect.ts";
@@ -922,6 +923,12 @@ export class Session {
           return;
         }
         lastError = e instanceof Error ? e.message : String(e);
+        if (e instanceof ConfigMistakeError) {
+          // 設定を直すまで、つなぎ直しても同じ。すぐに理由を出す（直したあとの「つなぎ直す」で、もう一度つなぐ）
+          this.switching = false;
+          this.setState({ kind: "failed", message: e.stderr || lastError });
+          return;
+        }
       }
       if (attempt >= this.opts.maxAttempts) continue; // 次の周で failed
       const d = this.opts.delays;

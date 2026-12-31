@@ -45,6 +45,9 @@ export interface InstallResult {
 /** kisui が無いとき、`ssh host -- <kisui> attach` がこの終了コードで終わる（殻の EXIT_KISUI_MISSING と同じ値）。 */
 export const EXIT_KISUI_MISSING = 97;
 
+/** 設定に間違いがあって kisui serve が起動できないとき、`kisui attach` がこの終了コードで終わる（ui/cli/serve.go の exitConfig と同じ値）。 */
+export const EXIT_CONFIG = 78;
+
 export type Unlisten = () => void;
 
 /** 手元の設定ファイルの GUI の節（殻の config.rs の GuiConfig）。 */

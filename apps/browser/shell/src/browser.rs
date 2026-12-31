@@ -871,14 +871,33 @@ fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
 }
 
 /// macOS：読み込みの失敗（証明書・名前・接続）を知らせる先として、タブの WKWebView を覚える（browser_load.rs。#432）。
+/// ページにキーがある間の Ctrl+Option の Shortcut も受ける（page_keys.rs）。
 #[cfg(target_os = "macos")]
 fn watch_native(app: &AppHandle, v: &Webview, tab: &str, proxied: bool) {
     let (app, tab) = (app.clone(), tab.to_string());
     let _ = v.with_webview(move |pv| {
         if let Some((w, _)) = kisui_shell::webview::wk_webview(&pv) {
             crate::browser_load::register(&app, w, &tab, proxied);
+            kisui_shell::ctrl_option_keys::watch(w, move |event| take_key(&app, &tab, event));
         }
     });
+}
+
+/// macOS：タブ `tab` のページで押された `event` が、登録してあるキーなら、画面に知らせて true を返す（ページには渡さない）。
+#[cfg(target_os = "macos")]
+fn take_key(app: &AppHandle, tab: &str, event: &objc2_app_kit::NSEvent) -> bool {
+    let Some(ev) = crate::page_keys::read(event, tab) else {
+        return false;
+    };
+    let ok = app
+        .try_state::<Tabs>()
+        .is_some_and(|t| t.accept_key(tab, &ev, Instant::now()));
+    if ok {
+        // webview の処理の最中なので、別のスレッドで知らせる（on_new_window と同じ）
+        let app = app.clone();
+        std::thread::spawn(move || tell_key(&app, ev));
+    }
+    ok
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]

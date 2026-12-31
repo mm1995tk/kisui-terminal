@@ -16,7 +16,7 @@ type Line = (e: { id: string; line: string }) => void;
 
 /** 接続ごとに挙動を決められる偽の殻。 */
 function fakeShell(opts: {
-  serverIds: string[]; // n 回目の接続の serverId。"fail" なら ssh が終わる、"missing" なら kisui が無い（97）
+  serverIds: string[]; // n 回目の接続の serverId。"fail" なら ssh が終わる、"missing" なら kisui が無い（97）、"mistake" なら設定の誤り（78）
   installFails?: string; // 入れるのがこの理由で失敗する
   installHangs?: boolean; // 入れる処理が終わらない（取り消されるまで）
   pingReply?: () => boolean;
@@ -73,11 +73,10 @@ function fakeShell(opts: {
     connect: async (id) => {
       const sid = opts.serverIds[Math.min(n, opts.serverIds.length - 1)];
       n++;
-      if (sid === "fail" || sid === "missing") {
+      const code = { fail: 255, missing: 97, mistake: 78 }[sid];
+      if (code !== undefined) {
         queueMicrotask(() =>
-          closeds.forEach((f) =>
-            f({ id, code: sid === "missing" ? 97 : 255, stderr: "refused" }),
-          ),
+          closeds.forEach((f) => f({ id, code, stderr: "refused" })),
         );
         return;
       }
@@ -347,6 +346,18 @@ describe("Session", () => {
     s.retry();
     await waitFor(s, (x) => x.kind === "failed");
     assert.equal(f.connects, 6);
+  });
+
+  it("設定の誤りで kisui serve が動かなければ、つなぎ直さずに理由を出し、retry でつなぎ直す", async () => {
+    const f = fakeShell({ serverIds: ["mistake", "A"] });
+    const s = new Session(f.api, "h", fast);
+    s.start();
+    const st = await waitFor(s, (x) => x.kind === "failed");
+    assert.match((st as { message: string }).message, /refused/);
+    assert.equal(f.connects, 1);
+    s.retry();
+    await waitFor(s, (x) => x.kind === "connected");
+    await s.close();
   });
 
   it("ping の返事が来なければ切れたとみなしてつなぎ直す", async () => {

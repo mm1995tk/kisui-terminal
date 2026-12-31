@@ -7,6 +7,7 @@ import {
   ConnectError,
   PREVIOUS_MAJOR,
   PROTOCOL,
+  ConfigMistakeError,
   ShjMissingError,
 } from "./connect.ts";
 
@@ -231,6 +232,19 @@ describe("connectShj", () => {
       connectShj(f.api, "@local", { id: "t5" }),
       (e: unknown) =>
         e instanceof ConnectError && !(e instanceof ShjMissingError),
+    );
+  });
+
+  it("設定に誤りがあって終わったら（78）、理由を持つ ConfigMistakeError", async () => {
+    const f = fakeApi((h, id) => {
+      queueMicrotask(() =>
+        h.closed.forEach((fn) => fn({ id, code: 78, stderr: "idle: 誤り" })),
+      );
+    });
+    await assert.rejects(
+      connectShj(f.api, "@local", { id: "t6" }),
+      (e: unknown) =>
+        e instanceof ConfigMistakeError && e.stderr.includes("idle: 誤り"),
     );
   });
 });

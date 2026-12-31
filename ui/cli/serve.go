@@ -19,6 +19,12 @@ import (
 	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
+// exitConfig is the exit code of "kisui serve" when its settings have a mistake,
+// and of a "kisui attach" whose serve ended with it. Trying again gives the same,
+// so the window stops and shows the reason at once (EXIT_CONFIG in
+// ui/gui/src/features/sessions/shell.ts has the same value).
+const exitConfig = 78
+
 // runServe is "kisui serve": the headless server that GUI clients talk to over
 // a Unix socket. It returns the process exit code.
 //
@@ -72,7 +78,7 @@ func runServe(args []string) int {
 		logger.Error("config", "err", err)
 		refuse(fmt.Errorf("%s", configErrorText(err)))
 		fmt.Fprintln(os.Stderr, configErrorText(err))
-		return 1
+		return exitConfig
 	}
 	idle := func(c *settings.Settings) time.Duration { return time.Duration(c.IdleStopDays) * 24 * time.Hour }
 	statePath, err := server.StatePath()

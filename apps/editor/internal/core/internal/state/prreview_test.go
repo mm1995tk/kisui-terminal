@@ -388,6 +388,48 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	}
 }
 
+// Ctrl+O comes back to the line that Enter on a thread left, and a thread that has no line in
+// the shown file leaves nothing to come back to.
+func TestCtrlOAfterGoingToAThread(t *testing.T) {
+	a, _ := prApp(t)
+	b := a.desk.CurText().Buf
+	pressKeys(a, "8", "g")
+	pressKeys(a, "1", "g")
+	goTo := func(at prline.Side, line int) {
+		a.review().OpenCard(&prdata.Thread{
+			ID:       "T",
+			Path:     "a.txt",
+			Lines:    prline.Line(at, line),
+			Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+			File:     false,
+			Resolved: false,
+			Outdated: false,
+			Pending:  false,
+		}, "a.txt")
+		a.HandleKey(keys.Key{
+			Code:        keys.KeyEnter,
+			ShiftedCode: 0,
+			BaseCode:    0,
+			Text:        "",
+			Mod:         0,
+			Repeat:      false,
+		})
+	}
+	goTo(prline.Head, 6)
+	if b.Cur.Row != 5 {
+		t.Fatalf("on row %d, want 5", b.Cur.Row)
+	}
+	ctrlO(a)
+	if b.Cur.Row != 0 {
+		t.Errorf("back on row %d, want 0", b.Cur.Row)
+	}
+	goTo(prline.Base, 15)
+	ctrlO(a)
+	if b.Cur.Row != 7 {
+		t.Errorf("after a thread without a line, back on row %d, want 7", b.Cur.Row)
+	}
+}
+
 func TestCardPopup(t *testing.T) {
 	a, _ := prApp(t)
 	thread := prdata.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prdata.Comment{

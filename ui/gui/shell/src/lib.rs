@@ -15,8 +15,12 @@ pub mod config_list;
 pub mod config_settings;
 pub mod config_terminal;
 pub mod connection;
+#[cfg(target_os = "macos")]
+pub mod context_menu_key;
 pub mod context_rule;
 pub mod context_rule_table;
+#[cfg(target_os = "macos")]
+pub mod ctrl_option_keys;
 pub mod detached_place;
 pub mod detached_tab;
 pub mod detached_term;
