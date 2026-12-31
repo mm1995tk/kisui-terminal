@@ -68,7 +68,7 @@ func (a *State) handle(msg any) []Effect {
 		a.restarts = msg.On
 	case KeyReleased:
 		a.editKeys.Released(msg.Key)
-		a.lineFlipRelease(msg.Key)
+		a.lineFlip.released(msg.Key)
 	case keys.Event:
 		return a.handleInput(msg)
 	case frame.Sizes:
@@ -85,7 +85,7 @@ func (a *State) handleInput(in keys.Event) []Effect {
 	case keys.Key:
 		a.desk.Previews().DropSel()
 		a.editKeys.Pressed(msg) // another key ends the scroll
-		a.lineFlipOtherKey(msg)
+		a.lineFlip.otherKey(msg, a.releases)
 		a.lang.Popups().Hover().StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
@@ -164,7 +164,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 		if outs, handled := a.lang.CompletionKey(&a.desk, key); handled {
 			return a.language().popupsDid(outs)
 		}
-		if a.snip.Key(key, a.typedInto()) {
+		if a.snip.Key(key, a.textKeys().typedInto()) {
 			a.desk.Follow()
 			return nil
 		}

@@ -110,7 +110,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerTrust:
 		return a.handleTrustKey(in.String()), true
 	case takerSearch:
-		return a.SearchWindow().Take(a.pasted(in)), true
+		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
@@ -124,7 +124,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.pasted(in)); return nil }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.Pasting().field(in)); return nil }), true
 	case takerResizeMode:
 		a.Regions().resizeKey(in.String())
 		return nil, true
@@ -138,15 +138,15 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerSearch:
-		return a.SearchWindow().Take(a.pasted(in)), true
+		return a.SearchWindow().Take(a.Pasting().field(in)), true
 	case takerPalette:
 		return a.paletteInput(in), true
 	case takerComposer:
 		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:
-		a.cmd.Type(a.pasted(in))
+		a.cmd.Type(a.Pasting().field(in))
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.pasted(in)); return nil }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.Pasting().field(in)); return nil }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

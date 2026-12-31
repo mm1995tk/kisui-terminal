@@ -49,12 +49,12 @@ func (t FileTree) Do(i int, id string, act NodeAct) []Effect {
 	t.Files.Stage.Focus(regions.FocusExplorer)
 	switch act {
 	case NodeCopyName:
-		t.Copy(n.Name)
+		t.Copy.Text(n.Name)
 		status.Info(msg.T1(dict.Dict.PathCopied, n.Name))
 	case NodeCopyRel:
-		t.CopyPath(n.Path, false)
+		t.Copy.Path(n.Path, false)
 	case NodeCopyAbs:
-		t.CopyPath(n.Path, true)
+		t.Copy.Path(n.Path, true)
 	case NodeNewFile:
 		return t.did(e.NewFileHere())
 	case NodeNewDir:

@@ -11,10 +11,10 @@ import (
 func (a *State) Press(action string) []Effect {
 	switch action {
 	case shape.PressCopyPath:
-		return a.CopyActivePath()
+		return a.CurPath().CopyRel()
 	case shape.PressCopyOther:
 		a.TwoPanes().FocusOther()
-		return a.CopyActivePath()
+		return a.CurPath().CopyRel()
 	case shape.PressSplit:
 		a.Diffs().toggleSplit()
 		return nil

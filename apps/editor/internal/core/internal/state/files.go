@@ -46,9 +46,9 @@ func (a *State) filesCommand(c excmd.Files) []Effect {
 	case excmd.Reload:
 		a.saves().Reload()
 	case excmd.CopyRel:
-		return a.CopyActivePath()
+		return a.CurPath().CopyRel()
 	case excmd.CopyAbs:
-		a.copyPath(a.activePath(), true)
+		a.CurPath().CopyAbs()
 	}
 	return nil
 }

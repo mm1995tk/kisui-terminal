@@ -24,7 +24,7 @@ func TestPortGetsClipboardAndURL(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 
-	a.CopyText("hello")
+	a.Copies().Text("hello")
 	if f.clip != "hello" || a.editKeys.Register() != "hello" {
 		t.Fatalf("clip %q, register %q", f.clip, a.editKeys.Register())
 	}

@@ -15,16 +15,12 @@ type FileTree struct {
 	Ask   *ask.State[func() []Effect]
 	Pal   *Palette
 	Term  TerminalPort
-
-	// Copying is the history of yanks, the register and the clipboard together, and no
-	// part of the tree.
-	Copy     func(text string)           // copies text
-	CopyPath func(path string, abs bool) // copies path, from the root unless abs, and says so
+	Copy  Copies // copies the names and the paths of the nodes
 }
 
 // Tree is the file tree.
 func (a *State) Tree() FileTree {
-	return FileTree{Files: a.files(), Ask: &a.ask, Pal: a.pal, Term: a.out.ui, Copy: a.CopyText, CopyPath: a.copyPath}
+	return FileTree{Files: a.files(), Ask: &a.ask, Pal: a.pal, Term: a.out.ui, Copy: a.Copies()}
 }
 
 // did does what the outcomes of the file tree ask of the editor.
@@ -60,7 +56,7 @@ func (t FileTree) did(outcomes []explorer.Outcome) []Effect {
 			desk.Move(o.From, o.To)
 			effs = append(effs, t.did(tree.ShowRenamed(o))...)
 		case explorer.CopyPath:
-			t.CopyPath(o.Path, o.Abs)
+			t.Copy.Path(o.Path, o.Abs)
 		case explorer.Next:
 			switch {
 			case desk.Diff().On():

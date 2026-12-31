@@ -17,7 +17,7 @@ func TestEditKeysRemap(t *testing.T) {
 		Insert: map[string]string{"A-j": "normal_mode"},
 		Select: nil,
 	}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	if !a.status.Bad() || a.status.Msg().IsZero() {
 		t.Fatalf("an unknown command should be reported, got %q", a.status.Msg())
 	}
@@ -61,11 +61,11 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 	a := newCoreWithText(t, "x\ny\n")
 	a.desk.Follow()
 	pressKeys(a, "\\")
-	if a.desk.Follows() || !a.lineFlip {
-		t.Fatalf("\\ flipping: follow=%v flip=%v", a.desk.Follows(), a.lineFlip)
+	if a.desk.Follows() || !a.lineFlip.on {
+		t.Fatalf("\\ flipping: follow=%v flip=%v", a.desk.Follows(), a.lineFlip.on)
 	}
 	a.cfg.Keys = settings.Keys{Normal: map[string]string{"\\": "move_visual_line_down"}, Insert: nil, Select: nil}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	a.desk.Stay()
 	pressKeys(a, "\\")
 	if !a.desk.Follows() || a.desk.CurText().Buf.Cur.Row != 1 {
@@ -78,7 +78,7 @@ func TestBackslashFollowsOnlyWhenBound(t *testing.T) {
 func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}, Insert: nil, Select: nil}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	if a.status.Bad() {
 		t.Fatalf("keymap: %v", a.status.Msg())
 	}
@@ -101,7 +101,7 @@ func TestHoverIsACommand(t *testing.T) {
 func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}, Insert: nil, Select: nil}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
 	a.Update(altKey("r"))
 	if a.pal.Open() {
@@ -117,7 +117,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.cfg.Keys = settings.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}, Insert: nil, Select: nil}
-	a.loadKeymap()
+	a.Editing().bind(a.cfg.Keys)
 	before := a.regions.Focus()
 	a.Update(altKey("c")) // not in diff mode
 	if a.regions.Focus() != before {

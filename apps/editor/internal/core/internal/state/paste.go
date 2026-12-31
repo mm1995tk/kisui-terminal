@@ -6,6 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -32,39 +33,71 @@ func (a *State) HandlePaste(in keys.Paste) []Effect {
 	case placeText:
 		// after the switch
 	}
-	return a.onSide(func(t *desk.Tab) []Effect { return a.pasteInEditor(t, in) })
+	return a.onSide(func(t *desk.Tab) []Effect { return a.edited(t, a.Pasting().typed(t, in)) })
 }
 
-// pasteInEditor takes a paste while the editor has the keys: it goes to the
-// text of t in insert mode.
-func (a *State) pasteInEditor(t *desk.Tab, in keys.Paste) []Effect {
+// Pasting puts a text that is pasted, or the one on the clipboard, in a text or a field.
+type Pasting struct {
+	Desk   *desk.State
+	Keys   *editkeys.State // the mode, and the register
+	Status *statusline.State
+}
+
+// Pasting is what pastes.
+func (a *State) Pasting() Pasting {
+	return Pasting{Desk: &a.desk, Keys: &a.editKeys, Status: &a.status}
+}
+
+// typed takes a paste while the editor has the keys: it goes to the
+// text of t in insert mode. It gives back what is left to do in t.
+func (x Pasting) typed(t *desk.Tab, in keys.Paste) []editkeys.Outcome {
 	if !t.IsText() {
 		return nil
 	}
-	if t.Buf.Refuse() || a.editKeys.Mode() != editkeys.Insert {
+	if t.Buf.Refuse() || x.Keys.Mode() != editkeys.Insert {
 		return nil
 	}
-	if a.desk.FullPreview(t) {
-		a.status.Info(msg.T(dict.Dict.FullPreview))
+	if x.Desk.FullPreview(t) {
+		x.Status.Info(msg.T(dict.Dict.FullPreview))
 		return nil
 	}
-	return a.edited(t, editkeys.Paste(t.Buf, in.Content))
+	return editkeys.Paste(t.Buf, in.Content)
 }
 
-// pasted is in as a one-line field takes it: Ctrl+V becomes a paste of the
+// system is Space p / Space P: paste the system clipboard after or
+// before the selection. outcomes is what is left to do in on, the text it is pasted in.
+func (x Pasting) system(after bool) (on *desk.Tab, outcomes []editkeys.Outcome) {
+	t := x.Desk.Editable()
+	if t == nil {
+		return nil, nil
+	}
+	if s, ok := clipboard.Read(); ok {
+		return t, editkeys.Put(t.Buf, s, after)
+	}
+	return nil, nil
+}
+
+// atCursor puts the text of the clipboard at the cursor of t.
+func (x Pasting) atCursor(t *desk.Tab) {
+	if s := x.text(); s != "" {
+		t.Buf.InsertBlock(s)
+	}
+}
+
+// field is in as a one-line field takes it: Ctrl+V becomes a paste of the
 // clipboard, which the fields do not read.
-func (a *State) pasted(in keys.Event) keys.Event {
+func (x Pasting) field(in keys.Event) keys.Event {
 	if k, ok := in.(keys.Key); ok && k.String() == "ctrl+v" {
-		return keys.Paste{Content: a.pasteText()}
+		return keys.Paste{Content: x.text()}
 	}
 	return in
 }
 
-// pasteText is the text on the clipboard, or the register of the modal editing
+// text is the text on the clipboard, or the register of the modal editing
 // when the clipboard cannot be read.
-func (a *State) pasteText() string {
+func (x Pasting) text() string {
 	if s, ok := clipboard.Read(); ok {
 		return s
 	}
-	return a.editKeys.Register()
+	return x.Keys.Register()
 }

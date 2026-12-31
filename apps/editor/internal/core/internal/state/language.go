@@ -56,29 +56,27 @@ func (a *State) language() Language {
 		Palette: a.pal,
 		Status:  &a.status,
 		Edits:   a.edits(),
-		Copies:  HoverCopies{Copy: a.CopyText, UI: a.out.ui, Status: &a.status},
+		Copies:  HoverCopies{Copy: a.Copies(), UI: a.out.ui, Status: &a.status},
 		OpenURL: a.openURL,
 	}
 }
 
 // HoverCopies is what the person copies from the hover popup.
 type HoverCopies struct {
-	// Copy is how the editor copies any text: to the history of yanks, the register and
-	// the clipboard.
-	Copy   func(text string)
+	Copy   Copies
 	UI     DisplayPort
 	Status *statusline.State
 }
 
 // section copies a section of the popup. Its icon shows the copy for a moment.
 func (x HoverCopies) section(o lspui.Copied) []Effect {
-	x.Copy(o.Text)
+	x.Copy.Text(o.Text)
 	return []Effect{StartTimer{After: hoverCopiedFor, Fire: HoverCopiedFade{copied: o}}}
 }
 
 // selection copies the text selected in the popup.
 func (x HoverCopies) selection(o lspui.SelCopied) {
-	x.Copy(o.Text)
+	x.Copy.Text(o.Text)
 	x.Status.Info(msg.T1(dict.Dict.CopiedHoverSelection, utf8.RuneCountInString(o.Text)))
 	x.UI.SelectionCopied()
 }

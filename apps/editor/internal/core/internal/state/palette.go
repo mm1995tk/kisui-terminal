@@ -66,7 +66,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []Effect {
 		switch o := o.(type) {
 		case palette.Picked:
 			if y := a.pal.yanks; y != nil {
-				effs = append(effs, a.pickYank(y.All()[o.Index], o.Key)...)
+				effs = append(effs, a.edited(a.YankPicker().picked(y.All()[o.Index], o.Key))...)
 			} else if a.pal.OnPick != nil {
 				effs = append(effs, a.pal.OnPick(o.Index)...)
 			}
@@ -93,7 +93,7 @@ func (a *State) paletteInput(in keys.Event) []Effect {
 	if k, ok := in.(keys.Key); ok && a.pal.yanks.Page(k.String()) {
 		return nil
 	}
-	return a.paletteDid(a.pal.Take(a.pasted(in), a.commands))
+	return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.commands))
 }
 
 // paletteWidth is the width of the palette window.
@@ -103,6 +103,6 @@ func (a *State) paletteWidth() int { return frame.Clamp(a.regions.Sizes().Screen
 func (a *State) fitPalette() {
 	if a.pal.Open() {
 		a.pal.Fit(a.commands, a.paletteWidth())
-		a.fitYanks()
+		a.pal.fitYanks(a.regions.Sizes().ScreenH)
 	}
 }

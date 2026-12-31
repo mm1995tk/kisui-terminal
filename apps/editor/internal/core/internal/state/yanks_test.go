@@ -94,7 +94,7 @@ func TestInsertCopyKeepsItsPlace(t *testing.T) {
 func TestLongYankScrolls(t *testing.T) {
 	a := popupCore(t)
 	a.editKeys.BackToNormal()
-	a.CopyText(strings.Repeat("x\n", 30))
+	a.Copies().Text(strings.Repeat("x\n", 30))
 	pressKeys(a, " ", "r")
 	_, text, p := yankPopup(t, a)
 	if len(p.Keys) != 5 || text.View.Total != 30 || len(text.Lines) >= 30 {
