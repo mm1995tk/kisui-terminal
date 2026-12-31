@@ -73,9 +73,9 @@ const pane: PaneContent = {
 Focus frame の出ている Pane と、打った字の行き先は、いつも同じにする。
 
 - Dialog（`ModalCard`）を閉じると、開く前にフォーカスがあった所へ戻る。その間にキーを向ける Pane が替わっていたら（Dialog の中で Pane を足した、など）、前の Pane へは戻さず、今の Pane に向ける（`createPaneFocus.ts` の `holdKeys`。Dialog が開くときに、キーを向けている Pane を覚える）。開く前にキーがあった要素が消えていたときも、今の Pane に向ける。サイドバーから開いた Dialog は、Pane が替わっていてもサイドバーに戻す。
-- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/gui/frontend/ui/pageKeys.ts`）。
+- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/frontend/ui/pageKeys.ts`）。
 - 今の Pane の中身がまだキーを受けないとき（ページを開いている途中など）は、前の Pane からキーを外す。打った字が、枠の無い Pane に入ることは無い。
-- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/gui/frontend/ui/pageViews.ts`）。
+- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/frontend/ui/pageViews.ts`）。
 
 ### サイドバーに出す
 
@@ -208,7 +208,7 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
 - 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverablePane.tsx`）。
 
-例：`ui/gui/src/ui/modules/apps/servePanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/gui/frontend/ui/BrowserApp.tsx`（ブラウザのページ）。
+例：`ui/gui/src/ui/modules/apps/servePanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/frontend/ui/BrowserApp.tsx`（ブラウザのページ）。
 
 ## 空のタブ
 

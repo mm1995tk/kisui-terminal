@@ -3,10 +3,10 @@
 
 import { mapArray, type Accessor } from "solid-js";
 
-import type { DetachedPageOs } from "#apps/browser/ui/gui/frontend/features/detachedPage.ts";
-import { PagePane } from "#apps/browser/ui/gui/frontend/ui/detached/PagePane.tsx";
-import { createDetachedPages } from "#apps/browser/ui/gui/frontend/ui/detached/pages.ts";
-import { pageTookKeys } from "#apps/browser/ui/gui/frontend/ui/pageKeys.ts";
+import type { DetachedPageOs } from "#apps/browser/ui/frontend/features/detachedPage.ts";
+import { PagePane } from "#apps/browser/ui/frontend/ui/detached/PagePane.tsx";
+import { createDetachedPages } from "#apps/browser/ui/frontend/ui/detached/pages.ts";
+import { pageTookKeys } from "#apps/browser/ui/frontend/ui/pageKeys.ts";
 import type { DetachedDbOs } from "#apps/db/ui/gui/frontend/features/detachedRelay.ts";
 import { DetachedDbApp } from "#apps/db/ui/gui/frontend/ui/DetachedDbApp.tsx";
 import { EditorField } from "#apps/editor/ui/gui/frontend/ui/EditorField.tsx";

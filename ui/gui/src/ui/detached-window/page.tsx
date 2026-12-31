@@ -3,9 +3,9 @@
 //
 // 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
 // ページ（#608）・DB（#611）を、Main Window と同じ土台（ui/gui/src/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
-// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/gui/frontend/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
+// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/frontend/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
 //   App のペインも、同じ中継で描く。ほかのターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
-// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（apps/browser/ui/gui/frontend/ui/detached/pages.ts）。URL バーなどの部品は、まだ無い。
+// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（apps/browser/ui/frontend/ui/detached/pages.ts）。URL バーなどの部品は、まだ無い。
 // - DB は、Main Window の画面が持つ中身を描く（apps/db/ui/gui/frontend/ui/DetachedDbApp.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
 // そこで行う）・タブを Main Window へ戻す・ペインの操作をする（keys.ts・DetachedLeaderMenu.tsx）。

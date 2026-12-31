@@ -86,7 +86,7 @@ func (s *Session) handle(m schema.Request) {
 	case "paste":
 		s.update(core.Paste{Content: m.Text})
 	case "press", "drag", "release", "rest", "leave", "node", "nodeDo", "item", "dismiss", "popupScroll", "do":
-		s.apply(func() []core.Effect { return s.pointer(m) })
+		s.byHand(func() []core.Effect { return s.pointer(m) })
 	case "blob":
 		s.sendImage(m.Blob)
 	case "clipboard":
@@ -95,11 +95,16 @@ func (s *Session) handle(m schema.Request) {
 		s.opened(m.Error)
 	case "terminalFailed":
 		s.apply(func() []core.Effect { s.core.StatusLine().Fail(errors.New(m.Error)); return nil })
-	case "fieldStart", "fieldSet", "fieldPick", "fieldOffer":
+	case "fieldStart", "fieldSet", "fieldPick":
+		if s.core.Facts().Field {
+			s.byHand(func() []core.Effect { return s.forField(m) })
+		}
+	case "fieldOffer":
 		if s.core.Facts().Field {
 			s.apply(func() []core.Effect { return s.forField(m) })
 		}
 	case "close":
+		s.run(s.core.StopWaiting())
 		if s.apply(s.core.Leaving().AskQuit); !s.leaving {
 			s.tell(schema.AskingMsg{T: "asking"})
 		}

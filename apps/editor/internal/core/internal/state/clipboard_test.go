@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 )
 
 // clipCore is an editor of a file with text, whose UI answers no read of the clipboard by itself.
@@ -121,5 +123,43 @@ func TestPasteClipboardFails(t *testing.T) {
 	clipAnswered(t, a, f, "", nil)
 	if a.status.Bad() || a.status.Msg().String() == "" {
 		t.Errorf("an empty clipboard: status %q", a.status.Msg())
+	}
+}
+
+// When something else than the person moved the keyboard, neither the paste nor the keys after
+// it go there.
+func TestPasteClipboardElsewhere(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		move func(a *State, other string)
+	}{
+		{name: "another file", move: func(a *State, other string) {
+			if r := ctlCall(a, ctl.Request{Cmd: "open", Path: other, Op: "", Line: "", Text: "", Stops: nil}); !r.OK {
+				t.Fatalf("open: %+v", r)
+			}
+		}},
+		{name: "the command line", move: func(a *State, _ string) { a.cmd.Open(cmdline.GoTo, "") }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, f := clipCore(t, "ab\n")
+			other := filepath.Join(filepath.Dir(a.desk.CurText().Buf.Path), "b.txt")
+			if err := os.WriteFile(other, []byte("uv\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			pressed(a, textKey(" "), textKey("p"), textKey("i"), textKey("c"))
+			a.Apply(func() []event.Effect { c.move(a, other); return nil })
+			clipAnswered(t, a, f, "XY", nil)
+			for _, tab := range a.desk.All() {
+				if got := tab.Buf.Text(); got != "ab\n" && got != "uv\n" {
+					t.Errorf("%s has %q", tab.Buf.Path, got)
+				}
+			}
+			if a.status.Msg().String() == "" {
+				t.Error("nothing is told")
+			}
+			if a.clip.on {
+				t.Error("it still waits")
+			}
+		})
 	}
 }

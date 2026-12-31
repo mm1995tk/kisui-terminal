@@ -17,7 +17,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 拡大表示           | 表示の大きさは WebView の倍率で変える（`features/scale/`）。Dialog の寸法は px のままなので、倍率を上げると狭いウィンドウと同じ折り返しになる                                                                                                       | 未確認   |
 | 日本語と英語       | 画面の文はすべて翻訳の表にあり、2 つの表のキーと穴が同じ（`i18n/i18n.test.ts`）。Key footer のヒントの字は英語のほうが長い（`select`・`key list`）                                                                                                  | 未確認   |
 | マウスとキーボード | 3.7（行の押し方）と 3.3（閉じる手順）に、入口による差がある                                                                                                                                                                                         | 未確認   |
-| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマークなど）が出ている間は、ページは隠れる。Workspace switcher の `w` は、ページの上に重ねる（`data-overlay`。`apps/browser/ui/gui/frontend/ui/overlay.ts`） | 未確認   |
+| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマークなど）が出ている間は、ページは隠れる。Workspace switcher の `w` は、ページの上に重ねる（`data-overlay`。`apps/browser/ui/frontend/ui/overlay.ts`） | 未確認   |
 | macOS と Linux     | キーの違いはコマンドの表（`features/commands/commands.ts`）が持つ。Dialog の中のキーは OS で変わらない                                                                                                                                              | 未確認   |
 
 点検した対象と、していない対象：
@@ -61,8 +61,8 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 
 | 所                                      | 今の出し方                                                         | 根拠                                                                |
 | --------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/gui/frontend/ui/FindBar.tsx` の `find.hint`        |
-| 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `apps/browser/ui/gui/frontend/ui/NewTabPage.tsx` の `newTab.hint`   |
+| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/frontend/ui/FindBar.tsx` の `find.hint`        |
+| 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `apps/browser/ui/frontend/ui/NewTabPage.tsx` の `newTab.hint`   |
 | リモートを足す Dialog                   | 候補を選ぶキー（`↓` `↑`・Ctrl+J / Ctrl+K）の案内が無い             | `sessions/AddMachine.tsx`                                           |
 | キーの一覧                              | Key footer は `Esc` 閉じるのヒントだけ。表の色はパレットを直に読む | `ui/modules/commands/KeyListDialog.tsx`・`KeyListDialog.module.css` |
 | 確認の Dialog・ssh の質問・ファイル転送 | ボタンだけ（`Enter`・`Esc` の案内は無い）                          | 4.4 の決まりどおり。意図した差                                      |
