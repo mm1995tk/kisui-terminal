@@ -1,4 +1,4 @@
-package state
+package pointing
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
@@ -15,7 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-// pointer.go is what the pointer and the scroll of a UI do to a text. A place is
+// text.go is what the pointer and the scroll of a UI do to a text. A place is
 // a display row of the whole text, counted as AtText.Row is, and a column of its
 // text: 0 is the left end of the line however far the view is scrolled sideways,
 // and it is negative over the line numbers, -1 beside the text.
@@ -33,11 +33,13 @@ type TextPointer struct {
 	covered bool // something that owns the keys is open, so a popup must not appear over it
 }
 
-// TextPointer is the pointer over the text of the pane with the focus.
-func (a *State) TextPointer() TextPointer {
+// NewTextPointer is the pointer over the text of the pane with the focus.
+func NewTextPointer(
+	desk *desk.State, texts scene.Texts, keys *editkeys.State, stage stage.Stage, sides stage.DiffSides, pulls *pullreq.State,
+	servers *language.State, follows, covered bool,
+) TextPointer {
 	return TextPointer{
-		desk: &a.desk, texts: a.texts(), keys: &a.editKeys, stage: a.stage(), sides: a.DiffSides(), pulls: &a.pulls, servers: &a.lang,
-		follows: a.settings.Config.Editor.MouseHover, covered: a.taker() != takerNone,
+		desk: desk, texts: texts, keys: keys, stage: stage, sides: sides, pulls: pulls, servers: servers, follows: follows, covered: covered,
 	}
 }
 

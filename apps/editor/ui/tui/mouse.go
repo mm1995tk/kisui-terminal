@@ -317,7 +317,7 @@ func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 }
 
 // textPlace is where the cell (row, col), counted from the corner of the pane, is
-// in the current text as the core counts it (core's pointer.go): the display row
+// in the current text as the core counts it (core's TextPointer): the display row
 // of the whole text, and the column of it. base is for the base side of its diff.
 func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int) {
 	t := a.core.Facts().Cur.Text()

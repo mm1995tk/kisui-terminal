@@ -426,9 +426,9 @@ func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
 // The band that says HEAD has drifted from its remote takes a row of the body.
 func TestTheBandOfADriftTakesARow(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	body := a.SideBar().bodyH()
+	body := a.SideBar().BodyH()
 	*gitdiff.PartsForTest(a.desk.Diff()).Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
-	if got := a.SideBar().bodyH(); got != body-1 {
+	if got := a.SideBar().BodyH(); got != body-1 {
 		t.Errorf("%d rows with the band, %d without", got, body)
 	}
 }

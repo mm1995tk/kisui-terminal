@@ -51,7 +51,7 @@ func litOn(a *State, t *desk.Tab) string {
 
 // findSays is what the find box says about its search.
 func findSays(a *State) string {
-	return spansText(shape.Find(a.FindBox().shown()).Body[0].(view.Text).Lines[0].Spans)
+	return spansText(shape.Find(a.FindBox().Shown()).Body[0].(view.Text).Lines[0].Spans)
 }
 
 func paste(a *State, s string) { a.Update(keys.Paste{Content: s}) }
@@ -326,7 +326,7 @@ func TestFindBoxWhenItsTextGoesAway(t *testing.T) {
 // A press on the box, a paste and a key find no text to search either.
 func TestInputOfTheFindBoxWithoutAText(t *testing.T) {
 	for what, do := range map[string]func(a *State){
-		"a press on the box": func(a *State) { a.PressItem(view.PopupFind, findMovesAt, 0) },
+		"a press on the box": func(a *State) { a.PressItem(view.PopupFind, 2, 0) },
 		"a paste":            func(a *State) { paste(a, "b") },
 		"a key":              func(a *State) { pressKeys(a, "b") },
 		"a key of the box":   func(a *State) { pressKeys(a, "down") },

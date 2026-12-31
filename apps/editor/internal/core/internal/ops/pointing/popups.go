@@ -1,4 +1,4 @@
-package state
+package pointing
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -9,9 +9,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 )
 
-// pointerpopups.go decides which popup the pointer is for, and what it closes. A UI
+// popups.go decides which popup the pointer is for, and what it closes. A UI
 // says what the pointer did and what it is on; it asks in this order: Facts.PointerOwner
-// (and PopupPointer.PointOwner), Preview.Point while a selection of a preview is dragged,
+// (and PopupPointer.PointOwner), previewing.Text.Point while a selection of a preview is dragged,
 // HoverPointer.Select while one of the hover popup is, HoverPointer.Point, PopupPointer.Point.
 // What none of them takes is for the panes.
 
@@ -19,20 +19,23 @@ import (
 type PopupPointer struct {
 	popups *lspui.State  // the hover popup and the completion list
 	review *review.State // the card
-	find   FindBox
+	leaves func()        // the person goes on outside the find box
 	pal    *ops.Palette
 	search *search.Panel
 	trust  *trust.State
 }
 
-// PopupPointer is the pointer while popups may be open.
-func (a *State) PopupPointer() PopupPointer {
-	return PopupPointer{popups: a.lang.Popups(), review: a.pulls.Review(), find: a.FindBox(), pal: a.pal, search: a.search, trust: &a.trust}
+// NewPopupPointer is the pointer while popups may be open. leaves is called when the person
+// goes on outside the find box.
+func NewPopupPointer(
+	popups *lspui.State, review *review.State, leaves func(), pal *ops.Palette, search *search.Panel, trust *trust.State,
+) PopupPointer {
+	return PopupPointer{popups: popups, review: review, leaves: leaves, pal: pal, search: search, trust: trust}
 }
 
-// owner is the open popup that owns the pointer wherever it is, "" when there
+// Owner is the open popup that owns the pointer wherever it is, "" when there
 // is none.
-func (x PopupPointer) owner() view.PopupName {
+func (x PopupPointer) Owner() view.PopupName {
 	switch {
 	case x.trust.Ask() != nil:
 		return view.PopupTrust
@@ -48,7 +51,7 @@ func (x PopupPointer) owner() view.PopupName {
 // it is on the popup. The wheel scrolls it, and a press outside it closes it; the
 // question of the trust is answered with keys only.
 func (x PopupPointer) PointOwner(act ops.PointerAct, inside bool) {
-	owner := x.owner()
+	owner := x.Owner()
 	switch {
 	case owner == "" || owner == view.PopupTrust || !act.Press:
 		return
@@ -84,7 +87,7 @@ func (x PopupPointer) Point(act ops.PointerAct, onCard bool) (taken bool) {
 // PressElsewhere closes what a press outside it closes: the hover popup, the find
 // box and the review card. A UI calls it before it does what the press is on.
 func (x PopupPointer) PressElsewhere() {
-	x.find.Leave()
+	x.leaves()
 	x.review.CloseCard()
 	x.popups.Hover().PointerMoved()
 }

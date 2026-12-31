@@ -4,10 +4,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/editing"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/finding"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pasting"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pointing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/previewing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/saving"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/searching"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 )
 
 // ops.go makes the operations of the packages under internal/core/internal/ops, each with the
@@ -96,3 +100,36 @@ func (a *State) folderTrust() configuring.FolderTrust {
 
 // themes is what changes the theme.
 func (a *State) themes() configuring.Themes { return configuring.NewThemes(a.out.ui, &a.status, a.pal) }
+
+// Pasting is what pastes.
+func (a *State) Pasting() pasting.Pasting {
+	return pasting.NewPasting(&a.desk, &a.editKeys, &a.status, a.out.ui, &a.clip)
+}
+
+// FindBox is the find box with the text it searches.
+func (a *State) FindBox() finding.FindBox {
+	return finding.NewFindBox(&a.find, &a.desk, &a.editKeys, a.stage(), &a.status, a.texts())
+}
+
+// TextPointer is the pointer over the text of the pane with the focus.
+func (a *State) TextPointer() pointing.TextPointer {
+	return pointing.NewTextPointer(
+		&a.desk, a.texts(), &a.editKeys, a.stage(), a.DiffSides(), &a.pulls, &a.lang,
+		a.settings.Config.Editor.MouseHover, a.route().Taker() != route.TakerNone,
+	)
+}
+
+// PopupPointer is the pointer while popups may be open.
+func (a *State) PopupPointer() pointing.PopupPointer {
+	return pointing.NewPopupPointer(a.lang.Popups(), a.pulls.Review(), a.FindBox().Leave, a.pal, a.search, &a.trust)
+}
+
+// SideBar is the side bar.
+func (a *State) SideBar() pointing.SideBar {
+	return pointing.NewSideBar(&a.regions, a.desk.Diff(), a.explorer)
+}
+
+// SidePointer is what a press on the side bar does.
+func (a *State) SidePointer() pointing.SidePointer {
+	return pointing.NewSidePointer(a.SideBar(), a.Tree().Did, a.comparing().DiffDid, a.stage())
+}

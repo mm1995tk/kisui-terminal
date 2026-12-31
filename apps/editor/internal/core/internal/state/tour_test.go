@@ -180,7 +180,7 @@ func TestTourKeyHelp(t *testing.T) {
 		t.Errorf("last stop: n=%q p=%q", label("n"), label("p"))
 	}
 	pressKeys(a, "esc", "q")
-	if a.activeArea() == regions.AreaTour {
+	if a.route().Area() == regions.AreaTour {
 		t.Error("the tour has the keys after it ended")
 	}
 }
