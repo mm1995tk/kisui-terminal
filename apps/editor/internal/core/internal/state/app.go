@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -63,8 +64,8 @@ type State struct {
 	status   statusline.State // the message of the status line
 	lineFlip bool             // line numbers shown the other way (\ held, or toggled with \)
 
-	embedded *fieldState // what a field of another App has; nil = not a field (field.go)
-	single   bool        // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
+	embedded *field.State // what a field of another App has; nil = not a field (field.go)
+	single   bool         // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	commands []palette.Command
 }
 
