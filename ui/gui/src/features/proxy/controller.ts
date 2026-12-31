@@ -35,7 +35,7 @@ import {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { Problem, ReportProblem } from "../problem.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import {
   displayTabOf,

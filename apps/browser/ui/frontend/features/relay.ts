@@ -2,8 +2,8 @@
 // DOM も Tauri も使わない（node --test で確かめられる）。
 //
 // タブは、中継前の元の URL（`http://localhost:3000/`）を覚え、入力欄にもそれを出す。ページ（子の webview）が実際に開くのは、
-// 殻が `kisui relay` の中継を用意して返す手元の URL（`http://127.0.0.1:<ポート>/`。open_url.rs の browser_resolve_url）。
-// ページが遷移して殻から届く URL は中継後のものなので、同じ origin なら元の origin に戻してからタブに書く。
+// native 側が `kisui relay` の中継を用意して返す手元の URL（`http://127.0.0.1:<ポート>/`。open_url.rs の browser_resolve_url）。
+// ページが遷移して native 側から届く URL は中継後のものなので、同じ origin なら元の origin に戻してからタブに書く。
 // タブの履歴（戻る・進む）には前に使った中継の origin も残るので、対応はタブごとに、これまで使ったものを全部覚える。
 
 /** 中継の origin と、元の origin。 */
@@ -14,7 +14,7 @@ export interface Relayed {
   original: string;
 }
 
-/** 元の URL と、殻が返した実際に開く URL から、対応を作る。origin が同じ（中継しない）なら null。 */
+/** 元の URL と、native 側が返した実際に開く URL から、対応を作る。origin が同じ（中継しない）なら null。 */
 export function relayedOf(original: string, opened: string): Relayed | null {
   try {
     const a = new URL(original);

@@ -12,7 +12,7 @@
 // Pane の頼みも受ける受け持ちは remote: true を書き、caller.from（通知を送ってきた serve の Machine。Window が接続から決める）と
 // 手元の設定だけで、届いてよいかを決める（sessions/machines.ts の windowReachAllowed）。args は、型を確かめてから使う（argString など）。
 import { T } from "../../i18n/index.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import type {
   WindowRunReport,
   WindowRunRequest,

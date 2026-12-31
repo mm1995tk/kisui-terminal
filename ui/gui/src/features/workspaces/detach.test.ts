@@ -184,7 +184,7 @@ describe("次の起動で開き直したタブの Window は、前に出さな�
     );
   });
 
-  it("開き直しは、殻の「移す」を呼ぶ", async () => {
+  it("開き直しは、native 側の「移す」を呼ぶ", async () => {
     const { d, calls } = setup({});
     await d.restore(BROWSER);
     assert.deepEqual(calls, ["detach browser"]);

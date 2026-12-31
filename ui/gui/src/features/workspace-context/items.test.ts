@@ -57,11 +57,11 @@ const dir = (machine: string, path: string, title = ""): ContextItem => ({
   path,
   title,
 });
-/** 殻が読んだ一覧（ワークスペースの id → 項目）から、画面が受けるもの */
+/** native 側が読んだ一覧（ワークスペースの id → 項目）から、画面が受けるもの */
 const workspacesOf = (workspaces: unknown) =>
   fromLoaded({ workspaces }).workspaces;
 
-// 3 か所（kisui・殻・ここ）で同じ答えを出す表（core/contextrule/cases.json）
+// 3 か所（kisui・native 側・ここ）で同じ答えを出す表（core/contextrule/cases.json）
 const CASES = (
   JSON.parse(
     readFileSync(
@@ -73,7 +73,7 @@ const CASES = (
   }
 ).cases;
 
-describe("正しい形の決まり（kisui・殻と同じ表で確かめる）", () => {
+describe("正しい形の決まり（kisui・native 側と同じ表で確かめる）", () => {
   it("URL・パス・題・名前のどれも、表のとおりに答える", () => {
     assert.ok(CASES.length > 100);
     for (const c of CASES) {
@@ -161,7 +161,7 @@ describe("正しい形の決まり（kisui・殻と同じ表で確かめる）",
   });
 });
 
-describe("殻が項目を直した答えを読む", () => {
+describe("native 側が項目を直した答えを読む", () => {
   it("直した項目は、ここの判定にも通ったものだけを受ける", () => {
     const a = url("https://a.example/", "A");
     assert.deepEqual(fixedFrom({ item: a }), { item: a });
@@ -197,7 +197,7 @@ describe("殻が項目を直した答えを読む", () => {
   });
 });
 
-describe("殻が片付けた数を読む", () => {
+describe("native 側が片付けた数を読む", () => {
   it("数と、控えのファイルの場所を読む。形の違うものは 0", () => {
     assert.deepEqual(
       tidyFrom({ fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" }),
@@ -222,14 +222,14 @@ describe("入力欄に打ったものから項目を作る", () => {
     assert.equal(kindOfEntry("work"), "url");
   });
 
-  it("URL かパスの前後の空白を除いて、項目にする。題は打ったまま（正しい形に直すのは殻）", () => {
+  it("URL かパスの前後の空白を除いて、項目にする。題は打ったまま（正しい形に直すのは native 側）", () => {
     assert.deepEqual(itemFromEntry(" https://example.com/ ", " Docs ", "m"), {
       item: url("https://example.com/", " Docs "),
     });
     assert.deepEqual(itemFromEntry("~/work", "", "dev"), {
       item: dir("dev", "~/work"),
     });
-    // 正しい形かは、ここでは確かめない（殻が確かめ、直せなければ断る）
+    // 正しい形かは、ここでは確かめない（native 側が確かめ、直せなければ断る）
     assert.deepEqual(itemFromEntry("javascript:alert(1)", "a\nb", "m"), {
       item: url("javascript:alert(1)", "a\nb"),
     });
@@ -332,7 +332,7 @@ describe("項目を直す（一覧の e）", () => {
     assert.ok("list" in r && r.list.length === MAX_ITEMS);
   });
 
-  it("題を直す（e）。題は打ったまま（正しい形に直すのは殻）。どの種類も、題のほかは変えない", () => {
+  it("題を直す（e）。題は打ったまま（正しい形に直すのは native 側）。どの種類も、題のほかは変えない", () => {
     const memo: ContextItem = {
       kind: "memo",
       id: "m0123456789abcdef",
@@ -346,7 +346,7 @@ describe("項目を直す（一覧の e）", () => {
   });
 });
 
-describe("殻が読んだものの形を確かめる", () => {
+describe("native 側が読んだものの形を確かめる", () => {
   const none = { fixed: 0, dropped: 0, untitled: 0, droppedFile: undefined };
 
   it("形の違うもの・同じものの 2 つ目は捨てる", () => {
@@ -572,7 +572,7 @@ describe("今見ているものから作る項目（入力せずに登録する�
     });
   });
 
-  it('殻が読んだ項目の、ページから取った題の印を受ける（題のある "page" だけ。ほかの印の付いた題は捨てる）', () => {
+  it('native 側が読んだ項目の、ページから取った題の印を受ける（題のある "page" だけ。ほかの印の付いた題は捨てる）', () => {
     assert.deepEqual(
       workspacesOf({
         g0123456789: [
@@ -611,7 +611,7 @@ describe("今見ているものから作る項目（入力せずに登録する�
     );
   });
 
-  it("ページの URL と題は見たまま（正しい形かを確かめ、直すのは殻）", () => {
+  it("ページの URL と題は見たまま（正しい形かを確かめ、直すのは native 側）", () => {
     assert.deepEqual(itemFromSeen(page("about:blank", "a\u0007b")), {
       item: {
         kind: "url",
@@ -670,7 +670,7 @@ describe("メモ（#612）", () => {
     assert.notEqual(newMemoId(), newMemoId());
   });
 
-  it("題から作る。題は打ったまま（正しい形に直すのは殻）", () => {
+  it("題から作る。題は打ったまま（正しい形に直すのは native 側）", () => {
     assert.deepEqual(memoFromEntry("手順", ID), { item: memo });
     assert.deepEqual(memoFromEntry("  手順 ", ID), {
       item: { ...memo, title: "  手順 " },
@@ -680,7 +680,7 @@ describe("メモ（#612）", () => {
     });
   });
 
-  it("殻が読んだもののうち、id の形が違うメモは捨てる。同じ id は 1 つ", () => {
+  it("native 側が読んだもののうち、id の形が違うメモは捨てる。同じ id は 1 つ", () => {
     assert.deepEqual(
       workspacesOf({
         g0123456789: [
@@ -746,7 +746,7 @@ describe("メモ（#612）", () => {
     assert.equal([...long.text].length, MAX_MEMO_SHOWN);
   });
 
-  it("殻の答えは、run（最初の語が絶対パスで、closeOnExit がある）か text だけ", () => {
+  it("native 側の答えは、run（最初の語が絶対パスで、closeOnExit がある）か text だけ", () => {
     assert.deepEqual(memoOpenFrom({ kind: "text", text: "x" }), {
       kind: "text",
       text: "x",

@@ -1,6 +1,6 @@
 // 手元の Firefox のブックマーク（#543・#275）を、Firefox と同じフォルダの入れ子で出すための木と行。
 // DOM も Tauri も使わない（node --test で確かめられる）。
-// 殻（apps/browser/ui/shell/src/bookmarks.rs の FirefoxNode）が、根のフォルダ（ブックマークツールバー・ブックマークメニュー・他のブックマーク・
+// native 側（apps/browser/ui/native/src/bookmarks.rs の FirefoxNode）が、根のフォルダ（ブックマークツールバー・ブックマークメニュー・他のブックマーク・
 // モバイルのブックマーク）を、Firefox と同じ入れ子と並びのまま返す。一覧のダイアログ（BookmarkDialog.tsx）と新しいタブのページ（NewTabPage.tsx）は、
 // 開け閉めの状態から「いま見える行」を bookmarkRows で作り、その行の上で選びを動かす。
 
@@ -17,10 +17,10 @@ export type BookmarkRow =
   | { kind: "folder"; key: string; name: string; depth: number; open: boolean }
   | { kind: "bookmark"; bookmark: Bookmark; depth: number };
 
-/** 木の深さの上限（殻の MAX_DEPTH と同じ。形の違うものが深くても、たどりきれるように） */
+/** 木の深さの上限（native 側の MAX_DEPTH と同じ。形の違うものが深くても、たどりきれるように） */
 const MAX_DEPTH = 32;
 
-/** 根のフォルダの名前の鍵（places.sqlite の根の題は `toolbar` などの内部名なので、殻が渡す root から引く） */
+/** 根のフォルダの名前の鍵（places.sqlite の根の題は `toolbar` などの内部名なので、native 側が渡す root から引く） */
 const ROOT_NAMES: Record<string, Key> = {
   toolbar: "bookmarks.root.toolbar",
   menu: "bookmarks.root.menu",
@@ -62,7 +62,7 @@ function nodeFromLoaded(v: unknown, depth: number): FirefoxNode | undefined {
   }
 }
 
-/** 殻が読んだ Firefox のブックマーク（`{ roots, problem }` の形）の、根のフォルダ。形の違うものは捨てる。 */
+/** native 側が読んだ Firefox のブックマーク（`{ roots, problem }` の形）の、根のフォルダ。形の違うものは捨てる。 */
 export function firefoxTreeFromLoaded(v: unknown): FirefoxNode[] {
   const roots =
     typeof v === "object" && v !== null

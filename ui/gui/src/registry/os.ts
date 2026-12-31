@@ -1,4 +1,4 @@
-// App の登録表のうち、Tab に置く App が外（Tauri の殻）に頼むことの本物。index.tsx が画面に渡す。
+// App の登録表のうち、Tab に置く App が外（Tauri の native 側）に頼むことの本物。index.tsx が画面に渡す。
 // 言葉を決める前に読み込まれるので、文を使うもの（部品など）は、ここから読まない。
 
 import { tauriBrowser } from "#apps/browser/ui/frontend/infrastructure/browser.ts";

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { isDetachedWindowLabel } from "./detachedWindow.ts";
 
 describe("Detached Window のラベルの見分け", () => {
-  it("殻が作るラベル（detached-<番号>）だけを Detached Window とみなす", () => {
+  it("native 側が作るラベル（detached-<番号>）だけを Detached Window とみなす", () => {
     assert.equal(isDetachedWindowLabel("detached-1"), true);
     assert.equal(isDetachedWindowLabel("detached-27"), true);
   });

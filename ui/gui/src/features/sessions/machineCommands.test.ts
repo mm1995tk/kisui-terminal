@@ -9,7 +9,7 @@ import {
 import { createMachineCommands, type MachineOps } from "./machineCommands.ts";
 import type { MachineRow } from "./machineList.ts";
 import type { Machine } from "./machines.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 import type { TermDefaults } from "./termDefaults.ts";
 
 const row = (target: string, over: Partial<MachineRow> = {}): MachineRow => ({

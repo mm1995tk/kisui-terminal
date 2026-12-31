@@ -1,5 +1,5 @@
 // クリップボードの履歴の一覧（HistoryPanel.tsx）を、メインウィンドウの Dialog と同じ組み合わせ（ModalCard の中）で出す（#314）。
-// 履歴を読む頼み（ListClipboardHistory。本物は Tauri の殻）だけを、決まった中身を返す偽物に差し替える。
+// 履歴を読む頼み（ListClipboardHistory。本物は Tauri の native 側）だけを、決まった中身を返す偽物に差し替える。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
@@ -41,7 +41,7 @@ export const Empty: Story = {
   args: { list: listOf(() => []) },
 };
 
-/** 読み込み中（殻が答えない）。 */
+/** 読み込み中（native 側が答えない）。 */
 export const Loading: Story = {
   args: { list: () => new Promise<HistoryEntry[]>(() => {}) },
 };

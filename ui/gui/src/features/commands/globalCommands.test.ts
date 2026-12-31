@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import type { WindowRunReport } from "../../infrastructure/rpc/protocol.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import type { Command } from "./commands.ts";
 import { createMascotCommands } from "../mascot/mascotCommands.ts";
 import { createGlobalCommands } from "./globalCommands.ts";

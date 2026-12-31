@@ -10,7 +10,7 @@ import {
 } from "../commands/windowRun.ts";
 import { T } from "../../i18n/index.ts";
 import type { Machine } from "../sessions/machines.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import type { GwsState } from "../workspaces/model.ts";
 import type { ContextAddAsk } from "./addPrompt.ts";
 import {
@@ -88,11 +88,11 @@ function setup(
     fail?: boolean;
     /** 人の答え（無ければ答えず、待ったまま） */
     answer?: boolean;
-    /** 足すときの殻の答え（既定は added） */
+    /** 足すときの native 側の答え（既定は added） */
     added?: AddResult | Error;
     /** 読んで返す項目（既定は saved） */
     items?: Record<string, ContextItem[]>;
-    /** 殻が項目を直した答え（既定は、そのまま） */
+    /** native 側が項目を直した答え（既定は、そのまま） */
     fix?: (item: ContextItem) => { item: ContextItem } | { error: string };
   } = {},
 ) {
@@ -455,7 +455,7 @@ describe("workspace.context.add：検査", () => {
         "dev-vm",
       ),
       {
-        // 題は頼まれたまま（正しい形に直すのは殻）
+        // 題は頼まれたまま（正しい形に直すのは native 側）
         item: {
           kind: "path",
           machine: "dev-vm",
@@ -466,7 +466,7 @@ describe("workspace.context.add：検査", () => {
     );
   });
 
-  it("値は頼まれたまま（前後の空白も削らない。正しい形かを確かめ、直すのは殻）", () => {
+  it("値は頼まれたまま（前後の空白も削らない。正しい形かを確かめ、直すのは native 側）", () => {
     assert.deepEqual(
       contextAddItem({ kind: "path", value: "/tmp/project " }, LOCAL),
       {
@@ -485,7 +485,7 @@ describe("workspace.context.add：検査", () => {
     assert.ok("error" in contextAddItem({ kind: "url", value: "  " }, LOCAL));
   });
 
-  it("殻が直せないものは、人に聞かずに断る", async () => {
+  it("native 側が直せないものは、人に聞かずに断る", async () => {
     const { add, asked, addedTo } = setup({
       answer: true,
       fix: () => ({ error: "not in the right form" }),
@@ -498,7 +498,7 @@ describe("workspace.context.add：検査", () => {
     assert.deepEqual(addedTo, []);
   });
 
-  it("人に見せるのも、覚えるのも、殻が直した項目", async () => {
+  it("人に見せるのも、覚えるのも、native 側が直した項目", async () => {
     const fixed: ContextItem = {
       kind: "url",
       url: "https://example.com/new",

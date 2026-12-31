@@ -48,7 +48,7 @@ const rows = (
   );
 
 describe("Firefox のブックマークの木（#275・#543）", () => {
-  it("殻が返した木を、入れ子と並びのまま読み、形の違うものは捨てる", () => {
+  it("native 側が返した木を、入れ子と並びのまま読み、形の違うものは捨てる", () => {
     const t = firefoxTreeFromLoaded(loaded);
     assert.equal(t.length, 3);
     assert.equal(countFirefox(t), 5);
@@ -74,7 +74,7 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
     });
   });
 
-  it("根のフォルダは、殻が渡す root（Firefox の内部名）から名前を引く（#543）", () => {
+  it("根のフォルダは、native 側が渡す root（Firefox の内部名）から名前を引く（#543）", () => {
     const names = firefoxTreeFromLoaded({
       roots: ["toolbar", "menu", "unfiled", "mobile", "tags", "toString"].map(
         (root) => ({
@@ -92,7 +92,7 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
         n.children[0].kind === "folder" &&
         n.children[0].name,
     ]);
-    // 分からない root は殻の名前のまま。根でないフォルダは root を見ない
+    // 分からない root は native 側の名前のまま。根でないフォルダは root を見ない
     assert.deepEqual(names, [
       [T("bookmarks.root.toolbar"), "Sub"],
       [T("bookmarks.root.menu"), "Sub"],

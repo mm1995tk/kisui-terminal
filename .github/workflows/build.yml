@@ -143,7 +143,7 @@ jobs:
         env:
           # 鍵にパスワードは付けていない（秘密鍵は 1Password にしか置かないので、足しても守りは強くならない）
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-          # 殻（ui/gui/src-tauri）と画面（根の package.json）の場所を直に渡す
+          # native 側（ui/gui/src-tauri）と画面（根の package.json）の場所を直に渡す
           TAURI_APP_PATH: ui/gui/src-tauri
           TAURI_FRONTEND_PATH: .
           TARGET: ${{ matrix.target }}

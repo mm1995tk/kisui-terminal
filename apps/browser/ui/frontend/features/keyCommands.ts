@@ -94,7 +94,7 @@ export function createBrowserKeyCommands(deps: {
 
   /**
    * パスキーを待たずに、タブのサイトを外のブラウザで開き、そのサイトのログインを待つ（#276。ブラウザのタブの Dialog の `s`・設定の Shortcut の browser.login）。
-   * 許可サイト（passkey_sites）か・シークレットのタブかは殻が決め、使えなければ理由を Notice に出す。
+   * 許可サイト（passkey_sites）か・シークレットのタブかは native 側が決め、使えなければ理由を Notice に出す。
    */
   function loginExternally(tab: string, url: string) {
     startPasskeyLogin(tab).then(

@@ -19,7 +19,7 @@ import {
 } from "../commands/windowRun.ts";
 import { canDo, type MachineAction, type MachineRow } from "./machineList.ts";
 import { machineCliName, machineTarget, type Machine } from "./machines.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 import type { TermDefaults } from "./termDefaults.ts";
 
 /** `kisui machine list --json` の 1 つ（ui/cli/machine.go の machineInfo と同じ形）。 */

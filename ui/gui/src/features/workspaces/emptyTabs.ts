@@ -13,7 +13,7 @@ import type { What } from "../serve-panes/paneMap.ts";
 import type { PageTabs } from "../apps/pageTabs.ts";
 import type { TabPicker } from "../apps/tabPicker.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { T } from "../../i18n/index.ts";
 import type { Workspaces } from "./controller.ts";
 import { addPage, fillEmpty } from "./membership.ts";

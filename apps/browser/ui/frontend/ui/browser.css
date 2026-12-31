@@ -41,7 +41,7 @@
 .browser-load-error p {
   margin: 0;
 }
-/* 長い URL（殻は切らずに送る。「もう一度開く」がそのまま開き直すため）で画面が埋まらないように、4 行までにする */
+/* 長い URL（native 側は切らずに送る。「もう一度開く」がそのまま開き直すため）で画面が埋まらないように、4 行までにする */
 .browser-load-error-url {
   display: -webkit-box;
   -webkit-box-orient: vertical;

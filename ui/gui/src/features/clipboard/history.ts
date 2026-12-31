@@ -20,7 +20,7 @@ export interface HistoryEntry {
 export type ListClipboardHistory = () => Promise<HistoryEntry[]>;
 
 /**
- * kisui-terminal の外から開く履歴の Window（ui/clipboard-window）が、外（Tauri の殻。clipboard_popup.rs）に頼むこと。
+ * kisui-terminal の外から開く履歴の Window（ui/clipboard-window）が、外（Tauri の native 側。clipboard_popup.rs）に頼むこと。
  * 本物は infrastructure/tauri/clipboardHistory.ts。
  */
 export interface ClipboardPopupOs {

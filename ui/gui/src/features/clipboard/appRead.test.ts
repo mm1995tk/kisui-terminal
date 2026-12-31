@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { createAppClipboard, readForApp, refuseClipboard } from "./appRead.ts";
 
 describe("App へのクリップボードの受け渡し", () => {

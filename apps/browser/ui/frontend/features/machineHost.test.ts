@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import {
   hostNames,
   openedAt,
@@ -41,7 +41,7 @@ describe("hostNames", () => {
     // 足した名前が、前に並ぶマシンの名前と同じでも、重ならない
     const c = { target: "c", label: both.get("b")! };
     assert.equal(new Set(hostNames([c, a, b]).values()).size, 3);
-    // 殻に渡す名前は、どれも、読むときと同じマシンを指す
+    // native 側に渡す名前は、どれも、読むときと同じマシンを指す
     const three = hostNames([c, a, b]);
     const written = writtenNames(three);
     assert.equal(new Set(written.map((w) => w.name)).size, written.length);
@@ -101,7 +101,7 @@ describe("placeOf", () => {
       [LOCAL, "http://app.localhost:3000/"],
       [DEV, "https://example.com/"],
       [DEV, "http://dev-vm:3000/"],
-      // 中継の届かないループバックのアドレス（殻が断る）
+      // 中継の届かないループバックのアドレス（native 側が断る）
       [DEV, "http://127.0.0.2:3000/"],
       ["gone", "http://localhost:3000/"],
     ] as const)

@@ -152,7 +152,7 @@ export function createDbTabs(deps: {
   copyToClipboard: (text: string) => Promise<void>;
   /** 少しの間だけ出る短い知らせ */
   showToast: (text: string) => void;
-  /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486。殻の config_db.rs） */
+  /** 手元の PC の config.local.toml の DB の接続を読む・書く（#486。native 側の config_db.rs） */
   configDb: DbConfigFiles;
   /** DB のタブ id のことを、kisui に知らせる */
   tell: (id: string, m: FromApp) => void;

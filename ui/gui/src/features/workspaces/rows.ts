@@ -11,7 +11,7 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { localLabel } from "../sessions/machines.ts";
 import type { SessionState } from "../sessions/session.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";

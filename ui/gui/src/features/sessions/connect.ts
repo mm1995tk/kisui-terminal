@@ -1,4 +1,4 @@
-// kisui につなぐ。殻に子プロセス（ssh か kisui attach）を起動させ、その標準入出力を Client に載せ、
+// kisui につなぐ。native 側に子プロセス（ssh か kisui attach）を起動させ、その標準入出力を Client に載せ、
 // session.hello を通す。
 
 import { Client, type Transport } from "../../infrastructure/rpc/client.ts";
@@ -12,9 +12,9 @@ import {
   EXIT_CONFIG,
   EXIT_KISUI_MISSING,
   LOCAL,
-  type ShellApi,
+  type NativeApi,
   type Unlisten,
-} from "./shell.ts";
+} from "./native.ts";
 
 export const GUI_NAME = "kisui-terminal";
 export const GUI_VERSION = "0.0.0";
@@ -113,14 +113,14 @@ async function helloWithFallback(
 }
 
 let counter = 0;
-/** 接続（と入れる処理）の id。殻のイベントと、askpass の質問の宛先になる。 */
+/** 接続（と入れる処理）の id。native 側のイベントと、askpass の質問の宛先になる。 */
 export function newId(): string {
   counter += 1;
   return `c${Date.now().toString(36)}-${counter}`;
 }
 
-/** 殻への書き込みを順番どおりにする（invoke は並べ替わりうる）。 */
-function makeTransport(api: ShellApi, id: string): Transport {
+/** native 側への書き込みを順番どおりにする（invoke は並べ替わりうる）。 */
+function makeTransport(api: NativeApi, id: string): Transport {
   let tail: Promise<void> = Promise.resolve();
   return {
     write(text) {
@@ -137,7 +137,7 @@ function makeTransport(api: ShellApi, id: string): Transport {
  * 失敗したら ConnectError（ssh が出した標準エラー付き）。
  */
 export async function connectShj(
-  api: ShellApi,
+  api: NativeApi,
   target: string,
   opts: {
     id?: string;

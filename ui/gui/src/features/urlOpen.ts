@@ -6,7 +6,7 @@ export type { UrlClick };
 
 /**
  * URL を、手元の OS 既定のブラウザで開く。`target` はその URL が見えているマシン（「ローカル」の `@local` か ssh の宛先）。
- * リモートのマシンの localhost 系の URL は、殻が `kisui relay` の中継を用意し、手元の待ち受けの URL で開く（#127）。
+ * リモートのマシンの localhost 系の URL は、native 側が `kisui relay` の中継を用意し、手元の待ち受けの URL で開く（#127）。
  * 本物は infrastructure/tauri/openUrl.ts。
  */
 export type OpenUrlExternally = (target: string, url: string) => Promise<void>;
@@ -31,7 +31,7 @@ export function urlClickAction(
   return click.altKey ? "external" : "open";
 }
 
-/** 開いてよい URL か。scheme（http と https）と host だけを見る。ユーザー名・パスワード入りや制御文字・長すぎる URL は、殻と serve が断る。 */
+/** 開いてよい URL か。scheme（http と https）と host だけを見る。ユーザー名・パスワード入りや制御文字・長すぎる URL は、native 側と serve が断る。 */
 export function isOpenableUrl(s: string): boolean {
   try {
     const u = new URL(s);

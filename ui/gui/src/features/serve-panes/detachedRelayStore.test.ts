@@ -78,7 +78,7 @@ function fakeOs() {
     deliver: async (_label, _tab, messages) => void delivered.push(...messages),
     release: async ({ workspace }) => {
       released.push(workspace);
-      // 殻は、外したタブについて知らせる
+      // native 側は、外したタブについて知らせる
       moved?.({ machine: "m1", workspace: "w1", label: null });
     },
     onTermDetached: async (h) => {
@@ -114,8 +114,8 @@ const output: TermEvent = {
 };
 
 describe("createTermRelay", () => {
-  it("殻の知らせ・接続の通知・一覧の変化を中継につなぎ、接続を外したら Window を閉じる。片付けたら聞くのをやめる", async () => {
-    const shell = fakeOs();
+  it("native 側の知らせ・接続の通知・一覧の変化を中継につなぎ、接続を外したら Window を閉じる。片付けたら聞くのをやめる", async () => {
+    const native = fakeOs();
     const a = fakeSession();
     const [sessions, setSessions] = createSignal<Record<string, Session>>({
       m1: a.session,
@@ -125,7 +125,7 @@ describe("createTermRelay", () => {
     >({ m1: [workspace("w1", ["t1"])] });
     const { relay, dispose } = createRoot((dispose) => ({
       relay: createTermRelay({
-        os: shell.os,
+        os: native.os,
         sessions,
         port: (m) => sessions()[m],
         workspaces,
@@ -133,15 +133,15 @@ describe("createTermRelay", () => {
       dispose,
     }));
     await settle();
-    assert.ok(shell.listening());
+    assert.ok(native.listening());
     assert.equal(a.listeners(), 3);
 
-    shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
+    native.moved({ machine: "m1", workspace: "w1", label: "d1" });
     assert.equal(relay.holder("m1", "w1"), "d1");
-    shell.from([{ kind: "hello", client: "c1" }]);
+    native.from([{ kind: "hello", client: "c1" }]);
     a.emit(output);
     await settle();
-    assert.deepEqual(shell.delivered, [
+    assert.deepEqual(native.delivered, [
       {
         kind: "state",
         workspace: { id: "w1", terms: ["t1"] },
@@ -151,10 +151,10 @@ describe("createTermRelay", () => {
     ]);
 
     // 一覧が変わったら、状態を渡し直す
-    shell.delivered.length = 0;
+    native.delivered.length = 0;
     setWorkspaces({ m1: [workspace("w1", ["t1", "t2"])] });
     await settle();
-    assert.deepEqual(shell.delivered, [
+    assert.deepEqual(native.delivered, [
       {
         kind: "state",
         workspace: { id: "w1", terms: ["t1", "t2"] },
@@ -163,16 +163,16 @@ describe("createTermRelay", () => {
     ]);
 
     // つなぎ直したら、画面の状態を取り直させる
-    shell.delivered.length = 0;
+    native.delivered.length = 0;
     a.changed();
     await settle();
-    assert.deepEqual(shell.delivered, [{ kind: "connected" }]);
+    assert.deepEqual(native.delivered, [{ kind: "connected" }]);
 
     // 接続を外したら、聞くのをやめ、タブを持っていた Window を閉じる
     setSessions({});
     await settle();
     assert.equal(a.listeners(), 0);
-    assert.deepEqual(shell.released, ["w1"]);
+    assert.deepEqual(native.released, ["w1"]);
     assert.equal(relay.holder("m1", "w1"), undefined);
 
     const b = fakeSession();
@@ -181,11 +181,11 @@ describe("createTermRelay", () => {
     assert.equal(b.listeners(), 3);
     dispose();
     assert.equal(b.listeners(), 0);
-    assert.ok(!shell.listening());
+    assert.ok(!native.listening());
   });
 
   it("Detached Window からの並びへの頼みは、Main Window の持つ木を変える。kisui serve には送らず、変わった状態を返事より先に渡す", async () => {
-    const shell = fakeOs();
+    const native = fakeOs();
     const a = fakeSession();
     const asked: string[] = [];
     a.raw.request = async (method?: string) => {
@@ -205,7 +205,7 @@ describe("createTermRelay", () => {
     setWorkspaces({ m1: layouts.list([workspace("w1", ["t1", "t2"])]) });
     const dispose = createRoot((dispose) => {
       createTermRelay({
-        os: shell.os,
+        os: native.os,
         sessions,
         port: (m) => (m === "m1" ? layouts : undefined),
         workspaces,
@@ -213,23 +213,23 @@ describe("createTermRelay", () => {
       return dispose;
     });
     await settle();
-    shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
-    shell.from([{ kind: "hello", client: "c1" }]);
+    native.moved({ machine: "m1", workspace: "w1", label: "d1" });
+    native.from([{ kind: "hello", client: "c1" }]);
     await settle();
-    shell.delivered.length = 0;
+    native.delivered.length = 0;
 
     const swap = { workspaceId: "w1", pane: "t1", other: "t2" };
-    shell.from([
+    native.from([
       { kind: "request", id: 1, method: "layout.swap", params: swap },
     ]);
     await settle();
     const resize = { workspaceId: "w1", pane: "t1", ratio: 0.3 };
-    shell.from([
+    native.from([
       { kind: "request", id: 2, method: "layout.resize", params: resize },
     ]);
     await new Promise((r) => setTimeout(r, 80));
     await settle();
-    const got = shell.delivered.map((m) =>
+    const got = native.delivered.map((m) =>
       m.kind === "state" ? m.workspace?.layout : m,
     );
     const tree = (ratio: number) => ({
@@ -249,7 +249,7 @@ describe("createTermRelay", () => {
   });
 
   it("利用者が Detached Window を閉じようとしたら、そのタブを閉じる。タブが無くなったら Window を閉じ、確認を待つ間は閉じない", async () => {
-    const shell = fakeOs();
+    const native = fakeOs();
     const a = fakeSession();
     const [sessions] = createSignal<Record<string, Session>>({ m1: a.session });
     const [workspaces] = createSignal<Record<string, Workspace[]>>({
@@ -259,7 +259,7 @@ describe("createTermRelay", () => {
     let gone = false;
     const dispose = createRoot((dispose) => {
       createTermRelay({
-        os: shell.os,
+        os: native.os,
         sessions,
         port: (m) => sessions()[m],
         workspaces,
@@ -271,30 +271,30 @@ describe("createTermRelay", () => {
       return dispose;
     });
     await settle();
-    shell.moved({ machine: "m1", workspace: "w1", label: "d1" });
+    native.moved({ machine: "m1", workspace: "w1", label: "d1" });
 
     // プログラムが動いていて、確認の Dialog を出した（タブはまだある）。Window は閉じない
-    shell.closeRequested();
+    native.closeRequested();
     await settle();
     assert.deepEqual(asked, ["m1/w1"]);
-    assert.deepEqual(shell.released, []);
+    assert.deepEqual(native.released, []);
 
     // タブが閉じた（つながっていないマシンのタブは、記録から外れるだけ）。Window を閉じる
     gone = true;
-    shell.closeRequested();
+    native.closeRequested();
     await settle();
     assert.deepEqual(asked, ["m1/w1", "m1/w1"]);
-    assert.deepEqual(shell.released, ["w1"]);
+    assert.deepEqual(native.released, ["w1"]);
     dispose();
   });
 
   it("この画面が読み込み直されたあと（どの Window がタブを持っているかを、中継が覚えていない）でも、閉じようとした Detached Window を、タブが無くなったら閉じる", async () => {
-    const shell = fakeOs();
+    const native = fakeOs();
     const [sessions] = createSignal<Record<string, Session>>({});
     const [workspaces] = createSignal<Record<string, Workspace[]>>({});
     const dispose = createRoot((dispose) => {
       const relay = createTermRelay({
-        os: shell.os,
+        os: native.os,
         sessions,
         port: (m) => sessions()[m],
         workspaces,
@@ -304,10 +304,10 @@ describe("createTermRelay", () => {
       return dispose;
     });
     await settle();
-    // タブが移った知らせ（onTermDetached）は、読み込み直す前の画面に届いたきり。殻は、Window がタブを持っていると覚えている
-    shell.closeRequested();
+    // タブが移った知らせ（onTermDetached）は、読み込み直す前の画面に届いたきり。native 側は、Window がタブを持っていると覚えている
+    native.closeRequested();
     await settle();
-    assert.deepEqual(shell.released, ["w1"]);
+    assert.deepEqual(native.released, ["w1"]);
     dispose();
   });
 });

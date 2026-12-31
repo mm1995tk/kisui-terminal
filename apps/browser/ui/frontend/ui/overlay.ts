@@ -19,7 +19,7 @@
 // - Floating Pane（data-overlay-pane。浮かべるものの 1 つ）は、自分の中のページだけは避けない。中身がページなら、下に重なるページは隠す
 //   （子の webview どうしの重なりの順は、画面から決められない。aroundFloat）。
 // - 重なるもの・ダイアログが無くなっても、無くなった画面が描かれるまで（PAINT_FRAMES）は、ページを前に戻さない・見せない。
-//   すぐに殻に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
+//   すぐに native 側に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
 import { paneRadius } from "#gui/panes/gap.ts";
 import { IS_MAC } from "#gui/features/commands/guiKeys.ts";
@@ -201,8 +201,8 @@ export function toLogical(b: Bounds, zoom: number): Bounds {
 }
 
 /**
- * 殻に渡す、ページを置く場所。四角 `b`（CSS ピクセル）と、それを測ったときの viewport の大きさ（CSS ピクセル）を、
- * Window の論理ピクセルにする。r は、ページの角の丸み（CSS ピクセル）。viewport の大きさも渡すのは、殻が、viewport が Window のどこにあるかを決めるため（#442）。
+ * native 側に渡す、ページを置く場所。四角 `b`（CSS ピクセル）と、それを測ったときの viewport の大きさ（CSS ピクセル）を、
+ * Window の論理ピクセルにする。r は、ページの角の丸み（CSS ピクセル）。viewport の大きさも渡すのは、native 側が、viewport が Window のどこにあるかを決めるため（#442）。
  */
 export function placeIn(
   b: Bounds,

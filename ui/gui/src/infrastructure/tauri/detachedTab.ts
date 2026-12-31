@@ -1,5 +1,5 @@
-// Detached Window に出している Tab の並びの中継（features/workspaces/detachedTab.ts・detachedTabScreen.ts）の、殻とのやりとりの本物（#753）。
-// Tauri の殻（shell/src/detached_tab.rs）の命令と知らせ。Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを
+// Detached Window に出している Tab の並びの中継（features/workspaces/detachedTab.ts・detachedTabScreen.ts）の、native 側とのやりとりの本物（#753）。
+// Tauri の native 側（native/src/detached_tab.rs）の命令と知らせ。Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを
 // 宛先に指定して受ける（docs/design/detached-window.md の「知らせの受け方の決まり」）。
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";

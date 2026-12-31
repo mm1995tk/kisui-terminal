@@ -1,13 +1,13 @@
-# GUI の殻（起動の入口 ui/gui/src-tauri、kisui 自身の部分 ui/gui/shell）と、kisui serve が欄ごとに動かす coneko-term の wasm 殻（emulator）を、リポジトリの根から cargo で動かすための workspace。
+# GUI の native 側（起動の入口 ui/gui/src-tauri、kisui 自身の部分 ui/gui/native）と、kisui serve が欄ごとに動かす coneko-term の wasm の包み（emulator）を、リポジトリの根から cargo で動かすための workspace。
 # Cargo.lock と target/ は根に置く。
 [workspace]
 members = [
   "ui/gui/src-tauri",
-  "ui/gui/shell",
-  "apps/db/ui/gui/shell",
-  "apps/browser/ui/shell",
+  "ui/gui/native",
+  "apps/db/ui/gui/native",
+  "apps/browser/ui/native",
   "apps/terminal/core/emulator/wasm",
-  "tools/checks/shell",
+  "tools/checks/native",
 ]
 resolver = "2"
 
@@ -127,7 +127,7 @@ arboard = { version = "=3.7.0", default-features = false }
 wl-clipboard-rs = "=0.9.5"
 x11rb = "=0.14.0"
 # 内蔵ブラウザ（browser.rs・download.rs）。ページの window.close() と、ダウンロードを WebKitGTK から直接受ける
-# （wry はどちらも殻に知らせない。wry のダウンロードの受け口は、Cookie を共有するタブの数だけ重なる）。
+# （wry はどちらも native 側に知らせない。wry のダウンロードの受け口は、Cookie を共有するタブの数だけ重なる）。
 # 版は Cargo.lock にすでにある（wry が使っている）ものに合わせる
 # favicon（favicon.rs。#237）は、ページの外の世界でスクリプトを動かして答えを受ける（call_async_javascript_function。WebKitGTK 2.40 から）
 webkit2gtk = { version = "=2.0.2", features = ["v2_40"] }

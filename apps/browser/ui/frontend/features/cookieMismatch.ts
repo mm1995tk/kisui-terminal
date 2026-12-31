@@ -1,12 +1,12 @@
 // 外のブラウザから写した Cookie（パスキー。#206）が、渡したとおりの属性で内蔵ブラウザに入らなかったときに、右下の
-// 「できなかったこと」で知らせる（#476）。確かめるのは殻（apps/browser/ui/shell/src/cookie_check.rs）。
+// 「できなかったこと」で知らせる（#476）。確かめるのは native 側（apps/browser/ui/native/src/cookie_check.rs）。
 import { T } from "../i18n/index.ts";
 import { onCleanup, onMount } from "solid-js";
 
 import type { ReportProblem } from "#gui/features/problem.ts";
 import type { BrowserOs } from "./os.ts";
 
-/** 殻の知らせを聞き、届いたら食い違いの行を並べて知らせる。 */
+/** native 側の知らせを聞き、届いたら食い違いの行を並べて知らせる。 */
 export function watchCookieMismatch(deps: {
   os: Pick<BrowserOs, "onCookieMismatch">;
   /** 内蔵ブラウザのタブを使うか（設定の [gui.browser] enabled） */

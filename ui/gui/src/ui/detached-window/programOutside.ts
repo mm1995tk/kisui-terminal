@@ -1,6 +1,6 @@
 // Detached Window の画面が、プログラム（ターミナル）を描く部品に渡すもの（ProgramOutside。#609）。
 //
-// OS のクリップボード・ファイル転送・OS の通知の殻の命令と、人に聞く Dialog は、Main Window の画面だけのもの
+// OS のクリップボード・ファイル転送・OS の通知の native 側の命令と、人に聞く Dialog は、Main Window の画面だけのもの
 // （docs/design/detached-window.md）。この画面からは使わない：
 // - 選んだ文字のコピーと、プログラムからのクリップボードへの書き込み（文字だけ）は、webview の Clipboard API で行う。
 // - プログラムからのクリップボードの読み取り・ファイル転送は、聞かずに断る（聞く Dialog は Main Window にしか出せない）。

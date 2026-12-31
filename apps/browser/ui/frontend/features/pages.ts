@@ -2,7 +2,7 @@
 // タブは GUI のワークスペースに属し、サイドバーの Workspace band の下に、ターミナルのタブと一緒に並ぶ（#231）。タブを選ぶと、グリッドの場所すべてがそのページになる。
 // 今出しているタブ、URL を開く（新しいタブ・URL バー）、リモートの localhost の中継、ページが開いた・閉じた Dialog、ページ内検索、ページの表示の大きさを受け持つ。
 // タブの追加・削除・並び順・選択は features/workspaces/tabs/controller.ts。
-// 画面にも Tauri にも触らない。殻への頼みは BrowserOs（os.ts）で受け取る。
+// 画面にも Tauri にも触らない。native 側への頼みは BrowserOs（os.ts）で受け取る。
 import { T } from "../i18n/index.ts";
 import type { UrlClick } from "coneko-term";
 import {
@@ -18,7 +18,7 @@ import {
 
 import type { WorkspaceId } from "#gui/infrastructure/rpc/protocol.ts";
 import type { ReportProblem } from "#gui/features/problem.ts";
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import { nextScale, type ScaleAction } from "#gui/features/scale/scale.ts";
 import {
   isOpenableUrl,
@@ -51,7 +51,7 @@ import type { BrowserTabs } from "./tabsStore.ts";
 const PREPARE_TIMEOUT_MS = 30_000;
 
 /**
- * 殻が断ったページの遷移を開き直す回数の上限（1 つのタブで、REOPEN_WINDOW_MS の間）。要求のホストのポート（中継のもの）が違うと言って
+ * native 側が断ったページの遷移を開き直す回数の上限（1 つのタブで、REOPEN_WINDOW_MS の間）。要求のホストのポート（中継のもの）が違うと言って
  * 自分の URL へ転送するサーバーでは、開き直すたびに同じ転送が返るため。
  */
 const MAX_REOPENS = 5;
@@ -221,7 +221,7 @@ export function createPages(deps: {
       ? known
       : hostNames([...untrack(deps.machines), { target, label: target }]);
   };
-  /** 殻に渡す、マシンの名前と、記録しているタブの別名の土台（変わったときだけ渡すよう、字にして比べる） */
+  /** native 側に渡す、マシンの名前と、記録しているタブの別名の土台（変わったときだけ渡すよう、字にして比べる） */
   const machineHosts = createMemo(() => {
     const all = tabs().tabs;
     const removed = [...new Set(all.map((t) => t.target))].map(namesWith);
@@ -370,13 +370,13 @@ export function createPages(deps: {
     return id;
   }
   /**
-   * ページが新しい Window（`target=_blank` のリンク・`window.open`）を開いた（#204）。殻はもう webview を作ってある。
+   * ページが新しい Window（`target=_blank` のリンク・`window.open`）を開いた（#204）。native 側はもう webview を作ってある。
    * 開いた元のタブと同じワークスペースの新しいタブにして出す（元がシークレットならシークレット。データは元と同じ）。
    * 元のタブがもう無ければ、webview を壊す。
    */
   function addPopupTab(e: TabPopup) {
     const from = untrack(tabs).tabs.find((t) => t.id === e.opener);
-    // 足す前にページが閉じていた（window.open(...).close()。殻の知らせは「閉じた」が先に届きうる）なら、足さずに壊す
+    // 足す前にページが閉じていた（window.open(...).close()。native 側の知らせは「閉じた」が先に届きうる）なら、足さずに壊す
     if (!from || closedEarly.delete(e.tab)) {
       void closeTabView(e.tab).catch(() => {});
       return;
@@ -438,7 +438,7 @@ export function createPages(deps: {
     setTabs((s) => updateTab(s, e.tab, { ask }));
     if (ask && e.keys) askFocus.get(e.tab)?.();
   }
-  /** タブ tab に出している問いに答え、キーをページに戻す（次の問いがあれば、殻がそれを送り、キーもそこへ向ける）。 */
+  /** タブ tab に出している問いに答え、キーをページに戻す（次の問いがあれば、native 側がそれを送り、キーもそこへ向ける）。 */
   function answerAsk(tab: string, answer: PageAnswer) {
     const ask = untrack(tabs).tabs.find((t) => t.id === tab)?.ask;
     if (!ask) return;
@@ -469,7 +469,7 @@ export function createPages(deps: {
    * 読み込みが失敗したままのタブ（#432）の「読み込み直す」は、WebView の読み込み直しでなく、失敗の表示に出している URL を
    * URL バーと同じ道（goTo）で開き直す。WebView は失敗した読み込みを覚えない（履歴にも今の URL にも入らない）ので、
    * 読み込み直すと失敗の前のページを読み直してしまう。開き直す URL は、利用者が見ている失敗の表示のもの（タブの loadError）
-   * だけから取り、殻に別に覚えさせない（2 つの覚えがずれると、見えている URL と違うページを開く）
+   * だけから取り、native 側に別に覚えさせない（2 つの覚えがずれると、見えている URL と違うページを開く）
    */
   function navPage(tab: string, action: "back" | "forward" | "reload") {
     const failed =
@@ -482,7 +482,7 @@ export function createPages(deps: {
   /** 読み込みを止める（URL バーの「×」・読み込み中の Esc・ブラウザのタブの Dialog の c）。読み込み中でなければ何もしない。 */
   function stopPage(tab: string) {
     if (!untrack(tabs).tabs.find((x) => x.id === tab)?.loading) return;
-    // 殻の知らせを待たずに印を消す（読み込みが終われば、殻が「読み込み中でない」を知らせる）
+    // native 側の知らせを待たずに印を消す（読み込みが終われば、native 側が「読み込み中でない」を知らせる）
     setTabs((s) => updateTab(s, tab, { loading: undefined }));
     void stopTab(tab).catch(() => {});
   }
@@ -512,7 +512,7 @@ export function createPages(deps: {
     void goTab(tab, opened).catch(() => {});
   }
 
-  /** タブ → 殻が断った遷移を開き直した時刻（MAX_REOPENS）。新しいタブで開いた分は "" */
+  /** タブ → native 側が断った遷移を開き直した時刻（MAX_REOPENS）。新しいタブで開いた分は "" */
   const reopens = new Map<string, readonly number[]>();
   /** id（reopens の）の遷移を、もう 1 回開き直してよいか。よければ数える。 */
   function mayReopen(id: string): boolean {
@@ -527,11 +527,11 @@ export function createPages(deps: {
     return true;
   }
   /**
-   * ページのリンク・転送などが、マシンの名前の付いた localhost を、中継のポートでない URL で指していて、殻が断った（machine_host.rs）。
+   * ページのリンク・転送などが、マシンの名前の付いた localhost を、中継のポートでない URL で指していて、native 側が断った（machine_host.rs）。
    * 出しているページと同じ origin（URL の欄に出ているホストとポート）を指す、ページ全体の移動なら、中継の URL で開き直す。
    * ほかは理由を出す。人が URL バーに打てば開ける。
    */
-  function refusedByShell(e: {
+  function refusedByNative(e: {
     tab: string;
     url: string;
     kind: RefusedMove;
@@ -594,7 +594,7 @@ export function createPages(deps: {
 
   /**
    * URL を開く。`ws` を渡し、内蔵ブラウザを有効にしていれば（#203）、そのワークスペースの新しいタブで開く。
-   * そうでなければ手元の外部ブラウザで開く。どちらも、リモートのマシンの localhost 系は、殻が `kisui relay` の中継越しに開く（#96・#127）。
+   * そうでなければ手元の外部ブラウザで開く。どちらも、リモートのマシンの localhost 系は、native 側が `kisui relay` の中継越しに開く（#96・#127）。
    * http と https でない URL では何もしない。開けなければ、理由を画面に出す。
    */
   function openUrlFor(target: string, url: string, ws?: WorkspaceId) {
@@ -675,8 +675,8 @@ export function createPages(deps: {
               untrack(tabs).tabs.some((t) => t.id === e.tab && t.loadError);
             if (!failed && isOpenableUrl(url))
               setTabs((t) => updateTab(t, e.tab, { url }));
-            // 読み込み中は地球のアイコン（#237。読み込みが終われば、殻が新しいページの favicon を知らせる）。
-            // 前の失敗の表示は、殻が onTabLoadCleared で片付けさせる（ページが替わったときも、そちらで来る）
+            // 読み込み中は地球のアイコン（#237。読み込みが終われば、native 側が新しいページの favicon を知らせる）。
+            // 前の失敗の表示は、native 側が onTabLoadCleared で片付けさせる（ページが替わったときも、そちらで来る）
             if (e.loading)
               setTabs((t) => updateTab(t, e.tab, { favicon: undefined }));
           }),
@@ -713,7 +713,7 @@ export function createPages(deps: {
               }),
             ),
           ),
-          onTabRefused(refusedByShell),
+          onTabRefused(refusedByNative),
           // ページで Esc が押された（#449）。読み込み中なら止める。読み込み中でなければ、ページが受けるだけ
           onTabEscape((e) => stopPage(e.tab)),
           onTabFavicon((e) =>
@@ -731,7 +731,7 @@ export function createPages(deps: {
             setTabs((t) =>
               updateTab(t, e.tab, {
                 detached: e.label ?? undefined,
-                // 問いは、ページを持つ Window が出す。移った先がページを置くと、殻がそこへ送り直す
+                // 問いは、ページを持つ Window が出す。移った先がページを置くと、native 側がそこへ送り直す
                 ask: undefined,
               }),
             ),

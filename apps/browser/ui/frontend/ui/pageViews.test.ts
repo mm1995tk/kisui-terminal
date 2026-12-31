@@ -91,29 +91,29 @@ afterEach(() => {
 
 /** ページ b1 を出し、開き終えるまで進める。native は、画面をページより前に出せる OS（macOS）か */
 async function setup({ native = false, b2Url = "http://example.com/" } = {}) {
-  /** 殻に頼んだ層の切り替え（ui は画面を、pages はページを前に） */
+  /** native 側に頼んだ層の切り替え（ui は画面を、pages はページを前に） */
   const layers: string[] = [];
-  /** 殻に頼んだ、ページの見せる・隠す */
+  /** native 側に頼んだ、ページの見せる・隠す */
   const shows: boolean[] = [];
   const focused: string[] = [];
   /** 画面に伝わった、押したページ */
   const pressed: string[] = [];
-  /** 殻に頼んだ、ページの左の端 */
+  /** native 側に頼んだ、ページの左の端 */
   const moves: number[] = [];
-  /** 殻が、ページを動かし終えるまで待たせるもの */
+  /** native 側が、ページを動かし終えるまで待たせるもの */
   const slow = { wait: Promise.resolve() };
   /** ページの枠の左の端と幅 */
   const area = { left: 0, width: 400 };
   /** ページの枠の上の端に置いたもの（URL バー・ページの問いの帯）の四角 */
   const bars: { left: number; top: number; width: number; height: number }[] =
     [];
-  /** 殻に頼んだ、ページの上の端 */
+  /** native 側に頼んだ、ページの上の端 */
   const tops: number[] = [];
   /** b1 のページが、問いの答えを待っているか */
   const [asking, setAsking] = createSignal(false);
-  /** 殻から、ページ id にキーが来たと知らせる */
+  /** native 側から、ページ id にキーが来たと知らせる */
   let tell: (id: string) => void = () => {};
-  /** 殻から、ページの地の色を知らせる */
+  /** native 側から、ページの地の色を知らせる */
   let tellGround: (e: { tab: string; color: string }) => void = () => {};
   const [active, setActive] = createSignal<string | undefined>("b1");
   const [shown, setShown] = createSignal<readonly string[]>(["b1"]);
@@ -292,7 +292,7 @@ describe("ページを押した知らせ", () => {
     s.dispose();
   });
 
-  it("ページが問いの答えを待っていれば、キーを向け直す（殻が、問いのほうへ移す）", async () => {
+  it("ページが問いの答えを待っていれば、キーを向け直す（native 側が、問いのほうへ移す）", async () => {
     const s = await setup();
     page.hasFocus = false;
     s.tell("b1");
@@ -347,7 +347,7 @@ describe("画面の並びが変わる前に、ページを先に動かす", () =
     return { preview: () => (set(300), () => set(0)), change: () => set(300) };
   };
 
-  it("殻が動かし終えてから、並びを変える。その間、見回りはページを戻さない", async () => {
+  it("native 側が動かし終えてから、並びを変える。その間、見回りはページを戻さない", async () => {
     const s = await setup();
     const inset = insidePane({ x: 0, y: 0, w: 400, h: 400 }).x;
     let moved = () => {};
@@ -366,7 +366,7 @@ describe("画面の並びが変わる前に、ページを先に動かす", () =
     s.dispose();
   });
 
-  it("殻が答えなくても、並びは変える", async () => {
+  it("native 側が答えなくても、並びは変える", async () => {
     const s = await setup();
     s.slow.wait = new Promise(() => {});
     const { preview, change } = opening(s.area);

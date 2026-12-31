@@ -136,7 +136,7 @@ export const EditMemo: Story = {
 };
 
 /**
- * メモのプレビューの答えを待っている間（殻がログインシェルに $EDITOR を聞くので、数秒かかることがある）。
+ * メモのプレビューの答えを待っている間（native 側がログインシェルに $EDITOR を聞くので、数秒かかることがある）。
  * 待つ間は `e`・`a`・`m` を押しても入力欄を出さない（届いた答えが、あとから出した入力欄を消さないように）。Esc は Dialog を閉じる。
  */
 export const PreviewPending: Story = {

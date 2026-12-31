@@ -1,0 +1,15 @@
+[package]
+name = "kisui-native-checks"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+description = "Checks of the sources of the native side that the compiler cannot make"
+publish = false
+
+[lib]
+path = "lib.rs"
+doctest = false
+
+[dev-dependencies]
+kisui-native = { path = "../../../ui/gui/native" }
+serde_json.workspace = true

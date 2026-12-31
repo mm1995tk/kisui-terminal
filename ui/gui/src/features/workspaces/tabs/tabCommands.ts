@@ -26,7 +26,7 @@ import {
   windowReachAllowed,
   type Machine,
 } from "../../sessions/machines.ts";
-import { LOCAL } from "../../sessions/shell.ts";
+import { LOCAL } from "../../sessions/native.ts";
 import {
   displayName,
   gwsByRef,

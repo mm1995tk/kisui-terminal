@@ -1,5 +1,5 @@
 // 接続を選ぶ Dialog から、手元の PC の DB の接続を足す・直す・消す（#486）の操作。決まりは connectionForm.ts。
-// 書くのは殻（config.local.toml）。書けたら、接続を選ぶ Dialog の一覧を聞き直す（手元の kisui serve は要求のたびに設定を読み直す）。
+// 書くのは native 側（config.local.toml）。書けたら、接続を選ぶ Dialog の一覧を聞き直す（手元の kisui serve は要求のたびに設定を読み直す）。
 // パスワードは扱わない。画面にも Tauri にも触らない。
 import { createSignal, untrack } from "solid-js";
 

@@ -2002,13 +2002,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "kisui-browser-shell"
+name = "kisui-browser-native"
 version = "0.0.0"
 dependencies = [
  "block2",
  "core-foundation 0.10.1",
  "javascriptcore-rs",
- "kisui-shell",
+ "kisui-native",
  "libc",
  "objc2",
  "objc2-app-kit",
@@ -2024,10 +2024,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "kisui-db-shell"
+name = "kisui-db-native"
 version = "0.0.0"
 dependencies = [
- "kisui-shell",
+ "kisui-native",
  "rfd",
  "serde",
  "serde_json",
@@ -2043,7 +2043,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kisui-shell"
+name = "kisui-native"
 version = "0.0.0"
 dependencies = [
  "arboard",
@@ -2069,10 +2069,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "kisui-shell-checks"
+name = "kisui-native-checks"
 version = "0.0.0"
 dependencies = [
- "kisui-shell",
+ "kisui-native",
  "serde_json",
 ]
 
@@ -2080,9 +2080,9 @@ dependencies = [
 name = "kisui-terminal"
 version = "0.3.0"
 dependencies = [
- "kisui-browser-shell",
- "kisui-db-shell",
- "kisui-shell",
+ "kisui-browser-native",
+ "kisui-db-native",
+ "kisui-native",
  "serde_json",
  "tauri",
  "tauri-build",

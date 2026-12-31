@@ -22,7 +22,7 @@ import {
 } from "./machines.ts";
 import { callerOrigin, createPaneRelay, type LocalGate } from "./paneRelay.ts";
 import { parsePaneRelay, parseWindowRun } from "./session.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 
 const machines: Machine[] = [
   { target: "dev-vm", name: "dev", fixed: true },

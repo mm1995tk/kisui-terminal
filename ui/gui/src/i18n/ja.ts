@@ -1047,7 +1047,7 @@ export const ja: Record<Key, string> = {
   "workspaceContext.err.form": "この項目は登録できません",
   "workspaceContext.err.fix": "項目を確かめられませんでした：{error}",
   "workspaceContext.err.fixAnswer":
-    "項目を確かめられませんでした：Window の殻の答えを読めませんでした",
+    "項目を確かめられませんでした：Window の native 側の答えを読めませんでした",
   "workspaceContext.tidied.title": "Workspace context を片付けました",
   "workspaceContext.tidied.done":
     "覚えていた項目に、Workspace context の決まりに合わないものがありました。{dropped} 件を外し、{untitled} 件は題だけを外しました。元の値は {file} に残してあります",
@@ -1072,7 +1072,7 @@ export const ja: Record<Key, string> = {
   "workspaceContext.err.cwd": "ペインのフォルダを読めませんでした: {error}",
   "workspaceContext.err.memo": "メモを開けませんでした：{error}",
   "workspaceContext.err.memoAnswer":
-    "メモを開けませんでした：Window の殻の答えを読めませんでした",
+    "メモを開けませんでした：Window の native 側の答えを読めませんでした",
   "workspaceContext.cant.memo":
     "メモは、プレビュー（Enter）・書く（e）・消す（d）だけができます",
   "workspaceContext.cant.paneUrl":

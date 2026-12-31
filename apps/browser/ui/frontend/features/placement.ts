@@ -1,9 +1,9 @@
-// 内蔵ブラウザのタブのページを置く場所（殻に渡す Placement）の比べ方。DOM も Tauri も使わない。
+// 内蔵ブラウザのタブのページを置く場所（native 側に渡す Placement）の比べ方。DOM も Tauri も使わない。
 // ページを置く画面（Main Window の画面と、Detached Window の画面）が、どちらもこれで比べる。
 
 import type { Placement } from "./os.ts";
 
-/** 同じ場所か（変わったときだけ殻に送る）。viewport の大きさが変わったときも、殻が決め直せるように送る。 */
+/** 同じ場所か（変わったときだけ native 側に送る）。viewport の大きさが変わったときも、native 側が決め直せるように送る。 */
 export function samePlace(a: Placement | null, b: Placement | null): boolean {
   if (a === null || b === null) return a === b;
   return (

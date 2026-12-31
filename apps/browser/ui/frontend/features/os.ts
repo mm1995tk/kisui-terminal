@@ -1,4 +1,4 @@
-// 内蔵ブラウザのタブ（#202）が、外（Tauri の殻。apps/browser/ui/shell/src/browser.rs）に頼むこと。
+// 内蔵ブラウザのタブ（#202）が、外（Tauri の native 側。apps/browser/ui/native/src/browser.rs）に頼むこと。
 // 機能と画面はこの形だけを知る。本物は apps/browser/ui/frontend/infrastructure/browser.ts にあり、registry/os.ts が渡す。
 
 import type { DownloadDone } from "#gui/features/apps/downloads.ts";
@@ -17,9 +17,9 @@ export interface Bounds {
 }
 
 /**
- * タブのページを置く場所。殻に渡す形（論理ピクセル。画面の viewport の左上が原点）。
- * `vw`・`vh` は、四角を測ったときの viewport の大きさ。殻（macOS）は、これと画面の view の枠から、viewport が Window の
- * どこにあるかを決める（shell/src/page_frame.rs。#442）。
+ * タブのページを置く場所。native 側に渡す形（論理ピクセル。画面の viewport の左上が原点）。
+ * `vw`・`vh` は、四角を測ったときの viewport の大きさ。native 側（macOS）は、これと画面の view の枠から、viewport が Window の
+ * どこにあるかを決める（native/src/page_frame.rs。#442）。
  */
 export interface Placement extends Bounds {
   vw: number;
@@ -28,7 +28,7 @@ export interface Placement extends Bounds {
   r: number;
 }
 
-/** ページが新しい Window を開いた知らせ（#204）。tab は殻が付けた新しいタブの id、opener は開いた元のタブ。 */
+/** ページが新しい Window を開いた知らせ（#204）。tab は native 側が付けた新しいタブの id、opener は開いた元のタブ。 */
 export interface TabPopup {
   opener: string;
   tab: string;
@@ -44,10 +44,10 @@ type Off = () => void;
  */
 export type PasskeyLogin = "opened" | "no-sites" | "incognito" | "not-allowed";
 
-/** 殻が断った、ページの移動の種類（machine_host.rs の Move） */
+/** native 側が断った、ページの移動の種類（machine_host.rs の Move） */
 export type RefusedMove = "page" | "newWindow" | "other";
 
-/** 内蔵ブラウザのタブについて、外（Tauri の殻）に頼むこと。タブのページ（子の webview）の操作、覚えているタブとブックマークの読み書き、ページからの知らせ、ダウンロード。 */
+/** 内蔵ブラウザのタブについて、外（Tauri の native 側）に頼むこと。タブのページ（子の webview）の操作、覚えているタブとブックマークの読み書き、ページからの知らせ、ダウンロード。 */
 export interface BrowserOs {
   /**
    * タブ（子の webview）を作る。作るだけで、キーは向けない。keys は、ページにキーがあっても受けるキー（リーダーと Shortcut）。
@@ -68,27 +68,27 @@ export interface BrowserOs {
     proxyLoopback?: string,
   ): Promise<void>;
   /**
-   * タブで url を開くときに、ページに実際に開かせる URL（#203。殻の open_url.rs の browser_resolve_url）。
-   * `target` はタブのワークスペースのマシン。リモートのマシンの localhost 系なら、殻が `kisui relay` の中継を用意して、
+   * タブで url を開くときに、ページに実際に開かせる URL（#203。native 側の open_url.rs の browser_resolve_url）。
+   * `target` はタブのワークスペースのマシン。リモートのマシンの localhost 系なら、native 側が `kisui relay` の中継を用意して、
    * 手元の待ち受けの URL を返す（そのポートで誰も待っていなければ失敗する）。ほかはそのまま返す。
    */
   resolveTabUrl(target: string, url: string): Promise<string>;
   /**
-   * ホストに書くマシンの名前（machineHost.ts）と、通信を記録しているタブの別名の土台（loopback.ts）を殻に渡す。
-   * ページが自分でほかのマシンの localhost を開こうとしたら、殻が断る（machine_host.rs）。
+   * ホストに書くマシンの名前（machineHost.ts）と、通信を記録しているタブの別名の土台（loopback.ts）を native 側に渡す。
+   * ページが自分でほかのマシンの localhost を開こうとしたら、native 側が断る（machine_host.rs）。
    */
   tellMachineHosts(
     hosts: readonly { name: string; target: string }[],
     aliases: readonly string[],
   ): Promise<void>;
   /**
-   * タブの位置と大きさを合わせる。Window の形が変わったときは、殻（macOS）が、次にこれを呼ぶまで、自分でページを追従させる
+   * タブの位置と大きさを合わせる。Window の形が変わったときは、native 側（macOS）が、次にこれを呼ぶまで、自分でページを追従させる
    * （同じ場所を送り直さなくてよい。#442）。
    */
   moveTab(tab: string, b: Placement): Promise<void>;
   /** タブを見せる・隠す（隠すと、キーは kisui-terminal の画面に戻る）。 */
   showTabView(tab: string, visible: boolean): Promise<void>;
-  /** タブのページにキーを向ける。ページが問いの答えを待っている間は、殻はページでなく画面に向け、問いを送り直す（onTabAsk の keys）。 */
+  /** タブのページにキーを向ける。ページが問いの答えを待っている間は、native 側はページでなく画面に向け、問いを送り直す（onTabAsk の keys）。 */
   focusTab(tab: string): Promise<void>;
   /** タブで URL を開く。 */
   goTab(tab: string, url: string): Promise<void>;
@@ -126,7 +126,7 @@ export interface BrowserOs {
   /**
    * タブのページ（子の webview）だけを壊す（#614）。`closeTabView` と違い、タブが Detached Window にあっても、その Window は
    * 閉じず、タブも持たせたまま残す。ページを作り直すとき（通すプロキシが替わった）に使う。作り直すのは `openTab`
-   * （タブが Detached Window にあれば、殻は、その Window の中に隠したページを作り、置き場所はその Window の画面が決める）。
+   * （タブが Detached Window にあれば、native 側は、その Window の中に隠したページを作り、置き場所はその Window の画面が決める）。
    */
   discardTabView(tab: string): Promise<void>;
   /** 覚えていたタブ。 */
@@ -141,7 +141,7 @@ export interface BrowserOs {
    * ページの読み込みが、ページが出る前に失敗した（#432。証明書が信頼できない・名前が引けない・つながらないなど）。
    * プロキシ（#409）に通したタブで、プロキシが行き先につながらなかったときも、これが来る。
    * ページは替わらず、前のページが残る。画面は、そのタブのページを隠して、url（開こうとした URL）と理由を出す。
-   * 片付けるのは onTabLoadCleared が来たとき。reason は殻の分類（loadError.ts の LoadReason）。
+   * 片付けるのは onTabLoadCleared が来たとき。reason は native 側の分類（loadError.ts の LoadReason）。
    */
   onTabLoadFailed(
     h: (e: {
@@ -157,17 +157,17 @@ export interface BrowserOs {
    */
   onTabLoadCleared(h: (e: { tab: string }) => void): Promise<Off>;
   /**
-   * ページを読み込み中か・進み具合が変わった（#449。殻が OS の WebView の状態を読む。ページが出る前の、つながるまでの間も来る）。
+   * ページを読み込み中か・進み具合が変わった（#449。native 側が OS の WebView の状態を読む。ページが出る前の、つながるまでの間も来る）。
    * progress は 0〜100。画面は、URL バーの下の端に進み具合の線を出し、↻ を「×」に替える。
    */
   onTabLoading(
     h: (e: { tab: string; loading: boolean; progress: number }) => void,
   ): Promise<Off>;
-  /** 戻る先・進む先があるかが変わった（#450。殻が OS の WebView の履歴を読む）。画面は URL バーの ←・→ の見た目に使う。 */
+  /** 戻る先・進む先があるかが変わった（#450。native 側が OS の WebView の履歴を読む）。画面は URL バーの ←・→ の見た目に使う。 */
   onTabHistory(
     h: (e: { tab: string; back: boolean; forward: boolean }) => void,
   ): Promise<Off>;
-  /** ページが開こうとした URL を、殻が断った（tellMachineHosts）。kind は移動の種類で、page はページ全体の移動、
+  /** ページが開こうとした URL を、native 側が断った（tellMachineHosts）。kind は移動の種類で、page はページ全体の移動、
    * newWindow は新しい Window、other は開き直してはいけないもの（iframe の中・フォームの POST・見分けられないもの）。ページは前のまま。 */
   onTabRefused(
     h: (e: { tab: string; url: string; kind: RefusedMove }) => void,
@@ -184,14 +184,14 @@ export interface BrowserOs {
   /** ページの題が変わった。 */
   onTabTitle(h: (e: { tab: string; title: string }) => void): Promise<Off>;
   /**
-   * ページの favicon を読んだ（#237）。icon は 32×32 の PNG の data: URL（殻が形を確かめたもの）。取れなければ ""。
-   * ページの読み込みが始まったら、画面は前の favicon を消す（殻は前のページの答えを捨てる）。
+   * ページの favicon を読んだ（#237）。icon は 32×32 の PNG の data: URL（native 側が形を確かめたもの）。取れなければ ""。
+   * ページの読み込みが始まったら、画面は前の favicon を消す（native 側は前のページの答えを捨てる）。
    */
   onTabFavicon(h: (e: { tab: string; icon: string }) => void): Promise<Off>;
-  /** ページにキーがあるときに、リーダーか Shortcut が押された（殻がキーを kisui-terminal の画面に移してから届く）。 */
+  /** ページにキーがあるときに、リーダーか Shortcut が押された（native 側がキーを kisui-terminal の画面に移してから届く）。 */
   onTabKey(h: (e: KeyLike & { tab: string }) => void): Promise<Off>;
   /**
-   * ページが新しい Window（`target=_blank` のリンク・`window.open`）を開いた（#204）。殻はもう webview を作ってある。
+   * ページが新しい Window（`target=_blank` のリンク・`window.open`）を開いた（#204）。native 側はもう webview を作ってある。
    * 画面は、開いた元のタブと同じワークスペースに、新しいタブとして足す。
    */
   onTabPopup(h: (e: TabPopup) => void): Promise<Off>;
@@ -207,8 +207,8 @@ export interface BrowserOs {
   onTabAsk(h: (e: PageAskEvent) => void): Promise<Off>;
   /**
    * タブのページを持つ Window が替わった（#608）。label が Detached Window（タブを 1 つ表示する別の Window）のラベルなら、そこへ
-   * 移った。null なら Main Window へ戻った。ページは作り直されない（殻が、子の webview をそのまま移す）。
-   * 殻は、移すとき・戻すときにページを隠す。戻ってきたページは、画面が置き直して見せる。
+   * 移った。null なら Main Window へ戻った。ページは作り直されない（native 側が、子の webview をそのまま移す）。
+   * native 側は、移すとき・戻すときにページを隠す。戻ってきたページは、画面が置き直して見せる。
    */
   onTabDetached(
     h: (e: { tab: string; label: string | null }) => void,
@@ -225,8 +225,8 @@ export interface BrowserOs {
   /** ダウンロードしたファイルのフォルダを表示する。 */
   revealDownload(id: number): Promise<void>;
   /**
-   * 重なりもの（Notice・リーダーの案内・キャラクター・メニュー）を、ページを縮めずにページの上に重ねられるかを殻に聞く（macOS だけ true）。
-   * true のとき、殻は画面（メインの webview）の背景を透明にする。
+   * 重なりもの（Notice・リーダーの案内・キャラクター・メニュー）を、ページを縮めずにページの上に重ねられるかを native 側に聞く（macOS だけ true）。
+   * true のとき、native 側は画面（メインの webview）の背景を透明にする。
    */
   enableOverlay(): Promise<boolean>;
   /**

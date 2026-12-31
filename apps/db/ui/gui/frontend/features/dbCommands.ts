@@ -32,7 +32,7 @@ import {
 } from "#gui/features/commands/windowRun.ts";
 import type { Sessions } from "#gui/features/sessions/controller.ts";
 import { windowReachAllowed } from "#gui/features/sessions/machines.ts";
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import {
   gwsByRef,
   gwsOfTerm,

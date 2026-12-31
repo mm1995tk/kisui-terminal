@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { AskpassRequest, ClosedEvent, ShellApi } from "./shell.ts";
+import type { AskpassRequest, ClosedEvent, NativeApi } from "./native.ts";
 import {
   connectShj,
   ConnectError,
@@ -32,7 +32,7 @@ function fakeApi(
       list.splice(list.indexOf(f), 1);
     });
   };
-  const api: ShellApi = {
+  const api: NativeApi = {
     listSshHosts: async () => [],
     configGui: async () => ({
       machines: [],

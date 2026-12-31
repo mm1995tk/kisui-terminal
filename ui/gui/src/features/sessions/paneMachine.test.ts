@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { paneMachine } from "./paneMachine.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 
 const sessions = (targets: string[]) => ({
   targets: () => targets,

@@ -1,12 +1,12 @@
 // Dialog のマシンの一覧と、その決まり。サイドバーに出るのは「ローカル」と、設定ファイルの [[gui.machines]] のマシンだけ。
 // 一覧を持つのは設定ファイル（config.toml に config.local.toml を重ねたもの）で、Dialog で足す・名前を変える・外すと、
-// 殻が config.local.toml を書き換える（config_list.rs。config.toml には書かない）。ここは、書く前の確かめと、一覧の組み立てを持つ。
+// native 側が config.local.toml を書き換える（config_list.rs。config.toml には書かない）。ここは、書く前の確かめと、一覧の組み立てを持つ。
 //
 // 前の版は、Window で足したマシンを webview の localStorage（キー shijimi-editor.machines。その前は shijimi-editor.lastTargets）に
 // 記録していた。その記録は、この版で最初に起動したときに config.local.toml に移す（moveRecords.ts）。ここの loadMachines は、そのときだけ読む。
 
 import type { KeyValueStore } from "../keyValueStore.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 import { T, inAllLangs } from "../../i18n/index.ts";
 
 /** config.toml にだけ書いたマシンを変えようとしたときの理由。 */
@@ -38,7 +38,7 @@ export const MACHINES_KEY = "shijimi-editor.machines";
 /** もっと前の版の記録のキー（つなぎ先の JSON 配列）。MACHINES_KEY が無いときだけ、移すために読む。 */
 export const LEGACY_KEY = "shijimi-editor.lastTargets";
 
-/** ssh の引数に渡してよい行き先か（殻の valid_host と同じ決まり）。理由を返す。よければ undefined。 */
+/** ssh の引数に渡してよい行き先か（native 側の valid_host と同じ決まり）。理由を返す。よければ undefined。 */
 export function targetProblem(t: string): string | undefined {
   if (t === "") return T("machine.err.empty");
   if (t === LOCAL) return T("machine.err.reserved");
@@ -199,7 +199,7 @@ export function fromConfig(config: ConfigMachine[]): Machine[] {
   });
 }
 
-/** 殻が config.local.toml に書けなかった理由（config_list.rs の EditError）。 */
+/** native 側が config.local.toml に書けなかった理由（config_list.rs の EditError）。 */
 export interface MachineEditError {
   kind:
     | "exists"
@@ -216,7 +216,7 @@ export interface MachineEditError {
   detail: string;
 }
 
-/** 殻から来た、書けなかった理由（MachineEditError の形）か。 */
+/** native 側から来た、書けなかった理由（MachineEditError の形）か。 */
 export function isMachineEditError(e: unknown): e is MachineEditError {
   return (
     typeof e === "object" &&
@@ -227,7 +227,7 @@ export function isMachineEditError(e: unknown): e is MachineEditError {
   );
 }
 
-/** 殻が config.local.toml に書けなかった理由を、画面に出す 1 文にする（殻から来たもの以外も受ける）。 */
+/** native 側が config.local.toml に書けなかった理由を、画面に出す 1 文にする（native 側から来たもの以外も受ける）。 */
 export function machineEditError(e: unknown): string {
   if (isMachineEditError(e)) {
     const { kind, detail } = e;

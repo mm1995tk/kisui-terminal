@@ -64,7 +64,7 @@ describe("ブックマーク（#205）", () => {
     assert.deepEqual(filterBookmarks([A, B], "alpha docs"), []);
   });
 
-  it("殻が読んだものは、形の違うもの・同じ URL の 2 つ目を捨てる", () => {
+  it("native 側が読んだものは、形の違うもの・同じ URL の 2 つ目を捨てる", () => {
     assert.deepEqual(fromLoaded(null), []);
     assert.deepEqual(
       fromLoaded([

@@ -94,7 +94,7 @@ describe("内蔵ブラウザのタブ", () => {
     assert.equal(tabTitle({ ...t, title: "" }), "a.example");
   });
 
-  it("覚える形に直して戻すと、タブが戻る。畳んだ印は殻に書かない", () => {
+  it("覚える形に直して戻すと、タブが戻る。畳んだ印は native 側に書かない", () => {
     const s = three();
     const stored = toStored(s);
     assert.deepEqual(stored.collapsed, []);
@@ -182,7 +182,7 @@ describe("内蔵ブラウザのタブ", () => {
     ]);
   });
 
-  it("新しいタブの id は、殻のラベルに使える形", () => {
+  it("新しいタブの id は、native 側のラベルに使える形", () => {
     for (let i = 0; i < 20; i++) assert.ok(validTabId(newTabId()));
     assert.equal(
       newTabId(() => 0),

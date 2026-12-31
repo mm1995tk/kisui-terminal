@@ -8,7 +8,7 @@ import { createMascotStore } from "../../../features/mascot/mascotStore.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
 import { LeaderMenu, setLeaderPath } from "./LeaderMenu.tsx";
 
-/** 殻への頼みが無い所（キャラクターは出ない） */
+/** native 側への頼みが無い所（キャラクターは出ない） */
 const none = () => Promise.reject(new Error("storybook"));
 const mascot = createMascotStore({
   load: none,

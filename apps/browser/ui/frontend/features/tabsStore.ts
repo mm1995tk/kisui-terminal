@@ -1,6 +1,6 @@
 // 内蔵ブラウザのタブ（#202）の持ち物。タブの中身（URL・題・表示の大きさ）。
-// 開いていたタブは殻がデータのフォルダに覚え、再起動したら戻す（tabs.ts・browser.rs）。
-// 画面にも Tauri にも触らない。殻への頼みは BrowserOs（os.ts）で受け取る。
+// 開いていたタブは native 側がデータのフォルダに覚え、再起動したら戻す（tabs.ts・browser.rs）。
+// 画面にも Tauri にも触らない。native 側への頼みは BrowserOs（os.ts）で受け取る。
 import { createSignal, onCleanup, untrack } from "solid-js";
 
 import type { PageTabs } from "#gui/features/apps/pageTabs.ts";
@@ -21,7 +21,7 @@ import {
 /** createBrowserTabs が返す持ち物。 */
 export type BrowserTabs = ReturnType<typeof createBrowserTabs>;
 
-/** ブラウザのタブの持ち物を作る。タブの中身を持ち、変わったら少し待ってから殻に覚えさせる。 */
+/** ブラウザのタブの持ち物を作る。タブの中身を持ち、変わったら少し待ってから native 側に覚えさせる。 */
 export function createBrowserTabs(deps: {
   os: Pick<BrowserOs, "loadTabs" | "saveTabs" | "closeTabView">;
 }) {

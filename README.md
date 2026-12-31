@@ -319,7 +319,7 @@ The Workspace switcher (at the bottom of the sidebar) and the database tab dialo
 
 ## Development
 
-Use the Nix devShell (Go, gopls, gomod2nix, git, Node.js, Rust, and on Linux the WebView libraries). With direnv, `.envrc` enters it automatically. Every command runs from the root of the repository: `go.mod` (`kisui`, the server, and `shj`), `package.json` (the web UI, sources in `ui/gui/`) and `Cargo.toml` (a workspace whose member is the Tauri shell, `ui/gui/src-tauri`) are all there.
+Use the Nix devShell (Go, gopls, gomod2nix, git, Node.js, Rust, and on Linux the WebView libraries). With direnv, `.envrc` enters it automatically. Every command runs from the root of the repository: `go.mod` (`kisui`, the server, and `shj`), `package.json` (the web UI, sources in `ui/gui/`) and `Cargo.toml` (a workspace whose member is the native side, `ui/gui/src-tauri`) are all there.
 
 ```sh
 nix develop
@@ -328,7 +328,7 @@ go test ./...          # kisui and shj
 golangci-lint run      # kisui and shj (.golangci.yml)
 npm run lint           # the rules of the web UI (oxlint)
 npm test               # the web UI
-cargo test             # the Tauri shell
+cargo test             # the native side
 go build -o target/dev/kisui ./cmd/kisui   # the kisui the window starts (SHIJIMI_KISUI)
 SHIJIMI_KISUI=$PWD/target/dev/kisui npm run tauri dev   # run it (outside the devShell: nix run .#dev)
 npm run storybook      # one component at a time in a browser, without Tauri (docs/design/storybook.md)
@@ -338,7 +338,7 @@ nix flake check        # every check CI runs: formatting, golangci-lint, go test
 
 In `tauri dev` the terminals use the `shj` on your PATH; the built app ships its own (`packaging/`).
 
-The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the Tauri shell in `shell/`, with its entry point in `src-tauri/`), `ui/gui/src/panes/` is the base of the window that arranges Panes and knows nothing about what runs in them ([docs/design/panes.md](docs/design/panes.md)), `ui-kit/` is the parts and the look that the window and the apps of `apps/` share, `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `settings/` and what kisui keeps of the agreement with `shj` (`ctl/`); the tools of communication that only `core/` uses, such as the JSON-RPC (`rpc`), are in `core/internal/`, and the parts of `kisui serve` in `core/server/internal/`). `dict/` is the sentences `kisui` shows, in each language. `apps/terminal/core/emulator/wasm/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history. `apps/editor/` is shijimi-editor (`shj`; its `main` is in `cmd/shj`), with a README and docs of its own; it imports nothing of kisui; `cmd/kisui` is the only place that imports the apps of `apps/`.
+The layout: `ui/gui/` is the window (Solid + TypeScript in `src/`, laid out as `ui/`, `features/` and `infrastructure/`: see [docs/design/frontend-structure.md](docs/design/frontend-structure.md); the native side (Rust, Tauri) in `native/`, with its entry point in `src-tauri/`), `ui/gui/src/panes/` is the base of the window that arranges Panes and knows nothing about what runs in them ([docs/design/panes.md](docs/design/panes.md)), `ui-kit/` is the parts and the look that the window and the apps of `apps/` share, `cmd/kisui`, `ui/cli` and `core/` are `kisui` (Go): `cmd/kisui` is only its `main`, `ui/cli` its commands, and `core/` what they run (`server/`, `attach/`, `relay/`, `proxy/`, `settings/` and what kisui keeps of the agreement with `shj` (`ctl/`); the tools of communication that only `core/` uses, such as the JSON-RPC (`rpc`), are in `core/internal/`, and the parts of `kisui serve` in `core/server/internal/`). `dict/` is the sentences `kisui` shows, in each language. `apps/terminal/core/emulator/wasm/` is the Rust that wraps coneko-term into the wasm `kisui serve` runs. `docs/design/` is the design history. `apps/editor/` is shijimi-editor (`shj`; its `main` is in `cmd/shj`), with a README and docs of its own; it imports nothing of kisui; `cmd/kisui` is the only place that imports the apps of `apps/`.
 
 Releases are described in [docs/releasing.md](docs/releasing.md).
 

@@ -1,5 +1,5 @@
 // 起動と、外への頼みの本物の組み立て。
-// 機能（features/）と画面（ui/）は、外（Tauri の殻・webview の記録）への頼みを受け口の形（インターフェース）でしか知らない。
+// 機能（features/）と画面（ui/）は、外（Tauri の native 側・webview の記録）への頼みを受け口の形（インターフェース）でしか知らない。
 // 本物（infrastructure/）を選んで渡すのは、ここだけ。配置と依存の向きの決まりは docs/design/frontend-structure.md。
 import { init } from "coneko-term";
 import { render } from "solid-js/web";
@@ -37,7 +37,7 @@ import { showOsNotification } from "./infrastructure/tauri/notify.ts";
 import { openUrlExternally } from "./infrastructure/tauri/openUrl.ts";
 import { tauriWorkspaceContext } from "./infrastructure/tauri/workspaceContext.ts";
 import { applyScale } from "./infrastructure/tauri/scale.ts";
-import { tauriShell } from "./infrastructure/tauri/shell.ts";
+import { tauriNative } from "./infrastructure/tauri/native.ts";
 import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
 import { tauriUpdates } from "./infrastructure/tauri/updates.ts";
 import {
@@ -133,7 +133,7 @@ if (label !== POPUP_LABEL)
 if (label !== undefined && isDetachedWindowLabel(label)) {
   // Detached Window（detached_window.rs。#606）：Main Window から移したタブを 1 つ表示する。出せるのは、内蔵ブラウザの
   // タブのページ（#608）と、Terminal tab（#609）と、Database tab（#611）。ワークスペースとタブの状態と `kisui serve` への接続は Main Window の画面が
-  // 持つので、記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるタブについて殻に頼むことだけ
+  // 持つので、記録（store）も接続（shell）も渡さない。渡すのは、この Window にあるタブについて native 側に頼むことだけ
   // （Terminal tab は、Main Window の画面に中継してもらう）
   const os: DetachedWindowOs = {
     // どの中身が、どの場所にあるか（Main Window の画面が渡す）
@@ -179,7 +179,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
 } else {
   // メインウィンドウが外に頼むことの本物
   const ports: Ports = {
-    shell: tauriShell,
+    native: tauriNative,
     termRelay: tauriTermRelay,
     tabRelay: tauriTabRelay,
     detach: tauriDetach,

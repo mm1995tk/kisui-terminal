@@ -1,5 +1,5 @@
 // Window の地：後ろに見えるもの（デスクトップか画像）と、その上に敷く、サイドバーのリキッドグラスの面。Pane は、地の上に直接並ぶ。
-// デスクトップが透けて見える間は、面（サイドバーと、Pane の上の端の帯）の場所を測って殻に渡し、OS の view がリキッドグラスを描く。
+// デスクトップが透けて見える間は、面（サイドバーと、Pane の上の端の帯）の場所を測って native 側に渡し、OS の view がリキッドグラスを描く。
 import { createEffect, For, onCleanup, Show, type JSX } from "solid-js";
 
 import {

@@ -25,7 +25,7 @@ describe("features/ は、Detached Window を作る口を持たない", () => {
     );
   });
 
-  it("状態を持つファイルは、殻の命令を呼ばない", () => {
+  it("状態を持つファイルは、native 側の命令を呼ばない", () => {
     assert.doesNotMatch(read(STATE), /detached_window_|invoke|WindowCommand/);
   });
 });

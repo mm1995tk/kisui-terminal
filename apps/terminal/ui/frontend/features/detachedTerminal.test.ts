@@ -28,7 +28,7 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 }
 
-/** 偽の殻。画面が送ったものを溜め、Main Window の画面が渡すものを deliver で届ける。要求には、すぐ空の返事を返す。 */
+/** 偽の native 側。画面が送ったものを溜め、Main Window の画面が渡すものを deliver で届ける。要求には、すぐ空の返事を返す。 */
 function fakeOs() {
   const sent: FromDetached[] = [];
   let handler: ((messages: ToDetached[]) => void) | undefined;
@@ -82,12 +82,12 @@ function sink(): TermSink & { text: string } {
 
 describe("createDetachedTerminal", () => {
   it("届いたタブの状態でペインを作り、変わったら並べ直し、出力を書いて term.ack を返す。タブが無くなったら外す", async () => {
-    const shell = fakeOs();
+    const native = fakeOs();
     let versions = 0;
     const { term, dispose } = createRoot((dispose) => {
       const term = createDetachedTerminal({
         newProgram: newTermLink,
-        os: shell.os,
+        os: native.os,
       });
       createEffect(() => {
         void term.group();
@@ -96,16 +96,16 @@ describe("createDetachedTerminal", () => {
       return { term, dispose };
     });
     await settle();
-    assert.ok(shell.listening());
+    assert.ok(native.listening());
     assert.equal(
-      shell.sent[0]?.kind,
+      native.sent[0]?.kind,
       "hello",
       "動き出したら、タブの状態を頼む",
     );
     assert.equal(term.group(), undefined, "状態が届くまで、タブは無い");
     assert.equal(term.connected(), false);
 
-    shell.deliver({
+    native.deliver({
       kind: "state",
       workspace: { id: "w1", terms: ["t1", "t2"], focused: "t2" },
       connected: true,
@@ -123,7 +123,7 @@ describe("createDetachedTerminal", () => {
     const s = sink();
     (g!.list[0] as TermLink).bind(s);
     await settle();
-    shell.deliver({
+    native.deliver({
       kind: "event",
       method: "term.output",
       params: { termId: "t1", seq: 1, data: "YQ==" },
@@ -131,13 +131,13 @@ describe("createDetachedTerminal", () => {
     await settle();
     assert.equal(s.text, "a");
     assert.deepEqual(
-      shell.sent.filter((m) => m.kind === "ack"),
+      native.sent.filter((m) => m.kind === "ack"),
       [{ kind: "ack", termId: "t1", seq: 1 }],
     );
 
     // 同じタブの状態が変わったら、同じ持ち物のまま並べ直す
     const before = versions;
-    shell.deliver({
+    native.deliver({
       kind: "state",
       workspace: { id: "w1", terms: ["t1", "t2", "t3"] },
       connected: true,
@@ -151,26 +151,26 @@ describe("createDetachedTerminal", () => {
     assert.ok(versions > before, "並びが変わったら、描き直させる");
 
     // タブが無くなった
-    shell.deliver({ kind: "state", workspace: null, connected: true });
+    native.deliver({ kind: "state", workspace: null, connected: true });
     await settle();
     assert.equal(term.group(), undefined);
 
     dispose();
-    assert.ok(!shell.listening(), "片付けたら、聞くのをやめる");
+    assert.ok(!native.listening(), "片付けたら、聞くのをやめる");
   });
 
   it("閉じる頼みの返事より先に、この Window のタブが無くなったら、「閉じられなかった」と伝えない。タブがあるのに失敗したら伝える", async () => {
     const open = async () => {
-      const shell = fakeOs();
+      const native = fakeOs();
       const kept: string[] = [];
       // term.close の返事だけは返さない
       const os: DetachedTermOs = {
-        ...shell.os,
+        ...native.os,
         send: async (messages) => {
           const closing = messages.some(
             (m) => m.kind === "request" && m.method === "term.close",
           );
-          return closing ? [] : shell.os.send(messages);
+          return closing ? [] : native.os.send(messages);
         },
       };
       const { term, dispose } = createRoot((dispose) => ({
@@ -182,7 +182,7 @@ describe("createDetachedTerminal", () => {
         dispose,
       }));
       await settle();
-      shell.deliver({
+      native.deliver({
         kind: "state",
         workspace: { id: "w1", terms: ["t1"] },
         connected: true,
@@ -191,7 +191,7 @@ describe("createDetachedTerminal", () => {
       assert.equal(term.group()?.closePane("t1"), true);
       await settle();
       assert.deepEqual(kept, []);
-      return { shell, kept, dispose };
+      return { native, kept, dispose };
     };
 
     const gone = await open();
@@ -200,10 +200,10 @@ describe("createDetachedTerminal", () => {
     assert.deepEqual(gone.kept, []);
 
     const failed = await open();
-    const hello = failed.shell.sent.find((m) => m.kind === "hello");
+    const hello = failed.native.sent.find((m) => m.kind === "hello");
     // hello・（タブの状態の後の）頼みに続く番号のどれかが term.close のもの。全部を失敗にする
     for (let id = 1; id < 10; id++)
-      failed.shell.deliver({
+      failed.native.deliver({
         kind: "reply",
         id,
         client: hello?.kind === "hello" ? hello.client : "",
@@ -215,13 +215,13 @@ describe("createDetachedTerminal", () => {
   });
 
   it("Main Window で App のペインの隣に足したターミナルを見つけて、もう 1 つ足さずに使う", async () => {
-    const shell = fakeOs();
+    const native = fakeOs();
     const { term, dispose } = createRoot((dispose) => ({
-      term: createDetachedTerminal({ newProgram: newTermLink, os: shell.os }),
+      term: createDetachedTerminal({ newProgram: newTermLink, os: native.os }),
       dispose,
     }));
     await settle();
-    shell.deliver({
+    native.deliver({
       kind: "state",
       workspace: {
         id: "w1",
@@ -260,7 +260,7 @@ describe("createDetachedTerminal", () => {
     assert.equal(splits, 0);
     assert.deepEqual(shown, ["t2"]);
     assert.deepEqual(
-      shell.sent.flatMap((m) =>
+      native.sent.flatMap((m) =>
         m.kind === "request" && m.method === "term.input"
           ? [(m.params as { termId: string }).termId]
           : [],

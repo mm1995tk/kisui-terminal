@@ -1,8 +1,8 @@
-# kisui-terminal（GUI）のパッケージ。Tauri の殻（Rust）と、Solid の Web 画面（npm）を 1 つにする。
+# kisui-terminal（GUI）のパッケージ。Tauri の native 側（Rust）と、Solid の Web 画面（npm）を 1 つにする。
 #   web … buildNpmPackage で vite build した dist
-#   殻  … buildRustPackage。dist を ui/gui/dist に置いてから cargo build する
+#   native 側  … buildRustPackage。dist を ui/gui/dist に置いてから cargo build する
 #          （tauri が generate_context! で dist を実行ファイルに埋め込む）
-# package.json と Cargo.toml（workspace）はリポジトリの根にあるので、src は根から殻と画面に要るものだけを取る
+# package.json と Cargo.toml（workspace）はリポジトリの根にあるので、src は根から native 側と画面に要るものだけを取る
 #
 # 自動更新（feature `updater`）は付けない。Nix で入れた GUI の更新は nix flake update と home-manager switch で行う。
 # 版は Tauri の設定の `version` として TAURI_CONFIG で渡す（GUI はこれを自分の版として、リモートに入れる shj の版に使う）。
@@ -53,19 +53,19 @@ let
       # startupBackground.test.ts が窓の背景色を読む
       ../../ui/gui/src-tauri/tauri.conf.json
       # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
-      ../../ui/gui/shell/src/clipboard_popup.rs
-      # apps/browser/ui/frontend/infrastructure/favicon.test.ts が、殻がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
-      ../../apps/browser/ui/shell/src/browser_favicon.js
+      ../../ui/gui/native/src/clipboard_popup.rs
+      # apps/browser/ui/frontend/infrastructure/favicon.test.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
+      ../../apps/browser/ui/native/src/browser_favicon.js
       # apps/browser/ui/frontend/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
-      ../../apps/browser/ui/shell/src/browser_keys.js
-      # 殻が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
-      ../../ui/gui/shell/src/detached_term_methods.json
+      ../../apps/browser/ui/native/src/browser_keys.js
+      # native 側が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
+      ../../ui/gui/native/src/detached_term_methods.json
       # apps/media/ui/frontend/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media/core/backend/kinds.go
       # apps/browser/ui/frontend/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../core/proxy/testdata/loopback.json
       # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
-      # 正しい形の判定が kisui・殻と同じ答えになることを確かめる
+      # 正しい形の判定が kisui・native 側と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json
     ];
@@ -76,13 +76,13 @@ let
       ../../Cargo.toml
       ../../Cargo.lock
       ../../ui/gui/src-tauri
-      ../../ui/gui/shell
-      ../../apps/browser/ui/shell
-      ../../apps/db/ui/gui/shell
-      # workspace の member。殻の build には使わないが、cargo は member の Cargo.toml を読む
+      ../../ui/gui/native
+      ../../apps/browser/ui/native
+      ../../apps/db/ui/gui/native
+      # workspace の member。native 側の build には使わないが、cargo は member の Cargo.toml を読む
       ../../apps/terminal/core/emulator/wasm
-      # 殻のソースを読む検査。これも workspace の member
-      ../../tools/checks/shell
+      # native 側のソースを読む検査。これも workspace の member
+      ../../tools/checks/native
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json
@@ -109,7 +109,7 @@ let
       packageLock = lib.importJSON ../../package-lock.json;
     };
     npmConfigHook = pkgs.importNpmLock.npmConfigHook;
-    # tauri の CLI は殻のビルドには使わない（cargo を直接回す）。バイナリの取得を避ける
+    # tauri の CLI は native 側のビルドには使わない（cargo を直接回す）。バイナリの取得を避ける
     # --legacy-peer-deps：importNpmLock の hook は npm ci でなく npm install を回し、依存を file: の tgz に書き換えた
     # package.json から peer の依存を解き直す。file: の依存は版が分からず、peer の版の条件（typescript@<7 など）で
     # 止まるので、解き直さずに package-lock.json のとおりに入れる
@@ -129,14 +129,14 @@ pkgs.rustPlatform.buildRustPackage {
   inherit version;
   src = shellSrc;
   cargoLock.lockFile = ../../Cargo.lock;
-  # workspace の根で cargo を回し、殻の実行ファイル（ui/gui/src-tauri）だけを作る。テストは、それが使う殻の crate の分も回す
+  # workspace の根で cargo を回し、native 側の実行ファイル（ui/gui/src-tauri）だけを作る。テストは、それが使う native 側の crate の分も回す
   buildAndTestSubdir = "ui/gui/src-tauri";
   cargoTestFlags = [
     "--package=kisui-terminal"
-    "--package=kisui-shell"
-    "--package=kisui-browser-shell"
-    "--package=kisui-db-shell"
-    "--package=kisui-shell-checks"
+    "--package=kisui-native"
+    "--package=kisui-browser-native"
+    "--package=kisui-db-native"
+    "--package=kisui-native-checks"
   ];
 
   # release の画面は埋め込んだ Web を使う（cargo tauri build が自動で付ける feature）
@@ -166,8 +166,8 @@ pkgs.rustPlatform.buildRustPackage {
     pkgs.openssl
     pkgs.glib-networking
   ]
-  # macOS で殻をリンクする SDK。nixpkgs の既定（apple-sdk、14.x）でなく、配る版（build.yml。runner の Xcode）と
-  # 同じ世代にする。古い SDK にリンクした殻では、記録するプロキシに通したタブの HTTPS が NSURLErrorDomain -1200 で失敗する。
+  # macOS で native 側をリンクする SDK。nixpkgs の既定（apple-sdk、14.x）でなく、配る版（build.yml。runner の Xcode）と
+  # 同じ世代にする。古い SDK にリンクした native 側では、記録するプロキシに通したタブの HTTPS が NSURLErrorDomain -1200 で失敗する。
   # runner（macos-latest）の Xcode の SDK が上がったら、ここも上げる（flake-shell.nix も同じ）
   ++ lib.optionals stdenv.hostPlatform.isDarwin [ pkgs.apple-sdk_26 ];
 

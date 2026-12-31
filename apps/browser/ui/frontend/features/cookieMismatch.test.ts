@@ -20,7 +20,7 @@ async function settle(): Promise<void> {
 }
 
 describe("watchCookieMismatch", () => {
-  it("殻の知らせが届いたら、食い違いを 1 行ずつ並べて知らせ、片付けたら聞くのをやめる", async () => {
+  it("native 側の知らせが届いたら、食い違いを 1 行ずつ並べて知らせ、片付けたら聞くのをやめる", async () => {
     let handler: ((p: string[]) => void) | undefined;
     let off = false;
     const reported: (Problem | null)[] = [];
