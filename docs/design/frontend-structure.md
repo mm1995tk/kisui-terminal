@@ -65,14 +65,13 @@ ui/gui/src/
     detached-window/        # Detached Window（Main Window から移したタブを 1 つ表示する、別の Window。#606。設計は detached-window.md）
       page.tsx              # 入口。Main Window の画面が渡す並びのとおりに、Pane を並べる
       programOutside.ts     # ターミナルの部品に渡す、この画面でできること（ProgramOutside）
-    utilities/              # ほかのアプリを使っている間でも、デスクトップから呼び出す常駐ツール
-      clipboard/
-        page.tsx            # クリップボードの履歴の小さな Dialog（今あるのはこれだけ）
+    clipboard-window/       # ほかのアプリを使っている間でも、デスクトップから呼び出す、クリップボードの履歴の Window
+      page.tsx
     modules/                # 画面をまたいで使う、機能の知識を持つ部品
       apps/                 # App のペインの枠（AppFrame・AppPane・ProgramPane）と、App の画面の部品との取り決め（view.ts・tabApp.ts・fileApp.ts・programView.ts）
       commands/             # キーの一覧（`?` の Dialog）
       clipboard-history/
-        HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、常駐ツールの Dialog の両方が使う）
+        HistoryPanel.tsx    # 履歴の一覧（メインウィンドウの Dialog と、外から開く履歴の Window の両方が使う）
         pasteTarget.ts      # 履歴から貼る先（ターミナルと App の画面が登録する）
       panes-dialog/         # ペインの Dialog（ペインの名前・種類・マシンを見て、選ぶ・閉じる）
       pane-head/            # Pane の上の端の帯（マシンの色と名前・通信を記録している印）
@@ -159,13 +158,14 @@ apps/
 - **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`apps/i18n.test.ts`）。
 - **殻（Rust）も同じ分け方にする。** `apps/<名前>/infrastructure/` が呼ぶ命令は、その App の `shell/` にある。kisui 自身の殻は `ui/gui/shell/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
 - `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/ui/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
-- App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/utilities/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
+- App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/clipboard-window/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
 - **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
 
 置き場の名前についての決まり：
 
-- `ui/detached-window/` は Detached Window の画面。メインウィンドウ・常駐ツールとは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`ui/main-window/tab-window/`（ペインの Dialog と App の Dialog）とは別のもの。
-- `ui/main-window/` はメインウィンドウ全体。`ui/utilities/` は常駐ツールの画面で、今あるのはクリップボードの履歴だけ。メインウィンドウの中の Dialog（ダイアログ）は `utilities/` に置かない。
+- `ui/` の直下は、Window 1 つにフォルダ 1 つ（`main-window/`・`detached-window/`・`clipboard-window/`）と、どの Window も使う部品（`modules/`）。
+- `ui/detached-window/` は Detached Window の画面。メインウィンドウ・クリップボードの履歴の Window とは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`ui/main-window/tab-window/`（ペインの Dialog と App の Dialog）とは別のもの。
+- `ui/main-window/` はメインウィンドウ全体。`ui/clipboard-window/` は、kisui-terminal の外から開くクリップボードの履歴の Window。メインウィンドウの中の Dialog（ダイアログ）は `clipboard-window/` に置かない。
 - 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`ui/main-window/workspaces/` と `ui/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
 - `layout.tsx` と `page.tsx` は置き方の決まりで、Next.js や自動のルーティングを入れたのではない。`layout.tsx` は割り付けだけ、`page.tsx` は何を出すかを持つ。
 - `features/workspaces/tabs/` は、ターミナルのタブ・ブラウザのタブ・DB のタブを合わせたタブ全体の、追加・削除・並び順・選択を持つ。`apps/browser/features/` は、ブラウザのタブ 1 つずつのページの操作・ブックマーク・ダウンロードを持つ。`apps/db/features/` は、DB のタブ 1 つずつの中身（書きかけの SQL・結果）と SQL の実行を持つ。
@@ -260,7 +260,7 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | ペインの Dialog                 | `ui/modules/panes-dialog/`                           | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `ShellApi`（kisui serve へ）                      |
 | App の Dialog（DB）             | `tab-window/`                                        | `commands/`（種類の決め方）・`apps/db/features/`（結果のタブの行と、タブの操作）                       | `ShellApi`（kisui serve へ）                      |
 | App の Dialog（ブラウザ）       | `tab-window/`                                        | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
-| クリップボードの履歴            | `clipboard/`、常駐ツールは `ui/utilities/clipboard/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
+| クリップボードの履歴            | `clipboard/`、外から開く履歴の Window は `ui/clipboard-window/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
 | Workspace context の Dialog     | `workspace-context/`                                 | `workspace-context/`                                                                                   | `WorkspaceContextOs`                              |
 
 ## CSS の並び

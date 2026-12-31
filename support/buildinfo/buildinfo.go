@@ -4,7 +4,7 @@
 // keep the two apart when both are installed, such as the user's
 // configuration directory and the socket directory.
 //
-// The version is not here, because each app has its own: core/buildinfo
+// The version is not here, because each app has its own: ui/cli
 // (kisui-terminal) and apps/editor/internal/launch (shijimi-editor) say where
 // theirs comes from, and show it with Label.
 package buildinfo

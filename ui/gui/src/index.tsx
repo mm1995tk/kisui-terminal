@@ -164,11 +164,11 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   document.documentElement.style.background = "transparent";
   // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui-kit/components/glass/glass.css）
   if (!ground.desktop()) document.documentElement.dataset.ground = "none";
-  const { ClipboardUtilityPage } =
-    await import("./ui/utilities/clipboard/page.tsx");
+  const { ClipboardWindowPage } =
+    await import("./ui/clipboard-window/page.tsx");
   render(
     () => (
-      <ClipboardUtilityPage
+      <ClipboardWindowPage
         os={tauriClipboardPopup}
         list={listClipboardHistory}
         desktop={ground.desktop()}

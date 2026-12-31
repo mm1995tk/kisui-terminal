@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	editor  = "../../../apps/editor"
+	editor  = "../../../../apps/editor"
 	strs    = editor + "/internal/dict"
 	manual  = "manual" // the folder of the manual on the web, which is no code of the editor
 	minimum = 500      // fewer strings than this mean that the test does not find them

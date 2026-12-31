@@ -17,7 +17,7 @@
 //   同じ origin の画面で共有されるので、2 か所から書くと壊れる）。記録の受け口（KeyValueStore）を、この画面に渡さない。
 // - `kisui serve` への接続も Main Window の画面が持つ。この画面は Main Window に中継してもらう。
 // - 人に聞く Dialog や知らせ（ssh の質問・OS の通知の答え・「閉じる」の頼みなど）は、Main Window の画面だけが受けて処理する。
-// - メインウィンドウ（ui/main-window/）と常駐ツール（ui/utilities/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
+// - メインウィンドウ（ui/main-window/）とクリップボードの履歴の Window（ui/clipboard-window/）の部品を直に読まない。共に使う部品は ui/modules・ui/components に置く。
 import {
   createEffect,
   createMemo,
