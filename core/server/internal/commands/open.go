@@ -1,4 +1,4 @@
-package server
+package commands
 
 // kisui pane open（欄の中のコマンド。#343）。GUI のワークスペースに、コマンドを動かすターミナルのタブを足す。
 // 設計は docs/design/gui-protocol.md の「ペインの中のコマンド」。
@@ -21,15 +21,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
-// CapCreateCommand は session.hello の capabilities に入れる、workspace.create の argv・env・name（kisui pane open）を
-// 受けられる印。古い serve は知らずに無視してシェルを始めるので、GUI はこれを見てから送る。
-const CapCreateCommand = "workspace.create.command"
-
-// CapCreateCloseOnExit は session.hello の capabilities に入れる、workspace.create の closeOnExit（argv のコマンドが終わったら
-// ペインを閉じる。Workspace context のメモを書くエディタ）を受けられる印。古い serve は知らずに無視してペインを残すだけなので、
-// GUI は印が無ければ送らない（送っても害は無い）。
-const CapCreateCloseOnExit = "workspace.create.closeOnExit"
-
 // paneOpenResult は GUI の pane.opened の中身。
 type paneOpenResult struct {
 	// TermID は作ったタブの最初のターミナル（作れたとき）
@@ -47,7 +38,7 @@ var (
 // paneOpenStart は kisui pane open。頼んだペイン p から、rq.Workspace の名前の GUI のワークスペースに、rq.Argv（空ならシェル）を
 // rq.Cwd で動かすタブを足すよう GUI に頼み、答えを待つ paneCmdLater を返す（待つのは呼ぶ側）。
 // 名前・コマンド・フォルダは、GUI に頼む前にここで確かめる（作るときに serve がもう一度確かめる）。
-func (s *Server) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.Reply, error) {
+func (m *Manager) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.Reply, error) {
 	// ワークスペースの名前の決まりは、ペインの名前と同じ（workspace.Manager.Rename と同じく workspace.CleanPaneName で確かめる）
 	ws, err := workspace.CleanPaneName(rq.Workspace)
 	if err != nil {
@@ -67,7 +58,7 @@ func (s *Server) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.R
 	if name == "" {
 		return panecmd.Reply{}, errNoPaneName
 	}
-	if err := s.panes.CheckName(name); err != nil {
+	if err := m.deps.Panes.CheckName(name); err != nil {
 		return panecmd.Reply{}, err
 	}
 	dir := rq.Cwd
@@ -78,8 +69,8 @@ func (s *Server) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.R
 	} else {
 		dir = p.Prog.State().Folder
 	}
-	// ancestry は、作るタブのペインに持たせる系譜（打ったペインから届くように。Window が workspace.create にそのまま渡す。panereach.go）
-	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": s.lineage(p)}
+	// ancestry は、作るタブのペインに持たせる系譜（打ったペインから届くように。Window が workspace.create にそのまま渡す。reach.go）
+	params := map[string]any{"workspace": ws, "name": name, "dir": dir, "ancestry": m.lineage(p)}
 	if rq.New {
 		params["new"] = true
 	}
@@ -89,7 +80,7 @@ func (s *Server) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.R
 	if len(env) > 0 {
 		params["env"] = env
 	}
-	return askWindow(s, &s.opens, "pane.open", params, errOpenTimeout, func(r paneOpenResult) (panecmd.Reply, error) {
+	return askWindow(m, m.opens, "pane.open", params, errOpenTimeout, func(r paneOpenResult) (panecmd.Reply, error) {
 		if r.Error != "" || r.TermID == "" {
 			msg := r.Error
 			if msg == "" {
@@ -111,11 +102,8 @@ func (s *Server) paneOpenStart(p *workspace.Pane, rq panecmd.Request) (panecmd.R
 	})
 }
 
-// paneOpenedNotify は GUI の pane.opened。いまの GUI（owner）のものだけを受ける。
-func (ss *session) paneOpenedNotify(params json.RawMessage) {
-	if ss.isSuperseded() || ss.needHello() != nil {
-		return
-	}
+// paneOpened は GUI の pane.opened。
+func (m *Manager) paneOpened(params json.RawMessage) {
 	var p struct {
 		ID string `json:"id"`
 		paneOpenResult
@@ -123,5 +111,5 @@ func (ss *session) paneOpenedNotify(params json.RawMessage) {
 	if json.Unmarshal(params, &p) != nil || p.ID == "" {
 		return
 	}
-	ss.srv.opens.deliver(p.ID, p.paneOpenResult)
+	m.opens.Deliver(p.ID, p.paneOpenResult)
 }

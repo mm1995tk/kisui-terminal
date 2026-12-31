@@ -18,12 +18,6 @@ import (
 // adoptStateTimeout は、hello を送ってから状態が届くまで待つ時間。
 const adoptStateTimeout = 2 * time.Minute
 
-// adoption は前の serve から受け取って、Serve で動かし始めるもの。
-type adoption struct {
-	primaryLn   *net.UnixListener // nil なら serve-primary.rpc を新しく開く
-	primaryPath string
-}
-
 // Adopt は、fd 3（f）でつながった古い serve から状態を受け取って、引き継いだ Server を作る。
 // 返した Server は Serve で動かし始める（PTY を読み、待ち受ける）。失敗したら、古い serve が
 // 動き続けるので、受け取った fd は閉じるだけにする（シェルに合図は送らない）。
@@ -130,10 +124,7 @@ func adoptState(opts Options, st *handoverState, fds []int) (_ *Server, err erro
 	}
 	srv = newServer(opts, ln)
 	srv.serverID, srv.startedAt, srv.lastClient, srv.rev = st.ServerID, st.StartedAt, st.LastClient, st.Rev
-	srv.adopted = &adoption{
-		primaryLn:   nil,
-		primaryPath: "",
-	}
+	srv.adopted = true
 	for _, p := range srv.handoverParts() {
 		if err := p.adopt(st, ft); err != nil {
 			return nil, err

@@ -2,7 +2,7 @@ package workspace
 
 // ターミナルでない欄（動画・画像・PDF・App）と、URL を GUI の手元のブラウザ（内蔵ブラウザのタブか外部ブラウザ）で開かせる通知。設計は docs/design/gui-protocol.md の「ターミナルでないペイン」。
 //
-// 欄は、ペインの中の kisui open（paneopen.go）が足し、GUI の extra.close で閉じる。どのファイルをどの種類の欄に出すかと、中身を GUI に
+// 欄は、ペインの中の kisui open（core/server/internal/commands/open.go）が足し、GUI の extra.close で閉じる。どのファイルをどの種類の欄に出すかと、中身を GUI に
 // 渡すことは、差し込まれた App（apphost.Files）が受け持つ。URL は欄を作らず、
 // GUI に browser.open の通知を送るだけで、ページは GUI が手元のブラウザ（内蔵ブラウザを有効にしていればワークスペースのタブ、無効なら外部ブラウザ）で開く。
 
@@ -28,7 +28,7 @@ type Extra struct {
 	App string `json:"app,omitempty"`
 	// Path は、出すファイルの絶対パス。App のペインでは、App が開くファイルかフォルダ。
 	Path string `json:"path"`
-	// Over は、この欄を出す場所のターミナルの id（core/server/apprun.go）。その欄は並びに足さず、Window は、そのターミナルの代わりにこれを出す。
+	// Over は、この欄を出す場所のターミナルの id（core/server/internal/commands/app.go）。その欄は並びに足さず、Window は、そのターミナルの代わりにこれを出す。
 	// 空なら、自分の場所を持つ欄。
 	Over string `json:"over,omitempty"`
 	// MIME と Size は、GUI が開けるかと、取る量を決めるため。
@@ -36,7 +36,7 @@ type Extra struct {
 	Size int64  `json:"size"`
 	// EnvPath は、App に渡す PATH（開いたペインのシェルのもの）。空なら、この serve のもの。Window には送らない。
 	EnvPath string `json:"-"`
-	// Ancestors は、このペインを開かせたペインの系譜（core/server/panereach.go。Pane.Ancestors と同じ形）。Window には送らない。
+	// Ancestors は、このペインを開かせたペインの系譜（core/server/internal/commands/reach.go。Pane.Ancestors と同じ形）。Window には送らない。
 	Ancestors []Origin `json:"-"`
 	// Launch は、App の始め方。nil なら、Path を引数に、この serve の環境変数で始める。Window には送らない。
 	Launch *AppLaunch `json:"-"`
@@ -117,7 +117,7 @@ func (w *Manager) CloseExtra(wsID, id string) {
 	if !w.deps.Serving.IsClosed() {
 		w.forgetExtra(wsID, id)
 	}
-	w.deps.Contents.CloseApp(id) // 待っているプログラム（core/server/apprun.go）には、ペインが消えてから伝わる
+	w.deps.Contents.CloseApp(id) // 待っているプログラム（core/server/internal/commands/app.go）には、ペインが消えてから伝わる
 }
 
 // forgetExtra は CloseExtra の、一覧から外す部分。

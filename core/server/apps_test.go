@@ -19,6 +19,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
@@ -27,6 +28,41 @@ import (
 
 // fakeAppName は、テストの実行ファイル自身が動かす App（TestMain が fakeApp を呼ぶ）。
 const fakeAppName = "fake"
+
+// internal/apps の決まり（ackWindow・appGrace・appStderrTail と同じ値）。
+const (
+	appAckWindow  = 256 << 10
+	appGrace      = 3 * time.Second
+	appStderrTail = 4 << 10
+)
+
+// handedApp は、止めてある（Pause）ペイン id の App の、次の serve に渡す形。動いていなければ ok は false。
+func handedApp(t *testing.T, srv *Server, id string) (h apps.Handed, ok bool) {
+	t.Helper()
+	x, err := srv.apps.Collect(new(unixsock.FDList), []string{apps.AcceptsApps, apps.AcceptsRuns})
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(x.Apps, func(h apps.Handed) bool { return h.ID == id })
+	if i < 0 {
+		return h, false
+	}
+	return x.Apps[i], true
+}
+
+// appState は、ペイン id の App を、引き継ぎと同じに止めて見て（handedApp）、続けさせる。
+func appState(t *testing.T, srv *Server, id string) (h apps.Handed, ok bool) {
+	t.Helper()
+	var undo undoList
+	defer func() { undo.run() }()
+	if err := srv.apps.Pause(undo.add); err != nil {
+		t.Fatal(err)
+	}
+	return handedApp(t, srv, id)
+}
+
+// processGone は、pid のプロセスが終わって、刈り取られたか。
+func processGone(pid int) bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }
 
 // fakeAsk は fakeApp への頼み。1 つだけ付ける。
 type fakeAsk struct {
@@ -438,7 +474,7 @@ func TestAppExit(t *testing.T) {
 	startApp(t, w, openPane)
 	pid := w.open().PID
 	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: true, Hang: false, Last: "", Child: false, Unsaved: nil, Again: ""})
-	if e := w.waitExit(); e.Code != 2 || !strings.HasPrefix(e.Error, "panic: boom") || len(e.Error) > apps.StderrTailForTest {
+	if e := w.waitExit(); e.Code != 2 || !strings.HasPrefix(e.Error, "panic: boom") || len(e.Error) > appStderrTail {
 		t.Errorf("app.exit of a panic: %+v", e)
 	}
 	if got := w.panes(); len(got) != 1 {
@@ -480,7 +516,7 @@ func TestAppExitWithAChildLeft(t *testing.T) {
 	_, sock, w, openPane := appServer(t)
 	startApp(t, w, openPane)
 	startChild(t, w)
-	const n = 2000 // apps.AckWindowForTest より多い
+	const n = 2000 // appAckWindow より多い
 	w.send(lines(n), exitWith(3))
 	if e := w.waitExit(); e.Code != 3 || e.Error != "first line\nleaving" {
 		t.Errorf("app.exit: %+v", e)
@@ -511,15 +547,14 @@ func TestHandoverOfAGoneApp(t *testing.T) {
 	w.noAck = true
 	w.mu.Unlock()
 	startChild(t, w)
-	a := srv.apps.Get(w.id)
-	a.FillWindowForTest(t)
-	w.send(echo(1))
-	w.waitReplies(2)
-	w.send(exitWith(0))
-	waitFor(t, "the end of the process", func() bool { return a.ProgressForTest(t).Gone })
-	if srv.apps.Get(w.id) == nil {
-		t.Fatal("the rest was read without an ack")
-	}
+	w.send(lines(256), exitWith(0)) // 送ってよい量を少しだけ超える。残りは、App が書き終えられる量
+	waitFor(t, "the end of the process", func() bool {
+		h, ok := appState(t, srv, w.id)
+		if !ok {
+			t.Fatal("the rest was read without an ack")
+		}
+		return h.Gone
+	})
 	handOver(t, w.c, sock)
 	w2 := newAppWindow(t, sock, w.ws, w.id)
 	waitFor(t, "the pane of an ended app closes", func() bool { return len(w2.panes()) == 0 })
@@ -530,13 +565,13 @@ func TestCloseWithAChildOfAnAppLeft(t *testing.T) {
 	srv, _, w, openPane := appServer(t)
 	startApp(t, w, openPane)
 	startChild(t, w)
-	a := srv.apps.Get(w.id)
+	pid := w.open().PID
 	start := time.Now()
 	srv.Close()
-	if d := time.Since(start); d > apps.GraceForTest {
+	if d := time.Since(start); d > appGrace {
 		t.Errorf("the shutdown took %v", d)
 	}
-	if !a.ProgressForTest(t).Done {
+	if !processGone(pid) {
 		t.Error("the app is still there after the shutdown")
 	}
 }
@@ -547,13 +582,13 @@ func TestAppThatDoesNotEnd(t *testing.T) {
 	startApp(t, w, openPane)
 	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: true, Last: "", Child: false, Unsaved: nil, Again: ""})
 	w.waitReplies(1)
-	a := srv.apps.Get(w.id)
+	pid := w.open().PID
 	start := time.Now()
 	srv.Close()
-	if !a.ProgressForTest(t).Done {
+	if !processGone(pid) {
 		t.Error("the app is still there after the shutdown")
 	}
-	if d := time.Since(start); d > 3*apps.GraceForTest {
+	if d := time.Since(start); d > 3*appGrace {
 		t.Errorf("the shutdown took %v", d)
 	}
 }
@@ -618,10 +653,10 @@ func TestAppBackPressure(t *testing.T) {
 	w.mu.Unlock()
 	const n = 2000
 	w.send(lines(n))
-	waitFor(t, "the window is full", func() bool { w.mu.Lock(); defer w.mu.Unlock(); return w.seq >= apps.AckWindowForTest })
+	waitFor(t, "the window is full", func() bool { w.mu.Lock(); defer w.mu.Unlock(); return w.seq >= appAckWindow })
 	time.Sleep(50 * time.Millisecond)
 	w.mu.Lock()
-	if w.seq > 2*apps.AckWindowForTest {
+	if w.seq > 2*appAckWindow {
 		t.Errorf("%d bytes came without an ack", w.seq)
 	}
 	w.noAck = false
@@ -729,10 +764,12 @@ func TestHandoverKeepsApps(t *testing.T) {
 func TestHandoverOfAnEndingApp(t *testing.T) {
 	srv, sock, w, openPane := appServer(t)
 	file := startApp(t, w, openPane)
-	a := srv.apps.Get(w.id)
 	last := file + ".go"
 	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: last, Child: false, Unsaved: nil, Again: ""})
-	waitFor(t, "the exit code", func() bool { return a.ProgressForTest(t).ExitCode == 0 })
+	waitFor(t, "the exit code", func() bool {
+		h, ok := appState(t, srv, w.id)
+		return ok && *h.ExitCode == 0
+	})
 	handOver(t, w.c, sock)
 	w2 := newAppWindow(t, sock, w.ws, w.id)
 	w2.open()
@@ -1060,11 +1097,16 @@ func TestHandoverWaitsForAnAppStartingAgain(t *testing.T) {
 	if a == nil {
 		t.Fatal("no app after the pause")
 	}
-	if !a.ProgressForTest(t).Frozen {
+	if err := a.Send([]json.RawMessage{json.RawMessage(`{"echo":7}`)}); err != nil {
+		t.Error(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if h, _ := handedApp(t, srv, w.id); len(h.Queue) == 0 { // 止めている間は、App に書かない
 		t.Error("the app that started again is not paused")
 	}
-	undo.run()
 	w.open()
+	undo.run()
+	w.waitReplies(1)
 	if got := w.left(); got != "{}" {
 		t.Errorf("the new app got %q", got)
 	}

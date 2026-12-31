@@ -25,7 +25,7 @@ type Pane struct {
 	WorkspaceID string // 属するワークスペース（cwd が変わっても変わらない）
 	// Token は、ペインの中のコマンド（kisui open など）が名乗る秘密（panecmd.EnvToken）。古い版から引き継いだペインでは空
 	Token string
-	// Ancestors は、このペインを作ったペインの系譜（古いほうから。panereach.go）。
+	// Ancestors は、このペインを作ったペインの系譜（古いほうから。core/server/internal/commands/reach.go）。
 	// この serve のペインは Server が空。人が Window で開いたペインは空
 	Ancestors []Origin
 	Prog      *apphost.Program // 中で動くもの
@@ -311,7 +311,7 @@ type PaneStart struct {
 	// コマンドのペインだけ（Manager.createLocked）。付けなければ、終わるとペインを閉じる（シェルと、kisui pane split のコマンド）
 	KeepOnExit bool
 	Name       string // 欄の名前（kisui pane split --name）。呼ぶ側が nameMu を持って、重ならないことを確かめておく
-	// Ancestors は、このペインを作ったペインの系譜（core/server/panereach.go。人が Window で開いたペインは空）
+	// Ancestors は、このペインを作ったペインの系譜（core/server/internal/commands/reach.go。人が Window で開いたペインは空）
 	Ancestors []Origin
 	// Proxy は、シェルの通信を、このペインだけのプロキシに通す印（proxy.go）
 	Proxy bool

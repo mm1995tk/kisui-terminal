@@ -1,4 +1,4 @@
-package server
+package commands
 
 // ssh 先のターミナルの中のプログラム（Claude Code の /voice）に、Window の動くコンピュータのマイクの音を渡す（#717）。
 // 設計は docs/design/gui-protocol.md の「マイク（kisui arecord）」。
@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
@@ -84,21 +85,11 @@ func (t *micTable) remove(id string) {
 	t.mu.Unlock()
 }
 
-// micPane は、頼みの id と秘密が生きているこの serve のターミナルのものなら、そのターミナルの id と、
-// それのあるワークスペース（Window の Terminal tab）の id を返す。
-func (s *Server) micPane(rq panecmd.Request) (pane, ws string, err error) {
-	p, err := s.callingPane(rq)
-	if err != nil {
-		return "", "", err
-	}
-	return p.ID, p.WorkspaceID, nil
-}
-
 // micReady は、マイクを頼める Window（mic.start を受けられるもの）がつながっているか。
-func (s *Server) micReady() error {
-	caps, ok := s.ownerCapabilities()
+func (m *Manager) micReady() error {
+	caps, ok := m.deps.Window.Capabilities()
 	if !ok {
-		return &paneCmdError{code: panecmd.CodeNoWindow, msg: errNoWindow.Error()}
+		return &apphost.CommandError{Code: panecmd.CodeNoWindow, Msg: apphost.ErrNoWindow.Error()}
 	}
 	if !slices.Contains(caps, CapMic) {
 		return errMicTooOld
@@ -107,84 +98,40 @@ func (s *Server) micReady() error {
 }
 
 // micProbe は cmd "mic" の Probe。マイクを頼める Window がつながっていれば OK。
-func (s *Server) micProbe() (panecmd.Reply, error) {
-	return panecmd.Reply{}, s.micReady()
+func (m *Manager) micProbe() (panecmd.Reply, error) {
+	return panecmd.Reply{}, m.micReady()
+}
+
+// micAsk は、頼み rq を確かめて、Window に mic.start を送る。id は、録っている頼みの番号（micTable）。
+func (m *Manager) micAsk(id string, rq panecmd.Request) error {
+	p, err := m.callingPane(rq)
+	if err != nil {
+		return err
+	}
+	if err := m.micReady(); err != nil {
+		return err
+	}
+	if !m.deps.Window.Notify("mic.start", map[string]any{"id": id, "pane": p.ID, "workspaceId": p.WorkspaceID, "program": rq.Program}) {
+		return &apphost.CommandError{Code: panecmd.CodeNoWindow, Msg: apphost.ErrNoWindow.Error()}
+	}
+	return nil
 }
 
 // micConn は cmd "mic"（Probe でないもの）の接続 c を、録り終えるまで受け持つ。
-func (s *Server) micConn(c net.Conn, rq panecmd.Request) {
-	s.opMu.RLock()
-	if s.isHandedOver() {
-		s.opMu.RUnlock()
-		replyPaneCmd(c, panecmd.Reply{
-			Error:  errHandedOver.Error(),
-			OK:     false,
-			Code:   "",
-			ID:     "",
-			Update: nil,
-			Panes:  nil,
-			Text:   "",
-			DB:     nil,
-			Result: nil,
-		})
-		return
+func (m *Manager) micConn(c net.Conn, rq panecmd.Request) {
+	id, ms := m.mics.add()
+	defer m.mics.remove(id)
+	var err error
+	if handed := m.deps.Serving.While(func() { err = m.micAsk(id, rq) }); handed != nil {
+		err = handed
 	}
-	pane, ws, err := s.micPane(rq)
 	if err != nil {
-		s.opMu.RUnlock()
-		replyPaneCmd(c, panecmd.Reply{
-			Error:  err.Error(),
-			Code:   panecmd.CodeNotInPane,
-			OK:     false,
-			ID:     "",
-			Update: nil,
-			Panes:  nil,
-			Text:   "",
-			DB:     nil,
-			Result: nil,
-		})
-		return
-	}
-	if err := s.micReady(); err != nil {
-		s.opMu.RUnlock()
-		r := panecmd.Reply{
-			Error:  err.Error(),
-			OK:     false,
-			Code:   "",
-			ID:     "",
-			Update: nil,
-			Panes:  nil,
-			Text:   "",
-			DB:     nil,
-			Result: nil,
-		}
-		if e, ok := errors.AsType[*paneCmdError](err); ok {
-			r.Code = e.code
-		}
-		replyPaneCmd(c, r)
-		return
-	}
-	id, ms := s.mics.add()
-	defer s.mics.remove(id)
-	ok := s.notifyOwner("mic.start", map[string]any{"id": id, "pane": pane, "workspaceId": ws, "program": rq.Program})
-	s.opMu.RUnlock()
-	if !ok {
-		replyPaneCmd(c, panecmd.Reply{
-			Error:  errNoWindow.Error(),
-			Code:   panecmd.CodeNoWindow,
-			OK:     false,
-			ID:     "",
-			Update: nil,
-			Panes:  nil,
-			Text:   "",
-			DB:     nil,
-			Result: nil,
-		})
+		replyPaneCmd(c, failed(err))
 		return
 	}
 	ctx, stop := untilClosed(c)
 	defer stop()
-	stopWindow := func() { s.notifyOwner("mic.stop", map[string]any{"id": id}) }
+	stopWindow := func() { m.deps.Window.Notify("mic.stop", map[string]any{"id": id}) }
 
 	select {
 	case why := <-ms.started:
@@ -271,11 +218,8 @@ var (
 	errMicTooOld  = errors.New("the kisui-terminal window is too old to lend its microphone (update it)")
 )
 
-// micStartedNotify は Window の mic.started {id, error}。
-func (ss *session) micStartedNotify(params json.RawMessage) {
-	if ss.isSuperseded() || ss.needHello() != nil {
-		return
-	}
+// micStarted は Window の mic.started {id, error}。
+func (m *Manager) micStarted(params json.RawMessage) {
 	var p struct {
 		ID    string `json:"id"`
 		Error string `json:"error"`
@@ -283,7 +227,7 @@ func (ss *session) micStartedNotify(params json.RawMessage) {
 	if json.Unmarshal(params, &p) != nil {
 		return
 	}
-	if ms := ss.srv.mics.get(p.ID); ms != nil {
+	if ms := m.mics.get(p.ID); ms != nil {
 		select {
 		case ms.started <- p.Error:
 		default: // 2 度目の答えは捨てる
@@ -291,11 +235,8 @@ func (ss *session) micStartedNotify(params json.RawMessage) {
 	}
 }
 
-// micDataNotify は Window の mic.data {id, data}。届かなくなった（詰まった）音は捨てる。
-func (ss *session) micDataNotify(params json.RawMessage) {
-	if ss.isSuperseded() || ss.needHello() != nil {
-		return
-	}
+// micData は Window の mic.data {id, data}。届かなくなった（詰まった）音は捨てる。
+func (m *Manager) micData(params json.RawMessage) {
 	var p struct {
 		ID   string `json:"id"`
 		Data string `json:"data"`
@@ -303,7 +244,7 @@ func (ss *session) micDataNotify(params json.RawMessage) {
 	if json.Unmarshal(params, &p) != nil {
 		return
 	}
-	ms := ss.srv.mics.get(p.ID)
+	ms := m.mics.get(p.ID)
 	if ms == nil {
 		return
 	}
@@ -317,18 +258,15 @@ func (ss *session) micDataNotify(params json.RawMessage) {
 	}
 }
 
-// micStoppedNotify は Window の mic.stopped {id}（マイクが使えなくなった、ユーザーが止めた）。
-func (ss *session) micStoppedNotify(params json.RawMessage) {
-	if ss.isSuperseded() || ss.needHello() != nil {
-		return
-	}
+// micStopped は Window の mic.stopped {id}（マイクが使えなくなった、ユーザーが止めた）。
+func (m *Manager) micStopped(params json.RawMessage) {
 	var p struct {
 		ID string `json:"id"`
 	}
 	if json.Unmarshal(params, &p) != nil {
 		return
 	}
-	if ms := ss.srv.mics.get(p.ID); ms != nil {
+	if ms := m.mics.get(p.ID); ms != nil {
 		ms.end()
 	}
 }

@@ -46,24 +46,19 @@ func TestAppField(t *testing.T) {
 	if x, err := srv.apps.Collect(new(unixsock.FDList), []string{apps.AcceptsApps}); err != nil || len(x.Apps) != 0 {
 		t.Errorf("a field is one of the %d apps that are handed over (%v)", len(x.Apps), err)
 	}
-	a := srv.apps.Get(w.id)
 	if again, err := w.openField("query.sql"); err != nil || again.PID != r.PID {
 		t.Errorf("opened again: %+v %v, want pid %d", again, err, r.PID)
 	} else if err := w.c.Notify("app.leave", map[string]any{"workspaceId": "", "id": w.id, "view": again.View}); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the end of the field that was left", func() bool { return a.ProgressForTest(t).Done })
-	if srv.apps.Get(w.id) != nil {
-		t.Error("the field that was left is still there")
-	}
+	waitFor(t, "the end of the field that was left", func() bool { return processGone(r.PID) && srv.apps.Get(w.id) == nil })
 
 	w.id, w.seq = "field-2", 0
-	if _, err := w.openField("query.sql"); err != nil {
+	if r, err = w.openField("query.sql"); err != nil {
 		t.Fatal(err)
 	}
-	b := srv.apps.Get(w.id)
 	w.c.Close()
-	waitFor(t, "the end of the field whose window is gone", func() bool { return b.ProgressForTest(t).Done })
+	waitFor(t, "the end of the field whose window is gone", func() bool { return processGone(r.PID) })
 	_ = first
 }
 

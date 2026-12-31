@@ -208,7 +208,7 @@ func CleanPaneName(s string) (string, error) {
 // SplitFrom は kisui pane split。rq.Pane の欄を rq.Dir に分け、新しい欄でシェルか rq.Argv を動かす。
 // 分け方と最小の大きさの決まりは GUI で分けるときと同じ（planSplit）。フォルダは rq.Cwd（フォルダでなければ、打った欄の cwd）。
 // rq.Name があれば、新しい欄にその名前を付ける（kisui pane title と同じ決まり。重なれば欄を作らずに断る）。
-// ancestors は、新しい欄に持たせる系譜（打った欄から届くように。panereach.go）。
+// ancestors は、新しい欄に持たせる系譜（打った欄から届くように。core/server/internal/commands/reach.go）。
 func (w *Manager) SplitFrom(wsID string, rq panecmd.Request, ancestors []Origin) (string, error) {
 	if !validSplitDir(rq.Dir) {
 		return "", fmt.Errorf("%w: %q", errBadDir, rq.Dir)

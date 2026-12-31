@@ -4,6 +4,8 @@ package server
 // PTY とプロセスは中のもの（apphost.Program）が持つ。
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"slices"
@@ -305,4 +307,13 @@ func (ss *session) termNotify(req *rpc.Message) {
 		return
 	}
 	ss.srv.terms.Ack(req.Params)
+}
+
+// newPaneToken はターミナルの秘密（128 ビットの乱数を 16 進で）。
+func newPaneToken() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }

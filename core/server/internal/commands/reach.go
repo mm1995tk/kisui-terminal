@@ -1,4 +1,4 @@
-package server
+package commands
 
 // ペインの中のコマンドが届くペインの範囲（kisui pane send・keys・read・close・list）。設計は docs/design/gui-protocol.md の
 // 「ペインの中のコマンド」。
@@ -23,8 +23,8 @@ import (
 const maxLineage = 64
 
 // localOrigin は o を、この serve から見た形にする（この serve の serverId は空にする）。
-func (s *Server) localOrigin(o workspace.Origin) workspace.Origin {
-	if o.Server == s.serverID {
+func (m *Manager) localOrigin(o workspace.Origin) workspace.Origin {
+	if o.Server == m.deps.ServerID() {
 		o.Server = ""
 	}
 	return o
@@ -32,26 +32,26 @@ func (s *Server) localOrigin(o workspace.Origin) workspace.Origin {
 
 // lineage は、ペイン p が作るペインに持たせる系譜（p の系譜に p を足したもの）。外に渡す形で、この serve のペインには
 // serverId を付ける（別のマシンの serve が、どのマシンのペインかを見分けられるように）。
-func (s *Server) lineage(p *workspace.Pane) []workspace.Origin {
+func (m *Manager) lineage(p *workspace.Pane) []workspace.Origin {
 	out := make([]workspace.Origin, 0, len(p.Ancestors)+1)
 	for _, o := range p.Ancestors {
 		if o.Server == "" {
-			o.Server = s.serverID
+			o.Server = m.deps.ServerID()
 		}
 		out = append(out, o)
 	}
-	return append(out, workspace.Origin{Server: s.serverID, Pane: p.ID})
+	return append(out, workspace.Origin{Server: m.deps.ServerID(), Pane: p.ID})
 }
 
-// adoptLineage は、受け取った系譜を、ペインが持つ形（この serve のペインは Server が空）にする。
+// AdoptLineage は、受け取った系譜を、ペインが持つ形（この serve のペインは Server が空）にする。
 // 形の合わないものは捨て、長すぎれば新しいほう（作った側に近いほう）を残す。
-func (s *Server) adoptLineage(in []workspace.Origin) []workspace.Origin {
+func (m *Manager) AdoptLineage(in []workspace.Origin) []workspace.Origin {
 	var out []workspace.Origin
 	for _, o := range in {
 		if o.Pane == "" || len(o.Pane) > 64 || len(o.Server) > 128 {
 			continue
 		}
-		out = append(out, s.localOrigin(o))
+		out = append(out, m.localOrigin(o))
 	}
 	if len(out) > maxLineage {
 		out = out[len(out)-maxLineage:]
@@ -61,16 +61,16 @@ func (s *Server) adoptLineage(in []workspace.Origin) []workspace.Origin {
 
 // paneReachAll は、ペインの中のコマンドが、このマシンの全部のペインに届いてよいか（[server] pane_reach = "all"）。
 // 設定は使うたびに読み直す（Options.PaneReachAll。serve を止めずに効く）。読めなければ、届かないほうに倒す。
-func (s *Server) paneReachAll() bool {
-	return s.opts.PaneReachAll != nil && s.opts.PaneReachAll()
+func (m *Manager) paneReachAll() bool {
+	return m.deps.ReachAll != nil && m.deps.ReachAll()
 }
 
 // canReach は、caller のペインの中のコマンドが、ペイン p に届いてよいか。caller が p 自身か、p の系譜にあるとき。
-func (s *Server) canReach(caller workspace.Origin, p listedPane) bool {
-	if s.paneReachAll() {
+func (m *Manager) canReach(caller workspace.Origin, p listedPane) bool {
+	if m.paneReachAll() {
 		return true
 	}
-	caller = s.localOrigin(caller)
+	caller = m.localOrigin(caller)
 	if caller.Pane == "" {
 		return false
 	}
@@ -81,18 +81,18 @@ func (s *Server) canReach(caller workspace.Origin, p listedPane) bool {
 }
 
 // childAncestors は、ペイン p が作るペインが持つ系譜（p の系譜に p を足したもの。この serve から見た形）。
-func (s *Server) childAncestors(p *workspace.Pane) []workspace.Origin {
-	return s.adoptLineage(s.lineage(p))
+func (m *Manager) childAncestors(p *workspace.Pane) []workspace.Origin {
+	return m.AdoptLineage(m.lineage(p))
 }
 
 // reachable は、caller のペインの中のコマンドが名前か id で指したペイン target を引く。届いてよいペインだけを返す。
 // 全部のペインに届いてよい設定でなければ、無いペインと届かないペインを同じ文で断る（届かないペインがあるかを教えない）。
-func (s *Server) reachable(caller workspace.Origin, target string) (listedPane, error) {
-	p, err := s.findPane(target)
-	if s.paneReachAll() {
+func (m *Manager) reachable(caller workspace.Origin, target string) (listedPane, error) {
+	p, err := m.findPane(target)
+	if m.paneReachAll() {
 		return p, err
 	}
-	if err != nil || !s.canReach(caller, p) {
+	if err != nil || !m.canReach(caller, p) {
 		return listedPane{}, fmt.Errorf("%w: %q", errPaneOutOfReach, target)
 	}
 	return p, nil

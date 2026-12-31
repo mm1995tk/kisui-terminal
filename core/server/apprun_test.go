@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/creack/pty"
 	"io"
 	"net"
 	"os"
@@ -17,11 +16,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/creack/pty"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -97,6 +98,9 @@ func inTerm(t *testing.T, c *rpc.Conn, sock, term, mode string) (from string) {
 	return from
 }
 
+// otherSession は、覆うターミナルの外から頼んだプログラムを断る文。
+const otherSession = "the program runs in another terminal than the one of the pane"
+
 // askApp は、from（inTerm。テストのプロセスから直に頼むなら primaryOf）を通して rq を頼む。
 func askApp(t *testing.T, from string, rq ctl.AppRequest) (*waiter, ctl.AppReply) {
 	t.Helper()
@@ -105,7 +109,9 @@ func askApp(t *testing.T, from string, rq ctl.AppRequest) (*waiter, ctl.AppReply
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { c.Close() })
-	writeLine(c, rq)
+	if err := json.NewEncoder(c).Encode(rq); err != nil {
+		t.Fatal(err)
+	}
 	w := &waiter{t: t, c: c, r: bufio.NewReader(c)}
 	var r ctl.AppReply
 	w.read(&r)
@@ -157,7 +163,7 @@ func overServer(t *testing.T) (srv *Server, sock string, w *appWindow, term, fro
 func (w *appWindow) canCover() {
 	w.t.Helper()
 	h := hello(Protocol.Major)
-	h["capabilities"] = []string{CapAppOver}
+	h["capabilities"] = []string{commands.CapAppOver}
 	if err := w.c.Call(context.Background(), "session.hello", h, nil); err != nil {
 		w.t.Fatal(err)
 	}
@@ -261,11 +267,11 @@ func TestAppOverTerminalUnsaved(t *testing.T) {
 	if e, ok := errors.AsType[*rpc.Error](closePane(false)); !ok || string(e.Data) != `{"reason":"unsaved"}` {
 		t.Errorf("closing the pane: %v", e)
 	}
-	over, err := srv.findPane(term)
+	over, err := srv.panes.Get(term)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.ws.ClosePane(over.wsID, over.id, over.prog); !errors.Is(err, workspace.ErrPaneUnsaved) || len(w.panes()) != 1 {
+	if err := srv.ws.ClosePane(over.WorkspaceID, over.ID, over.Prog); !errors.Is(err, workspace.ErrPaneUnsaved) || len(w.panes()) != 1 {
 		t.Errorf("closing the terminal: %v, panes %v", err, w.panes())
 	}
 	p.waits()
@@ -326,7 +332,7 @@ func TestAppOverTerminalRefused(t *testing.T) {
 	w.c.Close()
 	waitFor(t, "no window", func() bool {
 		_, r := askApp(t, from, appRunRequest(term, file))
-		return !r.OK && r.Error == errNoWindow.Error()
+		return !r.OK && r.Error == apphost.ErrNoWindow.Error()
 	})
 }
 
@@ -340,11 +346,11 @@ func TestAppOverTerminalOtherSession(t *testing.T) {
 		"another terminal inside of it":      inTerm(t, w.c, sock, other, askInNestedPTY),
 		"a program outside of the terminals": primaryOf(sock),
 	} {
-		if _, r := askApp(t, from, appRunRequest(other, file)); r.OK || r.Error != errOtherSession.Error() {
+		if _, r := askApp(t, from, appRunRequest(other, file)); r.OK || r.Error != otherSession {
 			t.Errorf("%s: %+v", what, r)
 		}
 	}
-	if _, r := askApp(t, from, appRunRequest(other, file)); r.OK || r.Error != errOtherSession.Error() {
+	if _, r := askApp(t, from, appRunRequest(other, file)); r.OK || r.Error != otherSession {
 		t.Errorf("another pane: %+v", r)
 	}
 	if got := w.panes(); len(got) != 0 {

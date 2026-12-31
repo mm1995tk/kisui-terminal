@@ -10,12 +10,11 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -26,7 +25,7 @@ type backend struct {
 	// files は、App がペインに出すファイル。無ければ nil
 	files *apphost.Files
 	impl  apphost.Backend
-	asks  windowWaits[json.RawMessage] // App の頼み（Host.Ask）が Window の答えを待っている
+	asks  *commands.Waits[json.RawMessage] // App の頼み（Host.Ask）が Window の答えを待っている
 }
 
 // newBackends は Options.Backends を動かし始める。
@@ -38,7 +37,7 @@ func newBackends(s *Server) []*backend {
 			caps:  spec.Capabilities,
 			files: spec.Files,
 			impl:  nil,
-			asks:  windowWaits[json.RawMessage]{prefix: spec.Name, mu: sync.Mutex{}, next: 0, wait: nil},
+			asks:  commands.NewWaits[json.RawMessage](spec.Name),
 		}
 		b.impl = spec.New(backendHost{s: s, b: b})
 		out[i] = b
@@ -62,7 +61,7 @@ func (s *Server) capabilities() []string {
 	for _, b := range s.backends {
 		out = append(out, b.caps...)
 	}
-	return append(out, CapCreateCommand, CapCreateCloseOnExit, CapCreateShell, CapCreateRequireDir, CapTermCreateDir, CapPaneCwd, CapPaneRun, CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold, CapProxyPane)
+	return append(out, CapCreateCommand, CapCreateCloseOnExit, CapCreateShell, CapCreateRequireDir, CapTermCreateDir, CapPaneCwd, commands.CapPaneRun, commands.CapPaneRelayWait, CapGwsSet, CapPaneFocus, CapProxy, CapProxyResend, CapProxyHold, CapProxyPane)
 }
 
 // paneTarget は kisui open の相手（URL でないもの）から欄を作る（ID は付けない）。絶対パスのファイルとして、出せる App に作らせる。
@@ -129,10 +128,10 @@ func (ss *session) backendRequest(ctx context.Context, b *backend, req *rpc.Mess
 	return b.impl.Request(ctx, ss, req.Method, req.Params)
 }
 
-// backendNotify は、App の頼み（Host.Ask）への Window の答え。いまの GUI（owner）のものだけを受ける。
-func (ss *session) backendNotify(req *rpc.Message) {
-	b := ss.srv.backendOf(req.Method, ".")
-	if b == nil || ss.isSuperseded() || ss.needHello() != nil {
+// backendAnswer は、App の頼み（Host.Ask）への Window の答え。
+func (s *Server) backendAnswer(req *rpc.Message) {
+	b := s.backendOf(req.Method, ".")
+	if b == nil {
 		return
 	}
 	var p struct {
@@ -141,15 +140,7 @@ func (ss *session) backendNotify(req *rpc.Message) {
 	if json.Unmarshal(req.Params, &p) != nil || p.ID == "" {
 		return
 	}
-	b.asks.deliver(p.ID, req.Params)
-}
-
-// backendCmd は、ペインの中のコマンドの頼みを App に渡す（--machine の付いたものは、ここに来る前に paneRelayStart が中継する）。
-// 行うのは、呼ぶ側が読みロックを手放してから。
-func (b *backend) backendCmd(rq panecmd.Request) (panecmd.Reply, error) {
-	return panecmd.Reply{}, &paneCmdLater{run: func(ctx context.Context) (panecmd.Reply, error) {
-		return b.impl.Command(ctx, rq)
-	}}
+	b.asks.Deliver(p.ID, req.Params)
 }
 
 // backendHost は apphost.Host。
@@ -179,8 +170,8 @@ func (h backendHost) Pane(workspaceID, id string) (apphost.FilePane, bool) {
 }
 
 func (h backendHost) Ask(ctx context.Context, q apphost.Question) (json.RawMessage, error) {
-	id, ch := h.b.asks.add()
-	defer h.b.asks.remove(id)
+	id, ch := h.b.asks.Add()
+	defer h.b.asks.Remove(id)
 	params := map[string]any{"id": id}
 	maps.Copy(params, q.Params)
 	if !h.s.notifyOwner(q.Method, params) {
