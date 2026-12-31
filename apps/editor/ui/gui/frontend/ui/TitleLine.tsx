@@ -37,7 +37,8 @@ function Segments(props: { of: Choice }): JSX.Element {
 
 /**
  * 本文の上の名前の行：ファイル名とコピーのボタン、差分の増減、差分モードの比べているもの。中身は shj の帯（Bar）で、桁ではなく、字の幅に
- * 合わせて並べる。入りきらなければ、give が hide なら右側を出さず、それでも足りなければ、shrink が指すもの（無ければ、左側の最後のもの）を「…」で縮める。
+ * 合わせて並べる。入りきらなければ、give が hide なら右側を出さず、それでも足りなければ、名前の後の説明（tail）、shrink が指すもの
+ * （無ければ、左側の最後のもの）の順に「…」で縮める。
  */
 export function TitleLine(props: {
   bar: Bar;
@@ -50,6 +51,11 @@ export function TitleLine(props: {
     props.bar.shrink >= 0
       ? props.bar.shrink
       : (props.bar.left?.length ?? 0) - 1;
+  const tail = () =>
+    (props.bar.tail ?? [])
+      .map((s) => s.s.trim())
+      .filter(Boolean)
+      .join(" ");
   const onPress = (e: PointerEvent) => {
     const act = (e.target as HTMLElement).closest<HTMLElement>("[data-do]");
     if (e.button === 0 && act) ui.send({ t: "do", do: act.dataset.do! });
@@ -96,7 +102,13 @@ export function TitleLine(props: {
     >
       <div class="ed-title-part">
         {items(props.bar.left, shrink())}
-        {items(props.bar.tail)}
+        <Show when={tail()}>
+          {(text) => (
+            <span class="ed-title-tail" title={text()}>
+              {items(props.bar.tail)}
+            </span>
+          )}
+        </Show>
       </div>
       <Show when={props.bar.right?.length}>
         <div class="ed-title-part" data-right="">

@@ -1162,6 +1162,17 @@ export const POPUPS = {
   point,
 } satisfies Record<string, Popup>;
 
+/** 名前の行に、長い説明の付いた差分。 */
+export function longNote(): Scene {
+  const scene = diff(false);
+  const main = scene.main as SplitView;
+  const note = "  ✎ changed locally (differs from the latest commit of the PR)";
+  return {
+    ...scene,
+    main: { ...main, head: { ...main.head!, tail: [{ s: note, fg: "warn" }] } },
+  };
+}
+
 /** 差分の左側（変更前）で、ファイル内検索をしているもの。 */
 export function findInDiff(): Scene {
   const scene = diff(false);

@@ -344,6 +344,17 @@
   text-overflow: ellipsis;
 }
 
+/* 名前の後の説明。名前よりずっと先に縮め、名前と右側の切り替えを残す */
+.ed-title-part .ed-title-tail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-title-tail > span + span {
+  margin-left: var(--space-8);
+}
+
 .ed-title-part [data-strong] {
   font-weight: var(--weight-strong);
 }
