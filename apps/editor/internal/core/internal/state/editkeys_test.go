@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -202,7 +203,7 @@ func TestKeysReachTheEditor(t *testing.T) {
 		}},
 		{name: "i ctrl+x", keys: []keys.Key{textKey("i"), ctrlKey('x')}, did: func(a *State, _ *testFront) bool { return unsupported(a, "completionProvider") }},
 		{name: "i ctrl+c ctrl+v", keys: []keys.Key{textKey("i"), ctrlKey('c'), ctrlKey('v')}, did: func(a *State, f *testFront) bool {
-			a.Update(ClipboardRead{N: f.reads[0], Text: "", Err: NoClipboardError{}}) // Ctrl+V falls back on the register
+			a.Update(event.ClipboardRead{N: f.reads[0], Text: "", Err: event.NoClipboardError{}}) // Ctrl+V falls back on the register
 			return f.clip == wideLine && strings.HasPrefix(a.desk.CurText().Buf.Text(), wideLine+wideLine)
 		}},
 	} {
@@ -293,7 +294,7 @@ func TestTypingAtSeveralCursorsAsksNothing(t *testing.T) {
 	asked := func(s string) int {
 		n := 0
 		for _, e := range a.HandleKey(textKey(s)) {
-			if _, ok := e.(RunLSP); ok {
+			if _, ok := e.(event.RunLSP); ok {
 				n++
 			}
 		}

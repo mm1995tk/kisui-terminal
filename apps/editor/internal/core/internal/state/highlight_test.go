@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
@@ -53,7 +54,7 @@ func lexed(a *State) {
 		t.Syntax().Running = false
 	}
 	for _, e := range LexTabs(&a.desk) {
-		a.HandleEvent(e.(Run).Run())
+		a.HandleEvent(e.(event.Run).Run())
 	}
 }
 
@@ -74,7 +75,7 @@ func TestLexTabs(t *testing.T) {
 	if again := LexTabs(&a.desk); again != nil {
 		t.Errorf("a second lexing started while one runs: %v", again)
 	}
-	a.HandleEvent(effs[0].(Run).Run())
+	a.HandleEvent(effs[0].(event.Run).Run())
 	if c := tb.Syntax().Colors(tb.Buf); len(c) != 1 || c[0][0] == "" {
 		t.Fatalf("package has no color: %v", c)
 	}

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/field"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
@@ -34,7 +35,7 @@ type FieldItem struct{ Label, Detail, Insert string }
 
 // NewField creates the core as a field. name is a file name, such as "query.sql",
 // whose ending decides the syntax; no file of that name is read or written.
-func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
+func NewField(p event.Port, h FieldHost, name string, b Build) (*State, error) {
 	b.Config.NoProject = true
 	a, err := build(NewShared(b), p, string(filepath.Separator), true)
 	if err != nil {

@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
@@ -36,7 +37,7 @@ type OverHover struct {
 // takes the wheel (one that the pointer opened, only while the pointer is on it) and
 // a press on it: on a heading, or to select its text. taken is false when the act is
 // not for the popup.
-func (x HoverPointer) Point(act PointerAct, h OverHover) (effs []Effect, taken bool) {
+func (x HoverPointer) Point(act PointerAct, h OverHover) (effs []event.Effect, taken bool) {
 	hover := x.popup
 	if !hover.Open() {
 		return nil, false
@@ -63,7 +64,7 @@ func (x HoverPointer) Point(act PointerAct, h OverHover) (effs []Effect, taken b
 // selection, a move widens it, and the release copies what it covers, or opens the
 // link when nothing was selected. The popup stays open throughout. taken is false
 // when the act is not for the selection.
-func (x HoverPointer) Select(act PointerAct, h OverHover) (effs []Effect, taken bool) {
+func (x HoverPointer) Select(act PointerAct, h OverHover) (effs []event.Effect, taken bool) {
 	hover := x.popup
 	switch {
 	case !hover.Selecting():
@@ -109,7 +110,7 @@ func (x HoverPointer) Selected(row, cols int) (from, to int) { return x.popup.Se
 
 // press does the operation action of a button of the popup: the heading of a section makes
 // it the current one, and its copy icon copies the section.
-func (x HoverPointer) press(action string) []Effect {
+func (x HoverPointer) press(action string) []event.Effect {
 	if s, ok := strings.CutPrefix(action, shape.PressHoverSection); ok {
 		if i, err := strconv.Atoi(s); err == nil {
 			x.popup.FocusSection(i)
@@ -127,9 +128,3 @@ func (x HoverPointer) press(action string) []Effect {
 
 // hoverCopiedFor is how long a section's copy icon shows that it was copied.
 const hoverCopiedFor = titleCopiedFor
-
-// HoverCopiedFade puts the copy icon of a copy back when it is still the one
-// shown.
-type HoverCopiedFade struct{ copied lspui.Copied }
-
-func (HoverCopiedFade) isEvent() {}

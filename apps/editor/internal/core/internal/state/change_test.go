@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
@@ -13,11 +14,11 @@ import (
 )
 
 // timersOf is the autosave timers in effs.
-func timersOf(effs []Effect) []AutoSaveDue {
-	var out []AutoSaveDue
+func timersOf(effs []event.Effect) []event.AutoSaveDue {
+	var out []event.AutoSaveDue
 	for _, e := range effs {
-		if s, ok := e.(StartTimer); ok {
-			if due, ok := s.Fire.(AutoSaveDue); ok {
+		if s, ok := e.(event.StartTimer); ok {
+			if due, ok := s.Fire.(event.AutoSaveDue); ok {
 				out = append(out, due)
 			}
 		}
@@ -39,17 +40,17 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		mode   editkeys.Mode
-		change func(a *State, t *desk.Tab) []Effect
+		change func(a *State, t *desk.Tab) []event.Effect
 		want   string
 	}{
-		{name: "a key", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
-		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
-		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *desk.Tab) []Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
-		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
-			return a.Update(LSPReply{Reply: language.Rewritten{Tab: tb, In: before, Out: "one\n\ntwo\n", Err: nil, Save: false}})
+		{name: "a key", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []event.Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
+		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []event.Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
+		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *desk.Tab) []event.Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
+		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []event.Effect {
+			return a.Update(event.LSPReply{Reply: language.Rewritten{Tab: tb, In: before, Out: "one\n\ntwo\n", Err: nil, Save: false}})
 		}, want: "one\n\ntwo\n"},
-		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []Effect {
-			return a.Update(LSPReply{Reply: language.Formatting{Tab: tb, Edits: []lspdata.TextEdit{lspEdit}, Save: false}})
+		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []event.Effect {
+			return a.Update(event.LSPReply{Reply: language.Formatting{Tab: tb, Edits: []lspdata.TextEdit{lspEdit}, Save: false}})
 		}, want: "ONE\ntwo\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -75,7 +76,7 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 			if b, _ := os.ReadFile(tb.Buf.Path); string(b) != got || tb.Dirty() {
 				t.Errorf("saved %q, unsaved %v; want %q", b, tb.Dirty(), got)
 			}
-			effs = a.Apply(func() []Effect { tb.Buf.Undo(); return nil })
+			effs = a.Apply(func() []event.Effect { tb.Buf.Undo(); return nil })
 			if tb.Buf.Text() != before || !tb.Dirty() || len(timersOf(effs)) != 1 {
 				t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
 			}
@@ -90,11 +91,11 @@ func TestReloadIsNoChangeToSave(t *testing.T) {
 	a.settings.cfg.Editor.AutoSave = true
 	tb := a.desk.CurText()
 	touchLater(t, tb.Buf.Path, "agent\n")
-	effs := a.Update(WatchTick{})
+	effs := a.Update(event.WatchTick{})
 	if tb.Buf.Text() != "agent\n" || tb.Dirty() || len(timersOf(effs)) != 0 {
 		t.Errorf("reloaded: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
 	}
-	effs = a.Apply(func() []Effect { tb.Buf.Undo(); return nil })
+	effs = a.Apply(func() []event.Effect { tb.Buf.Undo(); return nil })
 	if tb.Buf.Text() != "one\n" || !tb.Dirty() || len(timersOf(effs)) != 1 {
 		t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
 	}

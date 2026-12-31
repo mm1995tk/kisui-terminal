@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
@@ -35,7 +36,7 @@ func clipAnswered(t *testing.T, a *State, f *testFront, text string, err error) 
 	if len(f.reads) == 0 {
 		t.Fatal("the clipboard was not asked for")
 	}
-	a.Update(ClipboardRead{N: f.reads[len(f.reads)-1], Text: text, Err: err})
+	a.Update(event.ClipboardRead{N: f.reads[len(f.reads)-1], Text: text, Err: err})
 }
 
 func TestPasteClipboard(t *testing.T) {
@@ -101,7 +102,7 @@ func TestPasteClipboard(t *testing.T) {
 
 // A clipboard that cannot be read is told, and what was typed after it still counts.
 func TestPasteClipboardFails(t *testing.T) {
-	for _, err := range []error{NoClipboardError{}, errors.New("not for you")} {
+	for _, err := range []error{event.NoClipboardError{}, errors.New("not for you")} {
 		a, f := clipCore(t, "ab\n")
 		pressed(a, textKey(" "), textKey("p"))
 		clipAnswered(t, a, f, "", err)
@@ -111,7 +112,7 @@ func TestPasteClipboardFails(t *testing.T) {
 	}
 	a, f := clipCore(t, "ab\n")
 	pressed(a, textKey(" "), textKey("p"), textKey("d"))
-	clipAnswered(t, a, f, "", NoClipboardError{})
+	clipAnswered(t, a, f, "", event.NoClipboardError{})
 	if got := a.desk.CurText().Buf.Text(); got == "ab\n" {
 		t.Error("the key after the paste is lost")
 	}

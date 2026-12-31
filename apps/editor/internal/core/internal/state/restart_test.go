@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -21,7 +22,7 @@ import (
 // restarted ends a with Space q r and gives the core that takes its place.
 func restarted(t *testing.T, a *State) *State {
 	t.Helper()
-	a.Update(RestartReported{On: true})
+	a.Update(event.RestartReported{On: true})
 	f := a.out.ui.(*testFront)
 	a.SetFocus(a.regions.Focus())
 	a.Apply(a.Restarting().Restart)
@@ -30,7 +31,7 @@ func restarted(t *testing.T, a *State) *State {
 	}
 	b := newCoreAt(a.root, "")
 	resized(b, 100, 30)
-	b.Apply(func() []Effect { return b.Resume(f.left) })
+	b.Apply(func() []event.Effect { return b.Resume(f.left) })
 	return b
 }
 
@@ -61,7 +62,7 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	a.desk.Settle()
 	a.TwoPanes().Split() // a.txt on the left, c.md on the right
 	a.TwoPanes().Focus(0)
-	a.Apply(func() []Effect { return nil })
+	a.Apply(func() []event.Effect { return nil })
 	from := buffer.Pos{Row: 119, Col: 2}
 	first.Buf.Place(buffer.Pos{Row: 120, Col: 4}, &from, 110, 3)
 	recent := namesOf(a.desk.Recent())
@@ -139,7 +140,7 @@ func TestRestartRefuses(t *testing.T) {
 	if f.exited || f.left != nil {
 		t.Fatal("a UI that cannot start the editor again was asked to")
 	}
-	a.Update(RestartReported{On: true})
+	a.Update(event.RestartReported{On: true})
 	a.desk.CurText().Buf.Insert("x")
 	pressKeys(a, "space", "q", "r")
 	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsaved) {
@@ -171,7 +172,7 @@ func TestResumeOfSomethingElse(t *testing.T) {
 		"", "{", "[]", "{}", `{"tabs":[{"path":""},{"path":"/no/such"}],"recent":[9,-1,0],"split":true,"side":7,"beside":4,"focus":"?","new":1}`,
 	} {
 		a := newCoreWithText(t, "one\n")
-		a.Apply(func() []Effect { return a.Resume([]byte(left)) })
+		a.Apply(func() []event.Effect { return a.Resume([]byte(left)) })
 		pressKeys(a, "j")
 	}
 }

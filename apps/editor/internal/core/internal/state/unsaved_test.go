@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
@@ -57,7 +58,7 @@ func opened(t *testing.T, names ...string) unsaved {
 	d, lang := desk.New(desk.Place{Root: root, Top: "", Single: false}, nil), language.New(&cfg, root)
 	t.Cleanup(lang.Stop)
 	link := agentlink.New(root, false, testBuild().Config)
-	status, asked, ui := new(statusline.State), new(ask.State[func() []Effect]), new(endingUI)
+	status, asked, ui := new(statusline.State), new(ask.State[func() []event.Effect]), new(endingUI)
 	disk := stage.Disk{
 		Desk: &d, Servers: stage.Servers{Lang: &lang, Status: status, Single: false}, Tree: explorer.New(root), Status: status, Root: root,
 	}
@@ -120,7 +121,7 @@ func (o unsaved) cannotWrite(t *testing.T, tab *desk.Tab) {
 
 func TestLeavingAsksAboutUnsavedChanges(t *testing.T) {
 	for name, c := range map[string]struct {
-		quit func(Leaving) []Effect
+		quit func(Leaving) []event.Effect
 		asks string
 	}{
 		"quit":     {quit: Leaving.Quit, asks: dict.Current().QuitUnsaved(2)},
@@ -256,15 +257,15 @@ func TestReadOnlyTextGetsNoName(t *testing.T) {
 }
 
 // due is the saves by themselves that effs wait for.
-func due(t *testing.T, effs []Effect) []AutoSaveDue {
+func due(t *testing.T, effs []event.Effect) []event.AutoSaveDue {
 	t.Helper()
-	var out []AutoSaveDue
+	var out []event.AutoSaveDue
 	for _, e := range effs {
-		timer, ok := e.(StartTimer)
+		timer, ok := e.(event.StartTimer)
 		if !ok {
 			t.Fatalf("not a timer: %#v", e)
 		}
-		out = append(out, timer.Fire.(AutoSaveDue))
+		out = append(out, timer.Fire.(event.AutoSaveDue))
 	}
 	return out
 }
@@ -319,7 +320,7 @@ func TestAutoSaveWritesOnlyWhatItWasTimedFor(t *testing.T) {
 
 // closing is what closes the files of o.
 func (o unsaved) closing(single bool) Closing {
-	s := stage.Stage{Regions: new(regions.State), UI: nopPort{}, Single: single}
+	s := stage.Stage{Regions: new(regions.State), UI: event.PortOrNop(nil), Single: single}
 	files := stage.NewFiles(s, o.saves.disk, new(editkeys.State), func(uint32) {})
 	return Closing{desk: o.leave.desk, files: files, ask: o.leave.ask, leaving: o.leave, root: o.saves.disk.Root, single: single}
 }

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
@@ -32,7 +33,7 @@ func (a *State) YankPicker() YankPicker {
 }
 
 // pick is Space r: pick a text of the history, to paste or copy it.
-func (x YankPicker) pick() []Effect {
+func (x YankPicker) pick() []event.Effect {
 	shown := yanks.NewList(x.copy.yanks)
 	list := shown.All()
 	if len(list) == 0 {

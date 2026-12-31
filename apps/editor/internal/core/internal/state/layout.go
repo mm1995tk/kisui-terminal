@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
@@ -19,7 +20,7 @@ type Regions struct {
 	desk   *desk.State
 	popups *lspui.State
 	status *statusline.State
-	ui     PanesPort
+	ui     event.PanesPort
 }
 
 // Regions is how the screen is divided.
@@ -39,7 +40,7 @@ func (r Regions) SetSizes(s frame.Sizes) {
 func (r Regions) SetLayout(l frame.Layout) { r.state.LaidOut(l) }
 
 // StartResize starts moving the borders with the keys.
-func (r Regions) StartResize() []Effect {
+func (r Regions) StartResize() []event.Effect {
 	r.popups.CloseCompletion()
 	r.popups.Hover().Close()
 	r.state.StartResize()
@@ -93,12 +94,12 @@ func (r Regions) borderAcross() frame.ResizeTarget {
 // layoutOperations is the operations on the regions of the screen.
 var layoutOperations = operations{
 	"toggle_sidebar": quiet(func(a *State) { a.stage().ToggleSide() }),
-	"resize_window":  func(a *State) []Effect { return a.Regions().StartResize() },
+	"resize_window":  func(a *State) []event.Effect { return a.Regions().StartResize() },
 	"reset_sizes":    quiet(func(a *State) { a.Regions().ResetSizes() }),
 }
 
 // layoutCommand carries out the ":" command c, which is about the regions of the screen.
-func (a *State) layoutCommand(c excmd.Layout) []Effect {
+func (a *State) layoutCommand(c excmd.Layout) []event.Effect {
 	switch c.Do {
 	case excmd.Shell:
 		a.stage().Run(c.Arg)

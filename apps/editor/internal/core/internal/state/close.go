@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -14,7 +15,7 @@ import (
 type Closing struct {
 	desk    *desk.State
 	files   stage.Files
-	ask     *ask.State[func() []Effect]
+	ask     *ask.State[func() []event.Effect]
 	leaving Leaving // single-file mode ends with its file
 	root    string  // the folder that a path is told from
 	single  bool    // single-file mode
@@ -27,7 +28,7 @@ func (a *State) Closing() Closing {
 
 // Close closes the current tab, asking first when it has unsaved changes;
 // force closes it without asking.
-func (c Closing) Close(force bool) []Effect {
+func (c Closing) Close(force bool) []event.Effect {
 	t := c.desk.CurTab()
 	if t == nil {
 		return nil
@@ -39,7 +40,7 @@ func (c Closing) Close(force bool) []Effect {
 		Prompt: msg.T1(dict.Dict.CloseUnsaved, paths.RelTo(c.root, t.Path())),
 		Yes:    msg.T(dict.Dict.ConfirmClose),
 		No:     msg.T(dict.Dict.ConfirmEdit),
-		OnYes:  func() []Effect { return c.closeTab(t) },
+		OnYes:  func() []event.Effect { return c.closeTab(t) },
 		OnNo:   nothing,
 
 		Discards: true,
@@ -49,7 +50,7 @@ func (c Closing) Close(force bool) []Effect {
 
 // closeTab closes t, whatever is not saved. t may be gone, or not be shown, by
 // the time the question of Close is answered.
-func (c Closing) closeTab(t *desk.Tab) []Effect {
+func (c Closing) closeTab(t *desk.Tab) []event.Effect {
 	if !c.desk.Has(t) {
 		return nil
 	}
@@ -62,7 +63,7 @@ func (c Closing) closeTab(t *desk.Tab) []Effect {
 
 // CloseAllBut closes every tab but keep (nil keeps none). When any tab to close
 // has unsaved changes and force is off, nothing is closed.
-func (c Closing) CloseAllBut(keep *desk.Tab, force bool) []Effect {
+func (c Closing) CloseAllBut(keep *desk.Tab, force bool) []event.Effect {
 	if c.single {
 		return nil
 	}

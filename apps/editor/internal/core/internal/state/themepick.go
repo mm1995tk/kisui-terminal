@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -17,7 +18,7 @@ func ActivateTheme(t *theme.Theme) { theme.Activate(t) }
 
 // Themes changes the theme while the editor runs.
 type Themes struct {
-	ui      DisplayPort
+	ui      event.DisplayPort
 	status  *statusline.State
 	palette *Palette // the list to pick from
 }
@@ -26,7 +27,7 @@ type Themes struct {
 func (a *State) themes() Themes { return Themes{ui: a.out.ui, status: &a.status, palette: a.pal} }
 
 // setTheme has ui draw with the theme called name. It reports whether there is one.
-func setTheme(ui DisplayPort, name string) bool {
+func setTheme(ui event.DisplayPort, name string) bool {
 	t, ok := theme.Lookup(name)
 	if !ok {
 		return false
@@ -37,7 +38,7 @@ func setTheme(ui DisplayPort, name string) bool {
 
 // choose changes to the theme called name, or says that there is none. Without a name the
 // person picks one.
-func (x Themes) choose(name string) []Effect {
+func (x Themes) choose(name string) []event.Effect {
 	if name == "" {
 		return x.pick()
 	}
@@ -50,7 +51,7 @@ func (x Themes) choose(name string) []Effect {
 }
 
 // pick opens a list of the built-in themes.
-func (x Themes) pick() []Effect {
+func (x Themes) pick() []event.Effect {
 	items := make([]palette.Item, 0, len(theme.All))
 	names := theme.Names()
 	for _, n := range names {
@@ -64,7 +65,7 @@ func (x Themes) pick() []Effect {
 			About:  nil,
 		})
 	}
-	return x.palette.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []Effect {
+	return x.palette.Pick(msg.T(dict.Dict.ThemeTitle), items, func(i int) []event.Effect {
 		setTheme(x.ui, names[i])
 		x.status.Info(msg.T1(dict.Dict.ExThemeIs, theme.Current().Name))
 		return nil

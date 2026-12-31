@@ -3,6 +3,7 @@ package state
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 )
 
@@ -12,7 +13,7 @@ func TestTextPopupsLeaveTheKeysToTheFocus(t *testing.T) {
 		for _, f := range []regions.Focus{regions.FocusTerminal, regions.FocusExplorer, regions.FocusChanges} {
 			a := answered(t, "x = fo", "foobar", 1)
 			front := a.out.ui.(*testFront)
-			a.Apply(func() []Effect { return a.SetFocus(f) })
+			a.Apply(func() []event.Effect { return a.SetFocus(f) })
 			if a.lang.Completing(&a.desk) {
 				t.Errorf("focus %d: the list is still open", f)
 			}

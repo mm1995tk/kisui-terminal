@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/ask"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
@@ -15,7 +16,7 @@ import (
 type Leaving struct {
 	desk   *desk.State
 	saves  Saves
-	ask    *ask.State[func() []Effect]
+	ask    *ask.State[func() []event.Effect]
 	link   *agentlink.State // the marks, written down before the end
 	status *statusline.State
 	ui     leavingUI
@@ -43,7 +44,7 @@ func (l Leaving) refuse(why msg.Msg) {
 }
 
 // Quit ends the program, asking first when files have unsaved changes.
-func (l Leaving) Quit() []Effect {
+func (l Leaving) Quit() []event.Effect {
 	return l.leaveOrAsk(dict.Dict.QuitUnsaved, dict.Dict.ConfirmQuit)
 }
 
@@ -51,13 +52,13 @@ func (l Leaving) Quit() []Effect {
 // in is being closed. When files have unsaved changes, y and n answer whether to.
 // Asking again leaves the question as it is: the person may not have seen it, so
 // only an answer in the editor loses the changes.
-func (l Leaving) AskQuit() []Effect {
+func (l Leaving) AskQuit() []event.Effect {
 	return l.leaveOrAsk(dict.Dict.CloseAsk, dict.Dict.ConfirmClose)
 }
 
 // leaveOrAsk ends the program, asking question first when files have unsaved
 // changes; discard says what y does.
-func (l Leaving) leaveOrAsk(question func(d dict.Dict, n int) string, discard dict.Sentence) []Effect {
+func (l Leaving) leaveOrAsk(question func(d dict.Dict, n int) string, discard dict.Sentence) []event.Effect {
 	n := l.Unsaved()
 	if n == 0 {
 		return l.leave()
@@ -72,13 +73,13 @@ func (l Leaving) leaveOrAsk(question func(d dict.Dict, n int) string, discard di
 func (l Leaving) AskedInWindow(on bool) { l.ask.InWindow(on) }
 
 // leave ends the program and its terminal, whatever is not saved.
-func (l Leaving) leave() []Effect {
+func (l Leaving) leave() []event.Effect {
 	l.ui.TermClose()
 	return l.exit()
 }
 
 // exit says the program may end (the Port's Exit).
-func (l Leaving) exit() []Effect {
+func (l Leaving) exit() []event.Effect {
 	l.ask.Leave()
 	for _, t := range l.desk.TakeWritten() { // no round comes that would settle them
 		l.link.SettleMarks(t)
@@ -97,7 +98,7 @@ func (l Leaving) Unsaved() int {
 }
 
 // Command carries out the ":" command c, which ends the program.
-func (l Leaving) Command(c excmd.Leave) []Effect {
+func (l Leaving) Command(c excmd.Leave) []event.Effect {
 	switch c.Do {
 	case excmd.Quit:
 		if d := l.Unsaved(); d > 0 && !c.Force {
@@ -115,7 +116,7 @@ func (l Leaving) Command(c excmd.Leave) []Effect {
 
 // saveAndQuit saves the current file and ends the editor, unless the file was not
 // written, or another has unsaved changes and force is off.
-func (l Leaving) saveAndQuit(force bool) []Effect {
+func (l Leaving) saveAndQuit(force bool) []event.Effect {
 	if effs, err := l.saves.Save(); err != nil {
 		return effs // asking for the name of a text that has none
 	}
@@ -128,7 +129,7 @@ func (l Leaving) saveAndQuit(force bool) []Effect {
 
 // saveAllAndQuit saves every changed file and ends the editor, unless one was not
 // written.
-func (l Leaving) saveAllAndQuit() []Effect {
+func (l Leaving) saveAllAndQuit() []event.Effect {
 	if err := l.saves.disk.SaveAll(); err != nil {
 		return nil
 	}

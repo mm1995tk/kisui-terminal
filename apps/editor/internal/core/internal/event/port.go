@@ -1,4 +1,4 @@
-package state
+package event
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
@@ -104,36 +104,52 @@ type DisplayPort interface {
 // nopPort is the Port of a core whose UI has not set one: it does nothing.
 type nopPort struct{}
 
-func (nopPort) WriteClipboard(string)       {}
-func (nopPort) ReadClipboard(int)           {}
-func (nopPort) OpenURL(URLToOpen)           {}
-func (nopPort) Exit()                       {}
-func (nopPort) Restart([]byte)              {}
-func (nopPort) ShowSide(bool)               {}
-func (nopPort) ShowTerm(bool)               {}
-func (nopPort) StartResize()                {}
-func (nopPort) ResizeKey(string)            {}
-func (nopPort) ResetPanes()                 {}
-func (nopPort) TermFocus(bool)              {}
-func (nopPort) TermToggle()                 {}
-func (nopPort) TermKey(keys.Key)            {}
-func (nopPort) TermRun(string)              {}
-func (nopPort) TermPaste(string)            {}
-func (nopPort) TermCd(string)               {}
-func (nopPort) TermClose()                  {}
-func (nopPort) ImageClosed(uint32)          {}
-func (nopPort) SetPalette(*theme.Theme)     {}
-func (nopPort) ConfigRead(*settings.Config) {}
-func (nopPort) SelectionCopied()            {}
+func (nopPort) WriteClipboard(string) {}
 
-// portOrNop is p, or a Port that does nothing when p is nil.
-func portOrNop(p Port) Port {
+func (nopPort) ReadClipboard(int) {}
+
+func (nopPort) OpenURL(URLToOpen) {}
+
+func (nopPort) Exit() {}
+
+func (nopPort) Restart([]byte) {}
+
+func (nopPort) ShowSide(bool) {}
+
+func (nopPort) ShowTerm(bool) {}
+
+func (nopPort) StartResize() {}
+
+func (nopPort) ResizeKey(string) {}
+
+func (nopPort) ResetPanes() {}
+
+func (nopPort) TermFocus(bool) {}
+
+func (nopPort) TermToggle() {}
+
+func (nopPort) TermKey(keys.Key) {}
+
+func (nopPort) TermRun(string) {}
+
+func (nopPort) TermPaste(string) {}
+
+func (nopPort) TermCd(string) {}
+
+func (nopPort) TermClose() {}
+
+func (nopPort) ImageClosed(uint32) {}
+
+func (nopPort) SetPalette(*theme.Theme) {}
+
+func (nopPort) ConfigRead(*settings.Config) {}
+
+func (nopPort) SelectionCopied() {}
+
+// PortOrNop is p, or a Port that does nothing when p is nil.
+func PortOrNop(p Port) Port {
 	if p == nil {
 		return nopPort{}
 	}
 	return p
 }
-
-// SetPort sets the Port of a core made by hand: a test helper (New takes the Port already). A nil
-// Port is one that does nothing.
-func (a *State) SetPort(p Port) { a.out.ui = portOrNop(p) }

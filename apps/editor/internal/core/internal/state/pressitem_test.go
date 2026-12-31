@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -13,7 +14,7 @@ import (
 // nothing.
 func TestPressItem(t *testing.T) {
 	press := func(a *State, name view.PopupName, list, row int) {
-		a.Apply(func() []Effect { return a.PressItem(name, list, row) })
+		a.Apply(func() []event.Effect { return a.PressItem(name, list, row) })
 	}
 
 	a := newCoreWithText(t, "one\ntwo\nthree\n")
@@ -30,7 +31,7 @@ func TestPressItem(t *testing.T) {
 	}
 
 	picked := -1
-	a.pal.Pick(msg.S("which"), []palette.Item{{Label: msg.S("a"), Detail: msg.S(""), About: nil}, {Label: msg.S("b"), Detail: msg.S(""), About: nil}}, func(i int) []Effect { picked = i; return nil })
+	a.pal.Pick(msg.S("which"), []palette.Item{{Label: msg.S("a"), Detail: msg.S(""), About: nil}, {Label: msg.S("b"), Detail: msg.S(""), About: nil}}, func(i int) []event.Effect { picked = i; return nil })
 	a.pal.fitIn(a.regions.Sizes(), a.settings.commands)
 	press(a, view.PopupPalette, 0, 2)
 	if !a.pal.Open() || picked != -1 {
@@ -44,11 +45,11 @@ func TestPressItem(t *testing.T) {
 
 func TestPressItemOfSearch(t *testing.T) {
 	a := newCoreWithText(t, "needle\nx\nneedle\n")
-	press := func(list, row int) []Effect {
-		return a.Apply(func() []Effect { return a.PressItem(view.PopupSearch, list, row) })
+	press := func(list, row int) []event.Effect {
+		return a.Apply(func() []event.Effect { return a.PressItem(view.PopupSearch, list, row) })
 	}
 	for _, e := range a.SearchWindow().OpenArgs("needle", false) {
-		a.HandleEvent(e.(RunSearch).Run())
+		a.HandleEvent(e.(event.RunSearch).Run())
 	}
 	press(0, 0)
 	if !a.search.CaseSens() {
@@ -69,7 +70,7 @@ func TestPressItemOfConfirm(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	for row, want := range []string{"yes", "no"} {
 		got := ""
-		answer := func(s string) func() []Effect { return func() []Effect { got = s; return nil } }
+		answer := func(s string) func() []event.Effect { return func() []event.Effect { got = s; return nil } }
 		a.ask.Open(Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: answer("yes"), OnNo: answer("no"), Discards: false})
 		a.PressItem(view.PopupConfirm, 0, 2)
 		a.PressItem(view.PopupConfirm, 0, row)

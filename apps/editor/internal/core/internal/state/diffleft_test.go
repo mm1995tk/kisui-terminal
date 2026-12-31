@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
@@ -169,7 +170,7 @@ func twoShortened(t *testing.T) *State {
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
 	a.regions.SetFocus(regions.FocusEditor)
 	resized(a, 120, 40)
-	a.Apply(func() []Effect { a.files().Open(filepath.Join(dir, "b.txt")); return nil })
+	a.Apply(func() []event.Effect { a.files().Open(filepath.Join(dir, "b.txt")); return nil })
 	settle(a, a.Diffs().Open(gitdiff.BaseHead))
 	a.DiffSides().DiffFor(a.desk.CurText()) // as drawing does
 	return a
@@ -275,7 +276,7 @@ func TestTheLeftSideCannotBeEdited(t *testing.T) {
 	for _, name := range []string{dict.Current().CommandUndo(), dict.Current().CommandRedo(), dict.Current().CommandToggleComment(), dict.Current().CommandRename(), dict.Current().CommandFormat(), dict.Current().CommandCodeAction()} {
 		i := slices.IndexFunc(a.settings.commands, func(c palette.Command) bool { return c.Name.String() == name })
 		a.status.Clear()
-		a.Apply(func() []Effect { return a.operate(a.settings.commands[i].Cmd, a.settings.commands[i].Ex) })
+		a.Apply(func() []event.Effect { return a.operate(a.settings.commands[i].Cmd, a.settings.commands[i].Ex) })
 		if got := a.status.Msg().String(); got != dict.Current().DiffReadOnlyLeft() {
 			t.Errorf("%s: the status line says %q", name, got)
 		}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
@@ -19,11 +20,11 @@ import (
 
 // settle carries out effs as the front end would: each Run is called and its
 // event handed to the core, until nothing is left to run.
-func settle(a *State, effs []Effect) {
+func settle(a *State, effs []event.Effect) {
 	for len(effs) > 0 {
 		e := effs[0]
 		effs = effs[1:]
-		if r, ok := e.(Run); ok {
+		if r, ok := e.(event.Run); ok {
 			if ev := r.Run(); ev != nil {
 				effs = append(effs, a.Update(ev)...)
 			}
@@ -82,9 +83,9 @@ func hasCommit(root, oid string) bool {
 }
 
 // prFound hands the core the pull request found, as the lookup would.
-func prFound(a *State, pr *prdata.Info, refresh bool) []Effect {
+func prFound(a *State, pr *prdata.Info, refresh bool) []event.Effect {
 	*gitdiff.PartsForTest(a.desk.Diff()).PrSeq++
-	return a.HandleEvent(PullReply{Reply: pullreq.Found{
+	return a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     pr.Number,
 		Refresh: refresh,
@@ -140,7 +141,7 @@ func TestUntrustedPRAsksAndDeclines(t *testing.T) {
 }
 
 // trustIt answers Trust to the question.
-func trustIt(a *State) []Effect {
+func trustIt(a *State) []event.Effect {
 	a.folderTrust().key("j") // from Don't trust, the last row, to the first one
 	return a.comparing().pullDid(a.folderTrust().key("enter"))
 }
@@ -186,7 +187,7 @@ func TestUntrustedPRWithHeadDoesNotPull(t *testing.T) {
 		t.Fatal("r pulled")
 	}
 	// the lookup answers: the review is read again, without asking
-	if settle(a, a.HandleEvent(PullReply{Reply: pullreq.Found{
+	if settle(a, a.HandleEvent(event.PullReply{Reply: pullreq.Found{
 		Seq:     a.desk.Diff().PrSeq(),
 		Num:     7,
 		Refresh: true,

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
@@ -18,8 +19,8 @@ import (
 // user's clipboard, and to the history of yanks.
 type Copies struct {
 	yanks  *yanks.History
-	keys   *editkeys.State // has the register
-	system SystemPort      // has the clipboard
+	keys   *editkeys.State  // has the register
+	system event.SystemPort // has the clipboard
 	status *statusline.State
 	root   string // the folder that a path is told from
 }
