@@ -558,6 +558,7 @@ type Request struct {
 
 	// focus: the pane has the keys, or not.
 	// sideOpen: the window shows the side, or has it out of sight.
+	// ctrlHeld: Ctrl has been held for a while with no other key, or was let go.
 	// discardAsked: the window asks, by itself, whether to discard the changes, or no longer.
 	On bool `json:"on"`
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 
 import type { ToEditor } from "../../schema/wire.ts";
-import { Typing } from "./typing.ts";
+import { CTRL_HOLD_MS, Typing } from "./typing.ts";
 
 function field(mac = false) {
   const el = Object.assign(new EventTarget(), {
@@ -41,7 +41,9 @@ function field(mac = false) {
           ? `key ${m.press.code}`
           : "text" in m
             ? `${m.t} ${m.text}`
-            : m.t,
+            : m.t === "ctrlHeld"
+              ? `ctrlHeld ${m.on}`
+              : m.t,
       ),
     (at, text) => composed.push(`${at} ${text}`.trimEnd()),
   );
@@ -105,6 +107,35 @@ describe("Typing", () => {
     assert.deepEqual(cmd("c", "KeyC"), ["key c"]);
     f.on("blur");
     assert.deepEqual(f.sent, [], "離したことは送らない");
+  });
+
+  it("Ctrl だけを押したままにすると伝え、離すか、フォーカスを失うと取り消す", () => {
+    const f = field();
+    const ctrl = () => f.key("Control", { ctrlKey: true });
+    const up = () => f.on("keyup", { key: "Control", code: "ControlLeft" });
+    ctrl();
+    mock.timers.tick(CTRL_HOLD_MS - 1);
+    f.key("f", { ctrlKey: true });
+    f.on("keyup", { key: "f", code: "f" });
+    mock.timers.tick(CTRL_HOLD_MS);
+    up();
+    assert.deepEqual(
+      f.sent.splice(0),
+      ["key f", "keyup"],
+      "すぐ打てば出さない",
+    );
+    ctrl();
+    mock.timers.tick(CTRL_HOLD_MS);
+    f.key("f", { ctrlKey: true });
+    f.on("keyup", { key: "f", code: "f" });
+    assert.deepEqual(f.sent.splice(0), ["ctrlHeld true", "key f", "keyup"]);
+    up();
+    up();
+    assert.deepEqual(f.sent.splice(0), ["ctrlHeld false"]);
+    ctrl();
+    mock.timers.tick(CTRL_HOLD_MS);
+    f.on("blur");
+    assert.deepEqual(f.sent, ["ctrlHeld true", "ctrlHeld false"]);
   });
 
   it("変換の始まりと、確定した字を送ったか・やめたかを知らせる", () => {

@@ -15,6 +15,9 @@ import { evenGap, inCols } from "./cellSize.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Compose } from "./createComposing.ts";
 
+/** Ctrl をこれだけ押したままにしたら、案内を出してもらう（ms）。Ctrl+F などを続けて打つ間は出さない長さ */
+export const CTRL_HOLD_MS = 500;
+
 export class Typing {
   private readonly el: HTMLTextAreaElement;
   private readonly mac: boolean;
@@ -23,6 +26,10 @@ export class Typing {
   /** 押したことを送ったキー（code ごと）。離したことを送るため */
   private readonly pressed = new Map<string, KeyPress>();
   private composing = false;
+  /** Ctrl を押したままにする時間を待つ間の timer */
+  private ctrlWait: ReturnType<typeof setTimeout> | undefined;
+  /** Ctrl を押したままにしていると、shj に伝えたか */
+  private ctrlHeld = false;
   /** 終わった変換の字。入力欄に入るのを待っている間だけある */
   private ended: string | undefined;
   /**
@@ -83,6 +90,7 @@ export class Typing {
     });
     el.addEventListener("blur", () => {
       this.releaseAll();
+      this.releaseCtrl();
       // ほかのアプリに切り替えただけなら、変換は戻ってから続けられる
       if (this.composing && !this.focused) this.take(el.value);
     });
@@ -218,7 +226,9 @@ export class Typing {
   }
 
   private keyDown(e: KeyboardEvent): void {
+    clearTimeout(this.ctrlWait);
     if (this.composing || isComposingKey(e)) return;
+    if (e.key === "Control") return this.waitCtrl(e);
     if (!this.mac && isPasteKey(e)) return;
     const press = toPress(e, this.mac);
     if (!press) return;
@@ -234,7 +244,24 @@ export class Typing {
     this.send({ t: "key", press });
   }
 
+  /** Ctrl だけを押した。このまま押し続けたら、shj に伝える。 */
+  private waitCtrl(e: KeyboardEvent): void {
+    if (this.ctrlHeld || e.shiftKey || e.altKey || e.metaKey) return;
+    this.ctrlWait = setTimeout(() => {
+      this.ctrlHeld = true;
+      this.send({ t: "ctrlHeld", on: true });
+    }, CTRL_HOLD_MS);
+  }
+
+  private releaseCtrl(): void {
+    clearTimeout(this.ctrlWait);
+    if (!this.ctrlHeld) return;
+    this.ctrlHeld = false;
+    this.send({ t: "ctrlHeld", on: false });
+  }
+
   private keyUp(e: KeyboardEvent): void {
+    if (e.key === "Control") this.releaseCtrl();
     const press = this.pressed.get(e.code);
     if (!press) return;
     this.pressed.delete(e.code);

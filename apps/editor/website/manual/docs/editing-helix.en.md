@@ -155,7 +155,7 @@ Completion appears automatically after typing `.` and similar characters, or aft
 
 When you accept a completion with placeholders (a snippet), such as function arguments, the first placeholder is selected. Type to replace it. `Tab` moves to the next placeholder and `Shift+Tab` to the previous one. It ends when you reach the last placeholder (or `$0`) or press `Esc`. Placeholders with the same number change together. It also ends if you move the cursor out of the placeholders.
 
-Other keys that work while typing:
+Other keys that work while typing. In an editor pane of kisui-terminal, hold `Ctrl` for a moment to see the keys that go with it at the bottom right; they go away when you let go.
 
 | Key | Action |
 | --- | --- |

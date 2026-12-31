@@ -3,6 +3,7 @@ package editkeys
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -464,6 +465,41 @@ func TestInsertModeMovesAndDeletes(t *testing.T) {
 	e.press("alt+delete")
 	if got := e.b.Lines[1]; !strings.HasPrefix(string(got), "  ab ") || strings.Contains(string(got), "cd") {
 		t.Errorf("alt+delete: %q", string(got))
+	}
+}
+
+// Every key that the guide of Ctrl lists does something in insert mode, and one that is
+// bound to something else is not listed.
+func TestCtrlGuideKeysWork(t *testing.T) {
+	for _, k := range AllCtrlKeys() {
+		if k.Name == "S" { // of the whole editor
+			continue
+		}
+		e := edit("one two\nthree four\nfive")
+		e.press("i")
+		e.b.SetCursor(1, 6, false)
+		if k.Name == "Y" {
+			e.press("x", "ctrl+z")
+		} else if k.Name == "Z" {
+			e.press("x")
+		}
+		text, cur := e.b.Text(), e.b.Cur
+		outs := e.press("ctrl+" + strings.ToLower(k.Name))
+		does := slices.ContainsFunc(outs, func(o Outcome) bool {
+			switch o.(type) {
+			case Do, Copied:
+				return true
+			}
+			return false
+		})
+		if !does && e.b.Text() == text && e.b.Cur == cur {
+			t.Errorf("Ctrl+%s does nothing", k.Name)
+		}
+	}
+	e := edit("")
+	e.Bind(settings.Keys{Normal: nil, Select: nil, Insert: map[string]string{"C-b": "no_op"}}, func(string) bool { return false })
+	if got := e.CtrlKeys(); len(got) != len(ctrlKeys)-1 || got[0].Name != "F" {
+		t.Errorf("with Ctrl+B bound: %d keys, the first %s", len(got), got[0].Name)
 	}
 }
 
