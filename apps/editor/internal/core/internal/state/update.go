@@ -48,6 +48,9 @@ func (a *State) round(effs []event.Effect) []event.Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
+	if a.clip.on && !a.clip.aim.set {
+		a.clip.aim = a.aim()
+	}
 	return event.Batch(effs, a.settleSaves(), a.saves().Schedule(), a.Preview().Sync(), LexTabs(&a.desk), a.language().Did(a.lang.Semantic(a.desk.All())))
 }
 
