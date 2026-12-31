@@ -208,12 +208,12 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 - `ui/` は `features/` の状態と操作を使う。
 - `features/` は、`ui/` にも、`registry/` にも、`infrastructure/tauri/`・`infrastructure/storage/` にも、Tauri の API（`@tauri-apps/*`）にも依存しない。
-  - 例外は `infrastructure/rpc/` だけ。kisui serve との取り決め（型・エラーコード）と、輸送路を受け取って動く JSON-RPC のクライアントで、Tauri に触らない。輸送路（native 側への読み書き）は `ShellApi` で受け取る。
+  - 例外は `infrastructure/rpc/` だけ。kisui serve との取り決め（型・エラーコード）と、輸送路を受け取って動く JSON-RPC のクライアントで、Tauri に触らない。輸送路（native 側への読み書き）は `NativeApi` で受け取る。
 - 外への頼みは、機能の近くにインターフェースを置き、`infrastructure/` がそれを満たす。本物を選んで渡すのは `index.tsx` だけ。App の分の本物は `apps/<名前>/…/frontend/infrastructure/` にあり、`registry/os.ts` がまとめて `index.tsx` に渡す。
 
 | 頼むこと                                            | インターフェース（機能の近く）                                                                                             | 本物                                                          |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| 接続（ssh・kisui attach）と設定                     | `features/sessions/native.ts` の `ShellApi`                                                                                 | `infrastructure/tauri/native.ts`                               |
+| 接続（ssh・kisui attach）と設定                     | `features/sessions/native.ts` の `NativeApi`                                                                                 | `infrastructure/tauri/native.ts`                              |
 | 小さな記録                                          | `features/keyValueStore.ts` の `KeyValueStore`                                                                             | `infrastructure/storage/localStorage.ts`                      |
 | 内蔵ブラウザのタブ                                  | `apps/browser/ui/frontend/features/os.ts` の `BrowserOs`                                                               | `apps/browser/ui/frontend/infrastructure/browser.ts`      |
 | Detached Window に置いた内蔵ブラウザのタブのページ  | `apps/browser/ui/frontend/features/detachedPage.ts` の `DetachedPageOs`                                                | `apps/browser/ui/frontend/infrastructure/detachedPage.ts` |
@@ -268,15 +268,15 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 | 画面                            | 部品（`apps/` のほかは `ui/main-window/` から）                         | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
 | ------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| サイドバーの帯とタブの行        | `sidebar/workspaces/`                                                   | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`ShellApi`                       |
+| サイドバーの帯とタブの行        | `sidebar/workspaces/`                                                   | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`NativeApi`                      |
 | ターミナルのペイン              | `apps/terminal/ui/frontend/ui/`・`apps/media/ui/frontend/ui/`   | `apps/terminal/ui/frontend/features/`・`serve-panes/`・`clipboard/`・`file-transfer/`              | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
 | ブラウザのページ                | `apps/browser/ui/frontend/ui/`                                      | `apps/browser/ui/frontend/features/`                                                               | `BrowserOs`                                       |
-| プロキシのパネル                | `content/proxy/`                                                        | `proxy/`                                                                                               | `ShellApi`（kisui serve へ）・`BrowserOs`         |
-| マシンのダイアログ・足す Dialog | `dialogs/sessions/`                                                     | `sessions/`                                                                                            | `ShellApi`                                        |
+| プロキシのパネル                | `content/proxy/`                                                        | `proxy/`                                                                                               | `NativeApi`（kisui serve へ）・`BrowserOs`        |
+| マシンのダイアログ・足す Dialog | `dialogs/sessions/`                                                     | `sessions/`                                                                                            | `NativeApi`                                       |
 | Workspace switcher              | `workspaces/`                                                           | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
 | リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`                                 | `commands/`                                                                                            | —                                                 |
-| ペインの Dialog                 | `ui/modules/panes-dialog/`                                              | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `ShellApi`（kisui serve へ）                      |
-| App の Dialog（DB）             | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方）・`apps/db/ui/gui/frontend/features/`（結果のタブの行と、タブの操作）       | `ShellApi`（kisui serve へ）                      |
+| ペインの Dialog                 | `ui/modules/panes-dialog/`                                              | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `NativeApi`（kisui serve へ）                     |
+| App の Dialog（DB）             | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方）・`apps/db/ui/gui/frontend/features/`（結果のタブの行と、タブの操作）       | `NativeApi`（kisui serve へ）                     |
 | App の Dialog（ブラウザ）       | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
 | クリップボードの履歴            | `dialogs/clipboard/`、外から開く履歴の Window は `ui/clipboard-window/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
 | Workspace context の Dialog     | `dialogs/workspace-context/`                                            | `workspace-context/`                                                                                   | `WorkspaceContextOs`                              |
