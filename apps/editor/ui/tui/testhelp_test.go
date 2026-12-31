@@ -373,9 +373,9 @@ func splitApp(t *testing.T) (*App, []string) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	a.core.OpenFile(ps[0])
+	inside(a).Files.Open(ps[0])
 	inside(a).Desk.Settle()
-	a.core.OpenFile(inside(a).Desk.All()[0].Path())
+	inside(a).Files.Open(inside(a).Desk.All()[0].Path())
 	inside(a).Desk.Settle()
 	keys(a, "space", "w", "v")
 	return a, ps

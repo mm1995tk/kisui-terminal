@@ -162,7 +162,7 @@ func TestCtlExecLeavesNoQuestion(t *testing.T) {
 	}
 	defer a.Close()
 	a.desk.CurText().Buf.Insert("x")
-	a.OpenFile(files[1])
+	a.files().Open(files[1])
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
 	if r.OK || a.ask.Current() != nil || a.out.ui.(*testFront).exited {
 		t.Errorf("answer %+v, asked %v", r, a.ask.Current())

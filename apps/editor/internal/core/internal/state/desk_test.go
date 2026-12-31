@@ -23,8 +23,8 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 func TestCloseAllAndOthers(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	ps := writeFiles(t, a.root, "b.txt", "c.txt")
-	a.OpenFile(ps[0])
-	a.OpenFile(ps[1])
+	a.files().Open(ps[0])
+	a.files().Open(ps[1])
 	if len(a.desk.All()) != 3 {
 		t.Fatalf("tabs=%d", len(a.desk.All()))
 	}
@@ -41,7 +41,7 @@ func TestCloseAllAndOthers(t *testing.T) {
 	if len(a.desk.All()) != 1 || a.desk.Cur() == nil || a.desk.Cur().Path() != ps[1] {
 		t.Fatalf("bco!: tabs=%d", len(a.desk.All()))
 	}
-	a.OpenFile(ps[0])
+	a.files().Open(ps[0])
 	a.ExecCommand("bca")
 	if len(a.desk.All()) != 0 {
 		t.Fatalf("bca: tabs=%d", len(a.desk.All()))

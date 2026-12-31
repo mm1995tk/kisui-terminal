@@ -131,6 +131,7 @@ type Parts struct {
 	Previews  *markdown.State
 	Panes     scene.Panes // what the panes are drawn from, as it was when Parts was asked for
 	Stage     stage.Stage
+	Files     stage.Files
 }
 
 // PartsOf is the Parts of a.
@@ -159,6 +160,7 @@ func PartsOf(a *State) Parts {
 		Previews:  a.desk.Previews(),
 		Panes:     a.panes(),
 		Stage:     a.stage(),
+		Files:     a.files(),
 	}
 }
 

@@ -43,7 +43,7 @@ func (a *State) Resume(left []byte) []Effect {
 	if !ok {
 		return nil // of a version that this one does not know
 	}
-	s.OpenFiles(&a.desk, a.OpenFile)
+	s.OpenFiles(&a.desk, a.files().Open)
 	if a.single {
 		a.desk.Stay()
 		return nil

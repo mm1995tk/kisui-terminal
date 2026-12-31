@@ -82,7 +82,7 @@ func New(p Port, dir, file string, b Build) (*State, error) {
 		return nil, err
 	}
 	a.link.ReadMarks()
-	if file != "" && a.OpenFile(file) {
+	if file != "" && a.files().Open(file) {
 		a.regions.SetFocus(regions.FocusEditor)
 	}
 	a.trust.AskIfRestricted()

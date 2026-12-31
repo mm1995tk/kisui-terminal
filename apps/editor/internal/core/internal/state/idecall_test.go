@@ -94,7 +94,7 @@ func TestIDEOpenFileAndSelection(t *testing.T) {
 
 func TestIDEDirtyAndSave(t *testing.T) {
 	a, f := ideApp(t)
-	a.OpenFile(f)
+	a.files().Open(f)
 	if m := ideJSON(t, a, "checkDocumentDirty", map[string]any{"filePath": f}); m["isDirty"] != false {
 		t.Errorf("clean: %v", m)
 	}
@@ -110,7 +110,7 @@ func TestIDEDirtyAndSave(t *testing.T) {
 
 func TestIDEOpenDiffAccept(t *testing.T) {
 	a, f := ideApp(t)
-	a.OpenFile(f)
+	a.files().Open(f)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "one\n2\nthree\n", "tab_name": "edit"}
 	ch, _, done := ideCallRaw(a, "openDiff", args)
 	if done || a.link.Proposals().Len() != 1 {
@@ -285,7 +285,7 @@ func TestIDENotifications(t *testing.T) {
 	}
 	defer srv.Close()
 	a.link.Serve(srv)
-	a.OpenFile(f)
+	a.files().Open(f)
 	if a.SendContext(); a.link.Agent().Context() == nil {
 		t.Error("without a client the place is offered to paste")
 	}

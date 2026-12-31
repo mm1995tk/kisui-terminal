@@ -10,6 +10,20 @@ func (a *State) stage() stage.Stage {
 	return stage.Stage{Regions: &a.regions, UI: a.out.ui, Single: a.single}
 }
 
+// files is what opens, closes and saves the files of the desk.
+func (a *State) files() stage.Files {
+	return stage.Files{
+		Stage:       a.stage(),
+		Desk:        &a.desk,
+		Keys:        &a.editKeys,
+		Lang:        &a.lang,
+		Tree:        a.explorer,
+		Status:      &a.status,
+		Root:        a.root,
+		ImageClosed: a.out.ui.ImageClosed,
+	}
+}
+
 // SetFocus moves the keys to f (always the editor in single-file mode).
 func (a *State) SetFocus(f regions.Focus) []Effect {
 	a.stage().Focus(f)

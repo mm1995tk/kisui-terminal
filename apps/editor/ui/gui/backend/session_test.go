@@ -82,7 +82,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
 			s.apply(s.core.SplitOpen)
 			press(s, "esc")
-			s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(*inside(s).Root, "p.png")); return nil })
+			s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
 		}, texts: []string{"0.text", "1.text"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -287,7 +287,7 @@ func TestHeldRowsStay(t *testing.T) {
 	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
 	press(s, "esc")
 	w.take(t, s.frame())
-	s.apply(func() []core.Effect { s.core.OpenFile(filepath.Join(dir, "b.txt")); return nil })
+	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(dir, "b.txt")); return nil })
 	holds("another text", 0, 60)
 }
 

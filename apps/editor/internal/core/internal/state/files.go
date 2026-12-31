@@ -5,7 +5,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -21,7 +20,7 @@ func (a *State) filesCommand(c excmd.Files) []Effect {
 		}
 		return shown(a.save())
 	case excmd.SaveAll:
-		a.saveAll()
+		a.files().SaveAll()
 	case excmd.Open:
 		return a.openNamed(c.Arg)
 	case excmd.New:
@@ -57,11 +56,8 @@ func (a *State) openNamed(p string) []Effect {
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(a.root, p)
 	}
-	a.desk.MarkJump(a.desk.Cur())
-	if !a.OpenFile(p) {
-		return nil
-	}
-	return a.SetFocus(regions.FocusEditor)
+	a.files().GoTo(p, nil)
+	return nil
 }
 
 // reloadFile reads the current file from the disk again, whatever is not saved.

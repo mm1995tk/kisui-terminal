@@ -40,7 +40,7 @@ func goCommentDiffApp(t *testing.T) (*State, *desk.Tab) {
 	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	a.desk.Diff().Command("split")
 	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
-	a.OpenFile(file)
+	a.files().Open(file)
 	tb := a.desk.CurText()
 	lexed(a)
 	return a, tb

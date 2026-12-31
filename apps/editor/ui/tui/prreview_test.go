@@ -637,7 +637,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 func TestCommentOnNewFileInOnePane(t *testing.T) {
 	a, _ := prApp(t)
 	b := filepath.Join(inside(a).Desk.Top(), "b.txt")
-	if !a.core.OpenFile(b) {
+	if !inside(a).Files.Open(b) {
 		t.Fatal("b.txt not opened")
 	}
 	tb := a.core.Facts().Cur.Text()

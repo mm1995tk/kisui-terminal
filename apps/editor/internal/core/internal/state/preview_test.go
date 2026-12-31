@@ -87,7 +87,7 @@ func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 	if err := os.WriteFile(other, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !a.OpenFile(other) {
+	if !a.files().Open(other) {
 		t.Fatal("cannot open the other file")
 	}
 	if effs := a.HandleEvent(wait.Fire); effs != nil || len(markdown.PartsForTest(a.desk.Previews()).Mermaid) != 0 {

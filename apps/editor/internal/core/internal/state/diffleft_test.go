@@ -141,7 +141,7 @@ func TestMarkFromTheLeftSide(t *testing.T) {
 		t.Errorf("at the mark: left side %v, row %d, scrolled %d columns", a.desk.Diff().Left(), right.Buf.Cur.Row, right.Buf.ScrollCol)
 	}
 	a.SetDiffSide(true)
-	if a.jump(left, -1); left.Buf.Cur.Row != 6 {
+	if a.files().Jump(left, -1, a.texts().Hang); left.Buf.Cur.Row != 6 {
 		t.Errorf("the way back: row %d", left.Buf.Cur.Row)
 	}
 }
@@ -169,7 +169,7 @@ func twoShortened(t *testing.T) *State {
 	a := newCoreAt(dir, filepath.Join(dir, "a.txt"))
 	a.regions.SetFocus(regions.FocusEditor)
 	resized(a, 120, 40)
-	a.Apply(func() []Effect { a.OpenFile(filepath.Join(dir, "b.txt")); return nil })
+	a.Apply(func() []Effect { a.files().Open(filepath.Join(dir, "b.txt")); return nil })
 	settle(a, a.OpenDiff(gitdiff.BaseHead))
 	a.DiffFor(a.desk.CurText()) // as drawing does
 	return a

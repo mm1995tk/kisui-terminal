@@ -42,6 +42,6 @@ func (a *State) checkDiskChanges() (reloaded bool) {
 		return false
 	}
 	outs, reloaded := a.desk.FollowDisk()
-	a.deskDid(outs)
+	a.files().Did(outs)
 	return reloaded
 }

@@ -49,11 +49,11 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	ps := writeFiles(t, a.root, "b.txt", "c.md", "d.txt", "gone.txt")
 	a.desk.Settle()
 	for _, p := range ps {
-		a.OpenFile(p)
+		a.files().Open(p)
 		a.desk.Settle()
 	}
 	a.desk.CurText().Lend()
-	a.OpenFile(ps[1])
+	a.files().Open(ps[1])
 	a.desk.CurText().Preview().Restore(markdown.PreviewSplit)
 	a.desk.Settle()
 	first := a.desk.All()[0]
@@ -102,7 +102,7 @@ func TestRestartKeepsTheTree(t *testing.T) {
 	}
 	ps := writeFiles(t, a.root, "x/y/deep.txt", "z/open.txt")
 	a.explorer.Refresh()
-	a.OpenFile(ps[1])
+	a.files().Open(ps[1])
 	a.explorer.Toggle(a.explorer.Selected()) // a file: nothing
 	a.explorer.Reveal(ps[0])
 	a.explorer.Restore([]string{filepath.Join(a.root, "x")}, filepath.Join(a.root, "x/y")) // z closed over the open file
@@ -148,7 +148,7 @@ func TestRestartRefuses(t *testing.T) {
 	if a.ask.MayDiscard() {
 		t.Error("auto-save waits after the refusal")
 	}
-	if err := a.saveAll(); err != nil {
+	if err := a.files().SaveAll(); err != nil {
 		t.Fatal(err)
 	}
 	var th prdata.Thread

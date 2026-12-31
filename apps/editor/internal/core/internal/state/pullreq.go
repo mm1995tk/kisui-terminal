@@ -3,6 +3,7 @@ package state
 import (
 	"path/filepath"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
@@ -53,7 +54,7 @@ func (a *State) pullDid(outcomes []pullreq.Outcome) []Effect {
 				effs = append(effs, a.pullDid(a.pulls.OpenWaiting(&a.desk))...)
 			}
 		case pullreq.Rewritten:
-			a.deskDid(a.desk.Reload()) // also when watching files is off
+			a.files().Did(a.desk.Reload()) // also when watching files is off
 			a.explorer.Refresh()
 			a.explorer.LoadGitStatus()
 		case pullreq.InDiff:
@@ -217,13 +218,12 @@ func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 
 // gotoThread opens the file of a thread with the cursor on its line.
 func (a *State) gotoThread(o review.Goto) []Effect {
-	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
-		return nil
-	}
-	if t := a.desk.CurText(); t != nil && o.Line > 0 {
-		a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
-	}
-	return a.SetFocus(regions.FocusEditor)
+	a.files().Show(filepath.Join(a.desk.Top(), o.Path), func(t *desk.Tab) {
+		if o.Line > 0 {
+			a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
+		}
+	})
+	return nil
 }
 
 // applySuggestion replaces the lines of a thread with its suggestion and saves.
@@ -231,7 +231,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	if a.refusedByTour() {
 		return nil
 	}
-	if !a.OpenFile(filepath.Join(a.desk.Top(), o.Path)) {
+	if !a.files().Open(filepath.Join(a.desk.Top(), o.Path)) {
 		return nil
 	}
 	t := a.desk.CurText()
@@ -248,7 +248,7 @@ func (a *State) applySuggestion(o review.Apply) []Effect {
 	b.ApplyEdits([]buffer.Edit{edit})
 	a.desk.PutCursor(t, buffer.Pos{Row: row, Col: 0})
 	a.review().CloseCard()
-	if err := a.saveTab(t); err == nil {
+	if err := a.files().Save(t); err == nil {
 		a.status.Info(msg.T1(dict.Dict.ReviewSuggestionApplied, o.Path))
 	}
 	return a.SetFocus(regions.FocusEditor)

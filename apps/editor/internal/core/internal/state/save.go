@@ -34,41 +34,7 @@ func (a *State) save() ([]Effect, error) {
 		}
 		return effs, nil
 	}
-	return nil, a.saveTab(t)
-}
-
-// saveTab writes t to its file and tells the language servers. What else follows from it
-// is done at the end of the round (settleSaves), whoever had it saved.
-func (a *State) saveTab(t *desk.Tab) error {
-	if err := a.desk.Save(t); err != nil {
-		a.status.Fail(err)
-		return err
-	}
-	a.saved(t)
-	a.status.Info(msg.T1(dict.Dict.Saved, a.Rel(t.Buf.Path)))
-	return nil
-}
-
-// saved tells who follows the files on disk that ts were written.
-func (a *State) saved(ts ...*desk.Tab) {
-	for _, t := range ts {
-		a.lang.Saved(a.desk.All(), t)
-	}
-	if len(ts) > 0 {
-		a.explorer.LoadGitStatus()
-	}
-}
-
-// saveAll writes every changed file that has a name, up to the first that cannot be written.
-func (a *State) saveAll() error {
-	ts, err := a.desk.SaveAll()
-	a.saved(ts...)
-	if err != nil {
-		a.status.Fail(err)
-		return err
-	}
-	a.status.Info(msg.T1(dict.Dict.SavedMany, len(ts)))
-	return nil
+	return nil, a.files().Save(t)
 }
 
 // settleSaves does what follows from the files written in this round: the marks keep the
@@ -120,13 +86,7 @@ func (a *State) saveTo(t *desk.Tab, v string) []Effect {
 	if !filepath.IsAbs(v) {
 		v = filepath.Join(a.root, v)
 	}
-	isNew := t.SaveAs(v)
-	a.saveTab(t)
-	if isNew {
-		a.attachLSP(t)
-	}
-	a.explorer.Refresh()
-	a.explorer.Reveal(v)
+	a.files().SaveAs(t, v)
 	return nil
 }
 
@@ -151,7 +111,7 @@ func (a *State) handleAutoSave(m AutoSaveDue) []Effect {
 		return nil
 	}
 	if t := a.desk.TakeDue(m.SaveDue); t != nil {
-		a.saveTab(t)
+		a.files().Save(t)
 	}
 	return nil
 }
