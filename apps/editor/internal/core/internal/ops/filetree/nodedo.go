@@ -1,4 +1,4 @@
-package state
+package filetree
 
 import (
 	"slices"
@@ -57,13 +57,13 @@ func (t FileTree) Do(i int, id string, act NodeAct) []event.Effect {
 	case NodeCopyAbs:
 		t.copy.Path(n.Path, true)
 	case NodeNewFile:
-		return t.did(e.NewFileHere())
+		return t.Did(e.NewFileHere())
 	case NodeNewDir:
-		return t.did(e.NewFolderHere())
+		return t.Did(e.NewFolderHere())
 	case NodeRename:
-		return t.did(e.Rename())
+		return t.Did(e.Rename())
 	case NodeDelete:
-		return t.did(e.Delete())
+		return t.Did(e.Delete())
 	case NodeCd:
 		if !n.IsDir() {
 			break

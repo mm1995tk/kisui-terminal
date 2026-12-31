@@ -53,7 +53,7 @@ func init() {
 	placeKeys = map[regions.Area]keyPlace{
 		regions.AreaTree: placeOf(dict.Dict.KeyTreeTitle, true, explorer.Keys, func(a *State) explorer.Place {
 			return explorer.Place{Tree: a.explorer, Half: (a.regions.Sizes().ScreenH - 3) / 2}
-		}, func(a *State, outs []explorer.Outcome) []event.Effect { return a.Tree().did(outs) }),
+		}, func(a *State, outs []explorer.Outcome) []event.Effect { return a.Tree().Did(outs) }),
 		regions.AreaChanges: placeOf(dict.Dict.KeyChangesTitle, true, gitdiff.Keys, func(a *State) *gitdiff.State { return a.desk.Diff() }, func(a *State, outs []gitdiff.Outcome) []event.Effect {
 			return a.comparing().DiffDid(outs)
 		}),
