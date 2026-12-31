@@ -76,19 +76,19 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []event.Effect 
 func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	switch c {
 	case editkeys.Hover:
-		return a.language().did(a.lang.Hover(&a.desk, t))
+		return a.language().Did(a.lang.Hover(&a.desk, t))
 	case editkeys.Definition:
-		return a.language().did(a.lang.Definition(&a.desk, t))
+		return a.language().Did(a.lang.Definition(&a.desk, t))
 	case editkeys.References:
-		return a.language().did(a.lang.References(&a.desk, t))
+		return a.language().Did(a.lang.References(&a.desk, t))
 	case editkeys.Complete:
 		return a.completion(t)
 	case editkeys.Rename:
-		return a.language().rename(t)
+		return a.language().Rename(t)
 	case editkeys.NextDiagnostic:
-		return a.language().did(a.lang.StepDiagnostic(t, 1))
+		return a.language().Did(a.lang.StepDiagnostic(t, 1))
 	case editkeys.PrevDiagnostic:
-		return a.language().did(a.lang.StepDiagnostic(t, -1))
+		return a.language().Did(a.lang.StepDiagnostic(t, -1))
 	case editkeys.NextMark:
 		return a.Agents().stepMark(t, 1)
 	case editkeys.PrevMark:

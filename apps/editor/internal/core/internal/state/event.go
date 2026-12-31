@@ -59,12 +59,12 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 		return a.comparing().PullDid(a.pulls.Take(&a.desk, ev.Reply))
 	case event.LspEventMsg:
 		// Ask for the next one first, so none waits while this is handled.
-		return append([]event.Effect{event.WaitLSP{From: a.lang.Events()}}, a.language().did(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
+		return append([]event.Effect{event.WaitLSP{From: a.lang.Events()}}, a.language().Did(a.lang.TakeEvent(lsp.Event(ev), a.desk.All()))...)
 	case event.LSPReply:
-		return a.language().did(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
+		return a.language().Did(a.lang.Take(ev.Reply, &a.desk, a.editKeys.Mode() == editkeys.Insert))
 	case event.SymbolsSettled:
 		if a.pal.Live() {
-			return a.language().popupsDid(a.lang.Popups().Symbols().Settled(ev.Typed))
+			return a.language().PopupsDid(a.lang.Popups().Symbols().Settled(ev.Typed))
 		}
 	}
 	return nil

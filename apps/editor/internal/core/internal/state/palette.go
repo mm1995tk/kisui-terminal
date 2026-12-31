@@ -29,7 +29,7 @@ func (a *State) paletteDid(outcomes []palette.Outcome) []event.Effect {
 		case palette.Line:
 			effs = append(effs, a.ExecCommand(o.Text)...)
 		case palette.Typed:
-			effs = append(effs, a.language().popupsDid(a.lang.Popups().Symbols().Typed())...)
+			effs = append(effs, a.language().PopupsDid(a.lang.Popups().Symbols().Typed())...)
 		}
 	}
 	return effs

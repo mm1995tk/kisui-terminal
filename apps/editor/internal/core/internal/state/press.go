@@ -20,7 +20,7 @@ func (a *State) Press(action string) []event.Effect {
 		a.Diffs().ToggleSplit()
 		return nil
 	}
-	return a.HoverPointer().press(action)
+	return a.HoverPointer().Press(action)
 }
 
 // PressItem is a press on an item of a list of the popup called name: list is
@@ -32,7 +32,7 @@ func (a *State) PressItem(name view.PopupName, list, row int) []event.Effect {
 	switch name {
 	case view.PopupCompletion:
 		if in, ok := a.lang.PickCompletion(&a.desk, row); ok {
-			a.completions().insert(in)
+			a.completions().Insert(in)
 		}
 	case view.PopupPalette:
 		if a.pal.Open() {

@@ -37,7 +37,7 @@ func (a *State) exec(w excmd.Written) []event.Effect {
 	case excmd.Leave:
 		return a.Leaving().Command(c)
 	case excmd.Language:
-		return a.language().command(c.Do)
+		return a.language().Command(c.Do)
 	case excmd.Diff:
 		return a.comparing().DiffDid(a.desk.Diff().Command(c.Arg))
 	case excmd.PullRequest:
