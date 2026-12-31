@@ -60,6 +60,18 @@ func (a *State) taker() taker {
 	return takerNone
 }
 
+// pastes reports whether Ctrl+V pastes the clipboard in what has the keyboard: a one-line
+// field, which does not know the clipboard.
+func (to taker) pastes() bool {
+	switch to {
+	case takerSearch, takerPalette, takerCmdline, takerFind:
+		return true
+	case takerNone, takerLeaving, takerTrust, takerComposer, takerConfirm, takerProposal, takerContext, takerResizeMode:
+		return false
+	}
+	return false
+}
+
 // keyHolder is what has the keys when nothing takes every key (takerNone). What hangs from the
 // text (the hover popup, the completion list, a snippet) has them only in placeText.
 type keyHolder int
@@ -102,6 +114,9 @@ func (a *State) closeTextPopups() {
 
 // keyTo hands a key to what takes every key. handled is false when nothing does.
 func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
+	if isClipKey(in) && to.pastes() {
+		return a.Pasting().read(clipField, nil, to), true
+	}
 	switch to {
 	case takerNone:
 		return nil, false
@@ -110,9 +125,9 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerTrust:
 		return a.comparing().pullDid(a.folderTrust().key(in.String())), true
 	case takerSearch:
-		return a.SearchWindow().Take(a.Pasting().field(in)), true
+		return a.SearchWindow().Take(in), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.settings.commands)), true
+		return a.paletteDid(a.pal.Take(in, a.settings.commands)), true
 	case takerComposer:
 		return a.Reviews().HandleComposerKey(in), true
 	case takerProposal:
@@ -124,7 +139,7 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []Effect, handled bool) {
 	case takerCmdline:
 		return a.onSide(func(t *desk.Tab) []Effect { return a.handleCmdlineKey(t, in) }), true
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.Pasting().field(in)); return nil }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(in); return nil }), true
 	case takerResizeMode:
 		a.Regions().resizeKey(in.String())
 		return nil, true
@@ -138,15 +153,15 @@ func (a *State) pasteTo(to taker, in keys.Paste) (effs []Effect, handled bool) {
 	case takerNone:
 		return nil, false
 	case takerSearch:
-		return a.SearchWindow().Take(a.Pasting().field(in)), true
+		return a.SearchWindow().Take(in), true
 	case takerPalette:
-		return a.paletteDid(a.pal.Take(a.Pasting().field(in), a.settings.commands)), true
+		return a.paletteDid(a.pal.Take(in, a.settings.commands)), true
 	case takerComposer:
 		a.pulls.Review().Paste(in.Content)
 	case takerCmdline:
-		a.cmd.Type(a.Pasting().field(in))
+		a.cmd.Type(in)
 	case takerFind:
-		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(a.Pasting().field(in)); return nil }), true
+		return a.onSide(func(*desk.Tab) []Effect { a.FindBox().Take(in); return nil }), true
 	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
 		// no text to put it in
 	}

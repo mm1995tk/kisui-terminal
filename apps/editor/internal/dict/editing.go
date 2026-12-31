@@ -13,6 +13,20 @@ func (d Dict) EditingCopied() string {
 	})
 }
 
+func (d Dict) ClipboardUnreadable() string {
+	return d.pick({
+		ja: "クリップボードを読めませんでした",
+		en: "Could not read the clipboard",
+	})
+}
+
+func (d Dict) ClipboardEmpty() string {
+	return d.pick({
+		ja: "クリップボードに文字がありません",
+		en: "There is no text on the clipboard",
+	})
+}
+
 func (d Dict) EditingCursors(n int) string {
 	return d.pick({
 		ja: fmt.Sprintf("%d 個のカーソル", n),

@@ -83,6 +83,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			effs = a.core.Update(in)
 		}
 	}
+	effs = append(effs, a.readClipboard()...)
 	a.pushLayout()
 	a.pushSizes()
 	return a, a.effectCmd(effs...)

@@ -10,7 +10,7 @@ import (
 // 「core が知る相手は Port だけ」). The TUI meets it.
 // Its methods mean the same in every UI and return nothing: the core goes on
 // when it has called one, and an answer that matters comes back later as an
-// Event (OpenURLResult).
+// Event (OpenURLResult, ClipboardRead).
 //
 // It is made of one interface per role, so that a part of the core can take
 // only the role it uses.
@@ -26,6 +26,9 @@ type Port interface {
 type SystemPort interface {
 	// WriteClipboard puts text on the user's OS clipboard.
 	WriteClipboard(text string)
+	// ReadClipboard reads the text on the user's OS clipboard. The UI answers with a
+	// ClipboardRead that has the same n, also when it cannot.
+	ReadClipboard(n int)
 	// OpenURL opens u in the user's browser. A UI that can tell whether it
 	// worked answers with an OpenURLResult.
 	OpenURL(u URLToOpen)
@@ -102,6 +105,7 @@ type DisplayPort interface {
 type nopPort struct{}
 
 func (nopPort) WriteClipboard(string)       {}
+func (nopPort) ReadClipboard(int)           {}
 func (nopPort) OpenURL(URLToOpen)           {}
 func (nopPort) Exit()                       {}
 func (nopPort) Restart([]byte)              {}

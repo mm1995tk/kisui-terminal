@@ -66,6 +66,7 @@ function Demo(props: {
         context={() => NO_CONTEXT}
         outside={{
           copy: fn(),
+          readClipboard: fn(() => Promise.resolve("")),
           copied: fn(),
           openUrl: fn(() => Promise.resolve()),
           terminal: fn(async () => {}),

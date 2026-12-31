@@ -68,7 +68,7 @@ func (x FindBox) tab() *desk.Tab {
 }
 
 // Take takes a key or a paste while the find box has the keys: a key of its table
-// (find.Keys), or what is typed into it. in is as a one-line field takes it (Pasting.field).
+// (find.Keys), or what is typed into it.
 func (x FindBox) Take(in keys.Event) {
 	t := x.tab()
 	if t == nil {

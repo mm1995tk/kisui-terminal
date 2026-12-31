@@ -32,6 +32,10 @@ type (
 	URLToOpen = state.URLToOpen
 	// OpenURLResult is how opening a URLToOpen went.
 	OpenURLResult = state.OpenURLResult
+	// ClipboardRead is the answer to a ReadClipboard of the Port.
+	ClipboardRead = state.ClipboardRead
+	// NoClipboardError is the Err of a ClipboardRead when there is nothing to read it with.
+	NoClipboardError = state.NoClipboardError
 	// RemoteSessionError is the Err of an OpenURLResult when the UI did not try.
 	RemoteSessionError = state.RemoteSessionError
 )

@@ -46,6 +46,7 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 			break
 		}
 		outcomes = rest[1:]
+		reads := a.clip.n
 		switch o := rest[0].(type) {
 		case editkeys.Do:
 			effs = append(effs, a.editCommand(t, o.What)...)
@@ -61,6 +62,10 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []Effect {
 			editkeys.Typed, editkeys.Erased, editkeys.EndCompletion, editkeys.Record, editkeys.PlayOn, editkeys.HalfPage,
 			editkeys.ScrollLine, editkeys.NextLine:
 			// Editing has done it
+		}
+		if a.clip.n != reads { // the rest is for after the paste
+			a.clip.rest = append(a.clip.rest, outcomes...)
+			break
 		}
 	}
 	return effs
@@ -106,7 +111,7 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []Effect {
 	case editkeys.FindBackward:
 		a.FindBox().Open(t, true)
 	case editkeys.PasteClipboard:
-		a.Pasting().atCursor(t)
+		return a.Pasting().read(clipCursor, t, takerNone)
 	}
 	return nil
 }
@@ -117,8 +122,8 @@ var editOperations = operations{
 	"redo":                   quiet(func(a *State) { a.Editing().change(func(b *buffer.Buffer) { b.Redo() }) }),
 	"toggle_comments":        quiet(func(a *State) { a.Editing().toggleComment(a.desk.Editable()) }),
 	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().selection(a.desk.Side()) }),
-	"paste_clipboard_after":  func(a *State) []Effect { return a.edited(a.Pasting().system(true)) },
-	"paste_clipboard_before": func(a *State) []Effect { return a.edited(a.Pasting().system(false)) },
+	"paste_clipboard_after":  func(a *State) []Effect { return a.Pasting().beside(clipAfter) },
+	"paste_clipboard_before": func(a *State) []Effect { return a.Pasting().beside(clipBefore) },
 	"yank_picker":            func(a *State) []Effect { return a.YankPicker().pick() },
 	"search":                 quiet(func(a *State) { a.FindBox().Open(a.desk.Side(), false) }),
 	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),

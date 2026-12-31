@@ -10,7 +10,7 @@ import (
 func (a *State) handleCmdlineKey(t *desk.Tab, key keys.Key) []Effect {
 	entered, handled := a.cmd.Key(key.String())
 	if !handled {
-		a.cmd.Type(a.Pasting().field(key))
+		a.cmd.Type(key)
 	}
 	switch entered.Kind {
 	case cmdline.GoTo:

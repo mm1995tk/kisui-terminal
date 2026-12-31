@@ -93,6 +93,7 @@ describe("EditorStore", () => {
       { t: "title", path: "x.go", dirty: true, folder: "work" },
       { t: "title", path: "", dirty: false },
       { t: "scroll", key: "k", top: 3, left: 0, n: 7 },
+      { t: "readClipboard", n: 2 },
       { t: "copied" },
       { t: "borders", borders: { side: 0.3, tree: 0 } },
       { t: "image", blob: "b", data: "AA" },
@@ -107,6 +108,7 @@ describe("EditorStore", () => {
       },
       { do: "title", path: "x.go", dirty: true, folder: "work" },
       { do: "title", path: "", dirty: false, folder: "" },
+      { do: "readClipboard", n: 2 },
       { do: "copied" },
       { do: "borders", shares: { side: 0.3, tree: 0 } },
     ]);
