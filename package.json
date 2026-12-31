@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite",
     "test": "node node_modules/typescript/bin/tsc -p extension && node --test \"tools/checks/window/*.test.ts\" \"ui-kit/**/*.test.ts\" \"ui/gui/src/**/*.test.ts\" \"apps/*.test.ts\" \"apps/browser/**/*.test.ts\" \"apps/db/**/*.test.ts\" \"apps/editor/ui/gui/frontend/**/*.test.ts\" \"apps/media/**/*.test.ts\" \"apps/terminal/**/*.test.ts\"",
+    "lint": "oxlint --deny-warnings ui/gui/src ui-kit apps",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p extension",
     "test:extension": "node --test \"extension/**/*.test.ts\"",
     "build:extension": "node extension/build.mjs",
@@ -30,6 +31,7 @@
     "@tauri-apps/cli": "2.12.3",
     "@types/chrome": "0.3.10",
     "@types/node": "26.6.12",
+    "oxlint": "1.100.0",
     "storybook": "11.0.7",
     "storybook-solidjs-vite": "11.0.2",
     "typescript": "7.1.2",

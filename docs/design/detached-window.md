@@ -34,7 +34,7 @@
 **ワークスペースとタブの状態の持ち主は、Main Window の画面 1 つ。** Detached Window の画面は状態を書かない。
 
 - 画面の記録（webview の localStorage）は、同じ origin の画面で共有される。2 つの画面が同じキーを読んで書くと、片方の書いたものをもう片方が古い中身で上書きする。だから書くのは Main Window の画面だけにする。
-- `ui/gui/src/index.tsx` は、Detached Window の画面に記録の受け口（`KeyValueStore`）を渡さない。`ui/gui/src/architecture.test.ts` が、`ui/detached-window/` が `localStorage` などに触らないことを見張る。
+- `ui/gui/src/index.tsx` は、Detached Window の画面に記録の受け口（`KeyValueStore`）を渡さない。`oxlint.config.ts` の規則が、`ui/detached-window/` が `localStorage` などに触らないことを見張る。
 - どのタブがどの Detached Window にあるかは、殻が覚える（`detached_window.rs` の `DetachedWindows`。ラベル → 今持っているタブ）。Detached Window の画面からの命令を「その Window が今持っているタブのものだけ」に絞るのと、ページからのキーを届ける先を決めるのに要る。Main Window の画面は、殻の知らせ（Browser tab は `browser-detached`）で、タブが Detached Window にあるかを知る。ラベルは起動している間だけのもので、記録には書かない。次の起動で開き直すために、タブと Window の位置と大きさは別に書く（下の「保存の形」）。
 
 **`kisui serve` への接続も、Main Window の画面が持つ。** `kisui serve` が受け付ける GUI は 1 つだけなので（[gui-protocol.md](gui-protocol.md) の「1 つの GUI だけ」）、Detached Window の画面は自分ではつながない。殻の `connect`・`send`・`disconnect` は Main Window の画面だけが呼べる。
@@ -84,7 +84,7 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 - ラベルは作るたびに変わるので、`detached-*` のワイルドカードで指す。`browser-` で始まるラベルには当たらない。`open_url.rs` のテスト `no_capability_for_remote_pages` が、capability の指し方がこの形だけであること、タブのページに当たらないことを見張る。
 - 渡すのは知らせの listen だけ。クリップボードなどは、要るタブの種類を足すときに、要る分だけ足す。
 
-`kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`ui/gui/src/features/` の `…Commands.ts`）には足さない（`architecture.test.ts` が見張る）。
+`kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`ui/gui/src/features/` の `…Commands.ts`）には足さない（`tools/checks/window/detachedWindow.test.ts` が見張る）。
 
 ## 利用者に見える操作（#614）
 

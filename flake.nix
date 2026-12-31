@@ -284,6 +284,7 @@
               doCheck = true;
               checkPhase = ''
                 runHook preCheck
+                npm run lint
                 npm test
                 runHook postCheck
               '';

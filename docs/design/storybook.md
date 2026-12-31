@@ -83,7 +83,7 @@ Vite の設定は、根の `vite.config.ts` をそのまま読む（Solid の変
   `ClipboardUtilityPage` の `os` に、何もしない `onShown` と `fn()` の `dismiss`・`copy`。
 - 読み込み中・失敗は、答えない Promise・失敗する Promise を渡して出す（`HistoryPanel` の `Loading`・`Failed`）。
 - 文脈（`usePorts()`）で受け取る奥の部品は、`ui/ports.ts` の `PortsContext.Provider` で、偽の `Ports` を渡して包む。テストと同じく、要る頼みだけを持つ偽物でよい。
-- stories からも `infrastructure/tauri/`・`infrastructure/storage/` は読まない（`ui/gui/src/architecture.test.ts` が、`ui/` から読むと落ちる）。
+- stories からも `infrastructure/tauri/`・`infrastructure/storage/` は読まない（`oxlint.config.ts` の規則が止める）。
 
 ## 使っている版と、確かめたこと
 

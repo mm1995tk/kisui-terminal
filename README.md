@@ -326,6 +326,7 @@ nix develop
 npm ci                 # the web UI (once, and after package-lock.json changes)
 go test ./...          # kisui and shj
 golangci-lint run      # kisui and shj (.golangci.yml)
+npm run lint           # the rules of the web UI (oxlint)
 npm test               # the web UI
 cargo test             # the Tauri shell
 go build -o target/dev/kisui ./cmd/kisui   # the kisui the window starts (SHIJIMI_KISUI)

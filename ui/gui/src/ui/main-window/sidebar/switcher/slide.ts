@@ -12,6 +12,7 @@ import {
   untrack,
 } from "solid-js";
 
+import { screenBox } from "../../cssZoom.ts";
 import type { Switcher } from "./createSwitcher.ts";
 
 /** 内蔵ブラウザのページが画面の後ろに回るのを待つ、フレームの数の上限（過ぎたら、待たずに動かす） */
@@ -70,7 +71,7 @@ export function createSwitcherSlide(deps: {
           }
           // 閉じているサイドバー（display: none）から始めるときも動くよう、ずらす前の形を一度決めさせる
           // （zoom-outside: 測った値は使わない）
-          deps.tabs().getBoundingClientRect();
+          screenBox(deps.tabs());
           setSlid(true);
         };
         frame = requestAnimationFrame(start);

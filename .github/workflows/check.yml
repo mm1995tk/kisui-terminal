@@ -6,7 +6,7 @@ name: 検査
 #   go-test        … kisui の go test（Linux だけ）
 #   shijimi-editor-lint・shijimi-editor-go-test … shj（apps/editor/）の同じもの
 #   kisui-terminal … nix build .#kisui-terminal（殻の cargo test も回る。同梱する shj も同じソースから作る）
-#   web-test       … Web 画面の npm test
+#   web-test       … Web 画面の npm run lint と npm test
 # shj（apps/editor/・cmd/shj・cmd/shijimi）だけを変えた PR では、shj の検査と、kisui の go-test（kisui のビルドも）だけを回す（kisui は
 # apps/editor/ の Go のコードを App として import する。殻と Web 画面は shj と kisui を同梱するだけなので、検査の結果が変わらない）。
 # main への push では、いつも全部を回す。

@@ -4,13 +4,21 @@
 // ポインタの位置（clientX・clientY）は zoom が掛かった画面の値で、CSS の height（行の高さなど）は zoom が掛かる前の値。
 // 画面で測った高さをそのまま CSS の値に入れると、0.84 倍に縮んでしまうので、ここで直してから使う。
 //
-// 決まり（sidebar/ の下のコード。sidebar/zoomGuard.test.ts がソースを読んで確かめる。#711・#721 の見直し）:
-//   - 画面の値（getBoundingClientRect・clientX/Y）は、そのまま style の位置・大きさ・transform に書かない。
-//     zoom の中に書く値は、このファイルの screenToCss などを通す。
-//   - 画面の値を読むファイルは、このファイルを import する。
+// 決まり（zoom の中のコード。sidebar/ と apps/db/ui/tree/）:
+//   - 画面の値は、このファイルの screenBox・screenPoint で読む。直に読むと oxlint が止める（oxlint.config.ts。#711・#721）。
+//   - 画面の値を、zoom の中の要素の style（位置・大きさ・transform）に書くときは、先に screenToCss を通す。
 //   - zoom の外（document.body の直下に出すメニューや枠）に書くときは、画面の値のままでよい。
 //     その行の近くに「zoom-outside: 理由」のコメントを書く。
-//   - テストの範囲と抜け道は sidebar/zoomGuard.test.ts の頭のコメントにある。
+
+/** 画面で測った、要素の位置と大きさ（zoom が掛かった画面の値）。 */
+export function screenBox(el: Element): DOMRect {
+  return el.getBoundingClientRect();
+}
+
+/** ポインタの位置（zoom が掛かった画面の値）。 */
+export function screenPoint(e: MouseEvent): { x: number; y: number } {
+  return { x: e.clientX, y: e.clientY };
+}
 
 /** 祖先から自分までの zoom を掛け合わせたもの。zoom の値（getComputedStyle の zoom）は、読めないもの・正でないものを 1 とみなす。 */
 export function multiplyZooms(values: readonly (string | undefined)[]): number {
