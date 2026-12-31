@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/filetree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/previewing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -77,7 +78,7 @@ type (
 	// OverHover is what of the hover popup the pointer is on.
 	OverHover = langserver.OverHover
 	// OverPreview is where the pointer is in the Markdown preview.
-	OverPreview = state.OverPreview
+	OverPreview = previewing.OverPreview
 )
 
 // Event is something that happened outside the input, which the UI hands to the
