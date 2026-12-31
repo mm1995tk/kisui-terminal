@@ -802,9 +802,9 @@ export const en = {
   "clipboardCli.err.denied":
     "The clipboard history was not read, because it was not allowed in kisui-terminal",
   "clipboardApp.err.remote":
-    "An editor on a remote machine may not read the clipboard of this computer. Paste with Cmd+V (Ctrl+Shift+V except on macOS)",
+    "An editor on a remote machine may not read the clipboard of this computer. Enter insert mode (i), then paste with Cmd+V (Ctrl+Shift+V except on macOS)",
   "clipboardApp.err.detached":
-    "This key cannot read the clipboard in a Detached Window. Paste with Cmd+V (Ctrl+Shift+V except on macOS)",
+    "This key cannot read the clipboard in a Detached Window. Enter insert mode (i), then paste with Cmd+V (Ctrl+Shift+V except on macOS)",
   "proxyCli.err.kind":
     'Tab "{tab}" is a database tab. Only terminal tabs and browser tabs go through the proxy.',
   "proxyCli.err.held":
