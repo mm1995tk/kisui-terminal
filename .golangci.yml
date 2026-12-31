@@ -167,6 +167,8 @@ linters:
               desc: テストの補助は、テストだけが import する
             - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest
               desc: テストの補助は、テストだけが import する
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest
+              desc: テストの補助は、テストだけが import する
         # core は、UI も、端末の画面のライブラリも、UI が共に使うものも知らない（x/ansi だけは、端末のセルの幅を測る所が残る）
         editor-core:
           list-mode: lax
@@ -572,6 +574,7 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest
         # どの層にも無いフォルダは、何も import できない
         layer-new:
           list-mode: lax
