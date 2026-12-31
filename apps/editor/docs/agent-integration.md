@@ -141,7 +141,7 @@ VS Code 拡張や claudecode.nvim と同じプロトコルで、shijimi を Clau
 - `shj tour <file.json>`（`-` なら標準入力）は、止まる所の配列 `[{"path": ..., "line": "35-37", "text": ...}]` を読み、制御用ソケットに `{cmd: "tour", stops: [{path: <絶対パス>, line, text}, ...]}` を送ります。相対パスは、`shj point` と同じく今のディレクトリから読みます。`line` は文字列（`"35"`・`"35-37"`）のほかに数（`35`）も受けます。`Request` に項目 `stops` を足しただけなので、版は上げません。
 - 作りは `internal/core/internal/flow/agentlink/tour.go`（制御用ソケットと、次の所へ移ること）と `internal/core/internal/feature/agent/tour.go`（ツアーの状態）です。ツアーは `agent.State` の `Tour`（`agent.Tour`：止まる所と今の所）で、止まる所ごとに（`Tour.Stop`） `Pointer` の見出し（`Tour 2/5`）と下の案内（`n next  p prev  q end`。最初の所では `p prev`、最後の所では `n next` を出さない）を替え、`show` を `fade` 0 で呼びます。吹き出しの一言は指差しと同じく `Visible` を通して描きます。
 - 始める前に、全部の止まる所を `target` で確かめます。1 つでも指せなければ、何番目の所かを書いたエラーを返し、何も変えません（動いているツアーはそのまま続く）。
-- キーは場所のキーの表 `AreaTour`（`internal/core/internal/state/areakeys.go` と同じ仕組み）で、`?` の一覧もこの表から出ます。表がキーを受けるのは、ツアーがあり、エディタにキーがあり、Normal モードで、キーの続き（`Space`・`g` など）も数も入力中でなく、検索の欄が閉じているときです（`tourHasKeys`）。
+- キーは場所のキーの表 `AreaTour`（`TourKeys`、`internal/core/internal/feature/agent/keys.go`）で、`?` の一覧もこの表から出ます。表がキーを受けるのは、ツアーがあり、エディタにキーがあり、Normal モードで、キーの続き（`Space`・`g` など）も数も入力中でなく、検索の欄が閉じているときです（`tourHasKeys`）。
 - 状態行は `screen.Status.Tour`（`TOUR 2/5`）で、TUI はモードの右に `point` の色の地で出します。
 
 ### 決めうちした点

@@ -42,6 +42,19 @@ func (a *State) explored(outcomes []explorer.Outcome) []Effect {
 		case explorer.Renamed:
 			a.desk.Move(o.From, o.To)
 			effs = append(effs, a.explored(a.explorer.ShowRenamed(o))...)
+		case explorer.CopyPath:
+			a.copyPath(o.Path, o.Abs)
+		case explorer.Next:
+			switch {
+			case a.desk.Diff().On():
+				effs = append(effs, a.SetFocus(regions.FocusChanges)...)
+			case len(a.desk.All()) > 0:
+				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
+			}
+		case explorer.Leave:
+			if len(a.desk.All()) > 0 {
+				effs = append(effs, a.SetFocus(regions.FocusEditor)...)
+			}
 		case explorer.Notice:
 			a.status.Say(o.Msg, o.Bad)
 		}

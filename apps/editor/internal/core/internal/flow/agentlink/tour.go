@@ -47,9 +47,9 @@ func (s *State) BeginTour(d *desk.State, sz frame.Sizes, r ctl.Request) (Answer,
 	return Done(msg.S("")), outs
 }
 
-// StepTour moves the tour by stops (1 = next, -1 = previous). A stop that cannot
-// be shown (since the tour began, the file went away, lost the lines or cannot
-// be read) leaves it at the stop it was at.
-func (s *State) StepTour(d *desk.State, sz frame.Sizes, by int) []Outcome {
-	return s.moved(d, sz, d.Cur(), s.agent.StepTour(by))
+// TourDid does what outs, the outcomes of the tour, ask for. A stop that cannot be shown
+// (since the tour began, the file went away, lost the lines or cannot be read) leaves it at
+// the stop it was at.
+func (s *State) TourDid(d *desk.State, sz frame.Sizes, outs []agent.Outcome) []Outcome {
+	return s.moved(d, sz, d.Cur(), outs)
 }

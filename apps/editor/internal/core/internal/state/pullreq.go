@@ -100,9 +100,16 @@ func (a *State) diffChanged(o gitdiff.Outcome) []Effect {
 		a.desk.Follow()
 	case gitdiff.Chosen:
 		return a.openChosen(o)
+	case gitdiff.ToTree:
+		return a.SetFocus(regions.FocusExplorer)
+	case gitdiff.Leave:
+		if len(a.desk.All()) > 0 {
+			return a.SetFocus(regions.FocusEditor)
+		}
+		return a.SetFocus(regions.FocusExplorer)
 	case gitdiff.Notice:
 		a.status.Say(o.Msg, o.Bad)
-	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.PickPR, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull:
+	case gitdiff.Read, gitdiff.ReadReview, gitdiff.FindBranchPR, gitdiff.FindPR, gitdiff.ListPRs, gitdiff.PickPR, gitdiff.Found, gitdiff.Switch, gitdiff.Checkout, gitdiff.Pull, gitdiff.Again:
 		// done by pullreq.State.DiffDid
 	}
 	return nil
@@ -129,7 +136,7 @@ func (a *State) reviewChanged(o review.Outcome) []Effect {
 		return a.applySuggestion(o)
 	case review.Notice:
 		a.status.Say(o.Msg, o.Bad)
-	case review.Load, review.Reread, review.SetViewed, review.Send, review.Reply, review.Resolve:
+	case review.Load, review.Reread, review.EditAsked, review.ApplyAsked, review.SetViewed, review.Send, review.Reply, review.Resolve:
 		// done by pullreq.State.ReviewDid
 	}
 	return nil

@@ -54,6 +54,14 @@ type Goto struct {
 	Line int
 }
 
+// EditAsked says that the person asks to edit the comment of the card: give the lines that
+// a suggestion in it starts from to State.EditCard.
+type EditAsked struct{}
+
+// ApplyAsked says that the person asks to put the suggestion of the card in the file: say
+// whether the file still has those lines to State.ApplySuggestion.
+type ApplyAsked struct{}
+
 // SetViewed is a file to mark as viewed, or not viewed: give how it went to
 // State.TakeViewed as a ViewedSet.
 type SetViewed struct {
@@ -92,17 +100,19 @@ type Notice struct {
 	Bad bool
 }
 
-func (Load) isOutcome()      {}
-func (Reread) isOutcome()    {}
-func (Composing) isOutcome() {}
-func (Pick) isOutcome()      {}
-func (Goto) isOutcome()      {}
-func (Apply) isOutcome()     {}
-func (SetViewed) isOutcome() {}
-func (Send) isOutcome()      {}
-func (Reply) isOutcome()     {}
-func (Resolve) isOutcome()   {}
-func (Notice) isOutcome()    {}
+func (Load) isOutcome()       {}
+func (Reread) isOutcome()     {}
+func (Composing) isOutcome()  {}
+func (Pick) isOutcome()       {}
+func (Goto) isOutcome()       {}
+func (Apply) isOutcome()      {}
+func (EditAsked) isOutcome()  {}
+func (ApplyAsked) isOutcome() {}
+func (SetViewed) isOutcome()  {}
+func (Send) isOutcome()       {}
+func (Reply) isOutcome()      {}
+func (Resolve) isOutcome()    {}
+func (Notice) isOutcome()     {}
 
 // said is the Notice of m, which is not an error.
 func said(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }

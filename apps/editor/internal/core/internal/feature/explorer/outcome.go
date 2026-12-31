@@ -45,19 +45,35 @@ type Confirm struct {
 // moved along, give it to Tree.ShowRenamed.
 type Renamed struct{ From, To string }
 
+// CopyPath is the path to copy: the whole path with Abs, and otherwise the one from the
+// folder of the editor.
+type CopyPath struct {
+	Path string
+	Abs  bool
+}
+
+// Next says that the keys go on to the place after the tree.
+type Next struct{}
+
+// Leave says that the keys go to the editor, when it has something open.
+type Leave struct{}
+
 // Notice is a line for the person. Bad marks it as an error.
 type Notice struct {
 	Msg msg.Msg
 	Bad bool
 }
 
-func (Open) isOutcome()    {}
-func (Peek) isOutcome()    {}
-func (Focus) isOutcome()   {}
-func (Ask) isOutcome()     {}
-func (Confirm) isOutcome() {}
-func (Renamed) isOutcome() {}
-func (Notice) isOutcome()  {}
+func (Open) isOutcome()     {}
+func (Peek) isOutcome()     {}
+func (Focus) isOutcome()    {}
+func (Ask) isOutcome()      {}
+func (Confirm) isOutcome()  {}
+func (Renamed) isOutcome()  {}
+func (CopyPath) isOutcome() {}
+func (Next) isOutcome()     {}
+func (Leave) isOutcome()    {}
+func (Notice) isOutcome()   {}
 
 // said is the Notice of m, which is not an error.
 func said(m msg.Msg) []Outcome { return []Outcome{Notice{Msg: m, Bad: false}} }
