@@ -22,7 +22,7 @@ const gui = (path: string) => `^(#gui/|(\\./)?(\\.\\./)+)(${path})`;
 const tauri: Ban = {
   regex: "^@tauri-apps/",
   message:
-    "Tauri の API を読むのは infrastructure/tauri と apps/<名前>/infrastructure だけ",
+    "Tauri の API を読むのは infrastructure/tauri と apps/<名前>/ui/gui/frontend/infrastructure だけ",
 };
 /** 起動のファイル（ui/gui/src/index.tsx）。各フォルダの i18n/index.ts などとは別 */
 const entry: Ban = {
@@ -137,21 +137,12 @@ const properties = (...list: Property[]): Rules => ({
 
 // ---- App
 
-/** App の、画面のコードを置くフォルダ（根からのパス）。どの App も features・ui・infrastructure・i18n を持つ */
-const APPS = [
-  "apps/browser",
-  "apps/db",
-  "apps/editor/ui/gui/frontend",
-  "apps/media",
-  "apps/terminal",
-];
+/** 画面のコードを持つ App。画面のコードは、どの App も apps/<名前>/ui/gui/frontend/ に置く */
+const APPS = ["browser", "db", "editor", "media", "terminal"];
 
-const appName = (dir: string) => dir.split("/")[1]!;
-
-/** dir の App のファイルが、どこにあっても守る決まり */
-function appCommon(dir: string): Ban[] {
-  const own = appName(dir);
-  const others = APPS.map(appName).filter((n) => n !== own);
+/** App own の画面のファイルが、どこにあっても守る決まり */
+function appCommon(own: string): Ban[] {
+  const others = APPS.filter((n) => n !== own);
   return [
     {
       regex: `^(#apps/|(\\.\\./)+(apps/)?)(${others.join("|")})/`,
@@ -175,7 +166,7 @@ const ownSentences: Ban = {
 };
 const guiScreen: Ban = { regex: "^#gui/ui/", message: screen.message };
 const ownScreen: Ban = {
-  regex: "^(\\.\\./)+ui/|^#apps/[^/]+/(ui/gui/frontend/)?ui/",
+  regex: "^(\\.\\./)+ui/|^#apps/[^/]+/ui/gui/frontend/ui/",
   message: screen.message,
 };
 /** 自分の infrastructure/ から見た、kisui の外の実装 */
@@ -184,8 +175,9 @@ const guiOutside: Ban = {
   message: outside.message,
 };
 
-const appRules = (dir: string) => {
-  const common = appCommon(dir);
+const appRules = (own: string) => {
+  const dir = `apps/${own}/ui/gui/frontend`;
+  const common = appCommon(own);
   return [
     {
       files: [`${dir}/**/*.{ts,tsx}`],
@@ -244,7 +236,7 @@ export default defineConfig({
     {
       files: [
         "ui/gui/src/ui/main-window/sidebar/**/*.{ts,tsx}",
-        "apps/db/ui/tree/**/*.{ts,tsx}",
+        "apps/db/ui/gui/frontend/ui/tree/**/*.{ts,tsx}",
       ],
       rules: properties(...composing, ...measured),
     },

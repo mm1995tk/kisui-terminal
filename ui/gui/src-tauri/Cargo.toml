@@ -9,8 +9,8 @@ description = "kisui-terminal (Tauri shell), the terminal-centered workspace tha
 tauri-build = { version = "=2.7.3", features = [] }
 
 [dependencies]
-kisui-browser-shell = { path = "../../../apps/browser/shell" }
-kisui-db-shell = { path = "../../../apps/db/shell" }
+kisui-browser-shell = { path = "../../../apps/browser/ui/gui/shell" }
+kisui-db-shell = { path = "../../../apps/db/ui/gui/shell" }
 kisui-shell = { path = "../shell" }
 tauri.workspace = true
 # generate_context! が書き出すコードと、テストが使う

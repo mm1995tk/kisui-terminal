@@ -1,0 +1,15 @@
+[package]
+name = "kisui-db-shell"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+description = "kisui-terminal の殻のうち、DB の App の部分"
+publish = false
+
+[dependencies]
+kisui-shell = { path = "../../../../../ui/gui/shell" }
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+rfd.workspace = true

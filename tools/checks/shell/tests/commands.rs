@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 const SOURCES: &[&str] = &[
     "ui/gui/src-tauri/src",
     "ui/gui/shell/src",
-    "apps/browser/shell/src",
-    "apps/db/shell/src",
+    "apps/browser/ui/gui/shell/src",
+    "apps/db/ui/gui/shell/src",
 ];
 
 /// リポジトリの根

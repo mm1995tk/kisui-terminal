@@ -1,21 +1,21 @@
 // App の登録表のうち、Tab に置く App（内蔵ブラウザ・DB）の持ち物。kisui の持ち物（features/compose.ts）とのつなぎは、ここだけに書く。
 // kisui がここから使うのは features/apps/tabApps.ts に書いたことだけで、残りは、App を描く側（views.tsx）が使う。
 
-import { createBookmarks } from "#apps/browser/features/bookmarksStore.ts";
-import { createBrowserCommands } from "#apps/browser/features/browserCommands.ts";
-import { watchCookieMismatch } from "#apps/browser/features/cookieMismatch.ts";
-import { createDownloads } from "#apps/browser/features/downloads.ts";
-import { createBrowserKeyCommands } from "#apps/browser/features/keyCommands.ts";
-import type { BrowserOs } from "#apps/browser/features/os.ts";
-import { createPages } from "#apps/browser/features/pages.ts";
-import { createBrowserTabs } from "#apps/browser/features/tabsStore.ts";
-import type { DbConfigFiles } from "#apps/db/features/connectionForm.ts";
-import { createDbTabs } from "#apps/db/features/controller.ts";
-import { createDbCommands } from "#apps/db/features/dbCommands.ts";
-import type { DbRelayOs } from "#apps/db/features/detachedRelay.ts";
-import { createDbRelay } from "#apps/db/features/detachedRelayStore.ts";
-import type { SaveTextFile } from "#apps/db/features/export.ts";
-import { createDbKeyCommands } from "#apps/db/features/keyCommands.ts";
+import { createBookmarks } from "#apps/browser/ui/gui/frontend/features/bookmarksStore.ts";
+import { createBrowserCommands } from "#apps/browser/ui/gui/frontend/features/browserCommands.ts";
+import { watchCookieMismatch } from "#apps/browser/ui/gui/frontend/features/cookieMismatch.ts";
+import { createDownloads } from "#apps/browser/ui/gui/frontend/features/downloads.ts";
+import { createBrowserKeyCommands } from "#apps/browser/ui/gui/frontend/features/keyCommands.ts";
+import type { BrowserOs } from "#apps/browser/ui/gui/frontend/features/os.ts";
+import { createPages } from "#apps/browser/ui/gui/frontend/features/pages.ts";
+import { createBrowserTabs } from "#apps/browser/ui/gui/frontend/features/tabsStore.ts";
+import type { DbConfigFiles } from "#apps/db/ui/gui/frontend/features/connectionForm.ts";
+import { createDbTabs } from "#apps/db/ui/gui/frontend/features/controller.ts";
+import { createDbCommands } from "#apps/db/ui/gui/frontend/features/dbCommands.ts";
+import type { DbRelayOs } from "#apps/db/ui/gui/frontend/features/detachedRelay.ts";
+import { createDbRelay } from "#apps/db/ui/gui/frontend/features/detachedRelayStore.ts";
+import type { SaveTextFile } from "#apps/db/ui/gui/frontend/features/export.ts";
+import { createDbKeyCommands } from "#apps/db/ui/gui/frontend/features/keyCommands.ts";
 import type {
   AppHost,
   TabAppFeatures,

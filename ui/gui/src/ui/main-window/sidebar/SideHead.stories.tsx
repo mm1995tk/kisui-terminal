@@ -5,7 +5,7 @@ import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { DbSide } from "#apps/db/ui/tree/DbSide.tsx";
+import { DbSide } from "#apps/db/ui/gui/frontend/ui/tree/DbSide.tsx";
 import { editing } from "#apps/editor/ui/gui/frontend/ui/editorScenes.ts";
 import { EditorView } from "#apps/editor/ui/gui/frontend/ui/EditorView.tsx";
 import { fakeEditor } from "#apps/editor/ui/gui/frontend/ui/fakeEditor.ts";

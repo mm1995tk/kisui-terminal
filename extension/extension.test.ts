@@ -1076,7 +1076,7 @@ test("page.js は、ほかの拡張機能がこちらの包みを呼び戻して
 
 test("Firefox の id は kisui-terminal の受け口が許すものと同じ", () => {
   const rs = readFileSync(
-    join(dir, "../apps/browser/shell/src/passkey.rs"),
+    join(dir, "../apps/browser/ui/gui/shell/src/passkey.rs"),
     "utf8",
   );
   const id = rs.match(/FIREFOX_EXTENSION_ID: &str = "([^"]+)"/)![1];

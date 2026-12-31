@@ -74,7 +74,7 @@ export function createTabClosing(deps: {
   /**
    * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（afterClose.ts の tabAfter。
    * back も同じ）。人が選んだのではないので、今いるワークスペースも、返事を待っている移動も変えない。ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを
-   * 伝える画面を出す）。DB のタブの書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/features/controller.ts。
+   * 伝える画面を出す）。DB のタブの書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db/ui/gui/frontend/features/controller.ts。
    */
   function removeTab(ref: PageRef, back?: string) {
     const key = refKey(ref);
