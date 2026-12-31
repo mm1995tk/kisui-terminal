@@ -79,11 +79,10 @@ export function WindowGround(props: {
       send([], window.innerWidth, window.innerHeight);
       return;
     }
-    const z = props.zoom?.() ?? 1;
     const plates = [...root.querySelectorAll<HTMLElement>("[data-plate]")];
     const bars = glassBars();
     const sender = createPlateSender(send);
-    const rectOf = (el: HTMLElement, top: boolean): PlateRect[] => {
+    const rectOf = (el: HTMLElement, top: boolean, z: number): PlateRect[] => {
       const r = el.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return [];
       const corner = top ? (el.closest(".pane") ?? el) : el;
@@ -106,10 +105,12 @@ export function WindowGround(props: {
     const measure = () => {
       // 下の面の高さを先に今の値にする。前の高さのまま測ると、Window の大きさが変わる間、測るたびに違う場所を送ることになる
       tellLowerHeight(root.parentElement);
+      // 倍率は signal ではないので、測るたびに読む。前の倍率で測ると、面が前の大きさのまま残る（#1068）
+      const z = props.zoom?.() ?? 1;
       sender.measured(
         [
-          ...plates.flatMap((el) => rectOf(el, false)),
-          ...bars.filter(seen).flatMap((el) => rectOf(el, true)),
+          ...plates.flatMap((el) => rectOf(el, false, z)),
+          ...bars.filter(seen).flatMap((el) => rectOf(el, true, z)),
         ],
         window.innerWidth * z,
         window.innerHeight * z,

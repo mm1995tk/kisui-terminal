@@ -91,7 +91,7 @@ func (f *State) Key(key string, listed bool) (outs []Outcome, handled bool) {
 	case "tab":
 		f.accept = listed && f.answered != f.asked
 		return nil, f.accept
-	case "ctrl+q", "ctrl+s": // there is nothing to quit or to save
+	case "ctrl+q", "ctrl+s", "super+s": // there is nothing to quit or to save
 		return nil, true
 	case "esc":
 		if listed {

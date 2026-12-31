@@ -344,6 +344,17 @@
   text-overflow: ellipsis;
 }
 
+/* 名前の後の説明。名前と右側の切り替えを置いた残りの幅だけを使い、名前より先に縮める */
+.ed-title-part .ed-title-tail {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ed-title-tail > span + span {
+  margin-left: var(--space-8);
+}
+
 .ed-title-part [data-strong] {
   font-weight: var(--weight-strong);
 }

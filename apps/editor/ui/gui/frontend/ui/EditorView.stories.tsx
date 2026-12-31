@@ -11,6 +11,7 @@ import {
   editing,
   findInDiff,
   long,
+  longNote,
   panes,
   POPUPS,
   preview,
@@ -94,6 +95,7 @@ export const DiffOnMachine: Story = {
   args: { scene: () => diff(false), machine: MACHINE },
 };
 export const DiffSideBySide: Story = { args: { scene: () => diff(false) } };
+export const DiffWithALongNote: Story = { args: { scene: longNote } };
 export const FindInTheLeftOfADiff: Story = { args: { scene: findInDiff } };
 export const DiffUnified: Story = { args: { scene: () => diff(true) } };
 export const BeforeAnyFile: Story = { args: { scene: start } };

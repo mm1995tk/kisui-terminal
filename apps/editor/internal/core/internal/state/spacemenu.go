@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
@@ -107,6 +108,10 @@ func KeyTableLabels() []dict.Sentence {
 		}
 	}
 	walk(spacemenu.Tree)
+	out = append(out, dict.Dict.KeyInsertTitle)
+	for _, k := range editkeys.AllCtrlKeys() {
+		out = append(out, k.Label)
+	}
 	for _, ar := range regions.Areas() {
 		p := placeKeys[ar]
 		if p.title != nil {

@@ -20,6 +20,7 @@ import { matchSpec, parseSpec } from "#gui/features/commands/keyspec.ts";
 import { T } from "../i18n/index.ts";
 import type { ProgramViewProps } from "#gui/ui/modules/apps/programView.ts";
 import { registerPasteTarget } from "#gui/ui/modules/clipboard-history/pasteTarget.ts";
+import { macEditKey } from "./macEditKeys.ts";
 import { SelectionCopy } from "./selectionCopy.ts";
 import { createTransfer } from "#gui/features/file-transfer/transfer.ts";
 import {
@@ -108,7 +109,16 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
   // Linux の貼り付けとコピーのキーは、coneko-term に渡さない（渡すと、`CSI u` の形でプログラムへ送り、webview の貼り付けを止める）。
   // macOS の Cmd+V は、coneko-term が元から送らない
   term.attachCustomKeyEventHandler((e) => {
-    if (IS_MAC) return true;
+    if (IS_MAC) {
+      const edit = macEditKey(e, term.mouseReporting());
+      if (!edit) return true;
+      e.preventDefault();
+      if (e.type === "keydown" && !e.repeat) {
+        if (edit === "all") term.selectAll();
+        else if (edit === "copy") copySelection();
+      }
+      return false;
+    }
     if (matchSpec(e, COPY_KEY)) {
       if (e.type === "keydown") {
         e.preventDefault();
@@ -349,6 +359,9 @@ export function TerminalView(props: ProgramViewProps): JSX.Element {
     void monoFontsReady.then(() => {
       if (disposed) return;
       term.open(host);
+      // Cmd+A・C などを、macOS の Edit メニューより先に受ける（ui-kit/behaviors/editKeys.ts）
+      if (IS_MAC)
+        host.querySelector("textarea")?.setAttribute("data-edit-keys", "");
       // サイドバーの幅の上限（panes.ts）が、この字の幅で 20 列を残す
       const reportCell = () => {
         const c = term.cellSize();

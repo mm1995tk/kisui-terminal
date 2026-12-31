@@ -216,9 +216,15 @@ func (a *State) handleCardKey(in keys.Key) ([]Effect, bool) {
 	return nil, false
 }
 
-// gotoThread opens the file of a thread with the cursor on its line.
+// gotoThread opens the file of a thread with the cursor on its line. Ctrl+O comes back, unless
+// the cursor does not move: a thread on the base side has no line in the file that is shown.
 func (a *State) gotoThread(o review.Goto) []Effect {
-	a.files().Show(filepath.Join(a.desk.Top(), o.Path), func(t *desk.Tab) {
+	path := filepath.Join(a.desk.Top(), o.Path)
+	if cur := a.desk.CurText(); o.Line <= 0 && cur != nil && cur.Buf.Path == path {
+		a.files().Show(path, nil)
+		return nil
+	}
+	a.files().GoTo(path, func(t *desk.Tab) {
 		if o.Line > 0 {
 			a.desk.PutCursor(t, buffer.Pos{Row: o.Line - 1, Col: 0})
 		}

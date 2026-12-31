@@ -9,6 +9,7 @@ import {
   type HelloResult,
 } from "../../infrastructure/rpc/protocol.ts";
 import {
+  EXIT_CONFIG,
   EXIT_KISUI_MISSING,
   LOCAL,
   type ShellApi,
@@ -65,6 +66,14 @@ export class ShjMissingError extends ConnectError {
   constructor(stderr = "") {
     super("kisui is not installed on the remote", stderr);
     this.name = "ShjMissingError";
+  }
+}
+
+/** 設定に間違いがあって kisui serve が起動できない。つなぎ直しても同じなので、繰り返さずに理由（stderr）を出すための印。 */
+export class ConfigMistakeError extends ConnectError {
+  constructor(stderr = "") {
+    super("kisui serve did not start", stderr);
+    this.name = "ConfigMistakeError";
   }
 }
 
@@ -208,6 +217,7 @@ export async function connectShj(
     if (target !== LOCAL && exitCode === EXIT_KISUI_MISSING) {
       throw new ShjMissingError(stderr);
     }
+    if (exitCode === EXIT_CONFIG) throw new ConfigMistakeError(stderr);
     throw new ConnectError(msg, stderr);
   }
 }

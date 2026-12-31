@@ -154,6 +154,7 @@ function Screen(
     typing: () => typing,
   });
   const { typed, setCompose, came } = createComposing();
+  const [hasKeys, setHasKeys] = createSignal(false);
   const activeShown = () => {
     const key = activeText(main())?.key;
     return key === undefined ? undefined : texts.text(key);
@@ -182,6 +183,7 @@ function Screen(
     imagesRev: shapes.imagesRev,
     nodesRev: shapes.nodesRev,
     treeTops: new Map(),
+    hasKeys,
     setCaret: caret.setCaret,
     field,
   };
@@ -347,6 +349,7 @@ function Screen(
         <TypingField
           label={label}
           ref={(t) => (typing = t)}
+          onFocus={setHasKeys}
           onCompose={setCompose}
         />
         <Show when={!up() && main()}>

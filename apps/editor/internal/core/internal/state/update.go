@@ -183,7 +183,7 @@ func (a *State) HandleKey(in keys.Key) []Effect {
 	switch key {
 	case "ctrl+q":
 		return a.Quit()
-	case "ctrl+s":
+	case "ctrl+s", "super+s":
 		return shown(a.save())
 	case "ctrl+`":
 		a.stage().ToggleTerm()

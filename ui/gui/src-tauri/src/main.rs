@@ -16,8 +16,8 @@ use kisui_shell::detached_window::Held;
 use kisui_shell::page_frame;
 use kisui_shell::{
     askpass, caller, clipboard_history, clipboard_popup, commands, config, detached_place,
-    detached_tab, detached_term, detached_window, locate, mascot, media_permission, menu, notify,
-    open_url, transfer, update, version, window_ground, workspace_context,
+    detached_tab, detached_term, detached_window, edit_keys, locate, mascot, media_permission,
+    menu, notify, open_url, transfer, update, version, window_ground, workspace_context,
 };
 #[cfg(target_os = "macos")]
 use kisui_shell::{closed_window, first_responder, key_repeat, webview};
@@ -197,6 +197,7 @@ fn main() {
             commands::install_remote,
             commands::install_cancel,
             menu::window_close,
+            edit_keys::edit_keys_to_screen,
             detached_window::detached_window_open,
             detached_window::detached_window_close,
             detached_window::detached_window_focus,
