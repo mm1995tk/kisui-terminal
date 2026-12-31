@@ -19,6 +19,8 @@ _: {
       ".storybook/*.ts"
       ".storybook/*.tsx"
       "apps/*.ts"
+      "apps/*/ui/frontend/**/*.ts"
+      "apps/*/ui/frontend/**/*.tsx"
       "apps/*/ui/gui/frontend/**/*.ts"
       "apps/*/ui/gui/frontend/**/*.tsx"
       "apps/editor/ui/gui/schema/**/*.ts"

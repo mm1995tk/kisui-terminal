@@ -1,6 +1,6 @@
 //! kisui-terminal の殻のうち、kisui 自身の部分：Window・設定・接続・クリップボード・通知・更新など。
 //!
-//! App（`apps/<名前>/`）のことは知らない。App の殻の部分は `apps/<名前>/ui/gui/shell/` の crate にあり、この crate を使う。
+//! App（`apps/<名前>/`）のことは知らない。App の殻の部分は `apps/<名前>/…/shell/` の crate にあり、この crate を使う。
 //! 両方をつないで動かすのは、起動の入口（`ui/gui/src-tauri/`）だけ。
 
 pub mod askpass;

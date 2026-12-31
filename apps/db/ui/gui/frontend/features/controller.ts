@@ -5,7 +5,7 @@
 // 持ち物の分け方：
 // - タブそのもの（どのワークスペースの、どのマシンの、どの接続か・並び・名前）は、GUI のワークスペースの記録（features/workspaces/model.ts の DbRef）。
 //   ターミナルのタブ・ブラウザのタブと同じ所に並ぶので、並べ替え・別のワークスペースへの移動・閉じるは、タブ全体の操作（tabs/controller.ts）がそのまま扱う。
-// - どのワークスペースが DB のタブを出しているかは、ブラウザのタブと同じ views（apps/browser/ui/gui/frontend/features/tabs.ts）。
+// - どのワークスペースが DB のタブを出しているかは、ブラウザのタブと同じ views（apps/browser/ui/frontend/features/tabs.ts）。
 // - 入力欄の書きかけの SQL は、ここが KeyValueStore（webview の localStorage）に覚える（model.ts の loadDrafts・saveDrafts）。
 //   タブが閉じたら捨てる。アプリを開き直したら戻る。
 // - 選んだ既定のスキーマは、接続ごとに同じ KeyValueStore に覚える（#398。treeController.ts）。

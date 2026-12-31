@@ -16,6 +16,7 @@
   },
   "include": [
     "apps/*.ts",
+    "apps/*/ui/frontend/**/*",
     "apps/*/ui/gui/frontend/**/*",
     "apps/editor/ui/gui/schema",
     "tools/checks/window",

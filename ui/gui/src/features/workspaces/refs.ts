@@ -12,7 +12,7 @@ export interface TermRef {
   title: string;
 }
 
-/** 内蔵ブラウザのタブ 1 つ（タブの中身は apps/browser/ui/gui/frontend/features/tabs.ts が持つ）。 */
+/** 内蔵ブラウザのタブ 1 つ（タブの中身は apps/browser/ui/frontend/features/tabs.ts が持つ）。 */
 export interface BrowserRef {
   kind: "browser";
   id: string;

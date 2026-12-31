@@ -1,6 +1,6 @@
 # kisui-terminal のキー操作
 
-kisui-terminal のキー操作の表。今のキーとマウスの操作の一覧は [`keys.md`](keys.md)。この表は #91 で決めたもの。リーダー・案内（`?`）・Shortcut の入れ替えは #92 で実装した（コマンドの表は `ui/gui/src/features/commands/commands.ts`）。場所のキー（5 章）は #115 で入れた（定義は `ui/gui/src/features/commands/placeKeys.ts`。判定は場所ごとに `apps/media/ui/gui/frontend/features/media.ts`・`apps/media/ui/gui/frontend/ui/imageView.ts`）。キーを足す・変えるときは、この表も直す。
+kisui-terminal のキー操作の表。今のキーとマウスの操作の一覧は [`keys.md`](keys.md)。この表は #91 で決めたもの。リーダー・案内（`?`）・Shortcut の入れ替えは #92 で実装した（コマンドの表は `ui/gui/src/features/commands/commands.ts`）。場所のキー（5 章）は #115 で入れた（定義は `ui/gui/src/features/commands/placeKeys.ts`。判定は場所ごとに `apps/media/ui/frontend/features/media.ts`・`apps/media/ui/frontend/ui/imageView.ts`）。キーを足す・変えるときは、この表も直す。
 
 - 「Mac」は macOS、「Linux」は Linux と Windows（Mac 以外）。Cmd は Mac の ⌘、Option は Mac の ⌥。
 - 9 章に、決めるときに比べた候補と、選んだ案を残した。

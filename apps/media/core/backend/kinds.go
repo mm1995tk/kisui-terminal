@@ -16,11 +16,11 @@ import (
 type fileKind struct {
 	// mime maps a lower-case extension (with the dot) to the media type. The GUI
 	// has its own copy and decides the type it shows a file as from that copy
-	// (FILE_MIME in apps/media/ui/gui/frontend/features/media.ts; its test fails when the
+	// (FILE_MIME in apps/media/ui/frontend/features/media.ts; its test fails when the
 	// two differ).
 	mime map[string]string
 	// maxSize is the largest file the pane opens, in bytes (0: no limit here;
-	// the GUI has its own limit, MAX_BYTES in apps/media/ui/gui/frontend/features/media.ts: keep them equal).
+	// the GUI has its own limit, MAX_BYTES in apps/media/ui/frontend/features/media.ts: keep them equal).
 	maxSize int64
 }
 
