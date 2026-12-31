@@ -52,7 +52,7 @@ func lexed(a *State) {
 	for _, t := range a.desk.All() {
 		t.Syntax().Running = false
 	}
-	for _, e := range a.LexTabs() {
+	for _, e := range LexTabs(&a.desk) {
 		a.HandleEvent(e.(Run).Run())
 	}
 }
@@ -67,18 +67,18 @@ func TestLexTabs(t *testing.T) {
 	a := newCoreWithText(t, "no lexer\n")
 	a.desk.Add(tb)
 
-	effs := a.LexTabs()
+	effs := LexTabs(&a.desk)
 	if len(effs) != 1 || tb.Syntax().Colors(tb.Buf) != nil {
 		t.Fatalf("%d lexings, colors %v before one ran", len(effs), tb.Syntax().Colors(tb.Buf))
 	}
-	if again := a.LexTabs(); again != nil {
+	if again := LexTabs(&a.desk); again != nil {
 		t.Errorf("a second lexing started while one runs: %v", again)
 	}
 	a.HandleEvent(effs[0].(Run).Run())
 	if c := tb.Syntax().Colors(tb.Buf); len(c) != 1 || c[0][0] == "" {
 		t.Fatalf("package has no color: %v", c)
 	}
-	if again := a.LexTabs(); again != nil {
+	if again := LexTabs(&a.desk); again != nil {
 		t.Errorf("a text up to date is lexed again: %v", again)
 	}
 	theme.Activate(&theme.LightPlus)

@@ -116,4 +116,4 @@ func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) i
 type forListeners struct{ c *core.State }
 
 func (f forListeners) SetIDE(s *core.IDEServer) { f.c.SetIDE(s) }
-func (f forListeners) Fail(err error)           { f.c.Fail(err) }
+func (f forListeners) Fail(err error)           { f.c.StatusLine().Fail(err) }

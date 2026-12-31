@@ -256,7 +256,7 @@ func TestPopupsAtTheCursor(t *testing.T) {
 	a := popupCore(t)
 	open := openers()
 	open[view.PopupSignature](a)
-	cur := a.CursorAt(a.desk.CurText())
+	cur := a.texts().Cursor(a.desk.CurText())
 	cur.Above = true
 	if got := popupNamed(t, a, view.PopupSignature); got.At != cur {
 		t.Errorf("the signature is above the cursor: %+v", got.At)
@@ -320,7 +320,7 @@ func TestHoverPopup(t *testing.T) {
 		t.Errorf("the file got shorter: %+v", at)
 	}
 	*lspui.HoverPartsForTest(a.lang.Popups()).At = nil
-	if at := popupNamed(t, a, view.PopupHover).At; at != a.CursorAt(a.desk.CurText()) {
+	if at := popupNamed(t, a, view.PopupHover).At; at != a.texts().Cursor(a.desk.CurText()) {
 		t.Errorf("a hover asked for with a key hangs from the cursor: %+v", at)
 	}
 	a.lang.Popups().Hover().ToggleZoom()
@@ -547,13 +547,13 @@ func TestPaletteItemsSayWhatTheyAreAbout(t *testing.T) {
 func TestStatusShown(t *testing.T) {
 	a := popupCore(t)
 	a.status.Info(msg.S(" saved "))
-	s := a.StatusShown()
+	s := a.StatusOf().Shown()
 	if s.Mode != "INS" || s.Msg != "saved" || s.MsgErr || len(s.Keys) != 0 || len(s.Facts) == 0 || s.Facts[0] != "1:1" {
 		t.Errorf("status = %+v", s)
 	}
 	a.editKeys.BackToNormal()
 	pressKeys(a, " ")
-	if s = a.StatusShown(); s.Pending != "Space" {
+	if s = a.StatusOf().Shown(); s.Pending != "Space" {
 		t.Errorf("pending = %q", s.Pending)
 	}
 }

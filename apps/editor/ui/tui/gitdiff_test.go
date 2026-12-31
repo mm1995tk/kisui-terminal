@@ -698,17 +698,17 @@ func TestPlainEditorScrollBar(t *testing.T) {
 	}
 
 	// a click jumps there, and the last cell stops at the end of the file
-	a.core.TextBarClick(tb, l.editH, 5)
+	a.core.Scroll().PressBar(tb, l.editH, 5)
 	if want := core.BarTarget(5, l.editH, len(tb.Buf.Lines)); tb.Buf.ScrollRow != want {
 		t.Errorf("click at the middle: ScrollRow = %d, want %d", tb.Buf.ScrollRow, want)
 	}
-	a.core.TextBarClick(tb, l.editH, l.editH-1)
+	a.core.Scroll().PressBar(tb, l.editH, l.editH-1)
 	if max := core.MaxScrollRow(len(tb.Buf.Lines), l.editH); tb.Buf.ScrollRow > max || tb.Buf.ScrollRow < max-l.editH {
 		t.Errorf("click at the end: ScrollRow = %d, want near %d", tb.Buf.ScrollRow, max)
 	}
 	before := tb.Buf.ScrollRow
-	a.core.TextBarClick(tb, l.editH, -1)
-	a.core.TextBarClick(tb, l.editH, l.editH)
+	a.core.Scroll().PressBar(tb, l.editH, -1)
+	a.core.Scroll().PressBar(tb, l.editH, l.editH)
 	if tb.Buf.ScrollRow != before {
 		t.Errorf("a click outside the bar scrolled to %d", tb.Buf.ScrollRow)
 	}

@@ -47,7 +47,7 @@ func (a *State) round(effs []Effect) []Effect {
 	a.ask.Settle(a.status.Msg(), a.editKeys.InSpaceTree())
 	a.lang.Sync(a.desk.All())
 	a.link.TellSelection(&a.desk)
-	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.SyncPreview(), a.LexTabs(), a.langDid(a.lang.Semantic(a.desk.All())))
+	return Batch(effs, a.settleSaves(), a.saves().Schedule(), a.SyncPreview(), LexTabs(&a.desk), a.langDid(a.lang.Semantic(a.desk.All())))
 }
 
 // sideDoc is the text that the cursor is in, nil when it is in none.

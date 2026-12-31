@@ -217,7 +217,7 @@ var reviewOperations = operations{
 	}),
 	"review_file_comment": reviewing(func(a *State) []Effect { return a.Reviews().commentFile() }),
 	"review_thread": reviewing(func(a *State) []Effect {
-		return a.Reviews().openThread(a.DiffOf(a.desk.CurText()))
+		return a.Reviews().openThread(a.texts().DiffOf(a.desk.CurText()))
 	}),
 	"review_toggle_viewed":   reviewing(func(a *State) []Effect { return a.Reviews().toggleViewed() }),
 	"review_approve":         reviewing(func(a *State) []Effect { return a.Reviews().startSubmit(review.Approve) }),

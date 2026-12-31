@@ -19,90 +19,23 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
-// tell.go is what a UI may tell the parts of State, whose fields it does not see, and
-// what it asks of them for a place it names. What it reads without naming one is in
-// Facts.
+// tell.go is what a UI may tell the parts of State, whose fields it does not see. What it
+// does to the scrolls is in scroll.go, and what it reads is in Facts.
 
 // SetIDE hands the editor the Claude Code IDE server it answers.
 func (a *State) SetIDE(s *ide.Server) { a.link.Serve(s) }
 
-// ---- the status line ----
+// StatusLine is the message of the status line, where a UI says what it has to say itself.
+func (a *State) StatusLine() *statusline.State { return &a.status }
 
-// Fail shows err on the status line.
-func (a *State) Fail(err error) { a.status.Fail(err) }
-
-// Info shows the notice m on the status line.
-func (a *State) Info(m msg.Msg) { a.status.Info(m) }
-
-// ClearStatus takes the message off the status line.
-func (a *State) ClearStatus() { a.status.Clear() }
-
-// ---- the panes ----
-
-// KeepScroll leaves the view where it is, though the cursor has moved: for a UI
-// where what is pressed is in view.
-func (a *State) KeepScroll() { a.desk.Stay() }
-
-// FollowCursor makes the next frame scroll to the cursor.
-func (a *State) FollowCursor() { a.desk.Follow() }
-
-// WheelEditor scrolls the current tab by wheel rows.
-func (a *State) WheelEditor(wheel int) { a.desk.Wheel(wheel, a.texts().Sight(a.desk.Cur())) }
-
-// WheelPreview scrolls the Markdown preview of the current tab by wheel rows of the
-// rendered document, and leaves the cursor where it is.
-func (a *State) WheelPreview(wheel int) { a.desk.WheelPreview(wheel) }
-
-// ScrollCols moves the view of t cols columns sideways without moving the cursor.
-func (a *State) ScrollCols(t *desk.Tab, cols int) { a.desk.ScrollCols(t, cols, a.texts().Sight(t)) }
-
-// ScrollText puts display row row of the text of t at the top of its view, and column
-// col at its left.
-func (a *State) ScrollText(t *desk.Tab, row, col int) {
-	a.desk.ScrollTo(t, row, col, a.texts().Sight(t))
-}
-
-// TextBarClick scrolls the plain editor of t, h rows high, to the part of the file that
-// cell i of its scroll bar stands for.
-func (a *State) TextBarClick(t *desk.Tab, h, i int) {
-	v := a.texts().Sight(t)
-	v.Sizes.EditRows = h
-	a.desk.PressBar(t, i, v)
-}
-
-// TextTop is the row at the top of the view of the text of t, counted as AtText.Row is.
-func (a *State) TextTop(t *desk.Tab) int { return a.desk.TextTop(t, a.texts().Hang(t)) }
-
-// PreviewImage is the image called blob of the Markdown previews.
-func (a *State) PreviewImage(blob string) *picture.View { return a.desk.Previews().Image(blob) }
-
-// ---- the hover popup and the review card ----
-
-// HoverSelCols is the columns [from, to) of row of its text, w columns wide, that
-// are drawn selected; from == to when none are.
-func (a *State) HoverSelCols(row, w int) (from, to int) {
-	return a.lang.Popups().Hover().SelCols(row, w)
-}
-
-// StartHoverSel starts a selection of its text at p. ok is false when it is not open.
-func (a *State) StartHoverSel(p lspui.HoverPt) (ok bool) {
-	if !a.lang.Popups().Hover().Open() {
-		return false
-	}
-	a.lang.Popups().Hover().StartSel(p)
-	return true
-}
-
-// PointerLeft is the pointer leaving the text. An open popup stays: the pointer may
-// be going to it.
-func (a *State) PointerLeft() { a.lang.Popups().Hover().StaleMouse() }
+// HoverPopup is the hover popup, for a UI that knows which cells of its text the pointer
+// is on. What follows from letting go of a selection is DragHover's.
+func (a *State) HoverPopup() *lspui.HoverPopup { return a.lang.Popups().Hover() }
 
 // ---- the tests of the UIs ----
 
@@ -158,7 +91,7 @@ func PartsOf(a *State) Parts {
 		LineFlip:  &a.lineFlip,
 		Commands:  &a.commands,
 		Previews:  a.desk.Previews(),
-		Panes:     a.panes(),
+		Panes:     a.Panes(),
 		Stage:     a.stage(),
 		Files:     a.files(),
 	}

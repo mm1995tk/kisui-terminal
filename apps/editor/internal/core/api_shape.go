@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -22,6 +23,9 @@ const (
 
 // TextImages are the images of a Markdown document as the images on its text.
 func TextImages(images []markdown.PreviewImage) []view.Image { return shape.TextImages(images) }
+
+// ImagePane is the pane of the image v, w columns wide and h rows high (shape.ImagePane).
+func ImagePane(v *picture.View, w, h int) shape.Pane { return shape.ImagePane(v, w, h) }
 
 // KeyName is how a list shows key: "ctrl+d" is "Ctrl+D".
 func KeyName(key string) string { return shape.KeyName(key) }

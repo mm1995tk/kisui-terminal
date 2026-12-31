@@ -79,6 +79,10 @@ func Completed(b *core.Buffer, start core.Pos, items []core.CompletionItem) core
 	return state.LSPReply{Reply: language.Completion{Buf: b, Start: start, Items: items}}
 }
 
+// LexTabs starts lexing the texts of c whose colors are behind, as it does itself after
+// every event.
+func LexTabs(c *core.State) []core.Effect { return state.LexTabs(Inside(c).Desk) }
+
 // PullParts is the parts of what an editor knows of pull requests.
 func PullParts(s *pullreq.State) pullreq.Parts { return pullreq.PartsForTest(s) }
 

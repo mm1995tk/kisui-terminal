@@ -33,7 +33,7 @@ func textsIn(v view.View) []view.Text {
 }
 
 // holdsTheView checks for every scroll that the rows a UI holds are, where the
-// view is, the rows in view, and that ScrollText goes to the row it is given.
+// view is, the rows in view, and that Scroll.To goes to the row it is given.
 func holdsTheView(t *testing.T, a *State, scroll func(row int), rows int) {
 	t.Helper()
 	for row := range rows {
@@ -84,12 +84,12 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 	})
 	for _, split := range []bool{true, false} {
 		a, tb, _, h := longDeletionDiff(t, split)
-		holdsTheView(t, a, func(row int) { a.ScrollText(tb, row, 0) }, 100-h)
+		holdsTheView(t, a, func(row int) { a.Scroll().To(tb, row, 0) }, 100-h)
 	}
 	t.Run("a preview", func(t *testing.T) {
 		a, _, _ := coreWithPreview(t, "# T\n\na\n\n![](a.png)\n\nb\n\nc\n\nd\n\ne\n\nf\n\ng\n")
 		tb := a.desk.CurText()
-		a.BuildPreviewPane(tb, 30, 10) // where the cursor is
+		a.previews().Pane(tb, 30, 10) // where the cursor is
 		holdsTheView(t, a, func(row int) { a.ScrollPreview(tb, row) }, 8)
 	})
 }
@@ -98,8 +98,8 @@ func TestHeldRowsAreThoseOfTheView(t *testing.T) {
 func TestScrollTextToADisplayRow(t *testing.T) {
 	a, tb, dv, h := longDeletionDiff(t, true)
 	for row := range len(dv.Rows()) - h {
-		a.ScrollText(tb, row, 3)
-		if top := a.TextTop(tb); top != row || tb.Buf.ScrollCol != 3 {
+		a.Scroll().To(tb, row, 3)
+		if top := a.Scroll().Top(tb); top != row || tb.Buf.ScrollCol != 3 {
 			t.Fatalf("row %d: top %d, column %d", row, top, tb.Buf.ScrollCol)
 		}
 	}
@@ -108,8 +108,8 @@ func TestScrollTextToADisplayRow(t *testing.T) {
 	b.files().Open(fa)
 	tb = b.desk.CurText()
 	for row, top := range []int{0, 1, 2, 2, 4, 5} { // the note is no place to start: its line is
-		if b.ScrollText(tb, row, 0); b.TextTop(tb) != top {
-			t.Errorf("row %d: top %d, want %d", row, b.TextTop(tb), top)
+		if b.Scroll().To(tb, row, 0); b.Scroll().Top(tb) != top {
+			t.Errorf("row %d: top %d, want %d", row, b.Scroll().Top(tb), top)
 		}
 	}
 }
@@ -276,13 +276,13 @@ func TestPressOutOfTheView(t *testing.T) {
 func TestPressOnTheSidesOfADiff(t *testing.T) {
 	a, tb, _, _ := longDeletionDiff(t, true)
 	a.SetSizes(frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 80, TextCols: 40, DiffBaseCols: 39, PopupPad: 0, PopupPadCols: 0})
-	a.ScrollText(tb, 20, 0)
+	a.Scroll().To(tb, 20, 0)
 	a.PressText(true, 25, 3, false, false)
 	l := a.desk.DiffLeft(tb)
 	if l == nil || l.Buf.Cur != (buffer.Pos{Row: 25, Col: 3}) {
 		t.Fatalf("the cursor of the base is at %+v", l)
 	}
-	if at := a.PlaceOf(tb, true, l.Buf.Cur); at.Row != 25 || at.Col != 3 || at != a.CursorAt(tb) {
+	if at := a.texts().AtBase(tb, l.Buf.Cur); at.Row != 25 || at.Col != 3 || at != a.texts().Cursor(tb) {
 		t.Errorf("the cursor is at %+v", at)
 	}
 	a.PressText(false, 25, 3, false, false) // no line there: the next one

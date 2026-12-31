@@ -30,7 +30,7 @@ func (a *App) termMouse(l layout, msg mouse.Event) (cmd []core.Effect, ok bool) 
 	r := a.term.Pointer(msg, inBody)
 	if r.Copied != "" {
 		a.core.CopyText(r.Copied)
-		a.core.Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(r.Copied)))
+		a.core.StatusLine().Info(core.MsgT1(dict.Dict.TermCopied, utf8.RuneCountInString(r.Copied)))
 		a.SelectionCopied()
 	}
 	if r.Focus {
@@ -163,7 +163,7 @@ func (a *App) turnWheel(l layout, msg mouse.Event, wheel int, shiftSideways bool
 		hwheel = wheel / wheelRows * core.HscrollWheel
 	}
 	if hwheel != 0 && a.inEditorText(l, msg) {
-		a.core.ScrollCols(a.core.Facts().Cur.Tab, hwheel)
+		a.core.Scroll().Cols(a.core.Facts().Cur.Tab, hwheel)
 		return true
 	}
 	if wheel == 0 {
@@ -177,10 +177,10 @@ func (a *App) turnWheel(l layout, msg mouse.Event, wheel int, shiftSideways bool
 	case msg.Region == mouse.RegionTerminal:
 		a.term.Wheel(msg, msg.Col, msg.Row, wheel)
 	case msg.Region == mouse.RegionEditor && (a.overPreview(l, msg) || a.core.Facts().Cur.Full):
-		p := a.core.BuildPreviewPane(a.core.Facts().Cur.Text(), a.previewW(a.core.Facts().Cur.Text(), l), l.editH)
-		a.core.WheelPreview(core.Clamp(wheel, -p.Viewport.Rows, p.Viewport.Rows))
+		p := a.core.Panes().Previews.Pane(a.core.Facts().Cur.Text(), a.previewW(a.core.Facts().Cur.Text(), l), l.editH)
+		a.core.Scroll().WheelPreview(core.Clamp(wheel, -p.Viewport.Rows, p.Viewport.Rows))
 	default:
-		a.core.WheelEditor(wheel)
+		a.core.Scroll().Wheel(wheel)
 	}
 	return true
 }
@@ -283,7 +283,7 @@ func (a *App) pressText(l layout, msg mouse.Event, x, y int, double bool) []core
 		return nil
 	}
 	if ew := a.editW(t, l); ew > 0 && msg.Col == ew { // the scroll bar
-		a.core.TextBarClick(t, l.editH, row)
+		a.core.Scroll().PressBar(t, l.editH, row)
 		return nil
 	}
 	return a.pressInEditor(l, msg, false, double)
@@ -336,7 +336,7 @@ func (a *App) textPlace(l layout, row, col int, base bool) (textRow, textCol int
 	if col -= left; col >= 0 {
 		col += t.Buf.ScrollCol
 	}
-	return a.core.TextTop(t) + row - (l.editY - l.top), col
+	return a.core.Scroll().Top(t) + row - (l.editY - l.top), col
 }
 
 // passiveMotion handles pointer movement with no button held. It never moves
@@ -425,7 +425,7 @@ func (a *App) copyButtonHit(l layout, msg mouse.Event) bool {
 		return false
 	}
 	t := a.core.Facts().Cur.Tab
-	head := headOf(a.core.PaneView(t, a.paneRoom(t, l), true))
+	head := headOf(a.core.Panes().Pane(t, a.paneRoom(t, l), true, false))
 	return draw.BarAction(head, l.rightW, msg.Col) == core.PressCopyPath
 }
 

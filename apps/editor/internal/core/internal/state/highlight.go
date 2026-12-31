@@ -8,20 +8,20 @@ import (
 // HighlightMsg is a finished lexing of a tab's text.
 type HighlightMsg syntax.Lexed
 
-// LexTabs starts lexing every text tab whose colors are behind its text.
-func (a *State) LexTabs() []Effect {
+// LexTabs starts lexing every text tab of d whose colors are behind its text.
+func LexTabs(d *desk.State) []Effect {
 	var cmds [][]Effect
 	lex := func(t *desk.Tab) {
 		if run := t.Syntax().Lex(t.Buf); run != nil {
 			cmds = append(cmds, async(func() Event { return HighlightMsg(run()) }))
 		}
 	}
-	for _, t := range a.desk.All() {
+	for _, t := range d.All() {
 		if t.Kind() == desk.TabText {
 			lex(t)
 		}
 	}
-	for _, h := range a.desk.Heads() {
+	for _, h := range d.Heads() {
 		lex(h)
 	}
 	return Batch(cmds...)

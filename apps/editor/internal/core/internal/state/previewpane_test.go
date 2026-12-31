@@ -48,12 +48,12 @@ func TestPreviewPaneScrolls(t *testing.T) {
 	tb := a.desk.CurText()
 	tb.Preview().Restore(markdown.PreviewSplit)
 	a.FitPreview(tb, 30) // as the front end does before it draws
-	p := a.BuildPreviewPane(tb, 30, 8)
+	p := a.previews().Pane(tb, 30, 8)
 	if p.Viewport.Rows != 6 || p.Viewport.Total != p.Preview.Rows || len(p.Preview.Lines) != 6 {
 		t.Fatalf("viewport = %+v, %d lines", p.Viewport, len(p.Preview.Lines))
 	}
-	a.WheelPreview(2)
-	if p = a.BuildPreviewPane(tb, 30, 8); p.Preview.Top != 2 || p.Viewport.Top != 2 {
+	a.Scroll().WheelPreview(2)
+	if p = a.previews().Pane(tb, 30, 8); p.Preview.Top != 2 || p.Viewport.Top != 2 {
 		t.Errorf("after the wheel: top %d, viewport %+v", p.Preview.Top, p.Viewport)
 	}
 }

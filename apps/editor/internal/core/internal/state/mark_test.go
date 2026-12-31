@@ -199,7 +199,7 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 	tb := a.desk.CurText()
 	tb.Buf.ScrollRow = 0
 	tb.Buf.SetCursor(14, 0, false)
-	a.FollowCursor()
+	a.Scroll().Follow()
 	fit(a, tb, 80, 20)
 	if r := textRow(a, tb, 14); r >= 20-3 {
 		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
@@ -245,7 +245,7 @@ func TestMarkRowsInTheScrollBar(t *testing.T) {
 	if total, _ := desk.BarRows(tb, a.texts().Hang(tb)); total != 151 {
 		t.Errorf("rows = %d, want 151", total)
 	}
-	a.TextBarClick(tb, 20, 19)
+	a.Scroll().PressBar(tb, 20, 19)
 	if want := maxScroll(a, tb, 20); tb.Buf.ScrollRow != want {
 		t.Errorf("scroll = %d, want %d", tb.Buf.ScrollRow, want)
 	}

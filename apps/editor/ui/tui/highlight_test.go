@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
 // Rendering never lexes: colors come from a lexing command.
@@ -28,7 +29,7 @@ func TestHighlightLexesOutsideRender(t *testing.T) {
 // colors fall behind, but tests drop the commands Update returns.
 func lexing(a *App, tb *core.Tab) tea.Cmd {
 	tb.Syntax().Running = false
-	return cmdOf(a, a.core.LexTabs())
+	return cmdOf(a, coretest.LexTabs(a.core))
 }
 
 // lex runs the tab's lexing, as bubbletea would.
@@ -50,7 +51,7 @@ func TestHighlightCatchesUpAfterBurst(t *testing.T) {
 	running := lexing(a, tb)
 	for _, r := range "あいう" {
 		a.Update(textKey(string(r)))
-		if a.core.LexTabs() != nil {
+		if coretest.LexTabs(a.core) != nil {
 			t.Fatal("a second lexing started while one runs")
 		}
 	}

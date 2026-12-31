@@ -172,10 +172,10 @@ func (s *Session) holdRows(t *core.Tab, side int, r *core.PaneRoom) {
 	}
 	c := s.core
 	if r.Cols > 0 {
-		r.Hold = s.hold(keyOfText(side, partText), t.Path(), c.TextTop(t), r.Rows)
+		r.Hold = s.hold(keyOfText(side, partText), t.Path(), c.Scroll().Top(t), r.Rows)
 	}
 	if r.PreviewCols > 0 {
-		p := c.BuildPreviewPane(t, r.PreviewCols, r.Rows)
+		p := c.Panes().Previews.Pane(t, r.PreviewCols, r.Rows)
 		r.HoldPreview = s.hold(keyOfText(side, partPreview), p.ID, p.Viewport.Top, r.Rows)
 	}
 }
@@ -224,7 +224,7 @@ func (s *Session) scrolled(m schema.Request) {
 		t.at = spot{top: max(0, m.Top), left: 0}
 		return
 	}
-	s.core.ScrollText(t.tab, m.Top, m.Left)
+	s.core.Scroll().To(t.tab, m.Top, m.Left)
 	t.at = s.spotOf(t)
 	for _, part := range []string{partText, partBase} { // the sides of a diff scroll together
 		if o := s.texts[keyOfText(t.side, part)]; o != nil && o.tab == t.tab {
@@ -234,7 +234,7 @@ func (s *Session) scrolled(m schema.Request) {
 }
 
 func (s *Session) spotOf(t *text) spot {
-	return spot{top: s.core.TextTop(t.tab), left: t.tab.Buf.ScrollCol}
+	return spot{top: s.core.Scroll().Top(t.tab), left: t.tab.Buf.ScrollCol}
 }
 
 // ---- the messages ----
@@ -303,7 +303,7 @@ func (f *framer) draw(room core.Room) {
 
 func titleOf(c *core.State) schema.TitleMsg {
 	folder := core.VisibleText(filepath.Base(c.Facts().Root))
-	t := c.TitleOf(c.Facts().Cur.Tab)
+	t := c.Panes().Title(c.Facts().Cur.Tab)
 	if t == nil {
 		return schema.TitleMsg{T: "title", Path: "", Dirty: false, Folder: folder}
 	}
@@ -386,7 +386,7 @@ func (f *framer) text(v core.Text, at place) any {
 	var selected func(core.PaneLine) (from, to int)
 	if isPreview {
 		selected = func(l core.PaneLine) (int, int) {
-			return s.core.PreviewSelCols(at.tab, t.cols, l.No, core.Line{No: l.No, Spans: l.Spans})
+			return s.core.Panes().Previews.SelCols(at.tab, t.cols, l.No, core.Line{No: l.No, Spans: l.Spans})
 		}
 	}
 	lc := lineMaker{text: v, popup: false, selected: selected}

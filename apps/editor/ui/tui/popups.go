@@ -12,7 +12,7 @@ import (
 // drawPopup is p as it is drawn in layout l; ok is false when it is not on the
 // screen now.
 func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
-	r := draw.Room{W: a.w, H: a.h, Area: l.editArea(), Search: a.core.Facts().SearchGeom, Img: a.core.PreviewImage}
+	r := draw.Room{W: a.w, H: a.h, Area: l.editArea(), Search: a.core.Facts().SearchGeom, Img: a.core.Images().Preview}
 	rows := draw.Popup(p, r)
 	if len(rows) == 0 {
 		return b, false
@@ -41,7 +41,7 @@ func (a *App) drawPopup(p core.Popup, l layout) (b draw.Box, ok bool) {
 	b = draw.Box{Rows: rows, X: x, Y: y, Of: p}
 	if p.Name == core.PopupHover && a.core.Facts().HoverSelected {
 		b = b.Mark(func(row int) (int, int) {
-			return a.core.HoverSelCols(row, p.Body[0].(core.Text).View.Cols)
+			return a.core.HoverPopup().SelCols(row, p.Body[0].(core.Text).View.Cols)
 		})
 	}
 	return b, true
@@ -63,18 +63,20 @@ func (a *App) popup(name core.PopupName, l layout) (b draw.Box, ok bool) {
 func (a *App) cellOf(at core.AtText, l layout) (x, y int) {
 	t := a.core.Facts().Cur.Text()
 	x, lines := l.rightX, len(t.Buf.Lines)
-	if dv := a.core.DiffOf(t); dv != nil {
+	if dv := a.core.Panes().Texts.DiffOf(t); dv != nil {
 		if at.ID == t.Path() {
 			x = a.dvGeom(l).RightX
 		} else { // the base, beside it
 			lines = len(dv.Old())
 		}
 	}
-	return x + core.GutterWidthFor(lines) + at.Col - t.Buf.ScrollCol, l.editY + at.Row - a.core.TextTop(t)
+	return x + core.GutterWidthFor(lines) + at.Col - t.Buf.ScrollCol, l.editY + at.Row - a.core.Scroll().Top(t)
 }
 
 // cursorScreen is the screen cell of the cursor of t.
-func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) { return a.cellOf(a.core.CursorAt(t), l) }
+func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) {
+	return a.cellOf(a.core.Panes().Texts.Cursor(t), l)
+}
 
 // bubbleBox is rows, the bubble p under the lines at, in the room the view leaves
 // for it (State.BubbleRows), at the left edge of the text. What is scrolled out of
@@ -83,7 +85,7 @@ func (a *App) cursorScreen(t *core.Tab, l layout) (x, y int) { return a.cellOf(a
 // view. ok is false when all of it is out of view.
 func (a *App) bubbleBox(p core.Popup, at core.AtText, rows []string, l layout) (b draw.Box, ok bool) {
 	x, top, h := l.rightX, l.editY, l.editH
-	if a.core.DiffOf(a.core.Facts().Cur.Text()) != nil {
+	if a.core.Panes().Texts.DiffOf(a.core.Facts().Cur.Text()) != nil {
 		x = a.dvGeom(l).RightX
 	}
 	_, first := a.cellOf(at, l)

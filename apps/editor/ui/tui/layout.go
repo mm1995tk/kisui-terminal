@@ -126,7 +126,7 @@ func (a *App) overPreview(l layout, msg mouse.Event) bool {
 // base side of a split diff or off the edge.
 func (a *App) cursorShown(t *core.Tab, l layout, x, y int) bool {
 	left, w, top, h := l.rightX, a.editW(t, l), l.editY, l.editH
-	if dv := a.core.DiffOf(t); dv != nil {
+	if dv := a.core.Panes().Texts.DiffOf(t); dv != nil {
 		g := a.dvGeom(l)
 		if a.core.Facts().Of(t).Left != nil { // the cursor is on the base side
 			return x >= l.rightX+core.GutterWidthFor(len(dv.Old())) && x < l.rightX+g.LeftW && x < a.w && y >= g.Top && y < g.Top+g.H

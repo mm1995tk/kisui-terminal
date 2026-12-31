@@ -7,7 +7,7 @@ import "github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/co
 // プレビューは文書を Pane の幅（Viewport.Cols）で折り返して作った「表示行」を上から並べたもので、Lines は
 // そのうち見えている分（Top から Viewport.Rows 行まで）だけ。Lines の No は文書の中の表示行の番号で、バッファの
 // 行番号ではない。画像（ローカルの画像と mermaid の図）は Lines に埋め込まず、場所だけ Images で指す。
-// 実体は ImageRef.Blob で引く（State.BlobImage）。
+// 実体は ImageRef.Blob で引く（scene.Images.Named）。
 type PreviewInfo struct {
 	Top    int            // Lines[0] の表示行
 	Rows   int            // 表示行の全部の数

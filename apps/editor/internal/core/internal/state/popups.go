@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
@@ -16,9 +17,10 @@ import (
 // top.
 func (a *State) Popups(r frame.Room) []view.Popup {
 	var out []view.Popup
+	taker := a.taker()
 	add := func(p view.Popup, ok bool) {
 		if ok {
-			if !a.takesTyping(p.Name) {
+			if !taker.typesInto(p.Name) {
 				p.Fields = unfocused(p.Fields)
 			}
 			out = append(out, p)
@@ -66,40 +68,39 @@ func unfocused(fields []view.Field) []view.Field {
 // have up to date for the frame about to be drawn: their scrolls, the widths of
 // their inputs, and what the search window previews.
 func (a *State) fitPopups(r frame.Room) {
-	a.fitHover(r.Main)
+	fitHover(a.languagePopups(), r.Main)
 	a.fitPalette()
 	a.fitSearch()
 	a.link.Fit(a.regions.Sizes().PopupH())
 	shape.FitFind(&a.find, r.Main.Width)
 	a.cmd.Fit(a.regions.Sizes().ScreenW)
-	a.fitReview(r.Main)
+	fitReview(a.reviewPopups(), r.Main)
 }
 
-// fitHover keeps the scroll of the hover popup inside its rows in the room r. A
+// fitHover keeps the scroll of the hover popup of x inside its rows in the room r. A
 // popup that opens again starts without the old selection.
-func (a *State) fitHover(r frame.PaneRoom) {
-	hover := a.lang.Popups().Hover()
+func fitHover(x scene.Language, r frame.PaneRoom) {
+	hover := x.Lang.Popups().Hover()
 	if !hover.Open() && !hover.Selecting() {
 		hover.DropSel()
 	}
-	if a.lang.HoverShown(&a.desk) {
-		hover.Fit(a.languagePopups().HoverIn(r))
+	if x.Lang.HoverShown(x.Texts.Desk) {
+		hover.Fit(x.HoverIn(r))
 	}
 }
 
-// fitReview keeps the scroll of the open review card inside its rows in the room
+// fitReview keeps the scroll of the open review card of x inside its rows in the room
 // r (the keys scroll it without an upper bound), and gives the text of the
 // comment editor its width.
-func (a *State) fitReview(r frame.PaneRoom) {
-	popups := a.reviewPopups()
-	if a.pulls.Review().CardShown() {
-		if rows, most, ok := popups.CardIn(r); ok {
-			a.pulls.Review().Card().Fit(rows, most)
+func fitReview(x scene.Review, r frame.PaneRoom) {
+	if x.Review.CardShown() {
+		if rows, most, ok := x.CardIn(r); ok {
+			x.Review.Card().Fit(rows, most)
 		}
 	}
-	if a.pulls.Review().Composing() {
-		ta := a.pulls.Review().Composer().Input()
-		cols, _ := popups.ComposerSize(r, ta)
+	if x.Review.Composing() {
+		ta := x.Review.Composer().Input()
+		cols, _ := x.ComposerSize(r, ta)
 		ta.SetWidth(cols)
 	}
 }

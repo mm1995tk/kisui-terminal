@@ -29,8 +29,8 @@ func TestTypingFollowsWhatIsOpen(t *testing.T) {
 		{name: "the project search over it", do: func() { a.OpenSearch(search.FQuery) }, want: TypingSearch},
 	}
 	for _, s := range steps {
-		if s.do(); a.Typing().In != s.want {
-			t.Errorf("%s: typing goes to %d, want %d", s.name, a.Typing().In, s.want)
+		if s.do(); a.Caret().Typing().In != s.want {
+			t.Errorf("%s: typing goes to %d, want %d", s.name, a.Caret().Typing().In, s.want)
 		}
 	}
 }
@@ -39,7 +39,7 @@ func TestTypingFollowsWhatIsOpen(t *testing.T) {
 func TestTypingNowhereWithoutAFile(t *testing.T) {
 	a, _ := newTestCore(t, t.TempDir(), "", 100, 30)
 	a.SetFocus(regions.FocusEditor)
-	if got := a.Typing(); got.In != TypingNowhere || got.Shown {
+	if got := a.Caret().Typing(); got.In != TypingNowhere || got.Shown {
 		t.Errorf("typing goes to %+v", got)
 	}
 }
@@ -57,16 +57,16 @@ func TestSideCursor(t *testing.T) {
 	resized(a, 100, 30)
 	a.SetFocus(regions.FocusExplorer)
 	a.explorer.SelectRow(1)
-	if row, _, ok := a.SideCursor(); !ok || row != 2 { // below the title and the first file
+	if row, _, ok := a.Caret().Side(); !ok || row != 2 { // below the title and the first file
 		t.Errorf("row %d, %v", row, ok)
 	}
 	a.SetFocus(regions.FocusEditor)
-	if _, _, ok := a.SideCursor(); ok {
+	if _, _, ok := a.Caret().Side(); ok {
 		t.Error("the side bar has a cursor without the keys")
 	}
 	a.SetFocus(regions.FocusExplorer)
 	a.stage().ShowSide(false)
-	if _, _, ok := a.SideCursor(); ok {
+	if _, _, ok := a.Caret().Side(); ok {
 		t.Error("a side bar that is not shown has a cursor")
 	}
 }

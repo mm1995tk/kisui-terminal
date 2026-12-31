@@ -82,7 +82,7 @@ var scrollRoutes = []struct {
 	only string // "", "plain" or "diff"
 	run  func(t *testing.T, a *State, tb *desk.Tab)
 }{
-	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) { a.WheelEditor(10000) }},
+	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) { a.Scroll().Wheel(10000) }},
 	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
 		a.desk.Follow()
@@ -129,7 +129,7 @@ var scrollRoutes = []struct {
 			dv.BarClick(tb.Buf, g, g.Top+g.H-1)
 			return
 		}
-		a.TextBarClick(tb, a.regions.Sizes().EditRows, a.regions.Sizes().EditRows-1)
+		a.Scroll().PressBar(tb, a.regions.Sizes().EditRows, a.regions.Sizes().EditRows-1)
 	}},
 }
 
