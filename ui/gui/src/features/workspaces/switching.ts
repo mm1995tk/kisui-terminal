@@ -27,7 +27,7 @@ import type { WorkspaceFocus } from "./rows.ts";
 
 /** ターミナルのタブへ移る操作を作る。 */
 export function createWorkspaceSwitching(deps: {
-  sessions: Pick<Sessions, "sessions" | "states" | "labelOf">;
+  sessions: Pick<Sessions, "serveOf" | "states" | "labelOf">;
   gws: () => GwsState;
   /** GUI のフォーカス */
   focus: () => WorkspaceFocus | null;
@@ -52,7 +52,7 @@ export function createWorkspaceSwitching(deps: {
 }) {
   const { gws, focus, enter, arrive, cannot, setFocusError, focusTerminal } =
     deps;
-  const { sessions, states, labelOf } = deps.sessions;
+  const { serveOf, states, labelOf } = deps.sessions;
 
   const [moving, setMoving] = createSignal<Moving>(null);
   /** できごと e を受けて、待っている移動を書き換え、キーを捨てる・ページを戻す。 */
@@ -69,7 +69,7 @@ export function createWorkspaceSwitching(deps: {
   /** 知っている kisui serve のフォーカスが GUI のフォーカスと違えば、GUI のフォーカスを送り直す。 */
   function resyncServeFocus() {
     const f = focus();
-    const s = f ? sessions()[f.target] : undefined;
+    const s = f && serveOf(f.target);
     if (f && s && s.focus !== f.id) void s.focusWorkspace(f.id).catch(() => {});
   }
 
@@ -79,7 +79,7 @@ export function createWorkspaceSwitching(deps: {
    */
   async function ask(move: Move, by: Arrival["by"]): Promise<void> {
     const { target, id } = move.to;
-    const s = sessions()[target];
+    const s = serveOf(target);
     if (!s) return;
     if (by === "user") arrive(by);
     const mine = happen({ kind: "asked", move }).now!;
@@ -132,8 +132,7 @@ export function createWorkspaceSwitching(deps: {
 
   /** マシン target のタブに移れるか。つながっていなければ、つなぎ直す案内を出す（タブは並びに残してある）。 */
   function reachable(target: string): boolean {
-    if (sessions()[target] && states()[target]?.kind === "connected")
-      return true;
+    if (serveOf(target) && states()[target]?.kind === "connected") return true;
     cannot(
       T("err.workspace.focus", { machine: labelOf(target) }),
       T("cannot.tab.disconnected", { machine: labelOf(target) }),
@@ -188,7 +187,7 @@ export function createWorkspaceSwitching(deps: {
    */
   function follow(f: WorkspaceFocus | null) {
     if (!f || untrack(moving)) return;
-    const s = untrack(sessions)[f.target];
+    const s = untrack(() => serveOf(f.target));
     if (!s || untrack(states)[f.target]?.kind !== "connected") return;
     if (s.focus !== f.id) void s.focusWorkspace(f.id).catch(() => {});
   }
@@ -204,8 +203,8 @@ export function createWorkspaceSwitching(deps: {
     happen({ kind: "canceled" });
     const f = focus();
     if (f?.target === dropped.to.target)
-      void sessions()
-        [f.target]?.focusWorkspace(f.id)
+      void serveOf(f.target)
+        ?.focusWorkspace(f.id)
         .catch(() => {});
   }
 

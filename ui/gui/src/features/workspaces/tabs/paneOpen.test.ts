@@ -196,7 +196,7 @@ describe("kisui pane open の頼み", () => {
     };
     const open = createPaneOpen({
       sessions: {
-        sessions: () => ({ a: session }) as never,
+        serveOf: () => session as never,
         states: () =>
           ({
             a: { kind: opts.connected === false ? "connecting" : "connected" },

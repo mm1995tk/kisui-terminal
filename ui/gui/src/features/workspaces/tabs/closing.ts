@@ -42,7 +42,7 @@ import type { ShownPages } from "../shownPages.ts";
 
 /** タブを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createTabClosing(deps: {
-  sessions: Pick<Sessions, "sessions" | "states">;
+  sessions: Pick<Sessions, "serveOf" | "states">;
   workspaces: Pick<
     Workspaces,
     | "focus"
@@ -65,7 +65,7 @@ export function createTabClosing(deps: {
 }) {
   const { setFocusError, focusTerminal, currentTabKey } = deps;
   const { pageTabs, shownPages } = deps;
-  const { sessions, states } = deps.sessions;
+  const { serveOf, states } = deps.sessions;
   const {
     focus,
     gws,
@@ -290,7 +290,7 @@ export function createTabClosing(deps: {
   ): Promise<"closed" | CloseRefusal | "gone"> {
     if (!gwsOfTerm(untrack(gws), target, ws)) return "gone";
     justCreated.delete(termKey(target, ws)); // 閉じたタブを、整理で守り続けない
-    const s = sessions()[target];
+    const s = serveOf(target);
     if (!s || states()[target]?.kind !== "connected") {
       setGws(dropTab(untrack(gws), termKey(target, ws)));
       return "closed";

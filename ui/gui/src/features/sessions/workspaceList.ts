@@ -1,5 +1,5 @@
 // 1 つのマシンのワークスペースの一覧と、kisui serve のフォーカスを、届いた知らせと返事からどう更新するかの決まり。
-// 接続も購読も持たない（それは session.ts）。どの関数も、前の状態を書き換えずに次の状態を返す。
+// 接続も購読も持たない（それは serveWorkspaces.ts）。どの関数も、前の状態を書き換えずに次の状態を返す。
 import type {
   HelloResult,
   Notifications,

@@ -40,6 +40,7 @@ import {
   type ConfigMachine,
   type Machine,
 } from "./machines.ts";
+import { ServeWorkspaces } from "./serveWorkspaces.ts";
 import { Session, type SessionState } from "./session.ts";
 import {
   LOCAL,
@@ -47,6 +48,7 @@ import {
   type MachineEdit,
   type NativeApi,
 } from "./native.ts";
+import { createTermPort } from "../serve-panes/termPort.ts";
 import { statusLine, type MachineStatus } from "./status.ts";
 import {
   shellProblem,
@@ -135,6 +137,11 @@ export function createSessions(deps: {
   const [workspaces, setWorkspaces] = createSignal<Record<string, Workspace[]>>(
     {},
   );
+  // マシンごとの、kisui serve のワークスペース（serveWorkspaces.ts）。sessions と同じマシンの分がある
+  const serves = new Map<string, ServeWorkspaces>();
+  /** マシン target の kisui serve のワークスペース。つないでいなければ undefined（sessions が変われば、読み直される） */
+  const serveOf = (target: string): ServeWorkspaces | undefined =>
+    sessions()[target] && serves.get(target);
   const offStates = new Map<string, () => void>();
   /** つないで最初の一覧を見たマシン（空なら自動でワークスペースを作る。作るのは 1 回だけ） */
   const started = new Set<string>();
@@ -191,7 +198,7 @@ export function createSessions(deps: {
   /** マシンごとの kisui serve のフォーカス（今いる GUI のワークスペースが無いとき、入る先を決めるのに使う）。 */
   function serveFocuses(): Record<string, WorkspaceId | null> {
     return Object.fromEntries(
-      Object.entries(sessions()).map(([t, s]) => [t, s.focus]),
+      Object.keys(sessions()).map((t) => [t, serveOf(t)?.focus ?? null]),
     );
   }
 
@@ -211,12 +218,13 @@ export function createSessions(deps: {
       }
       return; // つないでいる最中、またはつながっている
     }
-    const s = new Session(api, target, {
-      termDefaults: () => readTermDefaults(target),
-    });
+    const s = new Session(api, target);
+    const readDefaults = () => readTermDefaults(target);
+    const serve = new ServeWorkspaces(s, readDefaults);
+    serves.set(target, serve);
     const layout = new MachineLayouts<SessionState>({
       target,
-      port: s,
+      port: createTermPort(s, readDefaults),
       records: layoutRecords,
       changed: (list) => showWorkspaces(list),
       shared: hooks.sharedTrees,
@@ -247,7 +255,7 @@ export function createSessions(deps: {
       if (st.kind === "connected") group.reconnected();
       setStates((m) => ({ ...m, [target]: st }));
     });
-    const offWs = s.onWorkspaces((ws) => {
+    const offWs = serve.onWorkspaces((ws) => {
       showWorkspaces(layout.list(ws));
       // つないで最初に分かった一覧が空なら、ワークスペースを 1 つ作る（何も無い画面から始めない。決めるのは hooks.firstList）。
       // 閉じて空になったときは作らない
@@ -256,7 +264,7 @@ export function createSessions(deps: {
         hooks.firstList(target, ws);
       }
     });
-    const offFocus = s.onFocus((id) => hooks.serveFocus(target, id));
+    const offFocus = serve.onFocus((id) => hooks.serveFocus(target, id));
     const offPane = hooks.paneEvents(target, s);
     offStates.set(target, () => {
       offTerm();
@@ -277,6 +285,7 @@ export function createSessions(deps: {
     offStates.delete(target);
     layouts.get(target)?.dispose();
     layouts.delete(target);
+    serves.delete(target);
     termGroups.delete(target); // シェルは止めない（ワークスペースは kisui serve に残る）
     started.delete(target);
     setSessions(({ [target]: _, ...rest }) => rest);
@@ -572,6 +581,7 @@ export function createSessions(deps: {
     labelOf,
     fixedOf,
     sessions,
+    serveOf,
     states,
     /** マシンごとの、kisui serve のワークスペースの一覧 */
     workspaces,

@@ -563,8 +563,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
       return {
         label: r.label,
         connected: sessions.states()[target]?.kind === "connected",
-        canOpenDir: sessions.sessions()[target]?.canRequireDir ?? false,
-        canOpenPane: sessions.sessions()[target]?.canTermDir ?? false,
+        canOpenDir: sessions.serveOf(target)?.canRequireDir ?? false,
+        canOpenPane: sessions.serveOf(target)?.canTermDir ?? false,
       };
     },
     openUrl: (gid, url, external) => {
@@ -619,7 +619,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
           incognito: page.incognito === true,
         };
       const t = shownTerminalTab();
-      const s = t ? sessions.sessions()[t.target] : undefined;
+      const s = t && sessions.serveOf(t.target);
       if (!t || !s) return undefined;
       // キーを向けているペインがターミナルでなければ（動画など）、pane を付けずに聞く（フォーカスしているターミナルのペインの値が返る）
       const g = terminals.termGroup();

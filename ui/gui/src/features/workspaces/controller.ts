@@ -29,7 +29,7 @@ import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import type { Session } from "../sessions/session.ts";
+import type { ServeWorkspaces } from "../sessions/serveWorkspaces.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
 import { grantRemainingText, paneGrants } from "../sessions/paneGrant.ts";
 import { LOCAL } from "../sessions/native.ts";
@@ -101,7 +101,7 @@ export type TermStart =
 
 /** つないでいるマシン s に、ターミナルのタブを start の始め方で作ってもらう。 */
 function startIn(
-  s: Pick<Session, "createWorkspace" | "createWorkspaceAt">,
+  s: Pick<ServeWorkspaces, "createWorkspace" | "createWorkspaceAt">,
   start: TermStart,
 ): Promise<{ id: WorkspaceId }> {
   switch (start.kind) {
@@ -158,6 +158,7 @@ export function createWorkspaces(deps: {
   const { store, setFocusError, focusTerminal } = deps;
   const {
     sessions,
+    serveOf,
     states,
     workspaces,
     targets,
@@ -343,7 +344,7 @@ export function createWorkspaces(deps: {
     /** ワークスペースの id。そこで出しているページのタブを隠して、作ったタブを出す（省くと、隠さない） */
     hides?: string;
   }): Promise<WorkspaceId | undefined> {
-    const s = sessions()[target];
+    const s = serveOf(target);
     if (!s) return undefined;
     if (by === "user") arrive(by);
     setFocusError(null);
@@ -522,10 +523,9 @@ export function createWorkspaces(deps: {
   // つながりが変わるたびに、そのマシンの全部の分を渡す。前と同じ中身を同じ接続に送らないのは Session（syncGws）
   createEffect(() => {
     const s = gws();
-    const all = sessions();
     for (const [t, ws] of Object.entries(workspaces()))
       if (states()[t]?.kind === "connected")
-        all[t]?.syncGws(
+        serveOf(t)?.syncGws(
           gwsTabsOf(
             s,
             t,
@@ -550,9 +550,9 @@ export function createWorkspaces(deps: {
     // どのマシンの kisui serve もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
     const first = gwsWithoutServeFocus(
       untrack(rows),
-      Object.entries(untrack(sessions)).map(([t, s]) => ({
+      Object.keys(untrack(sessions)).map((t) => ({
         health: health(untrack(states)[t]),
-        focusKnown: s.focusKnown,
+        focusKnown: untrack(() => serveOf(t))?.focusKnown ?? false,
       })),
       // つなぎを始め終えるまでは、これから出てくるマシンを待つ。ブラウザのタブを読み終えるまでは、
       // ブラウザのタブだけのワークスペースの行が無いので、並びの最初を取り違えないように待つ

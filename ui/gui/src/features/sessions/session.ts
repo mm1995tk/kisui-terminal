@@ -1,8 +1,7 @@
-// 切れたら自動でつなぎ直す接続（C4）。connectShj の上に、次の 3 つを足す。
+// 切れたら自動でつなぎ直す接続（C4）。connectShj の上に、次のことを足す。
 //  - session.ping を一定間隔で送り、ssh が黙って切れたことに気づく
-//  - 切れたら間隔を空けて何度かつなぎ直す。session.hello で resume を送り、つなぎ直したらワークスペースの一覧を取り直す
+//  - 切れたら間隔を空けて何度かつなぎ直す。session.hello で resume を送り、つなぎ直したことを伝える（onConnect）
 //  - 状態（State）を外に出す。一覧の表示はこれを読む
-//  - ワークスペースの一覧と shj のフォーカスを持ち、workspace.focus でフォーカスを移す（D1）
 //  - 機能の要求と知らせを、今の接続で送る・受ける（中身は知らない。request・notify・on）
 //  - kisui serve の版が kisui attach（GUI と同じ版）と違えば、聞かずに server.handover で新しい版に切り替えさせ、
 //    つなぎ直す（#8。needsHandover）
@@ -14,51 +13,12 @@ import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import {
   hasCapability,
   type AttachInfo,
+  type GuiNotifications,
   type HelloResult,
   type Notifications,
-  type GuiNotifications,
-  type DbProposeReport,
-  type DbProposeRequest,
-  type PaneOpenReport,
-  type PaneOpenRequest,
-  type PaneRelayRequest,
-  type GwsTab,
-  type PaneRunReply,
-  type PaneOrigin,
-  type PaneRunRequest,
   type Requests,
-  type TermId,
-  type UpdateReport,
-  type WindowRunReport,
-  type WindowRunRequest,
-  type WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import {
-  closeParams,
-  refusalOf,
-  type CloseForce,
-  type CloseRefusal,
-} from "./closing.ts";
 import type { InstallPlan, NativeApi } from "./native.ts";
-import {
-  changed,
-  connected,
-  focused,
-  listed,
-  listFailed,
-  NO_WORKSPACES,
-  type WorkspaceList,
-} from "./workspaceList.ts";
-import {
-  CLOSE_ON_EXIT_CAPABILITY,
-  createParams,
-  shellParam,
-  PANE_CWD_CAPABILITY,
-  REQUIRE_DIR_CAPABILITY,
-  TERM_DEFAULTS_CAPABILITY,
-  TERM_DIR_CAPABILITY,
-  type TermDefaults,
-} from "./termDefaults.ts";
 import {
   connectShj,
   newId,
@@ -113,6 +73,9 @@ export type SessionState =
   | { kind: "superseded"; by?: Notifications["session.superseded"]["by"] }
   | { kind: "closed" };
 
+/** つながるたびに呼ばれるもの（onConnect）。 */
+export type ConnectHandler = (conn: Connection) => void | (() => void);
+
 /** Session の調整値。どれも省くと下の既定値。 */
 export interface SessionOptions {
   /** つなぎ直しの間隔（ms）。n 回目の失敗の後は delays[n-1]、尽きたら最後の値。 */
@@ -127,11 +90,6 @@ export interface SessionOptions {
   handoverTimeoutMs?: number;
   /** 読めなかった行などの報告先（ログ用） */
   onDiscard?: (reason: string, line: string) => void;
-  /**
-   * このマシンの、新しいターミナルが始まるフォルダとシェル（手元の設定。termDefaults.ts）。ターミナルを始める要求のたびに呼ぶ
-   * （設定を変えた次のターミナルから効くように）。無ければ、何も付けない。
-   */
-  termDefaults?: () => Promise<TermDefaults>;
 }
 
 /** Session.request で送れる要求。接続そのもの（session.…・server.…）は、Session だけが送る。 */
@@ -139,28 +97,6 @@ export type FeatureMethod = Exclude<
   keyof Requests,
   `session.${string}` | `server.${string}`
 >;
-/**
- * kisui serve が、始めるフォルダ dir を断った（invalid_params の data.reason が "dir"。workspace.create の requireDir・
- * term.create の dir）なら、その理由の文のエラー。ほかのエラーなら undefined。what は、開こうとしたもの（タブかペイン）。
- */
-function dirRefusal(
-  e: unknown,
-  dir: string,
-  what: "tab" | "pane",
-): Error | undefined {
-  if (!(e instanceof RpcError) || e.code !== ErrorCode.InvalidParams)
-    return undefined;
-  const d = e.data as { reason?: unknown; why?: unknown } | undefined;
-  if (d?.reason !== "dir") return undefined;
-  const missing = d.why === "missing";
-  if (what === "tab")
-    return new Error(
-      T(missing ? "err.term.dirMissing" : "err.term.dirForm", { dir }),
-    );
-  return new Error(
-    T(missing ? "err.pane.dirMissing" : "err.pane.dirForm", { dir }),
-  );
-}
 
 /** ターミナルの通知（F1）。method で見分ける。 */
 export type TermEvent =
@@ -192,18 +128,13 @@ export const HANDOVER_TIMEOUT_MS = 120000;
 export class Session {
   readonly target: string;
   private readonly api: NativeApi;
-  private readonly opts: Required<
-    Omit<SessionOptions, "onDiscard" | "termDefaults">
-  > &
+  private readonly opts: Required<Omit<SessionOptions, "onDiscard">> &
     Pick<SessionOptions, "onDiscard">;
-  private readonly termDefaults?: () => Promise<TermDefaults>;
   private _state: SessionState = { kind: "connecting", attempt: 0, max: 0 };
   private conn?: Connection;
   /** 最後につながった shj の serverId と、その hello の版 */
   private serverId?: string;
   private rev = 0;
-  /** ワークスペースの一覧と、kisui serve のフォーカス。更新の決まりは workspaceList.ts */
-  private list: WorkspaceList = NO_WORKSPACES;
   private wake?: () => void;
   /** 入れている最中の id（「切る」で askpass の質問を取り消すのに使う） */
   private installId?: string;
@@ -215,13 +146,8 @@ export class Session {
   /** 切り替えを頼んでから、つなぎ直し終わるまで（connecting・reconnecting に switching を付ける） */
   private switching = false;
   private generation = 0;
-  /** 最後に gws.set で知らせた中身と、その接続（syncGws） */
-  private gwsSent?: { conn: Connection; body: string };
   private readonly stateHandlers = new Set<(s: SessionState) => void>();
-  private readonly workspaceHandlers = new Set<
-    (w: HelloResult["workspaces"]) => void
-  >();
-  private readonly focusHandlers = new Set<(id: WorkspaceId | null) => void>();
+  private readonly connectHandlers = new Set<ConnectHandler>();
   /** 知らせの名前 → 受けるもの（on） */
   private readonly handlers = new Map<
     keyof Notifications,
@@ -239,244 +165,26 @@ export class Session {
       handoverTimeoutMs: opts.handoverTimeoutMs ?? HANDOVER_TIMEOUT_MS,
       onDiscard: opts.onDiscard,
     };
-    this.termDefaults = opts.termDefaults;
-  }
-
-  /**
-   * conn の先の kisui serve に渡す、このマシンのターミナルの始め方（手元の設定）。渡せない（設定を受け取っていない・
-   * 古い serve）なら undefined。
-   */
-  private defaultsFor(conn: Connection): Promise<TermDefaults> | undefined {
-    if (!this.termDefaults) return undefined;
-    if (!hasCapability(conn.hello, TERM_DEFAULTS_CAPABILITY)) return undefined;
-    return this.termDefaults();
   }
 
   get state(): SessionState {
     return this._state;
   }
-
-  get workspaces(): HelloResult["workspaces"] {
-    return this.list.workspaces;
-  }
   get connection(): Connection | undefined {
     return this.conn;
-  }
-  /** shj がフォーカスしているワークスペース。知らないうちは null。 */
-  get focus(): WorkspaceId | null {
-    return this.list.focus;
-  }
-
-  /** 今の接続で、shj のフォーカスを尋ね終えたか。focus が null でも、これが true なら「フォーカスしているものが無い」と分かっている。 */
-  get focusKnown(): boolean {
-    return this.list.focusKnown;
   }
 
   onState(h: (s: SessionState) => void): () => void {
     this.stateHandlers.add(h);
     return () => this.stateHandlers.delete(h);
   }
-  /** ワークスペースの一覧が変わったとき（つながったとき、workspace.changed）。 */
-  onWorkspaces(h: (w: HelloResult["workspaces"]) => void): () => void {
-    this.workspaceHandlers.add(h);
-    return () => this.workspaceHandlers.delete(h);
-  }
-  /** shj のフォーカスが分かったとき・変わったとき（つながった後の workspace.list、focusWorkspace、フォーカス先が消えたとき）。 */
-  onFocus(h: (id: WorkspaceId | null) => void): () => void {
-    this.focusHandlers.add(h);
-    return () => this.focusHandlers.delete(h);
-  }
-
   /**
-   * workspace.focus を送ってフォーカスを移す。
-   * つながっていないとき・shj が断ったときは投げる（フォーカスは変えない）。
+   * つながる（つなぎ直す）たびに、状態を伝える前に h を呼ぶ。h が関数を返したら、状態を伝えた後に呼ぶ。返す関数で外す。
+   * 接続のたびに始め直すもの（serveWorkspaces.ts）が使う。
    */
-  async focusWorkspace(id: WorkspaceId): Promise<void> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    const gen = this.generation;
-    await conn.client.request("workspace.focus", { id });
-    if (gen !== this.generation || this.conn !== conn) return;
-    const { focus } = this.list;
-    this.list = focused(this.list, id);
-    if (focus !== id) this.emitFocus();
-  }
-
-  /**
-   * workspace.create を送る。ワークスペースと、その最初のターミナルができる。
-   * dir（絶対パス）があれば、そのフォルダでシェルを始める（無い・フォルダでなければ start_dir。古い kisui serve は dir を無視する）。
-   * 手元の設定の、このマシンの始めのフォルダとシェルを付ける（termDefaults.ts。dir があれば、フォルダは dir が勝つ）。
-   * from（今のタブのワークスペースの id）があれば、serve は、そのフォーカスしているペインのシェルの cwd で始める（dir より先。
-   * from を知らない古い kisui serve は dir を使う）。
-   * つながっていないとき・shj が断ったときは投げる。
-   */
-  async createWorkspace(
-    dir?: string,
-    cmd?: {
-      argv?: string[];
-      env?: string[];
-      name: string;
-      ancestry?: PaneOrigin[];
-      /**
-       * argv のコマンドが終わったら、ペイン（最後のペインならタブ）を閉じる（Workspace context のメモを書くエディタ）。
-       * 無ければ kisui pane open と同じに、終わっても出力と一緒に残る。受けない古い serve には送らない（残るだけ）
-       */
-      closeOnExit?: boolean;
-    },
-    from?: WorkspaceId,
-  ): Promise<{ id: WorkspaceId; termId: TermId }> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    // 古い kisui serve は argv・name を知らずにシェルを始めるので、送らずに断る
-    if (cmd && !hasCapability(conn.hello, "workspace.create.command"))
-      throw new Error(T("err.session.tooOld", { machine: this.target }));
-    const close =
-      cmd?.closeOnExit && hasCapability(conn.hello, CLOSE_ON_EXIT_CAPABILITY)
-        ? { closeOnExit: true }
-        : {};
-    // 渡すものが無いときは、待たずにそのまま送る
-    const defaults = this.defaultsFor(conn);
-    if (!defaults) {
-      if (!cmd)
-        return conn.client.request("workspace.create", {
-          ...(dir ? { dir } : {}),
-          ...(from ? { from } : {}),
-        });
-      return conn.client.request("workspace.create", {
-        ...(dir ? { dir } : {}),
-        ...(cmd.argv?.length ? { argv: cmd.argv } : {}),
-        ...(cmd.env?.length ? { env: cmd.env } : {}),
-        name: cmd.name,
-        ...(cmd.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
-        ...close,
-      });
-    }
-    const start = createParams(await defaults);
-    return shellChecked(
-      conn.client.request("workspace.create", {
-        ...start,
-        ...(dir ? { dir } : {}),
-        ...(from ? { from } : {}),
-        ...(cmd?.argv?.length ? { argv: cmd.argv } : {}),
-        ...(cmd?.env?.length ? { env: cmd.env } : {}),
-        ...(cmd ? { name: cmd.name } : {}),
-        ...(cmd?.ancestry?.length ? { ancestry: cmd.ancestry } : {}),
-        ...close,
-      }),
-    );
-  }
-
-  /** この接続で、ワークスペース id が消えたと知ったか（workspace.changed の removed。最近の 64 個まで）。 */
-  wasRemoved(id: WorkspaceId): boolean {
-    return this.list.removed.includes(id);
-  }
-
-  /**
-   * 今つながっている kisui serve が、workspace.create の requireDir（dir のフォルダでだけ始め、使えなければ断る。#607）を受けるか。
-   * 無い（古い）serve は、使えない dir を黙って start_dir に替えるので、Workspace context のパスを開く操作を出さない。
-   */
-  get canRequireDir(): boolean {
-    return (
-      !!this.conn && hasCapability(this.conn.hello, REQUIRE_DIR_CAPABILITY)
-    );
-  }
-
-  /**
-   * workspace.create を、dir のフォルダでだけ始める指定（requireDir）で送る（Workspace context のパスを開く。#607）。
-   * dir は絶対パスか、~・~/…（kisui serve が、そのマシンのホームに直す）。フォルダでなければ、ほかのフォルダでは始めずに断られる
-   * （理由を付けて投げる）。つながっていないとき・古い kisui serve のときも投げる（送らない）。
-   */
-  async createWorkspaceAt(
-    dir: string,
-  ): Promise<{ id: WorkspaceId; termId: TermId }> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    if (!hasCapability(conn.hello, REQUIRE_DIR_CAPABILITY))
-      throw new Error(T("err.session.tooOld", { machine: this.target }));
-    const defaults = this.defaultsFor(conn);
-    const start = defaults ? createParams(await defaults) : {};
-    try {
-      return await shellChecked(
-        conn.client.request("workspace.create", {
-          ...start,
-          dir,
-          requireDir: true,
-        }),
-      );
-    } catch (e) {
-      throw dirRefusal(e, dir, "tab") ?? e;
-    }
-  }
-
-  /**
-   * 今つながっている kisui serve が、term.create の dir（そのフォルダでだけ始めるペインを足し、使えなければ断る。#610）を受けるか。
-   * 無い（古い）serve は、dir を無視して、分けるペインの cwd で始めるので、Workspace context のパスをペインで開く操作を出さない。
-   */
-  get canTermDir(): boolean {
-    return !!this.conn && hasCapability(this.conn.hello, TERM_DIR_CAPABILITY);
-  }
-
-  /**
-   * ワークスペース workspaceId のペイン pane（ターミナル。省くと、フォーカスしているターミナルのペイン）のシェルの、今の作業ディレクトリを
-   * kisui serve に聞く（pane.cwd。#610）。つながっていないとき・古い kisui serve のとき・分からないときは投げる。
-   * 答えは、そのマシンから来た値（外から来た値）なので、使う側が確かめる。
-   */
-  async paneCwd(workspaceId: WorkspaceId, pane?: string): Promise<string> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    if (!hasCapability(conn.hello, PANE_CWD_CAPABILITY))
-      throw new Error(T("err.session.tooOld", { machine: this.target }));
-    const r = await conn.client.request("pane.cwd", {
-      workspaceId,
-      ...(pane === undefined ? {} : { pane }),
-    });
-    // 形の違う答え（文字列でない）は、分からなかったものとして断る
-    if (typeof (r as { cwd?: unknown } | null)?.cwd !== "string")
-      throw new Error(T("err.session.badReply", { machine: this.target }));
-    return r.cwd;
-  }
-
-  /**
-   * workspace.close を送る。ターミナルを全部終わらせる。
-   * プログラムが動いているときや、保存していない App があるときは busy で断られるので、確かめてから force で送り直せる
-   * （closing.ts の closeRefusal）。
-   */
-  async closeWorkspace(
-    id: WorkspaceId,
-    force: CloseForce = false,
-  ): Promise<void> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    await conn.client.request("workspace.close", closeParams(id, force));
-  }
-
-  /**
-   * 閉じる前に確かめること（workspace.closeCheck）。閉じずに聞く。無ければ undefined。聞けなかったとき（古い serve・切れている）も
-   * undefined で、そのときは closeWorkspace が断って理由が分かる。
-   */
-  async closeCheck(id: WorkspaceId): Promise<CloseRefusal | undefined> {
-    try {
-      const r = await this.conn?.client.request("workspace.closeCheck", { id });
-      return refusalOf(r?.reason);
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
-   * workspace.rename を送る。name が空なら、つけた名前を外して自動の名前に戻す。
-   * 長すぎる名前などは invalid_params で断られるので、投げる。
-   */
-  async renameWorkspace(id: WorkspaceId, name: string): Promise<void> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    await conn.client.request("workspace.rename", { id, name });
+  onConnect(h: ConnectHandler): () => void {
+    this.connectHandlers.add(h);
+    return () => void this.connectHandlers.delete(h);
   }
 
   /**
@@ -489,39 +197,17 @@ export class Session {
     params: Requests[M]["params"],
     needs?: string,
   ): Promise<Requests[M]["result"]> {
+    return this.need(needs).client.request(method, params);
+  }
+
+  /** 今の接続。つながっていない・capability（省けば、何も確かめない）を持たない古い kisui serve なら、理由を付けて投げる。 */
+  need(capability?: string): Connection {
     const conn = this.conn;
     if (!conn)
       throw new Error(T("err.session.notConnected", { machine: this.target }));
-    if (needs !== undefined && !hasCapability(conn.hello, needs))
+    if (capability !== undefined && !hasCapability(conn.hello, capability))
       throw new Error(T("err.session.tooOld", { machine: this.target }));
-    // フォーカスしているペインの知らせは、受けられる kisui serve にだけ送る（古い serve は method を知らずに断る）
-    if (method === "pane.focus" && !hasCapability(conn.hello, "pane.focus"))
-      return {} as Requests[M]["result"];
-    // このマシンでシェルを始める要求には、手元の設定のシェルを付ける（termDefaults.ts）
-    if (method === "term.create" || method === "term.restart") {
-      // フォルダを決めてペインを足す指定（term.create の dir。#610）は、受けられる kisui serve にだけ送る
-      // （古い serve は dir を無視して、分けるペインの cwd で始めるので、送らずに断る）
-      const dir =
-        method === "term.create"
-          ? (params as Requests["term.create"]["params"]).dir
-          : undefined;
-      if (dir !== undefined && !hasCapability(conn.hello, TERM_DIR_CAPABILITY))
-        throw new Error(T("err.session.tooOld", { machine: this.target }));
-      const defaults = this.defaultsFor(conn);
-      const sent: Promise<Requests[M]["result"]> = defaults
-        ? shellChecked(
-            conn.client.request(method, {
-              ...shellParam(await defaults),
-              ...params,
-            }),
-          )
-        : conn.client.request(method, params);
-      if (dir === undefined) return sent;
-      return sent.catch((e: unknown) => {
-        throw dirRefusal(e, dir, "pane") ?? e;
-      });
-    }
-    return conn.client.request(method, params);
+    return conn;
   }
 
   /** 今つながっている kisui serve が、capability を持つか。つながっていなければ false。 */
@@ -564,27 +250,6 @@ export class Session {
     this.conn?.client.notify(method, params);
   }
 
-  /**
-   * このマシンのターミナルのタブそれぞれが入っている、Window のワークスペースの id と名前を、今の接続の serve に知らせる（gws.set。#502）。
-   * つながっていない・古い serve（gws.set を知らない）なら何もしない（`kisui pane list` にワークスペースが出ないだけ）。
-   * 同じ接続に、前と同じ中身は送らない（つなぎ直したら送り直す）。
-   * 送れなかったら忘れるだけで、ここからは送り直さない。次に呼ばれたとき（ワークスペースの記録・タブの一覧・つながりのどれかが
-   * 変わったとき）に送り直すので、それまで serve は前の対応を出す。要求に時間切れは無いので、接続が生きたまま落ちるのは serve が
-   * 断ったとき（引き継がれたあとの not_owner・形の違い）だけで、同じ中身をすぐ送り直しても同じく断られる。接続が切れて落ちたときは、
-   * つなぎ直しで送り直す。
-   */
-  syncGws(tabs: GwsTab[]): void {
-    const conn = this.conn;
-    if (!conn || !hasCapability(conn.hello, "gws.set")) return;
-    const body = JSON.stringify(tabs);
-    if (this.gwsSent?.conn === conn && this.gwsSent.body === body) return;
-    const sent = { conn, body };
-    this.gwsSent = sent;
-    conn.client.request("gws.set", { tabs }).catch(() => {
-      if (this.gwsSent === sent) this.gwsSent = undefined;
-    });
-  }
-
   /** term.output・term.exit・term.title（F1）。つなぎ直しても外れない。 */
   onTerm(h: (e: TermEvent) => void): () => void {
     return this.onEach(["term.output", "term.exit", "term.title"], h);
@@ -599,11 +264,6 @@ export class Session {
     );
     return () => offs.forEach((off) => off());
   }
-  /** term.ack を今の接続で送る（F1）。つながっていなければ何もしない（つなぎ直したら term.attach で取り直す）。 */
-  ackTerm(termId: string, seq: number): void {
-    this.notify("term.ack", { termId, seq });
-  }
-
   /** app.message・app.exit・app.again（App のペイン）。つなぎ直しても外れない。 */
   onApp(h: (e: AppEvent) => void): () => void {
     return this.onEach(["app.message", "app.exit", "app.again"], h);
@@ -882,7 +542,7 @@ export class Session {
   }
 
   /**
-   * つながった接続を受け取る。ワークスペースの一覧は hello と workspace.list から取り直す。
+   * つながった接続を受け取る。
    * handoverError は、新しい版への切り替えが断られて古い serve のまま使うときの理由。
    */
   private async adopt(
@@ -891,27 +551,15 @@ export class Session {
     handoverError?: string,
   ): Promise<void> {
     this.conn = conn;
-    this.list = connected(this.list, conn.hello.workspaces);
     this.serverId = conn.hello.serverId;
     this.rev = conn.hello.rev;
     // 引き継がれた。session.superseded か、閉じ損ねた接続への not_owner で気づく
     let superseded: SessionState | undefined;
-    /** 今の接続の間だけ、知らせを受ける（閉じた・つなぎ直したあとに届いた、前の接続の知らせは捨てる） */
-    const on: Client["on"] = (method, h) =>
-      conn.client.on(method, (p) => {
-        if (gen === this.generation && this.conn === conn) h(p);
-      });
     const offs = [
       conn.client.on("session.superseded", (p) => {
         superseded = { kind: "superseded", by: p?.by };
         // shj は送ったあと閉じるが、閉じ損ねても待たずにこちらから閉じる
         conn.client.close("superseded by another kisui-terminal");
-      }),
-      on("workspace.changed", (c) => {
-        const { focus } = this.list;
-        this.list = changed(this.list, c);
-        this.emitWorkspaces();
-        if (focus !== this.list.focus) this.emitFocus();
       }),
       startPing(
         conn.client,
@@ -935,43 +583,13 @@ export class Session {
 
     for (const method of this.handlers.keys()) this.listen(conn, method);
 
+    const after = [...this.connectHandlers].map((h) => h(conn));
     this.setState(
       handoverError === undefined
         ? { kind: "connected", hello: conn.hello }
         : { kind: "connected", hello: conn.hello, handoverError },
     );
-    this.emitWorkspaces();
-    // hello にはフォーカスが無いので、workspace.list で尋ねる
-    void this.fetchFocus(conn, gen);
-  }
-
-  private emitFocus(): void {
-    for (const h of [...this.focusHandlers]) h(this.list.focus);
-  }
-
-  private async fetchFocus(conn: Connection, gen: number): Promise<void> {
-    try {
-      const r = await conn.client.request("workspace.list", {});
-      if (gen !== this.generation || this.conn !== conn) return;
-      this.list = listed(this.list, r);
-      this.emitWorkspaces();
-      this.emitFocus();
-    } catch (e) {
-      // 切れたなら onClose が見る。フォーカスが分からないだけで、帯は出せる
-      // 尋ね終えたことにして、ほかのマシンの行に入れるようにする（フォーカスは分からないまま）
-      if (gen === this.generation && this.conn === conn) {
-        this.list = listFailed(this.list);
-        this.emitFocus();
-      }
-      this.opts.onDiscard?.(
-        `workspace.list failed: ${e instanceof Error ? e.message : String(e)}`,
-        "",
-      );
-    }
-  }
-
-  private emitWorkspaces(): void {
-    for (const h of [...this.workspaceHandlers]) h(this.list.workspaces);
+    for (const f of after) f?.();
   }
 }
 
@@ -1025,21 +643,4 @@ export function startPing(
       });
   }, intervalMs);
   return () => clearInterval(timer);
-}
-
-/**
- * シェルを付けた要求の返事。kisui serve がシェルを断った（そのマシンで実行できるファイルでない。invalid_params の data.reason が "shell"）
- * ときは、設定の直し方を添えた文にして投げ直す。
- */
-async function shellChecked<R>(reply: Promise<R>): Promise<R> {
-  try {
-    return await reply;
-  } catch (e) {
-    if (e instanceof RpcError && e.code === ErrorCode.InvalidParams) {
-      const d = e.data as { reason?: unknown; shell?: unknown } | undefined;
-      if (d?.reason === "shell")
-        throw new Error(T("err.term.shell", { shell: String(d.shell ?? "") }));
-    }
-    throw e;
-  }
 }
