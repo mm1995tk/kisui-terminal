@@ -31,6 +31,10 @@ export const tauriDetach: DetachOs = {
     listen<DetachedAskEvent>("detached-request", (e) => h(e.payload)),
 };
 
+/** Detached Window の画面が、キーを受けられるようになったことを知らせる（native 側の detached_window_ready）。 */
+export const tauriDetachedReady = (): Promise<void> =>
+  invoke("detached_window_ready");
+
 /** Detached Window の画面が、Main Window の画面に頼む（native 側の detached_request。タブを戻す・ワークスペースやタブを切り替える）。 */
 export function tauriDetachedRequest(): (op: DetachedRequest) => Promise<void> {
   return (op) => invoke("detached_request", { op });

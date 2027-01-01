@@ -201,6 +201,7 @@ fn main() {
             detached_window::detached_window_open,
             detached_window::detached_window_close,
             detached_window::detached_window_focus,
+            detached_window::detached_window_ready,
             detached_window::main_window_focus,
             detached_window::detached_request,
             detached_tab::detached_tab_send,
