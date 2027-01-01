@@ -1,10 +1,10 @@
-// 画面の文の表（en.ts と ja.ts の組）が守ること。kisui の表（ui/gui/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
+// 画面の文の表（en.ts と ja.ts の組）が守ること。kisui の表（desktop/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
 import assert from "node:assert/strict";
 import { globSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { tableOf } from "#gui/i18n/index.ts";
-import { isOperationNameKey } from "#gui/i18n/operationNames.ts";
+import { tableOf } from "#desktop/i18n/index.ts";
+import { isOperationNameKey } from "#desktop/i18n/operationNames.ts";
 
 import { root } from "./files.ts";
 
@@ -75,7 +75,7 @@ describe("kisui の文の表", () => {
 });
 
 /** App の文の表のフォルダ（根からの相対） */
-const dirs = globSync("apps/*/{ui,ui/gui}/frontend/i18n", { cwd: root })
+const dirs = globSync("apps/*/{ui,gui/frontend}/i18n", { cwd: root })
   .map((d) => d.replaceAll("\\", "/"))
   .sort();
 

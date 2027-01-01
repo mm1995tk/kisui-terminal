@@ -1,4 +1,4 @@
-// かな漢字変換（IME）のキーの判定。Dialog（ui/gui/src）のキーを見る場所は、すべてこの isComposingKey で変換のキーを除く。
+// かな漢字変換（IME）のキーの判定。Dialog（desktop/src）のキーを見る場所は、すべてこの isComposingKey で変換のキーを除く。
 //
 // e.isComposing だけでは足りない。macOS の WKWebView は、変換を確定する Enter の keydown が compositionend の後に来て、
 // isComposing が false・keyCode が 229（key が Process）になることがある。isComposing だけを見ると、この Enter で

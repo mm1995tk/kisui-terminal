@@ -35,7 +35,7 @@ func Readable(path string) bool {
 
 // View is an image that is shown: what was read of the file, and Id, the
 // number a UI uses to name the picture. How it is shown is the UI's business:
-// the TUI sends the pixels to the terminal out of band (ui/tui).
+// the TUI sends the pixels to the terminal out of band (tui).
 type View struct {
 	Path   string
 	Img    image.Image

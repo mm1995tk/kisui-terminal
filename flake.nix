@@ -38,7 +38,7 @@
           inherit (import ./packaging/nix/go.nix { inherit pkgs; }) go gopls golangci-lint;
 
           # 版は Tauri の native 側の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
-          version = (builtins.fromTOML (builtins.readFile ./ui/gui/src-tauri/Cargo.toml)).package.version;
+          version = (builtins.fromTOML (builtins.readFile ./desktop/src-tauri/Cargo.toml)).package.version;
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
           commit = self.shortRev or self.dirtyShortRev or "";
@@ -73,7 +73,7 @@
               editor = lib.fileset.unions [
                 (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
                 # Go に埋め込むファイル
-                ./apps/editor/ui/cli/ctlclient/skill/SKILL.md
+                ./apps/editor/cli/ctlclient/skill/SKILL.md
                 ./apps/editor/VERSION
               ];
             in
@@ -120,7 +120,7 @@
               subPackages = [ "cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/ui/cli.Version=${version}"
+                "-X github.com/mm1995tk/kisui-terminal/cli.Version=${version}"
                 # commit と channel は、kisui の中で動く shj の画面（apps/editor）も使う
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=${commit}"
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=${channel}"
@@ -131,7 +131,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（apps/terminal/core/emulator/wasm/ の Rust）。Go は apps/terminal/core/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（apps/terminal/backend/emulator/wasm/ の Rust）。Go は apps/terminal/backend/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -145,11 +145,11 @@
               fileset = pkgsX86.lib.fileset.unions [
                 ./Cargo.toml
                 ./Cargo.lock
-                ./ui/gui/src-tauri
-                ./ui/gui/native
-                ./apps/browser/ui/native
-                ./apps/db/ui/gui/native
-                ./apps/terminal/core/emulator/wasm
+                ./desktop/src-tauri
+                ./desktop/native
+                ./apps/browser/native
+                ./apps/db-client/native
+                ./apps/terminal/backend/emulator/wasm
                 ./tools/checks/native
               ];
             };
@@ -267,7 +267,7 @@
             formatting = treefmtEval.config.build.check self;
             lint =
               mkLint kisuiDrv "kisui-lint"
-                "./apps/db/... ./apps/media/... ./apps/terminal/... ./cmd/... ./core/... ./dict/... ./support/... ./tools/... ./ui/...";
+                "./apps/db-client/... ./apps/media-viewer/... ./apps/terminal/... ./cli/... ./cmd/... ./core/... ./dict/... ./support/... ./tools/...";
             shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
@@ -291,11 +291,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした apps/terminal/core/emulator/emulator.wasm が apps/terminal/core/emulator/wasm/ のソースから作ったものと同じ
+            # コミットした apps/terminal/backend/emulator/emulator.wasm が apps/terminal/backend/emulator/wasm/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
-              if ! cmp ${emulatorWasm}/emulator.wasm ${./apps/terminal/core/emulator/emulator.wasm}; then
-                echo "apps/terminal/core/emulator/emulator.wasm が apps/terminal/core/emulator/wasm/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+              if ! cmp ${emulatorWasm}/emulator.wasm ${./apps/terminal/backend/emulator/emulator.wasm}; then
+                echo "apps/terminal/backend/emulator/emulator.wasm が apps/terminal/backend/emulator/wasm/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out
@@ -307,7 +307,7 @@
             go-test = kisuiDrv.overrideAttrs (_: {
               pname = "kisui-go-test";
               # bashInteractive は readline 付きの bash（シェルの包みの幅のテストが使う）。zsh は包みの PTY のテストが使う
-              # postgresql と mysql84 は、DB に接続するテスト（apps/db/core/db/dbtest）が手元に立てるサーバー
+              # postgresql と mysql84 は、DB に接続するテスト（apps/db-client/backend/driver/dbtest）が手元に立てるサーバー
               nativeCheckInputs = [
                 pkgs.git
                 pkgs.bashInteractive

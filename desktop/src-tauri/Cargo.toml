@@ -1,0 +1,26 @@
+[package]
+name = "kisui-terminal"
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+description = "kisui-terminal (Tauri), the terminal-centered workspace that works closely with shijimi-editor"
+
+[build-dependencies]
+tauri-build = { version = "=2.7.3", features = [] }
+
+[dependencies]
+kisui-browser-native = { path = "../../apps/browser/native" }
+kisui-db-native = { path = "../../apps/db-client/native" }
+kisui-native = { path = "../native" }
+tauri.workspace = true
+# generate_context! が書き出すコードと、テストが使う
+serde_json.workspace = true
+tauri-plugin-clipboard-manager.workspace = true
+tauri-plugin-global-shortcut.workspace = true
+tauri-plugin-updater = { workspace = true, optional = true }
+
+[features]
+# release の画面は埋め込んだ Web を使う（これが無いと devUrl を見に行く）。cargo tauri build は自動で付ける
+custom-protocol = ["tauri/custom-protocol"]
+# 自動更新。リリースの workflow（.github/workflows/build.yml）だけが付ける
+updater = ["dep:tauri-plugin-updater", "kisui-native/updater"]

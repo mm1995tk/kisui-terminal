@@ -4,7 +4,7 @@
 // keys of kisui itself: [server] and ui-language (Load). An App reads its own
 // keys from the same files (ReadFiles). The window reads
 // [[gui.machines]] from the same files in the same order
-// (ui/gui/native/src/config.rs), and [server] start_dir and shell too,
+// (desktop/native/src/config.rs), and [server] start_dir and shell too,
 // to pass them to `kisui serve` with each new terminal. What the window
 // writes goes to config.local.toml, never to config.toml, so that config.toml
 // can be a read-only file (such as the one home-manager makes). The settings

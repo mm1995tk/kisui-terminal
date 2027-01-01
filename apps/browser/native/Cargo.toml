@@ -1,0 +1,29 @@
+[package]
+name = "kisui-browser-native"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+description = "kisui-terminal の native 側のうち、内蔵ブラウザの App の部分"
+publish = false
+
+[dependencies]
+kisui-native = { path = "../../../desktop/native" }
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+libc.workspace = true
+rusqlite.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-foundation.workspace = true
+objc2-web-kit.workspace = true
+block2.workspace = true
+security-framework.workspace = true
+core-foundation.workspace = true
+tokio.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk.workspace = true
+javascriptcore-rs.workspace = true

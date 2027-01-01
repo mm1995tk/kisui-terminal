@@ -7,7 +7,7 @@ import (
 
 // Named keys. Their values and names are bubbletea's (ultraviolet's), so a Key
 // from the TUI needs no translation. The table is copied rather than imported
-// so core does not depend on bubbletea; ui/tui/inputtea_test.go checks
+// so core does not depend on bubbletea; tui/inputtea_test.go checks
 // only a few of them (Enter, Tab, F5 and the text keys) against bubbletea.
 
 // KeyExtended is a key whose Text is more than one rune.

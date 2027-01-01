@@ -1,20 +1,20 @@
-# Window の画面のコードの配置（`ui/gui/src/`）
+# Window の画面のコードの配置（`desktop/src/`）
 
-kisui-terminal の Dialog（`ui/gui/`）の画面（Solid + TypeScript）を、どこに何を置くかと、どちら向きに依存してよいかの決まり。#313 で決めた（親は #312）。
+kisui-terminal の デスクトップアプリ（`desktop/`）の画面（Solid + TypeScript）を、どこに何を置くかと、どちら向きに依存してよいかの決まり。#313 で決めた（親は #312）。
 
 - 仕組みは Solid + TypeScript + Vite のまま。DDD の 4 層は持ち込まない。
-- Rust（`ui/gui/native/`・`ui/gui/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
+- Rust（`desktop/native/`・`desktop/src-tauri/`）と、Go の `kisui`・shijimi-editor との取り決め（`docs/protocol.md`）は、この配置の外にある。
 - ファイルを足す・移すときは、この文書の決まりに合わせる。決まりの一部は、テストが見張る（下の「テストが見張ること」）。
 
 ## 3 つの置き場
 
 | 置き場            | 持つもの                                                         | 例                                                                          |
 | ----------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `ui/`             | 表示と入力。画面の部品、専用の CSS、表示用の状態、キーの受け取り | サイドバー、ターミナルのペイン、Dialog、境目のドラッグ、キーの行き先        |
+| `views/`          | 表示と入力。画面の部品、専用の CSS、表示用の状態、キーの受け取り | サイドバー、ターミナルのペイン、Dialog、境目のドラッグ、キーの行き先        |
 | `features/`       | 機能の状態・操作・規則。画面にも Tauri にも触らない              | 接続、ワークスペースとタブ、ブラウザのタブのページ、ツリー、コマンドの表    |
 | `infrastructure/` | 外とのやりとりの実装                                             | Tauri の native 側の命令と知らせ、kisui serve との JSON-RPC、webview の記録 |
 
-Pane を並べる土台（どの App でも使う、分割の木・並び・枠）は、`panes/` に置く。App からは `#gui/panes/…` で読む。決まりは [panes.md](panes.md)。`features/` が読んでよいのは、`panes/` の規則（`.ts`）だけで、画面の部品（`.tsx`・`.css`・`app.ts`）は読まない。
+Pane を並べる土台（どの App でも使う、分割の木・並び・枠）は、`panes/` に置く。App からは `#desktop/panes/…` で読む。決まりは [panes.md](panes.md)。`features/` が読んでよいのは、`panes/` の規則（`.ts`）だけで、画面の部品（`.tsx`・`.css`・`app.ts`）は読まない。
 
 Tab に並べる App（ターミナル・ブラウザ・DB・画像と動画と PDF）だけのコードは、根の `apps/` に置く（下の「App の置き場」）。
 
@@ -25,7 +25,7 @@ App と Window の両方が使う画面の部品と見た目は、根の `ui-kit
 ## 配置
 
 ```text
-ui/gui/src/
+desktop/src/
   index.tsx                 # 起動と、外への頼みの本物（infrastructure/）の組み立て
   registry/                 # App の登録表。`#apps/…` を読むのはここだけ（App を足すときに直すのはここ）
     views.tsx               # App の名前 → 画面の部品、どの App に、どの Dialog（リーダーの a）があるか
@@ -33,7 +33,7 @@ ui/gui/src/
     detached.tsx            # Detached Window の、Tab に置く App
     os.ts                   # Tab に置く App が外に頼むことの本物
   panes/                    # Pane を並べる土台（panes.md）
-  ui/
+  views/
     ports.ts                # 画面が外に頼むことの束（Ports）と、それを部品に配る文脈
     main-window/            # メインウィンドウ
       page.tsx              # 入口。機能の持ち物と表示用の状態を作り、部品を並べる（動きは書かない）
@@ -101,7 +101,7 @@ ui/gui/src/
     osNotify.ts             # OS の通知を出してもらう口（機能をまたいで使う）
     problem.ts              # 「できなかったこと」の知らせの形（機能をまたいで使う）
   infrastructure/
-    tauri/                  # TypeScript から Rust（ui/gui/native/）を呼ぶ受け口
+    tauri/                  # TypeScript から Rust（desktop/native/）を呼ぶ受け口
     rpc/                    # kisui serve との JSON-RPC（取り決めの型・エラーコード・クライアント）
     storage/                # webview の localStorage
   i18n/
@@ -110,7 +110,7 @@ ui/gui/src/
 
 ### 画面の部品（`ui-kit/`）
 
-App（`apps/`）と Window（`ui/gui/src/`）の両方が使う、どちらの知識も持たない部品と見た目。
+App（`apps/`）と Window（`desktop/src/`）の両方が使う、どちらの知識も持たない部品と見た目。
 
 ```text
 ui-kit/
@@ -135,7 +135,7 @@ ui-kit/
 - **`ui-kit/` は、このリポジトリのほかのコードを読まない**（`oxlint.config.ts` の規則が止める。見本とテストは除く）。要るものは、使う側が渡す：
   - 画面の文は props で渡す（`ui-kit/` は i18n を引かない）。
   - Dialog を閉じた後のキーの戻し方は、起動のときに `index.tsx` が `setDialogKeys` で差し込む（`behaviors/dialogKeys.ts`）。
-- マシンや通信の記録のように、kisui の言葉を知っている部品は、`ui-kit/` ではなく `ui/gui/src/ui/modules/` に置く。
+- マシンや通信の記録のように、kisui の言葉を知っている部品は、`ui-kit/` ではなく `desktop/src/views/modules/` に置く。
 - `features/` と `infrastructure/` が `ui-kit/` から読んでよいのは、`ime.ts` だけ。
 
 ### App の置き場（`apps/`）
@@ -146,95 +146,91 @@ Tab に並べる App のうち、Window の画面のコードを持つものは�
 apps/
   terminal/                 # ターミナルの出力と画面のつなぎ、ターミナルのペインの中
   browser/                  # ブラウザのページの操作、ブックマーク、ダウンロード、URL バー、ページ内検索、新しいタブのページ、CLI の `kisui browser` の受け持ち
-  db/                       # SQL の入力欄と結果、接続を選ぶ・足す、パスワードを聞く、スキーマの木、CLI の `kisui db open` などの受け持ち
-  media/                    # 画像、動画、PDF
-  editor/                   # shijimi-editor（Go）。この文書の決まりが当たるのは ui/gui/frontend/ だけ
+  db-client/                # SQL の入力欄と結果、接続を選ぶ・足す、パスワードを聞く、スキーマの木、CLI の `kisui db open` などの受け持ち
+  media-viewer/             # 画像、動画、PDF
+  editor/                   # shijimi-editor（Go）。この文書の決まりが当たるのは gui/frontend/ だけ
 
-apps/<名前>/                # kisui 本体（根の core/ と ui/）と同じ分け方。無いものは置かない
-  app/                      # cmd/kisui が App を登録する入口（Go）
-  core/                     # 裏の処理（Go）。画面も端末も知らない
+apps/<名前>/                # その App に要るものだけを、直下に並べる
+  ui/                       # 画面のコード（TypeScript）
+    features/               # 状態・操作・規則。`desktop/src/features/` と同じ決まり
+    views/                  # 表示と入力。`desktop/src/views/` と同じ決まり
+    infrastructure/         # 外への頼みの本物（Tauri の native 側の命令と知らせ）。今あるのはブラウザと DB
+    i18n/                   # その App だけが使う画面の文（en.ts・ja.ts）と、それを引く `T`（index.ts）。どの App にもある
+  native/                   # Tauri の native 側（Rust の crate）のうち、その App の部分。kisui の native 側（desktop/native/）だけを使う
+  backend/                  # `kisui serve` の中で動く、裏の処理（Go）。画面は知らない
+  cli/                      # コマンド（Go）。今あるのは DB の `kisui db`
   extension/                # ブラウザだけ。パスキーのログインを内蔵ブラウザに戻す、Firefox の拡張機能（docs/browser-extension.md）
-  ui/                       # 人が触れるもの
-    native/                 # Tauri の native 側（Rust の crate）のうち、その App の部分。kisui の native 側（ui/gui/native/）だけを使う
-    frontend/               # 画面のコード（TypeScript）
-      features/             # 状態・操作・規則。`ui/gui/src/features/` と同じ決まり
-      ui/                   # 表示と入力。`ui/gui/src/ui/` と同じ決まり
-      infrastructure/       # 外への頼みの本物（Tauri の native 側の命令と知らせ）。今あるのはブラウザと DB
-      i18n/                 # その App だけが使う画面の文（en.ts・ja.ts）と、それを引く `T`（index.ts）。どの App にもある
-
-apps/{db,editor}/ui/        # Window のほかにも使い方がある App だけ、使い方ごとに 1 つに分ける
-  cli/                      # コマンド（Go）。db は `kisui db`、editor は `shj`
-  tui/                      # 端末の画面（Go）。editor だけ
-  gui/                      # Window。上の native/ と frontend/ は、この中に入る
 ```
 
-- **`ui/` の下を `gui/`・`cli/`・`tui/` に分けるのは、使い方が 2 つ以上ある App だけ。** Window にしか出ない App（browser・media・terminal）に `gui/` を作っても、中身を 1 段深くするだけで、何も分けない。2 つ目の使い方を足すときに分ける。
+- **App どうしの構成は、そろえなくてよい。** App は互いに独立しているので、要る部品だけを置く。ほかの App にあるからという理由でフォルダを足さない。
+- 使い方（画面・コマンド）をまとめるだけのフォルダは作らない。中身が 1 段深くなるだけで、何も分けないため。
+- `apps/editor/` は、単独でも動くプログラムなので、自分の構成を持つ（[apps/editor/AGENTS.md](../../apps/editor/AGENTS.md)）。画面のコードは `gui/frontend/` にある。
 
-- 読むときの名前は、`#apps/…`（App）・`#gui/…`（`ui/gui/src/`。Pane の土台は `#gui/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`ui/gui/src/` の中どうしは、相対のパスで読む。
-- **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`ui/gui/src/` か `ui-kit/`）に置く。
-- **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`ui/gui/src/i18n/` の表に置く。App の `T`（`apps/<名前>/…/frontend/i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`tools/checks/window/sentences.test.ts`）。
-- **native 側（Rust）も同じ分け方にする。** `apps/<名前>/…/frontend/infrastructure/` が呼ぶ命令は、その App の `native/` にある。kisui 自身の native 側は `ui/gui/native/` で、App のことは知らない。両方をつなぐのは、起動の入口 `ui/gui/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
-- `apps/editor/ui/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/ui/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
-- App は、画面（`ui/main-window/`・`ui/detached-window/`・`ui/clipboard-window/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
-- **`ui/gui/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
+- 読むときの名前は、`#apps/…`（App）・`#desktop/…`（`desktop/src/`。Pane の土台は `#desktop/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`desktop/src/` の中どうしは、相対のパスで読む。
+- **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`desktop/src/` か `ui-kit/`）に置く。
+- **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`desktop/src/i18n/` の表に置く。App の `T`（画面のコードの `i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`tools/checks/window/sentences.test.ts`）。
+- **native 側（Rust）も同じ分け方にする。** App の画面のコードの `infrastructure/` が呼ぶ命令は、その App の `native/` にある。kisui 自身の native 側は `desktop/native/` で、App のことは知らない。両方をつなぐのは、起動の入口 `desktop/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
+- `apps/editor/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../../apps/editor/docs/design/gui-screen.md)。
+- App は、画面（`views/main-window/`・`views/detached-window/`・`views/clipboard-window/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
+- **`desktop/src/` で App（`#apps/…`）を読むのは、登録表 `registry/` だけ**（見本の `*.stories.tsx` は除く）。ほかのコードが App に頼むことと、App から知ることは、`features/apps/` に型として書き、登録表がそれを満たすものを渡す。
 
 置き場の名前についての決まり：
 
-- `ui/` の直下は、Window 1 つにフォルダ 1 つ（`main-window/`・`detached-window/`・`clipboard-window/`）と、どの Window も使う部品（`modules/`）。
-- `ui/detached-window/` は Detached Window の画面。メインウィンドウ・クリップボードの履歴の Window とは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`ui/main-window/dialogs/tab-window/`（ペインの Dialog と App の Dialog）とは別のもの。
-- `ui/main-window/` はメインウィンドウ全体。`ui/clipboard-window/` は、kisui-terminal の外から開くクリップボードの履歴の Window。メインウィンドウの中の Dialog（ダイアログ）は `clipboard-window/` に置かない。
-- `ui/main-window/` の直下は、画面のどこか（サイドバー・中身・知らせなど）で分ける。上に重ねて出す Dialog は `dialogs/` の下に、機能ごとに置く。
-- 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`ui/main-window/dialogs/workspaces/` と `ui/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
+- `views/` の直下は、Window 1 つにフォルダ 1 つ（`main-window/`・`detached-window/`・`clipboard-window/`）と、どの Window も使う部品（`modules/`）。
+- `views/detached-window/` は Detached Window の画面。メインウィンドウ・クリップボードの履歴の Window とは互いに読まない。状態（webview の記録）を書かず、`kisui serve` にも自分ではつながない（[detached-window.md](detached-window.md)）。`views/main-window/dialogs/tab-window/`（ペインの Dialog と App の Dialog）とは別のもの。
+- `views/main-window/` はメインウィンドウ全体。`views/clipboard-window/` は、kisui-terminal の外から開くクリップボードの履歴の Window。メインウィンドウの中の Dialog（ダイアログ）は `clipboard-window/` に置かない。
+- `views/main-window/` の直下は、画面のどこか（サイドバー・中身・知らせなど）で分ける。上に重ねて出す Dialog は `dialogs/` の下に、機能ごとに置く。
+- 画面全体の分け方の名前に、`workspace`（アプリのワークスペースと取り違える）・`workbench`・`global`・`popups`・`daemon`・`screens` は使わない。`views/main-window/dialogs/workspaces/` と `views/main-window/sidebar/workspaces/` は、アプリのワークスペースそのものの部品なので、この名前でよい。
 - `layout.tsx` と `page.tsx` は置き方の決まりで、Next.js や自動のルーティングを入れたのではない。`layout.tsx` は割り付けだけ、`page.tsx` は何を出すかを持つ。
-- `features/workspaces/tabs/` は、ターミナルのタブ・ブラウザのタブ・DB のタブを合わせたタブ全体の、追加・削除・並び順・選択を持つ。`apps/browser/ui/frontend/features/` は、ブラウザのタブ 1 つずつのページの操作・ブックマーク・ダウンロードを持つ。`apps/db/ui/gui/frontend/features/` は、DB のタブ 1 つずつの中身（書きかけの SQL・結果）と SQL の実行を持つ。
+- `features/workspaces/tabs/` は、ターミナルのタブ・ブラウザのタブ・DB のタブを合わせたタブ全体の、追加・削除・並び順・選択を持つ。`apps/browser/ui/features/` は、ブラウザのタブ 1 つずつのページの操作・ブックマーク・ダウンロードを持つ。`apps/db-client/ui/features/` は、DB のタブ 1 つずつの中身（書きかけの SQL・結果）と SQL の実行を持つ。
 
 ## 部品をどこに置くか
 
 - 部品、専用の CSS、表示用の状態、テスト、Storybook の stories は、使う所の近くに置く（同じフォルダ）。stories の足し方は [storybook.md](storybook.md)。
 - 同じ画面の中で 2 か所が使う部品は、その 2 か所にいちばん近い共通の親のフォルダに置く。例：タブの行（`sidebar/workspaces/TabRow.tsx`）は、サイドバーが、ふだんも Workspace switcher（`sidebar/switcher/`）を開いている間も使う。
-- 画面をまたいで使う部品のうち、機能の知識を持つもの（履歴の一覧など）だけを `ui/modules/` に置く。機能の分け方をそのまま `ui/modules/` に写さない。
+- 画面をまたいで使う部品のうち、機能の知識を持つもの（履歴の一覧など）だけを `views/modules/` に置く。機能の分け方をそのまま `views/modules/` に写さない。
 - 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui-kit/components/`、部品ではない画面の動きの処理は `ui-kit/behaviors/`、共通の色・余白・字は `ui-kit/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。
-- スクロールの位置・キーの行き先・Dialog や欄の開閉のような表示用の状態は、画面の近く（`ui/`）に残す。機能の規則を画面の部品に戻さない。
+- スクロールの位置・キーの行き先・Dialog や欄の開閉のような表示用の状態は、画面の近く（`views/`）に残す。機能の規則を画面の部品に戻さない。
 
 ## 依存の向き
 
 ```text
-index.tsx ──▶ ui ──▶ features ◀── infrastructure
-    │         │                        ▲
-    │         ▼                        │
-    ├──▶ registry ──▶ apps/<名前>      │
-    └──────────────────────────────────┘
+index.tsx ──▶ views ──▶ features ◀── infrastructure
+    │           │                         ▲
+    │           ▼                         │
+    ├──▶ registry ──▶ apps/<名前>         │
+    └─────────────────────────────────────┘
 ```
 
-- `ui/` は `features/` の状態と操作を使う。
-- `features/` は、`ui/` にも、`registry/` にも、`infrastructure/tauri/`・`infrastructure/storage/` にも、Tauri の API（`@tauri-apps/*`）にも依存しない。
+- `views/` は `features/` の状態と操作を使う。
+- `features/` は、`views/` にも、`registry/` にも、`infrastructure/tauri/`・`infrastructure/storage/` にも、Tauri の API（`@tauri-apps/*`）にも依存しない。
   - 例外は `infrastructure/rpc/` だけ。kisui serve との取り決め（型・エラーコード）と、輸送路を受け取って動く JSON-RPC のクライアントで、Tauri に触らない。輸送路（native 側への読み書き）は `NativeApi` で受け取る。
-- 外への頼みは、機能の近くにインターフェースを置き、`infrastructure/` がそれを満たす。本物を選んで渡すのは `index.tsx` だけ。App の分の本物は `apps/<名前>/…/frontend/infrastructure/` にあり、`registry/os.ts` がまとめて `index.tsx` に渡す。
+- 外への頼みは、機能の近くにインターフェースを置き、`infrastructure/` がそれを満たす。本物を選んで渡すのは `index.tsx` だけ。App の分の本物は App の画面のコードの `infrastructure/` にあり、`registry/os.ts` がまとめて `index.tsx` に渡す。
 
-| 頼むこと                                            | インターフェース（機能の近く）                                                                                             | 本物                                                      |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| 接続（ssh・kisui attach）と設定                     | `features/sessions/native.ts` の `NativeApi`                                                                               | `infrastructure/tauri/native.ts`                          |
-| 小さな記録                                          | `features/keyValueStore.ts` の `KeyValueStore`                                                                             | `infrastructure/storage/localStorage.ts`                  |
-| 内蔵ブラウザのタブ                                  | `apps/browser/ui/frontend/features/os.ts` の `BrowserOs`                                                                   | `apps/browser/ui/frontend/infrastructure/browser.ts`      |
-| Detached Window に置いた内蔵ブラウザのタブのページ  | `apps/browser/ui/frontend/features/detachedPage.ts` の `DetachedPageOs`                                                    | `apps/browser/ui/frontend/infrastructure/detachedPage.ts` |
-| Detached Window に置いた Terminal tab の中継        | `features/serve-panes/detachedRelay.ts` の `TermRelayOs`（Main Window の画面）・`DetachedTermOs`（Detached Window の画面） | `infrastructure/tauri/detachedTerm.ts`                    |
-| OS のクリップボード                                 | `features/clipboard/clipboardBridge.ts` の `ClipboardOs`                                                                   | `infrastructure/tauri/clipboard.ts`                       |
-| クリップボードの履歴・履歴の Dialog                 | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs`                                              | `infrastructure/tauri/clipboardHistory.ts`                |
-| マイク（ssh 先の `kisui arecord` に音を渡す。#717） | `features/mic/mic.ts` の `MicCapture`                                                                                      | `infrastructure/audio/microphone.ts`                      |
-| Workspace context の読み書き                        | `features/workspace-context/store.ts` の `WorkspaceContextOs`                                                              | `infrastructure/tauri/workspaceContext.ts`                |
-| ターミナルのファイル転送                            | `features/file-transfer/transfer.ts` の `TransferOs`                                                                       | `infrastructure/tauri/transfer.ts`                        |
-| OS の通知                                           | `features/osNotify.ts` の `ShowOsNotification`                                                                             | `infrastructure/tauri/notify.ts`                          |
-| 外部ブラウザ                                        | `features/urlOpen.ts` の `OpenUrlExternally`                                                                               | `infrastructure/tauri/openUrl.ts`                         |
-| 表示の大きさ                                        | `features/scale/scale.ts` の `ApplyScale`                                                                                  | `infrastructure/tauri/scale.ts`                           |
-| キャラクター                                        | `features/mascot/mascot.ts` の `MascotOs`                                                                                  | `infrastructure/tauri/mascot.ts`                          |
-| 新しい版                                            | `features/updates/store.ts` の `UpdatesOs`                                                                                 | `infrastructure/tauri/updates.ts`                         |
-| 設定の画面（設定ファイルの値）                      | `features/settings/controller.ts` の `SettingsOs`                                                                          | `infrastructure/tauri/settings.ts`                        |
+| 頼むこと                                            | インターフェース（機能の近く）                                                                                             | 本物                                             |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 接続（ssh・kisui attach）と設定                     | `features/sessions/native.ts` の `NativeApi`                                                                               | `infrastructure/tauri/native.ts`                 |
+| 小さな記録                                          | `features/keyValueStore.ts` の `KeyValueStore`                                                                             | `infrastructure/storage/localStorage.ts`         |
+| 内蔵ブラウザのタブ                                  | `apps/browser/ui/features/os.ts` の `BrowserOs`                                                                            | `apps/browser/ui/infrastructure/browser.ts`      |
+| Detached Window に置いた内蔵ブラウザのタブのページ  | `apps/browser/ui/features/detachedPage.ts` の `DetachedPageOs`                                                             | `apps/browser/ui/infrastructure/detachedPage.ts` |
+| Detached Window に置いた Terminal tab の中継        | `features/serve-panes/detachedRelay.ts` の `TermRelayOs`（Main Window の画面）・`DetachedTermOs`（Detached Window の画面） | `infrastructure/tauri/detachedTerm.ts`           |
+| OS のクリップボード                                 | `features/clipboard/clipboardBridge.ts` の `ClipboardOs`                                                                   | `infrastructure/tauri/clipboard.ts`              |
+| クリップボードの履歴・履歴の Dialog                 | `features/clipboard/history.ts` の `ListClipboardHistory`・`ClipboardPopupOs`                                              | `infrastructure/tauri/clipboardHistory.ts`       |
+| マイク（ssh 先の `kisui arecord` に音を渡す。#717） | `features/mic/mic.ts` の `MicCapture`                                                                                      | `infrastructure/audio/microphone.ts`             |
+| Workspace context の読み書き                        | `features/workspace-context/store.ts` の `WorkspaceContextOs`                                                              | `infrastructure/tauri/workspaceContext.ts`       |
+| ターミナルのファイル転送                            | `features/file-transfer/transfer.ts` の `TransferOs`                                                                       | `infrastructure/tauri/transfer.ts`               |
+| OS の通知                                           | `features/osNotify.ts` の `ShowOsNotification`                                                                             | `infrastructure/tauri/notify.ts`                 |
+| 外部ブラウザ                                        | `features/urlOpen.ts` の `OpenUrlExternally`                                                                               | `infrastructure/tauri/openUrl.ts`                |
+| 表示の大きさ                                        | `features/scale/scale.ts` の `ApplyScale`                                                                                  | `infrastructure/tauri/scale.ts`                  |
+| キャラクター                                        | `features/mascot/mascot.ts` の `MascotOs`                                                                                  | `infrastructure/tauri/mascot.ts`                 |
+| 新しい版                                            | `features/updates/store.ts` の `UpdatesOs`                                                                                 | `infrastructure/tauri/updates.ts`                |
+| 設定の画面（設定ファイルの値）                      | `features/settings/controller.ts` の `SettingsOs`                                                                          | `infrastructure/tauri/settings.ts`               |
 
-`index.tsx` はこれらを `Ports`（`ui/ports.ts`。機能が使う分は `features/compose.ts` の `FeaturePorts`）にまとめて、メインウィンドウの `page.tsx` に渡す。`page.tsx` は機能の持ち物を作るときに引数で渡し、奥の部品（ターミナルのペインなど）には文脈（`usePorts()`）で配る。Tauri の無い所（テスト・Storybook。[storybook.md](storybook.md)）では、偽物を渡せば動かせる。
+`index.tsx` はこれらを `Ports`（`views/ports.ts`。機能が使う分は `features/compose.ts` の `FeaturePorts`）にまとめて、メインウィンドウの `page.tsx` に渡す。`page.tsx` は機能の持ち物を作るときに引数で渡し、奥の部品（ターミナルのペインなど）には文脈（`usePorts()`）で配る。Tauri の無い所（テスト・Storybook。[storybook.md](storybook.md)）では、偽物を渡せば動かせる。
 
 ## メインウィンドウの組み立て
 
-機能の持ち物（`features/` の `create…`）を作って互いをつなぐのは `features/compose.ts` の `createFeatures`。`ui/main-window/page.tsx` はそれを呼び、この画面の表示用の状態（`keys.ts`・`focus.ts`・`paneResize.ts`・知らせ・Dialog の開閉）を作り、部品に渡す。どちらにも動きは書かない。
+機能の持ち物（`features/` の `create…`）を作って互いをつなぐのは `features/compose.ts` の `createFeatures`。`views/main-window/page.tsx` はそれを呼び、この画面の表示用の状態（`keys.ts`・`focus.ts`・`paneResize.ts`・知らせ・Dialog の開閉）を作り、部品に渡す。どちらにも動きは書かない。
 
 | 持ち物                                                                                          | 受け持つこと                                                                                                                                                                                                       |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -258,9 +254,9 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 | `features/workspaces/afterClose.ts`                                                             | 閉じたあとに出す中身と、最後に使ったターミナルのタブを、閉じる前の並びと残った中身から決める（状態は持たない）                                                                                                     |
 | `features/workspaces/detachedChoice.ts`                                                         | Detached Window の画面が、Main Window から並びを受けたあとに出すものを決める（状態は持たない）                                                                                                                     |
 | `features/workspaces/lastTab.ts`                                                                | 選んでいるタブ（ターミナルでも、ページでも）を覚え、起動したときに戻る（ssh の先のタブは、マシンにつながってから）                                                                                                 |
-| `apps/browser/ui/frontend/features/tabsStore.ts`・`pages.ts`                                    | ブラウザのタブの中身、URL を開く、ページが開いた・閉じた Dialog、ページ内検索                                                                                                                                      |
-| `apps/browser/ui/frontend/features/bookmarksStore.ts`・`downloads.ts`                           | ブックマーク、ダウンロード                                                                                                                                                                                         |
-| `apps/db/ui/gui/frontend/features/controller.ts`                                                | DB のタブの中身（書きかけの SQL・結果）、接続を選ぶ Dialog、SQL の実行と取り消し、パスワードを聞く                                                                                                                 |
+| `apps/browser/ui/features/tabsStore.ts`・`pages.ts`                                             | ブラウザのタブの中身、URL を開く、ページが開いた・閉じた Dialog、ページ内検索                                                                                                                                      |
+| `apps/browser/ui/features/bookmarksStore.ts`・`downloads.ts`                                    | ブックマーク、ダウンロード                                                                                                                                                                                         |
+| `apps/db-client/ui/features/controller.ts`                                                      | DB のタブの中身（書きかけの SQL・結果）、接続を選ぶ Dialog、SQL の実行と取り消し、パスワードを聞く                                                                                                                 |
 | `features/proxy/controller.ts`                                                                  | 今の Pane をプロキシに通す・やめる、傍受する層を切り替える、パネルの開閉、通信の一覧と選んだ通信の中身（#409）、要求を書き換えて送り直す（#410）、要求を途中で止めて流す・書き換える・捨てる（#411）               |
 | `features/serve-panes/termPort.ts`                                                              | ターミナルへの頼みを接続で送る口。古い `kisui serve` との違いと、手元の設定のシェルを付けるのを済ませる                                                                                                            |
 | `features/serve-panes/controller.ts`                                                            | フォーカスしているワークスペースのペイン、隠す・分ける                                                                                                                                                             |
@@ -272,20 +268,20 @@ index.tsx ──▶ ui ──▶ features ◀── infrastructure
 
 画面から、対応する部品・機能・外への頼みをたどる例：
 
-| 画面                            | 部品（`apps/` のほかは `ui/main-window/` から）                         | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
-| ------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| サイドバーの帯とタブの行        | `sidebar/workspaces/`                                                   | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`NativeApi`                      |
-| ターミナルのペイン              | `apps/terminal/ui/frontend/ui/`・`apps/media/ui/frontend/ui/`           | `apps/terminal/ui/frontend/features/`・`serve-panes/`・`clipboard/`・`file-transfer/`                  | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
-| ブラウザのページ                | `apps/browser/ui/frontend/ui/`                                          | `apps/browser/ui/frontend/features/`                                                                   | `BrowserOs`                                       |
-| プロキシのパネル                | `content/proxy/`                                                        | `proxy/`                                                                                               | `NativeApi`（kisui serve へ）・`BrowserOs`        |
-| マシンのダイアログ・足す Dialog | `dialogs/sessions/`                                                     | `sessions/`                                                                                            | `NativeApi`                                       |
-| Workspace switcher              | `workspaces/`                                                           | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
-| リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`                                 | `commands/`                                                                                            | —                                                 |
-| ペインの Dialog                 | `ui/modules/panes-dialog/`                                              | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `NativeApi`（kisui serve へ）                     |
-| App の Dialog（DB）             | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方）・`apps/db/ui/gui/frontend/features/`（結果のタブの行と、タブの操作）       | `NativeApi`（kisui serve へ）                     |
-| App の Dialog（ブラウザ）       | `dialogs/tab-window/`                                                   | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
-| クリップボードの履歴            | `dialogs/clipboard/`、外から開く履歴の Window は `ui/clipboard-window/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
-| Workspace context の Dialog     | `dialogs/workspace-context/`                                            | `workspace-context/`                                                                                   | `WorkspaceContextOs`                              |
+| 画面                            | 部品（`apps/` のほかは `views/main-window/` から）                         | 機能（`apps/` のほかは `features/` から）                                                              | 外への頼み                                        |
+| ------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| サイドバーの帯とタブの行        | `sidebar/workspaces/`                                                      | `workspaces/`・`workspaces/tabs/`                                                                      | `KeyValueStore`、`NativeApi`                      |
+| ターミナルのペイン              | `apps/terminal/ui/views/`・`apps/media-viewer/ui/views/`                   | `apps/terminal/ui/features/`・`serve-panes/`・`clipboard/`・`file-transfer/`                           | `ClipboardOs`・`TransferOs`・`ShowOsNotification` |
+| ブラウザのページ                | `apps/browser/ui/views/`                                                   | `apps/browser/ui/features/`                                                                            | `BrowserOs`                                       |
+| プロキシのパネル                | `content/proxy/`                                                           | `proxy/`                                                                                               | `NativeApi`（kisui serve へ）・`BrowserOs`        |
+| マシンのダイアログ・足す Dialog | `dialogs/sessions/`                                                        | `sessions/`                                                                                            | `NativeApi`                                       |
+| Workspace switcher              | `workspaces/`                                                              | `sidebar/switcher/`                                                                                    | `KeyValueStore`                                   |
+| リーダーの案内・キーの一覧      | `commands/`、キーを受けるのは `keys.ts`                                    | `commands/`                                                                                            | —                                                 |
+| ペインの Dialog                 | `views/modules/panes-dialog/`                                              | `commands/`（種類の決め方）・`serve-panes/`（ペインの地図と操作）                                      | `NativeApi`（kisui serve へ）                     |
+| App の Dialog（DB）             | `dialogs/tab-window/`                                                      | `commands/`（種類の決め方）・`apps/db-client/ui/features/`（結果のタブの行と、タブの操作）             | `NativeApi`（kisui serve へ）                     |
+| App の Dialog（ブラウザ）       | `dialogs/tab-window/`                                                      | `commands/`（種類の決め方と、ページへの操作 `runBrowserOn`）・`browser/`（操作の行と、今できない理由） | `BrowserOs`                                       |
+| クリップボードの履歴            | `dialogs/clipboard/`、外から開く履歴の Window は `views/clipboard-window/` | `clipboard/`                                                                                           | `ListClipboardHistory`・`ClipboardPopupOs`        |
+| Workspace context の Dialog     | `dialogs/workspace-context/`                                               | `workspace-context/`                                                                                   | `WorkspaceContextOs`                              |
 
 ## CSS の並び
 
@@ -298,7 +294,7 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 - 依存の向き：`features/` は画面と外の実装を読まない、Tauri の API は `infrastructure/` だけ、App を読むのは `registry/` だけ、App はほかの App を読まない、`panes/` と `ui-kit/` は自分の外を読まない。どの規則にも名前の無い新しいフォルダには、一番厳しい決まりが当たる
 - webview の記録（`localStorage`・`sessionStorage`・`indexedDB`）を読むのは `infrastructure/` と `index.tsx` だけ
 - 変換のキーは `ui-kit/ime.ts` の `isComposingKey` で見分ける（`isComposing`・`keyCode` を直に読まない）
-- サイドバーの `zoom: 0.84` の中では、画面の値を `ui/gui/src/ui/main-window/cssZoom.ts` の `screenBox`・`screenPoint` で読む（`getBoundingClientRect`・`clientX`・`clientY` を直に読まない）。CSS に書く前に `screenToCss` を通したかは、レビューで見る
+- サイドバーの `zoom: 0.84` の中では、画面の値を `desktop/src/views/main-window/cssZoom.ts` の `screenBox`・`screenPoint` で読む（`getBoundingClientRect`・`clientX`・`clientY` を直に読まない）。CSS に書く前に `screenToCss` を通したかは、レビューで見る
 
 `npm test` が確かめるもの：
 
@@ -308,6 +304,6 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | `tools/checks/window/windowShow.test.ts`     | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                    |
 | `tools/checks/window/composingKey.test.ts`   | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ                                                                                                                         |
 | `tools/checks/window/detachedWindow.test.ts` | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように）                                                                             |
-| `ui/gui/src/features/compose.test.ts`        | 機能の持ち物のつなぎ。偽の native 側（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
+| `desktop/src/features/compose.test.ts`       | 機能の持ち物のつなぎ。偽の native 側（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
 
 リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。

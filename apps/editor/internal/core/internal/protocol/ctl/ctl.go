@@ -2,7 +2,7 @@
 // (newline-delimited JSON, one Request in and one Response out per
 // connection), the names of the environment variables and where the sockets
 // live. The server is internal/core/internal/external/ctlserver and the client is
-// ui/cli/ctlclient.
+// cli/ctlclient.
 package ctl
 
 import (

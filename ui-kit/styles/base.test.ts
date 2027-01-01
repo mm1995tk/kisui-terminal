@@ -8,7 +8,7 @@ const read = (rel: string) =>
 it("字の土台は、どの Window の画面も読む index.tsx が読む（1 つの画面の CSS に置くと、ほかの Window の字が明朝系になる）", () => {
   assert.match(read("./base.css"), /body \{\n\s*font: .*var\(--font-ui\);/);
   assert.match(
-    read("../../ui/gui/src/index.tsx"),
+    read("../../desktop/src/index.tsx"),
     /import "#ui-kit\/styles\/base\.css";/,
   );
 });

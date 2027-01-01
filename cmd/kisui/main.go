@@ -1,18 +1,18 @@
-// Command kisui is the server of kisui-terminal. Its commands are in ui/cli.
+// Command kisui is the server of kisui-terminal. Its commands are in cli.
 package main
 
 import (
 	"io"
 	"os"
 
-	db "github.com/mm1995tk/kisui-terminal/apps/db/core/backend"
-	dbcli "github.com/mm1995tk/kisui-terminal/apps/db/ui/cli"
-	editor "github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/backend"
-	media "github.com/mm1995tk/kisui-terminal/apps/media/core/backend"
-	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/core/backend"
+	db "github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
+	dbcli "github.com/mm1995tk/kisui-terminal/apps/db-client/cli"
+	editor "github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend"
+	media "github.com/mm1995tk/kisui-terminal/apps/media-viewer/backend"
+	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/backend"
+	"github.com/mm1995tk/kisui-terminal/cli"
+	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
-	"github.com/mm1995tk/kisui-terminal/ui/cli"
-	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // apps are the Apps of kisui, by the name in the window. This is the only place

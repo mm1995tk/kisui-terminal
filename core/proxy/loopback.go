@@ -13,7 +13,7 @@ package proxy
 //	127.0.0.1           ip4--127-0-0-1.<base>
 //	[::1]               ip6--1.<base>
 //
-// 同じ対応を、画面（apps/browser/ui/frontend/features/loopback.ts）と、ページに入れるスクリプト（apps/browser/ui/native/src/browser_loopback.js）も
+// 同じ対応を、画面（apps/browser/ui/features/loopback.ts）と、ページに入れるスクリプト（apps/browser/native/src/browser_loopback.js）も
 // 持つ。testdata/loopback.json の例で、Go と TypeScript の両方を確かめる。
 //
 // 名前の終わりを `.localhost` にするのは、WebKit がこの名前のページを、localhost と同じく安全な文脈（secure context）として
@@ -187,7 +187,7 @@ func (l *loopback) isRemote() bool {
 // relay は、別名で頼まれた行き先（元のホスト host と、その scheme）に、実際につなぐ先。"" なら host にそのままつなぐ。
 // リモートのマシンのループバックで、中継していないポートなら、エラー。中継の先はリモートの localhost なので、127.0.0.2 のような
 // ほかのループバックのアドレスも、エラー（同じポートの別のサービスに届かないように。URL バーから開くときの
-// ui/gui/native/src/open_url.rs の reaches_localhost と同じ）。
+// desktop/native/src/open_url.rs の reaches_localhost と同じ）。
 func (l *loopback) relay(host, scheme string) (string, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

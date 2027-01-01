@@ -40,11 +40,11 @@ describe("字を打つ入力欄か（isTextField）", () => {
         " ",
       );
     assert.match(
-      src("apps/terminal/ui/frontend/ui/TerminalView.tsx"),
+      src("apps/terminal/ui/views/TerminalView.tsx"),
       /class="terminal-host"[^>]*data-keys-only/,
     );
     assert.match(
-      src("apps/editor/ui/gui/frontend/ui/TypingField.tsx"),
+      src("apps/editor/gui/frontend/views/TypingField.tsx"),
       /class="ed-typing" data-keys-only/,
     );
   });

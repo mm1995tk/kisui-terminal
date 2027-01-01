@@ -1,6 +1,6 @@
 # エディタの中身と UI の境目
 
-エディタの中身（`core`）と、それを描く UI（`ui/tui` と `ui/gui/backend`）の境目の設計書。shj の画面を GUI の部品で描く方の細かい決まりは [gui-screen.md](gui-screen.md)。
+エディタの中身（`core`）と、それを描く UI（`tui` と `gui/backend`）の境目の設計書。shj の画面を GUI の部品で描く方の細かい決まりは [gui-screen.md](gui-screen.md)。
 
 UI は `core` と同じプロセスで動く。`core` の関数を直接呼び、`core` からの呼び出し（Port）も直接受ける。
 
@@ -11,15 +11,15 @@ GUI（kisui-terminal）と `kisui serve` の間のプロトコルは、ここに
 | 部品 | 持つもの | 依存してはいけないもの |
 | --- | --- | --- |
 | 中身（`core`） | 編集・補完・LSP・差分・検索・エージェントなどの状態と、画面に出すもののデータ | bubbletea・lipgloss・`ui/` |
-| TUI の描画（`ui/tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、端末の画像 | `internal/core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
+| TUI の描画（`tui`） | データを文字のマス目にして描く。端末の大きさ、ペインの幅、ターミナルのパネル、端末の画像 | `internal/core/internal` の下のパッケージ（使えるのは `core` が公開した名前だけ） |
 
 `core` の中のパッケージの分け方（`state`、描くものを決める `scene`、ファイルとキーを受ける場所を移す `stage`、`feature`・`external` と、その下の部品）と、UI に公開する名前の置き場所は [AGENTS.md](../../AGENTS.md) の「Rules that CI or tests enforce」にある。境目は、リポジトリの根の `.golangci.yml` の `depguard` が見張る。`github.com/charmbracelet/x/ansi` だけは、Markdown のプレビューなどで端末のセルの幅を測る所が残るので、`core` から使ってよい。
 
-TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末から届いた入力を `core` の入力に、外で起きたことを `core` の `Event` に直して `State.Update` に渡し、返ってきた `Effect` を実行する。
+TUI は `core` と同じプロセスで動く。`tui` の `App` は、端末から届いた入力を `core` の入力に、外で起きたことを `core` の `Event` に直して `State.Update` に渡し、返ってきた `Effect` を実行する。
 
 ### core が知る相手は Port だけ
 
-`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/internal/event/port.go`）でだけ知る。TUI では `App` がそれを満たす（`ui/tui/port.go`）。メソッドの条件は 2 つ。
+`core` は UI を 1 つのインターフェース `core.Port`（`internal/core/internal/event/port.go`）でだけ知る。TUI では `App` がそれを満たす（`tui/port.go`）。メソッドの条件は 2 つ。
 
 1. **どの UI でも同じ意味になる。** 「クリップボードに書く」「終了してよい」「ターミナルでこの行を走らせる」のように、`core` は意味だけを伝える。どう見せるか、どこに出すか（内蔵のパネルか、UI の外のペインか）は UI が決める。
 2. **戻り値を待たない。** `core` は呼んだら先へ進む。答えが要るときは、UI が後から `Event` か `Layout` で `core` に返す。
@@ -47,7 +47,7 @@ TUI は `core` と同じプロセスで動く。`ui/tui` の `App` は、端末�
 | `Fields` | 入力欄（見出し・文章・カーソルの位置・空のときの文言・見えている範囲） |
 | `Body` | 中身。上の表の形の並び |
 
-- 中身は `Body` の形だけで描ける。TUI は `ui/tui/internal/draw/popup.go` で名前ごとの枠を、`popupbody.go` で形を描く。マウスも、描いたものとその位置（`draw.Box`）から、押した所にあるものを探す。
+- 中身は `Body` の形だけで描ける。TUI は `tui/internal/draw/popup.go` で名前ごとの枠を、`popupbody.go` で形を描く。マウスも、描いたものとその位置（`draw.Box`）から、押した所にあるものを探す。
 - 形の中の押せる所（ホバーのセクションの見出し、コピーの印）は、`Bar` のボタンと同じく `Span.Link` に入れた操作の名前で、押すと `State.Press` に渡す。
 - 状態行での確認（`confirm`）は、状態行（`Screen.Foot`）が問いの文を出す。答えの `y`・`n` と、それぞれがすること（`Body` の並び）は、TUI も画面も状態行のすぐ上に出し、押しても答えられる。ファイルの削除、保存していないものを閉じる・終わる、PR を開くときの確認は、全部これで聞く。`Enter` と、確認を出したのと同じキーは、答えにならない。
 

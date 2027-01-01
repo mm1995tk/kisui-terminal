@@ -123,9 +123,13 @@ jobs:
           VERSION: ${{ inputs.version }}
           CHANNEL: ${{ inputs.channel }}
         run: |
+          # このワークフローは main のもので、組み立てるのは入力 ref のコード。desktop/ に移す前の ref では ui/gui/ にある
+          tauri=desktop/src-tauri
+          [ -d "$tauri" ] || tauri=ui/gui/src-tauri
+          echo "TAURI_APP_PATH=$tauri" >> "$GITHUB_ENV"
           base='{}'
           if [ "$CHANNEL" = nightly ]; then
-            base=$(cat ui/gui/src-tauri/tauri.nightly.conf.json)
+            base=$(cat "$tauri/tauri.nightly.conf.json")
           fi
           printf '%s' "$base" | jq --arg v "$VERSION" '. * {version: $v, bundle: {externalBin: ["binaries/kisui", "binaries/shj"]}}' > "$RUNNER_TEMP/tauri.json"
           cat "$RUNNER_TEMP/tauri.json"
@@ -143,8 +147,7 @@ jobs:
         env:
           # 鍵にパスワードは付けていない（秘密鍵は 1Password にしか置かないので、足しても守りは強くならない）
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-          # native 側（ui/gui/src-tauri）と画面（根の package.json）の場所を直に渡す
-          TAURI_APP_PATH: ui/gui/src-tauri
+          # 画面（根の package.json）の場所を直に渡す。native 側の場所 TAURI_APP_PATH は「設定を作る」が決める
           TAURI_FRONTEND_PATH: .
           TARGET: ${{ matrix.target }}
         run: |
@@ -175,27 +178,27 @@ jobs:
             fi
             printf '%s' "${files[0]}"
           }
-          # WebView の ATS の例外（ui/gui/src-tauri/Info.plist。#409）が .app に入ったかを確かめる。
+          # WebView の ATS の例外（$TAURI_APP_PATH/Info.plist。#409）が .app に入ったかを確かめる。
           # Tauri の版を上げて Info.plist の重ね方が変わったら、ここで気付く
           app="$(one "$bundle/macos/*.app")"
           if ! /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity:NSAllowsArbitraryLoadsInWebContent' "$app/Contents/Info.plist" | grep -qx true; then
-            echo "::error::$app の Info.plist に NSAllowsArbitraryLoadsInWebContent がありません（ui/gui/src-tauri/Info.plist が重なっていない）"
+            echo "::error::$app の Info.plist に NSAllowsArbitraryLoadsInWebContent がありません（$TAURI_APP_PATH/Info.plist が重なっていない）"
             exit 1
           fi
           # ターミナルの中のプログラム（Claude Code の /voice など）がマイクを使うための、許可を聞く文と entitlement（#716）。
           # このワークフローは main のもので、組み立てるのは入力 ref のコード。#716 より前の ref を出すとき（release-gate が
           # 手前の安全な commit を選んだとき）は、その ref の Info.plist に鍵が無いので確かめない
-          if grep -q NSMicrophoneUsageDescription ui/gui/src-tauri/Info.plist; then
+          if grep -q NSMicrophoneUsageDescription "$TAURI_APP_PATH/Info.plist"; then
             if ! /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$app/Contents/Info.plist" >/dev/null; then
-              echo "::error::$app の Info.plist に NSMicrophoneUsageDescription がありません（ui/gui/src-tauri/Info.plist が重なっていない）"
+              echo "::error::$app の Info.plist に NSMicrophoneUsageDescription がありません（$TAURI_APP_PATH/Info.plist が重なっていない）"
               exit 1
             fi
           fi
-          if grep -q com.apple.security.device.audio-input ui/gui/src-tauri/Entitlements.plist; then
+          if grep -q com.apple.security.device.audio-input "$TAURI_APP_PATH/Entitlements.plist"; then
             # 出力を変数に受けてから探す（grep -q が先に閉じると、pipefail で codesign の SIGPIPE が失敗になる）
             entitlements="$(codesign -d --entitlements - "$app" 2>/dev/null)"
             if ! grep -q 'com.apple.security.device.audio-input' <<<"$entitlements"; then
-              echo "::error::$app の署名に com.apple.security.device.audio-input の entitlement がありません（ui/gui/src-tauri/Entitlements.plist）"
+              echo "::error::$app の署名に com.apple.security.device.audio-input の entitlement がありません（$TAURI_APP_PATH/Entitlements.plist）"
               exit 1
             fi
           fi

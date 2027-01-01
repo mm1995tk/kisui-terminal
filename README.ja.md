@@ -319,7 +319,7 @@ Workspace switcher（サイドバーの下）と DB のタブの Dialog の下�
 
 ## 開発
 
-Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui` と `shj`）、`package.json`（Web 画面。ソースは `ui/gui/`）、`Cargo.toml`（Tauri の native 側 `ui/gui/src-tauri` を member に持つ workspace）はどれも根にあります。
+Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui` と `shj`）、`package.json`（Web 画面。ソースは `desktop/`）、`Cargo.toml`（Tauri の native 側 `desktop/src-tauri` を member に持つ workspace）はどれも根にあります。
 
 ```sh
 nix develop
@@ -338,7 +338,7 @@ nix flake check        # CI が回す検査を全部（整形・golangci-lint・
 
 `tauri dev` では、ペインの中のターミナルは PATH の `shj` を使います。配るアプリは自分の `shj` を同梱します（`packaging/`）。
 
-置き場：`ui/gui/` が Window（`src/` に Solid + TypeScript。中は `ui/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`native/` に Tauri の native 側、`src-tauri/` にその入口）、`ui/gui/src/panes/` が Window の中で Pane を並べる土台（中で何が動くかは知りません：[docs/design/panes.md](docs/design/panes.md)）、`ui-kit/` が Window と `apps/` のアプリの両方が使う画面の部品と見た目、`cmd/kisui`・`ui/cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`ui/cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`settings/` と、kisui が持つ `shj` との取り決め（`ctl/`）があり、`core/` の中でだけ使う通信の道具（JSON-RPC の `rpc` など）は `core/internal/` に、`kisui serve` の部品は `core/server/internal/` にあります）。`dict/` は `kisui` が表示する文（言語ごと）です。`apps/terminal/core/emulator/wasm/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。`apps/editor/` は shijimi-editor（`shj`。`main` は `cmd/shj`）で、README と文書も自分の分を持ちます。kisui のコードは import しません。`apps/` のアプリを import するのは `cmd/kisui` だけです。
+置き場：`desktop/` がデスクトップアプリ、つまり Window（`src/` に Solid + TypeScript。中は `views/`・`features/`・`infrastructure/` に分けています：[docs/design/frontend-structure.md](docs/design/frontend-structure.md)。`native/` に Tauri の native 側、`src-tauri/` にその入口）、`desktop/src/panes/` が Window の中で Pane を並べる土台（中で何が動くかは知りません：[docs/design/panes.md](docs/design/panes.md)）、`ui-kit/` が Window と `apps/` のアプリの両方が使う画面の部品と見た目、`cmd/kisui`・`cli`・`core/` が `kisui`（Go）です（`cmd/kisui` は `main` だけ、`cli` はサブコマンド、`core/` はそれが動かす処理。`core/` には `server/`・`attach/`・`relay/`・`proxy/`・`settings/` と、kisui が持つ `shj` との取り決め（`ctl/`）があり、`core/` の中でだけ使う通信の道具（JSON-RPC の `rpc` など）は `core/internal/` に、`kisui serve` の部品は `core/server/internal/` にあります）。`dict/` は `kisui` が表示する文（言語ごと）です。`apps/terminal/backend/emulator/wasm/` は coneko-term を `kisui serve` が動かす wasm に包む Rust です。`docs/design/` は設計の経緯です。`apps/editor/` は shijimi-editor（`shj`。`main` は `cmd/shj`）で、README と文書も自分の分を持ちます。kisui のコードは import しません。`apps/` のアプリを import するのは `cmd/kisui` だけです。
 
 リリースの流れは [docs/releasing.md](docs/releasing.md) にあります。
 
@@ -346,4 +346,4 @@ nix flake check        # CI が回す検査を全部（整形・golangci-lint・
 
 MIT
 
-ファイルツリーのアイコンは [vscode-icons](https://github.com/vscode-icons/vscode-icons) のもので、ライセンスは [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です（`ui/gui/src/assets/vscode-icons-LICENSE.txt`）。
+ファイルツリーのアイコンは [vscode-icons](https://github.com/vscode-icons/vscode-icons) のもので、ライセンスは [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) です（`desktop/src/assets/vscode-icons-LICENSE.txt`）。

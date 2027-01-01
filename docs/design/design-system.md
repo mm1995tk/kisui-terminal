@@ -1,6 +1,6 @@
 # デザインシステムの基礎（Window の画面）
 
-kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・状態と、共通の部品の使い方の決まり。#315 で作った（親は #312）。
+kisui-terminal の Dialog（`desktop/src/`）の、共通の色・余白・字・状態と、共通の部品の使い方の決まり。#315 で作った（親は #312）。
 
 - 基準は実装。値は `ui-kit/styles/tokens.css`、部品は `ui-kit/components/` にあり、アプリと Storybook（[storybook.md](storybook.md)）は同じものを読む。見本だけの部品は作らない。
 - この文書は、実装に書けないこと（何に使うか・使わないか・意味）を持つ。値そのものは書き写さない（`tokens.css` と Storybook の `styles/Tokens` を見る）。
@@ -28,7 +28,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の、共通の色・余白・字・
 
 Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS のクラスを付けて直に書かない）。Dialog の中の見出し・本文・ボタンの並び・入力欄も、`Card.tsx` と `Field.tsx` の部品を使う。
 
-`ui-kit/components/` には、1 つの役目の部品（ボタン・Dialog の枠と中の部分・確かめる問い・入力欄・その場の入力欄・キー操作のヒント）だけを置く。部品を組んだ Dialog（ワークスペースを閉じる確認など）は、使う所（`ui/main-window/…`）に置く。
+`ui-kit/components/` には、1 つの役目の部品（ボタン・Dialog の枠と中の部分・確かめる問い・入力欄・その場の入力欄・キー操作のヒント）だけを置く。部品を組んだ Dialog（ワークスペースを閉じる確認など）は、使う所（`views/main-window/…`）に置く。
 
 名前を変える操作（ワークスペース・タブ・マシンの名前）は、Dialog を出さず、名前を出している行をその場の入力欄（`InlineInput`）にして行う。Enter で決め、Esc でやめ、フォーカスが外れてもやめる。断られたら、入力欄の下に理由を出し、開けたままにする。
 
@@ -56,7 +56,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 | `ui-kit/styles/Tokens.stories.tsx`                            | `tokens.css` の名前・値・説明を並べる                                                                                   |
 | `tools/checks/window/colors.test.ts`                          | 下の「テストが見張ること」                                                                                              |
 | `ui-kit/components/glass/Glass.tsx`・`glass.css`              | リキッドグラスの面（`glass()`・`Glass`）と、面の上の字・行の色。面を描く CSS はここだけ                                 |
-| `ui/modules/window-ground/`                                   | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
+| `views/modules/window-ground/`                                   | Window の地（面の後ろに見えるもの）。透けたデスクトップか、画像                                                         |
 | `ui-kit/components/button/Button.tsx`・`button.css`           | ボタン                                                                                                                  |
 | `ui-kit/components/card/Card.tsx`・`card.css`                 | Dialog の枠（`ModalCard`）と、カードの中の部分（`CardBody`・`CardTitle`・`CardText`・`CardError`・`CardActions`）       |
 | `ui-kit/components/input/Field.tsx`                           | 入力欄（`Field` がラベル、`Input` が 1 行の入力）                                                                       |
@@ -105,13 +105,13 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 - 左にサイドバー、右に Pane を、後ろの地（デスクトップか画像）の上に直接並べる。Pane をまとめる面や枠は敷かない。
 - サイドバーは、キーを向けている Pane の App が出すもの（ファイルツリー・DB の木）がある間、上下 2 枚の面に分ける。上はワークスペース名とタブの一覧で、リキッドグラス（`glass("plate")`）。下は App が描くもの（`sidebar.css` の `.side-panel`）で、右の Pane と同じ縁・影・角の丸み。下の面の地の色は、kisui では決めない：App が敷けばその色、敷かなければ上と同じリキッドグラス。間は、Pane どうしと同じ `--pane-gap`。出すものが無いときと、Workspace switcher を開いている間は、上の面 1 枚が下まで使う。面の中に、別の面や板を入れ子にしない。
-- 間の広さは、3 つの値だけで決める。Window の端が `--window-edge`（8px。すき間の設定が 4px より狭ければその 2 倍で、0 なら無し）、サイドバーと Pane の間が `--sidebar-gap`（8px）、Pane どうしの間が `--pane-gap`（6px）。サイドバーとの境目に線は引かず、`--sidebar-gap` を、いつも `--pane-gap` より 2px 広くして分ける。JS の計算（`ui/main-window/panes.ts`）も同じ値を使い、食い違うとテストが落ちる。
-- `--pane-gap` だけは、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が native 側の命令 `pane_gap` で読み、`ui/gui/src/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
+- 間の広さは、3 つの値だけで決める。Window の端が `--window-edge`（8px。すき間の設定が 4px より狭ければその 2 倍で、0 なら無し）、サイドバーと Pane の間が `--sidebar-gap`（8px）、Pane どうしの間が `--pane-gap`（6px）。サイドバーとの境目に線は引かず、`--sidebar-gap` を、いつも `--pane-gap` より 2px 広くして分ける。JS の計算（`views/main-window/panes.ts`）も同じ値を使い、食い違うとテストが落ちる。
+- `--pane-gap` だけは、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が native 側の命令 `pane_gap` で読み、`desktop/src/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
 - 角の丸みは、Pane（`--pane-radius`）と、隣に並ぶサイドバーの面（`--sidebar-radius`）で同じ。すき間が 2px より狭いとその分だけ小さくなり、0 なら丸めない。Dialog などの大きい面（`--radius-plate`）は、「外の丸み＝中の丸み＋面の中の余白（`--plate-pad`）」で計算し、2 つの角の中心をそろえる。
 - 2 つ以上並べている間、キーを向けている Pane に Focus frame（`--pane-focus-line` と `--shadow-pane-focus`）を引く。Pane の大きさは変えない。キーがサイドバーにある間は、ほかの Pane と同じに戻す。
 - Pane の中身の地は、字の読みやすさのために、いつも不透明なダーク（`.pane` の `color-scheme: dark`）。ターミナルの配色がダークのため。
-- Pane の上の端の帯（Pane header。`ui/modules/pane-head/PaneHead.tsx`・`pane-head.css`。内蔵ブラウザの URL バーも同じ帯）は、Pane の地をその所だけ塗らずに空けて、リキッドグラスの面（`glass("bar")`）を描く。
-- エディタの帯には、マシンの名前と並べて、開いているファイルの名前とコピーのボタンを出す（差分モードでは、比べているもの）。名前のためだけの行を、帯の下に重ねない。2 つに分けた編集の場所と、差分モードのファイル名は、どちらのものかが分かるように、それぞれの上に高さ 30px の行で出す（`apps/editor/ui/gui/frontend/ui/TitleLine.tsx`）。コピーの印とファイル名は 1 つのボタンで、間は `--space-6`。隣のもの（増減の数など）との間より狭くして、ひとまとまりに見せる。
+- Pane の上の端の帯（Pane header。`views/modules/pane-head/PaneHead.tsx`・`pane-head.css`。内蔵ブラウザの URL バーも同じ帯）は、Pane の地をその所だけ塗らずに空けて、リキッドグラスの面（`glass("bar")`）を描く。
+- エディタの帯には、マシンの名前と並べて、開いているファイルの名前とコピーのボタンを出す（差分モードでは、比べているもの）。名前のためだけの行を、帯の下に重ねない。2 つに分けた編集の場所と、差分モードのファイル名は、どちらのものかが分かるように、それぞれの上に高さ 30px の行で出す（`apps/editor/gui/frontend/views/TitleLine.tsx`）。コピーの印とファイル名は 1 つのボタンで、間は `--space-6`。隣のもの（増減の数など）との間より狭くして、ひとまとまりに見せる。
 - エディタの画面の決まりは、下の「エディタの画面」。
 - 帯には、どのマシンの Pane かを、マシンの色で、いつも出す（ターミナル・DB・エディタ・画像・動画・PDF。内蔵ブラウザには出さない：ssh 先のページは、URL にマシンの名前が付く）。マシンが「ローカル」だけなら出さない（`features/sessions/paneMachine.ts`）。出すものが何も無いターミナルは、帯ごと出さない。
 - マシンの色は、帯の 2 か所に出す。帯の面には、離れて見ても見分けられるように、色をうっすら混ぜる（`--pane-head-tint`。`glass("bar")` の `--glass-bar-tone` に入れる）。マシンの名前は、色の丸と一緒に、色の札に入れる（`MachineMark`）。札の地は面より暗く（ライトでは明るく）して、後ろに何が透けても名前が読めるようにする。入らない長い名前は、帯の幅の 6 割で切って `…` を付ける。
@@ -176,8 +176,8 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **新しいものを出すとき**：上の表で種類を選び、部品を付け、Storybook に見本を足す。種類が合わないときは、その画面の CSS に見た目を足さず、`Glass.tsx` に種類を足すか、この表を直す。
 - **行の色**：面の上で、キーで選んでいる行は青い面に白い字、確かめている行（閉じる・消す）は赤い面に白い字。`glass.css` が役割（`role="option"`・`treeitem` の `aria-selected`、`data-confirming`）で選ぶので、一覧を作る側は、役割と印を正しく付ければよい。今いるもの（今のタブ）の行は `--glass-current`。
 - **ライトとダーク**：OS の設定に合わせて、面と字の両方が替わる。
-- **面の後ろ（Window の地）**：`ui/modules/window-ground/` が決める。
-  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`ui/gui/native/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は、サイドバーの面と、見えている Pane の帯の場所を測り、Window の大きさが変わったときにどう動くかの割合（`features/windowGround.ts` の `Growth`）と一緒に渡すだけ。大きさが変わる間、画面の描き直しは OS の view より少し遅れるので、native 側は、描き直す前と後のどちらの面にも収まる所だけに view を置く（`page_frame.rs`）。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
+- **面の後ろ（Window の地）**：`views/modules/window-ground/` が決める。
+  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`desktop/native/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は、サイドバーの面と、見えている Pane の帯の場所を測り、Window の大きさが変わったときにどう動くかの割合（`features/windowGround.ts` の `Growth`）と一緒に渡すだけ。大きさが変わる間、画面の描き直しは OS の view より少し遅れるので、native 側は、描き直す前と後のどちらの面にも収まる所だけに view を置く（`page_frame.rs`）。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
   - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（帯の分は `glass.css` が描く。`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
   - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
   - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。
@@ -237,7 +237,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 - **目的**：消す・閉じる・許すなどの前に確かめる。どちらでも答えるキーは同じ（`y`・`n`・`Esc`、許可の 3 つ目は `a`。`Enter` では何も起きない。`ui-kit/components/confirm/confirmKey.ts`）。
 - **使い分け**：一覧の行への操作は `ConfirmInline`（その行の右に、問い・`y`・`n` を出す）。行の無い操作と、プログラムからの頼みは `ConfirmCard`（Dialog）。決まりの全部は [ui-ux-review.md](ui-ux-review.md) の 4.4 と 4.5。
-- **`ConfirmInline`**：行の要素に `data-confirming` を付けると、行の地と枠が壊す操作の色になる（`confirm.css`）。キーは、行を持つ一覧が `takeConfirmKey` で受ける。確かめている間の Key footer は `confirmFooter`（`ui/modules/commands/confirmFooter.ts`）。別の行を押したら、問いをやめてその行を選ぶ。消すと一緒に起きることは、Key footer の `note` に `.confirm-note` の文で添える。
+- **`ConfirmInline`**：行の要素に `data-confirming` を付けると、行の地と枠が壊す操作の色になる（`confirm.css`）。キーは、行を持つ一覧が `takeConfirmKey` で受ける。確かめている間の Key footer は `confirmFooter`（`views/modules/commands/confirmFooter.ts`）。別の行を押したら、問いをやめてその行を選ぶ。消すと一緒に起きることは、Key footer の `note` に `.confirm-note` の文で添える。
 - **`ConfirmBelow`**：幅の狭い行（サイドバーの帯・タブの行）で、行のすぐ下に、失うものの文と問いを出す。キーを受ける一覧が無い所では `takeFocus` を付けると、フォーカスを取って自分で `y`・`n`・`Esc` を受け、フォーカスがほかへ移ったら聞くのをやめる。
 - **`ConfirmCard`**：フォーカスは Dialog そのものに置く。`yes`・`no`・`always` はボタンの字。`danger` は、消す・終わらせる・捨てる操作（ボタンが赤い）。`asked` は、プログラムの頼みなど、ユーザーの操作と関係なく開くとき（打つ手が止まるまで `y` と `a` を受けない）。`canAllow` は、出てから少しの間、許すボタンを押せなくする（`features/allowDelay.ts`）。
 - **組み合わせの例**：`modules/closing/CloseCard`・`main-window/dialogs/mic/MicDialog`（`ConfirmCard`）、`main-window/dialogs/workspace-context/WorkspaceContextDialog` の `ConfirmRemove`・`main-window/db/DbConnectionPicker` の `Removing`（`ConfirmInline`）、`main-window/sidebar/CloseAsk`（`ConfirmBelow`）。
@@ -255,7 +255,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
   - Key footer はいつも出す。操作が無い行も、見出しは出す。
   - Key footer に押せるボタンは出さない（枠の付いたボタンにしない）。選ぶ間の選択肢は、Key footer ではなく、選ぶ場所の中に、字のキーを添えて並べる（例：空のタブの、作るペインの種類）。
 - **引数**：
-  - `rows`：今効く操作の行（`placeKeys.ts` の `FooterRow`）。Dialog ごとのキーのファイル（`dbWindowKey.ts` の `dbWindowFooter`・`switcherKey.ts` の `switcherFooter`・`panesDialogKey.ts` の `panesDialogFooter`・`browserWindowKey.ts` の `browserWindowFooter`・`machineFooter.ts` の `machineDialogFooter`・`bookmarkFooter.ts` の `bookmarkDialogFooter`・`apps/db/ui/gui/frontend/features/pickerKeys.ts` の `dbPickerFooter`）が、Dialog の状態から作る。選ぶだけの小さな Dialog は、`pickOnlyRows(見出し)` で見出しだけの 1 行にする。ふだんの操作の項目は `placeItem(場所, キー, 名前)` で `?` の一覧の表の行から引くので、Key footer・`?` の一覧・判定のキーがずれない。
+  - `rows`：今効く操作の行（`placeKeys.ts` の `FooterRow`）。Dialog ごとのキーのファイル（`dbWindowKey.ts` の `dbWindowFooter`・`switcherKey.ts` の `switcherFooter`・`panesDialogKey.ts` の `panesDialogFooter`・`browserWindowKey.ts` の `browserWindowFooter`・`machineFooter.ts` の `machineDialogFooter`・`bookmarkFooter.ts` の `bookmarkDialogFooter`・`apps/db-client/ui/features/pickerKeys.ts` の `dbPickerFooter`）が、Dialog の状態から作る。選ぶだけの小さな Dialog は、`pickOnlyRows(見出し)` で見出しだけの 1 行にする。ふだんの操作の項目は `placeItem(場所, キー, 名前)` で `?` の一覧の表の行から引くので、Key footer・`?` の一覧・判定のキーがずれない。
   - `items`：まだ行の形にしていない Dialog（クリップボードの履歴・DB の履歴）の基本操作のヒント（`basicHints`）。使う Dialog が無くなったら消す。
   - `note`：行の上に出す知らせ（操作できない理由など。`role` を付けた `CardText`）。
 - **`?` の一覧**：Dialog のキーの全部の表（今効かない操作・どの Dialog でも同じキー・別のキーを含む）。`placeKeys.ts` の表（`placeKeys()`。使うときに今の言語で作る）に書き、Dialog のキーの判定が `?` を受けて `openKeyList(場所)` を呼ぶ。Dialog の場所（`isWindowPlace`）は、その Dialog のキーだけを出す。閉じると、下の Dialog の、`?` を押す前にフォーカスがあった所へ戻る（`ModalCard` が戻す）。
@@ -293,5 +293,5 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 
 | テスト                                                                                                                                                                                                                          | 見張ること                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/checks/window/colors.test.ts`                                                                                                                                                                                            | どの画面の CSS（`ui-kit/`・`ui/gui/src/`・`apps/`）も、tsx の style も、色を直に書かず、パレットを直に読まず、無い名前を読まない                                                                                                                            |
-| `ui/gui/src/features/commands/placeKeys.test.ts`・`ui/gui/src/ui/main-window/sidebar/switcher/switcherKey.test.ts`・`apps/db/ui/gui/frontend/ui/dbWindowKey.test.ts`・`apps/db/ui/gui/frontend/features/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |
+| `tools/checks/window/colors.test.ts`                                                                                                                                                                                            | どの画面の CSS（`ui-kit/`・`desktop/src/`・`apps/`）も、tsx の style も、色を直に書かず、パレットを直に読まず、無い名前を読まない                                                                                                                            |
+| `desktop/src/features/commands/placeKeys.test.ts`・`desktop/src/views/main-window/sidebar/switcher/switcherKey.test.ts`・`apps/db-client/ui/views/dbWindowKey.test.ts`・`apps/db-client/ui/features/connectionForm.test.ts` | 共通フッタの中身（`switcherFooter`・`dbWindowFooter`・`dbPickerFooter`。前の決まりの Dialog は `basicHints`）。Key footer に出す項目と `?` の一覧の表のキーを、その状態の Dialog のキーの判定が受けること。表の操作が、どこかの状態で Key footer に出ること |

@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { files, read } from "./files.ts";
 
 /** Detached Window の状態を持つファイル。命令は呼ばない */
-const STATE = "ui/gui/src/features/workspaces/detachedWindow.ts";
+const STATE = "desktop/src/features/workspaces/detachedWindow.ts";
 
 describe("features/ は、Detached Window を作る口を持たない", () => {
   const features = [...files("ts"), ...files("tsx")].filter(

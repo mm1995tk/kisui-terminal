@@ -37,11 +37,11 @@ pkgs.buildGoApplication {
       (root + "/go.mod")
       (root + "/go.sum")
       (root + "/.golangci.yml")
-      # ui/gui/frontend/ と ui/gui/schema/wire.ts は kisui-terminal の Window が使う TypeScript
+      # gui/frontend/ と gui/schema/wire.ts は kisui-terminal の Window が使う TypeScript
       (lib.fileset.difference (root + "/apps/editor") (
         lib.fileset.unions [
-          (root + "/apps/editor/ui/gui/frontend")
-          (root + "/apps/editor/ui/gui/schema/wire.ts")
+          (root + "/apps/editor/gui/frontend")
+          (root + "/apps/editor/gui/schema/wire.ts")
         ]
       ))
       (root + "/cmd/shj")

@@ -23,18 +23,18 @@ nix flake check        # every check CI runs
 
 Everything runs from the root of the repository. To run the app, build a kisui and start Tauri with `SHIJIMI_KISUI` pointing at it, or `nix run .#dev` outside the devShell (see the README).
 
-## Rebuilding `apps/terminal/core/emulator/emulator.wasm`
+## Rebuilding `apps/terminal/backend/emulator/emulator.wasm`
 
-kisui embeds the committed `apps/terminal/core/emulator/emulator.wasm` (the Rust in `apps/terminal/core/emulator/wasm/`), so `go build` needs no Rust. When you change `apps/terminal/core/emulator/wasm/` or `Cargo.lock`, rebuild it and commit the result; `nix flake check` fails when the committed file and the source disagree.
+kisui embeds the committed `apps/terminal/backend/emulator/emulator.wasm` (the Rust in `apps/terminal/backend/emulator/wasm/`), so `go build` needs no Rust. When you change `apps/terminal/backend/emulator/wasm/` or `Cargo.lock`, rebuild it and commit the result; `nix flake check` fails when the committed file and the source disagree.
 
 The bytes of a wasm depend on the machine that built it (OS and CPU), so it is always built on **x86_64-linux**, with the source paths pinned by `--remap-path-prefix` (see `emulatorWasm` in `flake.nix`). The check runs only on x86_64-linux for the same reason.
 
 - On x86_64-linux: `scripts/build-emulator.sh`.
-- On macOS (or aarch64-linux): run the same script with an x86_64-linux Nix builder (for example the `nix-darwin` linux-builder with Rosetta), or let CI build it. Push the change, open the `emulator-wasm` artifact of the failed `check` run (the job uploads it on purpose), copy `emulator.wasm` over `apps/terminal/core/emulator/emulator.wasm`, and commit it. Never take the file out of build logs.
+- On macOS (or aarch64-linux): run the same script with an x86_64-linux Nix builder (for example the `nix-darwin` linux-builder with Rosetta), or let CI build it. Push the change, open the `emulator-wasm` artifact of the failed `check` run (the job uploads it on purpose), copy `emulator.wasm` over `apps/terminal/backend/emulator/emulator.wasm`, and commit it. Never take the file out of build logs.
 
 ## Rebuilding the table of characters of the Workspace context
 
-A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the native side and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the native side hold generated copies (`ui/gui/src/features/workspace-context/allowedChars.ts`, `ui/gui/native/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
+A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the native side and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the native side hold generated copies (`desktop/src/features/workspace-context/allowedChars.ts`, `desktop/native/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
 
 ```sh
 scripts/build-contextrule.sh   # runs the generator (core/contextrule/gen) and nix fmt
@@ -49,7 +49,7 @@ The table is the characters of the general categories L, M, N, P and S, without 
 
 ## Updating the Public Suffix List
 
-The native side embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `ui/gui/native/assets/public_suffix_list.dat`, and reads it with its own code (`ui/gui/native/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.
+The native side embeds a copy of the [Public Suffix List](https://publicsuffix.org/list/) (maintained by Mozilla, MPL-2.0) in `desktop/native/assets/public_suffix_list.dat`, and reads it with its own code (`desktop/native/src/public_suffix.rs`) to refuse names such as `.com` or `.github.io` in `[gui.browser] passkey_sites`. The license is next to it (`public_suffix_list-LICENSE.txt`), and the `// VERSION:` line at the top of the list says which version is bundled.
 
 The daily `update-flake.yml` workflow refreshes it together with `flake.lock`. To refresh it by hand:
 
@@ -58,7 +58,7 @@ scripts/update-public-suffix-list.sh   # downloads the list from publicsuffix.or
 cargo test                             # the tests of public_suffix.rs and config.rs must still pass
 ```
 
-Then commit `ui/gui/native/assets/public_suffix_list.dat`.
+Then commit `desktop/native/assets/public_suffix_list.dat`.
 
 ## Pull requests
 

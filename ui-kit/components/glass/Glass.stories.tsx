@@ -3,14 +3,14 @@
 import type { JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "#desktop/i18n/index.ts";
 import { Button } from "../button/Button.tsx";
 import "../card/card.css";
 import { Glass, glass, type GlassKind } from "./Glass.tsx";
 import { Kbd } from "../key-guide/KeyHints.tsx";
-import { PaneHead } from "#gui/ui/modules/pane-head/PaneHead.tsx";
-import "#gui/panes/pane.css";
-import { WindowGround } from "#gui/ui/modules/window-ground/WindowGround.tsx";
+import { PaneHead } from "#desktop/views/modules/pane-head/PaneHead.tsx";
+import "#desktop/panes/pane.css";
+import { WindowGround } from "#desktop/views/modules/window-ground/WindowGround.tsx";
 
 /** 面の中に置くものの見本：見出し・補いの字・キーの印・入力欄・選んでいる行・確かめている行・ボタン */
 function Inside(): JSX.Element {
