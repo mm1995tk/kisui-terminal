@@ -10,6 +10,9 @@ import (
 // Save writes t to its file. What follows from files being written is done for all of them
 // together, with TakeWritten.
 func (s *State) Save(t *Tab) error {
+	if s.unsaving {
+		return msg.Err(dict.Dict.SaveWithoutPaste)
+	}
 	if err := t.Buf.Save(); err != nil {
 		return err
 	}
@@ -17,6 +20,13 @@ func (s *State) Save(t *Tab) error {
 		s.written = append(s.written, t)
 	}
 	return nil
+}
+
+// WithoutSaving does fn, in which no text is written to its file: Save fails.
+func (s *State) WithoutSaving(fn func()) {
+	s.unsaving = true
+	defer func() { s.unsaving = false }()
+	fn()
 }
 
 // SaveAll writes every changed file that has a name, up to the first that cannot be

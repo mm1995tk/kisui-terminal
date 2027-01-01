@@ -31,6 +31,7 @@ type State struct {
 	jumps    jumplist.List     // positions to return to (Ctrl+O / Ctrl+I)
 	diff     gitdiff.State     // diff mode
 	written  []*Tab            // the tabs saved since TakeWritten
+	unsaving bool              // no text is written (WithoutSaving)
 	previews markdown.State    // what the Markdown previews share: their diagrams and images, and the text picked in one
 	follow   bool              // scroll to the cursor on next render
 	fitted   fitted            // the cursor as the last frame showed it, to keep it in view when note rows come or go (Fit)
@@ -40,7 +41,7 @@ type State struct {
 func New(at Place, files *buffer.Pool) State {
 	return State{
 		at: at, files: files,
-		tabs: panes.State[*Tab]{}, jumps: jumplist.List{}, diff: gitdiff.NewState(), written: nil, previews: markdown.NewState(), follow: false, fitted: fitted{tab: nil, marks: 0, shown: false, diff: false, rows: 0},
+		tabs: panes.State[*Tab]{}, jumps: jumplist.List{}, diff: gitdiff.NewState(), written: nil, unsaving: false, previews: markdown.NewState(), follow: false, fitted: fitted{tab: nil, marks: 0, shown: false, diff: false, rows: 0},
 	}
 }
 
