@@ -1,6 +1,9 @@
 package backend
 
-import "bytes"
+import (
+	"bytes"
+	"slices"
+)
 
 // maxPartial は、途中のシーケンスとして覚えておく長さ。coneko-term が OSC・DCS・APC の中身として読む長さの上限と同じ。
 const maxPartial = 2 << 20
@@ -130,7 +133,7 @@ func (s *partialSeq) keep(b []byte) {
 // bytes は、途中のシーケンスの、ここまでのバイト列。途中でなければ空。次の feed まで使える。
 func (s *partialSeq) bytes() []byte {
 	if s.state == partialStringST {
-		return append(s.buf[:len(s.buf):len(s.buf)], 0x1b)
+		return append(slices.Clip(s.buf), 0x1b)
 	}
 	return s.buf
 }
