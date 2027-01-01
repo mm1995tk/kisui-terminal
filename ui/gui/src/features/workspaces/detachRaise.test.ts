@@ -21,6 +21,7 @@ const BROWSER: TabRef = { kind: "browser", id: "b1" };
 
 /** BROWSER を出したまま、native 側の「移す」・「戻す」で、それを持つ Window が替わる。keyInPane は、Main Window のキーがペインにあるか。 */
 function setup(keyInPane = true) {
+  let inPane = keyInPane;
   const calls: string[] = [];
   const [holder, setHolder] = createSignal<string | undefined>();
   let next = 0;
@@ -64,14 +65,15 @@ function setup(keyInPane = true) {
       activate: () => {},
       openSwitcher: () => {},
       newTab: () => {},
-      keyInPane: () => keyInPane,
+      keyInPane: () => inPane,
       report: () => {},
       cannot: () => {},
     }),
     dispose,
   }));
   const ask = (e: DetachedAskEvent) => request?.(e);
-  return { d, calls, dispose, ask, setRecord, setShown };
+  const setKeyInPane = (v: boolean) => void (inPane = v);
+  return { d, calls, dispose, ask, setRecord, setShown, setKeyInPane };
 }
 
 describe("開き直したタブの Window を、前に出すか（つなぎ目。#616）", () => {
@@ -114,6 +116,43 @@ describe("開き直したタブの Window を、前に出すか（つなぎ目�
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(calls, ["focus detached-2"]);
     dispose();
+  });
+});
+
+describe("開き直した Window が見えたとき（native 側の知らせ shown）に、キーを渡すかを決め直す", () => {
+  const SHOWN: DetachedAskEvent = { label: "detached-1", op: "shown" };
+  /** 開き直してから Window が見えるまでに meanwhile をして、見えた後に前に出したものを返す。 */
+  async function shownAfter(
+    meanwhile: (x: ReturnType<typeof setup>) => void,
+    event = SHOWN,
+  ) {
+    const x = setup();
+    await new Promise((r) => setTimeout(r, 0));
+    await x.d.restore(BROWSER);
+    x.calls.length = 0;
+    meanwhile(x);
+    x.ask(event);
+    x.dispose();
+    return x.calls;
+  }
+
+  it("そのタブを出したままで、キーがペインにあれば、前に出す", async () => {
+    assert.deepEqual(await shownAfter(() => {}), ["focus detached-1"]);
+  });
+
+  it("見えるまでに Dialog を開いた・ほかのタブへ移ったなら、前に出さない", async () => {
+    assert.deepEqual(await shownAfter((x) => x.setKeyInPane(false)), []);
+    assert.deepEqual(
+      await shownAfter((x) =>
+        x.setShown({ kind: "db", id: "d", target: "x", connection: "c" }),
+      ),
+      [],
+    );
+  });
+
+  it("出しているタブのものでない Window なら、前に出さない", async () => {
+    const other: DetachedAskEvent = { label: "detached-2", op: "shown" };
+    assert.deepEqual(await shownAfter(() => {}, other), []);
   });
 });
 
