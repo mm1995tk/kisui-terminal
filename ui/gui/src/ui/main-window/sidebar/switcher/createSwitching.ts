@@ -1,6 +1,7 @@
 // Workspace switcher（リーダーの w・t）を開く・閉じる。選んでいる間の持ち物（createSwitcher.ts）を、開くたびに作り、閉じたら捨てる。
 // Dialog ではなくサイドバーの中に出すので、キーの行き先と、外を押したときに閉じることは、ここで決める：
-// - やめたら（Esc）、開く前の所へキーを戻す。選んだら、選んだタブの Pane へ向ける。
+// - やめたら（Esc）、開く前の所へキーを戻す。それがペインで、タブを Detached Window に出していれば、その Window を前に出す。
+//   選んだら、選んだタブの Pane へ向ける。
 // - 外を押した・ほかの操作がキーをほかへ向けたら、キーはそのままにして閉じる。`?` の一覧などの Dialog が上に出ている間は閉じない。
 import {
   createEffect,
@@ -58,7 +59,10 @@ export function createSwitching(deps: {
   >;
   emptyTabs: Pick<EmptyTabs, "add">;
   asks: Pick<CloseAsks, "at" | "answer" | "cancel">;
-  focusUi: Pick<FocusUi, "focusTerminal" | "hasPageReturn">;
+  focusUi: Pick<
+    FocusUi,
+    "focusTerminal" | "hasPageReturn" | "keyInPane" | "passToDetached"
+  >;
 }): {
   /** 開いている間の持ち物。開いていなければ undefined */
   switcher: Accessor<Switcher | undefined>;
@@ -99,7 +103,12 @@ export function createSwitching(deps: {
         get rows() {
           return workspaces.rows();
         },
-        onGo: (r) => choose(() => workspaces.goRow(r)),
+        onGo: (r) => {
+          const here = r.band.focused;
+          choose(() => workspaces.goRow(r));
+          // 今のワークスペースを選び直した。出しているタブは替わらないので、Detached Window を前に出すのは、ここで頼む
+          if (here) focusUi.passToDetached();
+        },
         onTab: (gid, key) => choose(() => tabs.selectTab(gid, key)),
         onReorder: workspaces.reorder,
         onDrop: workspaces.dropBefore,
@@ -119,7 +128,11 @@ export function createSwitching(deps: {
         onTabClose: (gid, key) => void tabs.closeTabRow(gid, key, "switcher"),
         onTabReorder: tabs.moveTabByStep,
         onNewTab: (gid) => deps.emptyTabs.add(gid),
-        onCancel: cancel,
+        // ほかの操作をするために閉じる leave では、前に出さない（その操作は、この Window でする）
+        onCancel: () => {
+          cancel();
+          if (focusUi.keyInPane()) focusUi.passToDetached();
+        },
       }),
     );
   });

@@ -39,8 +39,12 @@ export function createFocus(deps: {
   resizeMode: Accessor<boolean>;
   /** リーダーに入っているか */
   inLeader: () => boolean;
+  /** Workspace switcher を開いているか */
+  switcherOpen: () => boolean;
   /** 移っている間に打たれたキー。ターミナルにキーを向け始めたときと、向け終えたときに知らせる */
   typeahead: Pick<Typeahead<unknown>, "focusing" | "waiting" | "focused">;
+  /** 出しているタブを Detached Window に出していれば、その Window を前に出す */
+  revealDetached: () => void;
 }) {
   const { els, focus, workspaces, shownBrowserTab, resizeMode } = deps;
   // キーを向ける関数。描いた部品が渡す（無くなったら undefined）
@@ -64,7 +68,7 @@ export function createFocus(deps: {
   /** focusWhenDrawn を呼んだ回数。後から呼ばれたら、前の呼び出しの待ちをやめるため */
   let turn = 0;
   /**
-   * 描かれるのを待って向ける。まず microtask で向け、キーが届かなかったら、2 フレーム後にもう一度向ける。それでも届かず、
+   * 描かれるのを待って向ける（待つ間に利用者が Workspace switcher を開いたら、やめる。キーを取ると閉じてしまう）。まず microtask で向け、キーが届かなかったら、2 フレーム後にもう一度向ける。それでも届かず、
    * 取っておいたキーがあれば、キーがほかへ移らない限り、REACH_FRAMES まで 1 フレームごとに向ける（エディタは、開くまでに少しかかる）。
    */
   function focusWhenDrawn(go: () => void, reached: () => boolean) {
@@ -78,6 +82,7 @@ export function createFocus(deps: {
       if (reached()) return done();
       const retry = (left: number) => {
         if (mine !== turn) return;
+        if (deps.switcherOpen()) return done();
         go();
         if (reached() || left === 0 || !typeahead.waiting()) return done();
         const at = document.activeElement;
@@ -201,6 +206,10 @@ export function createFocus(deps: {
         },
         onUserInput: watchUserInput,
         tryFocus: () => {
+          // キーが body にある（誰も向けていない）あいだだけ向ける。マシンにつながる前に、利用者が Workspace switcher を開いた・
+          // ほかの自動のフォーカスが先に向けたなら、取り返さない
+          const a = document.activeElement;
+          if (a && a !== document.body) return "done";
           // ブラウザのタブ・DB のタブ・空のタブ・空のワークスペースは、focusTerminal が向け先を決める（待ちも持つ）
           if (
             untrack(shownBrowserTab) ||
@@ -211,9 +220,6 @@ export function createFocus(deps: {
             focusTerminal();
             return "done";
           }
-          // キーが body にある（誰も向けていない）あいだだけ向ける。ほかの自動のフォーカスが先に向けたなら、取り返さない
-          const a = document.activeElement;
-          if (a && a !== document.body) return "done";
           focusActivePane?.();
           return els.main?.contains(document.activeElement) ? "done" : "retry";
         },
@@ -222,19 +228,26 @@ export function createFocus(deps: {
   );
   onCleanup(() => stopStartTermFocus?.());
 
+  /** キーがペインにあるか（どこにも無いときも含む）。Dialog・リーダー・リサイズモード・サイドバーなどを使っていれば false */
+  function keyInPane(): boolean {
+    if (
+      deps.inLeader() ||
+      untrack(resizeMode) ||
+      document.querySelector("dialog[open]")
+    )
+      return false;
+    const at = document.activeElement;
+    return !at || at === document.body || !!els.main?.contains(at);
+  }
+
   return {
     focusTerminal,
-    /** キーがペインにあるか（どこにも無いときも含む）。Dialog・リーダー・リサイズモード・サイドバーなどを使っていれば false */
-    keyInPane(): boolean {
-      if (
-        deps.inLeader() ||
-        untrack(resizeMode) ||
-        document.querySelector("dialog[open]")
-      )
-        return false;
-      const at = document.activeElement;
-      return !at || at === document.body || !!els.main?.contains(at);
-    },
+    keyInPane,
+    /**
+     * 利用者がペインを押した・キーをペインに戻したときに呼ぶ。そのタブを Detached Window に出していれば、この Window のペインには案内しか
+     * 無く、打った字が消えるので、その Window を前に出してキーを渡す
+     */
+    passToDetached: deps.revealDetached,
     /** ページから押したときに覚えた「キーを戻す先」を捨てる（押した操作がキーをほかへ向けるとき） */
     forgetPageReturn() {
       pageReturn = undefined;

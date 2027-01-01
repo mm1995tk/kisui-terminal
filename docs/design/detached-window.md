@@ -95,6 +95,7 @@ tauri の権限（`ui/gui/src-tauri/capabilities/`）：
 - **Detached Window の画面から Main Window への頼み**：native 側の `detached_request`（`from_detached`）。頼めるのは、決めた 4 つ（`attach` `workspace` `tab` `newTab`）だけで、引数を持たない。どのタブかは、頼んだ Window が今持っているタブで決まる（画面からタブの id を受け取らない）。native 側が頼んだ Window のラベルを付けて Main Window の画面に `detached-request` を送り、Main Window を前に出す。capability（`detached-window.json`）は広げていない。
 - **前に出すのは、出しているタブが替わったとき全般**：Detached Window を前に出すのは、人がタブを選んだときに限らない。出しているタブが、Detached Window にあるタブに替わったときは、替わった道（行を押す・`kisui tab show`・出していたタブが閉じて次のタブに移った、など）によらず前に出す。出しているタブが替わること自体は、今までも、閉じたあとに次のタブへキーが移る動きとして起きていて、前に出すのは、その結果の見える所を見せるだけにした。Window を動かす新しい口は増やしていない（Pane の中のプログラムからは、`keysMayMove` を通る `kisui tab show` などで出しているタブが替わったときだけ前に出る。タブの移す・戻すは、これまでどおりできない）。人がほかのアプリで作業している間に前に出る場合があるのは、分かった上で受け入れた（出しているタブが替わった Window を見せないほうが、迷子になりやすい）。
 - **Detached Window を閉じる**：そのタブも閉じる。Main Window を閉じると、Detached Window も全部閉じる（土台）。
+- **Main Window のペインにキーを向けたとき**：出しているタブが Detached Window にあれば、Main Window のペインには案内しか無く、打った字が消えるので、その Window を前に出してキーを渡す。案内を押したとき、Workspace switcher で今のワークスペースを選び直したとき、Workspace switcher を Esc などで選ばずに閉じてキーがペインに戻ったとき（Detached Window の `w` `t` で開いたときは、元の Window に戻ることになる）。サイドバー・URL バー・リーダーは、Main Window で使える。
 - **Main Window のペインの操作**：選んでいるのが Detached Window にあるターミナルのタブのとき、`pane.*`（Cmd+W・Cmd+D・リサイズモードなど）と `p` のペインの Dialog は、Main Window の（見えていない）ペインには何もせず、その Window を前に出す。転送はしない（どのペインを閉じるかの判断を、見ている Window に任せる）。ブラウザと DB の Dialog（`a`）は、状態を Main Window が持つので、移していても開く。
 
 ## Window の動き
