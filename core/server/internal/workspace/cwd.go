@@ -3,6 +3,9 @@ package workspace
 // ワークスペースのルート探しと、シェルの cwd の取得。設計は docs/design/gui-protocol.md の「ワークスペース」。
 
 import (
+	"bufio"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -59,11 +62,11 @@ func gitHead(root string) (branch, sha string, ok bool) {
 		return "", "", false
 	} else if !fi.IsDir() {
 		// git worktree / submodule: "gitdir: <path>"
-		b, err := os.ReadFile(dot)
-		if err != nil {
+		s, ok := readGitFile(dot)
+		if !ok {
 			return "", "", false
 		}
-		rest, found := strings.CutPrefix(strings.TrimSpace(string(b)), "gitdir:")
+		rest, found := strings.CutPrefix(s, "gitdir:")
 		if !found {
 			return "", "", false
 		}
@@ -72,36 +75,61 @@ func gitHead(root string) (branch, sha string, ok bool) {
 			gitDir = filepath.Join(root, gitDir)
 		}
 	}
-	b, err := os.ReadFile(filepath.Join(gitDir, "HEAD"))
-	if err != nil {
+	s, ok := readGitFile(filepath.Join(gitDir, "HEAD"))
+	if !ok {
 		return "", "", false
 	}
-	s := strings.TrimSpace(string(b))
 	ref, symbolic := strings.CutPrefix(s, "ref:")
 	if !symbolic {
 		return "", shortSHA(s), true
 	}
 	ref = strings.TrimSpace(ref)
+	if !validRef(ref) {
+		return "", "", false
+	}
 	branch = strings.TrimPrefix(ref, "refs/heads/")
 	return branch, shortSHA(readRef(gitDir, ref)), true
+}
+
+// gitFileMax は、.git の中の 1 行だけのファイル（HEAD・commondir・ref）と、ファイルの .git の大きさの上限。
+// 中身はパスか ref の名前かコミットなので、パスの長さの上限（4096）が入ればよい。
+const gitFileMax = 8 << 10
+
+// readGitFile は、.git の中の 1 行だけのファイルを、前後の空白を除いて返す。普通のファイルでないか、gitFileMax を超えれば ok は false。
+func readGitFile(p string) (s string, ok bool) {
+	f, err := openRegular(p, gitFileMax)
+	if err != nil {
+		return "", false
+	}
+	defer f.Close()
+	// 読む間に大きくなっても、上限を超えては読まない
+	b, err := io.ReadAll(io.LimitReader(f, gitFileMax+1))
+	if err != nil || len(b) > gitFileMax {
+		return "", false
+	}
+	return strings.TrimSpace(string(b)), true
+}
+
+// validRef は、HEAD に書かれた ref を、.git の中のファイルの名前として使ってよいか。
+// git の ref は refs/ で始まり、".." と制御文字を含まない（git check-ref-format）。
+func validRef(ref string) bool {
+	return strings.HasPrefix(ref, "refs/") && !strings.Contains(ref, "..") &&
+		!strings.ContainsFunc(ref, func(r rune) bool { return r < 0x20 || r == 0x7f })
 }
 
 // readRef は ref（refs/heads/main など）が指すコミットを読む。ref のファイル、無ければ packed-refs。
 // worktree では ref と packed-refs は gitDir ではなく共通の .git（commondir）にある。分からなければ ""。
 func readRef(gitDir, ref string) string {
 	dirs := []string{gitDir}
-	if b, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil {
-		c := strings.TrimSpace(string(b))
+	if c, ok := readGitFile(filepath.Join(gitDir, "commondir")); ok {
 		if !filepath.IsAbs(c) {
 			c = filepath.Join(gitDir, c)
 		}
 		dirs = append(dirs, c)
 	}
 	for _, d := range dirs {
-		if b, err := os.ReadFile(filepath.Join(d, filepath.FromSlash(ref))); err == nil {
-			if s := strings.TrimSpace(string(b)); s != "" {
-				return s
-			}
+		if s, ok := readGitFile(filepath.Join(d, filepath.FromSlash(ref))); ok && s != "" {
+			return s
 		}
 	}
 	for _, d := range dirs {
@@ -112,20 +140,25 @@ func readRef(gitDir, ref string) string {
 	return ""
 }
 
-// packedRefsMax は packedRefsCache に取っておくファイルの数の上限。
+// packedRefsMax は packedRefsCache に取っておく結果の数の上限。
 const packedRefsMax = 64
 
-// packedRefsCache は packed-refs を読んだ結果（ref -> コミット）を、ファイルの mtime・大きさ・ファイル（inode）が変わるまで取っておく。git は packed-refs を lock ファイルからの rename で書き換えるので、inode も見れば、mtime が粗いファイルシステムで同じ時刻に 2 回書き換えられても読み直せる。
+// packedRefsFileMax は、読む packed-refs の大きさの上限。1 行は 60 バイトほどなので、100 万個ほどの ref が入る。
+const packedRefsFileMax = 64 << 20
+
+// packedRefsCache は packed-refs から ref を探した結果を、ファイルの mtime・大きさ・ファイル（inode）が変わるまで取っておく。git は packed-refs を lock ファイルからの rename で書き換えるので、inode も見れば、mtime が粗いファイルシステムで同じ時刻に 2 回書き換えられても読み直せる。
 // 閉じたワークスペースの分が溜まり続けないよう、packedRefsMax 件を超えたら捨てて読み直す。
 // buildWorkspaces は 1 秒ごとに呼ばれ、packed-refs は大きいことがあるため。
 var packedRefsCache struct {
 	sync.Mutex
-	by map[string]packedRefs
+	by map[packedKey]packedSHA
 }
 
-type packedRefs struct {
+type packedKey struct{ file, ref string }
+
+type packedSHA struct {
 	info os.FileInfo
-	refs map[string]string
+	sha  string // 無ければ ""
 }
 
 // packedRef は packed-refs の file から ref のコミットを探す。無ければ ""。
@@ -136,25 +169,38 @@ func packedRef(file, ref string) string {
 	}
 	packedRefsCache.Lock()
 	defer packedRefsCache.Unlock()
-	if c, ok := packedRefsCache.by[file]; ok && os.SameFile(c.info, fi) && c.info.ModTime().Equal(fi.ModTime()) && c.info.Size() == fi.Size() {
-		return c.refs[ref]
+	key := packedKey{file, ref}
+	if c, ok := packedRefsCache.by[key]; ok && os.SameFile(c.info, fi) && c.info.ModTime().Equal(fi.ModTime()) && c.info.Size() == fi.Size() {
+		return c.sha
 	}
-	b, err := os.ReadFile(file)
-	if err != nil {
+	sha, err := scanPackedRefs(file, ref)
+	// 長すぎる行は packed-refs の形ではない。読み直しても同じなので、「無い」として取っておく
+	if err != nil && !errors.Is(err, bufio.ErrTooLong) {
 		return ""
 	}
-	refs := map[string]string{}
-	for l := range strings.SplitSeq(string(b), "\n") {
+	if packedRefsCache.by == nil || len(packedRefsCache.by) >= packedRefsMax {
+		packedRefsCache.by = map[packedKey]packedSHA{}
+	}
+	packedRefsCache.by[key] = packedSHA{fi, sha}
+	return sha
+}
+
+// scanPackedRefs は packed-refs の file を 1 行ずつ読み、ref のコミットを探す。無ければ ""。
+func scanPackedRefs(file, ref string) (string, error) {
+	f, err := openRegular(file, packedRefsFileMax)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(io.LimitReader(f, packedRefsFileMax))
+	for sc.Scan() {
 		// "<sha> <ref>"。"#" 始まり（ヘッダ）と "^" 始まり（タグの指す先）は読まない。
-		if sha, name, ok := strings.Cut(strings.TrimSpace(l), " "); ok && !strings.HasPrefix(sha, "#") && !strings.HasPrefix(sha, "^") {
-			refs[name] = sha
+		sha, name, ok := strings.Cut(strings.TrimSpace(sc.Text()), " ")
+		if ok && name == ref && !strings.HasPrefix(sha, "#") && !strings.HasPrefix(sha, "^") {
+			return sha, nil
 		}
 	}
-	if packedRefsCache.by == nil || len(packedRefsCache.by) >= packedRefsMax {
-		packedRefsCache.by = map[string]packedRefs{}
-	}
-	packedRefsCache.by[file] = packedRefs{fi, refs}
-	return refs[ref]
+	return "", sc.Err()
 }
 
 func shortSHA(s string) string {
