@@ -81,6 +81,8 @@ fn every_command_checks_its_caller() {
         "detached_tab_send",
         // タブを Main Window へ戻す・Main Window でワークスペースやタブを切り替えてもらう頼み（#614）
         "detached_request",
+        // 開き直した Window の画面が、キーを受けられるようになった知らせ（#616）
+        "detached_window_ready",
     ];
     // クリップボードの履歴の Window の画面だけが呼べる命令
     const POPUP: &[&str] = &["clipboard_popup_copy", "clipboard_popup_dismiss"];

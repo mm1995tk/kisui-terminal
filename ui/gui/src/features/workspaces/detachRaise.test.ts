@@ -42,7 +42,7 @@ function setup(keyInPane = true) {
     },
     closePage: async (t) => void calls.push(`page ${t.id}`),
     focusWindow: async (l) => void calls.push(`focus ${l}`),
-    focusMain: async () => {},
+    focusMain: async () => void calls.push("main"),
     onRequest: async (h) => {
       request = h;
       return () => {};
@@ -119,12 +119,12 @@ describe("開き直したタブの Window を、前に出すか（つなぎ目�
   });
 });
 
-describe("開き直した Window が見えたとき（native 側の知らせ shown）に、キーを渡すかを決め直す", () => {
-  const SHOWN: DetachedAskEvent = { label: "detached-1", op: "shown" };
+describe("開き直した Window がキーを受けられるようになったとき（native 側の知らせ ready）に、キーを渡すかを決め直す", () => {
+  const READY: DetachedAskEvent = { label: "detached-1", op: "ready" };
   /** 開き直してから Window が見えるまでに meanwhile をして、見えた後に前に出したものを返す。 */
-  async function shownAfter(
+  async function readyAfter(
     meanwhile: (x: ReturnType<typeof setup>) => void,
-    event = SHOWN,
+    event = READY,
   ) {
     const x = setup();
     await new Promise((r) => setTimeout(r, 0));
@@ -137,13 +137,13 @@ describe("開き直した Window が見えたとき（native 側の知らせ sho
   }
 
   it("そのタブを出したままで、キーがペインにあれば、前に出す", async () => {
-    assert.deepEqual(await shownAfter(() => {}), ["focus detached-1"]);
+    assert.deepEqual(await readyAfter(() => {}), ["focus detached-1"]);
   });
 
   it("見えるまでに Dialog を開いた・ほかのタブへ移ったなら、前に出さない", async () => {
-    assert.deepEqual(await shownAfter((x) => x.setKeyInPane(false)), []);
+    assert.deepEqual(await readyAfter((x) => x.setKeyInPane(false)), []);
     assert.deepEqual(
-      await shownAfter((x) =>
+      await readyAfter((x) =>
         x.setShown({ kind: "db", id: "d", target: "x", connection: "c" }),
       ),
       [],
@@ -151,8 +151,8 @@ describe("開き直した Window が見えたとき（native 側の知らせ sho
   });
 
   it("出しているタブのものでない Window なら、前に出さない", async () => {
-    const other: DetachedAskEvent = { label: "detached-2", op: "shown" };
-    assert.deepEqual(await shownAfter(() => {}, other), []);
+    const other: DetachedAskEvent = { label: "detached-2", op: "ready" };
+    assert.deepEqual(await readyAfter(() => {}, other), []);
   });
 });
 
@@ -235,7 +235,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
           },
           closePage: async () => {},
           focusWindow: async (l) => void calls.push(`raise ${l}`),
-          focusMain: async () => {},
+          focusMain: async () => void calls.push("main"),
           onRequest: async (h) => {
             request = h;
             return () => {};
@@ -302,5 +302,70 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
       "attach browser (other)",
       "activate term",
     ]);
+  });
+});
+
+describe("Detached Window を前に出すのと行き違いに、リーダーに入ったとき", () => {
+  it("頼んだ直後なら、Main Window を前に戻して、リーダーを続ける（1 回だけ）", async () => {
+    const x = setup();
+    await x.d.detach(BROWSER);
+    x.d.reveal(BROWSER);
+    x.calls.length = 0;
+    assert.equal(x.d.takeBack(), true);
+    assert.deepEqual(x.calls, ["main"]);
+    assert.equal(x.d.takeBack(), false);
+    // リーダーを閉じたら、もう一度前に出す
+    x.calls.length = 0;
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, ["focus detached-1"]);
+    x.dispose();
+  });
+
+  it("頼んでいなければ、利用者がほかの Window へ移ったので、何もしない", () => {
+    const x = setup();
+    assert.equal(x.d.takeBack(), false);
+    assert.deepEqual(x.calls, []);
+    x.dispose();
+  });
+});
+
+describe("リーダーの途中で、開き直した Window がキーを受けられるようになったとき", () => {
+  /** リーダーの途中（キーがペインに無い）で知らせを受けた様子 */
+  async function readyInLeader() {
+    const x = setup();
+    await new Promise((r) => setTimeout(r, 0));
+    await x.d.restore(BROWSER);
+    x.calls.length = 0;
+    x.setKeyInPane(false);
+    x.ask({ label: "detached-1", op: "ready" });
+    assert.deepEqual(x.calls, []);
+    return x;
+  }
+
+  it("リーダーを閉じてキーがペインに戻ったら、前に出す（1 回だけ）", async () => {
+    const x = await readyInLeader();
+    x.setKeyInPane(true);
+    x.d.leaderLeft();
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, ["focus detached-1"]);
+    x.dispose();
+  });
+
+  it("出していないタブの Window の知らせが後から届いても、出しているタブの Window を前に出す", async () => {
+    const x = await readyInLeader();
+    x.ask({ label: "detached-9", op: "ready" });
+    x.setKeyInPane(true);
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, ["focus detached-1"]);
+    x.dispose();
+  });
+
+  it("リーダーで Dialog などを開いたら、前に出さない。あとでリーダーを閉じても出さない", async () => {
+    const x = await readyInLeader();
+    x.d.leaderLeft();
+    x.setKeyInPane(true);
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, []);
+    x.dispose();
   });
 });
