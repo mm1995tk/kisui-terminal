@@ -1,12 +1,12 @@
 # リリースの流れ
 
-kisui-terminal のリリースは、同じコミットの shijimi-editor（shj）も一緒に出します。GitHub の Release は 1 つです。shj は npm にも出します。版は別です。shj の版と npm のことは [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
+kisui-terminal のリリースは、同じコミットの shijimi-editor（shj）も一緒に出します。GitHub の Release は 1 つです。shj は npm にも出します。版は別です。shj の版と npm のことは [docs/editor/releasing.md](editor/releasing.md) にあります。リリースは、開発の VM の release-gate（`AGENTS.md` の「リリース」）が、診断を終えた main のコミットを入力 `ref` で渡して起動します。安定版は週に 1 回、nightly 版と Firefox の拡張機能は毎日です。人が起動してもかまいませんが、`ref` は `diagnosed` ブランチ（release-gate が診断を終えた位置）の上のコミットに限り、それ以外はワークフローが止めます。診断の前のコミットを急いで出したいときは、release-gate の朝を回します（診断してから出ます）。
 
 ## 版
 
 - 版は `desktop/src-tauri/Cargo.toml` の `version` です。0.x の間は、利用者から見える機能が増えたか破壊的な変更があれば minor、それ以外は patch を上げます。
 - 版は PR では上げません。Actions の「リリース」（`release.yml`）が、入力 `bump`（`patch`・`minor`・`major`）の桁を上げます（`gh workflow run release.yml --ref main -f bump=<桁> -f shj_bump=<桁> -f ref=<コミット>`）。`ref` のコミットの `Cargo.toml` の `version` と `Cargo.lock` の kisui-terminal の行を書き換えたコミットを作ってタグ `v<版>` を打ち、そのコミットを main に取り込んで（`ref` が main の先頭なら早送り、main が進んでいればマージのコミット）、main とタグを一緒に push します。上げた版のタグがもうあれば止まります。
-- 入力 `shj_bump` は、一緒に出す shj の版の桁です。kisui-terminal の `bump` とは別に、shj の変更だけを見て決めます（決め方は [apps/editor/docs/releasing.md](../apps/editor/docs/releasing.md) の「桁の決め方」）。shj が前のリリースから変わっていなければ使いません。
+- 入力 `shj_bump` は、一緒に出す shj の版の桁です。kisui-terminal の `bump` とは別に、shj の変更だけを見て決めます（決め方は [docs/editor/releasing.md](editor/releasing.md) の「桁の決め方」）。shj が前のリリースから変わっていなければ使いません。
 - ワークフロー全体を再実行すると、版をもう 1 つ上げます。ビルドが落ちたときは、落ちたジョブだけを再実行します。
 - Release のタグは `v<版>` で、GitHub の「Latest」の印が付きます。
 
@@ -17,7 +17,7 @@ GitHub が自動で作る一覧（What's Changed。PR の題・作者・リン�
 ## 同梱する shj
 
 - 同梱する shj は、kisui-terminal と同じコミットの `apps/editor/` から作ります。同じコミットなので、kisui と必ず同じ版の取り決めで動きます。
-- Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `apps/editor/packaging/build-shj.sh` が作ります。
+- Nix では flake の `shijimi-editor`（nightly 版は `shijimi-editor-nightly`）、リリースのワークフローでは `packaging/build-shj.sh` が作ります。
 - 出る版は `apps/editor/VERSION` の版に、kisui-terminal のコミットを付けたものです（例：`v0.13.0 (abc1234)`）。Release の説明にも、その版（コミットの前まで）を書きます。
 
 ## 上がるもの（`build.yml`）

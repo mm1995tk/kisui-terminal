@@ -20,7 +20,7 @@ import { EditorFrame } from "./EditorView.tsx";
 const RAN_MS = 5000;
 
 /**
- * エディタの画面を、ほかの App の中の入力欄にしたもの（docs/design/gui-screen.md の「欄」）。
+ * エディタの画面を、ほかの App の中の入力欄にしたもの（docs/editor/design/gui-screen.md の「欄」）。
  * 字は使う App が持つので、shj が止まっても、始め直せば続きを書ける（取り消しの記録は無くなる）。
  */
 export function EditorField(props: TextFieldProps): JSX.Element {

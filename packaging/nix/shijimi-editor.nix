@@ -13,9 +13,9 @@
 }:
 let
   inherit (pkgs) lib;
-  root = ../../../..;
+  root = ../..;
   # shj の版。書いてあるのはこのファイルだけで、shj も自分に埋め込む（kisui-terminal の版とは別）
-  version = lib.fileContents ../../VERSION;
+  version = lib.fileContents ../../apps/editor/VERSION;
   suffix = lib.optionalString (channel != "") "-${channel}";
   bin = "shj${suffix}";
   alias = "shijimi${suffix}";

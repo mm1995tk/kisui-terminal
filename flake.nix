@@ -52,7 +52,7 @@
           # shj（apps/editor/。入り口は cmd/shj）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
           mkShijimiEditor =
             channel:
-            import ./apps/editor/packaging/nix/shijimi-editor.nix {
+            import ./packaging/nix/shijimi-editor.nix {
               inherit
                 pkgs
                 go
@@ -344,6 +344,6 @@
     // {
       homeManagerModules.default = import ./packaging/nix/home-manager-module.nix self;
       homeManagerModules.kisui-terminal = self.homeManagerModules.default;
-      homeManagerModules.shijimi-editor = import ./apps/editor/packaging/nix/home-manager-module.nix self;
+      homeManagerModules.shijimi-editor = import ./packaging/nix/shijimi-editor-home-manager-module.nix self;
     };
 }

@@ -102,7 +102,10 @@ jobs:
           tauri=desktop/src-tauri
           git cat-file -e "$sha:$tauri/tauri.conf.json" 2>/dev/null || tauri=ui/gui/src-tauri
           echo "CARGO_TOML=$tauri/Cargo.toml" >> "$GITHUB_ENV"
-          for f in apps/editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh apps/editor/packaging/npm/pack.sh package-lock.json "$tauri/tauri.conf.json"; do
+          # packaging/ にまとめる前のコミットでは、shj のものは apps/editor/packaging/ にある
+          shj_packaging=packaging
+          git cat-file -e "$sha:$shj_packaging/build-shj.sh" 2>/dev/null || shj_packaging=apps/editor/packaging
+          for f in "$shj_packaging/build-shj.sh" packaging/build-kisui.sh packaging/build-remote.sh "$shj_packaging/npm/pack.sh" package-lock.json "$tauri/tauri.conf.json"; do
             if ! git cat-file -e "$sha:$f" 2>/dev/null; then
               echo "::error::$sha に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
@@ -166,7 +169,7 @@ jobs:
             exit 1
           fi
           if ! git rev-parse --verify --quiet "refs/tags/shj-v$current^{commit}" >/dev/null; then
-            echo "::error::前のリリースのタグ shj-v$current がありません（apps/editor/docs/releasing.md の「最初の 1 回」）"
+            echo "::error::前のリリースのタグ shj-v$current がありません（docs/editor/releasing.md の「最初の 1 回」）"
             exit 1
           fi
           if ! git merge-base --is-ancestor "shj-v$current" HEAD; then
