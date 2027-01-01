@@ -688,6 +688,7 @@ function start(opts: {
   const hooks: { gaveUp?: () => void } = {};
   const featureUi: FeatureUi = {
     focusTerminal: () => void ui.push("focusTerminal"),
+    keyInPane: () => true,
     gaveUpMoving: () => hooks.gaveUp?.(),
     forgetPageReturn: () => void ui.push("forgetPageReturn"),
     revealSidebar: () => void ui.push("revealSidebar"),

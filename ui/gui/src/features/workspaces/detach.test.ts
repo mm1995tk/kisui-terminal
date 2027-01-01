@@ -44,6 +44,7 @@ function setup(
       activate: () => {},
       openSwitcher: () => {},
       newTab: () => {},
+      keyInPane: () => true,
       report: () => {},
       cannot: (title) => void cannot.push(title),
       pageReady,
@@ -159,11 +160,11 @@ describe("作ったばかりの Browser tab を Detached Window へ移す（#617
   });
 });
 
-describe("次の起動で開き直したタブの Window は、前に出さない（#616）", () => {
+describe("次の起動で開き直したタブの Window を、前に出すか（#616）", () => {
   const key = refKey(BROWSER);
   const shown = (label = "") => `${key}\n${label}`;
 
-  it("出しているタブを開き直しで移しても、その Window を前に出さない（答えるだけで、印は変えない）", () => {
+  it("前に出さないと決めたタブは、出しているタブでも、その Window を前に出さない（答えるだけで、印は変えない）", () => {
     const quiet = new Set([key]);
     assert.equal(windowToRaise(shown("detached-1"), shown(), quiet), undefined);
     assert.equal(quiet.size, 1);
