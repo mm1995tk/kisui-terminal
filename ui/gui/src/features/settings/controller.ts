@@ -2,7 +2,7 @@
 // 書いたあとの効かせ方：
 // - 読むたびに見る設定（通知の音・メモのプレビュー・ターミナルの始め方）は、書くだけでよい。
 // - Shortcut は、ここで入れ替える。
-// - Pane のすき間と背景の画像は、どの Window にも要るので、殻が知らせ、各 Window の画面が読み直す（index.tsx）。
+// - Pane のすき間と背景の画像は、どの Window にも要るので、native 側が知らせ、各 Window の画面が読み直す（index.tsx）。
 // - タブの一覧の高さは、Main Window の画面に渡す（changed）。
 // - 残り（言語・内蔵ブラウザ）は、再起動がいる（settings.ts の restart）。
 import { createSignal } from "solid-js";
@@ -22,7 +22,7 @@ import {
   type Written,
 } from "./settings.ts";
 
-/** 設定の画面に出すもの（殻の config_settings.rs の Settings）。 */
+/** 設定の画面に出すもの（native 側の config_settings.rs の Settings）。 */
 export interface SettingsFile {
   /** 2 つのファイルに書いてある値。どちらにも書いていない設定は無い */
   values: Partial<Record<SettingId, Written>>;
@@ -30,14 +30,14 @@ export interface SettingsFile {
   shortcuts: UserShortcut[];
 }
 
-/** 殻が書けなかった理由（config_settings.rs の SettingError）。 */
+/** native 側が書けなかった理由（config_settings.rs の SettingError）。 */
 export interface SettingError {
   kind: "form" | "notdir" | "notexec" | "notfile" | "suffix" | "file";
   /** form は設定の名前、file は場所を含む説明、ほかは書こうとした値 */
   detail: string;
 }
 
-/** 設定の画面が、外（Tauri の殻）に頼むこと。書けなければ SettingError で reject する。 */
+/** 設定の画面が、外（Tauri の native 側）に頼むこと。書けなければ SettingError で reject する。 */
 export interface SettingsOs {
   read(): Promise<SettingsFile>;
   /** config.local.toml に書く（null なら、そこから消す）。書いたあとの read と同じものを返す */
@@ -59,7 +59,7 @@ const FORM_ERRORS: Partial<Record<SettingId, Parameters<typeof T>[0]>> = {
   "gui.browser.passkey_sites": "settings.err.passkey",
 };
 
-/** 殻が書けなかった理由を、画面に出す文にする（殻から来たもの以外も受ける）。 */
+/** native 側が書けなかった理由を、画面に出す文にする（native 側から来たもの以外も受ける）。 */
 export function settingError(e: unknown): string {
   if (typeof e !== "object" || e === null || !("kind" in e))
     return T("settings.err.write", { error: String(e) });

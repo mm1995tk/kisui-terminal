@@ -1,0 +1,388 @@
+/* 内蔵ブラウザの Pane の枠（kisui の AppFrame.tsx が描く）。URL バーの並べ方（下の @container）の、大きさの測り元にする */
+[data-place="browser"] {
+  container-type: size;
+}
+/* 内蔵ブラウザのタブ 1 つの、帯の下の場所（#202。BrowserApp.tsx）。
+   ページそのものは、この上に子の webview を重ねて出す（pageViews.ts）。ここに見えるのは、ページを開いている途中・隠している間の案内だけ */
+.browser-area {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 上下の余白は付けない（付けると、余白の分より低くならず、低い Pane で下の Pane に重なる） */
+  padding: 0 24px;
+  background: var(--color-bg);
+}
+.browser-note {
+  margin: 0;
+  max-width: 40em;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ページの読み込みが、ページが出る前に失敗したときの表示（#432。BrowserApp.tsx）。ページは隠してあり、この箱が出る */
+.browser-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 40em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.browser-load-error h2 {
+  margin: 0;
+  font-size: var(--text-title);
+}
+.browser-load-error p {
+  margin: 0;
+}
+/* 長い URL（native 側は切らずに送る。「もう一度開く」がそのまま開き直すため）で画面が埋まらないように、4 行までにする */
+.browser-load-error-url {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* ブックマークの一覧（#205。BookmarkDialog.tsx）。行は題と、右に薄く URL */
+.bookmark-rows {
+  max-height: 50vh;
+}
+.bookmark-url {
+  font-family: var(--font-mono);
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ページ内検索の欄（#205。FindBar.tsx）。ブラウザを出す場所の下の端に置き、ページの上に重なる（data-overlay） */
+.find-bar {
+  position: absolute;
+  left: var(--space-8);
+  right: var(--space-8);
+  bottom: var(--space-8);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+.find-input {
+  flex: 0 1 280px;
+  min-width: 80px;
+  padding: 3px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-4);
+  background: var(--color-field);
+  color: var(--color-text-strong);
+  font: inherit;
+  font-size: var(--text-body);
+}
+.find-input:focus {
+  outline: 1px solid var(--state-focus-ring);
+}
+.find-input[aria-invalid="true"] {
+  border-color: var(--state-danger);
+  outline-color: var(--state-danger);
+}
+.find-status {
+  color: var(--state-danger);
+}
+.find-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* URL バー（#232。UrlBar.tsx）。Pane の上の端の帯の、App の部分に並べる。帯の見た目は ui/modules/pane-head/pane-head.css */
+.url-bar {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap; /* 開けなかった理由（.url-error）は次の行 */
+  gap: 0 var(--space-10);
+  align-items: center;
+  min-width: 0;
+}
+/* 開けなかった理由を出す間は、帯を高くする。地が途中で変わって見えないように、全部を塗る */
+[data-place="browser"] > .pane-head:has(.url-error) {
+  height: auto;
+  min-height: var(--pane-head-h);
+  padding-block: 5px;
+  --glass-bar-tone: var(--glass-solid);
+}
+/* 読み込み中の進み具合の線（#449）。バーの下の端に、バーの中だけで出す（ページはずらさず、重ねもしない） */
+.url-bar-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--color-accent);
+  transition: width 0.2s ease-out;
+  pointer-events: none;
+}
+.url-bar-button {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--text-input);
+  cursor: pointer;
+}
+.url-bar-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.url-bar-button:hover:not(:disabled) {
+  background: var(--button-bg-hover);
+}
+.url-bar-input {
+  flex: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 24px;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--pane-head-field);
+  box-shadow: var(--shadow-pane-head-field);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-caption);
+}
+.url-bar-input:focus {
+  outline: 1.5px solid var(--pane-focus-line);
+}
+.url-bar-input[aria-invalid="true"] {
+  outline: 1px solid var(--state-danger);
+}
+
+/* 打ったものを開けなかった理由。URL バーと新しいタブのページの入力欄のすぐ下 */
+.url-error {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--state-danger);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+/* Pane が低くて、ページを出せないこと（UrlBar.tsx の tooLow）。URL の欄の右に、バーの高さを変えずに出す */
+.url-bar-note {
+  flex: 2 1 0;
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 細い Pane では、戻る・進む・読み込み直すを隠し、マシンの名前と URL を残す（操作はブラウザのタブの Dialog でできる） */
+@container (max-width: 300px) {
+  .url-bar-button {
+    display: none;
+  }
+}
+/* 帯が細くなる、低い Pane（--pane-head-h） */
+@container (max-height: 150px) {
+  .url-bar-input,
+  .url-bar-button {
+    height: 20px;
+  }
+}
+/* 次の行が入らないほど低い Pane では、開けなかった理由も、URL の欄の右に出す */
+@container (max-height: 72px) {
+  [data-place="browser"] > .pane-head:has(.url-error) {
+    padding-block: 0;
+  }
+  .url-bar .url-error {
+    flex: 2 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* 新しいタブのページ（#238。NewTabPage.tsx）。ブラウザを出す場所を覆い、検索欄とブックマークのタイルを出す */
+.newtab {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.newtab-inner {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 12vh 24px 32px;
+}
+.newtab-title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  color: var(--color-text-strong);
+  text-align: center;
+}
+.newtab-note,
+.newtab-hint,
+.newtab-empty {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.newtab-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-field);
+  color: var(--color-text-strong);
+  font: inherit;
+  font-size: var(--text-input);
+}
+.newtab-input:focus {
+  outline: 1px solid var(--state-focus-ring);
+  outline-offset: -1px;
+}
+.newtab-input[aria-invalid="true"] {
+  border-color: var(--state-danger);
+  outline-color: var(--state-danger);
+}
+.newtab-heading {
+  margin: 18px 0 0;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  color: var(--color-text-muted);
+}
+.newtab-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.newtab-tile {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+.newtab-tile:hover,
+.newtab-tile[aria-current="true"] {
+  background: var(--state-hover-bg);
+}
+.newtab-tile[aria-current="true"] {
+  outline: 1px solid var(--state-selected-outline);
+}
+.newtab-tile-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.newtab-tile-head .newtab-tile-name {
+  flex: 1;
+  min-width: 0;
+}
+.newtab-tile-name,
+.newtab-tile-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.newtab-tile-name {
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+.newtab-tile-url {
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+/* ページの上に浮かべるもの（Notice・リーダーの案内・キャラクター・メニュー・ページ内検索の欄・トースト。data-overlay）を重ねている間（macOS。pageViews.ts の floatsOver）。
+   画面（メインの webview）をページの webview より前に出し、ページの場所の背景を塗らないで、ページが透けて見えるようにする。
+   ページの上には、半透明の色をかぶせて、操作できないことが一目で分かるようにする（すりガラス）。ぼかし（NSVisualEffectView）はまだ試していない。
+   CSS の backdrop-filter は、別の webview であるページをぼかせない（#255, #262）。
+   Window の地（modules/window-ground/）は、ページの所だけをくり抜く（すき間と URL バーの色を変えない）。
+   html と body には、起動時の白いチラつきを防ぐインラインの背景（index.html。#129）があり、インラインの指定は
+   !important の無い規則に勝つ。!important で消さないと、ページの場所が背景の色で塗られ、ページが見えない（真っ黒になる）。
+   startupBackground.test.ts が確かめる */
+html[data-page-overlay],
+html[data-page-overlay] body {
+  background: transparent !important;
+}
+/* ページのまわりの、Pane の左右と下の縁は、塗ったままにする（ページの所だけ、後ろを透かす） */
+html[data-page-overlay] .browser-area {
+  --page-edge: linear-gradient(var(--color-bg), var(--color-bg));
+  --page-tint: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  background:
+    var(--page-edge) left bottom / var(--pane-page-inset) 100% no-repeat,
+    var(--page-edge) right bottom / var(--pane-page-inset) 100% no-repeat,
+    var(--page-edge) left bottom / 100% var(--pane-page-inset) no-repeat,
+    linear-gradient(var(--page-tint), var(--page-tint));
+}
+/* ブックマークのフォルダ（#275）。一覧のダイアログの行と、新しいタブのページの幅いっぱいの見出し */
+.bookmark-folder {
+  font-weight: var(--weight-strong);
+}
+.newtab-tiles > .newtab-folder-item {
+  grid-column: 1 / -1;
+}
+.newtab-folder {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-6);
+  background: none;
+  color: var(--color-text-strong);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.newtab-folder:hover,
+.newtab-folder[aria-current="true"] {
+  background: var(--state-hover-bg);
+}
+.newtab-folder[aria-current="true"] {
+  outline: 1px solid var(--state-selected-outline);
+}

@@ -1,12 +1,12 @@
 // Workspace context（#607）の持ち物。ワークスペースごとの項目（URL とパス）を読み、足す・直す・消す・開く・コピーと、
 // 一覧の Dialog（リーダーの `r`）の開け閉め、今見ているものを入力せずに足す操作（リーダーの `R`。#610）を受け持つ。
 // Pane の中のコマンドから足す（`kisui workspace context add`。人が毎回許したものだけ。contextCommands.ts）ときも、ここの addTo で足す。項目の決まりは items.ts。
-// 覚えるのは殻（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：殻への頼みは WorkspaceContextOs で受け取る。
-// メモ（#612）を足す・書く・プレビューするのもここ。書く・プレビューするコマンド（argv）は殻が作り、ここは手元のマシンの新しい
-// Terminal tab で動かす（runLocal）。書くエディタのタブは、閉じたら消えて元のタブへ戻る。プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を一覧の中に出す。
+// 覚えるのは native 側（Window のある PC のデータのフォルダ）。画面にも Tauri にも触らない：native 側への頼みは WorkspaceContextOs で受け取る。
+// メモ（#612）を足す・書く・プレビューするのもここ。書く・プレビューするコマンド（argv）は native 側が作り、ここは手元のマシンの新しい
+// Terminal tab で動かす（runLocal）。書くエディタのタブは、閉じたら消えて元のタブへ戻る。プレビューのコマンドが無く、$EDITOR が shj でもなければ、native 側が答えた中身を一覧の中に出す。
 //
 // Global context（#736。どのワークスペースにも属さず、どのワークスペースからも読む）も、id が GLOBAL の項目として、同じ所で持つ
-// （殻は、別のファイルに覚える）。一覧の Dialog からの操作は、どちらの項目かを scope で受け取る。
+// （native 側は、別のファイルに覚える）。一覧の Dialog からの操作は、どちらの項目かを scope で受け取る。
 //
 // ワークスペースを閉じても、その Workspace context は消さない（閉じる操作で、確認なしに登録したものを失わないため。
 // 閉じたワークスペースの分はファイルに残るが、一覧には出ない）。
@@ -42,16 +42,16 @@ import {
   urlProblem,
 } from "./items.ts";
 
-/** 殻に頼むこと（本物は infrastructure/tauri/workspaceContext.ts）。 */
+/** native 側に頼むこと（本物は infrastructure/tauri/workspaceContext.ts）。 */
 export interface WorkspaceContextOs {
   /**
    * 覚えた Workspace context（片付けたあとの一覧と、片付けた数。workspace_context.rs の Loaded）。形は fromLoaded が確かめる。
-   * 覚えたファイルに、今の決まりに合わない値があれば、殻が直し、直せないものは外して控えのファイルに書く
+   * 覚えたファイルに、今の決まりに合わない値があれば、native 側が直し、直せないものは外して控えのファイルに書く
    */
   load(): Promise<unknown>;
   /**
    * ワークスペース workspace（Global context は GLOBAL）の項目を丸ごと置き換えて覚える（空なら、そのワークスペースの分を消す）。正しい形でないものがあれば断る
-   * （殻は、ここでは直さない）。答えは、覚える前に読んだファイルを片付けた数（形は tidyFrom が確かめる）
+   * （native 側は、ここでは直さない）。答えは、覚える前に読んだファイルを片付けた数（形は tidyFrom が確かめる）
    */
   save(workspace: string, items: readonly ContextItem[]): Promise<unknown>;
   /**
@@ -103,7 +103,7 @@ interface AddHad {
   item: ContextItem;
 }
 
-/** 足した・直した結果（add・replace）。item は覚えた項目（殻が直したあとの値）、error は覚えられなかった理由。 */
+/** 足した・直した結果（add・replace）。item は覚えた項目（native 側が直したあとの値）、error は覚えられなかった理由。 */
 export type Saved = { item: ContextItem } | { error: string };
 
 /** createWorkspaceContext が返す持ち物。 */
@@ -113,7 +113,7 @@ export type WorkspaceContext = ReturnType<typeof createWorkspaceContext>;
 const keyOf = (id: string, scope: ContextScope): string =>
   scope === "global" ? GLOBAL : id;
 
-/** 覚えられなかった理由（殻が断った e）を、人に出す文にする。 */
+/** 覚えられなかった理由（native 側が断った e）を、人に出す文にする。 */
 export const saveError = (scope: ContextScope, e: unknown): string =>
   T("workspaceContext.err.save", {
     context: contextName(scope),
@@ -211,7 +211,7 @@ export function createWorkspaceContext(deps: {
   /** itemsNow のために読み始めたか（読めなかったときに、聞かれるたびに読み直さない） */
   let asked = false;
 
-  /** 一覧の Dialog を開いた・閉じた回数。殻の答えを待つ間に、開いていた Dialog が閉じた（開き直した）かを、openMemo が見分ける */
+  /** 一覧の Dialog を開いた・閉じた回数。native 側の答えを待つ間に、開いていた Dialog が閉じた（開き直した）かを、openMemo が見分ける */
   let shown = 0;
 
   /** 書き換えた回数（change のたびに進む）。読んでいる間に書き換えたかを、read が見分ける */
@@ -221,9 +221,9 @@ export function createWorkspaceContext(deps: {
   let toldPending = false;
 
   /**
-   * 殻が覚えたファイルを片付けて、外したもの（項目ごと・題だけ）があれば、利用者に右下の知らせで伝える（外した数と、元の値を書いた控えのファイル）。
+   * native 側が覚えたファイルを片付けて、外したもの（項目ごと・題だけ）があれば、利用者に右下の知らせで伝える（外した数と、元の値を書いた控えのファイル）。
    * 外した値そのものは出さない（出してはいけない字を含むことがあるため）。直しただけ（何も外していない）なら知らせない。
-   * 片付けは、殻がファイルに書けたら 1 回で済む（次に読むときは、数が 0）。書けていない間（pending）は、読むたびに同じ数が
+   * 片付けは、native 側がファイルに書けたら 1 回で済む（次に読むときは、数が 0）。書けていない間（pending）は、読むたびに同じ数が
    * 返るので、1 回だけ知らせる。
    */
   function tell(t: TidyReport, pending: boolean) {
@@ -268,7 +268,7 @@ export function createWorkspaceContext(deps: {
   }
 
   /**
-   * 項目を、殻に正しい形に直してもらう（URL は読んで書き戻した形に、題は空白をそろえる。パスは直さない）。直せなければ理由。
+   * 項目を、native 側に正しい形に直してもらう（URL は読んで書き戻した形に、題は空白をそろえる。パスは直さない）。直せなければ理由。
    * 足す・直す項目は、どれもここを通してから、人に見せて覚える（見せる値と覚える値を、同じ文字列にする）。
    */
   async function fix(
@@ -323,7 +323,7 @@ export function createWorkspaceContext(deps: {
       const told = tidyFrom(await os.save(gid, next));
       // 覚えている間に読み直しが届いていても、覚えたものを出す
       setAll(now);
-      // 覚える前に殻が片付けたもの（読んだときに書けなかった分）があれば、知らせる
+      // 覚える前に native 側が片付けたもの（読んだときに書けなかった分）があれば、知らせる
       tell(told, false);
     } catch (e) {
       setAll(prev);
@@ -361,7 +361,7 @@ export function createWorkspaceContext(deps: {
    * ワークスペース gid（Global context は GLOBAL）に、項目を足して覚える（一番下に）。もう登録してあれば、書き換えずに had と、登録してある項目を返す
    * （題も上書きしない。答える側が、覚えていない題を見せないように）。
    * 上限を超えるなら、足さずに理由。読めていなければ、先に読んでから足す（読めない・覚えられなければ投げる）。
-   * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。item は、殻に直してもらったもの（fix）。
+   * リーダーの `R`（addCurrent）と `kisui workspace context add`（contextCommands.ts）が使う。item は、native 側に直してもらったもの（fix）。
    */
   function addTo(gid: string, item: ContextItem): Promise<AddResult> {
     return inTurn(async (): Promise<AddResult> => {
@@ -436,7 +436,7 @@ export function createWorkspaceContext(deps: {
   }
 
   /**
-   * 出しているワークスペースに、項目を足して覚える（殻に直してもらった値を覚える）。足せなければ、その理由を返す。
+   * 出しているワークスペースに、項目を足して覚える（native 側に直してもらった値を覚える）。足せなければ、その理由を返す。
    * 足せたら、覚えた項目を返す。
    * 読めていなければ、先に読んでから足す（覚えていたものを消さないため。読めなければ足さない）。
    */
@@ -463,7 +463,7 @@ export function createWorkspaceContext(deps: {
   }
 
   /**
-   * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない。殻に直してもらった値を覚える）。
+   * 出しているワークスペースの項目 old を next に置き換えて覚える（一覧の `e`。場所は変えない。native 側に直してもらった値を覚える）。
    * 置き換えられなければ、その理由を返す（old がもう無い・next がほかの項目と同じものを指す・覚えられない）。
    * 置き換えたら、覚えた項目を返す。
    * 直すのは一覧の Dialog からだけ（人が自分で打ったもの）。`kisui workspace context add` には直す頼みを作らない。
@@ -501,15 +501,15 @@ export function createWorkspaceContext(deps: {
         ? T("workspaceContext.err.memoBusy")
         : undefined;
 
-  /** メモを開くのに、殻の答えを待っているか */
+  /** メモを開くのに、native 側の答えを待っているか */
   let memoOpening = false;
 
   /**
-   * メモを書く（edit。一覧の e）・プレビューする（preview。一覧の Enter）（#612）。殻に、手元のマシンのペインで動かすものを聞き、
+   * メモを書く（edit。一覧の e）・プレビューする（preview。一覧の Enter）（#612）。native 側に、手元のマシンのペインで動かすものを聞き、
    * argv なら一覧の Dialog を閉じて、出しているワークスペースに手元のマシンの新しい Terminal tab を足して動かす（done）。
-   * プレビューのコマンドが無く、$EDITOR が shj でもなければ、殻が答えた中身を、一覧の中に出す形に整えて返す（text）。
+   * プレビューのコマンドが無く、$EDITOR が shj でもなければ、native 側が答えた中身を、一覧の中に出す形に整えて返す（text）。
    * 開けなければ理由（error。一覧が出す）。
-   * 殻の答えを待つ間（ログインシェルに $EDITOR を聞くので、プロファイルが重いと数秒かかる）に重ねて呼ばれたら、何もしない
+   * native 側の答えを待つ間（ログインシェルに $EDITOR を聞くので、プロファイルが重いと数秒かかる）に重ねて呼ばれたら、何もしない
    * （同じメモのタブを 2 つ作らないため）。
    * 答えを待つ間に一覧の Dialog が閉じたら（開き直したものも含む）、答えは捨てる（あとで開いた Dialog を閉じたり、
    * 前のワークスペースにタブを足したりしないため）。
@@ -547,7 +547,7 @@ export function createWorkspaceContext(deps: {
     closeDialog();
     // 作れなかった理由は、タブを作る側が伝える
     // エディタ（書く $EDITOR と、プレビューの shj --preview）は、閉じたら元の画面へ戻る。[gui.context] preview のコマンドは、
-    // 出力だけ出して終わるものもあるので残す（どちらかは殻が決める）
+    // 出力だけ出して終わるものもあるので残す（どちらかは native 側が決める）
     void deps.runLocal(d.id, got.argv, got.closeOnExit);
     return { kind: "done" };
   }
@@ -613,7 +613,7 @@ export function createWorkspaceContext(deps: {
       return inTurn(read).then((a) => a[gid] ?? []);
     },
     /**
-     * 出しているワークスペースに、題 title のメモを足して覚え（殻が空のファイルを作る）、そのまま $EDITOR で書き始める（#612）。
+     * 出しているワークスペースに、題 title のメモを足して覚え（native 側が空のファイルを作る）、そのまま $EDITOR で書き始める（#612）。
      * 足せなければ、その理由を返す。足せたが書き始められなければ、その理由を返す（メモは一覧に残る）。
      */
     async addMemo(
@@ -642,11 +642,11 @@ export function createWorkspaceContext(deps: {
       scope: ContextScope = "workspace",
     ): Promise<string | undefined> {
       if (item.kind !== "memo") return undefined;
-      // 比べる前に、題を殻に直してもらう（空白をそろえただけの題を、変えた題として覚え直さない）
+      // 比べる前に、題を native 側に直してもらう（空白をそろえただけの題を、変えた題として覚え直さない）
       const at = shown;
       const made = await fix(retitled(item, title).item);
       if ("error" in made) return made.error;
-      // 殻の答えを待つ間に Dialog が閉じた（開き直した）なら、覚えも書き始めもしない（あとで開いた Dialog のものとして扱わないため）
+      // native 側の答えを待つ間に Dialog が閉じた（開き直した）なら、覚えも書き始めもしない（あとで開いた Dialog のものとして扱わないため）
       if (shown !== at) return undefined;
       // 比べるのは、今覚えているメモの題（題を覚えたあとに書き始められず、もう一度 Enter を押したとき、
       // 入力欄を開いたときの題と比べると、元の題に戻した題を覚えずに書き始めてしまう）

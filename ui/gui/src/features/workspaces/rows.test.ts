@@ -5,7 +5,7 @@ import { browserKey } from "./refs.ts";
 import { describe, it } from "node:test";
 
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import {
   addEmptyWorkspace,

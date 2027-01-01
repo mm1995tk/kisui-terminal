@@ -3,7 +3,7 @@
 // この Window にある Terminal tab のペイン（TermGroup）を、Main Window の画面から届くタブの状態で作り、保つ。kisui serve には
 // 自分ではつながず、中継（detachedRelay.ts の DetachedTermClient）に頼む。ターミナルの持ち物（TermGroup・PaneProgram）は、
 // Main Window の画面と同じもの。
-// 画面にも Tauri にも触らない。殻とのやりとりは、受け取った DetachedTermOs で行う。
+// 画面にも Tauri にも触らない。native 側とのやりとりは、受け取った DetachedTermOs で行う。
 import { createSignal, onCleanup, onMount } from "solid-js";
 
 import { createAppPort } from "../apps/link.ts";

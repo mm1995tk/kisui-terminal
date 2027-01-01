@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pasting"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -47,7 +48,7 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []event.Effect 
 			break
 		}
 		outcomes = rest[1:]
-		reads := a.clip.n
+		reads := a.clip.Reads()
 		switch o := rest[0].(type) {
 		case editkeys.Do:
 			effs = append(effs, a.editCommand(t, o.What)...)
@@ -64,8 +65,8 @@ func (a *State) edited(t *desk.Tab, outcomes []editkeys.Outcome) []event.Effect 
 			editkeys.ScrollLine, editkeys.NextLine:
 			// Editing has done it
 		}
-		if a.clip.n != reads { // the rest is for after the paste
-			a.clip.rest = append(a.clip.rest, outcomes...)
+		if a.clip.Reads() != reads { // the rest is for after the paste
+			a.clip.Then(outcomes)
 			break
 		}
 	}
@@ -100,7 +101,7 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	case editkeys.LastFile:
 		a.files().Did(a.desk.ShowLast(t))
 	case editkeys.ToggleComment:
-		a.Editing().ToggleComment(t)
+		a.change().ToggleComment(t)
 	case editkeys.ScrollLeft:
 		a.desk.ScrollHalfScreen(t, -1, a.texts().Sight(t))
 	case editkeys.ScrollRight:
@@ -112,19 +113,19 @@ func (a *State) editCommand(t *desk.Tab, c editkeys.Command) []event.Effect {
 	case editkeys.FindBackward:
 		a.FindBox().Open(t, true)
 	case editkeys.PasteClipboard:
-		return a.Pasting().read(clipCursor, t, takerNone)
+		return a.Pasting().AtCursor(t)
 	}
 	return nil
 }
 
 // editOperations is the operations on the text.
 var editOperations = operations{
-	"undo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Undo() }) }),
-	"redo":                   quiet(func(a *State) { a.Editing().Change(func(b *buffer.Buffer) { b.Redo() }) }),
-	"toggle_comments":        quiet(func(a *State) { a.Editing().ToggleComment(a.desk.Editable()) }),
+	"undo":                   quiet(func(a *State) { a.change().Edit(func(b *buffer.Buffer) { b.Undo() }) }),
+	"redo":                   quiet(func(a *State) { a.change().Edit(func(b *buffer.Buffer) { b.Redo() }) }),
+	"toggle_comments":        quiet(func(a *State) { a.change().ToggleComment(a.desk.Editable()) }),
 	"yank_to_clipboard":      quiet(func(a *State) { a.Copies().Selection(a.desk.Side()) }),
-	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().beside(clipAfter) },
-	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().beside(clipBefore) },
+	"paste_clipboard_after":  func(a *State) []event.Effect { return a.Pasting().Beside(pasting.After) },
+	"paste_clipboard_before": func(a *State) []event.Effect { return a.Pasting().Beside(pasting.Before) },
 	"yank_picker":            func(a *State) []event.Effect { return a.YankPicker().Pick() },
 	"search":                 quiet(func(a *State) { a.FindBox().Open(a.desk.Side(), false) }),
 	"goto_line_prompt":       quiet(func(a *State) { a.cmd.Open(cmdline.GoTo, "") }),

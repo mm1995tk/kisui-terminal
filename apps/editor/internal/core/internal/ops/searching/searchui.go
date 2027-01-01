@@ -1,18 +1,14 @@
 package searching
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
 )
 
@@ -24,7 +20,6 @@ type SearchWindow struct {
 	keys     *editkeys.State // n and N go on with what was looked for
 	edits    stage.Edits
 	status   *statusline.State
-	sizes    frame.Sizes
 	root     string          // the folder that is searched
 	single   bool            // single-file mode, which has no project
 	defaults settings.Search // the globs that a search begins with
@@ -33,10 +28,10 @@ type SearchWindow struct {
 // NewSearchWindow is the project search with the files it is about.
 func NewSearchWindow(
 	panel *search.Panel, desk *desk.State, files stage.Files, keys *editkeys.State, edits stage.Edits,
-	status *statusline.State, sizes frame.Sizes, root string, single bool, defaults settings.Search,
+	status *statusline.State, root string, single bool, defaults settings.Search,
 ) SearchWindow {
 	return SearchWindow{
-		panel: panel, desk: desk, files: files, keys: keys, edits: edits, status: status, sizes: sizes,
+		panel: panel, desk: desk, files: files, keys: keys, edits: edits, status: status,
 		root: root, single: single, defaults: defaults,
 	}
 }
@@ -107,35 +102,6 @@ func (x SearchWindow) Take(in keys.Event) []event.Effect {
 	return x.Did(x.panel.Input(in))
 }
 
-// Geom is where the parts of the search window are on screen.
-func (x SearchWindow) Geom() search.Geom {
-	return search.GeomOn(x.sizes.ScreenW, x.sizes.ScreenH)
-}
-
-// Fit brings the window, while it is open, up to date for the frame about
-// to be drawn, and reads the file its preview is missing: from the open buffer
-// if there is one.
-func (x SearchWindow) Fit() {
-	if !x.panel.Open() {
-		return
-	}
-	x.panel.Fit(x.Geom())
-	path, ok := x.panel.Unread()
-	if !ok {
-		return
-	}
-	if t := x.desk.TextAt(path); t != nil {
-		x.panel.SetView(path, t.Buf.Lines, t.Syntax().Colors(t.Buf))
-		return
-	}
-	b, err := buffer.Open(path)
-	if err != nil {
-		x.panel.SetView(path, nil, nil)
-		return
-	}
-	x.panel.SetView(path, b.Lines, syntax.Now(path, b))
-}
-
 // The places of the lists of the search window among the lists of its body.
 const (
 	searchTogglesAt = 0
@@ -158,25 +124,4 @@ func (x SearchWindow) Press(list, row int) []event.Effect {
 		return x.Did(s.Press(row))
 	}
 	return nil
-}
-
-// Foot is the keys of the window usable now, in the order of its foot, without those of
-// the conditions (shape.ToggleKeys).
-func (x SearchWindow) Foot() []shape.KeyItem {
-	var out []shape.KeyItem
-	for _, it := range shape.KeyItems(search.Keys.Items(x.panel)) {
-		if !shape.SwitchesSearch(it.Key) {
-			out = append(out, it)
-		}
-	}
-	return out
-}
-
-// Shown is what the search window is drawn from.
-func (x SearchWindow) Shown() shape.SearchIn {
-	s := x.panel
-	return shape.SearchIn{
-		Panel: s, Root: x.root, Rows: x.Geom().BodyH, Keys: x.Foot(),
-		Toggles: shape.ToggleKeys(search.Keys.All(), s.CaseSens(), s.Word(), s.Regex(), s.KeepCase()),
-	}
 }

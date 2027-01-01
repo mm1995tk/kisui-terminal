@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>;
 /** 初めて聞くとき。 */
 export const Ask: Story = {};
 
-/** 前に入れようとして失敗したとき。理由は殻（ssh）が返した文のまま、等幅で出す。 */
+/** 前に入れようとして失敗したとき。理由は native 側（ssh）が返した文のまま、等幅で出す。 */
 export const AfterFailure: Story = {
   args: {
     state: {

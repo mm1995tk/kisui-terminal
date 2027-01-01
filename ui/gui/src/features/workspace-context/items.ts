@@ -1,21 +1,21 @@
 // Workspace context（#607）の項目と、その決まり。ワークスペースごとに覚える、作業に使う URL と、ほかのフォルダへのパス。
-// 殻がデータのフォルダの `workspace-context.json` に覚える（shell/src/workspace_context.rs。形は ContextItem と同じ）。
+// native 側がデータのフォルダの `workspace-context.json` に覚える（native/src/workspace_context.rs。形は ContextItem と同じ）。
 // 並びは足した順（新しいものが下）。同じ URL・同じマシンの同じパスは 1 つだけ持つ。
 // 覚える値（URL・パス・題・Machine の名前）は、どれも「正しい形」の文字列で、人に見せる値・覚える値・`kisui workspace context` が
 // 出す値は同じ文字列にする。正しい形は、断る字を並べるのではなく、許す字を決める：Unicode の文字・結合記号・数字・句読点・記号の
 // うち描かれる字（範囲は allowedChars.ts。もとは core/contextrule/allowed.json）と、ただ 1 つの空白 U+0020（2 つ続かず、
 // 先頭と末尾に無い）。URL は ASCII の見える字だけで、http:// か https:// で始まり、ユーザー名とパスワードが無い。
-// 同じ決まりを 3 か所に書いている（kisui の core/contextrule・殻の shell/src/context_rule.rs・ここ）。3 か所とも、同じ表
+// 同じ決まりを 3 か所に書いている（kisui の core/contextrule・native 側の native/src/context_rule.rs・ここ）。3 か所とも、同じ表
 // （core/contextrule/cases.json）でテストする。
-// 値を正しい形に直す（URL を読んで書き戻した形にする・題の空白をそろえる）のは殻だけ（store.ts の fix。ここは直さない）。
-// 入力欄に打ったもの・今見ているもの・`kisui workspace context add` の引数は、殻に直してもらってから、人に見せて覚える。
-// ここの判定（urlProblem・pathProblem・titleProblem・nameProblem）は、殻が直した値と、覚えたファイルから読んだ値が、
+// 値を正しい形に直す（URL を読んで書き戻した形にする・題の空白をそろえる）のは native 側だけ（store.ts の fix。ここは直さない）。
+// 入力欄に打ったもの・今見ているもの・`kisui workspace context add` の引数は、native 側に直してもらってから、人に見せて覚える。
+// ここの判定（urlProblem・pathProblem・titleProblem・nameProblem）は、native 側が直した値と、覚えたファイルから読んだ値が、
 // 正しい形かをもう一度確かめるのに使う（開くとき・`kisui workspace context` が出すとき・確認の欄に名前を出すとき）。
 // パスが今もフォルダかは、開くときに、そのマシンの kisui serve が確かめる（session.ts の createWorkspaceAt。今のタブのペインで
 // 開くときは term.create の dir。#610）。
 // 今見ているもの（Browser tab のページ・今のペインの作業ディレクトリ）を、入力せずに登録するときの検査（itemFromSeen。#610）もここ。
 // リーダーの `r` で開く一覧の Dialog（ui/main-window/dialogs/workspace-context/WorkspaceContextDialog.tsx）のキーの判定もここ。
-// メモ（#612）は Markdown のファイルで、項目は id（`m` と 16 進の 16 字。newMemoId）で指し、パスを持たない。ファイルは殻が
+// メモ（#612）は Markdown のファイルで、項目は id（`m` と 16 進の 16 字。newMemoId）で指し、パスを持たない。ファイルは native 側が
 // Window のある PC のデータのフォルダに置き、開くときに確かめる（workspace_context.rs）。メモの中身を一覧の中に出すときの
 // 整え方（memoShownText）もここ。
 // DOM も Tauri も使わない（node --test で確かめられる）。
@@ -35,7 +35,7 @@ export type ContextItem =
       title: string;
       /**
        * 題の出どころ。`page` は、今見ているページを登録したとき（itemFromSeen）にページから取った題（ページが決めた文で、
-       * 利用者が付けた題ではない）。無ければ、利用者が付けた題。題が空のときは付けない（殻も確かめる。workspace_context.rs）
+       * 利用者が付けた題ではない）。無ければ、利用者が付けた題。題が空のときは付けない（native 側も確かめる。workspace_context.rs）
        */
       titleFrom?: "page";
     }
@@ -48,7 +48,7 @@ export type ContextItem =
       title: string;
     }
   | {
-      /** Markdown のメモ（#612）。ファイルは、Window のある PC のメモのフォルダの `<id>.md`（殻が id から決める） */
+      /** Markdown のメモ（#612）。ファイルは、Window のある PC のメモのフォルダの `<id>.md`（native 側が id から決める） */
       kind: "memo";
       /** `m` と 16 進の 16 字（newMemoId） */
       id: string;
@@ -62,7 +62,7 @@ export type ContextItem =
 export type ContextScope = "workspace" | "global";
 
 /**
- * Global context を、ワークスペースの id の代わりに指す名前（殻の workspace_context.rs の GLOBAL と同じ。ワークスペースの id は `g` と
+ * Global context を、ワークスペースの id の代わりに指す名前（native 側の workspace_context.rs の GLOBAL と同じ。ワークスペースの id は `g` と
  * 英数字 10 字なので重ならない）。
  */
 export const GLOBAL = "global";
@@ -91,7 +91,7 @@ export function newMemoId(
 }
 
 /**
- * メモを足す入力欄に打った題から、メモの項目を作る（id は新しく振る）。題は打ったままで、正しい形に直すのは殻（store.ts の fix）。
+ * メモを足す入力欄に打った題から、メモの項目を作る（id は新しく振る）。題は打ったままで、正しい形に直すのは native 側（store.ts の fix）。
  */
 export function memoFromEntry(
   title: string,
@@ -101,7 +101,7 @@ export function memoFromEntry(
 }
 
 /**
- * メモを開くのに殻が答えたもの（workspace_context.rs の MemoOpen）。run は、手元のマシンの新しい Terminal tab で動かす argv
+ * メモを開くのに native 側が答えたもの（workspace_context.rs の MemoOpen）。run は、手元のマシンの新しい Terminal tab で動かす argv
  * （最初の語は絶対パス）と、終わればタブを閉じて元のタブへ戻るか（closeOnExit。エディタ：`$EDITOR` と `shj --preview`。
  * `[gui.context] preview` のコマンドは、出力を読めるように残すので false）。text は、一覧の中に出す中身。形の違うものは undefined。
  */
@@ -109,7 +109,7 @@ export type MemoOpen =
   | { kind: "run"; argv: string[]; closeOnExit: boolean }
   | { kind: "text"; text: string };
 
-/** 殻の答えを MemoOpen として読む。 */
+/** native 側の答えを MemoOpen として読む。 */
 export function memoOpenFrom(v: unknown): MemoOpen | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const { kind, argv, text, closeOnExit } = v as Record<string, unknown>;
@@ -199,7 +199,7 @@ function textProblem(v: string): "chars" | "spaces" | undefined {
 }
 
 /**
- * 値が正しい形でない理由（殻の context_rule.rs の Problem と同じ名前。殻が直せなかったときも、これで答える）。
+ * 値が正しい形でない理由（native 側の context_rule.rs の Problem と同じ名前。native 側が直せなかったときも、これで答える）。
  */
 export type Problem =
   | "url"
@@ -269,7 +269,7 @@ const told = (p: Problem | undefined): string | undefined =>
 /**
  * URL が、字の決まりに合わなければ理由：ASCII の見える字（U+0021〜U+007E）だけ、小文字の http:// か https:// で始まり、
  * ホストの部分（次の `/`・`?`・`#`・`\` まで）が空でなく、`@` が無い（ユーザー名とパスワードが無い）。
- * 読んで書き戻した形（href）と同じかは、殻だけが確かめる（覚えるとき。ここは、字の決まりだけ）。
+ * 読んで書き戻した形（href）と同じかは、native 側だけが確かめる（覚えるとき。ここは、字の決まりだけ）。
  */
 export const urlProblem = (v: string): string | undefined => told(urlShape(v));
 
@@ -290,8 +290,8 @@ export const isShownName = (v: string): boolean =>
   textProblem(v) === undefined && bytes(v) <= LIMITS.nameBytes;
 
 /**
- * 殻が項目を直した答え（workspace_context.rs の Fixed）を読む。直した項目か、直せなかった理由（人に出す文）。
- * 形の違う答えは、理由にする。直した項目は、ここの判定にもう一度通す（殻と画面の決まりが食い違ったら、覚えない側に倒す）。
+ * native 側が項目を直した答え（workspace_context.rs の Fixed）を読む。直した項目か、直せなかった理由（人に出す文）。
+ * 形の違う答えは、理由にする。直した項目は、ここの判定にもう一度通す（native 側と画面の決まりが食い違ったら、覚えない側に倒す）。
  */
 export function fixedFrom(
   v: unknown,
@@ -326,7 +326,7 @@ export function kindOfEntry(text: string): "url" | "path" {
 /**
  * 一覧の Dialog の入力欄に打ったもの（URL かパス・題・パスのマシン）から、項目を作る。登録できなければ理由。
  * machine は、パスのときだけ使う（選んでいなければ undefined）。
- * URL かパスは、前後の空白を削る（人が打ったものなので）。題は打ったまま。正しい形かを確かめ、直すのは殻（store.ts の fix。
+ * URL かパスは、前後の空白を削る（人が打ったものなので）。題は打ったまま。正しい形かを確かめ、直すのは native 側（store.ts の fix。
  * URL は読んで書き戻した形に、題は空白をそろえる。パスは直さず、正しい形でなければ断る）。
  */
 export function itemFromEntry(
@@ -352,10 +352,10 @@ export type Seen =
   | { kind: "pane"; machine: string; cwd: string };
 
 /**
- * 今見ているものから、項目を作る。登録できなければ理由（登録しない）。値は見たままで、正しい形かを確かめ、直すのは殻
+ * 今見ているものから、項目を作る。登録できなければ理由（登録しない）。値は見たままで、正しい形かを確かめ、直すのは native 側
  * （store.ts の fixSeen。URL は読んで書き戻した形に、ページの題は空白をそろえる）。
  * - シークレットのタブの URL は登録しない（閉じると消えるはずのものを、ファイルに残さない）。
- * - ページの題には、ページから取った題の印（titleFrom: "page"）を付ける。正しい形に直せない題は、殻に直してもらうときに外す
+ * - ページの題には、ページから取った題の印（titleFrom: "page"）を付ける。正しい形に直せない題は、native 側に直してもらうときに外す
  *   （題は無くてもよく、直せない題は覚えない）。
  * - 作業ディレクトリは、絶対パスだけ（kisui serve は OS から読んだ絶対パスを答える。~ で始まる答えは、ホームに直すと別の
  *   フォルダになるので受けない）。題は付けない。
@@ -449,7 +449,7 @@ export function replaceItem(
   return { list: list.map((x, i) => (i === at ? next : x)) };
 }
 
-/** 項目 item の題を title に替えたもの（メモの `e` で題を直す）。題は打ったままで、正しい形に直すのは殻（store.ts の fix）。 */
+/** 項目 item の題を title に替えたもの（メモの `e` で題を直す）。題は打ったままで、正しい形に直すのは native 側（store.ts の fix）。 */
 export function retitled(
   item: ContextItem,
   title: string,
@@ -479,7 +479,7 @@ export const itemText = (item: ContextItem): string =>
       ? item.path
       : item.title || T("workspaceContext.memo.untitled");
 
-/** 殻が読んだもの 1 つ。形の違うものは undefined（中身の決まりは殻が確かめてある）。 */
+/** native 側が読んだもの 1 つ。形の違うものは undefined（中身の決まりは native 側が確かめてある）。 */
 function itemFromLoaded(v: unknown): ContextItem | undefined {
   if (typeof v !== "object" || v === null) return undefined;
   const { kind, url, machine, path, title, id } = v as Record<string, unknown>;
@@ -488,7 +488,7 @@ function itemFromLoaded(v: unknown): ContextItem | undefined {
     const { titleFrom } = v as Record<string, unknown>;
     if (titleFrom === undefined) return { kind, url, title: t };
     // 印は、題があるときの "page" だけを受ける。ほかの印の付いた題は、出どころが分からないので捨てる
-    // （殻の workspace_context.rs の fix と同じ決まり）
+    // （native 側の workspace_context.rs の fix と同じ決まり）
     return titleFrom === "page" && t !== ""
       ? { kind, url, title: t, titleFrom }
       : { kind, url, title: "" };
@@ -504,7 +504,7 @@ function itemFromLoaded(v: unknown): ContextItem | undefined {
   return undefined;
 }
 
-/** 殻が読んだもの（ワークスペースの id → 項目）。形の違うもの・同じものの 2 つ目は捨てる。 */
+/** native 側が読んだもの（ワークスペースの id → 項目）。形の違うもの・同じものの 2 つ目は捨てる。 */
 function workspacesFrom(v: unknown): Record<string, ContextItem[]> {
   const out: Record<string, ContextItem[]> = {};
   if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
@@ -521,8 +521,8 @@ function workspacesFrom(v: unknown): Record<string, ContextItem[]> {
 }
 
 /**
- * 殻が、覚えたファイルを読むとき・覚えるときに片付けた数（workspace_context.rs の TidyReport）。覚えたファイルに、今の決まりに
- * 合わない値があったとき（前の版が覚えたもの・手で書き換えたもの）に、殻が直し、直せないものは外して控えのファイルに書く。
+ * native 側が、覚えたファイルを読むとき・覚えるときに片付けた数（workspace_context.rs の TidyReport）。覚えたファイルに、今の決まりに
+ * 合わない値があったとき（前の版が覚えたもの・手で書き換えたもの）に、native 側が直し、直せないものは外して控えのファイルに書く。
  */
 export interface TidyReport {
   /** 直した項目の数（URL を読んで書き戻した形にした・題の空白をそろえた） */
@@ -535,7 +535,7 @@ export interface TidyReport {
   droppedFile: string | undefined;
 }
 
-/** 殻の答えから、片付けた数を読む（形の違うものは 0）。 */
+/** native 側の答えから、片付けた数を読む（形の違うものは 0）。 */
 export function tidyFrom(v: unknown): TidyReport {
   const o = (typeof v === "object" && v !== null ? v : {}) as Record<
     string,
@@ -552,8 +552,8 @@ export function tidyFrom(v: unknown): TidyReport {
 }
 
 /**
- * 殻が読んだもの（workspace_context.rs の Loaded）：片付けたあとの一覧（ワークスペースの id → 項目）、片付けた数、
- * 片付けたものをまだファイルに書けていないか（pending。この間、殻は覚える頼みを断る）。
+ * native 側が読んだもの（workspace_context.rs の Loaded）：片付けたあとの一覧（ワークスペースの id → 項目）、片付けた数、
+ * 片付けたものをまだファイルに書けていないか（pending。この間、native 側は覚える頼みを断る）。
  */
 export function fromLoaded(v: unknown): {
   workspaces: Record<string, ContextItem[]>;

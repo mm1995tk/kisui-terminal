@@ -37,7 +37,7 @@
           # kisui のビルド・テスト・devShell で使う Go と、それに合わせた gopls・golangci-lint
           inherit (import ./packaging/nix/go.nix { inherit pkgs; }) go gopls golangci-lint;
 
-          # 版は Tauri の殻の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
+          # 版は Tauri の native 側の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
           version = (builtins.fromTOML (builtins.readFile ./ui/gui/src-tauri/Cargo.toml)).package.version;
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
@@ -146,11 +146,11 @@
                 ./Cargo.toml
                 ./Cargo.lock
                 ./ui/gui/src-tauri
-                ./ui/gui/shell
-                ./apps/browser/ui/gui/shell
-                ./apps/db/ui/gui/shell
+                ./ui/gui/native
+                ./apps/browser/ui/native
+                ./apps/db/ui/gui/native
                 ./apps/terminal/core/emulator/wasm
-                ./tools/checks/shell
+                ./tools/checks/native
               ];
             };
             cargoDeps = pkgsX86.rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };
@@ -277,7 +277,7 @@
             # 外のブラウザの拡張機能のテストと組み立て（npm run test:extension と build:extension）
             extension = extensionDrv;
 
-            # GUI の殻（cargo test も回る）と Web 画面のテスト（npm test）
+            # GUI の native 側（cargo test も回る）と Web 画面のテスト（npm test）
             kisui-terminal = guiDrv;
             web-test = guiDrv.web.overrideAttrs (_: {
               pname = "kisui-terminal-web-test";

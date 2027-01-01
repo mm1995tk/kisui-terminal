@@ -1,5 +1,5 @@
-// Detached Window に置いた Database tab の中継（detachedRelay.ts。#611）を、偽の殻と偽の Database tab の持ち物で確かめる。
-// 殻が確かめること（決まった形の操作だけを通す・ほかのタブに渡さない）は、殻のテスト（apps/db/ui/gui/shell/src/detached_db.rs）が見る。
+// Detached Window に置いた Database tab の中継（detachedRelay.ts。#611）を、偽の native 側と偽の Database tab の持ち物で確かめる。
+// native 側が確かめること（決まった形の操作だけを通す・ほかのタブに渡さない）は、native 側のテスト（apps/db/ui/gui/native/src/detached_db.rs）が見る。
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
@@ -58,7 +58,7 @@ function fakeTabs(ids: string[]) {
   return { tabs, alive, drafts, runs, calls, fields };
 }
 
-/** 偽の殻の、Main Window の画面の側。渡したもの（宛先の Window とタブごと）と、Window から外したタブを覚える。 */
+/** 偽の native 側の、Main Window の画面の側。渡したもの（宛先の Window とタブごと）と、Window から外したタブを覚える。 */
 function fakeRelayOs() {
   const delivered: { label: string; tab: string; messages: ToDetachedDb[] }[] =
     [];
@@ -110,7 +110,7 @@ describe("DbRelay（Main Window の画面の側）", () => {
     assert.ok(!JSON.stringify(all).includes("secret"));
   });
 
-  it("殻の付けた Window とタブが、覚えているものと違う操作は行わない", () => {
+  it("native 側の付けた Window とタブが、覚えているものと違う操作は行わない", () => {
     const f = fakeTabs(["d1", "d2"]);
     const o = fakeRelayOs();
     const relay = new DbRelay({ os: o.os, tabs: f.tabs });
@@ -268,7 +268,7 @@ describe("DbRelay（Main Window の画面の側）", () => {
   });
 });
 
-/** 偽の殻の、Detached Window の画面の側。 */
+/** 偽の native 側の、Detached Window の画面の側。 */
 function fakeDetachedOs() {
   const sentMsgs: FromDetachedDb[] = [];
   let handler: ((m: ToDetachedDb[]) => void) | undefined;

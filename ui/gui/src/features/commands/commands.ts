@@ -796,7 +796,7 @@ export function shortcutCommand(e: KeyLike, mac: boolean): Command | null {
 
 // ---- ユーザーが設定ファイルで足す Shortcut（[gui.shortcuts]。docs/key-design.md の 4.3）----
 
-/** 設定ファイルに書いた Shortcut 1 つ（殻の ConfigShortcut）。command は「コマンドの名前」か「名前:引数」、既定の Shortcut を消すなら none。 */
+/** 設定ファイルに書いた Shortcut 1 つ（native 側の ConfigShortcut）。command は「コマンドの名前」か「名前:引数」、既定の Shortcut を消すなら none。 */
 export interface UserShortcut {
   key: string;
   command: string;

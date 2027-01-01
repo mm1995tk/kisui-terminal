@@ -15,7 +15,7 @@ import { DbRelay, type DbRelayOs, type DbRelayTabs } from "./detachedRelay.ts";
 export type DbRelayStore = ReturnType<typeof createDbRelay>;
 
 /**
- * Detached Window に置いた Database tab の中継を始める。殻の知らせ（タブを持つ Window が替わった・Detached Window の画面の操作）を
+ * Detached Window に置いた Database tab の中継を始める。native 側の知らせ（タブを持つ Window が替わった・Detached Window の画面の操作）を
  * DbRelay に渡し、タブの状態が変わるたびに、その Window の画面に渡す。
  * tabs の読み出し（exists・sql・head・run・structure）は signal として読めるもの（変わったら渡し直す）。
  * Solid の所有者の中で呼ぶ。
@@ -102,8 +102,8 @@ export function createDbRelay(deps: {
     if (os.onCloseRequested && closeTab)
       listening.push(
         await os.onCloseRequested((e) => {
-          // タブを閉じてから、Window から外す（殻が Window を閉じる）。DbRelay がその Window を覚えているかは見ない：この画面が
-          // 読み込み直されたあとは、DbRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
+          // タブを閉じてから、Window から外す（native 側が Window を閉じる）。DbRelay がその Window を覚えているかは見ない：この画面が
+          // 読み込み直されたあとは、DbRelay は忘れているが、native 側は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
           // 確認を待っている間は、Window を残す（閉じると決めて、タブが無くなったら、DbRelay が外す）
           if (closeTab(e.tab)) os.release(e.tab).catch(() => {});
         }),

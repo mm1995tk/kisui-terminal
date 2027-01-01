@@ -2,23 +2,23 @@
 // 設計は docs/design/ の、Detached Window の文書の「Terminal tab を移す」。
 //
 // kisui serve への接続は Main Window の画面が持ったまま（kisui serve が受け付ける GUI は 1 つだけで、term.ack による流量の
-// 調整も受け手が 1 つである前提）。Detached Window の画面は、殻（shell/src/detached_term.rs）を通して、Main Window の画面に
+// 調整も受け手が 1 つである前提）。Detached Window の画面は、native 側（native/src/detached_term.rs）を通して、Main Window の画面に
 // 中継してもらう。画面どうしは直に知らせを送り合わない。
 //
-//   Detached Window の画面（DetachedTermClient）──▶ 殻（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
-//   Detached Window の画面（DetachedTermClient）◀── 殻（確かめる）◀── Main Window の画面（TermRelay）◀── kisui serve
+//   Detached Window の画面（DetachedTermClient）──▶ native 側（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
+//   Detached Window の画面（DetachedTermClient）◀── native 側（確かめる）◀── Main Window の画面（TermRelay）◀── kisui serve
 //
 // - Detached Window の画面は、ターミナルの持ち物（TermGroup・PaneProgram）をそのまま使う。それらが kisui serve に頼む口（TermPort）を、
 //   DetachedTermClient が中継で満たす。
 // - 流量の調整は、端から端まで 1 本のまま：term.ack を送るのは、Detached Window の画面が出力を書き終えたときだけで、Main Window の
 //   画面は自分では返さない（渡すだけ）。画面が遅れると kisui serve が送るのを待つので、中継の途中に溜まる出力は、
 //   ターミナルごとに kisui serve の決めた量（256 KiB）まで。
-// - 順を保つ：殻への頼みは 1 つずつ送り、待っている間に溜まった分は、次の 1 回でまとめて送る（Batcher）。キーの入力も、
+// - 順を保つ：native 側への頼みは 1 つずつ送り、待っている間に溜まった分は、次の 1 回でまとめて送る（Batcher）。キーの入力も、
 //   出力（seq の順に書く）も、入れ替わらない。
-// - 中継するのは、そのタブのペインのものだけ（1 つの Window が、並べた Terminal tab を 2 つ以上持つことがある。#753）。使える要求と、ペインがそのタブのものかは、殻が確かめる（画面の言い分は使わない）。
+// - 中継するのは、そのタブのペインのものだけ（1 つの Window が、並べた Terminal tab を 2 つ以上持つことがある。#753）。使える要求と、ペインがそのタブのものかは、native 側が確かめる（画面の言い分は使わない）。
 //   人に聞く Dialog になる知らせ（ssh の質問・ペインへの操作の確認など）は中継しないので、Main Window の画面だけが受ける。
 //
-// DOM も Tauri も使わない。殻とのやりとりは受け口（DetachedTermOs・TermRelayOs）で受け取り、本物は
+// DOM も Tauri も使わない。native 側とのやりとりは受け口（DetachedTermOs・TermRelayOs）で受け取り、本物は
 // infrastructure/tauri/detachedTerm.ts にある。
 
 import { Batcher } from "../batcher.ts";
@@ -46,7 +46,7 @@ import type { TermPort } from "./program.ts";
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
 
-/** 中継できる要求（殻の detached_term.rs の METHODS と同じ）。 */
+/** 中継できる要求（native 側の detached_term.rs の METHODS と同じ）。 */
 export type RelayMethod = TermMethod | "media.read" | AppMethod;
 
 /** App のペインについて kisui serve に知らせること。 */
@@ -70,7 +70,7 @@ export type FromDetached =
 export type ToDetached =
   /**
    * タブの状態。workspace は kisui serve のワークスペースのうち、ペインの並びを決める部分（タブが無くなったら null）。
-   * connected は、そのマシンにつながっているか。殻は、ここのペインの一覧で、どのペインがタブのものかを覚え直す
+   * connected は、そのマシンにつながっているか。native 側は、ここのペインの一覧で、どのペインがタブのものかを覚え直す
    */
   | { kind: "state"; workspace: TermLayout | null; connected: boolean }
   /** タブに足したターミナル（term.create の返事で分かったもの）。状態より先に返事が届いても、そのターミナルにつなげるように送る */
@@ -88,7 +88,7 @@ export type ToDetached =
   /** そのマシンにつなぎ直した。画面の状態を取り直す */
   | { kind: "connected" };
 
-/** 殻が断ったもの（殻の Refused）。index は渡した並びの中の位置。 */
+/** native 側が断ったもの（native 側の Refused）。index は渡した並びの中の位置。 */
 export interface Refused {
   index: number;
   id: number | null;
@@ -106,18 +106,18 @@ function errorObject(e: unknown): ErrorObject {
 
 // ---- Detached Window の画面の側 ----
 
-/** Detached Window の画面が、自分の Window にある Terminal tab 1 つについて、外（Tauri の殻）に頼むこと。 */
+/** Detached Window の画面が、自分の Window にある Terminal tab 1 つについて、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedTermOs {
   /**
-   * 要求と term.ack を、Main Window の画面に中継してもらう。殻は、そのタブのペインのものだけを通し、断ったものを返す。
+   * 要求と term.ack を、Main Window の画面に中継してもらう。native 側は、そのタブのペインのものだけを通し、断ったものを返す。
    * この Window がそのタブを持っていなければ失敗する。
    */
   send(messages: FromDetached[]): Promise<Refused[]>;
   /** Main Window の画面が、この Window に渡したもの（届いた順）。 */
   onMessages(h: (messages: ToDetached[]) => void): Promise<Off>;
   /**
-   * この Window に Terminal tab が持たされた（殻の知らせ）。画面が、タブを持たされる前に動き出していると、最初の hello は
-   * 殻に断られるので、この知らせで頼み直す。渡さなければ聞かない。
+   * この Window に Terminal tab が持たされた（native 側の知らせ）。画面が、タブを持たされる前に動き出していると、最初の hello は
+   * native 側に断られるので、この知らせで頼み直す。渡さなければ聞かない。
    */
   onHeld?(h: () => void): Promise<Off>;
 }
@@ -165,7 +165,7 @@ export class DetachedTermClient implements TermPort {
     this.out = new Batcher<FromDetached>(
       async (batch) => {
         const refused = await os.send(batch);
-        // 殻が断った要求（ほかのタブのもの・もう無いペインのもの）は、「無い」として返す
+        // native 側が断った要求（ほかのタブのもの・もう無いペインのもの）は、「無い」として返す
         // （PaneProgram は、not_found を「ターミナルがもう無い」と扱う）
         for (const r of refused)
           if (r.id !== null)
@@ -174,7 +174,7 @@ export class DetachedTermClient implements TermPort {
             });
       },
       (batch, e) => {
-        // 殻に渡せなかった（この Window がタブを持っていない）。待っている要求を失敗させる
+        // native 側に渡せなかった（この Window がタブを持っていない）。待っている要求を失敗させる
         for (const m of batch)
           if (m.kind === "request")
             this.settle(m.id, { error: errorObject(e) });
@@ -316,7 +316,7 @@ export class DetachedTermClient implements TermPort {
         for (const h of [...this.connectedHandlers]) h();
         return;
       case "pane":
-        return; // 殻が覚えるためのもの。画面は、term.create の返事で知る
+        return; // native 側が覚えるためのもの。画面は、term.create の返事で知る
     }
   }
 }
@@ -334,18 +334,18 @@ export interface RelayTab {
   workspace: string;
 }
 
-/** Main Window の画面が、Detached Window に置いた Terminal tab の中継のために、外（Tauri の殻）に頼むこと。 */
+/** Main Window の画面が、Detached Window に置いた Terminal tab の中継のために、外（Tauri の native 側）に頼むこと。 */
 export interface TermRelayOs {
   /**
-   * Window label の画面に、そこにある Terminal tab tab の状態・要求の返事・出力を渡す。殻は、そのタブのペインのものだけを、
+   * Window label の画面に、そこにある Terminal tab tab の状態・要求の返事・出力を渡す。native 側は、そのタブのペインのものだけを、
    * その Window の画面にだけ渡す。その Window がそのタブを持っていなければ失敗する。
    */
   deliver(label: string, tab: RelayTab, messages: ToDetached[]): Promise<void>;
-  /** 無くなったタブ tab を、持っている Window から外す（並べたほかの中身が残っていなければ、殻がその Window も閉じる）。 */
+  /** 無くなったタブ tab を、持っている Window から外す（並べたほかの中身が残っていなければ、native 側がその Window も閉じる）。 */
   release(tab: RelayTab): Promise<void>;
   /**
-   * Detached Window の画面からの要求と term.ack。label は殻が付けたもの（どの Window から来たか）で、タブは、その Window が
-   * 持っていると殻が確かめたもの。
+   * Detached Window の画面からの要求と term.ack。label は native 側が付けたもの（どの Window から来たか）で、タブは、その Window が
+   * 持っていると native 側が確かめたもの。
    */
   onFromDetached(
     h: (e: RelayTab & { label: string; messages: FromDetached[] }) => void,
@@ -353,7 +353,7 @@ export interface TermRelayOs {
   /** Terminal tab を持つ Window が替わった。 */
   onTermDetached(h: (e: TermDetachedEvent) => void): Promise<Off>;
   /**
-   * Terminal tab を持つ Detached Window（label）を、利用者が閉じようとした（Window の閉じるボタンなど）。殻は Window を
+   * Terminal tab を持つ Detached Window（label）を、利用者が閉じようとした（Window の閉じるボタンなど）。native 側は Window を
    * まだ閉じていない。そのタブを閉じる（Detached Window を閉じると、タブも閉じる）。渡さなければ聞かない。
    */
   onCloseRequested?(h: (e: RelayTab & { label: string }) => void): Promise<Off>;
@@ -442,7 +442,7 @@ export class TermRelay {
     return this.entries.get(tabKey(machine, workspace))?.label;
   }
 
-  /** Terminal tab を持つ Window が替わった（殻の知らせ）。 */
+  /** Terminal tab を持つ Window が替わった（native 側の知らせ）。 */
   moved(e: TermDetachedEvent): void {
     const key = tabKey(e.machine, e.workspace);
     if (e.label === null) {
@@ -470,14 +470,14 @@ export class TermRelay {
     this.closeIfGone(entry);
   }
 
-  /** Detached Window の画面からの要求と term.ack（殻が、そのタブのペインのものだけを通したもの）。 */
+  /** Detached Window の画面からの要求と term.ack（native 側が、そのタブのペインのものだけを通したもの）。 */
   fromDetached(
     label: string,
     tab: RelayTab,
     messages: readonly FromDetached[],
   ): void {
     const entry = this.entries.get(tabKey(tab.machine, tab.workspace));
-    // 殻の付けた Window が、ここの覚えているものと違えば（行き違い）、何もしない
+    // native 側の付けた Window が、ここの覚えているものと違えば（行き違い）、何もしない
     if (!entry || entry.label !== label) return;
     for (const m of messages) {
       switch (m.kind) {
@@ -565,7 +565,7 @@ export class TermRelay {
       entry.terms = new Set();
       entry.out.push({ kind: "state", workspace: null, connected: false });
     }
-    // 外したことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
+    // 外したことは、native 側の知らせ（moved の label が null）で届く。そこで忘れる
     const { machine, workspace } = entry;
     this.os.release({ machine, workspace }).catch(() => {});
     return true;

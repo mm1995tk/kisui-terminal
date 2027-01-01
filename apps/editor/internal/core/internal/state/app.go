@@ -25,6 +25,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pasting"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
@@ -54,12 +55,12 @@ type State struct {
 	editKeys editkeys.State // the modal editing: the mode, the keys pending, the register and what "." repeats (editkeys.go)
 
 	cmd  cmdline.State // the bottom command line ("#" go to line, "s" select; cmdline.go)
-	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; findbox.go)
+	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; ops/finding)
 
 	yanks  yanks.History  // the texts that were yanked (yanks.go)
 	lang   language.State // the language servers, and what is shown of them (language.go)
 	snip   snippet.State  // the snippet of a completion being filled in
-	clip   clipWait       // the clipboard being read for a paste (paste.go)
+	clip   pasting.Wait   // the clipboard being read for a paste (ops/pasting)
 	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
 
 	link  agentlink.State // the coding agents: what they show, the changes they ask to make, and the IDE connection (agent.go)
@@ -153,7 +154,7 @@ func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 		yanks:    yanks.History{},
 		lang:     language.New(cfg, root),
 		snip:     snippet.State{},
-		clip:     notWaiting(0),
+		clip:     pasting.Wait{},
 		copied:   titleCopied{path: "", seq: 0},
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},

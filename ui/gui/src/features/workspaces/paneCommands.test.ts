@@ -11,7 +11,7 @@ import {
   paneRelayAllowed,
   type Machine,
 } from "../sessions/machines.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { TermGroup, TermGroups } from "../serve-panes/group.ts";
 import { termKey, type GwsState } from "./model.ts";

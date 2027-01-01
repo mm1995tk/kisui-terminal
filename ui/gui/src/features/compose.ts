@@ -56,7 +56,7 @@ import { createProxyCommands } from "./proxy/proxyCommands.ts";
 import { createMachineCommands } from "./sessions/machineCommands.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
 import type { TermDefaults } from "./sessions/termDefaults.ts";
-import { LOCAL, type ShellApi } from "./sessions/shell.ts";
+import { LOCAL, type NativeApi } from "./sessions/native.ts";
 import type { NewProgram } from "./serve-panes/program.ts";
 import { createTerminals } from "./serve-panes/controller.ts";
 import type { TermRelayOs } from "./serve-panes/detachedRelay.ts";
@@ -108,7 +108,7 @@ import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";
 /** 機能が外に頼むこと（本物は infrastructure/。index.tsx が組み立てる）。 */
 export interface FeaturePorts {
   /** 接続（ssh・kisui attach）と設定ファイル */
-  shell: ShellApi;
+  native: NativeApi;
   /** 小さな記録の置き場（使えない環境では undefined。そのときは覚えない） */
   store: KeyValueStore | undefined;
   /** 外部ブラウザ */
@@ -215,7 +215,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     changed: (id, value) => ui.settingChanged(id, value),
   });
   const sessions = createSessions({
-    api: ports.shell,
+    api: ports.native,
     store,
     config: deps.config,
     localTerminal: deps.localTerminal,
@@ -476,7 +476,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     : undefined;
   setDetachMade(detach);
   // 前の起動で Detached Window にあったタブを、前の位置と大きさの Detached Window に開き直す（#616）。タブが戻るのを待ってから、
-  // ふつうの「移す」命令を呼ぶ（殻が、覚えていた位置と大きさで Window を作る）
+  // ふつうの「移す」命令を呼ぶ（native 側が、覚えていた位置と大きさで Window を作る）
   const restoreDetach = detach;
   if (restoreDetach && ports.restoreDetached)
     createRestoreDetached({
@@ -574,7 +574,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
         return tabs.newBrowserTabAt(g, url).then(() => {});
       return pages.openOutside(tabs.browserOrigin(g).target, url);
     },
-    // 内蔵ブラウザが有効で、タブを別の Window に出せる（殻がある）ときだけ。Browser tab を作るのも移すのも、いつもの道（newBrowserTabAt・detach）
+    // 内蔵ブラウザが有効で、タブを別の Window に出せる（native 側がある）ときだけ。Browser tab を作るのも移すのも、いつもの道（newBrowserTabAt・detach）
     canOpenInWindow: () => browser && detach !== undefined,
     openUrlInWindow: async (gid, url) => {
       const g = workspaces.gws().list.find((x) => x.id === gid);

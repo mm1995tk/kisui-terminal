@@ -106,7 +106,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - 左にサイドバー、右に Pane を、後ろの地（デスクトップか画像）の上に直接並べる。Pane をまとめる面や枠は敷かない。
 - サイドバーは、キーを向けている Pane の App が出すもの（ファイルツリー・DB の木）がある間、上下 2 枚の面に分ける。上はワークスペース名とタブの一覧で、リキッドグラス（`glass("plate")`）。下は App が描くもの（`sidebar.css` の `.side-panel`）で、右の Pane と同じ縁・影・角の丸み。下の面の地の色は、kisui では決めない：App が敷けばその色、敷かなければ上と同じリキッドグラス。間は、Pane どうしと同じ `--pane-gap`。出すものが無いときと、Workspace switcher を開いている間は、上の面 1 枚が下まで使う。面の中に、別の面や板を入れ子にしない。
 - 間の広さは、3 つの値だけで決める。Window の端が `--window-edge`（8px。すき間の設定が 4px より狭ければその 2 倍で、0 なら無し）、サイドバーと Pane の間が `--sidebar-gap`（8px）、Pane どうしの間が `--pane-gap`（6px）。サイドバーとの境目に線は引かず、`--sidebar-gap` を、いつも `--pane-gap` より 2px 広くして分ける。JS の計算（`ui/main-window/panes.ts`）も同じ値を使い、食い違うとテストが落ちる。
-- `--pane-gap` だけは、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が殻の命令 `pane_gap` で読み、`ui/gui/src/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
+- `--pane-gap` だけは、設定の `[gui.panes] gap`（0〜40）で変わる。起動のときに `index.tsx` が native 側の命令 `pane_gap` で読み、`ui/gui/src/panes/gap.ts` が CSS の変数と、画面の計算で使う値の両方に入れる。
 - 角の丸みは、Pane（`--pane-radius`）と、隣に並ぶサイドバーの面（`--sidebar-radius`）で同じ。すき間が 2px より狭いとその分だけ小さくなり、0 なら丸めない。Dialog などの大きい面（`--radius-plate`）は、「外の丸み＝中の丸み＋面の中の余白（`--plate-pad`）」で計算し、2 つの角の中心をそろえる。
 - 2 つ以上並べている間、キーを向けている Pane に Focus frame（`--pane-focus-line` と `--shadow-pane-focus`）を引く。Pane の大きさは変えない。キーがサイドバーにある間は、ほかの Pane と同じに戻す。
 - Pane の中身の地は、字の読みやすさのために、いつも不透明なダーク（`.pane` の `color-scheme: dark`）。ターミナルの配色がダークのため。
@@ -177,7 +177,7 @@ Dialog と知らせの下のボタンは `Button` を使う（`button` に CSS �
 - **行の色**：面の上で、キーで選んでいる行は青い面に白い字、確かめている行（閉じる・消す）は赤い面に白い字。`glass.css` が役割（`role="option"`・`treeitem` の `aria-selected`、`data-confirming`）で選ぶので、一覧を作る側は、役割と印を正しく付ければよい。今いるもの（今のタブ）の行は `--glass-current`。
 - **ライトとダーク**：OS の設定に合わせて、面と字の両方が替わる。
 - **面の後ろ（Window の地）**：`ui/modules/window-ground/` が決める。
-  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`ui/gui/shell/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は、サイドバーの面と、見えている Pane の帯の場所を測り、Window の大きさが変わったときにどう動くかの割合（`features/windowGround.ts` の `Growth`）と一緒に渡すだけ。大きさが変わる間、画面の描き直しは OS の view より少し遅れるので、殻は、描き直す前と後のどちらの面にも収まる所だけに view を置く（`page_frame.rs`）。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
+  - macOS では、Window を透かして後ろのデスクトップを見せる。敷く面のぼかしは OS が描き、縁の光は CSS が描く（`ui/gui/native/src/window_ground.rs`。macOS 26 からは `NSGlassEffectView`、それより前は `NSVisualEffectView`。どちらも公開の API）。CSS の `backdrop-filter` は、Window の後ろをぼかせないため。OS の view は、面の形に切る入れ物より大きくし、縁を見せない（前の絵が縁に残ることがあり、大きさを変えるのも重いため）。画面は、サイドバーの面と、見えている Pane の帯の場所を測り、Window の大きさが変わったときにどう動くかの割合（`features/windowGround.ts` の `Growth`）と一緒に渡すだけ。大きさが変わる間、画面の描き直しは OS の view より少し遅れるので、native 側は、描き直す前と後のどちらの面にも収まる所だけに view を置く（`page_frame.rs`）。Window の影は OS が付ける。影が面の形にならないように、Window 全体に目に見えない濃さの地を塗る（面の形の影は、面の縁に暗い線を出す）。クリップボードの履歴の Window だけは、OS の影を使わず、まわりの余白（`--popup-margin`）に CSS で影を描く。
   - macOS のフルスクリーンの間（後ろにデスクトップが無い）と、ほかの OS では、画像を敷く。設定の `[gui.window] image`。書いていなければ、付いている絵（ライトは `day.svg`、ダークは `night.svg`）。敷く面の後ろには、ぼかした画像を面の形に切って置く（帯の分は `glass.css` が描く。`backdrop-filter` は使わない。WebKitGTK が、面の後に描いた字まで一緒にぼかすことがあるため）。
   - 字の下に重ねる色の濃さは、地で替わる（`html` の `data-ground`・`data-ground-tone`）。後ろの明るさが分からないデスクトップの上では、どの明るさでも読める濃さにする。
   - 内蔵ブラウザのページは別の webview で、CSS ではぼかせない。ページの上に重ねている間、`float` は、透けの少ない `--glass-float-face-dense` になる。

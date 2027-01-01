@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import type { WindowRunReport } from "../../infrastructure/rpc/protocol.ts";
 
 import { createWindowRun } from "../commands/windowRun.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import {
   browserKey,
   dbKey,

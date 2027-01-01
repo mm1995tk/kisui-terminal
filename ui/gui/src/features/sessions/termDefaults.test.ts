@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 import {
   createParams,
   shellParam,

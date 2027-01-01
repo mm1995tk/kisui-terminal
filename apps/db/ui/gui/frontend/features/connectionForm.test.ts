@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { setLang } from "#gui/i18n/index.ts";
 import { T } from "../i18n/index.ts";
 import type { DbConnection } from "#gui/infrastructure/rpc/protocol.ts";
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import { createDbConnections } from "./connectionController.ts";
 import {
   editErrorLines,
@@ -90,7 +90,7 @@ describe("localMark（config.local.toml で登録している行の印）", () =
   });
 });
 
-describe("editErrorLines（殻が書けなかった理由）", () => {
+describe("editErrorLines（native 側が書けなかった理由）", () => {
   it("項目の間違いは、キーと理由を 1 つずつ 1 行に（kisui と同じ理由。値は入れる）", () => {
     setLang("en");
     assert.deepEqual(

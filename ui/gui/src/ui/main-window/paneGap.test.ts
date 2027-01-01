@@ -16,7 +16,7 @@ it("すき間の元の値は、CSS と画面の計算で同じ", () => {
   assert.equal(value("--space-6"), `${DEFAULT_PANE_GAP}px`);
 });
 
-it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で同じ", () => {
+it("面のまわりの余白と角の丸みは、CSS と画面の計算と native 側で同じ", () => {
   const css = parseTokens(read("../../../../../ui-kit/styles/tokens.css"));
   const value = (name: string) => css.find((t) => t.name === name)?.value;
   const px = (name: string): string | undefined => {
@@ -35,12 +35,12 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と殻で
   );
   assert.equal(px("--space-2"), `${sidebarGap(0)}px`);
   assert.equal(px("--radius-18"), `${PANE_RADIUS}px`);
-  // 面の角は、Pane の角に、面の中の余白を足した値。クリップボードの履歴の Window の後ろに敷く面（殻）も同じ
+  // 面の角は、Pane の角に、面の中の余白を足した値。クリップボードの履歴の Window の後ろに敷く面（native 側）も同じ
   assert.equal(
     value("--radius-plate"),
     "calc(var(--radius-18) + var(--plate-pad))",
   );
-  const rust = read("../../../shell/src/clipboard_popup.rs");
+  const rust = read("../../../native/src/clipboard_popup.rs");
   assert.equal(
     Number(/const CARD_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1]),
     PANE_RADIUS + parseFloat(px("--plate-pad") ?? ""),

@@ -2,9 +2,9 @@
 // Unicode tables of the Go standard library and from ../blank.tsv:
 //
 //	core/contextrule/allowed.json (what kisui embeds, and what the tests of the
-//	window and the Tauri shell compare their copies with)
+//	window and the native side compare their copies with)
 //	ui/gui/src/features/workspace-context/allowedChars.ts (the copy of the window)
-//	ui/gui/shell/src/context_rule_table.rs (the copy of the Tauri shell)
+//	ui/gui/native/src/context_rule_table.rs (the copy of the native side)
 //
 // Run it from the root of the repository with scripts/build-contextrule.sh
 // (which formats the copies afterwards). The version of Unicode is the one of
@@ -165,7 +165,7 @@ func tsCopy(t Table) string {
 	return b.String()
 }
 
-// rustCopy is the copy of the Tauri shell.
+// rustCopy is the copy of the native side.
 func rustCopy(t Table) string {
 	var b strings.Builder
 	b.WriteString("//! " + generated + "\n")
@@ -231,7 +231,7 @@ func outputs(t Table) (map[string][]byte, error) {
 	return map[string][]byte{
 		"core/contextrule/allowed.json":                         j,
 		"ui/gui/src/features/workspace-context/allowedChars.ts": []byte(tsCopy(t)),
-		"ui/gui/shell/src/context_rule_table.rs":                []byte(rustCopy(t)),
+		"ui/gui/native/src/context_rule_table.rs":               []byte(rustCopy(t)),
 	}, nil
 }
 

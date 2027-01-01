@@ -28,7 +28,7 @@ import type { Sessions } from "../sessions/controller.ts";
 import type { Session } from "../sessions/session.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
 import { grantRemainingText, paneGrants } from "../sessions/paneGrant.ts";
-import { LOCAL } from "../sessions/shell.ts";
+import { LOCAL } from "../sessions/native.ts";
 import { createWorkspaceClosing } from "./closing.ts";
 import { createWorkspaceRenaming } from "./renaming.ts";
 import { createWorkspaceSwitching } from "./switching.ts";

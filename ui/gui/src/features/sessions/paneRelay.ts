@@ -23,7 +23,7 @@ import type {
 import type { Sessions } from "./controller.ts";
 import { machineNames, machineTarget, paneRelayAllowed } from "./machines.ts";
 import type { OpenDecision, PaneApproval } from "./paneApproval.ts";
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 
 /** 人に聞かない頼みで、相手のマシンの答えを待つ時間（ミリ秒）。過ぎたら、理由を付けて断る。 */
 export const RELAY_WAIT_MS = 8000;

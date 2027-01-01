@@ -188,7 +188,7 @@ function AddForm(props: {
   defaultMachine: string;
   /** 直す項目（URL かパス）。足すときは undefined */
   initial?: Extract<ContextItem, { kind: "url" | "path" }>;
-  /** 登録する。登録できなければ理由を、登録できたら覚えた項目（殻が正しい形に直したあとの値）を返す */
+  /** 登録する。登録できなければ理由を、登録できたら覚えた項目（native 側が正しい形に直したあとの値）を返す */
   onAdd: (item: ContextItem) => Promise<Saved | undefined>;
   /** 登録できた（item は覚えた項目） */
   onAdded: (item: ContextItem) => void;

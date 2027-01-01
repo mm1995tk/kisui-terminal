@@ -13,9 +13,9 @@
 //
 // The same rule is written three times: here for kisui, in
 // ui/gui/src/features/workspace-context/items.ts for the window, and in
-// ui/gui/shell/src/context_rule.rs for the Tauri shell (which also fixes
+// ui/gui/native/src/context_rule.rs for the native side (which also fixes
 // a value into its form). The three are tested with the same table,
-// cases.json; the window and the shell keep a copy of the ranges, and their
+// cases.json; the window and the native side keep a copy of the ranges, and their
 // tests compare the copies with allowed.json.
 package contextrule
 
@@ -137,8 +137,8 @@ func ValidPath(s string) bool {
 // say: only visible ASCII (U+0021 to U+007E), "http://" or "https://" in
 // lower case, then a host part (up to the next "/", "?", "#" or "\") that is
 // not empty and has no "@" (no user name or password). Whether s is also what
-// a URL parser writes back (the href) is checked by the Tauri shell, which
-// saves it; kisui has no parser that answers as the shell's does.
+// a URL parser writes back (the href) is checked by the native side, which
+// saves it; kisui has no parser that answers as the native side's does.
 func ValidURL(s string) bool {
 	if len(s) > load().urlBytes {
 		return false

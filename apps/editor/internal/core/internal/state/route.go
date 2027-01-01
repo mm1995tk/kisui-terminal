@@ -6,103 +6,17 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 )
 
-// route.go is the one place that says which of the open things has the keyboard.
-// First taker, and when nothing takes every key, keysAt.
-// A key (HandleKey), a paste (HandlePaste), the place where what is typed shows (Typing,
-// taker.typesInto), the `?` list (activeArea), the hover popup (TextPointer) and the scroll
-// of a held key (wantsReleases) all ask here.
+// route.go hands the input to what has the keyboard. Package route says what that is.
 
-// taker is what takes every key and paste, whatever has the focus.
-type taker int
-
-const (
-	takerNone       taker = iota // nothing does: they go to the place with the focus
-	takerLeaving                 // the question before quitting with unsaved changes
-	takerTrust                   // the question whether to trust the folder
-	takerSearch                  // the project search
-	takerPalette                 // the palette
-	takerComposer                // the comment editor of a review
-	takerConfirm                 // a y/n question
-	takerProposal                // a change an agent asks to make
-	takerContext                 // the context to send to the agent
-	takerCmdline                 // the command line
-	takerFind                    // the find box
-	takerResizeMode              // the keys that move the borders
-)
-
-// taker is what has the keyboard now. More than one can be open: an agent, another
-// process and the pointer open things without a key.
-func (a *State) taker() taker {
-	switch {
-	case a.ask.Leaving():
-		return takerLeaving
-	case a.trust.Ask() != nil:
-		return takerTrust
-	case a.search.Open():
-		return takerSearch
-	case a.pal.Open():
-		return takerPalette
-	case a.pulls.Review().Composing():
-		return takerComposer
-	case a.ask.Asking():
-		return takerConfirm
-	case a.link.Proposals().Len() > 0:
-		return takerProposal
-	case a.link.Agent().Context() != nil:
-		return takerContext
-	case a.cmd.IsOpen():
-		return takerCmdline
-	case a.FindBox().takesKeys():
-		return takerFind
-	case a.regions.Layout().ResizeMode:
-		return takerResizeMode
+// route says who gets the input now.
+func (a *State) route() route.Route {
+	return route.Route{
+		Ask: &a.ask, Trust: &a.trust, Search: a.search, Palette: &a.pal.State, Review: a.pulls.Review(), Proposals: a.link.Proposals(),
+		Agent: a.link.Agent(), Line: &a.cmd, Find: &a.find, Regions: &a.regions, Desk: &a.desk, Keys: &a.editKeys,
 	}
-	return takerNone
-}
-
-// pastes reports whether Ctrl+V pastes the clipboard in what has the keyboard: a one-line
-// field, which does not know the clipboard.
-func (to taker) pastes() bool {
-	switch to {
-	case takerSearch, takerPalette, takerCmdline, takerFind:
-		return true
-	case takerNone, takerLeaving, takerTrust, takerComposer, takerConfirm, takerProposal, takerContext, takerResizeMode:
-		return false
-	}
-	return false
-}
-
-// keyHolder is what has the keys when nothing takes every key (takerNone). What hangs from the
-// text (the hover popup, the completion list, a snippet) has them only in placeText.
-type keyHolder int
-
-const (
-	placeText     keyHolder = iota // the editor area: a text, an image, or the first screen
-	placeTerminal                  // the terminal panel: the shell owns the keyboard, whatever is open over the text
-	placeCard                      // the review card that was not opened by the pointer
-	placeTree                      // the file tree
-	placeChanges                   // the CHANGES list
-)
-
-// keysAt is where the next key goes when nothing takes every key.
-func (a *State) keysAt() keyHolder {
-	focus := a.regions.Focus()
-	if focus != regions.FocusTerminal && a.pulls.Review().CardTakesKeys() {
-		return placeCard
-	}
-	switch focus {
-	case regions.FocusTerminal:
-		return placeTerminal
-	case regions.FocusExplorer:
-		return placeTree
-	case regions.FocusChanges:
-		return placeChanges
-	case regions.FocusEditor:
-		// after the switch
-	}
-	return placeText
 }
 
 // closeTextPopups closes what hangs from the text and takes keys once the text has lost
@@ -114,35 +28,166 @@ func (a *State) closeTextPopups() {
 	}
 }
 
+// give hands a key to the receiver to. handled is false when it passes the key on.
+func (a *State) give(to route.Receiver, in keys.Key) (effs []event.Effect, handled bool) {
+	key := in.String()
+	switch to {
+	case route.Nobody:
+		return nil, false
+	case route.Field:
+		return nil, a.embedded != nil && a.Field().key(in)
+	case route.Taken:
+		return a.keyTo(a.route().Taker(), in)
+	case route.Terminal:
+		return a.terminalKey(in), true
+	case route.Card:
+		return a.handleCardKey(in)
+	case route.Bubble:
+		return nil, a.bubbleKey(key)
+	case route.Hover:
+		outs, handled := a.lang.Popups().Hover().Key(key)
+		return a.language().PopupsDid(outs), handled
+	case route.Completion:
+		outs, handled := a.lang.CompletionKey(&a.desk, key)
+		return a.language().PopupsDid(outs), handled
+	case route.Snippet:
+		return nil, a.snippetKey(key)
+	case route.Commands:
+		return a.commandKey(key)
+	case route.Tree:
+		return a.HandleExplorerKey(in), true
+	case route.Changes:
+		return a.handleChangesKey(in), true
+	case route.FirstScreen:
+		return a.firstScreenKey(key), true
+	case route.Image:
+		return a.imageKey(key), true
+	case route.Tour:
+		return a.tourKey(key)
+	case route.Text:
+		return a.onSide(func(t *desk.Tab) []event.Effect { return a.HandleEditKey(t, in) }), true
+	}
+	return nil, false
+}
+
+// bubbleKey closes the bubble of a pointing: Esc only closes it, any other key closes it and
+// goes on.
+func (a *State) bubbleKey(key string) (handled bool) {
+	point := a.link.Agent().Point()
+	if p := point.Cur(); p == nil || !p.Bubble {
+		return false
+	}
+	point.CloseBubble()
+	return key == "esc"
+}
+
+// snippetKey moves between the stops of the snippet being filled in.
+func (a *State) snippetKey(key string) (handled bool) {
+	if !a.snip.Key(key, a.textKeys().typedInto()) {
+		return false
+	}
+	a.desk.Follow()
+	return true
+}
+
+// commandKey is a key that does the same in every place but the terminal.
+func (a *State) commandKey(key string) (effs []event.Effect, handled bool) {
+	if a.single && singleBlocked(key) {
+		return nil, true
+	}
+	switch key {
+	case "ctrl+q":
+		return a.Leaving().Quit(), true
+	case "ctrl+s", "super+s":
+		return shown(a.saves().Save()), true
+	case "ctrl+`":
+		a.stage().ToggleTerm()
+		return nil, true
+	}
+	return nil, false
+}
+
+// firstScreenKey is a key on the first screen: its keys are those of the Space tree.
+func (a *State) firstScreenKey(key string) []event.Effect {
+	if a.editKeys.InSpaceTree() {
+		return a.spaceKey(key)
+	}
+	switch key {
+	case "space":
+		a.editKeys.EnterSpace("")
+	case "esc", "tab":
+		a.stage().ToSide(regions.FocusExplorer)
+	}
+	return nil
+}
+
+// imageKey is a key on an image.
+func (a *State) imageKey(key string) []event.Effect {
+	if a.editKeys.InSpaceTree() {
+		return a.spaceKey(key)
+	}
+	switch key {
+	case "q", "esc":
+		return a.Closing().Close(true)
+	case "space":
+		a.editKeys.EnterSpace("")
+	}
+	return nil
+}
+
+// tourKey is a key while the tour lasts: n, p, q and ? are the tour's (the editor's n and p
+// come back when it ends); any other key goes on to the text.
+func (a *State) tourKey(key string) (effs []event.Effect, handled bool) {
+	if key == "p" && a.link.Agent().Tour().At == 0 {
+		a.edits().RefusedByTour() // there is no stop before: the person means to paste
+	}
+	return a.areaKey(regions.AreaTour, key)
+}
+
+// terminalKey is a key while the terminal has the keys. The shell owns the keyboard; only
+// these two stay global. Ctrl+J is not one of them: many terminals send Shift+Enter as LF,
+// which arrives as ctrl+j, and the program in the shell takes it as a newline.
+func (a *State) terminalKey(in keys.Key) []event.Effect {
+	switch in.String() {
+	case "ctrl+q":
+		return a.Leaving().Quit()
+	case "ctrl+`":
+		a.stage().ToggleTerm()
+		return nil
+	}
+	a.out.ui.TermKey(in)
+	return nil
+}
+
 // keyTo hands a key to what takes every key. handled is false when nothing does.
-func (a *State) keyTo(to taker, in keys.Key) (effs []event.Effect, handled bool) {
-	if isClipKey(in) && to.pastes() {
-		return a.Pasting().read(clipField, nil, to), true
+func (a *State) keyTo(to route.Taker, in keys.Key) (effs []event.Effect, handled bool) {
+	if in.String() == "ctrl+v" && to.Pastes() {
+		return a.Pasting().InField(to), true
 	}
 	switch to {
-	case takerNone:
+	case route.TakerNone:
 		return nil, false
-	case takerLeaving, takerConfirm:
+	case route.TakerLeaving, route.TakerConfirm:
 		return ops.AnswerKey(&a.ask, in.String()), true
-	case takerTrust:
+	case route.TakerTrust:
 		return a.comparing().PullDid(a.folderTrust().Key(in.String())), true
-	case takerSearch:
+	case route.TakerSearch:
 		return a.SearchWindow().Take(in), true
-	case takerPalette:
+	case route.TakerPalette:
 		return a.paletteDid(a.pal.Take(in, a.settings.Commands)), true
-	case takerComposer:
+	case route.TakerComposer:
 		return a.Reviews().HandleComposerKey(in), true
-	case takerProposal:
+	case route.TakerProposal:
 		// y accepts, n and Esc reject (AreaProposal)
 		effs, _ := a.areaKey(regions.AreaProposal, in.String())
 		return effs, true
-	case takerContext:
+	case route.TakerContext:
 		return a.Agents().Did(a.link.ContextKey(in)), true
-	case takerCmdline:
+	case route.TakerCmdline:
 		return a.onSide(func(t *desk.Tab) []event.Effect { return a.handleCmdlineKey(t, in) }), true
-	case takerFind:
+	case route.TakerFind:
 		return a.onSide(func(*desk.Tab) []event.Effect { a.FindBox().Take(in); return nil }), true
-	case takerResizeMode:
+	case route.TakerResizeMode:
 		a.Regions().resizeKey(in.String())
 		return nil, true
 	}
@@ -150,21 +195,21 @@ func (a *State) keyTo(to taker, in keys.Key) (effs []event.Effect, handled bool)
 }
 
 // pasteTo is keyTo for a paste: what takes no text ignores it.
-func (a *State) pasteTo(to taker, in keys.Paste) (effs []event.Effect, handled bool) {
+func (a *State) pasteTo(to route.Taker, in keys.Paste) (effs []event.Effect, handled bool) {
 	switch to {
-	case takerNone:
+	case route.TakerNone:
 		return nil, false
-	case takerSearch:
+	case route.TakerSearch:
 		return a.SearchWindow().Take(in), true
-	case takerPalette:
+	case route.TakerPalette:
 		return a.paletteDid(a.pal.Take(in, a.settings.Commands)), true
-	case takerComposer:
+	case route.TakerComposer:
 		a.pulls.Review().Paste(in.Content)
-	case takerCmdline:
+	case route.TakerCmdline:
 		a.cmd.Type(in)
-	case takerFind:
+	case route.TakerFind:
 		return a.onSide(func(*desk.Tab) []event.Effect { a.FindBox().Take(in); return nil }), true
-	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
+	case route.TakerLeaving, route.TakerTrust, route.TakerConfirm, route.TakerProposal, route.TakerContext, route.TakerResizeMode:
 		// no text to put it in
 	}
 	return nil, true

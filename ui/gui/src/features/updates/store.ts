@@ -1,20 +1,20 @@
 // 新しい版の知らせの持ち物（C8・#94）。起動時の調べと `kisui update`（手で調べ直す）が同じ知らせ（UpdateBar.tsx）を出す。
-// 殻への頼みは UpdatesOs にまとめる（本物は infrastructure/tauri/updates.ts）。
+// native 側への頼みは UpdatesOs にまとめる（本物は infrastructure/tauri/updates.ts）。
 import { createSignal, type Accessor } from "solid-js";
 
 import type { UpdateReport } from "../../infrastructure/rpc/protocol.ts";
 
-/** 殻（shell/src/update.rs の UpdateInfo）が返す新しい版。 */
+/** native 側（native/src/update.rs の UpdateInfo）が返す新しい版。 */
 export type UpdateInfo = {
   current: string;
   version: string;
   notes: string | null;
 };
 
-/** 殻（update.rs の Outcome）が手で調べたときに返す答え。`kisui update` に返すもの（serve の panecmd.UpdateResult）と同じ形（UpdateReport） */
+/** native 側（update.rs の Outcome）が手で調べたときに返す答え。`kisui update` に返すもの（serve の panecmd.UpdateResult）と同じ形（UpdateReport） */
 export type UpdateOutcome = UpdateReport;
 
-/** 新しい版について、外（Tauri の殻。update.rs）に頼むこと。 */
+/** 新しい版について、外（Tauri の native 側。update.rs）に頼むこと。 */
 export interface UpdatesOs {
   /** 起動したときの調べ。新しい版があれば返す */
   check(): Promise<UpdateInfo | null>;
@@ -56,7 +56,7 @@ export interface Updates {
   dismiss(): void;
 }
 
-/** 新しい版の知らせの持ち物を作る。os は殻への頼み（index.tsx が本物を渡す）。 */
+/** 新しい版の知らせの持ち物を作る。os は native 側への頼み（index.tsx が本物を渡す）。 */
 export function createUpdates(os: UpdatesOs): Updates {
   const [info, setInfo] = createSignal<UpdateInfo | null>(null);
 
@@ -87,7 +87,7 @@ export function createUpdates(os: UpdatesOs): Updates {
           version: r.version,
           notes: r.notes ?? null,
         });
-      // 最新（か自動更新を持たない版）なら、前に出した知らせは殻の pending と一緒に無くなっているので消す
+      // 最新（か自動更新を持たない版）なら、前に出した知らせは native 側の pending と一緒に無くなっているので消す
       else if (r.status === "latest" || r.status === "manual") setInfo(null);
       return r;
     } catch (e) {

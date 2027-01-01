@@ -119,7 +119,7 @@ export function createFocus(deps: {
   }
 
   /**
-   * ページにキーがあるときにリーダーか Shortcut を押した（殻がキーをこの画面に移してから届く）。そのときの画面のキーの行き先。
+   * ページにキーがあるときにリーダーか Shortcut を押した（native 側がキーをこの画面に移してから届く）。そのときの画面のキーの行き先。
    * 押した操作が終わって（リーダーなら出て）も、キーの行き先がそのままなら、ページにキーを戻す
    */
   let pageReturn: Element | null | undefined;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { LOCAL } from "./shell.ts";
+import { LOCAL } from "./native.ts";
 import {
   addMachine,
   filterCandidates,
@@ -165,7 +165,7 @@ test("足すときは、設定ファイルの行き先も名前も重ねられ�
   assert.ok("machines" in addMachine(list, "z", "zed"));
 });
 
-test("殻が書けなかった理由を 1 文にする", () => {
+test("native 側が書けなかった理由を 1 文にする", () => {
   assert.equal(
     machineEditError({ kind: "exists", detail: "a" }),
     "a は config.local.toml にもうあります",

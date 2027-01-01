@@ -3,14 +3,14 @@
 //
 // kisui serve への接続も、Database tab の状態（書きかけの SQL・結果のタブ・実行中の印）も、Main Window の画面が持ったまま
 // （kisui serve が受け付ける GUI は 1 つだけ。書きかけの SQL を webview の記録に書くのも Main Window の画面だけ）。
-// Detached Window の画面は、Main Window の画面が渡す状態を描き、そこでした操作を、殻（apps/db/ui/gui/shell/src/detached_db.rs）を通して
+// Detached Window の画面は、Main Window の画面が渡す状態を描き、そこでした操作を、native 側（apps/db/ui/gui/native/src/detached_db.rs）を通して
 // Main Window の画面に渡す。Main Window の画面は、それを Main Window の Database tab の画面でした操作と同じに行う。
 // 画面どうしは直に知らせを送り合わない。
 //
-//   Detached Window の画面（DetachedDbClient）──操作──▶ 殻（確かめ、タブの id を付ける）──▶ Main Window の画面（DbRelay）──▶ kisui serve
-//   Detached Window の画面（DetachedDbClient）◀──状態── 殻（宛先とタブを確かめる）◀── Main Window の画面（DbRelay）
+//   Detached Window の画面（DetachedDbClient）──操作──▶ native 側（確かめ、タブの id を付ける）──▶ Main Window の画面（DbRelay）──▶ kisui serve
+//   Detached Window の画面（DetachedDbClient）◀──状態── native 側（宛先とタブを確かめる）◀── Main Window の画面（DbRelay）
 //
-// - 渡せる操作は、Database tab の画面でできることだけ（殻の OPS と同じ）。kisui serve への要求そのものは渡さない。どの接続に
+// - 渡せる操作は、Database tab の画面でできることだけ（native 側の OPS と同じ）。kisui serve への要求そのものは渡さない。どの接続に
 //   何を送るかは、Main Window の画面が、そのタブの記録から決める。
 // - 人に聞く Dialog（パスワード・kisui db propose の上書き・権限を強める）は、Main Window に出す。
 // - 書きかけの SQL：Detached Window の画面は、入力欄の字を自分で持ち、変わるたびに順番（seq）を付けて送る。Main Window の
@@ -20,7 +20,7 @@
 //   client を名乗り、Main Window の画面は、渡すものに、その client を付ける。Detached Window の画面は、自分の client でない
 //   ものを捨てる。Main Window の画面は、今の client でない操作を捨てる。
 //
-// DOM も Tauri も Solid も使わない。殻とのやりとりは受け口（DetachedDbOs・DbRelayOs）で受け取り、本物は
+// DOM も Tauri も Solid も使わない。native 側とのやりとりは受け口（DetachedDbOs・DbRelayOs）で受け取り、本物は
 // apps/db/ui/gui/frontend/infrastructure/detachedDb.ts にある。
 
 import type { AppEnd, AppHandlers, AppPort } from "#gui/features/apps/port.ts";
@@ -32,7 +32,7 @@ import type { DbResultView, DbStructureState } from "./structure.ts";
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
 
-/** Detached Window の画面でした、Database tab の操作（殻の detached_db.rs の OPS と同じ）。 */
+/** Detached Window の画面でした、Database tab の操作（native 側の detached_db.rs の OPS と同じ）。 */
 export type DbOp =
   /** 入力欄の SQL が変わった。seq は、その画面が書いた順（1 から） */
   | { kind: "sql"; seq: number; sql: string }
@@ -98,7 +98,7 @@ type FieldEvent =
   | { event: "messages"; messages: readonly unknown[] }
   | { event: "exit"; end: AppEnd };
 
-/** 殻が断ったもの（殻の Refused）。index は渡した並びの中の位置。 */
+/** native 側が断ったもの（native 側の Refused）。index は渡した並びの中の位置。 */
 export interface Refused {
   index: number;
   reason: string;
@@ -121,18 +121,18 @@ export function runForDetached(run: DbRun): DbRun {
 
 // ---- Detached Window の画面の側 ----
 
-/** Detached Window の画面が、自分の Window にある Database tab 1 つについて、外（Tauri の殻）に頼むこと。 */
+/** Detached Window の画面が、自分の Window にある Database tab 1 つについて、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedDbOs {
   /**
-   * 操作を、Main Window の画面に渡してもらう。殻は、決まった形の操作だけを通し、断ったものを返す。この Window が
+   * 操作を、Main Window の画面に渡してもらう。native 側は、決まった形の操作だけを通し、断ったものを返す。この Window が
    * そのタブを持っていなければ失敗する。
    */
   send(messages: FromDetachedDb[]): Promise<Refused[]>;
   /** Main Window の画面が、この Window に渡したもの（届いた順）。 */
   onMessages(h: (messages: ToDetachedDb[]) => void): Promise<Off>;
   /**
-   * この Window に Database tab が持たされた（殻の知らせ）。画面が、タブを持たされる前に動き出していると、最初の hello は
-   * 殻に断られるので、この知らせで頼み直す。渡さなければ聞かない。
+   * この Window に Database tab が持たされた（native 側の知らせ）。画面が、タブを持たされる前に動き出していると、最初の hello は
+   * native 側に断られるので、この知らせで頼み直す。渡さなければ聞かない。
    */
   onHeld?(h: () => void): Promise<Off>;
 }
@@ -310,27 +310,27 @@ export interface DbDetachedEvent {
   label: string | null;
 }
 
-/** Main Window の画面が、Detached Window に置いた Database tab の中継のために、外（Tauri の殻）に頼むこと。 */
+/** Main Window の画面が、Detached Window に置いた Database tab の中継のために、外（Tauri の native 側）に頼むこと。 */
 export interface DbRelayOs {
   /**
-   * Window label の画面に、そこにある Database tab tab の状態を渡す。殻は、その Window がそのタブを今持っているときだけ、
+   * Window label の画面に、そこにある Database tab tab の状態を渡す。native 側は、その Window がそのタブを今持っているときだけ、
    * その Window の画面にだけ渡す。持っていなければ失敗する。
    */
   deliver(label: string, tab: string, messages: ToDetachedDb[]): Promise<void>;
-  /** 無くなったタブ tab を、持っている Window から外す（並べたほかの中身が残っていなければ、殻がその Window も閉じる）。 */
+  /** 無くなったタブ tab を、持っている Window から外す（並べたほかの中身が残っていなければ、native 側がその Window も閉じる）。 */
   release(tab: string): Promise<void>;
   /** Main Window を前に出す（Detached Window にあるタブのために、人に聞く Dialog を出した）。 */
   focusMain(): Promise<void>;
   /** Detached Window label を前に出す（そのタブのために Main Window で聞いたことに、答え終えた）。 */
   focusWindow(label: string): Promise<void>;
-  /** Detached Window の画面でした操作。label と tab は殻が付けたもの（どの Window の、どのタブのものか）。 */
+  /** Detached Window の画面でした操作。label と tab は native 側が付けたもの（どの Window の、どのタブのものか）。 */
   onFromDetached(
     h: (e: { label: string; tab: string; messages: FromDetachedDb[] }) => void,
   ): Promise<Off>;
   /** Database tab を持つ Window が替わった。 */
   onDbDetached(h: (e: DbDetachedEvent) => void): Promise<Off>;
   /**
-   * Database tab を持つ Detached Window（label）を、利用者が閉じようとした（Window の閉じるボタンなど）。殻は Window を
+   * Database tab を持つ Detached Window（label）を、利用者が閉じようとした（Window の閉じるボタンなど）。native 側は Window を
    * まだ閉じていない。そのタブを閉じる（Detached Window を閉じると、タブも閉じる）。渡さなければ聞かない。
    */
   onCloseRequested?(
@@ -416,7 +416,7 @@ export class DbRelay {
     return [...this.entries.keys()];
   }
 
-  /** Database tab を持つ Window が替わった（殻の知らせ）。 */
+  /** Database tab を持つ Window が替わった（native 側の知らせ）。 */
   moved(e: DbDetachedEvent): void {
     if (e.label === null) {
       this.closeField(this.entries.get(e.tab));
@@ -425,7 +425,7 @@ export class DbRelay {
     }
     const label = e.label;
     const tab = e.tab;
-    // 同じ Window の知らせが重ねて来た（殻が、同時に移そうとした分を取り消すときに、持っている Window を送り直す）。
+    // 同じ Window の知らせが重ねて来た（native 側が、同時に移そうとした分を取り消すときに、持っている Window を送り直す）。
     // 作り直すと、その画面の client を忘れ、画面は hello を送り直さないので、状態が届かなくなる
     if (this.entries.get(tab)?.label === label) return;
     this.closeField(this.entries.get(tab));
@@ -444,14 +444,14 @@ export class DbRelay {
     this.closeIfGone(entry);
   }
 
-  /** Detached Window の画面でした操作（殻が、決まった形のものだけを通し、どの Window の、どのタブのものかを付けたもの）。 */
+  /** Detached Window の画面でした操作（native 側が、決まった形のものだけを通し、どの Window の、どのタブのものかを付けたもの）。 */
   fromDetached(
     label: string,
     tab: string,
     messages: readonly FromDetachedDb[],
   ): void {
     const entry = this.entries.get(tab);
-    // 殻の付けた Window とタブが、ここの覚えているものと違えば（行き違い）、何もしない
+    // native 側の付けた Window とタブが、ここの覚えているものと違えば（行き違い）、何もしない
     if (!entry || entry.label !== label || entry.closing) return;
     for (const m of messages) {
       if (m.kind === "hello") {
@@ -587,7 +587,7 @@ export class DbRelay {
     if (this.tabs.exists(entry.tab)) return false;
     entry.closing = true;
     this.closeField(entry);
-    // 外したことは、殻の知らせ（moved の label が null）で届く。そこで忘れる
+    // 外したことは、native 側の知らせ（moved の label が null）で届く。そこで忘れる
     this.os.release(entry.tab).catch(() => {});
     return true;
   }

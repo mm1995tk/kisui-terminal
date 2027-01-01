@@ -139,7 +139,7 @@ func openers() map[view.PopupName]func(a *State) {
 			for _, e := range a.SearchWindow().OpenArgs("two => 2", true) {
 				a.HandleEvent(e.(event.RunSearch).Run())
 			}
-			a.SearchWindow().Fit()
+			a.SearchView().Fit()
 		},
 		view.PopupContext: func(a *State) {
 			a.link.Agent().OfferContext("a.txt:1\n\tx" + nasty + "\n")

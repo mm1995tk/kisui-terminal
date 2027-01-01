@@ -1,5 +1,5 @@
 // Window の地：後ろに見えるもの（デスクトップか画像）と、その上に敷く、サイドバーのリキッドグラスの面。Pane は、地の上に直接並ぶ。
-// デスクトップが透けて見える間は、面（サイドバーと、Pane の上の端の帯）の場所を測って殻に渡し、OS の view がリキッドグラスを描く。
+// デスクトップが透けて見える間は、面（サイドバーと、Pane の上の端の帯）の場所を測って native 側に渡し、OS の view がリキッドグラスを描く。
 import { createEffect, For, onCleanup, Show, type JSX } from "solid-js";
 
 import {
@@ -59,7 +59,7 @@ export function WindowGround(props: {
   zoom?: () => number;
   /** サイドバーの面も敷くか（Main Window）。開閉と幅は .app が決める */
   sidebar?: boolean;
-  /** 地の要素を受け取る（ページの上に画面を重ねる間、ページの所に穴を空けるため。apps/browser/ui/gui/frontend/ui/pageViews.ts） */
+  /** 地の要素を受け取る（ページの上に画面を重ねる間、ページの所に穴を空けるため。apps/browser/ui/frontend/ui/pageViews.ts） */
   ref?: (el: HTMLDivElement) => void;
 }): JSX.Element {
   let root!: HTMLDivElement;

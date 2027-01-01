@@ -7,8 +7,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
@@ -43,7 +43,7 @@ type Typing struct {
 // Caret is what says where the keys are on the screen: which of the open things has them,
 // and the places that show a cursor.
 type Caret struct {
-	taker    taker
+	taker    route.Taker
 	regions  *regions.State
 	side     scene.Side
 	search   *search.Panel
@@ -57,7 +57,7 @@ type Caret struct {
 // Caret is where the keys are on the screen now.
 func (a *State) Caret() Caret {
 	return Caret{
-		taker: a.taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: ops.PaletteWidth(a.regions.Sizes()),
+		taker: a.route().Taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: ops.PaletteWidth(a.regions.Sizes()),
 		review: a.pulls.Review(), cmd: &a.cmd, find: &a.find,
 	}
 }
@@ -67,21 +67,21 @@ func (c Caret) Typing() Typing {
 	in := func(p TypingIn, col int) Typing { return Typing{In: p, Col: col, Row: 0, Shown: true, Width: 0} }
 	nowhere := Typing{In: TypingNowhere, Col: 0, Row: 0, Shown: false, Width: 0}
 	switch c.taker {
-	case takerSearch:
+	case route.TakerSearch:
 		x, y, ok := c.search.Caret()
 		return Typing{In: TypingSearch, Col: x, Row: y, Shown: ok, Width: 0}
-	case takerPalette:
+	case route.TakerPalette:
 		return Typing{In: TypingPalette, Col: c.pal.CaretCols(), Row: 0, Shown: true, Width: c.paletteW}
-	case takerComposer:
+	case route.TakerComposer:
 		x, y, ok := c.review.Composer().Input().CursorCell()
 		return Typing{In: TypingComposer, Col: x, Row: y, Shown: ok, Width: 0}
-	case takerCmdline:
+	case route.TakerCmdline:
 		return in(TypingCmdline, c.cmd.CaretCols())
-	case takerFind:
+	case route.TakerFind:
 		return in(TypingFind, shape.FindCaretCols(c.find))
-	case takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
+	case route.TakerLeaving, route.TakerTrust, route.TakerConfirm, route.TakerProposal, route.TakerContext, route.TakerResizeMode:
 		return nowhere // a key answers it or moves something
-	case takerNone:
+	case route.TakerNone:
 		// the place with the focus, after the switch
 	}
 	switch c.regions.Focus() {
@@ -107,24 +107,4 @@ func (c Caret) Side() (row, depth int, ok bool) {
 	d := c.side.Desk.Diff()
 	h, _ := c.regions.SideHeights(d.On(), d.BandRows())
 	return c.side.Cursor(c.regions.Focus(), h)
-}
-
-// typesInto reports whether t has what is typed go into the popup name. More
-// than one popup with a field can be open, and only one of them has the cursor.
-func (t taker) typesInto(name view.PopupName) bool {
-	switch t {
-	case takerSearch:
-		return name == view.PopupSearch
-	case takerPalette:
-		return name == view.PopupPalette
-	case takerComposer:
-		return name == view.PopupComposer
-	case takerCmdline:
-		return name == view.PopupCmdline
-	case takerFind:
-		return name == view.PopupFind
-	case takerNone, takerLeaving, takerTrust, takerConfirm, takerProposal, takerContext, takerResizeMode:
-		// into no popup
-	}
-	return false
 }

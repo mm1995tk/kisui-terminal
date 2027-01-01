@@ -5,7 +5,7 @@
 // 選んでいない・使えないときは null で、案内だけが出る。
 import { T } from "../../i18n/index.ts";
 
-/** キャラクターについて、外（Tauri の殻。mascot.rs）に頼むこと。 */
+/** キャラクターについて、外（Tauri の native 側。mascot.rs）に頼むこと。 */
 export interface MascotOs {
   /** 設定で選んだキャラクター（コマの画像は番号）。選んでいなければ null */
   load(): Promise<Mascot | null>;

@@ -1,25 +1,25 @@
 // 前の起動で Detached Window（タブを 1 つ表示する別の Window。#606）にあったタブを、次の起動で Detached Window に開き直す（#616）。
 // 設計は docs/design の Detached Window の設計の「保存の形」。
-// 覚えるのは殻（detached_place.rs）：Detached Window にあるタブと、その Window の位置と大きさ。ここは、殻が覚えていたタブ
-// （位置と大きさは殻が持ったまま）が戻ったら、ふつうの「移す」命令を呼ぶ。殻は、その Window を前の位置と大きさで作る。
+// 覚えるのは native 側（detached_place.rs）：Detached Window にあるタブと、その Window の位置と大きさ。ここは、native 側が覚えていたタブ
+// （位置と大きさは native 側が持ったまま）が戻ったら、ふつうの「移す」命令を呼ぶ。native 側は、その Window を前の位置と大きさで作る。
 // - タブが戻るのを待つ：Terminal tab はマシンにつながって、そのマシンの kisui serve のワークスペースの一覧が届いてから。
 //   Database tab はマシンにつながってから。Browser tab は覚えていたタブを読み終えて、ページを作ってから。
-// - タブが無くなっていた・移せなかったら、殻に捨てさせる（Detached Window は開かない）。つながらないマシンのタブは待ったまま
-//   （殻は、開き直していないタブも書くので、次の起動でまた待つ）。
+// - タブが無くなっていた・移せなかったら、native 側に捨てさせる（Detached Window は開かない）。つながらないマシンのタブは待ったまま
+//   （native 側は、開き直していないタブも書くので、次の起動でまた待つ）。
 // - 1 つの Tab に並べていた中身（#753）は、全部が戻るのを待って、1 つの Window に一緒に開き直す（どれを並べているかは、GUI のワークスペースの
-//   記録が決める。殻は中身を 1 つずつ覚えている）。どれか 1 つでも開き直せなければ、どれも開き直さない。
-// 画面にも Tauri にも触らない。殻とのやりとりは受け取った RestoreDetachedOs で行い、本物は infrastructure/tauri/restoreDetached.ts にある。
+//   記録が決める。native 側は中身を 1 つずつ覚えている）。どれか 1 つでも開き直せなければ、どれも開き直さない。
+// 画面にも Tauri にも触らない。native 側とのやりとりは受け取った RestoreDetachedOs で行い、本物は infrastructure/tauri/restoreDetached.ts にある。
 import { createEffect, createSignal, onMount, untrack } from "solid-js";
 
 import type { TabRef } from "./model.ts";
 
-/** 前の起動で Detached Window にあったタブ（殻の SavedTab と同じ形。種類の名前は TabRef と同じ）。 */
+/** 前の起動で Detached Window にあったタブ（native 側の SavedTab と同じ形。種類の名前は TabRef と同じ）。 */
 export type SavedTab =
   | { kind: "browser"; id: string }
   | { kind: "term"; machine: string; workspace: string }
   | { kind: "db"; id: string };
 
-/** 殻とのやりとり（本物は infrastructure/tauri/restoreDetached.ts）。 */
+/** native 側とのやりとり（本物は infrastructure/tauri/restoreDetached.ts）。 */
 export interface RestoreDetachedOs {
   /** 前の起動で Detached Window にあって、まだ開き直していないタブ。 */
   saved(): Promise<SavedTab[]>;
@@ -56,7 +56,7 @@ export type RestoreStep =
 const WAIT: RestoreStep = { kind: "wait" };
 const DROP: RestoreStep = { kind: "drop" };
 
-/** タブを、殻が覚える形にする。空のタブは、Detached Window に出せないので、覚えることが無い（空の並び）。 */
+/** タブを、native 側が覚える形にする。空のタブは、Detached Window に出せないので、覚えることが無い（空の並び）。 */
 function savedOf(r: TabRef): SavedTab[] {
   if (r.kind === "empty") return [];
   return r.kind === "term"
@@ -132,7 +132,7 @@ function savedKey(t: SavedTab): string {
 export interface RestorerDeps {
   os: RestoreDetachedOs;
   view: RestoreView;
-  /** タブを Detached Window へ移す（殻が、覚えていた位置と大きさで作る） */
+  /** タブを Detached Window へ移す（native 側が、覚えていた位置と大きさで作る） */
   open: (tab: TabRef) => Promise<void>;
   /** まだ開き直していないタブが変わった（run を呼び直す） */
   onChange: () => void;
@@ -140,7 +140,7 @@ export interface RestorerDeps {
 
 /** 覚えていたタブを開き直す手順（Solid に頼らない部分。createRestoreDetached がつなぐ）。 */
 export class DetachedRestorer {
-  /** まだ開き直していないタブ（殻から聞いたもの。開き直した・捨てたら外す） */
+  /** まだ開き直していないタブ（native 側から聞いたもの。開き直した・捨てたら外す） */
   private pending: SavedTab[] = [];
   /** 開き直している途中のタブ（同じタブを 2 度移さない） */
   private readonly busy = new Set<string>();
@@ -151,7 +151,7 @@ export class DetachedRestorer {
     this.deps = deps;
   }
 
-  /** 殻に、覚えていたタブを聞く（起動のあとに 1 回）。 */
+  /** native 側に、覚えていたタブを聞く（起動のあとに 1 回）。 */
   async load(): Promise<void> {
     try {
       this.pending = await this.deps.os.saved();
@@ -176,7 +176,7 @@ export class DetachedRestorer {
       const together = this.deps.view.members(step.tab).flatMap(savedOf);
       for (const t of together) this.busy.add(savedKey(t));
       this.deps.open(step.tab).then(
-        // 殻は、Window を作るときに覚えていたものを使い終えている
+        // native 側は、Window を作るときに覚えていたものを使い終えている
         () => together.forEach((t) => this.done(t)),
         (e: unknown) => {
           console.warn("detached windows:", e);
@@ -202,7 +202,7 @@ export class DetachedRestorer {
 export function createRestoreDetached(deps: {
   os: RestoreDetachedOs;
   view: RestoreView;
-  /** タブを Detached Window へ移す（殻が、覚えていた位置と大きさで作る）。Browser tab は、先にページを作ってから移す */
+  /** タブを Detached Window へ移す（native 側が、覚えていた位置と大きさで作る）。Browser tab は、先にページを作ってから移す */
   open: (tab: TabRef) => Promise<void>;
 }): void {
   const [loaded, setLoaded] = createSignal(0);

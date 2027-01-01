@@ -21,7 +21,7 @@ import {
 export type TermRelayStore = ReturnType<typeof createTermRelay>;
 
 /**
- * Detached Window に置いた Terminal tab の中継を始める。殻の知らせ（タブを持つ Window が替わった・Detached Window の画面からの要求）と、
+ * Detached Window に置いた Terminal tab の中継を始める。native 側の知らせ（タブを持つ Window が替わった・Detached Window の画面からの要求）と、
  * 接続に届くターミナルの通知・接続の状態・ワークスペースの一覧を、TermRelay に渡す。
  * Solid の所有者の中で呼ぶ。
  */
@@ -117,10 +117,10 @@ export function createTermRelay(deps: {
         await os.onCloseRequested((e) => {
           void closeTab(e.machine, e.workspace).then(
             (gone) => {
-              // タブが無くなったら、Window から外す（殻が Window を閉じる）。つながっている kisui serve の一覧から消えたときは
+              // タブが無くなったら、Window から外す（native 側が Window を閉じる）。つながっている kisui serve の一覧から消えたときは
               // TermRelay も外すが、つながっていないマシンのタブは記録から外れるだけなので、ここでも外す（もう外したタブを
               // もう一度外しても、何も起きない）。TermRelay がその Window を覚えているかは見ない：この画面が読み込み直された
-              // あとは、TermRelay は忘れているが、殻は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
+              // あとは、TermRelay は忘れているが、native 側は覚えたまま閉じるのを止めるので、ここで外さないと Window が残る
               if (gone)
                 os.release({
                   machine: e.machine,

@@ -99,11 +99,11 @@ func TestDragCopiesAndClickTogglesDetails(t *testing.T) {
 	}
 
 	s.SelStart(v, at(0))
-	if outs := s.SelMove(v, at(4), false); outs != nil || !s.sel.on {
-		t.Fatalf("a drag not released: %#v, sel %+v", outs, s.sel)
+	if got := s.SelMove(v, at(4), false); got != "" || !s.sel.on {
+		t.Fatalf("a drag not released: copied %q, sel %+v", got, s.sel)
 	}
-	if o := only[Copied](t, s.SelMove(v, at(4), true)); o.Text != "Title" {
-		t.Fatalf("copied %q", o.Text)
+	if got := s.SelMove(v, at(4), true); got != "Title" {
+		t.Fatalf("copied %q", got)
 	}
 	if strings.Contains(rowsText(s, v, 10), "secret") {
 		t.Fatal("a drag must not open the details")
@@ -111,8 +111,8 @@ func TestDragCopiesAndClickTogglesDetails(t *testing.T) {
 
 	for _, open := range []bool{true, false} {
 		s.SelStart(v, at(1))
-		if outs := s.SelMove(v, at(1), true); outs != nil {
-			t.Fatalf("a click copies nothing, got %#v", outs)
+		if got := s.SelMove(v, at(1), true); got != "" {
+			t.Fatalf("a click copies nothing, got %q", got)
 		}
 		if got := strings.Contains(rowsText(s, v, 10), "secret"); got != open {
 			t.Fatalf("open = %v, want %v", got, open)
@@ -142,8 +142,8 @@ func TestSelectionEndsWithItsDocument(t *testing.T) {
 		if c0, c1 := s.SelCols(now, 0, s.doc(now).Lines[0]); c0 != c1 {
 			t.Errorf("%s: still drawn on [%d, %d)", name, c0, c1)
 		}
-		if outs := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); outs != nil || s.sel.dragging {
-			t.Errorf("%s: %#v, dragging %v", name, outs, s.sel.dragging)
+		if got := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); got != "" || s.sel.dragging {
+			t.Errorf("%s: copied %q, dragging %v", name, got, s.sel.dragging)
 		}
 	}
 }

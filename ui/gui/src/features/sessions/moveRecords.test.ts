@@ -12,7 +12,7 @@ import {
   type MachineEditError,
 } from "./machines.ts";
 import { moveMachineRecords, MOVED_KEY, recordsToMove } from "./moveRecords.ts";
-import type { MachineEdit } from "./shell.ts";
+import type { MachineEdit } from "./native.ts";
 
 setLang("ja");
 
@@ -27,8 +27,8 @@ function mem(init: Record<string, string> = {}): KeyValueStore & {
   };
 }
 
-/** 殻の代わり。config.toml（base）と config.local.toml（local）を持ち、足すと local に書く。 */
-function fakeShell(
+/** native 側の代わり。config.toml（base）と config.local.toml（local）を持ち、足すと local に書く。 */
+function fakeNative(
   base: ConfigMachine[],
   opts: { fail?: (e: MachineEdit) => MachineEditError | undefined } = {},
 ) {
@@ -71,10 +71,10 @@ test("記録のマシンを config.local.toml に移し、サイドバーの並�
     { target: "b" },
   ];
   const store = mem({ [MACHINES_KEY]: JSON.stringify(saved) });
-  const shell = fakeShell(config);
-  const r = await moveMachineRecords({ api: shell.api, store, config });
+  const native = fakeNative(config);
+  const r = await moveMachineRecords({ api: native.api, store, config });
   assert.equal(r.problem, undefined);
-  assert.deepEqual(shell.edits, [
+  assert.deepEqual(native.edits, [
     { kind: "add", ssh: "a", name: "エー" },
     { kind: "add", ssh: "b", name: null },
   ]);
@@ -94,48 +94,48 @@ test("記録のマシンを config.local.toml に移し、サイドバーの並�
   assert.equal(store.m.get(MACHINES_KEY), JSON.stringify(saved));
 
   // 次の起動では読まない（同じ記録があっても、もう移さない）
-  const again = fakeShell(shell.list());
+  const again = fakeNative(native.list());
   const r2 = await moveMachineRecords({
     api: again.api,
     store,
-    config: shell.list(),
+    config: native.list(),
   });
   assert.deepEqual(again.edits, []);
-  assert.deepEqual(r2.machines, shell.list());
+  assert.deepEqual(r2.machines, native.list());
 });
 
 test("もっと前の版の記録（つなぎ先の一覧）も移す", async () => {
   const store = mem({ [LEGACY_KEY]: JSON.stringify(["@local", "dev"]) });
-  const shell = fakeShell([]);
-  const r = await moveMachineRecords({ api: shell.api, store, config: [] });
+  const native = fakeNative([]);
+  const r = await moveMachineRecords({ api: native.api, store, config: [] });
   assert.deepEqual(r.machines, [{ ssh: "dev", name: null, local: true }]);
 });
 
 test("記録が無い・store が無いときは何もしない", async () => {
   const config: ConfigMachine[] = [{ ssh: "a" }];
-  const shell = fakeShell(config);
+  const native = fakeNative(config);
   assert.deepEqual(
-    await moveMachineRecords({ api: shell.api, store: undefined, config }),
+    await moveMachineRecords({ api: native.api, store: undefined, config }),
     { machines: config },
   );
   const store = mem();
   assert.deepEqual(
-    await moveMachineRecords({ api: shell.api, store, config }),
+    await moveMachineRecords({ api: native.api, store, config }),
     { machines: config },
   );
-  assert.deepEqual(shell.edits, []);
+  assert.deepEqual(native.edits, []);
 });
 
 test("config.local.toml に書けなければ止めて知らせ、印を付けない（次の起動でまた移す）", async () => {
   const saved = [{ target: "a" }, { target: "b", name: "ビー" }];
   const store = mem({ [MACHINES_KEY]: JSON.stringify(saved) });
-  const shell = fakeShell([], {
+  const native = fakeNative([], {
     fail: (e) =>
       e.kind === "add" && e.ssh === "b"
         ? { kind: "file", detail: "/c/config.local.toml: 書けません" }
         : undefined,
   });
-  const r = await moveMachineRecords({ api: shell.api, store, config: [] });
+  const r = await moveMachineRecords({ api: native.api, store, config: [] });
   assert.deepEqual(shown(fromConfig(r.machines)), [["a", null]]);
   assert.equal(
     r.problem?.title,
@@ -146,27 +146,27 @@ test("config.local.toml に書けなければ止めて知らせ、印を付け�
   assert.equal(store.m.get(MOVED_KEY), undefined);
 
   // 次の起動：移したもの（a）は設定ファイルにあるので、残り（b）だけを移す
-  const next = fakeShell(shell.list());
+  const next = fakeNative(native.list());
   const r2 = await moveMachineRecords({
     api: next.api,
     store,
-    config: shell.list(),
+    config: native.list(),
   });
   assert.equal(r2.problem, undefined);
   assert.deepEqual(next.edits, [{ kind: "add", ssh: "b", name: "ビー" }]);
   assert.equal(store.m.get(MOVED_KEY), "1");
 });
 
-test("殻の確かめで断られた 1 台は飛ばして続け、知らせる", async () => {
+test("native 側の確かめで断られた 1 台は飛ばして続け、知らせる", async () => {
   const saved = [{ target: "a", name: "Local" }, { target: "b" }];
   const store = mem({ [MACHINES_KEY]: JSON.stringify(saved) });
-  const shell = fakeShell([], {
+  const native = fakeNative([], {
     fail: (e) =>
       e.kind === "add" && e.ssh === "a"
         ? { kind: "rejected", detail: "名前 Local は使えません" }
         : undefined,
   });
-  const r = await moveMachineRecords({ api: shell.api, store, config: [] });
+  const r = await moveMachineRecords({ api: native.api, store, config: [] });
   assert.deepEqual(shown(fromConfig(r.machines)), [["b", null]]);
   assert.equal(
     r.problem?.title,

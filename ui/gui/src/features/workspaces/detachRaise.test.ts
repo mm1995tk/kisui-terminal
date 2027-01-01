@@ -19,7 +19,7 @@ const { createDetach } = await import("./detach.ts");
 
 const BROWSER: TabRef = { kind: "browser", id: "b1" };
 
-/** BROWSER を出したまま、殻の「移す」・「戻す」で、それを持つ Window が替わる。 */
+/** BROWSER を出したまま、native 側の「移す」・「戻す」で、それを持つ Window が替わる。 */
 function setup() {
   const calls: string[] = [];
   const [holder, setHolder] = createSignal<string | undefined>();
@@ -29,7 +29,7 @@ function setup() {
   const [record, setRecord] = createSignal<readonly TabRef[]>([]);
   const os: DetachOs = {
     detach: async () => {
-      // 殻の知らせは、頼んだあとで届く
+      // native 側の知らせは、頼んだあとで届く
       await Promise.resolve();
       const label = `detached-${++next}`;
       setHolder(label);
@@ -135,7 +135,7 @@ describe("種類の違う Pane を並べた Detached Window を閉じる（#753�
   };
   const settle = () => new Promise((r) => setTimeout(r, 0));
 
-  it("殻の並びのタブを全部閉じ、記録から無くなったターミナルを Window から外す", async () => {
+  it("native 側の並びのタブを全部閉じ、記録から無くなったターミナルを Window から外す", async () => {
     const { calls, dispose, ask, setRecord } = setup();
     await settle();
     setRecord([term("1"), term("2"), BROWSER]);
@@ -149,7 +149,7 @@ describe("種類の違う Pane を並べた Detached Window を閉じる（#753�
     dispose();
   });
 
-  it("もう記録に無いタブは、Window から外し、ページは殻に閉じさせる（接続が切れている間に閉じた・画面を読み込み直した）", async () => {
+  it("もう記録に無いタブは、Window から外し、ページは native 側に閉じさせる（接続が切れている間に閉じた・画面を読み込み直した）", async () => {
     const { calls, dispose, ask } = setup();
     await settle();
     ask(close);
@@ -162,7 +162,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
   const TERM: TabRef = { kind: "term", target: "dev", ws: "1", title: "" };
   const OTHER: TabRef = { kind: "browser", id: "b2" };
 
-  /** 殻と画面が順に受けたこと。before は、Main Window で出しているタブ、active は、Detached Window でキーを向けている中身 */
+  /** native 側と画面が順に受けたこと。before は、Main Window で出しているタブ、active は、Detached Window でキーを向けている中身 */
   async function back(before: TabRef, active: TabRef | undefined) {
     const calls: string[] = [];
     const name = (t: TabRef) => (t === OTHER ? "other" : t.kind);

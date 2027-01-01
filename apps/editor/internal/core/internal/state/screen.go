@@ -37,7 +37,7 @@ func (a *State) Fit(r frame.Room) {
 		a.desk.Fit(t, v)
 	}
 	if !r.Whole && a.regions.Layout().SideShown {
-		a.SideBar().fit(r.SideRows)
+		a.SideBar().Fit(r.SideRows)
 	}
 	a.fitPopups(r)
 }
@@ -49,7 +49,7 @@ func (a *State) fitPane(t *desk.Tab, r frame.PaneRoom) {
 	}
 	a.DiffSides().DiffFor(t)
 	if r.PreviewCols > 0 {
-		a.Preview().Fit(t, r.PreviewCols)
+		a.PreviewText().Fit(t, r.PreviewCols)
 	}
 }
 

@@ -21,7 +21,7 @@ import (
 // exitConfig is the exit code of "kisui serve" when its settings have a mistake,
 // and of a "kisui attach" whose serve ended with it. Trying again gives the same,
 // so the window stops and shows the reason at once (EXIT_CONFIG in
-// ui/gui/src/features/sessions/shell.ts has the same value).
+// ui/gui/src/features/sessions/native.ts has the same value).
 const exitConfig = 78
 
 // runServe is "kisui serve": the headless server that GUI clients talk to over

@@ -6,14 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // previewFront is a testFront that records the images it is told are closed.
@@ -67,7 +64,7 @@ func onlyEffect[T event.Effect](t *testing.T, effs []event.Effect) T {
 // Effect of the one before.
 func TestPreviewDrawsADiagram(t *testing.T) {
 	a, _, _ := coreWithPreview(t, "```mermaid\nA-->B\n```\n")
-	wait := onlyEffect[event.StartTimer](t, a.Preview().Sync())
+	wait := onlyEffect[event.StartTimer](t, a.PreviewMedia().Sync())
 	if wait.After <= 0 {
 		t.Fatalf("it is drawn after %v", wait.After)
 	}
@@ -83,7 +80,7 @@ func TestPreviewDrawsADiagram(t *testing.T) {
 // A diagram whose tab was left while it waited is not drawn.
 func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 	a, _, dir := coreWithPreview(t, "```mermaid\nA-->B\n```\n")
-	wait := onlyEffect[event.StartTimer](t, a.Preview().Sync())
+	wait := onlyEffect[event.StartTimer](t, a.PreviewMedia().Sync())
 	other := filepath.Join(dir, "other.txt")
 	if err := os.WriteFile(other, nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -100,7 +97,7 @@ func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
 // told when it leaves the document.
 func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 	a, f, dir := coreWithPreview(t, "![alt](a.png)\n")
-	if effs := a.HandleEvent(onlyEffect[event.Run](t, a.Preview().Sync()).Run()); effs != nil {
+	if effs := a.HandleEvent(onlyEffect[event.Run](t, a.PreviewMedia().Sync()).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
 	shown := a.Images().Named(picture.BlobFile + filepath.Join(dir, "a.png"))
@@ -108,47 +105,7 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 		t.Fatalf("shown %v, closed %v", shown, f.closed)
 	}
 	a.desk.CurText().Buf.Insert("text ") // it has no line of its own any more
-	if effs := a.Preview().Sync(); effs != nil || !slices.Equal(f.closed, []uint32{shown.Id}) {
+	if effs := a.PreviewMedia().Sync(); effs != nil || !slices.Equal(f.closed, []uint32{shown.Id}) {
 		t.Fatalf("got %#v, closed %v, want %d", effs, f.closed, shown.Id)
-	}
-}
-
-// The text a drag over the preview covers goes to the clipboard, and the
-// person is told; code is copied whole though it is drawn in several colors.
-func TestPreviewCopiesTheSelection(t *testing.T) {
-	a, f, _ := coreWithPreview(t, "```go\nfunc main() {  }\n```\n")
-	tb := a.desk.CurText()
-	info := a.previews().Pane(tb, 40, 20).Preview
-	a.Preview().SelStart(tb, 40, markdown.TextPos{Row: 0, Col: 0})
-	if effs := a.Preview().SelMove(tb, 40, markdown.TextPos{Row: info.Rows - 1, Col: 39}, true); effs != nil {
-		t.Fatalf("got %#v", effs)
-	}
-	const want = "func main() {  }"
-	if a.editKeys.Register() != want || f.clip != want || f.selCopied != 1 {
-		t.Fatalf("clipboard %q, the UI's %q, told %d times", a.editKeys.Register(), f.clip, f.selCopied)
-	}
-	if !dicttest.Is(a.status.Msg(), dict.Dict.PreviewSelCopied) || a.status.Bad() {
-		t.Fatalf("status %+v", a.status)
-	}
-}
-
-// A drag past an end of the view scrolls the preview by a row and goes on in the
-// row that comes into view.
-func TestDragPreviewScrolls(t *testing.T) {
-	a, _, _ := coreWithPreview(t, strings.Repeat("a line\n\n", 40))
-	tb := a.desk.CurText()
-	a.Preview().SelStart(tb, 40, markdown.TextPos{Row: 12, Col: 0})
-	for _, c := range []struct {
-		name     string
-		row, top int
-	}{
-		{name: "in view", row: 14, top: 10},
-		{name: "above", row: 7, top: 9},
-		{name: "below", row: 30, top: 11},
-	} {
-		tb.Preview().ScrollTo(10)
-		if a.Preview().Drag(tb, 40, 10, 8, markdown.TextPos{Row: c.row, Col: 0}, false); tb.Preview().Top() != c.top {
-			t.Errorf("%s: the top is %d, want %d", c.name, tb.Preview().Top(), c.top)
-		}
 	}
 }

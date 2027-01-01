@@ -97,7 +97,7 @@ describe("Window の大きさが変わる間の、面の場所", () => {
   });
 });
 
-describe("面を殻に送る時", () => {
+describe("面を native 側に送る時", () => {
   /** 上の面の高さを h として測ったことにする。Window の高さが変わった分は、下の面が受ける */
   const top = (h: number) => [
     { x: 8, y: 8, w: 240, h, r: 12, top: false, grow: sidebarGrowth(0) },

@@ -30,7 +30,7 @@ func (a *State) Panes() scene.Panes {
 // side is the side bar.
 func (a *State) side() scene.Side {
 	return scene.Side{
-		Desk: &a.desk, Tree: a.explorer, Pulls: &a.pulls, Link: &a.link, Root: a.root, TreeRows: a.SideBar().treeH(),
+		Desk: &a.desk, Tree: a.explorer, Pulls: &a.pulls, Link: &a.link, Root: a.root, TreeRows: a.SideBar().TreeH(),
 		OnTree: a.focusIn(regions.FocusExplorer), OnChanges: a.focusIn(regions.FocusChanges),
 	}
 }

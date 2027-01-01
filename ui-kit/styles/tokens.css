@@ -175,7 +175,7 @@
   /* Window の端と、サイドバー・Pane の間。Pane どうしの間より広くする。すき間の設定（--pane-gap）が狭ければその 2 倍までで、0 なら無くす。
      panes.ts の windowEdge と同じ決まり */
   --window-edge: min(var(--space-8), calc(var(--pane-gap) * 2));
-  /* クリップボードの履歴の Window の、カードのまわりの余白（macOS）。--shadow-glass-float が収まる広さ。殻の clipboard_popup.rs の MARGIN と同じ */
+  /* クリップボードの履歴の Window の、カードのまわりの余白（macOS）。--shadow-glass-float が収まる広さ。native 側の clipboard_popup.rs の MARGIN と同じ */
   --popup-margin: 48px;
   /* サイドバーと Pane の間。境目だと分かるように、いつも Pane どうしの間より広くする。panes.ts の sidebarGap と同じ決まり */
   --sidebar-gap: calc(var(--pane-gap) + var(--space-2));
@@ -267,7 +267,7 @@
   --sidebar-radius: var(--pane-radius);
   /* Pane の縁と、その中の内蔵ブラウザのページの間。ページの角を丸められない OS では、overlay.ts が広げる */
   --pane-page-inset: 1px;
-  /* ページの角の丸み（Pane の角と、中心をそろえる）。apps/browser/ui/gui/frontend/ui/overlay.ts の pageRadius と同じ決まり */
+  /* ページの角の丸み（Pane の角と、中心をそろえる）。apps/browser/ui/frontend/ui/overlay.ts の pageRadius と同じ決まり */
   --pane-page-radius: max(0px, var(--pane-radius) - var(--pane-page-inset));
   /* Pane の影。地の上に、わずかに浮かせる */
   --shadow-pane: 0 0 0 0.5px var(--glass-edge-out), 0 1px 4px rgb(0 0 0 / 18%);

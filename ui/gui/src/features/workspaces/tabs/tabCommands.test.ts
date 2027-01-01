@@ -6,7 +6,7 @@ import {
   type WindowCaller,
 } from "../../commands/windowRun.ts";
 import type { Machine } from "../../sessions/machines.ts";
-import { LOCAL } from "../../sessions/shell.ts";
+import { LOCAL } from "../../sessions/native.ts";
 import { browserKey, dbKey, refKey, termKey, type GwsState } from "../model.ts";
 import type { Row } from "../rows.ts";
 import { createTabCommands, findTabs, tabEntries } from "./tabCommands.ts";

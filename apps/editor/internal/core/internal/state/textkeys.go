@@ -5,6 +5,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -20,15 +21,15 @@ type textKeys struct {
 	desk     *desk.State
 	keys     *editkeys.State
 	focus    regions.Focus
-	taker    taker // what takes the keys before the text
-	ctrlHeld bool  // Ctrl has been held for a while (HoldCtrl)
-	field    bool  // the text is that of a field
+	taker    route.Taker // what takes the keys before the text
+	ctrlHeld bool        // Ctrl has been held for a while (HoldCtrl)
+	field    bool        // the text is that of a field
 }
 
 // textKeys is what the keys that act on the text can do.
 func (a *State) textKeys() textKeys {
 	return textKeys{
-		desk: &a.desk, keys: &a.editKeys, focus: a.regions.Focus(), taker: a.taker(), ctrlHeld: a.ctrlHeld, field: a.embedded != nil,
+		desk: &a.desk, keys: &a.editKeys, focus: a.regions.Focus(), taker: a.route().Taker(), ctrlHeld: a.ctrlHeld, field: a.embedded != nil,
 	}
 }
 
@@ -45,7 +46,7 @@ func (x textKeys) typedInto() *buffer.Buffer {
 // normal or select mode in the editor, with nothing open that takes the keys. Text is not typed there, so losing IME input to
 // key-release reporting does no harm.
 func (x textKeys) wantsReleases() bool {
-	return x.keys.Mode() != editkeys.Insert && x.focus == regions.FocusEditor && x.desk.CurText() != nil && x.taker == takerNone
+	return x.keys.Mode() != editkeys.Insert && x.focus == regions.FocusEditor && x.desk.CurText() != nil && x.taker == route.TakerNone
 }
 
 // ctrlGuide is the guide of the keys that go with Ctrl in insert mode. ok is false when it
@@ -53,7 +54,7 @@ func (x textKeys) wantsReleases() bool {
 func (x textKeys) ctrlGuide() (title msg.Msg, items []shape.KeyItem, ok bool) {
 	t := x.desk.CurText()
 	if !x.ctrlHeld || x.keys.Mode() != editkeys.Insert || t == nil || x.desk.FullPreview(t) ||
-		x.focus != regions.FocusEditor || x.taker != takerNone {
+		x.focus != regions.FocusEditor || x.taker != route.TakerNone {
 		return msg.S(""), nil, false
 	}
 	for _, k := range x.keys.CtrlKeys() {

@@ -5,7 +5,7 @@ import type {
   AttachInfo,
   HelloResult,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { ClosedEvent, ShellApi } from "./shell.ts";
+import type { ClosedEvent, NativeApi } from "./native.ts";
 import { needsHandover, Session, type SessionState } from "./session.ts";
 import { setLang } from "../../i18n/index.ts";
 
@@ -14,8 +14,8 @@ setLang("ja");
 
 type Line = (e: { id: string; line: string }) => void;
 
-/** 接続ごとに挙動を決められる偽の殻。 */
-function fakeShell(opts: {
+/** 接続ごとに挙動を決められる偽の native 側。 */
+function fakeNative(opts: {
   serverIds: string[]; // n 回目の接続の serverId。"fail" なら ssh が終わる、"missing" なら kisui が無い（97）、"mistake" なら設定の誤り（78）
   installFails?: string; // 入れるのがこの理由で失敗する
   installHangs?: boolean; // 入れる処理が終わらない（取り消されるまで）
@@ -60,7 +60,7 @@ function fakeShell(opts: {
   let handedOver = false;
   const emit = (id: string, obj: unknown) =>
     lines.forEach((f) => f({ id, line: JSON.stringify(obj) }));
-  const api: ShellApi = {
+  const api: NativeApi = {
     listSshHosts: async () => [],
     configGui: async () => ({
       machines: [],
@@ -299,12 +299,12 @@ function waitFor(
   });
 }
 
-const connectedId = (f: ReturnType<typeof fakeShell>) =>
+const connectedId = (f: ReturnType<typeof fakeNative>) =>
   f.sent.filter((x) => x.msg.method === "session.hello").at(-1)!.id;
 
 describe("Session", () => {
   it("切れたら resume を付けてつなぎ直す", async () => {
-    const f = fakeShell({ serverIds: ["A", "A"] });
+    const f = fakeNative({ serverIds: ["A", "A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -324,7 +324,7 @@ describe("Session", () => {
   });
 
   it("serverId が違えば、ワークスペースの一覧から取り直す", async () => {
-    const f = fakeShell({ serverIds: ["A", "B"] });
+    const f = fakeNative({ serverIds: ["A", "B"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -337,7 +337,7 @@ describe("Session", () => {
   });
 
   it("回数を使い切ったら failed になり、retry で数え直す", async () => {
-    const f = fakeShell({ serverIds: ["fail"] });
+    const f = fakeNative({ serverIds: ["fail"] });
     const s = new Session(f.api, "h", { ...fast, maxAttempts: 3 });
     s.start();
     const st = await waitFor(s, (x) => x.kind === "failed");
@@ -349,7 +349,7 @@ describe("Session", () => {
   });
 
   it("設定の誤りで kisui serve が動かなければ、つなぎ直さずに理由を出し、retry でつなぎ直す", async () => {
-    const f = fakeShell({ serverIds: ["mistake", "A"] });
+    const f = fakeNative({ serverIds: ["mistake", "A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     const st = await waitFor(s, (x) => x.kind === "failed");
@@ -362,7 +362,7 @@ describe("Session", () => {
 
   it("ping の返事が来なければ切れたとみなしてつなぎ直す", async () => {
     let silent = true;
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       pingReply: () => !silent,
     });
@@ -381,7 +381,7 @@ describe("Session", () => {
   });
 
   it("別の kisui-terminal に引き継がれたら、つなぎ直さない", async () => {
-    const f = fakeShell({ serverIds: ["A", "A"] });
+    const f = fakeNative({ serverIds: ["A", "A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -398,7 +398,7 @@ describe("Session", () => {
   });
 
   it("session.superseded を受けたら、shj が閉じ損ねても閉じて、引き継いだ kisui-terminal を状態に載せる", async () => {
-    const f = fakeShell({ serverIds: ["A", "A"] });
+    const f = fakeNative({ serverIds: ["A", "A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -419,7 +419,7 @@ describe("Session", () => {
   });
 
   it("引き継がれた後に retry すると、resume を付けてつなぎ直す", async () => {
-    const f = fakeShell({ serverIds: ["A", "A"] });
+    const f = fakeNative({ serverIds: ["A", "A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -439,7 +439,7 @@ describe("Session", () => {
   });
 
   it("ping に not_owner が返ったら、引き継がれたとみなして取り返さない", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A", "A"],
       pingError: () => ({ code: -32002, message: "not owner" }),
     });
@@ -456,7 +456,7 @@ describe("Session", () => {
   });
 
   it("onWorkspaces は、つながったときと workspace.changed のあとに一覧を渡す", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const seen: string[][] = [];
     s.onWorkspaces((ws) => seen.push(ws.map((w) => w.id)));
@@ -476,7 +476,7 @@ describe("Session", () => {
   });
 
   it("つながると workspace.list で shj のフォーカスを知り、フォーカス先が消えたら null にする", async () => {
-    const f = fakeShell({ serverIds: ["A"], focus: "w-A" });
+    const f = fakeNative({ serverIds: ["A"], focus: "w-A" });
     const s = new Session(f.api, "h", fast);
     const seen: (string | null)[] = [];
     s.onFocus((id) => seen.push(id));
@@ -496,7 +496,7 @@ describe("Session", () => {
 
   it("workspace.list の返事より先に届いた知らせと、待つ間に移したフォーカスを、古い返事で消さない", async () => {
     let done!: () => void;
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       focus: "w-A",
       listWait: new Promise((r) => (done = r)),
@@ -522,7 +522,7 @@ describe("Session", () => {
   });
 
   it("kisui serve が workspaces.json から戻して起動し、フォーカスが無くても、尋ね終えたら focusKnown になり、onFocus に null を知らせる", async () => {
-    const f = fakeShell({ serverIds: ["A"], focus: null });
+    const f = fakeNative({ serverIds: ["A"], focus: null });
     const s = new Session(f.api, "h", fast);
     const seen: (string | null)[] = [];
     s.onFocus((id) => seen.push(id));
@@ -536,7 +536,7 @@ describe("Session", () => {
   });
 
   it("workspace.list が失敗しても、接続が切れていなければ、尋ね終えたことにして onFocus に知らせる", async () => {
-    const f = fakeShell({ serverIds: ["A"], listFails: true });
+    const f = fakeNative({ serverIds: ["A"], listFails: true });
     const s = new Session(f.api, "h", fast);
     const seen: (string | null)[] = [];
     s.onFocus((id) => seen.push(id));
@@ -550,7 +550,7 @@ describe("Session", () => {
   });
 
   it("focusWorkspace は workspace.focus を送り、受け付けられたらフォーカスを移す", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -568,7 +568,7 @@ describe("Session", () => {
   });
 
   it("つながっていないときの focusWorkspace は投げる", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     await assert.rejects(s.focusWorkspace("w-A"), /つながっていません/);
   });
@@ -576,7 +576,7 @@ describe("Session", () => {
 
 describe("待ち時間と閉じる", () => {
   it("一度もつながっていないうちは connecting のまま、retryNow で待ちを飛ばす", async () => {
-    const f = fakeShell({ serverIds: ["fail", "A"] });
+    const f = fakeNative({ serverIds: ["fail", "A"] });
     const s = new Session(f.api, "h", { ...fast, delays: [60000] });
     s.start();
     const w = await waitFor(
@@ -591,7 +591,7 @@ describe("待ち時間と閉じる", () => {
   });
 
   it("待っている最中に close すると、それ以上つなぎに行かない", async () => {
-    const f = fakeShell({ serverIds: ["fail"] });
+    const f = fakeNative({ serverIds: ["fail"] });
     const s = new Session(f.api, "h", { ...fast, delays: [30] });
     s.start();
     await waitFor(s, (st) => st.kind === "connecting" && !!st.retryAt);
@@ -607,7 +607,7 @@ describe("shj の欄（#553）", () => {
   const settle = () => new Promise((r) => setTimeout(r, 10));
 
   it("URL を外部ブラウザで開く頼みを渡す（browser.open）", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
     s.onPane((e) => got.push(e));
@@ -632,7 +632,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("kisui update の update.check を渡し、答えを update.result で送る（#94）", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
     s.onPane((e) => got.push(e));
@@ -658,7 +658,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("kisui pane open の pane.open を渡し、答えを pane.opened で送る（#343）", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
     s.onPane((e) => got.push(e));
@@ -698,7 +698,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("syncGws は gws.set で知らせ、同じ接続に同じ中身は送らず、つなぎ直したら送り直す（#502）", async () => {
-    const f = fakeShell({ serverIds: ["A", "A"], capabilities: ["gws.set"] });
+    const f = fakeNative({ serverIds: ["A", "A"], capabilities: ["gws.set"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -723,7 +723,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("gws.set の印の無い古い serve には、syncGws は何も送らない（#502）", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
@@ -734,7 +734,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("kisui db propose の db.propose と取り下げを渡し、答えを db.proposed で送る（#382）", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
     s.onPane((e) => got.push(e));
@@ -792,7 +792,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("欄を出した知らせを渡す（pane.show）。中身が無ければ捨てる", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
     s.onPane((e) => got.push(e));
@@ -811,7 +811,7 @@ describe("shj の欄（#553）", () => {
   });
 
   it("動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const got: unknown[] = [];
     s.onPane((e) => got.push(e));
@@ -833,7 +833,7 @@ describe("shj の欄（#553）", () => {
 
 describe("kisui が無いリモート", () => {
   it("つなぎ直さず、聞く段階で止まる。ユーザーが答えるまで何も入れない", async () => {
-    const f = fakeShell({ serverIds: ["missing"] });
+    const f = fakeNative({ serverIds: ["missing"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     const st = await waitFor(s, (x) => x.kind === "needs-install");
@@ -845,7 +845,7 @@ describe("kisui が無いリモート", () => {
   });
 
   it("入れると答えたら入れて、つなぎ直して connected になる", async () => {
-    const f = fakeShell({ serverIds: ["missing"] });
+    const f = fakeNative({ serverIds: ["missing"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
@@ -858,7 +858,7 @@ describe("kisui が無いリモート", () => {
   });
 
   it("入れるのに失敗したら、理由付きで聞く段階に戻る（つながない）", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["missing"],
       installFails: "SHA-256 mismatch",
     });
@@ -875,7 +875,7 @@ describe("kisui が無いリモート", () => {
   });
 
   it("入れないと答えたら何も入れず failed。つなぎ直すと、もう一度聞く", async () => {
-    const f = fakeShell({ serverIds: ["missing"] });
+    const f = fakeNative({ serverIds: ["missing"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
@@ -889,7 +889,7 @@ describe("kisui が無いリモート", () => {
   });
 
   it("聞く段階以外では install() は何もしない", async () => {
-    const f = fakeShell({ serverIds: ["A"] });
+    const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (x) => x.kind === "connected");
@@ -901,7 +901,7 @@ describe("kisui が無いリモート", () => {
 
 describe("入れている最中に切る", () => {
   it("close() が askpass の質問を取り消す", async () => {
-    const f = fakeShell({ serverIds: ["missing"], installHangs: true });
+    const f = fakeNative({ serverIds: ["missing"], installHangs: true });
     const s = new Session(f.api, "h", fast);
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
@@ -924,11 +924,11 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     channel: "stable",
     env: { KISUI_SHJ_DIR: "/opt/kisui-2/shj" },
   };
-  const handovers = (f: ReturnType<typeof fakeShell>) =>
+  const handovers = (f: ReturnType<typeof fakeNative>) =>
     f.sent.filter((x) => x.msg.method === "server.handover");
 
   it("serve の版が attach と違えば、聞かずに server.handover を頼み、resume でつなぎ直す", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       attach,
       capabilities: ["server.handover"],
@@ -958,7 +958,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
   });
 
   it("切り替えが断られたら、古い serve のまま connected になり、理由を持つ", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       attach,
       capabilities: ["server.handover"],
@@ -990,7 +990,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
   });
 
   it("返事の前に切れたら、普通のつなぎ直しになり、もう一度は頼まない", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       attach,
       capabilities: ["server.handover"],
@@ -1006,7 +1006,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
   });
 
   it("返事が来ないまま時間切れになったら、切り替え中の表示を外して普通のつなぎ直しになる", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       attach,
       capabilities: ["server.handover"],
@@ -1039,7 +1039,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
   });
 
   it("1 つ前の major の serve には、その major で通し直して切り替えを頼み、新しい serve に今の major でつなぐ（#552）", async () => {
-    const f = fakeShell({
+    const f = fakeNative({
       serverIds: ["A"],
       attach,
       capabilities: ["server.handover"],
@@ -1083,7 +1083,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
       { capabilities: ["server.handover"], want: /incompatible protocol/ },
     ]) {
       const { want, ...rest } = o;
-      const f = fakeShell({ serverIds: ["A"], previousMajor: true, ...rest });
+      const f = fakeNative({ serverIds: ["A"], previousMajor: true, ...rest });
       const s = new Session(f.api, "h", fast);
       const states: SessionState[] = [];
       s.onState((st) => states.push(st));
@@ -1106,7 +1106,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
       { attach, capabilities: [] },
       { capabilities: ["server.handover"] },
     ]) {
-      const f = fakeShell({ serverIds: ["A"], ...o });
+      const f = fakeNative({ serverIds: ["A"], ...o });
       const s = new Session(f.api, "h", fast);
       s.start();
       await waitFor(s, (x) => x.kind === "connected");
@@ -1170,7 +1170,7 @@ describe("Session：マシンのターミナルの始め方（始めるフォル
     defaults: { startDir?: string; shell?: string } | undefined,
     refuseShell?: string,
   ) {
-    const f = fakeShell({ serverIds: ["A"], capabilities, refuseShell });
+    const f = fakeNative({ serverIds: ["A"], capabilities, refuseShell });
     let reads = 0;
     const s = new Session(f.api, "h", {
       ...fast,

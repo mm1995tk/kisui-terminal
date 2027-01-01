@@ -13,7 +13,7 @@ import type { SettingId, SettingValue } from "./settings.ts";
 
 afterEach(() => setUserShortcuts([], true));
 
-/** 殻の代わり。config.local.toml に書いたことにする。 */
+/** native 側の代わり。config.local.toml に書いたことにする。 */
 function start(file: SettingsFile, os: Partial<SettingsOs> = {}) {
   const problems: (Problem | null)[] = [];
   const told: [SettingId, SettingValue | undefined][] = [];
@@ -126,7 +126,7 @@ describe("設定の画面の持ち物", () => {
 });
 
 describe("書けなかった理由の文", () => {
-  it("殻のどの種類も、値か場所を入れた文になる", () => {
+  it("native 側のどの種類も、値か場所を入れた文になる", () => {
     for (const kind of ["notdir", "notexec", "notfile", "suffix", "file"])
       assert.match(settingError({ kind, detail: "/x" }), /\/x/, kind);
     for (const id of [

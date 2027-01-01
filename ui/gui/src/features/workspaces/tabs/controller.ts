@@ -1,5 +1,5 @@
 // ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・並び順・選択。閉じるのは closing.ts、名前の変更は renaming.ts。
-// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/ui/gui/frontend/features/、DB のタブの中身は apps/db/ui/gui/frontend/features/ が持つ。空のタブに Pane を作る操作は ../emptyTabs.ts。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/ui/frontend/features/、DB のタブの中身は apps/db/ui/gui/frontend/features/ が持つ。空のタブに Pane を作る操作は ../emptyTabs.ts。
 // 画面にも Tauri にも触らない。
 import type { AppStates } from "../../apps/states.ts";
 import { T } from "../../../i18n/index.ts";
@@ -16,7 +16,7 @@ import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
 import type { PageOpener, PageTabs } from "../../apps/pageTabs.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
-import { LOCAL } from "../../sessions/shell.ts";
+import { LOCAL } from "../../sessions/native.ts";
 import { contentAfter } from "../afterClose.ts";
 import type { TermStart, Workspaces } from "../controller.ts";
 import type { ShownPages } from "../shownPages.ts";

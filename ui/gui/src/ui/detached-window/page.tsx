@@ -3,9 +3,9 @@
 //
 // 出すのは、Main Window の画面が渡す並び（features/workspaces/detachedTabScreen.ts）のとおりの Pane。ターミナル（#609）・内蔵ブラウザの
 // ページ（#608）・DB（#611）を、Main Window と同じ土台（ui/gui/src/panes/）で、Window いっぱいに並べる（種類の違う Pane を並べた Tab も。#753）。
-// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/gui/frontend/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
+// - ターミナルは、Main Window と同じ部品（apps/terminal/ui/frontend/ui/）で描く。kisui serve とのやりとりは、Main Window の画面に中継してもらう。
 //   App のペインも、同じ中継で描く。ほかのターミナルでないペイン（動画・画像・PDF）の中身は、まだ無い。
-// - ページそのものは、殻がこの Window に移した子の webview で、画面（DOM）の上に重なる（apps/browser/ui/gui/frontend/ui/detached/pages.ts）。URL バーなどの部品は、まだ無い。
+// - ページそのものは、native 側がこの Window に移した子の webview で、画面（DOM）の上に重なる（apps/browser/ui/frontend/ui/detached/pages.ts）。URL バーなどの部品は、まだ無い。
 // - DB は、Main Window の画面が持つ中身を描く（apps/db/ui/gui/frontend/ui/DetachedDbApp.tsx）。
 // この Window での操作（リーダー。#614）：Main Window と同じキーで入り、ワークスペースやタブの切り替え（Main Window を前に出して
 // そこで行う）・タブを Main Window へ戻す・ペインの操作をする（keys.ts・DetachedLeaderMenu.tsx）。
@@ -86,7 +86,7 @@ import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import "./detached-window.css";
 
-/** この画面が、外（Tauri の殻）に頼むこと。 */
+/** この画面が、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedWindowOs {
   /** 出している Tab の並び */
   tab: DetachedTabOs;
@@ -227,7 +227,7 @@ export function DetachedWindowPage(props: {
   );
   /**
    * マシン target のタブ ws の App のペイン pane（ターミナルの場所に出している App なら、そのターミナル）が、この画面に頼むこと
-   * （URL を開くことは、DetachedAppPane が受ける）。足すターミナルに環境変数を渡すことは、殻が通さない（detached_term.rs）ので、
+   * （URL を開くことは、DetachedAppPane が受ける）。足すターミナルに環境変数を渡すことは、native 側が通さない（detached_term.rs）ので、
    * 渡さない。境目の位置は記録しない
    */
   function outsideOf(
@@ -460,7 +460,7 @@ export function DetachedWindowPage(props: {
       offs.forEach((f) => f());
     });
     void Promise.all([
-      // macOS のメニューの「閉じる」（Cmd+W）。メニューが先に受けたときは、キーが画面に届かないので、殻の知らせで受ける
+      // macOS のメニューの「閉じる」（Cmd+W）。メニューが先に受けたときは、キーが画面に届かないので、native 側の知らせで受ける
       os.tab.onClosePane(() => {
         if (hasPanes() && !modalOpen()) run({ kind: "close" });
       }),
@@ -470,7 +470,7 @@ export function DetachedWindowPage(props: {
         tabPanes.activate(leaf);
         return true;
       }),
-      // ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる。リーダーに入った（入ったまま）なら、
+      // ページで、リーダーか Shortcut が押された。native 側は、キーをこの画面に移してから知らせる。リーダーに入った（入ったまま）なら、
       // 次のキーもこの画面で受けるので、キーを Pane に戻すのは出たあと
       tabApps.onPageKey((e) => {
         if (keys.handle(e)) return;

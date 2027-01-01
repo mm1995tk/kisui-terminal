@@ -22,7 +22,7 @@ GitHub が自動で作る一覧（What's Changed。PR の題・作者・リン�
 
 ## 上がるもの（`build.yml`）
 
-macOS（Apple シリコン、aarch64-apple-darwin）の Apple の署名の無い（ad-hoc 署名だけの）`.dmg`、`.app.tar.gz` とその `.sig`、リモートに入れる `kisui-<os>-<cpu>` と `shj-<os>-<cpu>`（Linux の x64・arm64 と macOS の arm64）、`SHA256SUMS`、`latest.json`。ビルドと Release への upload は `build.yml`（`release.yml` と `nightly.yml` から呼ぶ）です。ssh 先への kisui と shj の取得（`ui/gui/shell/src/install.rs`）は、この Release から取ります。macOS の Intel（x86_64）はサポートしないので、アプリもリモート用の `kisui-darwin-x64`・`shj-darwin-x64` も作りません。
+macOS（Apple シリコン、aarch64-apple-darwin）の Apple の署名の無い（ad-hoc 署名だけの）`.dmg`、`.app.tar.gz` とその `.sig`、リモートに入れる `kisui-<os>-<cpu>` と `shj-<os>-<cpu>`（Linux の x64・arm64 と macOS の arm64）、`SHA256SUMS`、`latest.json`。ビルドと Release への upload は `build.yml`（`release.yml` と `nightly.yml` から呼ぶ）です。ssh 先への kisui と shj の取得（`ui/gui/native/src/install.rs`）は、この Release から取ります。macOS の Intel（x86_64）はサポートしないので、アプリもリモート用の `kisui-darwin-x64`・`shj-darwin-x64` も作りません。
 
 - Linux のアプリ（AppImage）は作りません。kisui-terminal は macOS だけをサポートします。v0.2.0 までは `linux-appimage.yml` が AppImage を足していましたが、やめました。Linux の Nix のビルドは CI のテスト（`nix flake check`）のために残しています。
 

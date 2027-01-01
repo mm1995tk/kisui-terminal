@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -66,7 +67,7 @@ type Field struct {
 func (a *State) Field() Field {
 	return Field{
 		asked: a.embedded, host: a.out.app, desk: &a.desk, files: a.files(), keys: &a.editKeys, servers: &a.lang,
-		accepts: a.completions(), taken: a.taker() != takerNone,
+		accepts: a.completions(), taken: a.route().Taker() != route.TakerNone,
 	}
 }
 

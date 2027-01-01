@@ -3,10 +3,10 @@
 
 import { mapArray, type Accessor } from "solid-js";
 
-import type { DetachedPageOs } from "#apps/browser/ui/gui/frontend/features/detachedPage.ts";
-import { PagePane } from "#apps/browser/ui/gui/frontend/ui/detached/PagePane.tsx";
-import { createDetachedPages } from "#apps/browser/ui/gui/frontend/ui/detached/pages.ts";
-import { pageTookKeys } from "#apps/browser/ui/gui/frontend/ui/pageKeys.ts";
+import type { DetachedPageOs } from "#apps/browser/ui/frontend/features/detachedPage.ts";
+import { PagePane } from "#apps/browser/ui/frontend/ui/detached/PagePane.tsx";
+import { createDetachedPages } from "#apps/browser/ui/frontend/ui/detached/pages.ts";
+import { pageTookKeys } from "#apps/browser/ui/frontend/ui/pageKeys.ts";
 import type { DetachedDbOs } from "#apps/db/ui/gui/frontend/features/detachedRelay.ts";
 import { DetachedDbApp } from "#apps/db/ui/gui/frontend/ui/DetachedDbApp.tsx";
 import { EditorField } from "#apps/editor/ui/gui/frontend/ui/EditorField.tsx";
@@ -22,7 +22,7 @@ import {
 import type { PaneContent } from "../panes/app.ts";
 import { TabAppPane } from "../ui/modules/apps/TabAppPane.tsx";
 
-/** Tab に置く App が、Detached Window で、外（Tauri の殻）に頼むこと。 */
+/** Tab に置く App が、Detached Window で、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedTabAppsOs {
   /** 内蔵ブラウザのページ */
   page: DetachedPageOs;
@@ -102,7 +102,7 @@ export function createDetachedTabApps(deps: {
         // 問いの答えを待っているページは動かないので、キーは問いに向ける
         if (pages.ask(id)) pages.focus(id);
       }),
-    /** ページで、リーダーか Shortcut が押された。殻は、キーをこの画面に移してから知らせる */
+    /** ページで、リーダーか Shortcut が押された。native 側は、キーをこの画面に移してから知らせる */
     onPageKey: (h: (e: KeyLike) => void) => os.page.onPageKey(h),
   };
 }

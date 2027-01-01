@@ -87,14 +87,14 @@ func (a *State) Facts() Facts {
 		Focus: a.regions.Focus(), Overlaid: a.overlayOpen(), FollowsPointer: a.settings.Config.Editor.MouseHover, WantsReleases: a.textKeys().wantsReleases(),
 
 		Layout: a.regions.Layout(), EditorBorder: a.Regions().editorBorder(), BorderAcross: a.Regions().borderAcross(),
-		BodyH: a.SideBar().bodyH(), ExplorerH: a.SideBar().treeH(), DiffOn: a.desk.Diff().On(), DiffBandRows: a.desk.Diff().BandRows(),
+		BodyH: a.SideBar().BodyH(), ExplorerH: a.SideBar().TreeH(), DiffOn: a.desk.Diff().On(), DiffBandRows: a.desk.Diff().BandRows(),
 
 		Split: a.desk.SplitWanted(), Side: a.desk.PaneSide(), Cur: paneFacts(&a.desk, a.desk.Cur()), Other: paneFacts(&a.desk, a.desk.Other()),
 
 		FindOpen: a.find.Open(),
 		Card:     a.pulls.Review().Card(), CardShown: a.pulls.Review().CardShown(), CardByPointer: a.pulls.Review().PointerCard(), Composing: a.pulls.Review().Composing(),
 		HoverOpen: hover.Open(), HoverSelecting: hover.Selecting(), HoverSelected: hover.HasSel(),
-		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.PopupPointer().owner(), SearchGeom: a.SearchWindow().Geom(),
+		PreviewDragging: a.desk.Previews().Dragging(), PointerOwner: a.PopupPointer().Owner(), SearchGeom: a.SearchView().Geom(),
 	}
 }
 

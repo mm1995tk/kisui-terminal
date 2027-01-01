@@ -14,7 +14,7 @@ pkgs.stdenvNoCC.mkDerivation {
     fileset = fs.unions [
       ../../apps/browser/extension
       # テストが、受け口の許す Firefox の拡張機能の id を読む
-      ../../apps/browser/ui/gui/shell/src/passkey.rs
+      ../../apps/browser/ui/native/src/passkey.rs
     ];
   };
   nativeBuildInputs = [ pkgs.nodejs_26 ];

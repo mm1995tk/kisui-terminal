@@ -2,17 +2,17 @@
 // Detached Window の設計の「種類の違う Pane を並べた Tab を移す」。
 //
 // 並びの持ち主は Main Window の画面（ワークスペースの記録 Gws.mixed と、terminal/layouts.ts）のまま。Detached Window の画面は、
-// Main Window の画面が渡す並びのとおりに Pane を置き、そこでした操作を、殻（shell/src/detached_tab.rs）を通して返す。
+// Main Window の画面が渡す並びのとおりに Pane を置き、そこでした操作を、native 側（native/src/detached_tab.rs）を通して返す。
 //
-//   Detached Window の画面（detachedTabScreen.ts）──操作──▶ 殻（ラベルを付ける）──▶ Main Window の画面（ここ）
-//   Detached Window の画面（detachedTabScreen.ts）◀──並び── 殻（宛先を確かめる）◀── Main Window の画面（ここ）
+//   Detached Window の画面（detachedTabScreen.ts）──操作──▶ native 側（ラベルを付ける）──▶ Main Window の画面（ここ）
+//   Detached Window の画面（detachedTabScreen.ts）◀──並び── native 側（宛先を確かめる）◀── Main Window の画面（ここ）
 //
 // - 渡すのは、その Window が今持っている中身と、組の木だけ（ほかのタブは渡さない）。ターミナル・DB の中身は、種類ごとの中継
 //   （terminal/detachedRelay.ts・db/detachedRelay.ts）が渡す。
 // - 木を変える操作には、順番（seq）を付ける。Main Window の画面は、受けた最後の seq を付けて並びを返し、Detached Window の画面は、
 //   自分の変えた分がまだ届いていない並びを捨てる（動かしている Pane border が、古い並びで戻らない）。
 //
-// 画面にも Tauri にも触らない。本物の殻とのやりとりは infrastructure/tauri/detachedTab.ts にある。
+// 画面にも Tauri にも触らない。本物の native 側とのやりとりは infrastructure/tauri/detachedTab.ts にある。
 import {
   createEffect,
   createSignal,
@@ -31,7 +31,7 @@ import { refKey, type Gws, type PageRef, type TabRef } from "./model.ts";
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
 
-/** Detached Window の画面から、Main Window の画面へ（殻の detached_tab.rs の OPS と同じ）。client は、その画面（読み込み 1 回分）を見分ける文字。 */
+/** Detached Window の画面から、Main Window の画面へ（native 側の detached_tab.rs の OPS と同じ）。client は、その画面（読み込み 1 回分）を見分ける文字。 */
 export type FromDetachedTab = { client: string } & (
   | /** 画面が動き出した。並びを送ってほしい */ { kind: "hello" }
   /** 組 id の木を tree にする。seq は、その画面が変えた順（1 から） */
@@ -65,11 +65,11 @@ export interface DetachedTabState {
   context: AppContext;
 }
 
-/** Main Window の画面が、外（Tauri の殻）に頼むこと。 */
+/** Main Window の画面が、外（Tauri の native 側）に頼むこと。 */
 export interface TabRelayOs {
   /** Window label の画面に、そこに出している Tab を渡す。 */
   deliver(label: string, state: DetachedTabState): Promise<void>;
-  /** Detached Window の画面でした操作。label は殻が付けたもの（どの Window から来たか）。 */
+  /** Detached Window の画面でした操作。label は native 側が付けたもの（どの Window から来たか）。 */
   onFromDetached(
     h: (e: { label: string; message: FromDetachedTab }) => void,
   ): Promise<Off>;

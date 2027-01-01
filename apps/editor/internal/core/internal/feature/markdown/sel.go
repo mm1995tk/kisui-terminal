@@ -95,35 +95,31 @@ func (s *State) SelStart(v Shown, p TextPos) {
 }
 
 // SelMove moves the end of the selection being dragged to cell p of v. The
-// release copies the text it covers, or, with no drag, opens or closes the
+// release gives the text it covers, to copy, or, with no drag, opens or closes the
 // <details> whose summary was pressed. When v is no longer the preview the drag
 // began in (another tab, a resize, an edit), the selection ends.
-func (s *State) SelMove(v Shown, p TextPos, release bool) []Outcome {
+func (s *State) SelMove(v Shown, p TextPos, release bool) (copied string) {
 	l := &s.sel
 	if !l.dragging {
-		return nil
+		return ""
 	}
 	if !s.selLive(v) {
 		s.DropSel()
-		return nil
+		return ""
 	}
 	l.b = s.clampPos(v, p)
 	l.on = l.a != l.b
 	if !release {
-		return nil
+		return ""
 	}
 	l.dragging = false
 	if !l.on {
 		if l.details > 0 {
 			s.toggleDetails(v, l.details-1)
 		}
-		return nil
+		return ""
 	}
-	txt := selText(s.doc(v), l.a, l.b, l.w)
-	if txt == "" {
-		return nil
-	}
-	return []Outcome{Copied{Text: txt}}
+	return selText(s.doc(v), l.a, l.b, l.w)
 }
 
 // SelCols returns the columns [s0, s1) of row of v, the line l, that are drawn

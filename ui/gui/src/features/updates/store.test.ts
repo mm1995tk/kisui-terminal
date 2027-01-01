@@ -5,7 +5,7 @@ import { createUpdates, type UpdateOutcome, type UpdatesOs } from "./store.ts";
 
 const NEW = { current: "0.1.0", version: "0.2.0", notes: null };
 
-/** 殻の偽物。check は起動時の答え、checkNow は調べ直したときの答え。調べ直した回数と入れた回数を数える。 */
+/** native 側の偽物。check は起動時の答え、checkNow は調べ直したときの答え。調べ直した回数と入れた回数を数える。 */
 function fakeOs(opts: {
   check?: typeof NEW | null;
   checkNow?: UpdateOutcome;

@@ -1,13 +1,13 @@
-// Dialog から DB の接続を足す・直す・消す（#486）。書くのは殻（apps/db/ui/gui/shell/src/config_db.rs）で、手元の config.local.toml の
+// Dialog から DB の接続を足す・直す・消す（#486）。書くのは native 側（apps/db/ui/gui/native/src/config_db.rs）で、手元の config.local.toml の
 // [[db.connections]] だけ。手元の kisui serve は要求のたびに設定を読み直すので、書いたら接続を選ぶ Dialog の一覧を聞き直せば出る。
 // リモートのマシンの接続と config.toml の接続は、Dialog からは変えない（理由を出す。rowEditState）。
 // パスワードは扱わない：入力欄も、書く形（DbConnectionFields）にも無い。つなぐときに聞く（controller.ts の askPassword）。
 // 画面にも Tauri にも触らない。
 import { T, type Key } from "../i18n/index.ts";
-import { LOCAL } from "#gui/features/sessions/shell.ts";
+import { LOCAL } from "#gui/features/sessions/native.ts";
 import type { DbChoice } from "./model.ts";
 
-/** 入力欄の中身（殻の DbFields）。どれも入れた字のまま（前後の空白は殻が除く）。空の欄は書かない（kisui の既定になる）。 */
+/** 入力欄の中身（native 側の DbFields）。どれも入れた字のまま（前後の空白は native 側が除く）。空の欄は書かない（kisui の既定になる）。 */
 export interface DbConnectionFields {
   name: string;
   /** "postgres" か "mysql" */
@@ -24,7 +24,7 @@ export interface DbConnectionFields {
   tlsCa: string;
 }
 
-/** config.local.toml の接続 1 つ（殻の DbEntry。書いてある形のまま）。 */
+/** config.local.toml の接続 1 つ（native 側の DbEntry。書いてある形のまま）。 */
 export interface LocalDbEntry extends DbConnectionFields {
   /** Dialog で直せるか（変種・権限など、Dialog で入れないキーを書いた項目は false。消すことはできる） */
   editable: boolean;
@@ -32,7 +32,7 @@ export interface LocalDbEntry extends DbConnectionFields {
   overrides: boolean;
 }
 
-/** Window が知る、手元の DB の接続（殻の DbConnections）。 */
+/** Window が知る、手元の DB の接続（native 側の DbConnections）。 */
 export interface LocalDbConnections {
   /** config.local.toml の項目 */
   local: LocalDbEntry[];
@@ -40,13 +40,13 @@ export interface LocalDbConnections {
   fixed: string[];
 }
 
-/** Dialog の書き込み 1 つ（殻の DbEdit）。 */
+/** Dialog の書き込み 1 つ（native 側の DbEdit）。 */
 export type DbConnectionEdit =
   | { kind: "add"; connection: DbConnectionFields }
   | { kind: "update"; name: string; connection: DbConnectionFields }
   | { kind: "remove"; name: string };
 
-/** 殻に頼むこと（本物は apps/db/ui/gui/frontend/infrastructure/dbConfig.ts）。 */
+/** native 側に頼むこと（本物は apps/db/ui/gui/frontend/infrastructure/dbConfig.ts）。 */
 export interface DbConfigFiles {
   list(): Promise<LocalDbConnections>;
   edit(e: DbConnectionEdit): Promise<LocalDbConnections>;
@@ -147,14 +147,14 @@ export function rowEditNote(s: RowEditState): string | undefined {
   }
 }
 
-/** 殻が返す、項目の間違い 1 つ（kisui の apps/db/core/connection/connection.go と同じキーとコード。Dialog だけの確かめは gui.db.*）。 */
+/** native 側が返す、項目の間違い 1 つ（kisui の apps/db/core/connection/connection.go と同じキーとコード。Dialog だけの確かめは gui.db.*）。 */
 interface DbProblem {
   key: string;
   code: string;
   args: string[];
 }
 
-/** 殻から来た、書けなかった理由（config_list.rs の EditError の形）。 */
+/** native 側から来た、書けなかった理由（config_list.rs の EditError の形）。 */
 interface DbEditError {
   kind: string;
   detail: unknown;
@@ -197,7 +197,7 @@ export function problemText(p: DbProblem): string {
   return T("dbConn.err.problem", { key: p.key, why });
 }
 
-/** 殻が config.local.toml に書けなかった理由を、画面に出す文の並びにする（殻から来たもの以外も受ける）。 */
+/** native 側が config.local.toml に書けなかった理由を、画面に出す文の並びにする（native 側から来たもの以外も受ける）。 */
 export function editErrorLines(e: unknown): string[] {
   if (!isEditError(e)) return [T("dbConn.err.failed", { error: String(e) })];
   const { kind, detail } = e;

@@ -4,9 +4,9 @@
 // - 移す・戻すを、同じ 1 つの操作で行き来する（toggle）。
 // - Main Window でタブを選んだとき、そのタブが Detached Window にあれば、その Window を前に出す。
 // - Detached Window の画面からの頼み（タブを戻す・ワークスペースやタブを切り替える）を、Main Window で行う。
-// - 1 つの Tab に、種類やマシンの違う Pane を並べているとき（#753）は、並べた中身を全部、1 つの Window へ移す・戻す。殻の命令は中身
+// - 1 つの Tab に、種類やマシンの違う Pane を並べているとき（#753）は、並べた中身を全部、1 つの Window へ移す・戻す。native 側の命令は中身
 //   1 つずつなので、最初の中身で作った Window に、残りを足していく。途中で移せなければ、移した分を戻す。
-// 画面にも Tauri にも触らない。殻とのやりとりは受け取った DetachOs で行い、本物は infrastructure/tauri/detach.ts にある。
+// 画面にも Tauri にも触らない。native 側とのやりとりは受け取った DetachOs で行い、本物は infrastructure/tauri/detach.ts にある。
 import { T } from "../../i18n/index.ts";
 import {
   createEffect,
@@ -25,20 +25,20 @@ import type { SavedTab } from "./restoreDetached.ts";
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
 
-/** Detached Window の画面が Main Window に頼めること（殻の REQUESTS と同じ）。 */
+/** Detached Window の画面が Main Window に頼めること（native 側の REQUESTS と同じ）。 */
 export type DetachedRequest = "attach" | "workspace" | "tab" | "newTab";
 
-/** 殻から Main Window の画面に届く頼み。close は、利用者が、中身を並べた Window を閉じようとしたとき（殻だけが送る）。 */
+/** native 側から Main Window の画面に届く頼み。close は、利用者が、中身を並べた Window を閉じようとしたとき（native 側だけが送る）。 */
 export type DetachedAsk = DetachedRequest | "close";
 
-/** 殻から届く頼み 1 つ。label は殻が付けたもの（どの Window から来たか）。tabs は、close のとき、その Window が持っているタブ全部。 */
+/** native 側から届く頼み 1 つ。label は native 側が付けたもの（どの Window から来たか）。tabs は、close のとき、その Window が持っているタブ全部。 */
 export interface DetachedAskEvent {
   label: string;
   op: DetachedAsk;
   tabs?: readonly SavedTab[];
 }
 
-/** 殻とのやりとり（本物は infrastructure/tauri/detach.ts）。 */
+/** native 側とのやりとり（本物は infrastructure/tauri/detach.ts）。 */
 export interface DetachOs {
   /**
    * タブを、新しい Detached Window（into があれば、その Window）へ移し、その Window のラベルを返す。できなければ（ページがまだ無い
@@ -73,7 +73,7 @@ export function windowToRaise(
   return label || undefined;
 }
 
-/** 殻の並びのタブを、記録のタブと同じ refKey の TabRef にする（題・接続は分からないので空）。 */
+/** native 側の並びのタブを、記録のタブと同じ refKey の TabRef にする（題・接続は分からないので空）。 */
 function refOfSaved(t: SavedTab): TabRef {
   switch (t.kind) {
     case "term":
@@ -290,7 +290,7 @@ export function createDetach(deps: {
   // 閉じようとしている Window が持っていたタブのうち、まだ記録にあるもの。記録から無くなったら、Window から外す。つながっていない
   // マシンのターミナルのタブは、閉じても記録から外れるだけで、中継（TermRelay）は Window から外さない。確認の Dialog で「終わらせて閉じる」を
   // 押したあとも、ここで外れる。ページは、外すと Main Window に残るので、閉じる：タブの記録に合わせてページを閉じる側（pageViews.ts）は、
-  // 画面を読み込み直す前に作ったページを知らない。もう外れているタブをもう一度外しても、何も起きない（殻が断るので、失敗は捨てる）
+  // 画面を読み込み直す前に作ったページを知らない。もう外れているタブをもう一度外しても、何も起きない（native 側が断るので、失敗は捨てる）
   const [closing, setClosing] = createSignal<readonly TabRef[]>([]);
   createEffect(() => {
     const wait = closing();
@@ -303,7 +303,7 @@ export function createDetach(deps: {
       (r.kind === "browser" ? os.closePage(r) : os.attach(r)).catch(() => {});
   });
 
-  /** Window が持っているタブ held を全部閉じ、Window から外す（最後の 1 つが外れると、殻が Window を閉じる）。 */
+  /** Window が持っているタブ held を全部閉じ、Window から外す（最後の 1 つが外れると、native 側が Window を閉じる）。 */
   function closeWindow(held: readonly SavedTab[]) {
     const all = new Map(untrack(deps.tabs).map((r) => [refKey(r), r]));
     const refs = held.map(refOfSaved);
@@ -330,7 +330,7 @@ export function createDetach(deps: {
           returnFrom(label).catch(fail(T("err.attach")));
           return;
         case "close":
-          // どのタブを閉じるかは、殻の並びで決める（この画面は、読み込み直すと、どのタブがどの Window にあるかを忘れている）
+          // どのタブを閉じるかは、native 側の並びで決める（この画面は、読み込み直すと、どのタブがどの Window にあるかを忘れている）
           closeWindow(tabs ?? []);
           return;
         case "workspace":

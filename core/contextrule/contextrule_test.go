@@ -9,7 +9,7 @@ import (
 //go:embed cases.json
 var casesJSON []byte
 
-// The table the window and the Tauri shell are tested with too: kisui must
+// The table the window and the native side are tested with too: kisui must
 // judge every value of it as they do.
 func TestCases(t *testing.T) {
 	var f struct {
