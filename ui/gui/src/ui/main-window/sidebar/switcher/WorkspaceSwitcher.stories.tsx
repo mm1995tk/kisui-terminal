@@ -106,7 +106,11 @@ function Playground(props: {
     tabs: sample.tabs,
     emptyTabs: sample.emptyTabs,
     asks: sample.asks,
-    focusUi: { focusTerminal: focusPane, hasPageReturn: () => false },
+    focusUi: {
+      focusTerminal: focusPane,
+      hasPageReturn: () => false,
+      passToDetached: () => {},
+    },
   });
   // 下のボタンは、外を押したことにしない（選ぶ画面が見張り始めるより先に、止める役を置く）
   const holdPress = (e: Event) => {

@@ -369,6 +369,10 @@ function MainWindow(props: {
     resizeMode: resize.resizeMode,
     inLeader: () => keys.inLeader(),
     typeahead,
+    revealDetached: () => {
+      const shown = untrack(() => detach?.shown());
+      if (shown) detach?.reveal(shown);
+    },
   });
   const tabApps = createTabApps({
     apps,
