@@ -324,3 +324,35 @@ describe("Detached Window を前に出すのと行き違いに、リーダーに
     x.dispose();
   });
 });
+
+describe("リーダーの途中で、開き直した Window がキーを受けられるようになったとき", () => {
+  /** リーダーの途中（キーがペインに無い）で知らせを受けた様子 */
+  async function readyInLeader() {
+    const x = setup();
+    await new Promise((r) => setTimeout(r, 0));
+    await x.d.restore(BROWSER);
+    x.calls.length = 0;
+    x.setKeyInPane(false);
+    x.ask({ label: "detached-1", op: "ready" });
+    assert.deepEqual(x.calls, []);
+    return x;
+  }
+
+  it("リーダーを閉じてキーがペインに戻ったら、前に出す（1 回だけ）", async () => {
+    const x = await readyInLeader();
+    x.setKeyInPane(true);
+    x.d.leaderLeft();
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, ["focus detached-1"]);
+    x.dispose();
+  });
+
+  it("リーダーで Dialog などを開いたら、前に出さない。あとでリーダーを閉じても出さない", async () => {
+    const x = await readyInLeader();
+    x.d.leaderLeft();
+    x.setKeyInPane(true);
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, []);
+    x.dispose();
+  });
+});

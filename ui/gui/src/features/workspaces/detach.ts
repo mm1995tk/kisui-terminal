@@ -265,6 +265,17 @@ export function createDetach(deps: {
     deps.activate(tab);
   }
 
+  /** キーを受けられるようになったのに、そのときキーがペインに無くて、前に出さなかった Window（決め直すまで） */
+  let missed: string | undefined;
+  /** キーを受けられるようになった Window（label）を、出しているタブのもので、キーがペインにあれば、前に出して true */
+  function raiseReady(label: string): boolean {
+    const t = untrack(deps.shown);
+    if (!t || untrack(() => windowOf(t)) !== label || !deps.keyInPane())
+      return false;
+    raise(label);
+    return true;
+  }
+
   /** 最後に、Detached Window を前に出すよう頼んだ時刻 */
   let raisedAt = -Infinity;
   function raise(label: string) {
@@ -355,9 +366,7 @@ export function createDetach(deps: {
           return;
         case "ready": {
           // 待つ間に、利用者が Dialog を開いた・ほかのタブへ移ったかもしれないので、今の様子で決める
-          const t = untrack(deps.shown);
-          if (t && untrack(() => windowOf(t)) === label && deps.keyInPane())
-            raise(label);
+          if (!raiseReady(label)) missed = label;
           return;
         }
         case "workspace":
@@ -385,6 +394,15 @@ export function createDetach(deps: {
     attach,
     toggle,
     reveal,
+    /**
+     * Main Window でリーダーを閉じたときに呼ぶ。リーダーの途中だったので前に出さなかった Window があれば、今の様子で決め直す（1 回だけ）。
+     * 決め直さないと、打った字が、案内しか無い Main Window のペインで消える
+     */
+    leaderLeft(): void {
+      const label = missed;
+      missed = undefined;
+      if (label !== undefined) raiseReady(label);
+    },
     /**
      * Main Window からキーが離れたとき、利用者がリーダーの途中なら呼ぶ。直前に Detached Window を前に出すよう頼んでいて、前に出るまでの間に
      * リーダーに入ったのなら、Main Window を前に戻して true（リーダーを続けてよい）。利用者がほかの Window へ移ったのなら false

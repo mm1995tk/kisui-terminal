@@ -424,6 +424,7 @@ function MainWindow(props: {
     touched: lastTab.touched,
     typedAhead: (e) => canReplay(e, IS_MAC) && typeahead.take(e),
     takeBack: () => detach?.takeBack() ?? false,
+    leaderLeft: () => detach?.leaderLeft(),
     endWalk: workspaces.endWalk,
     focusUi,
   });

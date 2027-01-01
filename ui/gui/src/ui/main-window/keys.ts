@@ -56,6 +56,8 @@ export function createGuiKeys(deps: {
    * （リーダーを続ける）
    */
   takeBack: () => boolean;
+  /** この Window を使ったまま、リーダーを閉じた（リーダーで選んだ操作があれば、その操作を始めた後に呼ぶ） */
+  leaderLeft: () => void;
   /** リーダーを閉じた（続けてワークスペースを移る間は隠していた、App がサイドバーに出すものを出す） */
   endWalk: () => void;
   focusUi: Pick<
@@ -88,6 +90,11 @@ export function createGuiKeys(deps: {
     router = next;
     // ページから入ったリーダーを出たら、ページにキーを戻す（内蔵ブラウザ）
     if (left && deps.focusUi.hasPageReturn()) returnToPageLater();
+    // 選んだ操作は、この後に始まる。ほかの Window・ほかのアプリへ移ったために閉じたのなら、知らせない
+    if (left)
+      queueMicrotask(() => {
+        if (document.hasFocus()) deps.leaderLeft();
+      });
   };
   // GUI が受けるキーなので、欄やターミナルに届く前（capture）に取って、shj にもシェルにも送らない。
   // 何を受けるかは、コマンドの表（commands.ts）が決める。リーダーに入っていないときは、その表のキーに当たるものだけを受け、
