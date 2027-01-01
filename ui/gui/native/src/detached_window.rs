@@ -39,6 +39,8 @@ const EVENT_CLOSED: &str = "detached-window-closed";
 const EVENT_REQUEST: &str = "detached-request";
 /// 利用者が、種類の違う Pane を並べた Window を閉じようとしたことを、`EVENT_REQUEST` で知らせるときの `op`（画面からは頼めない）。
 const CLOSE_OP: &str = "close";
+/// 開き直した Window を見せたことを、Main Window の画面に知らせる名前（`show`）。これも画面からは頼めない
+const SHOWN_OP: &str = "shown";
 /// Detached Window の画面が頼める操作（`detached_request` の `op`）。引数は取らない：どのタブについてかは、頼んだ Window が持っている
 /// タブで決まる（画面から相手のタブを受け取らない）。
 /// - `attach`：このタブを Main Window へ戻す（Detached Window は閉じる）。
@@ -85,16 +87,9 @@ struct Inner {
     next: u64,
     /// ラベル → 今持っているタブ（まだ持っていなければ空。2 つ以上なのは、1 つの Tab に並べた中身）
     windows: BTreeMap<String, Vec<Held>>,
-    /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないもの（見せるときに位置を合わせ直す。#616）
-    restored: BTreeMap<String, Restored>,
-}
-
-/// 開き直して、まだ見せていない Window。
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Restored {
-    place: Place,
-    /// 見せるときにキーを渡すか（見せる前に、前に出すよう頼まれた）
-    focus: bool,
+    /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないものと、その位置と大きさ
+    /// （見せるときに位置を合わせ直す。#616）
+    restored: BTreeMap<String, Place>,
 }
 
 impl DetachedWindows {
@@ -142,26 +137,16 @@ impl DetachedWindows {
 
     /// Window `label` を、前の起動の位置と大きさ `place` で開き直した Window として覚える（見せるときに使う）。
     fn mark_restored(&self, label: &str, place: Place) {
-        let waiting = Restored {
-            place,
-            focus: false,
-        };
-        self.lock().restored.insert(label.to_string(), waiting);
+        self.lock().restored.insert(label.to_string(), place);
     }
 
-    /// Window `label` が、開き直してまだ見せていない Window なら、見せるときにキーを渡すことにして true。
-    fn focus_when_shown(&self, label: &str) -> bool {
-        match self.lock().restored.get_mut(label) {
-            Some(r) => {
-                r.focus = true;
-                true
-            }
-            None => false,
-        }
+    /// Window `label` が、開き直してまだ見せていない Window か。
+    fn is_restoring(&self, label: &str) -> bool {
+        self.lock().restored.contains_key(label)
     }
 
-    /// Window `label` が、開き直してまだ見せていない Window なら、覚えていたもの（覚えていたものは外す）。
-    fn take_restored(&self, label: &str) -> Option<Restored> {
+    /// Window `label` が、開き直してまだ見せていない Window なら、その位置と大きさ（覚えていたものは外す）。
+    fn take_restored(&self, label: &str) -> Option<Place> {
         self.lock().restored.remove(label)
     }
 
@@ -265,26 +250,38 @@ pub fn show(app: &AppHandle, label: &str) {
     let restored = app
         .try_state::<DetachedWindows>()
         .and_then(|d| d.take_restored(label));
-    let Some(Restored { place, focus }) = restored else {
+    let Some(place) = restored else {
         let _ = w.show();
         let _ = w.set_focus();
         return;
     };
-    // 次の起動で開き直した Window（#616）は、画面に頼まれていて（Main Window で出しているタブを移した）、Main Window がキーを
-    // 持っているときだけ、キーを取る。見せるだけでキーが移る OS（macOS の makeKeyAndOrderFront）があるので、取らないときは、
-    // キーを持っていた Window（先に見せた Detached Window のこともある）に、見せたあとで返す
+    // 次の起動で開き直した Window（#616）は、自分ではキーを取らない。キーを持っていた Window（先に見せた Detached Window のこともある）を、
+    // 見せたあとで前に戻す。Main Window が持っていたなら、見せたことを Main Window の画面に知らせる。画面は、そのときに出している
+    // タブの Window で、キーがペインにあれば、前に出すよう頼む
     let had_focus = app
         .windows()
         .into_values()
         .find(|o| o.is_focused().unwrap_or(false));
+    // macOS は、見せるだけでキーも移す（makeKeyAndOrderFront）。一瞬でもキーが外れると、押している途中のリーダーが閉じるので、
+    // 見せる間だけ、キーを受けない Window にする。ほかのアプリを使っているときは、しない（戻ってきたときに、この Window に打てる）
+    let keep_keys = cfg!(target_os = "macos") && had_focus.is_some();
+    if keep_keys {
+        let _ = w.set_focusable(false);
+    }
     let _ = w.show();
+    if keep_keys {
+        let _ = w.set_focusable(true);
+    }
     // macOS は、下の端が画面の外に出る Window を、初めて見せるときに画面の中へ動かす。見せたあとで、覚えていた位置に合わせ直す
     if cfg!(target_os = "macos") {
         let _ = w.set_position(LogicalPosition::new(place.x, place.y));
     }
     if let Some(had) = had_focus {
-        let next = if focus && had.label() == MAIN { w } else { had };
-        let _ = next.set_focus();
+        let _ = had.set_focus();
+        if had.label() == MAIN {
+            let shown = serde_json::json!({ "label": label, "op": SHOWN_OP });
+            let _ = app.emit_to(MAIN, EVENT_REQUEST, shown);
+        }
     }
 }
 
@@ -403,8 +400,8 @@ pub fn detached_window_close(
     window(&app, &label)?.destroy().map_err(|e| e.to_string())
 }
 
-/// Detached Window を前に出す。開き直してまだ見せていない Window（#616）は、画面を読み終えて見せるとき（`show`）にキーを渡す
-/// （ここで見せると、読み終える前の白い画面が出て、前の位置に合わせ直せない）。
+/// Detached Window を前に出す。開き直してまだ見せていない Window（#616）なら、何もしない：ここで見せると、読み終える前の白い画面が出て、
+/// 前の位置に合わせ直せない。画面を読み終えて見せたとき（`show`）に、Main Window の画面が、前に出すかを決め直す。
 #[tauri::command(async)]
 pub fn detached_window_focus(
     webview: Webview,
@@ -415,7 +412,7 @@ pub fn detached_window_focus(
     let w = window(&app, &label)?;
     if app
         .try_state::<DetachedWindows>()
-        .is_some_and(|d| d.focus_when_shown(&label))
+        .is_some_and(|d| d.is_restoring(&label))
     {
         return Ok(());
     }
@@ -611,6 +608,7 @@ mod tests {
     fn a_detached_window_can_only_make_the_listed_requests() {
         assert_eq!(REQUESTS, ["attach", "workspace", "tab", "newTab"]);
         assert!(!REQUESTS.contains(&CLOSE_OP));
+        assert!(!REQUESTS.contains(&SHOWN_OP));
         for op in REQUESTS {
             assert!(op.chars().all(|c| c.is_ascii_alphabetic()), "{op}");
         }
@@ -660,7 +658,7 @@ mod tests {
         assert_eq!(d.holder(&browser("t1")), Some(b));
     }
 
-    /// 開き直した Window の印（#616）は、1 回だけ見え、忘れた Window には残らない。見せる前に頼んだときだけ、キーを渡す。
+    /// 開き直した Window の印（#616）は、見せるまで残り、1 回だけ見え、忘れた Window には残らない。
     #[test]
     fn the_restored_mark_is_taken_once() {
         let d = DetachedWindows::default();
@@ -674,17 +672,10 @@ mod tests {
         };
         d.mark_restored(&a, place);
         d.mark_restored(&b, place);
-        assert!(d.focus_when_shown(&a));
-        let asked = Restored { place, focus: true };
-        assert_eq!(d.take_restored(&a), Some(asked));
+        assert!(d.is_restoring(&a));
+        assert_eq!(d.take_restored(&a), Some(place));
         assert_eq!(d.take_restored(&a), None);
-        assert!(!d.focus_when_shown(&a));
-        d.mark_restored(&a, place);
-        let unasked = Restored {
-            place,
-            focus: false,
-        };
-        assert_eq!(d.take_restored(&a), Some(unasked));
+        assert!(!d.is_restoring(&a));
         d.forget(&b);
         assert_eq!(d.take_restored(&b), None);
     }
