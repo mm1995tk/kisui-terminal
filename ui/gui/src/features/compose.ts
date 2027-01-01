@@ -141,6 +141,8 @@ export interface FeaturePorts {
 export interface FeatureUi {
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
   focusTerminal(): void;
+  /** キーがペインにあるか（Dialog・サイドバーなど、ほかの所を使っていれば false） */
+  keyInPane(): boolean;
   /** 人が選んだ移動が、移らないまま終わった（待つ間に打たれたキーを捨てる） */
   gaveUpMoving(): void;
   /** ページから押したときに覚えた「キーを戻す先」を捨てる */
@@ -468,6 +470,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
         },
         openSwitcher: (start) => deps.commandUi.openWorkspaceSwitcher(start),
         newTab: () => commands.runCommand({ id: "tab.create" }),
+        keyInPane: () => ui.keyInPane(),
         report: setFocusError,
         cannot: workspaces.cannot,
         pageReady: (r) => pages.whenPage(r.id),
@@ -495,7 +498,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
         for (const r of membersOf(tab))
           if (r.kind === "browser" && !(await pages.preparePage(r.id)))
             throw new Error("cannot open the page");
-        // 出しているタブでも、Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）
         await restoreDetach.restore(tab);
       },
     });

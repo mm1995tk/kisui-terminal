@@ -248,6 +248,7 @@ function MainWindow(props: {
       focusTerminal: () => {
         if (!switching.isOpen()) focusUi.focusTerminal();
       },
+      keyInPane: () => !switching.isOpen() && focusUi.keyInPane(),
       gaveUpMoving: () => typeahead.gaveUp(),
       forgetPageReturn: () => focusUi.forgetPageReturn(),
       revealSidebar: () => {

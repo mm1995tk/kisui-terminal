@@ -85,9 +85,16 @@ struct Inner {
     next: u64,
     /// ラベル → 今持っているタブ（まだ持っていなければ空。2 つ以上なのは、1 つの Tab に並べた中身）
     windows: BTreeMap<String, Vec<Held>>,
-    /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないものと、その位置と大きさ
-    /// （見せるときにキーを取らず、位置を合わせ直す。#616）
-    restored: BTreeMap<String, Place>,
+    /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないもの（見せるときに位置を合わせ直す。#616）
+    restored: BTreeMap<String, Restored>,
+}
+
+/// 開き直して、まだ見せていない Window。
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Restored {
+    place: Place,
+    /// 見せるときにキーを渡すか（見せる前に、前に出すよう頼まれた）
+    focus: bool,
 }
 
 impl DetachedWindows {
@@ -135,11 +142,26 @@ impl DetachedWindows {
 
     /// Window `label` を、前の起動の位置と大きさ `place` で開き直した Window として覚える（見せるときに使う）。
     fn mark_restored(&self, label: &str, place: Place) {
-        self.lock().restored.insert(label.to_string(), place);
+        let waiting = Restored {
+            place,
+            focus: false,
+        };
+        self.lock().restored.insert(label.to_string(), waiting);
     }
 
-    /// Window `label` が、開き直してまだ見せていない Window なら、その位置と大きさ（覚えていたものは外す）。
-    fn take_restored(&self, label: &str) -> Option<Place> {
+    /// Window `label` が、開き直してまだ見せていない Window なら、見せるときにキーを渡すことにして true。
+    fn focus_when_shown(&self, label: &str) -> bool {
+        match self.lock().restored.get_mut(label) {
+            Some(r) => {
+                r.focus = true;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Window `label` が、開き直してまだ見せていない Window なら、覚えていたもの（覚えていたものは外す）。
+    fn take_restored(&self, label: &str) -> Option<Restored> {
         self.lock().restored.remove(label)
     }
 
@@ -243,24 +265,26 @@ pub fn show(app: &AppHandle, label: &str) {
     let restored = app
         .try_state::<DetachedWindows>()
         .and_then(|d| d.take_restored(label));
-    let Some(place) = restored else {
+    let Some(Restored { place, focus }) = restored else {
         let _ = w.show();
         let _ = w.set_focus();
         return;
     };
-    // 次の起動で開き直した Window（#616）は、キーを取らない。起動の直後は Main Window のターミナルがキーを受ける（#601）。
-    // 見せるだけでキーが移る OS（macOS の makeKeyAndOrderFront）があるので、Main Window がキーを持っていたら、見せたあとで返す
-    let main = app.get_window(MAIN);
-    let main_had_focus = main
-        .as_ref()
-        .is_some_and(|m| m.is_focused().unwrap_or(false));
+    // 次の起動で開き直した Window（#616）は、画面に頼まれていて（Main Window で出しているタブを移した）、Main Window がキーを
+    // 持っているときだけ、キーを取る。見せるだけでキーが移る OS（macOS の makeKeyAndOrderFront）があるので、取らないときは、
+    // キーを持っていた Window（先に見せた Detached Window のこともある）に、見せたあとで返す
+    let had_focus = app
+        .windows()
+        .into_values()
+        .find(|o| o.is_focused().unwrap_or(false));
     let _ = w.show();
     // macOS は、下の端が画面の外に出る Window を、初めて見せるときに画面の中へ動かす。見せたあとで、覚えていた位置に合わせ直す
     if cfg!(target_os = "macos") {
         let _ = w.set_position(LogicalPosition::new(place.x, place.y));
     }
-    if let (true, Some(m)) = (main_had_focus, main) {
-        let _ = m.set_focus();
+    if let Some(had) = had_focus {
+        let next = if focus && had.label() == MAIN { w } else { had };
+        let _ = next.set_focus();
     }
 }
 
@@ -379,7 +403,8 @@ pub fn detached_window_close(
     window(&app, &label)?.destroy().map_err(|e| e.to_string())
 }
 
-/// Detached Window を前に出す。
+/// Detached Window を前に出す。開き直してまだ見せていない Window（#616）は、画面を読み終えて見せるとき（`show`）にキーを渡す
+/// （ここで見せると、読み終える前の白い画面が出て、前の位置に合わせ直せない）。
 #[tauri::command(async)]
 pub fn detached_window_focus(
     webview: Webview,
@@ -388,6 +413,12 @@ pub fn detached_window_focus(
 ) -> Result<(), String> {
     from_main(&webview)?;
     let w = window(&app, &label)?;
+    if app
+        .try_state::<DetachedWindows>()
+        .is_some_and(|d| d.focus_when_shown(&label))
+    {
+        return Ok(());
+    }
     let _ = w.unminimize();
     let _ = w.show();
     w.set_focus().map_err(|e| e.to_string())
@@ -629,7 +660,7 @@ mod tests {
         assert_eq!(d.holder(&browser("t1")), Some(b));
     }
 
-    /// 開き直した Window の印（見せるときにキーを取らない。#616）は、1 回だけ見え、忘れた Window には残らない。
+    /// 開き直した Window の印（#616）は、1 回だけ見え、忘れた Window には残らない。見せる前に頼んだときだけ、キーを渡す。
     #[test]
     fn the_restored_mark_is_taken_once() {
         let d = DetachedWindows::default();
@@ -643,8 +674,17 @@ mod tests {
         };
         d.mark_restored(&a, place);
         d.mark_restored(&b, place);
-        assert_eq!(d.take_restored(&a), Some(place));
+        assert!(d.focus_when_shown(&a));
+        let asked = Restored { place, focus: true };
+        assert_eq!(d.take_restored(&a), Some(asked));
         assert_eq!(d.take_restored(&a), None);
+        assert!(!d.focus_when_shown(&a));
+        d.mark_restored(&a, place);
+        let unasked = Restored {
+            place,
+            focus: false,
+        };
+        assert_eq!(d.take_restored(&a), Some(unasked));
         d.forget(&b);
         assert_eq!(d.take_restored(&b), None);
     }
