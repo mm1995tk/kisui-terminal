@@ -402,9 +402,9 @@ dependencies = [
 
 [[package]]
 name = "coneko-term"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b6e30acd17b7cc53e0014e66ab0c5fe0f3f41e660da1c7d14aea6373e73d2388"
+checksum = "ff7d391d6502f57b124eb9bc5edf2561084ddbc0fb7bf3789861c1d86a5060d2"
 dependencies = [
  "terminal-specs",
  "unicode-width",
@@ -4224,9 +4224,9 @@ dependencies = [
 
 [[package]]
 name = "terminal-specs"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "012b049641de065b8d68f59f9eaa440eb1ce5ac4624147a8010bab48c9bac76f"
+checksum = "054482998952b9c7af972af70de12e4a2eba2a0c62549423959dbdb7c902d557"
 
 [[package]]
 name = "thiserror"
