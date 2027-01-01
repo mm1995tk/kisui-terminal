@@ -79,7 +79,7 @@ import {
 } from "./DetachedLeaderMenu.tsx";
 import { createDetachedKeys } from "./keys.ts";
 import { createNote } from "./note.ts";
-import { createScreenFocus } from "./screenFocus.ts";
+import { createScreenFocus, focusFirst } from "./screenFocus.ts";
 import { detachedProgramOutside } from "./programOutside.ts";
 import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
@@ -102,8 +102,10 @@ export interface DetachedWindowOs {
 
 /**
  * 中身が出たら（shown が 0 でない数になったら。数が替わるたびに 1 回）、キーを向けている Pane にキーを向ける。ターミナルは、フォントを読み終えて開くまでキーを
- * 受けないので、向けられるまで 1 フレームごとに試す。利用者が先に押した・打ったら、あとから横取りしない（Main Window の
- * 起動のときと同じ。startPaneFocus）。tryFocus は、向けてみて、向け終えたかを返す関数。Solid の所有者の中で呼ぶ。
+ * 受けないので、向けられるまで 1 フレームごとに試す（Main Window の起動のときと同じ。startPaneFocus）。利用者が先に押したら、
+ * やめる。キーを打っただけではやめない：開き直した Window は、ターミナルがキーを受けるより先に前に出ることがあり、そこでやめると、
+ * 続けて打った字がどこにも入らない。tryFocus は、向けてみて、向け終えたかを返す関数（screenFocus.ts の focusFirst）。
+ * Solid の所有者の中で呼ぶ。
  */
 function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
   let stop: (() => void) | undefined;
@@ -119,12 +121,8 @@ function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
         return () => cancelAnimationFrame(h);
       },
       onUserInput: (cb) => {
-        window.addEventListener("keydown", cb, true);
         window.addEventListener("pointerdown", cb, true);
-        return () => {
-          window.removeEventListener("keydown", cb, true);
-          window.removeEventListener("pointerdown", cb, true);
-        };
+        return () => window.removeEventListener("pointerdown", cb, true);
       },
       tryFocus: () => (tryFocus() ? "done" : "retry"),
     });
@@ -145,7 +143,6 @@ export function DetachedWindowPage(props: {
 }): JSX.Element {
   // 部品は作り直さないので、持ち物は 1 回だけ取り出す
   const { os } = props;
-  let root!: HTMLElement;
   let ground: HTMLDivElement | undefined;
   const tab = createDetachedTab({ os: os.tab });
   /** できなかったことの知らせ（少しの間だけ、Window の下に出す） */
@@ -410,20 +407,23 @@ export function DetachedWindowPage(props: {
   const isPage = (leaf: string | undefined) =>
     leaf !== undefined &&
     tab.refs().some((r) => r.kind === "browser" && refKey(r) === leaf);
+  /** キーを画面に残しておく間か（リーダー・Dialog・リサイズモード） */
+  const held = () => hinting() || modalOpen();
+  /** キーを向けている Pane が、内蔵ブラウザのページか */
+  const onPage = () => isPage(shown()?.active);
+  /** 画面の中の要素（ターミナルの入力欄など）が、キーを受けているか */
+  const taken = () =>
+    !!document.activeElement && document.activeElement !== document.body;
   focusWhenShown(
     // Main Window で選んでいた中身が後から移ってきたら、もう一度向ける
     () => (panes().length > 0 ? 1 + tab.arrived() : 0),
-    () => {
-      const a = document.activeElement;
-      if (a && a !== document.body) return true;
-      // 並びが届いた直後は、Pane をまだ描いていないので、向ける先が無い。ページは、向けても document.activeElement に出ないので、
-      // 向けられたかで決める
-      const sent = focusActive();
-      return (
-        (sent && isPage(shown()?.active)) ||
-        root.contains(document.activeElement)
-      );
-    },
+    () =>
+      focusFirst({
+        held,
+        onPage,
+        taken,
+        focusActive,
+      }),
   );
 
   onMount(() => {
@@ -438,10 +438,9 @@ export function DetachedWindowPage(props: {
         const h = setTimeout(cb, ms);
         return () => clearTimeout(h);
       },
-      held: () => hinting() || modalOpen(),
-      onPage: () => isPage(shown()?.active),
-      taken: () =>
-        !!document.activeElement && document.activeElement !== document.body,
+      held,
+      onPage,
+      taken,
       focusActive,
     });
     window.addEventListener("keydown", onKey, true);
@@ -489,7 +488,6 @@ export function DetachedWindowPage(props: {
         class="detached-window"
         data-screen="detached-window"
         data-page-only={pageOnly() ? "" : undefined}
-        ref={root}
         style={{ bottom: `${reserved()}px` }}
         onMouseDown={(e) => {
           // すき間を押しても、キーの行き先を外さず、今のペインに向ける
