@@ -1,8 +1,5 @@
 // 接続（Session）を通すテストで使う、偽の native 側と、状態を待つ道具。
-import type {
-  AttachInfo,
-  HelloResult,
-} from "../../infrastructure/rpc/protocol.ts";
+import type { AttachInfo } from "../../infrastructure/rpc/protocol.ts";
 import type { ClosedEvent, NativeApi } from "./native.ts";
 import type { Session, SessionState } from "./session.ts";
 

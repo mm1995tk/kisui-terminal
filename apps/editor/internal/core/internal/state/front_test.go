@@ -243,4 +243,6 @@ func testBuild() Build {
 // errString is an error that says only the string.
 type errString string
 
+var _ error = *new(errString)
+
 func (e errString) Error() string { return string(e) }

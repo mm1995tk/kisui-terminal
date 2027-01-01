@@ -5,7 +5,6 @@ import type {
   AttachInfo,
   HelloResult,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { ClosedEvent, NativeApi } from "./native.ts";
 import { connectedId, fakeNative, fast, waitFor } from "./fakeNative.ts";
 import { needsHandover, Session, type SessionState } from "./session.ts";
 import { setLang } from "../../i18n/index.ts";
