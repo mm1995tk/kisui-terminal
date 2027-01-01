@@ -1,9 +1,6 @@
 package backend
 
-import (
-	"bytes"
-	"slices"
-)
+import "bytes"
 
 // maxPartial は、途中のシーケンスとして覚えておく長さ。coneko-term が OSC・DCS・APC の中身として読む長さの上限と同じ。
 const maxPartial = 2 << 20
@@ -16,22 +13,25 @@ const maxPartial = 2 << 20
 type partialSeq struct {
 	state partialState
 	osc   bool   // string の中身が OSC（BEL でも終わる）
-	buf   []byte // ESC からのバイト列。maxPartial を超えたら skipRest
+	buf   []byte // ESC からのバイト列。maxPartial を超えたら skipRest か skipRestOSC
 }
 
 type partialState int
 
 const (
-	partialNone     partialState = iota // シーケンスの外
-	partialEscape                       // ESC のあと（CSI でも文字列でもないもの）
-	partialCSI                          // CSI の中
-	partialString                       // OSC・DCS・APC・SOS・PM の中
-	partialTooLong                      // partialString のうち、maxPartial を超えたもの
-	partialStringST                     // partialString・partialTooLong の中の ESC のあと
+	partialNone    partialState = iota // シーケンスの外
+	partialEscape                      // ESC のあと（CSI でも文字列でもないもの）
+	partialCSI                         // CSI の中
+	partialString                      // OSC・DCS・APC・SOS・PM の中
+	partialTooLong                     // partialString のうち、maxPartial を超えたもの
 )
 
-// skipRest は、覚えきれない長さの文字列の代わりに渡すもの（SOS）。受け取った側は、文字列の終わりまで読み捨てる。
-const skipRest = "\x1bX"
+// skipRest・skipRestOSC は、覚えきれない長さの文字列の代わりに渡すもの。受け取った側は、文字列の終わりまで読み捨てる。
+// OSC は BEL でも終わるので、SOS ではなく、番号の無い（何もしない）OSC にする。
+const (
+	skipRest    = "\x1bX"
+	skipRestOSC = "\x1b]x"
+)
 
 func (s *partialSeq) feed(b []byte) {
 	for len(b) > 0 {
@@ -54,7 +54,7 @@ func (s *partialSeq) feed(b []byte) {
 				return
 			}
 			if b[0] == 0x1b {
-				s.state = partialStringST
+				s.begin() // 文字列は ESC で終わり、もう実行されている。残るのは ESC だけ（ST の \ か、次のシーケンス）
 			} else {
 				s.end()
 			}
@@ -73,14 +73,6 @@ func (s *partialSeq) endsString(r rune) bool {
 
 // step は、シーケンスの中（長い文字列の中身のほか）の 1 バイトを読む。
 func (s *partialSeq) step(c byte) {
-	if s.state == partialStringST {
-		// ESC で文字列は終わる。\ なら ST、ほかは新しいシーケンスの 1 文字目
-		if c == '\\' {
-			s.end()
-			return
-		}
-		s.begin()
-	}
 	switch {
 	case c == 0x1b:
 		s.begin()
@@ -125,6 +117,9 @@ func (s *partialSeq) keep(b []byte) {
 	}
 	if len(s.buf)+len(b) > maxPartial {
 		s.state, s.buf = partialTooLong, []byte(skipRest)
+		if s.osc {
+			s.buf = []byte(skipRestOSC)
+		}
 		return
 	}
 	s.buf = append(s.buf, b...)
@@ -132,8 +127,5 @@ func (s *partialSeq) keep(b []byte) {
 
 // bytes は、途中のシーケンスの、ここまでのバイト列。途中でなければ空。次の feed まで使える。
 func (s *partialSeq) bytes() []byte {
-	if s.state == partialStringST {
-		return append(slices.Clip(s.buf), 0x1b)
-	}
 	return s.buf
 }

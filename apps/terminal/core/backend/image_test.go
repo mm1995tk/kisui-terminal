@@ -37,12 +37,7 @@ type outputMsg struct {
 
 func openWindow(t *testing.T, h *host, id string, delay time.Duration) *window {
 	t.Helper()
-	em, err := emulator.New(24, 80)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(em.Close)
-	w := &window{h: h, id: id, em: em, delay: delay, out: make(chan outputMsg, 1024), mu: sync.Mutex{}, received: 0, gaps: 0}
+	w := &window{h: h, id: id, em: newEmulator(t), delay: delay, out: make(chan outputMsg, 1024), mu: sync.Mutex{}, received: 0, gaps: 0}
 	h.mu.Lock()
 	h.onOutput = func(seq int64, data []byte) { w.out <- outputMsg{seq: seq, data: data} }
 	h.mu.Unlock()
@@ -210,7 +205,7 @@ func TestPartialSeq(t *testing.T) {
 		{"\x1b7", ""},
 		{"\x1b_Gm=1;AAAA", "\x1b_Gm=1;AAAA"},
 		{"\x1b_Gm=1;AA\x07", "\x1b_Gm=1;AA\x07"}, // BEL で終わるのは OSC だけ
-		{"\x1b_Gm=1;AAAA\x1b", "\x1b_Gm=1;AAAA\x1b"},
+		{"\x1b_Gm=1;AAAA\x1b", "\x1b"},           // 画像の命令は ESC で実行済み
 		{"\x1b_Gm=1;AAAA\x1b\\", ""},
 		{"\x1b_Gm=1;AAAA\x1b[3", "\x1b[3"}, // ESC で終わって、次のシーケンス
 		{"\x1b_Gm=1;AAAA\x18", ""},
@@ -218,7 +213,8 @@ func TestPartialSeq(t *testing.T) {
 		{"\x1b]0;t\x07", ""},
 		{"\x1bP+q", "\x1bP+q"},
 		{"\x1b_" + long, skipRest},
-		{"\x1b_" + long + "\x1b", skipRest + "\x1b"},
+		{"\x1b]52;c;" + long, skipRestOSC},
+		{"\x1b_" + long + "\x1b", "\x1b"},
 		{"\x1b_" + long + "\x1b\\", ""},
 	} {
 		for _, step := range []int{1, 3, len(c.in)} {
@@ -233,4 +229,43 @@ func TestPartialSeq(t *testing.T) {
 			}
 		}
 	}
+}
+
+// 途中のシーケンスを足した書き出しから続けても、続けて書いたのと同じ画面になる（終わった命令を 2 度実行しない・読み捨てすぎない）。
+func TestPartialSeqContinuesLikeUninterrupted(t *testing.T) {
+	long := strings.Repeat("a", maxPartial)
+	for _, c := range []struct{ head, tail string }{
+		{"\x1b_Ga=T,f=24,s=1,v=1,i=5,c=1,r=2;AAAA\x1b", "\\DONE"},
+		{"\x1b_Ga=T,f=24,s=1,v=1,i=5,c=1,r=2;AA", "AA\x1b\\DONE"},
+		{"\x1b]52;c;" + long, "8;;a\x07DONE"},
+		{"\x1b]52;c;" + long, "a\x1b\\DONE"},
+		{"\x1bP+q" + long, "a\x1b\\DONE"},
+	} {
+		whole, restored := newEmulator(t), newEmulator(t)
+		_, _ = whole.Write([]byte(c.head))
+		s := partialSeq{state: partialNone, osc: false, buf: nil}
+		s.feed([]byte(c.head))
+		screen, err := whole.Serialize(0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = restored.Write(append(screen, s.bytes()...))
+		_, _ = whole.Write([]byte(c.tail))
+		_, _ = restored.Write([]byte(c.tail))
+		want, _ := whole.Serialize(0)
+		got, _ := restored.Serialize(0)
+		if !bytes.Contains(want, []byte("DONE")) || !bytes.Equal(got, want) {
+			t.Errorf("%.40q + %q: screen = %q, want %q", c.head, c.tail, got, want)
+		}
+	}
+}
+
+func newEmulator(t *testing.T) *emulator.Emulator {
+	t.Helper()
+	em, err := emulator.New(24, 80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(em.Close)
+	return em
 }
