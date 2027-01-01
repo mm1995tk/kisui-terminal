@@ -71,7 +71,7 @@ import {
   type Detach,
   type DetachOs,
 } from "./workspaces/detach.ts";
-import { routePaneEvent } from "./workspaces/paneEvents.ts";
+import { routePaneEvents } from "./workspaces/paneEvents.ts";
 import { band } from "./workspaces/rows.ts";
 import { createMic, type MicCapture } from "./mic/mic.ts";
 import {
@@ -232,8 +232,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
           workspaces.setGws((s) => setSharedTree(s, t, ws, tree)),
         foreign: isForeignLeaf,
       },
-      pane: (target, ev, s) =>
-        routePaneEvent(
+      paneEvents: (target, s) =>
+        routePaneEvents(
           {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
@@ -250,7 +250,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
             micStop: (t, id) => mic.stop(t, id),
           },
           target,
-          ev,
           s,
         ),
     },

@@ -972,7 +972,9 @@ export function createProxy(deps: {
       if (offs.has(target)) continue;
       offs.set(
         target,
-        session.onProxyFlow((n) => {
+        session.on("proxy.flow", (n) => {
+          if (typeof n?.scope !== "string" || typeof n.flow?.id !== "number")
+            return;
           const key = scopeKey(target, n.scope);
           arriving.get(key)?.push(n.flow);
           if (!untrack(scopes)[key]) return;

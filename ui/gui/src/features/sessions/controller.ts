@@ -40,7 +40,7 @@ import {
   type ConfigMachine,
   type Machine,
 } from "./machines.ts";
-import { Session, type PaneEvent, type SessionState } from "./session.ts";
+import { Session, type SessionState } from "./session.ts";
 import {
   LOCAL,
   type AskpassRequest,
@@ -63,8 +63,8 @@ export interface SessionHooks {
   firstList(target: string, list: Workspace[]): void;
   /** マシン target の kisui serve のフォーカスが変わった */
   serveFocus(target: string, id: WorkspaceId | null): void;
-  /** ペインの中のコマンドが頼んだこと（欄を出す・URL を開く、など） */
-  pane(target: string, ev: PaneEvent, s: Session): void;
+  /** マシン target の接続 s を作った。ペインの中のコマンドの頼み（欄を出す・URL を開く、など）を聞き始める。返す関数でやめる */
+  paneEvents(target: string, s: Session): () => void;
   /** マシン target の Terminal tab（ワークスペース ws）を、別の画面（Detached Window の画面）が描いているか（#609。TermGroup の remote）。無ければ、描いていない */
   termRemote?(target: string, ws: WorkspaceId): boolean;
   /** 種類の違う Pane と 1 つの Tab に並んでいる Terminal tab の、並びの木（workspaces/mixed.ts）。無ければ、並べない */
@@ -257,7 +257,7 @@ export function createSessions(deps: {
       }
     });
     const offFocus = s.onFocus((id) => hooks.serveFocus(target, id));
-    const offPane = s.onPane((ev) => hooks.pane(target, ev, s));
+    const offPane = hooks.paneEvents(target, s);
     offStates.set(target, () => {
       offTerm();
       off();

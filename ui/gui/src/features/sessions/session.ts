@@ -3,7 +3,7 @@
 //  - 切れたら間隔を空けて何度かつなぎ直す。session.hello で resume を送り、つなぎ直したらワークスペースの一覧を取り直す
 //  - 状態（State）を外に出す。一覧の表示はこれを読む
 //  - ワークスペースの一覧と shj のフォーカスを持ち、workspace.focus でフォーカスを移す（D1）
-//  - ペインの中のコマンドが出した欄などの知らせ（pane.show など）を渡す（#553）
+//  - 機能の要求と知らせを、今の接続で送る・受ける（中身は知らない。request・notify・on）
 //  - kisui serve の版が kisui attach（GUI と同じ版）と違えば、聞かずに server.handover で新しい版に切り替えさせ、
 //    つなぎ直す（#8。needsHandover）
 // Solid などの画面の仕組みには依存しない。
@@ -180,6 +180,11 @@ export type ProxyMethod =
   | "proxy.resend"
   | "proxy.hold"
   | "proxy.release";
+/** Session.request で送れる要求。接続そのもの（session.…・server.…）は、Session だけが送る。 */
+export type FeatureMethod = Exclude<
+  keyof Requests,
+  `session.${string}` | `server.${string}`
+>;
 /**
  * kisui serve が、始めるフォルダ dir を断った（invalid_params の data.reason が "dir"。workspace.create の requireDir・
  * term.create の dir）なら、その理由の文のエラー。ほかのエラーなら undefined。what は、開こうとしたもの（タブかペイン）。
@@ -215,57 +220,6 @@ export type AppEvent =
   | { method: "app.exit"; params: Notifications["app.exit"] }
   | { method: "app.again"; params: Notifications["app.again"] };
 
-/** ペインの中のコマンド（`kisui pane`・`kisui open` など）が Window に頼んだこと。 */
-export type PaneEvent =
-  | { kind: "show"; workspaceId: WorkspaceId; termId: TermId }
-  | { kind: "show-extra"; workspaceId: WorkspaceId; extraId: string }
-  | { kind: "open-url"; workspaceId: WorkspaceId; url: string }
-  /** `kisui update`（#94）。新しい版を調べ直して答える（reportUpdate）。欄の知らせではないが、serve からの欄の中のコマンドの知らせなので同じ道で渡す */
-  | { kind: "update-check"; id: string }
-  /** `kisui pane open`（#343）。ワークスペースにターミナルのタブを足して答える（reportPaneOpened）。同じく欄の中のコマンドの知らせ */
-  | ({ kind: "open-tab" } & PaneOpenRequest)
-  /** `kisui pane … --machine`（#344）。別のマシンのペインへの頼みを中継して答える（reportPaneRelayed）。同じく欄の中のコマンドの知らせ */
-  | ({ kind: "relay" } & PaneRelayRequest)
-  /** 頼んだ serve が、pane.relay の頼み id を取り下げた（コマンドが止められた・時間切れ）。人に聞いている Dialog を閉じる */
-  | { kind: "relay-cancel"; id: string }
-  /** Window に頼む、Pane の中のコマンド（`kisui tab` など。#511）。行って答える（reportWindowRan） */
-  | ({ kind: "window-run" } & WindowRunRequest)
-  /** 頼んだ serve が、window.run の頼み id を取り下げた（コマンドが止められた・時間切れ） */
-  | { kind: "window-run-cancel"; id: string }
-  /** `kisui db propose`（#382）。DB のタブの入力欄に SQL を書いて答える（reportDbProposed）。同じくペインの中のコマンドの知らせ */
-  | ({ kind: "db-propose" } & DbProposeRequest)
-  /** db.propose の取り下げ（serve が答えを待つのをやめた）。人に聞いている途中なら、聞くのをやめる */
-  | { kind: "db-propose-cancel"; id: string }
-  /** `kisui arecord`（#717）。マイクで録って送る（micLink で答える）。同じくペインの中のコマンドの知らせ */
-  | ({ kind: "mic-start" } & MicStart)
-  /** serve が mic-start の録音 id をやめた（`kisui arecord` が止まった）。マイクを閉じる */
-  | { kind: "mic-stop"; id: string };
-
-/** `kisui arecord` の頼み（mic.start）。 */
-export interface MicStart {
-  id: string;
-  /** 録りたいプログラムのいるターミナル */
-  pane: TermId;
-  /** そのターミナルの Terminal tab（マシンのワークスペース） */
-  workspaceId: WorkspaceId;
-  /** 録りたいプログラムの名前（ターミナルの中のプログラムが決める。信じてよい名前ではない）。分からなければ "" */
-  program: string;
-}
-
-/** 1 つの録音の、serve への口。頼みを受けた接続に結び付いていて、つなぎ直したら alive が false になる。 */
-export interface MicLink {
-  /** 録り始めた（error 無し）か、断った・録れなかった（理由） */
-  started(error?: string): void;
-  /** 録った音（16kHz・16 bit・モノラルの raw の base64） */
-  send(data: string): void;
-  /** 録るのをやめた */
-  stopped(): void;
-  /** 頼みを受けた接続がまだ生きているか */
-  alive(): boolean;
-  /** 頼みを受けた接続が切れたら h を呼ぶ（もう切れていれば、すぐ呼ぶ）。返す関数で外す */
-  onGone(h: () => void): () => void;
-}
-
 /** 1, 2, 4, 8, 16, 30 秒…（最後の値を繰り返す）。10 回で待ちは合わせて 151 秒ほど（ssh の接続待ちは別）。 */
 export const DEFAULT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
 /** 諦めるまでの試みの回数 */
@@ -293,17 +247,6 @@ export class Session {
   private conn?: Connection;
   /** 最後につながった shj の serverId と、その hello の版 */
   private serverId?: string;
-  /** 今つながっている kisui serve の serverId（つながっていなければ無い）。ペインを、マシンをまたいで見分けるのに使う（paneRelay.ts） */
-  get connectedServerId(): string | undefined {
-    return this.conn?.hello.serverId;
-  }
-  /**
-   * 今つながっている kisui serve が、pane.relay の答えを人が決めるまで待ち、待つのをやめたら pane.relayCancel を知らせるか
-   * （capabilities の pane.relay.wait）。無い serve の頼みには、人に聞く Dialog を出さない（paneRelay.ts）。
-   */
-  get canWaitRelay(): boolean {
-    return !!this.conn && hasCapability(this.conn.hello, "pane.relay.wait");
-  }
   private rev = 0;
   /** ワークスペースの一覧と、kisui serve のフォーカス。更新の決まりは workspaceList.ts */
   private list: WorkspaceList = NO_WORKSPACES;
@@ -325,12 +268,10 @@ export class Session {
     (w: HelloResult["workspaces"]) => void
   >();
   private readonly focusHandlers = new Set<(id: WorkspaceId | null) => void>();
-  private readonly termHandlers = new Set<(e: TermEvent) => void>();
-
-  private readonly appHandlers = new Set<(e: AppEvent) => void>();
-  private readonly paneHandlers = new Set<(e: PaneEvent) => void>();
-  private readonly proxyHandlers = new Set<
-    (n: Notifications["proxy.flow"]) => void
+  /** 知らせの名前 → 受けるもの（on） */
+  private readonly handlers = new Map<
+    keyof Notifications,
+    Set<(params: never) => void>
   >();
 
   constructor(api: NativeApi, target: string, opts: SessionOptions = {}) {
@@ -585,15 +526,20 @@ export class Session {
   }
 
   /**
-   * ターミナル（F1）・ペイン・DB などの要求を今の接続で送る。つながっていないときは投げる。
+   * 機能の要求を今の接続で送る。つながっていないときは投げる。needs は、受けるのに要る capability（無い古い kisui serve には、
+   * 送らずに投げる）。
    * つなぎ直したら、呼ぶ側が取り直す（onState の connected で知る）。
    */
-  async request<
-    M extends TermMethod | BlobMethod | AppMethod | DbMethod | ProxyMethod,
-  >(method: M, params: Requests[M]["params"]): Promise<Requests[M]["result"]> {
+  async request<M extends FeatureMethod>(
+    method: M,
+    params: Requests[M]["params"],
+    needs?: string,
+  ): Promise<Requests[M]["result"]> {
     const conn = this.conn;
     if (!conn)
       throw new Error(T("err.session.notConnected", { machine: this.target }));
+    if (needs !== undefined && !hasCapability(conn.hello, needs))
+      throw new Error(T("err.session.tooOld", { machine: this.target }));
     // フォーカスしているペインの知らせは、受けられる kisui serve にだけ送る（古い serve は method を知らずに断る）
     if (method === "pane.focus" && !hasCapability(conn.hello, "pane.focus"))
       return {} as Requests[M]["result"];
@@ -624,40 +570,44 @@ export class Session {
     return conn.client.request(method, params);
   }
 
-  /** pane.show など（ペインの中のコマンドが Window に頼んだこと）。つなぎ直しても外れない。 */
-  onPane(h: (e: PaneEvent) => void): () => void {
-    this.paneHandlers.add(h);
-    return () => this.paneHandlers.delete(h);
-  }
-
-  /** proxy.flow（プロキシを通った通信が始まった・変わった。#409）。つなぎ直しても外れない。 */
-  onProxyFlow(h: (n: Notifications["proxy.flow"]) => void): () => void {
-    this.proxyHandlers.add(h);
-    return () => this.proxyHandlers.delete(h);
-  }
-
-  /** `kisui update` への答え（update.result）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
-  reportUpdate(id: string, outcome: UpdateReport): void {
-    this.conn?.client.notify("update.result", { ...outcome, id });
-  }
-
-  /** `kisui pane open` への答え（pane.opened）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
-  reportPaneOpened(id: string, report: PaneOpenReport): void {
-    this.conn?.client.notify("pane.opened", { ...report, id });
+  /** 今つながっている kisui serve が、capability を持つか。つながっていなければ false。 */
+  has(capability: string): boolean {
+    return !!this.conn && hasCapability(this.conn.hello, capability);
   }
 
   /**
-   * 別のマシンのペインから中継した頼み（`kisui pane … --machine`。#344）を、このマシンの serve に pane.run で送る。
-   * from は頼んだペイン（serve は、from が作ったペインと、その先にだけ届かせる。無ければどのペインにも届かない）。
-   * つながっていない・古い serve（pane.run を知らない）なら投げる。
+   * kisui serve からの知らせ method を受ける。つなぎ直しても外れない。閉じた・つなぎ直したあとに届いた、前の接続の知らせは渡さない。
+   * 中身の形は確かめていないので、受ける側が確かめる。返す関数で外す。
    */
-  async runPane(rq: PaneRunRequest, from?: PaneOrigin): Promise<PaneRunReply> {
-    const conn = this.conn;
-    if (!conn)
-      throw new Error(T("err.session.notConnected", { machine: this.target }));
-    if (!hasCapability(conn.hello, "pane.run"))
-      throw new Error(T("err.session.tooOld", { machine: this.target }));
-    return conn.client.request("pane.run", from ? { ...rq, from } : rq);
+  on<M extends keyof Notifications>(
+    method: M,
+    h: (params: Notifications[M]) => void,
+  ): () => void {
+    let set = this.handlers.get(method);
+    if (!set) {
+      set = new Set();
+      this.handlers.set(method, set);
+      if (this.conn) this.listen(this.conn, method);
+    }
+    set.add(h);
+    return () => void set.delete(h);
+  }
+
+  /** 接続 conn の知らせ method を、受けるものに渡す。 */
+  private listen(conn: Connection, method: keyof Notifications): void {
+    conn.client.on(method, (params) => {
+      if (this.conn !== conn) return;
+      for (const h of [...(this.handlers.get(method) ?? [])])
+        h(params as never);
+    });
+  }
+
+  /** 知らせ method を、今の接続で送る。つながっていなければ何もしない。 */
+  notify<M extends keyof GuiNotifications>(
+    method: M,
+    params: GuiNotifications[M],
+  ): void {
+    this.conn?.client.notify(method, params);
   }
 
   /**
@@ -681,68 +631,35 @@ export class Session {
     });
   }
 
-  /** `kisui pane … --machine` への答え（pane.relayed）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
-  reportPaneRelayed(id: string, reply: PaneRunReply): void {
-    this.conn?.client.notify("pane.relayed", { id, reply });
-  }
-
-  /** `kisui arecord` の録音 id の、今の接続への口（MicLink）。 */
-  micLink(id: string): MicLink {
-    const conn = this.conn;
-    const alive = () => conn !== undefined && this.conn === conn;
-    const notify = <M extends "mic.started" | "mic.data" | "mic.stopped">(
-      method: M,
-      params: GuiNotifications[M],
-    ) => {
-      if (alive()) conn?.client.notify(method, params);
-    };
-    return {
-      started: (error) =>
-        notify("mic.started", error === undefined ? { id } : { id, error }),
-      send: (data) => notify("mic.data", { id, data }),
-      stopped: () => notify("mic.stopped", { id }),
-      alive,
-      onGone: (h) => {
-        if (!alive() || conn === undefined) {
-          h();
-          return () => {};
-        }
-        return conn.client.onClose(() => h());
-      },
-    };
-  }
-
-  /** window.run への答え（window.ran）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
-  reportWindowRan(id: string, report: WindowRunReport): void {
-    this.conn?.client.notify("window.ran", { ...report, id });
-  }
-
-  /** `kisui db propose` への答え（db.proposed）を今の接続で送る。つながっていなければ何もしない（serve は時間切れで断る）。 */
-  reportDbProposed(id: string, report: DbProposeReport): void {
-    this.conn?.client.notify("db.proposed", { ...report, id });
-  }
-
   /** term.output・term.exit・term.title（F1）。つなぎ直しても外れない。 */
   onTerm(h: (e: TermEvent) => void): () => void {
-    this.termHandlers.add(h);
-    return () => this.termHandlers.delete(h);
+    return this.onEach(["term.output", "term.exit", "term.title"], h);
+  }
+  /** methods のどれかが届いたら、名前を付けて h に渡す。 */
+  private onEach<E extends TermEvent | AppEvent>(
+    methods: readonly E["method"][],
+    h: (e: E) => void,
+  ): () => void {
+    const offs = methods.map((method) =>
+      this.on(method, (params) => h({ method, params } as E)),
+    );
+    return () => offs.forEach((off) => off());
   }
   /** term.ack を今の接続で送る（F1）。つながっていなければ何もしない（つなぎ直したら term.attach で取り直す）。 */
   ackTerm(termId: string, seq: number): void {
-    this.conn?.client.notify("term.ack", { termId, seq });
+    this.notify("term.ack", { termId, seq });
   }
 
   /** app.message・app.exit・app.again（App のペイン）。つなぎ直しても外れない。 */
   onApp(h: (e: AppEvent) => void): () => void {
-    this.appHandlers.add(h);
-    return () => this.appHandlers.delete(h);
+    return this.onEach(["app.message", "app.exit", "app.again"], h);
   }
   /** app.ack・app.leave を今の接続で送る。つながっていなければ何もしない（つなぎ直したら app.open でつなぎ直す）。 */
   notifyApp<M extends "app.ack" | "app.leave">(
     method: M,
     params: GuiNotifications[M],
   ): void {
-    this.conn?.client.notify(method, params);
+    this.notify(method, params);
   }
 
   /** つなぎ始める。最初の接続で失敗したときも、つなぎ直しと同じ回数まで試す。 */
@@ -1042,108 +959,6 @@ export class Session {
         this.emitWorkspaces();
         if (focus !== this.list.focus) this.emitFocus();
       }),
-      on("pane.show", (n) => {
-        if (typeof n?.workspaceId !== "string") return;
-        const ev: PaneEvent | undefined =
-          typeof n.termId === "string"
-            ? { kind: "show", workspaceId: n.workspaceId, termId: n.termId }
-            : typeof n.extraId === "string"
-              ? {
-                  kind: "show-extra",
-                  workspaceId: n.workspaceId,
-                  extraId: n.extraId,
-                }
-              : undefined;
-        if (!ev) return;
-        for (const h of [...this.paneHandlers]) h(ev);
-      }),
-      on("browser.open", (n) => {
-        if (typeof n?.workspaceId !== "string" || typeof n.url !== "string")
-          return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "open-url", workspaceId: n.workspaceId, url: n.url });
-      }),
-      on("mic.start", (n) => {
-        if (
-          typeof n?.id !== "string" ||
-          typeof n.pane !== "string" ||
-          typeof n.workspaceId !== "string"
-        )
-          return;
-        const program = typeof n.program === "string" ? n.program : "";
-        for (const h of [...this.paneHandlers])
-          h({
-            kind: "mic-start",
-            id: n.id,
-            pane: n.pane,
-            workspaceId: n.workspaceId,
-            program,
-          });
-      }),
-      on("mic.stop", (n) => {
-        if (typeof n?.id !== "string") return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "mic-stop", id: n.id });
-      }),
-      on("update.check", (n) => {
-        if (typeof n?.id !== "string") return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "update-check", id: n.id });
-      }),
-      on("pane.open", (n) => {
-        const ev = parsePaneOpen(n);
-        if (!ev) return;
-        for (const h of [...this.paneHandlers]) h({ kind: "open-tab", ...ev });
-      }),
-      on("pane.relay", (n) => {
-        const ev = parsePaneRelay(n);
-        if (!ev) return;
-        for (const h of [...this.paneHandlers]) h({ kind: "relay", ...ev });
-      }),
-      on("pane.relayCancel", (n) => {
-        if (typeof n?.id !== "string") return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "relay-cancel", id: n.id });
-      }),
-      on("window.run", (n) => {
-        const ev = parseWindowRun(n);
-        if (!ev) return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "window-run", ...ev });
-      }),
-      on("window.runCancel", (n) => {
-        if (typeof n?.id !== "string") return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "window-run-cancel", id: n.id });
-      }),
-      on("db.propose", (n) => {
-        const ev = parseDbPropose(n);
-        if (!ev) return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "db-propose", ...ev });
-      }),
-      on("db.proposeCancel", (n) => {
-        if (typeof n?.id !== "string") return;
-        for (const h of [...this.paneHandlers])
-          h({ kind: "db-propose-cancel", id: n.id });
-      }),
-      on("proxy.flow", (n) => {
-        if (typeof n?.scope !== "string" || typeof n.flow?.id !== "number")
-          return;
-        for (const h of [...this.proxyHandlers]) h(n);
-      }),
-      ...(["app.message", "app.exit", "app.again"] as const).map((method) =>
-        on(method, (params) => {
-          const e = { method, params } as AppEvent;
-          for (const h of [...this.appHandlers]) h(e);
-        }),
-      ),
-      ...(["term.output", "term.exit", "term.title"] as const).map((method) =>
-        on(method, (params) => {
-          const e = { method, params } as TermEvent;
-          for (const h of [...this.termHandlers]) h(e);
-        }),
-      ),
       startPing(
         conn.client,
         this.opts.pingIntervalMs,
@@ -1163,6 +978,8 @@ export class Session {
       }
       void this.run(0, why ?? "connection ended");
     });
+
+    for (const method of this.handlers.keys()) this.listen(conn, method);
 
     this.setState(
       handoverError === undefined
@@ -1218,135 +1035,6 @@ export function needsHandover(
   if (!a || !hasCapability(conn.hello, "server.handover")) return false;
   const s = conn.hello.shj;
   return a.version !== s.version || a.commit !== s.commit;
-}
-
-/** db.propose の中身を確かめる。形が違えば undefined（答えようがないので捨てる。serve は時間切れで断る）。 */
-export function parseDbPropose(n: unknown): DbProposeRequest | undefined {
-  if (typeof n !== "object" || n === null) return undefined;
-  const p = n as Record<string, unknown>;
-  if (
-    typeof p.id !== "string" ||
-    typeof p.connection !== "string" ||
-    typeof p.sql !== "string" ||
-    (p.variant !== undefined && typeof p.variant !== "string")
-  )
-    return undefined;
-  return {
-    id: p.id,
-    connection: p.connection,
-    sql: p.sql,
-    ...(p.variant ? { variant: p.variant } : {}),
-  };
-}
-
-/**
- * pane.open・pane.relay の ancestry（作るタブのペインに持たせる系譜）を読む。形の合う項目だけを残す。
- * 無い・1 つも残らなければ、何も付けない（そのタブは、どのペインからも届かない）。
- */
-function ancestryOf(v: unknown): { ancestry?: PaneOrigin[] } {
-  if (!Array.isArray(v)) return {};
-  const list: PaneOrigin[] = [];
-  for (const x of v) {
-    if (typeof x !== "object" || x === null) continue;
-    const { server, pane } = x as { server?: unknown; pane?: unknown };
-    if (typeof pane !== "string" || pane === "") continue;
-    list.push(
-      typeof server === "string" && server !== "" ? { server, pane } : { pane },
-    );
-  }
-  return list.length > 0 ? { ancestry: list } : {};
-}
-
-/** window.run の中身を確かめる。形が違えば undefined（答えようがないので捨てる。serve は時間切れで断る）。 */
-export function parseWindowRun(n: unknown): WindowRunRequest | undefined {
-  if (typeof n !== "object" || n === null) return undefined;
-  const p = n as Record<string, unknown>;
-  if (
-    typeof p.id !== "string" ||
-    typeof p.command !== "string" ||
-    typeof p.args !== "object" ||
-    p.args === null ||
-    Array.isArray(p.args)
-  )
-    return undefined;
-  return {
-    id: p.id,
-    pane: typeof p.pane === "string" ? p.pane : "",
-    tab: typeof p.tab === "string" ? p.tab : "",
-    command: p.command,
-    args: p.args as Record<string, unknown>,
-  };
-}
-
-/** pane.open の中身を確かめる。形が違えば undefined（答えようがないので捨てる。serve は時間切れで断る）。 */
-export function parsePaneOpen(n: unknown): PaneOpenRequest | undefined {
-  if (typeof n !== "object" || n === null) return undefined;
-  const p = n as Record<string, unknown>;
-  const strings = (v: unknown): v is string[] =>
-    Array.isArray(v) && v.every((x) => typeof x === "string");
-  if (
-    typeof p.id !== "string" ||
-    typeof p.workspace !== "string" ||
-    typeof p.name !== "string" ||
-    typeof p.dir !== "string" ||
-    (p.new !== undefined && typeof p.new !== "boolean") ||
-    (p.argv !== undefined && !strings(p.argv)) ||
-    (p.env !== undefined && !strings(p.env))
-  )
-    return undefined;
-  return {
-    id: p.id,
-    workspace: p.workspace,
-    name: p.name,
-    dir: p.dir,
-    ...(p.new === true ? { new: true } : {}),
-    ...(p.argv !== undefined ? { argv: p.argv as string[] } : {}),
-    ...(p.env !== undefined ? { env: p.env as string[] } : {}),
-    ...ancestryOf(p.ancestry),
-  };
-}
-
-/**
- * PaneRunRequest の cmd 以外の項目と、その型の確かめ方。pane.relay の確かめと写しは、この表だけから行う
- * （serve の panecmd.Request に項目を足したら、ここと PaneRunRequest に足す）。
- */
-const PANE_RUN_FIELDS: {
-  [K in Exclude<keyof PaneRunRequest, "cmd">]-?: (v: unknown) => boolean;
-} = {
-  to: (v) => typeof v === "string",
-  text: (v) => typeof v === "string",
-  keys: (v) => Array.isArray(v) && v.every((x) => typeof x === "string"),
-  lines: (v) => typeof v === "number",
-  workspace: (v) => typeof v === "string",
-  new: (v) => typeof v === "boolean",
-  name: (v) => typeof v === "string",
-  cwd: (v) => typeof v === "string",
-  argv: (v) => Array.isArray(v) && v.every((x) => typeof x === "string"),
-};
-
-/** pane.relay の中身を確かめる。形が違えば undefined（答えようがないので捨てる。serve は時間切れで断る）。 */
-export function parsePaneRelay(n: unknown): PaneRelayRequest | undefined {
-  if (typeof n !== "object" || n === null) return undefined;
-  const p = n as Record<string, unknown>;
-  if (typeof p.id !== "string" || typeof p.machine !== "string")
-    return undefined;
-  const r = p.request;
-  if (typeof r !== "object" || r === null) return undefined;
-  const q = r as Record<string, unknown>;
-  if (typeof q.cmd !== "string") return undefined;
-  const request: Record<string, unknown> = { cmd: q.cmd };
-  for (const [k, ok] of Object.entries(PANE_RUN_FIELDS)) {
-    if (q[k] === undefined) continue;
-    if (!ok(q[k])) return undefined;
-    request[k] = q[k];
-  }
-  return {
-    id: p.id,
-    machine: p.machine,
-    request: request as unknown as PaneRunRequest,
-    ...(typeof p.pane === "string" && p.pane !== "" ? { pane: p.pane } : {}),
-    ...ancestryOf(p.ancestry),
-  };
 }
 
 /** 引き継がれたあとの古い接続が要求したときのエラー（not_owner）か。 */

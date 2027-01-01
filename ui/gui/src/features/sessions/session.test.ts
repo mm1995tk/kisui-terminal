@@ -603,97 +603,65 @@ describe("待ち時間と閉じる", () => {
   });
 });
 
-describe("shj の欄（#553）", () => {
+describe("機能の要求と知らせ", () => {
   const settle = () => new Promise((r) => setTimeout(r, 10));
 
-  it("URL を外部ブラウザで開く頼みを渡す（browser.open）", async () => {
-    const f = fakeNative({ serverIds: ["A"] });
+  it("知らせを、受けるものに渡す。つなぎ直しても外れず、あとから足しても届く。外したら届かない", async () => {
+    const f = fakeNative({ serverIds: ["A", "A"] });
     const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
+    const got: string[] = [];
+    const emit = (id: string, method: string, n: string) =>
+      f.emit(id, { jsonrpc: "2.0", method, params: { id: n } });
+    const off = s.on("update.check", (n) => got.push(`first ${n.id}`));
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "browser.open",
-      params: { workspaceId: "w1", url: "http://localhost:3000/" },
-    });
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "browser.open",
-      params: { workspaceId: "w1" },
-    });
+    s.on("update.check", (n) => got.push(`second ${n.id}`));
+    s.on("mic.stop", (n) => got.push(`mic ${n.id}`));
+    const before = connectedId(f);
+    emit(before, "update.check", "u1");
+    emit(before, "mic.stop", "m1");
     await settle();
-    assert.deepEqual(got, [
-      { kind: "open-url", workspaceId: "w1", url: "http://localhost:3000/" },
-    ]);
+    assert.deepEqual(got.splice(0), ["first u1", "second u1", "mic m1"]);
+
+    f.drop(before);
+    await waitFor(s, (st) => st.kind === "reconnecting");
+    await waitFor(s, (st) => st.kind === "connected");
+    off();
+    emit(before, "update.check", "late"); // 前の接続から遅れて届いたもの
+    emit(connectedId(f), "update.check", "u2");
+    await settle();
+    assert.deepEqual(got, ["second u2"]);
     await s.close();
   });
 
-  it("kisui update の update.check を渡し、答えを update.result で送る（#94）", async () => {
+  it("notify は今の接続で送り、つながっていなければ何もしない", async () => {
     const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
+    const sent = () =>
+      f.sent
+        .filter((x) => x.msg.method === "pane.opened")
+        .map((x) => x.msg.params);
+    s.notify("pane.opened", { id: "o0", error: "no" });
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "update.check",
-      params: { id: "u1" },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "update.check", params: {} });
+    s.notify("pane.opened", { id: "o1", termId: "t9" });
     await settle();
-    assert.deepEqual(got, [{ kind: "update-check", id: "u1" }]);
-    s.reportUpdate("u1", { status: "latest", current: "0.1.0" });
-    await settle();
-    const sent = f.sent.filter((x) => x.msg.method === "update.result");
-    assert.deepEqual(
-      sent.map((x) => x.msg.params),
-      [{ id: "u1", status: "latest", current: "0.1.0" }],
-    );
+    assert.deepEqual(sent(), [{ id: "o1", termId: "t9" }]);
     await s.close();
+    s.notify("pane.opened", { id: "o2", error: "no" });
+    await settle();
+    assert.equal(sent().length, 1);
   });
 
-  it("kisui pane open の pane.open を渡し、答えを pane.opened で送る（#343）", async () => {
+  it("要るものを持たない古い serve には、要求を送らずに投げる", async () => {
     const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
+    await assert.rejects(s.request("pane.run", { cmd: "list" }, "pane.run"));
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    const p = {
-      id: "o1",
-      workspace: "review",
-      new: true,
-      name: "reviewer",
-      dir: "/src",
-      argv: ["/bin/claude"],
-    };
-    f.emit(id, { jsonrpc: "2.0", method: "pane.open", params: p });
-    // 形の違うものは捨てる
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "pane.open",
-      params: { ...p, argv: [1] },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "pane.open", params: { id: "o2" } });
-    await settle();
-    assert.deepEqual(got, [{ kind: "open-tab", ...p }]);
-    s.reportPaneOpened("o1", { termId: "t9" });
-    s.reportPaneOpened("o2", { error: "no" });
-    await settle();
-    const sent = f.sent.filter((x) => x.msg.method === "pane.opened");
-    assert.deepEqual(
-      sent.map((x) => x.msg.params),
-      [
-        { id: "o1", termId: "t9" },
-        { id: "o2", error: "no" },
-      ],
-    );
+    assert.equal(s.has("pane.run"), false);
+    await assert.rejects(s.request("pane.run", { cmd: "list" }, "pane.run"));
+    assert.equal(f.sent.filter((x) => x.msg.method === "pane.run").length, 0);
     await s.close();
   });
 
@@ -730,103 +698,6 @@ describe("shj の欄（#553）", () => {
     s.syncGws([{ workspaceId: "w-A", id: "gaaaaaaaaaa", name: "ws1" }]);
     await settle();
     assert.equal(f.sent.filter((x) => x.msg.method === "gws.set").length, 0);
-    await s.close();
-  });
-
-  it("kisui db propose の db.propose と取り下げを渡し、答えを db.proposed で送る（#382）", async () => {
-    const f = fakeNative({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    const p = {
-      id: "d1",
-      connection: "shop",
-      variant: "prod",
-      sql: "SELECT 1",
-    };
-    f.emit(id, { jsonrpc: "2.0", method: "db.propose", params: p });
-    // 変種の無い接続
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "db.propose",
-      params: { id: "d2", connection: "local", sql: "SELECT 2" },
-    });
-    // 形の違うものは捨てる
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "db.propose",
-      params: { id: "d3", connection: "shop" },
-    });
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "db.propose",
-      params: { ...p, variant: 1 },
-    });
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "db.proposeCancel",
-      params: { id: "d2" },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "db.proposeCancel", params: {} });
-    await settle();
-    assert.deepEqual(got, [
-      { kind: "db-propose", ...p },
-      { kind: "db-propose", id: "d2", connection: "local", sql: "SELECT 2" },
-      { kind: "db-propose-cancel", id: "d2" },
-    ]);
-    s.reportDbProposed("d1", { status: "declined" });
-    s.reportDbProposed("d2", { error: "no" });
-    await settle();
-    const sent = f.sent.filter((x) => x.msg.method === "db.proposed");
-    assert.deepEqual(
-      sent.map((x) => x.msg.params),
-      [
-        { id: "d1", status: "declined" },
-        { id: "d2", error: "no" },
-      ],
-    );
-    await s.close();
-  });
-
-  it("欄を出した知らせを渡す（pane.show）。中身が無ければ捨てる", async () => {
-    const f = fakeNative({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "pane.show",
-      params: { workspaceId: "w1", termId: "t2" },
-    });
-    f.emit(id, { jsonrpc: "2.0", method: "pane.show", params: {} });
-    await settle();
-    assert.deepEqual(got, [{ kind: "show", workspaceId: "w1", termId: "t2" }]);
-    await s.close();
-  });
-
-  it("動画の欄を出した知らせを渡す（pane.show の extraId）", async () => {
-    const f = fakeNative({ serverIds: ["A"] });
-    const s = new Session(f.api, "h", fast);
-    const got: unknown[] = [];
-    s.onPane((e) => got.push(e));
-    s.start();
-    await waitFor(s, (st) => st.kind === "connected");
-    const id = connectedId(f);
-    f.emit(id, {
-      jsonrpc: "2.0",
-      method: "pane.show",
-      params: { workspaceId: "w1", extraId: "x3" },
-    });
-    await settle();
-    assert.deepEqual(got, [
-      { kind: "show-extra", workspaceId: "w1", extraId: "x3" },
-    ]);
     await s.close();
   });
 });
