@@ -137,7 +137,7 @@ const properties = (...list: Property[]): Rules => ({
 
 // ---- App
 
-/** 画面のコードを持つ App。画面のコードは、apps/<名前>/ui/frontend/ に置く。cli/ や tui/ もある App は apps/<名前>/ui/gui/frontend/ */
+/** 画面のコードを持つ App。足したら、packaging/nix/kisui-terminal.nix の webSrc にも足す。画面のコードは、apps/<名前>/ui/frontend/ に置く。cli/ や tui/ もある App は apps/<名前>/ui/gui/frontend/ */
 const APPS = ["browser", "db", "editor", "media", "terminal"];
 
 /** App own の画面のファイルが、どこにあっても守る決まり */

@@ -1,4 +1,4 @@
-// ターミナルの App の画面の文（English）。ja.ts とキーをそろえる（apps/i18n.test.ts が見張る）。
+// ターミナルの App の画面の文（English）。ja.ts とキーをそろえる（tools/checks/window/sentences.test.ts が見張る）。
 /** ターミナルの App の文の表（英語）。 */
 export const en = {
   "terminal.commandExited":

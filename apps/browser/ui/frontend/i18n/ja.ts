@@ -1,4 +1,4 @@
-// 内蔵ブラウザの App の画面の文（日本語）。en.ts とキーをそろえる（apps/i18n.test.ts が見張る）。
+// 内蔵ブラウザの App の画面の文（日本語）。en.ts とキーをそろえる（tools/checks/window/sentences.test.ts が見張る）。
 import type { en } from "./en.ts";
 
 /** 内蔵ブラウザの App の文の表（日本語）。 */
