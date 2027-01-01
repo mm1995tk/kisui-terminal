@@ -182,7 +182,6 @@ export function createDetachedTab(deps: {
       },
       // この Window のワークスペースは 1 つだけで、移る先が無い。人が選んでも、やめる移動は無い
       showChosen: show,
-      showByRule: show,
     },
     pageTabs: { list: tabs },
     shownPages,
