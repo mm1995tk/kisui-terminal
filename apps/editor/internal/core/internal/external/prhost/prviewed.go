@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -56,7 +57,7 @@ func (s viewedStore) read() viewedFile {
 	if s.file == "" {
 		return f
 	}
-	if data, err := os.ReadFile(s.file); err == nil {
+	if data, err := regular.ReadFile(s.file); err == nil {
 		// a file that cannot be read as one is as no file
 		if json.Unmarshal(data, &f) != nil {
 			f = viewedFile{URL: "", Files: nil}

@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -137,7 +138,7 @@ func readMarks(o settings.Options, root string) *markState {
 
 // ReadMarksFile is the marks in file. A missing or broken file is no marks.
 func ReadMarksFile(file string) []LineMark {
-	data, err := os.ReadFile(file)
+	data, err := regular.ReadFile(file)
 	if err != nil {
 		return nil
 	}

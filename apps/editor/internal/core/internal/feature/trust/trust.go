@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
 )
 
 // The trust of a folder (as Workspace Trust of VS Code). Some of what a folder
@@ -44,7 +45,7 @@ func trustedFolders(o settings.Options) []string {
 	if !ok {
 		return nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := regular.ReadFile(path)
 	if err != nil {
 		return nil
 	}

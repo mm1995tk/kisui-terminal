@@ -21,6 +21,8 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // Home is where the configuration directories of a user are, on every OS:
@@ -71,10 +73,15 @@ type SyntaxError struct {
 // Error is what the decoder says, without the line.
 func (e SyntaxError) Error() string { return e.Text }
 
+// maxSize is the most bytes a settings file may have. A folder the user opens
+// can hold one (.shijimi-editor/), made by someone else.
+const maxSize = 4 << 20
+
 // Load reads the file at path. The error is a SyntaxError, or the one of the
-// system (fs.ErrNotExist for a file that is not there).
+// reading (fs.ErrNotExist for a file that is not there, regular.ErrNotRegular,
+// regular.ErrTooLarge).
 func Load(path string) (File, error) {
-	data, err := os.ReadFile(path)
+	data, err := regular.Read(path, maxSize)
 	if err != nil {
 		return File{Raw: nil, text: ""}, err
 	}

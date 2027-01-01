@@ -30,6 +30,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // arecordVersion is what "--version" prints. Claude Code only needs a line
@@ -261,7 +262,7 @@ func runArecord(args []string) int {
 // parentProgram is the name of the program that ran this command (on Linux),
 // shown to the person when the window asks whether to allow the microphone.
 func parentProgram() string {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(os.Getppid()) + "/comm")
+	b, err := regular.ReadFile("/proc/" + strconv.Itoa(os.Getppid()) + "/comm")
 	if err != nil {
 		return ""
 	}

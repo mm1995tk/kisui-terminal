@@ -13,11 +13,11 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"slices"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // readChunk は media.read が 1 回で返す最大のバイト数。
@@ -102,15 +102,11 @@ type ReadResult struct {
 // read は p のファイルの offset から length バイト（0 なら 1 回の上限）を読む。大きさは読むたびに調べる
 // （録画の途中で伸びるファイルも、そのとき見えている分は取れる）。
 func read(p apphost.FilePane, offset, length int64) (ReadResult, error) {
-	f, err := os.Open(p.Path)
+	f, fi, err := regular.Open(p.Path)
 	if err != nil {
 		return ReadResult{}, err
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return ReadResult{}, err
-	}
 	size := fi.Size()
 	offset = min(offset, size)
 	n := size - offset
