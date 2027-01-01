@@ -105,7 +105,7 @@ export type TabPanes = ReturnType<typeof createTabPanes>;
 export function createTabPanes(deps: {
   workspaces: Pick<
     Workspaces,
-    "gws" | "setGws" | "currentGws" | "enter" | "showChosen" | "showByRule"
+    "gws" | "setGws" | "currentGws" | "enter" | "showChosen"
   >;
   pageTabs: { list(): readonly Pick<PageTab, "id" | "title">[] };
   /** ワークスペースごとに出しているページのタブ */
@@ -135,8 +135,7 @@ export function createTabPanes(deps: {
   /** キーを向けている Pane にキーを向ける */
   focusTerminal: () => void;
 }) {
-  const { gws, setGws, currentGws, enter, showChosen, showByRule } =
-    deps.workspaces;
+  const { gws, setGws, currentGws, enter, showChosen } = deps.workspaces;
   const { shownPages } = deps;
   const { hasBrowser } = shownPages;
 
@@ -302,7 +301,9 @@ export function createTabPanes(deps: {
       untrack(() => shownPages.keyOf(g)) !== refKey(ref) ||
       (at && at.group.activeId !== at.pane);
     batch(() => {
-      (other ? showChosen : showByRule)(g.id, ref);
+      // もう出しているものなら、替えない。起動した直後に仮に出しているワークスペースで、前の起動で出していたページの記録を消してしまう
+      // （shownPages.ts の restore）
+      if (other) showChosen(g.id, ref);
       if (ref.kind === "term") enter(g.id, { target: ref.target, ws: ref.ws });
     });
     at?.group.activatePane(at.pane);

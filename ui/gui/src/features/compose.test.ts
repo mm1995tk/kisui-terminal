@@ -2386,6 +2386,8 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       await settle();
       assert.deepEqual(f.workspaces.focus(), A);
       assert.equal(f.apps.pages.shownBrowserTab(), undefined);
+      // 出ている Pane にキーが向いた（画面が自分で向ける。人が押したのではない）
+      assert.ok(f.tabPanes.activate(f.tabPanes.shown()!.active!));
       if (touch) f.lastTab.touched();
       connect();
       await settle();
