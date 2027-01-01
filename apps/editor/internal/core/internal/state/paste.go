@@ -75,7 +75,12 @@ func (a *State) clipboardRead(ev event.ClipboardRead) []event.Effect {
 	if len(was.Held) == 0 {
 		return effs
 	}
-	return append(a.round(effs), a.replay(was.Held)...)
+	said, bad := a.status.Msg(), a.status.Bad()
+	effs = append(a.round(effs), a.replay(was.Held)...)
+	if (ev.Err != nil || ev.Text == "") && a.status.Msg().String() == "" {
+		a.status.Say(said, bad) // the keys were pressed before it was told, and cleared it
+	}
+	return effs
 }
 
 // pasteClipboard puts text where w asked for it.
