@@ -71,7 +71,7 @@ func rememberServer(t *testing.T, conns ...connection.DBConnection) (srv *dbHarn
 		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
 		File:     func(connection.DBLogin) (string, bool) { return "", false },
 	}
-	srv, sock = startDB(t, Options{
+	srv, sock = startDB(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
@@ -101,7 +101,7 @@ func mustRemember(t *testing.T, conn *servertest.Conn, c connection.DBConnection
 }
 
 func TestDBRememberCapability(t *testing.T) {
-	_, sock := startDB(t, Options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
+	_, sock := startDB(t, options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
 	var h server.HelloResult
 	if err := servertest.Dial(t, sock).Call(context.Background(), "session.hello", servertest.Hello(), &h); err != nil {
 		t.Fatal(err)

@@ -5,24 +5,26 @@ import (
 	"io"
 	"os"
 
-	db "github.com/mm1995tk/kisui-terminal/apps/db/app"
+	db "github.com/mm1995tk/kisui-terminal/apps/db/core/backend"
+	dbcli "github.com/mm1995tk/kisui-terminal/apps/db/ui/cli"
 	editor "github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/backend"
-	media "github.com/mm1995tk/kisui-terminal/apps/media/app"
-	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/app"
+	media "github.com/mm1995tk/kisui-terminal/apps/media/core/backend"
+	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/core/backend"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/ui/cli"
+	"github.com/mm1995tk/kisui-terminal/ui/cli/subcommand"
 )
 
 // apps are the Apps of kisui, by the name in the window. This is the only place
-// of kisui that knows them: an App is one entry here, with what its package
-// apps/<name>/app (of the editor, apps/editor/ui/gui/backend) gives, and one
-// component in the window.
+// of kisui that knows them: an App is one entry here, with what its packages
+// give (backend: what runs in "kisui serve", or the editor itself; cli: its
+// commands), and one component in the window.
 var apps = cli.Apps{
 	"db": {
 		Run:      nil,
-		Backend:  db.Backend(),
+		Backend:  new(db.Spec()),
 		Terminal: nil,
-		Commands: db.Commands(),
+		Commands: []subcommand.Command{dbcli.Command},
 	},
 	"editor": {
 		Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
@@ -34,14 +36,14 @@ var apps = cli.Apps{
 	},
 	"media": {
 		Run:      nil,
-		Backend:  media.Backend(),
+		Backend:  new(media.Spec()),
 		Terminal: nil,
 		Commands: nil,
 	},
 	"terminal": {
 		Run:      nil,
 		Backend:  nil,
-		Terminal: terminal.Terminal(),
+		Terminal: new(terminal.Spec()),
 		Commands: nil,
 	},
 }

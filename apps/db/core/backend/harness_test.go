@@ -51,16 +51,16 @@ func (w watched) Request(ctx context.Context, from apphost.Client, method string
 }
 
 // startDB は、opts の DB の裏の処理を差し込んだ serve を動かす。
-func startDB(t *testing.T, opts Options) (*dbHarness, string) {
+func startDB(t *testing.T, opts options) (*dbHarness, string) {
 	t.Helper()
 	return startDBAt(t, opts, nil)
 }
 
 // startDBAt は startDB に、serve の時計（nil なら time.Now）を足したもの。
-func startDBAt(t *testing.T, opts Options, now func() time.Time) (*dbHarness, string) {
+func startDBAt(t *testing.T, opts options, now func() time.Time) (*dbHarness, string) {
 	t.Helper()
 	h := &dbHarness{Server: nil, m: nil, mu: sync.Mutex{}, client: nil}
-	spec := Spec(opts)
+	spec := newSpec(opts)
 	spec.New = func(host apphost.Host) apphost.Backend {
 		h.m = newManager(host, opts)
 		return watched{manager: h.m, h: h}

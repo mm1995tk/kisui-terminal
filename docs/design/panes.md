@@ -143,11 +143,11 @@ Go で書いた App は、`kisui serve` が、同じ `kisui` の実行ファイ�
 
 | 登録する所                                     | 書くこと                                             |
 | ---------------------------------------------- | ---------------------------------------------------- |
-| `cmd/kisui/main.go` の `apps`                  | 名前 → `Run`（`apps/<名前>/app` のもの）             |
+| `cmd/kisui/main.go` の `apps`                  | 名前 → `Run`（App のパッケージが出すもの）           |
 | `ui/gui/src/registry/views.tsx` の `APP_VIEWS` | 名前 → 描く component（受け取るのは `AppViewProps`） |
 
 ```text
-cmd/kisui ──▶ apps/<名前>/app        （登録するだけ）
+cmd/kisui ──▶ App のパッケージ       （登録するだけ）
     │
     ▼
 ui/cli・core/・dict/（kisui の土台）   App の名前だけを受け取り、メッセージの中身は読まない
@@ -187,7 +187,7 @@ apps/db ──▶ TextFieldProps ◀── registry/ ──▶ apps/editor の E
 | `Terminal`（`apphost.TerminalSpec`。`apps/terminal` だけ） | `apps/terminal/core/`                               | ターミナルのペインを始める・閉じる・引き継ぐ頼みと、`term.attach` などの要求 |
 
 - `Backend` には、ペインに出すファイル（`apphost.Files`）も書ける。`kisui open <ファイル>` は、出せる App を順に尋ねてペインを作る。開け閉めと置き場所は `core/server` が持ち、中身は App が `Host.Pane` でペインを引いて Window に渡す（`apps/media/core/backend`）。
-- どれも `apps/<名前>/app` が返し、`cmd/kisui/main.go` の `apps` に書く。`core/server` と `ui/cli` は、どの App があるかを知らない。
+- どれも、上の「書く所」のパッケージが出し、`cmd/kisui/main.go` の `apps` に書く。`core/server` と `ui/cli` は、どの App があるかを知らない。
 - `Backend` は、`kisui serve` の状態（ワークスペース・ターミナル）を変えない。使えるのは `apphost.Host` にあるものだけ：ログ・時計・状態のフォルダ・Window への頼みと答え（`Ask`）・「今の持ち主の Window のものか」（`WhileOwner`）・開いているファイルのペイン（`Pane`）。
 - `Request` と `Command` は `kisui serve` のロックの外で動くので、長くかかってよい。
 - 持ち主の Window が切れた・入れ替わったら `OwnerGone` が呼ばれる。その Window のために覚えたものは、ここで捨てる。

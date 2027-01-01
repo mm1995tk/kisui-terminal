@@ -53,7 +53,7 @@ func newElevateEnv(t *testing.T, conns ...connection.DBConnection) *elevateEnv {
 		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
 		File:     func(connection.DBLogin) (string, bool) { return "", false },
 	}
-	srv, sock := startDBAt(t, Options{
+	srv, sock := startDBAt(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) {
 			e.mu.Lock()
 			defer e.mu.Unlock()

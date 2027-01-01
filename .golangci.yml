@@ -40,9 +40,10 @@ linters:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/
               desc: cmd/kisui は App の入口だけを import する
           allow:
-            - github.com/mm1995tk/kisui-terminal/apps/db/app$
-            - github.com/mm1995tk/kisui-terminal/apps/media/app$
-            - github.com/mm1995tk/kisui-terminal/apps/terminal/app$
+            - github.com/mm1995tk/kisui-terminal/apps/db/core/backend$
+            - github.com/mm1995tk/kisui-terminal/apps/db/ui/cli$
+            - github.com/mm1995tk/kisui-terminal/apps/media/core/backend$
+            - github.com/mm1995tk/kisui-terminal/apps/terminal/core/backend$
             - github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/backend$
         # App どうしは import しない。App を足したら、その App の規則もここに足す（無いと app-new で止まる）
         app-db:
