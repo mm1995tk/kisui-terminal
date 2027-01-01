@@ -66,10 +66,6 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 	}
 }
 
-// A project's settings must not choose a command the editor runs: a language
-// server's command, args and environment, a formatter, and mermaid-command are
-// mistakes there (config.err.useronly), and what is read is the same as without
-// the project's file.
 // A crate of a Cargo workspace is served from the root of the workspace, which
 // has the Cargo.lock: a rust-analyzer for each crate would load all of it again.
 func TestFindRoot(t *testing.T) {
@@ -107,6 +103,10 @@ func TestFindRoot(t *testing.T) {
 	}
 }
 
+// A project's settings must not choose a command the editor runs: a language
+// server's command, args and environment, a formatter, and mermaid-command are
+// mistakes there (config.err.useronly), and what is read is the same as without
+// the project's file.
 func TestProjectCannotChooseCommands(t *testing.T) {
 	cases := []struct{ name, file, text, key string }{
 		{name: "server command", file: "languages.toml", text: "[language-server.gopls]\ncommand = \"other\"\n", key: "language-server.gopls.command"},

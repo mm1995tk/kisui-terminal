@@ -227,10 +227,9 @@ func (m *Manager) Found(r Resolved) bool {
 }
 
 // Fill gives the waiting slot s its server, once tsgo has resolved, and starts
-// it for the file at path, of language l, if needed (nil when it does not
-// start).
-func (m *Manager) Fill(l *settings.Language, path string, s Slot) (Slot, *Client, error) {
+// it in root (RootOf) if needed (nil when it does not start).
+func (m *Manager) Fill(root string, s Slot) (Slot, *Client, error) {
 	name := m.nameFor(s.wait)
-	c, err := m.clientFor(name, l.FindRoot(path, m.root))
+	c, err := m.clientFor(name, root)
 	return Slot{Name: name, wait: slotReady}, c, err
 }

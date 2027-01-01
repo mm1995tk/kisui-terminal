@@ -134,3 +134,32 @@ func TestLineOfReadsOnlyRegularFiles(t *testing.T) {
 		t.Errorf("read /dev/zero: %q", got)
 	}
 }
+
+// A file stays on the server it was opened on when the folder that servers start
+// in changes while it is open: cargo writes the first Cargo.lock of a workspace
+// at its root, above the crate the server was started in.
+func TestOpenFileKeepsItsServerWhenTheRootChanges(t *testing.T) {
+	f := newFakeLSP(map[string]string{"rust-analyzer": "/nix/bin/rust-analyzer"})
+	p := tsgoProject(t, f, "", "")
+	crate := filepath.Join(p.dir, "crate")
+	write(t, filepath.Join(p.dir, "Cargo.toml"), "")
+	write(t, filepath.Join(crate, "Cargo.toml"), "")
+	write(t, filepath.Join(crate, "lib.rs"), "fn a() {}\n")
+	tab := p.open(t, filepath.Join("crate", "lib.rs"))
+	srv := f.only(t, "rust-analyzer", "rust-analyzer")
+	srv.waitFor(t, "textDocument/didOpen", tab.Buf.Path)
+
+	write(t, filepath.Join(p.dir, "Cargo.lock"), "")
+	tab.Buf.Insert("// b\n")
+	p.Sync(p.tabs)
+	srv.waitFor(t, "textDocument/didChange", tab.Buf.Path)
+	p.close(tab)
+	srv.waitFor(t, "textDocument/didClose", tab.Buf.Path)
+	f.only(t, "rust-analyzer", "rust-analyzer")
+
+	// opened again, it is served from where the workspace is now
+	again := p.open(t, filepath.Join("crate", "lib.rs"))
+	if got := again.Root(); got != p.dir {
+		t.Errorf("opened again: root %s, want %s", got, p.dir)
+	}
+}
