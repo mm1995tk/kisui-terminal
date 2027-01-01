@@ -262,6 +262,28 @@ func TestFailedCheckoutPutsTheChangesBack(t *testing.T) {
 	}
 }
 
+// A suggestion starts from the lines of the file that a thread of the head is on. The lines of
+// the base are not in the file, also when it has lines with the same numbers.
+func TestSuggestionStartsFromTheHead(t *testing.T) {
+	s, d := waits(t, 7, 0)
+	path := filepath.Join(s.root, "a.txt")
+	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := suggestFrom(d, "a.txt", prline.Line(prline.Head, 2)); got != nil {
+		t.Errorf("the file is not open: %q", got)
+	}
+	if _, ok := d.Open(path); !ok {
+		t.Fatal("not opened")
+	}
+	if got := suggestFrom(d, "a.txt", prline.Lines(prline.Head, 2, 3)); !slices.Equal(got, []string{"two", "three"}) {
+		t.Errorf("lines 2-3 of the head: %q", got)
+	}
+	if got := suggestFrom(d, "a.txt", prline.Lines(prline.Base, 2, 3)); got != nil {
+		t.Errorf("lines 2-3 of the base gave the lines %q of the file", got)
+	}
+}
+
 // r in the list of changes reads the list again, and with a pull request compared with,
 // the pull request in its place: each once.
 func TestReload(t *testing.T) {

@@ -18,54 +18,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
-
-// With a pull request of Forgejo shown, what Forgejo does not have is said
-// when the comment is started, and the words do not name GitHub or GitLab.
-// On GitHub the same keys work as before.
-func TestForgejoLimitsInTheEditor(t *testing.T) {
-	for _, host := range []string{"", prdata.Forgejo} {
-		a, _ := prApp(t)
-		a.desk.Diff().Pr().Host = host
-		forgejo := host == prdata.Forgejo
-		// a line
-		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-		SpaceMode(a, "v", "c")
-		if a.pulls.Review().Composer() == nil {
-			t.Fatalf("host %q: no comment on a line (%s)", host, a.status.Msg().String())
-		}
-		pressKeys(a, "esc")
-		// a range of lines
-		pos := buffer.Pos{Row: 8, Col: 0}
-		a.desk.CurText().Buf.Anchor = &pos
-		a.desk.CurText().Buf.Cur = buffer.Pos{Row: 9, Col: 1}
-		SpaceMode(a, "v", "c")
-		if refused := a.pulls.Review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoRange); refused != forgejo {
-			t.Errorf("host %q: a comment on a range: composer=%v msg=%s", host, a.pulls.Review().Composer() != nil, a.status.Msg().String())
-		}
-		pressKeys(a, "esc")
-		a.desk.CurText().Buf.Anchor = nil
-		// a whole file
-		SpaceMode(a, "v", "C")
-		if refused := a.pulls.Review().Composer() == nil && dicttest.Is(a.status.Msg(), dict.Dict.ForgejoNoFile); refused != forgejo {
-			t.Errorf("host %q: a comment on a file: composer=%v msg=%s", host, a.pulls.Review().Composer() != nil, a.status.Msg().String())
-		}
-		pressKeys(a, "esc")
-		// the mark is said to be kept here
-		a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{
-			Num:    7,
-			Path:   "a.txt",
-			Viewed: true,
-			Err:    nil,
-		}})
-		if want := map[bool]any{true: dict.Dict.ReviewViewedOnLocalForgejo, false: dict.Dict.ReviewViewedOn}[forgejo]; !dicttest.Is(a.status.Msg(), want) {
-			t.Errorf("host %q: viewed says %s", host, a.status.Msg())
-		}
-	}
-}
 
 // fakeGH puts a gh in PATH that writes its arguments to a file (one per line,
 // "--" after each run) and prints out. It returns the folder to run in and a

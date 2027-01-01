@@ -60,6 +60,17 @@ func names(tree *Tree) []string {
 	return out
 }
 
+// A symbolic link to a folder opens as the folder does.
+func TestLinkToAFolder(t *testing.T) {
+	root, to := t.TempDir(), t.TempDir()
+	if err := os.Symlink(to, filepath.Join(root, "link")); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	if nodes := New(root).Flat(); len(nodes) != 1 || !nodes[0].IsDir() {
+		t.Errorf("the link is not a folder: %+v", nodes)
+	}
+}
+
 func TestCreateFile(t *testing.T) {
 	tree, root := treeWith(t)
 	if q := asked(t, tree.NewFileAtRoot()); q.Initial != root+"/" || !dicttest.Is(q.Question, dict.Dict.NewFile) {

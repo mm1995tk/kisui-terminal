@@ -15,38 +15,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/filetree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
-
-func TestAutoSave(t *testing.T) {
-	a := newCoreWithText(t, "one\n")
-	pressKeys(a, "i", "x")
-	tb := a.desk.CurText()
-	stale := event.AutoSaveDue{SaveDue: desk.Due(tb)}
-	// a stale timer (buffer edited again afterwards) must not save
-	pressKeys(a, "y")
-	a.Update(stale)
-	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "one\n" {
-		t.Fatalf("stale timer saved: %q", b)
-	}
-	a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)})
-	if b, _ := os.ReadFile(tb.Buf.Path); string(b) != "xyone\n" || tb.Buf.Dirty {
-		t.Fatalf("not saved: %q", b)
-	}
-}
-
-func TestAutoSaveSkipsUnnamed(t *testing.T) {
-	a := newCoreWithText(t, "one\n")
-	a.desk.Add(desk.NewTab(buffer.New()))
-	pressKeys(a, "i", "x")
-	tb := a.desk.CurText()
-	a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)})
-	if !tb.Buf.Dirty || tb.Buf.Path != "" {
-		t.Fatal("unnamed buffer must not be auto-saved")
-	}
-}
 
 func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")

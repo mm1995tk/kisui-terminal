@@ -8,7 +8,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -100,18 +99,6 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 }
 
-// A suggestion starts from the lines of the head commit a thread is on: a
-// thread on line 10 of the base does not take line 10 of the file.
-func TestSuggestFromOnlyTheHead(t *testing.T) {
-	a, _, _ := prSidesApp(t, true)
-	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", prline.Lines(prline.Head, 9, 10)); !slices.Equal(got, []string{"lineg", "lineh"}) {
-		t.Errorf("head lines 9-10: %q", got)
-	}
-	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", prline.Lines(prline.Base, 9, 10)); got != nil {
-		t.Errorf("base lines 9-10 gave the lines %q of the file", got)
-	}
-}
-
 // With HEAD on the right (":gitdiff pr-head") and changes in the working
 // tree that are not committed, a suggestion starts from the lines shown, HEAD's,
 // not from the lines of the file with the same numbers.
@@ -143,19 +130,5 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 	})
 	if got := a.pulls.Review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
-	}
-	// editing a comment of a card goes the same way
-	thread := prdata.Thread{
-		Path:     "a.txt",
-		Lines:    prline.Lines(prline.Head, 10, 11),
-		ID:       "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-		Comments: nil,
-	}
-	if got := pullreq.SuggestFromForTest(&a.desk, "a.txt", thread.Lines); !slices.Equal(got, []string{"changed", "linek"}) {
-		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }

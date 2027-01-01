@@ -120,6 +120,9 @@ func TestPickingAMark(t *testing.T) {
 
 	x.StepMark(x.desk.Cur(), 1)
 	x.Shows(t, "a.txt", 1)
+	if got := x.Regions.Focus(); got != regions.FocusEditor {
+		t.Errorf("after the next mark the keys are in %v", got)
+	}
 }
 
 // An agent is told how the save that it asked for went.

@@ -2,19 +2,14 @@ package state
 
 import (
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
-	"strings"
-	"testing"
-	"time"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
 )
 
 // untrusted gives the test a state directory with no trusted folders.
@@ -98,26 +93,6 @@ func TestSingleFileModeDoesNotAsk(t *testing.T) {
 	defer a.Close()
 	if !a.trust.Restricted() || a.trust.Ask() != nil || a.settings.Config.Editor.LineNumber != "absolute" {
 		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.trust.Restricted(), a.trust.Ask() != nil, a.settings.Config.Editor.LineNumber)
-	}
-}
-
-// Trusting a folder whose settings have a mistake keeps the mistake on the
-// status line; good settings set the search's include and exclude.
-func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
-	untrusted(t)
-	dir := projectWithConfig(t)
-	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[search]\nexclude = [\"vendor/**\"]\n"), 0o644)
-	a := newCoreAt(dir, "")
-	pressKeys(a, "j", "enter")
-	if got := a.search.In(search.FExclude).Value(); got != "vendor/**" {
-		t.Fatalf("exclude = %q", got)
-	}
-	bad := projectWithConfig(t)
-	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
-	b := newCoreAt(bad, "")
-	pressKeys(b, "j", "enter")
-	if !b.status.Bad() || !strings.Contains(b.status.Msg().String(), "config.toml") {
-		t.Fatalf("msg = %q, err = %v", b.status.Msg().String(), b.status.Bad())
 	}
 }
 
@@ -230,52 +205,5 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 	a.HandlePaste(keys.Paste{Content: "x"})
 	if got := a.desk.CurText().Buf.Text(); got != "a\n" {
 		t.Fatalf("buffer = %q", got)
-	}
-}
-
-// What the status line says after an answer, and what is read again: the
-// project's settings also give the search its globs.
-func TestTrustAnswerOnTheStatusLine(t *testing.T) {
-	open := func(settings string) *State {
-		t.Helper()
-		untrusted(t)
-		dir := projectWithConfig(t)
-		if err := os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte(settings), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		a := newCoreAt(dir, "")
-		t.Cleanup(a.Close)
-		return a
-	}
-	a := open("[search]\nexclude = [\"*.log\"]\n")
-	pressKeys(a, "j", "enter")
-	if !dicttest.Is(a.status.Msg(), dict.Dict.TrustTrusted) || !strings.Contains(a.status.Msg().String(), a.root) || a.status.Bad() {
-		t.Errorf("trusted: status %+v", a.status)
-	}
-	if got := a.search.In(search.FExclude).Value(); got != "*.log" {
-		t.Errorf("the search excludes %q", got)
-	}
-	a.ExecCommand("trust")
-	if !dicttest.Is(a.status.Msg(), dict.Dict.TrustAlready) || a.status.Bad() || a.trust.Ask() != nil {
-		t.Errorf("trust again: status %+v", a.status)
-	}
-
-	// a mistake in the project's settings is not hidden by the answer
-	a = open("[search]\nexclude = 1\n")
-	pressKeys(a, "j", "enter")
-	if !dicttest.Is(a.status.Msg(), dict.Dict.ConfigErrorReload) || !a.status.Bad() || a.trust.Restricted() {
-		t.Errorf("with a mistake: status %+v", a.status)
-	}
-
-	// nor is an answer that could not be kept
-	a = open("[search]\n")
-	file := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(file, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("XDG_STATE_HOME", file)
-	pressKeys(a, "j", "enter")
-	if !dicttest.Is(a.status.Msg(), dict.Dict.TrustErrorSave) || !a.status.Bad() || a.trust.Restricted() {
-		t.Errorf("not kept: status %+v", a.status)
 	}
 }

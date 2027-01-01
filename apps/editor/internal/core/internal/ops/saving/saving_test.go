@@ -1,6 +1,7 @@
 package saving
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -190,6 +191,32 @@ func TestSavingAndLeavingKeepsWhatWasNotSaved(t *testing.T) {
 	}
 }
 
+// What another command said before, and an image, which has nothing to save, keep no one.
+func TestSavingAndLeavingWithNothingToSave(t *testing.T) {
+	o := opened(t, "a.txt")
+	tab, name := o.Desk.CurText(), o.At("a.txt")
+	o.cannotWrite(t, tab)
+	if o.leave.Command(excmd.Leave{Do: excmd.SaveQuit, Force: false}); o.ui.ended() {
+		t.Fatal("ended with a text that was not written")
+	}
+	tab.Buf.SetPath(name)
+	if o.leave.Command(excmd.Leave{Do: excmd.SaveQuit, Force: false}); !o.ui.ended() {
+		t.Error("written at last, and yet it does not end")
+	}
+	o.Holds(t, "a.txt", "xone\n")
+
+	o = opened(t)
+	var png = []byte("\x89PNG\r\n\x1a\n")
+	if err := os.WriteFile(o.At("a.png"), png, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o.Show(t, "a.png")
+	o.Status.Fail(errors.New("of another command"))
+	if o.leave.Command(excmd.Leave{Do: excmd.SaveQuit, Force: false}); !o.ui.ended() {
+		t.Errorf("an image: it does not end, the status line says %q", o.Status.Msg())
+	}
+}
+
 // ---- saving ----
 
 func TestSaveAsksForTheNameOfAText(t *testing.T) {
@@ -272,9 +299,12 @@ func TestAutoSaveWritesOnlyWhatItWasTimedFor(t *testing.T) {
 	o.Holds(t, "a.txt", "by another program\n")
 
 	o = opened(t)
-	o.unnamed()
+	tab := o.unnamed()
 	if effs := o.saves.Schedule(); len(effs) != 0 {
 		t.Errorf("a text with no name is saved by itself: %#v", effs)
+	}
+	if o.saves.Due(event.AutoSaveDue{SaveDue: desk.Due(tab)}); !tab.Dirty() || tab.Path() != "" {
+		t.Errorf("a text with no name was saved to %q", tab.Path())
 	}
 	o = opened(t, "a.txt")
 	o.saves.editor.AutoSave = false
