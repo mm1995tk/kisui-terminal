@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/dict"
 	build "github.com/mm1995tk/kisui-terminal/support/buildinfo"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // runAttach is "kisui attach": the bridge between stdin/stdout and the socket of
@@ -141,7 +142,7 @@ func (p *serveProc) exited() (string, bool) {
 	}
 	select {
 	case <-p.done:
-		b, _ := os.ReadFile(p.errf)
+		b, _ := regular.ReadFile(p.errf)
 		if msg := strings.TrimSpace(string(b)); msg != "" {
 			return msg, true
 		}

@@ -40,6 +40,14 @@ func (p *Pauser) Request(clear func()) (parked <-chan struct{}, release func()) 
 	}
 }
 
+// Pausing は、止めるよう頼まれていて、まだ止まっていないか。読みのほかのことを待っている goroutine が、待つのをやめて
+// 読みに戻る（期限切れで Park する）ために見る。
+func (p *Pauser) Pausing() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.pausing
+}
+
 // Park は、止めるよう頼まれていれば止まったことを知らせて release まで待ち、true を返す。
 // 頼まれていなければ（release のあとに残った期限切れ）すぐ false を返す。
 func (p *Pauser) Park() bool {

@@ -52,12 +52,14 @@ type textPart struct {
 	md markdown.Preview // the Markdown preview beside the buffer
 }
 
-// tabLSP is how a tab is open on the language servers: the servers, chosen
-// when it was opened (Serve) from the language and kept until
-// :lsp-restart, so that :config-reload does not move an open tab to another
-// server, and the version of the buffer they last got.
+// tabLSP is how a tab is open on the language servers: the servers and the
+// folder they were started in, chosen when it was opened (Serve) from the
+// language and kept until :lsp-restart, so that neither :config-reload nor a
+// new Cargo.lock moves an open tab to another server, and the version of the
+// buffer they last got.
 type tabLSP struct {
 	version int
+	root    string
 	servers []lsp.Slot
 }
 
@@ -93,7 +95,7 @@ func newText(b *buffer.Buffer, name string) *Tab {
 	text := textPart{
 		Buf:      b,
 		colors:   syntax.NewHighlighter(name),
-		served:   tabLSP{version: -1, servers: nil},
+		served:   tabLSP{version: -1, root: "", servers: nil},
 		lang:     nil,
 		timedVer: 0,
 		conflict: false,
@@ -232,8 +234,11 @@ func (t *Tab) Speak(l *settings.Language) {
 // Servers is the language servers t is open on.
 func (t *Tab) Servers() []lsp.Slot { return t.served.servers }
 
-// Serve opens t on the language servers in slots.
-func (t *Tab) Serve(slots []lsp.Slot) { t.served.servers = slots }
+// Root is the folder the language servers t is open on were started in.
+func (t *Tab) Root() string { return t.served.root }
+
+// Serve opens t on the language servers in slots, started in root.
+func (t *Tab) Serve(root string, slots []lsp.Slot) { t.served.root, t.served.servers = root, slots }
 
 // Filled puts s in the place of the slot i, whose server was found.
 func (t *Tab) Filled(i int, s lsp.Slot) { t.served.servers[i] = s }

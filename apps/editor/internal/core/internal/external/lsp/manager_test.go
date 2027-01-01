@@ -104,20 +104,20 @@ func TestFillWaitingSlot(t *testing.T) {
 		if got := names(slots); !slices.Equal(got, []string{"(waiting)"}) {
 			t.Fatalf("%q: %v", c.version, got)
 		}
-		if cs, errs := m.Clients(l, "a.ts", slots); len(cs) != 0 || len(errs) != 0 {
+		if cs, errs := m.Clients(m.RootOf(l, "a.ts"), slots); len(cs) != 0 || len(errs) != 0 {
 			t.Errorf("%q: a waiting slot has clients %v, %v", c.version, cs, errs)
 		}
 		if !m.Found(found(t, m)) {
 			t.Fatalf("%q: the answer was dropped", c.version)
 		}
-		s, client, err := m.Fill(l, "a.ts", slots[0])
+		s, client, err := m.Fill(m.RootOf(l, "a.ts"), slots[0])
 		if s.Waiting() || s.Name != c.want || client == nil || err != nil {
 			t.Fatalf("%q: filled %+v, %v, %v", c.version, s, client, err)
 		}
 		if want := map[string]string{"tsgo": "/bin/tsc"}[c.want]; want != "" && command != want {
 			t.Errorf("%q: ran %q, want %q", c.version, command, want)
 		}
-		if cs, _ := m.Clients(l, "a.ts", []lsp.Slot{s}); len(cs) != 1 || cs[0] != client {
+		if cs, _ := m.Clients(m.RootOf(l, "a.ts"), []lsp.Slot{s}); len(cs) != 1 || cs[0] != client {
 			t.Errorf("%q: clients %v, want the one started", c.version, cs)
 		}
 	}
@@ -147,12 +147,12 @@ func TestClientsTellAnErrorOnce(t *testing.T) {
 	m.Launch = func(*settings.Server, string, chan<- lsp.Event) (*lsp.Client, error) { return nil, errors.New("boom") }
 	slots := m.ServersFor(l)
 	for i, want := range []int{1, 0} {
-		if cs, errs := m.Clients(l, "a.ts", slots); len(cs) != 0 || len(errs) != want {
+		if cs, errs := m.Clients(m.RootOf(l, "a.ts"), slots); len(cs) != 0 || len(errs) != want {
 			t.Errorf("try %d: clients %v, errors %v", i, cs, errs)
 		}
 	}
 	m.Restart()
-	if _, errs := m.Clients(l, "a.ts", slots); len(errs) != 1 {
+	if _, errs := m.Clients(m.RootOf(l, "a.ts"), slots); len(errs) != 1 {
 		t.Errorf("after a restart: errors %v", errs)
 	}
 }
@@ -161,12 +161,12 @@ func TestClientsTellAnErrorOnce(t *testing.T) {
 func TestRunning(t *testing.T) {
 	m, l := typescript(t, "", "tsgo")
 	slots := m.ServersFor(l)
-	if got := m.Running(l, "a.ts", slots); got != "" {
+	if got := m.Running(m.RootOf(l, "a.ts"), slots); got != "" {
 		t.Errorf("before it started: %q", got)
 	}
-	cs, _ := m.Clients(l, "a.ts", slots)
+	cs, _ := m.Clients(m.RootOf(l, "a.ts"), slots)
 	<-cs[0].Ready()
-	if got := m.Running(l, "a.ts", slots); got != "tsgo" {
+	if got := m.Running(m.RootOf(l, "a.ts"), slots); got != "tsgo" {
 		t.Errorf("ready: %q", got)
 	}
 }

@@ -153,6 +153,8 @@ The supported keys are as follows.
 | `[language-server.*]` | `command` `args` `config` `environment` |
 | `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
 
+`roots` is the names of the files that decide which folder a language server starts in. The editor looks for them from the folder of the file up to the folder you opened. An earlier name wins: the next one is looked for only when the earlier one is nowhere on the way. For example, Rust has `["Cargo.lock", "Cargo.toml"]`, so every crate of a Cargo workspace uses one `rust-analyzer`, started in the folder that has `Cargo.lock`.
+
 `command`, `args` and `environment` of a `[language-server.*]`, and `formatter`, choose what the editor runs, so they are read only from your own `~/.config/shijimi-editor/`. In a project's `.shijimi-editor/languages.toml` they are a mistake ([Configuration files](config.en.md#if-a-file-has-a-mistake)). A project can choose among the servers you have (`language-servers`) and set their `config`:
 
 ```toml

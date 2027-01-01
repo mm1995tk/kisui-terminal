@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 type window struct {
@@ -158,5 +160,23 @@ func TestDir(t *testing.T) {
 	t.Setenv("HOME", home)
 	if d, _ := Dir("app", ""); d != filepath.Join(home, ".config", "app") {
 		t.Errorf("a relative XDG_CONFIG_HOME: %q", d)
+	}
+}
+
+// A settings file that is not a regular file, or is too large, is refused.
+func TestLoadRefusesWhatIsNotASettingsFile(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Load(dir); !errors.Is(err, regular.ErrNotRegular) {
+		t.Errorf("a folder: %v", err)
+	}
+	p := filepath.Join(dir, "large.toml")
+	if err := os.WriteFile(p, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(p, maxSize+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(p); !errors.Is(err, regular.ErrTooLarge) {
+		t.Errorf("a large file: %v", err)
 	}
 }

@@ -17,6 +17,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // stateVersion は書く形の版。版 2（#550）は、ワークスペースの folder の代わりに、ペインごとの cwd（panes）を持つ。
@@ -178,7 +180,7 @@ func writeFileAtomic(path string, data []byte) error {
 // LoadState は保存したワークスペースの一覧を読む。ファイルが無ければ空。
 // 読めない・形が違うときは err（呼び出し側はログに書いて、戻さずに起動する）。
 func LoadState(path string) ([]savedWS, error) {
-	data, err := os.ReadFile(path)
+	data, err := regular.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

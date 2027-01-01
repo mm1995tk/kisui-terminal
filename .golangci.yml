@@ -16,7 +16,17 @@ linters:
     # このモジュールの構造体（名前の無い構造体を含む）のリテラルが、書けるフィールドを全部書いているか。
     # ゼロ値でも書く（書き忘れと区別するため）。
     - exhaustruct_v5
+    # 読むファイルの開き方（下の settings）。
+    - forbidigo
   settings:
+    # ファイルは support/regular で読む（デバイスや FIFO を読んで止まらないため）。
+    # シェルの `<(...)` のように、利用者がパイプを渡してよい所だけ、その行に //nolint:forbidigo と理由を書く
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^os\.(Open|ReadFile)$
+          pkg: ^os$
+          msg: support/regular で読む（エディタの core は system/regular）
     # import の向き。規則は「files のファイルは、deny で始まるものを import しない。allow のうち deny より長く合うものは使ってよい」と読む。
     # 終わりの $ は、そのパッケージだけに合う。規則の理由は desc か、上のコメントにある
     depguard:
@@ -689,3 +699,11 @@ linters:
       explicit-mode: true
       enforce-patterns:
         - ^github\.com/mm1995tk/kisui-terminal/.+
+  exclusions:
+    rules:
+      # テストと、ビルドや検査のときだけ動くもの
+      - linters: [forbidigo]
+        path: (_test\.go|^tools/|^core/contextrule/gen/|/dbtest/|/opstest/)
+      # core/proxy は、このリポジトリのほかのパッケージを import しない（上の proxy）。読むのは、kisui が書いたファイルと OS の認証局の束
+      - linters: [forbidigo]
+        path: ^core/proxy/ca\.go$

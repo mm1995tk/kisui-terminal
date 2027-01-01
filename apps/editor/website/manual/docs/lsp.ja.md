@@ -153,6 +153,8 @@ indent = { tab-width = 4, unit = "\t" }
 | `[language-server.*]` | `command` `args` `config` `environment` |
 | `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
 
+`roots` は、言語サーバーを始めるフォルダを決めるファイルの名前です。ファイルのあるフォルダから、開いたフォルダまで上にたどって探します。先に書いた名前を優先し、それがどこにも無いときだけ次の名前を探します。例えば Rust は `["Cargo.lock", "Cargo.toml"]` なので、Cargo のワークスペースのどのクレートを開いても、`Cargo.lock` のあるフォルダで始めた 1 つの `rust-analyzer` を使います。
+
 `[language-server.*]` の `command`・`args`・`environment` と `formatter` は、エディタが動かすものを決めるので、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/languages.toml` に書くと間違いです（[設定ファイル](config.ja.md#ファイルに間違いがあるとき)）。プロジェクトでは、手元にある言語サーバーから選ぶこと（`language-servers`）と、その `config` を書けます。
 
 ```toml

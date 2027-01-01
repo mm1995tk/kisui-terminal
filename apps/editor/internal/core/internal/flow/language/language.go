@@ -42,7 +42,7 @@ func (s *State) Running(t *desk.Tab) string {
 	if !t.IsText() || t.Lang() == nil {
 		return ""
 	}
-	return s.servers.Running(t.Lang(), t.Buf.Path, t.Servers())
+	return s.servers.Running(t.Root(), t.Servers())
 }
 
 // Configure makes cfg the settings that a file opened from now on gets its servers from.

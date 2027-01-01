@@ -32,7 +32,8 @@ func readTour(name string) ([]core.TourStop, error) {
 	if name == "-" {
 		data, err = io.ReadAll(stdin)
 	} else {
-		data, err = os.ReadFile(name)
+		// not support/regular: the user names the file, and it may be a pipe ("shj tour <(...)")
+		data, err = os.ReadFile(name) //nolint:forbidigo // see above
 	}
 	if err != nil {
 		return nil, err

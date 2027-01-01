@@ -45,13 +45,18 @@ func NewManager(cfg *settings.Config, root string) *Manager {
 // Events is where the servers send what they have to say.
 func (m *Manager) Events() <-chan Event { return m.events }
 
-// Clients returns the running clients of slots for the file at path, of
-// language l, starting them if needed. Errors (e.g. server binary missing) are
-// returned once per server. A slot still waiting has no client.
-func (m *Manager) Clients(l *settings.Language, path string, slots []Slot) ([]*Client, []error) {
+// RootOf is the folder the servers for the file at path, of language l, start
+// in. It can change while the file is open (cargo writes the first Cargo.lock),
+// so whoever opens the file asks once and keeps the answer: another root is
+// another server, which was not told of the file.
+func (m *Manager) RootOf(l *settings.Language, path string) string { return l.FindRoot(path, m.root) }
+
+// Clients returns the running clients of slots in root (RootOf), starting them
+// if needed. Errors (e.g. server binary missing) are returned once per server.
+// A slot still waiting has no client.
+func (m *Manager) Clients(root string, slots []Slot) ([]*Client, []error) {
 	var out []*Client
 	var errs []error
-	root := l.FindRoot(path, m.root)
 	for _, s := range slots {
 		if s.Waiting() {
 			continue
@@ -97,12 +102,10 @@ func (m *Manager) clientFor(name, root string) (*Client, error) {
 	return c, nil
 }
 
-// Running is the names of the servers of slots that run for the file at path,
-// of language l, joined with commas; "…" follows one that is not ready yet. It
-// starts none.
-func (m *Manager) Running(l *settings.Language, path string, slots []Slot) string {
+// Running is the names of the servers of slots that run in root (RootOf),
+// joined with commas; "…" follows one that is not ready yet. It starts none.
+func (m *Manager) Running(root string, slots []Slot) string {
 	var names []string
-	root := l.FindRoot(path, m.root)
 	for _, s := range slots {
 		if s.Waiting() {
 			continue // not shown until it is chosen
