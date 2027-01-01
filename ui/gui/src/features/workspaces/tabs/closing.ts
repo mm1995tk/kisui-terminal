@@ -52,6 +52,7 @@ export function createTabClosing(deps: {
     | "shownContent"
     | "rows"
     | "justCreated"
+    | "showByRule"
   >;
   pageTabs: Pick<PageTabs, "close">;
   shownPages: Pick<ShownPages, "keyOf" | "drop">;
@@ -59,16 +60,22 @@ export function createTabClosing(deps: {
   appStates: Pick<AppStates, "lossOf">;
   setFocusError: ReportProblem;
   focusTerminal: () => void;
-  /** ワークスペース gid で出すものを、中身 ref に替える。そこへは移らず、キーも動かさない（controller.ts） */
-  putShown: (gid: string, ref: TabRef) => void;
-  /** 今出しているタブの key。キーで移っている途中なら、向かっている先（controller.ts） */
+  /** 今出しているタブの key。移っている途中なら、向かっている先（controller.ts） */
   currentTabKey: () => string | undefined;
 }) {
-  const { setFocusError, focusTerminal, putShown, currentTabKey } = deps;
+  const { setFocusError, focusTerminal, currentTabKey } = deps;
   const { pageTabs, shownPages } = deps;
   const { sessions, states } = deps.sessions;
-  const { focus, gws, setGws, currentGws, shownContent, rows, justCreated } =
-    deps.workspaces;
+  const {
+    focus,
+    gws,
+    setGws,
+    currentGws,
+    shownContent,
+    rows,
+    justCreated,
+    showByRule,
+  } = deps.workspaces;
   const consents = createCloseConsents({ ...deps, gws });
 
   /**
@@ -86,7 +93,7 @@ export function createTabClosing(deps: {
     if (!shown) return;
     const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
     const next = tabAfter(was, left, key, back);
-    if (next) putShown(was.id, next);
+    if (next) showByRule(was.id, next);
   }
 
   /**

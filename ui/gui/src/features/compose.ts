@@ -327,7 +327,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     mac: deps.mac,
     sessions,
     workspaces,
-    shownPages,
     tabs: () => tabs,
     tabPanes: () => tabPanes,
     relayToProxy: async (scope, port, local) =>
@@ -527,7 +526,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     show: (gid, term, page) => {
       // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
       workspaces.cancelSwitch();
-      shownPages.show(gid, page ?? null);
+      const ref = page ?? (term && { kind: "term" as const, ...term });
+      if (ref) workspaces.showByRule(gid, ref);
       workspaces.enter(gid, term, "app");
       focusTerminal();
     },
@@ -696,7 +696,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     tabPanes,
     beside,
     terminals,
-    shownPages,
     apps: apps.commands,
     workspaceContext,
     downloads: apps.downloads,

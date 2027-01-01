@@ -45,7 +45,7 @@ const { loadLastTab } = await import("./workspaces/lastTab.ts");
 const { ErrorCode } = await import("../infrastructure/rpc/message.ts");
 const { displayTabs, paneKey, paneOfKey } =
   await import("./workspaces/mixed.ts");
-const { addPage, joinTab, leaveTab } =
+const { addPage, joinTab, leaveTab, moveTabTo } =
   await import("./workspaces/membership.ts");
 
 /** ペインごとにプロキシに通せる kisui serve の印。 */
@@ -961,7 +961,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.equal(to(), undefined);
       // kisui のコマンドなどで移るときは、打ったキーを取らない
       const c = hold("c");
-      void f.workspaces.moveFocus(LOCAL, "c", "app");
+      void f.workspaces.moveFocus({ target: LOCAL, id: "c" }, "app");
       assert.equal(f.workspaces.switchingTo(), termKey(LOCAL, "c"));
       assert.equal(to(), undefined);
       await c.reply();
@@ -993,10 +993,10 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         assert.equal(t.take("x"), true);
         if (how === "断られた") await b.refuse();
         else if (how === "ページのタブを開いてやめた") {
-          f.workspaces.chosen();
+          f.commands.runCommand({ id: "browser.new" });
           await b.reply();
         } else {
-          await f.workspaces.moveFocus(LOCAL, "c", "app");
+          await f.workspaces.moveFocus({ target: LOCAL, id: "c" }, "app");
           await b.reply();
         }
         assert.notEqual(at(), "b");
@@ -1235,6 +1235,85 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       assert.equal(serve().focus, "a");
       await b.reply();
       assert.equal(f.workspaces.focus()?.id, "a");
+    });
+
+    it("押して移る途中でも、途中で別の所を押しても、キーで移る先は、最後に選んだ所から数える", async () => {
+      const first = await moving();
+      first.hold("b");
+      first.nth(1);
+      await settle();
+      first.step("next");
+      await settle();
+      assert.equal(first.at(), "c");
+
+      const second = await moving();
+      second.hold("b");
+      second.hold("c");
+      second.step("next");
+      await settle();
+      second.nth(2);
+      await settle();
+      second.step("next");
+      await settle();
+      assert.equal(second.at(), "a");
+      assert.equal(second.f.workspaces.switchingTo(), undefined);
+    });
+
+    it("待つ間に URL のページを開いたら、前の返事が来ても、そのページを出している", async () => {
+      const { f, serve, hold, nth } = await moving();
+      const g = f.workspaces.currentGws()!;
+      const b = hold("b");
+      nth(1);
+      await settle();
+      const id = await f.tabs.newBrowserTabAt(g, "https://example.com/");
+      await settle();
+      assert.equal(serve().focus, "a");
+      await b.reply();
+      assert.equal(f.workspaces.currentId(), g.id);
+      assert.equal(f.apps.pages.shownBrowserTab()?.id, id);
+    });
+
+    it("ページから同じワークスペースのターミナルのタブへ移れなければ、元のページに戻る", async () => {
+      const { f, hold, nth, at } = await moving();
+      const gid = f.workspaces.currentId()!;
+      f.workspaces.setGws((s) => moveTabTo(s, termKey(LOCAL, "b"), gid, null)!);
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      const shown = () => refKey(f.workspaces.shownContent()!);
+
+      const b = hold("b");
+      f.tabs.selectTab(gid, termKey(LOCAL, "b"));
+      await settle();
+      assert.equal(shown(), termKey(LOCAL, "a")); // 待つ間は、ページを隠しておく
+      await b.refuse();
+      assert.equal(shown(), browserKey(page));
+
+      // 待つ間に別の所へ移り直して、それも断られたとき
+      const waits = { b: hold("b"), c: hold("c") };
+      f.tabs.selectTab(gid, termKey(LOCAL, "b"));
+      await settle();
+      nth(2); // b を移したあとの空のワークスペースの次
+      await settle();
+      await waits.c.refuse();
+      assert.equal(shown(), browserKey(page));
+      await waits.b.reply();
+      assert.equal(at(), "a");
+      assert.equal(shown(), browserKey(page));
+    });
+
+    it("つながっていないマシンのターミナルのタブを選んでも、出していたページのまま", async () => {
+      const { f } = await moving();
+      const gid = f.workspaces.currentId()!;
+      f.commands.runCommand({ id: "browser.new" });
+      await settle();
+      const page = f.apps.pages.shownBrowserTab()!.id;
+      await f.sessions.disconnect(LOCAL);
+      await settle();
+      f.tabs.selectTab(gid, termKey(LOCAL, "a"));
+      await settle();
+      assert.ok(f.focusError());
+      assert.equal(refKey(f.workspaces.shownContent()!), browserKey(page));
     });
 
     it("キーで続けて移る途中でターミナルの無いワークスペースに着いたら、次はそこから数える", async () => {

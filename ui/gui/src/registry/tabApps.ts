@@ -54,7 +54,7 @@ function connect(
   browserTabs: ReturnType<typeof createBrowserTabs>,
   host: AppHost,
 ) {
-  const { store, browser, sessions, workspaces, shownPages, ui } = host;
+  const { store, browser, sessions, workspaces, ui } = host;
   const { setFocusError } = host;
   const focusTerminal = () => host.focusTerminal();
   const db = createDbTabs({
@@ -74,7 +74,6 @@ function connect(
     browser,
     mac: host.mac,
     browserTabs,
-    shownPages,
     workspaces,
     machines: () =>
       sessions

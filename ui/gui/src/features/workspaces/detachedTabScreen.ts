@@ -25,7 +25,7 @@ import {
   type GwsState,
   type PageRef,
 } from "./model.ts";
-import { createShownPages } from "./shownPages.ts";
+import { contentShower, createShownPages } from "./shownPages.ts";
 
 type Off = () => void;
 
@@ -170,6 +170,7 @@ export function createDetachedTab(deps: {
     })().catch((e) => console.error("detached window: cannot listen", e));
   });
 
+  const show = contentShower(setGws, shownPages);
   return {
     /** Pane の操作（tabPanes.ts）に渡す、この Window のワークスペース */
     workspaces: {
@@ -179,8 +180,9 @@ export function createDetachedTab(deps: {
       enter: (_gid: string, term?: Gws["term"]) => {
         if (term) setGws((s) => setActiveTerm(s, term.target, term.ws));
       },
-      // この Window のワークスペースは 1 つだけで、移る先が無い
-      chosen: () => {},
+      // この Window のワークスペースは 1 つだけで、移る先が無い。人が選んでも、やめる移動は無い
+      showChosen: show,
+      showByRule: show,
     },
     pageTabs: { list: tabs },
     shownPages,
