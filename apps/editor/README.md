@@ -426,4 +426,4 @@ The screenshots and the demo video of the home page (`website/home/images/`) are
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../../LICENSE)

@@ -8,7 +8,7 @@ name: リリース
 #
 # - ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
-# - 版は ui/gui/src-tauri/Cargo.toml の version。ref のコミットの版から入力 bump の桁を上げ、Cargo.toml と
+# - 版は desktop/src-tauri/Cargo.toml の version。ref のコミットの版から入力 bump の桁を上げ、Cargo.toml と
 #   Cargo.lock の kisui-terminal の行を書き換えたコミット（v<版>）を作り、タグ v<版> を打つ。
 #   その版のコミットを main に取り込み（ref が main の先頭なら早送り、main が進んでいればマージのコミット）、
 #   main とタグを一緒に push する。次の版は main の Cargo.toml から上げるので、main に入れないと同じ版になる。
@@ -98,7 +98,14 @@ jobs:
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
-          for f in apps/editor/packaging/build-shj.sh packaging/build-kisui.sh packaging/build-remote.sh apps/editor/packaging/npm/pack.sh package-lock.json ui/gui/src-tauri/tauri.conf.json; do
+          # desktop/ に移す前のコミットでは、native 側は ui/gui/ にある
+          tauri=desktop/src-tauri
+          git cat-file -e "$sha:$tauri/tauri.conf.json" 2>/dev/null || tauri=ui/gui/src-tauri
+          echo "CARGO_TOML=$tauri/Cargo.toml" >> "$GITHUB_ENV"
+          # packaging/ にまとめる前のコミットでは、shj のものは apps/editor/packaging/ にある
+          shj_packaging=packaging
+          git cat-file -e "$sha:$shj_packaging/build-shj.sh" 2>/dev/null || shj_packaging=apps/editor/packaging
+          for f in "$shj_packaging/build-shj.sh" packaging/build-kisui.sh packaging/build-remote.sh "$shj_packaging/npm/pack.sh" package-lock.json "$tauri/tauri.conf.json"; do
             if ! git cat-file -e "$sha:$f" 2>/dev/null; then
               echo "::error::$sha に $f がありません。このワークフローではリリースできない古いコミットです"
               exit 1
@@ -118,9 +125,9 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
         run: |
-          current=$(sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' ui/gui/src-tauri/Cargo.toml | head -1)
+          current=$(sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' "$CARGO_TOML" | head -1)
           if [ -z "$current" ]; then
-            echo "::error::ui/gui/src-tauri/Cargo.toml から X.Y.Z 形式の version を読めませんでした"
+            echo "::error::$CARGO_TOML から X.Y.Z 形式の version を読めませんでした"
             exit 1
           fi
           IFS=. read -r major minor patch <<< "$current"
@@ -136,10 +143,10 @@ jobs:
           fi
           # 版を書いているのは Cargo.toml の [package] と、Cargo.lock の kisui-terminal の項目だけ
           # （tauri.conf.json は Cargo.toml を読み、flake.nix も Cargo.toml から読む）
-          sed -i "0,/^version = \"$current\"$/s//version = \"$next\"/" ui/gui/src-tauri/Cargo.toml
+          sed -i "0,/^version = \"$current\"$/s//version = \"$next\"/" "$CARGO_TOML"
           sed -i "/^name = \"kisui-terminal\"$/{n;s/^version = \"$current\"$/version = \"$next\"/}" Cargo.lock
           if [ "$(git diff --numstat | wc -l)" != 2 ] \
-            || ! grep -qx "version = \"$next\"" ui/gui/src-tauri/Cargo.toml \
+            || ! grep -qx "version = \"$next\"" "$CARGO_TOML" \
             || ! grep -A1 -x 'name = "kisui-terminal"' Cargo.lock | grep -qx "version = \"$next\""; then
             git --no-pager diff
             echo "::error::Cargo.toml と Cargo.lock の版を $current から $next に書き換えられませんでした"
@@ -162,7 +169,7 @@ jobs:
             exit 1
           fi
           if ! git rev-parse --verify --quiet "refs/tags/shj-v$current^{commit}" >/dev/null; then
-            echo "::error::前のリリースのタグ shj-v$current がありません（apps/editor/docs/releasing.md の「最初の 1 回」）"
+            echo "::error::前のリリースのタグ shj-v$current がありません（docs/editor/releasing.md の「最初の 1 回」）"
             exit 1
           fi
           if ! git merge-base --is-ancestor "shj-v$current" HEAD; then

@@ -1,7 +1,7 @@
 /* 配色（生の色）。GUI の色はここで決め、各 CSS は tokens.css の役割の名前で使う。
    Mac のライト・ダークの設定に付いて変わる：light-dark(ライトの色, ダークの色)。ダークは GitHub Dark、ライトは GitHub Light。
    ダークの元は shijimi-editor の core/theme.go の GithubDark。shj と kisui で同じ色に見えるようにそろえる。
-   端末の背景・文字・16 色は apps/terminal/ui/frontend/ui/theme.ts（xterm 風の canvas は CSS の変数を読めないため別に持つ）。 */
+   端末の背景・文字・16 色は apps/terminal/ui/views/theme.ts（xterm 風の canvas は CSS の変数を読めないため別に持つ）。 */
 
 /* どちらの色を使うかは、要素の color-scheme で決まる。Pane の中身（ターミナル・DB・エディタなど）は、いつもダーク。
    Pane の上の端の帯と、Pane の中から重ねて出すもの（Dialog・メニュー）は、Window と同じ

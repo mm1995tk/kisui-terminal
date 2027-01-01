@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// handoverChild は ui/cli の runServe の --handover と同じことをする。
+// handoverChild は cli の runServe の --handover と同じことをする。
 func handoverChild(sock string) int {
 	f := os.NewFile(3, "handover")
 	if os.Getenv(handoverModeEnv) == "refuse" {

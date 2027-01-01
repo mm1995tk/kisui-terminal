@@ -1,9 +1,9 @@
 // @iconify-json/vscode-icons の icons.json から、ファイルツリーが使う絵だけを抜き出して
-// apps/editor/ui/gui/frontend/ui/vscodeIcons.gen.ts に書く（scripts/update-vscode-icons.sh が呼ぶ）。
+// apps/editor/gui/frontend/views/vscodeIcons.gen.ts に書く（scripts/update-vscode-icons.sh が呼ぶ）。
 // 1 つの画面に多くの絵を並べるので、絵の中の id（グラデーションなど）は絵の名前を前に付けて、ほかの絵の id とぶつからないようにする。
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { allIconNames } from "../apps/editor/ui/gui/frontend/features/fileIcons.ts";
+import { allIconNames } from "../apps/editor/gui/frontend/features/fileIcons.ts";
 
 interface IconSet {
   width?: number;
@@ -19,7 +19,7 @@ if (!src || !version) {
   process.exit(2);
 }
 const set = JSON.parse(readFileSync(src, "utf8")) as IconSet;
-const dest = "apps/editor/ui/gui/frontend/ui/vscodeIcons.gen.ts";
+const dest = "apps/editor/gui/frontend/views/vscodeIcons.gen.ts";
 
 /** 絵の中の id と、それを指す url(#…)・href="#…" に、前置きを付ける */
 function prefixIds(body: string, prefix: string): string {
@@ -173,7 +173,7 @@ writeFileSync(
   dest,
   `// 生成物。手で直さない（scripts/update-vscode-icons.sh で作り直す）。
 // 絵は vscode-icons（https://github.com/vscode-icons/vscode-icons）のもの。@iconify-json/vscode-icons ${version} から抜き出し、id に前置きを付けた。
-// アイコンの絵のライセンスは CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/）。ui/gui/src/assets/vscode-icons-LICENSE.txt を見ること。
+// アイコンの絵のライセンスは CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/）。desktop/src/assets/vscode-icons-LICENSE.txt を見ること。
 
 /** vscode-icons の絵 1 つ。<svg> の viewBox と中身を持つ。 */
 export interface VscodeIcon {
@@ -183,7 +183,7 @@ export interface VscodeIcon {
 }
 
 /**
- * ファイルツリーの絵。キーは apps/editor/ui/gui/frontend/features/fileIcons.ts の iconFor が返す絵の名前で、
+ * ファイルツリーの絵。キーは apps/editor/gui/frontend/features/fileIcons.ts の iconFor が返す絵の名前で、
  * allIconNames() の絵だけを持つ（vscodeIcons.test.ts が確かめる）。
  */
 export const VSCODE_ICONS: Record<string, VscodeIcon> = {

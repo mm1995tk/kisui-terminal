@@ -33,7 +33,7 @@ import (
 )
 
 // State is what decides what is shown: the files, the cursor, the
-// keys' state, the language servers. The terminal front end (ui/tui.App)
+// keys' state, the language servers. The terminal front end (tui.App)
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type State struct {

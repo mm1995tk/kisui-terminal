@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "#desktop/i18n/index.ts";
 import { PopupMenu } from "./PopupMenu.tsx";
 
 const meta = {

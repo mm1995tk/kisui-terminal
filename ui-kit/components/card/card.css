@@ -387,7 +387,7 @@
   padding: var(--space-10) var(--space-16) var(--space-12);
 }
 
-/* kisui-terminal の外から開く履歴の Window（ui/clipboard-window/page.tsx）。Window いっぱいに出し、一覧が残りの高さを使う。
+/* kisui-terminal の外から開く履歴の Window（views/clipboard-window/page.tsx）。Window いっぱいに出し、一覧が残りの高さを使う。
    Window を透かす macOS では、まわりに余白を空け、そこにカードの影を描く（影は glass.css） */
 .history-popup {
   position: fixed;

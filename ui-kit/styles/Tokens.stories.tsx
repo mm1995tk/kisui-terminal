@@ -4,7 +4,7 @@
 import { For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "#desktop/i18n/index.ts";
 import css from "./tokens.css?raw";
 import { parseTokens, type Token } from "./tokens.ts";
 

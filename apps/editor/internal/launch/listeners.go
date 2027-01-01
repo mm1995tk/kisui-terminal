@@ -17,8 +17,8 @@ type ListeningEditor interface {
 
 // Listeners is what listens for others while an editor runs: the IDE integration,
 // which a Claude Code started from the editor finds by itself, and the control
-// socket of the subcommands of shj. The screen in a terminal (ui/tui) and the App
-// in a pane of kisui-terminal (ui/gui/backend) share it. It is not in core, because
+// socket of the subcommands of shj. The screen in a terminal (tui) and the App
+// in a pane of kisui-terminal (gui/backend) share it. It is not in core, because
 // it needs the version of the build and shows an error on the status line, which
 // core does not know.
 type Listeners struct {

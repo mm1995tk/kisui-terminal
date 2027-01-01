@@ -6,7 +6,7 @@ import { For, type ComponentProps } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "#desktop/i18n/index.ts";
 import { ModalCard, CardBody, CardTitle, CardText } from "./Card.tsx";
 import { KeyHints } from "../key-guide/KeyHints.tsx";
 

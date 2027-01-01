@@ -15,13 +15,12 @@
     "isolatedModules": true
   },
   "include": [
-    "apps/*.ts",
-    "apps/*/ui/frontend/**/*",
-    "apps/*/ui/gui/frontend/**/*",
-    "apps/editor/ui/gui/schema",
+    "apps/*/ui/**/*",
+    "apps/editor/gui/frontend/**/*",
+    "apps/editor/gui/schema",
     "tools/checks/window",
     "ui-kit",
-    "ui/gui/src",
+    "desktop/src",
     "oxlint.config.ts",
     "vite.config.ts",
     ".storybook"

@@ -424,4 +424,4 @@ mkdocs serve --config-file website/manual/mkdocs.yml
 
 ## ライセンス
 
-[MIT](LICENSE)
+[MIT](../../LICENSE)

@@ -4,9 +4,9 @@ result
 /apps/editor/_site
 /node_modules
 /target
-/ui/gui/dist
-/ui/gui/src-tauri/gen
-/ui/gui/src-tauri/binaries
+/desktop/dist
+/desktop/src-tauri/gen
+/desktop/src-tauri/binaries
 /apps/browser/extension/dist
 /storybook-static
 /tmp

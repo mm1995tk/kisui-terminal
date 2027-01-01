@@ -31,10 +31,10 @@ function dropWoffFallback(): Plugin {
  */
 export const CSS_TARGET = ["safari17.5"];
 
-// 画面のソース（index.html と src/）は ui/gui/ に置く。dist も ui/gui/dist（tauri.conf.json の frontendDist）。
+// 画面のソース（index.html と src/）は desktop/ に置く。dist も desktop/dist（tauri.conf.json の frontendDist）。
 // Tauri は dev のとき devUrl（tauri.conf.json）の固定ポートに繋ぎに来るので、strictPort にする。
 export default defineConfig({
-  root: "ui/gui",
+  root: "desktop",
   plugins: [dropWoffFallback(), solid()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },

@@ -54,8 +54,10 @@ describe("CSS のクラス名", () => {
   );
 
   it("同じクラス名を、2 つ以上の CSS ファイルが規則の相手にしていない", () => {
-    assert.ok(css.includes("apps/browser/ui/frontend/ui/browser.css"));
-    assert.ok(css.includes("ui/gui/src/ui/main-window/sidebar/sidebar.css"));
+    assert.ok(css.includes("apps/browser/ui/views/browser.css"));
+    assert.ok(
+      css.includes("desktop/src/views/main-window/sidebar/sidebar.css"),
+    );
     assert.deepEqual(
       [...sharedClasses(Object.fromEntries(css.map((f) => [f, read(f)])))],
       [],

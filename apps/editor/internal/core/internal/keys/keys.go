@@ -3,7 +3,7 @@
 package keys
 
 // Event is one piece of typing. The TUI turns bubbletea messages into Events
-// (see ui/tui/inputtea.go); only that adapter knows tea.
+// (see tui/inputtea.go); only that adapter knows tea.
 //
 //sumtype:decl
 type Event interface{ typed() }

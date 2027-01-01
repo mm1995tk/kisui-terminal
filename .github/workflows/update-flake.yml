@@ -2,7 +2,7 @@ name: flake.lock を更新する
 
 # 依存を前に進める。日次だけで、push では走らせない。
 #
-# 上げるのは nixpkgs と、coneko-term（npm と apps/terminal/core/emulator/wasm/ の crate。scripts/update-coneko-term.sh）。
+# 上げるのは nixpkgs と、coneko-term（npm と apps/terminal/backend/emulator/wasm/ の crate。scripts/update-coneko-term.sh）。
 # ほかの input と依存は Dependabot が 7 日待ってから上げる（.github/dependabot.yml）。coneko-term はオーナー自身の
 # ものなので待たない。
 #
@@ -13,7 +13,7 @@ name: flake.lock を更新する
 # 更新後に整形も行う。nixpkgs が動くと treefmt / nixfmt の出力が変わりうるため。
 # emulator.wasm も作り直す。nixpkgs が動くと rustc が変わり、wasm のバイト列も変わるため
 # （作り直さないと checks.emulator-wasm が落ちる）。ランナーは x86_64-linux なので、決まりどおりの場所で作れる。
-# native 側に同梱した公開サフィックスの一覧（ui/gui/native/assets/public_suffix_list.dat）も取り直す（scripts/update-public-suffix-list.sh）。
+# native 側に同梱した公開サフィックスの一覧（desktop/native/assets/public_suffix_list.dat）も取り直す（scripts/update-public-suffix-list.sh）。
 # crate に頼らず同梱しているので、ここで新しくしないと古いままになる。下の nix flake check（cargo test）が通ったときだけ入る。
 # publicsuffix.org から取れない日は警告を出して今の一覧のまま進む（外のサイト 1 つのために flake.lock の更新を止めない）。
 on:
@@ -46,7 +46,7 @@ jobs:
         run: |
           if ! nix develop --command scripts/update-coneko-term.sh; then
             echo "::warning::coneko-term を上げられませんでした。今の版のまま進みます"
-            git checkout -- package.json package-lock.json apps/terminal/core/emulator/wasm/Cargo.toml Cargo.lock
+            git checkout -- package.json package-lock.json apps/terminal/backend/emulator/wasm/Cargo.toml Cargo.lock
           fi
 
       - name: 公開サフィックスの一覧を取り直す
@@ -82,8 +82,8 @@ jobs:
           fi
           parts=()
           git diff --cached --quiet -- flake.lock || parts+=("flake.lock")
-          git diff --cached --quiet -- apps/terminal/core/emulator/wasm/Cargo.toml || parts+=("coneko-term")
-          git diff --cached --quiet -- ui/gui/native/assets/public_suffix_list.dat || parts+=("the Public Suffix List")
+          git diff --cached --quiet -- apps/terminal/backend/emulator/wasm/Cargo.toml || parts+=("coneko-term")
+          git diff --cached --quiet -- desktop/native/assets/public_suffix_list.dat || parts+=("the Public Suffix List")
           msg="Update"
           for i in "${!parts[@]}"; do
             if [ "$i" -eq 0 ]; then

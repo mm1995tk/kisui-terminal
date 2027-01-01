@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Builds kisui, and puts it and the shj it ships with (Tauri's externalBin) into
-# ui/gui/src-tauri/binaries/{kisui,shj}-<target triple>. kisui puts the shj next to it
+# desktop/src-tauri/binaries/{kisui,shj}-<target triple>. kisui puts the shj next to it
 # first on the PATH of the terminals in its panes.
 #
 #   packaging/build-kisui.sh VERSION SHJ_DIR [macos]
 #
 # VERSION is the GUI's version (X.Y.Z, or X.Y.Z-nightly.<yyyymmdd>.g<sha> for a
 # nightly); kisui gets it, since it is the GUI's server. SHJ_DIR holds the shj of
-# every OS and CPU as apps/editor/packaging/build-shj.sh leaves them. Without "macos" it builds for the CPU
+# every OS and CPU as packaging/build-shj.sh leaves them. Without "macos" it builds for the CPU
 # this machine runs on (Linux). With "macos" it builds for macOS on Apple silicon
 # (aarch64-apple-darwin); macOS on Intel is not supported. Needs go.
 set -euo pipefail
@@ -22,7 +22,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$root/packaging/ldflags.sh"
 kisui_ldflags="$(ldflags "$version")"
 
-out="$root/ui/gui/src-tauri/binaries"
+out="$root/desktop/src-tauri/binaries"
 mkdir -p "$out"
 
 build() { # <GOOS> <GOARCH> <target triple>
