@@ -118,6 +118,9 @@ func TestPasteClipboardFails(t *testing.T) {
 	if got := a.desk.CurText().Buf.Text(); got == "ab\n" {
 		t.Error("the key after the paste is lost")
 	}
+	if !a.status.Bad() {
+		t.Errorf("the key after the paste hides the failure: status %q", a.status.Msg())
+	}
 	a, f = clipCore(t, "ab\n")
 	pressed(a, textKey(" "), textKey("p"))
 	clipAnswered(t, a, f, "", nil)
