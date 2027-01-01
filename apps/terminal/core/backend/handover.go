@@ -92,7 +92,7 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program
 			bracketedPaste: false,
 			appCursor:      false,
 		},
-		partial:   partialSeq{state: partialNone, osc: false, buf: nil},
+		partial:   partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil},
 		following: false,
 		progress:  time.Time{},
 		room:      make(chan struct{}, 1),

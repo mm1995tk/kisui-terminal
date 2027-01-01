@@ -142,6 +142,17 @@ func TestSilentWindowDoesNotStopShell(t *testing.T) {
 	h.start(t, "t1")
 	h.attach(t, "t1")
 	done := filepath.Join(t.TempDir(), "done")
+	h.typeIn(t, "t1", "cat '"+imageFile(t)+"'; : > '"+done+"'\n")
+	waitFor(t, "the program to end without acks", func() bool { _, err := os.Stat(done); return err == nil })
+}
+
+// 字の出力は、Window が遅くても待たない（Window の速さに合わせると、大量に出すプログラムが何倍も遅くなる）。
+func TestTextDoesNotWaitForWindow(t *testing.T) {
+	h := newHost(t)
+	h.mgr.ackWait = time.Hour
+	h.start(t, "t1")
+	h.attach(t, "t1")
+	done := filepath.Join(t.TempDir(), "done")
 	h.typeIn(t, "t1", "head -c 4194304 /dev/zero; : > '"+done+"'\n")
 	waitFor(t, "the program to end without acks", func() bool { _, err := os.Stat(done); return err == nil })
 }
@@ -152,7 +163,7 @@ func TestFreezeWhileWaitingForWindow(t *testing.T) {
 	h.mgr.ackWait = time.Hour
 	tm := h.start(t, "t1")
 	h.attach(t, "t1")
-	h.typeIn(t, "t1", "head -c 4194304 /dev/zero\n")
+	h.typeIn(t, "t1", "cat '"+imageFile(t)+"'\n")
 	waitFor(t, "the pump to wait", func() bool {
 		tm.mu.Lock()
 		defer tm.mu.Unlock()
@@ -218,7 +229,7 @@ func TestPartialSeq(t *testing.T) {
 		{"\x1b_" + long + "\x1b\\", ""},
 	} {
 		for _, step := range []int{1, 3, len(c.in)} {
-			s := partialSeq{state: partialNone, osc: false, buf: nil}
+			s := partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil}
 			for b := []byte(c.in); len(b) > 0; {
 				n := min(step, len(b))
 				s.feed(b[:n])
@@ -243,7 +254,7 @@ func TestPartialSeqContinuesLikeUninterrupted(t *testing.T) {
 	} {
 		whole, restored := newEmulator(t), newEmulator(t)
 		_, _ = whole.Write([]byte(c.head))
-		s := partialSeq{state: partialNone, osc: false, buf: nil}
+		s := partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil}
 		s.feed([]byte(c.head))
 		screen, err := whole.Serialize(0)
 		if err != nil {
@@ -268,4 +279,36 @@ func newEmulator(t *testing.T) *emulator.Emulator {
 	}
 	t.Cleanup(em.Close)
 	return em
+}
+
+// 画像の途中（読むのを待ってよい所）の見分け。
+func TestPartialSeqImage(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want bool
+	}{
+		{"text", false},
+		{"\x1b_Ga=T,f=100,m=1;AA", true},
+		{"\x1b_Ga=T,f=100,m=1;AA\x1b\\", true}, // 次の塊を待っている
+		{"\x1b_Gm=1;AA\x1b\\\x1b[3", true},
+		{"\x1b_Gm=1;AA\x1b\\\x1b_Gm=0;AA", true},
+		{"\x1b_Gm=1;AA\x1b\\\x1b_Gm=0;AA\x1b\\", false},
+		{"\x1b_Ga=T,f=100;AA\x1b\\", false}, // 1 つで送り終わった
+		{"\x1b_Ga=T;m=1\x1b\\", false},      // データの中の m=1
+		{"\x1b_Xm=1;AA\x1b\\", false},       // 画像でない APC
+		{"\x1b]52;c;AA", false},
+		{"\x1b_Gm=1;AA\x1b\\" + strings.Repeat("a", maxPlain+1), false}, // 続きを送らずにやめた
+	} {
+		for _, step := range []int{1, len(c.in)} {
+			s := partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil}
+			for b := []byte(c.in); len(b) > 0; {
+				n := min(step, len(b))
+				s.feed(b[:n])
+				b = b[n:]
+			}
+			if got := s.image(); got != c.want {
+				t.Errorf("%.60q in steps of %d: image = %v, want %v", c.in, step, got, c.want)
+			}
+		}
+	}
 }

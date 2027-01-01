@@ -72,7 +72,7 @@ func TestReadScreenTimeout(t *testing.T) {
 			appCursor:      false,
 		},
 		base:      0,
-		partial:   partialSeq{state: partialNone, osc: false, buf: nil},
+		partial:   partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil},
 		following: false,
 		progress:  time.Time{},
 		room:      make(chan struct{}, 1),

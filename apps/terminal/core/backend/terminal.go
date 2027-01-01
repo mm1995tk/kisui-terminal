@@ -4,9 +4,10 @@ package backend
 //
 // PTY の出力は Screen に変換せず、そのまま term.output で流す（ui/tui/internal/vt は使わない）。
 // 出力は 1 ターミナルにつき最大 1 MiB のリングバッファに溜め、seq はそのバイト数の累計。
-// GUI が term.ack で返した seq から 256 KiB より先は送らない。GUI が受け取り続けている間は、送り残しが maxUnsent を
-// 超えたら PTY を読むのも待つ（waitForWindow。捨てると、大きい画像などが欠ける）。GUI がいない・ackWait の間 ack が
-// 進まないときは待たずに読み続け、溢れた分は捨てる（見えていないペインや止まった GUI で、シェルを止めない）。
+// GUI が term.ack で返した seq から 256 KiB より先は送らない。止まっても PTY は読み続け、溢れた分は捨てる。
+// ただし、画像のデータを受け取っている途中で、GUI が受け取り続けている間は、送り残しが maxUnsent を超えたら PTY を読むのも
+// 待つ（waitForWindow。画像は、途中が欠けると取り直せない）。字の出力は待たない（GUI の速さに合わせると、大量に出すプログラムが
+// 何倍も遅くなる）。
 // リングバッファは、この送り出し（ack の範囲）のためだけに持つ。
 //
 // GUI が取り直す（つなぎ直し・溢れて欠けた）ときは、過去のバイト列は流さず、欄ごとの画面の状態
@@ -46,7 +47,7 @@ const (
 	chunkSize = 32 << 10  // term.output 1 通の最大
 	maxTitle  = 256
 
-	// maxUnsent は、GUI が受け取り続けている間に、送らずに溜めてよい量。多いほど、Ctrl+C で止めたあとに流れる残りが増える。
+	// maxUnsent は、画像を GUI の速さに合わせて読む間に、送らずに溜めてよい量。多いほど、Ctrl+C で止めたあとに流れる残りが増える。
 	maxUnsent = 128 << 10
 	// ackWait は、ack がこの間進まなければ、GUI は受け取っていない（ペインを外した・止まった）とみなす時間。
 	ackWait = 3 * time.Second
@@ -139,7 +140,7 @@ type terminal struct {
 	total      int64     // これまでに読んだバイト数（seq）
 	sent       int64     // ここまで送った
 	acked      int64     // GUI が処理したと言ったところ
-	following  bool      // GUI が受け取り続けている（ack か attach が来た）。送り残しが溜まったら PTY を読むのを待つ
+	following  bool      // GUI が受け取り続けている（ack か attach が来た）
 	progress   time.Time // 最後に ack か attach が来たとき
 	osc        oscScan
 	partial    partialSeq  // 途中まで届いたシーケンス。画面の状態の書き出しに足す
@@ -321,7 +322,7 @@ func (m *manager) Start(id string, o apphost.TerminalOptions) (*apphost.Program,
 			bracketedPaste: false,
 			appCursor:      false,
 		},
-		partial:   partialSeq{state: partialNone, osc: false, buf: nil},
+		partial:   partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil},
 		following: false,
 		progress:  time.Time{},
 		room:      make(chan struct{}, 1),
@@ -346,7 +347,7 @@ func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
 	t.cwd = normalizePath(o.Dir)
 	t.osc = oscScan{state: 0, buf: nil}
-	t.partial = partialSeq{state: partialNone, osc: false, buf: nil} // 前のプログラムが書きかけたものに、続きは来ない
+	t.partial = partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil} // 前のプログラムが書きかけたものに、続きは来ない
 	t.mu.Unlock()
 	st := t.State() // 始めたときの様子（すぐに終わっても、始めたものの pid を返す）
 	t.startPump()
@@ -376,13 +377,13 @@ func (t *terminal) startPump() {
 	})
 }
 
-// waitForWindow は、GUI が受け取り続けているのに送り残しが溜まっている間、待つ。ack が ackWait の間進まなければ、
+// waitForWindow は、画像のデータの途中で、GUI が受け取り続けているのに送り残しが溜まっている間、待つ。ack が ackWait の間進まなければ、
 // 次に ack か attach が来るまで待たないことにする。引き継ぎ（Freeze）が止めに来たら戻る。
 func (t *terminal) waitForWindow() {
 	start := time.Now()
 	for {
 		t.mu.Lock()
-		if !t.following || t.total-t.sent < maxUnsent || t.pause.Pausing() {
+		if !t.partial.image() || !t.following || t.total-t.sent < maxUnsent || t.pause.Pausing() {
 			t.mu.Unlock()
 			return
 		}
@@ -420,7 +421,7 @@ func (t *terminal) signalRoom() {
 	}
 }
 
-// pump は PTY を読み続けてリングバッファに溜め、送れるなら送る。止まった GUI には送らないが読むのはやめない（waitForWindow）。
+// pump は PTY を読み続けてリングバッファに溜め、送れるなら送る。止まった GUI には送らないが、読むのはやめない（画像の途中だけ待つ。waitForWindow）。
 // 引き継ぎ（handover.go）のときは、読みの期限を過去にされて止まり（park）、止めるのをやめたら読み直す。
 func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	buf := make([]byte, chunkSize)
@@ -547,7 +548,9 @@ func (t *terminal) flush() {
 		t.mu.Lock()
 		// GUI がまだ処理していない分が範囲いっぱいなら、リングが溢れても送らない。ここで捨てられた分を飛ばして送り続けると、
 		// 出力が GUI より速い間（yes など）は範囲が効かず、GUI に溜まり続けて、打ったキーや session.ping の返事が何秒も遅れる。
-		if t.sent-t.acked >= ackWindow {
+		// 範囲の残りが 1 通に満たないときも、ack が進むまで待つ。小さい ack のたびに小さい 1 通を送ると、小さい通が回り続けて
+		// 遅くなる（TCP の silly window syndrome と同じ）。
+		if t.acked+ackWindow-t.sent < min(chunkSize, t.total-t.sent) {
 			t.mu.Unlock()
 			return
 		}
