@@ -28,7 +28,7 @@ import (
 )
 
 // tell.go is what a UI may tell the parts of State, whose fields it does not see. What it
-// does to the scrolls is in scroll.go, and what it reads is in Facts.
+// does to the scrolls is in ops/pointing, and what it reads is in Facts.
 
 // SetIDE hands the editor the Claude Code IDE server it answers.
 func (a *State) SetIDE(s *ide.Server) { a.link.Serve(s) }
@@ -42,6 +42,11 @@ type Notices interface {
 
 // StatusLine is the message of the status line, where a UI says what it has to say itself.
 func (a *State) StatusLine() Notices { return &a.status }
+
+// HoldCtrl says that Ctrl has been held for a while with no other key, or that it was
+// let go. Insert mode then shows the keys that go with it. Only a UI that sees Ctrl
+// itself says so, which a terminal does not report.
+func (a *State) HoldCtrl(on bool) { a.ctrlHeld = on }
 
 // ---- the tests of the UIs ----
 

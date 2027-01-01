@@ -490,14 +490,14 @@ func TestCardPopup(t *testing.T) {
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
 	a.editKeys.BackToNormal()
-	if !a.textKeys().wantsReleases() {
+	if !a.textKeys().WantsReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}
 	SpaceMode(a, "v", "S")
 	if a.pulls.Review().Composer() == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if a.textKeys().wantsReleases() {
+	if a.textKeys().WantsReleases() {
 		t.Error("key releases asked for while composing")
 	}
 }

@@ -17,3 +17,8 @@ func ThemeGen() int { return theme.Gen() }
 
 // StyleColor is the color the active theme gives to st ("" when it has none).
 func StyleColor(st Style) string { return theme.Color(st) }
+
+// ActivateTheme makes t the theme core reads, and drops the caches of what was
+// made with the old one. The UI calls it from its Port.SetPalette, which also
+// rebuilds what it draws with.
+func ActivateTheme(t *Theme) { theme.Activate(t) }

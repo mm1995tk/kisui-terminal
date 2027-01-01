@@ -57,11 +57,11 @@ type State struct {
 	cmd  cmdline.State // the bottom command line ("#" go to line, "s" select; cmdline.go)
 	find find.Box      // the find box ("/" and "?", Ctrl+F in insert mode; ops/finding)
 
-	yanks  yanks.History  // the texts that were yanked (yanks.go)
-	lang   language.State // the language servers, and what is shown of them (language.go)
-	snip   snippet.State  // the snippet of a completion being filled in
-	clip   pasting.Wait   // the clipboard being read for a paste (ops/pasting)
-	copied titleCopied    // the copy icon of the title row showing a copy (copypath.go)
+	yanks  yanks.History   // the texts that were yanked (yanks.go)
+	lang   language.State  // the language servers, and what is shown of them (language.go)
+	snip   snippet.State   // the snippet of a completion being filled in
+	clip   pasting.Wait    // the clipboard being read for a paste (ops/pasting)
+	copied ops.TitleCopied // the copy icon of the title row showing a copy (ops/curpath.go)
 
 	link  agentlink.State // the coding agents: what they show, the changes they ask to make, and the IDE connection (agent.go)
 	pulls pullreq.State   // the branch checked out, the pull request compared with and its review (pullreq.go)
@@ -70,7 +70,7 @@ type State struct {
 	ctrlHeld bool             // Ctrl has been held for a while (HoldCtrl)
 	lineFlip lineFlip         // line numbers shown the other way (\ held, or toggled with \)
 
-	embedded *field.State // what a field of another App has; nil = not a field (field.go)
+	embedded *field.State // what a field of another App has; nil = not a field (ops/embedding)
 	single   bool         // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 }
 
@@ -155,7 +155,7 @@ func build(sh *Shared, p event.Port, root string, single bool) (*State, error) {
 		lang:     language.New(cfg, root),
 		snip:     snippet.State{},
 		clip:     pasting.Wait{},
-		copied:   titleCopied{path: "", seq: 0},
+		copied:   ops.TitleCopied{},
 		link:     agentlink.New(root, single, sh.Build.Config),
 		status:   statusline.State{},
 		ask:      ask.State[func() []event.Effect]{},

@@ -87,7 +87,7 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 	a.TwoPanes().Split()
 	a.ExecCommand("o b.txt")
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
-	if !ok || a.CurPath().path() != filepath.Join(dir, "b.txt") {
+	if !ok || a.CurPath().Path() != filepath.Join(dir, "b.txt") {
 		t.Fatalf("main = %+v", a.Screen(testRoom(true)).Main)
 	}
 	other, ok := s.First.(view.Text)
@@ -103,8 +103,8 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a.Press(shape.PressCopyOther)
-	if a.editKeys.Register() != "a.txt" || a.CurPath().path() != filepath.Join(dir, "a.txt") {
-		t.Errorf("copied %q, in %q", a.editKeys.Register(), a.CurPath().path())
+	if a.editKeys.Register() != "a.txt" || a.CurPath().Path() != filepath.Join(dir, "a.txt") {
+		t.Errorf("copied %q, in %q", a.editKeys.Register(), a.CurPath().Path())
 	}
 }
 

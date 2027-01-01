@@ -2,6 +2,7 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 )
 
@@ -23,7 +24,7 @@ func (a *State) previews() scene.Previews {
 func (a *State) Panes() scene.Panes {
 	return scene.NewPanes(a.texts(), a.previews(), scene.PaneParts{
 		Keys: &a.editKeys, Lang: &a.lang, Pulls: &a.pulls, Find: &a.find, Set: &a.settings.Config.Editor,
-		Root: a.root, Single: a.single, Copied: a.copied.path, Relative: a.lineFlip.relative(a.settings.Config.Editor.LineNumber), Typing: a.cmd.IsOpen(),
+		Root: a.root, Single: a.single, Copied: a.copied.Path(), Relative: a.lineFlip.relative(a.settings.Config.Editor.LineNumber), Typing: a.cmd.IsOpen(),
 	})
 }
 
@@ -47,3 +48,19 @@ func (a *State) reviewPopups() scene.Review {
 
 // Images is the images that the parts of the screen name.
 func (a *State) Images() scene.Images { return scene.NewImages(&a.desk) }
+
+// Caret is where the keys are on the screen now.
+func (a *State) Caret() scene.Caret {
+	return scene.Caret{
+		Taker: a.route().Taker(), Regions: &a.regions, Side: a.side(), Search: a.search, Palette: &a.pal.State,
+		PaletteW: ops.PaletteWidth(a.regions.Sizes()), Review: a.pulls.Review(), Line: &a.cmd, Find: &a.find,
+	}
+}
+
+// textKeys is what the keys that act on the text can do.
+func (a *State) textKeys() scene.TextKeys {
+	return scene.TextKeys{
+		Desk: &a.desk, Keys: &a.editKeys, Focus: a.regions.Focus(), Taker: a.route().Taker(), CtrlHeld: a.ctrlHeld,
+		Field: a.embedded != nil,
+	}
+}

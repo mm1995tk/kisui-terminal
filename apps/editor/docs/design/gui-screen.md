@@ -169,7 +169,7 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## 欄
 
-ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/state/field.go`・`ui/gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
+ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/ops/embedding`・`ui/gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
 
 - 文章・補完の候補・文章の使い道は、欄を置いた App（host）が持つ。shj が持つのは、キーと画面だけ。だから、いつ終わっても、host の文章で始め直せる。
 - ファイルとプロジェクトの操作（保存・パレット・木・git・LSP・タブ）は無い。`Space` は、クリップボードの `y`・`p`・`P`・`r` だけ。

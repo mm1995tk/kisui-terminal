@@ -29,7 +29,7 @@ func (a *State) completions() ops.Completions {
 // field the App it is in.
 func (a *State) completion(t *desk.Tab) []event.Effect {
 	if a.embedded != nil && t.IsText() {
-		a.Field().ask(true)
+		a.Field().Ask(true)
 		return nil
 	}
 	return a.language().Did(a.lang.Completion(&a.desk, t))

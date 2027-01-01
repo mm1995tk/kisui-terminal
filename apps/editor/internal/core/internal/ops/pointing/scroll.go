@@ -1,4 +1,4 @@
-package state
+package pointing
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
@@ -12,8 +12,8 @@ type Scroll struct {
 	texts scene.Texts
 }
 
-// Scroll is the scrolls of the panes.
-func (a *State) Scroll() Scroll { return Scroll{desk: &a.desk, texts: a.texts()} }
+// NewScroll is the scrolls of the panes of d, whose texts are texts.
+func NewScroll(d *desk.State, texts scene.Texts) Scroll { return Scroll{desk: d, texts: texts} }
 
 // Stay leaves the view where it is, though the cursor has moved: for a UI where what is
 // pressed is in view.
