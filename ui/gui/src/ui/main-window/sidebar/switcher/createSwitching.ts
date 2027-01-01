@@ -87,11 +87,17 @@ export function createSwitching(deps: {
     go();
     focusUi.focusTerminal();
   }
-  function cancel() {
+  /** 何も選ばずに閉じて、キーを開く前の所へ戻す。戻した先（戻るのがこの後のこともある）がペインなら true */
+  function cancel(): boolean {
     const back = untrack(opened)?.back;
     close();
-    if (back && canReturn(back)) back.focus({ preventScroll: true });
-    else focusUi.focusTerminal();
+    if (back && canReturn(back)) {
+      back.focus({ preventScroll: true });
+      return focusUi.keyInPane();
+    }
+    // 起動の直後など、開く前にキーがどこにも無かった。キーがペインに移るのは後なので、今のキーの場所では決めない
+    focusUi.focusTerminal();
+    return true;
   }
 
   const switcher = createMemo(() => {
@@ -130,8 +136,7 @@ export function createSwitching(deps: {
         onNewTab: (gid) => deps.emptyTabs.add(gid),
         // ほかの操作をするために閉じる leave では、前に出さない（その操作は、この Window でする）
         onCancel: () => {
-          cancel();
-          if (focusUi.keyInPane()) focusUi.passToDetached();
+          if (cancel()) focusUi.passToDetached();
         },
       }),
     );
