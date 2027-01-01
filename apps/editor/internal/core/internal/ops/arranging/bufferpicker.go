@@ -1,4 +1,4 @@
-package state
+package arranging
 
 import (
 	"path/filepath"
@@ -23,9 +23,9 @@ type BufferPicker struct {
 	root  string // the folder that a path is told from
 }
 
-// BufferPicker is the list of the open tabs.
-func (a *State) BufferPicker() BufferPicker {
-	return BufferPicker{desk: &a.desk, files: a.files(), pal: a.pal, root: a.root}
+// NewBufferPicker is the list of the tabs of d, whose paths are told from root.
+func NewBufferPicker(d *desk.State, files stage.Files, pal *ops.Palette, root string) BufferPicker {
+	return BufferPicker{desk: d, files: files, pal: pal, root: root}
 }
 
 // Pick lists open tabs (Helix "Space b"), the one seen last first and the

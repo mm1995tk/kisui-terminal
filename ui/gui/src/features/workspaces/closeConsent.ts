@@ -93,11 +93,11 @@ export interface CloseConsent {
 /** 承認の持ち主を作る。Solid の所有者の中で呼ぶ。 */
 export function createCloseConsents(deps: {
   gws: () => GwsState;
-  sessions: Pick<Sessions, "sessions" | "states">;
+  sessions: Pick<Sessions, "serveOf" | "states">;
   appStates: Pick<AppStates, "lossOf">;
 }) {
   const { gws, appStates } = deps;
-  const { sessions, states } = deps.sessions;
+  const { serveOf, states } = deps.sessions;
   /** 進んでいる承認の見直し。中身が外へ出たのを、戻ってくる前に見る */
   const live = new Set<(s: GwsState) => void>();
   createEffect(() => {
@@ -168,8 +168,8 @@ export function createCloseConsents(deps: {
       const checks = refs.flatMap((r) =>
         r.kind === "term" && states()[r.target]?.kind === "connected"
           ? [
-              sessions()
-                [r.target]!.closeCheck(r.ws)
+              serveOf(r.target)!
+                .closeCheck(r.ws)
                 .then((loss) => [refKey(r), loss] as const),
             ]
           : [],

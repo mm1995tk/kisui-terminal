@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -138,6 +140,19 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 	a.regions.SetFocus(regions.FocusEditor)
 	ready(t, a, a.desk.CurText())
 	return a
+}
+
+// ready waits until the servers of tab have started.
+func ready(t *testing.T, a *State, tab *desk.Tab) {
+	t.Helper()
+	cs, _ := language.ServersForTest(&a.lang).Clients(tab.Lang(), tab.Buf.Path, tab.Servers())
+	for _, c := range cs {
+		select {
+		case <-c.Ready():
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%s did not initialize", c.Name)
+		}
+	}
 }
 
 // request makes the request that effs asks for and hands the core its reply.

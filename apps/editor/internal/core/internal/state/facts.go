@@ -84,9 +84,9 @@ func (a *State) Facts() Facts {
 	return Facts{
 		Root: a.root, Single: a.single, Field: a.embedded != nil, Unsaved: a.Leaving().Unsaved() > 0,
 
-		Focus: a.regions.Focus(), Overlaid: a.overlayOpen(), FollowsPointer: a.settings.Config.Editor.MouseHover, WantsReleases: a.textKeys().wantsReleases(),
+		Focus: a.regions.Focus(), Overlaid: a.overlayOpen(), FollowsPointer: a.settings.Config.Editor.MouseHover, WantsReleases: a.textKeys().WantsReleases(),
 
-		Layout: a.regions.Layout(), EditorBorder: a.Regions().editorBorder(), BorderAcross: a.Regions().borderAcross(),
+		Layout: a.regions.Layout(), EditorBorder: a.Regions().EditorBorder(), BorderAcross: a.Regions().BorderAcross(),
 		BodyH: a.SideBar().BodyH(), ExplorerH: a.SideBar().TreeH(), DiffOn: a.desk.Diff().On(), DiffBandRows: a.desk.Diff().BandRows(),
 
 		Split: a.desk.SplitWanted(), Side: a.desk.PaneSide(), Cur: paneFacts(&a.desk, a.desk.Cur()), Other: paneFacts(&a.desk, a.desk.Other()),

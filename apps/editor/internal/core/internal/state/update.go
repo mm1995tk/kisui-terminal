@@ -20,7 +20,7 @@ func (a *State) Update(msg any) []event.Effect {
 	}
 	_, _, ver := a.Field().Text()
 	effs := a.handle(msg)
-	a.Field().typed(msg, ver)
+	a.Field().Typed(msg, ver)
 	return a.round(effs)
 }
 

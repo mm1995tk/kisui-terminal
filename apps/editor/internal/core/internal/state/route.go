@@ -35,7 +35,7 @@ func (a *State) give(to route.Receiver, in keys.Key) (effs []event.Effect, handl
 	case route.Nobody:
 		return nil, false
 	case route.Field:
-		return nil, a.embedded != nil && a.Field().key(in)
+		return nil, a.embedded != nil && a.Field().Key(in)
 	case route.Taken:
 		return a.keyTo(a.route().Taker(), in)
 	case route.Terminal:
@@ -83,7 +83,7 @@ func (a *State) bubbleKey(key string) (handled bool) {
 
 // snippetKey moves between the stops of the snippet being filled in.
 func (a *State) snippetKey(key string) (handled bool) {
-	if !a.snip.Key(key, a.textKeys().typedInto()) {
+	if !a.snip.Key(key, a.textKeys().TypedInto()) {
 		return false
 	}
 	a.desk.Follow()
@@ -188,7 +188,7 @@ func (a *State) keyTo(to route.Taker, in keys.Key) (effs []event.Effect, handled
 	case route.TakerFind:
 		return a.onSide(func(*desk.Tab) []event.Effect { a.FindBox().Take(in); return nil }), true
 	case route.TakerResizeMode:
-		a.Regions().resizeKey(in.String())
+		a.Regions().ResizeKey(in.String())
 		return nil, true
 	}
 	return nil, false

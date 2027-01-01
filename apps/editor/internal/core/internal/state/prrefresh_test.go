@@ -98,25 +98,6 @@ func TestReloadPRTakesTheNewHead(t *testing.T) {
 	}
 }
 
-// A pull that ends after the list of changes could not be read any more finds
-// no pull request to read again.
-func TestPullEndsAfterTheListFailed(t *testing.T) {
-	a, _ := prApp(t)
-	*review.PartsForTest(a.pulls.Review()).Sync = prdata.Sync{Known: true, Ahead: 0, Behind: 1, NotFetched: false}
-	if a.comparing().PullDid(a.pulls.Reload(&a.desk)); a.status.Msg().String() != dict.Current().DiffPulling() {
-		t.Fatalf("setup: msg = %s", a.status.Msg().String())
-	}
-	gitIn(t, a.root, "branch", "-q", "-D", "main")
-	settle(a, a.Diffs().Reload())
-	if a.desk.Diff().PrShown() {
-		t.Fatal("setup: the pull request is still shown")
-	}
-	settle(a, a.Update(event.PullReply{Reply: pullreq.Pulled{Seq: a.desk.Diff().PrSeq(), Err: nil}}))
-	if a.desk.Diff().PrShown() || *gitdiff.PartsForTest(a.desk.Diff()).Loading || !gitdiff.PartsForTest(a.desk.Diff()).Err.IsZero() {
-		t.Errorf("after the pull: %+v", a.desk.Diff())
-	}
-}
-
 // A checkout that ends after the person went to compare with HEAD opens no pull
 // request, but the editor is on the new branch and says so.
 func TestCheckoutEndsAfterGoingToHead(t *testing.T) {

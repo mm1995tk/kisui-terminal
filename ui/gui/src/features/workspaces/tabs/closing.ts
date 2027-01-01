@@ -42,7 +42,7 @@ import type { ShownPages } from "../shownPages.ts";
 
 /** タブを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createTabClosing(deps: {
-  sessions: Pick<Sessions, "sessions" | "states">;
+  sessions: Pick<Sessions, "serveOf" | "states">;
   workspaces: Pick<
     Workspaces,
     | "focus"
@@ -52,6 +52,7 @@ export function createTabClosing(deps: {
     | "shownContent"
     | "rows"
     | "justCreated"
+    | "showByRule"
   >;
   pageTabs: Pick<PageTabs, "close">;
   shownPages: Pick<ShownPages, "keyOf" | "drop">;
@@ -59,16 +60,22 @@ export function createTabClosing(deps: {
   appStates: Pick<AppStates, "lossOf">;
   setFocusError: ReportProblem;
   focusTerminal: () => void;
-  /** ワークスペース gid で出すものを、中身 ref に替える。そこへは移らず、キーも動かさない（controller.ts） */
-  putShown: (gid: string, ref: TabRef) => void;
-  /** 今出しているタブの key。キーで移っている途中なら、向かっている先（controller.ts） */
+  /** 今出しているタブの key。移っている途中なら、向かっている先（controller.ts） */
   currentTabKey: () => string | undefined;
 }) {
-  const { setFocusError, focusTerminal, putShown, currentTabKey } = deps;
+  const { setFocusError, focusTerminal, currentTabKey } = deps;
   const { pageTabs, shownPages } = deps;
-  const { sessions, states } = deps.sessions;
-  const { focus, gws, setGws, currentGws, shownContent, rows, justCreated } =
-    deps.workspaces;
+  const { serveOf, states } = deps.sessions;
+  const {
+    focus,
+    gws,
+    setGws,
+    currentGws,
+    shownContent,
+    rows,
+    justCreated,
+    showByRule,
+  } = deps.workspaces;
   const consents = createCloseConsents({ ...deps, gws });
 
   /**
@@ -86,7 +93,7 @@ export function createTabClosing(deps: {
     if (!shown) return;
     const left = untrack(gws).list.find((g) => g.id === was.id)?.tabs ?? [];
     const next = tabAfter(was, left, key, back);
-    if (next) putShown(was.id, next);
+    if (next) showByRule(was.id, next);
   }
 
   /**
@@ -283,7 +290,7 @@ export function createTabClosing(deps: {
   ): Promise<"closed" | CloseRefusal | "gone"> {
     if (!gwsOfTerm(untrack(gws), target, ws)) return "gone";
     justCreated.delete(termKey(target, ws)); // 閉じたタブを、整理で守り続けない
-    const s = sessions()[target];
+    const s = serveOf(target);
     if (!s || states()[target]?.kind !== "connected") {
       setGws(dropTab(untrack(gws), termKey(target, ws)));
       return "closed";

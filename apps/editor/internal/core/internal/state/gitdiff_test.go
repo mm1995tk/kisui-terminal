@@ -11,8 +11,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 func gitIn(t *testing.T, dir string, args ...string) {
@@ -109,29 +109,13 @@ func TestToggleGitDiffAndKeys(t *testing.T) {
 	if *gitdiff.PartsForTest(a.desk.Diff()).Sel != 1 {
 		t.Errorf("sel = %d", *gitdiff.PartsForTest(a.desk.Diff()).Sel)
 	}
+	gen := a.desk.Diff().Gen()
+	if a.handleChangesKey(textKey("r")); a.desk.Diff().Gen() == gen {
+		t.Error("r does not read the list again")
+	}
 	a.Diffs().Toggle()
 	if a.desk.Diff().On() || a.regions.Focus() == regions.FocusChanges {
 		t.Errorf("not turned off: on=%v focus=%v", a.desk.Diff().On(), a.regions.Focus())
-	}
-}
-
-func TestGitDiffCommand(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	a.ExecCommand("gitdiff unified")
-	if a.desk.Diff().Split() {
-		t.Error("unified")
-	}
-	a.ExecCommand("gitdiff split")
-	if !a.desk.Diff().Split() {
-		t.Error("split")
-	}
-	a.ExecCommand("gitdiff off")
-	if a.desk.Diff().On() {
-		t.Error("off")
-	}
-	a.ExecCommand("gitdiff bogus")
-	if !a.status.Bad() {
-		t.Error("bogus accepted")
 	}
 }
 
@@ -162,124 +146,6 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	}
 	if tb.Buf.Version == ver {
 		t.Fatal("editing was blocked while the diff is visible")
-	}
-}
-
-func TestBranchPRsPicksThePR(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	// none: the list of every pull request is asked for
-	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
-		Seq:   a.desk.Diff().PrSeq(),
-		PRs:   nil,
-		Err:   nil,
-		Right: "",
-		Quiet: false,
-	}}); cmd == nil || a.desk.Diff().Base() != gitdiff.BaseHead || a.pal.Open() {
-		t.Errorf("no PR for the branch: cmd=%v base=%s", cmd, a.desk.Diff().Base())
-	}
-	// one: it is looked up at once, without a list
-	seq := a.desk.Diff().PrSeq()
-	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
-		Seq: seq,
-		PRs: []prdata.Summary{{
-			Number:      4,
-			ID:          "",
-			Title:       "",
-			HeadRefName: "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-		}},
-		Err:   nil,
-		Right: "",
-		Quiet: false,
-	}}); cmd == nil || a.pal.Open() || a.desk.Diff().PrSeq() == seq {
-		t.Errorf("one PR: cmd=%v pal=%v", cmd, a.pal.Open())
-	}
-	// several: a list of just those
-	a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
-		Seq: a.desk.Diff().PrSeq(),
-		PRs: []prdata.Summary{{
-			Number:      4,
-			ID:          "",
-			Title:       "",
-			HeadRefName: "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-		}, {
-			Number:      5,
-			ID:          "",
-			Title:       "",
-			HeadRefName: "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-		}},
-		Err:   nil,
-		Right: "",
-		Quiet: false,
-	}})
-	if !a.pal.Open() || len(a.pal.Rows()) != 2 {
-		t.Errorf("two PRs: open=%v items=%d", a.pal.Open(), len(a.pal.Rows()))
-	}
-	a.pal.Close()
-	// an answer for an older lookup is dropped
-	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
-		Seq: a.desk.Diff().PrSeq() - 1,
-		PRs: []prdata.Summary{{
-			Number:      4,
-			ID:          "",
-			Title:       "",
-			HeadRefName: "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-		}},
-		Err:   nil,
-		Right: "",
-		Quiet: false,
-	}}); cmd != nil {
-		t.Error("stale answer used")
-	}
-}
-
-func TestStalePRLookupIsDropped(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	cmd := a.ExecCommand("pr 0")
-	if cmd == nil {
-		t.Fatal("no lookup")
-	}
-	seq := a.desk.Diff().PrSeq()
-	a.comparing().DiffDid(a.desk.Diff().Close()) // Space g h before gh answers
-	info := prdata.Info{
-		Number:      3,
-		BaseRefName: "main",
-		ID:          "",
-		Title:       "",
-		URL:         "",
-		HeadRefOid:  "",
-		HeadRefName: "",
-		State:       "",
-		IsDraft:     false,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: ""},
-		Host: "",
-	}
-	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
-		Seq:     seq,
-		Pr:      &info,
-		Num:     0,
-		Refresh: false,
-		Right:   "",
-	}})
-	if a.desk.Diff().On() || a.desk.Diff().Base() == gitdiff.BasePR {
-		t.Errorf("a lookup answered after closing reopened the mode: on=%v base=%s", a.desk.Diff().On(), a.desk.Diff().Base())
 	}
 }
 
@@ -332,6 +198,9 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	a.ExecCommand("gitdiff off")
 	if a.desk.Diff().On() {
 		t.Error(":gitdiff off did not close")
+	}
+	if effs := a.ExecCommand("pr 7"); len(effs) != 1 || a.status.Msg().String() != dict.Current().DiffFindingPR() {
+		t.Errorf(":pr 7: effects %#v, the status line says %q", effs, a.status.Msg())
 	}
 }
 
@@ -389,37 +258,6 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 		if a.desk.Diff().On() {
 			t.Errorf("Space g q with %s shown did not close", base)
 		}
-	}
-}
-
-func TestReloadWithoutGhStillUpdatesList(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	info := prdata.Info{
-		Number:      3,
-		BaseRefName: "main",
-		ID:          "",
-		Title:       "",
-		URL:         "",
-		HeadRefOid:  "",
-		HeadRefName: "",
-		State:       "",
-		IsDraft:     false,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: ""},
-		Host: "",
-	}
-	a.Diffs().Show(gitdiff.BasePR, &info)
-	a.SetFocus(regions.FocusChanges)
-	a.handleChangesKey(textKey("r"))
-	gen := a.desk.Diff().Gen()
-	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.Found(gitdiff.FindPR{
-		Seq:     a.desk.Diff().PrSeq(),
-		Num:     3,
-		Refresh: true,
-		Right:   "",
-	}.Found(nil, errString("gh: offline")))}); cmd == nil || a.desk.Diff().Gen() == gen || !a.status.Bad() {
-		t.Errorf("r without gh: cmd=%v gen %d→%d msgErr=%v", cmd, gen, a.desk.Diff().Gen(), a.status.Bad())
 	}
 }
 

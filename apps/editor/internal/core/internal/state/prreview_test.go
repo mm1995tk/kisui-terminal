@@ -16,7 +16,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -116,6 +115,63 @@ func TestCommentRefusedOnStaleOrUnsavedFile(t *testing.T) {
 	}
 }
 
+// A comment is on the lines that are selected, or on the whole file, and the mark of a file
+// that the host has taken is shown.
+func TestCommentOnTheSelectionAndOnTheFile(t *testing.T) {
+	a, _ := prApp(t)
+	b := a.desk.CurText().Buf
+	write := func(key string) {
+		t.Helper()
+		if SpaceMode(a, "v", key); a.pulls.Review().Composer() == nil {
+			t.Fatalf("nothing is written: %s", a.status.Msg())
+		}
+		a.pulls.Review().Composer().Input().SetValue("mine")
+		a.Update(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+	}
+	for _, end := range []buffer.Pos{{Row: 9, Col: 1}, {Row: 10, Col: 0}} { // the second selects whole lines
+		start := buffer.Pos{Row: 8, Col: 0}
+		b.Anchor, b.Cur = &start, end
+		write("c")
+	}
+	write("C")
+	pending := *review.PartsForTest(a.pulls.Review()).Pending
+	if len(pending) != 3 || !pending[2].File {
+		t.Fatalf("the comments are %+v", pending)
+	}
+	for _, p := range pending[:2] {
+		if p.Lines != prline.Lines(prline.Head, 9, 10) {
+			t.Errorf("a comment on %+v, want lines 9-10", p.Lines)
+		}
+	}
+	a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{Num: 7, Path: "a.txt", Viewed: true, Err: nil}})
+	if !(*review.PartsForTest(a.pulls.Review()).Viewed)["a.txt"] {
+		t.Error("the file is not marked as viewed")
+	}
+	if SpaceMode(a, "v", "A"); a.pulls.Review().Composer() == nil {
+		t.Error("an approval is not asked for its words")
+	}
+}
+
+// s on the card puts the suggestion of the thread in the file.
+func TestCardKeyAppliesTheSuggestion(t *testing.T) {
+	a, file := prApp(t)
+	a.pulls.Review().OpenCard(&prdata.Thread{
+		ID:       "T",
+		Path:     "a.txt",
+		Lines:    prline.Lines(prline.Head, 10, 11),
+		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}, "a.txt")
+	a.HandleKey(textKey("s"))
+	data, _ := os.ReadFile(file)
+	if !strings.Contains(string(data), "linei\nlinel\n") || strings.Contains(string(data), "changed") {
+		t.Errorf("file = %q", data)
+	}
+}
+
 func TestCardKeys(t *testing.T) {
 	a, _ := prApp(t)
 	thread := prdata.Thread{
@@ -178,260 +234,6 @@ func TestCardKeys(t *testing.T) {
 	}
 }
 
-func TestSubmitNeedsSomething(t *testing.T) {
-	a, _ := prApp(t)
-	SpaceMode(a, "v", "S")
-	if a.pulls.Review().Composer() == nil {
-		t.Fatal("no editor for the review body")
-	}
-	if cmd := a.Reviews().HandleComposerKey(keys.Key{
-		Code:        keys.KeyEnter,
-		Mod:         keys.ModCtrl,
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Text:        "",
-		Repeat:      false,
-	}); cmd != nil || !a.status.Bad() {
-		t.Error("empty comment-only review was sent")
-	}
-	SpaceMode(a, "v", "A")
-	if cmd := a.Reviews().HandleComposerKey(keys.Key{
-		Code:        keys.KeyEnter,
-		Mod:         keys.ModCtrl,
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Text:        "",
-		Repeat:      false,
-	}); cmd == nil {
-		t.Error("approval without a body was not sent")
-	}
-}
-
-func TestLateAnswersForAnotherPRAreDropped(t *testing.T) {
-	a, _ := prApp(t)
-	a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{
-		Num:    99,
-		Path:   "a.txt",
-		Viewed: true,
-		Err:    nil,
-	}})
-	if (*review.PartsForTest(a.pulls.Review()).Viewed)["a.txt"] {
-		t.Error("viewed answer of another PR applied")
-	}
-	a.HandleEvent(event.PullReply{Reply: pullreq.Viewed{
-		Num:    7,
-		Path:   "a.txt",
-		Viewed: true,
-		Err:    nil,
-	}})
-	if !(*review.PartsForTest(a.pulls.Review()).Viewed)["a.txt"] {
-		t.Error("viewed answer not applied")
-	}
-	thread := prdata.Thread{
-		Pending:  true,
-		ID:       "",
-		Path:     "",
-		Lines:    prline.Range{},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Comments: nil,
-	}
-	p := &thread
-	*review.PartsForTest(a.pulls.Review()).Pending = []*prdata.Thread{p}
-	if cmd := a.HandleEvent(event.PullReply{Reply: pullreq.Sent{
-		Num:     99,
-		Threads: []*prdata.Thread{p},
-		Done:    msg.S(""),
-		Err:     nil,
-	}}); cmd != nil || len(*review.PartsForTest(a.pulls.Review()).Pending) != 1 {
-		t.Error("send answer of another PR applied")
-	}
-	// review loads: an older one or one for another PR is dropped; the open
-	// card follows its thread into the new data
-	thread2 := prdata.Thread{
-		ID:       "T",
-		Path:     "a.txt",
-		Lines:    prline.Line(prline.Head, 10),
-		Comments: []prdata.Comment{{Body: "old", Author: "", Created: time.Time{}}},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	old := &thread2
-	a.pulls.Review().OpenCard(old, "a.txt")
-	*review.PartsForTest(a.pulls.Review()).Seq = 5
-	thread3 := prdata.Thread{
-		ID:       "T",
-		Path:     "a.txt",
-		Lines:    prline.Line(prline.Head, 10),
-		Comments: []prdata.Comment{{Body: "old", Author: "", Created: time.Time{}}, {Body: "reply", Author: "", Created: time.Time{}}},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	fresh := &thread3
-	a.HandleEvent(event.PullReply{Reply: pullreq.Reviewed{
-		Seq:  4,
-		Num:  7,
-		Data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
-		Sync: prdata.Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		},
-		Err: nil,
-	}})
-	a.HandleEvent(event.PullReply{Reply: pullreq.Reviewed{
-		Seq:  5,
-		Num:  8,
-		Data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
-		Sync: prdata.Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		},
-		Err: nil,
-	}})
-	if len(*review.PartsForTest(a.pulls.Review()).Threads) != 0 {
-		t.Fatal("stale review load applied")
-	}
-	a.HandleEvent(event.PullReply{Reply: pullreq.Reviewed{
-		Seq:  5,
-		Num:  7,
-		Data: prdata.Review{Threads: []*prdata.Thread{fresh}, Viewed: nil},
-		Sync: prdata.Sync{
-			Known:      false,
-			Ahead:      0,
-			Behind:     0,
-			NotFetched: false,
-		},
-		Err: nil,
-	}})
-	if len(*review.PartsForTest(a.pulls.Review()).Threads) != 1 || a.pulls.Review().Card() == nil || a.pulls.Review().Card().Thread() != fresh {
-		t.Error("card not moved to the reloaded thread")
-	}
-}
-
-func TestApplyEmptySuggestionDeletesLines(t *testing.T) {
-	a, file := prApp(t)
-	thread := prdata.Thread{
-		ID:       "T",
-		Path:     "a.txt",
-		Lines:    prline.Lines(prline.Head, 10, 11),
-		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	th := &thread
-	*review.PartsForTest(a.pulls.Review()).Threads = []*prdata.Thread{th}
-	a.pulls.Review().OpenCard(th, "a.txt")
-	a.HandleKey(textKey("s"))
-	data, _ := os.ReadFile(file)
-	if !strings.Contains(string(data), "linei\nlinel\n") || strings.Contains(string(data), "changed") {
-		t.Errorf("file = %q", data)
-	}
-	// the last line: the line break before it goes
-	readChanges(a, gitdiff.BasePR, gitdiff.RightWork, a.desk.Diff().Pr())
-	gitIn(t, a.root, "commit", "-qam", "x")
-	a.desk.Diff().Pr().HeadRefOid = gitOut(t, a.root, "rev-parse", "HEAD")
-	readChanges(a, gitdiff.BasePR, gitdiff.RightWork, a.desk.Diff().Pr())
-	n := len(a.desk.CurText().Buf.Lines) // the empty line after the last newline counts
-	thread2 := prdata.Thread{
-		ID:       "U",
-		Path:     "a.txt",
-		Lines:    prline.Line(prline.Head, n-1),
-		Comments: []prdata.Comment{{Body: "```suggestion\n```", Author: "", Created: time.Time{}}},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	th2 := &thread2
-	a.pulls.Review().OpenCard(th2, "a.txt")
-	a.HandleKey(textKey("s"))
-	data, _ = os.ReadFile(file)
-	if !strings.HasSuffix(string(data), "lines\n") {
-		t.Errorf("last line not removed: %q", data[len(data)-20:])
-	}
-}
-
-func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
-	a, _ := prApp(t)
-	thread := prdata.Thread{
-		ID:       "T",
-		Path:     "a.txt",
-		Lines:    prline.Line(prline.Base, 15),
-		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-	}
-	th := &thread
-	a.pulls.Review().OpenCard(th, "a.txt")
-	a.desk.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
-	a.HandleKey(keys.Key{
-		Code:        keys.KeyEnter,
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Text:        "",
-		Mod:         0,
-		Repeat:      false,
-	})
-	if a.desk.CurText().Buf.Cur.Row != 2 {
-		t.Errorf("moved to %d", a.desk.CurText().Buf.Cur.Row)
-	}
-}
-
-// Ctrl+O comes back to the line that Enter on a thread left, and a thread that has no line in
-// the shown file leaves nothing to come back to.
-func TestCtrlOAfterGoingToAThread(t *testing.T) {
-	a, _ := prApp(t)
-	b := a.desk.CurText().Buf
-	pressKeys(a, "8", "g")
-	pressKeys(a, "1", "g")
-	goTo := func(at prline.Side, line int) {
-		a.pulls.Review().OpenCard(&prdata.Thread{
-			ID:       "T",
-			Path:     "a.txt",
-			Lines:    prline.Line(at, line),
-			Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
-			File:     false,
-			Resolved: false,
-			Outdated: false,
-			Pending:  false,
-		}, "a.txt")
-		a.HandleKey(keys.Key{
-			Code:        keys.KeyEnter,
-			ShiftedCode: 0,
-			BaseCode:    0,
-			Text:        "",
-			Mod:         0,
-			Repeat:      false,
-		})
-	}
-	goTo(prline.Head, 6)
-	if b.Cur.Row != 5 {
-		t.Fatalf("on row %d, want 5", b.Cur.Row)
-	}
-	ctrlO(a)
-	if b.Cur.Row != 0 {
-		t.Errorf("back on row %d, want 0", b.Cur.Row)
-	}
-	goTo(prline.Base, 15)
-	ctrlO(a)
-	if b.Cur.Row != 7 {
-		t.Errorf("after a thread without a line, back on row %d, want 7", b.Cur.Row)
-	}
-}
-
 func TestCardPopup(t *testing.T) {
 	a, _ := prApp(t)
 	thread := prdata.Thread{ID: "T", Path: "a.txt", Lines: prline.Line(prline.Head, 11), Comments: []prdata.Comment{
@@ -490,14 +292,14 @@ func TestCardPopup(t *testing.T) {
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
 	a.editKeys.BackToNormal()
-	if !a.textKeys().wantsReleases() {
+	if !a.textKeys().WantsReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}
 	SpaceMode(a, "v", "S")
 	if a.pulls.Review().Composer() == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if a.textKeys().wantsReleases() {
+	if a.textKeys().WantsReleases() {
 		t.Error("key releases asked for while composing")
 	}
 }

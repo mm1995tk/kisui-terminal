@@ -26,7 +26,8 @@ import {
 import type { FromApp } from "#gui/features/apps/states.ts";
 import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
 import type { Sessions } from "#gui/features/sessions/controller.ts";
-import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
+import type { Session } from "#gui/features/sessions/session.ts";
+import type { DbMethod } from "./dbMethod.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
 import type { PlaceTab } from "#gui/features/apps/tabPicker.ts";
 import { addPage } from "#gui/features/workspaces/membership.ts";

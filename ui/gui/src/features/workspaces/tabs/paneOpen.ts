@@ -106,7 +106,7 @@ export function placeOpenedTab(
 
 /** pane.open を受けてタブを開く関数を作る。 */
 export function createPaneOpen(deps: {
-  sessions: Pick<Sessions, "sessions" | "states" | "workspaces" | "labelOf">;
+  sessions: Pick<Sessions, "serveOf" | "states" | "workspaces" | "labelOf">;
   gws: Accessor<GwsState>;
   setGws: (f: (g: GwsState) => GwsState) => void;
   /** 内蔵ブラウザを使うか（設定の [gui.browser] enabled。使わなければ、ブラウザのタブだけのワークスペースは入れ先にしない） */
@@ -114,7 +114,7 @@ export function createPaneOpen(deps: {
   /** 作ったばかりで、マシンの一覧の知らせがまだ届いていないターミナルのタブ（reconcile が外さない） */
   justCreated: Set<string>;
 }) {
-  const { sessions, states, workspaces, labelOf } = deps.sessions;
+  const { serveOf, states, workspaces, labelOf } = deps.sessions;
   /** target のマシンに、rq のタブを開く。開けたら作ったペインの id、開けなければ理由を返す（投げない）。 */
   return async function openTab(
     target: string,
@@ -127,7 +127,7 @@ export function createPaneOpen(deps: {
       deps.browser,
     );
     if (plan.kind === "error") return { error: plan.error };
-    const s = sessions()[target];
+    const s = serveOf(target);
     if (!s || states()[target]?.kind !== "connected")
       return {
         error: T("err.session.notConnected", { machine: labelOf(target) }),

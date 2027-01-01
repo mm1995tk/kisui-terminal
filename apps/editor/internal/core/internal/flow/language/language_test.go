@@ -11,7 +11,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -23,14 +22,7 @@ func goFile(t *testing.T, s *State, d *desk.State, dir, name, src string) *desk.
 	for _, err := range s.Attach(tab) {
 		t.Fatal(err)
 	}
-	cs, _ := s.clientsFor(tab)
-	for _, c := range cs {
-		select {
-		case <-c.Ready():
-		case <-time.After(5 * time.Second):
-			t.Fatalf("%s did not initialize", c.Name)
-		}
-	}
+	ready(t, s, tab)
 	return tab
 }
 
@@ -52,11 +44,7 @@ func tabOf(t *testing.T, dir, name, src string) *desk.Tab {
 func served(t *testing.T, dir string, answer lsptest.Answer) (*State, *desk.State) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	cfg, err := settings.Load(dir, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := New(cfg, dir)
+	s := New(config(t, dir), dir)
 	s.servers.Launch = lsptest.Start(map[string]any{
 		"hoverProvider":              true,
 		"completionProvider":         map[string]any{},

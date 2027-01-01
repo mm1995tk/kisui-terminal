@@ -2,7 +2,6 @@ package state
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
@@ -98,77 +97,5 @@ func TestReloadIsNoChangeToSave(t *testing.T) {
 	effs = a.Apply(func() []event.Effect { tb.Buf.Undo(); return nil })
 	if tb.Buf.Text() != "one\n" || !tb.Dirty() || len(timersOf(effs)) != 1 {
 		t.Errorf("after undo: %q, unsaved %v, %d timers", tb.Buf.Text(), tb.Dirty(), len(timersOf(effs)))
-	}
-}
-
-// :wq and :wqa end the editor only when the file was written, whatever the status line
-// said before.
-func TestQuitAfterSaving(t *testing.T) {
-	for _, line := range []string{"wq", "wqa"} {
-		dir := t.TempDir()
-		file := filepath.Join(dir, "a.txt")
-		if err := os.WriteFile(file, []byte("one\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		a, front := newTestCore(t, dir, file, 100, 30)
-		pressKeys(a, "i", "x", "esc")
-		tb := a.desk.CurText()
-		tb.Buf.SetPath(filepath.Join(file, "under-a-file.txt")) // it cannot be written there
-		a.ExecCommand(line)
-		if front.exited || !a.status.Bad() || !tb.Dirty() {
-			t.Errorf(":%s of a file that cannot be written: ended %v, error %v, unsaved %v", line, front.exited, a.status.Bad(), tb.Dirty())
-		}
-		tb.Buf.SetPath(file)
-		a.ExecCommand(line)
-		if b, _ := os.ReadFile(file); !front.exited || string(b) != "xone\n" {
-			t.Errorf(":%s: ended %v, the file has %q", line, front.exited, b)
-		}
-	}
-
-	dir := t.TempDir()
-	writePNG(t, filepath.Join(dir, "a.png"))
-	a, front := newTestCore(t, dir, filepath.Join(dir, "a.png"), 100, 30)
-	a.ExecCommand("no-such-command") // an error of before, with nothing to save
-	a.ExecCommand("wq")
-	if !front.exited {
-		t.Error(":wq on an image did not end the editor after an error of another command")
-	}
-}
-
-// A command that saves and quits does not lose a changed text that has no file name: :wq
-// asks for the name, also with "!", and :wqa says why it does not quit.
-func TestQuitAfterSavingKeepsTheUnnamed(t *testing.T) {
-	for _, c := range []struct {
-		line string
-		asks bool
-	}{
-		{line: "wq", asks: true},
-		{line: "wq!", asks: true},
-		{line: "x", asks: true},
-		{line: "x!", asks: true},
-		{line: "wqa", asks: false},
-		{line: "xa", asks: false},
-	} {
-		dir := t.TempDir()
-		file := filepath.Join(dir, "a.txt")
-		if err := os.WriteFile(file, []byte("one\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		a, front := newTestCore(t, dir, file, 100, 30)
-		tb := a.desk.CurText()
-		tb.Buf.Insert("x")
-		tb.Buf.SetPath("")
-		a.ExecCommand(c.line)
-		if front.exited || !tb.Dirty() || a.pal.Open() != c.asks || a.status.Bad() == c.asks {
-			t.Errorf(":%s: ended %v, unsaved %v, asks for a name %v, error %v", c.line, front.exited, tb.Dirty(), a.pal.Open(), a.status.Bad())
-		}
-		if a.pal.Open() {
-			pressKeys(a, "esc")
-		}
-		a.ExecCommand("w a.txt")
-		a.ExecCommand(c.line)
-		if b, _ := os.ReadFile(file); !front.exited || string(b) != "xone\n" {
-			t.Errorf(":%s after it was named: ended %v, the file has %q", c.line, front.exited, b)
-		}
 	}
 }

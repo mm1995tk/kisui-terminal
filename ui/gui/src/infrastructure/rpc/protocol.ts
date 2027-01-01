@@ -475,7 +475,7 @@ export interface Requests {
        * だけ始める。~ と ~/x は、そのマシンのホームに直す。絶対パスのフォルダでなければ、ペインを足さずに invalid_params
        * （data は {reason: "dir", why: "form" | "missing"}。workspace.create の requireDir と同じ）。
        * capabilities に "term.create.dir" がある serve だけが受ける（古い serve は無視して、分けるペインの cwd で始めるので、
-       * 送る前に確かめる。確かめるのは session.ts）
+       * 送る前に確かめる。確かめるのは termPort.ts）
        */
       dir?: string;
       /**
@@ -547,7 +547,7 @@ export interface Requests {
    * ターミナルのタブ（kisui serve のワークスペース）の中で、キーを向けているペインを知らせる（#550）。serve はワークスペースごとに覚え、
    * Workspace.folder（File tree の根・git の印・帯の名前の元）を、そのペインのシェルの cwd から求める。ターミナルでないペインを
    * 知らせた間は、その前のターミナルのペインのまま。ペインかワークスペースが無ければ not_found。
-   * hello の capabilities に "pane.focus" がある serve だけが受ける（古い serve には送らない。確かめるのは session.ts）
+   * hello の capabilities に "pane.focus" がある serve だけが受ける（古い serve には送らない。確かめるのは termPort.ts）
    */
   "pane.focus": {
     params: { workspaceId: WorkspaceId; pane: string };
@@ -557,7 +557,7 @@ export interface Requests {
    * ペイン pane（ターミナル）のシェルの今の作業ディレクトリ（#610。serve が OS から読み直す。Workspace.folder はプロジェクトの根、
    * TermInfo.cwd は作ったときの値なので、今の値はこれで聞く）。pane を省くと、フォーカスしているターミナルのペイン。
    * ワークスペースが無い・pane がそのワークスペースのターミナルでない・分からなければ not_found（ほかのペインの値では答えない）。
-   * hello の capabilities に "pane.cwd" がある serve だけが受ける（古い serve には送らない。確かめるのは session.ts）
+   * hello の capabilities に "pane.cwd" がある serve だけが受ける（古い serve には送らない。確かめるのは serveWorkspaces.ts）
    */
   "pane.cwd": {
     params: { workspaceId: WorkspaceId; pane?: string };

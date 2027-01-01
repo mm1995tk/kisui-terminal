@@ -16,7 +16,6 @@ import type { Sessions } from "../sessions/controller.ts";
 import type { OpenUrlExternally, UrlClick } from "../urlOpen.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { PageRef } from "../workspaces/model.ts";
-import type { ShownPages } from "../workspaces/shownPages.ts";
 import type { TabPanes } from "../workspaces/tabPanes.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { AppCommandRunners } from "./commands.ts";
@@ -36,7 +35,6 @@ export interface AppHost {
   mac: boolean;
   sessions: Sessions;
   workspaces: Workspaces;
-  shownPages: ShownPages;
   /** タブの操作。App のあとで作るので、作っている間は呼べない */
   tabs(): Tabs;
   /** 今出している Tab の Pane。App のあとで作るので、作っている間は呼べない */

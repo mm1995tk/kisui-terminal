@@ -105,6 +105,7 @@ timeout = "soon"
 
 [search]
 exclude = ["a", 2]
+include = 1
 `)
 	ps := problems(t, root)
 	want := []struct {
@@ -114,6 +115,7 @@ exclude = ["a", 2]
 		{line: 3, key: "editor.watch-files"},
 		{line: 7, key: "editor.auto-save.after-delay.timeout"},
 		{line: 10, key: "search.exclude[1]"},
+		{line: 11, key: "search.include"},
 	}
 	// problems come in the order of the schema walk: sorted by key within a table
 	got := map[string]int{}

@@ -21,7 +21,6 @@ import {
   type Machine,
 } from "./machines.ts";
 import { callerOrigin, createPaneRelay, type LocalGate } from "./paneRelay.ts";
-import { parsePaneRelay, parseWindowRun } from "./session.ts";
 import { LOCAL } from "./native.ts";
 
 const machines: Machine[] = [
@@ -78,56 +77,6 @@ describe("--machine のマシンの名前", () => {
   });
 });
 
-describe("pane.relay の中身", () => {
-  it("形が合えば、知っている項目だけを取り出す", () => {
-    assert.deepEqual(
-      parsePaneRelay({
-        id: "r1",
-        machine: "dev",
-        request: { cmd: "send", to: "foo", text: "hi", other: 1 },
-      }),
-      {
-        id: "r1",
-        machine: "dev",
-        request: { cmd: "send", to: "foo", text: "hi" },
-      },
-    );
-    assert.deepEqual(
-      parsePaneRelay({
-        id: "r2",
-        machine: "dev",
-        request: {
-          cmd: "open-tab",
-          workspace: "w",
-          new: true,
-          name: "n",
-          argv: ["/bin/sh"],
-        },
-      })?.request,
-      {
-        cmd: "open-tab",
-        workspace: "w",
-        new: true,
-        name: "n",
-        argv: ["/bin/sh"],
-      },
-    );
-  });
-
-  it("形が違えば undefined", () => {
-    for (const n of [
-      null,
-      { machine: "dev", request: { cmd: "list" } },
-      { id: "r", request: { cmd: "list" } },
-      { id: "r", machine: "dev" },
-      { id: "r", machine: "dev", request: { to: "x" } },
-      { id: "r", machine: "dev", request: { cmd: "keys", keys: [1] } },
-      { id: "r", machine: "dev", request: { cmd: "read", lines: "3" } },
-    ])
-      assert.equal(parsePaneRelay(n), undefined, JSON.stringify(n));
-  });
-});
-
 function setup(opts: {
   connected?: boolean;
   old?: boolean;
@@ -140,7 +89,7 @@ function setup(opts: {
   cannotWait?: string;
   /** list の答えのペイン */
   panes?: unknown[];
-  /** 答えない相手（runPane が終わらない）と、待つ時間 */
+  /** 答えない相手（pane.run の返事が来ない）と、待つ時間 */
   hang?: boolean;
   waitMs?: number;
 }) {
@@ -149,9 +98,16 @@ function setup(opts: {
   // pane.run に付けた、頼んだペインの名乗り（runs と同じ順）
   const froms: (PaneOrigin | undefined)[] = [];
   const session = (target: string) => ({
-    connectedServerId: opts.serverIds?.[target] ?? `sid-${target}`,
-    canWaitRelay: opts.cannotWait !== target,
-    runPane: async (rq: PaneRunRequest, from?: PaneOrigin) => {
+    connection: {
+      hello: { serverId: opts.serverIds?.[target] ?? `sid-${target}` },
+    },
+    has: () => opts.cannotWait !== target,
+    request: async (
+      method: string,
+      { from, ...rq }: PaneRunRequest & { from?: PaneOrigin },
+      needs: string,
+    ) => {
+      assert.deepEqual([method, needs], ["pane.run", "pane.run"]);
       if (opts.old) throw new Error("too old");
       runs.push({ target, rq });
       froms.push(from);
@@ -507,37 +463,6 @@ describe("頼んだペインの名乗り（届くペインの範囲を、相手�
   });
 });
 
-describe("pane.relay・pane.open の、頼んだペインと系譜", () => {
-  it("頼んだペインの id と、形の合う系譜だけを取り出す", () => {
-    const got = parsePaneRelay({
-      id: "r1",
-      machine: "dev",
-      pane: "t4",
-      ancestry: [
-        { server: "sid", pane: "t1" },
-        { pane: "t4" },
-        { server: 1, pane: "t5" },
-        { server: "sid" },
-        "x",
-      ],
-      request: { cmd: "open-tab", workspace: "w", name: "n" },
-    });
-    assert.equal(got?.pane, "t4");
-    assert.deepEqual(got?.ancestry, [
-      { server: "sid", pane: "t1" },
-      { pane: "t4" },
-      { pane: "t5" },
-    ]);
-    const old = parsePaneRelay({
-      id: "r2",
-      machine: "dev",
-      request: { cmd: "list" },
-    });
-    assert.equal(old?.pane, undefined);
-    assert.equal(old?.ancestry, undefined);
-  });
-});
-
 describe("ssh 先のマシンから手元の PC への頼み（時間を決めた許可と、人への問い）", () => {
   type OpenAsk = Parameters<LocalGate["askOpen"]>[0];
   type OpAsk = Parameters<LocalGate["askOp"]>[0];
@@ -749,45 +674,5 @@ describe("Window に頼むコマンド（kisui tab など）", () => {
     assert.equal(machineCliName(list, LOCAL), "local");
     assert.equal(machineCliName(list, "dev-vm"), "dev");
     assert.equal(machineCliName(list, "build"), "build");
-  });
-
-  it("window.run の中身を確かめる（形が違えば捨てる）", () => {
-    assert.deepEqual(
-      parseWindowRun({
-        id: "x1",
-        pane: "t1",
-        tab: "w1",
-        command: "tab.rename",
-        args: { tab: "a" },
-        extra: 1,
-      }),
-      {
-        id: "x1",
-        pane: "t1",
-        tab: "w1",
-        command: "tab.rename",
-        args: { tab: "a" },
-      },
-    );
-    // pane と tab は、無ければ空
-    assert.deepEqual(
-      parseWindowRun({ id: "x1", command: "tab.list", args: {} }),
-      {
-        id: "x1",
-        pane: "",
-        tab: "",
-        command: "tab.list",
-        args: {},
-      },
-    );
-    for (const bad of [
-      null,
-      { command: "tab.list", args: {} },
-      { id: "x1", args: {} },
-      { id: "x1", command: "tab.list" },
-      { id: "x1", command: "tab.list", args: [] },
-      { id: "x1", command: "tab.list", args: "a" },
-    ])
-      assert.equal(parseWindowRun(bad), undefined);
   });
 });

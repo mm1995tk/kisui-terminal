@@ -2,6 +2,7 @@ package pointing
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
@@ -202,5 +203,22 @@ func TestListOfChangesTakesRoomFromTheTree(t *testing.T) {
 	}
 	if x.Click(bar.TreeH(), false); x.Regions.Focus() != regions.FocusChanges {
 		t.Errorf("after a press on its heading the keys are in %v", x.Regions.Focus())
+	}
+}
+
+// ---- the scrolls ----
+
+// The wheel stops with the last row on the bottom row.
+func TestWheelStopsAtTheLastRow(t *testing.T) {
+	x := open(t, map[string]string{"a.txt": strings.Repeat("line\n", 100)})
+	tab := x.Show(t, "a.txt")
+	link := agentlink.New(x.Root, true, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	s := NewScroll(x.Desk, scene.NewTexts(x.Desk, &link, x.Regions.Sizes()))
+	s.Wheel(1000)
+	if got, want := s.Top(tab), len(tab.Buf.Lines)-x.Regions.Sizes().EditRows; got != want {
+		t.Errorf("the top row is %d, want %d", got, want)
+	}
+	if s.To(tab, 7, 2); s.Top(tab) != 7 || tab.Buf.ScrollCol != 2 {
+		t.Errorf("scrolled to %d, %d", s.Top(tab), tab.Buf.ScrollCol)
 	}
 }

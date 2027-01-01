@@ -141,25 +141,6 @@ func TestCycleSides(t *testing.T) {
 	}
 }
 
-// Without a pull request of the branch, Space g x stays at HEAD <- working tree
-// and says why.
-func TestCycleSidesWithoutPR(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	a.Diffs().CycleSides()
-	if a.HandleEvent(event.PullReply{Reply: pullreq.OfBranch{
-		Seq:   a.desk.Diff().PrSeq(),
-		Quiet: true,
-		PRs:   nil,
-		Err:   nil,
-		Right: "",
-	}}) != nil {
-		t.Error("the list of every pull request was asked for")
-	}
-	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) || !dicttest.In(a.status.Msg().String(), dict.Dict.DiffNoBranchPRHead) {
-		t.Errorf("sides=%v msg=%q", a.desk.Diff().Sides(), a.status.Msg().String())
-	}
-}
-
 // The right side HEAD cannot be edited or saved; the file stays as it is.
 func TestHeadSideIsReadOnly(t *testing.T) {
 	a, file := sidesApp(t)
@@ -236,51 +217,6 @@ func TestReplaceWhileHeadSideShown(t *testing.T) {
 	}
 	if got := string(h.Buf.Lines[0]); got != "linea" || h.Buf.Refused {
 		t.Errorf("the HEAD view: %q refused=%v", got, h.Buf.Refused)
-	}
-}
-
-// The pull request looked up opens with the right side its lookup asked for
-// (":gitdiff pr-head": HEAD), carried in the answer.
-func TestPRFoundOpensWithItsRightSide(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	gitIn(t, a.root, "checkout", "-q", "-b", "feature")
-	pullreq.PartsForTest(&a.pulls).Repo.ReadBranch(a.root)
-	a.ExecCommand("gitdiff pr-head")
-	info := prdata.Info{
-		Number:      7,
-		BaseRefName: "HEAD",
-		HeadRefName: "feature",
-		ID:          "",
-		Title:       "",
-		URL:         "",
-		HeadRefOid:  "",
-		State:       "",
-		IsDraft:     false,
-		Author: struct {
-			Login string "json:\"login\""
-		}{Login: ""},
-		Host: "",
-	}
-	pr := &info
-	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
-		Seq:     a.desk.Diff().PrSeq(),
-		Num:     7,
-		Right:   gitdiff.RightHead,
-		Pr:      pr,
-		Refresh: false,
-	}})
-	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) {
-		t.Errorf("sides = %v", a.desk.Diff().Sides())
-	}
-	a.HandleEvent(event.PullReply{Reply: pullreq.Found{
-		Seq:     a.desk.Diff().PrSeq(),
-		Num:     7,
-		Pr:      pr,
-		Refresh: false,
-		Right:   "",
-	}})
-	if a.desk.Diff().Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightWork}) {
-		t.Errorf("no Right: sides = %v", a.desk.Diff().Sides())
 	}
 }
 

@@ -77,22 +77,6 @@ func TestPreviewDrawsADiagram(t *testing.T) {
 	}
 }
 
-// A diagram whose tab was left while it waited is not drawn.
-func TestPreviewDropsADiagramOfAnotherTab(t *testing.T) {
-	a, _, dir := coreWithPreview(t, "```mermaid\nA-->B\n```\n")
-	wait := onlyEffect[event.StartTimer](t, a.PreviewMedia().Sync())
-	other := filepath.Join(dir, "other.txt")
-	if err := os.WriteFile(other, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if !a.files().Open(other) {
-		t.Fatal("cannot open the other file")
-	}
-	if effs := a.HandleEvent(wait.Fire); effs != nil || len(markdown.PartsForTest(a.desk.Previews()).Mermaid) != 0 {
-		t.Fatalf("got %#v, jobs %v", effs, markdown.PartsForTest(a.desk.Previews()).Mermaid)
-	}
-}
-
 // An image in the preview is read off the main loop and shown, and the UI is
 // told when it leaves the document.
 func TestPreviewLoadsAndClosesAnImage(t *testing.T) {

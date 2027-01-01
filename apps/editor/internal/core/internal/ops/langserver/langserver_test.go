@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
@@ -16,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -270,4 +272,28 @@ func TestWheelScrollsThePopup(t *testing.T) {
 	if _, taken := x.hover.Point(wheel, over(0, 0, "", "")); taken {
 		t.Error("a closed popup takes the wheel")
 	}
+}
+
+// A restart opens every file again on the servers of its language.
+func TestRestartOpensTheFilesAgain(t *testing.T) {
+	x := open(t, map[string]string{"a.go": "package a\n", "b.txt": "b\n"})
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg, err := settings.Load(x.Root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	x.Lang.Configure(cfg)
+	var started []string
+	language.ServersForTest(x.Lang).Launch = func(s *settings.Server, _ string, _ chan<- lsp.Event) (*lsp.Client, error) {
+		started = append(started, s.Name)
+		return nil, errors.New("it does not start")
+	}
+	x.Show(t, "a.go")
+	x.Says(t, "it does not start", true)
+	x.Show(t, "b.txt")
+	x.Command(excmd.RestartLSP)
+	if want := []string{"gopls", "gopls"}; !slices.Equal(started, want) {
+		t.Errorf("started %v, want %v", started, want)
+	}
+	x.Says(t, dict.Current().ExLSPRestarted(), false)
 }

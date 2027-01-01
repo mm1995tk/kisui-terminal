@@ -19,8 +19,8 @@ const { createDetach } = await import("./detach.ts");
 
 const BROWSER: TabRef = { kind: "browser", id: "b1" };
 
-/** BROWSER を出したまま、native 側の「移す」・「戻す」で、それを持つ Window が替わる。 */
-function setup() {
+/** BROWSER を出したまま、native 側の「移す」・「戻す」で、それを持つ Window が替わる。keyInPane は、Main Window のキーがペインにあるか。 */
+function setup(keyInPane = true) {
   const calls: string[] = [];
   const [holder, setHolder] = createSignal<string | undefined>();
   let next = 0;
@@ -64,6 +64,7 @@ function setup() {
       activate: () => {},
       openSwitcher: () => {},
       newTab: () => {},
+      keyInPane: () => keyInPane,
       report: () => {},
       cannot: () => {},
     }),
@@ -73,9 +74,24 @@ function setup() {
   return { d, calls, dispose, ask, setRecord, setShown };
 }
 
-describe("開き直したタブの Window を前に出さない（つなぎ目。#616）", () => {
-  it("出しているタブを開き直しで移しても、その Window を前に出さない", async () => {
+describe("開き直したタブの Window を、前に出すか（つなぎ目。#616）", () => {
+  it("出しているタブを開き直しで移したら、キーがペインにあれば、その Window を前に出す（打った字が消えない）", async () => {
     const { d, calls, dispose } = setup();
+    await d.restore(BROWSER);
+    assert.deepEqual(calls, ["focus detached-1"]);
+    dispose();
+  });
+
+  it("Dialog やサイドバーを使っていれば、前に出さない", async () => {
+    const { d, calls, dispose } = setup(false);
+    await d.restore(BROWSER);
+    assert.deepEqual(calls, []);
+    dispose();
+  });
+
+  it("Main Window でほかのタブを出していれば、前に出さない", async () => {
+    const { d, calls, dispose, setShown } = setup();
+    setShown({ kind: "db", id: "d", target: "x", connection: "c" });
     await d.restore(BROWSER);
     assert.deepEqual(calls, []);
     dispose();
@@ -90,7 +106,7 @@ describe("開き直したタブの Window を前に出さない（つなぎ目�
   });
 
   it("開き直したあと、戻してまた d で移したときは、前に出す（印は残らない）", async () => {
-    const { d, calls, dispose } = setup();
+    const { d, calls, dispose } = setup(false);
     await d.restore(BROWSER);
     d.attach(BROWSER);
     await new Promise((r) => setTimeout(r, 0));
@@ -102,9 +118,9 @@ describe("開き直したタブの Window を前に出さない（つなぎ目�
 });
 
 describe("開き直しの途中で、そのタブが出た（起動したときに選んでいたタブに戻った。lastTab.ts）", () => {
-  it("その Window を前に出さない。あとで選び直したときは、前に出す", async () => {
+  it("キーがペインになければ、その Window を前に出さない。あとで選び直したときは、前に出す", async () => {
     const OTHER: TabRef = { kind: "db", id: "d", target: "x", connection: "c" };
-    const { d, calls, dispose, setShown } = setup();
+    const { d, calls, dispose, setShown } = setup(false);
     setShown(OTHER);
     const done = d.restore(BROWSER);
     setShown(BROWSER);
@@ -201,6 +217,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
         },
         openSwitcher: () => {},
         newTab: () => {},
+        keyInPane: () => true,
         report: () => {},
         cannot: () => {},
       });

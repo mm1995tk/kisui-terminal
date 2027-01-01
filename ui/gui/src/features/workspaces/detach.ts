@@ -59,8 +59,9 @@ export interface DetachOs {
 
 /**
  * 出しているタブと、それを持つ Window（`<refKey>\n<ラベル>`。Main Window にあればラベルは空）が was から now に替わったとき、
- * 前に出す Detached Window のラベル（出さなければ undefined）。quiet は開き直しで移したタブの refKey（#616）：そのタブが、出している
- * タブのまま Window だけが替わったなら、前に出さない。答えるだけで、印は変えない（外すのは呼ぶ側）。
+ * 前に出す Detached Window のラベル（出さなければ undefined）。quiet は、前に出さないタブの refKey（開き直しで移したタブのうち、キーが
+ * ほかの所にあるもの。#616）：そのタブが、出しているタブのまま Window だけが替わったなら、前に出さない。答えるだけで、印は変えない
+ * （外すのは呼ぶ側）。
  */
 export function windowToRaise(
   now: string,
@@ -113,6 +114,8 @@ export function createDetach(deps: {
   openSwitcher: (start: SwitcherStart) => void;
   /** 今いるワークスペースに空のタブを作って出す（Detached Window で、タブを作る操作をした） */
   newTab: () => void;
+  /** Main Window の画面のキーが、ペインにあるか（Dialog・サイドバーなど、ほかの所を使っていれば false） */
+  keyInPane: () => boolean;
   /** できなかったことの知らせ（見出しと本文） */
   report: (p: Problem) => void;
   /**
@@ -200,13 +203,14 @@ export function createDetach(deps: {
   }
 
   /**
-   * 開き直しで移したタブ（refKey）。次の起動で Detached Window に開き直すとき（#616）は、そのタブが Main Window で出しているタブでも、
-   * Window を前に出さない（起動の直後は Main Window のターミナルがキーを受ける。#601）。下の createEffect が、そのタブの Window が
-   * 替わったのを見たら外す。利用者がそのタブを選び直したとき（出しているタブが替わった）は、今までどおり前に出す
+   * 開き直しで移したタブ（refKey）。次の起動で Detached Window に開き直すとき（#616）、そのタブが Main Window で出しているタブなら、
+   * Main Window のペインにはもう何も無く、打った字が消えるので、その Window を前に出してキーを渡す。ただし、利用者がペインのほか（Dialog・
+   * サイドバーなど）を使っていれば、キーを取らない。下の createEffect が、そのタブの Window が替わったのを見たら外す。利用者が
+   * そのタブを選び直したとき（出しているタブが替わった）は、いつも前に出す
    */
   const quiet = new Set<string>();
 
-  /** タブ tab を、Window を前に出さずに Detached Window へ移す（次の起動で開き直す。#616）。できなければ失敗する。 */
+  /** タブ tab を、次の起動で Detached Window に開き直す（#616）。前に出すかは、上の quiet のとおり。できなければ失敗する。 */
   async function restore(tab: TabRef): Promise<void> {
     const refs = untrack(() => deps.members(tab));
     for (const r of refs) quiet.add(refKey(r));
@@ -276,7 +280,11 @@ export function createDetach(deps: {
         return t ? `${refKey(t)}\n${windowOf(t) ?? ""}` : "";
       },
       (now, was) => {
-        const label = windowToRaise(now, was, quiet);
+        const label = windowToRaise(
+          now,
+          was,
+          untrack(deps.keyInPane) ? new Set() : quiet,
+        );
         // 開き直しの印は、出しているタブの Window として 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）。
         // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
         const [key, held] = now.split("\n");

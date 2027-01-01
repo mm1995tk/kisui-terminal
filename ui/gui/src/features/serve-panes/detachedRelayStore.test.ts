@@ -7,6 +7,7 @@ import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { Session, TermEvent } from "../sessions/session.ts";
 import type {
   FromDetached,
+  RelaySession,
   RelayTab,
   TermDetachedEvent,
   TermRelayOs,
@@ -127,7 +128,7 @@ describe("createTermRelay", () => {
       relay: createTermRelay({
         os: native.os,
         sessions,
-        port: (m) => sessions()[m],
+        port: (m) => sessions()[m] as unknown as RelaySession,
         workspaces,
       }),
       dispose,
@@ -196,9 +197,9 @@ describe("createTermRelay", () => {
     const [workspaces, setWorkspaces] = createSignal<
       Record<string, Workspace[]>
     >({});
-    const layouts = new MachineLayouts({
+    const layouts = new MachineLayouts<{ kind: string }>({
       target: "m1",
-      port: a.session,
+      port: a.raw as never,
       records: new LayoutRecords(undefined),
       changed: (list) => setWorkspaces({ m1: list }),
     });
@@ -261,7 +262,7 @@ describe("createTermRelay", () => {
       createTermRelay({
         os: native.os,
         sessions,
-        port: (m) => sessions()[m],
+        port: (m) => sessions()[m] as unknown as RelaySession,
         workspaces,
         closeTab: async (machine, ws) => {
           asked.push(`${machine}/${ws}`);
@@ -296,7 +297,7 @@ describe("createTermRelay", () => {
       const relay = createTermRelay({
         os: native.os,
         sessions,
-        port: (m) => sessions()[m],
+        port: (m) => sessions()[m] as unknown as RelaySession,
         workspaces,
         closeTab: async () => true,
       });

@@ -105,11 +105,11 @@ export type TabPanes = ReturnType<typeof createTabPanes>;
 export function createTabPanes(deps: {
   workspaces: Pick<
     Workspaces,
-    "gws" | "setGws" | "currentGws" | "enter" | "chosen"
+    "gws" | "setGws" | "currentGws" | "enter" | "showChosen"
   >;
   pageTabs: { list(): readonly Pick<PageTab, "id" | "title">[] };
   /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "hasBrowser" | "keyOf" | "show">;
+  shownPages: Pick<ShownPages, "hasBrowser" | "keyOf">;
   /** ターミナルのタブの Pane の並び（つながっていなければ undefined） */
   groupOf: (target: string, ws: WorkspaceId) => TermGroup | undefined;
   /** ターミナルのタブ 1 つだけの Tab で、フォーカスしている Pane だけを出しているか・出す */
@@ -135,7 +135,7 @@ export function createTabPanes(deps: {
   /** キーを向けている Pane にキーを向ける */
   focusTerminal: () => void;
 }) {
-  const { gws, setGws, currentGws, enter, chosen } = deps.workspaces;
+  const { gws, setGws, currentGws, enter, showChosen } = deps.workspaces;
   const { shownPages } = deps;
   const { hasBrowser } = shownPages;
 
@@ -297,18 +297,14 @@ export function createTabPanes(deps: {
     if (!g || !ref) return false;
     // 今の Pane にキーが向き直しただけなら、人が選んだことにはしない（返事を待っている移動を続ける）
     const at = untrack(() => inGroup(leaf));
-    if (
+    const other =
       untrack(() => shownPages.keyOf(g)) !== refKey(ref) ||
-      (at && at.group.activeId !== at.pane)
-    )
-      chosen();
-    if (ref.kind !== "term") {
-      shownPages.show(g.id, ref);
-      return true;
-    }
+      (at && at.group.activeId !== at.pane);
     batch(() => {
-      shownPages.show(g.id, null);
-      enter(g.id, { target: ref.target, ws: ref.ws });
+      // もう出しているものなら、替えない。起動した直後に仮に出しているワークスペースで、前の起動で出していたページの記録を消してしまう
+      // （shownPages.ts の restore）
+      if (other) showChosen(g.id, ref);
+      if (ref.kind === "term") enter(g.id, { target: ref.target, ws: ref.ws });
     });
     at?.group.activatePane(at.pane);
     return true;

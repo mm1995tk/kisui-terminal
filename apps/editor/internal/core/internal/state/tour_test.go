@@ -185,44 +185,6 @@ func TestTourKeyHelp(t *testing.T) {
 	}
 }
 
-// Every stop is checked before anything changes: a stop that cannot be shown
-// is an error that names it, and the tour that was running goes on.
-func TestTourRefusesAStopThatIsNotThere(t *testing.T) {
-	a, fa, fb := tourApp(t)
-	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2", Text: ""}, ctl.TourStop{Path: fb, Line: "4", Text: ""}); !r.OK {
-		t.Fatalf("tour: %+v", r)
-	}
-	pressKeys(a, "n")
-	for _, c := range []struct {
-		stops []ctl.TourStop
-		want  string
-	}{
-		{stops: nil, want: dict.Current().ControlTourEmpty()},
-		{stops: []ctl.TourStop{{Path: fa, Line: "1", Text: ""}, {Path: fa, Line: "102", Text: ""}}, want: dict.Current().ControlTourStop(2) + dict.Current().ControlPointOutside(102, "a.txt", 101)},
-		{stops: []ctl.TourStop{{Path: fa, Line: "x", Text: ""}}, want: dict.Current().ControlTourStop(1) + dict.Current().ControlPointBadLine("x")},
-		{stops: []ctl.TourStop{{Path: fa, Line: "1", Text: ""}, {Path: "a.txt", Line: "1", Text: ""}}, want: dict.Current().ControlTourStop(2) + dict.Current().ControlCantOpen() + "a.txt"},
-		{stops: []ctl.TourStop{{Path: filepath.Join(filepath.Dir(fa), "nosuch"), Line: "1", Text: ""}}, want: dict.Current().ControlTourStop(1) + dict.Current().ControlPointNoFile("nosuch")},
-	} {
-		r, _ := tourCall(a, c.stops...)
-		if r.OK || r.Error != c.want {
-			t.Errorf("%v: %+v, want %q", c.stops, r, c.want)
-		}
-	}
-	at(t, a, 1, 2, fb, 3)
-	if len(a.desk.All()) != 1 {
-		t.Errorf("a refused tour opened a tab: %d", len(a.desk.All()))
-	}
-
-	// a new tour replaces the one running
-	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "20", Text: "new"}); !r.OK {
-		t.Fatalf("tour: %+v", r)
-	}
-	at(t, a, 0, 1, fa, 19)
-	if h := a.link.Agent().Point().Cur().Hint.String(); dicttest.In(h, dict.Dict.TourKeyNext) || dicttest.In(h, dict.Dict.TourKeyPrev) {
-		t.Errorf("a tour of one stop: hint = %s", h)
-	}
-}
-
 // A pointing during a tour shows itself; the tour goes on, and ending it does
 // not put out the pointing.
 func TestPointDuringATour(t *testing.T) {
@@ -237,31 +199,6 @@ func TestPointDuringATour(t *testing.T) {
 	pressKeys(a, "esc", "q")
 	if a.link.Agent().Tour() != nil || a.link.Agent().Point().Cur() == nil || !a.link.Agent().Point().Cur().Lit {
 		t.Errorf("q: tour=%v point=%+v", a.link.Agent().Tour(), a.link.Agent().Point().Cur())
-	}
-}
-
-// An image, a video or a PDF is not a stop: the tour is refused before
-// anything opens, and the tour that was running goes on.
-func TestTourRefusesAStopThatIsNotText(t *testing.T) {
-	a, fa, fb := tourApp(t)
-	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2", Text: ""}, ctl.TourStop{Path: fb, Line: "4", Text: ""}); !r.OK {
-		t.Fatalf("tour: %+v", r)
-	}
-	dir := filepath.Dir(fa)
-	for _, name := range []string{"pic.png", "clip.mp4", "doc.pdf"} {
-		f := filepath.Join(dir, name)
-		os.WriteFile(f, []byte("1\n2\n3\n"), 0o644) // lines enough to count
-		r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "1", Text: ""}, ctl.TourStop{Path: f, Line: "2", Text: ""})
-		if want := dict.Current().ControlTourStop(2) + dict.Current().ControlCantOpen() + name; r.OK || r.Error != want {
-			t.Errorf("%s: %+v, want %q", name, r, want)
-		}
-		if r, _ := pointCall(a, f, "1", ""); r.OK {
-			t.Errorf("point %s: %+v", name, r)
-		}
-	}
-	at(t, a, 0, 2, fb, 1)
-	if len(a.desk.All()) != 1 {
-		t.Errorf("a refused stop opened a tab: %d", len(a.desk.All()))
 	}
 }
 

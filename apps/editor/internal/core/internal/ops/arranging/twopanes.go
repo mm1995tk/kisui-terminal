@@ -1,4 +1,4 @@
-package state
+package arranging
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
@@ -20,12 +20,12 @@ type TwoPanes struct {
 	cols  int // the columns there are for the two
 }
 
-// TwoPanes is what moves the cursor between the panes and the sides of the diff.
-func (a *State) TwoPanes() TwoPanes {
-	return TwoPanes{
-		desk: &a.desk, files: a.files(), stage: a.stage(), sides: a.DiffSides(), pal: a.pal, root: a.root,
-		cols: a.regions.Sizes().EditorCols,
-	}
+// NewTwoPanes is what moves the cursor between the panes of d, which share cols columns. A
+// path is told from root.
+func NewTwoPanes(
+	d *desk.State, files stage.Files, s stage.Stage, sides stage.DiffSides, pal *ops.Palette, root string, cols int,
+) TwoPanes {
+	return TwoPanes{desk: d, files: files, stage: s, sides: sides, pal: pal, root: root, cols: cols}
 }
 
 // Split splits the editor area. The file stays in the left pane, and the

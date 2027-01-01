@@ -22,7 +22,7 @@ import type {
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
-import type { TermMethod } from "../sessions/session.ts";
+import type { TermMethod } from "./program.ts";
 import {
   besidePanes,
   graftPane,
@@ -119,7 +119,7 @@ export interface SharedTrees {
   foreign(leaf: string): boolean;
 }
 
-/** MachineLayouts が包む、マシンの接続（Session）の部分。 */
+/** MachineLayouts が包む、マシンへの口（termPort.ts）。 */
 export interface LayoutPort<State> {
   request<M extends TermMethod | "media.read">(
     method: M,

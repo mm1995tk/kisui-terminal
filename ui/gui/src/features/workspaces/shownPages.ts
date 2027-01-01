@@ -1,18 +1,49 @@
 // ワークスペースごとに、どのページのタブ（ターミナルのタブでないもの。model.ts）を出しているか。ページの中身は知らず、id だけを持つ。
-// 覚えない（起動したときは、どのワークスペースもターミナルから始める）。DOM も Tauri も使わない。
-import { createSignal } from "solid-js";
+// 記録（KeyValueStore）に覚え、次の起動でも、それぞれのワークスペースで同じページのタブを出す。前の起動の分を出し始めるのは restore で、
+// いつ呼ぶかは lastTab.ts が決める。DOM も Tauri も使わない。
+import { batch, createSignal, untrack } from "solid-js";
 
+import type { KeyValueStore } from "../keyValueStore.ts";
 import {
   refKey,
+  setActiveTerm,
   shownContent,
   shownPage,
   type Gws,
+  type GwsState,
   type PageRef,
   type TabRef,
+  type TermRef,
 } from "./model.ts";
 
 /** ワークスペースの id → 出しているページのタブの id。無ければターミナルのタブを出している。 */
 export type Views = Readonly<Record<string, string>>;
+
+/** localStorage のキー。値は Views の JSON。 */
+export const SHOWN_PAGES_KEY = "kisui-terminal.shownPages";
+
+/** 記録を読む。無い・壊れている・読めないときは、空。形の違うものは捨てる。 */
+export function loadViews(store: KeyValueStore | undefined): Views {
+  try {
+    const v: unknown = JSON.parse(store?.getItem(SHOWN_PAGES_KEY) || "{}");
+    if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
+    return Object.fromEntries(
+      Object.entries(v).filter(
+        (e): e is [string, string] => typeof e[1] === "string",
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function saveViews(store: KeyValueStore | undefined, v: Views): void {
+  try {
+    store?.setItem(SHOWN_PAGES_KEY, JSON.stringify(v));
+  } catch {
+    // 保存できなくても、今回は使える
+  }
+}
 
 /** ワークスペース gid で出すものを、ページのタブ id に替える（null はターミナルのタブ）。 */
 export function showIn(v: Views, gid: string, id: string | null): Views {
@@ -54,15 +85,52 @@ export function moveIn(v: Views, p: Moved): Views {
 }
 
 /** createShownPages が返す持ち物。 */
-export type ShownPages = ReturnType<typeof createShownPages>;
+export type ShownPagesOwner = ReturnType<typeof createShownPages>;
+/** 出しているページのタブ。出すものを替えるのは、showChosen か showByRule（controller.ts）で、show は直に使わない。 */
+export type ShownPages = Omit<ShownPagesOwner, "show">;
+
+/** 出すものを指すのに要る分だけの、タブの中身。 */
+export type Showable =
+  | Pick<PageRef, "kind" | "id">
+  | Pick<TermRef, "kind" | "target" | "ws">;
+
+/**
+ * ワークスペース gid で出すものを、中身 ref に替える関数を作る。ターミナルのタブなら、それを最後に使ったものにして、ページのタブを隠す。
+ * 居る所も、キーの向きも変えない。
+ */
+export function contentShower(
+  setGws: (f: (g: GwsState) => GwsState) => void,
+  pages: Pick<ShownPagesOwner, "show">,
+) {
+  return (gid: string, ref: Showable): void =>
+    batch(() => {
+      if (ref.kind === "term")
+        setGws((x) => setActiveTerm(x, ref.target, ref.ws));
+      pages.show(gid, ref.kind === "term" ? null : ref);
+    });
+}
 
 /** 出しているページのタブの持ち物を作る。 */
 export function createShownPages(deps: {
+  /** 記録の置き場。無ければ、覚えない（Detached Window） */
+  store?: KeyValueStore;
   /** 内蔵ブラウザのタブ id があるか（記録だけが残っていて出せないものは、出さない） */
   hasBrowser: (id: string) => boolean;
 }) {
   const [views, setViews] = createSignal<Views>({});
-  const { hasBrowser } = deps;
+  const { hasBrowser, store } = deps;
+  /** 前の起動で覚えた分のうち、まだ出していないもの（restore で views に入れる） */
+  let held = loadViews(store);
+  /** 出しているものを書き換えて、覚える。まだ出していない分も同じに書き換える（閉じたタブ・選び直したワークスペースの分を、あとで出さない） */
+  function change(f: (v: Views) => Views): void {
+    const was = untrack(views);
+    const next = f(was);
+    const rest = f(held);
+    if (next === was && rest === held) return;
+    held = rest;
+    setViews(next);
+    saveViews(store, { ...held, ...next });
+  }
   const contentOf = (g: Gws): TabRef | undefined =>
     shownContent(g, views()[g.id], hasBrowser);
   return {
@@ -81,9 +149,20 @@ export function createShownPages(deps: {
     /** ワークスペース gid で、ページのタブ ref を出す（null はターミナルのタブ）。出せないものなら、替えない */
     show(gid: string, ref: Pick<PageRef, "kind" | "id"> | null): void {
       if (ref?.kind === "browser" && !hasBrowser(ref.id)) return;
-      setViews((v) => showIn(v, gid, ref && ref.id));
+      change((v) => showIn(v, gid, ref && ref.id));
     },
-    drop: (id: string): void => void setViews((v) => dropIn(v, id)),
-    move: (p: Moved): void => void setViews((v) => moveIn(v, p)),
+    drop: (id: string): void => change((v) => dropIn(v, id)),
+    move: (p: Moved): void => change((v) => moveIn(v, p)),
+    /**
+     * 前の起動で出していたページのタブを、それぞれのワークスペースで出す。2 回目からは何もしない。except は、今出しているもののままにする
+     * ワークスペースの id（前の起動で出していたページは忘れる）
+     */
+    restore(except?: string): void {
+      const was = except === undefined ? held : showIn(held, except, null);
+      held = {};
+      const next = { ...was, ...untrack(views) };
+      setViews(next);
+      saveViews(store, next);
+    },
   };
 }

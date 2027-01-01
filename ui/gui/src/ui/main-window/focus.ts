@@ -224,6 +224,17 @@ export function createFocus(deps: {
 
   return {
     focusTerminal,
+    /** キーがペインにあるか（どこにも無いときも含む）。Dialog・リーダー・リサイズモード・サイドバーなどを使っていれば false */
+    keyInPane(): boolean {
+      if (
+        deps.inLeader() ||
+        untrack(resizeMode) ||
+        document.querySelector("dialog[open]")
+      )
+        return false;
+      const at = document.activeElement;
+      return !at || at === document.body || !!els.main?.contains(at);
+    },
     /** ページから押したときに覚えた「キーを戻す先」を捨てる（押した操作がキーをほかへ向けるとき） */
     forgetPageReturn() {
       pageReturn = undefined;

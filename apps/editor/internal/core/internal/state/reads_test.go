@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 )
 
 // What is typed goes to what is open over the text, and to the text or the terminal
@@ -17,57 +18,21 @@ func TestTypingFollowsWhatIsOpen(t *testing.T) {
 	steps := []struct {
 		name string
 		do   func()
-		want TypingIn
+		want scene.TypingIn
 	}{
-		{name: "the text", do: func() {}, want: TypingText},
-		{name: "the terminal", do: func() { a.SetFocus(regions.FocusTerminal) }, want: TypingTerminal},
-		{name: "the file tree", do: func() { a.SetFocus(regions.FocusExplorer) }, want: TypingNowhere},
-		{name: "the find box", do: func() { a.SetFocus(regions.FocusEditor); a.FindBox().Open(a.desk.CurText(), false) }, want: TypingFind},
-		{name: "the terminal, with the find box open", do: func() { a.SetFocus(regions.FocusTerminal) }, want: TypingTerminal},
-		{name: "the find box again", do: func() { a.SetFocus(regions.FocusEditor) }, want: TypingFind},
-		{name: "the palette over it", do: func() { a.pal.Show(a.root, "") }, want: TypingPalette},
-		{name: "the project search over it", do: func() { a.SearchWindow().Open(search.FQuery) }, want: TypingSearch},
+		{name: "the text", do: func() {}, want: scene.TypingText},
+		{name: "the terminal", do: func() { a.SetFocus(regions.FocusTerminal) }, want: scene.TypingTerminal},
+		{name: "the file tree", do: func() { a.SetFocus(regions.FocusExplorer) }, want: scene.TypingNowhere},
+		{name: "the find box", do: func() { a.SetFocus(regions.FocusEditor); a.FindBox().Open(a.desk.CurText(), false) }, want: scene.TypingFind},
+		{name: "the terminal, with the find box open", do: func() { a.SetFocus(regions.FocusTerminal) }, want: scene.TypingTerminal},
+		{name: "the find box again", do: func() { a.SetFocus(regions.FocusEditor) }, want: scene.TypingFind},
+		{name: "the palette over it", do: func() { a.pal.Show(a.root, "") }, want: scene.TypingPalette},
+		{name: "the project search over it", do: func() { a.SearchWindow().Open(search.FQuery) }, want: scene.TypingSearch},
 	}
 	for _, s := range steps {
 		if s.do(); a.Caret().Typing().In != s.want {
 			t.Errorf("%s: typing goes to %d, want %d", s.name, a.Caret().Typing().In, s.want)
 		}
-	}
-}
-
-// With no file open the keys of the editor type nowhere.
-func TestTypingNowhereWithoutAFile(t *testing.T) {
-	a, _ := newTestCore(t, t.TempDir(), "", 100, 30)
-	a.SetFocus(regions.FocusEditor)
-	if got := a.Caret().Typing(); got.In != TypingNowhere || got.Shown {
-		t.Errorf("typing goes to %+v", got)
-	}
-}
-
-// The cursor of the side bar is on the selected row while that is in view and the side
-// bar has the keys.
-func TestSideCursor(t *testing.T) {
-	dir := t.TempDir()
-	for _, n := range []string{"a.txt", "b.txt"} {
-		if err := os.WriteFile(filepath.Join(dir, n), []byte("x\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	a, _ := newTestCore(t, dir, "", 100, 30)
-	resized(a, 100, 30)
-	a.SetFocus(regions.FocusExplorer)
-	a.explorer.SelectRow(1)
-	if row, _, ok := a.Caret().Side(); !ok || row != 2 { // below the title and the first file
-		t.Errorf("row %d, %v", row, ok)
-	}
-	a.SetFocus(regions.FocusEditor)
-	if _, _, ok := a.Caret().Side(); ok {
-		t.Error("the side bar has a cursor without the keys")
-	}
-	a.SetFocus(regions.FocusExplorer)
-	a.stage().ShowSide(false)
-	if _, _, ok := a.Caret().Side(); ok {
-		t.Error("a side bar that is not shown has a cursor")
 	}
 }
 

@@ -12,7 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
@@ -187,29 +186,6 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 	}
 }
 
-func TestPointRefusesWhatIsNotThere(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "a.txt")
-	os.WriteFile(f, []byte("1\n2\n3"), 0o644)
-	a, _ := newTestCore(t, dir, "", 100, 30)
-	for _, c := range []struct{ path, lines, want string }{
-		{path: filepath.Join(dir, "nosuch.txt"), lines: "1", want: dict.Current().ControlPointNoFile("nosuch.txt")},
-		{path: dir, lines: "1", want: dict.Current().ControlPointNoFile(".")},
-		{path: f, lines: "4", want: dict.Current().ControlPointOutside(4, "a.txt", 3)},
-		{path: f, lines: "2-9", want: dict.Current().ControlPointOutside(9, "a.txt", 3)},
-		{path: f, lines: "x", want: dict.Current().ControlPointBadLine("x")},
-		{path: "a.txt", lines: "1", want: dict.Current().ControlCantOpen() + "a.txt"},
-	} {
-		r, _ := pointCall(a, c.path, c.lines, "t")
-		if r.OK || r.Error != c.want {
-			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
-		}
-	}
-	if len(a.desk.All()) != 0 || a.link.Agent().Point().Cur() != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.desk.All()), a.link.Agent().Point().Cur())
-	}
-}
-
 func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	other := filepath.Join(a.root, "new.txt")
@@ -245,21 +221,6 @@ func TestPointAtTheChangedSideOfADiff(t *testing.T) {
 	}
 }
 
-func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "a.md")
-	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
-	a, _ := newTestCore(t, dir, f, 100, 30)
-	resized(a, 100, 30)
-	a.desk.CurText().Preview().Restore(markdown.PreviewFull)
-	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
-		t.Fatalf("point: %+v", r)
-	}
-	if a.desk.CurText().Preview().Mode() != markdown.PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.desk.CurText().Preview().Mode())
-	}
-}
-
 func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	dir := t.TempDir()
 	f := filepath.Join(dir, "a.txt")
@@ -290,21 +251,6 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	}
 	if a.lang.Popups().Completion() != nil {
 		t.Error("the completion of the old cursor is still open")
-	}
-}
-
-func TestPointRefusesALargeFileBeforeReadingIt(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "big.log")
-	if err := os.WriteFile(f, make([]byte, 0), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Truncate(f, 11<<20); err != nil {
-		t.Fatal(err)
-	}
-	a, _ := newTestCore(t, dir, "", 100, 30)
-	if r, _ := pointCall(a, f, "1", "x"); r.OK || r.Error != dict.Current().FileTooLarge("big.log") {
-		t.Errorf("large file: %+v", r)
 	}
 }
 
@@ -387,28 +333,6 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 	})
 	if b.Cur.Row != 10 || b.Cur.Col != 0 {
 		t.Errorf("after j: %+v, want row 10 col 0", b.Cur)
-	}
-}
-
-func TestPointThroughASymbolicLink(t *testing.T) {
-	dir := t.TempDir()
-	real := filepath.Join(dir, "real.txt")
-	os.WriteFile(real, []byte(numbered(20)), 0o644)
-	link := filepath.Join(dir, "link.txt")
-	if err := os.Symlink(real, link); err != nil {
-		t.Skip("no symbolic links here")
-	}
-	a, _ := newTestCore(t, dir, link, 100, 30)
-	resized(a, 100, 30)
-	if r, _ := pointCall(a, real, "5", "x"); !r.OK {
-		t.Fatalf("point at the real path of a file open through a link: %+v", r)
-	}
-	tb := a.desk.CurText()
-	if len(a.desk.All()) != 1 || tb.Buf.Cur.Row != 4 {
-		t.Errorf("tabs=%d row=%d", len(a.desk.All()), tb.Buf.Cur.Row)
-	}
-	if _, _, ok := a.link.Bubble(tb); !ok {
-		t.Error("no bubble on the tab of the link")
 	}
 }
 

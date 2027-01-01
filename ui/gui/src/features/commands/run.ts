@@ -6,7 +6,6 @@ import { T } from "../../i18n/index.ts";
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
 import type { AppCommand, AppCommandRunners } from "../apps/commands.ts";
 import type { DownloadNotices } from "../apps/downloads.ts";
-import type { ShownPages } from "../workspaces/shownPages.ts";
 import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
@@ -105,7 +104,6 @@ export function createCommandRunner(deps: {
     "shown" | "move" | "swap" | "split" | "close" | "setZoom" | "toggleFloat"
   >;
   /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "show">;
   /** App が受け持つコマンド */
   apps: AppCommandRunners;
   workspaceContext: Pick<WorkspaceContext, "openDialog" | "addCurrent">;
@@ -215,10 +213,7 @@ export function createCommandRunner(deps: {
       shownKind() !== "terminal"
     ) {
       const g = currentGws();
-      if (g) {
-        deps.shownPages.show(g.id, null);
-        deps.workspaces.chosen();
-      }
+      if (g) deps.workspaces.showChosen(g.id, termRef(f));
       focusTerminal();
       if (c.id === "pane.close") return;
     }
