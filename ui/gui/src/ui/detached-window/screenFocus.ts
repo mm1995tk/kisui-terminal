@@ -22,6 +22,23 @@ export interface ScreenFocusDeps {
   focusActive: () => void;
 }
 
+/**
+ * 中身が出た直後に、キーを向けている Pane へ向けてみる。向け終えた（または、もう画面の中の要素が受けている）なら true、
+ * まだなら false（次のフレームでもう一度呼ぶ）。リーダー・Dialog・リサイズモードの間は向けずに、終わるのを待つ。
+ */
+export function focusFirst(
+  deps: Pick<ScreenFocusDeps, "held" | "onPage" | "taken"> & {
+    /** キーを向けている Pane に、キーを向ける。Pane をまだ描いていなければ false */
+    focusActive: () => boolean;
+  },
+): boolean {
+  if (deps.taken()) return true;
+  if (deps.held()) return false;
+  const sent = deps.focusActive();
+  // ページは、向けても画面の要素にはキーが来ないので、向けられたかで決める
+  return (sent && deps.onPage()) || deps.taken();
+}
+
 /** 画面にキーが来た・離れた・押された、を受ける関数を作る。 */
 export function createScreenFocus(deps: ScreenFocusDeps) {
   let cancel: (() => void) | undefined;

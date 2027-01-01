@@ -168,6 +168,14 @@ export function ContentArea(props: {
     );
 
   // ---- Pane の中身（App ごとの描き方）----
+  /** Detached Window に出しているタブの代わりに出す Pane。押すと、その Window が前に出る */
+  const detachedNote = (view: PaneView) => (
+    <NotePane
+      view={view}
+      text={T("terminal.detached")}
+      onPress={props.focusUi.passToDetached}
+    />
+  );
   /** 今の Tab に並んでいる、登録した App（registry/views.tsx） */
   const shownApps = createMemo(
     () =>
@@ -193,7 +201,7 @@ export function ContentArea(props: {
           render: (view) => (
             <Show
               when={app.drawsDetached || !props.detached(ref)}
-              fallback={<NotePane view={view} text={T("terminal.detached")} />}
+              fallback={detachedNote(view)}
             >
               <TabAppPane
                 app={app.view}
@@ -294,7 +302,7 @@ export function ContentArea(props: {
   // 出力を書き終えた知らせ（term.ack）を取り合う。ペインの部品を外し（シェルは止まらない）、代わりに 1 行だけ出す
   const DETACHED: PaneContent = {
     id: "detached",
-    render: (view) => <NotePane view={view} text={T("terminal.detached")} />,
+    render: detachedNote,
   };
   const DETACHED_TAB: PaneTab = {
     panes: [DETACHED],
@@ -522,7 +530,11 @@ function withOffline(
  * 中身の代わりに 1 行だけ出す Pane（Detached Window に出しているタブ。#609・#611。同じタブを 2 つの Window に描かない）。
  * キーはここに置く（リーダーなどが効くように）。
  */
-function NotePane(props: { view: PaneView; text: string }): JSX.Element {
+function NotePane(props: {
+  view: PaneView;
+  text: string;
+  onPress?: () => void;
+}): JSX.Element {
   let el!: HTMLDivElement;
   const { view } = props;
   onMount(() => view.focusRef(() => el.focus()));
@@ -536,6 +548,7 @@ function NotePane(props: { view: PaneView; text: string }): JSX.Element {
       style={view.place()}
       data-active={view.active() ? "" : undefined}
       data-float={view.float?.() ? "" : undefined}
+      onClick={() => props.onPress?.()}
     >
       <Show when={view.float?.()}>
         {(float) => (
