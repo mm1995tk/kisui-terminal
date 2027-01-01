@@ -481,7 +481,8 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	t.mgr.host.Exited(t.id, t.prog, exit)
 }
 
-// setWinsize は PTY の大きさを変える。pty.Setsize は Fd() で master を blocking にするので使わない。
+// setWinsize は PTY の大きさを変える。Fd() は master を blocking にして読みを止められなくするので、SyscallConn で ioctl する
+// （creack/pty の Setsize も、1.1.25 からは同じ）。
 func setWinsize(f *os.File, cols, rows int) error {
 	if f == nil {
 		return os.ErrInvalid
@@ -504,8 +505,9 @@ func setWinsize(f *os.File, cols, rows int) error {
 }
 
 // pollable は PTY の master を、読みの期限（SetReadDeadline）で読みを止められるものにして返す。引き継ぎで pump を
-// 止めるのに使う。creack/pty は ioctl のたびに Fd() を呼んで master を blocking にする（macOS では初めから blocking の
-// fd を包む）ので、dup して O_NONBLOCK にしたものを包み直す。以後この master には Fd() を呼ばない（setWinsize を使う）。
+// 止めるのに使う。creack/pty が返す master は、macOS では blocking の fd を包んだもので、期限が効かない（Linux では、
+// 1.1.25 からは初めから効く）。どの OS でも同じに扱えるように、dup して O_NONBLOCK にしたものを包み直す。
+// 以後この master には Fd() を呼ばない（setWinsize を使う）。
 // 包み直せなければ元のまま返す（読みは止められないので、そのターミナルがあると引き継ぎは断る）。
 func pollable(f *os.File, log *slog.Logger) *os.File {
 	rc, err := f.SyscallConn()
