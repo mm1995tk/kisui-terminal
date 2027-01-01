@@ -35,12 +35,3 @@ func (s *Server) freeze() (unfreeze func(), err error) {
 	}
 	return undo.run, nil
 }
-
-func isClosed(c <-chan struct{}) bool {
-	select {
-	case <-c:
-		return true
-	default:
-		return false
-	}
-}
