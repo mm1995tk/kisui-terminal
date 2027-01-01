@@ -314,6 +314,10 @@ describe("Detached Window を前に出すのと行き違いに、リーダーに
     assert.equal(x.d.takeBack(), true);
     assert.deepEqual(x.calls, ["main"]);
     assert.equal(x.d.takeBack(), false);
+    // リーダーを閉じたら、もう一度前に出す
+    x.calls.length = 0;
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, ["focus detached-1"]);
     x.dispose();
   });
 
@@ -342,6 +346,15 @@ describe("リーダーの途中で、開き直した Window がキーを受け�
     const x = await readyInLeader();
     x.setKeyInPane(true);
     x.d.leaderLeft();
+    x.d.leaderLeft();
+    assert.deepEqual(x.calls, ["focus detached-1"]);
+    x.dispose();
+  });
+
+  it("出していないタブの Window の知らせが後から届いても、出しているタブの Window を前に出す", async () => {
+    const x = await readyInLeader();
+    x.ask({ label: "detached-9", op: "ready" });
+    x.setKeyInPane(true);
     x.d.leaderLeft();
     assert.deepEqual(x.calls, ["focus detached-1"]);
     x.dispose();

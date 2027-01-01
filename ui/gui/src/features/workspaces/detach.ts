@@ -265,14 +265,14 @@ export function createDetach(deps: {
     deps.activate(tab);
   }
 
-  /** キーを受けられるようになったのに、そのときキーがペインに無くて、前に出さなかった Window（決め直すまで） */
-  let missed: string | undefined;
-  /** キーを受けられるようになった Window（label）を、出しているタブのもので、キーがペインにあれば、前に出して true */
-  function raiseReady(label: string): boolean {
+  /** Detached Window を前に出すのを見送ったか（リーダーを閉じたときに、決め直す） */
+  let putOff = false;
+  /** 出しているタブの Window（label を渡せば、それに限る）を、キーがペインにあれば、前に出して true */
+  function raiseShown(label?: string): boolean {
     const t = untrack(deps.shown);
-    if (!t || untrack(() => windowOf(t)) !== label || !deps.keyInPane())
-      return false;
-    raise(label);
+    const at = t && untrack(() => windowOf(t));
+    if (!at || (label && at !== label) || !deps.keyInPane()) return false;
+    raise(at);
     return true;
   }
 
@@ -366,7 +366,7 @@ export function createDetach(deps: {
           return;
         case "ready": {
           // 待つ間に、利用者が Dialog を開いた・ほかのタブへ移ったかもしれないので、今の様子で決める
-          if (!raiseReady(label)) missed = label;
+          if (!raiseShown(label)) putOff = true;
           return;
         }
         case "workspace":
@@ -395,13 +395,13 @@ export function createDetach(deps: {
     toggle,
     reveal,
     /**
-     * Main Window でリーダーを閉じたときに呼ぶ。リーダーの途中だったので前に出さなかった Window があれば、今の様子で決め直す（1 回だけ）。
+     * Main Window でリーダーを閉じたときに呼ぶ。リーダーの途中に Detached Window を前に出すのを見送っていれば、今の様子で決め直す（1 回だけ）。
      * 決め直さないと、打った字が、案内しか無い Main Window のペインで消える
      */
     leaderLeft(): void {
-      const label = missed;
-      missed = undefined;
-      if (label !== undefined) raiseReady(label);
+      const again = putOff;
+      putOff = false;
+      if (again) raiseShown();
     },
     /**
      * Main Window からキーが離れたとき、利用者がリーダーの途中なら呼ぶ。直前に Detached Window を前に出すよう頼んでいて、前に出るまでの間に
@@ -410,6 +410,7 @@ export function createDetach(deps: {
     takeBack(): boolean {
       if (Date.now() - raisedAt > RAISE_MS) return false;
       raisedAt = -Infinity;
+      putOff = true;
       os.focusMain().catch(() => {});
       return true;
     },
