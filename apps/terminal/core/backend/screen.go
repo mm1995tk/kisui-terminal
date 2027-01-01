@@ -82,12 +82,12 @@ func newScreenFeed(log *slog.Logger, rows, cols int) *screenFeed {
 	return f
 }
 
-// write は出力を渡す（コピーする）。待たない。
-func (f *screenFeed) write(p []byte) {
+// write は出力を渡す（コピーする）。待たない。溢れて p まで捨て、始めの状態に戻したときは false。
+func (f *screenFeed) write(p []byte) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.closed {
-		return
+	if f.closed || len(p) == 0 {
+		return true
 	}
 	if f.pending+len(p) > maxScreenPending {
 		f.lost.Add(int64(f.pending + len(p)))
@@ -96,7 +96,7 @@ func (f *screenFeed) write(p []byte) {
 		f.pending = 0
 		f.reset = true
 		f.signal()
-		return
+		return false
 	}
 	if n := len(f.ops); n > 0 && len(f.ops[n-1].data) > 0 {
 		f.ops[n-1].data = append(f.ops[n-1].data, p...)
@@ -110,6 +110,7 @@ func (f *screenFeed) write(p []byte) {
 	}
 	f.pending += len(p)
 	f.signal()
+	return true
 }
 
 // snapshot は、ここまでに渡した出力と大きさの変更を全部届けた時点の、画面の状態の書き出しを頼む。
