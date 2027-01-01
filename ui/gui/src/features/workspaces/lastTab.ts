@@ -9,7 +9,9 @@
 //   後から替えない）。そのとき出しているタブを覚える。どのタブもまだ出ていない間に選んだときも同じ。
 // - ページのタブ（ブラウザ・DB・空のタブ）を出している間は、そのページと、同じワークスペースのターミナルのタブを覚える。ページが
 //   もう無ければ（シークレットのタブなど）、ターミナルのタブを出す。
-// - 戻すのは、選んでいたタブ 1 つだけ。ほかのワークスペースは、どれもターミナルから始める（shownPages.ts の Views）。
+// - ほかのワークスペースが出していたページのタブ（shownPages.ts）は、待つのが終わったときに戻す。待つ間に戻すと、仮に入ったワークスペースで
+//   ページが出る。ページに打ったキーは touched に届かないので、操作している人を、つながったときに別のタブへ移してしまう。
+//   仮に出していたタブを人が操作した・そこから人がほかへ移ったときは、そのワークスペースだけは、出していたタブのままにする。
 import { batch, createEffect } from "solid-js";
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
@@ -132,14 +134,16 @@ export function createLastTab(deps: {
   hasBrowser: (id: string) => boolean | undefined;
   /** ワークスペース gid に入り、ページのタブ page を出す（省くと、ターミナルのタブ term） */
   show: (gid: string, term?: LastTab, page?: PageRef) => void;
+  /** 前の起動で出していたページのタブを、それぞれのワークスペースで出す。except は、今出しているもののままにするワークスペース */
+  restorePages: (except?: string) => void;
 }) {
   const first = loadLastTab(deps.store);
   /** 覚えてある記録 */
   let saved = encode(first);
   /** 戻るのを待っているタブ（待っていなければ undefined） */
   let wanted = saved === "" ? undefined : first;
-  /** 待つ間に、仮に出しているタブを指す字（まだ何も出していなければ undefined） */
-  let landed: string | undefined;
+  /** 待つ間に、仮に出しているタブを指す字と、そのワークスペースの id（まだ何も出していなければ undefined） */
+  let landed: { at: string; gid: string } | undefined;
   /** 仮に出しているタブに、アプリが入ったときの印（deps.arrival の値） */
   let landedBy: Arrival | undefined;
 
@@ -156,13 +160,21 @@ export function createLastTab(deps: {
     if (!g) return undefined;
     const shown = deps.shown();
     return {
+      gid: g.id,
       at: `${g.id}\n${shown ? refKey(shown) : ""}`,
       tab: tabToRemember(g, shown, deps.lastTerm()),
     };
   };
-  /** 戻るのをやめ、今出しているタブを覚える。 */
-  function settle() {
+  /** 待つのを終える。except は、前の起動で出していたページのタブに戻さないワークスペース */
+  function stopWaiting(except?: string) {
+    if (!wanted) return;
     wanted = undefined;
+    deps.restorePages(except);
+  }
+  if (!wanted) deps.restorePages();
+  /** 戻るのをやめ、今出しているタブを覚える。 */
+  function settle(except?: string) {
+    stopWaiting(except);
     const n = now();
     if (n) save(n.tab);
   }
@@ -172,17 +184,17 @@ export function createLastTab(deps: {
     const n = now();
     const by = deps.arrival();
     // 人が選んだ。移り終えるのを待たない（返事を待つ間に ssh の先につながっても、戻らない）
-    if (by?.by === "user") wanted = undefined;
+    if (by?.by === "user") stopWaiting(landed?.gid);
     if (!n) return;
     if (wanted) {
       const arrived = encode(n.tab) === encode(wanted);
       // アプリが入った所を仮に出しているだけの間は、覚えない（アプリが入り直したら、そこが新しい仮の所）
-      if (!arrived && (by !== landedBy || landed === n.at)) {
-        landed = n.at;
+      if (!arrived && (by !== landedBy || landed?.at === n.at)) {
+        landed = { at: n.at, gid: n.gid };
         landedBy = by;
         return;
       }
-      wanted = undefined;
+      stopWaiting();
     }
     save(n.tab);
   });
@@ -215,18 +227,18 @@ export function createLastTab(deps: {
       settle();
       return;
     }
-    wanted = undefined;
     // ページだけを別のワークスペースへ移していたら、ページのほうへ戻る
     const g = page?.g ?? home!;
-    batch(() =>
-      deps.show(g.id, g.id === home?.id ? term : undefined, page?.ref),
-    );
+    batch(() => {
+      stopWaiting();
+      deps.show(g.id, g.id === home?.id ? term : undefined, page?.ref);
+    });
   });
 
   return {
     /** 人が何か操作した（キーを打った・画面を押した・スクロールした）。仮に出しているタブを見て操作したのなら、もう戻らない。 */
     touched(): void {
-      if (wanted && landed !== undefined && !deps.answering()) settle();
+      if (wanted && landed && !deps.answering()) settle(landed.gid);
     },
   };
 }

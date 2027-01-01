@@ -280,6 +280,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     });
   const { pageTabs } = appSetup;
   const shownPages = createShownPages({
+    store,
     hasBrowser: (id) => pageTabs.list().some((t) => t.id === id),
   });
   /** ワークスペースで出しているページのタブ。ほかのタブを出していれば undefined */
@@ -530,6 +531,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
       workspaces.enter(gid, term, "app");
       focusTerminal();
     },
+    restorePages: shownPages.restore,
   });
   /**
    * 今出している Terminal tab（その Workspace の id・マシン・そのマシンの kisui serve のワークスペースの id）。

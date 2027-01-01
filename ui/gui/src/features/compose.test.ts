@@ -1865,6 +1865,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
     const again = (
       dev: { ids?: string[] } = {},
       local: { ids: string[]; focus?: string } = serves[LOCAL],
+      pages: StoredTabs = stored,
     ) => {
       let connect!: () => void;
       let fail!: () => void;
@@ -1878,7 +1879,7 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
         serves: { [LOCAL]: local, dev: { ...serves.dev, ...dev, connecting } },
         machines: ["dev"],
         browser: true,
-        stored,
+        stored: pages,
       });
       return { ...y, connect, fail };
     };
@@ -2241,6 +2242,89 @@ describe("機能の持ち物のつなぎ（compose.ts）", () => {
       await settle();
       assert.equal(off.f.apps.pages.shownBrowserTab(), undefined);
       assert.deepEqual(off.f.workspaces.focus(), { target: LOCAL, id: "a" });
+    }
+  });
+
+  it("起動：裏のワークスペースで出していたブラウザ・DB のタブは、起動したあとも、そのワークスペースで出す", async () => {
+    for (const kind of ["browser", "db"] as const) {
+      const store = memoryStore();
+      const serves = { [LOCAL]: { ids: ["a", "b"], focus: "a" } };
+      const x = start({ store, serves, browser: true });
+      await settle();
+      const a = localGws(x.f, "a").id;
+      const b = localGws(x.f, "b").id;
+      if (kind === "browser")
+        await x.f.apps.pages.openUrlFor(LOCAL, "https://example.com/", "a");
+      else {
+        const ref = {
+          kind,
+          id: "db1",
+          target: LOCAL,
+          connection: "main",
+        } as const;
+        x.f.workspaces.setGws((s) => addPage(s, a, ref));
+        x.f.tabs.activateTab(a, ref);
+      }
+      await settle();
+      const shown = x.f.workspaces.shownContent()!;
+      assert.equal(shown.kind, kind);
+      const stored = storedPage(x.f);
+      x.f.tabs.selectTab(b, termKey(LOCAL, "b"));
+      await settle();
+      x.quit();
+
+      const y = start({ store, serves, browser: true, stored });
+      await settle();
+      assert.equal(y.f.workspaces.currentId(), b);
+      assert.equal(y.f.workspaces.shownContent()?.kind, "term");
+      y.f.commands.runCommand({
+        id: "workspace.nth",
+        arg: y.f.workspaces.rows().findIndex((r) => r.gws === a),
+      });
+      await settle();
+      assert.equal(y.f.workspaces.currentId(), a);
+      assert.equal(refKey(y.f.workspaces.shownContent()!), refKey(shown));
+      y.quit();
+    }
+  });
+
+  it("起動：ssh の先につながるのを待つ間は、仮に入ったワークスペースのページを出さず、つながったら戻す。待つ間に操作したら、ターミナルのまま", async () => {
+    for (const touch of [false, true]) {
+      let page = "";
+      let stored: StoredTabs | undefined;
+      const { again } = await quitOnRemote(async ({ f }) => {
+        const d2 = f.workspaces.currentGws()!.id;
+        f.tabs.selectTab(localGws(f, "a").id, termKey(LOCAL, "a"));
+        await settle();
+        await f.apps.pages.openUrlFor(LOCAL, "https://example.com/", "a");
+        await settle();
+        page = f.apps.pages.shownBrowserTab()!.id;
+        stored = storedPage(f);
+        f.tabs.selectTab(d2, termKey("dev", "d2"));
+        await settle();
+      });
+      const { f, connect } = again({}, undefined, stored);
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), A);
+      assert.equal(f.apps.pages.shownBrowserTab(), undefined);
+      if (touch) f.lastTab.touched();
+      connect();
+      await settle();
+      assert.deepEqual(f.workspaces.focus(), touch ? A : D2);
+      if (!touch) {
+        f.commands.runCommand({
+          id: "workspace.nth",
+          arg: f.workspaces
+            .rows()
+            .findIndex((r) => r.gws === localGws(f, "a").id),
+        });
+        await settle();
+      }
+      assert.deepEqual(f.workspaces.focus(), A);
+      assert.equal(
+        f.apps.pages.shownBrowserTab()?.id,
+        touch ? undefined : page,
+      );
     }
   });
 
