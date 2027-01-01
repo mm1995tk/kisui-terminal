@@ -45,17 +45,24 @@ func (a *State) ByHand(fn func() []event.Effect) []event.Effect {
 	return a.Apply(fn)
 }
 
-// StopWaiting does what waits for the clipboard without it: the editor may end.
+// StopWaiting gives the paste up, and does what waited for it: the editor may end. Nothing
+// is pasted, not even what stands in for a clipboard that cannot be read, and no file is
+// written: the person who pressed the keys to save has not seen the text without the paste.
 func (a *State) StopWaiting() []event.Effect {
 	var effs []event.Effect
-	for a.clip.On() { // what waited can read it again
-		effs = append(effs, a.Update(event.ClipboardRead{N: a.clip.Reads(), Text: "", Err: event.NoClipboardError{}})...)
-	}
+	a.desk.WithoutSaving(func() {
+		for a.clip.On() { // what waited can read it again
+			effs = append(effs, a.Apply(func() []event.Effect {
+				was, _ := a.clip.End(a.clip.Reads(), a.route().Aim())
+				return a.pasted(was, "")
+			})...)
+		}
+	})
 	return effs
 }
 
 // clipboardRead pastes the text of ev where it was asked for, unless that is gone by now,
-// and then does what waited for it, each as a message of its own.
+// and then does what waited for it.
 func (a *State) clipboardRead(ev event.ClipboardRead) []event.Effect {
 	was, ok := a.clip.End(ev.N, a.route().Aim())
 	if !ok {
@@ -65,8 +72,20 @@ func (a *State) clipboardRead(ev event.ClipboardRead) []event.Effect {
 		a.status.Info(msg.T(dict.Dict.PasteDropped))
 		return a.replay(was.Held)
 	}
+	text := a.Pasting().Text(ev, was.To)
+	said, bad := a.status.Msg(), a.status.Bad()
+	effs := a.pasted(was, text)
+	if (ev.Err != nil || ev.Text == "") && a.status.Msg().String() == "" {
+		a.status.Say(said, bad) // the keys were pressed before it was told, and cleared it
+	}
+	return effs
+}
+
+// pasted puts text where was asked for it, if there is any, and then does what waited for
+// it, each as a message of its own.
+func (a *State) pasted(was pasting.Waited, text string) []event.Effect {
 	var effs []event.Effect
-	if text := a.Pasting().Text(ev, was.To); text != "" {
+	if text != "" {
 		effs = a.pasteClipboard(was, text)
 	}
 	if len(was.Rest) > 0 {
@@ -75,12 +94,7 @@ func (a *State) clipboardRead(ev event.ClipboardRead) []event.Effect {
 	if len(was.Held) == 0 {
 		return effs
 	}
-	said, bad := a.status.Msg(), a.status.Bad()
-	effs = append(a.round(effs), a.replay(was.Held)...)
-	if (ev.Err != nil || ev.Text == "") && a.status.Msg().String() == "" {
-		a.status.Say(said, bad) // the keys were pressed before it was told, and cleared it
-	}
-	return effs
+	return append(a.round(effs), a.replay(was.Held)...)
 }
 
 // pasteClipboard puts text where w asked for it.

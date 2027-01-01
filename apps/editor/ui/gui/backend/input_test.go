@@ -617,6 +617,46 @@ func TestReadClipboardThenPointer(t *testing.T) {
 			t.Errorf("after the answer: %q", got)
 		}
 	})
+	// Closing gives the paste up: what was copied before does not stand in for it, and the
+	// keys to save do not write a text the person has not seen.
+	for name, c := range map[string]struct {
+		keys    string // after y, which copies the a
+		text    string
+		leaving bool
+	}{
+		"Ctrl+V is saved":              {keys: "i ^v ^s", text: "abcdef\n", leaving: true},
+		"Ctrl+V twice is saved":        {keys: "i ^v ^v ^s", text: "abcdef\n", leaving: true},
+		"Ctrl+V and a letter is saved": {keys: "i ^v c ^s", text: "cabcdef\n", leaving: false},
+		"the paste is deleted":         {keys: "space p d ^s", text: "bcdef\n", leaving: false},
+		"every file is saved":          {keys: "space p i c esc space b S", text: "cabcdef\n", leaving: false},
+		"every file is saved to quit":  {keys: "space p i c esc space q w", text: "cabcdef\n", leaving: false},
+	} {
+		t.Run("the pane is closed: "+name, func(t *testing.T) {
+			s, _ := open(t, files)
+			path := inside(s).Desk.CurText().Buf.Path
+			press(s, "y")
+			for _, k := range strings.Fields(c.keys) {
+				if ctrl, ok := strings.CutPrefix(k, "^"); ok {
+					send(s, `{"t":"key","press":{"code":"`+ctrl+`","mods":["ctrl"]}}`)
+				} else {
+					press(s, k)
+				}
+			}
+			send(s, `{"t":"close"}`, answer)
+			disk, err := os.ReadFile(path)
+			if got := texts(s)["a.txt"]; got != c.text || s.leaving != c.leaving || string(disk) != files["a.txt"] || err != nil {
+				t.Errorf("%q, leaving %v, on disk %q, %v", got, s.leaving, disk, err)
+			}
+			if c.leaving {
+				return
+			}
+			press(s, "n") // keep editing: the file can be saved again
+			send(s, `{"t":"key","press":{"code":"s","mods":["ctrl"]}}`)
+			if disk, err = os.ReadFile(path); string(disk) != c.text || err != nil {
+				t.Errorf("saved after the question: %q, %v", disk, err)
+			}
+		})
+	}
 	t.Run("the text of a field is read and replaced", func(t *testing.T) {
 		s, w := newField(t, "")
 		press(s, "a")
