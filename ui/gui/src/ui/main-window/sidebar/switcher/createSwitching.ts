@@ -103,7 +103,12 @@ export function createSwitching(deps: {
         get rows() {
           return workspaces.rows();
         },
-        onGo: (r) => choose(() => workspaces.goRow(r)),
+        onGo: (r) => {
+          const here = r.band.focused;
+          choose(() => workspaces.goRow(r));
+          // 今のワークスペースを選び直した。出しているタブは替わらないので、Detached Window を前に出すのは、ここで頼む
+          if (here) focusUi.passToDetached();
+        },
         onTab: (gid, key) => choose(() => tabs.selectTab(gid, key)),
         onReorder: workspaces.reorder,
         onDrop: workspaces.dropBefore,

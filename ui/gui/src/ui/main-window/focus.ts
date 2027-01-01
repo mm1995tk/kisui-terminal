@@ -39,6 +39,8 @@ export function createFocus(deps: {
   resizeMode: Accessor<boolean>;
   /** リーダーに入っているか */
   inLeader: () => boolean;
+  /** Workspace switcher を開いているか */
+  switcherOpen: () => boolean;
   /** 移っている間に打たれたキー。ターミナルにキーを向け始めたときと、向け終えたときに知らせる */
   typeahead: Pick<Typeahead<unknown>, "focusing" | "waiting" | "focused">;
   /** 出しているタブを Detached Window に出していれば、その Window を前に出す */
@@ -66,7 +68,7 @@ export function createFocus(deps: {
   /** focusWhenDrawn を呼んだ回数。後から呼ばれたら、前の呼び出しの待ちをやめるため */
   let turn = 0;
   /**
-   * 描かれるのを待って向ける。まず microtask で向け、キーが届かなかったら、2 フレーム後にもう一度向ける。それでも届かず、
+   * 描かれるのを待って向ける（待つ間に利用者が Workspace switcher を開いたら、やめる。キーを取ると閉じてしまう）。まず microtask で向け、キーが届かなかったら、2 フレーム後にもう一度向ける。それでも届かず、
    * 取っておいたキーがあれば、キーがほかへ移らない限り、REACH_FRAMES まで 1 フレームごとに向ける（エディタは、開くまでに少しかかる）。
    */
   function focusWhenDrawn(go: () => void, reached: () => boolean) {
@@ -80,6 +82,7 @@ export function createFocus(deps: {
       if (reached()) return done();
       const retry = (left: number) => {
         if (mine !== turn) return;
+        if (deps.switcherOpen()) return done();
         go();
         if (reached() || left === 0 || !typeahead.waiting()) return done();
         const at = document.activeElement;
