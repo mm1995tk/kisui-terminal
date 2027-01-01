@@ -36,7 +36,7 @@ import type { ShownPages } from "./shownPages.ts";
 
 /** ワークスペースを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createWorkspaceClosing(deps: {
-  sessions: Pick<Sessions, "sessions" | "states">;
+  sessions: Pick<Sessions, "serveOf" | "states">;
   gws: () => GwsState;
   setGws: (next: GwsState | ((g: GwsState) => GwsState)) => void;
   /** いま居るワークスペースの id */
@@ -53,7 +53,7 @@ export function createWorkspaceClosing(deps: {
 }) {
   const { gws, setGws, currentId, setCurrentId, rows } = deps;
   const { pageTabs, shownPages, setFocusError, focusTerminal } = deps;
-  const { sessions, states } = deps.sessions;
+  const { serveOf, states } = deps.sessions;
   const consents = createCloseConsents(deps);
 
   /** 中のタブを閉じている途中のワークスペースの id（空の画面を出さない。currentEmpty） */
@@ -197,7 +197,7 @@ export function createWorkspaceClosing(deps: {
         if (changed()) return "changed";
         // 待つ間に、ほかのワークスペースへ移った・もう閉じた
         if (gwsOfTerm(untrack(gws), r.target, r.ws)?.id !== gid) continue;
-        const s = sessions()[r.target];
+        const s = serveOf(r.target);
         if (!s || states()[r.target]?.kind !== "connected") {
           setGws(dropTab(untrack(gws), termKey(r.target, r.ws)));
           continue;

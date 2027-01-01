@@ -71,7 +71,7 @@ import {
   type Detach,
   type DetachOs,
 } from "./workspaces/detach.ts";
-import { routePaneEvent } from "./workspaces/paneEvents.ts";
+import { routePaneEvents } from "./workspaces/paneEvents.ts";
 import { band } from "./workspaces/rows.ts";
 import { createMic, type MicCapture } from "./mic/mic.ts";
 import {
@@ -232,8 +232,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
           workspaces.setGws((s) => setSharedTree(s, t, ws, tree)),
         foreign: isForeignLeaf,
       },
-      pane: (target, ev, s) =>
-        routePaneEvent(
+      paneEvents: (target, s) =>
+        routePaneEvents(
           {
             paneShow: terminals.paneShow,
             paneShowExtra: terminals.paneShowExtra,
@@ -250,7 +250,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
             micStop: (t, id) => mic.stop(t, id),
           },
           target,
-          ev,
           s,
         ),
     },
@@ -327,7 +326,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     mac: deps.mac,
     sessions,
     workspaces,
-    shownPages,
     tabs: () => tabs,
     tabPanes: () => tabPanes,
     relayToProxy: async (scope, port, local) =>
@@ -527,7 +525,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     show: (gid, term, page) => {
       // 一覧が空のマシンにワークスペースを作った直後の、そこへ移る返事を待っていたら、それに戻されないようにする
       workspaces.cancelSwitch();
-      shownPages.show(gid, page ?? null);
+      const ref = page ?? (term && { kind: "term" as const, ...term });
+      if (ref) workspaces.showByRule(gid, ref);
       workspaces.enter(gid, term, "app");
       focusTerminal();
     },
@@ -564,8 +563,8 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
       return {
         label: r.label,
         connected: sessions.states()[target]?.kind === "connected",
-        canOpenDir: sessions.sessions()[target]?.canRequireDir ?? false,
-        canOpenPane: sessions.sessions()[target]?.canTermDir ?? false,
+        canOpenDir: sessions.serveOf(target)?.canRequireDir ?? false,
+        canOpenPane: sessions.serveOf(target)?.canTermDir ?? false,
       };
     },
     openUrl: (gid, url, external) => {
@@ -620,7 +619,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
           incognito: page.incognito === true,
         };
       const t = shownTerminalTab();
-      const s = t ? sessions.sessions()[t.target] : undefined;
+      const s = t && sessions.serveOf(t.target);
       if (!t || !s) return undefined;
       // キーを向けているペインがターミナルでなければ（動画など）、pane を付けずに聞く（フォーカスしているターミナルのペインの値が返る）
       const g = terminals.termGroup();
@@ -696,7 +695,6 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
     tabPanes,
     beside,
     terminals,
-    shownPages,
     apps: apps.commands,
     workspaceContext,
     downloads: apps.downloads,

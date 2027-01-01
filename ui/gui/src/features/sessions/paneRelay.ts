@@ -24,6 +24,7 @@ import type { Sessions } from "./controller.ts";
 import { machineNames, machineTarget, paneRelayAllowed } from "./machines.ts";
 import type { OpenDecision, PaneApproval } from "./paneApproval.ts";
 import { LOCAL } from "./native.ts";
+import type { Session } from "./session.ts";
 
 /** 人に聞かない頼みで、相手のマシンの答えを待つ時間（ミリ秒）。過ぎたら、理由を付けて断る。 */
 export const RELAY_WAIT_MS = 8000;
@@ -73,6 +74,17 @@ export function callerOrigin(
     if (from !== LOCAL && target !== from && id === server) return undefined;
   return { server, pane };
 }
+
+/**
+ * ペインへの頼みを、マシンの接続 s の serve に pane.run で送る。from は頼んだペイン（serve は、from が作ったペインと、その先にだけ
+ * 届かせる。無ければどのペインにも届かない）。つながっていない・古い serve（pane.run を知らない）なら投げる。
+ */
+const runPane = (
+  s: Session,
+  rq: PaneRunRequest,
+  from?: PaneOrigin,
+): Promise<PaneRunReply> =>
+  s.request("pane.run", from ? { ...rq, from } : rq, "pane.run");
 
 /** list の答えの 1 行から、id・名前・作った側（手元の PC のペインの id）を読む。形が違えば undefined。 */
 function paneOf(
@@ -158,7 +170,7 @@ export function createPaneRelay(deps: {
     const all = untrack(sessions);
     const caller = callerOrigin(
       Object.fromEntries(
-        Object.entries(all).map(([t, x]) => [t, x.connectedServerId]),
+        Object.entries(all).map(([t, x]) => [t, x.connection?.hello.serverId]),
       ),
       from,
       by.pane,
@@ -169,8 +181,8 @@ export function createPaneRelay(deps: {
     let askEach = false;
     if (toLocal && gate) {
       // 人に聞くので、頼んだ serve が答えを長く待てること（pane.relay.wait）と、頼んだペインを名乗れることが要る
-      const server = all[LOCAL]?.connectedServerId;
-      if (!caller || !server || !all[from]?.canWaitRelay)
+      const server = all[LOCAL]?.connection?.hello.serverId;
+      if (!caller || !server || !all[from]?.has("pane.relay.wait"))
         return {
           error: T("err.session.tooOld", { machine: labelOf(from) }),
         };
@@ -197,11 +209,11 @@ export function createPaneRelay(deps: {
             error: T("err.session.notConnected", { machine: labelOf(target) }),
           };
         const listed = await within(
-          s
-            .runPane({ cmd: "list" }, caller)
-            .catch((e: unknown): PaneRunReply => ({
+          runPane(s, { cmd: "list" }, caller).catch(
+            (e: unknown): PaneRunReply => ({
               error: e instanceof Error ? e.message : String(e),
-            })),
+            }),
+          ),
           labelOf(target),
         );
         if (listed.error !== undefined) return { error: listed.error };
@@ -241,7 +253,7 @@ export function createPaneRelay(deps: {
       );
       if ("error" in r) return { error: r.error };
       if (askEach) {
-        const server = all[LOCAL]?.connectedServerId;
+        const server = all[LOCAL]?.connection?.hello.serverId;
         if (server) gate?.markAskEach(server, r.termId);
       }
       return { ok: true, id: r.termId };
@@ -251,7 +263,7 @@ export function createPaneRelay(deps: {
         error: T("err.session.notConnected", { machine: labelOf(target) }),
       };
     return within(
-      s.runPane(run, caller).catch((e: unknown): PaneRunReply => ({
+      runPane(s, run, caller).catch((e: unknown): PaneRunReply => ({
         error: e instanceof Error ? e.message : String(e),
       })),
       labelOf(target),

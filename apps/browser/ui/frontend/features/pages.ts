@@ -26,7 +26,6 @@ import {
   type OpenUrlExternally,
 } from "#gui/features/urlOpen.ts";
 import type { Workspaces } from "#gui/features/workspaces/controller.ts";
-import type { ShownPages } from "#gui/features/workspaces/shownPages.ts";
 import { addPage } from "#gui/features/workspaces/membership.ts";
 import { gwsOfBrowser, gwsOfTerm } from "#gui/features/workspaces/model.ts";
 import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
@@ -68,7 +67,6 @@ export function createPages(deps: {
   /** macOS か（URL のクリックの修飾キーを決める） */
   mac: boolean;
   browserTabs: BrowserTabs;
-  shownPages: Pick<ShownPages, "show">;
   workspaces: Workspaces;
   /** 設定に書いたマシン（URL のホストに書く名前を決める。machineHost.ts） */
   machines: () => readonly NamedMachine[];
@@ -113,9 +111,16 @@ export function createPages(deps: {
     answerTab,
   } = deps.os;
   const { tabs, setTabs } = deps.browserTabs;
-  const { shownPages } = deps;
-  const { focus, gws, setGws, currentGws, shownContent, cannot } =
-    deps.workspaces;
+  const {
+    focus,
+    gws,
+    setGws,
+    currentGws,
+    shownContent,
+    showChosen,
+    showByRule,
+    cannot,
+  } = deps.workspaces;
   /** 今のワークスペースで出しているブラウザのタブ。ターミナルのタブを出していれば undefined。 */
   const shownBrowserTab = createMemo(() => {
     const r = deps.browser ? shownContent() : undefined;
@@ -298,7 +303,7 @@ export function createPages(deps: {
     batch(() => {
       setTabs((s) => addTab(s, tab));
       if (gid) {
-        shownPages.show(gid, { kind: "browser", id: tab.id });
+        showByRule(gid, { kind: "browser", id: tab.id });
         setGws((g) => addPage(g, gid, { kind: "browser", id: tab.id }));
       }
     });
@@ -309,7 +314,7 @@ export function createPages(deps: {
   /**
    * ワークスペース owner に、ページ url のブラウザのタブ（incognito ならシークレットのタブ）を足して出す（`kisui browser new <url>`。#515）。
    * openInNewTab と同じに、リモートのマシンの localhost 系は先に中継を用意する。用意できなければ、タブを作らずに理由で断る。
-   * 作ったタブの id を返す。
+   * 作ったタブの id を返す。show は、人が開いたのか（showChosen）、ページが自分で開いたのか（showByRule）。
    */
   async function openUrlTab(
     target: string,
@@ -317,6 +322,7 @@ export function createPages(deps: {
     url: string,
     incognito: boolean,
     owner: string,
+    show = showChosen,
   ): Promise<string> {
     const tab: BrowserTab = {
       id: newTabId(),
@@ -330,7 +336,7 @@ export function createPages(deps: {
     deps.forgetPageReturn();
     batch(() => {
       setTabs((s) => addTab(s, tab));
-      shownPages.show(owner, { kind: "browser", id: tab.id });
+      show(owner, { kind: "browser", id: tab.id });
       setGws((g) => addPage(g, owner, { kind: "browser", id: tab.id }));
     });
     return tab.id;
@@ -363,7 +369,7 @@ export function createPages(deps: {
         }),
       );
       if (gid) {
-        shownPages.show(gid, { kind: "browser", id });
+        showChosen(gid, { kind: "browser", id });
         setGws((g) => addPage(g, gid, { kind: "browser", id: id }));
       }
     });
@@ -400,7 +406,7 @@ export function createPages(deps: {
     batch(() => {
       setTabs((s) => addTab(s, tab));
       if (gid) {
-        shownPages.show(gid, { kind: "browser", id: tab.id });
+        showByRule(gid, { kind: "browser", id: tab.id });
         setGws((g) => addPage(g, gid, { kind: "browser", id: tab.id }));
       }
     });
@@ -559,7 +565,7 @@ export function createPages(deps: {
       goTo(t.id, url);
       return;
     }
-    openUrlTab(t.target, t.workspace, url, false, owner).then(
+    openUrlTab(t.target, t.workspace, url, false, owner, showByRule).then(
       () => {
         if (untrack(currentGws)?.id === owner) focusTerminal();
       },

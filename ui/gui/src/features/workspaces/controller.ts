@@ -20,12 +20,16 @@ import type {
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { PageTabs } from "../apps/pageTabs.ts";
-import type { ShownPages } from "./shownPages.ts";
+import {
+  contentShower,
+  type Showable,
+  type ShownPagesOwner,
+} from "./shownPages.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import type { Session } from "../sessions/session.ts";
+import type { ServeWorkspaces } from "../sessions/serveWorkspaces.ts";
 import { creatableRows, machineRows } from "../sessions/machineList.ts";
 import { grantRemainingText, paneGrants } from "../sessions/paneGrant.ts";
 import { LOCAL } from "../sessions/native.ts";
@@ -48,6 +52,7 @@ import {
   gwsTabsOf,
   newGwsId,
   freeNum,
+  refKey,
   repTerm,
   saveGws,
   setActiveTerm,
@@ -96,7 +101,7 @@ export type TermStart =
 
 /** つないでいるマシン s に、ターミナルのタブを start の始め方で作ってもらう。 */
 function startIn(
-  s: Pick<Session, "createWorkspace" | "createWorkspaceAt">,
+  s: Pick<ServeWorkspaces, "createWorkspace" | "createWorkspaceAt">,
   start: TermStart,
 ): Promise<{ id: WorkspaceId }> {
   switch (start.kind) {
@@ -125,7 +130,10 @@ export function createWorkspaces(deps: {
   sessions: Sessions;
   pageTabs: Omit<PageTabs, "setProxy">;
   /** ワークスペースごとに出しているページのタブ */
-  shownPages: Pick<ShownPages, "views" | "contentOf" | "show" | "drop">;
+  shownPages: Pick<
+    ShownPagesOwner,
+    "views" | "contentOf" | "pageOf" | "show" | "drop"
+  >;
   /** できなかったことを知らせる */
   setFocusError: ReportProblem;
   /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
@@ -150,6 +158,7 @@ export function createWorkspaces(deps: {
   const { store, setFocusError, focusTerminal } = deps;
   const {
     sessions,
+    serveOf,
     states,
     workspaces,
     targets,
@@ -239,9 +248,9 @@ export function createWorkspaces(deps: {
     const stays =
       untrack(currentId) === gid &&
       (!term || (f?.target === term.target && f.id === term.ws));
-    // 人が別の所を選んだら、前に頼んだ移動の返事で、ここから離れない
-    if (by === "user" && !stays) switching.ops.cancelSwitch();
     batch(() => {
+      // 人が別の所を選んだら、前に頼んだ移動の返事で、ここから離れない
+      if (by === "user" && !stays) switching.ops.cancelSwitch();
       if (by === "app" || !stays) arrive(by);
       if (term) setGws((x) => setActiveTerm(x, term.target, term.ws));
       setCurrentId(gid);
@@ -261,8 +270,39 @@ export function createWorkspaces(deps: {
     setFocusError,
     focusTerminal,
     gaveUp: deps.gaveUp,
+    hidePage(gid) {
+      const g = untrack(gws).list.find((x) => x.id === gid);
+      const page = g && untrack(() => deps.shownPages.pageOf(g));
+      if (page) deps.shownPages.show(gid, null);
+      return page;
+    },
+    showAgain({ gid, page }) {
+      const g = untrack(gws).list.find((x) => x.id === gid);
+      if (!g?.tabs.some((r) => refKey(r) === refKey(page))) return;
+      if (untrack(() => deps.shownPages.pageOf(g))) return;
+      showByRule(gid, page);
+      if (untrack(currentId) === gid) focusTerminal();
+    },
   });
-  const { moveFocus, switchWorkspace, goWorkspace } = switching.ops;
+  const { moveFocus, switchWorkspace } = switching.ops;
+
+  /**
+   * ワークスペース gid で出すものを、決まりで中身 ref に替える（閉じたタブの次・プログラムが開いたページ・起動したときに戻るもの）。
+   * 人が選んだのではないので、居る所も、返事を待っている移動も変えない。
+   */
+  const showByRule = contentShower(setGws, deps.shownPages);
+  /**
+   * 人が、ワークスペース gid で出すものに、中身 ref を選んだ（kisui serve を通らない移り方）。今いるワークスペースなら、前に頼んだ移動の
+   * 返事を待っていてもやめて、後から選んだ所に留まる。ほかのワークスペースなら、そこへは移らない。
+   */
+  function showChosen(gid: string, ref: Showable) {
+    batch(() => {
+      showByRule(gid, ref);
+      if (untrack(currentId) !== gid) return;
+      switching.ops.cancelSwitch();
+      arrive("user");
+    });
+  }
 
   /**
    * 見出しの [+]。フォルダ未定のワークスペースを作ってフォーカスし、そのターミナルにキーを向ける。
@@ -290,6 +330,7 @@ export function createWorkspaces(deps: {
     start = { kind: "shell" },
     name,
     by = "user",
+    hides,
   }: {
     target: string;
     errKey: "err.workspace.create" | "err.tab.add";
@@ -300,8 +341,10 @@ export function createWorkspaces(deps: {
     name?: string;
     /** 人が作るのか、アプリが自分で作るのか（arrival） */
     by?: Arrival["by"];
+    /** ワークスペースの id。そこで出しているページのタブを隠して、作ったタブを出す（省くと、隠さない） */
+    hides?: string;
   }): Promise<WorkspaceId | undefined> {
-    const s = sessions()[target];
+    const s = serveOf(target);
     if (!s) return undefined;
     if (by === "user") arrive(by);
     setFocusError(null);
@@ -325,7 +368,7 @@ export function createWorkspaces(deps: {
       if (!untrack(workspaces)[target]?.some((w) => w.id === id))
         justCreated.add(termKey(target, id));
       place(id);
-      await moveFocus(target, id, by); // 名前を付けられなかった知らせは、移ったあとも残す
+      await moveFocus({ target, id }, by, hides); // 名前を付けられなかった知らせは、移ったあとも残す
       if (focus()?.id === id) focusTerminal();
       return id;
     } catch (e) {
@@ -480,10 +523,9 @@ export function createWorkspaces(deps: {
   // つながりが変わるたびに、そのマシンの全部の分を渡す。前と同じ中身を同じ接続に送らないのは Session（syncGws）
   createEffect(() => {
     const s = gws();
-    const all = sessions();
     for (const [t, ws] of Object.entries(workspaces()))
       if (states()[t]?.kind === "connected")
-        all[t]?.syncGws(
+        serveOf(t)?.syncGws(
           gwsTabsOf(
             s,
             t,
@@ -508,9 +550,9 @@ export function createWorkspaces(deps: {
     // どのマシンの kisui serve もフォーカスを持っていない（kisui serve が workspaces.json から戻して起動した）。並びで最初の行に入る
     const first = gwsWithoutServeFocus(
       untrack(rows),
-      Object.entries(untrack(sessions)).map(([t, s]) => ({
+      Object.keys(untrack(sessions)).map((t) => ({
         health: health(untrack(states)[t]),
-        focusKnown: s.focusKnown,
+        focusKnown: untrack(() => serveOf(t))?.focusKnown ?? false,
       })),
       // つなぎを始め終えるまでは、これから出てくるマシンを待つ。ブラウザのタブを読み終えるまでは、
       // ブラウザのタブだけのワークスペースの行が無いので、並びの最初を取り違えないように待つ
@@ -557,7 +599,7 @@ export function createWorkspaces(deps: {
     if (!next) return;
     setWalking(true);
     if (isTermless(next)) showGws(next.gws);
-    else void goWorkspace(next.target, next.band.id);
+    else void switchWorkspace(next.target, next.band.id);
   }
 
   /**
@@ -617,7 +659,7 @@ export function createWorkspaces(deps: {
         target: untrack(currentTarget) ?? LOCAL,
         workspace: "",
       });
-      deps.shownPages.show(gid, { kind: "browser", id });
+      showChosen(gid, { kind: "browser", id });
       setGws((g) => addBrowserWorkspace(g, id, gid));
     });
     showGws(gid);
@@ -703,14 +745,8 @@ export function createWorkspaces(deps: {
     enter,
     /** 今いる所を最後に決めたのは、人か、アプリか（まだ決めていなければ undefined） */
     arrival,
-    /**
-     * 今いるワークスペースの中で、人が、出すものを選んだ（ページのタブを選ぶ・開く、並べた別の Pane を選ぶ。kisui serve を通らない移り方）。
-     * 前に頼んだ移動の返事を待っていれば、やめる（後から選んだ所に留まる）。閉じたあとに出すものを決まりで替えるときは、呼ばない
-     */
-    chosen: () => {
-      switching.ops.cancelSwitch();
-      arrive("user");
-    },
+    showChosen,
+    showByRule,
     /** いま居るのが、タブが 1 つも無い空のワークスペースか */
     currentEmpty,
     showGws,

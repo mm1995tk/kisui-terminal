@@ -17,7 +17,8 @@ import type {
   Requests,
 } from "#gui/infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "#gui/features/keyValueStore.ts";
-import type { DbMethod, Session } from "#gui/features/sessions/session.ts";
+import type { Session } from "#gui/features/sessions/session.ts";
+import type { DbMethod } from "./dbMethod.ts";
 import { dbRefParams, type DbRef } from "#gui/features/workspaces/model.ts";
 import {
   catalogError,

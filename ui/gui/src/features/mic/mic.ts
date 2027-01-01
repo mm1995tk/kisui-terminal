@@ -10,7 +10,7 @@ import { createSignal } from "solid-js";
 import { T } from "../../i18n/index.ts";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
-import type { MicLink, MicStart } from "../sessions/session.ts";
+import type { MicLink, MicStart } from "./micLink.ts";
 import { askMic, type MicAnswer } from "./micPrompt.ts";
 
 /** マイクから録る受け口（本物は infrastructure/audio/microphone.ts）。 */

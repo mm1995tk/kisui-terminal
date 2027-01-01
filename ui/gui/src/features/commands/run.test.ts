@@ -58,7 +58,6 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
         },
       }),
       terminals: stub(),
-      shownPages: stub(),
       apps: stub(),
       workspaceContext: stub(),
       downloads: stub(),

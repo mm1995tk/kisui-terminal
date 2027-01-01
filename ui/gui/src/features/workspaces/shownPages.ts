@@ -1,16 +1,19 @@
 // ワークスペースごとに、どのページのタブ（ターミナルのタブでないもの。model.ts）を出しているか。ページの中身は知らず、id だけを持つ。
 // 記録（KeyValueStore）に覚え、次の起動でも、それぞれのワークスペースで同じページのタブを出す。前の起動の分を出し始めるのは restore で、
 // いつ呼ぶかは lastTab.ts が決める。DOM も Tauri も使わない。
-import { createSignal, untrack } from "solid-js";
+import { batch, createSignal, untrack } from "solid-js";
 
 import type { KeyValueStore } from "../keyValueStore.ts";
 import {
   refKey,
+  setActiveTerm,
   shownContent,
   shownPage,
   type Gws,
+  type GwsState,
   type PageRef,
   type TabRef,
+  type TermRef,
 } from "./model.ts";
 
 /** ワークスペースの id → 出しているページのタブの id。無ければターミナルのタブを出している。 */
@@ -82,7 +85,30 @@ export function moveIn(v: Views, p: Moved): Views {
 }
 
 /** createShownPages が返す持ち物。 */
-export type ShownPages = ReturnType<typeof createShownPages>;
+export type ShownPagesOwner = ReturnType<typeof createShownPages>;
+/** 出しているページのタブ。出すものを替えるのは、showChosen か showByRule（controller.ts）で、show は直に使わない。 */
+export type ShownPages = Omit<ShownPagesOwner, "show">;
+
+/** 出すものを指すのに要る分だけの、タブの中身。 */
+export type Showable =
+  | Pick<PageRef, "kind" | "id">
+  | Pick<TermRef, "kind" | "target" | "ws">;
+
+/**
+ * ワークスペース gid で出すものを、中身 ref に替える関数を作る。ターミナルのタブなら、それを最後に使ったものにして、ページのタブを隠す。
+ * 居る所も、キーの向きも変えない。
+ */
+export function contentShower(
+  setGws: (f: (g: GwsState) => GwsState) => void,
+  pages: Pick<ShownPagesOwner, "show">,
+) {
+  return (gid: string, ref: Showable): void =>
+    batch(() => {
+      if (ref.kind === "term")
+        setGws((x) => setActiveTerm(x, ref.target, ref.ws));
+      pages.show(gid, ref.kind === "term" ? null : ref);
+    });
+}
 
 /** 出しているページのタブの持ち物を作る。 */
 export function createShownPages(deps: {

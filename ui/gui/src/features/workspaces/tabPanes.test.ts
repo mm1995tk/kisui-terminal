@@ -28,7 +28,7 @@ registerHooks({
 });
 const { createRoot, createSignal } = await import("solid-js");
 const { createTabPanes } = await import("./tabPanes.ts");
-const { createShownPages } = await import("./shownPages.ts");
+const { contentShower, createShownPages } = await import("./shownPages.ts");
 
 const leaf = (pane: string): PaneLayout => ({ pane });
 const right = (a: PaneLayout, b: PaneLayout, ratio = 0.5): PaneLayout => ({
@@ -140,6 +140,7 @@ function setup(tree?: PaneLayout) {
   const shownPages = createShownPages({
     hasBrowser: (id) => tabs().tabs.some((t) => t.id === id),
   });
+  const show = contentShower((f) => void setGws(f), shownPages);
   const [detached, detach] = createSignal(false);
   const [version, bump] = createSignal(0, { equals: false });
   changed.run = () => void bump(0);
@@ -154,7 +155,8 @@ function setup(tree?: PaneLayout) {
         enter: (_, t) => {
           if (t) setGws((s) => setActiveTerm(s, t.target, t.ws));
         },
-        chosen: () => {},
+        showChosen: show,
+        showByRule: show,
       },
       pageTabs: { list: () => tabs().tabs },
       shownPages,

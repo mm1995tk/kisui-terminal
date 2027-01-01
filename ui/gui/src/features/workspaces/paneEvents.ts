@@ -1,7 +1,8 @@
-// ペインの中のコマンド（kisui pane …・kisui open・kisui update など）で GUI に頼んだこと（Session の onPane）を、受け持つ所へ振り分ける。
+// ペインの中のコマンド（kisui pane …・kisui open・kisui update など）で GUI に頼んだことを、受け持つ所へ振り分ける。
 import type {
   DbProposeReport,
   DbProposeRequest,
+  Notifications,
   PaneOpenReport,
   PaneOpenRequest,
   PaneOrigin,
@@ -11,13 +12,19 @@ import type {
   WindowRunRequest,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type {
-  MicLink,
-  MicStart,
-  PaneEvent,
-  Session,
-} from "../sessions/session.ts";
+import { createMicLink, type MicLink, type MicStart } from "../mic/micLink.ts";
+import type { Session } from "../sessions/session.ts";
 import type { UpdateOutcome } from "../updates/store.ts";
+import {
+  parseBrowserOpen,
+  parseDbPropose,
+  parseId,
+  parseMicStart,
+  parsePaneOpen,
+  parsePaneRelay,
+  parsePaneShow,
+  parseWindowRun,
+} from "./paneRequests.ts";
 
 /** 頼みごとの行き先。 */
 export interface PaneEventTargets {
@@ -53,50 +60,113 @@ export interface PaneEventTargets {
   /** Machine from の serve が、window.run の頼み id を取り下げた */
   windowRunCancel(from: string, id: string): void;
   /** マシン target の `kisui arecord` が、マイクで録りたい（#717）。聞いて、許せば録って link で送る */
-  micStart(target: string, ev: MicStart, link: MicLink): void;
+  micStart(target: string, rq: MicStart, link: MicLink): void;
   /** マシン target の `kisui arecord` の録音 id が止まった。マイクを閉じる */
   micStop(target: string, id: string): void;
 }
 
-/** マシン target のペインの中のコマンドの頼み ev を、to の受け持ちへ渡す。 */
-export function routePaneEvent(
+/** 知らせ 1 種類の受け方。read で中身を読み、読めたら take に渡す（形が違えば捨てる）。 */
+interface Route<M extends keyof Notifications, V> {
+  method: M;
+  read(params: unknown): V | undefined;
+  take(v: V): void;
+}
+
+/**
+ * マシン target の接続 s に届く、ペインの中のコマンドの頼みを、to の受け持ちへ渡し、答えを返す。返す関数でやめる。
+ * 頼みを足すときは、ここの表に 1 つ足す（中身の読み方・渡す先・答えの知らせ）。答えるときに切れていれば、答えは送らない
+ * （serve は時間切れで断る）。
+ */
+export function routePaneEvents(
   to: PaneEventTargets,
   target: string,
-  ev: PaneEvent,
-  s: Pick<
-    Session,
-    | "reportUpdate"
-    | "reportPaneOpened"
-    | "reportPaneRelayed"
-    | "reportDbProposed"
-    | "reportWindowRan"
-    | "micLink"
-  >,
-): void {
-  if (ev.kind === "show") to.paneShow(target, ev.workspaceId, ev.termId);
-  else if (ev.kind === "show-extra")
-    to.paneShowExtra(target, ev.workspaceId, ev.extraId);
-  else if (ev.kind === "open-url")
-    to.openUrlFor(target, ev.url, ev.workspaceId);
-  else if (ev.kind === "update-check")
-    void to.checkNow().then((r) => s.reportUpdate(ev.id, r));
-  else if (ev.kind === "open-tab")
-    void to.openTab(target, ev).then((r) => s.reportPaneOpened(ev.id, r));
-  else if (ev.kind === "relay")
-    void to
-      .relay(target, ev.machine, ev.request, {
-        id: ev.id,
-        pane: ev.pane,
-        ancestry: ev.ancestry,
-      })
-      .then((r) => s.reportPaneRelayed(ev.id, r));
-  else if (ev.kind === "relay-cancel") to.relayCancel(target, ev.id);
-  else if (ev.kind === "db-propose")
-    void to.dbPropose(target, ev).then((r) => s.reportDbProposed(ev.id, r));
-  else if (ev.kind === "db-propose-cancel") to.dbProposeCancel(target, ev.id);
-  else if (ev.kind === "window-run")
-    void to.windowRun(target, ev).then((r) => s.reportWindowRan(ev.id, r));
-  else if (ev.kind === "window-run-cancel") to.windowRunCancel(target, ev.id);
-  else if (ev.kind === "mic-start") to.micStart(target, ev, s.micLink(ev.id));
-  else to.micStop(target, ev.id);
+  s: Pick<Session, "on" | "notify" | "connection">,
+): () => void {
+  const offs: (() => void)[] = [];
+  const route = <M extends keyof Notifications, V>(r: Route<M, V>) => {
+    offs.push(
+      s.on(r.method, (params) => {
+        const v = r.read(params);
+        if (v !== undefined) r.take(v);
+      }),
+    );
+  };
+
+  route({
+    method: "pane.show",
+    read: parsePaneShow,
+    take: (v) =>
+      "termId" in v
+        ? to.paneShow(target, v.workspaceId, v.termId)
+        : to.paneShowExtra(target, v.workspaceId, v.extraId),
+  });
+  route({
+    method: "browser.open",
+    read: parseBrowserOpen,
+    take: (v) => to.openUrlFor(target, v.url, v.workspaceId),
+  });
+  route({
+    method: "update.check",
+    read: parseId,
+    take: (id) =>
+      void to.checkNow().then((r) => s.notify("update.result", { ...r, id })),
+  });
+  route({
+    method: "pane.open",
+    read: parsePaneOpen,
+    take: (rq) =>
+      void to
+        .openTab(target, rq)
+        .then((r) => s.notify("pane.opened", { ...r, id: rq.id })),
+  });
+  route({
+    method: "pane.relay",
+    read: parsePaneRelay,
+    take: ({ id, machine, request, pane, ancestry }) =>
+      void to
+        .relay(target, machine, request, { id, pane, ancestry })
+        .then((reply) => s.notify("pane.relayed", { id, reply })),
+  });
+  route({
+    method: "pane.relayCancel",
+    read: parseId,
+    take: (id) => to.relayCancel(target, id),
+  });
+  route({
+    method: "window.run",
+    read: parseWindowRun,
+    take: (rq) =>
+      void to
+        .windowRun(target, rq)
+        .then((r) => s.notify("window.ran", { ...r, id: rq.id })),
+  });
+  route({
+    method: "window.runCancel",
+    read: parseId,
+    take: (id) => to.windowRunCancel(target, id),
+  });
+  route({
+    method: "db.propose",
+    read: parseDbPropose,
+    take: (rq) =>
+      void to
+        .dbPropose(target, rq)
+        .then((r) => s.notify("db.proposed", { ...r, id: rq.id })),
+  });
+  route({
+    method: "db.proposeCancel",
+    read: parseId,
+    take: (id) => to.dbProposeCancel(target, id),
+  });
+  route({
+    method: "mic.start",
+    read: parseMicStart,
+    take: (rq) => to.micStart(target, rq, createMicLink(s, rq.id)),
+  });
+  route({
+    method: "mic.stop",
+    read: parseId,
+    take: (id) => to.micStop(target, id),
+  });
+  return () => offs.forEach((off) => off());
 }

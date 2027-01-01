@@ -10,7 +10,7 @@ import { T } from "../i18n/index.ts";
 import { createEffect, createSignal, untrack } from "solid-js";
 
 import type { Requests } from "#gui/infrastructure/rpc/protocol.ts";
-import type { DbMethod } from "#gui/features/sessions/session.ts";
+import type { DbMethod } from "./dbMethod.ts";
 import { dbRefParams, type DbRef } from "#gui/features/workspaces/model.ts";
 import { catalogError, newQueryId } from "./model.ts";
 import {

@@ -81,7 +81,9 @@ export function createTabs(deps: {
     rows,
     showGws,
     switchWorkspace,
-    goWorkspace,
+    switchToTerminal,
+    showChosen,
+    showByRule,
     createMachineWorkspace,
     creatable,
     cannot,
@@ -105,7 +107,7 @@ export function createTabs(deps: {
   /**
    * ワークスペース gid のタブ ref を出す。ブラウザのタブならそのページを、ターミナルのタブならそのターミナルのグリッドを。
    * ほかのワークスペースにいれば、そこへ移る（移るのは、そのワークスペースの今のターミナルのタブ。キーはそのタブに向く）。
-   * 前に頼んだ移動の返事を待っていれば、それはやめる。人が選んだときに使う。タブが閉じたあとに出すものを決まりで替えるのは putShown。
+   * 前に頼んだ移動の返事を待っていれば、それはやめる。人が選んだときに使う。タブが閉じたあとに出すものを決まりで替えるのは showByRule。
    */
   function activateTab(gid: string, ref: TabRef) {
     const g = untrack(gws).list.find((x) => x.id === gid);
@@ -113,14 +115,12 @@ export function createTabs(deps: {
     const f = untrack(focus);
     const inside = untrack(currentGws)?.id === gid;
     if (ref.kind === "term") {
-      toTerminal(gid, () => switchWorkspace(ref.target, ref.ws));
+      void switchToTerminal(gid, ref.target, ref.ws);
       return;
     }
-    shownPages.show(gid, ref);
-    if (inside) {
-      deps.workspaces.chosen();
-      focusTerminal();
-    } else {
+    showChosen(gid, ref);
+    if (inside) focusTerminal();
+    else {
       const t = repTerm(g, f, (m) => states()[m]?.kind === "connected");
       if (t) void switchWorkspace(t.target, t.ws);
       else showGws(gid);
@@ -129,19 +129,9 @@ export function createTabs(deps: {
 
   /** 種類の違う Pane を並べた Tab（mixed.ts の組）の id → 最後にキーを向けていた中身の key */
   const lastIn = new Map<string, string>();
-  // ターミナルのタブへ移っている途中の数。Machine の返事が来るまで、出していたページを隠した Tab に留まるので、そのときのキーの
-  // 行き先は lastIn に入れない
-  const [heading, setHeading] = createSignal(0);
-  /** ワークスペース gid で、出しているページを隠し、go でターミナルのタブへ移る。 */
-  function toTerminal(gid: string, go: () => Promise<unknown>) {
-    batch(() => {
-      setHeading((n) => n + 1);
-      shownPages.show(gid, null);
-    });
-    void go().finally(() => setHeading((n) => n - 1));
-  }
   createEffect(() => {
-    if (heading() > 0) return;
+    // 移る返事が来るまでは、出していたページを隠した Tab に留まる。そのときのキーの行き先は、入れない
+    if (deps.workspaces.heading()) return;
     const g = currentGws();
     const key = currentTabKey();
     const m = g && key !== undefined ? mixedOf(g, key) : undefined;
@@ -177,7 +167,6 @@ export function createTabs(deps: {
     appStates: deps.appStates,
     setFocusError,
     focusTerminal,
-    putShown,
     currentTabKey,
   });
   const renaming = createTabRenaming({
@@ -255,8 +244,8 @@ export function createTabs(deps: {
         const key = termKey(target, id);
         opts.onAdd?.(key);
         setGws((x) => place(addTerm(x, gid, target, id), key));
-        if (!opts.keepPage) shownPages.show(gid, null);
       },
+      hides: opts.keepPage ? undefined : gid,
     });
     return id === undefined ? undefined : termKey(target, id);
   }
@@ -372,20 +361,13 @@ export function createTabs(deps: {
           const to = deps.workspaces.switchingTo();
           if (g.tabs.some((r) => refKey(r) === to)) continue;
           const back = contentAfter(was, g.tabs, key!);
-          if (back && shownKeyOf(g) !== refKey(back)) putShown(g.id, back);
+          if (back && shownKeyOf(g) !== refKey(back)) showByRule(g.id, back);
           if (back && untrack(currentGws)?.id === g.id) focusTerminal();
         }
       },
       { defer: true },
     ),
   );
-  /** ワークスペース gid で出すものを、中身 ref に替える。そこへは移らず、キーも動かさない（移るのは activateTab）。 */
-  function putShown(gid: string, ref: TabRef) {
-    if (ref.kind === "term") {
-      setGws((x) => setActiveTerm(x, ref.target, ref.ws));
-      shownPages.show(gid, null);
-    } else shownPages.show(gid, ref);
-  }
   /** ワークスペース g が出しているタブの key（shownPages.ts の keyOf）。 */
   function shownKeyOf(g: Gws): string | undefined {
     return untrack(() => shownPages.keyOf(g));
@@ -405,7 +387,7 @@ export function createTabs(deps: {
       activateTab(gid, ref);
       return;
     }
-    putShown(gid, ref);
+    showByRule(gid, ref);
   }
 
   /**
@@ -435,9 +417,7 @@ export function createTabs(deps: {
     origin?: { target: string; ws: WorkspaceId },
   ): string {
     const o = origin ?? browserOrigin(g);
-    const id = openNewTab(o.target, o.ws, incognito, g.id);
-    if (untrack(currentGws)?.id === g.id) deps.workspaces.chosen();
-    return id;
+    return openNewTab(o.target, o.ws, incognito, g.id);
   }
 
   /**
@@ -480,10 +460,9 @@ export function createTabs(deps: {
         url,
         title,
       });
-      shownPages.show(g.id, { kind: "browser", id });
+      showChosen(g.id, { kind: "browser", id });
       setGws((x) => addPage(x, g.id, { kind: "browser", id }));
     });
-    deps.workspaces.chosen();
     return true;
   }
 
@@ -494,8 +473,8 @@ export function createTabs(deps: {
   /** 今出しているタブの key（refKey）。無ければ undefined。 */
   function currentTabKey(): string | undefined {
     const r = shownContent();
-    // キーで移っている途中（返事が返るまで shownContent() が前のターミナルのまま）は、向かっている先から数える（続けて押せるように）
-    const to = r && r.kind !== "term" ? null : deps.workspaces.heading();
+    // 移っている途中（返事が返るまで shownContent() が前のターミナルのまま）は、向かっている先から数える（続けて押せるように）
+    const to = r && r.kind !== "term" ? undefined : deps.workspaces.heading();
     return to ? termKey(to.target, to.id) : r && refKey(r);
   }
 
@@ -517,7 +496,7 @@ export function createTabs(deps: {
     const next = to && landIn(to);
     if (!next) focusTerminal();
     else if (next.kind === "term")
-      toTerminal(g.id, () => goWorkspace(next.target, next.ws));
+      void switchToTerminal(g.id, next.target, next.ws);
     else activateTab(g.id, next);
   }
 

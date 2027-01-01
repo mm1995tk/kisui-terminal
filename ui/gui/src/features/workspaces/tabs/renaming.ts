@@ -15,7 +15,7 @@ import { band } from "../rows.ts";
 
 /** タブの名前を変える操作を作る。 */
 export function createTabRenaming(deps: {
-  sessions: Pick<Sessions, "sessions" | "workspaces" | "labelOf">;
+  sessions: Pick<Sessions, "serveOf" | "workspaces" | "labelOf">;
   workspaces: Pick<Workspaces, "gws" | "setGws" | "rows">;
   pageTabs: Pick<PageTabs, "list">;
   /** Tab に置いた App の知らせ（名前） */
@@ -26,7 +26,7 @@ export function createTabRenaming(deps: {
   revealSidebar: () => void;
 }) {
   const { setFocusError, focusTerminal, pageTabs } = deps;
-  const { sessions, workspaces, labelOf } = deps.sessions;
+  const { serveOf, workspaces, labelOf } = deps.sessions;
   const { gws, setGws, rows } = deps.workspaces;
 
   // 名前をその場で変えているタブ（サイドバーのタブの行が入力欄になる。current は入力欄の初めの値、auto は空にしたときの名前）と、断られた理由
@@ -148,7 +148,7 @@ export function createTabRenaming(deps: {
       ?.tabs.find((x) => refKey(x) === key);
     if (ref && ref.kind !== "term") setGws((g) => renamePage(g, key, name));
     else if (ref)
-      await sessions()[ref.target]?.renameWorkspace(ref.ws, name.trim());
+      await serveOf(ref.target)?.renameWorkspace(ref.ws, name.trim());
   }
 
   /** 入力欄の Enter。断られたら入力欄の下に理由を出し、入力欄は開けておく。 */
