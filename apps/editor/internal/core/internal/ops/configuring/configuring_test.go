@@ -11,12 +11,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // project is a folder whose settings are config, which is trusted or not, with what reads them.
@@ -70,6 +72,9 @@ func TestReloadTellsWhoFollowsTheSettings(t *testing.T) {
 	if want := []string{"settings read", "theme light-plus"}; !slices.Equal(p.UI.Told, want) {
 		t.Errorf("the UI is told %q, want %q", p.UI.Told, want)
 	}
+	if language.ServersForTest(p.Lang).Cfg != p.inUse.Config {
+		t.Error("the language servers follow other settings")
+	}
 	if p.Status.Bad() {
 		t.Errorf("the status line says %q", p.Status.Msg())
 	}
@@ -81,10 +86,15 @@ func TestReloadKeepsTheSettingsWhenTheyAreBroken(t *testing.T) {
 	p.Reload()
 	used := p.inUse.Config
 	p.UI.Told = nil
-	p.writes(t, "[editor\n")
-	p.Reload()
-	if p.inUse.Config != used || p.UI.Told != nil || !p.Status.Bad() || !strings.Contains(p.Status.Msg().String(), "config.toml") {
-		t.Errorf("replaced %v, told %q, the status line says %q", p.inUse.Config != used, p.UI.Told, p.Status.Msg())
+	for config, want := range map[string]string{
+		"[editor\n": "config.toml",
+		"[editor]\nline-number = \"absolute\"\nfile-icons = 3\n": "config.toml:3",
+	} {
+		p.writes(t, config)
+		p.Reload()
+		if p.inUse.Config != used || p.UI.Told != nil || !p.Status.Bad() || !strings.Contains(p.Status.Msg().String(), want) {
+			t.Errorf("replaced %v, told %q, the status line says %q", p.inUse.Config != used, p.UI.Told, p.Status.Msg())
+		}
 	}
 }
 
@@ -129,6 +139,22 @@ func TestTrustKeepsTheMistakeInTheSettings(t *testing.T) {
 	p.trust.Key("j")
 	p.trust.Key("enter")
 	if p.trust.state.Restricted() || !p.Status.Bad() || !strings.Contains(p.Status.Msg().String(), "config.toml") {
+		t.Errorf("restricted %v, the status line says %q", p.trust.state.Restricted(), p.Status.Msg())
+	}
+}
+
+// An answer that could not be kept is told, and the folder is trusted until the editor ends.
+func TestTrustThatIsNotKept(t *testing.T) {
+	p := configured(t, "", false)
+	file := p.At("file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", file)
+	p.trust.Command()
+	p.trust.Key("j")
+	p.trust.Key("enter")
+	if p.trust.state.Restricted() || !p.Status.Bad() || !dicttest.Is(p.Status.Msg(), dict.Dict.TrustErrorSave) {
 		t.Errorf("restricted %v, the status line says %q", p.trust.state.Restricted(), p.Status.Msg())
 	}
 }

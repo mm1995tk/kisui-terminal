@@ -158,18 +158,42 @@ func tour(s *State, d *desk.State, stops ...ctl.TourStop) Answer {
 	return r
 }
 
-// A tour with a stop that cannot be shown changes nothing: the one running goes on.
+// Every stop is checked before anything changes: a stop that cannot be shown is an error that
+// names it, and the tour that was running goes on. An image, a video or a PDF is not a stop.
 func TestTourWithABadStopLeavesTheOneRunning(t *testing.T) {
 	s, d, fa, fb := linked(t)
 	if r := tour(s, d, stop(fa, "3"), stop(fb, "5")); !r.OK {
 		t.Fatalf("refused: %v", r.Error)
 	}
-	running := s.Agent().Tour()
-	if r := tour(s, d, stop(fb, "1"), stop(fb, "99")); r.OK {
-		t.Error("a line that is not there was taken")
+	running, say := s.Agent().Tour(), dict.Current()
+	in := func(name string) string { return filepath.Join(s.root, name) }
+	for _, name := range []string{"pic.png", "clip.mp4", "doc.pdf"} {
+		if err := os.WriteFile(in(name), []byte("1\n2\n3\n"), 0o644); err != nil { // lines enough to count
+			t.Fatal(err)
+		}
 	}
-	if s.Agent().Tour() != running || d.CurText().Path() != fa {
-		t.Errorf("tour %v on %s", s.Agent().Tour(), d.CurText().Path())
+	for _, c := range []struct {
+		stops []ctl.TourStop
+		want  string
+	}{
+		{stops: nil, want: say.ControlTourEmpty()},
+		{stops: []ctl.TourStop{stop(fb, "1"), stop(fb, "99")}, want: say.ControlTourStop(2) + say.ControlPointOutside(99, "b.txt", 21)},
+		{stops: []ctl.TourStop{stop(fb, "x")}, want: say.ControlTourStop(1) + say.ControlPointBadLine("x")},
+		{stops: []ctl.TourStop{stop(fb, "1"), stop("a.txt", "1")}, want: say.ControlTourStop(2) + say.ControlCantOpen() + "a.txt"},
+		{stops: []ctl.TourStop{stop(in("nosuch"), "1")}, want: say.ControlTourStop(1) + say.ControlPointNoFile("nosuch")},
+		{stops: []ctl.TourStop{stop(fb, "1"), stop(in("pic.png"), "2")}, want: say.ControlTourStop(2) + say.ControlCantOpen() + "pic.png"},
+		{stops: []ctl.TourStop{stop(fb, "1"), stop(in("clip.mp4"), "2")}, want: say.ControlTourStop(2) + say.ControlCantOpen() + "clip.mp4"},
+		{stops: []ctl.TourStop{stop(fb, "1"), stop(in("doc.pdf"), "2")}, want: say.ControlTourStop(2) + say.ControlCantOpen() + "doc.pdf"},
+	} {
+		if r := tour(s, d, c.stops...).Wire(); r.OK || r.Error != c.want {
+			t.Errorf("%v: %+v, want %q", c.stops, r, c.want)
+		}
+	}
+	if s.Agent().Tour() != running || d.CurText().Path() != fa || len(d.All()) != 1 {
+		t.Errorf("tour %v on %s with %d tabs", s.Agent().Tour(), d.CurText().Path(), len(d.All()))
+	}
+	if r := tour(s, d, stop(fb, "2")); !r.OK || len(s.Agent().Tour().Stops) != 1 || d.CurText().Path() != fb {
+		t.Errorf("a new tour does not replace the one running: %+v", s.Agent().Tour())
 	}
 }
 

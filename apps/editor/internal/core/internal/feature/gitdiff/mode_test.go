@@ -131,6 +131,32 @@ func TestOpenReloadClose(t *testing.T) {
 	}
 }
 
+// ":gitdiff pr" and ":gitdiff pr-head" open the pair they name, and read its list again when it
+// is shown already.
+func TestCommandOfAPullRequest(t *testing.T) {
+	for word, right := range map[string]string{"pr": RightWork, "pr-head": RightHead} {
+		g, pr := closed(), pull(7, "b")
+		outs := g.Command(word)
+		if last(t, outs, 2) != (FindBranchPR{Seq: g.prSeq, Right: right, Quiet: true}) || g.on {
+			t.Errorf("%s: %#v, on %v", word, outs, g.on)
+		}
+		g.Show(BasePR, right, pr)
+		if outs := g.Command(word); len(outs) != 1 || outs[0] != (Read{Gen: g.gen, Base: BasePR, Right: right, PR: pr}) {
+			t.Errorf("%s again: %#v", word, outs)
+		}
+	}
+}
+
+// ":gitdiff" with a word chooses how the changes are shown.
+func TestCommandOfTheLayout(t *testing.T) {
+	g := showing()
+	for word, split := range map[string]bool{"unified": false, "split": true} {
+		if g.Command(word); g.Split() != split || !g.On() {
+			t.Errorf("%s: side by side %v, on %v", word, g.Split(), g.On())
+		}
+	}
+}
+
 // A list read for sides that are not compared any more is dropped. When the
 // list of a pull request cannot be read, the mode goes back to HEAD.
 func TestApplyTheLastListOnly(t *testing.T) {

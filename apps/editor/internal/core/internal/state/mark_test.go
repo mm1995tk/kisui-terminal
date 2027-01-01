@@ -14,7 +14,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -57,90 +56,6 @@ func runMarkWrites(t *testing.T, a *State, effs []event.Effect) {
 				a.Update(ev)
 			}
 		}
-	}
-}
-
-func TestMarkAddListClear(t *testing.T) {
-	a, fa, fb := tourApp(t)
-	if r := markCall(t, a, "add", fa, "37", "  check\nthis  "); !r.OK {
-		t.Fatalf("add: %+v", r)
-	}
-	if r := markCall(t, a, "add", fb, "2", "b two"); !r.OK {
-		t.Fatalf("add: %+v", r)
-	}
-	if r := markCall(t, a, "add", fa, "5", "a five"); !r.OK {
-		t.Fatalf("add: %+v", r)
-	}
-	// the same line again takes the new words
-	if r := markCall(t, a, "add", fa, "5", "a five again"); !r.OK {
-		t.Fatalf("add: %+v", r)
-	}
-	r := markCall(t, a, "list", "", "", "")
-	want := "a.txt:5: a five again\na.txt:37: check this\nb.txt:2: b two"
-	if !r.OK || r.Message != want {
-		t.Fatalf("list = %+v, want %q", r, want)
-	}
-	if a.link.MarkCount(fa) != 2 || a.link.MarkCount(fb) != 1 {
-		t.Errorf("counts = %d %d", a.link.MarkCount(fa), a.link.MarkCount(fb))
-	}
-	if r := markCall(t, a, "clear", fa, "", ""); !r.OK || r.Message != msg.T1(dict.Dict.MarkCleared, 2).String() {
-		t.Errorf("clear a = %+v", r)
-	}
-	if r := markCall(t, a, "list", "", "", ""); r.Message != "b.txt:2: b two" {
-		t.Errorf("list after clear = %q", r.Message)
-	}
-	if r := markCall(t, a, "clear", "", "", ""); !r.OK {
-		t.Errorf("clear = %+v", r)
-	}
-	if r := markCall(t, a, "list", "", "", ""); r.Message != "" {
-		t.Errorf("list after clear all = %q", r.Message)
-	}
-}
-
-func TestMarkRefusesWhatIsNotThere(t *testing.T) {
-	a, fa, _ := tourApp(t)
-	for _, c := range []struct{ path, line, text, why string }{
-		{path: fa, line: "102", text: "x", why: "outside"},
-		{path: fa, line: "0", text: "x", why: "line 0"},
-		{path: fa, line: "3-4", text: "x", why: "a range"},
-		{path: fa, line: "3", text: "  ", why: "no words"},
-		{path: filepath.Join(a.root, "none.txt"), line: "1", text: "x", why: "no file"},
-		{path: "rel.txt", line: "1", text: "x", why: "relative"},
-	} {
-		if r := markCall(t, a, "add", c.path, c.line, c.text); r.OK || r.Error == "" {
-			t.Errorf("%s: %+v", c.why, r)
-		}
-	}
-	if r := markCall(t, a, "nope", "", "", ""); r.OK {
-		t.Errorf("unknown op: %+v", r)
-	}
-	if len(a.link.Agent().Marks().List()) != 0 {
-		t.Errorf("marks = %v", a.link.Agent().Marks().List())
-	}
-}
-
-// The marks of a folder are kept in the user's state directory and read by
-// the next editor of the folder.
-func TestMarksAreKeptForTheFolder(t *testing.T) {
-	a, fa, _ := tourApp(t)
-	markCall(t, a, "add", fa, "3", "kept")
-	file, _ := agent.MarksFile(a.build().Config, a.root)
-	if !strings.HasPrefix(file, os.Getenv("XDG_STATE_HOME")) {
-		t.Fatalf("marks file %s is not in the state directory", file)
-	}
-	if _, err := os.Stat(file); err != nil {
-		t.Fatalf("no marks file: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(a.root, ".shijimi-editor")); err == nil {
-		t.Error("something was written in the folder")
-	}
-	b, _ := newTestCore(t, a.root, "", 100, 30)
-	if got := b.link.Agent().Marks().List(); len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
-		t.Errorf("read back = %+v", got)
-	}
-	markCall(t, b, "clear", "", "", "")
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Errorf("the file of no marks is still there: %v", err)
 	}
 }
 
@@ -321,6 +236,12 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 	pressKeys(a, "space", "k", "n")
 	at(fb, 2)
 
+	pressKeys(a, "space", "k", "l")
+	if n := len(a.pal.Rows()); !a.pal.Open() || n != 3 {
+		t.Errorf("the list is open %v with %d marks", a.pal.Open(), n)
+	}
+	pressKeys(a, "esc")
+
 	// the hint shows on a line with a mark
 	if h := a.StatusOf().Msg; !dicttest.Is(h, dict.Dict.MarkHint) {
 		t.Errorf("status on a mark = %v", h)
@@ -344,28 +265,6 @@ func TestMarkKeysMoveAcrossFiles(t *testing.T) {
 	pressKeys(a, "]", "m")
 	if !dicttest.Is(a.status.Msg(), dict.Dict.MarkNone) {
 		t.Errorf("]m with no marks: %v", a.status.Msg())
-	}
-}
-
-func TestMarkList(t *testing.T) {
-	a, fa, fb := tourApp(t)
-	markCall(t, a, "add", fa, "50", "a50")
-	markCall(t, a, "add", fb, "3", "b3")
-	pressKeys(a, "space", "k", "l")
-	if !a.pal.Open() {
-		t.Fatal("the list did not open")
-	}
-	var labels []string
-	for _, it := range a.pal.Rows() {
-		labels = append(labels, it.Label.String())
-	}
-	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {
-		t.Errorf("items = %s", s)
-	}
-	a.pal.Close()
-	a.pal.Picked(0)
-	if tb := a.desk.CurText(); tb.Buf.Path != fa || tb.Buf.Cur.Row != 49 {
-		t.Errorf("picked: %s:%d", tb.Buf.Path, tb.Buf.Cur.Row+1)
 	}
 }
 
@@ -425,8 +324,8 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	inView("Ctrl+D")
 }
 
-// Single-file mode has no marks: none are read, drawn or hinted, ]m does
-// nothing, and shj mark is refused.
+// Single-file mode has no marks: none are read, drawn or hinted, and ]m does
+// nothing.
 func TestMarksAreNotInSingleFileMode(t *testing.T) {
 	a, fa, _ := tourApp(t)
 	markCall(t, a, "add", fa, "3", "look")
@@ -445,12 +344,6 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 	pressKeys(s, "]", "m")
 	if tb.Buf.Cur.Row != 2 || !s.status.Msg().IsZero() {
 		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.status.Msg())
-	}
-	if r := markCall(t, s, "add", fa, "4", "x"); r.OK {
-		t.Errorf("add in single-file mode: %+v", r)
-	}
-	if r := markCall(t, s, "list", "", "", ""); r.OK {
-		t.Errorf("list in single-file mode: %+v", r)
 	}
 }
 
@@ -500,35 +393,5 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 				t.Errorf("kept line = %d, want 4", got)
 			}
 		})
-	}
-}
-
-// Moving to a mark gives the keys to the editor, also from the file tree.
-func TestMarkMoveFocusesTheEditor(t *testing.T) {
-	a, fa, _ := tourApp(t)
-	markCall(t, a, "add", fa, "50", "a50")
-	a.regions.SetFocus(regions.FocusExplorer)
-	a.Agents().StepMark(a.desk.Cur(), 1)
-	if a.regions.Focus() != regions.FocusEditor || a.desk.CurText().Buf.Cur.Row != 49 {
-		t.Errorf("after Space k n: focus %v, row %d", a.regions.Focus(), a.desk.CurText().Buf.Cur.Row)
-	}
-	a.regions.SetFocus(regions.FocusExplorer)
-	a.Agents().Did(a.link.PickMark(&a.desk))
-	a.pal.Close()
-	a.pal.Picked(0)
-	if a.regions.Focus() != regions.FocusEditor {
-		t.Errorf("after a pick from the list: focus %v", a.regions.Focus())
-	}
-}
-
-// The end of a write takes in the marks that another shj of the folder put.
-func TestMarksOfAnotherEditorComeIn(t *testing.T) {
-	a, fa, fb := tourApp(t)
-	b, _ := newTestCore(t, a.root, "", 100, 30)
-	b.link.ReadMarks() // read before a puts any mark
-	markCall(t, a, "add", fa, "3", "from a")
-	markCall(t, b, "add", fb, "4", "from b")
-	if r := markCall(t, b, "list", "", "", ""); r.Message != "a.txt:3: from a\nb.txt:4: from b" {
-		t.Errorf("b's list = %q", r.Message)
 	}
 }

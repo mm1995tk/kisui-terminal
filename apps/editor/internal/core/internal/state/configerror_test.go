@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -64,30 +63,6 @@ func TestNewSingleFailsOnConfigMistake(t *testing.T) {
 	dir, _ := badProject(t)
 	if _, err := newSingleCore(filepath.Join(dir, "a.txt")); err == nil {
 		t.Fatal("no error")
-	}
-}
-
-// A running editor keeps its settings when :config-reload finds a mistake, and
-// says where it is.
-func TestConfigReloadKeepsSettingsOnMistake(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
-	dir := t.TempDir()
-	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
-	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
-	os.WriteFile(file, []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
-	a := newCoreAt(dir, "")
-	if a.settings.Config.Editor.LineNumber != "relative" {
-		t.Fatal("setup")
-	}
-	os.WriteFile(file, []byte("[editor]\nline-number = \"absolute\"\nfile-icons = 3\n"), 0o644)
-	cfg := a.settings.Config
-	a.ExecCommand("config-reload")
-	if a.settings.Config != cfg {
-		t.Fatal("the settings changed")
-	}
-	if !a.status.Bad() || !strings.Contains(a.status.Msg().String(), file+":3") || !strings.Contains(a.status.Msg().String(), "editor.file-icons") {
-		t.Fatalf("msg = %q (err %v)", a.status.Msg(), a.status.Bad())
 	}
 }
 
