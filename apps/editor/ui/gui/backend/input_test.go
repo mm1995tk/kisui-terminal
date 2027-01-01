@@ -635,7 +635,7 @@ func TestReadClipboardThenPointer(t *testing.T) {
 			s, _ := open(t, files)
 			path := inside(s).Desk.CurText().Buf.Path
 			press(s, "y")
-			for _, k := range strings.Fields(c.keys) {
+			for k := range strings.FieldsSeq(c.keys) {
 				if ctrl, ok := strings.CutPrefix(k, "^"); ok {
 					send(s, `{"t":"key","press":{"code":"`+ctrl+`","mods":["ctrl"]}}`)
 				} else {
