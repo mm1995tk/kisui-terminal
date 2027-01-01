@@ -68,10 +68,10 @@ func TestFlowControlAndAttach(t *testing.T) {
 	h.start(t, "t1")
 	// 600 KiB 出して止まる（リングには収まる量）。
 	h.typeIn(t, "t1", "head -c 614400 /dev/zero | tr '\\0' 'a'; printf END\n")
-	waitFor(t, "first window", func() bool { _, last := h.sent("t1"); return last >= ackWindow })
+	waitFor(t, "first window", func() bool { _, last := h.sent("t1"); return last > ackWindow-chunkSize })
 	time.Sleep(300 * time.Millisecond)
-	if _, last := h.sent("t1"); last != ackWindow {
-		t.Fatalf("sent %d before ack, want %d", last, ackWindow)
+	if _, last := h.sent("t1"); last > ackWindow {
+		t.Fatalf("sent %d before ack, want at most %d", last, ackWindow)
 	}
 
 	// attach は、溜めた出力の長さによらず、画面の状態（見えている画面 + scrollback）の書き出しを返す。
@@ -115,9 +115,10 @@ func TestAckResumes(t *testing.T) {
 // リングが溢れたあとも、ack すれば続きが流れる（捨てられた分は seq が飛ぶ）。
 func TestResumesAfterOverflow(t *testing.T) {
 	h := newHost(t)
+	h.mgr.ackWait = time.Millisecond // ack を待たずに溢れさせる
 	h.start(t, "t1")
 	h.typeIn(t, "t1", "head -c 2097152 /dev/zero | tr '\\0' 'a'; printf END\n")
-	waitFor(t, "first window", func() bool { _, last := h.sent("t1"); return last >= ackWindow })
+	waitFor(t, "first window", func() bool { _, last := h.sent("t1"); return last > ackWindow-chunkSize })
 	var a snapshot
 	waitFor(t, "overflow", func() bool { a = h.attach(t, "t1"); return a.seq >= 2<<20 })
 	// attach は末尾まで進めてしまうので、溢れを作り直す: もう 2 MiB 出して ack 無しで待つ。
@@ -138,15 +139,16 @@ func TestFlowControlSurvivesOverflow(t *testing.T) {
 	waitFor(t, "all output read", func() bool { _, err := os.Stat(done); return err == nil })
 	time.Sleep(100 * time.Millisecond)
 	n, last := h.sent("t1")
-	if last != ackWindow || n != ackWindow {
-		t.Fatalf("sent %d bytes up to %d without ack, want %d", n, last, ackWindow)
+	if last > ackWindow || last <= ackWindow-chunkSize || int64(n) != last {
+		t.Fatalf("sent %d bytes up to %d without ack, want about %d", n, last, ackWindow)
 	}
 
 	h.ack("t1", last)
-	waitFor(t, "output after the gap", func() bool { n, _ := h.sent("t1"); return n >= 2*ackWindow })
+	first := n
+	waitFor(t, "output after the gap", func() bool { n, _ := h.sent("t1"); return n-first > ackWindow-chunkSize })
 	time.Sleep(100 * time.Millisecond)
-	if n, last = h.sent("t1"); n != 2*ackWindow || last <= int64(n) {
-		t.Errorf("sent %d bytes up to %d after one ack, want %d bytes and a gap", n, last, 2*ackWindow)
+	if n, last = h.sent("t1"); n-first > ackWindow || last <= int64(n) {
+		t.Errorf("sent %d bytes up to %d after one ack, want about %d bytes more and a gap", n, last, ackWindow)
 	}
 }
 

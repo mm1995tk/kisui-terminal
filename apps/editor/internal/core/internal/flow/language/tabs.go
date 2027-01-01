@@ -13,7 +13,7 @@ func (s *State) clientsFor(t *desk.Tab) ([]*lsp.Client, []error) {
 	if !t.IsText() || t.Lang() == nil || t.Buf.Path == "" {
 		return nil, nil
 	}
-	return s.servers.Clients(t.Lang(), t.Buf.Path, t.Servers())
+	return s.servers.Clients(t.Root(), t.Servers())
 }
 
 // clientWith returns the first client for t that supports capability.
@@ -37,7 +37,7 @@ func (s *State) Attach(t *desk.Tab) []error {
 	if t.Lang() == nil {
 		return nil
 	}
-	t.Serve(s.servers.ServersFor(t.Lang()))
+	t.Serve(s.servers.RootOf(t.Lang(), t.Buf.Path), s.servers.ServersFor(t.Lang()))
 	cs, errs := s.clientsFor(t)
 	for _, c := range cs {
 		c.DidOpen(t.Buf.Path, t.Lang().ID(), t.Buf.Text(), t.Buf.Version+1)
@@ -101,7 +101,7 @@ func (s *State) resolved(r lsp.Resolved, tabs []*desk.Tab) []Outcome {
 			if !slot.Waiting() {
 				continue
 			}
-			filled, c, err := s.servers.Fill(t.Lang(), t.Buf.Path, slot)
+			filled, c, err := s.servers.Fill(t.Root(), slot)
 			t.Filled(i, filled)
 			if err != nil {
 				outs = append(outs, Failed{Err: err})

@@ -66,6 +66,43 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 	}
 }
 
+// A crate of a Cargo workspace is served from the root of the workspace, which
+// has the Cargo.lock: a rust-analyzer for each crate would load all of it again.
+func TestFindRoot(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	above := t.TempDir()
+	root := filepath.Join(above, "repo")
+	for _, f := range []string{
+		"Cargo.lock", // above the folder that is open: not looked at
+		"repo/ws/Cargo.toml", "repo/ws/Cargo.lock", "repo/ws/crate/Cargo.toml",
+		"repo/ws/own/Cargo.toml", "repo/ws/own/Cargo.lock",
+		"repo/nolock/Cargo.toml", "repo/nolock/crate/Cargo.toml",
+		"repo/go/go.work", "repo/go/mod/go.mod", "repo/onemod/go.mod",
+	} {
+		path := filepath.Join(above, f)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, _ := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	for _, tt := range []struct{ lang, file, want string }{
+		{"rust", "ws/crate/src/lib.rs", "ws"},
+		{"rust", "ws/own/src/lib.rs", "ws/own"}, // a workspace of its own inside another
+		{"rust", "nolock/crate/src/lib.rs", "nolock/crate"},
+		{"rust", "script.rs", "."},
+		{"go", "go/mod/a/a.go", "go"},
+		{"go", "onemod/a/a.go", "onemod"},
+	} {
+		if got, want := c.Languages[tt.lang].FindRoot(filepath.Join(root, tt.file), root), filepath.Join(root, tt.want); got != want {
+			t.Errorf("FindRoot(%s) = %s, want %s", tt.file, got, want)
+		}
+	}
+}
+
 // A project's settings must not choose a command the editor runs: a language
 // server's command, args and environment, a formatter, and mermaid-command are
 // mistakes there (config.err.useronly), and what is read is the same as without

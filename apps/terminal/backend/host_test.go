@@ -39,7 +39,8 @@ type host struct {
 	exits map[string]map[string]any
 
 	log        *slog.Logger
-	configured string // 今の設定ファイルの [server] shell
+	onOutput   func(seq int64, data []byte) // あれば、term.output が届くたびに呼ぶ（image_test.go の window）
+	configured string                       // 今の設定ファイルの [server] shell
 }
 
 func newHost(t *testing.T) *host {
@@ -47,7 +48,7 @@ func newHost(t *testing.T) *host {
 	h := &host{
 		mgr: nil, mu: sync.Mutex{},
 		terms: map[string]*apphost.Program{}, out: map[string][]byte{}, last: map[string]int64{}, title: map[string]string{}, exits: map[string]map[string]any{},
-		log: slog.New(slog.DiscardHandler), configured: "",
+		log: slog.New(slog.DiscardHandler), onOutput: nil, configured: "",
 	}
 	h.mgr = newManager(h)
 	t.Cleanup(func() {
@@ -88,7 +89,11 @@ func (h *host) Notify(method string, params any) bool {
 	h.mu.Lock()
 	h.out[id] = append(h.out[id], b...)
 	h.last[id] = seq
+	onOutput := h.onOutput
 	h.mu.Unlock()
+	if onOutput != nil {
+		onOutput(seq, b)
+	}
 	return true
 }
 

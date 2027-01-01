@@ -4,10 +4,11 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // fileKind is a kind of pane that shows one file (video, image, pdf). To add a
@@ -64,7 +65,7 @@ func detectFileKind(path string) (kind, mime string) {
 			return k, m
 		}
 	}
-	f, err := os.Open(path)
+	f, _, err := regular.Open(path)
 	if err != nil {
 		return "", ""
 	}

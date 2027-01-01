@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // mySession is a login to MySQL (or MariaDB): one connection of
@@ -95,7 +95,7 @@ func myTLS(cfg *mysql.Config, c connection.DBLogin) error {
 		// what the certificate must be for: the host of the connection.
 		t := &tls.Config{ServerName: c.Host}
 		if c.TLSCA != "" {
-			pem, err := os.ReadFile(c.TLSCA)
+			pem, err := regular.ReadFile(c.TLSCA)
 			if err != nil {
 				return fmt.Errorf("cannot read the certificate authority of tls-ca: %w", err)
 			}

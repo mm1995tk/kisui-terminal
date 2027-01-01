@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // HistoryEntry is one statement that was run (db.query), by the window or by
@@ -146,7 +147,7 @@ func (h *History) List(key string, limit int) ([]HistoryEntry, error) {
 // empty history. A line that is not an entry is skipped, so that one broken
 // line does not lose the rest.
 func readHistory(path string) ([]HistoryEntry, error) {
-	data, err := os.ReadFile(path)
+	data, err := regular.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	}

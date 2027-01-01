@@ -4,8 +4,11 @@ package backend
 //
 // PTY の出力は Screen に変換せず、そのまま term.output で流す（apps/editor/tui/internal/vt は使わない）。
 // 出力は 1 ターミナルにつき最大 1 MiB のリングバッファに溜め、seq はそのバイト数の累計。
-// GUI が term.ack で返した seq から 256 KiB より先は送らない。止まっても PTY は読み続け、
-// 溢れた分は捨てる。リングバッファは、この送り出し（ack の範囲）のためだけに持つ。
+// GUI が term.ack で返した seq から 256 KiB より先は送らない。止まっても PTY は読み続け、溢れた分は捨てる。
+// ただし、画像のデータを受け取っている途中で、GUI が受け取り続けている間は、送り残しが maxUnsent を超えたら PTY を読むのも
+// 待つ（waitForWindow。画像は、途中が欠けると取り直せない）。字の出力は待たない（GUI の速さに合わせると、大量に出すプログラムが
+// 何倍も遅くなる）。
+// リングバッファは、この送り出し（ack の範囲）のためだけに持つ。
 //
 // GUI が取り直す（つなぎ直し・溢れて欠けた）ときは、過去のバイト列は流さず、欄ごとの画面の状態
 // （screen.go の coneko-term）の書き出しを term.attach で返す。過去の出力に入っている端末への問い合わせ
@@ -14,6 +17,7 @@ package backend
 // command-end（OSC 133;D）の印はサーバーでは取り出さない。理由は docs/design/gui-protocol.md の「ターミナル」を見る。
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -43,6 +47,11 @@ const (
 	chunkSize = 32 << 10  // term.output 1 通の最大
 	maxTitle  = 256
 
+	// maxUnsent は、画像を GUI の速さに合わせて読む間に、送らずに溜めてよい量。多いほど、Ctrl+C で止めたあとに流れる残りが増える。
+	maxUnsent = 128 << 10
+	// ackWait は、ack がこの間進まなければ、GUI は受け取っていない（ペインを外した・止まった）とみなす時間。
+	ackWait = 3 * time.Second
+
 	// snapshotScrollback は term.attach の書き出しに入れる scrollback の行数（GUI の coneko-term の scrollback と同じ）。
 	snapshotScrollback = 5000
 )
@@ -54,8 +63,9 @@ type manager struct {
 	log  *slog.Logger
 	wg   sync.WaitGroup // 動いている pump
 
-	mu    sync.Mutex
-	terms map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
+	mu      sync.Mutex
+	terms   map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
+	ackWait time.Duration        // ackWait（テストで短くする）
 	// warnedShell は、実行できないと警告した [server] shell（shell.go）
 	warnedShell string
 
@@ -76,7 +86,7 @@ func Spec() apphost.TerminalSpec {
 }
 
 func newManager(host apphost.TerminalHost) *manager {
-	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, warnedShell: "", dropMu: sync.Mutex{}, uploads: map[string]upload{}}
+	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, ackWait: ackWait, warnedShell: "", dropMu: sync.Mutex{}, uploads: map[string]upload{}}
 }
 
 // add は、作ったターミナル t を覚えて、本体に見せる形にする。
@@ -126,15 +136,19 @@ type terminal struct {
 	cols, rows int
 	title      string
 	alive      bool
-	ring       []byte // 循環バッファ。直近 ringSize バイトが入っている
-	total      int64  // これまでに読んだバイト数（seq）
-	sent       int64  // ここまで送った
-	acked      int64  // GUI が処理したと言ったところ
+	ring       []byte    // 循環バッファ。直近 ringSize バイトが入っている
+	total      int64     // これまでに読んだバイト数（seq）
+	sent       int64     // ここまで送った
+	acked      int64     // GUI が処理したと言ったところ
+	following  bool      // GUI が受け取り続けている（ack か attach が来た）
+	progress   time.Time // 最後に ack か attach が来たとき
 	osc        oscScan
+	partial    partialSeq  // 途中まで届いたシーケンス。画面の状態の書き出しに足す
 	modes      modeScan    // 送り方に関わるモード（send.go）
 	feed       *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
 	base       int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
 
+	room     chan struct{}   // 送り残しの様子が変わったことを、待っている pump（waitForWindow）に知らせる（容量 1）
 	pumpDone chan struct{}   // 今の pump が終わると閉じる。pump が無ければ nil（mu で守る）
 	pause    handover.Pauser // 引き継ぎ（handover.go）のために pump を止める
 }
@@ -229,6 +243,7 @@ func (t *terminal) Discard() {
 
 // End はプロセスを終わらせる（待たない）。画面の状態は残る。
 func (t *terminal) End() {
+	t.stopFollowing() // 待っている pump を起こす
 	ptmx, p := t.proc()
 	// SIGHUP を無視するシェルで shutdown が止まらないように、少し待って SIGKILL。
 	if p != nil {
@@ -307,9 +322,13 @@ func (m *manager) Start(id string, o apphost.TerminalOptions) (*apphost.Program,
 			bracketedPaste: false,
 			appCursor:      false,
 		},
-		base:     0,
-		pumpDone: nil,
-		pause:    handover.Pauser{},
+		partial:   partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil},
+		following: false,
+		progress:  time.Time{},
+		room:      make(chan struct{}, 1),
+		base:      0,
+		pumpDone:  nil,
+		pause:     handover.Pauser{},
 	}
 	t.cwd = normalizePath(o.Dir) // 以後 cwd の変化を見るので、読み取った値（実パス）に合わせる
 	p := m.add(t)                // すぐに終わっても、Exited に渡せるように、読み始める前に
@@ -328,6 +347,7 @@ func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
 	t.cwd = normalizePath(o.Dir)
 	t.osc = oscScan{state: 0, buf: nil}
+	t.partial = partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil} // 前のプログラムが書きかけたものに、続きは来ない
 	t.mu.Unlock()
 	st := t.State() // 始めたときの様子（すぐに終わっても、始めたものの pid を返す）
 	t.startPump()
@@ -357,16 +377,64 @@ func (t *terminal) startPump() {
 	})
 }
 
-// pump は PTY を読み続けてリングバッファに溜め、送れるなら送る。止まった GUI には送らないが読むのはやめない。
+// waitForWindow は、画像のデータの途中で、GUI が受け取り続けているのに送り残しが溜まっている間、待つ。ack が ackWait の間進まなければ、
+// 次に ack か attach が来るまで待たないことにする。引き継ぎ（Freeze）が止めに来たら戻る。
+func (t *terminal) waitForWindow() {
+	start := time.Now()
+	for {
+		t.mu.Lock()
+		if !t.partial.image() || !t.following || t.total-t.sent < maxUnsent || t.pause.Pausing() {
+			t.mu.Unlock()
+			return
+		}
+		since := t.progress
+		if start.After(since) {
+			since = start
+		}
+		left := t.mgr.ackWait - time.Since(since)
+		if left <= 0 {
+			t.following = false
+			t.mu.Unlock()
+			return
+		}
+		t.mu.Unlock()
+		select {
+		case <-t.room:
+		case <-time.After(left):
+		}
+	}
+}
+
+// stopFollowing は、GUI が受け取っていないことにして、待っている pump を起こす。
+func (t *terminal) stopFollowing() {
+	t.mu.Lock()
+	t.following = false
+	t.mu.Unlock()
+	t.signalRoom()
+}
+
+// signalRoom は、待っている pump（waitForWindow）に見直させる。
+func (t *terminal) signalRoom() {
+	select {
+	case t.room <- struct{}{}:
+	default:
+	}
+}
+
+// pump は PTY を読み続けてリングバッファに溜め、送れるなら送る。止まった GUI には送らないが、読むのはやめない（画像の途中だけ待つ。waitForWindow）。
 // 引き継ぎ（handover.go）のときは、読みの期限を過去にされて止まり（park）、止めるのをやめたら読み直す。
 func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	buf := make([]byte, chunkSize)
 	for {
+		t.waitForWindow()
 		n, err := ptmx.Read(buf)
 		if n > 0 {
 			t.mu.Lock()
 			t.ringAppend(buf[:n])
-			t.feed.write(buf[:n]) // ring の seq と画面の状態の位置を合わせるため、同じロックの中で渡す（待たない）
+			t.partial.feed(buf[:n])
+			if !t.feed.write(buf[:n]) { // ring の seq と画面の状態の位置を合わせるため、同じロックの中で渡す（待たない）
+				t.feed.write(t.partial.bytes()) // 始めの状態に戻ったので、シーケンスの途中なら、続きが字にならないようにする
+			}
 			t.modes.feed(buf[:n])
 			title, changed := t.osc.feed(buf[:n])
 			if changed {
@@ -480,7 +548,9 @@ func (t *terminal) flush() {
 		t.mu.Lock()
 		// GUI がまだ処理していない分が範囲いっぱいなら、リングが溢れても送らない。ここで捨てられた分を飛ばして送り続けると、
 		// 出力が GUI より速い間（yes など）は範囲が効かず、GUI に溜まり続けて、打ったキーや session.ping の返事が何秒も遅れる。
-		if t.sent-t.acked >= ackWindow {
+		// 範囲の残りが 1 通に満たないときも、ack が進むまで待つ。小さい ack のたびに小さい 1 通を送ると、小さい通が回り続けて
+		// 遅くなる（TCP の silly window syndrome と同じ）。
+		if t.acked+ackWindow-t.sent < min(chunkSize, t.total-t.sent) {
 			t.mu.Unlock()
 			return
 		}
@@ -500,6 +570,7 @@ func (t *terminal) flush() {
 		if !t.mgr.host.Notify("term.output", map[string]any{
 			"termId": id, "seq": seq, "data": base64.StdEncoding.EncodeToString(data),
 		}) {
+			t.stopFollowing()
 			return // つながっている GUI がいない。溜めたままにして、attach で取り直してもらう。
 		}
 		t.mu.Lock()
@@ -511,10 +582,11 @@ func (t *terminal) flush() {
 func (t *terminal) ack(seq int64) {
 	t.mu.Lock()
 	if seq > t.acked && seq <= t.total {
-		t.acked = seq
+		t.acked, t.following, t.progress = seq, true, time.Now()
 	}
 	t.mu.Unlock()
 	t.flush()
+	t.signalRoom()
 }
 
 // attach は term.attach。画面の状態の書き出しと、その時点の seq を返す。書き出しは、seq までの出力を全部
@@ -529,15 +601,20 @@ func (t *terminal) attach() (any, error) {
 	res := t.feed.snapshot(snapshotScrollback)
 	seq, cols, rows := t.total, t.cols, t.rows
 	// seq までは書き出しに入っているので、GUI が受け取ったことになる。ここから先を流す。
-	t.sent, t.acked = seq, seq
+	t.sent, t.acked, t.following, t.progress = seq, seq, true, time.Now()
+	var partial []byte
+	if t.alive { // 終わったプログラムの書きかけに続きは来ない。足すと、GUI が次に書く知らせが読み捨てられる
+		partial = bytes.Clone(t.partial.bytes())
+	}
 	t.mu.Unlock()
 	t.sendMu.Unlock()
+	t.signalRoom()
 	r := <-res
 	if r.err != nil {
 		return nil, apphost.Errorf(apphost.CodeInternalError, "screen snapshot: %v", r.err)
 	}
 	return map[string]any{
-		"seq": seq, "snapshot": base64.StdEncoding.EncodeToString(r.data), "cols": cols, "rows": rows,
+		"seq": seq, "snapshot": base64.StdEncoding.EncodeToString(append(r.data, partial...)), "cols": cols, "rows": rows,
 	}, nil
 }
 

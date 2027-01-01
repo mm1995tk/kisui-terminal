@@ -145,7 +145,7 @@ func withServer(t *testing.T, src string, answer lsptest.Answer) *State {
 // ready waits until the servers of tab have started.
 func ready(t *testing.T, a *State, tab *desk.Tab) {
 	t.Helper()
-	cs, _ := language.ServersForTest(&a.lang).Clients(tab.Lang(), tab.Buf.Path, tab.Servers())
+	cs, _ := language.ServersForTest(&a.lang).Clients(tab.Root(), tab.Servers())
 	for _, c := range cs {
 		select {
 		case <-c.Ready():

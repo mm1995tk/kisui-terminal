@@ -415,21 +415,24 @@ func (l *Language) ID() string {
 	return l.Name
 }
 
-// FindRoot walks up from file looking for one of the language's root
-// markers, stopping at workspace. It returns workspace when none is found.
+// FindRoot is the folder a server for file starts in: the nearest one above
+// file, no further up than workspace, that has the first of the language's root
+// markers. Only when there is none with it does the next marker count, so that
+// a marker of a whole project (Cargo.lock, go.work) wins over one of a part of
+// it that is nearer (Cargo.toml, go.mod), and the parts share one server. It is
+// workspace when no marker is found.
 func (l *Language) FindRoot(file, workspace string) string {
-	dir := filepath.Dir(file)
-	for {
-		for _, m := range l.Roots {
+	for _, m := range l.Roots {
+		for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
 			if _, err := os.Stat(filepath.Join(dir, m)); err == nil {
 				return dir
 			}
+			if dir == workspace || dir == filepath.Dir(dir) {
+				break
+			}
 		}
-		if dir == workspace || dir == filepath.Dir(dir) {
-			return workspace
-		}
-		dir = filepath.Dir(dir)
 	}
+	return workspace
 }
 
 // defaultLanguages mirrors a small part of Helix's built-in languages.toml.
@@ -495,7 +498,7 @@ language-servers = ["gopls"]
 [[language]]
 name = "rust"
 file-types = ["rs"]
-roots = ["Cargo.toml", "Cargo.lock"]
+roots = ["Cargo.lock", "Cargo.toml"]
 language-servers = ["rust-analyzer"]
 
 [[language]]
