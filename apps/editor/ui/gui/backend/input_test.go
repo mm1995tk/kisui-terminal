@@ -570,3 +570,65 @@ func TestReadClipboard(t *testing.T) {
 		t.Errorf("status %q", st.Msg())
 	}
 }
+
+// What the person does while the clipboard is read waits for the paste, in its turn among the keys.
+func TestReadClipboardThenPointer(t *testing.T) {
+	texts := func(s *Session) map[string]string {
+		got := map[string]string{}
+		for _, tab := range inside(s).Desk.All() {
+			got[filepath.Base(tab.Buf.Path)] = tab.Buf.Text()
+		}
+		return got
+	}
+	files := map[string]string{"a.txt": "abcdef\n", "b.txt": "uvwxyz\n"}
+	const openB, answer = `{"t":"node","key":"files","row":1,"clicks":2}`, `{"t":"clipboard","n":1,"text":"XY"}`
+
+	t.Run("another file is opened", func(t *testing.T) {
+		s, _ := open(t, files)
+		press(s, "space", "p", "i", "c")
+		send(s, openB)
+		press(s, "i", "d")
+		send(s, answer)
+		if got := texts(s); got["a.txt"] != "acXYbcdef\n" || got["b.txt"] != "duvwxyz\n" {
+			t.Errorf("%q", got)
+		}
+		if got := filepath.Base(s.core.Facts().Cur.Text().Buf.Path); got != "b.txt" {
+			t.Errorf("%s is shown", got)
+		}
+	})
+	t.Run("the cursor is put elsewhere", func(t *testing.T) {
+		s, w := open(t, files)
+		w.take(t, s.frame())
+		press(s, "space", "p")
+		send(s, `{"t":"press","key":"0.text","row":0,"col":5,"clicks":1}`, `{"t":"release","key":"0.text","row":0,"col":5}`, answer)
+		if got := texts(s)["a.txt"]; got != "aXYbcdef\n" {
+			t.Errorf("%q", got)
+		}
+	})
+	t.Run("the pane is closed", func(t *testing.T) {
+		s, _ := open(t, files)
+		press(s, "space", "p", "i", "c")
+		send(s, `{"t":"close"}`)
+		if got := texts(s)["a.txt"]; got != "cabcdef\n" || s.leaving {
+			t.Errorf("%q, leaving %v", got, s.leaving)
+		}
+		send(s, answer)
+		if got := texts(s)["a.txt"]; got != "cabcdef\n" {
+			t.Errorf("after the answer: %q", got)
+		}
+	})
+	t.Run("the text of a field is read and replaced", func(t *testing.T) {
+		s, w := newField(t, "")
+		press(s, "a")
+		send(s, `{"t":"key","press":{"code":"v","mods":["ctrl"]}}`)
+		press(s, "b")
+		send(s, `{"t":"fieldPick","n":7}`, `{"t":"fieldStart","n":2,"text":"other"}`, answer)
+		m, now := heard(t, s, w, "fieldPicked")
+		if !now || m["text"] != "aXYb" {
+			t.Errorf("picked %v", m)
+		}
+		if got, _, _ := s.core.Field().Text(); got != "other" {
+			t.Errorf("the field has %q", got)
+		}
+	})
+}

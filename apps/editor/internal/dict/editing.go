@@ -27,6 +27,16 @@ func (d Dict) ClipboardEmpty() string {
 	})
 }
 
+// PasteDropped is shown in the status line when something other than the person (an agent,
+// another process) moved the keyboard while the clipboard was read for a paste. What happened comes first: the
+// status line cuts off the end.
+func (d Dict) PasteDropped() string {
+	return d.pick({
+		ja: "貼り付けと、その後のキーを取りやめました（待つ間に入力先が変わったため）",
+		en: "Dropped the paste and the keys after it (the keyboard moved elsewhere meanwhile)",
+	})
+}
+
 func (d Dict) EditingCursors(n int) string {
 	return d.pick({
 		ja: fmt.Sprintf("%d 個のカーソル", n),
