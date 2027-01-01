@@ -37,6 +37,15 @@ func (d Dict) PasteDropped() string {
 	})
 }
 
+// SaveWithoutPaste is shown in the status line when the pane is closed while the clipboard is
+// read for a paste, and a key to save the file was waiting for it: the paste is given up.
+func (d Dict) SaveWithoutPaste() string {
+	return d.pick({
+		ja: "保存していません（閉じるときに、貼り付けを取りやめたため）",
+		en: "Not saved (closing gave up the paste before it)",
+	})
+}
+
 func (d Dict) EditingCursors(n int) string {
 	return d.pick({
 		ja: fmt.Sprintf("%d 個のカーソル", n),
