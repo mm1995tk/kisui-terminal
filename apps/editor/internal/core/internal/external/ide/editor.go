@@ -12,7 +12,7 @@ import (
 // waiting for the user's decision are proposal's
 // (internal/core/internal/feature/proposal). The server (Server, ide.go) does not depend on it: cmd
 // makes one server for the whole program and hands it to the front end, which
-// delivers its calls to core as IDECall Events. See docs/design/core-and-ui.md.
+// delivers its calls to core as IDECall Events. See docs/editor/design/core-and-ui.md.
 
 func obj(props map[string]any, required ...string) map[string]any {
 	m := map[string]any{"type": "object", "properties": props}

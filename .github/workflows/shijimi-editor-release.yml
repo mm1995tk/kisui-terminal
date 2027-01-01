@@ -33,8 +33,11 @@ jobs:
         env:
           NEXT: ${{ inputs.version }}
         run: |
-          nix develop --command apps/editor/packaging/build-shj.sh stable "$RUNNER_TEMP/shj"
-          nix develop --command apps/editor/packaging/npm/pack.sh "$NEXT" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
+          # packaging/ にまとめる前のコミットでは apps/editor/packaging/ にある
+          shj_packaging=packaging
+          [ -e packaging/build-shj.sh ] || shj_packaging=apps/editor/packaging
+          nix develop --command "$shj_packaging/build-shj.sh" stable "$RUNNER_TEMP/shj"
+          nix develop --command "$shj_packaging/npm/pack.sh" "$NEXT" "$RUNNER_TEMP/shj" "$RUNNER_TEMP/npm"
       # tarball のまま渡す（upload-artifact は zip にするとき実行権限を落とすので、bin/shj の権限は tarball の中に残す）
       - uses: actions/upload-artifact@v7.0.2
         with:

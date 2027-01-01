@@ -7,7 +7,7 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # Web 画面（ui/gui/・ui-kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
+  # Web 画面（desktop/・ui-kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
   programs.oxfmt = {
     enable = true;
     includes = [
@@ -18,19 +18,18 @@ _: {
       "vite.config.ts"
       ".storybook/*.ts"
       ".storybook/*.tsx"
-      "apps/*.ts"
-      "apps/*/ui/frontend/**/*.ts"
-      "apps/*/ui/frontend/**/*.tsx"
-      "apps/*/ui/gui/frontend/**/*.ts"
-      "apps/*/ui/gui/frontend/**/*.tsx"
-      "apps/editor/ui/gui/schema/**/*.ts"
+      "apps/*/ui/**/*.ts"
+      "apps/*/ui/**/*.tsx"
+      "apps/editor/gui/frontend/**/*.ts"
+      "apps/editor/gui/frontend/**/*.tsx"
+      "apps/editor/gui/schema/**/*.ts"
       "tools/checks/window/*.ts"
       "ui-kit/**/*.ts"
       "ui-kit/**/*.tsx"
-      "ui/gui/**/*.ts"
-      "ui/gui/**/*.tsx"
-      "ui/gui/**/*.html"
-      "ui/gui/**/*.json"
+      "desktop/**/*.ts"
+      "desktop/**/*.tsx"
+      "desktop/**/*.html"
+      "desktop/**/*.json"
       # 外のブラウザの拡張機能
       "apps/browser/extension/*.js"
       "apps/browser/extension/*.mjs"
@@ -44,7 +43,7 @@ _: {
   settings.global.excludes = [
     "gomod2nix.toml"
     "package-lock.json"
-    "ui/gui/src-tauri/icons/*"
-    "ui/gui/src-tauri/gen/*"
+    "desktop/src-tauri/icons/*"
+    "desktop/src-tauri/gen/*"
   ];
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
-// Port is the one interface the core knows its UI by (docs/design/core-and-ui.md,
+// Port is the one interface the core knows its UI by (docs/editor/design/core-and-ui.md,
 // 「core が知る相手は Port だけ」). The TUI meets it.
 // Its methods mean the same in every UI and return nothing: the core goes on
 // when it has called one, and an answer that matters comes back later as an

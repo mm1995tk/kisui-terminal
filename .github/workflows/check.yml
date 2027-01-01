@@ -7,7 +7,7 @@ name: 検査
 #   shijimi-editor-lint・shijimi-editor-go-test … shj（apps/editor/）の同じもの
 #   kisui-terminal … nix build .#kisui-terminal（native 側の cargo test も回る。同梱する shj も同じソースから作る）
 #   web-test       … Web 画面の npm run lint と npm test
-# shj（apps/editor/・cmd/shj・cmd/shijimi）だけを変えた PR では、shj の検査と、kisui の go-test（kisui のビルドも）だけを回す（kisui は
+# shj（apps/editor/・docs/editor/・cmd/shj・cmd/shijimi）だけを変えた PR では、shj の検査と、kisui の go-test（kisui のビルドも）だけを回す（kisui は
 # apps/editor/ の Go のコードを App として import する。native 側と Web 画面は shj と kisui を同梱するだけなので、検査の結果が変わらない）。
 # main への push では、いつも全部を回す。
 # 自動更新（feature updater）を付けた native 側は Nix の版に無いので、build.yml（Nix を使わない）が作る。
@@ -49,7 +49,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           only=false
-          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ':!apps/editor' ':!cmd/shj' ':!cmd/shijimi'; then
+          if [ "$EVENT" = pull_request ] && git diff --quiet HEAD^1 HEAD -- . ':!apps/editor' ':!docs/editor' ':!cmd/shj' ':!cmd/shijimi'; then
             only=true
           fi
           echo "only-shj=$only" | tee -a "$GITHUB_OUTPUT"
@@ -88,8 +88,8 @@ jobs:
             ".#checks.$system.go-test" \
             ".#checks.$system.shijimi-editor-lint" \
             ".#checks.$system.shijimi-editor-go-test"
-      # apps/terminal/core/emulator/emulator.wasm は x86_64-linux で作ったものをコミットする。macOS など手元で作れない人は、
-      # この成果物（検査が落ちたときも出る）を取ってコミットする（docs は CONTRIBUTING.md の「Rebuilding `apps/terminal/core/emulator/emulator.wasm`」）
+      # apps/terminal/backend/emulator/emulator.wasm は x86_64-linux で作ったものをコミットする。macOS など手元で作れない人は、
+      # この成果物（検査が落ちたときも出る）を取ってコミットする（docs は CONTRIBUTING.md の「Rebuilding `apps/terminal/backend/emulator/emulator.wasm`」）
       - name: emulator.wasm を作る
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.changes.outputs.only-shj != 'true' }}
         run: |

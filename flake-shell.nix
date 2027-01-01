@@ -23,12 +23,12 @@ in
       gopls
       golangci-lint
       pkgs.git
-      # DB に接続するテスト（apps/db/core/db/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
+      # DB に接続するテスト（apps/db-client/backend/driver/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
       pkgs.postgresql
       pkgs.mysql84
       # Web 画面（package.json はリポジトリの根）
       pkgs.nodejs_26
-      # native 側（ui/gui/src-tauri と ui/gui/native。Cargo.toml の workspace はリポジトリの根）
+      # native 側（desktop/src-tauri と desktop/native。Cargo.toml の workspace はリポジトリの根）
       pkgs.cargo
       pkgs.rustc
       # エディタ（shj）で Rust を読み書きするときの言語サーバー。標準ライブラリのソースの場所（RUST_SRC_PATH）は、この包みが自分で渡す

@@ -28,8 +28,8 @@ describe("画面の CSS は、色を直に書かず、tokens.css の役割の名
   it("CSS を集められる", () => {
     for (const f of [
       "ui-kit/components/glass/glass.css",
-      "ui/gui/src/ui/main-window/sidebar/sidebar.css",
-      "apps/browser/ui/frontend/ui/browser.css",
+      "desktop/src/views/main-window/sidebar/sidebar.css",
+      "apps/browser/ui/views/browser.css",
     ])
       assert.ok(cssFiles.includes(f), f);
   });
@@ -76,7 +76,7 @@ describe("画面の CSS は、色を直に書かず、tokens.css の役割の名
       for (const m of read(f).matchAll(/["'`](--[\w-]+)/g)) names.add(m[1]!);
     for (const f of [...DEFINES, ...cssFiles])
       for (const v of usedVars(code(read(f))))
-        // editor の色は、shj のテーマから起動のときに入れる（apps/editor/ui/gui/frontend/ui）
+        // editor の色は、shj のテーマから起動のときに入れる（apps/editor/gui/frontend/views）
         assert.ok(names.has(v) || v.startsWith("--ed-"), `${f} の ${v}`);
   });
 });

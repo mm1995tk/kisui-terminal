@@ -37,7 +37,7 @@ linters:
           files:
             - "${base-path}/core/**"
             - "${base-path}/dict/**"
-            - "${base-path}/ui/**"
+            - "${base-path}/cli/**"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/
               desc: kisui の土台は App を import しない
@@ -50,29 +50,30 @@ linters:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/
               desc: cmd/kisui は App の入口だけを import する
           allow:
-            - github.com/mm1995tk/kisui-terminal/apps/db/app$
-            - github.com/mm1995tk/kisui-terminal/apps/media/app$
-            - github.com/mm1995tk/kisui-terminal/apps/terminal/app$
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/gui/backend$
+            - github.com/mm1995tk/kisui-terminal/apps/db-client/backend$
+            - github.com/mm1995tk/kisui-terminal/apps/db-client/cli$
+            - github.com/mm1995tk/kisui-terminal/apps/media-viewer/backend$
+            - github.com/mm1995tk/kisui-terminal/apps/terminal/backend$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend$
         # App どうしは import しない。App を足したら、その App の規則もここに足す（無いと app-new で止まる）
         app-db:
           list-mode: lax
           files:
-            - "${base-path}/apps/db/**"
+            - "${base-path}/apps/db-client/**"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/
               desc: App はほかの App を import しない
           allow:
-            - github.com/mm1995tk/kisui-terminal/apps/db/
+            - github.com/mm1995tk/kisui-terminal/apps/db-client/
         app-media:
           list-mode: lax
           files:
-            - "${base-path}/apps/media/**"
+            - "${base-path}/apps/media-viewer/**"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/
               desc: App はほかの App を import しない
           allow:
-            - github.com/mm1995tk/kisui-terminal/apps/media/
+            - github.com/mm1995tk/kisui-terminal/apps/media-viewer/
         app-terminal:
           list-mode: lax
           files:
@@ -86,9 +87,9 @@ linters:
           list-mode: lax
           files:
             - "${base-path}/apps/**"
-            - "!${base-path}/apps/db/**"
+            - "!${base-path}/apps/db-client/**"
             - "!${base-path}/apps/editor/**"
-            - "!${base-path}/apps/media/**"
+            - "!${base-path}/apps/media-viewer/**"
             - "!${base-path}/apps/terminal/**"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/
@@ -97,7 +98,7 @@ linters:
         terminal-term:
           list-mode: lax
           files:
-            - "${base-path}/apps/terminal/core/term/**"
+            - "${base-path}/apps/terminal/backend/pty/**"
           deny:
             - pkg: charm.land/
               desc: term は画面を知らない
@@ -214,14 +215,14 @@ linters:
         editor-gui:
           list-mode: lax
           files:
-            - "${base-path}/apps/editor/ui/gui/**"
+            - "${base-path}/apps/editor/gui/**"
           deny:
-            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
-              desc: ui/gui は端末の UI を import しない
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/tui
+              desc: gui は端末の UI を import しない
             - pkg: charm.land/
-              desc: ui/gui は端末の UI を import しない
+              desc: gui は端末の UI を import しない
             - pkg: github.com/charmbracelet/
-              desc: ui/gui は端末の UI を import しない
+              desc: gui は端末の UI を import しない
         # core の層（apps/editor/AGENTS.md の「Layers of core」）。部品のフォルダは、自分より前に並ぶものだけを使う
         layer-msg:
           list-mode: lax
@@ -634,51 +635,51 @@ linters:
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
               desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
-        # 端末の UI の部品は、App（ui/tui）も bubbletea も知らない。ほかの部品を使うのは draw と termpanel だけ
+        # 端末の UI の部品は、App（tui）も bubbletea も知らない。ほかの部品を使うのは draw と termpanel だけ
         tui-parts:
           list-mode: lax
           files:
-            - "${base-path}/apps/editor/ui/tui/internal/**"
+            - "${base-path}/apps/editor/tui/internal/**"
             - "!$test"
-            - "!${base-path}/apps/editor/ui/tui/internal/draw/**"
-            - "!${base-path}/apps/editor/ui/tui/internal/termpanel/**"
+            - "!${base-path}/apps/editor/tui/internal/draw/**"
+            - "!${base-path}/apps/editor/tui/internal/termpanel/**"
           deny:
-            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/tui
               desc: 端末の UI の部品は、ほかの部品と App を import しない
             - pkg: charm.land/bubbletea
               desc: 端末の UI の部品は、ほかの部品と App を import しない
         tui-draw:
           list-mode: lax
           files:
-            - "${base-path}/apps/editor/ui/tui/internal/draw/**"
+            - "${base-path}/apps/editor/tui/internal/draw/**"
             - "!$test"
           deny:
-            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/tui
               desc: 使ってよい部品だけを import する
             - pkg: charm.land/bubbletea
               desc: 使ってよい部品だけを import する
           allow:
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme$
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/kittyproto$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/theme$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/kittyproto$
         tui-termpanel:
           list-mode: lax
           files:
-            - "${base-path}/apps/editor/ui/tui/internal/termpanel/**"
+            - "${base-path}/apps/editor/tui/internal/termpanel/**"
             - "!$test"
           deny:
-            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/tui
               desc: 使ってよい部品だけを import する
             - pkg: charm.land/bubbletea
               desc: 使ってよい部品だけを import する
           allow:
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/mouse$
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/term$
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/theme$
-            - github.com/mm1995tk/kisui-terminal/apps/editor/ui/tui/internal/vt$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/term$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/theme$
+            - github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/vt$
         tui-term:
           list-mode: lax
           files:
-            - "${base-path}/apps/editor/ui/tui/internal/term/**"
+            - "${base-path}/apps/editor/tui/internal/term/**"
             - "!$test"
           deny:
             - pkg: charm.land/
