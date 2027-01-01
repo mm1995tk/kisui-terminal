@@ -1,6 +1,6 @@
 # kisui-terminal の Pane に shj の画面を出す：shj と画面のやりとり
 
-kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `gui/backend`（Go）、描く側は `gui/frontend/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`gui/schema/wire.go`](../../gui/schema/wire.go) で、TypeScript の型（隣の [`wire.ts`](../../gui/schema/wire.ts)）は同じ形を書き写す。`gui/backend/testdata/` の見本を、両方のテストが読む。
+kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `gui/backend`（Go）、描く側は `gui/frontend/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`gui/schema/wire.go`](../../../apps/editor/gui/schema/wire.go) で、TypeScript の型（隣の [`wire.ts`](../../../apps/editor/gui/schema/wire.ts)）は同じ形を書き写す。`gui/backend/testdata/` の見本を、両方のテストが読む。
 
 見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./gui/backend -run TestScenes -update`）が作る。
 
@@ -30,7 +30,7 @@ App として動くとき、標準出力には JSON でない行も出る：保�
 
 位置と幅は、すべて**表示の行**と**桁**（半角 1 文字の幅）で表す。桁は、行番号を除いた文章の左端が 0。桁は shj が数え、画面は shj と同じ幅で文字を描く。
 
-- 1 文字（見た目の 1 文字。結合した字は、まとめて 1 文字）の幅は、[`internal/core/internal/screen/cells/widths.json`](../../internal/core/internal/screen/cells/widths.json) のとおり：全角と絵文字は 2 桁、重ねて描く印は 0 桁、ほかは 1 桁。shj の側のテスト（`go test ./apps/editor/internal/core/internal/screen/cells -run TestWidths -update`）が書き出し、画面はこの表を読んで数える。
+- 1 文字（見た目の 1 文字。結合した字は、まとめて 1 文字）の幅は、[`internal/core/internal/screen/cells/widths.json`](../../../apps/editor/internal/core/internal/screen/cells/widths.json) のとおり：全角と絵文字は 2 桁、重ねて描く印は 0 桁、ほかは 1 桁。shj の側のテスト（`go test ./apps/editor/internal/core/internal/screen/cells -run TestWidths -update`）が書き出し、画面はこの表を読んで数える。
 - 言語の設定で幅の変わる文字（`→`・`…`・`●`・`※` など）は、いつも 1 桁。端末の shj は、日本語などの設定では 2 桁に数える（端末の描き方に合わせている）。
 - 編集する文章では、shj は文字コード 1 つずつに桁を取る。キーやマウスで動かすカーソルは、見た目の 1 文字の境目にだけ止まるが、言語サーバーなどが結合した字の途中に置いたカーソルも示せるようにするため。そのため表より広くなる 1 文字は、文字の並びの項目に分け、その幅を `w` で渡す（例：濁点を分けて書いた「が」は 3 桁）。画面は、その幅の箱の左端に描く。
 - タブは、shj が空白に直して渡す。

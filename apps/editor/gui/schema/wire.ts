@@ -1,5 +1,5 @@
 // shj（apps/editor/gui/backend）とやりとりするメッセージの型。元は隣の wire.go で、同じ形をここに書き写す。
-// 意味と順番は apps/editor/docs/design/gui-screen.md。
+// 意味と順番は docs/editor/design/gui-screen.md。
 //
 // 位置と幅は、どれも表示の行と桁（半角 1 文字の幅）。文は訳した後の文字列。
 

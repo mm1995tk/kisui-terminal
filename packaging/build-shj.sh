@@ -4,14 +4,14 @@
 # The npm packages (packaging/npm/pack.sh), the Releases of shj and the shj that
 # kisui-terminal ships with (build.yml) are all made from these.
 #
-#   apps/editor/packaging/build-shj.sh CHANNEL OUT_DIR
+#   packaging/build-shj.sh CHANNEL OUT_DIR
 #
 # CHANNEL is stable or nightly. The version is in apps/editor/VERSION, which the
 # binary embeds. Needs go. Windows is left out: the build fails there (tui/internal/kittyproto uses
 # unix.IoctlGetWinsize). macOS on Intel is not supported.
 set -euo pipefail
 
-usage="usage: apps/editor/packaging/build-shj.sh stable|nightly OUT_DIR"
+usage="usage: packaging/build-shj.sh stable|nightly OUT_DIR"
 channel="${1:?$usage}"
 out="${2:?$usage}"
 case "$channel" in
@@ -39,5 +39,5 @@ ldflags="-s -w -X $buildinfo.Commit=$commit -X $buildinfo.Channel=$channel"
 for t in "linux amd64 linux x64" "linux arm64 linux arm64" "darwin arm64 darwin arm64"; do
   read -r goos goarch os cpu <<<"$t"
   (cd "$root" && GOOS="$goos" GOARCH="$goarch" CGO_ENABLED=0 \
-    go build -trimpath -ldflags "$ldflags" -o "$out/shj${channel:+-$channel}-$os-$cpu" ../../cmd/shj)
+    go build -trimpath -ldflags "$ldflags" -o "$out/shj${channel:+-$channel}-$os-$cpu" ./cmd/shj)
 done

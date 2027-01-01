@@ -3,7 +3,7 @@
 // other. wire.go is the types in Go and wire.ts the same ones in TypeScript, both
 // written by hand: a change to one goes in the other too.
 //
-// docs/design/gui-screen.md (of apps/editor) says what each message means and in
+// docs/editor/design/gui-screen.md says what each message means and in
 // which order they come.
 package schema
 

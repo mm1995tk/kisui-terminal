@@ -6,7 +6,7 @@
 //
 // It draws nothing: it says what is on the screen as the shapes of core.Screen and
 // core.Popups, one JSON message a line, to a window that draws them and keeps the
-// scroll itself, and hears from it the keys and the pointer. docs/design/gui-screen.md has the
+// scroll itself, and hears from it the keys and the pointer. docs/editor/design/gui-screen.md has the
 // rules of the two, and gui/schema the messages.
 package backend
 

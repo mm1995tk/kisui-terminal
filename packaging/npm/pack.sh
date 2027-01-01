@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packs the npm packages of shj into OUT_DIR.
 #
-#   apps/editor/packaging/npm/pack.sh VERSION SHJ_DIR OUT_DIR
+#   packaging/npm/pack.sh VERSION SHJ_DIR OUT_DIR
 #
 # VERSION is X.Y.Z without the leading "v", or X.Y.Z-nightly.<yyyymmdd>.<sha>
 # for a nightly. SHJ_DIR holds the shj of every OS and CPU, of the same channel, as
@@ -13,7 +13,7 @@
 # get the nightly version. Needs node and npm.
 set -euo pipefail
 
-usage="usage: apps/editor/packaging/npm/pack.sh VERSION SHJ_DIR OUT_DIR"
+usage="usage: packaging/npm/pack.sh VERSION SHJ_DIR OUT_DIR"
 version="${1:?$usage}"
 shj_dir="${2:?$usage}"
 out="${3:?$usage}"
@@ -67,7 +67,7 @@ done
 
 dir="$work/shijimi-editor"
 cp -R "$root/packaging/npm/shijimi-editor" "$dir"
-cp "$root/LICENSE" "$root/README.md" "$dir/"
+cp "$root/LICENSE" "$root/apps/editor/README.md" "$dir/"
 # optionalDependencies is made from the shj in SHJ_DIR, so the list of platforms is only in build-shj.sh.
 # A nightly renames the package and its commands with "-nightly"; bin/shj.js stays.
 VERSION="$version" CHANNEL="$channel" NAMES="${names[*]}" node -e '

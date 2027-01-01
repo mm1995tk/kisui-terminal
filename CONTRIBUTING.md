@@ -1,10 +1,13 @@
 # Contributing
 
-Thank you for your interest. kisui-terminal is a small project, so the rules are short. This repository also holds shijimi-editor (`shj`), in `apps/editor/`; what is only about it is in [apps/editor/CONTRIBUTING.md](apps/editor/CONTRIBUTING.md).
+Thank you for your interest. kisui-terminal is a small project developed by one person, so the rules are short. This repository also holds shijimi-editor (`shj`), in `apps/editor/`; the same rules hold for it. You can write issues and pull requests in English or Japanese.
 
 ## Issues first
 
-Features and behavior changes need an agreed issue before a pull request: open one and describe the problem and the change you have in mind. Bug fixes do not need an issue; a pull request with the fix is enough.
+Features and behavior changes need an agreed issue before a pull request: open one and describe the problem and the change you have in mind. Bug fixes do not need an issue; a pull request with the fix is enough (open an issue first if the fix is large).
+
+- **Bug reports**: include the version (`kisui --version`, or `shj --version`), the OS, and the steps to reproduce; for `shj` outside kisui-terminal, the terminal too.
+- **Security issues**: do not open a public issue. Use "Report a vulnerability" in the Security tab.
 
 ## Development
 
@@ -22,6 +25,16 @@ nix flake check        # every check CI runs
 ```
 
 Everything runs from the root of the repository. To run the app, build a kisui and start Tauri with `SHIJIMI_KISUI` pointing at it, or `nix run .#dev` outside the devShell (see the README).
+
+Run `scripts/tidy.sh` before you push (outside the devShell: `nix run .#tidy`): `go mod tidy`, `gomod2nix`, `go fix` and `nix fmt`. CI runs it and fails if it changes anything.
+
+When you add or change a `uses:` in `.github/workflows/`, run `gh actions-lock` ([install it](https://github.com/github/gh-actions-lock) with `gh extension install github/gh-actions-lock`) and commit `.github/workflows/actions.lock`. CI checks it with `gh actions-lock --verify`.
+
+### shijimi-editor
+
+- `go test ./apps/editor/...` runs its tests alone. `shj` imports nothing of kisui-terminal but `support/`.
+- User-visible strings go in [`apps/editor/internal/dict/`](apps/editor/internal/dict/), in the file of their subject, in both languages. A linter and a test check that no language is left out.
+- The manual has an English page (`name.en.md`) and a Japanese page (`name.ja.md`). When you change one, change the other too. If you cannot write one of the languages, say so in the pull request. See "Editing the manual" in its [README](apps/editor/README.md).
 
 ## Rebuilding `apps/terminal/backend/emulator/emulator.wasm`
 
@@ -65,4 +78,6 @@ Then commit `desktop/native/assets/public_suffix_list.dat`.
 - One pull request is one change. Say what changed and why.
 - `README.md` and `README.ja.md` describe the same things: change both.
 - A change to how kisui-terminal and `shj` talk (`docs/protocol.md`) changes both sides, here and in `apps/editor/`, in one pull request.
-- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the native side with the updater. For a pull request that changes only shj (`apps/editor/`, `cmd/shj` and `cmd/shijimi`), it runs only the checks of shj and the `go test` of kisui.
+- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the native side with the updater. For a pull request that changes only shj (`apps/editor/`, `docs/editor/`, `cmd/shj` and `cmd/shijimi`), it runs only the checks of shj and the `go test` of kisui.
+
+By sending a pull request, you agree that your contribution is licensed under the [MIT License](LICENSE).

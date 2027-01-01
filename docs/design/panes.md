@@ -172,7 +172,7 @@ apps/db-client ──▶ TextFieldProps ◀── registry/ ──▶ apps/edito
 ```
 
 - 使う側は、`TextField`（`desktop/src/views/modules/apps/textField.ts`）を受け取って描く。渡すのは、字・字が変わったときの受け口・補完の候補の出し方・欄が使わなかった `Esc` の受け口・候補を出してよい枠。字と補完の候補と、字をどう使うか（SQL の実行）は、使う側が持つ。
-- 描く側（`apps/editor/gui/frontend/views/EditorField.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../../apps/editor/docs/design/gui-screen.md) の「欄」。
+- 描く側（`apps/editor/gui/frontend/views/EditorField.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../editor/design/gui-screen.md) の「欄」。
 - App のプロセスは、いつ終わってもよい。欄は、つながるたびに、使う側の今の字で始め直す（取り消しの履歴は消える）。始められないときは、理由と始め直すボタンを欄の場所に出す。
 - Detached Window の画面は `kisui serve` に要求を送れないので、欄のメッセージも Main Window の画面が中継する（[detached-window.md](detached-window.md) の「Database tab を移す」）。
 

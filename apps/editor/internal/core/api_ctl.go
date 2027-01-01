@@ -15,7 +15,7 @@ type (
 )
 
 // What a program in a terminal of kisui-terminal and "kisui serve" say to each
-// other (docs/design/kisui-shj-protocol.md).
+// other (docs/editor/design/kisui-shj-protocol.md).
 type (
 	// AppRequest asks for an App of kisui-terminal in place of the terminal,
 	// AppReply answers it, and AppResult says how the App ended.
