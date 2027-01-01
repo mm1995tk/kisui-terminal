@@ -3,6 +3,7 @@ package backend
 // serve の引き継ぎ（core/server/handover.go）のうち、ターミナルの分：PTY を読むのを止め、状態を渡し、受け取って作り直す。
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -26,6 +27,7 @@ func (t *terminal) Freeze(undo func(func())) error {
 	if err := ptmx.SetReadDeadline(handover.PastDeadline); err != nil {
 		return fmt.Errorf("terminal %s: %w", t.id, err)
 	}
+	t.signalRoom() // 読みに行かずに GUI を待っている pump を起こす
 	if !handover.WaitParked(parked, done) {
 		return fmt.Errorf("terminal %s did not pause", t.id)
 	}
@@ -49,9 +51,10 @@ func (t *terminal) Collect() apphost.TerminalHandover {
 		h.PTY = t.ptmx
 	}
 	res := t.feed.snapshot(snapshotScrollback)
+	partial := bytes.Clone(t.partial.bytes())
 	t.mu.Unlock()
 	if r := <-res; r.err == nil {
-		h.Screen = r.data
+		h.Screen = append(r.data, partial...)
 	} else {
 		t.mgr.log.Warn("handover: no screen state", "termId", t.id, "err", r.err)
 	}
@@ -89,8 +92,12 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program
 			bracketedPaste: false,
 			appCursor:      false,
 		},
-		pumpDone: nil,
-		pause:    handover.Pauser{},
+		partial:   partialSeq{state: partialNone, osc: false, buf: nil},
+		following: false,
+		progress:  time.Time{},
+		room:      make(chan struct{}, 1),
+		pumpDone:  nil,
+		pause:     handover.Pauser{},
 	}
 	t.ringAppend(h.Ring)
 	t.sent = min(max(h.Sent, t.base), t.total)
@@ -98,6 +105,7 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program
 	if len(h.Screen) > 0 {
 		t.feed.write(h.Screen)
 		t.modes.feed(h.Screen) // 書き出しはモードを立てる列を含むので、送り方のモードも戻る
+		t.partial.feed(h.Screen)
 	}
 	if !h.Alive {
 		return m.add(t), nil

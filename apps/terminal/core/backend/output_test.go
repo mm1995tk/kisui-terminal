@@ -115,6 +115,7 @@ func TestAckResumes(t *testing.T) {
 // リングが溢れたあとも、ack すれば続きが流れる（捨てられた分は seq が飛ぶ）。
 func TestResumesAfterOverflow(t *testing.T) {
 	h := newHost(t)
+	h.mgr.ackWait = time.Millisecond // ack を待たずに溢れさせる
 	h.start(t, "t1")
 	h.typeIn(t, "t1", "head -c 2097152 /dev/zero | tr '\\0' 'a'; printf END\n")
 	waitFor(t, "first window", func() bool { _, last := h.sent("t1"); return last >= ackWindow })
