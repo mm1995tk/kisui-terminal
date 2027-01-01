@@ -325,8 +325,6 @@ func elevateMax(s string) (time.Duration, error) {
 	return d, nil
 }
 
-var dbPermissionKeys = []string{"run", "propose", "agent-user", "elevate-to", "elevate-max"}
-
 // readDBPermissions reads the value of `db.permissions` of the file at path.
 func readDBPermissions(v any, path string) (perms dbPermissions, probs []settings.Problem) {
 	t, ok := v.(map[string]any)
