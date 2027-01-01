@@ -71,9 +71,13 @@ func TestReadScreenTimeout(t *testing.T) {
 			bracketedPaste: false,
 			appCursor:      false,
 		},
-		base:     0,
-		pumpDone: nil,
-		pause:    handover.Pauser{},
+		base:      0,
+		partial:   partialSeq{state: partialNone, osc: false, buf: nil},
+		following: false,
+		progress:  time.Time{},
+		room:      make(chan struct{}, 1),
+		pumpDone:  nil,
+		pause:     handover.Pauser{},
 	}
 	start := time.Now()
 	_, err := tm.ReadScreen(0)
