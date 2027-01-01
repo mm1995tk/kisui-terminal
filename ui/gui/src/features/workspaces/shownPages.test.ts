@@ -12,7 +12,7 @@ registerHooks({
       : next(specifier, context);
   },
 });
-const { createShownPages, dropIn, moveIn, showIn } =
+const { createShownPages, dropIn, loadViews, moveIn, SHOWN_PAGES_KEY, showIn } =
   await import("./shownPages.ts");
 
 describe("ワークスペースごとに出しているページのタブ", () => {
@@ -83,5 +83,48 @@ describe("ワークスペースごとに出しているページのタブ", () =
     assert.equal(p.pageOf(g)?.id, "e1");
     p.show("g1", null);
     assert.equal(p.pageOf(g), undefined);
+  });
+});
+
+describe("出しているページのタブを、次の起動まで覚える", () => {
+  const db = (id: string) => ({ kind: "db" as const, id });
+  /** 記録 saved（JSON の文字）から始める。now は、今の記録 */
+  const open = (saved: string | null) => {
+    let raw = saved;
+    const store = {
+      getItem: (k: string) => (k === SHOWN_PAGES_KEY ? raw : null),
+      setItem: (_: string, v: string) => void (raw = v),
+    };
+    const pages = createShownPages({ store, hasBrowser: () => true });
+    return { pages, now: () => loadViews(store) };
+  };
+
+  it("無い・壊れている・形の違う記録は捨てる", () => {
+    for (const v of [null, "", "{", "null", "[]", "1"])
+      assert.deepEqual(open(v).now(), {}, String(v));
+    assert.deepEqual(open('{"g1":"a","g2":1}').now(), { g1: "a" });
+  });
+
+  it("restore するまでは出さないが、記録は残す。restore すると出す", () => {
+    const { pages, now } = open('{"g1":"a","g2":"b"}');
+    assert.deepEqual(pages.views(), {});
+    pages.show("g3", db("c"));
+    assert.deepEqual(pages.views(), { g3: "c" });
+    assert.deepEqual(now(), { g1: "a", g2: "b", g3: "c" });
+    pages.restore();
+    assert.deepEqual(pages.views(), { g1: "a", g2: "b", g3: "c" });
+  });
+
+  it("restore の前に選び直した・閉じたものと、except のワークスペースは、戻さない", () => {
+    const { pages, now } = open('{"g1":"a","g2":"b","g3":"c","g4":"d"}');
+    pages.show("g1", null);
+    pages.drop("b");
+    pages.restore("g3");
+    assert.deepEqual(pages.views(), { g4: "d" });
+    assert.deepEqual(now(), { g4: "d" });
+    // 2 回目は何もしない
+    pages.show("g4", null);
+    pages.restore();
+    assert.deepEqual(pages.views(), {});
   });
 });
