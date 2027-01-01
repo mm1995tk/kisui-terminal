@@ -11,7 +11,7 @@
 // App の表（`apps/<名前>/…/frontend/i18n/`）の分は、キーの名前の決まりはここのもの（OPERATION_NAME_PATTERNS）を使い、名指しの分は App の operationNames.ts に書く。
 //
 // 迷ったら「その言葉でその操作を指すか」で決める。指すなら操作の名前（ここに足す）。
-// i18n.test.ts が、ここにあるキーの ja.ts の文が en.ts と同じことを確かめる。
+// tools/checks/window/sentences.test.ts が、ここにあるキーの ja.ts の文が en.ts と同じことを確かめる。
 import type { Key } from "./en.ts";
 
 /** キーの名前の決まりで操作の名前になるもの。 */

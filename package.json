@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && node --test \"tools/checks/window/*.test.ts\" \"ui-kit/**/*.test.ts\" \"ui/gui/src/**/*.test.ts\" \"apps/*.test.ts\" \"apps/*/{ui,ui/gui}/frontend/**/*.test.ts\"",
+    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && node --test \"tools/checks/window/*.test.ts\" \"ui-kit/**/*.test.ts\" \"ui/gui/src/**/*.test.ts\" \"apps/*/{ui,ui/gui}/frontend/**/*.test.ts\"",
     "lint": "oxlint --deny-warnings ui/gui/src ui-kit apps",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p apps/browser/extension",
     "test:extension": "node --test \"apps/browser/extension/**/*.test.ts\"",

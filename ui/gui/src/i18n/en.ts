@@ -1,4 +1,4 @@
-// 画面のアプリの文（English）。キーは en.ts と ja.ts で同じでなければならない（i18n.test.ts）。
+// 画面のアプリの文（English）。キーは en.ts と ja.ts で同じでなければならない（tools/checks/window/sentences.test.ts）。
 // {名前} の形の穴は、T(key, { 名前: 値 }) で埋める。
 /** 画面のアプリの文の表（英語）。キーの集まり `Key` の元。 */
 export const en = {
