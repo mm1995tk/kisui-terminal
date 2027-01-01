@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createScreenFocus, PAGE_WAIT_MS } from "./screenFocus.ts";
+import { createScreenFocus, focusFirst, PAGE_WAIT_MS } from "./screenFocus.ts";
 
 function setup(over: { onPage?: boolean; held?: boolean } = {}) {
   const now = {
@@ -96,5 +96,51 @@ describe("Detached Window の画面にキーが来たとき、向けている Pa
     t.now.held = true;
     t.pass();
     assert.equal(t.sent(), 0);
+  });
+});
+
+describe("Detached Window の中身が出た直後に、キーを Pane に向ける", () => {
+  /** ready は、ターミナルがキーを受けられるか（フォントを読み終えて開いたか） */
+  function first(now: { held?: boolean; onPage?: boolean; ready?: boolean }) {
+    let taken = false;
+    let sent = 0;
+    const go = () =>
+      focusFirst({
+        held: () => now.held ?? false,
+        onPage: () => now.onPage ?? false,
+        taken: () => taken,
+        focusActive: () => {
+          sent++;
+          if (now.ready && !now.onPage) taken = true;
+          return now.ready ?? false;
+        },
+      });
+    return { now, go, sent: () => sent };
+  }
+
+  it("ターミナルがキーを受けられるまで、続けて試す", () => {
+    const s = first({ ready: false });
+    assert.equal(s.go(), false);
+    s.now.ready = true;
+    assert.equal(s.go(), true);
+    // もう受けているので、向け直さない
+    assert.equal(s.go(), true);
+    assert.equal(s.sent(), 2);
+  });
+
+  it("リーダー・Dialog の間は向けず、終わったら向ける", () => {
+    const s = first({ ready: true, held: true });
+    assert.equal(s.go(), false);
+    assert.equal(s.sent(), 0);
+    s.now.held = false;
+    assert.equal(s.go(), true);
+    assert.equal(s.sent(), 1);
+  });
+
+  it("ページは、向けられたら終える", () => {
+    const s = first({ ready: false, onPage: true });
+    assert.equal(s.go(), false);
+    s.now.ready = true;
+    assert.equal(s.go(), true);
   });
 });
