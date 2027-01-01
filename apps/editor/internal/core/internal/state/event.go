@@ -23,7 +23,7 @@ func (a *State) HandleEvent(ev event.Event) []event.Effect {
 	case event.SearchTick:
 		return a.SearchWindow().Did(a.search.Settled(ev.Typed))
 	case event.TitleCopiedFade:
-		a.copied.faded(ev)
+		a.copied.Faded(ev)
 		return nil
 	case event.HoverCopiedFade:
 		a.lang.Popups().Hover().CopiedFaded(ev.Copied)

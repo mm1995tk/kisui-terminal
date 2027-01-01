@@ -16,7 +16,7 @@ func TestApplyThemeChangesColors(t *testing.T) {
 	if CEditorBg == dark || CEditorBg != light.EditorBg {
 		t.Fatalf("CEditorBg = %s", CEditorBg)
 	}
-	if core.DiagColor(1) != light.DiagError {
+	if core.StyleColor(core.DiagStyle(core.SeverityError)) != light.DiagError {
 		t.Fatal("diagnostic colors not themed")
 	}
 	if core.CurTheme() != &light { // the token colors follow the theme that is active in core

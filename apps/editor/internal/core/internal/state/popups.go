@@ -39,7 +39,7 @@ func (a *State) Popups(r frame.Room) []view.Popup {
 	add(review.Composer(r.Main))
 	menu, rows, open := a.SpaceMenu().Guide()
 	add(shape.Keys(view.PopupMenu, menu, rows, open))
-	ctrl, rows, open := a.textKeys().ctrlGuide()
+	ctrl, rows, open := a.textKeys().CtrlGuide()
 	add(shape.Keys(view.PopupMenu, ctrl, rows, open))
 	add(shape.Palette(&a.pal.State, a.pal.Yanks()))
 	add(shape.Search(a.SearchView().Shown()))

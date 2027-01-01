@@ -26,7 +26,7 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // otherwise the middle of the editor area (the first screen without a file, a
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
-	if row, depth, ok := a.core.Caret().Side(); ok {
+	if row, depth, ok := a.core.Caret().OnSide(); ok {
 		return sideRowX(depth, l), l.top + row, true
 	}
 	if l.fullW <= 0 || a.w <= 0 || a.h <= 1 {

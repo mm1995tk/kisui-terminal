@@ -1,16 +1,17 @@
 package core
 
 import (
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/embedding"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/filetree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pointing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/previewing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -31,9 +32,9 @@ type (
 	// Build is what the UI says about the build it runs in.
 	Build = state.Build
 	// FieldHost is what a field asks of the App it is in.
-	FieldHost = state.FieldHost
+	FieldHost = embedding.FieldHost
 	// FieldItem is a candidate of a FieldHost.
-	FieldItem = state.FieldItem
+	FieldItem = embedding.FieldItem
 	// URLToOpen is a URL the core asks the UI to open.
 	URLToOpen = event.URLToOpen
 	// OpenURLResult is how opening a URLToOpen went.
@@ -53,21 +54,21 @@ type (
 	// PaneFacts is what a UI reads of a pane.
 	PaneFacts = state.PaneFacts
 	// Typing is where the text that is typed goes (State.Caret).
-	Typing = state.Typing
+	Typing = scene.Typing
 	// TypingIn is what that text goes into.
-	TypingIn = state.TypingIn
+	TypingIn = scene.TypingIn
 )
 
 // The values of TypingIn.
 const (
-	TypingNowhere  = state.TypingNowhere
-	TypingComposer = state.TypingComposer
-	TypingCmdline  = state.TypingCmdline
-	TypingSearch   = state.TypingSearch
-	TypingPalette  = state.TypingPalette
-	TypingFind     = state.TypingFind
-	TypingTerminal = state.TypingTerminal
-	TypingText     = state.TypingText
+	TypingNowhere  = scene.TypingNowhere
+	TypingComposer = scene.TypingComposer
+	TypingCmdline  = scene.TypingCmdline
+	TypingSearch   = scene.TypingSearch
+	TypingPalette  = scene.TypingPalette
+	TypingFind     = scene.TypingFind
+	TypingTerminal = scene.TypingTerminal
+	TypingText     = scene.TypingText
 )
 
 // The sizes and places on the screen that the UI and the core tell each other.
@@ -146,32 +147,17 @@ func NewField(p Port, h FieldHost, name string, b Build) (*State, error) {
 }
 
 // ControlHandler hands the requests of the control socket to a running UI through
-// send (state.ControlHandler).
+// send (event.ControlHandler).
 func ControlHandler(send func(any)) ctl.Handler {
-	return state.ControlHandler(send)
+	return event.ControlHandler(send)
 }
 
 // IDEHandler hands the calls of the IDE server to a running UI through send
-// (state.IDEHandler).
-func IDEHandler(send func(msg any)) ide.Handler { return state.IDEHandler(send) }
+// (event.IDEHandler).
+func IDEHandler(send func(msg any)) ide.Handler { return event.IDEHandler(send) }
 
 // WatchTimer schedules the next look at the files on disk.
 func WatchTimer() Effect { return state.WatchTimer() }
 
 // KeyTableLabels is every label and heading in the tables of the keys.
 func KeyTableLabels() []dict.Sentence { return state.KeyTableLabels() }
-
-// DiagColor is the color of a diagnostic of severity sev.
-func DiagColor(sev int) string { return state.DiagColor(sev) }
-
-// LimitImageCells sets the largest number of rows or columns an image may span.
-func LimitImageCells(n int) { state.LimitImageCells(n) }
-
-// UpdateCellSize records the cell size in pixels the UI's terminal reports.
-func UpdateCellSize(w, h int) { state.UpdateCellSize(w, h) }
-
-// ActivateTheme makes t the theme core reads.
-func ActivateTheme(t *theme.Theme) { state.ActivateTheme(t) }
-
-// NarrowAmbiguous has the characters of ambiguous width measured as one cell.
-func NarrowAmbiguous() { state.NarrowAmbiguous() }

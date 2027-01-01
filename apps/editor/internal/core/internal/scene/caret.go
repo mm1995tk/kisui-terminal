@@ -1,19 +1,15 @@
-package state
+package scene
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
-
-// caret.go is where the keys are on the screen, for a UI that puts the cursor of the
-// terminal or the window there.
 
 // TypingIn is what the text that is typed goes into.
 type TypingIn int
@@ -43,52 +39,44 @@ type Typing struct {
 // Caret is what says where the keys are on the screen: which of the open things has them,
 // and the places that show a cursor.
 type Caret struct {
-	taker    route.Taker
-	regions  *regions.State
-	side     scene.Side
-	search   *search.Panel
-	pal      *ops.Palette
-	paletteW int // the width of the window of the palette
-	review   *review.State
-	cmd      *cmdline.State
-	find     *find.Box
-}
-
-// Caret is where the keys are on the screen now.
-func (a *State) Caret() Caret {
-	return Caret{
-		taker: a.route().Taker(), regions: &a.regions, side: a.side(), search: a.search, pal: a.pal, paletteW: ops.PaletteWidth(a.regions.Sizes()),
-		review: a.pulls.Review(), cmd: &a.cmd, find: &a.find,
-	}
+	Taker    route.Taker
+	Regions  *regions.State
+	Side     Side
+	Search   *search.Panel
+	Palette  *palette.State
+	PaletteW int // the width of the window of the palette
+	Review   *review.State
+	Line     *cmdline.State
+	Find     *find.Box
 }
 
 // Typing is where the text that is typed now goes.
 func (c Caret) Typing() Typing {
 	in := func(p TypingIn, col int) Typing { return Typing{In: p, Col: col, Row: 0, Shown: true, Width: 0} }
 	nowhere := Typing{In: TypingNowhere, Col: 0, Row: 0, Shown: false, Width: 0}
-	switch c.taker {
+	switch c.Taker {
 	case route.TakerSearch:
-		x, y, ok := c.search.Caret()
+		x, y, ok := c.Search.Caret()
 		return Typing{In: TypingSearch, Col: x, Row: y, Shown: ok, Width: 0}
 	case route.TakerPalette:
-		return Typing{In: TypingPalette, Col: c.pal.CaretCols(), Row: 0, Shown: true, Width: c.paletteW}
+		return Typing{In: TypingPalette, Col: c.Palette.CaretCols(), Row: 0, Shown: true, Width: c.PaletteW}
 	case route.TakerComposer:
-		x, y, ok := c.review.Composer().Input().CursorCell()
+		x, y, ok := c.Review.Composer().Input().CursorCell()
 		return Typing{In: TypingComposer, Col: x, Row: y, Shown: ok, Width: 0}
 	case route.TakerCmdline:
-		return in(TypingCmdline, c.cmd.CaretCols())
+		return in(TypingCmdline, c.Line.CaretCols())
 	case route.TakerFind:
-		return in(TypingFind, shape.FindCaretCols(c.find))
+		return in(TypingFind, shape.FindCaretCols(c.Find))
 	case route.TakerLeaving, route.TakerTrust, route.TakerConfirm, route.TakerProposal, route.TakerContext, route.TakerResizeMode:
 		return nowhere // a key answers it or moves something
 	case route.TakerNone:
 		// the place with the focus, after the switch
 	}
-	switch c.regions.Focus() {
+	switch c.Regions.Focus() {
 	case regions.FocusTerminal:
 		return in(TypingTerminal, 0)
 	case regions.FocusEditor:
-		if t := c.side.Desk.CurText(); t != nil && !c.side.Desk.FullPreview(t) {
+		if t := c.Side.Desk.CurText(); t != nil && !c.Side.Desk.FullPreview(t) {
 			return in(TypingText, 0)
 		}
 	case regions.FocusExplorer, regions.FocusChanges:
@@ -97,14 +85,14 @@ func (c Caret) Typing() Typing {
 	return nowhere
 }
 
-// Side is the selected row of the list of the side bar that has the keys (the file tree or
+// OnSide is the selected row of the list of the side bar that has the keys (the file tree or
 // the list of changes), counted from the top of the side bar, and how many levels down its
 // name is. ok is false when it is out of view, and when neither has them.
-func (c Caret) Side() (row, depth int, ok bool) {
-	if !c.regions.Layout().SideShown {
+func (c Caret) OnSide() (row, depth int, ok bool) {
+	if !c.Regions.Layout().SideShown {
 		return 0, 0, false
 	}
-	d := c.side.Desk.Diff()
-	h, _ := c.regions.SideHeights(d.On(), d.BandRows())
-	return c.side.Cursor(c.regions.Focus(), h)
+	d := c.Side.Desk.Diff()
+	h, _ := c.Regions.SideHeights(d.On(), d.BandRows())
+	return c.Side.Cursor(c.Regions.Focus(), h)
 }

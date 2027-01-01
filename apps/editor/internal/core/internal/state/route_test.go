@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 )
 
 // takes is something that takes every key while it is open.
@@ -142,7 +143,7 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				if second.typed != nil && second.typed(a) != "" {
 					t.Errorf("%s over %s: the paste went to the second: %q", first.name, second.name, second.typed(a))
 				}
-				if typing := a.Caret().Typing().In; (typing != TypingNowhere) != (first.typed != nil) {
+				if typing := a.Caret().Typing().In; (typing != scene.TypingNowhere) != (first.typed != nil) {
 					t.Errorf("%s over %s: typing goes to %d", first.name, second.name, typing)
 				}
 				if got := cursorsIn(a); first.typed == nil && len(got) != 0 || first.typed != nil && !slices.Equal(got, []string{"p"}) {

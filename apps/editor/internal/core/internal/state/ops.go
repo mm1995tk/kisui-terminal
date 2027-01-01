@@ -2,8 +2,10 @@ package state
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/arranging"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/editing"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/embedding"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/finding"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pasting"
@@ -132,4 +134,35 @@ func (a *State) SideBar() pointing.SideBar {
 // SidePointer is what a press on the side bar does.
 func (a *State) SidePointer() pointing.SidePointer {
 	return pointing.NewSidePointer(a.SideBar(), a.Tree().Did, a.comparing().DiffDid, a.stage())
+}
+
+// Scroll is the scrolls of the panes.
+func (a *State) Scroll() pointing.Scroll { return pointing.NewScroll(&a.desk, a.texts()) }
+
+// Regions is how the screen is divided.
+func (a *State) Regions() arranging.Regions {
+	return arranging.NewRegions(&a.regions, &a.desk, a.lang.Popups(), &a.status, a.out.ui)
+}
+
+// TwoPanes is what moves the cursor between the panes and the sides of the diff.
+func (a *State) TwoPanes() arranging.TwoPanes {
+	return arranging.NewTwoPanes(
+		&a.desk, a.files(), a.stage(), a.DiffSides(), a.pal, a.root, a.regions.Sizes().EditorCols,
+	)
+}
+
+// BufferPicker is the list of the open tabs.
+func (a *State) BufferPicker() arranging.BufferPicker {
+	return arranging.NewBufferPicker(&a.desk, a.files(), a.pal, a.root)
+}
+
+// CurPath is what copies the path of the current file.
+func (a *State) CurPath() ops.CurPath { return ops.NewCurPath(&a.desk, a.Copies(), &a.copied) }
+
+// Field is the editor as a field. Only a State that NewField made is one.
+func (a *State) Field() embedding.Field {
+	return embedding.NewField(
+		a.embedded, a.out.app, &a.desk, a.files(), &a.editKeys, &a.lang, a.completions(),
+		a.route().Taker() != route.TakerNone,
+	)
 }
