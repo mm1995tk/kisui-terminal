@@ -33,6 +33,8 @@ interface Shared {
   /** キーの行き先（Main Window の画面の focus.ts） */
   focusUi: {
     focusTerminal: () => void;
+    /** 出しているタブを Detached Window に出していれば、その Window を前に出す */
+    passToDetached: () => void;
     setUrlBarFocus: (id: string, focus: (() => void) | undefined) => void;
     setFindFocus: (focus: () => void) => void;
   };
@@ -73,6 +75,7 @@ function BrowserTabView(
     },
 ): JSX.Element {
   let el!: HTMLDivElement;
+  let noteEl: HTMLParagraphElement | undefined;
   // Pane が出ている間、タブは同じ（1 ページ = 1 Pane）
   const id = props.tab.id;
   const { pages, views, focusUi } = props;
@@ -122,12 +125,20 @@ function BrowserTabView(
         e.preventDefault();
         focusUi.focusTerminal();
       }}
+      onClick={(e) => {
+        // ページは Detached Window にある。ここを押したら、その Window を前に出す（URL バーなどは、この Window で使う）
+        if (
+          props.tab.detached &&
+          (e.target === e.currentTarget || e.target === noteEl)
+        )
+          focusUi.passToDetached();
+      }}
     >
       <PageGround color={ground()} bar />
       <Show
         when={props.tab.loadError}
         fallback={
-          <p class="browser-note" role="status">
+          <p class="browser-note" role="status" ref={noteEl}>
             {note()}
           </p>
         }
