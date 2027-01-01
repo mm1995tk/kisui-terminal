@@ -110,6 +110,8 @@ type OpenURLResult struct {
 // user's screen.
 type RemoteSessionError struct{}
 
+var _ error = *new(RemoteSessionError)
+
 func (RemoteSessionError) Error() string { return "remote session" }
 
 // ClipboardRead is what a UI answers a ReadClipboard with: the N it was asked with, and
@@ -123,6 +125,8 @@ type ClipboardRead struct {
 // NoClipboardError is the Err of a ClipboardRead when there is nothing to read the
 // clipboard with, or no answer came.
 type NoClipboardError struct{}
+
+var _ error = *new(NoClipboardError)
 
 func (NoClipboardError) Error() string { return "no clipboard" }
 
