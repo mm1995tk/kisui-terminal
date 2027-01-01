@@ -134,52 +134,6 @@ export interface SessionOptions {
   termDefaults?: () => Promise<TermDefaults>;
 }
 
-/** Session.request で送れる要求（ターミナル。F1）。 */
-export type TermMethod =
-  | "term.create"
-  | "term.list"
-  | "term.attach"
-  | "term.close"
-  | "term.restart"
-  | "term.resize"
-  | "term.input"
-  | "term.cd"
-  | "term.putFile"
-  | "extra.close"
-  | "layout.resize"
-  | "layout.swap"
-  | "pane.focus";
-/** Session.request で送れる要求（ターミナルでない欄の中身。動画など。#555）。 */
-export type BlobMethod = "media.read";
-/** Session.request で送れる要求（App のペイン。features/apps/link.ts）。 */
-export type AppMethod = "app.open" | "app.send";
-/** Session.request で送れる要求（DB。#345・#347・#349。capabilities に "db" がある kisui serve だけが受ける）。 */
-export type DbMethod =
-  | "db.connections"
-  | "db.query"
-  | "db.cancel"
-  | "db.releaseLogin"
-  | "db.schema"
-  | "db.structure"
-  | "db.history"
-  | "db.elevate"
-  | "db.elevateEnd"
-  | "db.remember";
-/**
- * Session.request で送れる要求（プロキシ。#409。capabilities に "proxy" がある kisui serve だけが受ける。proxy.resend（#410）は
- * "proxy.resend"、proxy.hold・proxy.release（#411）は "proxy.hold"、proxy.layers は "proxy.pane" がある kisui serve だけ）。
- */
-export type ProxyMethod =
-  | "proxy.start"
-  | "proxy.relay"
-  | "proxy.stop"
-  | "proxy.layers"
-  | "proxy.list"
-  | "proxy.flows"
-  | "proxy.detail"
-  | "proxy.resend"
-  | "proxy.hold"
-  | "proxy.release";
 /** Session.request で送れる要求。接続そのもの（session.…・server.…）は、Session だけが送る。 */
 export type FeatureMethod = Exclude<
   keyof Requests,

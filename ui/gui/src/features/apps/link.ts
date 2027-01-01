@@ -14,8 +14,11 @@ import type {
   Requests,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { AppEvent, AppMethod } from "../sessions/session.ts";
+import type { AppEvent } from "../sessions/session.ts";
 import type { AppEnd, AppHandlers, AppPort } from "./port.ts";
+
+/** App のペインの要求。 */
+export type AppMethod = "app.open" | "app.send";
 
 /** マシンの接続のうち、App のペインが使うもの（Session が満たす）。 */
 export interface AppSession {

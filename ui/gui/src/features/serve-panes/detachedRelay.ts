@@ -33,15 +33,10 @@ import type {
   TermId,
   Workspace,
 } from "../../infrastructure/rpc/protocol.ts";
-import type {
-  AppEvent,
-  AppMethod,
-  TermEvent,
-  TermMethod,
-} from "../sessions/session.ts";
-import type { AppSession } from "../apps/link.ts";
+import type { AppEvent, TermEvent } from "../sessions/session.ts";
+import type { AppMethod, AppSession } from "../apps/link.ts";
 import type { TermLayout } from "./group.ts";
-import type { TermPort } from "./program.ts";
+import type { TermMethod, TermPort } from "./program.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;

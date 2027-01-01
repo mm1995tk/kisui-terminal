@@ -3,9 +3,25 @@
 // 作り方（NewProgram）は、App の登録表から受け取る。
 
 import type { Requests, TermId } from "../../infrastructure/rpc/protocol.ts";
-import type { TermEvent, TermMethod } from "../sessions/session.ts";
+import type { TermEvent } from "../sessions/session.ts";
 
-/** kisui serve とのやりとり（Session が持つ）。 */
+/** ターミナルへの頼み（kisui serve への要求）。 */
+export type TermMethod =
+  | "term.create"
+  | "term.list"
+  | "term.attach"
+  | "term.close"
+  | "term.restart"
+  | "term.resize"
+  | "term.input"
+  | "term.cd"
+  | "term.putFile"
+  | "extra.close"
+  | "layout.resize"
+  | "layout.swap"
+  | "pane.focus";
+
+/** kisui serve とのやりとり（本物は termPort.ts）。 */
 export interface TermPort {
   request<M extends TermMethod>(
     method: M,
