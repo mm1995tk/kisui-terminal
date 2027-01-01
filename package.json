@@ -6,12 +6,12 @@
   "imports": {
     "#apps/*": "./apps/*",
     "#ui-kit/*": "./ui-kit/*",
-    "#gui/*": "./ui/gui/src/*"
+    "#desktop/*": "./desktop/src/*"
   },
   "scripts": {
     "dev": "vite",
-    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && node --test \"tools/checks/window/*.test.ts\" \"ui-kit/**/*.test.ts\" \"ui/gui/src/**/*.test.ts\" \"apps/*/{ui,ui/gui}/frontend/**/*.test.ts\"",
-    "lint": "oxlint --deny-warnings ui/gui/src ui-kit apps",
+    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && node --test \"tools/checks/window/*.test.ts\" \"ui-kit/**/*.test.ts\" \"desktop/src/**/*.test.ts\" \"apps/*/{ui,gui/frontend}/**/*.test.ts\"",
+    "lint": "oxlint --deny-warnings desktop/src ui-kit apps",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p apps/browser/extension",
     "test:extension": "node --test \"apps/browser/extension/**/*.test.ts\"",
     "build:extension": "node apps/browser/extension/build.mjs",

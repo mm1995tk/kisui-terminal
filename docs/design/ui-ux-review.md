@@ -1,9 +1,9 @@
 # UI/UX の点検と共通ルール（Window の画面）
 
-kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をまたいで点検した結果と、そこから決めた共通ルール。#306 で作った。
+kisui-terminal の Dialog（`desktop/src/`）の表示と操作を、画面をまたいで点検した結果と、そこから決めた共通ルール。#306 で作った。
 
 - 値と部品の決まりは [design-system.md](design-system.md)、キーの割り当ては [`../key-design.md`](../key-design.md) と [`../keys.md`](../keys.md)、コードの置き場は [frontend-structure.md](frontend-structure.md)。この文書は、それらをまたぐ「同じ役割のものを、同じ意味・見た目・手順にする」ための決まりと、まだそろっていない所の一覧を持つ。
-- 点検の基準は main の `6b79d1a`（2026-11-19）。パスは `ui/gui/src/` からの相対。
+- 点検の基準は main の `6b79d1a`（2026-11-19）。パスは `desktop/src/` からの相対。
 - 画面を足す・直すときは、4 章の共通ルールに合わせる。合わせられない理由があれば、3 章の「意図した差」に足す。
 
 ## 1. 確かめ方と、確かめていない範囲
@@ -17,7 +17,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | 拡大表示           | 表示の大きさは WebView の倍率で変える（`features/scale/`）。Dialog の寸法は px のままなので、倍率を上げると狭いウィンドウと同じ折り返しになる                                                                                                       | 未確認   |
 | 日本語と英語       | 画面の文はすべて翻訳の表にあり、2 つの表のキーと穴が同じ（`tools/checks/window/sentences.test.ts`）。Key footer のヒントの字は英語のほうが長い（`select`・`key list`）                                                                                                  | 未確認   |
 | マウスとキーボード | 3.7（行の押し方）と 3.3（閉じる手順）に、入口による差がある                                                                                                                                                                                         | 未確認   |
-| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマークなど）が出ている間は、ページは隠れる。Workspace switcher の `w` は、ページの上に重ねる（`data-overlay`。`apps/browser/ui/frontend/ui/overlay.ts`） | 未確認   |
+| 内蔵ブラウザ使用時 | ページにキーがある間、`?` はページに渡す（`docs/key-design.md` の 3.2）。Dialog（ブックマークなど）が出ている間は、ページは隠れる。Workspace switcher の `w` は、ページの上に重ねる（`data-overlay`。`apps/browser/ui/views/overlay.ts`） | 未確認   |
 | macOS と Linux     | キーの違いはコマンドの表（`features/commands/commands.ts`）が持つ。Dialog の中のキーは OS で変わらない                                                                                                                                              | 未確認   |
 
 点検した対象と、していない対象：
@@ -54,17 +54,17 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 - **再現する操作**：リーダー `m`・`w`・`o B`（#459 からは、ブラウザのタブでリーダー `a` → `B`）・`y`・`t m`（#454 からはリーダーに無い。設定の Shortcut の `tab.moveTo`）・`c s` で、それぞれの Dialog を開いて Key footer を見比べる。
 - **利用者への影響**：同じ「選ぶ・決める・やめる」が、Dialog ごとに違う場所・違う字・違う順で出る。操作の多い Dialog ではヒントが 2〜3 行になり、基本の操作が埋もれる。
 - **そろえ方**（4.7 の決まり。#487 で変えた）：#306 では、Key footer（共通フッタ）には基本操作だけを、どの Dialog でも同じ順・同じ字で出し、詳しい操作は `?` で出すとした。#487 で、Key footer に今効く操作を全部、何に効くかの見出し付きの行で出し、どの Dialog でも同じキーは出さない決まりに変えた。`?` の一覧は、その Dialog のキーだけを出す。
-- **根拠**：`ui-kit/components/key-guide/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`ui/modules/commands/KeyListDialog.tsx`。
+- **根拠**：`ui-kit/components/key-guide/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`views/modules/commands/KeyListDialog.tsx`。
 - **優先度**：中。
 
 まだ文のままのヒント（そろえていない。5 章の案 G）：
 
 | 所                                      | 今の出し方                                                         | 根拠                                                                |
 | --------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------- |
-| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/frontend/ui/FindBar.tsx` の `find.hint`        |
-| 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `apps/browser/ui/frontend/ui/NewTabPage.tsx` の `newTab.hint`   |
+| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/views/FindBar.tsx` の `find.hint`        |
+| 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `apps/browser/ui/views/NewTabPage.tsx` の `newTab.hint`   |
 | リモートを足す Dialog                   | 候補を選ぶキー（`↓` `↑`・Ctrl+J / Ctrl+K）の案内が無い             | `sessions/AddMachine.tsx`                                           |
-| キーの一覧                              | Key footer は `Esc` 閉じるのヒントだけ。表の色はパレットを直に読む | `ui/modules/commands/KeyListDialog.tsx`・`KeyListDialog.module.css` |
+| キーの一覧                              | Key footer は `Esc` 閉じるのヒントだけ。表の色はパレットを直に読む | `views/modules/commands/KeyListDialog.tsx`・`KeyListDialog.module.css` |
 | 確認の Dialog・ssh の質問・ファイル転送 | ボタンだけ（`Enter`・`Esc` の案内は無い）                          | 4.4 の決まりどおり。意図した差                                      |
 
 ### 3.2 入力エラーと失敗の色（対応済み）
@@ -81,7 +81,7 @@ kisui-terminal の Dialog（`ui/gui/src/`）の表示と操作を、画面をま
 | ----------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | ワークスペースを閉じる                                                                    | タブが 1 つでもあれば聞く。空なら聞かない | サイドバーの ✕ は帯のすぐ下、Workspace switcher はその行、コマンドは Dialog（`features/workspaces/controller.ts` の `askCloseWorkspace`） |
 | タブを閉じる                                                                              | 失うもの（下の 4.5）があれば聞く          | サイドバーと Workspace switcher はその行、コマンド・Detached Window は Dialog（`features/workspaces/tabs/controller.ts` の `closeAll`）   |
-| ペインを閉じる                                                                            | プログラムが動いていれば聞く              | Dialog（`ui/gui/src/features/serve-panes/group.ts` の `closeTerm`）                                                                       |
+| ペインを閉じる                                                                            | プログラムが動いていれば聞く              | Dialog（`desktop/src/features/serve-panes/group.ts` の `closeTerm`）                                                                       |
 | マシンを一覧から外す・ブックマークを消す・DB の接続を消す・Workspace context の項目を消す | 聞く                                      | その行                                                                                                                                    |
 | マシンを切る・許しを取り消す                                                              | 聞かない（つなぎ直せる・許し直せる）      | —                                                                                                                                         |
 

@@ -1,12 +1,12 @@
-# GUI の native 側（起動の入口 ui/gui/src-tauri、kisui 自身の部分 ui/gui/native）と、kisui serve が欄ごとに動かす coneko-term の wasm の包み（emulator）を、リポジトリの根から cargo で動かすための workspace。
+# GUI の native 側（起動の入口 desktop/src-tauri、kisui 自身の部分 desktop/native）と、kisui serve が欄ごとに動かす coneko-term の wasm の包み（emulator）を、リポジトリの根から cargo で動かすための workspace。
 # Cargo.lock と target/ は根に置く。
 [workspace]
 members = [
-  "ui/gui/src-tauri",
-  "ui/gui/native",
-  "apps/db/ui/gui/native",
-  "apps/browser/ui/native",
-  "apps/terminal/core/emulator/wasm",
+  "desktop/src-tauri",
+  "desktop/native",
+  "apps/db-client/native",
+  "apps/browser/native",
+  "apps/terminal/backend/emulator/wasm",
   "tools/checks/native",
 ]
 resolver = "2"

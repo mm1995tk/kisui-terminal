@@ -1,4 +1,4 @@
-// 画面のコード（ui/gui/src・ui-kit・apps）の、依存の向きなどの決まり。`npm run lint` と CI（checks.web-test）が確かめる。
+// 画面のコード（desktop/src・ui-kit・apps）の、依存の向きなどの決まり。`npm run lint` と CI（checks.web-test）が確かめる。
 // 決まりの理由は docs/design/frontend-structure.md と docs/design/panes.md。
 // 書き方の好みを見る規則は使わない（分類は全部 off にし、下に挙げた規則だけを使う）。
 //
@@ -14,24 +14,24 @@ type Ban = ({ regex: string } | { group: string[] }) & {
   message: string;
 };
 
-/** ui/gui/src の中の path（正規表現）。#gui/ からでも、相対のパスからでも当たる */
-const gui = (path: string) => `^(#gui/|(\\./)?(\\.\\./)+)(${path})`;
+/** desktop/src の中の path（正規表現）。#desktop/ からでも、相対のパスからでも当たる */
+const gui = (path: string) => `^(#desktop/|(\\./)?(\\.\\./)+)(${path})`;
 
 // ---- import の決まり
 
 const tauri: Ban = {
   regex: "^@tauri-apps/",
   message:
-    "Tauri の API を読むのは infrastructure/tauri と apps/<名前>/…/frontend/infrastructure だけ",
+    "Tauri の API を読むのは infrastructure/tauri と App の画面のコードの infrastructure だけ",
 };
-/** 起動のファイル（ui/gui/src/index.tsx）。各フォルダの i18n/index.ts などとは別 */
+/** 起動のファイル（desktop/src/index.tsx）。各フォルダの i18n/index.ts などとは別 */
 const entry: Ban = {
   regex: gui("index\\.tsx$"),
   message: "起動の index.tsx は、どこからも読まない",
 };
 const screen: Ban = {
-  regex: gui("ui/"),
-  message: "画面（ui/）に依存しない",
+  regex: gui("views/"),
+  message: "画面（views/）に依存しない",
 };
 const registry: Ban = {
   regex: gui("registry/"),
@@ -61,12 +61,12 @@ const paneParts: Ban = {
     "Pane の土台（panes/）の画面の部品を読まない（規則の .ts だけ。app.ts は部品の取り決め）",
 };
 
-/** ui/ の中の画面（Window の種類）。互いを読まない */
+/** views/ の中の画面（Window の種類）。互いを読まない */
 const WINDOWS = ["main-window", "detached-window", "clipboard-window"];
 const windows = (names: readonly string[]): Ban => ({
-  regex: `^(#gui/ui/|(\\.\\./)+(ui/)?)(${names.join("|")})(/|$)`,
+  regex: `^(#desktop/views/|(\\.\\./)+(views/)?)(${names.join("|")})(/|$)`,
   message:
-    "ほかの画面を読まない。共に使う部品は ui/modules か、根の ui-kit/ に置く",
+    "ほかの画面を読まない。共に使う部品は views/modules か、根の ui-kit/ に置く",
 });
 
 const importsOnly = (packages: readonly string[], message: string): Ban => ({
@@ -137,8 +137,8 @@ const properties = (...list: Property[]): Rules => ({
 
 // ---- App
 
-/** 画面のコードを持つ App。足したら、packaging/nix/kisui-terminal.nix の webSrc にも足す。画面のコードは、apps/<名前>/ui/frontend/ に置く。cli/ や tui/ もある App は apps/<名前>/ui/gui/frontend/ */
-const APPS = ["browser", "db", "editor", "media", "terminal"];
+/** 画面のコードを持つ App。足したら、packaging/nix/kisui-terminal.nix の webSrc にも足す。画面のコードは、apps/<名前>/ui/（editor だけは gui/frontend/）に置く */
+const APPS = ["browser", "db-client", "editor", "media-viewer", "terminal"];
 
 /** App own の画面のファイルが、どこにあっても守る決まり */
 function appCommon(own: string): Ban[] {
@@ -149,8 +149,8 @@ function appCommon(own: string): Ban[] {
       message: "App は、ほかの App を読まない",
     },
     {
-      regex: "^(\\.\\./)+ui/gui/src/",
-      message: "ui/gui/src は #gui/ で読む",
+      regex: "^(\\.\\./)+desktop/src/",
+      message: "desktop/src は #desktop/ で読む",
     },
     entry,
     registry,
@@ -160,23 +160,23 @@ function appCommon(own: string): Ban[] {
 
 /** App は、文を自分の i18n/ から引く。kisui の T では、App の表のキーを引けない */
 const ownSentences: Ban = {
-  regex: "^#gui/i18n/",
+  regex: "^#desktop/i18n/",
   importNames: ["T", "Key"],
   message: "T と Key は、App の i18n/index.ts のものを使う",
 };
-const guiScreen: Ban = { regex: "^#gui/ui/", message: screen.message };
+const guiScreen: Ban = { regex: "^#desktop/views/", message: screen.message };
 const ownScreen: Ban = {
-  regex: "^(\\.\\./)+ui/|^#apps/[^/]+/ui/(gui/)?frontend/ui/",
+  regex: "^(\\.\\./)+views/|^#apps/[^/]+/(ui|gui/frontend)/views/",
   message: screen.message,
 };
 /** 自分の infrastructure/ から見た、kisui の外の実装 */
 const guiOutside: Ban = {
-  group: ["#gui/infrastructure/**", "!#gui/infrastructure/rpc/**"],
+  group: ["#desktop/infrastructure/**", "!#desktop/infrastructure/rpc/**"],
   message: outside.message,
 };
 
 const appRules = (own: string) => {
-  const dir = `apps/${own}/{ui,ui/gui}/frontend`;
+  const dir = `apps/${own}/{ui,gui/frontend}`;
   const common = appCommon(own);
   return [
     {
@@ -193,7 +193,7 @@ const appRules = (own: string) => {
       ),
     },
     {
-      files: [`${dir}/ui/**/*.{ts,tsx}`],
+      files: [`${dir}/views/**/*.{ts,tsx}`],
       rules: imports(...common, tauri, outside, ownSentences),
     },
     {
@@ -210,9 +210,9 @@ const appRules = (own: string) => {
     {
       files: [`${dir}/i18n/**/*.{ts,tsx}`],
       rules: imports({
-        group: ["**", "!./**", "!#gui/i18n/**"],
+        group: ["**", "!./**", "!#desktop/i18n/**"],
         message:
-          "App の文の表は、自分のフォルダと kisui の文の表（#gui/i18n/）だけを読む",
+          "App の文の表は、自分のフォルダと kisui の文の表（#desktop/i18n/）だけを読む",
       }),
     },
     { files: [`${dir}/features/**/*.{ts,tsx}`], rules: noStorage },
@@ -226,7 +226,7 @@ export default defineConfig({
   ignorePatterns: ["**/*.test.ts", "**/*.test.tsx"],
   overrides: [
     {
-      files: ["{ui/gui/src,ui-kit,apps}/**/*.{ts,tsx}"],
+      files: ["{desktop/src,ui-kit,apps}/**/*.{ts,tsx}"],
       rules: properties(...composing),
     },
     {
@@ -235,15 +235,15 @@ export default defineConfig({
     },
     {
       files: [
-        "ui/gui/src/ui/main-window/sidebar/**/*.{ts,tsx}",
-        "apps/db/ui/gui/frontend/ui/tree/**/*.{ts,tsx}",
+        "desktop/src/views/main-window/sidebar/**/*.{ts,tsx}",
+        "apps/db-client/ui/views/tree/**/*.{ts,tsx}",
       ],
       rules: properties(...composing, ...measured),
     },
 
-    // ui/gui/src。どのフォルダにも当たる決まり（下に書いていない新しいフォルダにも、これが当たる）
+    // desktop/src。どのフォルダにも当たる決まり（下に書いていない新しいフォルダにも、これが当たる）
     {
-      files: ["ui/gui/src/**/*.{ts,tsx}"],
+      files: ["desktop/src/**/*.{ts,tsx}"],
       rules: {
         ...imports(
           tauri,
@@ -259,15 +259,15 @@ export default defineConfig({
       },
     },
     {
-      files: ["ui/gui/src/index.tsx"],
+      files: ["desktop/src/index.tsx"],
       rules: { ...imports(tauri, apps), "no-restricted-globals": "off" },
     },
     {
-      files: ["ui/gui/src/registry/**/*.{ts,tsx}"],
+      files: ["desktop/src/registry/**/*.{ts,tsx}"],
       rules: imports(tauri, entry, outside, appOutside),
     },
     {
-      files: ["ui/gui/src/registry/os.ts"],
+      files: ["desktop/src/registry/os.ts"],
       rules: imports(tauri, entry, {
         message: outside.message,
         group: [
@@ -278,22 +278,22 @@ export default defineConfig({
       }),
     },
     {
-      files: ["ui/gui/src/infrastructure/**/*.{ts,tsx}"],
+      files: ["desktop/src/infrastructure/**/*.{ts,tsx}"],
       rules: {
         ...imports(tauri, entry, screen, registry, apps, kit),
         "no-restricted-globals": "off",
       },
     },
     {
-      files: ["ui/gui/src/infrastructure/tauri/**/*.{ts,tsx}"],
+      files: ["desktop/src/infrastructure/tauri/**/*.{ts,tsx}"],
       rules: imports(entry, screen, registry, apps, kit),
     },
     {
-      files: ["ui/gui/src/ui/**/*.{ts,tsx}"],
+      files: ["desktop/src/views/**/*.{ts,tsx}"],
       rules: imports(tauri, entry, outside, apps, windows(WINDOWS)),
     },
     ...WINDOWS.map((own) => ({
-      files: [`ui/gui/src/ui/${own}/**/*.{ts,tsx}`],
+      files: [`desktop/src/views/${own}/**/*.{ts,tsx}`],
       rules: imports(
         tauri,
         entry,
@@ -303,7 +303,7 @@ export default defineConfig({
       ),
     })),
     {
-      files: ["ui/gui/src/panes/**/*.{ts,tsx}"],
+      files: ["desktop/src/panes/**/*.{ts,tsx}"],
       rules: imports(
         importsOnly(
           ["solid-js"],
@@ -311,7 +311,7 @@ export default defineConfig({
         ),
         {
           regex:
-            "^(\\.\\./)+(assets|features|i18n|index\\.tsx|infrastructure|registry|ui)(/|$)",
+            "^(\\.\\./)+(assets|features|i18n|index\\.tsx|infrastructure|registry|views)(/|$)",
           message: "panes/ は、panes/ の外を読まない（docs/design/panes.md）",
         },
       ),
@@ -326,7 +326,7 @@ export default defineConfig({
           "ui-kit/ は、ui-kit/ の中と solid-js と字のパッケージだけを読む",
         ),
         {
-          regex: "^(\\.\\./)+(apps|ui|core|tools)/",
+          regex: "^(\\.\\./)+(apps|desktop|cli|core|tools)/",
           message: "ui-kit/ は、ui-kit/ の外を読まない",
         },
       ),
@@ -339,9 +339,9 @@ export default defineConfig({
     },
     ...APPS.flatMap(appRules),
 
-    // 見本（Storybook）。アプリに入らないので、App も読んでよい。外の実装は、ui/gui/src の見本も読まない（docs/design/storybook.md）
+    // 見本（Storybook）。アプリに入らないので、App も読んでよい。外の実装は、desktop/src の見本も読まない（docs/design/storybook.md）
     {
-      files: ["ui/gui/src/**/*.stories.tsx"],
+      files: ["desktop/src/**/*.stories.tsx"],
       rules: { ...imports(tauri, entry, outside), ...properties(...composing) },
     },
     {

@@ -75,9 +75,12 @@ jobs:
             exit 1
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          base=$(git show "$sha:ui/gui/src-tauri/Cargo.toml" | sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' | head -1)
+          # desktop/ に移す前のコミットでは ui/gui/ にある
+          cargo=desktop/src-tauri/Cargo.toml
+          git cat-file -e "$sha:$cargo" 2>/dev/null || cargo=ui/gui/src-tauri/Cargo.toml
+          base=$(git show "$sha:$cargo" | sed -n 's/^version = "\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' | head -1)
           if [ -z "$base" ]; then
-            echo "::error::ui/gui/src-tauri/Cargo.toml から X.Y.Z 形式の version を読めませんでした"
+            echo "::error::$cargo から X.Y.Z 形式の version を読めませんでした"
             exit 1
           fi
           # 日付はコミットの日付（UTC）。flake.nix の nightly の版（lastModifiedDate）と同じ付け方

@@ -1,4 +1,4 @@
-// Package coretest hands the tests of the packages above core (ui/tui) what
+// Package coretest hands the tests of the packages above core (tui) what
 // they need of internal/core/internal, which Go does not let them import, and core has
 // no public name for. Only test files may import it (a test in core checks it).
 package coretest

@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { T } from "#gui/i18n/index.ts";
+import { T } from "#desktop/i18n/index.ts";
 import { CardBody, CardError, CardTitle, ModalCard } from "../card/Card.tsx";
 import { Field, Input } from "./Field.tsx";
 

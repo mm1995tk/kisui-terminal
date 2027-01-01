@@ -5,7 +5,7 @@ import { globSync, readFileSync } from "node:fs";
 export const root = new URL("../../../", import.meta.url);
 
 /** 画面のコードを置くフォルダ（根からの相対） */
-const DIRS = ["ui-kit", "ui/gui/src", "apps/*/{ui,ui/gui}/frontend"];
+const DIRS = ["ui-kit", "desktop/src", "apps/*/{ui,gui/frontend}"];
 
 /** 画面のコードのうち、拡張子が ext（"ts"・"tsx"・"css"）のもの（根からの相対、名前の順）。 */
 export function files(ext: string): string[] {

@@ -5,8 +5,8 @@
 #
 # 作るもの:
 #   core/contextrule/allowed.json                                もとの表（kisui が埋め込む）
-#   ui/gui/src/features/workspace-context/allowedChars.ts        画面の写し
-#   ui/gui/native/src/context_rule_table.rs                  native 側の写し
+#   desktop/src/features/workspace-context/allowedChars.ts        画面の写し
+#   desktop/native/src/context_rule_table.rs                  native 側の写し
 # 写しがもとの表と同じことは、それぞれのテストが確かめる。
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"

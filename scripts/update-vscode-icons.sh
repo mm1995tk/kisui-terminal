@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ファイルツリーのアイコンの絵（apps/editor/ui/gui/frontend/ui/vscodeIcons.gen.ts）を作り直す。
-# 絵は vscode-icons のもの（アイコンの絵は CC BY-SA 4.0、ui/gui/src/assets/vscode-icons-LICENSE.txt）。npm の @iconify-json/vscode-icons から取る。
-# 使う絵は apps/editor/ui/gui/frontend/features/fileIcons.ts の対応表にあるものだけ。対応表を変えたら、これを動かし、nix fmt で整えてからコミットする（vscodeIcons.test.ts が表の漏れを見つける）。
+# ファイルツリーのアイコンの絵（apps/editor/gui/frontend/views/vscodeIcons.gen.ts）を作り直す。
+# 絵は vscode-icons のもの（アイコンの絵は CC BY-SA 4.0、desktop/src/assets/vscode-icons-LICENSE.txt）。npm の @iconify-json/vscode-icons から取る。
+# 使う絵は apps/editor/gui/frontend/features/fileIcons.ts の対応表にあるものだけ。対応表を変えたら、これを動かし、nix fmt で整えてからコミットする（vscodeIcons.test.ts が表の漏れを見つける）。
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 

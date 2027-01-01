@@ -88,8 +88,8 @@ jobs:
             ".#checks.$system.go-test" \
             ".#checks.$system.shijimi-editor-lint" \
             ".#checks.$system.shijimi-editor-go-test"
-      # apps/terminal/core/emulator/emulator.wasm は x86_64-linux で作ったものをコミットする。macOS など手元で作れない人は、
-      # この成果物（検査が落ちたときも出る）を取ってコミットする（docs は CONTRIBUTING.md の「Rebuilding `apps/terminal/core/emulator/emulator.wasm`」）
+      # apps/terminal/backend/emulator/emulator.wasm は x86_64-linux で作ったものをコミットする。macOS など手元で作れない人は、
+      # この成果物（検査が落ちたときも出る）を取ってコミットする（docs は CONTRIBUTING.md の「Rebuilding `apps/terminal/backend/emulator/emulator.wasm`」）
       - name: emulator.wasm を作る
         if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' && needs.changes.outputs.only-shj != 'true' }}
         run: |

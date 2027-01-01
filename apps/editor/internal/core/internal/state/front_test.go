@@ -14,7 +14,7 @@ import (
 // testFront is the front end a State is tested with: a screen of a given size
 // whose layout is worked out the plain way (a sidebar, the editor, a panel
 // under it), with no terminal behind it. What draws it in the program is
-// ui/tui.App; its layout is tested there.
+// tui.App; its layout is tested there.
 type testFront struct {
 	c           *State
 	w, h        int
