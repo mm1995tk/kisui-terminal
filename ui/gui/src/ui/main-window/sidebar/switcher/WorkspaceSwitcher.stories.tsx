@@ -109,6 +109,7 @@ function Playground(props: {
     focusUi: {
       focusTerminal: focusPane,
       hasPageReturn: () => false,
+      keyInPane: () => false,
       passToDetached: () => {},
     },
   });

@@ -241,12 +241,10 @@ export function createFocus(deps: {
     focusTerminal,
     keyInPane,
     /**
-     * 利用者がキーをペインに向けた。そのタブを Detached Window に出していれば、この Window のペインには案内しか無く、打った字が消えるので、
-     * その Window を前に出してキーを渡す
+     * 利用者がペインを押した・キーをペインに戻したときに呼ぶ。そのタブを Detached Window に出していれば、この Window のペインには案内しか
+     * 無く、打った字が消えるので、その Window を前に出してキーを渡す
      */
-    passToDetached() {
-      if (keyInPane()) deps.revealDetached();
-    },
+    passToDetached: deps.revealDetached,
     /** ページから押したときに覚えた「キーを戻す先」を捨てる（押した操作がキーをほかへ向けるとき） */
     forgetPageReturn() {
       pageReturn = undefined;

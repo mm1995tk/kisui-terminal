@@ -59,7 +59,10 @@ export function createSwitching(deps: {
   >;
   emptyTabs: Pick<EmptyTabs, "add">;
   asks: Pick<CloseAsks, "at" | "answer" | "cancel">;
-  focusUi: Pick<FocusUi, "focusTerminal" | "hasPageReturn" | "passToDetached">;
+  focusUi: Pick<
+    FocusUi,
+    "focusTerminal" | "hasPageReturn" | "keyInPane" | "passToDetached"
+  >;
 }): {
   /** 開いている間の持ち物。開いていなければ undefined */
   switcher: Accessor<Switcher | undefined>;
@@ -123,7 +126,7 @@ export function createSwitching(deps: {
         // ほかの操作をするために閉じる leave では、前に出さない（その操作は、この Window でする）
         onCancel: () => {
           cancel();
-          focusUi.passToDetached();
+          if (focusUi.keyInPane()) focusUi.passToDetached();
         },
       }),
     );
