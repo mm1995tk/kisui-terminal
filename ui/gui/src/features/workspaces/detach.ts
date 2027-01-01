@@ -28,8 +28,11 @@ type Off = () => void;
 /** Detached Window の画面が Main Window に頼めること（native 側の REQUESTS と同じ）。 */
 export type DetachedRequest = "attach" | "workspace" | "tab" | "newTab";
 
-/** native 側から Main Window の画面に届く頼み。close は、利用者が、中身を並べた Window を閉じようとしたとき（native 側だけが送る）。 */
-export type DetachedAsk = DetachedRequest | "close";
+/**
+ * native 側から Main Window の画面に届く頼み。あとの 2 つは native 側だけが送る。close は、利用者が、中身を並べた Window を閉じようと
+ * したとき。shown は、開き直した Window を見せて、キーを Main Window に残したとき（キーを渡すかは、画面が決める）
+ */
+export type DetachedAsk = DetachedRequest | "close" | "shown";
 
 /** native 側から届く頼み 1 つ。label は native 側が付けたもの（どの Window から来たか）。tabs は、close のとき、その Window が持っているタブ全部。 */
 export interface DetachedAskEvent {
@@ -49,7 +52,7 @@ export interface DetachOs {
   attach(tab: TabRef): Promise<void>;
   /** Browser tab のページ（子の webview）を閉じ、持っている Detached Window からも外す。もう無ければ何もしない。 */
   closePage(tab: BrowserRef): Promise<void>;
-  /** Detached Window（label）を前に出す。 */
+  /** Detached Window（label）を前に出す。開き直して、まだ見せていない Window なら、何もしない（見せたら shown が届く）。 */
   focusWindow(label: string): Promise<void>;
   /** Main Window を前に出す。 */
   focusMain(): Promise<void>;
@@ -341,6 +344,13 @@ export function createDetach(deps: {
           // どのタブを閉じるかは、native 側の並びで決める（この画面は、読み込み直すと、どのタブがどの Window にあるかを忘れている）
           closeWindow(tabs ?? []);
           return;
+        case "shown": {
+          // 見せるまでに、利用者が Dialog を開いた・ほかのタブへ移ったかもしれないので、今の様子で決める
+          const t = untrack(deps.shown);
+          if (t && untrack(() => windowOf(t)) === label && deps.keyInPane())
+            os.focusWindow(label).catch(() => {});
+          return;
+        }
         case "workspace":
           deps.openSwitcher("ws");
           return;
