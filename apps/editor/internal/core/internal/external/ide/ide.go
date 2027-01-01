@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/regular"
 )
 
 const (
@@ -171,7 +173,7 @@ func removeStale(dir string) {
 			continue
 		}
 		p := filepath.Join(dir, e.Name())
-		b, err := os.ReadFile(p)
+		b, err := regular.ReadFile(p)
 		if err != nil {
 			continue
 		}

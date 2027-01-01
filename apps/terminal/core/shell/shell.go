@@ -13,6 +13,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/core/term"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // envShjPathDir は、起動ファイルの包みに「同梱の shj のフォルダ」を渡す環境変数。
@@ -135,7 +136,7 @@ func writeInit() (string, error) {
 		}
 		path := filepath.Join(root, dst)
 		mode := fileMode(dst)
-		if cur, err := os.ReadFile(path); err == nil && string(cur) == string(data) {
+		if cur, err := regular.ReadFile(path); err == nil && string(cur) == string(data) {
 			if fi, err := os.Stat(path); err == nil && fi.Mode().Perm() == mode {
 				continue
 			}

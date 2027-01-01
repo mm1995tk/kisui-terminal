@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // findRoot は cwd から親へたどってワークスペースのルートを決める。
@@ -97,14 +99,8 @@ const gitFileMax = 8 << 10
 
 // readGitFile は、.git の中の 1 行だけのファイルを、前後の空白を除いて返す。普通のファイルでないか、gitFileMax を超えれば ok は false。
 func readGitFile(p string) (s string, ok bool) {
-	f, err := openRegular(p, gitFileMax)
+	b, err := regular.Read(p, gitFileMax)
 	if err != nil {
-		return "", false
-	}
-	defer f.Close()
-	// 読む間に大きくなっても、上限を超えては読まない
-	b, err := io.ReadAll(io.LimitReader(f, gitFileMax+1))
-	if err != nil || len(b) > gitFileMax {
 		return "", false
 	}
 	return strings.TrimSpace(string(b)), true
@@ -187,11 +183,15 @@ func packedRef(file, ref string) string {
 
 // scanPackedRefs は packed-refs の file を 1 行ずつ読み、ref のコミットを探す。無ければ ""。
 func scanPackedRefs(file, ref string) (string, error) {
-	f, err := openRegular(file, packedRefsFileMax)
+	f, st, err := regular.Open(file)
 	if err != nil {
 		return "", err
 	}
 	defer f.Close()
+	if st.Size() > packedRefsFileMax {
+		return "", regular.ErrTooLarge
+	}
+	// 読む間に大きくなっても、上限を超えては読まない
 	sc := bufio.NewScanner(io.LimitReader(f, packedRefsFileMax))
 	for sc.Scan() {
 		// "<sha> <ref>"。"#" 始まり（ヘッダ）と "^" 始まり（タグの指す先）は読まない。

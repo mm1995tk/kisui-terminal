@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgpassfile"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db/core/connection"
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // Source is where a password came from.
@@ -212,7 +213,12 @@ func filePassword(c connection.DBLogin) (string, bool) {
 // `host:port:database:user:password` lines, * for anything, the first match
 // wins. A connection over a Unix socket matches the host "localhost".
 func pgpassPassword(path string, c connection.DBLogin) (string, bool) {
-	f, err := pgpassfile.ReadPassfile(path)
+	r, _, err := regular.Open(path)
+	if err != nil {
+		return "", false
+	}
+	defer r.Close()
+	f, err := pgpassfile.ParsePassfile(r)
 	if err != nil {
 		return "", false
 	}
@@ -242,7 +248,7 @@ func postgresDatabase(c connection.DBLogin) string {
 // password with no user beside it is taken as the one of the connection's
 // user, and is not tried for the agent's.
 func mycnfPassword(path string, c connection.DBLogin) (string, bool) {
-	data, err := os.ReadFile(path)
+	data, err := regular.ReadFile(path)
 	if err != nil {
 		return "", false
 	}

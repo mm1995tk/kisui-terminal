@@ -18,6 +18,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // extrasVersion は、書く形の版。
@@ -109,7 +111,7 @@ type restoredExtras struct {
 // （ファイルが無い・その App が無い）は、ログに書いて除く。restore の途中に呼ぶ。
 func (w *Manager) loadExtras(path string) map[string]restoredExtras {
 	out := map[string]restoredExtras{}
-	data, err := os.ReadFile(ExtrasPath(path))
+	data, err := regular.ReadFile(ExtrasPath(path))
 	if errors.Is(err, os.ErrNotExist) {
 		return out
 	}
@@ -125,7 +127,7 @@ func (w *Manager) loadExtras(path string) map[string]restoredExtras {
 		w.deps.Log.Warn("the panes that are not terminals are not restored", "path", ExtrasPath(path), "err", err)
 		return out
 	}
-	if pair, err := os.ReadFile(path); err != nil || hashOf(pair) != st.For {
+	if pair, err := regular.ReadFile(path); err != nil || hashOf(pair) != st.For {
 		w.deps.Log.Info("the panes that are not terminals are not restored: the workspaces file was written without them", "path", path)
 		return out
 	}

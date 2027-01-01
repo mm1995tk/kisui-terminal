@@ -92,7 +92,7 @@ func runApp(args []string) int {
 	// Without this, writing after "kisui serve" has crashed would kill the
 	// process before the app can save anything.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
-	null, err := os.Open(os.DevNull)
+	null, err := os.OpenFile(os.DevNull, os.O_RDONLY, 0)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

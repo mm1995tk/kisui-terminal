@@ -7,12 +7,12 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
-	"os"
 
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/webp"
 	"golang.org/x/sys/unix"
 
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 	"github.com/mm1995tk/kisui-terminal/ui/cli/internal/tty"
 )
 
@@ -43,7 +43,7 @@ func inlineImage(fd int, path string) (seq []byte, ok bool) {
 	if err != nil {
 		return nil, false
 	}
-	f, err := os.Open(path)
+	f, _, err := regular.Open(path)
 	if err != nil {
 		return nil, false
 	}
