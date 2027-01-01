@@ -74,8 +74,8 @@ type dbRun struct {
 	cancel context.CancelFunc
 }
 
-// Options は New に渡すもの。
-type Options struct {
+// options は、DB の裏の処理が外から受け取るもの。ゼロ値なら本物を使い、テストは差し替える。
+type options struct {
 	// Connections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら connection.LoadDB。
 	Connections func() ([]connection.DBConnection, []settings.Problem)
 	// Passwords は DB の接続のパスワードを探すもの。nil なら OS のキーチェーンと ~/.pgpass・~/.my.cnf を見る。
@@ -85,7 +85,11 @@ type Options struct {
 }
 
 // Spec は、kisui serve に差し込む DB の裏の処理。
-func Spec(opts Options) apphost.Spec {
+func Spec() apphost.Spec {
+	return newSpec(options{Connections: nil, Passwords: nil, HistoryDir: ""})
+}
+
+func newSpec(opts options) apphost.Spec {
 	return apphost.Spec{
 		Name:         "db",
 		Capabilities: []string{CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember},
@@ -94,7 +98,7 @@ func Spec(opts Options) apphost.Spec {
 	}
 }
 
-func newManager(host apphost.Host, opts Options) *manager {
+func newManager(host apphost.Host, opts options) *manager {
 	m := &manager{
 		host:       host,
 		load:       opts.Connections,
@@ -116,7 +120,7 @@ func newManager(host apphost.Host, opts Options) *manager {
 }
 
 // historyDir は DB の SQL の履歴を置くフォルダ。決められなければ ""（履歴を残さない）。
-func historyDir(host apphost.Host, opts Options) string {
+func historyDir(host apphost.Host, opts options) string {
 	if opts.HistoryDir != "" {
 		return opts.HistoryDir
 	}

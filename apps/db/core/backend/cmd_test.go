@@ -30,7 +30,7 @@ func dbCmdServer(t *testing.T, password *string, conns ...connection.DBConnectio
 			return *password, true
 		},
 	}
-	srv, sock = startDB(t, Options{
+	srv, sock = startDB(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),

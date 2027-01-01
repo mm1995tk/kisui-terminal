@@ -35,7 +35,7 @@ func dbServer(t *testing.T, pw *db.Passwords, conns ...connection.DBConnection) 
 	if pw.File == nil {
 		pw.File = func(connection.DBLogin) (string, bool) { return "", false }
 	}
-	_, sock := startDB(t, Options{
+	_, sock := startDB(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
@@ -81,7 +81,7 @@ func bothDB(t *testing.T, f func(t *testing.T, c connection.DBConnection)) {
 }
 
 func TestDBCapability(t *testing.T) {
-	_, sock := startDB(t, Options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
+	_, sock := startDB(t, options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
 	c := servertest.Dial(t, sock)
 	var h server.HelloResult
 	if err := c.Call(context.Background(), "session.hello", servertest.Hello(), &h); err != nil {
@@ -189,7 +189,7 @@ func TestDBFromConfigFile(t *testing.T) {
 		}
 		write(entry("kisui-test-from-file"))
 
-		_, sock := startDB(t, Options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
+		_, sock := startDB(t, options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
 		c := servertest.Dial(t, sock)
 		ctx := context.Background()
 		if err := c.Call(ctx, "session.hello", servertest.Hello(), nil); err != nil {
@@ -465,7 +465,7 @@ func dbServerAt(t *testing.T, historyDir string, conns ...connection.DBConnectio
 		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
 		File:     func(connection.DBLogin) (string, bool) { return dbtest.Password, true },
 	}
-	_, sock := startDB(t, Options{
+	_, sock := startDB(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  historyDir,
@@ -690,7 +690,7 @@ func TestDBHistory(t *testing.T) {
 func TestDBHistoryOnlyWhatRan(t *testing.T) {
 	conn := dbtest.Postgres(t)
 	dir := t.TempDir()
-	_, sock := startDB(t, Options{
+	_, sock := startDB(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return []connection.DBConnection{conn}, nil },
 		Passwords: &db.Passwords{
 			Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },

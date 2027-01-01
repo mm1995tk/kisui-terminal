@@ -16,7 +16,7 @@ import (
 // tabServer は、conns（ポインタの先を後から変えられる）を設定に書いたことにした serve と、持ち主の接続。
 func tabServer(t *testing.T, conn *connection.DBConnection) (*dbHarness, string, *servertest.Conn) {
 	t.Helper()
-	srv, sock := startDB(t, Options{
+	srv, sock := startDB(t, options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return []connection.DBConnection{*conn}, nil },
 		Passwords: &db.Passwords{
 			Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
