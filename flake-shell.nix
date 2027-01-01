@@ -31,6 +31,8 @@ in
       # native 側（ui/gui/src-tauri と ui/gui/native。Cargo.toml の workspace はリポジトリの根）
       pkgs.cargo
       pkgs.rustc
+      # エディタ（shj）で Rust を読み書きするときの言語サーバー。標準ライブラリのソースの場所（RUST_SRC_PATH）は、この包みが自分で渡す
+      pkgs.rust-analyzer
       # emulator（wasm）のリンク
       pkgs.lld
       # 依存の既知の欠陥の検査（cargo audit。CI の audit.yml も devShell から使う）
