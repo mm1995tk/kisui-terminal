@@ -96,6 +96,8 @@ export interface DetachedWindowOs {
   term?: (tab: RelayTab) => DetachedTermOs;
   /** Main Window に頼む（リーダーの操作） */
   request: (op: DetachedRequest) => Promise<void>;
+  /** この Window がキーを受けられるようになったことを、native 側に知らせる（開き直した Window は、それから前に出る） */
+  ready: () => Promise<void>;
   /** Window の地（後ろのデスクトップか画像と、リキッドグラスの面） */
   ground: Ground;
 }
@@ -105,9 +107,14 @@ export interface DetachedWindowOs {
  * 受けないので、向けられるまで 1 フレームごとに試す（Main Window の起動のときと同じ。startPaneFocus）。利用者が先に押したら、
  * やめる。キーを打っただけではやめない：開き直した Window は、ターミナルがキーを受けるより先に前に出ることがあり、そこでやめると、
  * 続けて打った字がどこにも入らない。tryFocus は、向けてみて、向け終えたかを返す関数（screenFocus.ts の focusFirst）。
+ * sent は、向け終えたら呼ぶ。
  * Solid の所有者の中で呼ぶ。
  */
-function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
+function focusWhenShown(
+  shown: () => number,
+  tryFocus: () => boolean,
+  sent: () => void,
+): void {
   let stop: (() => void) | undefined;
   let last = 0;
   createEffect(() => {
@@ -124,7 +131,11 @@ function focusWhenShown(shown: () => number, tryFocus: () => boolean): void {
         window.addEventListener("pointerdown", cb, true);
         return () => window.removeEventListener("pointerdown", cb, true);
       },
-      tryFocus: () => (tryFocus() ? "done" : "retry"),
+      tryFocus: () => {
+        if (!tryFocus()) return "retry";
+        sent();
+        return "done";
+      },
     });
   });
   onCleanup(() => stop?.());
@@ -424,6 +435,7 @@ export function DetachedWindowPage(props: {
         taken,
         focusActive,
       }),
+    () => void os.ready().catch(() => {}),
   );
 
   onMount(() => {

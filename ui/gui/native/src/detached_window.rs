@@ -39,8 +39,9 @@ const EVENT_CLOSED: &str = "detached-window-closed";
 const EVENT_REQUEST: &str = "detached-request";
 /// 利用者が、種類の違う Pane を並べた Window を閉じようとしたことを、`EVENT_REQUEST` で知らせるときの `op`（画面からは頼めない）。
 const CLOSE_OP: &str = "close";
-/// 開き直した Window を見せたことを、Main Window の画面に知らせる名前（`show`）。これも画面からは頼めない
-const SHOWN_OP: &str = "shown";
+/// 開き直した Window を見せ終えて、その画面がキーを受けられるようになったことを、Main Window の画面に知らせる名前（`restored`）。
+/// これも画面からは頼めない
+const READY_OP: &str = "ready";
 /// Detached Window の画面が頼める操作（`detached_request` の `op`）。引数は取らない：どのタブについてかは、頼んだ Window が持っている
 /// タブで決まる（画面から相手のタブを受け取らない）。
 /// - `attach`：このタブを Main Window へ戻す（Detached Window は閉じる）。
@@ -55,6 +56,9 @@ const HEIGHT: f64 = 700.0;
 const BACKGROUND: tauri::window::Color = tauri::window::Color(0x0d, 0x11, 0x17, 0xff);
 /// 画面の読み込みが終わらなくても Window を出すまでの時間（main.rs の SHOW_MAIN_WINDOW_DEADLINE と同じ考え）。
 const SHOW_DEADLINE: Duration = Duration::from_secs(3);
+/// 開き直した Window を見せてから、その画面がキーを受けられると知らせてこなくても、受けられることにするまでの時間
+/// （つながらないマシンのターミナル・ほかの Window に隠れて、画面が描くのを止められた Window）。
+const READY_DEADLINE: Duration = Duration::from_secs(1);
 
 /// Detached Window が今持っているタブ。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,9 +91,26 @@ struct Inner {
     next: u64,
     /// ラベル → 今持っているタブ（まだ持っていなければ空。2 つ以上なのは、1 つの Tab に並べた中身）
     windows: BTreeMap<String, Vec<Held>>,
-    /// 前の起動の位置と大きさで開き直した Window のうち、まだ見せていないものと、その位置と大きさ
-    /// （見せるときに位置を合わせ直す。#616）
-    restored: BTreeMap<String, Place>,
+    /// 前の起動の位置と大きさで開き直した Window のうち、まだ前に出せないもの（#616）
+    restored: BTreeMap<String, Restored>,
+}
+
+/// 開き直した Window が、前に出せるようになるまでの様子。見せ終えて、画面がキーを受けられるようになったら、前に出せる
+/// （受けられないうちに前に出すと、そこで打ったキーがどこにも届かない）。
+struct Restored {
+    /// 前の起動の位置と大きさ（見せるときに位置を合わせ直す）
+    place: Place,
+    shown: bool,
+    ready: bool,
+}
+
+/// 開き直した Window が前に出せるようになるまでに、済むこと。
+#[derive(Clone, Copy)]
+enum Step {
+    /// 見せ終えた
+    Shown,
+    /// 画面が、キーを受けられるようになった
+    Ready,
 }
 
 impl DetachedWindows {
@@ -137,17 +158,39 @@ impl DetachedWindows {
 
     /// Window `label` を、前の起動の位置と大きさ `place` で開き直した Window として覚える（見せるときに使う）。
     fn mark_restored(&self, label: &str, place: Place) {
-        self.lock().restored.insert(label.to_string(), place);
+        let restored = Restored {
+            place,
+            shown: false,
+            ready: false,
+        };
+        self.lock().restored.insert(label.to_string(), restored);
     }
 
-    /// Window `label` が、開き直してまだ見せていない Window か。
+    /// Window `label` が、開き直して、まだ前に出せない Window か。
     fn is_restoring(&self, label: &str) -> bool {
         self.lock().restored.contains_key(label)
     }
 
-    /// Window `label` が、開き直してまだ見せていない Window なら、その位置と大きさ（覚えていたものは外す）。
-    fn take_restored(&self, label: &str) -> Option<Place> {
-        self.lock().restored.remove(label)
+    /// Window `label` が、開き直してまだ前に出せない Window なら、その位置と大きさ。
+    fn restored_place(&self, label: &str) -> Option<Place> {
+        self.lock().restored.get(label).map(|r| r.place)
+    }
+
+    /// 開き直した Window `label` の `step` が済んだ。これで前に出せるようになったら（1 回だけ）true。
+    fn pass(&self, label: &str, step: Step) -> bool {
+        let mut inner = self.lock();
+        let Some(r) = inner.restored.get_mut(label) else {
+            return false;
+        };
+        match step {
+            Step::Shown => r.shown = true,
+            Step::Ready => r.ready = true,
+        }
+        if !(r.shown && r.ready) {
+            return false;
+        }
+        inner.restored.remove(label);
+        true
     }
 
     /// native 側が作って、まだ閉じていない Detached Window のラベルか。
@@ -247,17 +290,17 @@ pub fn show(app: &AppHandle, label: &str) {
     if w.is_visible().unwrap_or(false) {
         return;
     }
-    let restored = app
+    let reopened = app
         .try_state::<DetachedWindows>()
-        .and_then(|d| d.take_restored(label));
-    let Some(place) = restored else {
+        .and_then(|d| d.restored_place(label));
+    let Some(place) = reopened else {
         let _ = w.show();
         let _ = w.set_focus();
         return;
     };
     // 次の起動で開き直した Window（#616）は、自分ではキーを取らない。キーを持っていた Window（先に見せた Detached Window のこともある）を、
-    // 見せたあとで前に戻す。Main Window が持っていたなら、見せたことを Main Window の画面に知らせる。画面は、そのときに出している
-    // タブの Window で、キーがペインにあれば、前に出すよう頼む
+    // 見せたあとで前に戻す。Main Window が持っていたなら、この Window の画面がキーを受けられるようになったときに、Main Window の画面が
+    // 前に出すかを決める（`restored`）
     let had_focus = app
         .windows()
         .into_values()
@@ -278,11 +321,37 @@ pub fn show(app: &AppHandle, label: &str) {
     }
     if let Some(had) = had_focus {
         let _ = had.set_focus();
-        if had.label() == MAIN {
-            let shown = serde_json::json!({ "label": label, "op": SHOWN_OP });
-            let _ = app.emit_to(MAIN, EVENT_REQUEST, shown);
-        }
     }
+    restored(app, label, Step::Shown);
+    let (app, label) = (app.clone(), label.to_string());
+    std::thread::spawn(move || {
+        std::thread::sleep(READY_DEADLINE);
+        restored(&app, &label, Step::Ready);
+    });
+}
+
+/// 開き直した Window `label` の `step` が済んだ。前に出せるようになり、Main Window がキーを持っていれば、Main Window の画面に
+/// 知らせる。画面は、そのときに出しているタブの Window で、キーがペインにあれば、前に出すよう頼む。
+fn restored(app: &AppHandle, label: &str, step: Step) {
+    let passed = app
+        .try_state::<DetachedWindows>()
+        .is_some_and(|d| d.pass(label, step));
+    let main_has_keys = || {
+        app.get_window(MAIN)
+            .is_some_and(|w| w.is_focused().unwrap_or(false))
+    };
+    if passed && main_has_keys() {
+        let ready = serde_json::json!({ "label": label, "op": READY_OP });
+        let _ = app.emit_to(MAIN, EVENT_REQUEST, ready);
+    }
+}
+
+/// Detached Window の画面が、キーを受けられるようになった（中身を描いて、キーを向けた）。開き直した Window でなければ、何もしない。
+#[tauri::command(async)]
+pub fn detached_window_ready(webview: Webview, app: AppHandle) -> Result<(), String> {
+    let label = from_detached(&webview)?;
+    restored(&app, &label, Step::Ready);
+    Ok(())
 }
 
 /// Detached Window を 1 つ作り、ラベルを返す。空の画面が出る。
@@ -400,8 +469,9 @@ pub fn detached_window_close(
     window(&app, &label)?.destroy().map_err(|e| e.to_string())
 }
 
-/// Detached Window を前に出す。開き直してまだ見せていない Window（#616）なら、何もしない：ここで見せると、読み終える前の白い画面が出て、
-/// 前の位置に合わせ直せない。画面を読み終えて見せたとき（`show`）に、Main Window の画面が、前に出すかを決め直す。
+/// Detached Window を前に出す。開き直してまだ前に出せない Window（#616）なら、何もしない：見せる前なら、読み終える前の白い画面が出て、
+/// 前の位置に合わせ直せない。見せた後でも、画面がキーを受けられないうちは、打ったキーがどこにも届かない。前に出せるようになったとき
+/// （`restored`）に、Main Window の画面が、前に出すかを決め直す。
 #[tauri::command(async)]
 pub fn detached_window_focus(
     webview: Webview,
@@ -608,7 +678,7 @@ mod tests {
     fn a_detached_window_can_only_make_the_listed_requests() {
         assert_eq!(REQUESTS, ["attach", "workspace", "tab", "newTab"]);
         assert!(!REQUESTS.contains(&CLOSE_OP));
-        assert!(!REQUESTS.contains(&SHOWN_OP));
+        assert!(!REQUESTS.contains(&READY_OP));
         for op in REQUESTS {
             assert!(op.chars().all(|c| c.is_ascii_alphabetic()), "{op}");
         }
@@ -658,9 +728,9 @@ mod tests {
         assert_eq!(d.holder(&browser("t1")), Some(b));
     }
 
-    /// 開き直した Window の印（#616）は、見せるまで残り、1 回だけ見え、忘れた Window には残らない。
+    /// 開き直した Window（#616）は、見せ終えて、画面がキーを受けられるようになったら（どちらが先でも）、1 回だけ前に出せるようになる。
     #[test]
-    fn the_restored_mark_is_taken_once() {
+    fn a_restored_window_can_come_forward_once_it_is_shown_and_ready() {
         let d = DetachedWindows::default();
         let a = d.reserve();
         let b = d.reserve();
@@ -673,11 +743,22 @@ mod tests {
         d.mark_restored(&a, place);
         d.mark_restored(&b, place);
         assert!(d.is_restoring(&a));
-        assert_eq!(d.take_restored(&a), Some(place));
-        assert_eq!(d.take_restored(&a), None);
+        assert_eq!(d.restored_place(&a), Some(place));
+        assert!(!d.pass(&a, Step::Shown));
+        assert!(d.is_restoring(&a));
+        assert!(d.pass(&a, Step::Ready));
         assert!(!d.is_restoring(&a));
-        d.forget(&b);
-        assert_eq!(d.take_restored(&b), None);
+        // 知らせてこなかったときのための待ちが、あとから終わっても、もう一度は起きない
+        assert!(!d.pass(&a, Step::Ready));
+        assert!(!d.pass(&b, Step::Ready));
+        assert!(d.pass(&b, Step::Shown));
+        // 忘れた Window・開き直したのではない Window では、起きない
+        let c = d.reserve();
+        d.mark_restored(&c, place);
+        d.forget(&c);
+        assert!(!d.pass(&c, Step::Shown));
+        assert!(!d.pass(&c, Step::Ready));
+        assert_eq!(d.restored_place(&c), None);
     }
 
     /// Window を忘れるとき、持っていたタブが分かる（タブを持ったまま閉じた Window は、タブも閉じる）。

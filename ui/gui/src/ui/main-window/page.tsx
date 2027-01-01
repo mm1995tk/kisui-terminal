@@ -423,6 +423,7 @@ function MainWindow(props: {
     },
     touched: lastTab.touched,
     typedAhead: (e) => canReplay(e, IS_MAC) && typeahead.take(e),
+    takeBack: () => detach?.takeBack() ?? false,
     endWalk: workspaces.endWalk,
     focusUi,
   });

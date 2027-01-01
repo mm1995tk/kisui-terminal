@@ -30,9 +30,9 @@ export type DetachedRequest = "attach" | "workspace" | "tab" | "newTab";
 
 /**
  * native 側から Main Window の画面に届く頼み。あとの 2 つは native 側だけが送る。close は、利用者が、中身を並べた Window を閉じようと
- * したとき。shown は、開き直した Window を見せて、キーを Main Window に残したとき（キーを渡すかは、画面が決める）
+ * したとき。ready は、開き直した Window の画面がキーを受けられるようになり、キーが Main Window にあるとき（キーを渡すかは、画面が決める）
  */
-export type DetachedAsk = DetachedRequest | "close" | "shown";
+export type DetachedAsk = DetachedRequest | "close" | "ready";
 
 /** native 側から届く頼み 1 つ。label は native 側が付けたもの（どの Window から来たか）。tabs は、close のとき、その Window が持っているタブ全部。 */
 export interface DetachedAskEvent {
@@ -52,7 +52,7 @@ export interface DetachOs {
   attach(tab: TabRef): Promise<void>;
   /** Browser tab のページ（子の webview）を閉じ、持っている Detached Window からも外す。もう無ければ何もしない。 */
   closePage(tab: BrowserRef): Promise<void>;
-  /** Detached Window（label）を前に出す。開き直して、まだ見せていない Window なら、何もしない（見せたら shown が届く）。 */
+  /** Detached Window（label）を前に出す。開き直して、まだキーを受けられない Window なら、何もしない（受けられるようになったら ready が届く）。 */
   focusWindow(label: string): Promise<void>;
   /** Main Window を前に出す。 */
   focusMain(): Promise<void>;
@@ -88,6 +88,9 @@ function refOfSaved(t: SavedTab): TabRef {
       return t;
   }
 }
+
+/** Detached Window を前に出すよう頼んでから、実際に前に出るまでにかかるとみなす時間（ミリ秒） */
+const RAISE_MS = 300;
 
 /** createDetach が返す持ち物。 */
 export type Detach = ReturnType<typeof createDetach>;
@@ -262,6 +265,13 @@ export function createDetach(deps: {
     deps.activate(tab);
   }
 
+  /** 最後に、Detached Window を前に出すよう頼んだ時刻 */
+  let raisedAt = -Infinity;
+  function raise(label: string) {
+    raisedAt = Date.now();
+    os.focusWindow(label).catch(() => {});
+  }
+
   /**
    * タブ tab が Detached Window にあれば、その Window を前に出す。Main Window でそのタブを選んだとき（サイドバー・Workspace switcher・
    * 順に回る・番号・`kisui tab show` など）に、画面が呼ぶ。Main Window にあれば何もしない（false）。
@@ -269,7 +279,7 @@ export function createDetach(deps: {
   function reveal(tab: TabRef): boolean {
     const label = untrack(() => windowOf(tab));
     if (label === undefined) return false;
-    os.focusWindow(label).catch(() => {});
+    raise(label);
     return true;
   }
 
@@ -292,8 +302,7 @@ export function createDetach(deps: {
         // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
         const [key, held] = now.split("\n");
         if (now !== was && held) quiet.delete(key);
-        if (label && !returning.has(label))
-          os.focusWindow(label).catch(() => {});
+        if (label && !returning.has(label)) raise(label);
       },
     ),
   );
@@ -344,11 +353,11 @@ export function createDetach(deps: {
           // どのタブを閉じるかは、native 側の並びで決める（この画面は、読み込み直すと、どのタブがどの Window にあるかを忘れている）
           closeWindow(tabs ?? []);
           return;
-        case "shown": {
-          // 見せるまでに、利用者が Dialog を開いた・ほかのタブへ移ったかもしれないので、今の様子で決める
+        case "ready": {
+          // 待つ間に、利用者が Dialog を開いた・ほかのタブへ移ったかもしれないので、今の様子で決める
           const t = untrack(deps.shown);
           if (t && untrack(() => windowOf(t)) === label && deps.keyInPane())
-            os.focusWindow(label).catch(() => {});
+            raise(label);
           return;
         }
         case "workspace":
@@ -376,6 +385,16 @@ export function createDetach(deps: {
     attach,
     toggle,
     reveal,
+    /**
+     * Main Window からキーが離れたとき、利用者がリーダーの途中なら呼ぶ。直前に Detached Window を前に出すよう頼んでいて、前に出るまでの間に
+     * リーダーに入ったのなら、Main Window を前に戻して true（リーダーを続けてよい）。利用者がほかの Window へ移ったのなら false
+     */
+    takeBack(): boolean {
+      if (Date.now() - raisedAt > RAISE_MS) return false;
+      raisedAt = -Infinity;
+      os.focusMain().catch(() => {});
+      return true;
+    },
     /** 今出しているタブ（無ければ undefined） */
     shown: deps.shown,
   };

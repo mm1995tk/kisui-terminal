@@ -21,6 +21,7 @@ import {
 import { tauriRestoreDetached } from "./infrastructure/tauri/restoreDetached.ts";
 import {
   tauriDetach,
+  tauriDetachedReady,
   tauriDetachedRequest,
 } from "./infrastructure/tauri/detach.ts";
 import {
@@ -140,6 +141,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     tab: tauriDetachedTab(label),
     tabApps: tauriDetachedTabApps(label),
     request: tauriDetachedRequest(),
+    ready: tauriDetachedReady,
     ground,
   };
   try {
