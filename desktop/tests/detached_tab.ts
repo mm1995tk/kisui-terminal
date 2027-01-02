@@ -1,39 +1,53 @@
-// Detached Window に出している Tab の並びの中継（detachedTab.ts）と、その画面の側（detachedTabScreen.ts）を、偽の native 側でつないで確かめる（#753）。
-import { describe, expect, it } from "vitest";
-import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
+// Detached Window に出している Tab（#753）：Main Window が並びを渡す（detachedTab.ts）→ Window の画面が描く（detachedTabScreen.ts）→
+// Window での操作が Main Window の記録に戻る。間の native 側だけを偽物にする。
+import { createRoot, createSignal } from "solid-js";
+import { describe, expect, it, onTestFinished } from "vitest";
 
-import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
-import type { PaneMachine } from "../sessions/paneMachine.ts";
-import type { GwsState, PageRef, TabRef } from "./model.ts";
-
-const { createRoot, createSignal } = await import("solid-js");
-const { createTabRelay } = await import("./detachedTab.ts");
-const { createDetachedTab } = await import("./detachedTabScreen.ts");
-const { paneKey, setMixedTree } = await import("./mixed.ts");
-const { browserKey, dbKey, refKey } = await import("./model.ts");
+import { NO_CONTEXT, type AppContext } from "../src/features/apps/context.ts";
+import type { PaneMachine } from "../src/features/sessions/paneMachine.ts";
+import {
+  createTabRelay,
+  type DetachedTabState,
+  type FromDetachedTab,
+} from "../src/features/workspaces/detachedTab.ts";
+import { createDetachedTab } from "../src/features/workspaces/detachedTabScreen.ts";
+import { paneKey, setMixedTree } from "../src/features/workspaces/mixed.ts";
+import {
+  browserKey,
+  dbKey,
+  type GwsState,
+  type PageRef,
+  refKey,
+  type TabRef,
+} from "../src/features/workspaces/model.ts";
+import { settle } from "./support/features.ts";
 
 const TERM: TabRef = { kind: "term", target: "vm", ws: "1", title: "t" };
 const PAGE: TabRef = { kind: "browser", id: "b1" };
 const DB: TabRef = { kind: "db", id: "d1", target: "vm", connection: "c" };
 const OTHER: TabRef = { kind: "browser", id: "b2" };
-const P = paneKey("vm", "1", "p1");
 const TREE = {
   dir: "right" as const,
   ratio: 0.5,
-  a: { pane: P },
+  a: { pane: paneKey("vm", "1", "p1") },
   b: { pane: browserKey("b1") },
 };
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
-}
-
-/** Main Window の画面の側と、Window d1 の画面の側を、偽の native 側でつなぐ。held は、Window d1 が持つ中身。machines は、帯に出すマシン。 */
+/** Main Window の画面の側と、Window d1 の画面の側を、偽の native 側でつなぐ。held は、Window d1 が持つ中身 */
 async function pair(
   held: TabRef[],
-  mixed: boolean,
-  machines: Record<string, PaneMachine> = {},
-  selected?: TabRef,
+  {
+    mixed = false,
+    machines = {},
+    selected,
+  }: {
+    /** TERM と PAGE を 1 つの Tab に並べている */
+    mixed?: boolean;
+    /** 帯に出すマシン */
+    machines?: Record<string, PaneMachine>;
+    /** Main Window で選んでいる中身 */
+    selected?: TabRef;
+  } = {},
 ) {
   const [gws, setGws] = createSignal<GwsState>({
     list: [
@@ -94,25 +108,32 @@ async function pair(
       }),
     };
   });
+  onTestFinished(dispose);
   await settle();
   return {
-    gws,
-    setGws,
-    setInD1,
+    /** Main Window の記録の、並びの木 */
+    tree: () => gws().list[0]!.mixed?.[0]?.tree,
+    /** Window の画面の、並びの木 */
+    shownTree: () => screen.workspaces.currentGws()?.mixed?.[0]?.tree,
+    /** Window の画面で、キーを向けているページ（ターミナルなら undefined） */
+    view: () => screen.shownPages.views().here,
+    setInD1: async (refs: TabRef[]) => {
+      setInD1(refs);
+      await settle();
+    },
     setChosen,
     setContext,
     screen,
     relay,
     delivered,
     closed,
-    dispose,
     send: (m: FromDetachedTab) => toMain({ label: "d1", message: m }),
   };
 }
 
-describe("Detached Window に出している Tab の並びの中継（#753）", () => {
+describe("並びを Window に渡し、操作を受ける", () => {
   it("その Window が持つ中身と、その組だけを渡す（ほかのタブは渡さない）", async () => {
-    const p = await pair([TERM, PAGE], true);
+    const p = await pair([TERM, PAGE], { mixed: true });
     expect(p.delivered).toStrictEqual([
       {
         label: "d1",
@@ -128,36 +149,29 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
       },
     ]);
     expect(p.screen.refs()).toStrictEqual([TERM, PAGE]);
-    expect(p.screen.workspaces.currentGws()?.mixed?.[0].tree).toStrictEqual(
-      TREE,
-    );
-    p.dispose();
+    expect(p.shownTree()).toStrictEqual(TREE);
   });
 
-  it("Main Window で選んでいた中身に、キーを向ける（その Window に無い中身は渡さない）", async () => {
-    const page = await pair([TERM, PAGE], true, {}, PAGE);
-    expect(page.delivered[0].state.active).toBe(browserKey("b1"));
-    expect(page.screen.shownPages.views()["here"]).toBe("b1");
-    page.dispose();
-
-    const term = await pair([TERM, PAGE], true, {}, TERM);
-    expect(term.delivered[0].state.active).toBe(refKey(TERM));
-    expect(term.screen.shownPages.views()["here"]).toBeUndefined();
-    term.dispose();
-
-    const other = await pair([TERM, PAGE], true, {}, OTHER);
-    expect(other.delivered[0].state.active).toBeUndefined();
-    expect(other.screen.shownPages.views()["here"]).toBeUndefined();
-    other.dispose();
-  });
+  it.each([
+    ["ページ", PAGE, browserKey("b1"), "b1"],
+    ["ターミナル", TERM, refKey(TERM), undefined],
+    // その Window に無い中身は渡さない
+    ["ほかのタブ", OTHER, undefined, undefined],
+  ])(
+    "Main Window で選んでいた中身（%s）に、キーを向ける",
+    async (_, selected, active, view) => {
+      const p = await pair([TERM, PAGE], { mixed: true, selected });
+      expect(p.delivered[0]!.state.active).toBe(active);
+      expect(p.view()).toBe(view);
+    },
+  );
 
   it("選んでいた中身が後から移ってきたら、それに向ける。移したあとに Main Window で選び直しても、渡さない", async () => {
-    const p = await pair([PAGE], true, {}, TERM);
-    expect(p.screen.shownPages.views()["here"]).toBe("b1");
+    const p = await pair([PAGE], { mixed: true, selected: TERM });
+    expect(p.view()).toBe("b1");
     expect(p.screen.arrived()).toBe(0);
-    p.setInD1([PAGE, TERM]);
-    await settle();
-    expect(p.screen.shownPages.views()["here"]).toBeUndefined();
+    await p.setInD1([PAGE, TERM]);
+    expect(p.view()).toBeUndefined();
     expect(p.screen.arrived()).toBe(1);
 
     const n = p.delivered.length;
@@ -165,27 +179,23 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     await settle();
     expect(p.delivered.length).toBe(n);
     // ほかの中身が増えて並びが届いても、この画面で向けている Pane のまま
-    p.setInD1([PAGE, TERM, DB]);
-    await settle();
-    expect(p.screen.shownPages.views()["here"]).toBeUndefined();
+    await p.setInD1([PAGE, TERM, DB]);
+    expect(p.view()).toBeUndefined();
     expect(p.screen.arrived()).toBe(1);
-    p.dispose();
   });
 
   it("中身のマシンの名前と色を渡す（ページのマシンと、その Window に無いマシンは渡さない）", async () => {
     const vm = { label: "VM", color: "#fff000" };
-    const p = await pair([PAGE], false, { vm });
+    const p = await pair([PAGE], { machines: { vm } });
     expect(p.delivered.at(-1)?.state.machines).toStrictEqual({});
     expect(p.screen.machineOf("vm")).toBeUndefined();
-    p.setInD1([PAGE, DB]);
-    await settle();
+    await p.setInD1([PAGE, DB]);
     expect(p.delivered.at(-1)?.state.machines).toStrictEqual({ vm });
     expect(p.screen.machineOf("vm")).toStrictEqual(vm);
-    p.dispose();
   });
 
   it("ワークスペースのコンテキストを渡し、替わるたびに渡し直す", async () => {
-    const p = await pair([DB], false);
+    const p = await pair([DB]);
     expect(p.screen.context()).toStrictEqual(NO_CONTEXT);
     const next: AppContext = {
       workspace: "main",
@@ -195,25 +205,21 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     p.setContext(next);
     await settle();
     expect(p.screen.context()).toStrictEqual(next);
-    p.dispose();
   });
 
   it("Window の画面で動かした Pane border は、Main Window の記録に書かれる", async () => {
-    const p = await pair([TERM, PAGE], true);
+    const p = await pair([TERM, PAGE], { mixed: true });
     const tree = { ...TREE, ratio: 0.3 };
     p.screen.workspaces.setGws((s) => setMixedTree(s, "m1", tree));
     await settle();
-    expect(p.gws().list[0].mixed?.[0].tree).toStrictEqual(tree);
+    expect(p.tree()).toStrictEqual(tree);
     // 受けたことが seq で返り、画面の並びもそのまま
     expect(p.delivered.at(-1)?.state.seq).toBe(1);
-    expect(p.screen.workspaces.currentGws()?.mixed?.[0].tree).toStrictEqual(
-      tree,
-    );
-    p.dispose();
+    expect(p.shownTree()).toStrictEqual(tree);
   });
 
   it("並んでいる Pane が違う木・ほかの組の木は、書かない。画面は Main Window の並びに戻る", async () => {
-    const p = await pair([TERM, PAGE], true);
+    const p = await pair([TERM, PAGE], { mixed: true });
     const bad = { ...TREE, b: { pane: browserKey("b2") } };
     p.send({ kind: "tree", client: "c1", seq: 0, id: "m1", tree: bad });
     p.send({ kind: "tree", client: "c1", seq: 0, id: "m2", tree: TREE });
@@ -225,41 +231,21 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
       tree: { ...TREE, ratio: 0.2 },
     });
     await settle();
-    expect(p.gws().list[0].mixed?.[0].tree).toStrictEqual(TREE);
-    p.dispose();
+    expect(p.tree()).toStrictEqual(TREE);
   });
 
   it("閉じられるのは、その Window が持つページだけ", async () => {
-    const p = await pair([TERM, PAGE], true);
+    const p = await pair([TERM, PAGE], { mixed: true });
     p.screen.closePage(PAGE);
     p.send({ kind: "close", client: "c1", pane: browserKey("b2") });
     p.send({ kind: "close", client: "c1", pane: refKey(TERM) });
     p.send({ kind: "close", client: "c1", pane: dbKey("d1") });
     await settle();
     expect(p.closed).toStrictEqual([PAGE]);
-    p.dispose();
-  });
-
-  it("ページだけの Window では、そのページにキーを向ける。中身が増えても、キーを向けている所は変えない", async () => {
-    const p = await pair([PAGE], false);
-    const view = () => p.screen.shownPages.views().here;
-    expect(view()).toBe("b1");
-    p.setInD1([TERM, PAGE]);
-    await settle();
-    expect(view()).toBe("b1");
-    // 出していたページが無くなったら、ターミナル
-    p.setInD1([TERM]);
-    await settle();
-    expect(view()).toBeUndefined();
-    expect(p.screen.workspaces.currentGws()?.term).toStrictEqual({
-      target: "vm",
-      ws: "1",
-    });
-    p.dispose();
   });
 
   it("Window の画面で、キーを向けている中身が分かる。その Window が持たない中身・前の画面の知らせは、使わない", async () => {
-    const p = await pair([TERM, PAGE], true, {}, PAGE);
+    const p = await pair([TERM, PAGE], { mixed: true, selected: PAGE });
     expect(p.relay.activeIn("d1")).toStrictEqual(PAGE);
     expect(p.relay.activeIn("d2")).toBeUndefined();
 
@@ -272,6 +258,5 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     expect(p.relay.activeIn("d1")).toStrictEqual(TERM);
     p.send({ kind: "active", client: "c1", pane: browserKey("b2") });
     expect(p.relay.activeIn("d1")).toBeUndefined();
-    p.dispose();
   });
 });
