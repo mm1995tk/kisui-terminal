@@ -38,7 +38,8 @@
           inherit (import ./packaging/nix/go.nix { inherit pkgs; }) go gopls golangci-lint;
 
           # 版は Tauri の native 側の Cargo.toml にある。上げるにはそこを直す（docs/releasing.md）
-          version = (builtins.fromTOML (builtins.readFile ./desktop/src-tauri/Cargo.toml)).package.version;
+          version =
+            (builtins.fromTOML (builtins.readFile ./app/desktop/src-tauri/Cargo.toml)).package.version;
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
           commit = self.shortRev or self.dirtyShortRev or "";
@@ -49,7 +50,7 @@
             builtins.substring 0 8 (self.lastModifiedDate or "00000000")
           }.g${commit}";
 
-          # shj（apps/editor/。入り口は cmd/shj）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
+          # shj（pane-apps/editor/。入り口は cmd/shj）。kisui-terminal に同梱するのも、shj だけを入れるのもこれ
           mkShijimiEditor =
             channel:
             import ./packaging/nix/shijimi-editor.nix {
@@ -64,24 +65,24 @@
           shijimiEditorDrv = mkShijimiEditor "";
           shijimiEditorNightlyDrv = mkShijimiEditor "nightly";
 
-          # kisui のソース。kisui はペインで動かす App（apps/editor/）の Go のコードを import するので、それも入れる。
-          # shj だけのもの（入り口の cmd/shj・cmd/shijimi と、apps/editor/ のテスト・文書など）は除くので、それだけを変えても
+          # kisui のソース。kisui はペインで動かす App（pane-apps/editor/）の Go のコードを import するので、それも入れる。
+          # shj だけのもの（入り口の cmd/shj・cmd/shijimi と、pane-apps/editor/ のテスト・文書など）は除くので、それだけを変えても
           # kisui は作り直さない
           kisuiSrc =
             let
               inherit (pkgs) lib;
               editor = lib.fileset.unions [
-                (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./apps/editor)
+                (lib.fileset.fileFilter (f: f.hasExt "go" && !lib.hasSuffix "_test.go" f.name) ./pane-apps/editor)
                 # Go に埋め込むファイル
-                ./apps/editor/cli/ctlclient/skill/SKILL.md
-                ./apps/editor/VERSION
+                ./pane-apps/editor/cli/ctlclient/skill/SKILL.md
+                ./pane-apps/editor/VERSION
               ];
             in
             lib.fileset.toSource {
               root = ./.;
               fileset = lib.fileset.difference ./. (
                 lib.fileset.unions [
-                  (lib.fileset.difference ./apps/editor editor)
+                  (lib.fileset.difference ./pane-apps/editor editor)
                   ./cmd/shj
                   ./cmd/shijimi
                 ]
@@ -122,8 +123,8 @@
               subPackages = [ "cmd/kisui" ];
               CGO_ENABLED = 0;
               ldflags = [
-                "-X github.com/mm1995tk/kisui-terminal/cli.Version=${version}"
-                # commit と channel は、kisui の中で動く shj の画面（apps/editor）も使う
+                "-X github.com/mm1995tk/kisui-terminal/app/cli.Version=${version}"
+                # commit と channel は、kisui の中で動く shj の画面（pane-apps/editor）も使う
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=${commit}"
                 "-X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=${channel}"
               ];
@@ -133,7 +134,7 @@
                 mainProgram = "kisui";
               };
             };
-          # kisui serve が欄ごとに動かす coneko-term の wasm（apps/terminal/backend/emulator/wasm/ の Rust）。Go は apps/terminal/backend/emulator/emulator.wasm
+          # kisui serve が欄ごとに動かす coneko-term の wasm（pane-apps/terminal/backend/emulator/wasm/ の Rust）。Go は pane-apps/terminal/backend/emulator/emulator.wasm
           # にコミットしたものを埋め込むので、Rust が無くても kisui は作れる。ソースを変えたら
           # scripts/build-emulator.sh でコミットし直す（食い違うと checks.emulator-wasm が落ちる）。
           # wasm のバイト列は作ったホスト（OS と CPU）で変わるので、作る場所は x86_64-linux に決めている。
@@ -147,11 +148,11 @@
               fileset = pkgsX86.lib.fileset.unions [
                 ./Cargo.toml
                 ./Cargo.lock
-                ./desktop/src-tauri
-                ./desktop/native
-                ./apps/browser/native
-                ./apps/db-client/native
-                ./apps/terminal/backend/emulator/wasm
+                ./app/desktop/src-tauri
+                ./app/desktop/native
+                ./pane-apps/browser/native
+                ./pane-apps/db-client/native
+                ./pane-apps/terminal/backend/emulator/wasm
                 ./tools/checks/native
               ];
             };
@@ -177,7 +178,7 @@
             '';
             dontFixup = true;
           };
-          # 外のブラウザの拡張機能（パスキーのログインの Cookie を送る。apps/browser/extension/）。ストアに上げる zip も作る
+          # 外のブラウザの拡張機能（パスキーのログインの Cookie を送る。pane-apps/browser/extension/）。ストアに上げる zip も作る
           extensionDrv = import ./packaging/nix/extension.nix { inherit pkgs; };
           kisuiDrv = mkKisui { };
           kisuiNightlyDrv = mkKisui { channel = "nightly"; };
@@ -269,8 +270,10 @@
             formatting = treefmtEval.config.build.check self;
             lint =
               mkLint kisuiDrv "kisui-lint"
-                "./apps/db-client/... ./apps/media-viewer/... ./apps/terminal/... ./cli/... ./cmd/... ./core/... ./dict/... ./support/... ./tools/...";
-            shijimi-editor-lint = mkLint shijimiEditorDrv "shijimi-editor-lint" "./apps/editor/... ./cmd/...";
+                "./pane-apps/db-client/... ./pane-apps/media-viewer/... ./pane-apps/terminal/... ./app/cli/... ./cmd/... ./app/core/... ./app/dict/... ./support/... ./tools/...";
+            shijimi-editor-lint =
+              mkLint shijimiEditorDrv "shijimi-editor-lint"
+                "./pane-apps/editor/... ./cmd/...";
             # home-manager のモジュールの評価（packaging/nix/home-manager-module-test.nix）
             home-manager-module = import ./packaging/nix/home-manager-module-test.nix {
               inherit pkgs self system;
@@ -293,11 +296,11 @@
             });
           }
           // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
-            # コミットした apps/terminal/backend/emulator/emulator.wasm が apps/terminal/backend/emulator/wasm/ のソースから作ったものと同じ
+            # コミットした pane-apps/terminal/backend/emulator/emulator.wasm が pane-apps/terminal/backend/emulator/wasm/ のソースから作ったものと同じ
             # （作る場所が x86_64-linux だけなので、検査もそこでだけ回す）
             emulator-wasm = pkgs.runCommand "check-emulator-wasm" { } ''
-              if ! cmp ${emulatorWasm}/emulator.wasm ${./apps/terminal/backend/emulator/emulator.wasm}; then
-                echo "apps/terminal/backend/emulator/emulator.wasm が apps/terminal/backend/emulator/wasm/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
+              if ! cmp ${emulatorWasm}/emulator.wasm ${./pane-apps/terminal/backend/emulator/emulator.wasm}; then
+                echo "pane-apps/terminal/backend/emulator/emulator.wasm が pane-apps/terminal/backend/emulator/wasm/ のソースと食い違っています。scripts/build-emulator.sh でコミットし直してください" >&2
                 exit 1
               fi
               touch $out
@@ -309,7 +312,7 @@
             go-test = kisuiDrv.overrideAttrs (_: {
               pname = "kisui-go-test";
               # bashInteractive は readline 付きの bash（シェルの包みの幅のテストが使う）。zsh は包みの PTY のテストが使う
-              # postgresql と mysql84 は、DB に接続するテスト（apps/db-client/backend/driver/dbtest）が手元に立てるサーバー
+              # postgresql と mysql84 は、DB に接続するテスト（pane-apps/db-client/backend/driver/dbtest）が手元に立てるサーバー
               nativeCheckInputs = [
                 pkgs.git
                 pkgs.bashInteractive
@@ -334,7 +337,7 @@
                 runHook preCheck
                 export HOME="$TMPDIR/home"
                 mkdir -p "$HOME"
-                go test ./apps/editor/... ./cmd/...
+                go test ./pane-apps/editor/... ./cmd/...
                 runHook postCheck
               '';
             });

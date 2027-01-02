@@ -11,5 +11,5 @@ path = "lib.rs"
 doctest = false
 
 [dev-dependencies]
-kisui-native = { path = "../../../desktop/native" }
+kisui-native = { path = "../../../app/desktop/native" }
 serde_json.workspace = true

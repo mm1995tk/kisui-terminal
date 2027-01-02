@@ -1,5 +1,5 @@
 // Package held checks that what a feature of shijimi-editor holds is changed by the
-// feature only (apps/editor/AGENTS.md, "Who changes the state of a feature"): a test of
+// feature only (pane-apps/editor/AGENTS.md, "Who changes the state of a feature"): a test of
 // this package runs it over the code of the editor, tests excepted.
 package held
 

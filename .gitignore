@@ -1,12 +1,12 @@
 result
 .direnv
 /shj
-/apps/editor/_site
+/pane-apps/editor/_site
 /node_modules
 /target
-/desktop/dist
-/desktop/src-tauri/gen
-/desktop/src-tauri/binaries
-/apps/browser/extension/dist
+/app/desktop/dist
+/app/desktop/src-tauri/gen
+/app/desktop/src-tauri/binaries
+/pane-apps/browser/extension/dist
 /storybook-static
 /tmp

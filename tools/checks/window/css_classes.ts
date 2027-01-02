@@ -52,9 +52,9 @@ describe("CSS のクラス名", () => {
   );
 
   it("同じクラス名を、2 つ以上の CSS ファイルが規則の相手にしていない", () => {
-    expect(css.includes("apps/browser/ui/views/browser.css")).toBeTruthy();
+    expect(css.includes("pane-apps/browser/ui/views/browser.css")).toBeTruthy();
     expect(
-      css.includes("desktop/src/views/main_window/sidebar/sidebar.css"),
+      css.includes("app/desktop/src/views/main_window/sidebar/sidebar.css"),
     ).toBeTruthy();
     expect([
       ...sharedClasses(Object.fromEntries(css.map((f) => [f, read(f)]))),

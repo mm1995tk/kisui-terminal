@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 /// 命令を持つ crate のソースのフォルダ（リポジトリの根からの相対）。crate を足したら、ここにも足す。
 const SOURCES: &[&str] = &[
-    "desktop/src-tauri/src",
-    "desktop/native/src",
-    "apps/browser/native/src",
-    "apps/db-client/native/src",
+    "app/desktop/src-tauri/src",
+    "app/desktop/native/src",
+    "pane-apps/browser/native/src",
+    "pane-apps/db-client/native/src",
 ];
 
 /// リポジトリの根
@@ -160,7 +160,7 @@ fn every_command_checks_its_caller() {
 /// `generate_handler!` に並べた命令が、ソースの中の命令と同じ（確かめていない命令を並べていない）。
 #[test]
 fn the_handler_lists_the_checked_commands() {
-    let main = std::fs::read_to_string(root().join("desktop/src-tauri/src/main.rs")).unwrap();
+    let main = std::fs::read_to_string(root().join("app/desktop/src-tauri/src/main.rs")).unwrap();
     let at = main.find("generate_handler![").unwrap();
     let list = &main[at + "generate_handler![".len()..];
     let list = &list[..list.find(']').unwrap()];
@@ -178,7 +178,7 @@ fn the_handler_lists_the_checked_commands() {
 // Tauri の API を外の URL に渡さない：どの capability にも `remote`（外の URL に権限を渡す指定）を書かない。
 #[test]
 fn no_capability_for_remote_pages() {
-    let dir = root().join("desktop/src-tauri/capabilities");
+    let dir = root().join("app/desktop/src-tauri/capabilities");
     for e in std::fs::read_dir(dir).unwrap() {
         let s = std::fs::read_to_string(e.unwrap().path()).unwrap();
         let v: serde_json::Value = serde_json::from_str(&s).unwrap();

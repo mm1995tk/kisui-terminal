@@ -1,7 +1,7 @@
 # shijimi-editor（shj）のパッケージ。安定版（shj）と nightly 版（shj-nightly）は同じプログラムで、channel だけが違う
 # （2 つを並べて入れられるように、設定とソケットの置き場の名前が変わる。support/buildinfo）。
 #
-# go.mod はリポジトリの根に 1 つだけあり、kisui と共有する。ソースは apps/editor/ と入り口（cmd/shj・cmd/shijimi）と support/ と go.mod だけを渡すので、
+# go.mod はリポジトリの根に 1 つだけあり、kisui と共有する。ソースは pane-apps/editor/ と入り口（cmd/shj・cmd/shijimi）と support/ と go.mod だけを渡すので、
 # kisui のコードを import するとビルドが落ちる。kisui だけを変えても、ここは作り直さない。
 {
   pkgs,
@@ -15,7 +15,7 @@ let
   inherit (pkgs) lib;
   root = ../..;
   # shj の版。書いてあるのはこのファイルだけで、shj も自分に埋め込む（kisui-terminal の版とは別）
-  version = lib.fileContents ../../apps/editor/VERSION;
+  version = lib.fileContents ../../pane-apps/editor/VERSION;
   suffix = lib.optionalString (channel != "") "-${channel}";
   bin = "shj${suffix}";
   alias = "shijimi${suffix}";
@@ -38,16 +38,17 @@ pkgs.buildGoApplication {
       (root + "/go.sum")
       (root + "/.golangci.yml")
       # gui/frontend/ と gui/schema/wire.ts は kisui-terminal の Window が使う TypeScript
-      (lib.fileset.difference (root + "/apps/editor") (
+      (lib.fileset.difference (root + "/pane-apps/editor") (
         lib.fileset.unions [
-          (root + "/apps/editor/gui/frontend")
-          (root + "/apps/editor/gui/schema/wire.ts")
+          (root + "/pane-apps/editor/gui/frontend")
+          (root + "/pane-apps/editor/gui/schema/wire.ts")
         ]
       ))
       (root + "/cmd/shj")
       (root + "/cmd/shijimi")
       # kisui-terminal と共有するもの（どちらのアプリも import しない）
-      (root + "/support")
+      # support/ui は kisui の Window の画面の部品で、shj は使わない
+      (lib.fileset.difference (root + "/support") (root + "/support/ui"))
     ];
   };
   modules = root + "/gomod2nix.toml";
