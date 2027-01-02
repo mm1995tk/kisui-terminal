@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { createUpdates, type UpdateOutcome, type UpdatesOs } from "./store.ts";
 
@@ -38,22 +37,22 @@ describe("新しい版の updateNow（リーダーの i u）", () => {
     u.checkOnStart();
     await tick();
     u.dismiss();
-    assert.equal(u.info(), null);
-    assert.equal(await u.updateNow(), null);
-    assert.equal(calls.checkNow, 1);
-    assert.equal(calls.install, 1);
-    assert.deepEqual(u.info(), NEW);
+    expect(u.info()).toBeNull();
+    expect(await u.updateNow()).toBeNull();
+    expect(calls.checkNow).toBe(1);
+    expect(calls.install).toBe(1);
+    expect(u.info()).toStrictEqual(NEW);
   });
 
   it("調べ直しても新しい版が無ければ、入れずに答えを返す", async () => {
     const { os, calls } = fakeOs({});
     const u = createUpdates(os);
-    assert.deepEqual(await u.updateNow(), {
+    expect(await u.updateNow()).toStrictEqual({
       status: "latest",
       current: "0.1.0",
     });
-    assert.equal(calls.install, 0);
-    assert.equal(u.info(), null);
+    expect(calls.install).toBe(0);
+    expect(u.info()).toBeNull();
   });
 
   it("入れるのに失敗したら、知らせに理由を出す", async () => {
@@ -63,8 +62,8 @@ describe("新しい版の updateNow（リーダーの i u）", () => {
     });
     const u = createUpdates(os);
     await u.updateNow();
-    assert.deepEqual(u.info(), NEW);
-    assert.match(u.error(), /download failed/);
-    assert.equal(u.busy(), false);
+    expect(u.info()).toStrictEqual(NEW);
+    expect(u.error()).toMatch(/download failed/);
+    expect(u.busy()).toBe(false);
   });
 });

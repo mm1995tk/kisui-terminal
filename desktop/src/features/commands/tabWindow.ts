@@ -1,7 +1,7 @@
 // 今出しているタブの種類（種類の違うペインを並べたタブでは、キーを向けているペインの種類）の決め方。リーダーの `a` で開く App の Dialog は、これで決まる。
 // コマンドと画面は、run.ts の shownTabKind を通して、ここを呼ぶ。
 // どの種類に Dialog があるかを持つのは、App の登録表（registry/views.tsx）。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
 import type { PageRef, TabRef } from "../workspaces/model.ts";
 

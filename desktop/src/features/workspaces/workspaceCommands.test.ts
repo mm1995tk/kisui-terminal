@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   WindowCommandError,
@@ -159,10 +158,10 @@ async function refusal(p: () => unknown): Promise<WindowCommandError> {
   try {
     await p();
   } catch (e) {
-    assert.ok(e instanceof WindowCommandError, String(e));
+    assert(e instanceof WindowCommandError, String(e));
     return e;
   }
-  assert.fail("not refused");
+  expect.unreachable("not refused");
 }
 
 const ids = (r: unknown) =>
@@ -171,7 +170,7 @@ const ids = (r: unknown) =>
 describe("kisui workspace の受け持ち", () => {
   it("どれもリモートの Machine の Pane の頼みを受ける印（remote）が付いている", () => {
     const { table } = setup();
-    assert.deepEqual(Object.keys(table).sort(), [
+    expect(Object.keys(table).sort()).toStrictEqual([
       "workspace.close",
       "workspace.list",
       "workspace.move",
@@ -179,14 +178,14 @@ describe("kisui workspace の受け持ち", () => {
       "workspace.rename",
       "workspace.show",
     ]);
-    for (const c of Object.values(table)) assert.equal(c.remote, true);
+    for (const c of Object.values(table)) expect(c.remote).toBe(true);
   });
 });
 
 describe("kisui workspace list", () => {
   it("手元の PC の Pane からは、Tab の無い Workspace も含め、全部を並びの順に出す", async () => {
     const { run } = setup();
-    assert.deepEqual(await run("workspace.list", {}, LOCAL, "wlocal"), {
+    expect(await run("workspace.list", {}, LOCAL, "wlocal")).toStrictEqual({
       workspaces: [
         { id: "gaaaaaaaaaa", name: "ws1", tabs: 3, current: true, self: true },
         { id: "gbbbbbbbbbb", name: "review", tabs: 1 },
@@ -198,7 +197,7 @@ describe("kisui workspace list", () => {
 
   it("リモートの Machine の Pane からは、届く Tab を持つ Workspace と空の Workspace だけを、届く Tab だけ数えて出す", async () => {
     const { run } = setup();
-    assert.deepEqual(await run("workspace.list", {}, "dev-vm", "wdev"), {
+    expect(await run("workspace.list", {}, "dev-vm", "wdev")).toStrictEqual({
       workspaces: [
         // 手元の PC の Terminal tab と Browser tab には届かない
         { id: "gaaaaaaaaaa", name: "ws1", tabs: 1, current: true, self: true },
@@ -208,7 +207,7 @@ describe("kisui workspace list", () => {
         { id: "gdddddddddd", name: "devonly", tabs: 1 },
       ],
     });
-    assert.deepEqual(ids(await run("workspace.list", {}, "build")), [
+    expect(ids(await run("workspace.list", {}, "build"))).toStrictEqual([
       "gbbbbbbbbbb",
       "gcccccccccc",
     ]);
@@ -219,26 +218,27 @@ describe("kisui workspace list", () => {
     const r = (await run("workspace.list", {}, "dev-vm")) as {
       workspaces: { tabs: number }[];
     };
-    assert.equal(r.workspaces[0].tabs, 3);
+    expect(r.workspaces[0].tabs).toBe(3);
   });
 });
 
 describe("kisui workspace new", () => {
   it("Tab の無い Workspace を作り、id を返す", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("workspace.new", { name: "api" }, "dev-vm"), {
-      id: "gnew0000000",
-    });
-    assert.deepEqual(calls, [["new", "api"]]);
+    expect(await run("workspace.new", { name: "api" }, "dev-vm")).toStrictEqual(
+      {
+        id: "gnew0000000",
+      },
+    );
+    expect(calls).toStrictEqual([["new", "api"]]);
   });
 
   it("名前の決まりに合わなければ断る。name が文字でなければ断る", async () => {
     const { run } = setup();
-    assert.equal(
+    expect(
       (await refusal(() => run("workspace.new", { name: "x".repeat(200) })))
         .message,
-      "too long",
-    );
+    ).toBe("too long");
     await refusal(() => run("workspace.new", {}));
   });
 });
@@ -248,7 +248,7 @@ describe("kisui workspace rename", () => {
     const { run, calls } = setup();
     await run("workspace.rename", { workspace: "review", name: "pr" });
     await run("workspace.rename", { workspace: "gbbbbbbbbbb", name: "" });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["rename", "gbbbbbbbbbb", "pr"],
       ["rename", "gbbbbbbbbbb", ""],
     ]);
@@ -256,14 +256,13 @@ describe("kisui workspace rename", () => {
 
   it("Workspace の名前の決まりに合わない名前は、Window の断りの文で断る", async () => {
     const { run } = setup();
-    assert.equal(
+    expect(
       (
         await refusal(() =>
           run("workspace.rename", { workspace: "review", name: "gaaaaaaaaaa" }),
         )
       ).message,
-      "bad name",
-    );
+    ).toBe("bad name");
   });
 
   it("無い Workspace・同じ名前が 2 つの Workspace は断る", async () => {
@@ -303,7 +302,7 @@ describe("kisui workspace rename", () => {
         },
       ),
     );
-    assert.match(e.message, /g1, g2/);
+    expect(e.message).toMatch(/g1, g2/);
   });
 
   it("リモートの Machine の Pane からは、届かない Workspace を、無いときと同じ文で断る", async () => {
@@ -316,8 +315,8 @@ describe("kisui workspace rename", () => {
     const none = await refusal(() =>
       run("workspace.rename", { workspace: "nope", name: "x" }, "build"),
     );
-    assert.equal(miss.message.replace("devonly", "nope"), none.message);
-    assert.equal(calls.length, 1);
+    expect(miss.message.replace("devonly", "nope")).toBe(none.message);
+    expect(calls.length).toBe(1);
   });
 });
 
@@ -326,7 +325,7 @@ describe("kisui workspace close", () => {
     const { run, calls } = setup();
     await run("workspace.close", { workspace: "empty" });
     await run("workspace.close", { workspace: "review", force: true });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["close", "gcccccccccc", false],
       ["close", "gbbbbbbbbbb", "unsaved"],
     ]);
@@ -337,8 +336,8 @@ describe("kisui workspace close", () => {
     const e = await refusal(() =>
       run("workspace.close", { workspace: "review", force: true }),
     );
-    assert.equal(e.code, "busy");
-    assert.match(e.message, /added/);
+    expect(e.code).toBe("busy");
+    expect(e.message).toMatch(/added/);
   });
 
   it("プログラムが動いていれば、busy の印を付けて断る", async () => {
@@ -346,7 +345,7 @@ describe("kisui workspace close", () => {
     const e = await refusal(() =>
       run("workspace.close", { workspace: "review" }),
     );
-    assert.equal(e.code, "busy");
+    expect(e.code).toBe("busy");
   });
 
   it("リモートの Machine の Pane は、届かない Tab がある Workspace を閉じられない", async () => {
@@ -354,14 +353,14 @@ describe("kisui workspace close", () => {
     // ws1 には手元の PC の Tab があり、dev からは届かない
     await refusal(() => run("workspace.close", { workspace: "ws1" }, "dev-vm"));
     await run("workspace.close", { workspace: "devonly" }, "dev-vm");
-    assert.deepEqual(calls, [["close", "gdddddddddd", false]]);
+    expect(calls).toStrictEqual([["close", "gdddddddddd", false]]);
   });
 
   it("手元の PC の操作を許していても、聞く Pane があるうちは、手元の PC の Terminal tab を含む Workspace を閉じられない", async () => {
     const { run, calls } = setup({ granted: true, askEach: true });
     await refusal(() => run("workspace.close", { workspace: "ws1" }, "dev-vm"));
     await run("workspace.close", { workspace: "ws1" }, LOCAL);
-    assert.deepEqual(calls, [["close", "gaaaaaaaaaa", false]]);
+    expect(calls).toStrictEqual([["close", "gaaaaaaaaaa", false]]);
   });
 });
 
@@ -379,7 +378,7 @@ describe("kisui workspace close（今いる Workspace）", () => {
     await refusal(() =>
       run("workspace.close", { workspace: "empty" }, "dev-vm"),
     );
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("今いない Workspace は閉じられる。許している間・手元の PC の Pane からは、今いる Workspace も閉じられる", async () => {
@@ -389,7 +388,7 @@ describe("kisui workspace close（今いる Workspace）", () => {
     await b.run("workspace.close", { workspace: "empty" }, "dev-vm");
     const c = setup({ rows: onEmpty() });
     await c.run("workspace.close", { workspace: "empty" }, LOCAL);
-    assert.equal(a.calls.length + b.calls.length + c.calls.length, 3);
+    expect(a.calls.length + b.calls.length + c.calls.length).toBe(3);
   });
 
   it("キーがその Machine の Terminal tab に向いていれば、今いる Workspace を閉じられる", async () => {
@@ -407,22 +406,20 @@ describe("kisui workspace close（今いる Workspace）", () => {
     } as Row;
     const { run, calls } = setup({ rows });
     await run("workspace.close", { workspace: "devonly" }, "dev-vm");
-    assert.deepEqual(calls, [["close", "gdddddddddd", false]]);
+    expect(calls).toStrictEqual([["close", "gdddddddddd", false]]);
   });
 });
 
 describe("kisui workspace move", () => {
   it("上下に動かし、動いたかを返す", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(
+    expect(
       await run("workspace.move", { workspace: "review", dir: "down" }),
-      { id: "gbbbbbbbbbb", moved: true },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ id: "gbbbbbbbbbb", moved: true });
+    expect(
       await run("workspace.move", { workspace: "review", dir: "up" }),
-      { id: "gbbbbbbbbbb", moved: false },
-    );
-    assert.equal(calls.length, 2);
+    ).toStrictEqual({ id: "gbbbbbbbbbb", moved: false });
+    expect(calls.length).toBe(2);
     await refusal(() =>
       run("workspace.move", { workspace: "review", dir: "left" }),
     );
@@ -433,19 +430,19 @@ describe("kisui workspace show", () => {
   it("手元の PC の Pane からは、その Workspace が表示している Tab を表示する", async () => {
     const { run, calls } = setup();
     await run("workspace.show", { workspace: "review" });
-    assert.deepEqual(calls, [["show", "gbbbbbbbbbb", "term"]]);
+    expect(calls).toStrictEqual([["show", "gbbbbbbbbbb", "term"]]);
   });
 
   it("Tab の無い Workspace は、その行へ移る", async () => {
     const { run, calls } = setup();
     await run("workspace.show", { workspace: "empty" });
-    assert.deepEqual(calls, [["goRow", "gcccccccccc"]]);
+    expect(calls).toStrictEqual([["goRow", "gcccccccccc"]]);
   });
 
   it("つながっていない Machine の Terminal tab を表示している Workspace は断る", async () => {
     const { run, calls } = setup({ down: ["build"] });
     await refusal(() => run("workspace.show", { workspace: "review" }));
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("リモートの Machine の Pane は、キーがその Machine の Terminal tab に向いていて、行き先もその Machine の Terminal tab のときだけ通る", async () => {
@@ -457,7 +454,7 @@ describe("kisui workspace show", () => {
     // キーは dev の Terminal tab、行き先も dev の Terminal tab
     const b = setup({ rows: rowsOn(termKey("dev-vm", "wdev")) });
     await b.run("workspace.show", { workspace: "devonly" }, "dev-vm");
-    assert.deepEqual(b.calls, [["show", "gdddddddddd", "term"]]);
+    expect(b.calls).toStrictEqual([["show", "gdddddddddd", "term"]]);
     // 行き先が、ほかの Machine の Terminal tab：断る
     await refusal(() =>
       b.run("workspace.show", { workspace: "review" }, "dev-vm"),
@@ -466,12 +463,12 @@ describe("kisui workspace show", () => {
     await refusal(() =>
       b.run("workspace.show", { workspace: "empty" }, "dev-vm"),
     );
-    assert.equal(b.calls.length, 1);
+    expect(b.calls.length).toBe(1);
   });
 
   it("手元の PC の操作を許している間は、リモートの Machine の Pane も、どの Workspace も表示できる", async () => {
     const { run, calls } = setup({ granted: true });
     await run("workspace.show", { workspace: "empty" }, "dev-vm");
-    assert.deepEqual(calls, [["goRow", "gcccccccccc"]]);
+    expect(calls).toStrictEqual([["goRow", "gcccccccccc"]]);
   });
 });

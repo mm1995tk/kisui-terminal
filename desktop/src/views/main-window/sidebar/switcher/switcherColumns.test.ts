@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
 import { createSwitcherColumns } from "./switcherColumns.ts";
@@ -11,29 +10,29 @@ const row = (shown: string | undefined, ...keys: string[]): Row =>
 describe("Workspace switcher の初めの列（#454）", () => {
   it("指定が無ければ、左のワークスペースの列", () => {
     const c = createSwitcherColumns(() => row("b", "a", "b"));
-    assert.equal(c.activeCol(), "ws");
+    expect(c.activeCol()).toBe("ws");
   });
 
   it("tab を指すと、右のタブの列にキーを置き、今出しているタブを選んでいる", () => {
     const c = createSwitcherColumns(() => row("b", "a", "b", "c"), "tab");
-    assert.equal(c.activeCol(), "tab");
-    assert.equal(c.selectedTab()?.key, "b");
+    expect(c.activeCol()).toBe("tab");
+    expect(c.selectedTab()?.key).toBe("b");
   });
 
   it("tab を指して、タブの無いワークスペースで開いたら、あとでタブのあるワークスペースを選んでも、左側の列のまま", () => {
     let cur = row(undefined);
     const c = createSwitcherColumns(() => cur, "tab");
-    assert.equal(c.activeCol(), "ws");
+    expect(c.activeCol()).toBe("ws");
     cur = row("b", "a", "b");
-    assert.equal(c.activeCol(), "ws");
+    expect(c.activeCol()).toBe("ws");
   });
 
   it("tab を指しても、タブが無いワークスペースでは左のまま（操作できなくならない）", () => {
     const c = createSwitcherColumns(() => row(undefined), "tab");
-    assert.equal(c.activeCol(), "ws");
-    assert.equal(c.selectedTab(), undefined);
+    expect(c.activeCol()).toBe("ws");
+    expect(c.selectedTab()).toBeUndefined();
     const none = createSwitcherColumns(() => undefined, "tab");
-    assert.equal(none.activeCol(), "ws");
-    assert.equal(none.selectedTab(), undefined);
+    expect(none.activeCol()).toBe("ws");
+    expect(none.selectedTab()).toBeUndefined();
   });
 });

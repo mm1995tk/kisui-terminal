@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { canReplay, replayKey } from "./replayKey.ts";
 
@@ -55,35 +54,35 @@ describe("移っている間に打ったキーの打ち直し", () => {
   };
 
   it("ターミナルとエディタに打ったキーは取っておける。入力欄に打ったキーは取らない", () => {
-    assert.equal(canReplay(key(new FakeElement(true)), true), true);
-    assert.equal(canReplay(key(body), true), true);
-    assert.equal(canReplay(key(new FakeElement(false)), true), false);
+    expect(canReplay(key(new FakeElement(true)), true)).toBe(true);
+    expect(canReplay(key(body), true)).toBe(true);
+    expect(canReplay(key(new FakeElement(false)), true)).toBe(false);
   });
 
   it("変換のキーと Cmd のキーは取らない", () => {
     const at = new FakeElement(true);
-    assert.equal(canReplay(key(at, { keyCode: 229 }), true), false);
-    assert.equal(canReplay(key(at, { metaKey: true }), true), false);
+    expect(canReplay(key(at, { keyCode: 229 }), true)).toBe(false);
+    expect(canReplay(key(at, { metaKey: true }), true)).toBe(false);
   });
 
   it("エディタには、押したことと離したことを 1 回ずつ打ち直す", () => {
     page.activeElement = new FakeElement(true);
     const got = heard(page.activeElement, true);
     replayKey(key(body));
-    assert.deepEqual(got, ["keydown o 79", "keyup o 79"]);
+    expect(got).toStrictEqual(["keydown o 79", "keyup o 79"]);
   });
 
   it("keydown で受けない字は、keypress でも送る", () => {
     page.activeElement = new FakeElement(true);
     const got = heard(page.activeElement, false);
     replayKey(key(body));
-    assert.deepEqual(got, ["keydown o 79", "keypress o 111", "keyup o 79"]);
+    expect(got).toStrictEqual(["keydown o 79", "keypress o 111", "keyup o 79"]);
   });
 
   it("今キーがあるのが入力欄なら、打たない", () => {
     page.activeElement = new FakeElement(false);
     const got = heard(page.activeElement, false);
     replayKey(key(body));
-    assert.deepEqual(got, []);
+    expect(got).toStrictEqual([]);
   });
 });

@@ -1,17 +1,7 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { BrowserTab } from "../features/tabs.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { AHEAD_MS, createPageViews } = await import("./pageViews.ts");
 const { insidePane, PAINT_FRAMES } = await import("./overlay.ts");
@@ -234,22 +224,22 @@ async function setup({ native = false, b2Url = "http://example.com/" } = {}) {
 describe("ページの地の色", () => {
   it("ページを見せている間だけ伝える。Dialog で隠している間は伝えない（案内の文の後ろは、いつもの地）", async () => {
     const s = await setup();
-    assert.equal(s.views.statusOf("b1").ground, undefined);
+    expect(s.views.statusOf("b1").ground).toBeUndefined();
     s.tellGround("b1", "#ffffff");
-    assert.equal(s.views.statusOf("b1").ground, "#ffffff");
+    expect(s.views.statusOf("b1").ground).toBe("#ffffff");
     page.dialog = true;
     await s.tick();
-    assert.equal(s.views.statusOf("b1").ground, undefined);
+    expect(s.views.statusOf("b1").ground).toBeUndefined();
     page.dialog = false;
     await s.painted();
-    assert.equal(s.views.statusOf("b1").ground, "#ffffff");
+    expect(s.views.statusOf("b1").ground).toBe("#ffffff");
     s.dispose();
   });
 
   it("まだ作っていないページの色は伝えない", async () => {
     const s = await setup();
     s.tellGround("b2", "#112233");
-    assert.equal(s.views.statusOf("b2").ground, undefined);
+    expect(s.views.statusOf("b2").ground).toBeUndefined();
     s.dispose();
   });
 });
@@ -260,10 +250,10 @@ describe("ページにキーを向ける", () => {
     page.dialog = true;
     await s.tick();
     s.views.focusPage("b1");
-    assert.deepEqual(s.focused, []);
+    expect(s.focused).toStrictEqual([]);
     page.dialog = false;
     await s.painted();
-    assert.deepEqual(s.focused, ["b1"]);
+    expect(s.focused).toStrictEqual(["b1"]);
     s.dispose();
   });
 
@@ -276,7 +266,7 @@ describe("ページにキーを向ける", () => {
     page.dialog = false;
     await s.tick();
     await s.tick();
-    assert.deepEqual(s.focused, []);
+    expect(s.focused).toStrictEqual([]);
     s.dispose();
   });
 });
@@ -287,8 +277,8 @@ describe("ページを押した知らせ", () => {
     page.activeElement = new El(); // ターミナルの入力欄
     page.hasFocus = false;
     s.tell("b1");
-    assert.deepEqual(s.pressed, ["b1"]);
-    assert.equal(page.activeElement, body);
+    expect(s.pressed).toStrictEqual(["b1"]);
+    expect(page.activeElement).toBe(body);
     s.dispose();
   });
 
@@ -296,10 +286,10 @@ describe("ページを押した知らせ", () => {
     const s = await setup();
     page.hasFocus = false;
     s.tell("b1");
-    assert.deepEqual(s.focused, []);
+    expect(s.focused).toStrictEqual([]);
     s.setAsking(true);
     s.tell("b1");
-    assert.deepEqual(s.focused, ["b1"]);
+    expect(s.focused).toStrictEqual(["b1"]);
     s.dispose();
   });
 
@@ -308,8 +298,8 @@ describe("ページを押した知らせ", () => {
     const terminal = new El();
     page.activeElement = terminal;
     s.tell("b1");
-    assert.deepEqual(s.pressed, []);
-    assert.equal(page.activeElement, terminal);
+    expect(s.pressed).toStrictEqual([]);
+    expect(page.activeElement).toBe(terminal);
     s.dispose();
   });
 
@@ -319,8 +309,8 @@ describe("ページを押した知らせ", () => {
     page.activeElement = terminal;
     page.hasFocus = false;
     s.tell("b2");
-    assert.deepEqual(s.pressed, []);
-    assert.equal(page.activeElement, terminal);
+    expect(s.pressed).toStrictEqual([]);
+    expect(page.activeElement).toBe(terminal);
     s.dispose();
   });
 });
@@ -334,7 +324,7 @@ describe("ページの上の端", () => {
     await s.tick();
     s.bars.pop();
     await s.tick();
-    assert.deepEqual(s.tops, [30, 120, 30]);
+    expect(s.tops).toStrictEqual([30, 120, 30]);
     s.dispose();
   });
 });
@@ -354,15 +344,15 @@ describe("画面の並びが変わる前に、ページを先に動かす", () =
     s.slow.wait = new Promise((r) => (moved = r));
     const { preview, change } = opening(s.area);
     const all = s.views.moveAhead(preview, change);
-    assert.deepEqual(s.moves, [300 + inset]);
-    assert.equal(s.area.left, 0);
+    expect(s.moves).toStrictEqual([300 + inset]);
+    expect(s.area.left).toBe(0);
     await s.tick();
-    assert.deepEqual(s.moves, [300 + inset]);
+    expect(s.moves).toStrictEqual([300 + inset]);
     moved();
     await all;
-    assert.equal(s.area.left, 300);
+    expect(s.area.left).toBe(300);
     await s.tick();
-    assert.deepEqual(s.moves, [300 + inset]);
+    expect(s.moves).toStrictEqual([300 + inset]);
     s.dispose();
   });
 
@@ -372,8 +362,8 @@ describe("画面の並びが変わる前に、ページを先に動かす", () =
     const { preview, change } = opening(s.area);
     const from = performance.now();
     await s.views.moveAhead(preview, change);
-    assert.ok(performance.now() - from >= AHEAD_MS - 5);
-    assert.equal(s.area.left, 300);
+    expect(performance.now() - from >= AHEAD_MS - 5).toBeTruthy();
+    expect(s.area.left).toBe(300);
     s.dispose();
   });
 
@@ -383,8 +373,8 @@ describe("画面の並びが変わる前に、ページを先に動かす", () =
     await s.tick();
     const { preview, change } = opening(s.area);
     void s.views.moveAhead(preview, change);
-    assert.equal(s.area.left, 300);
-    assert.deepEqual(s.moves, []);
+    expect(s.area.left).toBe(300);
+    expect(s.moves).toStrictEqual([]);
     s.dispose();
   });
 });
@@ -394,22 +384,22 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
 
   it("これから重なるものがあれば、重なる前から画面を前に出し、無くなったらページを前に戻す", async () => {
     const s = await setup({ native: true });
-    assert.equal(dataset.pagesFront, "");
+    expect(dataset.pagesFront).toBe("");
     page.hold = true;
     // 先に透かす（透かしていない画面が前に出ると、ページの場所が空いて見える）
     await s.tick();
-    assert.deepEqual(s.layers, []);
-    assert.equal(dataset.pageOverlay, "");
-    assert.equal(dataset.pagesFront, "");
+    expect(s.layers).toStrictEqual([]);
+    expect(dataset.pageOverlay).toBe("");
+    expect(dataset.pagesFront).toBe("");
     await s.tick();
-    assert.deepEqual(s.layers, ["ui"]);
-    assert.equal(dataset.pagesFront, undefined);
-    assert.equal(dataset.pageOverlay, "");
+    expect(s.layers).toStrictEqual(["ui"]);
+    expect(dataset.pagesFront).toBeUndefined();
+    expect(dataset.pageOverlay).toBe("");
     page.hold = false;
     await s.painted();
-    assert.deepEqual(s.layers, ["ui", "pages"]);
-    assert.equal(dataset.pagesFront, "");
-    assert.equal(dataset.pageOverlay, undefined);
+    expect(s.layers).toStrictEqual(["ui", "pages"]);
+    expect(dataset.pagesFront).toBe("");
+    expect(dataset.pageOverlay).toBeUndefined();
     s.dispose();
   });
 
@@ -419,8 +409,8 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     await s.tick();
     page.floats = [];
     await s.tick();
-    assert.deepEqual(s.layers, []);
-    assert.equal(dataset.pageOverlay, undefined);
+    expect(s.layers).toStrictEqual([]);
+    expect(dataset.pageOverlay).toBeUndefined();
     s.dispose();
   });
 
@@ -433,7 +423,7 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     page.hold = true;
     await s.tick();
     await s.tick();
-    assert.deepEqual(s.layers, ["ui"]);
+    expect(s.layers).toStrictEqual(["ui"]);
     s.dispose();
   });
 
@@ -441,8 +431,8 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     const s = await setup();
     page.hold = true;
     await s.tick();
-    assert.deepEqual(s.layers, []);
-    assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
+    expect(s.layers).toStrictEqual([]);
+    expect(s.views.statusOf("b1").hiddenBy).toBeUndefined();
     s.dispose();
   });
 
@@ -450,7 +440,7 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     const s = await setup();
     page.dialog = true;
     await s.tick();
-    assert.equal(s.views.statusOf("b1").hiddenBy, "covered");
+    expect(s.views.statusOf("b1").hiddenBy).toBe("covered");
     s.dispose();
   });
 
@@ -459,13 +449,13 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     page.floats = [menu];
     await s.tick();
     await s.tick();
-    assert.deepEqual(s.layers, ["ui"]);
+    expect(s.layers).toStrictEqual(["ui"]);
     page.floats = [];
     for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-    assert.deepEqual(s.layers, ["ui"]);
-    assert.equal(dataset.pageOverlay, "");
+    expect(s.layers).toStrictEqual(["ui"]);
+    expect(dataset.pageOverlay).toBe("");
     await s.tick();
-    assert.deepEqual(s.layers, ["ui", "pages"]);
+    expect(s.layers).toStrictEqual(["ui", "pages"]);
     s.dispose();
   });
 
@@ -478,7 +468,7 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     await s.tick();
     page.floats = [menu];
     await s.painted();
-    assert.deepEqual(s.layers, ["ui"]);
+    expect(s.layers).toStrictEqual(["ui"]);
     s.dispose();
   });
 
@@ -486,13 +476,13 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     const s = await setup({ native: true });
     page.dialog = true;
     await s.tick();
-    assert.deepEqual(s.shows, [false]);
+    expect(s.shows).toStrictEqual([false]);
     page.dialog = false;
     for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-    assert.deepEqual(s.shows, [false]);
-    assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
+    expect(s.shows).toStrictEqual([false]);
+    expect(s.views.statusOf("b1").hiddenBy).toBeUndefined();
     await s.tick();
-    assert.deepEqual(s.shows, [false, true]);
+    expect(s.shows).toStrictEqual([false, true]);
     s.dispose();
   });
 
@@ -521,9 +511,9 @@ describe("ページの上に重ねる（画面をページより前に出す OS�
     page.floats = [];
     s.setShown(["b2"]);
     for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-    assert.equal(s.layers.includes("pages"), false);
+    expect(s.layers.includes("pages")).toBe(false);
     await s.painted();
-    assert.equal(s.layers.at(-1), "pages");
+    expect(s.layers.at(-1)).toBe("pages");
     s.dispose();
   });
 });
@@ -536,8 +526,8 @@ describe("Floating Pane と重なるページ（#1013）", () => {
     page.pane = [pane];
     await s.tick();
     await s.tick();
-    assert.deepEqual(s.layers, ["ui"]);
-    assert.deepEqual(s.shows, []);
+    expect(s.layers).toStrictEqual(["ui"]);
+    expect(s.shows).toStrictEqual([]);
     s.dispose();
   });
 
@@ -551,8 +541,8 @@ describe("Floating Pane と重なるページ（#1013）", () => {
     s.setShown(["b1", "b2"]);
     page.pane = [pane];
     await s.painted();
-    assert.equal(s.views.statusOf("b1").hiddenBy, undefined);
-    assert.equal(s.layers.at(-1), "ui");
+    expect(s.views.statusOf("b1").hiddenBy).toBeUndefined();
+    expect(s.layers.at(-1)).toBe("ui");
     s.dispose();
   });
 
@@ -567,9 +557,9 @@ describe("Floating Pane と重なるページ（#1013）", () => {
     page.pane = [pane];
     await s.painted();
     await s.painted();
-    assert.equal(s.views.statusOf("b1").hiddenBy, "under");
-    assert.equal(s.views.statusOf("b2").hiddenBy, undefined);
-    assert.equal(s.layers.includes("ui"), false);
+    expect(s.views.statusOf("b1").hiddenBy).toBe("under");
+    expect(s.views.statusOf("b2").hiddenBy).toBeUndefined();
+    expect(s.layers.includes("ui")).toBe(false);
     s.dispose();
   });
 });

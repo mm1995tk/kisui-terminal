@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import { createRoot, createSignal } from "solid-js";
 
 import {
@@ -25,20 +24,19 @@ describe("閉じる承認（closeConsent.ts）", () => {
     ]);
     const forces = (m: ReadonlyMap<string, Sure>) =>
       [...m].map(([k, s]) => [k, s.force]);
-    assert.deepEqual(forces(approveLosses(was, new Map())), [
+    expect(forces(approveLosses(was, new Map()))).toStrictEqual([
       ["a", false],
       ["b", false],
     ]);
     const next = approveLosses(was, new Map([["a", "unsaved"]]));
-    assert.deepEqual(forces(next), [
+    expect(forces(next)).toStrictEqual([
       ["a", "unsaved"],
       ["b", "running"],
     ]);
     // 後の答えで、前に承認したことを減らさない
-    assert.deepEqual(
+    expect(
       forces(approveLosses(next, new Map([["b", "running"]]))),
-      forces(next),
-    );
+    ).toStrictEqual(forces(next));
   });
 
   it("Tab が分かれたら、組に残ったものだけを選ぶ。どちらが元の Tab かを決められなければ、選ばない", () => {
@@ -58,15 +56,15 @@ describe("閉じる承認（closeConsent.ts）", () => {
     const all = ["a", "b", "c"].map(key);
     const three = join(join(start, "a", "b"), "b", "c");
     const id = three.list[0]!.mixed?.[0]?.id;
-    assert.ok(id);
+    expect(id).toBeTruthy();
     const scope = inOneTab(id);
-    assert.deepEqual(scope(three, all), all);
+    expect(scope(three, all)).toStrictEqual(all);
     const two = leaveTab(three, "g", key("a"));
-    assert.deepEqual(scope(two, all), [key("b"), key("c")]);
+    expect(scope(two, all)).toStrictEqual([key("b"), key("c")]);
     const apart = leaveTab(two, "g", key("b"));
-    assert.deepEqual(scope(apart, [key("b"), key("c")]), []);
+    expect(scope(apart, [key("b"), key("c")])).toStrictEqual([]);
     // 閉じて無くなったものは、分かれたことにならない
-    assert.deepEqual(scope(apart, [key("c"), key("gone")]), [key("c")]);
+    expect(scope(apart, [key("c"), key("gone")])).toStrictEqual([key("c")]);
   });
 
   it("承認を何度読んでも、所属を見直すのは、記録が変わったときの 1 回だけ", () =>
@@ -99,12 +97,12 @@ describe("閉じる承認（closeConsent.ts）", () => {
         consent.unasked(tabs);
       };
       readAll();
-      assert.equal(looked, 1);
+      expect(looked).toBe(1);
       setGws({ list: [{ id: "g", tabs: tabs.slice(1) } as never] });
       readAll();
-      assert.equal(looked, 2);
-      assert.equal(consent.has(key("w0")), false);
-      assert.equal(consent.has(key("w1")), true);
+      expect(looked).toBe(2);
+      expect(consent.has(key("w0"))).toBe(false);
+      expect(consent.has(key("w1"))).toBe(true);
       dispose();
     }));
 });

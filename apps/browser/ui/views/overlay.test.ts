@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import {
   floatsOver,
@@ -25,16 +24,15 @@ const area = { x: 300, y: 0, w: 900, h: 800 };
 
 describe("内蔵ブラウザのページを置く場所", () => {
   it("何も重ならなければ、グリッドの場所すべて", () => {
-    assert.deepEqual(pageBounds(area, [], false), area);
+    expect(pageBounds(area, [], false)).toStrictEqual(area);
     // 場所に重ならないもの（サイドバーの中のメニュー）は避けない
-    assert.deepEqual(
+    expect(
       pageBounds(area, [{ x: 10, y: 600, w: 200, h: 100 }], false),
-      area,
-    );
+    ).toStrictEqual(area);
   });
 
   it("上の端の URL バーの分だけ、上の端を下げる（#232）", () => {
-    assert.deepEqual(pageBounds(area, [], false, 36), {
+    expect(pageBounds(area, [], false, 36)).toStrictEqual({
       x: 300,
       y: 36,
       w: 900,
@@ -42,47 +40,46 @@ describe("内蔵ブラウザのページを置く場所", () => {
     });
     // 下の端の Notice とも合わせて縮む
     const notice = { x: 784, y: 600, w: 400, h: 184 };
-    assert.deepEqual(pageBounds(area, [notice], false, 36), {
+    expect(pageBounds(area, [notice], false, 36)).toStrictEqual({
       x: 300,
       y: 36,
       w: 900,
       h: 600 - OVERLAY_GAP - 36,
     });
     // 重なるものを避けて低くなりすぎれば隠す
-    assert.equal(
+    expect(
       pageBounds(area, [{ x: 784, y: 150, w: 400, h: 600 }], false, 36),
-      null,
-    );
+    ).toBeNull();
   });
 
   it("Pane がもともと低いだけなら、その高さで出す。URL バーの下に文字 1 行ほども入らなければ隠す", () => {
     const low = { ...area, h: 140 };
-    assert.deepEqual(pageBounds(low, [], false, 36), {
+    expect(pageBounds(low, [], false, 36)).toStrictEqual({
       x: 300,
       y: 36,
       w: 900,
       h: 104,
     });
-    assert.equal(noRoom(low, 36), false);
+    expect(noRoom(low, 36)).toBe(false);
     // 低い Pane に Notice が重なったら隠す（ページが、Notice に押されてもっと低くならないように）
     const notice = { x: 784, y: 100, w: 400, h: 40 };
-    assert.equal(pageBounds(low, [notice], false, 36), null);
+    expect(pageBounds(low, [notice], false, 36)).toBeNull();
     const strip = { ...area, h: 44 };
-    assert.equal(pageBounds(strip, [], false, 36), null);
-    assert.equal(noRoom(strip, 36), true);
+    expect(pageBounds(strip, [], false, 36)).toBeNull();
+    expect(noRoom(strip, 36)).toBe(true);
     const none = { ...area, h: 30 };
-    assert.equal(pageBounds(none, [], false, 36), null);
-    assert.equal(noRoom(none, 36), true);
+    expect(pageBounds(none, [], false, 36)).toBeNull();
+    expect(noRoom(none, 36)).toBe(true);
   });
 
   it("ダイアログが出ている間は隠す", () => {
-    assert.equal(pageBounds(area, [], true), null);
+    expect(pageBounds(area, [], true)).toBeNull();
   });
 
   it("右下の Notice・リーダーの案内が重なれば、下の端をその上まで上げる（横は縮めない）", () => {
     const menu = { x: 824, y: 400, w: 360, h: 384 };
     const notice = { x: 784, y: 600, w: 400, h: 184 };
-    assert.deepEqual(pageBounds(area, [notice, menu], false), {
+    expect(pageBounds(area, [notice, menu], false)).toStrictEqual({
       x: 300,
       y: 0,
       w: 900,
@@ -92,17 +89,17 @@ describe("内蔵ブラウザのページを置く場所", () => {
 
   it("低くなりすぎるなら隠す", () => {
     const tall = { x: 824, y: MIN_HEIGHT - 1, w: 360, h: 700 };
-    assert.equal(pageBounds(area, [tall], false), null);
+    expect(pageBounds(area, [tall], false)).toBeNull();
   });
 
   it("Window の論理ピクセルにする（表示の大きさを掛けて丸める）", () => {
-    assert.deepEqual(toLogical({ x: 10.2, y: 0, w: 100.5, h: 50 }, 1), {
+    expect(toLogical({ x: 10.2, y: 0, w: 100.5, h: 50 }, 1)).toStrictEqual({
       x: 10,
       y: 0,
       w: 101,
       h: 50,
     });
-    assert.deepEqual(toLogical({ x: 100, y: 10, w: 200, h: 100 }, 1.25), {
+    expect(toLogical({ x: 100, y: 10, w: 200, h: 100 }, 1.25)).toStrictEqual({
       x: 125,
       y: 13,
       w: 250,
@@ -111,22 +108,29 @@ describe("内蔵ブラウザのページを置く場所", () => {
   });
 
   it("native 側に渡す場所は、四角と viewport の大きさと角の丸み（どれも論理ピクセル）", () => {
-    assert.deepEqual(placeIn(area, { w: 1200, h: 800 }, 1), {
+    expect(placeIn(area, { w: 1200, h: 800 }, 1)).toStrictEqual({
       ...area,
       vw: 1200,
       vh: 800,
       r: 0,
     });
-    assert.deepEqual(
+    expect(
       placeIn({ x: 100, y: 10, w: 200, h: 100 }, { w: 960, h: 640 }, 1.25, 16),
-      { x: 125, y: 13, w: 250, h: 125, vw: 1200, vh: 800, r: 20 },
-    );
+    ).toStrictEqual({
+      x: 125,
+      y: 13,
+      w: 250,
+      h: 125,
+      vw: 1200,
+      vh: 800,
+      r: 20,
+    });
   });
 });
 
 describe("Pane の枠の中で、ページを出せる場所", () => {
   it("左右と下だけを、枠の内側に入れる（上は URL バーが間に入る）", () => {
-    assert.deepEqual(insidePane({ x: 100, y: 20, w: 400, h: 300 }), {
+    expect(insidePane({ x: 100, y: 20, w: 400, h: 300 })).toStrictEqual({
       x: 100 + PAGE_INSET,
       y: 20,
       w: 400 - PAGE_INSET * 2,
@@ -139,36 +143,35 @@ describe("Pane の枠の中で、ページを出せる場所", () => {
       new URL("../../../../ui-kit/styles/tokens.css", import.meta.url),
       "utf8",
     );
-    assert.equal(
-      /--pane-page-inset:\s*(\d+)px;/.exec(css)?.[1],
+    expect(/--pane-page-inset:\s*(\d+)px;/.exec(css)?.[1]).toBe(
       String(pageInset(true)),
     );
   });
 
   it("狭くても、幅と高さは負にならない", () => {
     const b = insidePane({ x: 0, y: 0, w: 5, h: 2 });
-    assert.deepEqual([b.w, b.h], [0, 0]);
+    expect([b.w, b.h]).toStrictEqual([0, 0]);
   });
 });
 
 describe("浮かべるものがページに重なっているか", () => {
   it("ページを出す場所に重なっていれば true", () => {
-    assert.equal(floatsOver(area, [{ x: 784, y: 600, w: 400, h: 184 }]), true);
+    expect(floatsOver(area, [{ x: 784, y: 600, w: 400, h: 184 }])).toBe(true);
   });
 
   it("重ならないもの・大きさの無いものは false", () => {
-    assert.equal(floatsOver(area, []), false);
-    assert.equal(floatsOver(area, [{ x: 10, y: 600, w: 200, h: 100 }]), false);
-    assert.equal(floatsOver(area, [{ x: 784, y: 600, w: 0, h: 184 }]), false);
+    expect(floatsOver(area, [])).toBe(false);
+    expect(floatsOver(area, [{ x: 10, y: 600, w: 200, h: 100 }])).toBe(false);
+    expect(floatsOver(area, [{ x: 784, y: 600, w: 0, h: 184 }])).toBe(false);
   });
 });
 
 describe("ページにキーを向けてよいとき", () => {
   it("リーダーに入っている間は、ページに重なっていなくても向けない（#256）", () => {
-    assert.equal(mayFocusPage(false, false), true);
-    assert.equal(mayFocusPage(false, true), false);
-    assert.equal(mayFocusPage(true, false), false);
-    assert.equal(mayFocusPage(true, true), false);
+    expect(mayFocusPage(false, false)).toBe(true);
+    expect(mayFocusPage(false, true)).toBe(false);
+    expect(mayFocusPage(true, false)).toBe(false);
+    expect(mayFocusPage(true, true)).toBe(false);
   });
 });
 
@@ -184,7 +187,7 @@ describe("重なるものの印（#439）", () => {
 
   it("避け方は印（属性）だけで選ぶ。物の種類のクラス名では選ばない", () => {
     for (const s of Object.values(OVERLAY_SELECTORS))
-      assert.match(s, /^\[data-overlay(-[a-z]+)?\]$/);
+      expect(s).toMatch(/^\[data-overlay(-[a-z]+)?\]$/);
   });
 
   it("Notice・右クリックのメニュー・リーダーの案内・ページ内検索の欄・トーストは、浮かべるもの（data-overlay）の印を付ける", () => {
@@ -196,7 +199,7 @@ describe("重なるものの印（#439）", () => {
       "notifications/CopiedToast.tsx",
       "notifications/ScaleToast.tsx",
     ])
-      assert.match(read(rel), /\sdata-overlay=/, rel);
+      expect(read(rel), rel).toMatch(/\sdata-overlay=/);
   });
 });
 
@@ -204,36 +207,35 @@ describe("画面をページより前に出している間の、ページのま�
   const ground = { x: 300, y: 0, w: 900, h: 800 };
 
   it("ページが無ければ、くり抜かない", () => {
-    assert.equal(groundPath(ground, []), 'path(evenodd, "M0 0h900v800h-900z")');
+    expect(groundPath(ground, [])).toBe('path(evenodd, "M0 0h900v800h-900z")');
   });
 
   it("並んだページの所を、地の左上から数えた場所で 1 つずつくり抜く", () => {
-    assert.equal(
+    expect(
       groundPath(ground, [
         { x: 308, y: 42, w: 438, h: 745 },
         { x: 754, y: 42, w: 438, h: 745 },
       ]),
+    ).toBe(
       'path(evenodd, "M0 0h900v800h-900zM8 42h438v745h-438zM454 42h438v745h-438z")',
     );
   });
 
   it("ページの角が丸ければ、その角に沿ってくり抜く（URL バーの下では、下の 2 つだけ）", () => {
     const page = { x: 310, y: 40, w: 100, h: 60 };
-    assert.equal(
-      groundPath(ground, [page], 10),
+    expect(groundPath(ground, [page], 10)).toBe(
       'path(evenodd, "M0 0h900v800h-900zM10 40h100v50a10 10 0 0 1 -10 10h-80a10 10 0 0 1 -10 -10v-50z")',
     );
-    assert.equal(
-      groundPath(ground, [page], 10, 10),
+    expect(groundPath(ground, [page], 10, 10)).toBe(
       'path(evenodd, "M0 0h900v800h-900zM20 40h80a10 10 0 0 1 10 10v40a10 10 0 0 1 -10 10h-80a10 10 0 0 1 -10 -10v-40a10 10 0 0 1 10 -10z")',
     );
   });
 
   it("ページの角は、Pane の角と中心がそろう。丸められない OS では、四角いまま内側に置く", () => {
-    assert.equal(pageRadius(true), 17);
-    assert.equal(pageRadius(false), 0);
+    expect(pageRadius(true)).toBe(17);
+    expect(pageRadius(false)).toBe(0);
     // 四角い角が、Pane の丸い角（18px）からはみ出さない
-    assert.ok(pageInset(false) >= 18 * (1 - Math.SQRT1_2));
+    expect(pageInset(false) >= 18 * (1 - Math.SQRT1_2)).toBeTruthy();
   });
 });
 
@@ -243,29 +245,30 @@ describe("Floating Pane とページ（#1013）", () => {
   const away = { x: 800, y: 200, w: 100, h: 100 };
 
   it("中のページは避けない。下のページは、浮かべるものとして避ける", () => {
-    assert.deepEqual(aroundFloat(area, { pane, holdsPage: true }, true, true), {
+    expect(
+      aroundFloat(area, { pane, holdsPage: true }, true, true),
+    ).toStrictEqual({
       floats: [],
       under: false,
     });
-    assert.deepEqual(
+    expect(
       aroundFloat(area, { pane, holdsPage: false }, false, true),
-      { floats: [pane], under: false },
-    );
+    ).toStrictEqual({ floats: [pane], under: false });
   });
 
   it("中身がページなら、下に重なるページは隠す。重ならない・縮めて避ける OS なら隠さない", () => {
     const under = (at: typeof pane, native: boolean) =>
       aroundFloat(area, { pane: at, holdsPage: true }, false, native).under;
-    assert.equal(under(pane, true), true);
-    assert.equal(under(away, true), false);
-    assert.equal(under(pane, false), false);
+    expect(under(pane, true)).toBe(true);
+    expect(under(away, true)).toBe(false);
+    expect(under(pane, false)).toBe(false);
   });
 
   it("隠した Pane のつまみに重なるページは、右の端を手前まで寄せる", () => {
     const tab = { x: 680, y: 200, w: 30, h: 120 };
     const b = besideRight(area, [tab]);
-    assert.ok(b.x + b.w <= tab.x);
-    assert.equal(b.h, area.h);
-    assert.deepEqual(besideRight(area, [away]), area);
+    expect(b.x + b.w <= tab.x).toBeTruthy();
+    expect(b.h).toBe(area.h);
+    expect(besideRight(area, [away])).toStrictEqual(area);
   });
 });

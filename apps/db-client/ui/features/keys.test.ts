@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   dbEditorKey,
@@ -21,224 +20,212 @@ const ev = (key: string, extra: object = {}) => ({
 
 describe("dbEditorKey（DB のタブの SQL の入力欄のキー）", () => {
   it("macOS は Cmd+Enter、ほかは Ctrl+Enter で実行する", () => {
-    assert.equal(dbEditorKey(ev("Enter", { metaKey: true }), true), "run");
-    assert.equal(dbEditorKey(ev("Enter", { ctrlKey: true }), false), "run");
-    assert.equal(dbEditorKey(ev("Enter", { ctrlKey: true }), true), null);
-    assert.equal(dbEditorKey(ev("Enter", { metaKey: true }), false), null);
+    expect(dbEditorKey(ev("Enter", { metaKey: true }), true)).toBe("run");
+    expect(dbEditorKey(ev("Enter", { ctrlKey: true }), false)).toBe("run");
+    expect(dbEditorKey(ev("Enter", { ctrlKey: true }), true)).toBeNull();
+    expect(dbEditorKey(ev("Enter", { metaKey: true }), false)).toBeNull();
   });
 
   it("macOS は Cmd+Option+Enter、ほかは Ctrl+Shift+Enter で、新しい結果のタブに実行する（#404）", () => {
-    assert.equal(
+    expect(
       dbEditorKey(ev("Enter", { metaKey: true, altKey: true }), true),
-      "runNew",
-    );
-    assert.equal(
+    ).toBe("runNew");
+    expect(
       dbEditorKey(ev("Enter", { ctrlKey: true, shiftKey: true }), false),
-      "runNew",
-    );
+    ).toBe("runNew");
   });
 
   it("Enter だけ・ほかの修飾キーを重ねたものは改行のまま", () => {
-    assert.equal(dbEditorKey(ev("Enter"), true), null);
-    assert.equal(dbEditorKey(ev("Enter", { shiftKey: true }), false), null);
-    assert.equal(dbEditorKey(ev("Enter", { altKey: true }), true), null);
+    expect(dbEditorKey(ev("Enter"), true)).toBeNull();
+    expect(dbEditorKey(ev("Enter", { shiftKey: true }), false)).toBeNull();
+    expect(dbEditorKey(ev("Enter", { altKey: true }), true)).toBeNull();
     // macOS の Cmd+Shift+Enter は、ペインを隠す Shortcut（Dialog が先に受ける）
-    assert.equal(
+    expect(
       dbEditorKey(ev("Enter", { metaKey: true, shiftKey: true }), true),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       dbEditorKey(ev("Enter", { ctrlKey: true, altKey: true }), false),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       dbEditorKey(
         ev("Enter", { metaKey: true, altKey: true, shiftKey: true }),
         true,
       ),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       dbEditorKey(
         ev("Enter", { ctrlKey: true, metaKey: true, shiftKey: true }),
         false,
       ),
-      null,
-    );
+    ).toBeNull();
   });
 
   it("Esc はエディタに渡す", () => {
-    assert.equal(dbEditorKey(ev("Escape"), true), null);
+    expect(dbEditorKey(ev("Escape"), true)).toBeNull();
   });
 
   it("かな漢字変換の確定・取り消しのキーは受けない", () => {
-    assert.equal(
+    expect(
       dbEditorKey(ev("Enter", { metaKey: true, isComposing: true }), true),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       dbEditorKey(ev("Enter", { ctrlKey: true, keyCode: 229 }), false),
-      null,
-    );
+    ).toBeNull();
   });
 });
 
 describe("dbTreeKey（サイドバーの木のキー）", () => {
   it("上下・開け閉め・先頭末尾・Enter・Esc", () => {
     const k = (key: string, extra: object = {}) => dbTreeKey(ev(key, extra));
-    assert.equal(k("j"), "next");
-    assert.equal(k("ArrowDown"), "next");
-    assert.equal(k("k"), "prev");
-    assert.equal(k("l"), "expand");
-    assert.equal(k("ArrowLeft"), "collapse");
-    assert.equal(k("g"), "first");
-    assert.equal(k("G", { shiftKey: true }), "last");
-    assert.equal(k("Enter"), "enter");
-    assert.equal(k("Escape"), "back");
-    assert.equal(k("/"), "filter");
+    expect(k("j")).toBe("next");
+    expect(k("ArrowDown")).toBe("next");
+    expect(k("k")).toBe("prev");
+    expect(k("l")).toBe("expand");
+    expect(k("ArrowLeft")).toBe("collapse");
+    expect(k("g")).toBe("first");
+    expect(k("G", { shiftKey: true })).toBe("last");
+    expect(k("Enter")).toBe("enter");
+    expect(k("Escape")).toBe("back");
+    expect(k("/")).toBe("filter");
   });
 
   it("s は既定のスキーマを選ぶ一覧を開く（#398）。a は受けない", () => {
-    assert.equal(dbTreeKey(ev("s")), "schema");
-    assert.equal(dbTreeKey(ev("a")), null);
-    assert.equal(dbTreeKey(ev("S", { shiftKey: true })), null);
-    assert.equal(dbTreeKey(ev("a", { ctrlKey: true })), null);
+    expect(dbTreeKey(ev("s"))).toBe("schema");
+    expect(dbTreeKey(ev("a"))).toBeNull();
+    expect(dbTreeKey(ev("S", { shiftKey: true }))).toBeNull();
+    expect(dbTreeKey(ev("a", { ctrlKey: true }))).toBeNull();
   });
 
   it("Ctrl・Cmd・Alt を重ねたものは受けない（リーダーなどに残す）", () => {
     for (const key of ["j", "Enter", "Escape"])
       for (const m of ["ctrlKey", "metaKey", "altKey"])
-        assert.equal(dbTreeKey(ev(key, { [m]: true })), null);
+        expect(dbTreeKey(ev(key, { [m]: true }))).toBeNull();
   });
 
   it("かな漢字変換のキーは受けない", () => {
-    assert.equal(dbTreeKey(ev("Enter", { isComposing: true })), null);
-    assert.equal(dbTreeKey(ev("Enter", { keyCode: 229 })), null);
-    assert.equal(dbTreeKey(ev("Escape", { isComposing: true })), null);
+    expect(dbTreeKey(ev("Enter", { isComposing: true }))).toBeNull();
+    expect(dbTreeKey(ev("Enter", { keyCode: 229 }))).toBeNull();
+    expect(dbTreeKey(ev("Escape", { isComposing: true }))).toBeNull();
   });
 });
 
 describe("dbTreeFilterKey（木の絞り込みの入力欄のキー）", () => {
   it("Enter・Esc・↓ で木に戻り、字は入力欄に入る", () => {
     for (const key of ["Enter", "Escape", "ArrowDown"])
-      assert.equal(dbTreeFilterKey(ev(key)), "tree");
+      expect(dbTreeFilterKey(ev(key))).toBe("tree");
     for (const key of ["a", "/", "j", " ", "ArrowUp"])
-      assert.equal(dbTreeFilterKey(ev(key)), null);
+      expect(dbTreeFilterKey(ev(key))).toBeNull();
   });
 
   it("修飾キーを重ねたものは受けない", () => {
     for (const m of ["ctrlKey", "metaKey", "altKey", "shiftKey"])
-      assert.equal(dbTreeFilterKey(ev("Enter", { [m]: true })), null);
+      expect(dbTreeFilterKey(ev("Enter", { [m]: true }))).toBeNull();
   });
 
   it("かな漢字変換のキーは受けない", () => {
-    assert.equal(dbTreeFilterKey(ev("Enter", { isComposing: true })), null);
-    assert.equal(dbTreeFilterKey(ev("Enter", { keyCode: 229 })), null);
-    assert.equal(dbTreeFilterKey(ev("Escape", { isComposing: true })), null);
+    expect(dbTreeFilterKey(ev("Enter", { isComposing: true }))).toBeNull();
+    expect(dbTreeFilterKey(ev("Enter", { keyCode: 229 }))).toBeNull();
+    expect(dbTreeFilterKey(ev("Escape", { isComposing: true }))).toBeNull();
   });
 });
 
 describe("dbHistoryKey（履歴の Dialog のキー）", () => {
   it("↓ ↑・Ctrl+J / Ctrl+K で動き、Enter で選ぶ", () => {
-    assert.deepEqual(dbHistoryKey(ev("ArrowDown"), true), {
+    expect(dbHistoryKey(ev("ArrowDown"), true)).toStrictEqual({
       kind: "step",
       step: 1,
     });
-    assert.deepEqual(dbHistoryKey(ev("ArrowUp"), true), {
+    expect(dbHistoryKey(ev("ArrowUp"), true)).toStrictEqual({
       kind: "step",
       step: -1,
     });
-    assert.deepEqual(dbHistoryKey(ev("j", { ctrlKey: true }), true), {
+    expect(dbHistoryKey(ev("j", { ctrlKey: true }), true)).toStrictEqual({
       kind: "step",
       step: 1,
     });
-    assert.deepEqual(dbHistoryKey(ev("k", { ctrlKey: true }), true), {
+    expect(dbHistoryKey(ev("k", { ctrlKey: true }), true)).toStrictEqual({
       kind: "step",
       step: -1,
     });
-    assert.deepEqual(dbHistoryKey(ev("Enter"), true), { kind: "choose" });
+    expect(dbHistoryKey(ev("Enter"), true)).toStrictEqual({ kind: "choose" });
   });
 
   it("字（j k を含む）は入力欄に入る。Shift+Enter は受けない", () => {
-    assert.equal(dbHistoryKey(ev("j"), true), null);
-    assert.equal(dbHistoryKey(ev("k"), true), null);
-    assert.equal(dbHistoryKey(ev("a"), true), null);
-    assert.equal(dbHistoryKey(ev("Enter", { shiftKey: true }), true), null);
+    expect(dbHistoryKey(ev("j"), true)).toBeNull();
+    expect(dbHistoryKey(ev("k"), true)).toBeNull();
+    expect(dbHistoryKey(ev("a"), true)).toBeNull();
+    expect(dbHistoryKey(ev("Enter", { shiftKey: true }), true)).toBeNull();
   });
 
   it("`?` は、絞り込みが空のときだけキーの一覧", () => {
-    assert.deepEqual(dbHistoryKey(ev("?", { shiftKey: true }), true), {
+    expect(dbHistoryKey(ev("?", { shiftKey: true }), true)).toStrictEqual({
       kind: "help",
     });
-    assert.equal(dbHistoryKey(ev("?", { shiftKey: true }), false), null);
+    expect(dbHistoryKey(ev("?", { shiftKey: true }), false)).toBeNull();
   });
 
   it("かな漢字変換のキーは受けない", () => {
-    assert.equal(dbHistoryKey(ev("Enter", { isComposing: true }), true), null);
-    assert.equal(
+    expect(dbHistoryKey(ev("Enter", { isComposing: true }), true)).toBeNull();
+    expect(
       dbHistoryKey(ev("ArrowDown", { isComposing: true }), true),
-      null,
-    );
+    ).toBeNull();
   });
 });
 
 describe("dbResultKey（DB のタブの結果の表のキー）", () => {
   it("macOS は Cmd+C、ほかは Ctrl+C でコピーする", () => {
-    assert.equal(dbResultKey(ev("c", { metaKey: true }), true), "copy");
-    assert.equal(dbResultKey(ev("c", { ctrlKey: true }), false), "copy");
-    assert.equal(dbResultKey(ev("c", { ctrlKey: true }), true), null);
-    assert.equal(dbResultKey(ev("c", { metaKey: true }), false), null);
+    expect(dbResultKey(ev("c", { metaKey: true }), true)).toBe("copy");
+    expect(dbResultKey(ev("c", { ctrlKey: true }), false)).toBe("copy");
+    expect(dbResultKey(ev("c", { ctrlKey: true }), true)).toBeNull();
+    expect(dbResultKey(ev("c", { metaKey: true }), false)).toBeNull();
   });
   it("C だけ・Shift や Alt を重ねたものは受けない", () => {
-    assert.equal(dbResultKey(ev("c"), true), null);
-    assert.equal(
+    expect(dbResultKey(ev("c"), true)).toBeNull();
+    expect(
       dbResultKey(ev("C", { ctrlKey: true, shiftKey: true }), false),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       dbResultKey(ev("c", { metaKey: true, altKey: true }), true),
-      null,
-    );
+    ).toBeNull();
   });
 });
 
 describe("dbResultKey の s（並べ替え。#377）", () => {
   it("s だけで並べ替える", () => {
-    assert.equal(dbResultKey(ev("s"), true), "sort");
-    assert.equal(dbResultKey(ev("s"), false), "sort");
+    expect(dbResultKey(ev("s"), true)).toBe("sort");
+    expect(dbResultKey(ev("s"), false)).toBe("sort");
   });
   it("修飾キーを重ねたもの（Cmd+S など）は受けない", () => {
-    assert.equal(dbResultKey(ev("s", { metaKey: true }), true), null);
-    assert.equal(dbResultKey(ev("s", { ctrlKey: true }), false), null);
-    assert.equal(dbResultKey(ev("s", { altKey: true }), false), null);
-    assert.equal(dbResultKey(ev("S", { shiftKey: true }), false), null);
+    expect(dbResultKey(ev("s", { metaKey: true }), true)).toBeNull();
+    expect(dbResultKey(ev("s", { ctrlKey: true }), false)).toBeNull();
+    expect(dbResultKey(ev("s", { altKey: true }), false)).toBeNull();
+    expect(dbResultKey(ev("S", { shiftKey: true }), false)).toBeNull();
   });
 });
 
 describe("dbResultTabKey（文ごとの結果のタブを切り替えるキー）", () => {
   it("] は次、[ は前", () => {
-    assert.equal(dbResultTabKey(ev("]"), false), 1);
-    assert.equal(dbResultTabKey(ev("["), false), -1);
-    assert.equal(dbResultTabKey(ev("]", { shiftKey: true }), false), 1);
+    expect(dbResultTabKey(ev("]"), false)).toBe(1);
+    expect(dbResultTabKey(ev("["), false)).toBe(-1);
+    expect(dbResultTabKey(ev("]", { shiftKey: true }), false)).toBe(1);
   });
   it("→ ← はタブの列にキーがあるときだけ", () => {
-    assert.equal(dbResultTabKey(ev("ArrowRight"), true), 1);
-    assert.equal(dbResultTabKey(ev("ArrowLeft"), true), -1);
-    assert.equal(dbResultTabKey(ev("ArrowRight"), false), 0);
-    assert.equal(dbResultTabKey(ev("ArrowLeft", { shiftKey: true }), true), 0);
+    expect(dbResultTabKey(ev("ArrowRight"), true)).toBe(1);
+    expect(dbResultTabKey(ev("ArrowLeft"), true)).toBe(-1);
+    expect(dbResultTabKey(ev("ArrowRight"), false)).toBe(0);
+    expect(dbResultTabKey(ev("ArrowLeft", { shiftKey: true }), true)).toBe(0);
   });
   it("Option・AltGr（Ctrl と Alt が両方）で打った [ ] は受ける", () => {
-    assert.equal(dbResultTabKey(ev("[", { altKey: true }), false), -1);
-    assert.equal(
+    expect(dbResultTabKey(ev("[", { altKey: true }), false)).toBe(-1);
+    expect(
       dbResultTabKey(ev("]", { ctrlKey: true, altKey: true }), false),
-      1,
-    );
+    ).toBe(1);
   });
   it("修飾キーを重ねたもの・ほかのキー・かな漢字変換のキーは受けない", () => {
-    assert.equal(dbResultTabKey(ev("]", { ctrlKey: true }), false), 0);
-    assert.equal(dbResultTabKey(ev("[", { metaKey: true }), false), 0);
-    assert.equal(dbResultTabKey(ev("ArrowLeft", { altKey: true }), true), 0);
-    assert.equal(dbResultTabKey(ev("s"), true), 0);
-    assert.equal(dbResultTabKey(ev("]", { isComposing: true }), true), 0);
+    expect(dbResultTabKey(ev("]", { ctrlKey: true }), false)).toBe(0);
+    expect(dbResultTabKey(ev("[", { metaKey: true }), false)).toBe(0);
+    expect(dbResultTabKey(ev("ArrowLeft", { altKey: true }), true)).toBe(0);
+    expect(dbResultTabKey(ev("s"), true)).toBe(0);
+    expect(dbResultTabKey(ev("]", { isComposing: true }), true)).toBe(0);
   });
 });

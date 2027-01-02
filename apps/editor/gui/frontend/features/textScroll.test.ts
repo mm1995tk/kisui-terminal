@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EASE_MS, type ScrollPos } from "./scrollEase.ts";
 import type { ScrollAsk } from "./store.ts";
@@ -87,7 +86,9 @@ class Box {
 
   /** 今の行と桁。 */
   get seen(): [row: number, col: number] {
-    assert.deepEqual({ ...this.scroll.at }, this.at, "控えと要素の位置が違う");
+    expect({ ...this.scroll.at }, "控えと要素の位置が違う").toStrictEqual(
+      this.at,
+    );
     return [this.at.top / CELL.h, this.at.left / CELL.w];
   }
 }
@@ -96,37 +97,39 @@ const ask = (top: number, left = 0, n = 1): ScrollAsk => ({ top, left, n });
 /** 続けて動くのを終わらせ、知らせるのを待つ。 */
 const settle = (...boxes: Box[]) => {
   for (const b of boxes) b.scroll.step(performance.now() + EASE_MS);
-  mock.timers.tick(SETTLE_MS * 2);
+  vi.advanceTimersByTime(SETTLE_MS * 2);
 };
 
 describe("TextScroll", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
-  afterEach(() => mock.timers.reset());
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
+  afterEach(() => vi.useRealTimers());
 
   it("shj に頼まれた所へ続けて動き、着くまでは知らせない", () => {
     const b = new Box().show();
     b.scroll.ask(ask(15), false);
-    assert.equal(b.scroll.easing, true);
+    expect(b.scroll.easing).toBe(true);
     b.scroll.step(performance.now() + EASE_MS / 2);
-    assert.ok(b.seen[0] > 0 && b.seen[0] < 15);
-    mock.timers.tick(SETTLE_MS * 2);
-    assert.deepEqual(b.views, []);
+    expect(b.seen[0] > 0 && b.seen[0] < 15).toBeTruthy();
+    vi.advanceTimersByTime(SETTLE_MS * 2);
+    expect(b.views).toStrictEqual([]);
     settle(b);
-    assert.deepEqual(b.seen, [15, 0]);
+    expect(b.seen).toStrictEqual([15, 0]);
   });
 
   it("行がまだ無ければ頼み、届いてから動かす。届かなければ、待つのをやめて動かす", () => {
     const b = new Box({ held: 100 }).show();
     b.scroll.ask(ask(500), true);
-    assert.deepEqual(b.holds, [500]);
-    assert.deepEqual(b.seen, [0, 0]);
+    expect(b.holds).toStrictEqual([500]);
+    expect(b.seen).toStrictEqual([0, 0]);
     b.held = 1000;
     b.scroll.linesCame();
-    assert.deepEqual(b.seen, [500, 0]);
+    expect(b.seen).toStrictEqual([500, 0]);
     b.held = 600;
     b.scroll.ask(ask(800), true);
-    mock.timers.tick(WAIT_LINES_MS);
-    assert.deepEqual(b.seen, [800, 0]);
+    vi.advanceTimersByTime(WAIT_LINES_MS);
+    expect(b.seen).toStrictEqual([800, 0]);
   });
 
   it("WebView が 1px 手前で止めても、頼まれた行にいるものとして、知らせ直さない", () => {
@@ -135,7 +138,7 @@ describe("TextScroll", () => {
     settle(b);
     b.scroll.ask(ask(19), true);
     settle(b);
-    assert.deepEqual(b.views, []);
+    expect(b.views).toStrictEqual([]);
   });
 
   it("人が動かしたら、見えている先頭の行を、最後の頼みの番号と一緒に知らせる", () => {
@@ -143,7 +146,7 @@ describe("TextScroll", () => {
     b.scroll.ask(ask(2, 0, 7), false);
     b.byHand({ top: 30.5 });
     settle(b);
-    assert.deepEqual(b.views, [{ top: 30, left: 0, n: 7 }]);
+    expect(b.views).toStrictEqual([{ top: 30, left: 0, n: 7 }]);
   });
 
   describe("作り直したとき", () => {
@@ -155,8 +158,8 @@ describe("TextScroll", () => {
       b.scroll.restore(was.scroll.saved);
       b.show();
       settle(b);
-      assert.deepEqual(b.seen, [200, 0]);
-      assert.deepEqual(b.views, []);
+      expect(b.seen).toStrictEqual([200, 0]);
+      expect(b.views).toStrictEqual([]);
     });
 
     it("知らせる前に作り直したら、作り直した後に知らせる", () => {
@@ -167,8 +170,8 @@ describe("TextScroll", () => {
       was.scroll.dispose();
       b.show();
       settle(was, b);
-      assert.deepEqual(was.views, []);
-      assert.deepEqual(b.views, [{ top: 200, left: 0, n: 0 }]);
+      expect(was.views).toStrictEqual([]);
+      expect(b.views).toStrictEqual([{ top: 200, left: 0, n: 0 }]);
     });
 
     it("すぐ後に shj が先頭を頼めば、先頭を出す", () => {
@@ -182,8 +185,8 @@ describe("TextScroll", () => {
         b.scroll.ask(ask(0), true);
         if (early) b.show();
         settle(b);
-        assert.deepEqual(b.seen, [0, 0]);
-        assert.deepEqual(b.views, []);
+        expect(b.seen).toStrictEqual([0, 0]);
+        expect(b.views).toStrictEqual([]);
       }
     });
   });
@@ -196,8 +199,8 @@ describe("TextScroll", () => {
       b.hide();
       b.show();
       settle(b);
-      assert.deepEqual(b.seen, [30, 10]);
-      assert.equal(b.views.length, 1);
+      expect(b.seen).toStrictEqual([30, 10]);
+      expect(b.views.length).toBe(1);
     });
 
     it("shj に頼まれた所は、出したときに見える", () => {
@@ -208,9 +211,9 @@ describe("TextScroll", () => {
         b.hide();
         b.scroll.ask(ask(200), false);
         b.show();
-        assert.deepEqual(b.seen, [200, 0]);
+        expect(b.seen).toStrictEqual([200, 0]);
         settle(b);
-        assert.deepEqual(b.views.slice(from ? 1 : 0), []);
+        expect(b.views.slice(from ? 1 : 0)).toStrictEqual([]);
       }
     });
 
@@ -223,13 +226,10 @@ describe("TextScroll", () => {
       a.hide();
       b.show();
       a.show();
-      assert.deepEqual(
-        [a.seen, b.seen],
-        [
-          [15, 0],
-          [15, 0],
-        ],
-      );
+      expect([a.seen, b.seen]).toStrictEqual([
+        [15, 0],
+        [15, 0],
+      ]);
     });
   });
 
@@ -237,18 +237,18 @@ describe("TextScroll", () => {
     it("shj に頼まれて動いた後、知らせる前に、人が元の所へ戻した", () => {
       const b = new Box().show();
       b.scroll.ask(ask(100), true);
-      mock.timers.tick(SETTLE_MS - 30);
+      vi.advanceTimersByTime(SETTLE_MS - 30);
       b.scroll.halt();
       b.byHand({ top: 0 });
       settle(b);
-      assert.deepEqual(b.views, [{ top: 0, left: 0, n: 1 }]);
+      expect(b.views).toStrictEqual([{ top: 0, left: 0, n: 1 }]);
     });
 
     it("端で止まって、頼まれた所まで行けなかった", () => {
       const b = new Box({ rows: 100, over: 10 }).show();
       b.scroll.ask(ask(95, 50), true);
       settle(b);
-      assert.deepEqual(b.views, [{ top: 80, left: 10, n: 1 }]);
+      expect(b.views).toStrictEqual([{ top: 80, left: 10, n: 1 }]);
     });
 
     it("続けて動いているのを、人が止めた", () => {
@@ -256,14 +256,14 @@ describe("TextScroll", () => {
       b.scroll.ask(ask(15), false);
       b.scroll.halt();
       settle(b);
-      assert.deepEqual(b.views, [{ top: 0, left: 0, n: 1 }]);
+      expect(b.views).toStrictEqual([{ top: 0, left: 0, n: 1 }]);
     });
 
     it("頼まれた所に着いただけなら知らせない", () => {
       const b = new Box().show();
       b.scroll.ask(ask(100), true);
       settle(b);
-      assert.deepEqual(b.views, []);
+      expect(b.views).toStrictEqual([]);
     });
   });
 
@@ -279,11 +279,11 @@ describe("TextScroll", () => {
     it("縦も横も一緒に動く", () => {
       const [left, right] = pair();
       left.byHand({ top: 40, left: 5 });
-      assert.deepEqual(right.seen, [40, 5]);
+      expect(right.seen).toStrictEqual([40, 5]);
       right.scroll.drag({ top: 70 * CELL.h });
-      assert.deepEqual(left.seen, [70, 5]);
+      expect(left.seen).toStrictEqual([70, 5]);
       settle(left, right);
-      assert.deepEqual([...left.views, ...right.views].at(-1), {
+      expect([...left.views, ...right.views].at(-1)).toStrictEqual({
         top: 70,
         left: 5,
         n: 0,
@@ -297,24 +297,23 @@ describe("TextScroll", () => {
       right.scroll.link(left.scroll);
       left.scroll.step(performance.now() + EASE_MS * 2);
       settle(left, right);
-      assert.deepEqual(
-        [left.seen, right.seen, left.views, right.views],
-        [[15, 0], [15, 0], [], []],
-      );
+      expect([left.seen, right.seen, left.views, right.views]).toStrictEqual([
+        [15, 0],
+        [15, 0],
+        [],
+        [],
+      ]);
     });
 
     it("短い側が端で止まっても、長い側は頼まれた所まで動く", () => {
       const [left, right] = pair();
       right.scroll.ask(ask(0, 30), true);
       settle(left, right);
-      assert.deepEqual(
-        [left.seen, right.seen],
-        [
-          [0, 12],
-          [0, 30],
-        ],
-      );
-      assert.deepEqual([...left.views, ...right.views], []);
+      expect([left.seen, right.seen]).toStrictEqual([
+        [0, 12],
+        [0, 30],
+      ]);
+      expect([...left.views, ...right.views]).toStrictEqual([]);
     });
 
     it("短い側を縦に動かしても、長い側の横の位置は変わらない", () => {
@@ -323,14 +322,11 @@ describe("TextScroll", () => {
       settle(left, right);
       left.byHand({ top: 10 });
       settle(left, right);
-      assert.deepEqual(
-        [left.seen, right.seen],
-        [
-          [10, 12],
-          [10, 30],
-        ],
-      );
-      assert.deepEqual(left.views, [{ top: 10, left: 30, n: 0 }]);
+      expect([left.seen, right.seen]).toStrictEqual([
+        [10, 12],
+        [10, 30],
+      ]);
+      expect(left.views).toStrictEqual([{ top: 10, left: 30, n: 0 }]);
     });
 
     it("続けて動く間も、長い側の横の位置は変わらない", () => {
@@ -340,16 +336,16 @@ describe("TextScroll", () => {
       left.scroll.ask(ask(15, 30), false);
       right.scroll.ask(ask(15, 30, 2), false);
       left.scroll.step(performance.now() + EASE_MS / 2);
-      assert.equal(right.seen[1], 30);
+      expect(right.seen[1]).toBe(30);
       settle(left, right);
-      assert.deepEqual(right.seen, [15, 30]);
+      expect(right.seen).toStrictEqual([15, 30]);
     });
 
     it("短い側を横に動かせば、長い側もそこへ動く", () => {
       const [left, right] = pair();
       right.byHand({ left: 30 });
       left.byHand({ left: 8 });
-      assert.deepEqual([left.seen[1], right.seen[1]], [8, 8]);
+      expect([left.seen[1], right.seen[1]]).toStrictEqual([8, 8]);
     });
 
     it("中身が縮んで端に寄せられただけなら、反対側は動かない", () => {
@@ -357,7 +353,7 @@ describe("TextScroll", () => {
       right.byHand({ left: 30 });
       left.over = 6;
       left.byHand({});
-      assert.deepEqual([left.seen[1], right.seen[1]], [6, 30]);
+      expect([left.seen[1], right.seen[1]]).toStrictEqual([6, 30]);
     });
 
     it("外したら、残った側だけで動く", () => {
@@ -366,7 +362,7 @@ describe("TextScroll", () => {
       right.scroll.dispose();
       left.byHand({ top: 3 });
       settle(left);
-      assert.deepEqual(left.views, [{ top: 3, left: 12, n: 0 }]);
+      expect(left.views).toStrictEqual([{ top: 3, left: 12, n: 0 }]);
     });
   });
 
@@ -375,15 +371,15 @@ describe("TextScroll", () => {
     b.byHand({ top: 100 });
     b.scroll.reportNow();
     b.scroll.reportNow();
-    assert.deepEqual(b.views, [{ top: 100, left: 0, n: 0 }]);
+    expect(b.views).toStrictEqual([{ top: 100, left: 0, n: 0 }]);
     b.scroll.ask(ask(115), false);
     b.scroll.step(performance.now() + EASE_MS / 2);
     b.scroll.reportNow();
-    assert.equal(b.scroll.easing, false);
+    expect(b.scroll.easing).toBe(false);
     const row = Math.floor(b.seen[0] + 0.02);
-    assert.ok(row > 100 && row < 115);
-    assert.deepEqual(b.views.at(-1), { top: row, left: 0, n: 1 });
+    expect(row > 100 && row < 115).toBeTruthy();
+    expect(b.views.at(-1)).toStrictEqual({ top: row, left: 0, n: 1 });
     settle(b);
-    assert.equal(b.views.length, 2);
+    expect(b.views.length).toBe(2);
   });
 });

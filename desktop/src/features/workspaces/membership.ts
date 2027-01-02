@@ -6,7 +6,7 @@
 // 組や term のことを知らなくてよい。
 //
 // 組の木の形と、画面に出る Tab の読み方は mixed.ts、ワークスペースそのもの（作る・名前・順・保存）は model.ts。
-// DOM も Tauri も Solid も使わない（node --test で確かめられる）。
+// DOM も Tauri も Solid も使わない。
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import {

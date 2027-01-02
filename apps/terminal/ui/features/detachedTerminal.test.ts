@@ -1,7 +1,5 @@
 // Detached Window の画面の、Terminal tab の持ち物（detachedTerminal.ts。#609）を確かめる。
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   DetachedTermOs,
@@ -10,14 +8,6 @@ import type {
 } from "#desktop/features/serve-panes/detachedRelay.ts";
 import { newTermLink, type TermLink, type TermSink } from "./link.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createEffect } = await import("solid-js");
 const { createAppTerminal } =
   await import("#desktop/features/serve-panes/appTerminal.ts");
@@ -96,14 +86,12 @@ describe("createDetachedTerminal", () => {
       return { term, dispose };
     });
     await settle();
-    assert.ok(native.listening());
-    assert.equal(
-      native.sent[0]?.kind,
+    expect(native.listening()).toBeTruthy();
+    expect(native.sent[0]?.kind, "動き出したら、タブの状態を頼む").toBe(
       "hello",
-      "動き出したら、タブの状態を頼む",
     );
-    assert.equal(term.group(), undefined, "状態が届くまで、タブは無い");
-    assert.equal(term.connected(), false);
+    expect(term.group(), "状態が届くまで、タブは無い").toBeUndefined();
+    expect(term.connected()).toBe(false);
 
     native.deliver({
       kind: "state",
@@ -112,12 +100,9 @@ describe("createDetachedTerminal", () => {
     });
     await settle();
     const g = term.group();
-    assert.deepEqual(
-      g?.list.map((l) => l.id),
-      ["t1", "t2"],
-    );
-    assert.equal(g?.active?.id, "t2", "serve が覚えているフォーカスで始める");
-    assert.equal(term.connected(), true);
+    expect(g?.list.map((l) => l.id)).toStrictEqual(["t1", "t2"]);
+    expect(g?.active?.id, "serve が覚えているフォーカスで始める").toBe("t2");
+    expect(term.connected()).toBe(true);
 
     // 出力は、つないだ画面に書き、書き終えたら term.ack を中継に渡す
     const s = sink();
@@ -129,11 +114,10 @@ describe("createDetachedTerminal", () => {
       params: { termId: "t1", seq: 1, data: "YQ==" },
     });
     await settle();
-    assert.equal(s.text, "a");
-    assert.deepEqual(
-      native.sent.filter((m) => m.kind === "ack"),
-      [{ kind: "ack", termId: "t1", seq: 1 }],
-    );
+    expect(s.text).toBe("a");
+    expect(native.sent.filter((m) => m.kind === "ack")).toStrictEqual([
+      { kind: "ack", termId: "t1", seq: 1 },
+    ]);
 
     // 同じタブの状態が変わったら、同じ持ち物のまま並べ直す
     const before = versions;
@@ -143,20 +127,17 @@ describe("createDetachedTerminal", () => {
       connected: true,
     });
     await settle();
-    assert.equal(term.group(), g);
-    assert.deepEqual(
-      g?.list.map((l) => l.id),
-      ["t1", "t2", "t3"],
-    );
-    assert.ok(versions > before, "並びが変わったら、描き直させる");
+    expect(term.group()).toBe(g);
+    expect(g?.list.map((l) => l.id)).toStrictEqual(["t1", "t2", "t3"]);
+    expect(versions > before, "並びが変わったら、描き直させる").toBeTruthy();
 
     // タブが無くなった
     native.deliver({ kind: "state", workspace: null, connected: true });
     await settle();
-    assert.equal(term.group(), undefined);
+    expect(term.group()).toBeUndefined();
 
     dispose();
-    assert.ok(!native.listening(), "片付けたら、聞くのをやめる");
+    expect(!native.listening(), "片付けたら、聞くのをやめる").toBeTruthy();
   });
 
   it("閉じる頼みの返事より先に、この Window のタブが無くなったら、「閉じられなかった」と伝えない。タブがあるのに失敗したら伝える", async () => {
@@ -188,16 +169,16 @@ describe("createDetachedTerminal", () => {
         connected: true,
       });
       await settle();
-      assert.equal(term.group()?.closePane("t1"), true);
+      expect(term.group()?.closePane("t1")).toBe(true);
       await settle();
-      assert.deepEqual(kept, []);
+      expect(kept).toStrictEqual([]);
       return { native, kept, dispose };
     };
 
     const gone = await open();
     gone.dispose();
     await settle();
-    assert.deepEqual(gone.kept, []);
+    expect(gone.kept).toStrictEqual([]);
 
     const failed = await open();
     const hello = failed.native.sent.find((m) => m.kind === "hello");
@@ -210,7 +191,7 @@ describe("createDetachedTerminal", () => {
         error: { code: -32603, message: "disconnected" },
       });
     await settle();
-    assert.deepEqual(failed.kept, ["failed"]);
+    expect(failed.kept).toStrictEqual(["failed"]);
     failed.dispose();
   });
 
@@ -257,16 +238,15 @@ describe("createDetachedTerminal", () => {
     });
     await ask("run", "ls");
     await settle();
-    assert.equal(splits, 0);
-    assert.deepEqual(shown, ["t2"]);
-    assert.deepEqual(
+    expect(splits).toBe(0);
+    expect(shown).toStrictEqual(["t2"]);
+    expect(
       native.sent.flatMap((m) =>
         m.kind === "request" && m.method === "term.input"
           ? [(m.params as { termId: string }).termId]
           : [],
       ),
-      ["t2"],
-    );
+    ).toStrictEqual(["t2"]);
     dispose();
   });
 });

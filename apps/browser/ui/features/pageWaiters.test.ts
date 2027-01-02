@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { createPageWaiters } from "./pageWaiters.ts";
 
@@ -16,16 +15,16 @@ describe("ページができるのを待つ（#617）", () => {
     const w = createPageWaiters();
     const a = w.wait("t1", true);
     const b = w.wait("t1", true);
-    assert.equal(await pending(a), true);
+    expect(await pending(a)).toBe(true);
     w.opened("t1");
-    assert.deepEqual(await Promise.all([a, b]), [true, true]);
+    expect(await Promise.all([a, b])).toStrictEqual([true, true]);
   });
 
   it("ページを作れなかったら、false を答える", async () => {
     const w = createPageWaiters();
     const a = w.wait("t1", true);
     w.failed("t1");
-    assert.equal(await a, false);
+    expect(await a).toBe(false);
   });
 
   it("待つ間にタブが閉じられたら（forget）、false を答える。ほかのタブの待ちは続く", async () => {
@@ -33,22 +32,22 @@ describe("ページができるのを待つ（#617）", () => {
     const a = w.wait("t1", true);
     const b = w.wait("t2", true);
     w.forget(new Set(["t2"]));
-    assert.equal(await a, false);
-    assert.equal(await pending(b), true);
+    expect(await a).toBe(false);
+    expect(await pending(b)).toBe(true);
     w.opened("t2");
-    assert.equal(await b, true);
+    expect(await b).toBe(true);
   });
 
   it("先にできていたタブには、すぐ true を答える。閉じて忘れたあとは、答えない", async () => {
     const w = createPageWaiters();
     w.opened("t1");
-    assert.equal(await w.wait("t1", true), true);
+    expect(await w.wait("t1", true)).toBe(true);
     w.forget(new Set());
-    assert.equal(await w.wait("t1", false), false);
+    expect(await w.wait("t1", false)).toBe(false);
   });
 
   it("もうタブが無ければ、待たずに false を答える", async () => {
     const w = createPageWaiters();
-    assert.equal(await w.wait("t1", false), false);
+    expect(await w.wait("t1", false)).toBe(false);
   });
 });

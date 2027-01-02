@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { type ClipboardLike, OsClipboard } from "./osClipboard.ts";
 
@@ -29,9 +28,9 @@ describe("OsClipboard", () => {
     const f = fakeClipboard("old");
     const c = new OsClipboard(() => f.cb);
     await c.write("new");
-    assert.equal(f.text, "new");
-    assert.equal(c.unwritten, undefined);
-    assert.equal(await c.read(), "new");
+    expect(f.text).toBe("new");
+    expect(c.unwritten).toBeUndefined();
+    expect(await c.read()).toBe("new");
   });
 
   it("断られたら覚えておき、flush で書き直す。覚えている間の貼り付けはその文字", async () => {
@@ -43,15 +42,15 @@ describe("OsClipboard", () => {
     );
     f.allow = false;
     await c.write("copied");
-    assert.equal(f.text, "old");
-    assert.equal(c.unwritten, "copied");
-    assert.equal(errors.length, 1);
-    assert.equal(await c.read(), "copied");
+    expect(f.text).toBe("old");
+    expect(c.unwritten).toBe("copied");
+    expect(errors.length).toBe(1);
+    expect(await c.read()).toBe("copied");
 
     f.allow = true;
     await c.flush();
-    assert.equal(f.text, "copied");
-    assert.equal(c.unwritten, undefined);
+    expect(f.text).toBe("copied");
+    expect(c.unwritten).toBeUndefined();
   });
 
   it("discard したら書き直さず、OS のクリップボードの内容を貼る", async () => {
@@ -64,14 +63,14 @@ describe("OsClipboard", () => {
     c.discard();
     await f.cb.writeText("other");
     await c.flush();
-    assert.equal(f.text, "other");
-    assert.equal(c.unwritten, undefined);
-    assert.equal(await c.read(), "other");
+    expect(f.text).toBe("other");
+    expect(c.unwritten).toBeUndefined();
+    expect(await c.read()).toBe("other");
   });
 
   it("クリップボードが無ければ、読むと空", async () => {
     const c = new OsClipboard(() => undefined);
-    assert.equal(await c.read(), "");
+    expect(await c.read()).toBe("");
   });
 });
 
@@ -79,8 +78,8 @@ describe("OsClipboard.write の戻り値", () => {
   it("書けたら true、断られたら false", async () => {
     const f = fakeClipboard();
     const c = new OsClipboard(() => f.cb);
-    assert.equal(await c.write("a"), true);
+    expect(await c.write("a")).toBe(true);
     f.allow = false;
-    assert.equal(await c.write("b"), false);
+    expect(await c.write("b")).toBe(false);
   });
 });

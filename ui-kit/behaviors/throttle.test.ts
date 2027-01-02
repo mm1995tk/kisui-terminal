@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { throttle, type Timers } from "./throttle.ts";
 
@@ -29,7 +28,7 @@ describe("throttle", () => {
     const { timers } = fakeTimers();
     let n = 0;
     throttle(() => n++, 100, timers)();
-    assert.equal(n, 1);
+    expect(n).toBe(1);
   });
 
   it("間隔の間の呼び出しは、明けたとき 1 回にまとめる", () => {
@@ -39,13 +38,13 @@ describe("throttle", () => {
     t();
     t();
     t();
-    assert.equal(n, 1);
+    expect(n).toBe(1);
     fire();
-    assert.equal(n, 2);
+    expect(n).toBe(2);
     fire(); // 間隔の間に呼ばれなければ、もう実行しない
-    assert.equal(n, 2);
+    expect(n).toBe(2);
     t();
-    assert.equal(n, 3);
+    expect(n).toBe(3);
   });
 
   it("cancel すると待っていた実行をやめる", () => {
@@ -55,9 +54,9 @@ describe("throttle", () => {
     t();
     t();
     t.cancel();
-    assert.equal(fire(), false);
-    assert.equal(n, 1);
+    expect(fire()).toBe(false);
+    expect(n).toBe(1);
     t();
-    assert.equal(n, 2);
+    expect(n).toBe(2);
   });
 });

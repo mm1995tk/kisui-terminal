@@ -1,4 +1,4 @@
-// Dialog を Esc で閉じるキーの判定。DOM を使わないので node --test で確かめられる。
+// Dialog を Esc で閉じるキーの判定。DOM を使わない。
 
 import { type ComposingKeyLike, isComposingKey } from "../ime.ts";
 

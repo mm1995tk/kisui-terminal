@@ -1,5 +1,5 @@
 // ワークスペースの中のタブを指す記録（TabRef）と、それを 1 つの文字列で指すキー（refKey）。model.ts と mixed.ts が使う。
-// DOM も Tauri も Solid も使わない（node --test で確かめられる）。
+// DOM も Tauri も Solid も使わない。
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 

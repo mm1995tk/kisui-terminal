@@ -2,7 +2,7 @@
 // Dialog は、ブラウザのタブ 1 つ（とそのページ）を対象にし、今の状態（題・URL・読み込み・シークレット・履歴の有無）を見せて、
 // そのページへの操作を 1 行ずつ並べる。今できない操作は、行にその理由を出す（押してから知るのでなく、先に見せる）。
 // 操作そのものは features/commands/run.ts の runBrowserOn が行う（リーダーの Shortcut・設定の Shortcut の browser.* と同じ処理）。
-// 画面にも Solid にも依存しない（node --test で確かめられる）。
+// 画面にも Solid にも依存しない。
 
 import { T, type Key } from "../i18n/index.ts";
 import { isNewTab } from "./newTab.ts";

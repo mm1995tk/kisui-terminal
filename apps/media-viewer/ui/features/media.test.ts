@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import {
   baseName,
@@ -37,10 +36,10 @@ describe("loadFile", () => {
       "video/webm",
       (r) => seen.push(r),
     );
-    assert.deepEqual(calls, [undefined, 4, 8]);
-    assert.equal(blob.type, "video/webm");
-    assert.equal(await blob.text(), body);
-    assert.deepEqual(seen, [0.4, 0.8, 1]);
+    expect(calls).toStrictEqual([undefined, 4, 8]);
+    expect(blob.type).toBe("video/webm");
+    expect(await blob.text()).toBe(body);
+    expect(seen).toStrictEqual([0.4, 0.8, 1]);
   });
 
   it("Blob の type は渡したもので、media.read の返事の mime は使わない", async () => {
@@ -53,21 +52,18 @@ describe("loadFile", () => {
     });
     const signal = new AbortController().signal;
     const pdf = fileMime("pdf", "/a/doc.pdf", "text/html");
-    assert.equal(pdf, "application/pdf");
-    assert.equal(
-      (await loadFile(served, signal, pdf!)).type,
-      "application/pdf",
-    );
+    expect(pdf).toBe("application/pdf");
+    expect((await loadFile(served, signal, pdf!)).type).toBe("application/pdf");
     const png = fileMime("image", "/a/pic.png", "text/html");
-    assert.equal(png, "image/png");
-    assert.equal((await loadFile(served, signal, png!)).type, "image/png");
+    expect(png).toBe("image/png");
+    expect((await loadFile(served, signal, png!)).type).toBe("image/png");
     const mp4 = fileMime("video", "/a/clip.mp4", "text/html");
-    assert.equal(mp4, "video/mp4");
-    assert.equal((await loadFile(served, signal, mp4!)).type, "video/mp4");
+    expect(mp4).toBe("video/mp4");
+    expect((await loadFile(served, signal, mp4!)).type).toBe("video/mp4");
   });
 
   it("大きすぎる動画は取らない", async () => {
-    await assert.rejects(
+    await expect(
       loadFile(
         async () => ({
           mime: "video/mp4",
@@ -78,8 +74,7 @@ describe("loadFile", () => {
         new AbortController().signal,
         "video/mp4",
       ),
-      /too large/,
-    );
+    ).rejects.toThrow(/too large/);
   });
 
   it("種類ごとの上限で断る", async () => {
@@ -89,31 +84,29 @@ describe("loadFile", () => {
       data: "",
       eof: false,
     });
-    await assert.rejects(
+    await expect(
       loadFile(r, new AbortController().signal, "image/png", () => {}, 10),
-      /too large/,
-    );
-    assert.equal(tooLarge("image", MAX_BYTES.image! + 1), true);
-    assert.equal(tooLarge("image", MAX_BYTES.image!), false);
-    assert.equal(tooLarge("video", MAX_BYTES.image! + 1), false);
-    assert.equal(tooLarge("pdf", MAX_BYTES.pdf! + 1), true);
+    ).rejects.toThrow(/too large/);
+    expect(tooLarge("image", MAX_BYTES.image! + 1)).toBe(true);
+    expect(tooLarge("image", MAX_BYTES.image!)).toBe(false);
+    expect(tooLarge("video", MAX_BYTES.image! + 1)).toBe(false);
+    expect(tooLarge("pdf", MAX_BYTES.pdf! + 1)).toBe(true);
   });
 
   it("進まなければ打ち切る", async () => {
-    await assert.rejects(
+    await expect(
       loadFile(
         async () => ({ mime: "video/mp4", size: 10, data: "", eof: false }),
         new AbortController().signal,
         "video/mp4",
       ),
-      /empty chunk/,
-    );
+    ).rejects.toThrow(/empty chunk/);
   });
 
   it("中止したら続きを取らない", async () => {
     const ac = new AbortController();
     let n = 0;
-    await assert.rejects(
+    await expect(
       loadFile(
         async () => {
           n++;
@@ -123,44 +116,42 @@ describe("loadFile", () => {
         ac.signal,
         "video/mp4",
       ),
-    );
-    assert.equal(n, 1);
+    ).rejects.toThrow();
+    expect(n).toBe(1);
   });
 });
 
 describe("fileMime", () => {
   it("ペインの種類と拡張子で決める（serve の言う型より先）", () => {
-    assert.equal(fileMime("pdf", "/a/b.PDF", "text/html"), "application/pdf");
-    assert.equal(fileMime("image", "/a/b.JPG", "text/html"), "image/jpeg");
-    assert.equal(fileMime("image", "/a/b.svg", "image/png"), "image/svg+xml");
-    assert.equal(
-      fileMime("video", "/a.b/c.mov", "text/html"),
+    expect(fileMime("pdf", "/a/b.PDF", "text/html")).toBe("application/pdf");
+    expect(fileMime("image", "/a/b.JPG", "text/html")).toBe("image/jpeg");
+    expect(fileMime("image", "/a/b.svg", "image/png")).toBe("image/svg+xml");
+    expect(fileMime("video", "/a.b/c.mov", "text/html")).toBe(
       "video/quicktime",
     );
-    assert.equal(fileMime("video", "C:\\a\\c.webm", ""), "video/webm");
+    expect(fileMime("video", "C:\\a\\c.webm", "")).toBe("video/webm");
   });
 
   it("拡張子がその種類のものでなければ、serve の言う型がその種類の型のときだけ使う", () => {
     // kisui open が中身から種類を決めたファイル（拡張子が無い・違う）
-    assert.equal(fileMime("image", "/a/photo", "image/png"), "image/png");
-    assert.equal(
-      fileMime("pdf", "/a/doc.bin", "application/pdf"),
+    expect(fileMime("image", "/a/photo", "image/png")).toBe("image/png");
+    expect(fileMime("pdf", "/a/doc.bin", "application/pdf")).toBe(
       "application/pdf",
     );
-    assert.equal(fileMime("video", "/a.mp4/clip", "video/webm"), "video/webm");
+    expect(fileMime("video", "/a.mp4/clip", "video/webm")).toBe("video/webm");
     // ほかの種類の型・HTML・空は使わない
-    assert.equal(fileMime("pdf", "/a/doc", "text/html"), undefined);
-    assert.equal(fileMime("pdf", "/a/doc.html", "text/html"), undefined);
-    assert.equal(fileMime("pdf", "/a/doc.png", "image/png"), undefined);
-    assert.equal(fileMime("image", "/a/photo", "application/pdf"), undefined);
-    assert.equal(fileMime("image", "/a/photo.pdf", ""), undefined);
-    assert.equal(fileMime("video", "/a/clip", "image/svg+xml"), undefined);
+    expect(fileMime("pdf", "/a/doc", "text/html")).toBeUndefined();
+    expect(fileMime("pdf", "/a/doc.html", "text/html")).toBeUndefined();
+    expect(fileMime("pdf", "/a/doc.png", "image/png")).toBeUndefined();
+    expect(fileMime("image", "/a/photo", "application/pdf")).toBeUndefined();
+    expect(fileMime("image", "/a/photo.pdf", "")).toBeUndefined();
+    expect(fileMime("video", "/a/clip", "image/svg+xml")).toBeUndefined();
   });
 
   it("知らない種類は決めない", () => {
-    assert.equal(fileMime("html", "/a/b.html", "text/html"), undefined);
-    assert.equal(fileMime("constructor", "/a/b.png", "image/png"), undefined);
-    assert.equal(fileMime("", "/a/b.pdf", "application/pdf"), undefined);
+    expect(fileMime("html", "/a/b.html", "text/html")).toBeUndefined();
+    expect(fileMime("constructor", "/a/b.png", "image/png")).toBeUndefined();
+    expect(fileMime("", "/a/b.pdf", "application/pdf")).toBeUndefined();
   });
 
   it("拡張子の表は apps/media-viewer/backend/kinds.go の fileKinds と同じ", () => {
@@ -182,8 +173,8 @@ describe("fileMime", () => {
       [...t]
         .map(([k, v]) => [k, [...v].sort()] as const)
         .sort(([a], [b]) => a.localeCompare(b));
-    assert.equal(want.size, 3);
-    assert.deepEqual(sorted(FILE_MIME), sorted(want));
+    expect(want.size).toBe(3);
+    expect(sorted(FILE_MIME)).toStrictEqual(sorted(want));
   });
 });
 
@@ -198,23 +189,23 @@ describe("操作", () => {
       ...o,
     });
   it("キーを動画の操作にする", () => {
-    assert.deepEqual(k(" "), { kind: "toggle" });
-    assert.deepEqual(k("ArrowLeft"), { kind: "seek", dt: -5 });
-    assert.deepEqual(k("l"), { kind: "seek", dt: 10 });
-    assert.deepEqual(k("m"), { kind: "mute" });
-    assert.deepEqual(k("Escape"), { kind: "leave" });
-    assert.equal(k("x"), null);
+    expect(k(" ")).toStrictEqual({ kind: "toggle" });
+    expect(k("ArrowLeft")).toStrictEqual({ kind: "seek", dt: -5 });
+    expect(k("l")).toStrictEqual({ kind: "seek", dt: 10 });
+    expect(k("m")).toStrictEqual({ kind: "mute" });
+    expect(k("Escape")).toStrictEqual({ kind: "leave" });
+    expect(k("x")).toBeNull();
     // GUI のショートカット（Cmd+D・リーダーなど）は動画で受けない
-    assert.equal(k("ArrowLeft", { ctrlKey: true, shiftKey: true }), null);
-    assert.equal(k("k", { metaKey: true }), null);
+    expect(k("ArrowLeft", { ctrlKey: true, shiftKey: true })).toBeNull();
+    expect(k("k", { metaKey: true })).toBeNull();
   });
   it("再生位置は 0 から長さまで", () => {
-    assert.equal(seekTo(3, -5, 100), 0);
-    assert.equal(seekTo(98, 5, 100), 100);
-    assert.equal(seekTo(10, 5, NaN), 15);
+    expect(seekTo(3, -5, 100)).toBe(0);
+    expect(seekTo(98, 5, 100)).toBe(100);
+    expect(seekTo(10, 5, NaN)).toBe(15);
   });
   it("見出しはパスの最後の名前", () => {
-    assert.equal(baseName("/a/b/c.mp4"), "c.mp4");
-    assert.equal(baseName("c.mp4"), "c.mp4");
+    expect(baseName("/a/b/c.mp4")).toBe("c.mp4");
+    expect(baseName("c.mp4")).toBe("c.mp4");
   });
 });

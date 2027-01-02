@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { proxyEditKey, proxyPanelKey } from "./keys.ts";
 
@@ -14,52 +13,50 @@ const key = (key: string, mods: Partial<KeyboardEventInit> = {}) => ({
 
 describe("プロキシのパネルのキー", () => {
   it("一覧を動かす・中身を切り替える・戻る・閉じる", () => {
-    assert.equal(proxyPanelKey(key("j")), "next");
-    assert.equal(proxyPanelKey(key("ArrowUp")), "prev");
-    assert.equal(proxyPanelKey(key("g")), "first");
-    assert.equal(proxyPanelKey(key("G", { shiftKey: true })), "last");
-    assert.equal(proxyPanelKey(key("Tab")), "side");
-    assert.equal(proxyPanelKey(key("Tab", { shiftKey: true })), "side");
-    assert.equal(proxyPanelKey(key("l")), "side");
-    assert.equal(proxyPanelKey(key("Escape")), "back");
-    assert.equal(proxyPanelKey(key("q")), "close");
-    assert.equal(proxyPanelKey(key("e")), "edit");
-    assert.equal(proxyPanelKey(key("i")), "hold");
-    assert.equal(proxyPanelKey(key("f")), "forward");
-    assert.equal(proxyPanelKey(key("d")), "drop");
+    expect(proxyPanelKey(key("j"))).toBe("next");
+    expect(proxyPanelKey(key("ArrowUp"))).toBe("prev");
+    expect(proxyPanelKey(key("g"))).toBe("first");
+    expect(proxyPanelKey(key("G", { shiftKey: true }))).toBe("last");
+    expect(proxyPanelKey(key("Tab"))).toBe("side");
+    expect(proxyPanelKey(key("Tab", { shiftKey: true }))).toBe("side");
+    expect(proxyPanelKey(key("l"))).toBe("side");
+    expect(proxyPanelKey(key("Escape"))).toBe("back");
+    expect(proxyPanelKey(key("q"))).toBe("close");
+    expect(proxyPanelKey(key("e"))).toBe("edit");
+    expect(proxyPanelKey(key("i"))).toBe("hold");
+    expect(proxyPanelKey(key("f"))).toBe("forward");
+    expect(proxyPanelKey(key("d"))).toBe("drop");
   });
 
   it("修飾キーつき・ほかのキーは受けない（リーダーや Shortcut に残す）", () => {
-    assert.equal(proxyPanelKey(key("j", { ctrlKey: true })), null);
-    assert.equal(proxyPanelKey(key("k", { metaKey: true })), null);
-    assert.equal(proxyPanelKey(key("x")), null);
-    assert.equal(proxyPanelKey(key("?", { shiftKey: true })), null);
+    expect(proxyPanelKey(key("j", { ctrlKey: true }))).toBeNull();
+    expect(proxyPanelKey(key("k", { metaKey: true }))).toBeNull();
+    expect(proxyPanelKey(key("x"))).toBeNull();
+    expect(proxyPanelKey(key("?", { shiftKey: true }))).toBeNull();
   });
 });
 
 describe("要求を書き換える欄のキー（#410）", () => {
   it("Cmd+Enter（macOS）・Ctrl+Enter（ほか）で送り、Esc でやめる", () => {
-    assert.equal(proxyEditKey(key("Enter", { metaKey: true }), true), "send");
-    assert.equal(proxyEditKey(key("Enter", { ctrlKey: true }), false), "send");
-    assert.equal(proxyEditKey(key("Escape"), true), "cancel");
+    expect(proxyEditKey(key("Enter", { metaKey: true }), true)).toBe("send");
+    expect(proxyEditKey(key("Enter", { ctrlKey: true }), false)).toBe("send");
+    expect(proxyEditKey(key("Escape"), true)).toBe("cancel");
   });
 
   it("Enter だけ・ほかの修飾キー・字は欄に残す", () => {
-    assert.equal(proxyEditKey(key("Enter"), true), null);
-    assert.equal(proxyEditKey(key("Enter", { ctrlKey: true }), true), null);
-    assert.equal(proxyEditKey(key("Enter", { metaKey: true }), false), null);
-    assert.equal(
+    expect(proxyEditKey(key("Enter"), true)).toBeNull();
+    expect(proxyEditKey(key("Enter", { ctrlKey: true }), true)).toBeNull();
+    expect(proxyEditKey(key("Enter", { metaKey: true }), false)).toBeNull();
+    expect(
       proxyEditKey(key("Enter", { metaKey: true, shiftKey: true }), true),
-      null,
-    );
-    assert.equal(proxyEditKey(key("e"), true), null);
-    assert.equal(proxyEditKey(key("q"), true), null);
+    ).toBeNull();
+    expect(proxyEditKey(key("e"), true)).toBeNull();
+    expect(proxyEditKey(key("q"), true)).toBeNull();
   });
 
   it("かな漢字変換の確定は受けない", () => {
-    assert.equal(
+    expect(
       proxyEditKey(key("Enter", { metaKey: true, isComposing: true }), true),
-      null,
-    );
+    ).toBeNull();
   });
 });

@@ -1,17 +1,7 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { PaneContent } from "./app.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { batch, createRoot, createSignal } = await import("solid-js");
 const { createPaneFocus, holdKeys } = await import("./createPaneFocus.ts");
 
@@ -140,17 +130,17 @@ describe("createPaneFocus", () => {
 
   it("キーのある Pane が消えたら、今の Pane に向ける", async () => {
     const s = setup([t1, x1], "t1");
-    assert.deepEqual(await s.show([x1], "x1", body), ["x1"]);
+    expect(await s.show([x1], "x1", body)).toStrictEqual(["x1"]);
     s.dispose();
   });
 
   it("消えると同時に代わりの Pane が入っても（数が同じでも）、その Pane に向ける", async () => {
     const s = setup([t1, x1], "t1");
-    assert.deepEqual(await s.show([t2, x1], "t2", body), ["t2"]);
+    expect(await s.show([t2, x1], "t2", body)).toStrictEqual(["t2"]);
     s.dispose();
     // 前の Pane が、新しい Pane が描けるまで残っていて、キーもそこにある
     const held = setup([t1, x1], "t1");
-    assert.deepEqual(await held.show([t2, x1], "t2"), ["t2"]);
+    expect(await held.show([t2, x1], "t2")).toStrictEqual(["t2"]);
     held.dispose();
   });
 
@@ -160,7 +150,7 @@ describe("createPaneFocus", () => {
       const late = pane("t2");
       const shown = s.show([late, x1], "t2", body);
       s.focus.register(late, () => {}); // まだ開いていない
-      assert.deepEqual(await shown, []);
+      expect(await shown).toStrictEqual([]);
       s.put(late);
       page.activeElement = at;
       while (frames.length > 0) frames.shift()!();
@@ -168,9 +158,9 @@ describe("createPaneFocus", () => {
       await s.show([t1, x1], "t1", body);
       return el;
     };
-    assert.equal(((await show(body)) as El).name, "t2");
+    expect(((await show(body)) as El).name).toBe("t2");
     const dialog = { name: "dialog" }; // 待つ間に人が移った
-    assert.equal(await show(dialog), dialog);
+    expect(await show(dialog)).toBe(dialog);
     s.dispose();
   });
 
@@ -188,12 +178,12 @@ describe("createPaneFocus", () => {
     s.focus.register(again, () => {}); // まだ開いていない
     await shown;
     step(30);
-    assert.equal(page.activeElement, body);
+    expect(page.activeElement).toBe(body);
     s.put(again);
     step(1);
-    assert.equal((page.activeElement as El).name, "t1");
+    expect((page.activeElement as El).name).toBe("t1");
     step(1);
-    assert.equal(frames.length, 0);
+    expect(frames.length).toBe(0);
     s.dispose();
   });
 
@@ -201,8 +191,8 @@ describe("createPaneFocus", () => {
     const s = setup([t1], "t1");
     await s.show([], undefined, body);
     const field = new El("sidebar");
-    assert.deepEqual(await s.show([t2], "t2", field), []);
-    assert.equal(page.activeElement, field);
+    expect(await s.show([t2], "t2", field)).toStrictEqual([]);
+    expect(page.activeElement).toBe(field);
     // 開くのを待つ間に移った
     await s.show([], undefined, body);
     const late: PaneContent = { ...pane("t3"), drawsLater: true };
@@ -213,32 +203,32 @@ describe("createPaneFocus", () => {
     page.activeElement = field;
     s.put(late);
     step(5);
-    assert.equal(page.activeElement, field);
+    expect(page.activeElement).toBe(field);
     s.dispose();
   });
 
   it("消した Pane が、キーを向ける Pane として戻ってきたら、その Pane に向ける", async () => {
     const s = setup([t1, x1], "x1");
-    assert.deepEqual(await s.show([t1], "t1", body), ["t1"]);
-    assert.deepEqual(await s.show([t1, x1], "x1"), ["x1"]);
-    assert.deepEqual(await s.show([t1, t2, x1], "x1"), []); // 足しただけの Pane には向けない
+    expect(await s.show([t1], "t1", body)).toStrictEqual(["t1"]);
+    expect(await s.show([t1, x1], "x1")).toStrictEqual(["x1"]);
+    expect(await s.show([t1, t2, x1], "x1")).toStrictEqual([]); // 足しただけの Pane には向けない
     s.dispose();
   });
 
   it("ほかの Pane が消えても、キーは今の Pane のまま", async () => {
     const s = setup([t1, x1], "x1");
-    assert.deepEqual(await s.show([t2, x1], "x1"), []);
-    assert.deepEqual(await s.show([x1], "x1"), []);
+    expect(await s.show([t2, x1], "x1")).toStrictEqual([]);
+    expect(await s.show([x1], "x1")).toStrictEqual([]);
     s.dispose();
   });
 
   it("キーが並びの外（Dialog など）にあれば、取り戻さない", async () => {
     const s = setup([t1, x1], "t1");
-    assert.deepEqual(await s.show([t2, x1], "t2", { name: "dialog" }), []);
+    expect(await s.show([t2, x1], "t2", { name: "dialog" })).toStrictEqual([]);
     s.focus.on.focusOut({
       relatedTarget: { name: "sidebar" },
     } as unknown as FocusEvent);
-    assert.deepEqual(await s.show([x1], "x1", body), []);
+    expect(await s.show([x1], "x1", body)).toStrictEqual([]);
     s.dispose();
   });
 
@@ -250,13 +240,13 @@ describe("createPaneFocus", () => {
 
   it("Dialog の中で Pane を足したら、閉じたとき、開く前の Pane でなく、足した Pane に向ける", async () => {
     const s = setup([t1], "t1");
-    assert.equal(await s.dialog(() => s.show([t1, x1], "x1")), true);
-    assert.equal(at(), "x1");
+    expect(await s.dialog(() => s.show([t1, x1], "x1"))).toBe(true);
+    expect(at()).toBe("x1");
     // キーを向ける Pane が替わっていなければ、開く前の所へ戻してよい
-    assert.equal(await s.dialog(() => s.show([t1, x1, t2], "x1")), false);
-    assert.equal(at(), "x1");
+    expect(await s.dialog(() => s.show([t1, x1, t2], "x1"))).toBe(false);
+    expect(at()).toBe("x1");
     s.dispose();
-    assert.equal(await s.dialog(() => Promise.resolve()), false);
+    expect(await s.dialog(() => Promise.resolve())).toBe(false);
   });
 
   it("ページにキーがあるときに開いた Dialog の中で、ほかの Pane に替えたら、閉じたとき、その Pane に向ける", async () => {
@@ -264,13 +254,13 @@ describe("createPaneFocus", () => {
     await s.show([t1, x1], "x1");
     s.makePage(x1);
     s.focus.focusActive();
-    assert.equal(page.activeElement, body);
+    expect(page.activeElement).toBe(body);
     // 替えていなければ、画面からは何もしない（ページが出たときに、pageViews.ts が戻す）
-    assert.equal(await s.dialog(() => Promise.resolve()), false);
-    assert.deepEqual(s.took(), []);
+    expect(await s.dialog(() => Promise.resolve())).toBe(false);
+    expect(s.took()).toStrictEqual([]);
     // ページのタブを閉じて、ターミナルのタブが出た
-    assert.equal(await s.dialog(() => s.show([t2], "t2")), true);
-    assert.equal(at(), "t2");
+    expect(await s.dialog(() => s.show([t2], "t2"))).toBe(true);
+    expect(at()).toBe("t2");
     s.dispose();
   });
 
@@ -283,20 +273,20 @@ describe("createPaneFocus", () => {
     const closing = first.close();
     const next = open(); // 前の Dialog から受けたキーを、まだ向けていない
     await closing;
-    assert.equal(page.activeElement, next.el);
-    assert.equal(await next.close(), true);
-    assert.equal(at(), "t2");
+    expect(page.activeElement).toBe(next.el);
+    expect(await next.close()).toBe(true);
+    expect(at()).toBe("t2");
     s.dispose();
   });
 
   it("Dialog の中でページの Pane に替えて閉じた後は、次の Dialog でまた向け直さない", async () => {
     const s = setup([t1, x1], "t1");
     s.makePage(x1);
-    assert.equal(await s.dialog(() => s.show([t1, x1], "x1")), true);
+    expect(await s.dialog(() => s.show([t1, x1], "x1"))).toBe(true);
     runFrames();
-    assert.equal(s.took().at(-1), "x1");
-    assert.equal(await s.dialog(() => Promise.resolve()), false);
-    assert.deepEqual(s.took(), []);
+    expect(s.took().at(-1)).toBe("x1");
+    expect(await s.dialog(() => Promise.resolve())).toBe(false);
+    expect(s.took()).toStrictEqual([]);
     s.dispose();
   });
 
@@ -307,17 +297,17 @@ describe("createPaneFocus", () => {
     const outer = open("outer");
     await s.show([t2], "t2");
     const inner = open("inner");
-    assert.equal(await inner.close(), false);
-    assert.equal(page.activeElement, outer.el);
+    expect(await inner.close()).toBe(false);
+    expect(page.activeElement).toBe(outer.el);
     // 下の Dialog の中の、キーのあった要素が消えていて、body から開いた
     page.activeElement = body;
     const lost = open("lost");
     await s.show([t1], "t1");
     s.took();
-    assert.equal(await lost.close(), true);
-    assert.deepEqual(s.took(), []);
-    assert.equal(await outer.close(), true);
-    assert.equal(at(), "t1");
+    expect(await lost.close()).toBe(true);
+    expect(s.took()).toStrictEqual([]);
+    expect(await outer.close()).toBe(true);
+    expect(at()).toBe("t1");
     s.dispose();
   });
 
@@ -327,8 +317,8 @@ describe("createPaneFocus", () => {
     const over = open("over");
     await under.close();
     page.activeElement = over.el; // 上の Dialog が出ている間、後ろは触れない
-    assert.equal(await over.close(), true);
-    assert.equal(at(), "t1");
+    expect(await over.close()).toBe(true);
+    expect(at()).toBe("t1");
     s.dispose();
   });
 
@@ -341,11 +331,11 @@ describe("createPaneFocus", () => {
       s.focus.on.focusIn();
     };
     type();
-    assert.equal(await s.dialog(() => Promise.resolve()), false);
-    assert.equal(at(), "url bar");
+    expect(await s.dialog(() => Promise.resolve())).toBe(false);
+    expect(at()).toBe("url bar");
     type();
-    assert.equal(await s.dialog(() => s.show([x1, t1], "t1")), true);
-    assert.equal(at(), "t1");
+    expect(await s.dialog(() => s.show([x1, t1], "t1"))).toBe(true);
+    expect(at()).toBe("t1");
     s.dispose();
   });
 
@@ -353,12 +343,12 @@ describe("createPaneFocus", () => {
     const s = setup([t1], "t1");
     const row = new El("sidebar");
     page.activeElement = row;
-    assert.equal(await s.dialog(() => s.show([t2], "t2")), false);
-    assert.equal(at(), "sidebar");
+    expect(await s.dialog(() => s.show([t2], "t2"))).toBe(false);
+    expect(at()).toBe("sidebar");
     // サイドバーの行が消えたときの行き先は、サイドバーが決める
     const d = open();
     row.isConnected = false;
-    assert.equal(await d.close(), false);
+    expect(await d.close()).toBe(false);
     s.dispose();
   });
 
@@ -368,29 +358,29 @@ describe("createPaneFocus", () => {
     const d = open();
     app.isConnected = false;
     s.put(t1);
-    assert.equal(await d.close(), true);
-    assert.equal(at(), "t1");
-    assert.notEqual(page.activeElement, app);
+    expect(await d.close()).toBe(true);
+    expect(at()).toBe("t1");
+    expect(page.activeElement).not.toBe(app);
     s.dispose();
   });
 
   it("向ける先がまだ無ければ、偽を返す（呼んだ側が、あとでもう一度向ける）", async () => {
     const a = pane("a");
     const s = setup([a], "a");
-    assert.equal(s.focus.focusActive(), true);
+    expect(s.focus.focusActive()).toBe(true);
     // 並びは届いたが、Pane の中身が、キーを受ける関数をまだ渡していない
     s.focus.register(a, undefined);
-    assert.equal(s.focus.focusActive(), false);
+    expect(s.focus.focusActive()).toBe(false);
     s.put(a);
-    assert.equal(s.focus.focusActive(), true);
+    expect(s.focus.focusActive()).toBe(true);
     await s.show([], undefined);
-    assert.equal(s.focus.focusActive(), false);
+    expect(s.focus.focusActive()).toBe(false);
     s.dispose();
   });
 
   it("Pane が 1 つも無くなったら、何もしない", async () => {
     const s = setup([t1], "t1");
-    assert.equal(await s.dialog(() => s.show([], undefined)), false);
+    expect(await s.dialog(() => s.show([], undefined))).toBe(false);
     s.dispose();
   });
 
@@ -400,8 +390,8 @@ describe("createPaneFocus", () => {
     await s.show([t1, x1], "x1");
     const closing = d.close();
     page.activeElement = new El("sidebar");
-    assert.equal(await closing, true);
-    assert.equal(at(), "sidebar");
+    expect(await closing).toBe(true);
+    expect(at()).toBe("sidebar");
     s.dispose();
   });
 
@@ -412,10 +402,10 @@ describe("createPaneFocus", () => {
     const closing = first.close();
     const next = open("next dialog"); // 前の Dialog が消えた後の body から開いた
     await closing;
-    assert.equal(at(), "next dialog");
-    assert.equal(await next.close(), true);
-    assert.equal(at(), "x1");
-    assert.equal(await s.dialog(() => Promise.resolve()), false);
+    expect(at()).toBe("next dialog");
+    expect(await next.close()).toBe(true);
+    expect(at()).toBe("x1");
+    expect(await s.dialog(() => Promise.resolve())).toBe(false);
     s.dispose();
   });
 
@@ -424,7 +414,7 @@ describe("createPaneFocus", () => {
     s.focus.register(x1, () => {}); // 開いている途中
     await s.show([t1, x1], "x1");
     s.focus.focusActive();
-    assert.equal(at(), "body");
+    expect(at()).toBe("body");
     s.dispose();
   });
 });

@@ -20,11 +20,10 @@ Run these from the Nix devShell (`nix develop`, or `direnv allow`):
 go test ./...        # must pass (kisui and shj; go test ./apps/editor/... for shj alone)
 golangci-lint run    # must report 0 issues (.golangci.yml)
 npm run lint         # the web UI: must report nothing (oxlint.config.ts)
-npm test             # the web UI
-npm run test:extension  # the browser extension (apps/browser/extension/)
+npm test             # the web UI and the browser extension (Vitest; npx vitest run <path> for a part of them)
 cargo test           # the native side
 nix fmt              # must leave no changes (nixfmt / gofmt / taplo / rustfmt / oxfmt)
-nix flake check      # what CI runs: formatting, golangci-lint, go test, the build (cargo test), npm test and the extension
+nix flake check      # what CI runs: formatting, golangci-lint, go test, the build (cargo test), npm run lint and npm test
 ```
 
 Run every command from the root of the repository. `go.mod`, `package.json` and `Cargo.toml` (a workspace with the crates of the native side and `apps/terminal/backend/emulator/wasm/`; the versions of the dependencies are in its `[workspace.dependencies]`) are all there. Do not `cd` into `desktop/`.

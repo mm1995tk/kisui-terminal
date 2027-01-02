@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { WindowRunReport } from "../../infrastructure/rpc/protocol.ts";
 import { LOCAL } from "../sessions/native.ts";
@@ -96,7 +95,7 @@ describe("Window 全体の Command の CLI（#517）", () => {
     await run("scale", { action: "in" });
     await run("scale", { action: "reset" });
     await run("notice.dismiss");
-    assert.deepEqual(ran, [
+    expect(ran).toStrictEqual([
       { id: "sidebar.toggle" },
       { id: "scale", arg: "in" },
       { id: "scale", arg: "reset" },
@@ -106,42 +105,40 @@ describe("Window 全体の Command の CLI（#517）", () => {
 
   it("scale は、in・out・reset のほかを断る", async () => {
     const { ran, run } = setup();
-    await assert.rejects(run("scale", { action: "huge" }));
-    await assert.rejects(run("scale", {}));
-    assert.deepEqual(ran, []);
+    await expect(run("scale", { action: "huge" })).rejects.toThrow();
+    await expect(run("scale", {})).rejects.toThrow();
+    expect(ran).toStrictEqual([]);
   });
 
   it("notice.update・notice.openDownload・notice.revealDownload は、相手が無ければ何もせずに断る", async () => {
     const none = setup();
-    await assert.rejects(none.run("notice.update"));
-    await assert.rejects(
+    await expect(none.run("notice.update")).rejects.toThrow();
+    await expect(
       none.run("notice.openDownload", { name: "report.pdf" }),
-    );
-    await assert.rejects(none.run("notice.revealDownload"));
-    assert.deepEqual(none.ran, []);
+    ).rejects.toThrow();
+    await expect(none.run("notice.revealDownload")).rejects.toThrow();
+    expect(none.ran).toStrictEqual([]);
     // 新しい版は、`kisui update` と同じく調べ直してから断る
-    assert.deepEqual(none.calls, [["checkNow"]]);
+    expect(none.calls).toStrictEqual([["checkNow"]]);
     const some = setup({ update: true, download: true });
     await some.run("notice.update");
-    assert.deepEqual(some.calls, [["checkNow"], ["install"]]);
+    expect(some.calls).toStrictEqual([["checkNow"], ["install"]]);
   });
 
   it("notice.openDownload は、名前が最後のダウンロードと同じときだけ開き、開いた名前を返す", async () => {
     const s = setup({ download: true });
-    await assert.rejects(
+    await expect(
       s.run("notice.openDownload", { name: "evil.command" }),
-      /report\.pdf/,
-    );
-    await assert.rejects(s.run("notice.openDownload", {}));
-    assert.deepEqual(s.calls, []);
-    assert.deepEqual(
+    ).rejects.toThrow(/report\.pdf/);
+    await expect(s.run("notice.openDownload", {})).rejects.toThrow();
+    expect(s.calls).toStrictEqual([]);
+    expect(
       await s.run("notice.openDownload", { name: "report.pdf" }),
-      { name: "report.pdf" },
-    );
-    assert.deepEqual(await s.run("notice.revealDownload"), {
+    ).toStrictEqual({ name: "report.pdf" });
+    expect(await s.run("notice.revealDownload")).toStrictEqual({
       name: "report.pdf",
     });
-    assert.deepEqual(s.calls, [
+    expect(s.calls).toStrictEqual([
       ["open", "report.pdf"],
       ["reveal", "report.pdf"],
     ]);
@@ -149,26 +146,28 @@ describe("Window 全体の Command の CLI（#517）", () => {
 
   it("notice.openDownload・notice.revealDownload は、開けなかったら失敗を返す", async () => {
     const s = setup({ download: true, useFails: true });
-    await assert.rejects(s.run("notice.openDownload", { name: "report.pdf" }));
-    await assert.rejects(s.run("notice.revealDownload"));
+    await expect(
+      s.run("notice.openDownload", { name: "report.pdf" }),
+    ).rejects.toThrow();
+    await expect(s.run("notice.revealDownload")).rejects.toThrow();
   });
 
   it("notice.focusNotified は、通知を出した Pane が無ければ断る", async () => {
-    await assert.rejects(setup().run("notice.focusNotified"));
+    await expect(setup().run("notice.focusNotified")).rejects.toThrow();
     await setup({ notified: true }).run("notice.focusNotified");
   });
 
   it("mascot.select は名前で選び（Dialog は開かない）、できなければ理由で断る。mascot.list は名前と理由だけを返す", async () => {
     const ok = setup();
-    assert.deepEqual(await ok.run("mascot.select", { name: " cat " }), {
+    expect(await ok.run("mascot.select", { name: " cat " })).toStrictEqual({
       name: "cat",
     });
     await ok.run("mascot.reload");
-    assert.deepEqual(ok.calls, [["choose", "cat"], ["reload"]]);
-    assert.deepEqual(ok.ran, []);
-    await assert.rejects(ok.run("mascot.select", { name: " " }));
-    await assert.rejects(ok.run("mascot.select", {}));
-    assert.deepEqual(await ok.run("mascot.list"), {
+    expect(ok.calls).toStrictEqual([["choose", "cat"], ["reload"]]);
+    expect(ok.ran).toStrictEqual([]);
+    await expect(ok.run("mascot.select", { name: " " })).rejects.toThrow();
+    await expect(ok.run("mascot.select", {})).rejects.toThrow();
+    expect(await ok.run("mascot.list")).toStrictEqual({
       current: "cat",
       entries: [
         { name: "cat", error: null },
@@ -176,8 +175,10 @@ describe("Window 全体の Command の CLI（#517）", () => {
       ],
     });
     const bad = setup({ fail: true });
-    await assert.rejects(bad.run("mascot.select", { name: "cat" }), /broken/);
-    await assert.rejects(bad.run("mascot.reload"), /broken/);
+    await expect(bad.run("mascot.select", { name: "cat" })).rejects.toThrow(
+      /broken/,
+    );
+    await expect(bad.run("mascot.reload")).rejects.toThrow(/broken/);
   });
 
   it("どれも、リモートの Machine の Pane の頼みは断る", async () => {
@@ -195,9 +196,9 @@ describe("Window 全体の Command の CLI（#517）", () => {
         command: name,
         args: { action: "in", name: "cat" },
       });
-      assert.ok(errorOf(r), `${name} を通した`);
+      expect(errorOf(r), `${name} を通した`).toBeTruthy();
     }
-    assert.deepEqual(ran, []);
-    assert.deepEqual(calls, []);
+    expect(ran).toStrictEqual([]);
+    expect(calls).toStrictEqual([]);
   });
 });

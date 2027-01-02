@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   PaneOpenRequest,
@@ -30,50 +29,50 @@ const machines: Machine[] = [
 
 describe("--machine のマシンの名前", () => {
   it("local は手元の PC。ほかは付けた名前、無ければ ssh の行き先", () => {
-    assert.equal(machineTarget(machines, "local"), LOCAL);
-    assert.equal(machineTarget(machines, "dev"), "dev-vm");
-    assert.equal(machineTarget(machines, "build"), "build");
-    assert.equal(machineTarget(machines, "dev-vm"), undefined);
-    assert.equal(machineTarget(machines, "nope"), undefined);
-    assert.deepEqual(machineNames(machines), ["local", "dev", "build"]);
+    expect(machineTarget(machines, "local")).toBe(LOCAL);
+    expect(machineTarget(machines, "dev")).toBe("dev-vm");
+    expect(machineTarget(machines, "build")).toBe("build");
+    expect(machineTarget(machines, "dev-vm")).toBeUndefined();
+    expect(machineTarget(machines, "nope")).toBeUndefined();
+    expect(machineNames(machines)).toStrictEqual(["local", "dev", "build"]);
   });
 
   it("名前が local のマシンは選べず、名前の一覧にも出さない", () => {
     const list: Machine[] = [{ target: "pc", name: "local", fixed: true }];
-    assert.equal(machineTarget(list, "local"), LOCAL);
-    assert.deepEqual(machineNames(list), ["local"]);
+    expect(machineTarget(list, "local")).toBe(LOCAL);
+    expect(machineNames(list)).toStrictEqual(["local"]);
   });
 
   it("名前が local のマシンを知らせる（名前が無ければ ssh の行き先で見る。設定ファイルのものも、GUI で足したものも）", () => {
-    assert.deepEqual(
+    expect(
       localNamed([
         { target: "a", name: "local", fixed: true },
         { target: "local" },
         { target: "local2", name: "other" },
         { target: "b" },
       ]),
-      ["a", "local"],
-    );
+    ).toStrictEqual(["a", "local"]);
     // 設定ファイルの一覧から作ったものも
-    assert.deepEqual(
+    expect(
       localNamed(
         fromConfig([
           { ssh: "a", name: "local" },
           { ssh: "local", local: true },
         ]),
       ),
-      ["a", "local"],
-    );
+    ).toStrictEqual(["a", "local"]);
   });
 
   it("GUI で足す・名前を変えるときも local は断る", () => {
-    assert.ok("error" in addMachine([], "pc", "local"));
-    assert.ok("error" in addMachine([], "local"));
-    assert.ok("machines" in addMachine([], "local", "home"));
-    assert.ok("error" in renameMachine([{ target: "pc" }], "pc", "local"));
-    assert.ok(
+    expect("error" in addMachine([], "pc", "local")).toBeTruthy();
+    expect("error" in addMachine([], "local")).toBeTruthy();
+    expect("machines" in addMachine([], "local", "home")).toBeTruthy();
+    expect(
+      "error" in renameMachine([{ target: "pc" }], "pc", "local"),
+    ).toBeTruthy();
+    expect(
       "error" in renameMachine([{ target: "local", name: "x" }], "local", ""),
-    );
+    ).toBeTruthy();
   });
 });
 
@@ -107,7 +106,7 @@ function setup(opts: {
       { from, ...rq }: PaneRunRequest & { from?: PaneOrigin },
       needs: string,
     ) => {
-      assert.deepEqual([method, needs], ["pane.run", "pane.run"]);
+      expect([method, needs]).toStrictEqual(["pane.run", "pane.run"]);
       if (opts.old) throw new Error("too old");
       runs.push({ target, rq });
       froms.push(from);
@@ -152,12 +151,15 @@ describe("--machine の頼みの中継", () => {
   it("名前のマシンの serve に pane.run で送り、答えをそのまま返す", async () => {
     const t = setup({});
     const rq = { cmd: "send", to: "foo", text: "echo hi" };
-    assert.deepEqual(await t.relay(LOCAL, " dev ", rq), { ok: true, id: "t3" });
-    assert.deepEqual(await t.relay(LOCAL, "local", { cmd: "list" }), {
+    expect(await t.relay(LOCAL, " dev ", rq)).toStrictEqual({
       ok: true,
       id: "t3",
     });
-    assert.deepEqual(t.runs, [
+    expect(await t.relay(LOCAL, "local", { cmd: "list" })).toStrictEqual({
+      ok: true,
+      id: "t3",
+    });
+    expect(t.runs).toStrictEqual([
       { target: "dev-vm", rq },
       { target: LOCAL, rq: { cmd: "list" } },
     ]);
@@ -165,7 +167,7 @@ describe("--machine の頼みの中継", () => {
 
   it("open-tab は、そのマシンにタブを開く（フォルダが無ければ始めのフォルダ）", async () => {
     const t = setup({});
-    assert.deepEqual(
+    expect(
       await t.relay(LOCAL, "dev", {
         cmd: "open-tab",
         workspace: "w",
@@ -173,9 +175,8 @@ describe("--machine の頼みの中継", () => {
         name: "a",
         argv: ["/bin/claude"],
       }),
-      { ok: true, id: "t8" },
-    );
-    assert.deepEqual(t.opens, [
+    ).toStrictEqual({ ok: true, id: "t8" });
+    expect(t.opens).toStrictEqual([
       {
         target: "dev-vm",
         rq: {
@@ -188,35 +189,32 @@ describe("--machine の頼みの中継", () => {
         },
       },
     ]);
-    assert.deepEqual(
+    expect(
       await t.relay(LOCAL, "dev", {
         cmd: "open-tab",
         workspace: "bad",
         name: "a",
         cwd: "/src",
       }),
-      { error: "no workspace" },
-    );
-    assert.equal(t.opens[1].rq.dir, "/src");
-    assert.equal(t.runs.length, 0);
+    ).toStrictEqual({ error: "no workspace" });
+    expect(t.opens[1].rq.dir).toBe("/src");
+    expect(t.runs.length).toBe(0);
   });
 
   it("無いマシン・つながっていないマシン・古い serve は、理由を返す", async () => {
     const t = setup({ connected: false });
     const nope = await t.relay(LOCAL, "nope", { cmd: "list" });
-    assert.match(nope.error ?? "", /nope/);
-    assert.match(nope.error ?? "", /local, dev, build/);
-    assert.match(
-      (await t.relay(LOCAL, "dev", { cmd: "list" })).error ?? "",
+    expect(nope.error ?? "").toMatch(/nope/);
+    expect(nope.error ?? "").toMatch(/local, dev, build/);
+    expect((await t.relay(LOCAL, "dev", { cmd: "list" })).error ?? "").toMatch(
       /dev/,
     );
-    assert.deepEqual(
+    expect(
       await setup({ old: true }).relay(LOCAL, "dev", { cmd: "list" }),
-      {
-        error: "too old",
-      },
-    );
-    assert.equal(t.runs.length, 0);
+    ).toStrictEqual({
+      error: "too old",
+    });
+    expect(t.runs.length).toBe(0);
   });
 });
 
@@ -232,33 +230,33 @@ describe("ssh 先のマシンからの --machine の頼み", () => {
   ];
 
   it("手元の PC からは、どのマシンにも中継してよい。自分のマシンを指すのもよい", () => {
-    assert.ok(paneRelayAllowed(machines, LOCAL, "dev-vm"));
-    assert.ok(paneRelayAllowed(machines, LOCAL, "build"));
-    assert.ok(paneRelayAllowed(machines, LOCAL, LOCAL));
-    assert.ok(paneRelayAllowed(machines, "dev-vm", "dev-vm"));
-    assert.ok(paneRelayAllowed(machines, "build", "build"));
+    expect(paneRelayAllowed(machines, LOCAL, "dev-vm")).toBeTruthy();
+    expect(paneRelayAllowed(machines, LOCAL, "build")).toBeTruthy();
+    expect(paneRelayAllowed(machines, LOCAL, LOCAL)).toBeTruthy();
+    expect(paneRelayAllowed(machines, "dev-vm", "dev-vm")).toBeTruthy();
+    expect(paneRelayAllowed(machines, "build", "build")).toBeTruthy();
   });
 
   it("ssh 先のマシンからは、allow_pane_to に名前のある先にだけ中継してよい", () => {
     // 書いていなければ、手元の PC にもほかのマシンにも中継しない
-    assert.ok(!paneRelayAllowed(machines, "dev-vm", LOCAL));
-    assert.ok(!paneRelayAllowed(machines, "dev-vm", "build"));
-    assert.ok(!paneRelayAllowed(machines, "build", LOCAL));
-    assert.ok(!paneRelayAllowed(machines, "build", "dev-vm"));
+    expect(!paneRelayAllowed(machines, "dev-vm", LOCAL)).toBeTruthy();
+    expect(!paneRelayAllowed(machines, "dev-vm", "build")).toBeTruthy();
+    expect(!paneRelayAllowed(machines, "build", LOCAL)).toBeTruthy();
+    expect(!paneRelayAllowed(machines, "build", "dev-vm")).toBeTruthy();
     // 一覧に無いマシン（つないだことの無い行き先）からも中継しない
-    assert.ok(!paneRelayAllowed(machines, "unknown", LOCAL));
-    assert.ok(paneRelayAllowed(allowBuild, "dev-vm", "build"));
-    assert.ok(!paneRelayAllowed(allowBuild, "dev-vm", LOCAL));
+    expect(!paneRelayAllowed(machines, "unknown", LOCAL)).toBeTruthy();
+    expect(paneRelayAllowed(allowBuild, "dev-vm", "build")).toBeTruthy();
+    expect(!paneRelayAllowed(allowBuild, "dev-vm", LOCAL)).toBeTruthy();
     // 手元の PC は、設定に local と書いてあっても中継しない。人が時間を決めて許している間（granted）だけ
-    assert.ok(!paneRelayAllowed(allowLocal, "dev-vm", LOCAL));
-    assert.ok(paneRelayAllowed(allowLocal, "dev-vm", LOCAL, true));
-    assert.ok(paneRelayAllowed(machines, "dev-vm", LOCAL, true));
-    assert.ok(!paneRelayAllowed(machines, "dev-vm", "build", true));
-    assert.deepEqual(localInAllowPaneTo(allowLocal), ["dev"]);
-    assert.deepEqual(localInAllowPaneTo(allowBuild), []);
-    assert.ok(!paneRelayAllowed(allowLocal, "dev-vm", "build"));
+    expect(!paneRelayAllowed(allowLocal, "dev-vm", LOCAL)).toBeTruthy();
+    expect(paneRelayAllowed(allowLocal, "dev-vm", LOCAL, true)).toBeTruthy();
+    expect(paneRelayAllowed(machines, "dev-vm", LOCAL, true)).toBeTruthy();
+    expect(!paneRelayAllowed(machines, "dev-vm", "build", true)).toBeTruthy();
+    expect(localInAllowPaneTo(allowLocal)).toStrictEqual(["dev"]);
+    expect(localInAllowPaneTo(allowBuild)).toStrictEqual([]);
+    expect(!paneRelayAllowed(allowLocal, "dev-vm", "build")).toBeTruthy();
     // 許しは片方向（build から dev へは別に書く）
-    assert.ok(!paneRelayAllowed(allowBuild, "build", "dev-vm"));
+    expect(!paneRelayAllowed(allowBuild, "build", "dev-vm")).toBeTruthy();
   });
 
   it("allow_pane_to は設定ファイルの一覧から付く（書いていなければ付かない。Dialog で足したばかりのマシンにも付かない）", () => {
@@ -267,20 +265,20 @@ describe("ssh 先のマシンからの --machine の頼み", () => {
       { ssh: "ci", allowPaneTo: [] },
       { ssh: "build", local: true },
     ]);
-    assert.deepEqual(list, [
+    expect(list).toStrictEqual([
       { target: "dev-vm", name: "dev", allowPaneTo: ["build"], fixed: true },
       { target: "ci", fixed: true },
       { target: "build" },
     ]);
-    assert.ok(paneRelayAllowed(list, "dev-vm", "build"));
-    assert.ok(!paneRelayAllowed(list, "ci", "build"));
-    assert.ok(!paneRelayAllowed(list, "build", LOCAL));
+    expect(paneRelayAllowed(list, "dev-vm", "build")).toBeTruthy();
+    expect(!paneRelayAllowed(list, "ci", "build")).toBeTruthy();
+    expect(!paneRelayAllowed(list, "build", LOCAL)).toBeTruthy();
   });
 
   it("allow_pane_to の、どのマシンの名前でもない語を知らせる", () => {
-    assert.deepEqual(unknownAllowPaneTo(machines), []);
-    assert.deepEqual(unknownAllowPaneTo(allowLocal), []);
-    assert.deepEqual(
+    expect(unknownAllowPaneTo(machines)).toStrictEqual([]);
+    expect(unknownAllowPaneTo(allowLocal)).toStrictEqual([]);
+    expect(
       unknownAllowPaneTo([
         {
           target: "dev-vm",
@@ -291,8 +289,7 @@ describe("ssh 先のマシンからの --machine の頼み", () => {
         },
         { target: "build" },
       ]),
-      [{ machine: "dev", names: ["buld", "dev-vm"] }],
-    );
+    ).toStrictEqual([{ machine: "dev", names: ["buld", "dev-vm"] }]);
   });
 
   it("許していない先への頼みは、何もせずに断る（open-tab・send・read・list のどれも）", async () => {
@@ -311,47 +308,43 @@ describe("ssh 先のマシンからの --machine の頼み", () => {
     ]) {
       for (const to of ["local", "build"]) {
         const r = await t.relay("dev-vm", to, rq);
-        assert.match(
-          r.error ?? "",
+        expect(r.error ?? "", `${rq.cmd} ${to}`).toMatch(
           to === "local" ? /machine dialog/ : /allow_pane_to/,
-          `${rq.cmd} ${to}`,
         );
-        assert.equal(r.ok, undefined);
+        expect(r.ok).toBeUndefined();
       }
     }
-    assert.equal(t.runs.length, 0);
-    assert.equal(t.opens.length, 0);
+    expect(t.runs.length).toBe(0);
+    expect(t.opens.length).toBe(0);
   });
 
   it("断るときは、その名前のマシンがあるかも、マシンの名前の一覧も教えない", async () => {
     const t = setup({});
     const nope = await t.relay("dev-vm", "nope", { cmd: "list" });
     const build = await t.relay("dev-vm", "build", { cmd: "list" });
-    assert.match(nope.error ?? "", /allow_pane_to/);
-    assert.equal(
+    expect(nope.error ?? "").toMatch(/allow_pane_to/);
+    expect(
       nope.error?.replaceAll("nope", "build"),
-      build.error,
       "無い名前と、許していない名前で、同じ文を返す",
-    );
-    assert.doesNotMatch(build.error ?? "", /local, dev, build/);
+    ).toBe(build.error);
+    expect(build.error ?? "").not.toMatch(/local, dev, build/);
   });
 
   it("許した先には中継する。許していない先は断る", async () => {
     const t = setup({ machines: allowBuild });
     const rq = { cmd: "send", to: "foo", text: "echo hi" };
-    assert.deepEqual(await t.relay("dev-vm", "build", rq), {
+    expect(await t.relay("dev-vm", "build", rq)).toStrictEqual({
       ok: true,
       id: "t3",
     });
-    assert.match(
-      (await t.relay("dev-vm", "local", rq)).error ?? "",
+    expect((await t.relay("dev-vm", "local", rq)).error ?? "").toMatch(
       /machine dialog/,
     );
-    assert.deepEqual(t.runs, [{ target: "build", rq }]);
+    expect(t.runs).toStrictEqual([{ target: "build", rq }]);
 
     // 設定に local と書いてあっても、手元の PC には中継しない
     const l = setup({ machines: allowLocal });
-    assert.match(
+    expect(
       (
         await l.relay("dev-vm", "local", {
           cmd: "open-tab",
@@ -359,23 +352,21 @@ describe("ssh 先のマシンからの --machine の頼み", () => {
           name: "a",
         })
       ).error ?? "",
-      /machine dialog/,
-    );
-    assert.match(
+    ).toMatch(/machine dialog/);
+    expect(
       (await l.relay("dev-vm", "build", { cmd: "list" })).error ?? "",
-      /allow_pane_to/,
-    );
-    assert.equal(l.opens.length, 0);
-    assert.equal(l.runs.length, 0);
+    ).toMatch(/allow_pane_to/);
+    expect(l.opens.length).toBe(0);
+    expect(l.runs.length).toBe(0);
   });
 
   it("自分のマシンを指した頼みは、書いていなくても通す", async () => {
     const t = setup({});
-    assert.deepEqual(await t.relay("dev-vm", "dev", { cmd: "list" }), {
+    expect(await t.relay("dev-vm", "dev", { cmd: "list" })).toStrictEqual({
       ok: true,
       id: "t3",
     });
-    assert.deepEqual(t.runs, [{ target: "dev-vm", rq: { cmd: "list" } }]);
+    expect(t.runs).toStrictEqual([{ target: "dev-vm", rq: { cmd: "list" } }]);
   });
 });
 
@@ -383,42 +374,41 @@ describe("頼んだペインの名乗り（届くペインの範囲を、相手�
   const ids = { [LOCAL]: "sid-local", "dev-vm": "sid-dev", build: "sid-build" };
 
   it("頼みを送ってきた接続の serverId と、頼んだペインの id で名乗る", () => {
-    assert.deepEqual(callerOrigin(ids, LOCAL, "t1"), {
+    expect(callerOrigin(ids, LOCAL, "t1")).toStrictEqual({
       server: "sid-local",
       pane: "t1",
     });
-    assert.deepEqual(callerOrigin(ids, "dev-vm", "t4"), {
+    expect(callerOrigin(ids, "dev-vm", "t4")).toStrictEqual({
       server: "sid-dev",
       pane: "t4",
     });
   });
 
   it("ペインの id が無い（古い serve）・つながっていないマシンは名乗らない", () => {
-    assert.equal(callerOrigin(ids, "dev-vm", undefined), undefined);
-    assert.equal(callerOrigin(ids, "dev-vm", ""), undefined);
-    assert.equal(callerOrigin(ids, "gone", "t1"), undefined);
-    assert.equal(
+    expect(callerOrigin(ids, "dev-vm", undefined)).toBeUndefined();
+    expect(callerOrigin(ids, "dev-vm", "")).toBeUndefined();
+    expect(callerOrigin(ids, "gone", "t1")).toBeUndefined();
+    expect(
       callerOrigin({ ...ids, build: undefined }, "build", "t1"),
-      undefined,
-    );
+    ).toBeUndefined();
   });
 
   it("ssh 先の serve が、ほかのマシンと同じ serverId を言うなら名乗らない。手元の PC は名乗る", () => {
     const forged = { ...ids, "dev-vm": "sid-local" };
-    assert.equal(callerOrigin(forged, "dev-vm", "t1"), undefined);
-    assert.deepEqual(callerOrigin(forged, LOCAL, "t1"), {
+    expect(callerOrigin(forged, "dev-vm", "t1")).toBeUndefined();
+    expect(callerOrigin(forged, LOCAL, "t1")).toStrictEqual({
       server: "sid-local",
       pane: "t1",
     });
     const same = { ...ids, build: "sid-dev" };
-    assert.equal(callerOrigin(same, "dev-vm", "t1"), undefined);
-    assert.equal(callerOrigin(same, "build", "t1"), undefined);
+    expect(callerOrigin(same, "dev-vm", "t1")).toBeUndefined();
+    expect(callerOrigin(same, "build", "t1")).toBeUndefined();
   });
 
   it("pane.run に名乗りを付け、open-tab には系譜をそのまま渡す", async () => {
     const t = setup({});
     await t.relay(LOCAL, "dev", { cmd: "read", to: "foo" }, { pane: "t2" });
-    assert.deepEqual(t.froms, [{ server: "sid-@local", pane: "t2" }]);
+    expect(t.froms).toStrictEqual([{ server: "sid-@local", pane: "t2" }]);
     const ancestry = [
       { server: "sid-@local", pane: "t1" },
       { server: "sid-@local", pane: "t2" },
@@ -429,7 +419,7 @@ describe("頼んだペインの名乗り（届くペインの範囲を、相手�
       { cmd: "open-tab", workspace: "w", name: "a" },
       { pane: "t2", ancestry },
     );
-    assert.deepEqual(t.opens[0].rq.ancestry, ancestry);
+    expect(t.opens[0].rq.ancestry).toStrictEqual(ancestry);
   });
 
   it("名乗れない送り元の頼みは、名乗りも系譜も付けずに送る（相手の serve が、どこにも届かせない）", async () => {
@@ -448,18 +438,18 @@ describe("頼んだペインの名乗り（届くペインの範囲を、相手�
       { cmd: "read", to: "foo" },
       { pane: "t1" },
     );
-    assert.deepEqual(t.froms, [undefined]);
+    expect(t.froms).toStrictEqual([undefined]);
     await t.relay(
       "dev-vm",
       "build",
       { cmd: "open-tab", workspace: "w", name: "a" },
       { pane: "t1", ancestry: [{ server: "same", pane: "t1" }] },
     );
-    assert.equal(t.opens[0].rq.ancestry, undefined);
+    expect(t.opens[0].rq.ancestry).toBeUndefined();
     // 古い serve（ペインの id を付けない）も同じ
     const old = setup({ machines: allow });
     await old.relay("dev-vm", "build", { cmd: "list" });
-    assert.deepEqual(old.froms, [undefined]);
+    expect(old.froms).toStrictEqual([undefined]);
   });
 });
 
@@ -511,19 +501,19 @@ describe("ssh 先のマシンから手元の PC への頼み（時間を決め�
       { cmd: "list" },
     ]) {
       const r = await t.relay("dev-vm", "local", rq, by);
-      assert.match(r.error ?? "", /machine dialog/, rq.cmd);
+      expect(r.error ?? "", rq.cmd).toMatch(/machine dialog/);
     }
-    assert.equal(g.asked.length, 0);
-    assert.equal(t.opens.length, 0);
-    assert.equal(t.runs.length, 0);
+    expect(g.asked.length).toBe(0);
+    expect(t.opens.length).toBe(0);
+    expect(t.runs.length).toBe(0);
   });
 
   it("ペインを作る頼みは、中身を全部見せて聞く。断ったら作らない", async () => {
     const g = gateOf({ open: ["deny"] });
     const t = setup({ gate: g.gate });
     const r = await t.relay("dev-vm", "local", open, by);
-    assert.match(r.error ?? "", /did not allow/);
-    assert.deepEqual(g.asked, [
+    expect(r.error ?? "").toMatch(/did not allow/);
+    expect(g.asked).toStrictEqual([
       {
         kind: "open",
         id: "r7",
@@ -535,35 +525,34 @@ describe("ssh 先のマシンから手元の PC への頼み（時間を決め�
         argv: ["/bin/sh", "-c", "echo hi"],
       },
     ]);
-    assert.equal(t.opens.length, 0);
+    expect(t.opens.length).toBe(0);
   });
 
   it("許したら手元の PC に作る。「毎回聞く」を選んだら、作ったペインを覚える", async () => {
     const g = gateOf({ open: ["allow", "allow-ask"] });
     const t = setup({ gate: g.gate });
     const ancestry = [{ server: "sid-dev-vm", pane: "t4" }];
-    assert.deepEqual(
+    expect(
       await t.relay("dev-vm", "local", open, { ...by, ancestry }),
-      { ok: true, id: "t8" },
-    );
-    assert.equal(t.opens[0].target, LOCAL);
-    assert.deepEqual(t.opens[0].rq.ancestry, ancestry);
-    assert.equal(g.each.size, 0);
+    ).toStrictEqual({ ok: true, id: "t8" });
+    expect(t.opens[0].target).toBe(LOCAL);
+    expect(t.opens[0].rq.ancestry).toStrictEqual(ancestry);
+    expect(g.each.size).toBe(0);
     await t.relay("dev-vm", "local", open, { ...by, ancestry });
-    assert.deepEqual([...g.each], ["sid-@local/t8"]);
+    expect([...g.each]).toStrictEqual(["sid-@local/t8"]);
   });
 
   it("「毎回聞く」ペインが無ければ、操作は聞かずに送る（名乗りを付ける）", async () => {
     const g = gateOf({});
     const t = setup({ gate: g.gate });
     const rq = { cmd: "send", to: "a", text: "echo hi" };
-    assert.deepEqual(await t.relay("dev-vm", "local", rq, by), {
+    expect(await t.relay("dev-vm", "local", rq, by)).toStrictEqual({
       ok: true,
       id: "t3",
     });
-    assert.equal(g.asked.length, 0);
-    assert.deepEqual(t.runs, [{ target: LOCAL, rq }]);
-    assert.deepEqual(t.froms, [{ server: "sid-dev-vm", pane: "t4" }]);
+    expect(g.asked.length).toBe(0);
+    expect(t.runs).toStrictEqual([{ target: LOCAL, rq }]);
+    expect(t.froms).toStrictEqual([{ server: "sid-dev-vm", pane: "t4" }]);
   });
 
   it("「毎回聞く」ペインと、そこから作られたペインへの操作は、中身を見せて聞く。聞いたペインを id で指して送る", async () => {
@@ -575,15 +564,14 @@ describe("ssh 先のマシンから手元の PC への頼み（時間を決め�
     const g = gateOf({ each: ["sid-@local/t8"], op: [true, false, true] });
     const t = setup({ gate: g.gate, panes });
     // 「毎回聞く」ペイン：許す
-    assert.deepEqual(
+    expect(
       await t.relay(
         "dev-vm",
         "local",
         { cmd: "send", to: "a", text: "ls" },
         by,
       ),
-      { ok: true, id: "t3" },
-    );
+    ).toStrictEqual({ ok: true, id: "t3" });
     // そこから作られたペイン：断る
     const no = await t.relay(
       "dev-vm",
@@ -591,28 +579,26 @@ describe("ssh 先のマシンから手元の PC への頼み（時間を決め�
       { cmd: "keys", to: "child", keys: ["ctrl+c"] },
       by,
     );
-    assert.match(no.error ?? "", /did not allow/);
+    expect(no.error ?? "").toMatch(/did not allow/);
     // 聞かないペイン：聞かずに送る
     await t.relay("dev-vm", "local", { cmd: "read", to: "other" }, by);
-    assert.deepEqual(
+    expect(
       g.asked.map((a) =>
         a.kind === "op" ? [a.cmd, a.pane, a.text, a.keys] : a,
       ),
-      [
-        ["send", "a", "ls", undefined],
-        ["keys", "child", undefined, ["ctrl+c"]],
-      ],
-    );
-    assert.deepEqual(
+    ).toStrictEqual([
+      ["send", "a", "ls", undefined],
+      ["keys", "child", undefined, ["ctrl+c"]],
+    ]);
+    expect(
       t.runs.filter((r) => r.rq.cmd !== "list").map((r) => r.rq),
-      [
-        { cmd: "send", to: "t8", text: "ls" },
-        { cmd: "read", to: "other" },
-      ],
-    );
+    ).toStrictEqual([
+      { cmd: "send", to: "t8", text: "ls" },
+      { cmd: "read", to: "other" },
+    ]);
     // list は聞かない
     await t.relay("dev-vm", "local", { cmd: "list" }, by);
-    assert.equal(g.asked.length, 2);
+    expect(g.asked.length).toBe(2);
   });
 
   it("聞いている間に許可が終わったら、許すと答えても断る", async () => {
@@ -624,29 +610,27 @@ describe("ssh 先のマシンから手元の PC への頼み（時間を決め�
     };
     const t = setup({ gate: g.gate });
     const r = await t.relay("dev-vm", "local", open, by);
-    assert.match(r.error ?? "", /did not allow/);
-    assert.equal(t.opens.length, 0);
+    expect(r.error ?? "").toMatch(/did not allow/);
+    expect(t.opens.length).toBe(0);
   });
 
   it("人の答えを待てない古い serve・名乗れない頼みは、聞かずに断る", async () => {
     const g = gateOf({ open: ["allow"] });
     const old = setup({ gate: g.gate, cannotWait: "dev-vm" });
-    assert.match(
-      (await old.relay("dev-vm", "local", open, by)).error ?? "",
+    expect((await old.relay("dev-vm", "local", open, by)).error ?? "").toMatch(
       /too old/,
     );
     const t = setup({ gate: g.gate });
-    assert.match(
+    expect(
       (await t.relay("dev-vm", "local", open, { id: "r1" })).error ?? "",
-      /too old/,
-    );
-    assert.equal(g.asked.length, 0);
+    ).toMatch(/too old/);
+    expect(g.asked.length).toBe(0);
   });
 
   it("相手のマシンが答えなければ、時間で断る", async () => {
     const t = setup({ hang: true, waitMs: 5 });
     const r = await t.relay(LOCAL, "dev", { cmd: "read", to: "x" }, by);
-    assert.match(r.error ?? "", /did not answer in time/);
+    expect(r.error ?? "").toMatch(/did not answer in time/);
   });
 });
 
@@ -658,21 +642,21 @@ describe("Window に頼むコマンド（kisui tab など）", () => {
 
   it("届く Machine は --machine と同じ：手元の PC からは全部、リモートからは自分と allow_pane_to の先", () => {
     for (const to of [LOCAL, "dev-vm", "build"])
-      assert.equal(windowReachAllowed(list, LOCAL, to, false), true);
-    assert.equal(windowReachAllowed(list, "dev-vm", "dev-vm", false), true);
-    assert.equal(windowReachAllowed(list, "dev-vm", "build", false), true);
-    assert.equal(windowReachAllowed(list, "build", "dev-vm", false), false);
+      expect(windowReachAllowed(list, LOCAL, to, false)).toBe(true);
+    expect(windowReachAllowed(list, "dev-vm", "dev-vm", false)).toBe(true);
+    expect(windowReachAllowed(list, "dev-vm", "build", false)).toBe(true);
+    expect(windowReachAllowed(list, "build", "dev-vm", false)).toBe(false);
   });
 
   it("手元の PC の Tab には、人が時間を決めて許している間だけ届く（allow_pane_to の local は数えない）", () => {
-    assert.equal(windowReachAllowed(list, "dev-vm", LOCAL, false), false);
-    assert.equal(windowReachAllowed(list, "dev-vm", LOCAL, true), true);
-    assert.equal(windowReachAllowed(list, "build", LOCAL, true), true);
+    expect(windowReachAllowed(list, "dev-vm", LOCAL, false)).toBe(false);
+    expect(windowReachAllowed(list, "dev-vm", LOCAL, true)).toBe(true);
+    expect(windowReachAllowed(list, "build", LOCAL, true)).toBe(true);
   });
 
   it("Machine の CLI での名前は、--machine で選ぶ名前", () => {
-    assert.equal(machineCliName(list, LOCAL), "local");
-    assert.equal(machineCliName(list, "dev-vm"), "dev");
-    assert.equal(machineCliName(list, "build"), "build");
+    expect(machineCliName(list, LOCAL)).toBe("local");
+    expect(machineCliName(list, "dev-vm")).toBe("dev");
+    expect(machineCliName(list, "build")).toBe("build");
   });
 });
