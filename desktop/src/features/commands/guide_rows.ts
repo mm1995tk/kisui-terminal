@@ -1,4 +1,4 @@
-// リーダーの案内（LeaderMenu.tsx）と `?` の一覧（KeyListDialog.tsx）に出す行。コマンドの表（commands.ts）と、今効く Shortcut
+// リーダーの案内（leader_menu.tsx）と `?` の一覧（key_list_dialog.tsx）に出す行。コマンドの表（commands.ts）と、今効く Shortcut
 // （shortcuts.ts）から作るので、実際に受けるキーとずれない。DOM には触らない。
 
 import { T } from "../../i18n/index.ts";

@@ -3,7 +3,7 @@
 //
 //	core/contextrule/allowed.json (what kisui embeds, and what the tests of the
 //	window and the native side compare their copies with)
-//	desktop/src/features/workspace-context/allowedChars.ts (the copy of the window)
+//	desktop/src/features/workspace_context/allowed_chars.ts (the copy of the window)
 //	desktop/native/src/context_rule_table.rs (the copy of the native side)
 //
 // Run it from the root of the repository with scripts/build-contextrule.sh
@@ -224,9 +224,9 @@ func outputs(t Table) (map[string][]byte, error) {
 		return nil, err
 	}
 	return map[string][]byte{
-		"core/contextrule/allowed.json":                          j,
-		"desktop/src/features/workspace-context/allowedChars.ts": []byte(tsCopy(t)),
-		"desktop/native/src/context_rule_table.rs":               []byte(rustCopy(t)),
+		"core/contextrule/allowed.json":                           j,
+		"desktop/src/features/workspace_context/allowed_chars.ts": []byte(tsCopy(t)),
+		"desktop/native/src/context_rule_table.rs":                []byte(rustCopy(t)),
 	}, nil
 }
 

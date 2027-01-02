@@ -10,7 +10,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { textOf } from "../features/listParts.ts";
+import { textOf } from "../features/list-parts.ts";
 import { listsOf } from "../features/popups.ts";
 import type {
   Bar,
@@ -22,15 +22,15 @@ import type {
   Status,
 } from "../../schema/wire.ts";
 import { T } from "../i18n/index.ts";
-import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
+import { Kbd } from "#ui_kit/components/key_guide/key_guide.tsx";
 import { useEditorUi } from "./context.ts";
 import { FieldView } from "./field.tsx";
-import { Icon } from "./Icon.tsx";
-import { Hints, Keys } from "./Keys.tsx";
+import { Icon } from "./icon.tsx";
+import { Hints, Keys } from "./keys.tsx";
 import { colorOf } from "./spans.ts";
-import { titleParts, type TitleItem } from "../features/titleParts.ts";
+import { titleParts, type TitleItem } from "../features/title-parts.ts";
 import { fitBar } from "../features/bar.ts";
-import { Spans } from "./Spans.tsx";
+import { Spans } from "./spans.tsx";
 
 /** 1 行の帯：見出し、状態行、差分モードの上の行。lit なら、つかんでいる境目の色にする。 */
 export function BarView(props: {

@@ -1,14 +1,14 @@
 import { createEffect, createMemo, For, on, Show, type JSX } from "solid-js";
 
-import { textOf } from "../../features/listParts.ts";
+import { textOf } from "../../features/list-parts.ts";
 import { listsOf, moreOf } from "../../features/popups.ts";
 import type { Block, Popup, Section, TextView } from "../../../schema/wire.ts";
 import { FieldView } from "../field.tsx";
-import { Hints } from "../Keys.tsx";
+import { Hints } from "../keys.tsx";
 import { Foot, keysOf, Matched, PopupText, Rows, Title } from "./parts.tsx";
 import { useEditorUi } from "../context.ts";
-import { Icon } from "../Icon.tsx";
-import { Spans } from "../Spans.tsx";
+import { Icon } from "../icon.tsx";
+import { Spans } from "../spans.tsx";
 
 /** ホバー。部分ごとに見出しを付けて、文は枠の幅で折り返す。 */
 export function Hover(props: { popup: Popup }): JSX.Element {

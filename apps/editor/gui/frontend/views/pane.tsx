@@ -13,10 +13,10 @@ import {
 import { Portal } from "solid-js/web";
 
 import { T } from "../i18n/index.ts";
-import { PopupMenu } from "#ui-kit/components/popup-menu/PopupMenu.tsx";
-import { planDraw } from "../features/drawPlan.ts";
-import { nodeMenu } from "../features/nodeMenu.ts";
-import { rowAt } from "../features/rowAt.ts";
+import { PopupMenu } from "#ui_kit/components/popup_menu/popup_menu.tsx";
+import { planDraw } from "../features/draw_plan.ts";
+import { nodeMenu } from "../features/node_menu.ts";
+import { rowAt } from "../features/row_at.ts";
 import { stickyRows, type Sticky } from "../features/sticky.ts";
 import {
   type Border,
@@ -29,18 +29,18 @@ import {
   type View,
 } from "../../schema/wire.ts";
 import { BarView, TitleLine } from "./bar.tsx";
-import { ChunkRows } from "./chunkRows.ts";
-import { inCols } from "./cellSize.ts";
+import { ChunkRows } from "./chunk_rows.ts";
+import { inCols } from "./cell_size.ts";
 import { InSidebar, useEditorUi } from "./context.ts";
-import { SIDE_ROW_PX, sideRow } from "./sideRow.ts";
-import { Spans } from "./Spans.tsx";
+import { SIDE_ROW_PX, sideRow } from "./side_row.ts";
+import { Spans } from "./spans.tsx";
 import type { SpanMaker } from "./spans.ts";
 import { halvesOf, headOf } from "../features/heads.ts";
 import { never } from "../features/never.ts";
-import { TextSurface } from "./textSurface.ts";
+import { TextSurface } from "./text_surface.ts";
 import { DEFAULT_SHARE } from "../features/borders.ts";
 import { trackPointer } from "./pointer.ts";
-import { StartPage } from "./StartPage.tsx";
+import { StartPage } from "./start_page.tsx";
 
 /** 形 view を、その種類の部品で描く。見出しは、置く側が描く。 */
 export function Shape(props: {

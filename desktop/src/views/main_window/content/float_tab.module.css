@@ -1,0 +1,47 @@
+/* 隠した Floating Pane のつまみ（float_tab.tsx）。Pane の並びの右の端から、Window の端まで */
+.tab {
+  position: absolute;
+  z-index: 11;
+  right: calc(-1 * var(--window-edge));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  align-items: center;
+  box-sizing: border-box;
+  width: 30px;
+  max-height: 100%;
+  padding: var(--space-12) 0;
+  border: 0;
+  color: var(--glass-text);
+  font: var(--weight-strong) var(--text-caption) var(--font-ui);
+  cursor: pointer;
+  translate: 0 -50%;
+}
+/* 右は端に付くので、左の角だけを丸める（glass.css の丸みより強くするため、属性も書く） */
+.tab[data-glass] {
+  border-radius: var(--radius-12) 0 0 var(--radius-12);
+}
+.tab :global(.kbd) {
+  font-size: 10px;
+}
+/* 横に入らないので、名前と同じく縦に書く */
+.leader > :global(.kbd) {
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: var(--space-4) 1px;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+.name {
+  min-height: 0;
+  max-height: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+.chevron {
+  font-size: 18px;
+  line-height: 1;
+}

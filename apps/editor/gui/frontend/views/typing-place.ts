@@ -6,7 +6,7 @@
 
 import { widthOf } from "../features/cells.ts";
 import type { FieldSpot } from "../features/geometry.ts";
-import { evenGap, inCols } from "./cellSize.ts";
+import { evenGap, inCols } from "./cell_size.ts";
 
 export class TypingPlace {
   private readonly el: HTMLTextAreaElement;

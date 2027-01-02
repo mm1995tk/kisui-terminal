@@ -12,7 +12,7 @@ const NAMED = 63;
 
 /** 同梱の字 name にある文字と、その送り幅。 */
 export function advances(name: string): Map<number, number> {
-  const file = readFileSync(`ui-kit/assets/${name}.woff2`);
+  const file = readFileSync(`ui_kit/assets/${name}.woff2`);
   let at = 48;
   const number = () => {
     let n = 0;

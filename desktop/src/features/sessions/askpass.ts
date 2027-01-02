@@ -1,4 +1,4 @@
-// ssh の質問の Dialog（views/main-window/dialogs/sessions/AskpassDialog.tsx）に出す、質問を出した接続の行き先のマシン。
+// ssh の質問の Dialog（views/main_window/dialogs/sessions/askpass_dialog.tsx）に出す、質問を出した接続の行き先のマシン。
 // 質問の文（prompt）は、つなぎ先のサーバーが決められる。別のマシンの質問と取り違えないよう、Dialog は
 // どのマシンへの接続の質問かを、質問の文とは別の所に出す。その中身（名前・ssh の行き先・色）をここで決める。
 // 行き先は、native 側が ssh を起こすときに決めた値（AskpassRequest の target）で、つなぎ先のサーバーは変えられない。

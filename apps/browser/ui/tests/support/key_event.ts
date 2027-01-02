@@ -1,5 +1,5 @@
 // 押したキーの見本。
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
 
 /**
  * 押したキー。修飾キーは前に `+` でつなぐ（`Ctrl+Shift+Enter`。macOS の Cmd は `Cmd`、Option は `Alt`）。

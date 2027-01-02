@@ -219,10 +219,10 @@ export class EditorStore {
       case "fieldComplete":
       case "fieldPicked":
       case "fieldEscaped":
-        // ここには来ない（fieldLink.ts が先に受ける）
+        // ここには来ない（field_link.ts が先に受ける）
         return;
       case "asking":
-        return; // 届いたことだけに意味がある（closeAsk.ts）
+        return; // 届いたことだけに意味がある（close_ask.ts）
       case "image":
         this.images.set(m.blob, m.data && `data:image/png;base64,${m.data}`);
         ch.images.add(m.blob);

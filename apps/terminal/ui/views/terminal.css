@@ -9,7 +9,7 @@
 
 .terminal-host {
   flex: 1;
-  /* 字が Pane の丸い角（--pane-radius）にかからない余白。左右は styles/monoFont.ts の TERM_PADDING_X と同じ。
+  /* 字が Pane の丸い角（--pane-radius）にかからない余白。左右は styles/mono_font.ts の TERM_PADDING_X と同じ。
      左端は、上の端の帯の字とそろえる */
   margin: 8px 14px 10px;
   min-width: 0;

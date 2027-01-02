@@ -1,7 +1,7 @@
 // 内蔵ブラウザのタブ（#202）の中身。DOM も Tauri も使わない。
 //
 // タブは GUI のワークスペース（features/workspaces/model.ts）に属する。ワークスペースの中の並びは、ターミナルのタブと混ぜて features/workspaces/model.ts が持つ。
-// ここは、タブの中身（URL・題・表示の大きさ）を持つ。どのワークスペースがどのタブを出しているかは features/workspaces/shownPages.ts が持つ。
+// ここは、タブの中身（URL・題・表示の大きさ）を持つ。どのワークスペースがどのタブを出しているかは features/workspaces/shown_pages.ts が持つ。
 // タブを選ぶと、グリッドの画面すべてがそのページになり、ターミナルのタブを選ぶと、ターミナルのグリッドになる。
 // タブは、開いたときのターミナルのタブのマシン（target）とワークスペース（workspace）を覚える（リモートの localhost の中継で使う。#203。
 // 持ち主のワークスペースが分からなくなったタブを、そのターミナルのタブのワークスペースに入れるのにも使う）。
@@ -12,10 +12,10 @@
 import { T } from "../i18n/index.ts";
 import type { WorkspaceId } from "#desktop/infrastructure/rpc/protocol.ts";
 import { SCALES } from "#desktop/features/scale/scale.ts";
-import type { PageProxy } from "#desktop/features/apps/pageTabs.ts";
-import type { LoadError } from "./loadError.ts";
-import { isNewTab } from "./newTab.ts";
-import type { PageAsk } from "./pageAsk.ts";
+import type { PageProxy } from "#desktop/features/apps/page_tabs.ts";
+import type { LoadError } from "./load_error.ts";
+import { isNewTab } from "./new_tab.ts";
+import type { PageAsk } from "./page_ask.ts";
 
 /** タブ 1 つ。 */
 export interface BrowserTab {
@@ -25,7 +25,7 @@ export interface BrowserTab {
   target: string;
   /** 開いたときのターミナルのタブ（マシンの kisui serve のワークスペース） */
   workspace: WorkspaceId;
-  /** 今出しているページの URL（開いた URL から、ページの遷移で変わる）。空は、まだ何も開いていない新しいタブのページ（#238。newTab.ts） */
+  /** 今出しているページの URL（開いた URL から、ページの遷移で変わる）。空は、まだ何も開いていない新しいタブのページ（#238。new_tab.ts） */
   url: string;
   /** ページの題（まだ分からなければ空） */
   title: string;
@@ -56,7 +56,7 @@ export interface BrowserTab {
    */
   favicon?: string;
   /**
-   * ページの読み込みが、ページが出る前に失敗した（#432。loadError.ts）。あれば、画面はそのタブのページを隠して理由を出す。
+   * ページの読み込みが、ページが出る前に失敗した（#432。load_error.ts）。あれば、画面はそのタブのページを隠して理由を出す。
    * 次の読み込みを頼んだ・ページが替わったら消える（native 側の onTabLoadCleared）。覚えない
    */
   loadError?: LoadError;
@@ -77,7 +77,7 @@ export interface BrowserTab {
    */
   detached?: string;
   /**
-   * ページが答えを待っている問い（`alert()`・`confirm()`・`prompt()`。pageAsk.ts）。あれば、画面はそのページの Pane に帯を出し、サイドバーの
+   * ページが答えを待っている問い（`alert()`・`confirm()`・`prompt()`。page_ask.ts）。あれば、画面はそのページの Pane に帯を出し、サイドバーの
    * 行に印を付ける。native 側が、出た・無くなったを知らせる（onTabAsk）。ページが Detached Window にある間は、その Window が受ける。覚えない
    */
   ask?: PageAsk;

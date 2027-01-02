@@ -39,7 +39,7 @@ let
       ../../oxlint.config.ts
       ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
-      ../../ui-kit
+      ../../ui_kit
       # Tab に並べる App の画面のコード（apps/editor は、文字の幅の表と、shj とのやりとりの見本（テストが読む）も）
       ../../apps/browser/ui
       ../../apps/db-client/ui
@@ -60,13 +60,13 @@ let
       ../../apps/browser/native/src/browser_favicon.js
       # apps/browser/ui/tests/page_script-keys.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理（#285）とキーが来た知らせ（#753）を確かめる
       ../../apps/browser/native/src/browser_keys.js
-      # native 側が通す項目の表（desktop/src/features/serve-panes/detachedRelay.ts のテストが、画面の送る項目と見比べる）
+      # native 側が通す項目の表（desktop/src/features/serve_panes/detached_relay.ts のテストが、画面の送る項目と見比べる）
       ../../desktop/native/src/detached_term_methods.json
       # apps/media-viewer/ui/features/media.ts のテストが、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media-viewer/backend/kinds.go
       # apps/browser/ui/features/loopback.ts のテストが、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../core/proxy/testdata/loopback.json
-      # features/workspace-context/shape.ts のテストが、許す字の表の写しがもとの表と同じことと、
+      # features/workspace_context/shape.ts のテストが、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・native 側と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json

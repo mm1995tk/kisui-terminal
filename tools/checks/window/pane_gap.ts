@@ -5,12 +5,12 @@ import { DEFAULT_PANE_GAP, PANE_RADIUS } from "#desktop/panes/gap.ts";
 import {
   sidebarGap,
   windowEdge,
-} from "#desktop/views/main-window/sidebar_max.ts";
-import { TERM_PADDING_X } from "#ui-kit/styles/monoFont.ts";
-import { parseTokens } from "#ui-kit/styles/tokens.ts";
+} from "#desktop/views/main_window/sidebar_max.ts";
+import { TERM_PADDING_X } from "#ui_kit/styles/mono_font.ts";
+import { parseTokens } from "#ui_kit/styles/tokens.ts";
 import { read } from "./files.ts";
 
-const css = parseTokens(read("ui-kit/styles/tokens.css"));
+const css = parseTokens(read("ui_kit/styles/tokens.css"));
 const value = (name: string) => css.find((t) => t.name === name)?.value;
 
 it("すき間の元の値は、CSS と画面の計算で同じ", () => {

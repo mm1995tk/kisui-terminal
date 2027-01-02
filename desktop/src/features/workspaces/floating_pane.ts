@@ -1,4 +1,4 @@
-// 浮かせた Pane（Floating Pane）。並びから外して、並びの上に重ねて出す。並びと、ほかの操作は tabPanes.ts、場所の計算は panes/float.ts。
+// 浮かせた Pane（Floating Pane）。並びから外して、並びの上に重ねて出す。並びと、ほかの操作は tab_panes.ts、場所の計算は panes/float.ts。
 // 画面にも Tauri にも触らない。
 import {
   batch,
@@ -20,7 +20,7 @@ import {
 import { leafRef } from "./mixed.ts";
 import type { Gws, GwsState } from "./model.ts";
 import { refKey, type TabRef } from "./refs.ts";
-import type { ShownTab } from "./tabPanes.ts";
+import type { ShownTab } from "./tab_panes.ts";
 
 /** 浮かせた Pane（Floating Pane）。Window の中で、いつも 1 つまで。 */
 export interface FloatingPane {

@@ -1,5 +1,5 @@
 // 今いるワークスペースが無いとき（起動した直後・今のワークスペースを閉じて移り先も無いとき）に、どこに入るか。
-// 前の起動で出していたタブに入るのは lastTab.ts。画面の仕組み（Solid）には依存しない。
+// 前の起動で出していたタブに入るのは last_tab.ts。画面の仕組み（Solid）には依存しない。
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { Health } from "./machine_bands.ts";

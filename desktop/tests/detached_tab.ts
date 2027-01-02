@@ -1,16 +1,16 @@
-// Detached Window に出している Tab（#753）：Main Window が並びを渡す（detachedTab.ts）→ Window の画面が描く（detachedTabScreen.ts）→
+// Detached Window に出している Tab（#753）：Main Window が並びを渡す（detached_tab.ts）→ Window の画面が描く（detached_tab_screen.ts）→
 // Window での操作が Main Window の記録に戻る。間の native 側だけを偽物にする。
 import { createRoot, createSignal } from "solid-js";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { NO_CONTEXT, type AppContext } from "../src/features/apps/context.ts";
-import type { PaneMachine } from "../src/features/sessions/paneMachine.ts";
+import type { PaneMachine } from "../src/features/sessions/pane_machine.ts";
 import {
   createTabRelay,
   type DetachedTabState,
   type FromDetachedTab,
-} from "../src/features/workspaces/detachedTab.ts";
-import { createDetachedTab } from "../src/features/workspaces/detachedTabScreen.ts";
+} from "../src/features/workspaces/detached_tab.ts";
+import { createDetachedTab } from "../src/features/workspaces/detached_tab_screen.ts";
 import { paneKey, setMixedTree } from "../src/features/workspaces/mixed.ts";
 import {
   browserKey,

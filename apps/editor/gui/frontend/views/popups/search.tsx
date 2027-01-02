@@ -5,7 +5,7 @@ import {
   pathParts,
   splitAtCol,
   textOf,
-} from "../../features/listParts.ts";
+} from "../../features/list-parts.ts";
 import { leftOf, listsOf } from "../../features/popups.ts";
 import type {
   ListItem,
@@ -16,7 +16,7 @@ import type {
 } from "../../../schema/wire.ts";
 import { useEditorUi } from "../context.ts";
 import { FieldView } from "../field.tsx";
-import { FileIcon, Icon } from "../Icon.tsx";
+import { FileIcon, Icon } from "../icon.tsx";
 import {
   followActive,
   Foot,
@@ -26,7 +26,7 @@ import {
   Toggles,
   usePick,
 } from "./parts.tsx";
-import { Keys } from "../Keys.tsx";
+import { Keys } from "../keys.tsx";
 
 /** ファイル内検索。中身の並びは、条件・決めるキー・前後の一致への矢印の順。 */
 export function Find(props: { popup: Popup }): JSX.Element {

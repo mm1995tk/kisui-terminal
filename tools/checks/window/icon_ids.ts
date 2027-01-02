@@ -1,8 +1,8 @@
-// ファイルツリーの絵（vscodeIcons.gen.ts）は、1 つの画面に何種類も並ぶ。絵の中の id（グラデーションなど）が重なると、ほかの絵の色で出るので、
-// 作るとき（scripts/gen-vscode-icons.ts）に絵の名前を前に付ける。
+// ファイルツリーの絵（vscode_icons.gen.ts）は、1 つの画面に何種類も並ぶ。絵の中の id（グラデーションなど）が重なると、ほかの絵の色で出るので、
+// 作るとき（scripts/gen-vscode_icons.ts）に絵の名前を前に付ける。
 import { expect, it } from "vitest";
 
-import { VSCODE_ICONS } from "#apps/editor/gui/frontend/views/vscodeIcons.gen.ts";
+import { VSCODE_ICONS } from "#apps/editor/gui/frontend/views/vscode_icons.gen.ts";
 
 it("絵の中の id は、その絵の名前で始まる", () => {
   const ids = Object.entries(VSCODE_ICONS).flatMap(([name, { body }]) =>

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { LOCAL } from "../src/features/sessions/native.ts";
 import { refKey, type TabRef } from "../src/features/workspaces/refs.ts";
-import { createWorkspaceCommands } from "../src/features/workspaces/workspaceCommands.ts";
+import { createWorkspaceCommands } from "../src/features/workspaces/workspace-commands.ts";
 import { T } from "../src/i18n/index.ts";
 import {
   askerOf,

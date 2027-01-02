@@ -1,7 +1,7 @@
 // エディタの画面は、行と桁の計算（TypeScript）で置く所と、CSS で描く所が、同じ大きさにそろっていること。
 import { expect, it } from "vitest";
 
-import { SIDE_ROW_PX } from "#apps/editor/gui/frontend/views/sideRow.ts";
+import { SIDE_ROW_PX } from "#apps/editor/gui/frontend/views/side_row.ts";
 import { files, read } from "./files.ts";
 
 const VIEWS = "apps/editor/gui/frontend/views/";
@@ -15,7 +15,7 @@ it("木の行の高さは、CSS と計算で同じ", () => {
   expect(height("ed-side-row")).toBe(`${SIDE_ROW_PX}`);
 });
 
-// 画面の大きさが等倍でないと、ch に倍率を 2 回掛ける WebKit がある（cellSize.ts）
+// 画面の大きさが等倍でないと、ch に倍率を 2 回掛ける WebKit がある（cell_size.ts）
 it("桁の幅に CSS の単位 ch を使わず、測った幅（--ed-ch）で置く", () => {
   const found = ["css", "ts", "tsx"]
     .flatMap(files)

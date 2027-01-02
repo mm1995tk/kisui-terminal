@@ -18,7 +18,7 @@ import (
 // ("tab.rename") and its arguments as a JSON object. The window does it and
 // answers with JSON. To add such a command, add it to the commands and
 // call WindowRun; "kisui serve" stays as it is, and the window gets a handler
-// of that name (desktop/src/features/commands/windowRun.ts).
+// of that name (desktop/src/features/commands/window_run.ts).
 
 // WindowRun asks the window to do command with args (marshalled to a JSON
 // object; nil for none) and reads its answer into out (nil to drop it). name

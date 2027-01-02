@@ -1,4 +1,4 @@
-// 画面（DOM）の代わり。ページ（子の webview）を置く側（views/pageViews.ts・views/detached/pages.ts）のテストが使う。
+// 画面（DOM）の代わり。ページ（子の webview）を置く側（views/page_views.ts・views/detached/pages.ts）のテストが使う。
 import { afterEach, beforeEach } from "vitest";
 
 /** 画面の要素（キーを持てるもの）。 */

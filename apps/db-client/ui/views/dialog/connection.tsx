@@ -1,5 +1,5 @@
 // DB の接続の Dialog：選ぶ Dialog（DbConnectionPicker）と、この PC の接続を足す・直す Dialog（DbConnectionEditor）。
-import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
+import { createScrollSelected } from "#ui_kit/behaviors/scroll_selected.ts";
 import { T } from "../../i18n/index.ts";
 import { createEffect, createSignal, For, on, Show, type JSX } from "solid-js";
 
@@ -9,14 +9,14 @@ import {
   rowEditState,
   type DbConnectionFields,
   type LocalDbConnections,
-} from "../../features/connectionForm.ts";
+} from "../../features/connection_form.ts";
 import type { DbPicker } from "../../features/controller.ts";
 import { connectionDetail, type DbChoice } from "../../features/connections.ts";
-import { dbPickerFooter, dbPickerKey } from "../../features/pickerKeys.ts";
+import { dbPickerFooter, dbPickerKey } from "../../features/picker-keys.ts";
 import { dbLabel } from "#desktop/features/workspaces/model.ts";
-import { takeConfirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
-import { confirmFooter } from "#desktop/views/modules/commands/confirmFooter.ts";
-import { moveRow } from "#desktop/features/sessions/machineList.ts";
+import { takeConfirmKey } from "#ui_kit/components/confirm/confirm-key.ts";
+import { confirmFooter } from "#desktop/views/modules/commands/confirm-footer.ts";
+import { moveRow } from "#desktop/features/sessions/machine_list.ts";
 import {
   CardActions,
   CardBody,
@@ -24,21 +24,21 @@ import {
   CardText,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/card/Card.tsx";
-import { ConfirmInline } from "#ui-kit/components/confirm/confirm.tsx";
-import { KeyFooter } from "#ui-kit/components/key-guide/key_guide.tsx";
-import { openKeyList } from "#desktop/views/modules/commands/KeyListDialog.tsx";
-import { choiceKeyValue } from "#desktop/features/commands/choiceKeys.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { DbConnForm } from "../../features/connectionController.ts";
-import { Button } from "#ui-kit/components/button/Button.tsx";
-import { ChoiceField, Field, Input } from "#ui-kit/components/input/input.tsx";
+} from "#ui_kit/components/card/card.tsx";
+import { ConfirmInline } from "#ui_kit/components/confirm/confirm.tsx";
+import { KeyFooter } from "#ui_kit/components/key_guide/key_guide.tsx";
+import { openKeyList } from "#desktop/views/modules/commands/key_list_dialog.tsx";
+import { choiceKeyValue } from "#desktop/features/commands/choice_keys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { DbConnForm } from "../../features/connection-controller.ts";
+import { Button } from "#ui_kit/components/button/button.tsx";
+import { ChoiceField, Field, Input } from "#ui_kit/components/input/input.tsx";
 
 // DB の接続を選ぶ Dialog（空のタブ（リーダーの `n`）の「DB」・ペインの Dialog の「DB」。#347）。
 // Window がつないでいる全部のマシンの kisui serve から集めた接続を 1 つの一覧にし、どのマシンの接続かを右に出す。
 // 環境の変種のある接続は、変種ごとに 1 行（`接続 (変種)`）：接続と変種を、この一覧で 1 回で選ぶ。
-// 選ぶと、その接続の DB のタブを開く。動かす・決めるキーは、ほかの一覧から選ぶ Dialog と同じ（machineList.ts の pickerKey）。
-// a・e・d で、この PC の config.local.toml の接続を足す・直す・消す（#486。apps/db-client/ui/features/pickerKeys.ts）。消すのは、その行の中で確かめてから（confirm.tsx）。直せない行では、理由を Key footer に出す。
+// 選ぶと、その接続の DB のタブを開く。動かす・決めるキーは、ほかの一覧から選ぶ Dialog と同じ（machine_list.ts の pickerKey）。
+// a・e・d で、この PC の config.local.toml の接続を足す・直す・消す（#486。apps/db-client/ui/features/picker-keys.ts）。消すのは、その行の中で確かめてから（confirm.tsx）。直せない行では、理由を Key footer に出す。
 // config.local.toml で登録している行には印を付ける（上書きを消すと config.toml の接続に戻り、印が外れる）。
 // 決まりは docs/key-design.md。
 
@@ -298,7 +298,7 @@ export function DbConnectionPicker(props: {
 // この PC の DB の接続を足す・直す Dialog（接続を選ぶ Dialog の a・e で、その上に出す。#486）。消すのは、接続を選ぶ Dialog の行で確かめる。
 // 入力欄は（名前・種類・ホスト・ポート・ユーザー・データベース・TLS・認証局・読み取り専用）。パスワードの欄は無い（つなぐときに聞く）。
 // 空の欄は書かない（kisui の既定になる）。「Save」で呼んだ側が config.local.toml に書き、書けたら Dialog を閉じる。
-// 書けなければ理由（kisui の確かめと同じキーと理由）を出して、直して保存し直せるようにする。決まりは apps/db-client/ui/features/connectionForm.ts。
+// 書けなければ理由（kisui の確かめと同じキーと理由）を出して、直して保存し直せるようにする。決まりは apps/db-client/ui/features/connection_form.ts。
 
 const TLS_MODES = ["prefer", "disable", "require", "verify"] as const;
 const TLS_LABEL = {

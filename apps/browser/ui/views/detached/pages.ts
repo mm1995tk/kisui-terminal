@@ -1,6 +1,6 @@
 // Detached Window に置いた、内蔵ブラウザのタブのページ（#608）の置き場所の世話。ページは、native 側がこの Window に移した子の webview で、
 // 画面（DOM）の上に重なる。Pane の四角を測って native 側に渡し、隠す間（1 つの Pane だけを出している間・Dialog の間）は隠す。
-// 上に重なるものは、Main Window（pageViews.ts）と同じく、画面から探す（../overlay.ts の決まり）。出す側は、ページのことを気にしなくてよい。
+// 上に重なるものは、Main Window（page_views.ts）と同じく、画面から探す（../overlay.ts の決まり）。出す側は、ページのことを気にしなくてよい。
 // - Dialog（<dialog> が開いている）：どれでも、出ている間はページを隠す。
 // - 浮かべるもの（data-overlay。リーダーの案内・右クリックのメニュー・知らせ）：macOS ではページを縮めずに、画面をページより前に
 //   出して重ねる。重ねられない OS では、ページの下の端を上げて避ける（リーダーとリサイズモードの案内は、置く側（page.tsx）が、
@@ -13,9 +13,9 @@ import {
   type Accessor,
 } from "solid-js";
 
-import type { DetachedPageOs } from "../../features/detachedPage.ts";
+import type { DetachedPageOs } from "../../features/detached_page.ts";
 import type { Placement } from "../../features/os.ts";
-import type { PageAnswer, PageAsk } from "../../features/pageAsk.ts";
+import type { PageAnswer, PageAsk } from "../../features/page_ask.ts";
 import { samePlace } from "../../features/placement.ts";
 import {
   createLinger,
@@ -27,7 +27,7 @@ import {
   rectOf,
   type Bounds,
 } from "../overlay.ts";
-import { nothingFocused, releaseScreenKeys } from "../pageKeys.ts";
+import { nothingFocused, releaseScreenKeys } from "../page-keys.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
 const RETRY_MS = 200;
@@ -75,7 +75,7 @@ export function createDetachedPages(deps: {
   );
   /** ページの問い（タブの id → 答えを待っている問い） */
   const [asks, setAsks] = createSignal<ReadonlyMap<string, PageAsk>>(new Map());
-  /** 問いの帯にキーを向ける関数（タブの id →。PagePane.tsx が渡す） */
+  /** 問いの帯にキーを向ける関数（タブの id →。page_pane.tsx が渡す） */
   const askFocus = new Map<string, () => void>();
   function setAsk(id: string, ask: PageAsk | null): void {
     setAsks((was) => {
@@ -142,7 +142,7 @@ export function createDetachedPages(deps: {
   }
 
   // Pane の四角が変わるのは、Window の大きさのほかに、入れ替え・Pane border・案内などもある。ページがある間は毎フレーム見て、
-  // 変わったときだけ native 側に送る（Main Window の pageViews.ts と同じ）
+  // 変わったときだけ native 側に送る（Main Window の page_views.ts と同じ）
   createEffect(() => {
     if (count() === 0) return;
     let raf = requestAnimationFrame(function tick(now) {

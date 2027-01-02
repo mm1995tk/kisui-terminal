@@ -5,13 +5,13 @@
   "type": "module",
   "imports": {
     "#apps/*": "./apps/*",
-    "#ui-kit/*": "./ui-kit/*",
+    "#ui_kit/*": "./ui_kit/*",
     "#desktop/*": "./desktop/src/*"
   },
   "scripts": {
     "dev": "vite",
     "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && vitest run",
-    "lint": "oxlint --deny-warnings desktop/src ui-kit apps",
+    "lint": "oxlint --deny-warnings desktop/src ui_kit apps",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p apps/browser/extension",
     "test:extension": "vitest run apps/browser/extension",
     "build:extension": "node apps/browser/extension/build.mjs",

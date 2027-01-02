@@ -2,8 +2,8 @@
 [data-place="browser"] {
   container-type: size;
 }
-/* 内蔵ブラウザのタブ 1 つの、帯の下の場所（#202。BrowserApp.tsx）。
-   ページそのものは、この上に子の webview を重ねて出す（pageViews.ts）。ここに見えるのは、ページを開いている途中・隠している間の案内だけ */
+/* 内蔵ブラウザのタブ 1 つの、帯の下の場所（#202。browser_app.tsx）。
+   ページそのものは、この上に子の webview を重ねて出す（page_views.ts）。ここに見えるのは、ページを開いている途中・隠している間の案内だけ */
 .browser-area {
   position: absolute;
   inset: 0;
@@ -24,7 +24,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ページの読み込みが、ページが出る前に失敗したときの表示（#432。BrowserApp.tsx）。ページは隠してあり、この箱が出る */
+/* ページの読み込みが、ページが出る前に失敗したときの表示（#432。browser_app.tsx）。ページは隠してあり、この箱が出る */
 .browser-load-error {
   display: flex;
   flex-direction: column;
@@ -52,7 +52,7 @@
   color: var(--color-text-muted);
 }
 
-/* ブックマークの一覧（#205。BookmarkDialog.tsx）。行は題と、右に薄く URL */
+/* ブックマークの一覧（#205。bookmark_dialog.tsx）。行は題と、右に薄く URL */
 .bookmark-rows {
   max-height: 50vh;
 }
@@ -107,7 +107,7 @@
   white-space: nowrap;
 }
 
-/* URL バー（#232。bar.tsx の UrlBar）。Pane の上の端の帯の、App の部分に並べる。帯の見た目は views/modules/pane-head/pane-head.css */
+/* URL バー（#232。bar.tsx の UrlBar）。Pane の上の端の帯の、App の部分に並べる。帯の見た目は views/modules/pane_head/pane_head.css */
 .url-bar {
   display: flex;
   flex: 1;
@@ -220,7 +220,7 @@
   }
 }
 
-/* 新しいタブのページ（#238。NewTabPage.tsx）。ブラウザを出す場所を覆い、検索欄とブックマークのタイルを出す */
+/* 新しいタブのページ（#238。new_tab_page.tsx）。ブラウザを出す場所を覆い、検索欄とブックマークのタイルを出す */
 .newtab {
   position: absolute;
   inset: 0;
@@ -337,7 +337,7 @@
    画面（メインの webview）をページの webview より前に出し、ページの場所の背景を塗らないで、ページが透けて見えるようにする。
    ページの上には、半透明の色をかぶせて、操作できないことが一目で分かるようにする（すりガラス）。ぼかし（NSVisualEffectView）はまだ試していない。
    CSS の backdrop-filter は、別の webview であるページをぼかせない（#255, #262）。
-   Window の地（modules/window-ground/）は、ページの所だけをくり抜く（すき間と URL バーの色を変えない）。
+   Window の地（modules/window_ground/）は、ページの所だけをくり抜く（すき間と URL バーの色を変えない）。
    html と body には、起動時の白いチラつきを防ぐインラインの背景（index.html。#129）があり、インラインの指定は
    !important の無い規則に勝つ。!important で消さないと、ページの場所が背景の色で塗られ、ページが見えない（真っ黒になる）。
    tools/checks/window/startup_background.ts が確かめる */

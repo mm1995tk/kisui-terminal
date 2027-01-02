@@ -1,9 +1,9 @@
-// 起動してから、人が触れるようになるまで：「ローカル」につなぐ → ワークスペースに入る。前に選んでいたタブに戻る（lastTab.ts）。
+// 起動してから、人が触れるようになるまで：「ローカル」につなぐ → ワークスペースに入る。前に選んでいたタブに戻る（last_tab.ts）。
 import { describe, expect, it, vi } from "vitest";
 
 import type { StoredTabs } from "#apps/browser/ui/features/tabs.ts";
 import { LOCAL } from "../src/features/sessions/native.ts";
-import { loadLastTab } from "../src/features/workspaces/lastTab.ts";
+import { loadLastTab } from "../src/features/workspaces/last_tab.ts";
 import { paneKey } from "../src/features/workspaces/mixed.ts";
 import { addPage } from "../src/features/workspaces/membership.ts";
 import { refKey, termKey, termsOf } from "../src/features/workspaces/model.ts";

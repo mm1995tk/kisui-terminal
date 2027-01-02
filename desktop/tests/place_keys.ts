@@ -1,4 +1,4 @@
-// `?` の一覧の表（placeKeys.ts）と、その場所のキーの判定が合っていること：表に書いたキーを、その場所が受ける。
+// `?` の一覧の表（place_keys.ts）と、その場所のキーの判定が合っていること：表に書いたキーを、その場所が受ける。
 import { expect, it } from "vitest";
 
 import {
@@ -7,16 +7,19 @@ import {
   dbResultTabKey,
   dbTreeKey,
 } from "#apps/db-client/ui/features/keys.ts";
-import { dbPickerKey } from "#apps/db-client/ui/features/pickerKeys.ts";
+import { dbPickerKey } from "#apps/db-client/ui/features/picker-keys.ts";
 import { videoKey } from "#apps/media-viewer/ui/features/media.ts";
-import { imageKey } from "#apps/media-viewer/ui/views/imageView.ts";
+import { imageKey } from "#apps/media-viewer/ui/views/image_view.ts";
 import { historyKey } from "../src/features/clipboard/history.ts";
-import type { KeyLike } from "../src/features/commands/guiKeys.ts";
-import { placeKeys, type Place } from "../src/features/commands/placeKeys.ts";
+import type { KeyLike } from "../src/features/commands/gui_keys.ts";
+import { placeKeys, type Place } from "../src/features/commands/place_keys.ts";
 import { proxyEditKey, proxyPanelKey } from "../src/features/proxy/keys.ts";
-import { machineKey, pickerKey } from "../src/features/sessions/machineList.ts";
+import {
+  machineKey,
+  pickerKey,
+} from "../src/features/sessions/machine_list.ts";
 import { settingsKey, shortcutsKey } from "../src/features/settings/keys.ts";
-import { contextKey } from "../src/features/workspace-context/keys.ts";
+import { contextKey } from "../src/features/workspace_context/keys.ts";
 import { press } from "./support/keys.ts";
 
 /** ここでは確かめない場所 */

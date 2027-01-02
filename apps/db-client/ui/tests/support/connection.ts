@@ -5,7 +5,7 @@ import {
   emptyFields,
   type LocalDbConnections,
   type LocalDbEntry,
-} from "../../features/connectionForm.ts";
+} from "../../features/connection_form.ts";
 import type { DbChoice } from "../../features/connections.ts";
 
 /** PostgreSQL の接続 shop。違う所だけを over に書く。 */

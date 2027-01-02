@@ -1,16 +1,16 @@
 // 内蔵ブラウザの、ページの端に出す帯：URL バー（UrlBar）と、ページ内検索の欄（FindBar）。
-// ページの問いの帯（PageAskBar.tsx）は、Detached Window も使うので分けてある。ここに入れると、browser.css がその Window にも入り、CSS を読む順も変わる。
-import { isComposingKey } from "#ui-kit/ime.ts";
+// ページの問いの帯（page_ask_bar.tsx）は、Detached Window も使うので分けてある。ここに入れると、browser.css がその Window にも入り、CSS を読む順も変わる。
+import { isComposingKey } from "#ui_kit/ime.ts";
 import { T } from "../i18n/index.ts";
 import { createSignal, onCleanup, Show, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 
-import { isCancelKey } from "#ui-kit/behaviors/cancelKey.ts";
-import { focusLeft } from "#ui-kit/behaviors/focusLeft.ts";
+import { isCancelKey } from "#ui_kit/behaviors/cancel_key.ts";
+import { focusLeft } from "#ui_kit/behaviors/focus_left.ts";
 import { urlOrSearch } from "../features/url_input.ts";
 import "./browser.css";
 import type { BrowserOs } from "../features/os.ts";
-import { glass } from "#ui-kit/components/glass/Glass.tsx";
+import { glass } from "#ui_kit/components/glass/glass.tsx";
 
 // 内蔵ブラウザのページの上の端の URL バー（#232）。ブラウザのタブを出している間、今のページの URL（中継しているタブは中継前の元の URL）を出す。
 // 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。features/url_input.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す（ほかのアプリに切り替えただけなら、打ちかけのまま残す）。

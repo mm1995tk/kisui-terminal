@@ -3,7 +3,7 @@
 import { createRoot, createSignal } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { TermGroup } from "../src/features/serve-panes/group.ts";
+import type { TermGroup } from "../src/features/serve_panes/group.ts";
 import { paneKey } from "../src/features/workspaces/mixed.ts";
 import {
   setActiveTerm,
@@ -12,8 +12,8 @@ import {
 import {
   contentShower,
   createShownPages,
-} from "../src/features/workspaces/shownPages.ts";
-import { createTabPanes } from "../src/features/workspaces/tabPanes.ts";
+} from "../src/features/workspaces/shown_pages.ts";
+import { createTabPanes } from "../src/features/workspaces/tab_panes.ts";
 import type { PaneLayout } from "../src/panes/tree.ts";
 import { down, key, right, tab, workspaces } from "./support/workspaces.ts";
 

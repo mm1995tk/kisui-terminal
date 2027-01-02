@@ -1,22 +1,22 @@
 // 画面の字の決まり。
 import { assert, expect, it } from "vitest";
 
-import { MONO_FONT_FAMILY } from "#ui-kit/styles/monoFont.ts";
+import { MONO_FONT_FAMILY } from "#ui_kit/styles/mono_font.ts";
 import { read } from "./files.ts";
 
 it("字の土台は、どの Window の画面も読む index.tsx が読む（1 つの画面の CSS に置くと、ほかの Window の字が明朝系になる）", () => {
-  expect(read("ui-kit/styles/base.css")).toMatch(
+  expect(read("ui_kit/styles/base.css")).toMatch(
     /body \{\n\s*font: .*var\(--font-ui\);/,
   );
   expect(read("desktop/src/index.tsx")).toMatch(
-    /import "#ui-kit\/styles\/base\.css";/,
+    /import "#ui_kit\/styles\/base\.css";/,
   );
 });
 
 // ターミナルの字の並び（MONO_FONT_FAMILY）と画面の等幅の字（theme.css の --gh-mono）がずれると、
 // ターミナルで出る Nerd Font の字が、クリップボードの履歴などで豆腐になる。
 it("theme.css の --gh-mono は MONO_FONT_FAMILY と同じ並び", () => {
-  const css = /--gh-mono:\s*([^;]+);/.exec(read("ui-kit/styles/theme.css"));
+  const css = /--gh-mono:\s*([^;]+);/.exec(read("ui_kit/styles/theme.css"));
   assert(css, "theme.css に --gh-mono が無い");
   const names = (list: string) =>
     list.split(",").map((f) => f.trim().replace(/^["']|["']$/g, ""));

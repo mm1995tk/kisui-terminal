@@ -1,6 +1,6 @@
 // キーの判定と、Key footer（共通フッタ）のテストで使う、押したキーと、出ているキー。
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
-import type { FooterRow } from "#desktop/features/commands/placeKeys.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
+import type { FooterRow } from "#desktop/features/commands/place_keys.ts";
 
 /** "Ctrl+Shift+Tab"・"Ctrl++"・"Space" のように書いたキーを押す。大文字と `?` は、Shift も押している。more は、変換中・押したままなど */
 export function press(keys: string, more: Partial<KeyLike> = {}): KeyLike {

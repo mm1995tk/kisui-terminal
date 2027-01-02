@@ -4,7 +4,7 @@
 import { createSignal, untrack } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
-import type { PageTabs } from "../../apps/pageTabs.ts";
+import type { PageTabs } from "../../apps/page_tabs.ts";
 import type { AppStates } from "../../apps/states.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";

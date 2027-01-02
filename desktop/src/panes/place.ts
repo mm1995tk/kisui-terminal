@@ -8,7 +8,7 @@ import type { Rect } from "./tree.ts";
  */
 const MIN_GRIP = 6;
 
-/** 隠している Pane の数を出す行（PaneGrid.tsx の .pane-others）の高さ（px）。 */
+/** 隠している Pane の数を出す行（pane_grid.tsx の .pane-others）の高さ（px）。 */
 export const OTHERS_HEIGHT = 18;
 
 const pct = (v: number) => `${v * 100}%`;

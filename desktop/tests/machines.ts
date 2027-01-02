@@ -141,7 +141,7 @@ describe("config.local.toml に書けないとき", () => {
   });
 });
 
-// 値の形・古い kisui serve に送らないことは、部品の単体テスト（sessions/ の termDefaults.ts・serveWorkspaces.ts）が確かめる
+// 値の形・古い kisui serve に送らないことは、部品の単体テスト（sessions/ の term_defaults.ts・serve_workspaces.ts）が確かめる
 describe("ターミナルの始め方", () => {
   const CAPABILITY = ["workspace.create.shell"];
 

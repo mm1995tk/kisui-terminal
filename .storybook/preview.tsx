@@ -6,14 +6,14 @@ import { createEffect } from "solid-js";
 import { createDecorator, type Preview } from "storybook-solidjs-vite";
 
 import { isLang, lang, setLang } from "../desktop/src/i18n/index.ts";
-import "#ui-kit/styles/theme.css";
-import "#ui-kit/styles/tokens.css";
-import "#ui-kit/styles/base.css";
-import "#ui-kit/styles/focus.css";
-import "#ui-kit/styles/fonts.ts";
-import "../desktop/src/views/modules/window-ground/window-ground.css";
-import { holdKeys } from "../desktop/src/panes/createPaneFocus.ts";
-import { setDialogKeys } from "#ui-kit/behaviors/dialogKeys.ts";
+import "#ui_kit/styles/theme.css";
+import "#ui_kit/styles/tokens.css";
+import "#ui_kit/styles/base.css";
+import "#ui_kit/styles/focus.css";
+import "#ui_kit/styles/fonts.ts";
+import "../desktop/src/views/modules/window_ground/window_ground.css";
+import { holdKeys } from "../desktop/src/panes/create_pane_focus.ts";
+import { setDialogKeys } from "#ui_kit/behaviors/dialog_keys.ts";
 import "./preview.css";
 
 // アプリの起動（desktop/src/index.tsx）と同じ：Dialog を閉じた後のキーの戻し方
@@ -31,7 +31,7 @@ const withLang = createDecorator((Story, context) => {
   return Story();
 });
 
-// 外観（ライト・ダーク）。アプリでは Mac の設定に付いて変わる（views/modules/window-ground/ground.ts）
+// 外観（ライト・ダーク）。アプリでは Mac の設定に付いて変わる（views/modules/window_ground/ground.ts）
 const withAppearance = createDecorator((Story, context) => {
   createEffect(() => {
     const root = document.documentElement;

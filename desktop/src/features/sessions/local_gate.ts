@@ -1,15 +1,15 @@
 // ssh 先のマシンから手元の PC への頼み（`kisui pane … --machine local`）を、Window の前の人に聞いて通す門。
-// 人が時間を決めて許している間（paneGrant.ts）だけ通し、ペインを作る頼みは、そのたびに人に聞く（paneApproval.ts）。人が「毎回聞く」と
-// 決めたペインと、そこから作られたペインへの send・keys・read・close も、そのたびに聞く。頼みを受けて行うのは paneRelay.ts。
+// 人が時間を決めて許している間（pane_grant.ts）だけ通し、ペインを作る頼みは、そのたびに人に聞く（pane_approval.ts）。人が「毎回聞く」と
+// 決めたペインと、そこから作られたペインへの send・keys・read・close も、そのたびに聞く。頼みを受けて行うのは pane_relay.ts。
 import { T } from "../../i18n/index.ts";
 import type {
   PaneRunReply,
   PaneRunRequest,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { OpenDecision, PaneApproval } from "./paneApproval.ts";
+import type { OpenDecision, PaneApproval } from "./pane_approval.ts";
 
 /**
- * ssh 先のマシンから手元の PC への頼みを通すかを決めるもの（本物は paneGrant.ts と paneApproval.ts。compose.ts が渡す）。
+ * ssh 先のマシンから手元の PC への頼みを通すかを決めるもの（本物は pane_grant.ts と pane_approval.ts。compose.ts が渡す）。
  * 渡さなければ、ssh 先のマシンから手元の PC へは中継しない。
  */
 export interface LocalGate {

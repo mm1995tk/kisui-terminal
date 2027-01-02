@@ -3,7 +3,7 @@
 // タブのページは子の webview で、kisui-terminal の画面（メインの webview の DOM）より上に重なる。
 // そのまま重ねると、右下の Notice・リーダーの案内・右クリックのメニュー・ダイアログが隠れてしまう。そこで:
 // - ダイアログ（真ん中に出して後ろを触らせないもの）が出ている間は、ページを隠す（答えるまで、ほかの操作は止まるため）。
-// - ほかの重なるものは、自分に印（OVERLAY_SELECTORS の属性）を付けて、避け方を決める。pageViews.ts は印だけを見る
+// - ほかの重なるものは、自分に印（OVERLAY_SELECTORS の属性）を付けて、避け方を決める。page_views.ts は印だけを見る
 //   （物の種類ごとのクラス名では選ばない。避け方の振り分けを 1 か所にそろえるため。#439）。
 //   - 浮かべるもの（data-overlay。右下の Notice・リーダーの案内とキャラクター・右クリックのメニュー・ページ内検索の欄・
 //     トースト）：macOS ではページを縮めず、画面をページより前に出して、ページの上に重ねる（page_layers.ts。
@@ -22,12 +22,12 @@
 //   すぐに native 側に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
 import { paneRadius } from "#desktop/panes/gap.ts";
-import { IS_MAC } from "#desktop/features/commands/guiKeys.ts";
+import { IS_MAC } from "#desktop/features/commands/gui_keys.ts";
 import type { Bounds, Placement } from "../features/os.ts";
 
 export type { Bounds, Placement };
 
-/** 重なるものが自分に付ける印（属性）。pageViews.ts は、この印でだけ重なるものを探す。 */
+/** 重なるものが自分に付ける印（属性）。page_views.ts は、この印でだけ重なるものを探す。 */
 export const OVERLAY_SELECTORS = {
   /** ページの上に浮かべる（macOS は縮めずに重ねる。ほかの OS は、ページの下の端を上げて避ける） */
   float: "[data-overlay]",

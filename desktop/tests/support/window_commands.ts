@@ -10,7 +10,7 @@ import { gwsRows, type Row } from "../../src/features/workspaces/rows.ts";
 import {
   createWindowRun,
   type WindowCommandTable,
-} from "../../src/features/commands/windowRun.ts";
+} from "../../src/features/commands/window_run.ts";
 import type { Sessions } from "../../src/features/sessions/controller.ts";
 import type { Machine } from "../../src/features/sessions/machines.ts";
 import { LOCAL } from "../../src/features/sessions/native.ts";

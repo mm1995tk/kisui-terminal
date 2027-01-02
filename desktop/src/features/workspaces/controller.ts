@@ -19,19 +19,19 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { PageTabs } from "../apps/pageTabs.ts";
+import type { PageTabs } from "../apps/page_tabs.ts";
 import {
   contentShower,
   type Showable,
   type ShownPagesOwner,
-} from "./shownPages.ts";
-import type { KeyValueStore } from "../keyValueStore.ts";
+} from "./shown_pages.ts";
+import type { KeyValueStore } from "../key_value_store.ts";
 import type { ReportProblem } from "../problem.ts";
 import { MACHINE_COLORS } from "../sessions/colors.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import type { ServeWorkspaces } from "../sessions/serveWorkspaces.ts";
-import { creatableRows, machineRows } from "../sessions/machineList.ts";
-import { grantRemainingText, paneGrants } from "../sessions/paneGrant.ts";
+import type { ServeWorkspaces } from "../sessions/serve_workspaces.ts";
+import { creatableRows, machineRows } from "../sessions/machine_list.ts";
+import { grantRemainingText, paneGrants } from "../sessions/pane_grant.ts";
 import { LOCAL } from "../sessions/native.ts";
 import { createWorkspaceClosing } from "./closing.ts";
 import { createWorkspaceRenaming } from "./renaming.ts";
@@ -218,13 +218,13 @@ export function createWorkspaces(deps: {
    * 今いる所を最後に決めたのは、人（サイドバー・キー・Dialog・`kisui` コマンド）か、アプリ（起動した直後に、kisui serve のフォーカスや並びの
    * 最初へ入る・一覧が空のマシンにワークスペースを作って入る）か。まだ決めていなければ undefined。決めるたびに新しい値になる。
    * 人のときは、移り終える前（kisui serve の返事を待つ前）に変わる。アプリが入った所は仮のもので、起動する前に選んでいたタブに
-   * 戻ってよい（lastTab.ts）
+   * 戻ってよい（last_tab.ts）
    */
   const [arrival, setArrival] = createSignal<Arrival | undefined>();
   const arrive = (by: Arrival["by"]) => setArrival({ by });
   /**
    * ワークスペース gid に入る。term を渡せば、そのターミナルのタブを最後に使ったものにする（focus がそれになる）。
-   * 今いる所に入り直すだけなら、人が選んだことにはしない（出ている Pane にキーが向いただけでも、ここを通る。tabPanes.ts の activate）。
+   * 今いる所に入り直すだけなら、人が選んだことにはしない（出ている Pane にキーが向いただけでも、ここを通る。tab_panes.ts の activate）。
    */
   function enter(
     gid: string,

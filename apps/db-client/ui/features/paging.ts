@@ -16,7 +16,7 @@ export interface DbPage {
   sort?: DbSort;
   /** 実行したときのタブの既定のスキーマ（#378。db.query の schema）。ページを切り替えても、あとで選び直しても、この結果の続きは同じスキーマで読む */
   schema?: string;
-  /** タブに残したログイン（tabLogins.ts）を使わない：木でテーブルを選んだときの、入力欄の SET と関わりのない文 */
+  /** タブに残したログイン（tab_logins.ts）を使わない：木でテーブルを選んだときの、入力欄の SET と関わりのない文 */
   apart?: true;
 }
 

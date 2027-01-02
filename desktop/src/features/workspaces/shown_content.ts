@@ -1,5 +1,5 @@
 // ワークスペースの記録から決まる、画面に出るもの：今出している中身・サイドバーに出るタブ・キーで移れるタブ・行に出るワークスペース。
-// ワークスペースごとに出しているページのタブを覚えるのは shownPages.ts。DOM も Tauri も Solid も使わない。
+// ワークスペースごとに出しているページのタブを覚えるのは shown_pages.ts。DOM も Tauri も Solid も使わない。
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import { termsOf, type Gws } from "./model.ts";
@@ -65,7 +65,7 @@ export function steppableTabs(
 
 /**
  * ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）。view は、ワークスペースが出すと覚えているページのタブの id
- * （shownPages.ts の Views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
+ * （shown_pages.ts の Views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
  * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（ほかのページのタブは、記録にあればある）。
  * 画面に出すページ（apps/browser/ui/features/pages.ts・apps/db-client/ui/features/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
  */

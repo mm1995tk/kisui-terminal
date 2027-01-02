@@ -4,8 +4,8 @@
 // WebView の <video> に範囲を指して渡す道（Tauri の独自のスキーム）は無いので、全部取って Blob にして渡す。
 // 取る前に大きさを見て、種類ごとの上限（MAX_BYTES）を超えるものは取らない（WebView のメモリを使い切らないため）。
 
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
 import { T } from "../i18n/index.ts";
 import type { Requests } from "#desktop/infrastructure/rpc/protocol.ts";
 

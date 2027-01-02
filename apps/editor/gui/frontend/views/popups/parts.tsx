@@ -10,7 +10,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { kindMark, textOf, toggleParts } from "../../features/listParts.ts";
+import { kindMark, textOf, toggleParts } from "../../features/list-parts.ts";
 import type {
   Hint,
   Line,
@@ -22,14 +22,14 @@ import type {
   Span,
   TextView,
 } from "../../../schema/wire.ts";
-import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
-import { scrollSelectedIntoView } from "#ui-kit/behaviors/scrollSelected.ts";
+import { Kbd } from "#ui_kit/components/key_guide/key_guide.tsx";
+import { scrollSelectedIntoView } from "#ui_kit/behaviors/scroll_selected.ts";
 import { useEditorUi } from "../context.ts";
-import { Hints } from "../Keys.tsx";
+import { Hints } from "../keys.tsx";
 import { leftOf } from "../../features/popups.ts";
-import { inCols } from "../cellSize.ts";
-import { rowEl, underEl, type RowLook } from "../rowDom.ts";
-import { imageEl } from "../textSurface.ts";
+import { inCols } from "../cell_size.ts";
+import { rowEl, underEl, type RowLook } from "../row_dom.ts";
+import { imageEl } from "../text_surface.ts";
 
 /** 項目を押したことを shj に知らせる関数。list は、ポップアップの中の何番目の並びか。 */
 export function usePick(name: PopupName, list: number) {

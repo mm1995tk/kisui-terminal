@@ -1,12 +1,12 @@
 import { createEffect, onCleanup, type JSX } from "solid-js";
 
-import { fieldParts } from "../features/fieldParts.ts";
+import { fieldParts } from "../features/field-parts.ts";
 import type { Field } from "../../schema/wire.ts";
-import { inCols } from "./cellSize.ts";
+import { inCols } from "./cell_size.ts";
 import { useEditorUi } from "./context.ts";
-import type { CaretField } from "./createCaret.ts";
-import { IS_MAC } from "#desktop/features/commands/guiKeys.ts";
-import type { Compose } from "./createComposing.ts";
+import type { CaretField } from "./create_caret.ts";
+import { IS_MAC } from "#desktop/features/commands/gui_keys.ts";
+import type { Compose } from "./create_composing.ts";
 import { Typing } from "./typing.ts";
 
 /**

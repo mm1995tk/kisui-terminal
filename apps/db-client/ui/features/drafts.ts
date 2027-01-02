@@ -1,5 +1,5 @@
 // DB のタブの書きかけの SQL の記録（KeyValueStore。置き場とその理由は controller.ts の頭）。画面にも Solid にも Tauri にも依存しない。
-import type { KeyValueStore } from "#desktop/features/keyValueStore.ts";
+import type { KeyValueStore } from "#desktop/features/key_value_store.ts";
 
 /** localStorage のキー。 */
 const DB_TABS_KEY = "kisui-terminal.dbTabs";

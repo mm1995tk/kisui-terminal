@@ -1,9 +1,9 @@
 // Workspace context（#607）：今のワークスペースに URL とパスを登録し、一覧から、いつものタブ・ペイン・OS のブラウザで開く。
-// 一覧の中身・できない操作の決まりは、部品の単体テスト（workspace-context/ の store.ts・items.ts）が確かめる。
+// 一覧の中身・できない操作の決まりは、部品の単体テスト（workspace_context/ の store.ts・items.ts）が確かめる。
 import { describe, expect, it } from "vitest";
 
 import { LOCAL } from "../src/features/sessions/native.ts";
-import type { ContextItem } from "../src/features/workspace-context/items.ts";
+import type { ContextItem } from "../src/features/workspace_context/items.ts";
 import {
   onLocal,
   openPage,

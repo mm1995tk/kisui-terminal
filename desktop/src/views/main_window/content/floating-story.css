@@ -1,0 +1,12 @@
+/* floating_pane.stories.tsx の、Pane の中身の見た目 */
+.floating-text {
+  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: var(--space-10) 14px;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 12.5px/1.55 var(--font-mono);
+  white-space: pre;
+}

@@ -2,7 +2,7 @@
 // 移るには、kisui serve の返事と、移った先のターミナルが描かれるのを待つ。その間、キーの行き先は前のターミナルのままなので、
 // 取っておかないと、続けて打った字が、前のターミナルや、続けて移る途中のターミナルに入る。
 // 移れなかった・ほかの所へ移ったときは、その時点で取っておいたキーを捨てる（違うターミナルにも、あとの移動の先にも打たない）。
-// 画面には触らない（取るキーを選ぶのと、打ち直すのは views/main-window/replayKey.ts）。
+// 画面には触らない（取るキーを選ぶのと、打ち直すのは views/main_window/replay_key.ts）。
 
 /** createTypeahead が返すもの。 */
 export type Typeahead<E> = ReturnType<typeof createTypeahead<E>>;

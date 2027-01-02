@@ -2,7 +2,7 @@
 import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
 import type { TermId } from "#desktop/infrastructure/rpc/protocol.ts";
-import type { TermPort } from "#desktop/features/serve-panes/program.ts";
+import type { TermPort } from "#desktop/features/serve_panes/program.ts";
 import { encodeBase64 } from "./base64.ts";
 
 /** 落とせるファイル 1 つの大きさ（MB）。serve の側（apps/terminal/backend/drop.go の maxDropSize）と同じ。 */

@@ -1,9 +1,9 @@
 // クリップボードの履歴の Dialog（ClipboardHistoryDialog）の、DOM に触らない部分。
 // 履歴を持つのは Tauri の側（clipboard_history.rs）。ここは一覧の見せ方を決める。
 
-import type { KeyLike } from "../commands/guiKeys.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import { listStep } from "../commands/placeKeys.ts";
+import type { KeyLike } from "../commands/gui_keys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import { listStep } from "../commands/place_keys.ts";
 import { T } from "../../i18n/index.ts";
 
 /** kisui-terminal の外から開く履歴の Window のラベル（clipboard_popup.rs の LABEL と同じ）。 */
@@ -16,12 +16,12 @@ export interface HistoryEntry {
   copiedAt: number;
 }
 
-/** 履歴を読む（新しいものが先頭）。本物は infrastructure/tauri/clipboardHistory.ts。 */
+/** 履歴を読む（新しいものが先頭）。本物は infrastructure/tauri/clipboard_history.ts。 */
 export type ListClipboardHistory = () => Promise<HistoryEntry[]>;
 
 /**
  * kisui-terminal の外から開く履歴の Window（views/clipboard-window）が、外（Tauri の native 側。clipboard_popup.rs）に頼むこと。
- * 本物は infrastructure/tauri/clipboardHistory.ts。
+ * 本物は infrastructure/tauri/clipboard_history.ts。
  */
 export interface ClipboardPopupOs {
   /** Dialog が出し直された。返す関数で聞くのをやめる */

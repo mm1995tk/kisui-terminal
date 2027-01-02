@@ -3,8 +3,8 @@ import { createRoot, createSignal, onMount } from "solid-js";
 import { expect, it } from "vitest";
 
 import type { AppHandlers, AppPort } from "#desktop/features/apps/port.ts";
-import { createConnection } from "../views/createConnection.ts";
-import { createDiscardAsked } from "../views/createDiscardAsked.ts";
+import { createConnection } from "../views/create_connection.ts";
+import { createDiscardAsked } from "../views/create_discard_asked.ts";
 
 const ASKED = { t: "discardAsked", on: true };
 const OVER = { t: "discardAsked", on: false };
