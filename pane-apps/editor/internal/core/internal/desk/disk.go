@@ -45,10 +45,11 @@ func (s *State) SaveAll() (saved []*Tab, err error) {
 }
 
 // Texts is the lines of the open files by path. They may differ from the files on disk.
+// A file that is not UTF-8 is left out, as the search leaves out those on disk.
 func (s *State) Texts() map[string][]string {
 	open := map[string][]string{}
 	for _, t := range s.tabs.All() {
-		if t.Kind() == TabText && t.Buf.Path != "" {
+		if t.Kind() == TabText && t.Buf.Path != "" && !t.Buf.NotUTF8 {
 			lines := make([]string, len(t.Buf.Lines))
 			for i, l := range t.Buf.Lines {
 				lines[i] = string(l)

@@ -61,6 +61,10 @@ func (s Saves) SaveAs() []event.Effect {
 		s.disk.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
 		return nil
 	}
+	if t.Buf.NotUTF8 {
+		s.disk.Status.Fail(msg.Err(dict.Dict.BufferNotUTF8))
+		return nil
+	}
 	initial := s.disk.Tree.TargetDir() + string(filepath.Separator)
 	if t.Buf.Path != "" {
 		initial = t.Buf.Path
@@ -75,6 +79,11 @@ func (s Saves) SaveTo(t *desk.Tab, v string) []event.Effect {
 	if t.Buf.ReadOnly {
 		// the HEAD view of diff mode: it is no file, and naming it one would end the view
 		s.disk.Status.Fail(msg.Err(dict.Dict.BufferReadOnly))
+		return nil
+	}
+	if t.Buf.NotUTF8 {
+		// its characters are lost in the text, so a copy of it would not be the file
+		s.disk.Status.Fail(msg.Err(dict.Dict.BufferNotUTF8))
 		return nil
 	}
 	v = strings.TrimSpace(v)

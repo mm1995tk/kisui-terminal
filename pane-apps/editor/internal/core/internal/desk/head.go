@@ -99,7 +99,7 @@ func (s *State) Lines(path string) ([][]rune, error) {
 }
 
 // TakeRefused says why texts refused an edit since the last call: they are read-only,
-// or locked while a tour is on.
+// locked while a tour is on, or of a file that is not UTF-8.
 func (s *State) TakeRefused() []Outcome {
 	var outs []Outcome
 	take := func(b *buffer.Buffer, why dict.Sentence) {
@@ -116,7 +116,11 @@ func (s *State) TakeRefused() []Outcome {
 	}
 	for _, t := range s.tabs.All() {
 		if t.IsText() {
-			take(t.Buf, dict.Dict.ReadOnlyInTour)
+			why := dict.Dict.ReadOnlyInTour
+			if t.Buf.NotUTF8 {
+				why = dict.Dict.BufferNotUTF8
+			}
+			take(t.Buf, why)
 		}
 	}
 	return outs

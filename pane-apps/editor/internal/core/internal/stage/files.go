@@ -170,7 +170,7 @@ func (f Files) closed(outs []desk.Outcome) {
 // began).
 func (f Files) LeaveReadOnly() {
 	t := f.desk.Side()
-	if f.keys.Mode() == editkeys.Insert && (t.ReadOnlyShown() || t.IsText() && t.Buf.Locked) {
+	if f.keys.Mode() == editkeys.Insert && (t.ReadOnlyShown() || t.IsText() && (t.Buf.Locked || t.Buf.NotUTF8)) {
 		f.leftText()
 	}
 }
