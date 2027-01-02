@@ -1,9 +1,11 @@
-package buffer
+package buffer_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestPoolSharesText(t *testing.T) {
@@ -16,7 +18,7 @@ func TestPoolSharesText(t *testing.T) {
 	if err := os.Symlink(p, link); err != nil {
 		t.Fatal(err)
 	}
-	pool := NewPool()
+	pool := buffer.NewPool()
 	a, err := pool.Open(p)
 	if err != nil {
 		t.Fatal(err)
@@ -28,17 +30,17 @@ func TestPoolSharesText(t *testing.T) {
 	if a.Doc != b.Doc || pool.Len() != 1 {
 		t.Fatal("a symbolic link to an open file is another text")
 	}
-	b.Cur = Pos{Row: 1, Col: 2}
+	b.Cur = buffer.Pos{Row: 1, Col: 2}
 	a.Insert("X")
-	if b.Text() != "Xone\ntwo\n" || a.Cur != (Pos{Row: 0, Col: 1}) || b.Cur != (Pos{Row: 1, Col: 2}) {
+	if b.Text() != "Xone\ntwo\n" || a.Cur != (buffer.Pos{Row: 0, Col: 1}) || b.Cur != (buffer.Pos{Row: 1, Col: 2}) {
 		t.Errorf("text %q, cursors %v %v", b.Text(), a.Cur, b.Cur)
 	}
 	a.Insert("\n")
-	if b.Cur != (Pos{Row: 2, Col: 2}) {
+	if b.Cur != (buffer.Pos{Row: 2, Col: 2}) {
 		t.Errorf("a line added above moved B's cursor to %v, want {2 2}", b.Cur)
 	}
 	// B undoes A's edits; A's cursor is made to fit
-	a.Cur = Pos{Row: 1, Col: 0}
+	a.Cur = buffer.Pos{Row: 1, Col: 0}
 	b.Undo()
 	b.Undo()
 	a.Settle()
@@ -61,7 +63,7 @@ func TestPoolFollowsRename(t *testing.T) {
 	if err := os.WriteFile(p, []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	pool := NewPool()
+	pool := buffer.NewPool()
 	a, _ := pool.Open(p)
 	if err := os.Rename(p, q); err != nil {
 		t.Fatal(err)

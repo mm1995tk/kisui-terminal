@@ -1,4 +1,4 @@
-package cells
+package cells_test
 
 import (
 	"bytes"
@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 )
 
 var update = flag.Bool("update", false, "write widths.json again")
@@ -25,7 +27,7 @@ type widths struct {
 // cellsOf is how many cells s is drawn in.
 func cellsOf(s string) int {
 	n := 0
-	for _, w := range Graphemes(s) {
+	for _, w := range cells.Graphemes(s) {
 		n += w
 	}
 	return n

@@ -1,4 +1,4 @@
-package shape
+package shape_test
 
 import (
 	"strings"
@@ -11,18 +11,19 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // plainSource is the text src with nothing on it.
-func plainSource(src string) Source {
+func plainSource(src string) shape.Source {
 	b := buffer.New()
 	b.Lines = nil
 	for l := range strings.SplitSeq(src, "\n") {
 		b.Lines = append(b.Lines, []rune(l))
 	}
-	return Source{
-		ID: "a.go", Title: PlainTitle("a.go", false), Buf: b, Colors: nil,
+	return shape.Source{
+		ID: "a.go", Title: shape.PlainTitle("a.go", false), Buf: b, Colors: nil,
 		CursorAt: b.Cur, Extras: nil, IndentGuides: false, Diags: nil, Point: nil,
 		Under: hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}},
 		Found: func([]textline.Line) []view.Found { return nil },
@@ -48,10 +49,10 @@ func TestSourcePane(t *testing.T) {
 	}
 	src.CursorAt, src.IndentGuides, src.Diags = b.Cur, true, []lspdata.Diagnostic{diag}
 	at := buffer.Pos{Row: 3, Col: 4}
-	src.Extras = []ExtraCursor{{At: at, Sel: view.Range{Start: at, End: at}}}
+	src.Extras = []shape.ExtraCursor{{At: at, Sel: view.Range{Start: at, End: at}}}
 	p := src.Pane(40, 3, src.InView(3))
 
-	if p.Kind != KindText || p.CurLine != 1 {
+	if p.Kind != shape.KindText || p.CurLine != 1 {
 		t.Errorf("kind %q curLine %d", p.Kind, p.CurLine)
 	}
 	if want := (style.Viewport{

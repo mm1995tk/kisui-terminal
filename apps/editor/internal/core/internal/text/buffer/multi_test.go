@@ -1,15 +1,14 @@
-package buffer
+package buffer_test
 
 import (
 	"regexp"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-func multiBuf(text string, n int) *Buffer {
-	b := New()
-	b.Insert(text)
-	b.undo = nil
-	b.Cur = Pos{Row: 0, Col: 0}
+func multiBuf(text string, n int) *buffer.Buffer {
+	b := fromText(text)
 	for range n {
 		b.CopySelection(1)
 	}
@@ -60,7 +59,7 @@ func TestCopySelectionStopsAtEnds(t *testing.T) {
 }
 
 func TestSelectMatches(t *testing.T) {
-	b := New()
+	b := buffer.New()
 	b.Insert("foo 1\nbar 22\nbaz")
 	b.SelectAll()
 	if err := b.SelectMatches(regexp.MustCompile(`\d+`)); err != nil {
@@ -83,36 +82,26 @@ func TestSelectMatches(t *testing.T) {
 }
 
 func TestBackwardRange(t *testing.T) {
-	r := Range{
-		Anchor:    Pos{Row: 0, Col: 3},
+	r := buffer.Range{
+		Anchor:    buffer.Pos{Row: 0, Col: 3},
 		HasAnchor: true,
-		Cur:       Pos{Row: 0, Col: 0},
-		want:      0,
+		Cur:       buffer.Pos{Row: 0, Col: 0},
 	}
-	if r.Start() != (Pos{Row: 0, Col: 0}) || r.End() != (Pos{Row: 0, Col: 3}) {
+	if r.Start() != (buffer.Pos{Row: 0, Col: 0}) || r.End() != (buffer.Pos{Row: 0, Col: 3}) {
 		t.Fatalf("Start/End = %v %v", r.Start(), r.End())
 	}
-	b := New()
+	b := buffer.New()
 	b.Insert("a1 b2")
-	pos := Pos{Row: 0, Col: 5}
-	b.Anchor, b.Cur = &pos, Pos{Row: 0, Col: 0}
+	pos := buffer.Pos{Row: 0, Col: 5}
+	b.Anchor, b.Cur = &pos, buffer.Pos{Row: 0, Col: 0}
 	if err := b.SelectMatches(regexp.MustCompile(`\d`)); err != nil || len(b.Extra()) != 1 {
 		t.Fatalf("err=%v cursors=%d", err, len(b.Extra())+1)
 	}
-	b.setRanges([]Range{
-		{
-			Anchor:    Pos{Row: 0, Col: 4},
-			HasAnchor: true,
-			Cur:       Pos{Row: 0, Col: 0},
-			want:      0,
-		},
-		{
-			Anchor:    Pos{Row: 0, Col: 5},
-			HasAnchor: true,
-			Cur:       Pos{Row: 0, Col: 2},
-			want:      0,
-		},
-	}, 0)
+	backward := [][2]buffer.Pos{{{Row: 0, Col: 4}, {Row: 0, Col: 0}}, {{Row: 0, Col: 5}, {Row: 0, Col: 2}}} // where each begins and ends
+	b.ForEachCursor(func() {
+		b.Anchor, b.Cur = &backward[0][0], backward[0][1]
+		backward = backward[1:]
+	})
 	if b.HasExtra() {
 		t.Fatal("overlapping backward ranges should merge")
 	}

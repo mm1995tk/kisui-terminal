@@ -1,14 +1,16 @@
-package cells
+package cells_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 )
 
 func wrapString(s string, w int, prose bool) []string {
 	texts, widths := graphemeUnits(s)
 	var out []string
-	for _, r := range Wrap(texts, widths, w, prose) {
+	for _, r := range cells.Wrap(texts, widths, w, prose) {
 		out = append(out, strings.Join(texts[r.Start:r.End], ""))
 	}
 	return out
@@ -50,7 +52,7 @@ func TestWrapUnits(t *testing.T) {
 // graphemeUnits splits s into its graphemes and their widths, the units of
 // Wrap.
 func graphemeUnits(s string) (texts []string, widths []int) {
-	for ch, width := range Graphemes(s) {
+	for ch, width := range cells.Graphemes(s) {
 		texts, widths = append(texts, ch), append(widths, width)
 	}
 	return texts, widths
