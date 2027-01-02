@@ -335,9 +335,6 @@ func (t *Panel) selCols(row int) (s0, s1 int) {
 	return s0, s1
 }
 
-// Selected reports whether text of the shell is selected (and drawn so).
-func (t *Panel) Selected() bool { return t.sel.on }
-
 // Selecting reports whether a drag that selects text is in progress.
 func (t *Panel) Selecting() bool { return t.sel.dragging }
 

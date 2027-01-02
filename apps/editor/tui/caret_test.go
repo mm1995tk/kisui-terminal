@@ -1,35 +1,29 @@
-package tui
+package tui_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
 
 func TestCaretFollowsTyping(t *testing.T) {
 	a := newTestApp(t, "日本語\n")
-	l := a.layout()
-
-	keys(a, "l", "l")
-	want, wantY := a.cursorScreen(a.core.Facts().Cur.Text(), l)
-	if x, y, ok := a.caretPos(l); !ok || x != want || y != wantY {
-		t.Errorf("editor caret = (%d,%d,%v), want (%d,%d)", x, y, ok, want, wantY)
+	check := func(where string, wantX, wantY int) {
+		t.Helper()
+		if x, y := a.cursor(); x != wantX || y != wantY {
+			t.Errorf("%s: the cursor is at (%d,%d), want (%d,%d)", where, x, y, wantX, wantY)
+		}
 	}
+	keys(a, "l", "l")
+	x, y := textCell(a, 0, 4) // two characters, each two cells wide
+	check("in the text", x, y)
 
 	keys(a, "%", "s", "wq")
-	if x, y, ok := a.caretPos(l); !ok || x != 3 || y != a.h-1 {
-		t.Errorf("cmdline caret = (%d,%d,%v), want (3,%d)", x, y, ok, a.h-1)
-	}
-	keys(a, "esc")
-
-	inside(a).Regions.SetFocus(core.FocusExplorer)
-	if _, _, ok := a.caretPos(l); ok {
-		t.Error("explorer focused: want no caret")
-	}
+	check("in the command line", 3, a.sizes().ScreenH-1)
 }
 
 // The caret of each search field is right after its text on screen, counting
@@ -42,9 +36,9 @@ func TestCaretInSearchFields(t *testing.T) {
 		inside(a).Search.In(f).SetValue(text)
 		inside(a).Search.In(f).CursorEnd()
 		rows := strings.Split(a.render(), "\n")
-		x, y, ok := a.caretPos(a.layout())
-		if !ok || y >= len(rows) {
-			t.Fatalf("field %d: caret = (%d,%d,%v)", f, x, y, ok)
+		x, y := a.cursor()
+		if y >= len(rows) {
+			t.Fatalf("field %d: caret = (%d,%d)", f, x, y)
 		}
 		row := ansi.Strip(rows[y])
 		i := strings.Index(row, text)
@@ -63,9 +57,9 @@ func TestCaretInPaletteAndFind(t *testing.T) {
 	check := func(name, text string) {
 		t.Helper()
 		rows := strings.Split(a.render(), "\n")
-		x, y, ok := a.caretPos(a.layout())
-		if !ok || y >= len(rows) {
-			t.Fatalf("%s: caret = (%d,%d,%v)", name, x, y, ok)
+		x, y := a.cursor()
+		if y >= len(rows) {
+			t.Fatalf("%s: caret = (%d,%d)", name, x, y)
 		}
 		row := ansi.Strip(rows[y])
 		i := strings.Index(row, text)
@@ -111,7 +105,7 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 		}
 		for range c.left {
 			ti.Update(core.Key{
-				Code:        KeyLeft,
+				Code:        tui.KeyLeft,
 				ShiftedCode: 0,
 				BaseCode:    0,
 				Text:        "",
@@ -127,51 +121,56 @@ func TestInputCaretScrolledRepeats(t *testing.T) {
 
 // With nothing to type into, the hidden cursor rests where the user looks, so
 // that the input mode mark of macOS does not show up in the bottom right.
-func TestRestPos(t *testing.T) {
+func TestCursorRestsWhereTheUserLooks(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	l := a.layout()
+	writeFiles(t, *inside(a).Root, "b.txt")
+	inside(a).Explorer.UseIcons(false)
+	inside(a).Explorer.Refresh()
+
+	// The tree: the name in the selected row.
+	inside(a).Regions.SetFocus(core.FocusExplorer)
+	inside(a).Explorer.SelectRow(1)
+	if got := labelAtCursor(a); got != "b.txt" {
+		t.Errorf("explorer: the cursor is on %q, not on the selected name", got)
+	}
 
 	// The first screen: no file open.
 	a.core.Closing().Close(true)
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	if _, _, ok := a.caretPos(l); ok {
-		t.Fatal("no file: want no caret")
-	}
-	x, y, ok := a.restPos(l)
-	if !ok || x != l.fullX+l.fullW/2 || y != l.editY+l.editH/2 {
-		t.Errorf("no file: rest = (%d,%d,%v), want the middle of the editor area", x, y, ok)
-	}
-	if c := a.caretCursor(l); c == nil || c.Position.X != x || c.Position.Y != y {
-		t.Errorf("no file: cursor = %v, want (%d,%d)", c, x, y)
-	}
-
-	// The tree: the selected row.
-	inside(a).Regions.SetFocus(core.FocusExplorer)
-	inside(a).Explorer.SelectRow(min(1, len(inside(a).Explorer.Flat())-1))
-	x, y, ok = a.restPos(l)
-	if !ok {
-		t.Fatal("explorer: no rest position")
-	}
-	if want := l.top + 1 + inside(a).Explorer.Sel() - inside(a).Explorer.Scroll(); y != want {
-		t.Errorf("explorer: rest y = %d, want %d", y, want)
-	}
-	if x >= l.sideW {
-		t.Errorf("explorer: rest x = %d, outside the sidebar (%d)", x, l.sideW)
+	wantX, wantY := middle(a)
+	if x, y := a.cursor(); x != wantX || y != wantY {
+		t.Errorf("no file: the cursor is at (%d,%d), want the middle of the editor area (%d,%d)", x, y, wantX, wantY)
 	}
 }
 
-// The CHANGES list rests the cursor on its selected row, below the tree.
-func TestRestPosInChanges(t *testing.T) {
-	a, _ := gitDiffApp(t)
-	l := a.layout()
-	a.core.SetFocus(core.FocusChanges)
-	d := inside(a).Desk.Diff()
-	sel := slices.Index(d.Vis(), d.SelRow())
-	if sel < 0 {
-		t.Skip("no selected row in the list")
+// labelAtCursor is the name in the row of the side bar that the cursor is on, when the
+// cursor is at its first cell; what stands around it otherwise.
+func labelAtCursor(a *testApp) string {
+	x, y := a.cursor()
+	row := ansi.Cut(frameRows(a)[y], x-1, a.layout().sideW)
+	name, ok := strings.CutPrefix(row, " ")
+	if !ok || strings.HasPrefix(name, " ") {
+		return row
 	}
-	x, y, ok := a.restPos(l)
-	if !ok || y != l.top+a.core.Facts().ExplorerH+1+sel-d.Scroll() || x != sideRowX((*coretest.DiffParts(d).Rows)[d.SelRow()].Depth, l) {
-		t.Errorf("changes: rest = (%d,%d,%v), want row %d", x, y, ok, sel)
+	return strings.Fields(name)[0]
+}
+
+// middle is the cell in the middle of the editor area.
+func middle(a *testApp) (x, y int) {
+	l := a.layout()
+	return l.fullX + l.fullW/2, l.editY + l.editH/2
+}
+
+// In the CHANGES list the cursor rests on the name in its selected row, below the tree.
+func TestCursorRestsInChanges(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	a.core.SetFocus(core.FocusChanges)
+	for i, name := range []string{"a.txt", "new.txt"} {
+		if i > 0 {
+			keys(a, "j")
+		}
+		if got := labelAtCursor(a); got != name {
+			t.Errorf("the cursor is on %q, not on the selected name %s", got, name)
+		}
 	}
 }

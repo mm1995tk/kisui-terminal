@@ -1,6 +1,7 @@
-package tui
+package tui_test
 
 import (
+	"bytes"
 	"image"
 	"image/png"
 	"os"
@@ -10,13 +11,14 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
-
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/caret"
 )
 
 func TestMain(m *testing.M) {
@@ -69,7 +71,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 
 // gitDiffApp makes a repository with a committed file a.txt (a..e) whose
 // working copy has "b" removed and "x" added after "d", plus an untracked file.
-func gitDiffApp(t *testing.T) (*App, string) {
+func gitDiffApp(t *testing.T) (*testApp, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -86,10 +88,11 @@ func gitDiffApp(t *testing.T) (*App, string) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
 	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
+	a.settle()
 	return a, file
 }
 
-func openNewFile(t *testing.T, a *App) *core.DiffView {
+func openNewFile(t *testing.T, a *testApp) *core.DiffView {
 	t.Helper()
 	for i, f := range inside(a).Desk.Diff().Files() {
 		if f.Path() == "new.txt" {
@@ -142,49 +145,42 @@ var (
 	}
 )
 
-func keys(a *App, ks ...string) {
+// keys presses the keys ks: a named one, or the text that one types.
+// What the App starts for the last one is the result.
+func keys(a *testApp, ks ...string) (cmd tea.Cmd) {
 	for _, k := range ks {
 		var m core.Key
-		switch k {
-		case "esc":
-			m = core.Key{
-				Code:        KeyEscape,
-				ShiftedCode: 0,
-				BaseCode:    0,
-				Text:        "",
-				Mod:         0,
-				Repeat:      false,
-			}
-		case "enter":
-			m = core.Key{
-				Code:        KeyEnter,
-				ShiftedCode: 0,
-				BaseCode:    0,
-				Text:        "",
-				Mod:         0,
-				Repeat:      false,
-			}
-		case "space":
-			m = core.Key{
-				Code:        KeySpace,
-				Text:        " ",
-				ShiftedCode: 0,
-				BaseCode:    0,
-				Mod:         0,
-				Repeat:      false,
-			}
-		default:
+		if code, ok := namedKeys[k]; ok {
+			m = codeKey(code)
+		} else if k == "space" {
+			m = textKey(" ")
+		} else {
 			m = textKey(k)
 		}
-		a.Update(m)
+		_, cmd = a.Update(m)
 	}
+	return cmd
+}
+
+var namedKeys = map[string]rune{
+	"esc": tui.KeyEscape, "enter": tui.KeyEnter, "left": tui.KeyLeft, "right": tui.KeyRight, "up": tui.KeyUp, "down": tui.KeyDown,
+}
+
+// codeKey is a press of the key code, which types no text.
+func codeKey(code rune) core.Key {
+	return core.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false}
+}
+
+// ctrlKey is Ctrl held with the key code.
+func ctrlKey(code rune) core.Key {
+	return core.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: core.ModCtrl, Repeat: false}
 }
 
 // textKey is a key press that types s (several runes arrive as one message).
 func textKey(s string) core.Key {
 	r, _ := utf8.DecodeRuneInString(s)
 	if utf8.RuneCountInString(s) > 1 {
-		r = KeyExtended
+		r = tui.KeyExtended
 	}
 	return core.Key{
 		Code:        r,
@@ -209,7 +205,7 @@ func altKey(s string) core.Key {
 	}
 }
 
-func newTestApp(t *testing.T, content string) *App {
+func newTestApp(t *testing.T, content string) *testApp {
 	t.Helper()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "a.txt")
@@ -219,7 +215,7 @@ func newTestApp(t *testing.T, content string) *App {
 	return a
 }
 
-func newGoApp(t *testing.T, src string) (*App, *core.Tab) {
+func newGoApp(t *testing.T, src string) (*testApp, *core.Tab) {
 	t.Helper()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "a.go")
@@ -252,14 +248,51 @@ func writePNG(t *testing.T, path string, w, h int) {
 	f.Close()
 }
 
-// loadImages reads the images that effs ask for (Preview.Sync) and hands them to
-// the preview.
-func loadImages(a *App, effs []core.Effect) {
+// run does what the editor leaves to its UI in effs, and hands it the answers. It waits for
+// no timer of effs.
+func (a *testApp) run(effs []core.Effect) {
 	for _, e := range effs {
 		if r, ok := e.(core.Run); ok {
-			a.core.HandleEvent(r.Run())
+			a.answer(r.Run())
+		}
+		if r, ok := e.(core.RunSearch); ok {
+			a.answer(r.Run())
 		}
 	}
+}
+
+func (a *testApp) answer(ev core.Event) {
+	if ev != nil {
+		_, cmd := a.Update(ev)
+		drive(a, cmd)
+	}
+}
+
+// drive feeds the messages produced by cmd back into the app until it settles.
+func drive(a *testApp, cmd tea.Cmd) {
+	for _, msg := range collect(cmd) {
+		_, next := a.Update(msg)
+		drive(a, next)
+	}
+}
+
+// collect runs cmd (flattening batches) and returns the messages produced.
+func collect(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	msg := cmd()
+	if b, ok := msg.(tea.BatchMsg); ok {
+		var out []tea.Msg
+		for _, c := range b {
+			out = append(out, collect(c)...)
+		}
+		return out
+	}
+	if msg == nil {
+		return nil
+	}
+	return []tea.Msg{msg}
 }
 
 // textRow is a row of a preview that says text in the plain style.
@@ -293,7 +326,7 @@ func gitOut(t *testing.T, dir string, args ...string) string {
 // request #7 against "main": a.txt (lines 1..20) has line 10 changed and
 // b.txt is added. The working tree equals the head commit, and diff mode
 // compares with the pull request's base.
-func prApp(t *testing.T) (*App, string) {
+func prApp(t *testing.T) (*testApp, string) {
 	t.Helper()
 	return prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
@@ -303,7 +336,7 @@ func prApp(t *testing.T) (*App, string) {
 
 // prAppWith is prApp with the pull request's a.txt made by edit from the
 // base's 20 lines (linea … linet).
-func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) {
+func prAppWith(t *testing.T, edit func(lines []string) []string) (*testApp, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -345,6 +378,7 @@ func prAppWith(t *testing.T, edit func(lines []string) []string) (*App, string) 
 	a.core.Diffs().Show(core.BasePR, pr)
 	coretest.ReadChanges(a.core, core.BasePR, core.RightWork, pr)
 	inside(a).Regions.SetFocus(core.FocusEditor)
+	a.settle()
 	return a, file
 }
 
@@ -361,12 +395,12 @@ func writeFiles(t *testing.T, dir string, names ...string) []string {
 }
 
 // splitApp is an app with a.txt open on the left and b.txt on the right.
-func splitApp(t *testing.T) (*App, []string) {
+func splitApp(t *testing.T) (*testApp, []string) {
 	t.Helper()
 	a := newTestApp(t, "one\n")
 	ps := writeFiles(t, *inside(a).Root, "b.txt", "c.txt")
 	a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -384,9 +418,10 @@ func splitApp(t *testing.T) (*App, []string) {
 // appWithTabs is an App whose editor, made by New on an empty folder, shows
 // tabs with the focus on the editor; cfg, when not nil, takes the place of the
 // configuration read.
-func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
+func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *testApp {
 	t.Helper()
 	a := mustNew(t.TempDir(), "")
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if cfg != nil {
 		coretest.SetConfig(a.core, cfg)
 	}
@@ -398,13 +433,40 @@ func appWithTabs(t *testing.T, cfg *core.Config, tabs ...*core.Tab) *App {
 	return a
 }
 
-// mustNew is New for a configuration that must be valid.
-func mustNew(dir, file string) *App {
-	a, err := New(dir, file, testBuild())
+// mustNew is the App of dir with file open, for a configuration that must be valid.
+func mustNew(dir, file string) *testApp {
+	a, err := newApp(tui.Options{Dir: dir, File: file, Single: false, Preview: false, Build: testBuild()})
 	if err != nil {
 		panic(err)
 	}
 	return a
+}
+
+// newApp is the App of o, on a terminal of its own.
+func newApp(o tui.Options) (*testApp, error) {
+	term := terminal{Buffer: bytes.Buffer{}}
+	app, editor, err := tui.New(o, caret.NewWriter(&term))
+	return &testApp{App: app, core: editor, term: &term}, err
+}
+
+// testApp is an App under test.
+type testApp struct {
+	*tui.App
+	core *core.State // the editor that it shows, which a test sets and looks at
+	term *terminal
+}
+
+// terminal keeps what an App writes to it beside the frames.
+type terminal struct{ bytes.Buffer }
+
+func (*terminal) Close() error { return nil }
+func (*terminal) Fd() uintptr  { return ^uintptr(0) }
+
+// take is what was written since the last take.
+func (t *terminal) take() string {
+	s := t.String()
+	t.Reset()
+	return s
 }
 
 // testBuild is the Build of the TUI: it reads the settings the UIs share and its own.
@@ -416,7 +478,7 @@ func testBuild() core.Build {
 }
 
 // inside is the parts of the core of a, which a test sets and looks at.
-func inside(a *App) coretest.Parts { return coretest.Inside(a.core) }
+func inside(a *testApp) coretest.Parts { return coretest.Inside(a.core) }
 
 // diffPanes is the panes of the diff dv of t that g lays out, as they are in view.
 func diffPanes(a *core.State, t *core.Tab, dv *core.DiffView, g core.DiffGeom) []core.Pane {

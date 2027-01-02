@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
@@ -16,7 +17,7 @@ import (
 // driftDiffApp is gitDiffApp with its branch pushed to a remote of its own and
 // one commit made after, so HEAD is ahead of its upstream. The diff mode is
 // HEAD <- working tree.
-func driftDiffApp(t *testing.T) *App {
+func driftDiffApp(t *testing.T) *testApp {
 	t.Helper()
 	a, _ := gitDiffApp(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
@@ -30,7 +31,7 @@ func driftDiffApp(t *testing.T) *App {
 	return a
 }
 
-func reloadSides(a *App) {
+func reloadSides(a *testApp) {
 	a.core.Apply(func() []core.Effect {
 		coretest.ReadChanges(a.core, inside(a).Desk.Diff().Base(), *coretest.DiffParts(inside(a).Desk.Diff()).Right, inside(a).Desk.Diff().Pr())
 		return nil
@@ -41,7 +42,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	a := driftDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
 	tb := a.core.Facts().Cur.Text()
-	panes := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())
 	left, right := panes[0], panes[1]
 	if !left.Dim || right.Dim {
 		t.Fatalf("pane dim: left=%v right=%v", left.Dim, right.Dim)
@@ -65,7 +66,7 @@ func TestHeadDriftGraysTheHeadSide(t *testing.T) {
 	// unified: only what comes from HEAD (the deleted line) is gray
 	inside(a).Desk.Diff().Command("unified")
 	tb = a.core.Facts().Cur.Text()
-	panes = diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())
 	for i, l := range panes[0].Lines {
 		if l.Dim != draw.IsDeletedLine(l) {
 			t.Errorf("unified line %d: dim=%v deleted=%v", i, l.Dim, draw.IsDeletedLine(l))
@@ -104,7 +105,7 @@ func TestHeadDriftGraysTheRightWhenHeadIsOnTheRight(t *testing.T) {
 	inside(a).Desk.Diff().Command("split")
 	a.core.Diffs().OpenChange(inside(a).Desk.Diff().File())
 	tb := a.core.Facts().Cur.Text()
-	panes := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())
 	if len(panes) == 2 && (panes[0].Dim || !panes[1].Dim) {
 		t.Errorf("pane dim: left=%v right=%v", panes[0].Dim, panes[1].Dim)
 	}

@@ -5,22 +5,22 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
 )
 
-// sendImage sends v (nil: none) to the terminal at the size draw.ImageBody shows it
+// send queues v (nil: none) for the terminal at the size draw.ImageBody shows it
 // in w x h cells, unless the terminal already holds it at that size. fit calls
 // it for the images about to be drawn, so drawing sends nothing.
-func sendImage(v *core.ImageView, w, h int) {
+func (s *sentImages) send(v *core.ImageView, w, h int) {
 	if v == nil || v.Err != nil || v.Img == nil || h <= 0 || w <= 0 {
 		return
 	}
 	src := v.Img.Bounds()
 	pw, ph, cols, rows := core.FitImage(src.Dx(), src.Dy(), w, h)
-	sendPixels(v, pw, ph, cols, rows)
+	s.sendPixels(v, pw, ph, cols, rows)
 }
 
 // sendTextImages sends the images of a text drawn w cells wide to the terminal.
 func (a *App) sendTextImages(images []core.TextImage, w int) {
 	for _, im := range images {
-		sendImage(a.core.Images().Preview(im.Blob), max(0, w-im.Col), im.Rows)
+		a.images.send(a.core.Images().Preview(im.Blob), max(0, w-im.Col), im.Rows)
 	}
 }
 
@@ -28,7 +28,7 @@ func (a *App) sendTextImages(images []core.TextImage, w int) {
 // (drawBody), to the terminal.
 func (a *App) sendImagePane(t *core.Tab, w, h int) {
 	if p := core.ImagePane(t.Image(), w, h); p.Image != nil {
-		sendImage(a.core.Images().Named(p.Image.Blob), w, h-1)
+		a.images.send(a.core.Images().Named(p.Image.Blob), w, h-1)
 	}
 }
 

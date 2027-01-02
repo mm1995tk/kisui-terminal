@@ -21,29 +21,36 @@ func init() {
 	core.LimitImageCells(kittyproto.MaxCells)
 }
 
-// sentImage is the placement of an image the terminal holds.
-type sentImage struct{ cols, rows, pw, ph int }
+// sentImages is the images that the terminal holds, and what is to be written to it of
+// them.
+type sentImages struct {
+	placed map[uint32]placement // by the id of the image
+	// queued holds Kitty graphics sequences (image data, deletions) waiting to be written
+	// to the terminal. fit queues them; View writes them before the frame that shows the
+	// placeholders.
+	queued []string
+}
 
-var (
-	// graphics holds Kitty graphics sequences (image data, deletions) waiting
-	// to be written to the terminal. fit queues them; View sends them before
-	// the frame that shows the placeholders.
-	graphics []string
-	sent     = map[uint32]sentImage{}
-)
+// placement is how large an image is that the terminal holds: the cells it is placed on
+// and the pixels that were sent.
+type placement struct{ cols, rows, pw, ph int }
 
-// takeGraphics returns the queued sequences and empties the queue.
-func takeGraphics() string {
-	s := strings.Join(graphics, "")
-	graphics = nil
-	return s
+func newSentImages() sentImages {
+	return sentImages{placed: map[uint32]placement{}, queued: nil}
+}
+
+// take returns the queued sequences and empties the queue.
+func (s *sentImages) take() string {
+	data := strings.Join(s.queued, "")
+	s.queued = nil
+	return data
 }
 
 // sendPixels queues the image scaled to pw x ph pixels, placed on cols x rows
 // cells, unless the terminal already holds exactly that.
-func sendPixels(v *core.ImageView, pw, ph, cols, rows int) {
-	want := sentImage{cols: cols, rows: rows, pw: pw, ph: ph}
-	if sent[v.Id] == want {
+func (s *sentImages) sendPixels(v *core.ImageView, pw, ph, cols, rows int) {
+	want := placement{cols: cols, rows: rows, pw: pw, ph: ph}
+	if s.placed[v.Id] == want {
 		return
 	}
 	src := v.Img.Bounds()
@@ -58,14 +65,14 @@ func sendPixels(v *core.ImageView, pw, ph, cols, rows int) {
 	if err := encoder.Encode(&buf, img); err != nil {
 		return
 	}
-	graphics = append(graphics, kittyproto.Transmit(v.Id, buf.Bytes(), cols, rows))
-	sent[v.Id] = want
+	s.queued = append(s.queued, kittyproto.Transmit(v.Id, buf.Bytes(), cols, rows))
+	s.placed[v.Id] = want
 }
 
 // ImageClosed (core.Port) frees in the terminal the image id, which is not shown any more.
 func (a *App) ImageClosed(id uint32) {
-	if _, ok := sent[id]; ok {
-		graphics = append(graphics, kittyproto.Delete(id))
-		delete(sent, id)
+	if _, ok := a.images.placed[id]; ok {
+		a.images.queued = append(a.images.queued, kittyproto.Delete(id))
+		delete(a.images.placed, id)
 	}
 }

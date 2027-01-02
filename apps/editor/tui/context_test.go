@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -6,7 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
 
 func TestSendContextPreview(t *testing.T) {
@@ -14,13 +17,12 @@ func TestSendContextPreview(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("one\ntwo\nthree\n"), 0o644)
 	a := mustNew(dir, f)
-	a.w, a.h = 100, 30
-	a.pushSizes()
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	if a.core.Agents().SendContext(); inside(a).Agent.Context() == nil || !strings.HasPrefix(inside(a).Agent.Context().Text, "a.txt:1\n") {
 		t.Fatalf("ctx = %+v", inside(a).Agent.Context())
 	}
 	a.core.HandleKey(core.Key{
-		Code:        KeyEsc,
+		Code:        tui.KeyEsc,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

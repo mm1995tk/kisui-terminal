@@ -1,14 +1,15 @@
-package tui
+package tui_test
 
 import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
 
 func TestCtrlSpaceInEditor(t *testing.T) {
 	ctrlSpace := core.Key{
-		Code:        KeySpace,
+		Code:        tui.KeySpace,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -21,8 +22,8 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 		inside(a).Regions.SetFocus(core.FocusEditor)
 		inside(a).EditKeys.StartInsert()
 		a.Update(ctrlSpace)
-		if a.areas.showTerm || inside(a).Regions.Focus() != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, inside(a).Regions.Focus())
+		if a.core.Facts().Layout.TermShown || inside(a).Regions.Focus() != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.core.Facts().Layout.TermShown, inside(a).Regions.Focus())
 		}
 	})
 
@@ -31,8 +32,8 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 		inside(a).Regions.SetFocus(core.FocusEditor)
 		inside(a).EditKeys.BackToNormal()
 		a.Update(ctrlSpace)
-		if a.areas.showTerm || inside(a).Regions.Focus() != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, inside(a).Regions.Focus())
+		if a.core.Facts().Layout.TermShown || inside(a).Regions.Focus() != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.core.Facts().Layout.TermShown, inside(a).Regions.Focus())
 		}
 	})
 }
@@ -42,14 +43,14 @@ func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	inside(a).Desk.CloseAllBut(nil)
 	inside(a).Regions.SetFocus(core.FocusEditor)
 	a.Update(core.Key{
-		Code:        KeySpace,
+		Code:        tui.KeySpace,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	})
-	if a.areas.showTerm || inside(a).Regions.Focus() != core.FocusEditor {
-		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, inside(a).Regions.Focus())
+	if a.core.Facts().Layout.TermShown || inside(a).Regions.Focus() != core.FocusEditor {
+		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.core.Facts().Layout.TermShown, inside(a).Regions.Focus())
 	}
 }
