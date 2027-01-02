@@ -2,6 +2,7 @@ package settings_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -142,6 +143,18 @@ func TestWrongValues(t *testing.T) {
 		write("config.toml", c)
 		if _, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+// A tab is from 1 to 16 columns wide.
+func TestWrongTabWidth(t *testing.T) {
+	root, _, write := setup(t)
+	for width, wrong := range map[int]bool{-1: true, 0: true, 1: false, 16: false, 17: true} {
+		write("languages.toml", fmt.Sprintf("[[language]]\nname = \"go\"\nindent = { tab-width = %d }\n", width))
+		_, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+		if (err != nil) != wrong {
+			t.Errorf("a width of %d: %v", width, err)
 		}
 	}
 }

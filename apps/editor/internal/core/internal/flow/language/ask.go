@@ -25,7 +25,7 @@ func (s *State) request(d *desk.State, t *desk.Tab, capability string, f func(ct
 	if !t.IsText() {
 		return nil
 	}
-	if t.Lang() == nil {
+	if t.Lang() == nil || len(t.Lang().Servers) == 0 {
 		return failed(msg.Err(dict.Dict.LSPNoServer))
 	}
 	c := s.clientWith(t, capability)
@@ -150,9 +150,9 @@ func (s *State) Format(d *desk.State, t *desk.Tab, save bool) []Outcome {
 			return Rewritten{Tab: t, In: in, Out: out, Err: err, Save: save}
 		})
 	}
-	unit := t.Buf.IndentUnit()
+	width, spaces := t.Buf.IndentWidth(), t.Buf.IndentUnit() != "\t"
 	return s.request(d, t, "documentFormattingProvider", func(ctx context.Context, c *lsp.Client) (Reply, error) {
-		found, err := c.Format(ctx, t.Buf.Path, max(1, len(unit)), unit != "\t")
+		found, err := c.Format(ctx, t.Buf.Path, width, spaces)
 		return Formatting{Tab: t, Edits: found, Save: save}, err
 	})
 }
@@ -276,7 +276,7 @@ func (s *State) OpenSymbols(d *desk.State, t *desk.Tab) (outs []Outcome, ok bool
 	if !t.IsText() {
 		return nil, false
 	}
-	if t.Lang() == nil {
+	if t.Lang() == nil || len(t.Lang().Servers) == 0 {
 		return failed(msg.Err(dict.Dict.LSPNoServer)), false
 	}
 	c := s.clientWith(t, "workspaceSymbolProvider")

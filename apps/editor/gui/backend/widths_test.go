@@ -36,6 +36,7 @@ func TestSpansAreAsWideAsTheLine(t *testing.T) {
 	} {
 		edited := maker(core.SideNone)
 		edited.text.Edit = new(core.TextEdit)
+		edited.text.Edit.TabWidth = core.UsualTabWidth
 		for want, lm := range map[string]lineMaker{c.edited: edited, c.read: maker(core.SideNone)} {
 			l := lm.line(row(0, c.text))
 			var got []string
@@ -68,7 +69,7 @@ func TestServeCountsAmbiguousCharactersAsOne(t *testing.T) {
 	if err := Serve(open, strings.NewReader(`{"t":"attach"}`), &out, noHost()); err != nil {
 		t.Fatal(err)
 	}
-	if got := core.VisualCol([]rune("→…●─①※"), 6); got != 6 {
+	if got := core.VisualCol([]rune("→…●─①※"), 6, core.UsualTabWidth); got != 6 {
 		t.Errorf("%d cells, want 6", got)
 	}
 }

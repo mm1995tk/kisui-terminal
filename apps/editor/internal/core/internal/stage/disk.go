@@ -18,9 +18,11 @@ type Servers struct {
 	Single bool              // single-file mode
 }
 
-// Attach opens t on the language servers of its language.
+// Attach opens t on the language servers of its language. In single-file mode t only gets
+// the indent of its language.
 func (s Servers) Attach(t *desk.Tab) {
 	if s.Single {
+		s.Lang.Indent(t)
 		return
 	}
 	for _, err := range s.Lang.Attach(t) {

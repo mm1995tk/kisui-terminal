@@ -170,7 +170,7 @@ func ShowCursor(b *buffer.Buffer, w, h int) {
 	if b.Cur.Row >= b.ScrollRow+h-margin {
 		b.ScrollRow = b.Cur.Row - h + margin + 1
 	}
-	vis := buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)
+	vis := b.VisualCol(b.Cur)
 	if vis < b.ScrollCol {
 		b.ScrollCol = max(0, vis-textW/4)
 	}
@@ -209,14 +209,14 @@ func (s *State) ScrollCols(t *Tab, cols int, v Sight) {
 	textW := max(1, v.Sizes.TextCols-textline.GutterWidth(b))
 	widest := 0
 	for _, ln := range b.Lines {
-		widest = max(widest, buffer.VisualCol(ln, len(ln)))
+		widest = max(widest, buffer.VisualCol(ln, len(ln), b.TabWidth()))
 	}
 	if dv := s.DiffFor(t, v.Hang); dv != nil { // the base side scrolls with it
 		if dv.Split() && !dv.Single() { // the narrower base side decides where the end shows
 			textW = max(1, min(textW, v.Sizes.DiffBaseCols-textline.GutterWidthFor(len(dv.Old()))))
 		}
 		for _, ln := range dv.Old() {
-			widest = max(widest, ansi.StringWidth(strings.ReplaceAll(ln, "\t", "    ")))
+			widest = max(widest, ansi.StringWidth(strings.ReplaceAll(ln, "\t", strings.Repeat(" ", b.TabWidth()))))
 		}
 	}
 	b.ScrollCol = frame.Clamp(b.ScrollCol+cols, 0, max(0, widest-textW))

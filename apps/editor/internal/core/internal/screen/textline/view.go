@@ -66,7 +66,7 @@ func (v View) Line(b *buffer.Buffer, colors [][]string, row int) Line {
 	if colors != nil && row < len(colors) {
 		lc = colors[row]
 	}
-	ln := Source(len(b.Lines), func(i int) []rune { return b.Lines[i] }, lc, row, v.Unit)
+	ln := Source(len(b.Lines), func(i int) []rune { return b.Lines[i] }, lc, row, v.Unit, b.TabWidth())
 	ln.Diag = diagnosticsOn(line, row, v.Diags)
 	if d, ok := HeadDiagnostic(ln.Diag); ok {
 		ln.Marks = append(ln.Marks, style.Mark{Kind: style.MarkDiag, Style: lspdata.DiagStyle(d.Severity)})

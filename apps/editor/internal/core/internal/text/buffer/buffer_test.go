@@ -180,10 +180,10 @@ func TestGoBackToASpot(t *testing.T) {
 
 func TestVisualColumns(t *testing.T) {
 	line := []rune("\tあa")
-	if v := buffer.VisualCol(line, 2); v != 6 {
+	if v := buffer.VisualCol(line, 2, buffer.UsualTabWidth); v != 6 {
 		t.Fatalf("visual col = %d", v)
 	}
-	if c := buffer.ColFromVisual(line, 6); c != 2 {
+	if c := buffer.ColFromVisual(line, 6, buffer.UsualTabWidth); c != 2 {
 		t.Fatalf("col from visual = %d", c)
 	}
 }
@@ -444,7 +444,7 @@ func TestSetCursorDrag(t *testing.T) {
 	}
 	for _, c := range cases {
 		b := fromText(c.text)
-		b.StartDrag(c.down.Row, buffer.VisualCol(b.Lines[c.down.Row], c.down.Col))
+		b.StartDrag(c.down.Row, buffer.VisualCol(b.Lines[c.down.Row], c.down.Col, buffer.UsualTabWidth))
 		b.SetCursorDrag(c.row, c.vis)
 		if got := b.SelectedText(); got != c.want {
 			t.Errorf("%s: selected %q, want %q", c.name, got, c.want)
@@ -539,7 +539,7 @@ func TestMouseColumnToRune(t *testing.T) {
 		{vis: 8, col: 5},          // b
 		{vis: 99, col: len(line)}, // past the end
 	} {
-		if got := buffer.ColFromVisual(line, c.vis); got != c.col {
+		if got := buffer.ColFromVisual(line, c.vis, buffer.UsualTabWidth); got != c.col {
 			t.Errorf("ColFromVisual(%d) = %d, want %d", c.vis, got, c.col)
 		}
 	}

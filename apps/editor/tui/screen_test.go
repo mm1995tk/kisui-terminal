@@ -340,7 +340,7 @@ func boxText(t *testing.T, b draw.Box) (text core.Text) {
 // it.
 func textOf(total int, side core.DiffSide, lines ...core.PaneLine) core.Text {
 	edit := core.TextEdit{
-		CurLine: -1, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: total, Found: nil,
+		CurLine: -1, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: total, TabWidth: core.UsualTabWidth, Found: nil,
 	}
 	return core.Text{
 		ID:     "",

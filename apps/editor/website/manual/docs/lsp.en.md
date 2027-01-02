@@ -151,7 +151,7 @@ The supported keys are as follows.
 | Section | Keys |
 | --- | --- |
 | `[language-server.*]` | `command` `args` `config` `environment` |
-| `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
+| `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.tab-width` `indent.unit` `formatter` |
 
 `roots` is the names of the files that decide which folder a language server starts in. The editor looks for them from the folder of the file up to the folder you opened. An earlier name wins: the next one is looked for only when the earlier one is nowhere on the way. For example, Rust has `["Cargo.lock", "Cargo.toml"]`, so every crate of a Cargo workspace uses one `rust-analyzer`, started in the folder that has `Cargo.lock`.
 
@@ -169,10 +169,24 @@ language-servers = ["gopls"]
 
 ## The width of the indentation
 
-Whether the indentation is tabs or spaces, and how many spaces, is read from how the file is written when you open it. Tab, a new line, `>` / `<` and the formatting of the language server (`Space l f`) use it. `Spaces: 2` at the bottom right is the width now.
+One setting, `indent.tab-width` in `[[language]]`, is both the width of the indentation and how wide a tab looks. It is a number from 1 to 16.
 
-- In a file that does not tell (an empty one, or one with no indentation), it is 4 spaces. Go files and Makefiles always use tabs.
-- `indent.unit` in `[[language]]` takes priority over how the file is written.
+```toml
+# ~/.config/shijimi-editor/languages.toml
+[[language]]
+name = "typescript"
+indent = { tab-width = 4 }
+```
+
+- In a language written with spaces, it is the number of spaces of one level.
+- In a language written with tabs (such as Go), and in a file written with tabs, it is how wide a tab looks.
+- Without it, it is 2 for TypeScript and JavaScript (TSX and JSX too), JSON, YAML, CSS, Nix, TOML and the shell, and 4 for the others.
+
+Tab, a new line, `>` / `<` and the formatting of the language server (`Space l f`) use the same indentation. `Spaces: 2` at the bottom right is the indentation now. A file written with tabs is indented with tabs. Go files and Makefiles always use tabs.
+
+How many spaces the file you opened uses does not count. A TypeScript file written with 4 spaces becomes 2 when it is formatted, unless your settings say otherwise.
+
+To choose between tabs and spaces too, write `indent.unit`: `unit = "\t"` is a tab, and `unit = "  "` is 2 spaces. It takes priority over how the file is written.
 
 ## Formatting with a formatter
 

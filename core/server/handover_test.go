@@ -608,8 +608,8 @@ func TestHelloAdvertisesHandover(t *testing.T) {
 // 新しい serve の環境変数は、古い serve のものから KISUI_SHJ_DIR を外し、頼んだ側の env を上書きしたもの。
 func TestSuccessorEnv(t *testing.T) {
 	t.Setenv(server.EnvShjDir, "/old/shj")
-	t.Setenv("KISUI_TEST_OLD", "old")
-	t.Setenv("KISUI_TEST_BOTH", "old")
+	t.Setenv("KISUI_SUCCESSOR_OLD", "old")
+	t.Setenv("KISUI_SUCCESSOR_BOTH", "old")
 	_, sock := start(t)
 	c, _ := termClient(t, sock)
 	dir := t.TempDir()
@@ -621,8 +621,8 @@ func TestSuccessorEnv(t *testing.T) {
 		env    map[string]string
 		shjDir []string
 	}{
-		{map[string]string{"KISUI_TEST_BOTH": "new", "KISUI_TEST_NEW": "new"}, nil},
-		{map[string]string{"KISUI_TEST_BOTH": "new", "KISUI_TEST_NEW": "new", server.EnvShjDir: "/new/shj"}, []string{server.EnvShjDir + "=/new/shj"}},
+		{map[string]string{"KISUI_SUCCESSOR_BOTH": "new", "KISUI_SUCCESSOR_NEW": "new"}, nil},
+		{map[string]string{"KISUI_SUCCESSOR_BOTH": "new", "KISUI_SUCCESSOR_NEW": "new", server.EnvShjDir: "/new/shj"}, []string{server.EnvShjDir + "=/new/shj"}},
 	} {
 		if err := c.Call(context.Background(), "server.handover", map[string]any{"executable": exe, "env": tc.env}, nil); err == nil {
 			t.Fatal("a successor that ends at once was accepted")
@@ -633,12 +633,12 @@ func TestSuccessorEnv(t *testing.T) {
 		}
 		var got []string
 		for l := range strings.Lines(string(b)) {
-			if strings.HasPrefix(l, "KISUI_TEST_") || strings.HasPrefix(l, server.EnvShjDir+"=") {
+			if strings.HasPrefix(l, "KISUI_SUCCESSOR_") || strings.HasPrefix(l, server.EnvShjDir+"=") {
 				got = append(got, strings.TrimSpace(l))
 			}
 		}
 		slices.Sort(got)
-		want := append(tc.shjDir, "KISUI_TEST_BOTH=new", "KISUI_TEST_NEW=new", "KISUI_TEST_OLD=old")
+		want := append(tc.shjDir, "KISUI_SUCCESSOR_BOTH=new", "KISUI_SUCCESSOR_NEW=new", "KISUI_SUCCESSOR_OLD=old")
 		if !slices.Equal(got, want) {
 			t.Errorf("env %v: got %v, want %v", tc.env, got, want)
 		}

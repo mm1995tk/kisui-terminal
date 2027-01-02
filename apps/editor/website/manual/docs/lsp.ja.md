@@ -151,7 +151,7 @@ indent = { tab-width = 4, unit = "\t" }
 | セクション | キー |
 | --- | --- |
 | `[language-server.*]` | `command` `args` `config` `environment` |
-| `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.unit` `formatter` |
+| `[[language]]` | `name` `language-id` `file-types` `roots` `language-servers` `indent.tab-width` `indent.unit` `formatter` |
 
 `roots` は、言語サーバーを始めるフォルダを決めるファイルの名前です。ファイルのあるフォルダから、開いたフォルダまで上にたどって探します。先に書いた名前を優先し、それがどこにも無いときだけ次の名前を探します。例えば Rust は `["Cargo.lock", "Cargo.toml"]` なので、Cargo のワークスペースのどのクレートを開いても、`Cargo.lock` のあるフォルダで始めた 1 つの `rust-analyzer` を使います。
 
@@ -169,10 +169,24 @@ language-servers = ["gopls"]
 
 ## インデントの幅
 
-インデントがタブかスペースか、スペースなら何文字かは、ファイルを開いたときに、そのファイルの書き方から読み取ります。Tab・改行・`>` / `<` と、言語サーバーの整形（`Space l f`）は、この幅を使います。右下の `スペース: 2` が、今の幅です。
+インデントの幅と、タブの見える幅は、`[[language]]` の `indent.tab-width` の 1 つで決まります。1 から 16 までの数で書きます。
 
-- 読み取るものが無いファイル（空のファイルや、インデントの無いファイル）では、スペース 4 文字です。Go と Makefile はいつもタブです。
-- `[[language]]` に `indent.unit` を書くと、ファイルの書き方より優先します。
+```toml
+# ~/.config/shijimi-editor/languages.toml
+[[language]]
+name = "typescript"
+indent = { tab-width = 4 }
+```
+
+- スペースで書く言語では、1 段のスペースの数です。
+- タブで書く言語（Go など）と、タブで書かれたファイルでは、タブの見える幅です。
+- 書かないときは、TypeScript・JavaScript（TSX・JSX を含む）・JSON・YAML・CSS・Nix・TOML・シェルは 2、ほかの言語は 4 です。
+
+Tab・改行・`>` / `<` と、言語サーバーの整形（`Space l f`）は、同じインデントを使います。右下の `スペース: 2` が、今のインデントです。タブで書かれたファイルでは、タブでインデントします。Go と Makefile はいつもタブです。
+
+開いたファイルのスペースの数は見ません。4 文字で書いた TypeScript のファイルも、設定に書かなければ、整形で 2 文字になります。
+
+タブとスペースのどちらを使うかも決めたいときは、`indent.unit` を書きます。`unit = "\t"` はタブ、`unit = "  "` はスペース 2 文字で、ファイルの書き方より優先します。
 
 ## formatter で整形する
 
