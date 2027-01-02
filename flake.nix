@@ -66,8 +66,8 @@
           shijimiEditorNightlyDrv = mkShijimiEditor "nightly";
 
           # kisui のソース。kisui はペインで動かす App（pane-apps/editor/）の Go のコードを import するので、それも入れる。
-          # shj だけのもの（入り口の cmd/shj と、pane-apps/editor/ のテスト・文書など）は除くので、それだけを変えても
-          # kisui は作り直さない
+          # 入り口の cmd/shj は、表示する文の検査（tools/checks/editor/dict）が読む。shj だけのテストと文書は除くので、
+          # それだけを変えても kisui は作り直さない
           kisuiSrc =
             let
               inherit (pkgs) lib;
@@ -83,7 +83,7 @@
               fileset = lib.fileset.difference ./. (
                 lib.fileset.unions [
                   (lib.fileset.difference ./pane-apps/editor editor)
-                  ./cmd/shj
+                  (lib.fileset.fileFilter (f: lib.hasSuffix "_test.go" f.name) ./cmd/shj)
                 ]
               );
             };
