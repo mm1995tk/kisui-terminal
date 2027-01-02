@@ -14,7 +14,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // pullServer is a server that is asked for diagnostics. It answers with one, whose
@@ -34,10 +33,6 @@ func startPull(t *testing.T, capabilities string, answer func(n int, uri, text s
 	cr, sw := io.Pipe()
 	sr, cw := io.Pipe()
 	t.Cleanup(func() { cw.Close(); sw.Close() })
-	server := settings.Server{
-		Name: "fake", Command: "fake", Args: nil, Env: nil, Config: nil,
-		Customized: false, CommandChosen: false,
-	}
 	s := &pullServer{t: t, client: nil, events: make(chan lsp.Event, 16), w: sw, wmu: sync.Mutex{}}
 	go func() {
 		r, texts, asked := bufio.NewReader(sr), map[string]string{}, 0
@@ -76,7 +71,7 @@ func startPull(t *testing.T, capabilities string, answer func(n int, uri, text s
 			}
 		}
 	}()
-	s.client = lsp.Connect(&server, t.TempDir(), cr, cw, s.events)
+	s.client = lsp.Connect(running("fake"), t.TempDir(), cr, cw, s.events)
 	return s
 }
 
