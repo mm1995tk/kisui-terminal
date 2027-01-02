@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core/internal/system/paths"
 )
 
 // Node is a file or directory in the file tree.
