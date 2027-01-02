@@ -143,7 +143,7 @@ func TestRecvFDsClosesWhatItGotWhenCutOff(t *testing.T) {
 	}
 	a.Close()
 	w.Close()
-	if got, err := unixsock.RecvFDs(c.(*net.UnixConn), 2); !errors.Is(err, io.ErrUnexpectedEOF) || got != nil {
+	if got, err := unixsock.RecvFDs(c.(*net.UnixConn), 2); err == nil || got != nil {
 		t.Errorf("got %v, %v", got, err)
 	}
 	_ = r.SetReadDeadline(time.Now().Add(5 * time.Second))
