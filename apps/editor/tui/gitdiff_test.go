@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"fmt"
@@ -12,10 +12,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/theme"
 )
 
@@ -38,11 +39,11 @@ func TestRenderDiffTextShowsWholeFile(t *testing.T) {
 
 func TestSidebarSplit7to3(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	if got, want := a.core.Facts().ExplorerH, (a.h-3)*7/10; got != want {
+	if got, want := a.core.Facts().ExplorerH, (a.sizes().ScreenH-3)*7/10; got != want {
 		t.Errorf("explorerH = %d, want %d", got, want)
 	}
 	inside(a).Desk.Diff().Close()
-	if got := a.core.Facts().ExplorerH; got != a.h-1 {
+	if got := a.core.Facts().ExplorerH; got != a.sizes().ScreenH-1 {
 		t.Errorf("explorerH off = %d", got)
 	}
 }
@@ -55,7 +56,7 @@ func TestOpenNewFileAgainstHeadIsOnePane(t *testing.T) {
 			t.Errorf("line %d of the new file is marked", i)
 		}
 	}
-	if g := a.dvGeom(a.layout()); g.LeftW != 0 || g.RightX != a.layout().rightX {
+	if g := a.dvGeom(); g.LeftW != 0 || g.RightX != a.layout().rightX {
 		t.Errorf("new file is split: %+v", g)
 	}
 	for _, k := range core.BarKinds(len(dv.Rows()), len(dv.Rows()), dv.Hunks()) {
@@ -69,24 +70,14 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	dv := openNewFile(t, a)
 	head := func() string {
-		return ansi.Strip(diffHeader(a, a.layout()))
+		return a.titleRow()
 	}
 	if strings.Contains(head(), "分割 ⇄ 統合") {
 		t.Errorf("one pane shows the split hint: %q", head())
 	}
 	split := inside(a).Desk.Diff().Split()
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+2, l.top, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.press(l.rightX+2, l.top)
 	if inside(a).Desk.Diff().Split() != split || !dv.Single() {
 		t.Error("clicking the header of a one-pane file switched split")
 	}
@@ -103,7 +94,7 @@ func TestOpenNewFileAgainstPRIsOnePane(t *testing.T) {
 	if !dv.Single() {
 		t.Error("new file against a PR is not one pane")
 	}
-	if g := a.dvGeom(a.layout()); g.LeftW != 0 {
+	if g := a.dvGeom(); g.LeftW != 0 {
 		t.Errorf("new file against a PR is split: %+v", g)
 	}
 }
@@ -111,17 +102,7 @@ func TestOpenNewFileAgainstPRIsOnePane(t *testing.T) {
 func TestChangesListClickAndTab(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	click := func(y int) {
-		a.HandleMouse(a.locate(2, y, mouse.Event{
-			Action: mouse.Press,
-			Button: mouse.Left,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-			Clicks: 0,
-		}))
+		a.press(2, y)
 	}
 	h := 1 + a.core.Facts().ExplorerH // below the header and the file tree
 	click(h + 2)                      // second file
@@ -134,7 +115,7 @@ func TestChangesListClickAndTab(t *testing.T) {
 	}
 	a.core.SetFocus(core.FocusExplorer)
 	a.core.HandleExplorerKey(core.Key{
-		Code:        KeyTab,
+		Code:        tui.KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -153,10 +134,10 @@ func TestChangesListClickAndTab(t *testing.T) {
 func TestSpaceGCFocusesChanges(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.core.SetFocus(core.FocusEditor)
-	a.areas.showSide = false
+	a.ShowSide(false)
 	coretest.SpaceMode(a.core, "g", "c")
-	if inside(a).Regions.Focus() != core.FocusChanges || !a.areas.showSide {
-		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", inside(a).Regions.Focus(), a.areas.showSide)
+	if inside(a).Regions.Focus() != core.FocusChanges || !a.core.Facts().Layout.SideShown {
+		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", inside(a).Regions.Focus(), a.core.Facts().Layout.SideShown)
 	}
 	coretest.SpaceMode(a.core, "e")
 	if inside(a).Regions.Focus() != core.FocusExplorer {
@@ -246,20 +227,20 @@ func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 
 func TestDiffModeLayout(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	rows := strings.Split(ansi.Strip(a.render()), "\n")
-	if len(rows) != a.h {
-		t.Fatalf("%d rows for height %d", len(rows), a.h)
+	rows := frameRows(a)
+	if len(rows) != 30 {
+		t.Fatalf("%d rows for height 30", len(rows))
 	}
-	if !strings.Contains(rows[0], "DIFF") || !strings.Contains(rows[a.h-2], "Space g q:close") || !strings.HasSuffix(rows[0], "Space g q:close ") {
-		t.Errorf("header %q / help %q", rows[0], rows[a.h-2])
+	if !strings.Contains(rows[0], "DIFF") || !strings.Contains(rows[28], "Space g q:close") || !strings.HasSuffix(rows[0], "Space g q:close ") {
+		t.Errorf("header %q / help %q", rows[0], rows[28])
 	}
-	l := a.layout()
-	if l.top != 1 || l.bodyH != a.h-3 || l.editY != 2 {
-		t.Errorf("layout %+v", l)
+	if !strings.Contains(rows[1], "EXPLORER") || !strings.Contains(rows[1], "a.txt") || !strings.Contains(rows[2], " 1 a ") {
+		t.Errorf("under the header: %q, %q", rows[1], rows[2])
 	}
 	inside(a).Desk.Diff().Close()
-	if l := a.layout(); l.top != 0 || l.editY != 1 || l.bodyH != a.h-1 {
-		t.Errorf("layout off %+v", l)
+	rows = frameRows(a)
+	if !strings.Contains(rows[0], "EXPLORER") || !strings.Contains(rows[0], "a.txt") || !strings.Contains(rows[1], " 1 a ") || strings.Contains(rows[28], "Space g q:close") {
+		t.Errorf("without the diff mode: %q, %q, help %q", rows[0], rows[1], rows[28])
 	}
 }
 
@@ -289,24 +270,14 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	}
 	inside(a).Desk.Diff().ByAbs()[file] = &file2
 	coretest.ForgetDiff(tb)
-	l := a.layout()
-	g := a.dvGeom(l)
+	a.settle()
+	g := a.dvGeom()
 	dv := a.core.DiffSides().DiffFor(tb)
 	view := ansi.Strip(a.render())
 	if !strings.Contains(view, "▐") {
 		t.Errorf("no mark on the bar")
 	}
-	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.press(g.BarX, g.Top+g.H-1)
 	if s := dv.Start(tb.Buf.ScrollRow); s < len(dv.Rows())-g.H-1 {
 		t.Errorf("click at the bottom of the bar scrolled to row %d of %d", s, len(dv.Rows()))
 	}
@@ -336,7 +307,7 @@ func TestBarClickOutsideTheBarRows(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffSides().DiffFor(tb)
-	g := a.dvGeom(a.layout())
+	g := a.dvGeom()
 	tb.Buf.ScrollRow = 2
 	dv.BarClick(tb.Buf, g, g.Top-1)
 	dv.BarClick(tb.Buf, g, g.Top+g.H)
@@ -349,50 +320,37 @@ func TestSidebarSplitDrag(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	l := a.layout()
 	body := a.core.Facts().BodyH
+	treeH := func() int { return a.core.Facts().ExplorerH }
 
-	if got := a.resizeHit(l, 1, l.top+a.core.Facts().ExplorerH); got != core.ResizeExplorer {
-		t.Fatalf("hit = %v", got)
-	}
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	a.HandleMouse(a.locate(1, l.top+a.core.Facts().ExplorerH, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	if inside(a).Regions.Focus() != core.FocusChanges || a.areas.resizing != core.ResizeExplorer {
-		t.Fatalf("press: focus %v resizing %v", inside(a).Regions.Focus(), a.areas.resizing)
+	a.press(1, l.top+treeH())
+	if inside(a).Regions.Focus() != core.FocusChanges {
+		t.Fatalf("press: focus %v", inside(a).Regions.Focus())
 	}
-	a.dragResize(l, 1, l.top+body/2)
-	if got := a.core.Facts().ExplorerH; got != body/2 {
+	a.drag(1, l.top+body/2)
+	if got := treeH(); got != body/2 {
 		t.Fatalf("drag to half: %d of %d", got, body)
 	}
-
-	a.dragResize(l, 1, l.top)
-	if got := a.core.Facts().ExplorerH; got != core.MinSideSectionH {
+	a.drag(1, l.top)
+	if got := treeH(); got != core.MinSideSectionH {
 		t.Fatalf("tree min: %d", got)
 	}
-	a.dragResize(l, 1, l.top+body)
-	if got := body - a.core.Facts().ExplorerH; got != core.MinSideSectionH {
+	a.drag(1, l.top+body)
+	if got := body - treeH(); got != core.MinSideSectionH {
 		t.Fatalf("changes min: %d", got)
 	}
+	a.drag(1, l.top+body/2)
+	a.release(1, l.top+body/2)
 
-	a.dragResize(l, 1, l.top+body/2)
-	before := float64(a.core.Facts().ExplorerH) / float64(body)
-	a.h += 20
-	if got := float64(a.core.Facts().ExplorerH) / float64(a.core.Facts().BodyH); got < before-0.05 || got > before+0.05 {
+	before := float64(treeH()) / float64(body)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
+	if got := float64(treeH()) / float64(a.core.Facts().BodyH); got < before-0.05 || got > before+0.05 {
 		t.Fatalf("ratio %v -> %v", before, got)
 	}
 
-	a.areas.resizing = core.ResizeNone
-	a.StartResize()
-	press(a, "=")
-	if got, want := a.core.Facts().ExplorerH, a.core.Facts().BodyH*7/10; got != want {
+	a.core.Regions().StartResize()
+	keys(a, "=")
+	if got, want := treeH(), a.core.Facts().BodyH*7/10; got != want {
 		t.Fatalf("reset %d, want %d", got, want)
 	}
 }
@@ -472,7 +430,7 @@ func TestAddedLineKeepsGreenUnderCursor(t *testing.T) {
 	}
 	// row 3 of the new file is the added line "x"
 	tb.Buf.SetCursor(3, 0, false)
-	lines := a.renderText(tb, a.layout())
+	lines := a.textRows()
 	rgb := theme.HexRGB(theme.CAddBg)
 	want := fmt.Sprintf("48;2;%d;%d;%d", rgb[0], rgb[1], rgb[2])
 	var line string
@@ -494,7 +452,7 @@ func TestDiffPanes(t *testing.T) {
 	tb := a.core.Facts().Cur.Text()
 	inside(a).Desk.Diff().Command("split")
 	dv := a.core.DiffSides().DiffFor(tb)
-	g := a.dvGeom(a.layout())
+	g := a.dvGeom()
 	panes := diffPanes(a.core, tb, dv, g)
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
@@ -526,7 +484,7 @@ func TestDiffPanes(t *testing.T) {
 
 	inside(a).Desk.Diff().Command("unified")
 	dv = a.core.DiffSides().DiffFor(tb)
-	panes = diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, dv, a.dvGeom())
 	if len(panes) != 1 || panes[0].Diff.Side != core.SideUnified {
 		t.Fatalf("unified diff: %+v", panes)
 	}
@@ -536,12 +494,12 @@ func TestDiffPanes(t *testing.T) {
 }
 
 // renderChanges fits the list to h rows and draws it, the way View does.
-func (a *App) renderChanges(w, h int, focused bool) []string {
+func (a *testApp) renderChanges(w, h int, focused bool) []string {
 	inside(a).Desk.Diff().Fit(h - 1)
 	if focused {
 		inside(a).Regions.SetFocus(core.FocusChanges)
 	}
-	r := a.room(a.layout())
+	r := a.room()
 	r.SideRows = a.core.Facts().ExplorerH + h
 	switch v := a.core.Screen(r).Side.(type) {
 	case core.Tree:
@@ -622,21 +580,22 @@ func TestRefreshPRKeepsEmptyListFromFlickering(t *testing.T) {
 	}
 }
 
-// Drawing reads the diff view fit made: it keeps none itself (#284).
+// What is drawn is asked for without keeping a diff view, and a frame keeps the one that it
+// was fitted with (#284).
 func TestDrawingLeavesDiffView(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	tb := a.core.Facts().Cur.Text()
 	coretest.ForgetDiff(tb)
-	before := a.renderFrameText()
+	a.core.Screen(a.room())
 	if coretest.KeptDiff(tb) != nil {
 		t.Fatal("drawing kept a diff view")
 	}
-	a.fit()
+	before := a.render()
 	dv := coretest.KeptDiff(tb)
 	if dv == nil {
-		t.Fatal("fit made no diff view")
+		t.Fatal("the frame was not fitted")
 	}
-	if after := a.renderFrameText(); after != before {
+	if after := a.render(); after != before {
 		t.Errorf("the frame changed with the kept view:\n%s\n---\n%s", before, after)
 	}
 	if coretest.KeptDiff(tb) != dv {
@@ -651,37 +610,28 @@ func TestPlainEditorScrollBar(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := mustNew(dir, file)
-	tb := a.core.Facts().Cur.Text()
-	l := layout{
-		rightW:  40,
-		editH:   10,
-		top:     0,
-		bodyH:   0,
-		sideW:   0,
-		rightX:  0,
-		fullX:   0,
-		fullW:   0,
-		split:   false,
-		otherX:  0,
-		otherW:  0,
-		editY:   0,
-		panelY:  0,
-		panelH:  0,
-		statusY: 0,
-	}
-
-	if ew := a.editW(tb, l); ew != 39 {
+	a.ShowSide(false)
+	a.Update(tea.WindowSizeMsg{Width: 40, Height: 12})
+	tb, l := a.core.Facts().Cur.Text(), a.layout()
+	if ew := a.textW(); ew != 39 {
 		t.Fatalf("editW = %d, want 39 (the last column is the bar)", ew)
 	}
-	for _, s := range a.renderText(tb, l) {
+	a.render()
+	tb.Buf.ScrollRow = 50 // as the wheel leaves it: the cursor is out of view
+	rows, bar := a.textRows(), scrollBar(len(tb.Buf.Lines), 50, l.editH)
+	if len(rows) != l.editH || l.editH != 10 {
+		t.Fatalf("%d rows, want %d", len(rows), l.editH)
+	}
+	for i, s := range rows {
 		if ansi.StringWidth(s) != l.rightW {
 			t.Fatalf("width %d, want %d", ansi.StringWidth(s), l.rightW)
+		}
+		if !strings.HasSuffix(s, bar[i]) {
+			t.Errorf("row %d has no scroll bar: %q", i, s)
 		}
 	}
 
 	// the rows on screen are lit, and only those
-	tb.Buf.ScrollRow = 50
-	bar := scrollBar(len(tb.Buf.Lines), tb.Buf.ScrollRow, l.editH)
 	lit := 0
 	for i, c := range bar {
 		lo, hi := core.BarRange(i, l.editH, len(tb.Buf.Lines))
@@ -727,42 +677,18 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		if preview {
 			tb.Preview().Restore(core.PreviewSplit)
 		}
-		a.pushSizes()
+		a.settle()
 		l := a.layout()
-		barX := l.rightX + a.editW(tb, l)
+		barX := l.rightX + a.textW()
 		y := l.editY + l.editH - 1
-		press := func(x int) {
-			a.HandleMouse(a.locate(x, y, mouse.Event{
-				Action: mouse.Press,
-				Button: mouse.Left,
-				Region: 0,
-				Row:    0,
-				Col:    0,
-				Shift:  false,
-				Alt:    false,
-				Ctrl:   false,
-				Clicks: 0,
-			}))
-			a.HandleMouse(a.locate(x, y, mouse.Event{
-				Action: mouse.Release,
-				Button: mouse.Left,
-				Region: 0,
-				Row:    0,
-				Col:    0,
-				Shift:  false,
-				Alt:    false,
-				Ctrl:   false,
-				Clicks: 0,
-			}))
-		}
 
 		tb.Buf.ScrollRow = 0
-		press(barX - 1) // the text beside the bar moves the cursor
+		a.click(barX-1, y) // the text beside the bar moves the cursor
 		if tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row == 0 {
 			t.Errorf("preview %v: a click beside the bar: ScrollRow %d, cursor row %d", preview, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
 		}
 		tb.Buf.SetCursor(0, 0, false)
-		press(barX) // the bar scrolls and leaves the cursor
+		a.click(barX, y) // the bar scrolls and leaves the cursor
 		if tb.Buf.ScrollRow == 0 || tb.Buf.Cur.Row != 0 {
 			t.Errorf("preview %v: a click on the bar: ScrollRow %d, cursor row %d", preview, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
 		}
@@ -788,10 +714,4 @@ func TestCompareBarNamesBothSides(t *testing.T) {
 			t.Errorf("PR <- HEAD: view lacks %q\n%s", s, view)
 		}
 	}
-}
-
-// diffHeader is the header of the diff of the current tab, drawn in the place
-// of the title row.
-func diffHeader(a *App, l layout) string {
-	return a.renderPane(a.core.Facts().Cur.Text(), l, true)[0]
 }

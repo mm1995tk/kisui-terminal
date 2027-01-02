@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"strings"
@@ -21,7 +21,7 @@ func TestPaneWideAndCombining(t *testing.T) {
 		}
 	}
 	tb := paneTab(string(line))
-	rows := appWithTabs(t, nil, tb).drawLines(tb, 30, 1)
+	rows := appWithTabs(t, nil, tb).drawLines(30, 1)
 	if got := strings.TrimRight(string([]rune(ansi.Strip(rows[0]))[core.GutterWidth(tb.Buf):]), " "); got != "世é    x" {
 		t.Errorf("drawn = %q", got)
 	}
@@ -32,11 +32,11 @@ func TestMouseClickOnWideLine(t *testing.T) {
 	l := a.layout()
 	gw := core.GutterWidth(a.core.Facts().Cur.Text().Buf)
 	// 世 occupies the text cells 1 and 2; a click on the cell after it puts the cursor after it
-	a.mouseToCursor(l, l.editY-l.top, gw+3, false)
+	a.click(l.rightX+gw+3, l.editY)
 	if got := a.core.Facts().Cur.Text().Buf.Cur; got != (core.Pos{Row: 0, Col: 2}) {
 		t.Errorf("cursor = %+v, want col 2", got)
 	}
-	a.mouseToCursor(l, l.editY-l.top, gw+1, false)
+	a.click(l.rightX+gw+1, l.editY)
 	if got := a.core.Facts().Cur.Text().Buf.Cur; got != (core.Pos{Row: 0, Col: 1}) {
 		t.Errorf("cursor = %+v, want col 1", got)
 	}
@@ -47,9 +47,14 @@ func TestMouseDragIncludesCharUnderPointer(t *testing.T) {
 	l := a.layout()
 	b := a.core.Facts().Cur.Text().Buf
 	gw := core.GutterWidth(b)
-	row := l.editY - l.top
-	click := func(r, c int) { a.mouseToCursor(l, row+r, gw+c, false) }
-	drag := func(r, c int) { a.mouseToCursor(l, row+r, gw+c, true) }
+	click := func(r, c int) {
+		a.click(l.rightX+gw+c, l.editY+5) // below the text, so that it is not a double click
+		a.press(l.rightX+gw+c, l.editY+r)
+	}
+	drag := func(r, c int) {
+		a.drag(l.rightX+gw+c, l.editY+r)
+		a.release(l.rightX+gw+c, l.editY+r)
+	}
 	sel := func() string { return b.SelectedText() }
 
 	// rightward: the character under the pointer is selected

@@ -16,35 +16,25 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/kittyproto"
 )
 
-// Options is what Run opens.
-type Options struct {
-	Dir     string // the project; not used when Single
-	File    string // the file to open; "" for none
-	Single  bool   // edit only File (see NewSingle)
-	Preview bool   // start with the Markdown preview of File; only when Single
-	Build   core.Build
-}
-
 // Run shows the editor in the terminal of this process and returns when the
 // editor ends. A mistake in a configuration file is the error (a
 // *core.ConfigError), and nothing is shown.
 func Run(o Options) error {
-	app, err := open(o)
+	// The terminal cursor follows the typing position so that an IME shows
+	// the text being composed there, but stays hidden while shijimi runs.
+	out := caret.NewWriter(os.Stdout)
+	app, editor, err := New(o, out)
 	if err != nil {
 		return err
 	}
-	// The terminal cursor follows the typing position so that an IME shows
-	// the text being composed there, but stays hidden while shijimi runs.
-	caretOut := caret.NewWriter(os.Stdout)
-	app.caret = caretOut
 	app.cellSize = func() (int, int) { return kittyproto.CellSize(os.Stdout) }
 	core.UpdateCellSize(app.cellSize())
-	p := tea.NewProgram(app, tea.WithOutput(caretOut))
+	p := tea.NewProgram(app, tea.WithOutput(out))
 	closeListeners := func() {}
 	// Single-file mode starts neither the IDE integration nor the control socket.
 	if !o.Single {
 		root, _ := filepath.Abs(o.Dir)
-		others := launch.Listen(app, root, func(m any) { p.Send(m) })
+		others := launch.Listen(listened{editor}, root, func(m any) { p.Send(m) })
 		closeListeners = others.Close
 		if others.Socket != "" {
 			// The terminals this shj starts belong to this shj, not to the GUI workspace it may run in.
@@ -54,7 +44,7 @@ func Run(o Options) error {
 	// What this shj starts is in its terminal panel, not in the pane of kisui-terminal that the variable names.
 	os.Unsetenv(core.EnvGUIPrimary)
 	cleanup := sync.OnceFunc(func() {
-		_ = caretOut.ShowCursor()
+		_ = out.ShowCursor()
 		app.Close()
 		closeListeners()
 	})
@@ -62,18 +52,6 @@ func Run(o Options) error {
 	_, err = p.Run()
 	cleanup()
 	return err
-}
-
-// open makes the App of o.
-func open(o Options) (*App, error) {
-	if !o.Single {
-		return New(o.Dir, o.File, o.Build)
-	}
-	app, err := NewSingle(o.File, o.Build)
-	if err == nil && o.Preview {
-		app.core.Preview().Show()
-	}
-	return app, err
 }
 
 // quitOnHangup quits p when the process gets SIGHUP (a closed terminal or pane).

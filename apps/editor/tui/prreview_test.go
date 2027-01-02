@@ -1,7 +1,6 @@
-package tui
+package tui_test
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,15 +13,18 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/theme"
 )
 
 func TestStaleFileShowsMarks(t *testing.T) {
 	a, file := prApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 220, Height: 40})
-	a.areas.sideW = 40
+	l := a.layout()
+	a.press(l.sideW, l.top+1)
+	a.drag(40, l.top+1)
+	a.release(40, l.top+1)
 	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{
 		{
 			ID:       "T1",
@@ -100,7 +102,7 @@ func TestCommentOnLines(t *testing.T) {
 	}
 	inside(a).Review.Composer().Input().SetValue("見てください")
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -114,7 +116,7 @@ func TestCommentOnLines(t *testing.T) {
 	if th.Path != "a.txt" || th.Lines != core.PrLineRange(core.PrHead, 9, 11) || th.Comments[0].Body != "見てください" {
 		t.Errorf("thread = %+v", th)
 	}
-	if st := ansi.Strip(a.renderStatus()); !strings.Contains(st, "未送信コメント 1 件") {
+	if st := a.statusRow(); !strings.Contains(st, "未送信コメント 1 件") {
 		t.Errorf("status: %q", st)
 	}
 	// the marker shows on the last line, and Space v t opens the card
@@ -136,21 +138,21 @@ func TestCommentOnLines(t *testing.T) {
 func TestSpaceVMenu(t *testing.T) {
 	a, _ := prApp(t)
 	a.core.Facts().Cur.Text().Buf.Cur = core.Pos{Row: 9, Col: 0}
-	press(a, " ")
+	keys(a, "space")
 	if !strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu lacks v")
 	}
-	press(a, "v")
+	keys(a, "v")
 	if inside(a).EditKeys.Pending() != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
 		t.Fatalf("pending=%q", inside(a).EditKeys.Pending())
 	}
-	press(a, "C")
+	keys(a, "C")
 	if inside(a).Review.Composer() == nil || !strings.Contains(inside(a).Review.Composer().Title().String(), "Comment on the file: a.txt") {
 		t.Fatal("Space v C did not open the editor")
 	}
 	inside(a).Review.Composer().Input().SetValue("全体")
 	a.core.HandleKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -162,11 +164,11 @@ func TestSpaceVMenu(t *testing.T) {
 	}
 	// outside a pull request, the guide has no Space v and the key does nothing
 	a.core.Diffs().Open(core.BaseHead)
-	press(a, " ")
+	keys(a, "space")
 	if strings.Contains(ansi.Strip(a.render()), "Review (PR)") {
 		t.Error("Space menu shows v outside a pull request")
 	}
-	press(a, "v")
+	keys(a, "v")
 	if inside(a).EditKeys.Pending() != "" {
 		t.Errorf("pending=%q", inside(a).EditKeys.Pending())
 	}
@@ -222,36 +224,15 @@ func TestMarkerClickOpensCard(t *testing.T) {
 	th := &thread
 	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{th}
 	a.render()
-	l := a.layout()
-	g := a.dvGeom(l)
+	g := a.dvGeom()
 	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffSides().DiffFor(tb)
 	y := g.Top + dv.NewRow(9) - dv.Start(tb.Buf.ScrollRow)
-	a.HandleMouse(a.locate(g.RightX, y, mouse.Event{
-		Button: mouse.Left,
-		Action: mouse.Press,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.press(g.RightX, y)
 	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread() != th {
 		t.Fatal("click on the marker did not open the card")
 	}
-	a.HandleMouse(a.locate(g.RightX+30, g.Top, mouse.Event{
-		Button: mouse.Left,
-		Action: mouse.Press,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.press(g.RightX+30, g.Top)
 	if inside(a).Review.Card() != nil {
 		t.Error("click elsewhere did not close the card")
 	}
@@ -284,14 +265,14 @@ func TestSwitchToPR(t *testing.T) {
 	})); cmd != nil || !inside(a).Ask.Asking() {
 		t.Fatal("no question about stashing")
 	}
-	if !strings.Contains(ansi.Strip(a.renderStatus()), "未コミットの変更を stash して切り替えますか？ (y/n)") {
+	if !strings.Contains(a.statusRow(), "未コミットの変更を stash して切り替えますか？ (y/n)") {
 		t.Error("question not shown")
 	}
-	press(a, "q") // other keys leave the question open
+	keys(a, "q") // other keys leave the question open
 	if !inside(a).Ask.Asking() {
 		t.Fatal("question closed by another key")
 	}
-	press(a, "n")
+	keys(a, "n")
 	if inside(a).Ask.Asking() || inside(a).Desk.Diff().Base() == core.BasePR {
 		t.Fatal("n did not cancel")
 	}
@@ -329,7 +310,7 @@ func TestSyncWith(t *testing.T) {
 		t.Errorf("local ahead: %+v", s)
 	}
 	*coretest.ReviewParts(inside(a).Review).Sync = coretest.SyncWith(*inside(a).Root, base)
-	if !strings.Contains(ansi.Strip(a.renderStatus()), "push していないコミットが 1 個あります") {
+	if !strings.Contains(a.statusRow(), "push していないコミットが 1 個あります") {
 		t.Error("status lacks the note")
 	}
 	// r with only the pull request ahead pulls; otherwise it reloads
@@ -340,7 +321,7 @@ func TestSyncWith(t *testing.T) {
 		NotFetched: false,
 	}
 	inside(a).Regions.SetFocus(core.FocusChanges)
-	press(a, "r")
+	keys(a, "r")
 	if !strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Errorf("r: %q", inside(a).Status.Msg())
 	}
@@ -351,7 +332,7 @@ func TestSyncWith(t *testing.T) {
 		NotFetched: false,
 	}
 	inside(a).Regions.SetFocus(core.FocusChanges)
-	press(a, "r")
+	keys(a, "r")
 	if strings.Contains(inside(a).Status.Msg().String(), "git pull") {
 		t.Error("r pulled a diverged branch")
 	}
@@ -362,7 +343,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 	inside(a).Review.Compose(core.MsgS("t"), "", nil, nil)
 	inside(a).Review.Composer().Input().InsertString("# 見出し")
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -371,7 +352,7 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 	})
 	inside(a).Review.Composer().Input().InsertString("本文")
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		Mod:         core.ModShift,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -388,48 +369,18 @@ func TestComposerNewlineAndPreview(t *testing.T) {
 	if !strings.Contains(view, "Preview") || !strings.Contains(view, "本文") {
 		t.Error("preview not drawn")
 	}
-	if _, _, ok := a.caretPos(a.layout()); !ok {
-		t.Error("no caret for the IME")
+	if x, y := a.cursor(); !boxOf(t, a, core.PopupComposer).Has(x, y) {
+		t.Errorf("the cursor is at (%d,%d), not in the editor of the comment, where the IME has to be", x, y)
 	}
 }
 
 func TestResizeDragWithoutButton(t *testing.T) {
 	a := resizeApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.sideW, 5, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	a.HandleMouse(a.locate(40, 5, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	a.HandleMouse(a.locate(40, 5, mouse.Event{
-		Action: mouse.Release,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	if a.layout().sideW != 40 || a.areas.resizing != core.ResizeNone {
+	a.press(l.sideW, 5)
+	a.move(40, 5)
+	a.point(tea.MouseReleaseMsg{X: 40, Y: 5, Button: tea.MouseNone, Mod: 0})
+	if a.layout().sideW != 40 {
 		t.Fatalf("side drag: %d", a.layout().sideW)
 	}
 }
@@ -437,48 +388,18 @@ func TestResizeDragWithoutButton(t *testing.T) {
 func TestResizeDragInDiffMode(t *testing.T) {
 	a, _ := prApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.sideW, 5, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	a.HandleMouse(a.locate(40, 5, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	a.HandleMouse(a.locate(40, 5, mouse.Event{
-		Action: mouse.Release,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.press(l.sideW, 5)
+	a.drag(40, 5)
+	a.release(40, 5)
 	if a.layout().sideW != 40 {
 		t.Fatalf("side drag in diff mode: %d", a.layout().sideW)
 	}
 }
 
 // markerCell returns the screen cell of the marker of buffer line row.
-func markerCell(a *App, row int) (x, y int) {
+func markerCell(a *testApp, row int) (x, y int) {
 	a.render()
-	g := a.dvGeom(a.layout())
+	g := a.dvGeom()
 	tb := a.core.Facts().Cur.Text()
 	dv := a.core.DiffSides().DiffFor(tb)
 	return g.RightX, g.Top + dv.NewRow(row) - dv.Start(tb.Buf.ScrollRow)
@@ -500,17 +421,7 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 	th := &thread
 	*coretest.ReviewParts(inside(a).Review).Threads = []*core.PrThread{th}
 	x, y := markerCell(a, 9)
-	a.HandleMouse(a.locate(x, y, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.move(x, y)
 	if inside(a).Review.Card() == nil || !inside(a).Review.PointerCard() {
 		t.Fatal("resting on the marker did not show the card")
 	}
@@ -523,44 +434,14 @@ func TestPointerCardTakesNoKeys(t *testing.T) {
 		t.Error("x did not reach the editor")
 	}
 	// leaving the marker closes it
-	a.HandleMouse(a.locate(x, y, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	a.HandleMouse(a.locate(x+60, y-5, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.move(x, y)
+	a.move(x+60, y-5)
 	if inside(a).Review.Card() != nil {
 		t.Error("card stayed after the pointer left")
 	}
 	// without mouse hover, resting opens nothing
 	inside(a).Cfg.Editor.MouseHover = false
-	a.HandleMouse(a.locate(x, y, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.move(x, y)
 	if inside(a).Review.Card() != nil {
 		t.Error("card opened with mouse hover off")
 	}
@@ -617,7 +498,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 	if !inside(a).Ask.Asking() || !strings.Contains(inside(a).Ask.Current().Prompt.String(), "PR #7 の未送信コメントが 1 件あります") {
 		t.Fatal("no question before dropping comments")
 	}
-	press(a, "n")
+	keys(a, "n")
 	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 1 || inside(a).Desk.Diff().Pr().Number != 7 {
 		t.Error("n dropped the comments")
 	}
@@ -628,7 +509,7 @@ func TestPendingCommentsSurviveHeadBase(t *testing.T) {
 		Refresh: false,
 		Right:   "",
 	}))
-	press(a, "y")
+	keys(a, "y")
 	if len(*coretest.ReviewParts(inside(a).Review).Pending) != 0 || inside(a).Desk.Diff().Pr().Number != 8 {
 		t.Errorf("y: pending=%d pr=%d", len(*coretest.ReviewParts(inside(a).Review).Pending), inside(a).Desk.Diff().Pr().Number)
 	}
@@ -655,7 +536,7 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 	}
 	inside(a).Review.Composer().Input().SetValue("新規ファイルへ")
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -676,40 +557,34 @@ func TestCommentOnNewFileInOnePane(t *testing.T) {
 func TestReviewPRURLCommands(t *testing.T) {
 	a, _ := prApp(t)
 	inside(a).Desk.Diff().Pr().URL = "https://github.com/o/r/pull/7"
-	oldOpen, oldSSH := openExternal, isRemoteSession
-	defer func() { openExternal, isRemoteSession = oldOpen, oldSSH }()
-	var opened string
-	var openErr error
-	openExternal = func(u string) error { opened = u; return openErr }
-	remote := false
-	isRemoteSession = func() bool { return remote }
+	opener := newOpener(t)
 	reset := func() {
-		opened = ""
+		opener.forget()
 		inside(a).Status.Clear()
 		inside(a).EditKeys.Keep("")
 	}
 	const url = "https://github.com/o/r/pull/7"
 
 	reset()
-	runCmd(a, cmdOf(a, coretest.SpaceMode(a.core, "v", "y")))
+	drive(a, keys(a, "space", "v", "y"))
 	if inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || !strings.Contains(inside(a).Status.Msg().String(), url) {
 		t.Fatalf("copy: clip %q msg %q", inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 	reset()
-	runCmd(a, cmdOf(a, coretest.SpaceMode(a.core, "v", "o")))
-	if opened != url || inside(a).EditKeys.Register() != "" || inside(a).Status.Bad() {
-		t.Fatalf("open: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg())
+	drive(a, keys(a, "space", "v", "o"))
+	if opener.opened() != url || inside(a).EditKeys.Register() != "" || inside(a).Status.Bad() {
+		t.Fatalf("open: opened %q clip %q msg %q", opener.opened(), inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 	reset()
-	remote = true
-	runCmd(a, cmdOf(a, coretest.SpaceMode(a.core, "v", "o")))
-	if opened != "" || inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || !strings.Contains(inside(a).Status.Msg().String(), "SSH") {
-		t.Fatalf("ssh: opened %q clip %q msg %q", opened, inside(a).EditKeys.Register(), inside(a).Status.Msg())
+	t.Setenv("SSH_CONNECTION", "1")
+	drive(a, keys(a, "space", "v", "o"))
+	if opener.opened() != "" || inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || !strings.Contains(inside(a).Status.Msg().String(), "SSH") {
+		t.Fatalf("ssh: opened %q clip %q msg %q", opener.opened(), inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
-	remote = false
+	t.Setenv("SSH_CONNECTION", "")
 	reset()
-	openErr = fmt.Errorf("boom")
-	runCmd(a, cmdOf(a, coretest.SpaceMode(a.core, "v", "o")))
+	opener.fail("boom")
+	drive(a, keys(a, "space", "v", "o"))
 	if inside(a).EditKeys.Register() != url || inside(a).Status.Bad() || strings.Contains(inside(a).Status.Msg().String(), "boom") {
 		t.Fatalf("fallback: clip %q msg %q err %v", inside(a).EditKeys.Register(), inside(a).Status.Msg(), inside(a).Status.Bad())
 	}
@@ -730,7 +605,7 @@ func TestComposerDrawsCaret(t *testing.T) {
 		t.Errorf("no caret after the text: %q", row)
 	}
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyLeft,
+		Code:        tui.KeyLeft,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

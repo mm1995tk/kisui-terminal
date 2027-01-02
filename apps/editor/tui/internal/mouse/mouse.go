@@ -1,5 +1,6 @@
 // Package mouse is what the pointer does, in the parts of the screen: which part
-// it is over and where in it. App works it out from bubbletea's messages
+// it is over and where in it, how many presses are one click, and the axis of the
+// wheel. App works it out from bubbletea's messages
 // (tui/inputtea.go) and handles it; the core never sees it.
 package mouse
 
@@ -42,8 +43,8 @@ const (
 //
 // Region, Row and Col say where it is: which part of the screen, and the line
 // and column inside that part (0-based, from the part's top-left corner).
-// Clicks is how many presses in a row hit the same spot: the TUI counts in its
-// adapter (App.clicks in inputtea.go). Zero means not counted (not a left press).
+// Clicks is how many presses in a row hit the same spot: the TUI counts them
+// (ClickCounter). Zero means not counted (not a left press).
 //
 // There is no screen cell in an Event. Where a TUI popup or a border hangs from
 // a screen cell, the TUI works the cell out from Region, Row and Col

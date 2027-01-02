@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
 
 func TestScheduleAutoSave(t *testing.T) {
@@ -17,7 +18,7 @@ func TestScheduleAutoSave(t *testing.T) {
 
 	// no edit: nothing is scheduled
 	if _, cmd := a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -65,23 +66,4 @@ func TestAutoSaveDisabled(t *testing.T) {
 			t.Fatal("scheduled while disabled")
 		}
 	}
-}
-
-// collect runs cmd (flattening batches) and returns the messages produced.
-func collect(cmd tea.Cmd) []tea.Msg {
-	if cmd == nil {
-		return nil
-	}
-	msg := cmd()
-	if b, ok := msg.(tea.BatchMsg); ok {
-		var out []tea.Msg
-		for _, c := range b {
-			out = append(out, collect(c)...)
-		}
-		return out
-	}
-	if msg == nil {
-		return nil
-	}
-	return []tea.Msg{msg}
 }

@@ -1,10 +1,6 @@
-package tui
+package mouse
 
-import (
-	"time"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
-)
+import "time"
 
 // wheelIdle is how long the wheel must be quiet for a gesture to be over.
 const wheelIdle = 150 * time.Millisecond
@@ -32,7 +28,7 @@ const (
 	wheelSameMoment = 5 * time.Millisecond
 )
 
-// wheelLock keeps one gesture of the wheel on one axis. A terminal reports the
+// WheelLock keeps one gesture of the wheel on one axis. A terminal reports the
 // wheel as buttons with no amount, and a trackpad swiped a little off the
 // straight sends both vertical and horizontal buttons for one swipe. The axis
 // of the first event of a gesture is the axis of the whole gesture; events of
@@ -40,37 +36,32 @@ const (
 // for wheelIdle. Dropped events count as events, so a diagonal swipe does not
 // end the gesture in the middle. The lock moves to the other axis early when
 // events of that axis have come long enough and often enough (see wheelSwitchAfter).
-type wheelLock struct {
+// The zero value is ready for the first gesture.
+type WheelLock struct {
 	last       time.Time
 	horizontal bool
-	otherSince time.Time        // when the run of other-axis events began; zero if none
-	otherLast  time.Time        // time of the event that began the latest moment
-	otherCount int              // moments of the run
-	now        func() time.Time // time.Now unless a test sets it
+	otherSince time.Time // when the run of other-axis events began; zero if none
+	otherLast  time.Time // time of the event that began the latest moment
+	otherCount int       // moments of the run
 }
 
-// allow reports whether the event may go on. Anything that is not a wheel
+// Allow reports whether msg, which came at t, may go on. Anything that is not a wheel
 // press is always allowed. Shift turns the vertical wheel sideways only over
-// the editor text (see HandleMouse); shiftSideways says that is the case, and
+// the text of the editor; shiftSideways says that is the case, and
 // then it counts as the horizontal axis.
-func (w *wheelLock) allow(msg mouse.Event, shiftSideways bool) bool {
-	if msg.Action != mouse.Press {
+func (w *WheelLock) Allow(msg Event, shiftSideways bool, t time.Time) bool {
+	if msg.Action != Press {
 		return true
 	}
 	var horizontal bool
 	switch msg.Button {
-	case mouse.WheelUp, mouse.WheelDown:
+	case WheelUp, WheelDown:
 		horizontal = shiftSideways
-	case mouse.WheelLeft, mouse.WheelRight:
+	case WheelLeft, WheelRight:
 		horizontal = true
-	case mouse.None, mouse.Left, mouse.Middle, mouse.Right, mouse.Other:
+	case None, Left, Middle, Right, Other:
 		return true
 	}
-	now := time.Now
-	if w.now != nil {
-		now = w.now
-	}
-	t := now()
 	if w.last.IsZero() || t.Sub(w.last) >= wheelIdle {
 		w.horizontal = horizontal // a new gesture
 	}

@@ -12,11 +12,10 @@ import (
 // This file is the only place bubbletea's input types are read or built. fromTea
 // turns the messages Update gets (tea.KeyPressMsg, tea.PasteMsg, tea.MouseMsg,
 // tea.KeyReleaseMsg, tea.KeyboardEnhancementsMsg) into a core.Key, a core.Paste or
-// a mouse.Event, or the KeyReleased and ReleasesReported notices. It also turns a core.Key back into a tea.Msg for
-// the bubbles widget that still takes one (the review composer's textarea).
+// a mouse.Event, or the KeyReleased and ReleasesReported notices.
 
 // Named keys. Their values are bubbletea's, so a Key from the TUI needs no
-// translation; inputtea_test.go checks they match.
+// translation.
 const (
 	KeyExtended  = rune(tea.KeyExtended)
 	KeyUp        = rune(tea.KeyUp)
@@ -70,26 +69,10 @@ func modFromTea(m tea.KeyMod) (r core.Mod) {
 	return r
 }
 
-func modToTea(m core.Mod) (r tea.KeyMod) {
-	for _, p := range modPairs {
-		if m.Has(p.in) {
-			r |= p.tea
-		}
-	}
-	return r
-}
-
 func keyFromTea(m tea.KeyPressMsg) core.Key {
 	return core.Key{
 		Code: m.Code, ShiftedCode: m.ShiftedCode, BaseCode: m.BaseCode,
 		Text: m.Text, Mod: modFromTea(m.Mod), Repeat: m.IsRepeat,
-	}
-}
-
-func keyToTea(k core.Key) tea.KeyPressMsg {
-	return tea.KeyPressMsg{
-		Code: k.Code, ShiftedCode: k.ShiftedCode, BaseCode: k.BaseCode,
-		Text: k.Text, Mod: modToTea(k.Mod), IsRepeat: k.Repeat,
 	}
 }
 
@@ -130,7 +113,7 @@ func (a *App) mouseFromTea(msg tea.MouseMsg) mouse.Event {
 	}
 	clicks := 0
 	if action == mouse.Press && button == mouse.Left {
-		clicks = a.clicks(m.X, m.Y)
+		clicks = a.ptr.clicks.Count(m.X, m.Y, time.Now())
 	}
 	return a.locate(m.X, m.Y, mouse.Event{
 		Button: button,
@@ -243,37 +226,14 @@ func (a *App) fromTea(msg tea.Msg) any {
 }
 
 // pointerState is what the pointer is doing: the region a held button is
-// captured by, the previous left press, whether the terminal says which
+// captured by, the left presses so far, whether the terminal says which
 // button a drag holds, and the axis the wheel is locked to.
 type pointerState struct {
-	capture    mouse.Region // the region a held pointer button is captured by (see locate)
-	lastClick  click        // the previous left press (see clicks)
-	dragging   bool         // the press began on the text of the editor, and motion selects
-	dragButton bool         // the terminal has said which button a drag holds (see locate)
-	wheelAxis  wheelLock    // the axis the current wheel gesture is locked to (see wheellock.go)
-}
-
-// click is a left press, kept to tell a double click from two single ones.
-type click struct {
-	x, y int
-	at   time.Time
-}
-
-const doubleClickTime = 400 * time.Millisecond
-
-// clicks records a left press at (x, y) and returns how many presses in a row
-// it makes: 2 for the second press of a double click, else 1. A third press
-// starts over. A GUI counts for itself and sends Mouse.Clicks.
-func (a *App) clicks(x, y int) int {
-	now := time.Now()
-	p := a.ptr.lastClick
-	double := !p.at.IsZero() && p.x == x && p.y == y && now.Sub(p.at) < doubleClickTime
-	a.ptr.lastClick = click{x: x, y: y, at: now}
-	if double {
-		a.ptr.lastClick.at = time.Time{}
-		return 2
-	}
-	return 1
+	capture    mouse.Region       // the region a held pointer button is captured by (see locate)
+	clicks     mouse.ClickCounter // the left presses in a row
+	dragging   bool               // the press began on the text of the editor, and motion selects
+	dragButton bool               // the terminal has said which button a drag holds (see locate)
+	wheelAxis  mouse.WheelLock    // the axis the current wheel gesture is locked to
 }
 
 // screenCell is the cell on the whole screen that a Mouse is over: the inverse

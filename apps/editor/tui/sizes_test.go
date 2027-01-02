@@ -1,46 +1,52 @@
-package tui
+package tui_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/charmbracelet/x/ansi"
 )
 
-// The sizes the core reads follow the window and the layout after each message.
+// The sizes that the core reads follow the window and the layout after each message: they
+// are those of what is drawn.
 func TestSizesFollowMessages(t *testing.T) {
 	a := mustNew(t.TempDir(), "")
 	same := func(when string) {
 		t.Helper()
-		l := a.layout()
-		if inside(a).Regions.Sizes().ScreenW != a.w || inside(a).Regions.Sizes().ScreenH != a.h || inside(a).Regions.Sizes().EditRows != l.editH ||
-			inside(a).Regions.Sizes().EditorCols != l.fullW {
-			t.Fatalf("%s: core has %+v, layout %+v (screen %dx%d)", when, inside(a).Regions.Sizes(), l, a.w, a.h)
+		rows, s := frameRows(a), a.sizes()
+		cols := ansi.StringWidth(rows[1])
+		if s.ScreenW != cols || s.ScreenH != len(rows) {
+			t.Fatalf("%s: the core has a screen of %dx%d, drawn is %dx%d", when, s.ScreenW, s.ScreenH, cols, len(rows))
+		}
+		if side, _, ok := strings.Cut(rows[1], "│"); ok { // the line beside the side bar
+			cols -= ansi.StringWidth(side) + 1
+		}
+		below := len(rows) - 1 // the status line
+		if i := slices.IndexFunc(rows, func(r string) bool { return strings.Contains(r, " TERMINAL ") }); i >= 0 {
+			below = i - 1 // the border of the terminal panel, over its title
+		}
+		if s.EditorCols != cols || s.EditRows != below-1 { // less the title row
+			t.Fatalf("%s: the core has an editor of %dx%d, drawn is %dx%d:\n%s", when, s.EditorCols, s.EditRows, cols, below-1, strings.Join(rows, "\n"))
 		}
 	}
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	if inside(a).Regions.Sizes().ScreenW != 120 || inside(a).Regions.Sizes().ScreenH != 40 {
-		t.Fatalf("screen %dx%d", inside(a).Regions.Sizes().ScreenW, inside(a).Regions.Sizes().ScreenH)
+	if s := a.sizes(); s.ScreenW != 120 || s.ScreenH != 40 {
+		t.Fatalf("screen %dx%d", s.ScreenW, s.ScreenH)
 	}
 	same("after the window size")
-
-	rows, cols := inside(a).Regions.Sizes().EditRows, inside(a).Regions.Sizes().EditorCols
+	before := a.sizes()
 	keys(a, "space", "w", "b") // the sidebar
 	same("after the sidebar toggled")
-	if inside(a).Regions.Sizes().EditorCols == cols {
+	if a.sizes().EditorCols == before.EditorCols {
 		t.Fatal("the editor area did not change width with the sidebar")
 	}
-	a.Update(core.Key{
-		Code:        '`',
-		Mod:         core.ModCtrl,
-		ShiftedCode: 0,
-		BaseCode:    0,
-		Text:        "",
-		Repeat:      false,
-	}) // the terminal panel
+	keys(a, "space", "w", "b")
+	a.Update(ctrlKey('`')) // the terminal panel
+	t.Cleanup(a.TermClose)
 	same("after the terminal toggled")
-	if inside(a).Regions.Sizes().EditRows >= rows {
-		t.Fatalf("the terminal panel left %d rows of %d", inside(a).Regions.Sizes().EditRows, rows)
+	if a.sizes().EditRows >= before.EditRows {
+		t.Fatalf("the terminal panel left %d rows of %d", a.sizes().EditRows, before.EditRows)
 	}
 }

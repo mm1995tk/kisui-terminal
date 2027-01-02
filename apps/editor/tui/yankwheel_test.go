@@ -1,10 +1,11 @@
-package tui
+package tui_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -25,7 +26,7 @@ func TestWheelScrollsTheYank(t *testing.T) {
 	if s := shown(); !strings.Contains(s, "yanked 01") {
 		t.Fatalf("the history is not open:\n%s", s)
 	}
-	wheelDown(a, 50, 15)
+	a.wheel(tea.MouseWheelDown, 50, 15)
 	if s := shown(); strings.Contains(s, "yanked 01") || !strings.Contains(s, "yanked 03") {
 		t.Errorf("after the wheel:\n%s", s)
 	}
