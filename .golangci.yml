@@ -18,7 +18,14 @@ linters:
     - exhaustruct_v5
     # 読むファイルの開き方（下の settings）。
     - forbidigo
+    # テストのパッケージ名が ???_test か（テストは、テストするパッケージを外から使う。下の settings）
+    - testpackage
   settings:
+    # 例外は無い。既定では export_test.go・internal_test.go と package main を見逃すので、どちらも外す
+    # （allow-packages は、空の一覧を書いても既定の main が残るので、どのパッケージの名前でもない "" だけにする）
+    testpackage:
+      skip-regexp: ^$
+      allow-packages: [""]
     # ファイルは support/regular で読む（デバイスや FIFO を読んで止まらないため）。
     # シェルの `<(...)` のように、利用者がパイプを渡してよい所だけ、その行に //nolint:forbidigo と理由を書く
     forbidigo:
