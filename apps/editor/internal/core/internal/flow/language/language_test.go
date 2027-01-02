@@ -1,21 +1,24 @@
-package language
+package language_test
 
 import (
 	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp/lsptest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // goFile is a file in dir whose tab is open on the servers of s, in d.
-func goFile(t *testing.T, s *State, d *desk.State, dir, name, src string) *desk.Tab {
+func goFile(t *testing.T, s *language.State, d *desk.State, dir, name, src string) *desk.Tab {
 	t.Helper()
 	tab := tabOf(t, dir, name, src)
 	d.Add(tab)
@@ -41,14 +44,15 @@ func tabOf(t *testing.T, dir, name, src string) *desk.Tab {
 
 // served is the language servers of dir, a server that answers with answer in place of
 // each, and an editor with nothing open.
-func served(t *testing.T, dir string, answer lsptest.Answer) (*State, *desk.State) {
+func served(t *testing.T, dir string, answer lsptest.Answer) (*language.State, *desk.State) {
 	t.Helper()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	s := New(config(t, dir), dir)
-	s.servers.Launch = lsptest.Start(map[string]any{
+	s := language.New(config(t, dir), dir)
+	language.ServersForTest(&s).Launch = lsptest.Start(map[string]any{
 		"hoverProvider":              true,
 		"completionProvider":         map[string]any{},
 		"documentFormattingProvider": true,
+		"referencesProvider":         true,
 	}, answer)
 	t.Cleanup(s.Stop)
 	d := desk.New(desk.Place{Root: dir, Top: "", Single: false}, nil)
@@ -56,12 +60,12 @@ func served(t *testing.T, dir string, answer lsptest.Answer) (*State, *desk.Stat
 }
 
 // answer is what the one request of outs is answered with.
-func answer(t *testing.T, outs []Outcome) Reply {
+func answer(t *testing.T, outs []language.Outcome) language.Reply {
 	t.Helper()
 	if len(outs) != 1 {
 		t.Fatalf("outcomes = %#v", outs)
 	}
-	a, ok := outs[0].(Ask)
+	a, ok := outs[0].(language.Ask)
 	if !ok {
 		t.Fatalf("outcomes = %#v", outs)
 	}
@@ -115,7 +119,7 @@ func TestFormattingGoesIntoItsOwnFile(t *testing.T) {
 	d.Add(second)
 
 	outs := s.Take(reply, d, false)
-	if len(outs) != 1 || outs[0] != (Formatted{Tab: first, Save: true}) {
+	if len(outs) != 1 || outs[0] != (language.Formatted{Tab: first, Save: true}) {
 		t.Errorf("outcomes = %#v", outs)
 	}
 	if got := first.Buf.Text(); got != "// new\none\n" || second.Buf.Text() != "one\n" {
@@ -123,15 +127,34 @@ func TestFormattingGoesIntoItsOwnFile(t *testing.T) {
 	}
 }
 
-// The line of a place in a file that is not open is read from the file, which a
-// device is not.
-func TestLineOfReadsOnlyRegularFiles(t *testing.T) {
-	zero := filepath.Join(t.TempDir(), "zero")
+// The line of a place is read from the text when its file is open, and from the file when
+// it is not. A device is not read.
+func TestPlacesAreListedWithTheirLines(t *testing.T) {
+	dir := t.TempDir()
+	zero, closed := filepath.Join(dir, "zero"), filepath.Join(dir, "closed.go")
 	if err := os.Symlink("/dev/zero", zero); err != nil {
 		t.Fatal(err)
 	}
-	if got := lineOf(nil, zero, 0); got != "" {
-		t.Errorf("read /dev/zero: %q", got)
+	write(t, closed, "one\ntwo\n")
+	at := func(path string, line int) lspdata.Location {
+		p := lspdata.Position{Line: line, Character: 0}
+		return lspdata.Location{URI: lspdata.URI(path), Range: lspdata.Range{Start: p, End: p}}
+	}
+	s, d := served(t, dir, func(string, json.RawMessage) any {
+		return []lspdata.Location{at(filepath.Join(dir, "a.go"), 0), at(closed, 1), at(closed, 9), at(zero, 0)}
+	})
+	tab := goFile(t, s, d, dir, "a.go", "saved\n")
+	tab.Buf.Insert("not ")
+	outs := s.Take(answer(t, s.References(d, tab)), d, false)
+	if len(outs) != 1 {
+		t.Fatalf("outcomes = %#v", outs)
+	}
+	var got []string
+	for _, r := range outs[0].(language.Show).Outs[0].(lspui.Pick).Rows {
+		got = append(got, r.Label.String()+" "+r.Detail.String())
+	}
+	if want := []string{"a.go:1 not saved", "closed.go:2 two", "closed.go:10 ", "zero:1 "}; !slices.Equal(got, want) {
+		t.Errorf("the rows are %q, want %q", got, want)
 	}
 }
 

@@ -1,4 +1,4 @@
-package langserver
+package langserver_test
 
 import (
 	"errors"
@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/langserver"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -28,19 +29,25 @@ import (
 // server runs: the tests hand it the answers.
 type served struct {
 	opstest.Folder
-	Language
-	hover HoverPointer
-	tours *agent.State
+	langserver.Language
+	hover   langserver.HoverPointer
+	popup   *lspui.HoverPopup // what hover is the pointer on
+	palette *ops.Palette
+	tours   *agent.State
 }
 
 func open(t *testing.T, files map[string]string) served {
 	t.Helper()
-	f, tours := opstest.Open(t, files), new(agent.State)
-	copies, pages := NewHoverCopies(f.Copies(), f.UI, f.Status), ops.NewWebPages(f.UI, f.Status, f.Copies())
-	return served{Folder: f, tours: tours, hover: NewHoverPointer(f.Lang.Popups().Hover(), copies, pages), Language: NewLanguage(
-		f.Lang, f.Desk, f.Files, f.Disk, ops.NewCompletions(f.Desk, f.Keys, new(snippet.State)), ops.NewPalette(), f.Status,
-		stage.NewEdits(f.Files, tours, f.Root), copies, pages,
-	)}
+	f, tours, palette := opstest.Open(t, files), new(agent.State), ops.NewPalette()
+	popup := f.Lang.Popups().Hover()
+	copies, pages := langserver.NewHoverCopies(f.Copies(), f.UI, f.Status), ops.NewWebPages(f.UI, f.Status, f.Copies())
+	return served{
+		Folder: f, hover: langserver.NewHoverPointer(popup, copies, pages), popup: popup, palette: palette, tours: tours,
+		Language: langserver.NewLanguage(
+			f.Lang, f.Desk, f.Files, f.Disk, ops.NewCompletions(f.Desk, f.Keys, new(snippet.State)), palette, f.Status,
+			stage.NewEdits(f.Files, tours, f.Root), copies, pages,
+		),
+	}
 }
 
 // at is the place of character on line of the file name, both from 0.
@@ -188,14 +195,14 @@ func TestFormattingNeedsATextToEdit(t *testing.T) {
 func hovering(t *testing.T) served {
 	t.Helper()
 	x := open(t, nil)
-	x.hover.popup.Show("```go\nfunc f()\n```\nabout f", nil)
-	x.hover.popup.Fit(x.hover.popup.View(40, 20))
+	x.popup.Show("```go\nfunc f()\n```\nabout f", nil)
+	x.popup.Fit(x.popup.View(40, 20))
 	return x
 }
 
 // over is the pointer on the cell col of the row of the popup.
-func over(row, col int, action, link string) OverHover {
-	return OverHover{Shown: true, On: true, At: lspui.HoverPt{Row: row, Col: col}, Action: action, Link: link}
+func over(row, col int, action, link string) langserver.OverHover {
+	return langserver.OverHover{Shown: true, On: true, At: lspui.HoverPt{Row: row, Col: col}, Action: action, Link: link}
 }
 
 var (
@@ -211,15 +218,15 @@ func TestPressOnTheCopyIcon(t *testing.T) {
 		t.Errorf("taken %v, the UI is told %q", taken, x.UI.Told)
 	}
 	x.Says(t, dict.Current().CopiedHover(), false)
-	if x.hover.popup.Copied() != 0 {
-		t.Errorf("section %d shows the copy", x.hover.popup.Copied())
+	if x.popup.Copied() != 0 {
+		t.Errorf("section %d shows the copy", x.popup.Copied())
 	}
-	x.hover.popup.CopiedFaded(opstest.Only[event.StartTimer](t, effs).Fire.(event.HoverCopiedFade).Copied)
-	if x.hover.popup.Copied() != -1 {
+	x.popup.CopiedFaded(opstest.Only[event.StartTimer](t, effs).Fire.(event.HoverCopiedFade).Copied)
+	if x.popup.Copied() != -1 {
 		t.Error("the icon does not go back")
 	}
-	if _, taken = x.hover.Point(release, over(0, 0, shape.PressHoverCopy+"0", "")); !taken || !x.hover.popup.Open() {
-		t.Errorf("the release: taken %v, open %v", taken, x.hover.popup.Open())
+	if _, taken = x.hover.Point(release, over(0, 0, shape.PressHoverCopy+"0", "")); !taken || !x.popup.Open() {
+		t.Errorf("the release: taken %v, open %v", taken, x.popup.Open())
 	}
 }
 
@@ -227,7 +234,7 @@ func TestPressOnAHeading(t *testing.T) {
 	x := hovering(t)
 	x.hover.Point(press, over(0, 0, shape.PressHoverSection+"1", ""))
 	x.hover.Press(shape.PressHoverSection + "x")
-	if got := x.hover.popup.Focus(); got != 1 || x.UI.Told != nil {
+	if got := x.popup.Focus(); got != 1 || x.UI.Told != nil {
 		t.Errorf("section %d is the current one, the UI is told %q", got, x.UI.Told)
 	}
 }
@@ -252,23 +259,23 @@ func TestSelectingInThePopup(t *testing.T) {
 func TestLostRelease(t *testing.T) {
 	x := hovering(t)
 	x.hover.Point(press, over(1, 0, "", ""))
-	if _, taken := x.hover.Point(press, over(1, 2, "", "")); taken || x.hover.popup.Selecting() {
-		t.Errorf("taken %v, selecting %v", taken, x.hover.popup.Selecting())
+	if _, taken := x.hover.Point(press, over(1, 2, "", "")); taken || x.popup.Selecting() {
+		t.Errorf("taken %v, selecting %v", taken, x.popup.Selecting())
 	}
 	x.hover.Point(press, over(1, 0, "", ""))
 	gone := over(1, 4, "", "")
 	gone.Shown = false
-	if _, taken := x.hover.Point(release, gone); !taken || x.hover.popup.Selecting() || x.UI.Told != nil {
-		t.Errorf("not shown: taken %v, selecting %v, told %q", taken, x.hover.popup.Selecting(), x.UI.Told)
+	if _, taken := x.hover.Point(release, gone); !taken || x.popup.Selecting() || x.UI.Told != nil {
+		t.Errorf("not shown: taken %v, selecting %v, told %q", taken, x.popup.Selecting(), x.UI.Told)
 	}
 }
 
 func TestWheelScrollsThePopup(t *testing.T) {
 	x := hovering(t)
-	if _, taken := x.hover.Point(wheel, over(0, 0, "", "")); !taken || x.hover.popup.Scroll() != 1 {
-		t.Errorf("taken %v, scrolled to %d", taken, x.hover.popup.Scroll())
+	if _, taken := x.hover.Point(wheel, over(0, 0, "", "")); !taken || x.popup.Scroll() != 1 {
+		t.Errorf("taken %v, scrolled to %d", taken, x.popup.Scroll())
 	}
-	x.hover.popup.Close()
+	x.popup.Close()
 	if _, taken := x.hover.Point(wheel, over(0, 0, "", "")); taken {
 		t.Error("a closed popup takes the wheel")
 	}
