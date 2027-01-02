@@ -1,64 +1,68 @@
-// Package cli is the shj command: its arguments, and which UI they start. The
+// Package cli is what the shj command does, once its arguments and its environment are
+// read (cmd/shj): which UI an editor starts in, and the sentences of the command. The
 // subcommands that ask a running editor are in ctlclient.
-// The entries, cmd/shj and cmd/shijimi of the repository, only call Main.
 package cli
 
 import (
 	"fmt"
 	"os"
 
-	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/launch"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/start"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/tui"
 )
 
-// Main runs shijimi with the command-line arguments in os.Args.
-func Main() {
-	dir, file := ".", ""
-	single, preview, inTerminal := false, false, false
-	if len(os.Args) > 1 {
-		arg := os.Args[1]
-		if arg == "-v" || arg == "--version" {
-			printVersion()
-			return
-		}
-		if arg == "-h" || arg == "--help" {
-			setLangFromConfig(dir)
-			printHelp()
-			return
-		}
-		if ctlclient.IsSubcommand(arg) {
-			setLangFromConfig(dir)
-			os.Exit(ctlclient.Run(os.Args[1:], os.Stdin,
-				func(s string) { fmt.Println(s) },
-				func(s string) { fmt.Fprintln(os.Stderr, s) }))
-		}
-		sa, err := launch.Parse(os.Args[1:])
-		if err != nil {
-			setLangFromConfig(dir)
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(2)
-		}
-		dir, file, single, preview, inTerminal = sa.Dir, sa.File, sa.Single, sa.Preview, sa.TUI
-	}
-	if !inTerminal {
-		// In a pane of kisui-terminal, its window draws the editor instead.
-		if code, problem, ok := runInPane(os.Args[1:]); ok {
-			exitAfterPane(code, problem)
+// The environment variables that the command reads.
+const (
+	EnvSocket         = core.EnvSocket
+	EnvGUIPrimary     = core.EnvGUIPrimary
+	EnvGUIWorkspace   = core.EnvGUIWorkspace
+	EnvHerdrWorkspace = core.EnvHerdrWorkspace
+	EnvHerdrPane      = core.EnvHerdrPane
+)
+
+// Run shows s in the pane of kisui-terminal this process is a program of, in place of
+// the terminal, and otherwise in the terminal. It returns the exit code. pane is nil
+// when there is no such pane.
+func Run(s start.Start, pane *Pane) int {
+	if pane != nil {
+		if code, problem, ok := runInPane(*pane); ok {
+			if problem != "" {
+				fmt.Fprintln(os.Stderr, problem)
+			}
+			return code
 		}
 	}
-	if err := tui.Run(tui.Options{Dir: dir, File: file, Single: single, Preview: preview, Build: launch.Build()}); err != nil {
-		fmt.Fprintln(os.Stderr, launch.ErrText(err)) // a mistake in a configuration file is listed with every file, line and reason
-		os.Exit(1)
-	}
+	return RunInTerminal(s)
 }
 
-// setLangFromConfig sets the UI language from dir's settings, for the commands
-// that need nothing else from them. A mistake in the files is not reported
-// here: the commands that run the editor report it, and the others work
-// without settings.
-func setLangFromConfig(dir string) {
-	cfg, _ := core.LoadConfig(dir, launch.ConfigOptions())
+// RunInTerminal shows s in the terminal of this process and returns the exit code.
+func RunInTerminal(s start.Start) int {
+	o := tui.Options{Dir: ".", File: "", Single: false, Preview: false, Build: launch.Build()}
+	switch s := s.(type) {
+	case start.Folder:
+		o.Dir = s.Dir
+	case start.File:
+		o.File, o.Single, o.Preview = s.Path, true, s.Preview
+	}
+	if err := tui.Run(o); err != nil {
+		fmt.Fprintln(os.Stderr, launch.ErrText(err)) // a mistake in a configuration file is listed with every file, line and reason
+		return 1
+	}
+	return 0
+}
+
+// Version is the version as --version prints it.
+func Version() string { return launch.Version() }
+
+// Text is the sentences of the command in the language of the settings, which it
+// selects for the errors too. It is for what needs nothing else from the settings. A
+// mistake in the files is not reported here: the commands that run the editor report
+// it, and the others work without settings.
+func Text() dict.Dict {
+	cfg, _ := core.LoadConfig(".", launch.ConfigOptions())
 	launch.SetLangFrom(cfg)
+	return dict.Current()
 }

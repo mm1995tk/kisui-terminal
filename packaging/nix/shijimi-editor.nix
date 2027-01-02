@@ -1,7 +1,7 @@
 # shijimi-editor（shj）のパッケージ。安定版（shj）と nightly 版（shj-nightly）は同じプログラムで、channel だけが違う
 # （2 つを並べて入れられるように、設定とソケットの置き場の名前が変わる。support/buildinfo）。
 #
-# go.mod はリポジトリの根に 1 つだけあり、kisui と共有する。ソースは pane-apps/editor/ と入り口（cmd/shj・cmd/shijimi）と support/ と go.mod だけを渡すので、
+# go.mod はリポジトリの根に 1 つだけあり、kisui と共有する。ソースは pane-apps/editor/ と入り口（cmd/shj・cmd/internal）と support/ と go.mod だけを渡すので、
 # kisui のコードを import するとビルドが落ちる。kisui だけを変えても、ここは作り直さない。
 {
   pkgs,
@@ -45,7 +45,7 @@ pkgs.buildGoApplication {
         ]
       ))
       (root + "/cmd/shj")
-      (root + "/cmd/shijimi")
+      (root + "/cmd/internal")
       # kisui-terminal と共有するもの（どちらのアプリも import しない）
       # support/ui は kisui の Window の画面の部品で、shj は使わない
       (lib.fileset.difference (root + "/support") (root + "/support/ui"))

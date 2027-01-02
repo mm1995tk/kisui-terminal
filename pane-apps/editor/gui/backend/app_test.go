@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/gui/backend"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/start"
 )
 
 // noLines are the lines of a terminal's server that takes none.
@@ -55,19 +56,18 @@ func TestRun(t *testing.T) {
 	attach := `{"t":"size","cols":100,"rows":30,"main":{"cols":80,"rows":25},"side":{"cols":19,"rows":28},"borders":{}}` + "\n" + `{"t":"attach"}` + "\n"
 	for _, c := range []struct {
 		name, in string
-		args     []string
+		what     start.Start
 		code     int
 		out      string // in what is written
 		problem  string
 	}{
-		{name: "folder", in: attach, args: []string{filepath.Join(dir, "ok")}, code: 0, out: `"kind":"tree"`, problem: ""},
-		{name: "file", in: attach, args: []string{filepath.Join(dir, "ok/a.txt")}, code: 0, out: "words of a", problem: ""},
-		{name: "no such option", in: attach, args: []string{"--nothing"}, code: 2, out: "", problem: "--nothing"},
+		{name: "folder", in: attach, what: start.Folder{Dir: filepath.Join(dir, "ok")}, code: 0, out: `"kind":"tree"`, problem: ""},
+		{name: "file", in: attach, what: start.File{Path: filepath.Join(dir, "ok/a.txt"), Preview: false}, code: 0, out: "words of a", problem: ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			out := shown{sb: strings.Builder{}, until: c.out, seen: make(chan struct{})}
 			var problems strings.Builder
-			code := backend.Run(c.args, nil, io.MultiReader(strings.NewReader(c.in), &out), &out, &problems, noLines)
+			code := backend.Run(c.what, nil, io.MultiReader(strings.NewReader(c.in), &out), &out, &problems, noLines)
 			if code != c.code {
 				t.Errorf("exit code %d, want %d: %s", code, c.code, problems.String())
 			}
@@ -88,7 +88,7 @@ func TestRun(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Remove(config) })
 	var out, problems strings.Builder
-	if code := backend.Run([]string{filepath.Join(dir, "ok")}, nil, strings.NewReader(attach), &out, &problems, noLines); code != 1 || out.Len() > 0 || !strings.Contains(problems.String(), "config.toml") {
+	if code := backend.Run(start.Folder{Dir: filepath.Join(dir, "ok")}, nil, strings.NewReader(attach), &out, &problems, noLines); code != 1 || out.Len() > 0 || !strings.Contains(problems.String(), "config.toml") {
 		t.Errorf("with a mistake in the settings: %d, %q, %q", code, out.String(), problems.String())
 	}
 }

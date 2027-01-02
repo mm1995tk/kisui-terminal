@@ -16,8 +16,9 @@ import (
 const (
 	editor  = "../../../../pane-apps/editor"
 	strs    = editor + "/internal/dict"
-	manual  = "manual" // the folder of the manual on the web, which is no code of the editor
-	minimum = 500      // fewer strings than this mean that the test does not find them
+	command = "../../../../cmd/shj" // says the sentences of the shj command
+	manual  = "manual"              // the folder of the manual on the web, which is no code of the editor
+	minimum = 500                   // fewer strings than this mean that the test does not find them
 )
 
 func japanese(s string) bool {
@@ -54,7 +55,7 @@ func walk(t *testing.T, dir, skip string, each func(*token.FileSet, *ast.File)) 
 // Japanese string.
 func TestCodeUsesOnlyDict(t *testing.T) {
 	used := map[string]bool{}
-	walk(t, editor, strs, func(fset *token.FileSet, f *ast.File) {
+	code := func(fset *token.FileSet, f *ast.File) {
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
@@ -66,7 +67,9 @@ func TestCodeUsesOnlyDict(t *testing.T) {
 			}
 			return true
 		})
-	})
+	}
+	walk(t, editor, strs, code)
+	walk(t, command, "", code)
 	found := 0
 	walk(t, strs, "", func(_ *token.FileSet, f *ast.File) {
 		for _, d := range f.Decls {

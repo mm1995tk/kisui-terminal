@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -10,7 +9,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
@@ -18,15 +16,23 @@ import (
 // (package backend).
 const appName = "editor"
 
-// runInPane shows the editor in the pane of kisui-terminal this shj runs in, in
-// place of the terminal, and waits until it is closed: code is then what to exit
-// with, and problem what to print for a failure. ok is false when the editor
-// must run in the terminal, as it does everywhere else.
-func runInPane(args []string) (code int, problem string, ok bool) {
-	if !ownsPane(os.Getenv) || !foreground(os.Stdin) || !foreground(os.Stdout) {
+// Pane is the pane of kisui-terminal whose terminal this process is a program of: not
+// of a terminal that a multiplexer inside of it draws.
+type Pane struct {
+	// Terminal is the id of the terminal (EnvGUIPrimary), never "".
+	Terminal string
+	// Args and Env ("NAME=value") are what the editor in the pane starts with.
+	Args, Env []string
+}
+
+// runInPane shows the editor in the pane, in place of the terminal, and waits until it
+// is closed: code is then what to exit with, and problem what to print for a failure.
+// ok is false when the editor must run in the terminal, as it does everywhere else.
+func runInPane(p Pane) (code int, problem string, ok bool) {
+	if !foreground(os.Stdin) || !foreground(os.Stdout) {
 		return 0, "", false
 	}
-	pane, ok := ctlclient.OpenApp(buildinfo.Suffix(), appName, args)
+	pane, ok := ctlclient.OpenApp(buildinfo.Suffix(), ctlclient.App{Terminal: p.Terminal, Name: appName, Args: p.Args, Env: p.Env})
 	if !ok {
 		return 0, "", false
 	}
@@ -35,25 +41,12 @@ func runInPane(args []string) (code int, problem string, ok bool) {
 		return 128 + int(killed), "", true
 	}
 	if !ok {
-		setLangFromConfig(".")
-		return 1, dict.Current().ShjAppLost(), true
+		return 1, Text().ShjAppLost(), true
 	}
 	if end.Exit < 0 || end.Exit > 255 { // killed after kisui serve was replaced: the code is not known
 		end.Exit = 1
 	}
 	return end.Exit, end.Error, true
-}
-
-// ownsPane is whether the terminal this process runs in is a pane of
-// kisui-terminal itself, and not one that a multiplexer inside of it draws: the
-// pane has the other terminals of the multiplexer in it too.
-func ownsPane(getenv func(string) string) bool {
-	for _, k := range []string{"TMUX", "STY", "ZELLIJ", "HERDR_ENV"} {
-		if getenv(k) != "" {
-			return false
-		}
-	}
-	return true
 }
 
 // foreground is whether f is the terminal this process may read the keys of: not
@@ -120,12 +113,4 @@ func quietInput(f *os.File) (quieten, restore func()) {
 		}
 	}
 	return func() { set(&quiet) }, func() { set(was) }
-}
-
-// exitAfterPane ends shj the way the editor in the pane ended.
-func exitAfterPane(code int, problem string) {
-	if problem != "" {
-		fmt.Fprintln(os.Stderr, problem)
-	}
-	os.Exit(code)
 }

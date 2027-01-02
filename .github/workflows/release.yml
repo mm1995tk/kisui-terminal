@@ -176,7 +176,7 @@ jobs:
             echo "::error::出すコミットは、shj の前のリリース shj-v$current より後のものではありません"
             exit 1
           fi
-          if git diff --quiet "shj-v$current" HEAD -- pane-apps/editor apps/editor cmd/shj cmd/shijimi support ':!support/ui' go.mod go.sum; then
+          if git diff --quiet "shj-v$current" HEAD -- pane-apps/editor apps/editor cmd/shj cmd/internal support ':!support/ui' go.mod go.sum; then
             echo "shj-v$current から shj の中身が変わっていないので、shj は出さない"
             exit 0
           fi

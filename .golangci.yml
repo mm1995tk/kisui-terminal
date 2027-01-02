@@ -184,13 +184,14 @@ linters:
           files:
             - "${base-path}/pane-apps/editor/**"
             - "${base-path}/cmd/shj/**"
-            - "${base-path}/cmd/shijimi/**"
+            - "${base-path}/cmd/internal/shjargs/**"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal
               desc: shijimi-editor は、support/ のほかの kisui のコードを import しない
           allow:
             - github.com/mm1995tk/kisui-terminal/pane-apps/editor$
             - github.com/mm1995tk/kisui-terminal/pane-apps/editor/
+            - github.com/mm1995tk/kisui-terminal/cmd/internal/shjargs$
             - github.com/mm1995tk/kisui-terminal/support/
         # 文の表は、いちばん下にある
         editor-dict:

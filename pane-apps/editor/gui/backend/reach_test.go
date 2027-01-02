@@ -17,6 +17,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/gui/backend"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/start"
 )
 
 // running is an App that runs in this process, with its window.
@@ -42,7 +43,7 @@ func runAfter(t *testing.T, left []byte, dir string) *running {
 			Unsaved: func(on bool) []byte { return fmt.Appendf(nil, "unsaved %v\n", on) },
 			Again:   func(left []byte) []byte { return fmt.Appendf(nil, "again %s\n", left) },
 		}
-		r.code <- backend.Run([]string{dir}, left, in, out, os.Stderr, lines)
+		r.code <- backend.Run(start.Folder{Dir: dir}, left, in, out, os.Stderr, lines)
 		in.Close()
 		out.Close()
 	}()
@@ -158,20 +159,20 @@ func TestReach(t *testing.T) {
 	ln.Close()
 	eventually(t, "the link to an editor that has ended", func() bool { return to() == socket })
 
-	t.Setenv(core.EnvGUIWorkspace, "w1")
-	shj := func(args ...string) {
+	shj := ctlclient.Target{Workspace: "w1", Otherwise: ctlclient.Only{}}
+	exec := func(line string) {
 		t.Helper()
-		var out []string
-		say := func(s string) { out = append(out, s) }
-		if code := ctlclient.Run(args, nil, say, say); code != 0 {
-			t.Fatalf("shj %v: %d %q", args, code, out)
+		if _, err := ctlclient.Exec(shj, line); err != nil {
+			t.Fatalf("shj exec %s: %v", line, err)
 		}
 	}
-	shj("point", filepath.Join(dir, "a.txt"), "1", "here it is")
+	if _, err := ctlclient.Point(shj, filepath.Join(dir, "a.txt"), "1", "here it is"); err != nil {
+		t.Fatal(err)
+	}
 	r.line(`{"t":"title","path":"a.txt"`)
 
 	// The terminal beside it is given the way to it.
-	shj("exec", "sh")
+	exec("sh")
 	var m struct {
 		Do  string   `json:"do"`
 		Env []string `json:"env"`
@@ -188,7 +189,7 @@ func TestReach(t *testing.T) {
 	r.say(`{"t":"key","press":{"code":"x","text":"x"}}`)
 	r.line("unsaved true")
 	r.say(`{"t":"key","press":{"code":"esc"}}`)
-	shj("exec", "w")
+	exec("w")
 	r.line("unsaved false")
 
 	r.in.Close()
