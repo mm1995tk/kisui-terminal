@@ -171,6 +171,7 @@ func TestSemanticTokensUnsupported(t *testing.T) {
 		queued:             nil,
 		completionTriggers: "",
 		signatureTriggers:  "",
+		diags:              newDiagnosing(),
 	}
 	c := &client
 	close(c.ready)
@@ -202,6 +203,7 @@ func TestSemanticTokensNoFull(t *testing.T) {
 			queued:             nil,
 			completionTriggers: "",
 			signatureTriggers:  "",
+			diags:              newDiagnosing(),
 		}
 		c := &client
 		close(c.ready)
