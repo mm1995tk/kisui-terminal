@@ -1,15 +1,18 @@
-package lsp
+package lsp_test
 
 import (
 	"bufio"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/textproto"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
@@ -18,8 +21,8 @@ import (
 // message is what answer gives.
 type pullServer struct {
 	t      *testing.T
-	client *Client
-	events chan Event
+	client *lsp.Client
+	events chan lsp.Event
 	w      io.Writer
 	wmu    sync.Mutex
 }
@@ -35,11 +38,11 @@ func startPull(t *testing.T, capabilities string, answer func(n int, uri, text s
 		Name: "fake", Command: "fake", Args: nil, Env: nil, Config: nil,
 		Customized: false, CommandChosen: false,
 	}
-	s := &pullServer{t: t, client: nil, events: make(chan Event, 16), w: sw, wmu: sync.Mutex{}}
+	s := &pullServer{t: t, client: nil, events: make(chan lsp.Event, 16), w: sw, wmu: sync.Mutex{}}
 	go func() {
 		r, texts, asked := bufio.NewReader(sr), map[string]string{}, 0
 		for {
-			body, err := readMessage(r)
+			body, err := received(r)
 			if err != nil {
 				return
 			}
@@ -73,8 +76,23 @@ func startPull(t *testing.T, capabilities string, answer func(n int, uri, text s
 			}
 		}
 	}()
-	s.client = Connect(&server, t.TempDir(), cr, cw, s.events)
+	s.client = lsp.Connect(&server, t.TempDir(), cr, cw, s.events)
 	return s
+}
+
+// received reads the next message of the client.
+func received(r *bufio.Reader) ([]byte, error) {
+	head, err := textproto.NewReader(r).ReadMIMEHeader()
+	if err != nil {
+		return nil, err
+	}
+	n, err := strconv.Atoi(head.Get("Content-Length"))
+	if err != nil {
+		return nil, err
+	}
+	body := make([]byte, n)
+	_, err = io.ReadFull(r, body)
+	return body, err
 }
 
 func (s *pullServer) send(members string) {
@@ -192,6 +210,6 @@ func TestDiagnosticsAreNotAskedOfAServerThatSendsThem(t *testing.T) {
 	select {
 	case <-asked:
 		t.Error("the server was asked for diagnostics")
-	case <-time.After(3 * pullDelay):
+	case <-time.After(600 * time.Millisecond): // three times what a change waits
 	}
 }
