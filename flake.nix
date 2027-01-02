@@ -100,6 +100,8 @@
                 export GOLANGCI_LINT_CACHE="$TMPDIR/golangci-lint"
                 mkdir -p "$HOME"
                 golangci-lint run ${packages}
+                # テストのパッケージ名だけは、Linux の検査では見えない macOS 用のテストのファイルも見る
+                GOOS=darwin golangci-lint run --enable-only testpackage ${packages}
                 runHook postCheck
               '';
             });
