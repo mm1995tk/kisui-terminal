@@ -256,7 +256,11 @@ func TestTerminalSelectionRendersReversed(t *testing.T) {
 	if got := at(mouse.Release, 2).Copied; got != "bc" {
 		t.Fatalf("selected %q, want %q", got, "bc")
 	}
-	sel := cells(rows(tm, 4, 1, false)[0], 4)
+	row := rows(tm, 4, 1, false)[0]
+	if got := ansi.Strip(row); got != "abcd" {
+		t.Errorf("text = %q, want %q", got, "abcd")
+	}
+	sel := cells(row, 4)
 	for x, want := range []bool{false, true, true, false} {
 		p, s := plain[x], sel[x]
 		if got := s.FG == p.BG && s.BG == p.FG; got != want || s.Rune != p.Rune {
