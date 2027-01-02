@@ -1,4 +1,4 @@
-package gitdiff
+package gitdiff_test
 
 import (
 	"os"
@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -58,7 +59,7 @@ func repository(t *testing.T) string {
 // a repository whose branch feature is the head of pull request 7 against
 // main: a.txt has a line changed and b.txt is added. The working tree equals
 // the head commit.
-func pullRequest(t *testing.T) (g *State, root string) {
+func pullRequest(t *testing.T) (g *gitdiff.State, root string) {
 	t.Helper()
 	root = repository(t)
 	gitIn(t, root, "checkout", "-q", "-b", "feature")
@@ -68,15 +69,15 @@ func pullRequest(t *testing.T) (g *State, root string) {
 	pr := pull(7, "feature")
 	pr.BaseRefName, pr.HeadRefOid = "main", gitIn(t, root, "rev-parse", "HEAD")
 	g = closed()
-	g.Show(BasePR, RightWork, pr)
+	g.Show(gitdiff.BasePR, gitdiff.RightWork, pr)
 	read(t, g, root)
 	return g, root
 }
 
 // read reads the list of the sides g has now, as the answer of Reload.
-func read(t *testing.T, g *State, root string) {
+func read(t *testing.T, g *gitdiff.State, root string) {
 	t.Helper()
-	for _, o := range g.Apply(Load(g.gen, root, g.base, g.right, g.pr), root) {
+	for _, o := range g.Apply(gitdiff.Load(g.Gen(), root, g.Base(), g.RightSide(), g.Pr()), root) {
 		t.Errorf("reading the list: %#v", o)
 	}
 }
@@ -86,22 +87,22 @@ func TestLoadListsModifiedAndUntracked(t *testing.T) {
 	write(t, root, "a.txt", "a\nc\nd\nx\ne\n")
 	write(t, root, "new.txt", "n1\nn2\n")
 	g := closed()
-	g.Show(BaseHead, RightWork, nil)
+	g.Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	read(t, g, root)
 	var got []string
-	for _, f := range g.files {
+	for _, f := range g.Files() {
 		got = append(got, f.Path()+":"+f.Status)
 	}
 	if want := []string{"a.txt:modified", "new.txt:added"}; !slices.Equal(got, want) {
 		t.Errorf("files = %v", got)
 	}
 	// the view of a file compares with its text at the base
-	dv := NewView(g.files[0], g.rev, root)
-	if want := []string{"a", "b", "c", "d", "e", ""}; dv.single || !slices.Equal(dv.old, want) {
-		t.Errorf("the base of a.txt = %q", dv.old)
+	dv := gitdiff.NewView(g.Files()[0], g.Rev(), root)
+	if want := []string{"a", "b", "c", "d", "e", ""}; dv.Single() || !slices.Equal(dv.Old(), want) {
+		t.Errorf("the base of a.txt = %q", dv.Old())
 	}
-	if dv := NewView(g.files[1], g.rev, root); !dv.single || dv.old != nil {
-		t.Errorf("a new file has the base %q", dv.old)
+	if dv := gitdiff.NewView(g.Files()[1], g.Rev(), root); !dv.Single() || dv.Old() != nil {
+		t.Errorf("a new file has the base %q", dv.Old())
 	}
 }
 
@@ -113,13 +114,13 @@ func TestUntrackedSymlinkAndFIFO(t *testing.T) {
 	if err := os.Symlink("/dev/zero", zero); err != nil {
 		t.Fatal(err)
 	}
-	f := UntrackedFile(zero, "zero")
+	f := gitdiff.UntrackedFile(zero, "zero")
 	if f == nil || f.Status != "added" || len(f.Hunks) != 1 || len(f.Hunks[0].Lines) != 1 || f.Hunks[0].Lines[0].Text != "/dev/zero" {
 		t.Errorf("untracked symlink: %+v", f)
 	}
 	fifo := filepath.Join(dir, "fifo")
 	if err := syscall.Mkfifo(fifo, 0o600); err == nil {
-		if f := UntrackedFile(fifo, "fifo"); f != nil {
+		if f := gitdiff.UntrackedFile(fifo, "fifo"); f != nil {
 			t.Errorf("untracked FIFO: %+v", f)
 		}
 	}
@@ -127,15 +128,15 @@ func TestUntrackedSymlinkAndFIFO(t *testing.T) {
 
 func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 	g, root := pullRequest(t)
-	if g.staleAll || len(g.stale) != 0 {
-		t.Fatalf("clean tree: staleAll=%v stale=%v", g.staleAll, g.stale)
+	if g.IsStale("a.txt") || g.IsStale("b.txt") {
+		t.Fatalf("clean tree: a.txt %v, b.txt %v", g.IsStale("a.txt"), g.IsStale("b.txt"))
 	}
 	// an edit saved to a.txt makes it stale; undoing it makes it clean again
 	write(t, root, "a.txt", "top\na\nB\nc\nd\ne\n")
 	write(t, root, "new.txt", "n\n")
 	read(t, g, root)
 	if !g.IsStale("a.txt") || !g.IsStale("new.txt") || g.IsStale("b.txt") {
-		t.Errorf("after edit: %v", g.stale)
+		t.Errorf("after edit: a.txt %v, new.txt %v, b.txt %v", g.IsStale("a.txt"), g.IsStale("new.txt"), g.IsStale("b.txt"))
 	}
 	write(t, root, "a.txt", "a\nB\nc\nd\ne\n")
 	read(t, g, root)
@@ -143,9 +144,9 @@ func TestStaleFilesFollowTheWorkingTree(t *testing.T) {
 		t.Error("a.txt still stale after undoing the edit")
 	}
 	// a head commit that is not here: every file is stale
-	g.pr.HeadRefOid = strings.Repeat("1", 40)
+	g.Pr().HeadRefOid = strings.Repeat("1", 40)
 	read(t, g, root)
-	if !g.staleAll || !g.IsStale("b.txt") {
+	if !g.IsStale("a.txt") || !g.IsStale("b.txt") {
 		t.Error("missing head commit did not make files stale")
 	}
 }
@@ -160,7 +161,7 @@ func push(t *testing.T, root string) {
 }
 
 // drifted checks the sides that are gray, and what the band says of them.
-func drifted(t *testing.T, what string, g *State, left, right bool, note string) {
+func drifted(t *testing.T, what string, g *gitdiff.State, left, right bool, note string) {
 	t.Helper()
 	l, r, m := g.DriftSides()
 	if n := m.String(); l != left || r != right || n != note {
@@ -174,7 +175,7 @@ func drifted(t *testing.T, what string, g *State, left, right bool, note string)
 func TestHeadDriftFollowsTheRemote(t *testing.T) {
 	g, root := pullRequest(t)
 	push(t, root)
-	g.right = RightHead
+	g.Show(gitdiff.BasePR, gitdiff.RightHead, g.Pr())
 	read(t, g, root)
 	drifted(t, "in sync", g, false, false, "")
 
@@ -207,11 +208,11 @@ func TestHeadDriftOnlyWhereHeadIsASide(t *testing.T) {
 	read(t, g, root)
 	drifted(t, "the pull request's base <- working tree", g, false, false, "")
 
-	g.right = RightHead
+	g.Show(gitdiff.BasePR, gitdiff.RightHead, g.Pr())
 	read(t, g, root)
 	drifted(t, "the pull request's base <- HEAD", g, false, true, dict.Current().DiffDriftAhead("origin/feature", 1))
 
-	g.base, g.right, g.pr = BaseHead, RightWork, nil
+	g.Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	read(t, g, root)
 	drifted(t, "HEAD <- working tree", g, true, false, dict.Current().DiffDriftAhead("origin/feature", 1))
 }
@@ -219,7 +220,7 @@ func TestHeadDriftOnlyWhereHeadIsASide(t *testing.T) {
 // A branch without an upstream has no remote to differ from.
 func TestHeadDriftWithoutUpstream(t *testing.T) {
 	g, root := pullRequest(t)
-	g.right = RightHead
+	g.Show(gitdiff.BasePR, gitdiff.RightHead, g.Pr())
 	commit(t, root, "c1.txt", "1\n")
 	read(t, g, root)
 	drifted(t, "no upstream", g, false, false, "")
@@ -229,8 +230,8 @@ func TestHeadDriftWithoutUpstream(t *testing.T) {
 // pull request's head commit.
 func TestHeadDriftAgainstThePullRequestHead(t *testing.T) {
 	g, root := pullRequest(t)
-	g.pr.HeadRefName = "elsewhere"
-	g.right = RightHead
+	g.Pr().HeadRefName = "elsewhere"
+	g.Show(gitdiff.BasePR, gitdiff.RightHead, g.Pr())
 	commit(t, root, "c1.txt", "1\n")
 	read(t, g, root)
 	drifted(t, "another branch", g, false, true, dict.Current().DiffDriftPR("PR #7", 1, 0))

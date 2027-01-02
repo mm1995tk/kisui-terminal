@@ -1,8 +1,9 @@
-package gitdiff
+package gitdiff_test
 
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
@@ -26,13 +27,13 @@ func TestBubbleRoomInTheChangeBar(t *testing.T) {
 			dv := comparing("a", "b", "c", "d")
 			dv.Build(b, true, hang.Rows{Notes: nil, Bubble: hang.Bubble{After: c.after, Rows: 3}}, 0)
 			n := 0
-			for _, r := range dv.rows {
-				if r.Hunk != HunkNone {
+			for _, r := range dv.Rows() {
+				if r.Hunk != gitdiff.HunkNone {
 					n++
 				}
 			}
-			if n != c.rows || len(dv.hunks) != 1 {
-				t.Errorf("%d rows in %d changes, want %d in 1", n, len(dv.hunks), c.rows)
+			if n != c.rows || len(dv.Hunks()) != 1 {
+				t.Errorf("%d rows in %d changes, want %d in 1", n, len(dv.Hunks()), c.rows)
 			}
 		})
 	}
