@@ -6,7 +6,7 @@
 // 動きの中身は run.ts の runCommand が id で受ける。docs/key-design.md の表も一緒に直す。
 // DOM には触らない。
 
-import type { KeyLike } from "./guiKeys.ts";
+import type { KeyLike } from "./gui_keys.ts";
 import { T } from "../../i18n/index.ts";
 import { matchSpec, parseSpec } from "./keyspec.ts";
 
@@ -112,7 +112,7 @@ interface Common {
   label: string;
   /** 操作の相手（1 段目だけ）。案内と `?` の一覧で、層の見出しを付けて並べる */
   layer?: Layer;
-  /** リーダーの案内（LeaderMenu.tsx）に出さない OS。`?` の一覧には、どの OS でも出す */
+  /** リーダーの案内（leader_menu.tsx）に出さない OS。`?` の一覧には、どの OS でも出す */
   hideInMenuOn?: "mac";
 }
 
@@ -190,8 +190,8 @@ export const LEADER_SHORTCUT: Shortcut = {
 
 /**
  * リーダーの木に載せず、設定の `[gui.shortcuts]` からだけ使えるコマンド（#296）。
- * ワークスペースの操作は、リーダーの `w` で始める Workspace switcher（views/main-window/sidebar/switcher/）に集めた。ここのコマンドは、それを開かずに 1 回で動かしたい人が、自分で Shortcut を足すために残す。
- * ペインの操作（分ける・入れ替える・閉じる・隠す・リサイズモード）は、リーダーの `p` で開くペインの Dialog（PanesDialog.tsx）に集めた。
+ * ワークスペースの操作は、リーダーの `w` で始める Workspace switcher（views/main_window/sidebar/switcher/）に集めた。ここのコマンドは、それを開かずに 1 回で動かしたい人が、自分で Shortcut を足すために残す。
+ * ペインの操作（分ける・入れ替える・閉じる・隠す・リサイズモード）は、リーダーの `p` で開くペインの Dialog（panes_dialog.tsx）に集めた。
  * そのうち、よく使う直接の操作は、既定の Shortcut を持ったままここに残す（Cmd+D など。shortcut）。
  * 木の外なので、リーダーの案内には出ない。`?` の一覧には、Shortcut（既定か、設定で足したもの）があるものだけを、木のあとに並べる（helpRows）。
  */
@@ -288,7 +288,7 @@ const SHORTCUT_ONLY: Leaf[] = [
   leaf("", T("leader.tab.moveTo"), { id: "tab.moveTo" }),
   // DB のタブを作る。リーダーの `n` で作る空のタブの中からするので、木には載せない（#456）
   leaf("", T("leader.db.open"), { id: "db.open" }),
-  // DB のタブの操作。リーダーの `a` で開く DB のタブの Dialog（DbWindow.tsx）の中のキーでするので、木には載せない（#458）。
+  // DB のタブの操作。リーダーの `a` で開く DB のタブの Dialog（db_window.tsx）の中のキーでするので、木には載せない（#458）。
   // 設定の Shortcut に書いている人の設定を壊さないよう、また Dialog を開かずに 1 回で動かしたい人のために残す。DB のタブを出していなければ動かない（run.ts）
   leaf("", T("leader.db.tree"), { id: "db.tree" }),
   leaf("", T("leader.db.refresh"), { id: "db.refresh" }),
@@ -307,7 +307,7 @@ const SHORTCUT_ONLY: Leaf[] = [
 /**
  * SHORTCUT_ONLY と同じ扱いで、内蔵ブラウザを有効にしたときだけ使えるコマンド（設定の [gui.browser] enabled。setBrowserEnabled）。
  * ブラウザのタブを作るのは、空のタブ（リーダーの `n`）の中からする（#456）。
- * ページへの操作は、リーダーの `a` で開くブラウザの Dialog（BrowserWindow.tsx）の中のキーでするので、木には載せない（#459）。
+ * ページへの操作は、リーダーの `a` で開くブラウザの Dialog（browser_window.tsx）の中のキーでするので、木には載せない（#459）。
  * 閉じる・名前を変えるは、Workspace switcher（リーダーの `t`）のタブ共通の操作。browser.close・browser.rename は、設定の Shortcut に書いた人の設定を壊さないよう残す。
  * 読み込み直す・ページ内検索・ページの大きさは、ブラウザを出している間だけ効く既定の Shortcut を持ったまま残す（ターミナルにキーが無い間だけなので、シェル・shj とぶつからない）。
  */
@@ -473,9 +473,9 @@ export const LEADER: Node[] = [
     ),
     // Workspace switcher を、サイドバーのタブの一覧から始める。タブの操作（移る・作る・閉じる・並べ替える・名前を変える・別のワークスペースへ移す）は、その中のキーでする（#454）
     leaf("t", T("leader.tab.switch"), { id: "workspace.switch", arg: "tab" }),
-    // 空のタブを作って出す。中に作る Pane の種類（ターミナル・ブラウザ・DB）は、そのタブで選ぶ（placeKeys.ts の emptyTab）
+    // 空のタブを作って出す。中に作る Pane の種類（ターミナル・ブラウザ・DB）は、そのタブで選ぶ（place_keys.ts の emptyTab）
     leaf("n", T("leader.tab.create"), { id: "tab.create" }),
-    // Workspace context（#607。今のワークスペースに登録した URL とパスの一覧の Dialog を開く。作業の資料 reference の r）。Dialog の中のキーは、場所のキー（placeKeys.ts の workspaceContext）
+    // Workspace context（#607。今のワークスペースに登録した URL とパスの一覧の Dialog を開く。作業の資料 reference の r）。Dialog の中のキーは、場所のキー（place_keys.ts の workspaceContext）
     leaf("r", T("leader.workspaceContext"), { id: "workspaceContext.open" }),
     // 今見ているものを、入力せずに今のワークスペースの Workspace context に足す（#610。Browser tab ならそのページの URL、Terminal tab なら
     // キーを向けているペインの作業ディレクトリとマシン）。一覧を開く r の Shift（登録する register の R）
@@ -500,7 +500,7 @@ export const LEADER: Node[] = [
   ...inLayer("app", [
     // キーを向けているペインの App の Dialog。Dialog の無い App（ターミナルなど）では、案内に出さない（menuRows の hidden）
     leaf("a", T("leader.app.window"), { id: "app.window" }),
-    // プロキシ（#409。キーを向けているペインの HTTP・HTTPS の通信を記録して見る。pro**x**y の x）。パネルの中だけで使う操作は、場所のキー（placeKeys.ts の proxy）
+    // プロキシ（#409。キーを向けているペインの HTTP・HTTPS の通信を記録して見る。pro**x**y の x）。パネルの中だけで使う操作は、場所のキー（place_keys.ts の proxy）
     group("x", T("leader.proxy.group"), [
       leaf("p", T("leader.proxy.panel"), { id: "proxy.panel" }),
       leaf("c", T("leader.proxy.close"), { id: "proxy.close" }),
@@ -536,7 +536,7 @@ export function detachedLeader(panes: boolean): Node[] {
   ];
 }
 
-/** 内蔵ブラウザのコマンド（SHORTCUT_ONLY_BROWSER）を使えるか。設定で有効にしたときだけ、画面（views/main-window/page.tsx）が true にする。 */
+/** 内蔵ブラウザのコマンド（SHORTCUT_ONLY_BROWSER）を使えるか。設定で有効にしたときだけ、画面（views/main_window/page.tsx）が true にする。 */
 let browserEnabled = false;
 
 /** 内蔵ブラウザのコマンド（SHORTCUT_ONLY_BROWSER）を、Shortcut・設定の Shortcut・`?` の一覧で使えるようにするか（設定の [gui.browser] enabled）。 */

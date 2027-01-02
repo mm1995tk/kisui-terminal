@@ -21,7 +21,7 @@ const (
 func generate(t *testing.T, gen string, blank []byte) []byte {
 	t.Helper()
 	root := t.TempDir()
-	for _, dir := range []string{filepath.Dir(blankFile), "desktop/src/features/workspace-context", "desktop/native/src"} {
+	for _, dir := range []string{filepath.Dir(blankFile), "desktop/src/features/workspace_context", "desktop/native/src"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}

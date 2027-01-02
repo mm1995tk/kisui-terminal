@@ -2,16 +2,16 @@
 // 設計は docs/design/gui-protocol.md の「マイク（kisui arecord）」。画面にも Tauri にも触らない。
 //
 // serve の mic.start（`kisui arecord` が録りたい）を受けたら、そのマシンにいつも許していなければユーザーに聞き
-// （micPrompt.ts。Do not allow・Allow once・Always allow on <Machine>）、許されたらマイクを開いて音を mic.data で送る。
+// （mic_prompt.ts。Do not allow・Allow once・Always allow on <Machine>）、許されたらマイクを開いて音を mic.data で送る。
 // serve の mic.stop（`kisui arecord` が止まった）か、頼みを受けた接続が切れたら、マイクを閉じる。
 // 録っている間、そのターミナルのタブに MIC の印を出す（recording）。
 import { createSignal } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
-import type { KeyValueStore } from "../keyValueStore.ts";
-import type { MicLink, MicStart } from "./micLink.ts";
-import { askMic, type MicAnswer } from "./micPrompt.ts";
+import type { KeyValueStore } from "../key_value_store.ts";
+import type { MicLink, MicStart } from "./mic_link.ts";
+import { askMic, type MicAnswer } from "./mic_prompt.ts";
 
 /** マイクから録る受け口（本物は infrastructure/audio/microphone.ts）。 */
 export interface MicCapture {

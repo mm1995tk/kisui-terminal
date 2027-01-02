@@ -2,7 +2,7 @@
 
 import type { Place } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
-import type { TextSurface } from "./textSurface.ts";
+import type { TextSurface } from "./text_surface.ts";
 
 /** 文章の外を指したまま引いている間、同じ drag を送り直す間隔（ms）。shj が、その向きへスクロールさせる。 */
 const DRAG_AGAIN_MS = 50;

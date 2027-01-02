@@ -9,16 +9,16 @@ import type {
   TermDetachedEvent,
   TermRelayOs,
   ToDetached,
-} from "#desktop/features/serve-panes/detachedRelay.ts";
-import type { DetachedTermOs } from "#desktop/features/serve-panes/detached_relay-client.ts";
-import { createTermRelay } from "#desktop/features/serve-panes/detachedRelayStore.ts";
-import { createDetachedTerminal } from "#desktop/features/serve-panes/detachedTerminal.ts";
-import type { RunningPane } from "#desktop/features/serve-panes/group.ts";
+} from "#desktop/features/serve_panes/detached_relay.ts";
+import type { DetachedTermOs } from "#desktop/features/serve_panes/detached_relay-client.ts";
+import { createTermRelay } from "#desktop/features/serve_panes/detached_relay-store.ts";
+import { createDetachedTerminal } from "#desktop/features/serve_panes/detached_terminal.ts";
+import type { RunningPane } from "#desktop/features/serve_panes/group.ts";
 import {
   MachineLayouts,
   type LayoutPort,
-} from "#desktop/features/serve-panes/layouts.ts";
-import { LayoutRecords } from "#desktop/features/serve-panes/layout_records.ts";
+} from "#desktop/features/serve_panes/layouts.ts";
+import { LayoutRecords } from "#desktop/features/serve_panes/layout_records.ts";
 import type { Session, TermEvent } from "#desktop/features/sessions/session.ts";
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
 import type { Workspace } from "#desktop/infrastructure/rpc/protocol.ts";

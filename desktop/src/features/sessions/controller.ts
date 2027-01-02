@@ -1,5 +1,5 @@
 // マシンへの接続の持ち物と操作（C3〜C7）。サイドバーに出るのは「ローカル」と、設定ファイルの [[gui.machines]] のマシンだけ。起動時は、そのどれにも自動でつなぐ（C5）。
-// マシンを足す・名前を変える・外す・ターミナルの始め方（始めるフォルダとシェル。termDefaults.ts）を変える（native 側が config.local.toml に書く）、
+// マシンを足す・名前を変える・外す・ターミナルの始め方（始めるフォルダとシェル。term_defaults.ts）を変える（native 側が config.local.toml に書く）、
 // つなぐ・切る・つなぎ直す、ssh の質問（パスワードなど）への答えを受け持つ。
 // つないだマシンごとに、接続（Session）・ターミナル（TermGroups）を 1 組ずつ持つ。
 // 一覧やフォーカスの知らせを受けたあとにワークスペースの側ですること（フォーカスを直す・最初のワークスペースを作る・ペインの頼み）は hooks で外へ渡す。
@@ -18,14 +18,14 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { KeyValueStore } from "../keyValueStore.ts";
+import type { KeyValueStore } from "../key_value_store.ts";
 import type { ReportProblem } from "../problem.ts";
-import type { RunningPane } from "../serve-panes/group.ts";
-import { TermGroups } from "../serve-panes/term_groups.ts";
-import { MachineLayouts, type SharedTrees } from "../serve-panes/layouts.ts";
-import { LayoutRecords } from "../serve-panes/layout_records.ts";
-import type { NewProgram } from "../serve-panes/program.ts";
-import { addAfterConnect } from "./addAfterConnect.ts";
+import type { RunningPane } from "../serve_panes/group.ts";
+import { TermGroups } from "../serve_panes/term_groups.ts";
+import { MachineLayouts, type SharedTrees } from "../serve_panes/layouts.ts";
+import { LayoutRecords } from "../serve_panes/layout_records.ts";
+import type { NewProgram } from "../serve_panes/program.ts";
+import { addAfterConnect } from "./add_after_connect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";
 import { machineColors } from "./colors.ts";
 import {
@@ -38,7 +38,7 @@ import {
   type ConfigMachine,
   type Machine,
 } from "./machines.ts";
-import { ServeWorkspaces } from "./serveWorkspaces.ts";
+import { ServeWorkspaces } from "./serve_workspaces.ts";
 import { Session, type SessionState } from "./session.ts";
 import {
   LOCAL,
@@ -46,14 +46,14 @@ import {
   type MachineEdit,
   type NativeApi,
 } from "./native.ts";
-import { createTermPort } from "../serve-panes/termPort.ts";
+import { createTermPort } from "../serve_panes/term_port.ts";
 import { statusLine, type MachineStatus } from "./status.ts";
 import {
   shellProblem,
   startDirProblem,
   termDefaultsByTarget,
   type TermDefaults,
-} from "./termDefaults.ts";
+} from "./term_defaults.ts";
 
 /** 接続の知らせを受けたあとに、ワークスペースの側ですること。 */
 export interface SessionHooks {
@@ -109,7 +109,7 @@ export function createSessions(deps: {
       return machineEditError(e);
     }
   }
-  // マシンごとの、新しいターミナルが始まるフォルダとシェル（最後に読めた設定のもの。termDefaults.ts）
+  // マシンごとの、新しいターミナルが始まるフォルダとシェル（最後に読めた設定のもの。term_defaults.ts）
   const [termDefaults, setTermDefaults] = createSignal<
     Record<string, TermDefaults>
   >(
@@ -135,7 +135,7 @@ export function createSessions(deps: {
   const [workspaces, setWorkspaces] = createSignal<Record<string, Workspace[]>>(
     {},
   );
-  // マシンごとの、kisui serve のワークスペース（serveWorkspaces.ts）。sessions と同じマシンの分がある
+  // マシンごとの、kisui serve のワークスペース（serve_workspaces.ts）。sessions と同じマシンの分がある
   const serves = new Map<string, ServeWorkspaces>();
   /** マシン target の kisui serve のワークスペース。つないでいなければ undefined（sessions が変われば、読み直される） */
   const serveOf = (target: string): ServeWorkspaces | undefined =>

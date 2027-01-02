@@ -14,11 +14,11 @@ import { columnOf, placeAt, spot } from "../features/geometry.ts";
 import { onRow, pressesThrough } from "../features/popups.ts";
 import type { AtText, Popup, PopupName } from "../../schema/wire.ts";
 import { T } from "../i18n/index.ts";
-import { glass } from "#ui-kit/components/glass/Glass.tsx";
+import { glass } from "#ui_kit/components/glass/glass.tsx";
 import { useEditorUi } from "./context.ts";
 import "./popups/popups.css";
 
-import { Completion, Signature } from "./popups/Completion.tsx";
+import { Completion, Signature } from "./popups/completion.tsx";
 import { Find, Search } from "./popups/search.tsx";
 import {
   Card,
@@ -29,8 +29,8 @@ import {
   Proposal,
   Trust,
 } from "./popups/reading.tsx";
-import { KeyGuide } from "./popups/KeyGuide.tsx";
-import { Palette } from "./popups/Palette.tsx";
+import { KeyGuide } from "./popups/key_guide.tsx";
+import { Palette } from "./popups/palette.tsx";
 
 /** 重ねて出すもの。後のものほど上に置く。 */
 export function PopupLayer(props: { popups: readonly Popup[] }): JSX.Element {

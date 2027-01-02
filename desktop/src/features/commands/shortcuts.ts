@@ -2,7 +2,7 @@
 // （[gui.shortcuts]。docs/key-design.md の 4.3）を合わせて、今効くものを決める。設定の画面が並べる一覧と、書き方もここ。
 // 押したキーを Shortcut として受けるのは key_route.ts。DOM には触らない。
 
-import { isComposingKey } from "#ui-kit/ime.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
 import { T } from "../../i18n/index.ts";
 import {
   isLeaderKey,
@@ -14,7 +14,7 @@ import {
   type Leaf,
   type Node,
 } from "./commands.ts";
-import type { KeyLike } from "./guiKeys.ts";
+import type { KeyLike } from "./gui_keys.ts";
 import {
   isKey,
   isModifierOnly,

@@ -2,16 +2,16 @@
 // 言葉を決める前に読み込まれるので、文を使うもの（部品など）は、ここから読まない。
 
 import { tauriBrowser } from "#apps/browser/ui/infrastructure/browser.ts";
-import { tauriDetachedPage } from "#apps/browser/ui/infrastructure/detachedPage.ts";
+import { tauriDetachedPage } from "#apps/browser/ui/infrastructure/detached_page.ts";
 import { PAGE_INSET } from "#apps/browser/ui/views/overlay.ts";
-import { tauriDbConfig } from "#apps/db-client/ui/infrastructure/dbConfig.ts";
+import { tauriDbConfig } from "#apps/db-client/ui/infrastructure/db_config.ts";
 import {
   tauriDbRelay,
   tauriDetachedDb,
-} from "#apps/db-client/ui/infrastructure/detachedDb.ts";
+} from "#apps/db-client/ui/infrastructure/detached_db.ts";
 import { tauriExportFile } from "#apps/db-client/ui/infrastructure/export.ts";
 import type { DetachedTabAppsOs } from "./detached.tsx";
-import type { TabAppsOs } from "./tabApps.ts";
+import type { TabAppsOs } from "./tab_apps.ts";
 
 /** Main Window の分。 */
 export const tauriTabApps: TabAppsOs = {

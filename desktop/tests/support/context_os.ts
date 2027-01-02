@@ -1,6 +1,6 @@
 // Workspace context を覚える native 側（workspace_context.rs）の代わり。
-import type { ContextItem } from "#desktop/features/workspace-context/items.ts";
-import type { WorkspaceContextOs } from "#desktop/features/workspace-context/store.ts";
+import type { ContextItem } from "#desktop/features/workspace_context/items.ts";
+import type { WorkspaceContextOs } from "#desktop/features/workspace_context/store.ts";
 
 /**
  * saved は、ファイルに覚えたもの（ワークスペースの id → 項目）。足す・消すたびに書き換わる。

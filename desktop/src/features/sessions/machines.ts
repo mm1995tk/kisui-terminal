@@ -131,9 +131,9 @@ export interface ConfigMachine {
   name?: string | null;
   /** config.local.toml の項目か（両方のファイルにあれば true）。Window が書き換えられるのは true のマシンだけ */
   local?: boolean;
-  /** このマシンの新しいターミナルが始まるフォルダ（start_dir。termDefaults.ts）。書いていなければ無い */
+  /** このマシンの新しいターミナルが始まるフォルダ（start_dir。term_defaults.ts）。書いていなければ無い */
   startDir?: string | null;
-  /** このマシンの新しいターミナルのシェル（shell。termDefaults.ts）。書いていなければ無い */
+  /** このマシンの新しいターミナルのシェル（shell。term_defaults.ts）。書いていなければ無い */
   shell?: string | null;
   /** allow_pane_to：このマシンのペインが `--machine` で指してよいマシンの名前（省くと空） */
   allowPaneTo?: string[] | null;

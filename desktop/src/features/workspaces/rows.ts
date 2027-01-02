@@ -1,5 +1,5 @@
 // サイドバーに出す行（GUI のワークスペース 1 つが 1 行。#231）と、その下のタブの行を、ワークスペースの記録とマシンの一覧から組み立てる。
-// 画面の仕組み（Solid）には依存しない。描くのは Sidebar.tsx。
+// 画面の仕組み（Solid）には依存しない。描くのは sidebar.tsx。
 //
 // 見た目は親 #271 のモックを元に、マシンの見出しをやめて Workspace band だけを 1 列に並べる（#201）。中のターミナルのタブが、
 // マシンの kisui serve のワークスペース（Workspace）1 つに当たる。その名前・色・つながりは machine_bands.ts、並びの中での位置は
@@ -10,7 +10,7 @@ import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import type { PageTab } from "../apps/pageTabs.ts";
+import type { PageTab } from "../apps/page_tabs.ts";
 import {
   refKey,
   type BrowserRef,
@@ -87,7 +87,7 @@ export interface TabItem {
   favicon?: string;
   /**
    * ターミナルのタブ・DB のタブのマシン（ブラウザのタブ・空のタブは undefined）。マシンは Pane ごとに決まるので、タブの行には名前を
-   * 書かない。アイコンの色と、つながっていないときの丸に使う（tabMark.ts）。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
+   * 書かない。アイコンの色と、つながっていないときの丸に使う（tab_mark.ts）。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
    */
   machine?: { name: string; color: string; health: Health };
   /** ターミナルのタブ・DB のタブのマシンとのつながり（ブラウザのタブは undefined）。"down" の行は薄く出す */
@@ -101,7 +101,7 @@ export interface TabItem {
    * 種類の違う Pane を並べた Tab は、中身が 1 つでも Detached Window にあれば true。Main Window にあるタブは省く
    */
   detached?: boolean;
-  /** 2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）。種類のアイコンの代わりに、分割のアイコンを出す（tabMark.ts）。Pane が 1 つなら省く */
+  /** 2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）。種類のアイコンの代わりに、分割のアイコンを出す（tab_mark.ts）。Pane が 1 つなら省く */
   split?: boolean;
   /** 種類の違う Pane を並べた Tab（mixed.ts）の、中身（並びの順）。1 つだけの Tab では省く */
   members?: TabItem[];

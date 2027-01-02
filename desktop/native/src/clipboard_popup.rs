@@ -5,7 +5,7 @@
 //! ここからは貼る操作を送らない（macOS のアクセシビリティの許可を要らないようにするため）。Esc は何もせずに隠す。
 //!
 //! - Window はメイン Window とは別の Window（ラベル `LABEL`）。中身はメイン Window と同じ画面（index.html）で、画面側は Window のラベルを見て
-//!   履歴だけを出す（desktop/src/views/clipboard-window/page.tsx）。閉じても隠すだけで、次はそれを出し直す。
+//!   履歴だけを出す（desktop/src/views/clipboard_window/page.tsx）。閉じても隠すだけで、次はそれを出し直す。
 //! - macOS では、Window を起動時に隠したまま作っておき（`prepare`）、全体のキーでは出すだけにする（#693）。wry は webview を
 //!   作るたびに、条件なしにアプリを前に出す（`NSApplication::activate`）。全体のキーで初めて出すときに作ると、その時
 //!   kisui-terminal が前に出て、出している間メイン Window がほかのアプリの上に出る。起動時なら kisui-terminal はもともと前にいる。

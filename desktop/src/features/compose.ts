@@ -1,16 +1,16 @@
 // メインウィンドウの機能の持ち物（各 controller）を作って、互いをつなぐ。
 // 持ち物どうしは互いを呼ぶ（接続の知らせでフォーカスを直す、タブを閉じたらワークスペースを移る、など）。
 // 先に作る側には、後で作る側を呼ぶ関数を渡す（呼ばれるのは、全部を作り終えたあと）。
-// 外への頼みの本物（FeaturePorts）と、画面の側に頼むこと（FeatureUi・CommandUi）は、呼ぶ側（views/main-window/page.tsx）が渡す。
+// 外への頼みの本物（FeaturePorts）と、画面の側に頼むこと（FeatureUi・CommandUi）は、呼ぶ側（views/main_window/page.tsx）が渡す。
 // ここには動きを書かない。画面にも Tauri にも触らない。
 import { createEffect, createSignal, untrack } from "solid-js";
 
-import { askContextAdd } from "./workspace-context/addPrompt.ts";
-import { createContextCommands } from "./workspace-context/contextCommands.ts";
+import { askContextAdd } from "./workspace_context/add_prompt.ts";
+import { createContextCommands } from "./workspace_context/context-commands.ts";
 import {
   createWorkspaceContext,
   type WorkspaceContextOs,
-} from "./workspace-context/store.ts";
+} from "./workspace_context/store.ts";
 import { T } from "../i18n/index.ts";
 import {
   gwsOfTab,
@@ -19,19 +19,19 @@ import {
   type TabRef,
 } from "./workspaces/model.ts";
 import { displayName } from "./workspaces/names.ts";
-import { createShownPages } from "./workspaces/shownPages.ts";
+import { createShownPages } from "./workspaces/shown_pages.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
-import type { PageTab } from "./apps/pageTabs.ts";
-import type { TabAppFeatures, TabAppSetup } from "./apps/tabApps.ts";
+import type { PageTab } from "./apps/page_tabs.ts";
+import type { TabAppFeatures, TabAppSetup } from "./apps/tab_apps.ts";
 import { createAppContexts } from "./apps/context.ts";
 import { createAppStates } from "./apps/states.ts";
-import type { KeyValueStore } from "./keyValueStore.ts";
+import type { KeyValueStore } from "./key_value_store.ts";
 import type { MascotOs } from "./mascot/mascot.ts";
-import { createMascotStore } from "./mascot/mascotStore.ts";
+import { createMascotStore } from "./mascot/mascot-store.ts";
 import type { Problem } from "./problem.ts";
 import { createScale } from "./scale/controller.ts";
 import type { ApplyScale } from "./scale/scale.ts";
-import { createFieldPort } from "./apps/fieldPort.ts";
+import { createFieldPort } from "./apps/field_port.ts";
 import { createSessions } from "./sessions/controller.ts";
 import {
   anyAskEach,
@@ -41,27 +41,27 @@ import {
   cancelPaneApprovalsFrom,
   markAskEach,
   mustAskEach,
-} from "./sessions/paneApproval.ts";
-import { onPaneGrantEnd, paneGrantActive } from "./sessions/paneGrant.ts";
-import { paneMachine } from "./sessions/paneMachine.ts";
-import { createPaneRelay } from "./sessions/paneRelay.ts";
-import { createWindowRun } from "./commands/windowRun.ts";
-import { createGlobalCommands } from "./commands/globalCommands.ts";
-import { createNoticeCommands } from "./commands/noticeCommands.ts";
-import { createMascotCommands } from "./mascot/mascotCommands.ts";
-import { askClipboardHistory } from "./clipboard/clipboardPrompt.ts";
+} from "./sessions/pane_approval.ts";
+import { onPaneGrantEnd, paneGrantActive } from "./sessions/pane_grant.ts";
+import { paneMachine } from "./sessions/pane_machine.ts";
+import { createPaneRelay } from "./sessions/pane_relay.ts";
+import { createWindowRun } from "./commands/window_run.ts";
+import { createGlobalCommands } from "./commands/global_commands.ts";
+import { createNoticeCommands } from "./commands/notice-commands.ts";
+import { createMascotCommands } from "./mascot/mascot-commands.ts";
+import { askClipboardHistory } from "./clipboard/clipboard_prompt.ts";
 import type { ListClipboardHistory } from "./clipboard/history.ts";
-import { createClipboardCommands } from "./clipboard/historyCommand.ts";
-import { createProxyCommands } from "./proxy/proxyCommands.ts";
-import { createMachineCommands } from "./sessions/machineCommands.ts";
+import { createClipboardCommands } from "./clipboard/history-command.ts";
+import { createProxyCommands } from "./proxy/proxy-commands.ts";
+import { createMachineCommands } from "./sessions/machine-commands.ts";
 import type { ConfigMachine } from "./sessions/machines.ts";
-import type { TermDefaults } from "./sessions/termDefaults.ts";
+import type { TermDefaults } from "./sessions/term_defaults.ts";
 import { LOCAL, type NativeApi } from "./sessions/native.ts";
-import type { NewProgram } from "./serve-panes/program.ts";
-import { createTerminals } from "./serve-panes/controller.ts";
-import type { TermRelayOs } from "./serve-panes/detachedRelay.ts";
-import { createTermRelay } from "./serve-panes/detachedRelayStore.ts";
-import type { OpenUrlExternally } from "./urlOpen.ts";
+import type { NewProgram } from "./serve_panes/program.ts";
+import { createTerminals } from "./serve_panes/controller.ts";
+import type { TermRelayOs } from "./serve_panes/detached_relay.ts";
+import { createTermRelay } from "./serve_panes/detached_relay-store.ts";
+import type { OpenUrlExternally } from "./url_open.ts";
 import { createUpdates, type UpdatesOs } from "./updates/store.ts";
 import { createSettings, type SettingsOs } from "./settings/controller.ts";
 import type { SettingId, SettingValue } from "./settings/settings.ts";
@@ -71,18 +71,18 @@ import {
   type Detach,
   type DetachOs,
 } from "./workspaces/detach.ts";
-import { routePaneEvents } from "./workspaces/paneEvents.ts";
+import { routePaneEvents } from "./workspaces/pane_events.ts";
 import { band } from "./workspaces/machine_bands.ts";
 import { createMic, type MicCapture } from "./mic/mic.ts";
 import {
   createRestoreDetached,
   type RestoreDetachedOs,
-} from "./workspaces/restoreDetached.ts";
+} from "./workspaces/restore_detached.ts";
 import { layoutPanes } from "../panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
-import { createPaneOpen } from "./workspaces/tabs/paneOpen.ts";
-import { createTabCommands } from "./workspaces/tabs/tabCommands.ts";
+import { createPaneOpen } from "./workspaces/tabs/pane_open.ts";
+import { createTabCommands } from "./workspaces/tabs/tab-commands.ts";
 import { tabEntries } from "./workspaces/tabs/reachable_tabs.ts";
 import {
   displayTabOf,
@@ -93,14 +93,14 @@ import {
   setSharedTree,
   sharedTree,
 } from "./workspaces/mixed.ts";
-import { createEmptyTabs } from "./workspaces/emptyTabs.ts";
+import { createEmptyTabs } from "./workspaces/empty_tabs.ts";
 import { createBeside } from "./workspaces/beside.ts";
-import { createLastTab } from "./workspaces/lastTab.ts";
-import { createTabRelay, type TabRelayOs } from "./workspaces/detachedTab.ts";
-import { createTabPanes } from "./workspaces/tabPanes.ts";
-import { createPaneCommands } from "./workspaces/paneCommands.ts";
-import { createShowPane } from "./workspaces/showPane.ts";
-import { createWorkspaceCommands } from "./workspaces/workspaceCommands.ts";
+import { createLastTab } from "./workspaces/last_tab.ts";
+import { createTabRelay, type TabRelayOs } from "./workspaces/detached_tab.ts";
+import { createTabPanes } from "./workspaces/tab_panes.ts";
+import { createPaneCommands } from "./workspaces/pane-commands.ts";
+import { createShowPane } from "./workspaces/show_pane.ts";
+import { createWorkspaceCommands } from "./workspaces/workspace-commands.ts";
 import type { WorkspaceId } from "../infrastructure/rpc/protocol.ts";
 
 /** 機能が外に頼むこと（本物は infrastructure/。index.tsx が組み立てる）。 */
@@ -758,7 +758,7 @@ export function createFeatures<A extends TabAppFeatures>(deps: {
       relay,
       granted: paneGrantActive,
     }),
-    // 手元の PC の Pane の頼みだけを受ける（Machine の設定を変え、接続を切れるので。machineCommands.ts）
+    // 手元の PC の Pane の頼みだけを受ける（Machine の設定を変え、接続を切れるので。machine-commands.ts）
     createMachineCommands({
       sessions,
       machineList: () => workspaces.machineList(),

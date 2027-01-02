@@ -17,17 +17,17 @@ import type {
   AppPort,
   CloseAnswer,
 } from "../../../features/apps/port.ts";
-import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
+import type { PaneMachine } from "../../../features/sessions/pane_machine.ts";
 import { T } from "../../../i18n/index.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
-import { Button } from "#ui-kit/components/button/Button.tsx";
+import { Button } from "#ui_kit/components/button/button.tsx";
 import type { AppOutside, AppViewProps, AppViews } from "./view.ts";
-import { PaneHead } from "../pane-head/pane_head.tsx";
-import { pressedBar } from "./barPress.ts";
-import frameStyles from "./AppFrame.module.css";
-import appStyles from "./AppPane.module.css";
-import type { FileAppProps } from "./fileApp.ts";
-import type { TabAppKind, TabAppProps } from "./tabApp.ts";
+import { PaneHead } from "../pane_head/pane_head.tsx";
+import { pressedBar } from "./bar_press.ts";
+import frameStyles from "./app_frame.module.css";
+import appStyles from "./app_pane.module.css";
+import type { FileAppProps } from "./file_app.ts";
+import type { TabAppKind, TabAppProps } from "./tab_app.ts";
 
 /** 描く部品の無い App の代わり。App につなぐだけで、何も描かない（App は始まり、落ちればその理由が枠に出る）。 */
 function NoView(props: AppViewProps): JSX.Element {
@@ -221,7 +221,7 @@ export function AppFrame(props: {
       data-place={props.kind}
       ref={frame}
       onFocusIn={() => view.onFocus()}
-      // mousedown では遅い。画像を引く操作（imageZoom.ts）は pointerdown を止めるので、mousedown も focusin も来ない
+      // mousedown では遅い。画像を引く操作（image_zoom.ts）は pointerdown を止めるので、mousedown も focusin も来ない
       onPointerDown={() => view.onFocus()}
       onMouseDown={(e) => {
         if (pressedBar(e, bar())) focus?.();

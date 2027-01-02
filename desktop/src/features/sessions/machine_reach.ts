@@ -1,5 +1,5 @@
 // マシンのペインの中のコマンドが、どのマシンに届いてよいか。`kisui pane … --machine` と、Window に頼むコマンド（`kisui tab` など）で、
-// マシンを指す名前と、設定ファイルの `allow_pane_to`・人が時間を決めて許した間（paneGrant.ts）から決まる範囲。
+// マシンを指す名前と、設定ファイルの `allow_pane_to`・人が時間を決めて許した間（pane_grant.ts）から決まる範囲。
 import { LOCAL_MACHINE, nameOf, type Machine } from "./machines.ts";
 import { LOCAL } from "./native.ts";
 
@@ -36,7 +36,7 @@ export function localNamed(list: Machine[]): string[] {
  * 手元の PC からは、どのマシンにも中継する（そのマシンには、Window がもう ssh でつないでいる）。自分のマシンを指したものも通す。
  * ssh 先のマシンからは、そのマシンの `allow_pane_to`（設定ファイル）に名前のある先にだけ中継する。書いていなければ、どこにも中継しない。
  * 手元の PC（local）は、設定ファイルでは許せない（書いてあっても数えない）。Window の前の人が時間を決めて許している間（granted。
- * paneGrant.ts）だけ中継する：手元の PC にペインを作らせると、そのマシンは手元の PC でコマンドを動かせるので、
+ * pane_grant.ts）だけ中継する：手元の PC にペインを作らせると、そのマシンは手元の PC でコマンドを動かせるので、
  * 書いたまま忘れられる設定には任せない。
  * 中継を頼む通知は ssh 先の serve が作るので、頼んだ serve の言うことではなく、手元の設定で決める。
  */
@@ -59,12 +59,12 @@ export function paneRelayAllowed(
  * Tab に届いてよいか。決まりは `--machine` と同じ（paneRelayAllowed）：手元の PC の Pane からは、どの Machine の Tab にも届く。
  * リモートの Machine の Pane からは、その Machine の Tab と、その Machine の `allow_pane_to` に名前のある Machine の Tab にだけ届く。
  * 手元の PC の Tab（Browser tab と Database tab は、どれも手元の PC の Tab として扱う）には、Window の前の人が時間を決めて
- * 許している間（grantedLocal。paneGrant.ts）だけ届く（`allow_pane_to` の `local` は数えない）。`[server] pane_reach` は関係しない
+ * 許している間（grantedLocal。pane_grant.ts）だけ届く（`allow_pane_to` の `local` は数えない）。`[server] pane_reach` は関係しない
  * （Tab は Window のもので、どの Workspace の Tab にも届く）。
  *
  * 例外：`kisui workspace context`（#613）は、この決まりを使わない。頼んだ Machine の Terminal tab が入っているワークスペースの
  * Workspace context（手元の PC に覚えたもの）を、リモートの Machine の Pane も、許し無しで読む。`kisui workspace context add` は、
- * 同じワークスペースに、どの Machine の Pane の頼みも、毎回人に聞いてから足す（理由と決まりは workspace-context/contextCommands.ts）。
+ * 同じワークスペースに、どの Machine の Pane の頼みも、毎回人に聞いてから足す（理由と決まりは workspace_context/context-commands.ts）。
  * `kisui global-context`（#736）も同じで、読めるのは、ワークスペースに Terminal tab のあるどの Machine の Pane からも。
  */
 export function windowReachAllowed(

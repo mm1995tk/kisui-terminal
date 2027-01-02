@@ -4,7 +4,7 @@
 // DB のタブは、手元の PC のタブとして扱う。画面にも Tauri にも触らない。
 
 import { T } from "../../../i18n/index.ts";
-import { WindowCommandError } from "../../commands/windowRun.ts";
+import { WindowCommandError } from "../../commands/window_run.ts";
 import { type Machine } from "../../sessions/machines.ts";
 import { windowReachAllowed } from "../../sessions/machine_reach.ts";
 import { LOCAL } from "../../sessions/native.ts";
@@ -71,7 +71,7 @@ function keysOnMachine(entries: readonly TabEntry[], from: string): boolean {
 
 /**
  * Machine from の Pane が、人のキーの行き先を変えてよいか（キーの行き先を変える頼み全部の決まり。`kisui tab`・`kisui workspace`・
- * `kisui pane` が使う）。手元の PC の Pane と、Window の前の人が時間を決めて許している Machine（granted。paneGrant.ts）の Pane は、
+ * `kisui pane` が使う）。手元の PC の Pane と、Window の前の人が時間を決めて許している Machine（granted。pane_grant.ts）の Pane は、
  * いつでもよい。ほかのリモートの Machine の Pane は、キーが今その Machine の Terminal tab に向いているときだけ。
  * 行き先の Machine dest が決まっているときは、それも from のときだけ（キーの行き先が同じ Machine の中でしか変わらないので、手元の PC や
  * ほかの Machine で打っているキーを、その Machine に向けさせない）。dest を省くと、行き先は確かめない。

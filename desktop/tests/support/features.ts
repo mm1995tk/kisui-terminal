@@ -12,10 +12,10 @@ import {
   type Features,
   type FeatureUi,
 } from "../../src/features/compose.ts";
-import type { KeyValueStore } from "../../src/features/keyValueStore.ts";
+import type { KeyValueStore } from "../../src/features/key_value_store.ts";
 import { LOCAL } from "../../src/features/sessions/native.ts";
-import type { ContextItem } from "../../src/features/workspace-context/items.ts";
-import type { WorkspaceContextOs } from "../../src/features/workspace-context/store.ts";
+import type { ContextItem } from "../../src/features/workspace_context/items.ts";
+import type { WorkspaceContextOs } from "../../src/features/workspace_context/store.ts";
 import type { DetachedAskEvent } from "../../src/features/workspaces/detach.ts";
 import { joinTab } from "../../src/features/workspaces/membership.ts";
 import { paneKey } from "../../src/features/workspaces/mixed.ts";
@@ -24,7 +24,7 @@ import {
   termKey,
   termsOf,
 } from "../../src/features/workspaces/model.ts";
-import { tabAppSetup, type TabAppParts } from "../../src/registry/tabApps.ts";
+import { tabAppSetup, type TabAppParts } from "../../src/registry/tab_apps.ts";
 import { fakeBrowser } from "./fake_browser.ts";
 import { fakeNative, type ServeOptions, type Serves } from "./fake_serve.ts";
 

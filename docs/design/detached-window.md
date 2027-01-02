@@ -3,7 +3,7 @@
 複数のモニターで、片方に Browser tab、もう片方に Terminal tab を出して作業できるように、タブを 1 つ、別の OS の Window に移して表示する。その設計（#606）。
 
 - 最初に開いた Window が **Main Window**。Tab を 1 つだけ表示する別の Window（並べた Pane は全部出す）が **Detached Window**（用語は [glossary.md](../glossary.md)）。
-- ペインの Dialog・App の Dialog（コード上の置き場は `tab-window`）とは別のもの。取り違えないよう、Detached Window のコードの名前には `detached` を使う。
+- ペインの Dialog・App の Dialog（コードは `tab_window.tsx`）とは別のもの。取り違えないよう、Detached Window のコードの名前には `detached` を使う。
 
 ## 今あるもの（土台）と、これから足すもの
 
@@ -13,14 +13,14 @@
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Detached Window を作る・閉じる・前に出す native 側の命令                   | ある（`detached_window.rs`）                                                                                                                                                                                          |
 | 命令を呼んだ画面の検査（Main Window だけ／Main Window と Detached Window） | ある（`caller.rs`）                                                                                                                                                                                                   |
-| Detached Window の画面                                                     | Main Window の画面が渡す並びのとおりに、ターミナル・内蔵ブラウザのページ・DB の Pane を、Main Window と同じ土台（`desktop/src/panes/`）で並べる。タブを持たなければ空（`desktop/src/views/detached-window/page.tsx`） |
+| Detached Window の画面                                                     | Main Window の画面が渡す並びのとおりに、ターミナル・内蔵ブラウザのページ・DB の Pane を、Main Window と同じ土台（`desktop/src/panes/`）で並べる。タブを持たなければ空（`desktop/src/views/detached_window/page.tsx`） |
 | Main Window を閉じたら Detached Window も全部閉じる                        | ある                                                                                                                                                                                                                  |
 | Browser tab を移す・戻す                                                   | ある（native 側の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608）                                                                                                                          |
 | Terminal tab を移す・戻す                                                  | ある（native 側の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609）                                                |
 | Database tab を移す・戻す                                                  | ある（native 側の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611）                                                        |
 | 利用者に見える操作とキー                                                   | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614）                                                                                                                                  |
 | 種類の違う Pane を並べた Tab を移す・戻す                                  | ある（並べた中身を全部、1 つの Window が持つ。下の「種類の違う Pane を並べた Tab を移す」。#753）                                                                                                                     |
-| 位置と大きさを覚えて、次の起動で開き直す                                   | ある（`detached_place.rs`・`features/workspaces/restoreDetached.ts`。下の「保存の形」。#616）                                                                                                                         |
+| 位置と大きさを覚えて、次の起動で開き直す                                   | ある（`detached_place.rs`・`features/workspaces/restore_detached.ts`。下の「保存の形」。#616）                                                                                                                         |
 
 これから足すものの、利用者から見た動き：
 
@@ -34,7 +34,7 @@
 **ワークスペースとタブの状態の持ち主は、Main Window の画面 1 つ。** Detached Window の画面は状態を書かない。
 
 - 画面の記録（webview の localStorage）は、同じ origin の画面で共有される。2 つの画面が同じキーを読んで書くと、片方の書いたものをもう片方が古い中身で上書きする。だから書くのは Main Window の画面だけにする。
-- `desktop/src/index.tsx` は、Detached Window の画面に記録の受け口（`KeyValueStore`）を渡さない。`oxlint.config.ts` の規則が、`views/detached-window/` が `localStorage` などに触らないことを見張る。
+- `desktop/src/index.tsx` は、Detached Window の画面に記録の受け口（`KeyValueStore`）を渡さない。`oxlint.config.ts` の規則が、`views/detached_window/` が `localStorage` などに触らないことを見張る。
 - どのタブがどの Detached Window にあるかは、native 側が覚える（`detached_window.rs` の `DetachedWindows`。ラベル → 今持っているタブ）。Detached Window の画面からの命令を「その Window が今持っているタブのものだけ」に絞るのと、ページからのキーを届ける先を決めるのに要る。Main Window の画面は、native 側の知らせ（Browser tab は `browser-detached`）で、タブが Detached Window にあるかを知る。ラベルは起動している間だけのもので、記録には書かない。次の起動で開き直すために、タブと Window の位置と大きさは別に書く（下の「保存の形」）。
 
 **`kisui serve` への接続も、Main Window の画面が持つ。** `kisui serve` が受け付ける GUI は 1 つだけなので（[gui-protocol.md](gui-protocol.md) の「1 つの GUI だけ」）、Detached Window の画面は自分ではつながない。native 側の `connect`・`send`・`disconnect` は Main Window の画面だけが呼べる。
@@ -84,7 +84,7 @@ tauri の権限（`desktop/src-tauri/capabilities/`）：
 - ラベルは作るたびに変わるので、`detached-*` のワイルドカードで指す。`browser-` で始まるラベルには当たらない。`open_url.rs` のテスト `no_capability_for_remote_pages` が、capability の指し方がこの形だけであること、タブのページに当たらないことを見張る。
 - 渡すのは知らせの listen だけ。クリップボードなどは、要るタブの種類を足すときに、要る分だけ足す。
 
-`kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`desktop/src/features/` の `…Commands.ts`）には足さない（`tools/checks/window/detachedWindow.ts` が見張る）。
+`kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`desktop/src/features/` の `…-commands.ts`）には足さない（`tools/checks/window/detached_window.ts` が見張る）。
 
 ## 利用者に見える操作（#614）
 
@@ -104,7 +104,7 @@ tauri の権限（`desktop/src-tauri/capabilities/`）：
 - 閉じる：`detached_window_close`（Main Window の画面だけ）。利用者が Window の閉じるボタンで閉じたときも含めて、閉じたら native 側がラベルを忘れ、`detached-window-closed` を Main Window の画面に知らせる。タブを持ったまま閉じたら、そのタブも閉じる。
 - Window を探すのは `get_window`。tauri の `get_webview_window`・`webview_windows` は、webview が 1 つだけの Window しか返さないので、Browser tab のページ（子の webview）を置いた Window を見つけられない。
 - 前に出す：`detached_window_focus`（Main Window の画面だけ）。
-- 出てすぐに、キーが効く（macOS）：キーの行き先は、いつも画面かページの webview にする（`first_responder.rs`。Main Window も同じ）。tao は、Window を初めて見せたときと、フルスクリーンを出たときに、キーを画面にもページにも渡さない自分の view に、行き先を移すため。画面は、キーが来たら（`window` の `focus`）、キーを向けている Pane に向け直す。向ける先がページのときは、少し待ってから向ける（`screenFocus.ts`）。ページにキーがあるときにターミナルを押すと、押したことより先に画面にキーが来るので、すぐに向けると、押した所からキーをページに取り返してしまうため。画面が動き出す前にキーが来ていることもあるので、並びが届いたときにも向ける。並びが届いた直後は、Pane をまだ描いていないので、向けられるまで 1 フレームごとに試す（`page.tsx` の `focusWhenShown`）。
+- 出てすぐに、キーが効く（macOS）：キーの行き先は、いつも画面かページの webview にする（`first_responder.rs`。Main Window も同じ）。tao は、Window を初めて見せたときと、フルスクリーンを出たときに、キーを画面にもページにも渡さない自分の view に、行き先を移すため。画面は、キーが来たら（`window` の `focus`）、キーを向けている Pane に向け直す。向ける先がページのときは、少し待ってから向ける（`screen_focus.ts`）。ページにキーがあるときにターミナルを押すと、押したことより先に画面にキーが来るので、すぐに向けると、押した所からキーをページに取り返してしまうため。画面が動き出す前にキーが来ていることもあるので、並びが届いたときにも向ける。並びが届いた直後は、Pane をまだ描いていないので、向けられるまで 1 フレームごとに試す（`page.tsx` の `focusWhenShown`）。
 - 閉じた Window の本体（macOS の NSWindow）は、閉じた知らせを片付け終えたら手放す（`closed_window.rs`）。tao は、0.37.1 まで本体を手放さず、閉じるたびに見えない Window が 1 つ残っていた。0.37.2 で直ったが、閉じた知らせが届く前に本体が無くなると、続けて作った Window が閉じたことにされることがある（tauri の #16717）ので、知らせを片付けるまでは持つ。
 - Main Window が閉じたら、native 側が Detached Window を全部閉じる（残るとアプリが終わらない）。
 - macOS の Cmd+W（メニューの「Close」）：Detached Window にフォーカスがあるときは、Window を丸ごと閉じない。Main Window の画面にも送らない（送ると、見えていない Main Window のペインが閉じる）。何を閉じるかは、移すタブの種類ごとに決める。Terminal tab を置いた Detached Window では、その Window の画面が、キーを向けているペインを閉じる（下の「Terminal tab を移す」）。ほかは、今は何もしない（Database tab を置いた Detached Window でも）。Browser tab を置いた Detached Window でも、何もしない（Main Window で Browser tab を出している間の Cmd+W が、何も閉じないのと同じ）。
@@ -211,7 +211,7 @@ Main Window と違うところ：
 - **Detached Window の画面は、自分のタブ以外に入力を送れない。** 要求と `term.ack` は、その Window のタブのもの（ワークスペースの id・ターミナルの id・ペインの id）だけを通す。ほかのタブの `term.input` は断る。
 - 中継できる要求は、タブの中で完結するものだけ：`term.attach`・`term.close`・`term.restart`・`term.resize`・`term.input`・`term.list`・`term.create`・`pane.focus`・`layout.resize`・`layout.swap`・`extra.close`・`media.read`・`app.open`・`app.send`。ほかの要求（ワークスペース・ファイル・DB など）は断る。このうち `layout.resize`・`layout.swap` は `kisui serve` に送らず、ペインの配置を持つ Main Window の画面が済ませる（`gui-protocol.md` の「ペインの配置」）。
 - 要求に書ける項目も決まっている。`term.create`・`term.restart` の `shell`・`env` は書けない（始めるシェルは、Main Window の画面が設定から付ける）。
-  画面が送る項目と native 側が通す項目がずれると、要求ごと断られ、操作が黙って効かなくなる。項目の表を `detached_term_methods.json` にも書き、native 側のテストと、画面のテスト（`desktop/src/features/serve-panes/detachedRelay.ts` の `FIELDS`。`protocol.ts` に項目を足すと、送るかを決めるまで型の検査が落ちる）が、それぞれ自分の側と比べる。
+  画面が送る項目と native 側が通す項目がずれると、要求ごと断られ、操作が黙って効かなくなる。項目の表を `detached_term_methods.json` にも書き、native 側のテストと、画面のテスト（`desktop/src/features/serve_panes/detached_relay.ts` の `FIELDS`。`protocol.ts` に項目を足すと、送るかを決めるまで型の検査が落ちる）が、それぞれ自分の側と比べる。
 - **Detached Window の画面は、自分のタブ以外の出力を受け取らない。** `detached_term_deliver`（Main Window の画面だけ）は、宛先の Window が今持っているタブのターミナルの通知だけを、`emit_to` でその Window の画面にだけ渡す。全部の webview に送る `emit` は使わない。
 - どのペインがタブのものかは、Main Window の画面が渡す `state`（と `pane`）で、native 側が覚え直す。ペインの一覧の持ち主は `kisui serve` で、受け取っているのは Main Window の画面。別のタブの `state` は断る。
 - Detached Window の画面が読み込み直されると、要求の `id` はまた 1 から始まるので、`id` だけでは、前の画面の要求への遅れた返事と、新しい画面の要求の返事を見分けられない。画面は `hello` で、自分（読み込み 1 回分）を見分ける文字 `client` を名乗り、Main Window の画面は、返事に、頼んだ画面の `client` を付ける。Detached Window の画面は、自分の `client` でない返事を捨てる（Main Window の画面も、頼んだ画面がもう替わっていれば渡さないが、送る順番を待っている返事と、新しい `hello` が届く前の返事は止められないので、決めるのは受け取る側）。`hello` を送る前の要求は、Detached Window の画面の側で失敗にする。
@@ -233,13 +233,13 @@ Main Window と違うところ：
 
 ### Detached Window での描画
 
-Detached Window の画面（`desktop/src/views/detached-window/page.tsx`）は、ターミナルのペインを、Main Window と同じ部品（`views/modules/apps/servePanes.tsx` と、`apps/terminal/ui/views/` の `TerminalView`）で、Window いっぱいに描く。ペインの持ち物も Main Window と同じ `TermGroup`・`TermLink` で、Main Window の画面から届くタブの状態（`state`）で作り、保つ（`desktop/src/features/serve-panes/detachedTerminal.ts`）。
+Detached Window の画面（`desktop/src/views/detached_window/page.tsx`）は、ターミナルのペインを、Main Window と同じ部品（`views/modules/apps/serve_panes.tsx` と、`apps/terminal/ui/views/` の `TerminalView`）で、Window いっぱいに描く。ペインの持ち物も Main Window と同じ `TermGroup`・`TermLink` で、Main Window の画面から届くタブの状態（`state`）で作り、保つ（`desktop/src/features/serve_panes/detached_terminal.ts`）。
 
-- **使えるもの**：キー入力・IME・貼り付け・Window の大きさに合わせた行数と列数の変更、選んだ文字のコピー。そのタブの中で完結する操作のうち、ペインを分ける・閉じる・フォーカスしているペインだけを出す（Main Window と同じ Shortcut。割り当ては `commands.ts` のものをそのまま使う。`desktop/src/features/serve-panes/detachedKeys.ts`）、ペインを押してキーを向ける、Pane border をドラッグして動かす。
+- **使えるもの**：キー入力・IME・貼り付け・Window の大きさに合わせた行数と列数の変更、選んだ文字のコピー。そのタブの中で完結する操作のうち、ペインを分ける・閉じる・フォーカスしているペインだけを出す（Main Window と同じ Shortcut。割り当ては `commands.ts` のものをそのまま使う。`desktop/src/features/serve_panes/detached_keys.ts`）、ペインを押してキーを向ける、Pane border をドラッグして動かす。
 - リーダーと、Main Window の操作の Shortcut は、この Window では何もしない。ターミナルのプログラムにも渡さない（Main Window でも渡らないキー）。
 - macOS の「閉じる」（Cmd+W）は、メニューが先に受ける。Terminal tab を持つ Detached Window では、native 側がその Window の画面に `detached-window-close-pane` を送り、画面がキーを向けているペインを閉じる（Main Window の Cmd+W と同じ）。最後のターミナルを閉じると、`kisui serve` がタブごと閉じる。
 - フォーカスしているペインだけを出している状態は、画面ごとに持つ（Main Window の同じ状態とは別）。
-- ターミナルの部品が画面に頼むもの（OS のクリップボード・ファイル転送・OS の通知・人に聞く Dialog）は、画面ごとに渡す（`desktop/src/views/modules/apps/programView.ts` の `ProgramOutside`）。Detached Window の画面が渡すもの（`views/detached-window/programOutside.ts`）は、native 側の命令を使わない：文字のコピーは webview の Clipboard API、プログラムからのクリップボードの読み取りとファイル転送は聞かずに断る、OS の通知は出さない。
+- ターミナルの部品が画面に頼むもの（OS のクリップボード・ファイル転送・OS の通知・人に聞く Dialog）は、画面ごとに渡す（`desktop/src/views/modules/apps/program_view.ts` の `ProgramOutside`）。Detached Window の画面が渡すもの（`views/detached_window/program_outside.ts`）は、native 側の命令を使わない：文字のコピーは webview の Clipboard API、プログラムからのクリップボードの読み取りとファイル転送は聞かずに断る、OS の通知は出さない。
 
 ### Main Window の側
 
@@ -349,7 +349,7 @@ tauri の権限（`capabilities/detached-window.json`）は変えない（知ら
 
 ### Main Window の側
 
-- タブが Detached Window にある間、Main Window はそのタブの画面を描かない。そのタブを選んでいる間は、下のターミナルを覆って「Detached Window に出している」と 1 行だけ出す（`ContentArea.tsx` の `DbDetachedNote`）。
+- タブが Detached Window にある間、Main Window はそのタブの画面を描かない。そのタブを選んでいる間は、下のターミナルを覆って「Detached Window に出している」と 1 行だけ出す（`content_area.tsx` の `DbDetachedNote`）。
 - タブが Main Window に戻ると、Main Window の画面がそのまま描く（書きかけの SQL と結果は、Main Window の画面が持ったまま）。
 
 ### タブと Window の終わり
@@ -387,7 +387,7 @@ await invoke("db_attach", { tab: tab.id });
 - **中身を 1 つ閉じた**：その Pane だけが無くなり、残りの Pane が広がる。最後の中身が閉じると、Window も閉じる。
 - **利用者が Detached Window を閉じる**：中身を 2 つ以上持つ Window なら、native 側は閉じるのを止め、`detached-request` の `close`（native 側だけが送る。画面からは頼めない）で Main Window の画面に頼む。Main Window の画面は、Tab を閉じるときと同じ手順で、中身を全部閉じる（ターミナルでプログラムが動いていれば、確認の Dialog が Main Window に出る）。頼みには、その Window が持っている中身の並びを付け、どれを閉じるかはその並びで決める（Main Window の画面は、読み込み直すと、どの中身がどの Window にあるかを忘れている）。閉じて記録から無くなった中身は、Window からも外す：つながっていないマシンのターミナルのタブは、閉じても記録から外れるだけで、中継は Window から外さないので、ここで外さないと Window が閉じない。ページも、読み込み直す前に作ったものは画面が忘れているので、ここで native 側に閉じさせる（`features/workspaces/detach.ts` の `closeWindow`）。
 - **一部だけが Detached Window に残ることがある**：マシンの Dialog で接続を外すと、そのマシンのターミナルだけが Window から外れ、つなぎ直しても Window には戻らない。Main Window は、中身が 1 つでも Window にあれば、Tab 全体を「Detached Window に出している」と扱う。行に印を付け、中身をほかの Tab の隣に並べることもできない。`d` は残りを戻し、選ぶと Window を前に出す。この間、Main Window から並びを分けること（ペインの Dialog の `o`）は断る。
-- **次の起動で開き直す**：native 側は、中身ごとに、同じ位置と大きさを書く。どれを並べているかは、GUI のワークスペースの記録が持つので、Main Window の画面は、並べた中身が全部戻るのを待って、一緒に移す（`features/workspaces/restoreDetached.ts`）。1 つでも開き直せなければ、どれも移さない（Main Window に、並べたまま残る）。
+- **次の起動で開き直す**：native 側は、中身ごとに、同じ位置と大きさを書く。どれを並べているかは、GUI のワークスペースの記録が持つので、Main Window の画面は、並べた中身が全部戻るのを待って、一緒に移す（`features/workspaces/restore_detached.ts`）。1 つでも開き直せなければ、どれも移さない（Main Window に、並べたまま残る）。
 
 ### 並びの持ち主は Main Window の画面のまま
 
@@ -396,8 +396,8 @@ Detached Window の画面 ──detached_tab_send──▶ native 側（形を�
 Detached Window の画面 ◀──detached-window-tab── native 側（宛先を確かめる）◀──detached_tab_deliver── Main Window の画面
 ```
 
-- Main Window の画面（`features/workspaces/detachedTab.ts`）は、その Window が今持っている中身と、分割の木と、中身のマシンの名前と色（Pane の上の端の帯に出す。マシンが「ローカル」だけなら渡さない）と、Main Window で選んでいる中身を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
-- Detached Window の画面（`features/workspaces/detachedTabScreen.ts`）は、渡されたものをワークスペース 1 つの記録の形にして持ち、Pane の操作に、Main Window と同じもの（`features/workspaces/tabPanes.ts`）を使う。
+- Main Window の画面（`features/workspaces/detached_tab.ts`）は、その Window が今持っている中身と、分割の木と、中身のマシンの名前と色（Pane の上の端の帯に出す。マシンが「ローカル」だけなら渡さない）と、Main Window で選んでいる中身を渡す。ターミナルと DB の中身は、これまでの中継（上の 2 つの章）が、タブごとに渡す。中身が 1 つのタブでも、同じ形で渡す。
+- Detached Window の画面（`features/workspaces/detached_tab_screen.ts`）は、渡されたものをワークスペース 1 つの記録の形にして持ち、Pane の操作に、Main Window と同じもの（`features/workspaces/tab_panes.ts`）を使う。
 - Detached Window の画面から渡せるのは、次の 4 つだけ（native 側の `detached_tab.rs` の `OPS`）。どれも `client`（画面の読み込み 1 回分を見分ける文字）を付ける。
 
 | もの     | 中身                                                                                      |
@@ -444,10 +444,10 @@ Detached Window の画面 ◀──detached-window-tab── native 側（宛先
 ### 開き直す
 
 - native 側は、起動のときに読んだもの（まだ開き直していないタブ）を持つ。Main Window の画面は `detached_saved` でタブの一覧を聞く（位置と大きさは渡さない）。
-- 画面（`features/workspaces/restoreDetached.ts`）は、タブが戻るのを待ってから、ふつうの「移す」命令（`browser_detach`・`term_detach`・`db_detach`）を呼ぶ。native 側は Detached Window を作るとき（`detached_window.rs` の `open_for`）に、そのタブの位置と大きさを取り出して使う。利用者の操作で移したタブも、まだ開き直していなければ、覚えていた所に開く。
+- 画面（`features/workspaces/restore_detached.ts`）は、タブが戻るのを待ってから、ふつうの「移す」命令（`browser_detach`・`term_detach`・`db_detach`）を呼ぶ。native 側は Detached Window を作るとき（`detached_window.rs` の `open_for`）に、そのタブの位置と大きさを取り出して使う。利用者の操作で移したタブも、まだ開き直していなければ、覚えていた所に開く。
   - Terminal tab：マシンにつながって、そのマシンの `kisui serve` のワークスペースの一覧が届き、GUI のワークスペースの記録に入ってから。
   - Database tab：マシンにつながってから。
-  - Browser tab：覚えていたタブを読み終えてから。ページ（子の webview）は、タブを初めて出すときに作られるので、先に作らせる（`pages.ts` の `preparePage`。出しているタブでも、ページを作り終えるまで待つ。待つのは、作ったばかりのタブを移すとき（#617）と同じ `pageWaiters.ts`。`pageViews` が、出していないタブのページを隅の小さな四角で作って隠す）。作ってから移す。
+  - Browser tab：覚えていたタブを読み終えてから。ページ（子の webview）は、タブを初めて出すときに作られるので、先に作らせる（`pages.ts` の `preparePage`。出しているタブでも、ページを作り終えるまで待つ。待つのは、作ったばかりのタブを移すとき（#617）と同じ `page_waiters.ts`。`pageViews` が、出していないタブのページを隅の小さな四角で作って隠す）。作ってから移す。
 - **タブが戻らなかったら、Detached Window を開かない。** タブが無くなっていた（GUI のワークスペースの記録に無い・`kisui serve` の一覧に無い・新しいタブのページ・内蔵ブラウザを使わない設定）・移せなかったときは、`detached_saved_drop` で native 側に捨てさせる。マシンにつながらないタブは待ったまま（native 側は、開き直していないタブも書くので、次の起動でまた待つ）。
 - **開き直した Window は、Main Window で出しているタブのものだけが、キーを取る。** そのタブのペインは Main Window にもう無いので、キーを Main Window に残すと、打った字が消える。画面（`raise_detached.ts`）は、Main Window のキーがペインにあるとき（Dialog・サイドバーなどを使っていないとき）だけ、`detached_window_focus` を呼ぶ。まだ前に出せない Window には、native 側は何もしない。画面を読み終えて見せるときも、キーは、持っていた Window に残す（#601。見せるだけでキーが移る macOS では、見せる間だけ、キーを受けない Window にする）。前に出せるのは、見せ終えて、その画面が中身を描いてキーを受けられるようになってから（画面が `detached_window_ready` で知らせる。見せてから 1 秒たっても知らせが無ければ、受けられることにする）。先に前に出すと、その間に打ったキーがどこにも届かない。前に出せるようになったとき、Main Window がキーを持っていれば、`detached-request` の `ready`（native 側だけが送る）で知らせ、画面が、そのときの様子でもう一度決める：待つ間に Dialog を開いた・ほかのタブへ移ったなら、呼ばない。ほかのアプリを使っていれば、知らせない。知らせが届いたときに利用者がリーダーの途中なら、リーダーを閉じたときに決め直す（`raise_detached.ts` の `leaderLeft`）。前に出すよう頼んだのと行き違いに、利用者がリーダーに入ったら、画面は Main Window を前に戻して、リーダーを続ける（`raise_detached.ts` の `takeBack`）。利用者の操作で移したときは、いつも Detached Window がキーを取る。
 - **画面の下にはみ出していた Window も、同じ位置に戻す。** macOS は、そのような Window を初めて見せるときに画面の中へ動かすので、native 側は見せたあとで位置を合わせ直す。
@@ -456,12 +456,12 @@ Detached Window の画面 ◀──detached-window-tab── native 側（宛先
 
 ## 画面のコードの置き場
 
-- `desktop/src/views/detached-window/`：Detached Window の画面。`views/main-window/`・`views/clipboard-window/` とは互いに読まない。共に使う部品は `views/modules/`・`ui-kit/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
-- `desktop/src/registry/detached.tsx`：Detached Window に出す、内蔵ブラウザのページと DB のタブ。画面（`views/detached-window/`）は、これを通してだけ App を使う。ページの部品は `apps/browser/ui/views/detached/`。
-- `desktop/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
-- `apps/browser/ui/features/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて native 側に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `apps/browser/ui/infrastructure/detachedPage.ts`。
-- `desktop/src/views/modules/apps/servePanes.tsx`：`kisui serve` が持つペインを、Pane の土台に渡す形にする。枠と帯は `program_pane.tsx`、中を描くのは登録した App の部品（`apps/terminal/ui/views/TerminalView.tsx`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `programView.ts` の `ProgramOutside` で渡す。
-- `desktop/src/features/serve-panes/detachedTerminal.ts`・`detachedKeys.ts`：Detached Window の画面の、Terminal tab の持ち物と、効くキー。
-- `desktop/src/features/serve-panes/`：Detached Window に置いた Terminal tab の中継。`detachedRelay.ts` に、画面どうしの取り決めと Main Window の画面の側（`TermRelay`）、`detached_relay-client.ts` に、Detached Window の画面の側（`DetachedTermClient`）。native 側に頼むことの受け口は `TermRelayOs` と `DetachedTermOs` で、本物は `desktop/src/infrastructure/tauri/detachedTerm.ts`。Main Window の画面の側を、接続とワークスペースの一覧につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）。
-- `apps/db-client/ui/views/DbTabView.tsx`：Database tab の画面。Main Window と Detached Window（`apps/db-client/ui/views/DetachedDbApp.tsx`）の両方が使う。
-- `apps/db-client/ui/features/detached_relay-*.ts`：Detached Window に置いた Database tab の中継。Detached Window の画面の側（`-client.ts` の `DetachedDbClient`）と、Main Window の画面の側（`-main_window.ts` の `DbRelay`）と、渡し合うものの形（`-messages.ts`）。native 側に頼むことの受け口（`DetachedDbOs`・`DbRelayOs`）は、それぞれの側にある。本物は `apps/db-client/ui/infrastructure/detachedDb.ts`。Main Window の画面の側を Database tab の持ち物につなぐのは `detachedRelayStore.ts`（`registry/tabApps.ts` が作る）、Detached Window の画面の側の持ち物は `detachedDb.ts`。
+- `desktop/src/views/detached_window/`：Detached Window の画面。`views/main_window/`・`views/clipboard_window/` とは互いに読まない。共に使う部品は `views/modules/`・`ui_kit/components/` に置く（[frontend-structure.md](frontend-structure.md)）。
+- `desktop/src/registry/detached.tsx`：Detached Window に出す、内蔵ブラウザのページと DB のタブ。画面（`views/detached_window/`）は、これを通してだけ App を使う。ページの部品は `apps/browser/ui/views/detached/`。
+- `desktop/src/features/workspaces/detached_window.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
+- `apps/browser/ui/features/detached_page.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて native 側に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `apps/browser/ui/infrastructure/detached_page.ts`。
+- `desktop/src/views/modules/apps/serve_panes.tsx`：`kisui serve` が持つペインを、Pane の土台に渡す形にする。枠と帯は `program_pane.tsx`、中を描くのは登録した App の部品（`apps/terminal/ui/views/terminal_view.tsx`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `program_view.ts` の `ProgramOutside` で渡す。
+- `desktop/src/features/serve_panes/detached_terminal.ts`・`detached_keys.ts`：Detached Window の画面の、Terminal tab の持ち物と、効くキー。
+- `desktop/src/features/serve_panes/`：Detached Window に置いた Terminal tab の中継。`detached_relay.ts` に、画面どうしの取り決めと Main Window の画面の側（`TermRelay`）、`detached_relay-client.ts` に、Detached Window の画面の側（`DetachedTermClient`）。native 側に頼むことの受け口は `TermRelayOs` と `DetachedTermOs` で、本物は `desktop/src/infrastructure/tauri/detached_term.ts`。Main Window の画面の側を、接続とワークスペースの一覧につなぐのは `detached_relay-store.ts`（`features/compose.ts` が作る）。
+- `apps/db-client/ui/views/db_tab_view.tsx`：Database tab の画面。Main Window と Detached Window（`apps/db-client/ui/views/detached_db_app.tsx`）の両方が使う。
+- `apps/db-client/ui/features/detached_relay-*.ts`：Detached Window に置いた Database tab の中継。Detached Window の画面の側（`-client.ts` の `DetachedDbClient`）と、Main Window の画面の側（`-main_window.ts` の `DbRelay`）と、渡し合うものの形（`-messages.ts`）。native 側に頼むことの受け口（`DetachedDbOs`・`DbRelayOs`）は、それぞれの側にある。本物は `apps/db-client/ui/infrastructure/detached_db.ts`。Main Window の画面の側を Database tab の持ち物につなぐのは `detached_relay-store.ts`（`registry/tab_apps.ts` が作る）、Detached Window の画面の側の持ち物は `detached_db.ts`。

@@ -12,14 +12,14 @@ import {
 import { Dynamic } from "solid-js/web";
 
 import type { PaneView } from "../../../panes/app.ts";
-import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
-import type { PaneProgram } from "../../../features/serve-panes/program.ts";
-import type { UrlClick } from "../../../features/urlOpen.ts";
+import type { PaneMachine } from "../../../features/sessions/pane_machine.ts";
+import type { PaneProgram } from "../../../features/serve_panes/program.ts";
+import type { UrlClick } from "../../../features/url_open.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
-import { PaneHead } from "../pane-head/pane_head.tsx";
-import type { ProgramOutside, ProgramViewProps } from "./programView.ts";
+import { PaneHead } from "../pane_head/pane_head.tsx";
+import type { ProgramOutside, ProgramViewProps } from "./program_view.ts";
 import "../../../panes/pane.css";
-import styles from "./ProgramPane.module.css";
+import styles from "./program_pane.module.css";
 
 /**
  * kisui serve が動かすプログラムのペインの枠。kisui が描くのは、枠と地と上の端の帯で、帯の下は App の部品が描く。

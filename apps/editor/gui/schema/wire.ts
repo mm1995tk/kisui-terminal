@@ -524,7 +524,7 @@ export type FromEditor =
   | { t: "asking" }
   | FromField;
 
-/** ほかの App の中の欄（ui/EditorField.tsx）として動く shj から届くもの。位置は UTF-16 で数える */
+/** ほかの App の中の欄（ui/editor_field.tsx）として動く shj から届くもの。位置は UTF-16 で数える */
 export type FromField =
   /** 欄の字が変わった。n は、この字の元になった fieldStart か fieldSet の n */
   | { t: "fieldText"; n: number; text: string }

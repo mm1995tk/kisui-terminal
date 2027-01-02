@@ -1,6 +1,6 @@
 import type { NotificationSupport, TerminalNotification } from "coneko-term";
 
-import type { OsNotification } from "#desktop/features/osNotify.ts";
+import type { OsNotification } from "#desktop/features/os_notify.ts";
 
 /**
  * `p=?` への返事。押されたとき欄を前に出す（a=focus）と、押されたの返事（a=report）は 3 つの OS とも対応する。

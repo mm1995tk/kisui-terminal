@@ -1,5 +1,5 @@
 // ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・並び順・選択。閉じるのは closing.ts、名前の変更は renaming.ts。
-// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/ui/features/、DB のタブの中身は apps/db-client/ui/features/ が持つ。空のタブに Pane を作る操作は ../emptyTabs.ts。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は apps/browser/ui/features/、DB のタブの中身は apps/db-client/ui/features/ が持つ。空のタブに Pane を作る操作は ../empty_tabs.ts。
 // 画面にも Tauri にも触らない。
 import type { AppStates } from "../../apps/states.ts";
 import { T } from "../../../i18n/index.ts";
@@ -13,13 +13,13 @@ import {
 } from "solid-js";
 
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import type { PageOpener, PageTabs } from "../../apps/pageTabs.ts";
+import type { PageOpener, PageTabs } from "../../apps/page_tabs.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import { LOCAL } from "../../sessions/native.ts";
-import { contentAfter } from "../afterClose.ts";
+import { contentAfter } from "../after_close.ts";
 import type { TermStart, Workspaces } from "../controller.ts";
-import type { ShownPages } from "../shownPages.ts";
+import type { ShownPages } from "../shown_pages.ts";
 import { createTabClosing } from "./closing.ts";
 import { createTabRenaming } from "./renaming.ts";
 import { addPage, addTerm, moveTabStep, moveTabTo } from "../membership.ts";
@@ -218,7 +218,7 @@ export function createTabs(deps: {
   }
 
   /**
-   * ワークスペース gid に、マシン target のターミナルのタブを足して出す。画面から足す操作は、どれもここを通る（`kisui pane open` は paneOpen.ts）。
+   * ワークスペース gid に、マシン target のターミナルのタブを足して出す。画面から足す操作は、どれもここを通る（`kisui pane open` は pane_open.ts）。
    * つながっていないマシンなら、理由を伝えて作らない。作ったタブの key を返す（作れなければ undefined）。
    */
   async function addTermTab(
@@ -370,7 +370,7 @@ export function createTabs(deps: {
       { defer: true },
     ),
   );
-  /** ワークスペース g が出しているタブの key（shownPages.ts の keyOf）。 */
+  /** ワークスペース g が出しているタブの key（shown_pages.ts の keyOf）。 */
   function shownKeyOf(g: Gws): string | undefined {
     return untrack(() => shownPages.keyOf(g));
   }
@@ -512,7 +512,7 @@ export function createTabs(deps: {
    * それ以外では、移動先が出しているタブは変えない。
    * 移動元は、出していたターミナルのタブを移したら、閉じたときと同じに隣のターミナルのタブを出す（membership.ts の settle。無ければブラウザのタブ）。
    * 出していたブラウザのタブを移したら、ターミナルのタブを出す（無ければ、残りの最初のブラウザのタブ）。閉じたとき（並びの次のタブを出す。
-   * afterClose.ts の tabAfter）とは違う：移したあとは移動先を見ることが多いので、移動元は、覚えた表示を外すだけにしている。
+   * after_close.ts の tabAfter）とは違う：移したあとは移動先を見ることが多いので、移動元は、覚えた表示を外すだけにしている。
    * 動かせなかった（タブか移動先が無い・もうそこにある）ら false。
    */
   function moveTab(

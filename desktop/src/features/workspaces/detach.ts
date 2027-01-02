@@ -20,7 +20,7 @@ import type { SwitcherStart } from "../commands/run.ts";
 import type { Problem } from "../problem.ts";
 import { refKey, type BrowserRef, type TabRef } from "./model.ts";
 import { createRaiseDetached, type RaiseOs } from "./raise_detached.ts";
-import type { SavedTab } from "./restoreDetached.ts";
+import type { SavedTab } from "./restore_detached.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
@@ -209,7 +209,7 @@ export function createDetach(deps: {
    * Detached Window（label）の画面の頼みで、その Tab を Main Window へ戻し、出す。その画面でキーを向けていた中身に、続けてキーを向ける。
    *
    * Main Window でもう出している Tab なら、戻す前に、向ける中身を決めておく。ページは、戻って見えたときに、自分が向ける中身なら、自分に
-   * キーを向ける（pageViews.ts）。前に選んでいたページのまま戻すと、あとでターミナルを選んでも、キーはページに残る
+   * キーを向ける（page_views.ts）。前に選んでいたページのまま戻すと、あとでターミナルを選んでも、キーはページに残る
    * （画面の中の要素を選んでも、OS はページの webview からキーを移さない）
    */
   async function returnFrom(label: string): Promise<void> {
@@ -228,7 +228,7 @@ export function createDetach(deps: {
 
   // 閉じようとしている Window が持っていたタブのうち、まだ記録にあるもの。記録から無くなったら、Window から外す。つながっていない
   // マシンのターミナルのタブは、閉じても記録から外れるだけで、中継（TermRelay）は Window から外さない。確認の Dialog で「終わらせて閉じる」を
-  // 押したあとも、ここで外れる。ページは、外すと Main Window に残るので、閉じる：タブの記録に合わせてページを閉じる側（pageViews.ts）は、
+  // 押したあとも、ここで外れる。ページは、外すと Main Window に残るので、閉じる：タブの記録に合わせてページを閉じる側（page_views.ts）は、
   // 画面を読み込み直す前に作ったページを知らない。もう外れているタブをもう一度外しても、何も起きない（native 側が断るので、失敗は捨てる）
   const [closing, setClosing] = createSignal<readonly TabRef[]>([]);
   createEffect(() => {

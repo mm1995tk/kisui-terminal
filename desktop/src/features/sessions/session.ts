@@ -180,7 +180,7 @@ export class Session {
   }
   /**
    * つながる（つなぎ直す）たびに、状態を伝える前に h を呼ぶ。h が関数を返したら、状態を伝えた後に呼ぶ。返す関数で外す。
-   * 接続のたびに始め直すもの（serveWorkspaces.ts）が使う。
+   * 接続のたびに始め直すもの（serve_workspaces.ts）が使う。
    */
   onConnect(h: ConnectHandler): () => void {
     this.connectHandlers.add(h);

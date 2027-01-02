@@ -1,5 +1,5 @@
 // リサイズモード（Cmd+R / Ctrl+Shift+R。#526）で押したキーが、どの境目をどちらへ動かすか。
-// キーの名前と動き（features/serve-panes/resizeKeys.ts）、入るキー（コマンドの表）、Pane border の選び方（panes/border.ts）を通して確かめる。
+// キーの名前と動き（features/serve_panes/resize_keys.ts）、入るキー（コマンドの表）、Pane border の選び方（panes/border.ts）を通して確かめる。
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +7,7 @@ import {
   nextBorder,
   resizeAction,
   resizeKeyName,
-} from "#desktop/features/serve-panes/resizeKeys.ts";
+} from "#desktop/features/serve_panes/resize_keys.ts";
 import { borderToward } from "#desktop/panes/border.ts";
 import type { PaneLayout } from "#desktop/panes/tree.ts";
 import { press } from "./support/keys.ts";

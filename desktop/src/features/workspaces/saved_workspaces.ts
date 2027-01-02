@@ -2,7 +2,7 @@
 // 記録は、前の版や新しい版の kisui が書いたものかもしれないので、読むときに形を確かめ、知らないもの・壊れたものは捨てる。
 // DOM も Tauri も Solid も使わない。
 
-import type { KeyValueStore } from "../keyValueStore.ts";
+import type { KeyValueStore } from "../key_value_store.ts";
 import { parseMixed } from "./mixed.ts";
 import {
   EMPTY_GWS,

@@ -1,4 +1,4 @@
-import { isComposingKey } from "#ui-kit/ime.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
 import { T } from "../i18n/index.ts";
 import {
   createEffect,
@@ -11,13 +11,13 @@ import {
 import { Portal } from "solid-js/web";
 
 import type { ExtraPane } from "#desktop/infrastructure/rpc/protocol.ts";
-import type { FileAppProps } from "#desktop/views/modules/apps/fileApp.ts";
+import type { FileAppProps } from "#desktop/views/modules/apps/file_app.ts";
 import { baseName, fileLabel, seekTo, videoKey } from "../features/media.ts";
 import styles from "./media.module.css";
-import { createFileSource } from "./fileSource.ts";
-import { createImageZoom } from "./imageZoom.ts";
-import { openKeyList } from "#desktop/views/modules/commands/KeyListDialog.tsx";
-import { watchStuckSeek, type StuckSeekWatch } from "../features/stuckSeek.ts";
+import { createFileSource } from "./file_source.ts";
+import { createImageZoom } from "./image_zoom.ts";
+import { openKeyList } from "#desktop/views/modules/commands/key_list_dialog.tsx";
+import { watchStuckSeek, type StuckSeekWatch } from "../features/stuck_seek.ts";
 
 /** 帯の、App の部分に出すもの：ファイルの名前と、ペインを閉じる ×。動画・画像・PDF で同じ。 */
 function FileBar(props: {
@@ -92,7 +92,7 @@ function Body(props: {
 }
 
 /**
- * 画像と PDF のペイン。帯は動画のペイン（VideoView）と同じ（FileBar）で、中身は media.read で取って（fileSource.ts）、
+ * 画像と PDF のペイン。帯は動画のペイン（VideoView）と同じ（FileBar）で、中身は media.read で取って（file_source.ts）、
  * 画像は <img>、PDF は WebView の PDF 表示（<iframe>）で出す。種類を足すときは、Body に 1 つ足す。
  * WebView が PDF を表示できない環境（WebKitGTK など）では、iframe に渡さず、ペインにその理由を出す。
  */
@@ -185,7 +185,7 @@ export function FileView(props: FileAppProps): JSX.Element {
 }
 
 /**
- * 動画のペイン（#555）。shj が頼んだ動画を media.read で取って <video> で再生する（取るのは fileSource.ts）。帯の × で閉じる。
+ * 動画のペイン（#555）。shj が頼んだ動画を media.read で取って <video> で再生する（取るのは file_source.ts）。帯の × で閉じる。
  * キーは、このペインにキーが向いているときだけ受ける：空白と k は再生・停止、← → は 5 秒、j l は 10 秒、m は消音、Esc はターミナルへ戻る。GUI のショートカット
  * （リーダー・Cmd+D など）はここで止めず、いつも通り GUI が受ける。隠したら止める（音が鳴り続けないように。戻しても再開しない）。
  */

@@ -1,7 +1,7 @@
 // 内蔵ブラウザのページ（子の webview）と画面（メインの webview）の、どちらを前に出すか（macOS。native 側の browser_layer）。
 // 浮かべるものがページに重なっている間は、画面を前に出し、ページの場所を透かして、すりガラス越しに見せる。それ以外は、ページが前。
 // どれか 1 つのページに重なれば、出しているページのどれもが、画面の後ろに回る（画面は 1 枚なので）。
-// 重ねられない OS では、何もしない（ページを縮めて避ける。pageViews.ts）。
+// 重ねられない OS では、何もしない（ページを縮めて避ける。page_views.ts）。
 // 画面に付ける印（<html> の data-page-overlay・data-pages-front）は、browser.css と、ページの上へ動かすものが見る。
 import { onCleanup, onMount } from "solid-js";
 
@@ -51,7 +51,7 @@ export function createPageLayers(deps: {
 
   /**
    * ページが画面より前にある間、印を付ける。ページの上へ動かすものは、これが消えてから動かし始める
-   * （Workspace switcher。views/main-window/sidebar/switcher/slide.ts）
+   * （Workspace switcher。views/main_window/sidebar/switcher/slide.ts）
    */
   function setPagesFront(on: boolean) {
     const root = document.documentElement;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# ファイルツリーのアイコンの絵（apps/editor/gui/frontend/views/vscodeIcons.gen.ts）を作り直す。
+# ファイルツリーのアイコンの絵（apps/editor/gui/frontend/views/vscode_icons.gen.ts）を作り直す。
 # 絵は vscode-icons のもの（アイコンの絵は CC BY-SA 4.0、desktop/src/assets/vscode-icons-LICENSE.txt）。npm の @iconify-json/vscode-icons から取る。
-# 使う絵は apps/editor/gui/frontend/features/fileIcons.ts の対応表にあるものだけ。対応表を変えたら、これを動かし、nix fmt で整えてからコミットする（忘れると、絵の表の型が合わず、型の検査が止める）。
+# 使う絵は apps/editor/gui/frontend/features/file_icons.ts の対応表にあるものだけ。対応表を変えたら、これを動かし、nix fmt で整えてからコミットする（忘れると、絵の表の型が合わず、型の検査が止める）。
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -19,4 +19,4 @@ if [ "$got" != "$integrity" ]; then
   exit 1
 fi
 tar -xzf "$tmp/pkg.tgz" -C "$tmp" package/icons.json
-node scripts/gen-vscode-icons.ts "$tmp/package/icons.json" "$version"
+node scripts/gen-vscode_icons.ts "$tmp/package/icons.json" "$version"

@@ -6,8 +6,8 @@
 
 import { sendsCmd, toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../../schema/wire.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { Compose } from "./createComposing.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { Compose } from "./create_composing.ts";
 import { TypingPlace } from "./typing-place.ts";
 
 /** Ctrl をこれだけ押したままにしたら、案内を出してもらう（ms）。Ctrl+F などを続けて打つ間は出さない長さ */
@@ -155,7 +155,7 @@ export class Typing {
     const cmd = this.mac && e.metaKey;
     if (cmd && !sendsCmd(press)) return;
     e.preventDefault();
-    // ポップアップの中で選んだ字のコピー。打っている間はメニューの Copy が動かない（ui-kit/behaviors/editKeys.ts）ので、ここでする
+    // ポップアップの中で選んだ字のコピー。打っている間はメニューの Copy が動かない（ui_kit/behaviors/edit_keys.ts）ので、ここでする
     if (cmd && press.code === "c" && picked()) {
       document.execCommand("copy");
       return;

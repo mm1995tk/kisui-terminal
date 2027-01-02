@@ -3,27 +3,27 @@
 
 import { createMemo, Show, type JSX } from "solid-js";
 
-import { createBrowserApp } from "#apps/browser/ui/views/BrowserApp.tsx";
-import { EditorField } from "#apps/editor/gui/frontend/views/EditorField.tsx";
-import { EditorView } from "#apps/editor/gui/frontend/views/EditorView.tsx";
-import { BookmarkDialog } from "#apps/browser/ui/views/BookmarkDialog.tsx";
-import { DbApp } from "#apps/db-client/ui/views/DbApp.tsx";
+import { createBrowserApp } from "#apps/browser/ui/views/browser_app.tsx";
+import { EditorField } from "#apps/editor/gui/frontend/views/editor_field.tsx";
+import { EditorView } from "#apps/editor/gui/frontend/views/editor_view.tsx";
+import { BookmarkDialog } from "#apps/browser/ui/views/bookmark_dialog.tsx";
+import { DbApp } from "#apps/db-client/ui/views/db_app.tsx";
 import { DbDialogs } from "#apps/db-client/ui/views/dialog/dialogs.tsx";
-import { DbWindow } from "#apps/db-client/ui/views/DbWindow.tsx";
-import { BrowserWindow } from "#apps/browser/ui/views/BrowserWindow.tsx";
+import { DbWindow } from "#apps/db-client/ui/views/db_window.tsx";
+import { BrowserWindow } from "#apps/browser/ui/views/browser_window.tsx";
 import { newTermLink } from "#apps/terminal/ui/features/link.ts";
-import { TerminalView } from "#apps/terminal/ui/views/TerminalView.tsx";
+import { TerminalView } from "#apps/terminal/ui/views/terminal_view.tsx";
 import { FileView, VideoView } from "#apps/media-viewer/ui/views/view.tsx";
-import type { ProgramApp } from "../views/modules/apps/programView.ts";
-import type { FileApps } from "../views/modules/apps/fileApp.ts";
-import type { TabApps } from "../views/modules/apps/tabApp.ts";
+import type { ProgramApp } from "../views/modules/apps/program_view.ts";
+import type { FileApps } from "../views/modules/apps/file_app.ts";
+import type { TabApps } from "../views/modules/apps/tab_app.ts";
 import type { AppViews } from "../views/modules/apps/view.ts";
-import type { TabKind } from "../features/commands/tabWindow.ts";
+import type { TabKind } from "../features/commands/tab_window.ts";
 import type { ReportProblem } from "../features/problem.ts";
 import { browserKey } from "../features/workspaces/model.ts";
-import type { TabPanes } from "../features/workspaces/tabPanes.ts";
-import type { WindowEls } from "../views/main-window/els.ts";
-import type { TabAppParts, TabAppsOs } from "./tabApps.ts";
+import type { TabPanes } from "../features/workspaces/tab_panes.ts";
+import type { WindowEls } from "../views/main_window/els.ts";
+import type { TabAppParts, TabAppsOs } from "./tab_apps.ts";
 
 /** 別のプロセスで動く App。名前は、cmd/kisui/main.go の apps と同じにする */
 export const APP_VIEWS: AppViews = { editor: EditorView };

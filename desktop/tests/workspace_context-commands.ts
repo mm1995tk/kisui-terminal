@@ -1,21 +1,21 @@
-// `kisui workspace context`（#613）と `kisui global-context`（#736）：Pane の中のコマンドの頼みを Window が受け（windowRun.ts）、
+// `kisui workspace context`（#613）と `kisui global-context`（#736）：Pane の中のコマンドの頼みを Window が受け（window_run.ts）、
 // 覚えているもの（saved.ts。native 側は偽物）を読んで答え、人に聞いてから足すまで。
 import { describe, expect, it } from "vitest";
 
-import { createWindowRun } from "#desktop/features/commands/windowRun.ts";
+import { createWindowRun } from "#desktop/features/commands/window_run.ts";
 import { LOCAL } from "#desktop/features/sessions/native.ts";
-import type { ContextAddAsk } from "#desktop/features/workspace-context/addPrompt.ts";
+import type { ContextAddAsk } from "#desktop/features/workspace_context/add_prompt.ts";
 import {
   createContextCommands,
   MAX_ASKING_PER_MACHINE,
-} from "#desktop/features/workspace-context/contextCommands.ts";
+} from "#desktop/features/workspace_context/context-commands.ts";
 import {
   GLOBAL,
   MAX_ITEMS,
   type ContextItem,
-} from "#desktop/features/workspace-context/items.ts";
-import { createSavedContext } from "#desktop/features/workspace-context/saved.ts";
-import { isShownName } from "#desktop/features/workspace-context/shape.ts";
+} from "#desktop/features/workspace_context/items.ts";
+import { createSavedContext } from "#desktop/features/workspace_context/saved.ts";
+import { isShownName } from "#desktop/features/workspace_context/shape.ts";
 import type { GwsState } from "#desktop/features/workspaces/model.ts";
 import { T } from "#desktop/i18n/index.ts";
 import { dir, fakeContextOs, held, settle, url } from "./support/context_os.ts";

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 
 import { refKey, type TabRef } from "../src/features/workspaces/refs.ts";
-import { createTabCommands } from "../src/features/workspaces/tabs/tabCommands.ts";
+import { createTabCommands } from "../src/features/workspaces/tabs/tab-commands.ts";
 import { T } from "../src/i18n/index.ts";
 import {
   askerOf,

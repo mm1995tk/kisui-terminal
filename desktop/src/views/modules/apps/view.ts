@@ -9,7 +9,7 @@ import type {
   CloseAnswer,
 } from "../../../features/apps/port.ts";
 import type { AppContext } from "../../../features/apps/context.ts";
-import type { KeyValueStore } from "../../../features/keyValueStore.ts";
+import type { KeyValueStore } from "../../../features/key_value_store.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
 
 /** App が、置かれた画面に頼むこと。 */

@@ -1,5 +1,5 @@
 // KeyValueStore（本物は webview の localStorage）の代わり。
-import type { KeyValueStore } from "#desktop/features/keyValueStore.ts";
+import type { KeyValueStore } from "#desktop/features/key_value_store.ts";
 
 /** メモリに覚える記録。data は、書かれた中身。 */
 export function memStore() {

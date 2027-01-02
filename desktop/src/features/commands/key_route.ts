@@ -3,7 +3,7 @@
 // 何のキーで何を動かすかは、コマンドの表（commands.ts）と、そこから作る Shortcut（shortcuts.ts）にある。
 // DOM には触らない。
 
-import { isComposingKey } from "#ui-kit/ime.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
 import {
   childrenAt,
   isLeaderKey,
@@ -11,7 +11,7 @@ import {
   type Node,
   type Path,
 } from "./commands.ts";
-import type { KeyLike } from "./guiKeys.ts";
+import type { KeyLike } from "./gui_keys.ts";
 import { isModifierOnly, matchSpec } from "./keyspec.ts";
 import { shortcuts } from "./shortcuts.ts";
 
@@ -23,7 +23,7 @@ export interface RouterState {
    * 次の押し直し（repeat でない keydown）か keyup で解く。
    */
   swallow: boolean;
-  /** リーダーを Esc で出たとき付く（ほかの出方では付かない）。次にリーダーに入るまで残る。キーの処理（views/main-window/keys.ts）は、リーダーを出たときにだけ読んで、閉じ方を画面のキャラクターに伝える */
+  /** リーダーを Esc で出たとき付く（ほかの出方では付かない）。次にリーダーに入るまで残る。キーの処理（views/main_window/keys.ts）は、リーダーを出たときにだけ読んで、閉じ方を画面のキャラクターに伝える */
   escaped?: boolean;
 }
 

@@ -1,17 +1,17 @@
-// 今出している Tab の Pane の地図（どこに何があるか）を、ペインの Dialog（desktop/src/views/modules/panes-dialog/PanesDialog.tsx）に
-// 渡す形にする。Pane の並びと操作は tabPanes.ts。画面にも Tauri にも触らない。
+// 今出している Tab の Pane の地図（どこに何があるか）を、ペインの Dialog（desktop/src/views/modules/panes_dialog/panes_dialog.tsx）に
+// 渡す形にする。Pane の並びと操作は tab_panes.ts。画面にも Tauri にも触らない。
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import { layoutRects } from "../../panes/tree.ts";
-import type { PageTab } from "../apps/pageTabs.ts";
-import type { TermGroup } from "../serve-panes/group.ts";
+import type { PageTab } from "../apps/page_tabs.ts";
+import type { TermGroup } from "../serve_panes/group.ts";
 import {
   paneCells,
   type PaneCell,
   type PaneMapPort,
-} from "../serve-panes/paneMap.ts";
+} from "../serve_panes/pane_map.ts";
 import { paneKey } from "./mixed.ts";
 import { refKey } from "./refs.ts";
-import type { ShownTab, TabPanes } from "./tabPanes.ts";
+import type { ShownTab, TabPanes } from "./tab_panes.ts";
 
 /** 今出している Tab の Pane の地図。Tab が無い・出せる Pane が無い・空のタブなら空。 */
 export function cellsOf(
@@ -76,7 +76,7 @@ export function cellsOf(
   }));
 }
 
-/** 今出している Tab の Pane の操作を、ペインの Dialog（desktop/src/views/modules/panes-dialog/PanesDialog.tsx）に渡す形にしたもの。 */
+/** 今出している Tab の Pane の操作を、ペインの Dialog（desktop/src/views/modules/panes_dialog/panes_dialog.tsx）に渡す形にしたもの。 */
 export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
   return {
     panes: t.cells,

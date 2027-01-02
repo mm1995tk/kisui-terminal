@@ -5,7 +5,7 @@ import { read } from "./files.ts";
 
 describe("起動時の背景色", () => {
   it("theme.css の --gh-bg・tauri.conf.json の backgroundColor・index.html・apps/terminal/ui/views/theme.ts が同じ値", () => {
-    const css = read("ui-kit/styles/theme.css").match(
+    const css = read("ui_kit/styles/theme.css").match(
       /--gh-bg:\s*light-dark\(\s*(#[0-9a-fA-F]{6}),\s*(#[0-9a-fA-F]{6})\s*\)/,
     );
     assert(css, "theme.css に --gh-bg が無い");

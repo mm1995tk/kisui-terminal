@@ -73,7 +73,7 @@ fn problem(key: &str, code: &str, args: &[&str]) -> Problem {
     }
 }
 
-/// Window の入力欄の中身（画面の `DbConnectionFields`。apps/db-client/ui/features/connectionForm.ts）。どれも入れた字のままで、前後の空白はここで除く。
+/// Window の入力欄の中身（画面の `DbConnectionFields`。apps/db-client/ui/features/connection_form.ts）。どれも入れた字のままで、前後の空白はここで除く。
 /// 空の欄は「書かない」（kisui の既定になる：ホストは localhost、ポートは種類の既定、TLS は prefer）。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase", default)]

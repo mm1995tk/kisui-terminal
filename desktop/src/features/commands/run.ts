@@ -6,25 +6,25 @@ import { T } from "../../i18n/index.ts";
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
 import type { AppCommand, AppCommandRunners } from "../apps/commands.ts";
 import type { DownloadNotices } from "../apps/downloads.ts";
-import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
+import type { Failure, MascotStore } from "../mascot/mascot-store.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
-import type { Terminals } from "../serve-panes/controller.ts";
+import type { Terminals } from "../serve_panes/controller.ts";
 import type { Direction } from "../../panes/tree.ts";
-import { focusLastNotified } from "../serve-panes/lastNotified.ts";
+import { focusLastNotified } from "../serve_panes/last_notified.ts";
 import type { Updates } from "../updates/store.ts";
-import type { WorkspaceContext } from "../workspace-context/store.ts";
+import type { WorkspaceContext } from "../workspace_context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
 import type { Step } from "../workspaces/row_position.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
-import type { Beside } from "../serve-panes/paneMap.ts";
-import type { TabPanes } from "../workspaces/tabPanes.ts";
-import type { EmptyTabs } from "../workspaces/emptyTabs.ts";
+import type { Beside } from "../serve_panes/pane_map.ts";
+import type { TabPanes } from "../workspaces/tab_panes.ts";
+import type { EmptyTabs } from "../workspaces/empty_tabs.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command } from "./commands.ts";
-import { tabKindOf, type TabKind } from "./tabWindow.ts";
+import { tabKindOf, type TabKind } from "./tab_window.ts";
 
 /**
  * Workspace switcher を開いたときの初めの状態。ws は左のワークスペースの列にキーを置く（リーダーの w）。tab は右のタブの列（t）。

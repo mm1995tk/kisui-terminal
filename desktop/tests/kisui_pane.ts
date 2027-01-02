@@ -8,7 +8,7 @@ import {
 } from "../src/features/sessions/machine_reach.ts";
 import { LOCAL } from "../src/features/sessions/native.ts";
 import { paneKey } from "../src/features/workspaces/mixed.ts";
-import { createPaneCommands } from "../src/features/workspaces/paneCommands.ts";
+import { createPaneCommands } from "../src/features/workspaces/pane-commands.ts";
 import { T } from "../src/i18n/index.ts";
 import {
   askerOf,

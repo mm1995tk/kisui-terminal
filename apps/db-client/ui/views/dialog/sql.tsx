@@ -1,13 +1,13 @@
 // DB のタブの SQL と結果の Dialog：エージェントの SQL で上書きしてよいかを聞く Dialog（DbProposeDialog）・履歴の Dialog（DbHistoryDialog）・書き出しの Dialog（DbExportDialog）。
-import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
+import { createScrollSelected } from "#ui_kit/behaviors/scroll_selected.ts";
 import { T } from "../../i18n/index.ts";
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
 import {
   basicHints,
   pickOnlyRows,
-} from "#desktop/features/commands/placeKeys.ts";
-import type { DbHistoryAsk } from "../../features/historyController.ts";
+} from "#desktop/features/commands/place_keys.ts";
+import type { DbHistoryAsk } from "../../features/history-controller.ts";
 import {
   atText,
   filterHistory,
@@ -16,33 +16,33 @@ import {
 } from "../../features/history.ts";
 import { dbHistoryKey } from "../../features/keys.ts";
 import type { DbHistoryEntry } from "#desktop/infrastructure/rpc/protocol.ts";
-import "#ui-kit/components/card/card.css";
+import "#ui_kit/components/card/card.css";
 import {
   CardBody,
   CardText,
   CardTitle,
   ModalCard,
-} from "#ui-kit/components/card/Card.tsx";
-import { Input } from "#ui-kit/components/input/input.tsx";
+} from "#ui_kit/components/card/card.tsx";
+import { Input } from "#ui_kit/components/input/input.tsx";
 import {
   KeyHints,
   KeyFooter,
-} from "#ui-kit/components/key-guide/key_guide.tsx";
-import { openKeyList } from "#desktop/views/modules/commands/KeyListDialog.tsx";
-import type { DbProposeAsk } from "../../features/proposeController.ts";
-import { ConfirmCard } from "#ui-kit/components/confirm/confirm.tsx";
-import styles from "./DbProposeDialog.module.css";
-import type { DbExportAsk } from "../../features/exportController.ts";
+} from "#ui_kit/components/key_guide/key_guide.tsx";
+import { openKeyList } from "#desktop/views/modules/commands/key_list_dialog.tsx";
+import type { DbProposeAsk } from "../../features/propose-controller.ts";
+import { ConfirmCard } from "#ui_kit/components/confirm/confirm.tsx";
+import styles from "./db_propose_dialog.module.css";
+import type { DbExportAsk } from "../../features/export-controller.ts";
 import {
   EXPORT_CHOICES,
   exportNoteKeys,
   type ExportChoice,
 } from "../../features/export.ts";
-import { moveRow, pickerKey } from "#desktop/features/sessions/machineList.ts";
+import { moveRow, pickerKey } from "#desktop/features/sessions/machine_list.ts";
 
 // コーディングエージェントが DB のタブの入力欄に SQL を書こうとしたとき（`kisui db propose`。#382）、入力欄に SQL があれば、
 // 上書きしてよいかを聞く Dialog（キーは confirm.tsx の ConfirmCard）。どちらを選んでも SQL は実行しない。
-// 聞く・答えを返すのは apps/db-client/ui/features/proposeController.ts。
+// 聞く・答えを返すのは apps/db-client/ui/features/propose-controller.ts。
 
 /** 上書きしてよいかを聞く Dialog。答えは onReply に渡す（false はやめた）。上書きすると今の SQL が消えるので、実行のボタンは赤い。 */
 export function DbProposeDialog(props: {
@@ -77,7 +77,7 @@ export function DbProposeDialog(props: {
 
 // DB のタブの、接続ごとのクエリの履歴の Dialog（DB のタブの Dialog（リーダーの `a`）の `h`。#349・#458）。その接続で実行した SQL を新しい順に出し、
 // 字を打って絞り込み、選んだものを入力欄に入れる（実行はしない）。履歴は kisui serve が持ち、Dialog を開けるたびに聞く。
-// 一覧の見た目（.history-*）は、クリップボードの履歴の Dialog と同じ（ui-kit/components/card/card.css）。
+// 一覧の見た目（.history-*）は、クリップボードの履歴の Dialog と同じ（ui_kit/components/card/card.css）。
 
 /** 履歴の Dialog。↓ ↑ で選び、Enter かダブルクリックで onChoose（その SQL を入力欄へ）、Esc で onCancel を呼ぶ。 */
 export function DbHistoryDialog(props: {
@@ -231,7 +231,7 @@ function DbHistoryRow(props: {
 }
 
 // DB のタブの結果の書き出しの Dialog（DB のタブの Dialog（リーダーの `a`）の `e`。#349・#458）。形（CSV・TSV・JSON）と書き出し先（クリップボード・ファイル）の組を、
-// 1 つの一覧から選ぶ。Dialog のキーは、ほかの一覧から選ぶ Dialog と同じ（machineList.ts の pickerKey）。決まりは docs/key-design.md。
+// 1 つの一覧から選ぶ。Dialog のキーは、ほかの一覧から選ぶ Dialog と同じ（machine_list.ts の pickerKey）。決まりは docs/key-design.md。
 
 const rowId = (i: number) => `db-export-row-${i}`;
 

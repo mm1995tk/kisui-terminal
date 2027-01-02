@@ -33,7 +33,7 @@ import {
   type NewProgram,
   type PaneProgram,
   type TermPort,
-} from "#desktop/features/serve-panes/program.ts";
+} from "#desktop/features/serve_panes/program.ts";
 import { decodeBase64, encodeBase64 } from "./base64.ts";
 import { putFile } from "./file_drop.ts";
 

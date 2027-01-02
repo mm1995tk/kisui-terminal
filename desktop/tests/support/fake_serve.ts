@@ -10,7 +10,7 @@ import type {
   ClosedEvent,
   NativeApi,
 } from "../../src/features/sessions/native.ts";
-import type { TermDefaults } from "../../src/features/sessions/termDefaults.ts";
+import type { TermDefaults } from "../../src/features/sessions/term_defaults.ts";
 import { answerProxy, type ProxyScope } from "./fake_serve-proxy.ts";
 
 /** マシン 1 台の kisui serve の代わり。ワークスペースの一覧と shj のフォーカスを持つ。 */

@@ -1,4 +1,4 @@
-// Pane に入れるもの（App）と、Pane の土台（PaneGrid.tsx）の間の取り決め。設計書 docs/design/panes.md。
+// Pane に入れるもの（App）と、Pane の土台（pane_grid.tsx）の間の取り決め。設計書 docs/design/panes.md。
 //
 // - 土台は、中身が何か（ターミナル・動画・ブラウザのページ…）を知らない。この形でだけ触る。
 // - App は、Pane の並び・フォーカス・枠・ほかの App を知らない。置かれた四角の中を描き、PaneView で土台とやりとりする。
@@ -24,7 +24,7 @@ export interface PaneContent {
   /**
    * 最初の画面が出るまで時間がかかるか。真なら、Tab を切り替えたとき、view.onDrawn が呼ばれるまで、
    * 前の Tab の Pane のうち真のものを、前の場所に残す（空の Pane を見せない）。真なら、返す要素に data-later を付け、
-   * view.leaving() の間は data-leaving も付ける（pane-grid.css）
+   * view.leaving() の間は data-leaving も付ける（pane_grid.css）
    */
   readonly drawsLater?: boolean;
   /** 傍受できる、この Pane の通信の層。省くと、傍受できる通信は無い */
@@ -57,7 +57,7 @@ export interface PaneView {
   /**
    * 並びの上に浮かせている間だけある、その操作。Tab を切り替えて残している間・見せずに描いておく間もある（帯が消えて中身の
    * 大きさが変わらないように。押しても何もしない）。ある間は、要素に data-float を付け、上の端に、つかんで動かす帯と隠すボタンを出す
-   * （views/modules/pane-head/pane_head.tsx）。浮かせない画面では渡さない
+   * （views/modules/pane_head/pane_head.tsx）。浮かせない画面では渡さない
    */
   float?(): PaneFloat | undefined;
   /** サイドバーに出す口。サイドバーの無い画面では undefined（App は、同じものを Pane の中に描く） */
@@ -74,7 +74,7 @@ export interface PaneFloat {
 
 /**
  * Pane の中身が、サイドバーのタブの一覧の下に、自分のもの（ファイルの木など）を出す口。
- * サイドバーに出るのは 1 つの Pane のもので、キーを向けている Pane のものを先にする（createPaneSides.ts）。何を出すかも、中のキーと押したときの動きも、App が決める。
+ * サイドバーに出るのは 1 つの Pane のもので、キーを向けている Pane のものを先にする（create_pane_sides.ts）。何を出すかも、中のキーと押したときの動きも、App が決める。
  */
 export interface PaneSidebar {
   /** 出すものがある間は、それを渡す。無くなったら（Pane が無くなるときも）undefined を渡す */

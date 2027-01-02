@@ -22,7 +22,7 @@
 //
 // ここは、2 つの画面が渡し合うものの形。Detached Window の画面の側は detached_relay-client.ts、Main Window の画面の側は
 // detached_relay-main_window.ts。どれも DOM・Tauri・Solid を使わない。native 側とのやりとりは受け口（DetachedDbOs・DbRelayOs）で
-// 受け取り、本物は apps/db-client/ui/infrastructure/detachedDb.ts にある。
+// 受け取り、本物は apps/db-client/ui/infrastructure/detached_db.ts にある。
 
 import type { AppEnd } from "#desktop/features/apps/port.ts";
 import type { PageStep } from "./paging.ts";

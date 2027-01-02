@@ -7,8 +7,8 @@ import {
   cliNameOf,
   contextInfos,
   type ContextInfo,
-} from "../workspace-context/info.ts";
-import { GLOBAL, type ContextItem } from "../workspace-context/items.ts";
+} from "../workspace_context/info.ts";
+import { GLOBAL, type ContextItem } from "../workspace_context/items.ts";
 import { gwsOfTab, type GwsState } from "../workspaces/model.ts";
 import { displayName } from "../workspaces/names.ts";
 
@@ -32,7 +32,7 @@ export const NO_CONTEXT: AppContext = { workspace: "", items: [], global: [] };
 export function createAppContexts(deps: {
   sessions: Pick<Sessions, "machines">;
   gws: Accessor<GwsState>;
-  /** 覚えている項目（workspace-context/saved.ts の itemsNow） */
+  /** 覚えている項目（workspace_context/saved.ts の itemsNow） */
   itemsNow: (gid: string) => readonly ContextItem[];
 }): (key: string) => AppContext {
   const infos = (gid: string) =>

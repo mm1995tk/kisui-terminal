@@ -13,18 +13,18 @@ import {
 } from "solid-js";
 import { Portal } from "solid-js/web";
 
-import type { DbCatalogState } from "../../features/treeController.ts";
+import type { DbCatalogState } from "../../features/tree-controller.ts";
 import { dbTreeFilterKey, dbTreeKey } from "../../features/keys.ts";
-import { onlySchema, schemaChoices } from "../../features/schemaPrefs.ts";
+import { onlySchema, schemaChoices } from "../../features/schema_prefs.ts";
 import {
   treeStep,
   visibleRows,
   type TreeRow,
   type TreeStep,
 } from "../../features/tree.ts";
-import { Kbd, KeyHints } from "#ui-kit/components/key-guide/key_guide.tsx";
-import { DbSchemaPicker, schemaOptionLabel } from "./DbSchemaPicker.tsx";
-import styles from "./DbTree.module.css";
+import { Kbd, KeyHints } from "#ui_kit/components/key_guide/key_guide.tsx";
+import { DbSchemaPicker, schemaOptionLabel } from "./db_schema_picker.tsx";
+import styles from "./db_tree.module.css";
 import type { PaneSidebar } from "#desktop/panes/app.ts";
 
 /** 接続の木を、サイドバーに出す。Esc は、今の Pane にキーを戻す。 */
@@ -64,7 +64,7 @@ export function DbSide(props: {
 // スキーマ → テーブル の 2 段を出す。2 行目の入力欄に打った字でテーブルを名前で絞り込み、ほかのスキーマの合うテーブルも後ろに出す。
 // 一覧（db.schema の答え）・開けている枝・接続ごとに覚えるものは apps/db-client/ui/features/controller.ts が持つ。ここは出すことと、木の中のキー・クリックだけ。
 // キーの判定は apps/db-client/ui/features/keys.ts の dbTreeKey、行き先は apps/db-client/ui/features/tree.ts の treeStep、
-// 既定のスキーマを選ぶ一覧の中身と、木に出すスキーマは apps/db-client/ui/features/schemaPrefs.ts。
+// 既定のスキーマを選ぶ一覧の中身と、木に出すスキーマは apps/db-client/ui/features/schema_prefs.ts。
 
 /** サイドバーの木が外から受け取る値と、外へ頼むこと。 */
 interface DbTreeProps {

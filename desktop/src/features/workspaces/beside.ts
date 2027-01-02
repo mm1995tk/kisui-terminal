@@ -1,4 +1,4 @@
-// 今出している Tab に、種類の違う Pane を並べる・外す操作（#753）。並びの記録は mixed.ts、今出している Tab の Pane は tabPanes.ts。
+// 今出している Tab に、種類の違う Pane を並べる・外す操作（#753）。並びの記録は mixed.ts、今出している Tab の Pane は tab_panes.ts。
 //
 // - 足すもの（What）は、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別の Tab の中身。
 // - ターミナルの Pane をターミナルに分けるときは、今までどおり、そのターミナルのタブを分ける（tabPanes の split）。ページや DB の隣に
@@ -12,14 +12,14 @@ import { batch, createSignal, untrack } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
 import type { PaneLayout, SplitDir } from "../../panes/tree.ts";
-import type { PageTabs } from "../apps/pageTabs.ts";
-import type { TabPicker } from "../apps/tabPicker.ts";
+import type { PageTabs } from "../apps/page_tabs.ts";
+import type { TabPicker } from "../apps/tab_picker.ts";
 import {
   picksMachine,
   type Beside,
   type SplitMachine,
   type What,
-} from "../serve-panes/paneMap.ts";
+} from "../serve_panes/pane_map.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { Workspaces } from "./controller.ts";
@@ -32,7 +32,7 @@ import {
   type GwsState,
   type TabRef,
 } from "./model.ts";
-import type { TabPanes } from "./tabPanes.ts";
+import type { TabPanes } from "./tab_panes.ts";
 import type { Tabs } from "./tabs/controller.ts";
 
 /** createBeside が返す持ち物。 */

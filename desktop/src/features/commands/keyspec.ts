@@ -2,9 +2,9 @@
 // コマンドの表（commands.ts）が、Shortcut を文字列で持ち、案内の表示と実際の判定の両方にこれを使う。
 // DOM には触らない。
 
-import { isComposingKey } from "#ui-kit/ime.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
 import { T } from "../../i18n/index.ts";
-import type { KeyLike } from "./guiKeys.ts";
+import type { KeyLike } from "./gui_keys.ts";
 
 /** Shortcut 1 つを分けたもの。key は小文字の字か、Enter・Tab・Space・Escape・Backspace・=・-・数字。 */
 export interface KeySpec {

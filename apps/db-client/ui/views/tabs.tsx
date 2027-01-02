@@ -1,4 +1,4 @@
-// DB のタブ（DbTabView.tsx）の結果の場所にある、タブの列：結果のタブと、データと Structure の切り替え。
+// DB のタブ（db_tab_view.tsx）の結果の場所にある、タブの列：結果のタブと、データと Structure の切り替え。
 import { T } from "../i18n/index.ts";
 import { createEffect, For, Show, type JSX } from "solid-js";
 
@@ -6,7 +6,7 @@ import type { DbResultTab, DbRun } from "../features/controller.ts";
 import { dbResultTabKey } from "../features/keys.ts";
 import { resultTabLabel } from "../features/result_text.ts";
 import type { DbResultView } from "../features/structure.ts";
-import styles from "./DbTabView.module.css";
+import styles from "./db_tab_view.module.css";
 
 /** 結果のタブの列で、選んでいるタブにキーを向ける。タブが無ければ false。 */
 export function focusSelectedTab(root: HTMLElement): boolean {

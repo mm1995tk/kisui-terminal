@@ -13,7 +13,7 @@ import (
 // and "kisui global-context add": add a URL or a folder of this machine to it.
 // Any pane whose terminal tab is in a workspace reads it without asking; the
 // window asks the person at it every time before it adds
-// (desktop/src/features/workspace-context/contextCommands.ts has the rule).
+// (desktop/src/features/workspace_context/context-commands.ts has the rule).
 
 // globalContextOutput is the answer to "global.context", and what --json
 // prints. Unlike contextOutput it names no workspace.

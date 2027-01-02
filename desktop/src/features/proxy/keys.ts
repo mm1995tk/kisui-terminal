@@ -1,7 +1,7 @@
 // プロキシのパネル（#409）にキーがあるときのキーの判定（場所のキー。docs/key-design.md の 5 章）。
-// `?` の一覧に出す表は features/commands/placeKeys.ts の proxy。DOM には触らない。
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { KeyLike } from "../commands/guiKeys.ts";
+// `?` の一覧に出す表は features/commands/place_keys.ts の proxy。DOM には触らない。
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { KeyLike } from "../commands/gui_keys.ts";
 
 /**
  * パネルのキーの動き。next・prev・first・last：一覧で選ぶ通信を動かす。side：中身の「要求」と「応答」を切り替える。

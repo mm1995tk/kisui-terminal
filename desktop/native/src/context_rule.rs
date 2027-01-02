@@ -5,7 +5,7 @@
 //! ただ 1 つの空白 U+0020（2 つ続かず、先頭と末尾に無い）。制御文字・書式の字（ゼロ幅の字・文字の向きを変える字）・
 //! ほかの空白・行の区切り・私用領域・未割り当ては、どの範囲にも無いので、ここに並べなくても通らない。
 //!
-//! 同じ決まりを 3 か所に書いている：kisui（`core/contextrule`）・画面（`desktop/src/features/workspace-context/shape.ts`）・ここ。
+//! 同じ決まりを 3 か所に書いている：kisui（`core/contextrule`）・画面（`desktop/src/features/workspace_context/shape.ts`）・ここ。
 //! 3 か所とも、同じ表（`core/contextrule/cases.json`）でテストする。値を直すのは、ここだけ（画面は、ここが直した値を
 //! 人に見せて覚える。`workspace_context.rs` の `workspace_context_fix`）。URL が、読んで書き戻した形（href）と同じかを
 //! 確かめるのも、ここだけ（kisui と画面は、URL を字の決まりだけで見る）。

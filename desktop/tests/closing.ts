@@ -1,9 +1,9 @@
 // ワークスペースとタブを閉じる流れ：失うものを聞く → 答えた分だけを kisui serve に閉じさせる → 隣へ移る。
-// 聞いてから閉じ終わるまでに中身が変わっても、見せていないものは捨てない（closeConsent.ts）。
+// 聞いてから閉じ終わるまでに中身が変わっても、見せていないものは捨てない（close_consent.ts）。
 import { assert, describe, expect, it } from "vitest";
 
 import { LOCAL } from "../src/features/sessions/native.ts";
-import { closeAsks } from "../src/features/workspaces/closeAsk.ts";
+import { closeAsks } from "../src/features/workspaces/close_ask.ts";
 import { addPage, leaveTab } from "../src/features/workspaces/membership.ts";
 import { dbKey, termKey } from "../src/features/workspaces/model.ts";
 import {

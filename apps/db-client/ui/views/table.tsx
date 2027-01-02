@@ -1,4 +1,4 @@
-// DB のタブ（DbTabView.tsx）の結果の場所に出す表：SQL を実行した結果と、テーブルの構造。
+// DB のタブ（db_tab_view.tsx）の結果の場所に出す表：SQL を実行した結果と、テーブルの構造。
 import { T } from "../i18n/index.ts";
 import {
   createEffect,
@@ -28,7 +28,7 @@ import {
   type CellPos,
   type CellRange,
 } from "../features/selection.ts";
-import styles from "./DbTabView.module.css";
+import styles from "./db_tab_view.module.css";
 
 /**
  * 結果の表。数の列は右に寄せ、NULL は印で出し、長い値は切る（全部はツールチップ）。
@@ -118,7 +118,7 @@ export function ResultTable(props: {
           class={styles.table}
           tabindex={0}
           data-place="dbResult"
-          // Cmd+C を、macOS の Edit メニューより先に受ける（ui-kit/behaviors/editKeys.ts）
+          // Cmd+C を、macOS の Edit メニューより先に受ける（ui_kit/behaviors/edit_keys.ts）
           data-edit-keys=""
           onKeyDown={keydown}
         >

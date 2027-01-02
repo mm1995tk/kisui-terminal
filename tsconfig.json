@@ -19,7 +19,7 @@
     "apps/editor/gui/frontend/**/*",
     "apps/editor/gui/schema",
     "tools/checks/window",
-    "ui-kit",
+    "ui_kit",
     "desktop/src",
     "desktop/tests",
     "oxlint.config.ts",

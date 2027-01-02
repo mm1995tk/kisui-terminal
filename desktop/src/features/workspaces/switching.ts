@@ -13,7 +13,7 @@ import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import type { ReportProblem } from "../problem.ts";
 import type { Sessions } from "../sessions/controller.ts";
 import type { Arrival } from "./controller.ts";
-import { focusWorkspaceAndTerminal } from "./focusWorkspaceAndTerminal.ts";
+import { focusWorkspaceAndTerminal } from "./focus_workspace_and_terminal.ts";
 import { gwsOfTerm, termKey, type GwsState, type PageRef } from "./model.ts";
 import {
   stepMoving,

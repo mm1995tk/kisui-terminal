@@ -1,10 +1,10 @@
 // DB のタブ（#347）の場所のキー（docs/key-design.md の 5 章）。SQL の入力欄にキーがあるときだけ効く。
-// `?` の一覧の表は features/commands/placeKeys.ts の db。DOM には触らない。
+// `?` の一覧の表は features/commands/place_keys.ts の db。DOM には触らない。
 // ターミナルにキーが無い場所なので、シェルや shj のキーとはぶつからない。
 
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import { listStep } from "#desktop/features/commands/placeKeys.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import { listStep } from "#desktop/features/commands/place_keys.ts";
 import type { DbTreeAction } from "./tree.ts";
 
 /**
@@ -18,7 +18,7 @@ export type DbEditorAction = "run" | "runNew";
  * - Cmd+Enter（macOS）・Ctrl+Enter（ほか）：実行する（ほかのクライアントと同じ。Enter だけは改行）
  * - Cmd+Option+Enter（macOS）・Ctrl+Shift+Enter（ほか）：実行して、新しい結果のタブに出す（#404）。macOS で Shift でないのは、
  *   Cmd+Shift+Enter が、フォーカスしているペインだけを出す Shortcut で、入力欄に届く前に Dialog が受けるため
- * ほかのキーはエディタ（shj）が受ける。Esc は、エディタに閉じるものもやめるものも無ければ、実行の取り消しになる（DbTabView.tsx）。
+ * ほかのキーはエディタ（shj）が受ける。Esc は、エディタに閉じるものもやめるものも無ければ、実行の取り消しになる（db_tab_view.tsx）。
  * かな漢字変換の確定・取り消しのキーは受けない。
  */
 export function dbEditorKey(e: KeyLike, mac: boolean): DbEditorAction | null {

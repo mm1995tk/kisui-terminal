@@ -87,7 +87,7 @@ export function createRaiseDetached(deps: {
       (now, was) => {
         const label = toRaise(now, was);
         // 開き直しの印は、出しているタブの Window として 1 度見たら外す（あとで Window が替わったとき・選び直したときは、前に出す）。
-        // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（lastTab.ts）のが、開き直しの途中になることがある
+        // まだ Window が無いうちは残す：起動したときに選んでいたタブに戻る（last_tab.ts）のが、開き直しの途中になることがある
         const [key, held] = now.split("\n");
         if (now !== was && held) quiet.delete(key);
         if (label && !returning.has(label)) raise(label);
@@ -257,7 +257,7 @@ if (import.meta.vitest) {
       expect(failed.calls()).toStrictEqual(["focus d1"]);
     });
 
-    it("開き直しの途中でそのタブが出た（起動したときに選んでいたタブに戻った。lastTab.ts）ときも、キーがペインになければ前に出さない", async () => {
+    it("開き直しの途中でそのタブが出た（起動したときに選んでいたタブに戻った。last_tab.ts）ときも、キーがペインになければ前に出さない", async () => {
       const x = setup();
       x.setInPane(false);
       x.setShown(OTHER);

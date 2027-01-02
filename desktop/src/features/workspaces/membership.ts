@@ -17,7 +17,7 @@ import {
   type PaneLayout,
   type SplitDir,
 } from "../../panes/tree.ts";
-import { termAfter } from "./afterClose.ts";
+import { termAfter } from "./after_close.ts";
 import {
   displayTabOf,
   displayTabs,
@@ -53,7 +53,7 @@ import {
 /**
  * 中身の並びを変えた記録 next を、つじつまの合う形にする：無くなった中身を組から外し（中身が 1 つになった組は無くす）、最後に使った
  * ターミナルのタブが無くなっていれば隣へ移す。before は変える前の記録（隣を決めるのに使う）。変えることが無ければ next をそのまま返す。
- * 下の操作はどれもこれを通して返す。記録を持つ側（controller.ts・detachedTabScreen.ts の setGws）も、書き換えるたびに通す。
+ * 下の操作はどれもこれを通して返す。記録を持つ側（controller.ts・detached_tab_screen.ts の setGws）も、書き換えるたびに通す。
  */
 export const settle = (before: GwsState, next: GwsState): GwsState =>
   passActiveTerm(before, tidy(next));
@@ -73,7 +73,7 @@ function tidy(s: GwsState): GwsState {
 
 /**
  * 最後に使っていたターミナルのタブ（term）が閉じられたワークスペースの term を、残っているターミナルのタブへ移す（どれにするかは
- * afterClose.ts の termAfter）。ターミナルのタブがもう無ければ term を消す。
+ * after_close.ts の termAfter）。ターミナルのタブがもう無ければ term を消す。
  * 今いるワークスペースで出すターミナルのタブは term から決まる（features/workspaces/controller.ts の focus）ので、閉じたタブの隣が出る。
  * タブが無くなったワークスペースは外さない（#307）。before は、タブを外す前の記録。
  */

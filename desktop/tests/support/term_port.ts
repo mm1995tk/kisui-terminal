@@ -4,7 +4,7 @@ import type {
   NewProgram,
   PaneProgram,
   TermPort,
-} from "../../src/features/serve-panes/program.ts";
+} from "../../src/features/serve_panes/program.ts";
 import type { ExtraPane } from "../../src/infrastructure/rpc/protocol.ts";
 
 /** 待っている返事が届くまで待つ。 */

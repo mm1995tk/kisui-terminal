@@ -38,7 +38,7 @@ export interface AppSession {
 /** App が app.send を読みきれずに断ったとき、つなぎ直すまで待つ長さ（ms） */
 const BUSY_RETRY_MS = 1000;
 
-/** App のいる所。field があれば、ペインではなく、App の中の欄（fieldPort.ts） */
+/** App のいる所。field があれば、ペインではなく、App の中の欄（field_port.ts） */
 export type AppPlace = Pick<
   Requests["app.open"]["params"],
   "workspaceId" | "id" | "field"
