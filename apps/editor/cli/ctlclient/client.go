@@ -6,6 +6,7 @@ package ctlclient
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -144,8 +145,9 @@ func Call(req core.CtlRequest) (core.CtlResponse, error) {
 	return resp, nil
 }
 
-// Run executes a subcommand and returns the process exit code.
-func Run(args []string, stdout, stderr func(string)) int {
+// Run executes a subcommand and returns the process exit code. stdin is where
+// "shj tour -" reads the tour; stdout and stderr get a line each.
+func Run(args []string, stdin io.Reader, stdout, stderr func(string)) int {
 	var req core.CtlRequest
 	switch args[0] {
 	case "diff":
@@ -206,7 +208,7 @@ func Run(args []string, stdout, stderr func(string)) int {
 			stderr(dict.Current().ControlUsageTour())
 			return 2
 		}
-		stops, err := readTour(args[1])
+		stops, err := readTour(args[1], stdin)
 		if err != nil {
 			stderr(err.Error())
 			return 1
