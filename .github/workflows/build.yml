@@ -12,7 +12,7 @@ name: kisui-terminal を作って Release に上げる
 # - nightly：pre-release nightly に kisui-terminal-nightly-*（tauri.nightly.conf.json を重ねる）。
 #   updater は同じ pre-release の latest.json を見る。名前と identifier が違うので、普通の版と並べて入れられる。
 # - どちらの Release にも、リモートに入れる kisui-<os>-<cpu> と shj-<os>-<cpu>（nightly は kisui-nightly-…）と SHA256SUMS を
-#   上げる（install.rs が取る）。shj は、kisui と同じコミットの apps/editor/ から作る（packaging/build-shj.sh）。
+#   上げる（install.rs が取る）。shj は、kisui と同じコミットの pane-apps/editor/ から作る（packaging/build-shj.sh）。
 #   shj の npm（shijimi-editor-release.yml・shijimi-editor-nightly.yml）は、同じ release.yml・nightly.yml が別に出す。shj だけの Release は無い。
 # - Release の説明は、GitHub が自動で作る PR の一覧（What's Changed）と、同梱した shj の版。
 # - 自動更新を持つのは、ここで作る .dmg（.app.tar.gz）だけ（cargo の feature updater）。Nix で作る版は持たない。
@@ -126,9 +126,9 @@ jobs:
           VERSION: ${{ inputs.version }}
           CHANNEL: ${{ inputs.channel }}
         run: |
-          # このワークフローは main のもので、組み立てるのは入力 ref のコード。desktop/ に移す前の ref では ui/gui/ にある
-          tauri=desktop/src-tauri
-          [ -d "$tauri" ] || tauri=ui/gui/src-tauri
+          # このワークフローは main のもので、組み立てるのは入力 ref のコード。app/desktop/ に移す前の ref では desktop/ にある
+          tauri=app/desktop/src-tauri
+          [ -d "$tauri" ] || tauri=desktop/src-tauri
           echo "TAURI_APP_PATH=$tauri" >> "$GITHUB_ENV"
           base='{}'
           if [ "$CHANNEL" = nightly ]; then
@@ -229,10 +229,10 @@ jobs:
           persist-credentials: false
       - name: shj の版を読む
         id: shj
-        # 版の場所は apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/internal/buildinfo/VERSION）を読む
+        # 版の場所は pane-apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/VERSION）を読む
         run: |
-          file=apps/editor/VERSION
-          [ -f "$file" ] || file=apps/editor/internal/buildinfo/VERSION
+          file=pane-apps/editor/VERSION
+          [ -f "$file" ] || file=apps/editor/VERSION
           echo "version=$(cat "$file")" >> "$GITHUB_OUTPUT"
       # Go は、go.mod の go の行と同じ版を GOTOOLCHAIN で取って使う（bundle と同じ）
       - name: kisui と shj を作って並べる

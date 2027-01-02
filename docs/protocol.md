@@ -2,7 +2,7 @@
 
 kisui-terminal（`kisui`）と、そのターミナルの中で動く shj は、版がずれることがある（リモートや、別に入れた shj）。この文書は、2 つのプログラムのあいだの通信の取り決めと、その版の決まりを定める。2 つのプログラム専用の取り決めで、一般的な API ではない。
 
-プロトコル専用のリポジトリや、Go の型を共有するためのパッケージは作らない。型は両方が自分の側に持ち（kisui の側は `core/ctl/ctl.go`、shj の側は `apps/editor/internal/core/internal/protocol/ctl/ctl.go`）、取り決めだけでつながる。
+プロトコル専用のリポジトリや、Go の型を共有するためのパッケージは作らない。型は両方が自分の側に持ち（kisui の側は `app/core/ctl/ctl.go`、shj の側は `pane-apps/editor/internal/core/internal/protocol/ctl/ctl.go`）、取り決めだけでつながる。
 
 kisui の Window に shj の画面を描く App（エディタ）は、`kisui` の実行ファイルの中で動くので、版はずれない。その通信はこの文書では扱わない（[design/panes.md](design/panes.md)、[docs/editor/design/gui-screen.md](editor/design/gui-screen.md)）。
 

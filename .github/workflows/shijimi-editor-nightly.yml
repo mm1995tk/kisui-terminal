@@ -8,10 +8,10 @@ name: shijimi-editor の nightly 版を配る（nightly.yml が呼ぶ）
 #   dist-tag `nightly` で、`latest` には触らない。nightly 専用の shijimi-editor-nightly は `latest` だけを今回の版に合わせる。
 #   dist-tag `nightly` は使わない。
 # - GitHub の Release は作らない。同じコミットから作った shj-nightly は、kisui-terminal の pre-release `nightly`（build.yml）にある。
-# - npm にある nightly と同じコミットか、その間に shj の中身（apps/editor/・cmd/shj・support/ と go.mod）が変わっていなければ何もしない
+# - npm にある nightly と同じコミットか、その間に shj の中身（pane-apps/editor/・cmd/shj・support/ と go.mod）が変わっていなければ何もしない
 #   （nightly.yml の force で作り直せる）。
 #
-# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は apps/editor/VERSION で、書き換えない。
+# 版は X.Y.Z-nightly.<yyyymmdd>.<sha>。X.Y.Z は pane-apps/editor/VERSION で、書き換えない。
 # タグは打たない。
 
 on:
@@ -53,9 +53,9 @@ jobs:
           FORCE: ${{ inputs.force }}
           SHA: ${{ inputs.ref }}
         run: |
-          # 版の場所は apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/internal/buildinfo/VERSION）を読む
-          file=apps/editor/VERSION
-          [ -f "$file" ] || file=apps/editor/internal/buildinfo/VERSION
+          # 版の場所は pane-apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/VERSION）を読む
+          file=pane-apps/editor/VERSION
+          [ -f "$file" ] || file=apps/editor/VERSION
           base=$(cat "$file")
           if [[ ! "$base" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::$file から X.Y.Z 形式の版を読めませんでした: $base"
@@ -71,7 +71,7 @@ jobs:
           # npm の publish が落ちた回があっても、次の回に出せる。読めないときは作る（npm にもうある版は publish の手順が飛ばす）
           prev=$(npm view shijimi-editor-nightly version 2>/dev/null | sed -n 's/^.*-nightly\.[0-9]*\.\([0-9a-f]*\)$/\1/p' || true)
           if [ "$FORCE" != "true" ] && [ -n "$prev" ] && git cat-file -e "$prev^{commit}" 2>/dev/null \
-            && git diff --quiet "$prev" "$SHA" -- apps/editor cmd/shj cmd/shijimi support go.mod go.sum; then
+            && git diff --quiet "$prev" "$SHA" -- pane-apps/editor apps/editor cmd/shj cmd/shijimi support ':!support/ui' go.mod go.sum; then
             echo "前の nightly（$prev）から shj の中身が変わっていないので何もしない"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else

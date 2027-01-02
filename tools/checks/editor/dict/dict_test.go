@@ -1,5 +1,5 @@
 // Package dict checks how the code of shijimi-editor uses its strings
-// (apps/editor/internal/dict).
+// (pane-apps/editor/internal/dict).
 package dict_test
 
 import (
@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	editor  = "../../../../apps/editor"
+	editor  = "../../../../pane-apps/editor"
 	strs    = editor + "/internal/dict"
 	manual  = "manual" // the folder of the manual on the web, which is no code of the editor
 	minimum = 500      // fewer strings than this mean that the test does not find them

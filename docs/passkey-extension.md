@@ -5,7 +5,7 @@ iCloud キーチェーンや 1Password のパスキーを使えない（macOS �
 そこで、パスキーが要る場面だけ外のブラウザ（Firefox）に移ってログインし、ログインした後の Cookie を内蔵ブラウザに写して戻る。
 パスキーを使わないサイトでも、ユーザーが手で始めれば、同じように外のブラウザ（1Password などの拡張機能が使える）でログインして戻れる（#276。下の「手で始める」）。
 
-この文書は、kisui-terminal（#206。`apps/browser/native/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`apps/browser/extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
+この文書は、kisui-terminal（#206。`pane-apps/browser/native/src/passkey.rs`）と、外のブラウザに入れる拡張機能（#207。`pane-apps/browser/extension/`。作りとストアに出す手順は `docs/browser-extension.md`）の間の取り決めを書く。
 取り決めを変えるときは、両方を合わせて変える。
 
 ## 流れ
@@ -56,7 +56,7 @@ passkey_sites = ["github.com", "dash.cloudflare.com", ".google.com"]
     ログインの後に別のサブドメインへ移るサイト（Google は `accounts.google.com` でログインすると `myaccount.google.com` に移る）に使う。
     公開サフィックス（[Public Suffix List](https://publicsuffix.org/) にある、`.com`・`.co.jp`・`.github.io` のように誰でもその下に
     サブドメインを持てる名前。一覧に無い最上位のドメインと、`.kobe.jp` のようにすぐ下の名前がどれも公開サフィックスになる名前も含む）は書けない。他人のサイトの Cookie まで写す対象になるため。
-    そう書いた項目は使わず、理由を右下の Notice に出す（ほかの項目と設定は使う）。kisui-terminal は一覧を同梱して埋め込み、自前のコードで読む（`desktop/native/assets/public_suffix_list.dat` と `desktop/native/src/public_suffix.rs`。更新の手順は CONTRIBUTING.md）。
+    そう書いた項目は使わず、理由を右下の Notice に出す（ほかの項目と設定は使う）。kisui-terminal は一覧を同梱して埋め込み、自前のコードで読む（`app/desktop/native/assets/public_suffix_list.dat` と `app/desktop/native/src/public_suffix.rs`。更新の手順は CONTRIBUTING.md）。
   - 1 つの host に 2 つ以上の項目が当たれば、host と完全に同じもの、次に `.` の後ろの長いもの（細かいもの）を使う。
     kisui-terminal（外のブラウザに移るか・待っているサイトか）と拡張機能（スクリプトを入れるサイト・手で戻るボタン・自動で送るときのサイトの比べ方）は同じ決まりで当てる。
     外のブラウザに移るのも、Cookie を受け取るのも、ここに書いたサイトだけ。
@@ -208,7 +208,7 @@ Cookie をほかのプログラムに持ち出す動きは、ログイン情報�
   知らせるだけで（native 側が受けて断る）、URL にはタブを作るたびに決める nonce を入れる。nonce を持つスクリプトは、ページの外の世界で動かし、
   ページのスクリプトには読ませない（`docs/design/browser-and-proxy.md`）。外のブラウザで開く URL はページから受け取らず、
   native 側がタブの今の URL を読む。真似されても、できるのは許可サイトの今のページを外のブラウザで開くことまで（同じタブからは 3 秒に 1 回）。
-- 拡張機能は、入れるときに 1 回だけ全サイトの権限をもらい、実際に読むのは `sites` の答えにあるサイトだけにする（`apps/browser/extension/background.js`）。
+- 拡張機能は、入れるときに 1 回だけ全サイトの権限をもらい、実際に読むのは `sites` の答えにあるサイトだけにする（`pane-apps/browser/extension/background.js`）。
 
 ## 使えないサイトと場面
 
