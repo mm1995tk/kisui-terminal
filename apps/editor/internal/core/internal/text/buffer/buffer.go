@@ -101,10 +101,11 @@ type Doc struct {
 	// Version increments on every content change (used by highlight caches).
 	Version int
 
-	UseTabs    bool
-	indentUnit string
-	crlf       bool
-	stamp      diskStamp // file state at the last Open/Save/Reload
+	UseTabs     bool
+	indentUnit  string // what the settings say, "" for nothing
+	indentWidth int    // the spaces of one level in the file, 0 when it does not tell
+	crlf        bool
+	stamp       diskStamp // file state at the last Open/Save/Reload
 
 	undo, redo []snapshot
 	lastEdit   editKind
@@ -117,23 +118,24 @@ type Doc struct {
 // New returns an empty, unnamed buffer.
 func New() *Buffer {
 	doc := Doc{
-		Lines:      [][]rune{{}},
-		Path:       "",
-		Dirty:      false,
-		ReadOnly:   false,
-		Refused:    false,
-		Locked:     false,
-		Version:    0,
-		UseTabs:    false,
-		indentUnit: "",
-		crlf:       false,
-		stamp:      diskStamp{mod: time.Time{}, size: 0, exists: false},
-		undo:       nil,
-		redo:       nil,
-		lastEdit:   0,
-		views:      nil,
-		pool:       nil,
-		key:        "",
+		Lines:       [][]rune{{}},
+		Path:        "",
+		Dirty:       false,
+		ReadOnly:    false,
+		Refused:     false,
+		Locked:      false,
+		Version:     0,
+		UseTabs:     false,
+		indentUnit:  "",
+		indentWidth: 0,
+		crlf:        false,
+		stamp:       diskStamp{mod: time.Time{}, size: 0, exists: false},
+		undo:        nil,
+		redo:        nil,
+		lastEdit:    0,
+		views:       nil,
+		pool:        nil,
+		key:         "",
 	}
 	d := &doc
 	return d.NewView()
@@ -144,23 +146,24 @@ func New() *Buffer {
 // reloaded.
 func NewReadOnly(path, text string) *Buffer {
 	doc := Doc{
-		Path:       path,
-		Lines:      splitLines([]rune(strings.ReplaceAll(text, "\r\n", "\n"))),
-		ReadOnly:   true,
-		Dirty:      false,
-		Refused:    false,
-		Locked:     false,
-		Version:    0,
-		UseTabs:    false,
-		indentUnit: "",
-		crlf:       false,
-		stamp:      diskStamp{mod: time.Time{}, size: 0, exists: false},
-		undo:       nil,
-		redo:       nil,
-		lastEdit:   0,
-		views:      nil,
-		pool:       nil,
-		key:        "",
+		Path:        path,
+		Lines:       splitLines([]rune(strings.ReplaceAll(text, "\r\n", "\n"))),
+		ReadOnly:    true,
+		Dirty:       false,
+		Refused:     false,
+		Locked:      false,
+		Version:     0,
+		UseTabs:     false,
+		indentUnit:  "",
+		indentWidth: 0,
+		crlf:        false,
+		stamp:       diskStamp{mod: time.Time{}, size: 0, exists: false},
+		undo:        nil,
+		redo:        nil,
+		lastEdit:    0,
+		views:       nil,
+		pool:        nil,
+		key:         "",
 	}
 	d := &doc
 	return d.NewView()
@@ -308,7 +311,7 @@ func (b *Buffer) DiskChanged() bool {
 func Open(path string) (*Buffer, error) {
 	b := New()
 	b.Path = path
-	b.UseTabs = prefersTabs(path)
+	b.readIndent()
 	b.stamp = statStamp(path)
 	data, err := regular.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -330,14 +333,7 @@ func Open(path string) (*Buffer, error) {
 		text = strings.ReplaceAll(text, "\r\n", "\n")
 	}
 	b.Lines = splitLines([]rune(text))
-	if !b.UseTabs {
-		for _, l := range b.Lines {
-			if len(l) > 0 && l[0] == '\t' {
-				b.UseTabs = true
-				break
-			}
-		}
-	}
+	b.readIndent()
 	return b, nil
 }
 
@@ -696,17 +692,6 @@ func (b *Buffer) Newline() {
 	b.Insert("\n" + string(indent) + extra)
 }
 
-// IndentUnit is the string inserted for one level of indentation.
-func (b *Buffer) IndentUnit() string {
-	if b.indentUnit != "" {
-		return b.indentUnit
-	}
-	if b.UseTabs {
-		return "\t"
-	}
-	return strings.Repeat(" ", TabWidth)
-}
-
 // Indent inserts indentation; with a multi-line selection it indents every
 // selected line.
 func (b *Buffer) Indent() {
@@ -746,6 +731,10 @@ func (b *Buffer) Outdent() {
 	if !ok {
 		s, e = b.Cur, b.Cur
 	}
+	width := TabWidth
+	if unit := b.IndentUnit(); unit != "\t" {
+		width = len(unit)
+	}
 	b.begin(editOther)
 	for r := s.Row; r <= e.Row; r++ {
 		l := b.Lines[r]
@@ -753,7 +742,7 @@ func (b *Buffer) Outdent() {
 		if len(l) > 0 && l[0] == '\t' {
 			n = 1
 		} else {
-			for n < len(l) && n < TabWidth && l[n] == ' ' {
+			for n < len(l) && n < width && l[n] == ' ' {
 				n++
 			}
 		}
@@ -1720,12 +1709,6 @@ func (b *Buffer) JoinLines() {
 	b.clamp()
 }
 
-// SetIndentUnit overrides the indentation inserted by Tab.
-func (b *Buffer) SetIndentUnit(unit string) {
-	b.indentUnit = unit
-	b.UseTabs = unit == "\t"
-}
-
 // Reload re-reads the file from disk, discarding changes.
 func (b *Buffer) Reload() error {
 	if b.ReadOnly {
@@ -1738,6 +1721,9 @@ func (b *Buffer) Reload() error {
 	b.begin(editOther)
 	b.Lines = nb.Lines
 	b.crlf = nb.crlf
+	if b.indentUnit == "" && (nb.UseTabs || nb.indentWidth > 0) { // else the new text does not tell
+		b.UseTabs, b.indentWidth = nb.UseTabs, nb.indentWidth
+	}
 	b.stamp = nb.stamp
 	b.Dirty = false
 	b.Anchor = nil
