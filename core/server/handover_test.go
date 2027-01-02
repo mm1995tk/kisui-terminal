@@ -109,7 +109,9 @@ func talkOnce(f *os.File, hello []byte, got string) int {
 	if err != nil {
 		return 1
 	}
-	if err := os.WriteFile(got, b, 0o600); err != nil {
+	// 断った古い serve は、このプロセスをすぐ止める。書きかけを読ませない
+	part := got + ".part"
+	if err := errors.Join(os.WriteFile(part, b, 0o600), os.Rename(part, got)); err != nil {
 		return 1
 	}
 	return 0
@@ -272,7 +274,8 @@ func handOver(t *testing.T, c *rpc.Conn, sock string) int {
 	return startHandOver(t, c, sock)()
 }
 
-// startHandOver は、handOver の頼みを送る。返した関数は、引き継ぎが終わるのを待って、新しい serve の pid を返す。
+// startHandOver は、handOver の頼みを送る。返した関数は、引き継ぎが終わり、古い serve が c を閉じるのを待って、新しい serve の pid を
+// 返す。閉じるまでの間は、次につないだ接続を、まだ古い serve が受けて断ることがある。
 func startHandOver(t *testing.T, c *rpc.Conn, sock string) (wait func() int) {
 	t.Helper()
 	t.Setenv(handoverChildEnv, sock)
@@ -296,6 +299,11 @@ func startHandOver(t *testing.T, c *rpc.Conn, sock string) (wait func() int) {
 			t.Fatalf("pid of the new serve: %d", r.PID)
 		}
 		stopServe(t, r.PID)
+		select {
+		case <-c.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatal("the old serve did not close the GUI connection")
+		}
 		return r.PID
 	}
 }
@@ -384,13 +392,6 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	before := listTerms(t, c)
 
 	pid := handOver(t, c, sock)
-
-	// 古い serve は GUI の接続を閉じる
-	select {
-	case <-c.Done():
-	case <-time.After(5 * time.Second):
-		t.Fatal("the old serve did not close the GUI connection")
-	}
 	c2, nt2 := termClient(t, sock)
 	var info server.InfoResult
 	if err := c2.Call(ctx, "server.info", struct{}{}, &info); err != nil {
@@ -696,6 +697,36 @@ func TestHandoverKeepsExitRule(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	if w := listWS(t, c2).find(cmd.ID); w == nil || !slices.Contains(w.Terms, cmd.TermID) {
 		t.Errorf("the workspace of the ended command: %+v", w)
+	}
+}
+
+// 終わって残したペイン（kisui pane open のコマンドが終わった後のもの）も、次の serve に渡す。ワークスペースと出力が残り、始め直せる。
+func TestHandoverPassesEndedKeptPane(t *testing.T) {
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
+	_, sock := startFast(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	var cmd struct {
+		ID     string `json:"id"`
+		TermID string `json:"termId"`
+	}
+	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": []string{"/bin/sh", "-c", "printf done"}}, &cmd); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the command ends", func() bool { return nt.find("term.exit") != nil })
+	handOver(t, c, sock)
+	c2, _ := termClient(t, sock)
+	if x := listTerms(t, c2)[cmd.TermID]; x == nil || x["alive"] != false {
+		t.Fatalf("the ended pane after the handover: %v", x)
+	}
+	if w := listWS(t, c2).find(cmd.ID); w == nil || !slices.Equal(w.Terms, []string{cmd.TermID}) {
+		t.Errorf("the workspace of the ended pane after the handover: %+v", w)
+	}
+	if out := attachTerm(t, c2, cmd.TermID).snapshot(t); !bytes.Contains(out, []byte("done")) {
+		t.Errorf("the output of the command after the handover: %q", out)
+	}
+	if err := c2.Call(ctx, "term.restart", map[string]any{"termId": cmd.TermID}, nil); err != nil {
+		t.Errorf("restart the ended pane after the handover: %v", err)
 	}
 }
 
