@@ -1,45 +1,60 @@
-package workspace
+package workspace_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
-func TestFocusSource(t *testing.T) {
-	terms := map[string]bool{"t1": true, "t2": true, "t3": true}
-	isTerm := func(id string) bool { return terms[id] }
-	for _, tc := range []struct {
-		name, focus, want string
-		terms             []string
-	}{
-		{"the focused terminal", "t2", "t2", []string{"t1", "t2"}},
-		{"nothing told: the first terminal", "", "t1", []string{"t1", "t2"}},
-		{"the focused pane is gone", "t9", "t3", []string{"t3"}},
-		{"no terminal", "", "", nil},
-	} {
-		if got := focusSource(tc.focus, tc.terms, isTerm); got != tc.want {
-			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+// フォルダは、最後にフォーカスしていたターミナルのもの。知らされていない・そのターミナルがもう無いなら、最初のターミナルのもの。
+func TestFolderOfFocusedTerminal(t *testing.T) {
+	t.Setenv("HOME", "/h")
+	one, two := workspace.NormalizePath(t.TempDir()), workspace.NormalizePath(t.TempDir())
+	h := newFakeWSHost()
+	w := workspace.New(h.deps())
+	id, first, err := w.Create("", one, "", false, workspace.TabCommand{PaneID: "", Argv: nil, Env: nil, Name: "", Shell: "", CloseOnExit: false, Ancestors: nil})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, perr := w.CreatePane(workspace.SplitParams{Target: first, Dir: "right"}, nil, workspace.PaneStart{
+		ID: "", Cols: 80, Rows: 24, Dir: two, WorkspaceID: id, Shell: "", Env: nil, Argv: nil, KeepOnExit: false, Name: "", Ancestors: nil, Proxy: false,
+	})
+	if perr != nil {
+		t.Fatal(perr)
+	}
+	want := func(what, dir string) {
+		t.Helper()
+		if got := str(infoOf(w, id).Folder); got != dir {
+			t.Errorf("%s: the folder is %q, want %q", what, got, dir)
 		}
 	}
+	want("nothing told", one)
+	if err := w.FocusPane(id, p.ID); err != nil {
+		t.Fatal(err)
+	}
+	want("the second terminal has the focus", two)
+	w.CloseTerminal(p.ID)
+	want("the focused terminal is gone", one)
 }
 
 // 保存する形（版 2）と、版 1 の読み方。
 func TestLoadStateVersions(t *testing.T) {
 	dir := t.TempDir()
-	load := func(data string) ([]savedWS, error) {
+	file := func(data string) string {
 		p := filepath.Join(dir, "workspaces.json")
 		if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return LoadState(p)
+		return p
 	}
-	if l, err := load(`{"version":1,"workspaces":[{"id":"w1","folder":"/a"}]}`); err != nil || len(l) != 1 || l[0].Folder != "/a" {
+	if l, err := workspace.LoadState(file(`{"version":1,"workspaces":[{"id":"w1","folder":"/a"}]}`)); err != nil || len(l) != 1 || l[0].Folder != "/a" {
 		t.Errorf("version 1: %+v %v", l, err)
 	}
 	v2 := `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1","cwd":"/a"},{"id":"t4","cwd":"/b"}],` +
 		`"layout":{"dir":"right","ratio":0.3,"a":{"pane":"t1"},"b":{"pane":"t4"}},"focus":"t4"}]}`
-	l, err := load(v2)
+	l, err := workspace.LoadState(file(v2))
 	if err != nil || len(l) != 1 || len(l[0].Panes) != 2 || l[0].Panes[1].Cwd != "/b" || l[0].Focus != "t4" || l[0].Layout == nil {
 		t.Fatalf("version 2: %+v %v", l, err)
 	}
@@ -50,7 +65,7 @@ func TestLoadStateVersions(t *testing.T) {
 		"same pane twice":  `{"version":2,"workspaces":[{"id":"w1","panes":[{"id":"t1"},{"id":"t1"}]}]}`,
 		"unknown property": `{"version":2,"workspaces":[{"id":"w1","nope":1}]}`,
 	} {
-		if _, err := load(bad); err == nil {
+		if _, err := workspace.LoadState(file(bad)); err == nil {
 			t.Errorf("%s: read without an error", name)
 		}
 	}

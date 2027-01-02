@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 )
 
 // fakeBackend は、App "fake" の裏の処理の役。
@@ -66,10 +67,10 @@ func (b *fakeBackend) state() (from apphost.Client, gone int) {
 	return b.from, b.gone
 }
 
-func startFake(t *testing.T) (*fakeBackend, *Server, string) {
+func startFake(t *testing.T) (*fakeBackend, *testServer, string) {
 	t.Helper()
 	b := &fakeBackend{host: nil, busy: make(chan struct{}, 1), release: make(chan struct{}), mu: sync.Mutex{}, from: nil, gone: 0}
-	srv, sock := startFastWith(t, func(o *Options) {
+	srv, sock := startFastWith(t, func(o *server.Options) {
 		o.Backends = []apphost.Spec{{Name: "fake", Capabilities: []string{"fake", "fake-2"}, Files: nil, New: func(h apphost.Host) apphost.Backend {
 			b.host = h
 			return b
@@ -79,7 +80,7 @@ func startFake(t *testing.T) (*fakeBackend, *Server, string) {
 }
 
 // fakePane は、ペインの中のコマンドの役。cmd（と text）を頼む。
-func fakePane(t *testing.T, srv *Server, sock string, c *rpc.Conn) func(cmd, text string) panecmd.Reply {
+func fakePane(t *testing.T, srv *testServer, sock string, c *rpc.Conn) func(cmd, text string) panecmd.Reply {
 	t.Helper()
 	_, first := createWS(t, c)
 	token := termToken(t, srv, first)
@@ -98,11 +99,11 @@ func TestBackendRequest(t *testing.T) {
 	if e, ok := c.Call(ctx, "fake.echo", struct{}{}, nil).(*rpc.Error); !ok || e.Code != rpc.CodeInvalidRequest {
 		t.Errorf("before hello: %v", e)
 	}
-	var h HelloResult
-	if err := c.Call(ctx, "session.hello", hello(Protocol.Major), &h); err != nil {
+	var h server.HelloResult
+	if err := c.Call(ctx, "session.hello", hello(server.Protocol.Major), &h); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(h.Capabilities, "fake") || !slices.Contains(h.Capabilities, "fake-2") || !slices.Contains(h.Capabilities, CapHandover) {
+	if !slices.Contains(h.Capabilities, "fake") || !slices.Contains(h.Capabilities, "fake-2") || !slices.Contains(h.Capabilities, server.CapHandover) {
 		t.Errorf("capabilities: %v", h.Capabilities)
 	}
 	var got map[string]int
@@ -116,8 +117,8 @@ func TestBackendRequest(t *testing.T) {
 	}
 }
 
-// App の仕事が続いている間も、ほかの要求（と serve の引き継ぎが待つ書きロック）は止まらない。
-func TestBackendDoesNotHoldTheLock(t *testing.T) {
+// App の仕事が続いている間も、serve の引き継ぎは待たない。
+func TestHandoverDoesNotWaitForBackends(t *testing.T) {
 	b, srv, sock := startFake(t)
 	c, _ := termClient(t, sock)
 	do := fakePane(t, srv, sock, c)
@@ -125,16 +126,19 @@ func TestBackendDoesNotHoldTheLock(t *testing.T) {
 	free := func(what string) {
 		t.Helper()
 		<-b.busy
-		locked := make(chan struct{})
+		// 引き継ぎは、状態を変える仕事が全部止まってから、状態を渡す
+		given := make(chan bool, 1)
 		go func() {
-			srv.opMu.Lock()
-			srv.opMu.Unlock() //nolint:staticcheck // 取れることだけを確かめる
-			close(locked)
+			got, _ := askSuccessor(t, c, sock, frame{Type: "hello", Versions: []int{2}, Error: "", State: nil, Accepts: nil})
+			given <- got.State != nil
 		}()
 		select {
-		case <-locked:
+		case ok := <-given:
+			if !ok {
+				t.Errorf("no state was handed over during the %s", what)
+			}
 		case <-time.After(5 * time.Second):
-			t.Errorf("the write lock waits for the %s", what)
+			t.Errorf("the handover waits for the %s", what)
 		}
 	}
 	wg.Go(func() { _ = c.Call(context.Background(), "fake.wait", struct{}{}, nil) })

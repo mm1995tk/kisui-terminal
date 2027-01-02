@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bufio"
@@ -21,6 +21,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
@@ -149,10 +150,10 @@ func (w *waiter) result(code int, reason string) {
 }
 
 // overServer は、fakeApp を動かせる serve と、ターミナルの場所に App を出せる Window と、そのターミナル term と、その中のプログラム from。
-func overServer(t *testing.T) (srv *Server, sock string, w *appWindow, term, from string) {
+func overServer(t *testing.T) (srv *testServer, sock string, w *appWindow, term, from string) {
 	t.Helper()
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
-	srv, sock = startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
+	srv, sock = startFastWith(t, func(o *server.Options) { o.Apps = []string{fakeAppName} })
 	w = newAppWindow(t, sock, "", "")
 	w.ws, term = createWS(t, w.c)
 	w.canCover()
@@ -162,7 +163,7 @@ func overServer(t *testing.T) (srv *Server, sock string, w *appWindow, term, fro
 // canCover は、ターミナルの場所に App を出せることを知らせる。
 func (w *appWindow) canCover() {
 	w.t.Helper()
-	h := hello(Protocol.Major)
+	h := hello(server.Protocol.Major)
 	h["capabilities"] = []string{commands.CapAppOver}
 	if err := w.c.Call(context.Background(), "session.hello", h, nil); err != nil {
 		w.t.Fatal(err)
@@ -267,12 +268,12 @@ func TestAppOverTerminalUnsaved(t *testing.T) {
 	if e, ok := errors.AsType[*rpc.Error](closePane(false)); !ok || string(e.Data) != `{"reason":"unsaved"}` {
 		t.Errorf("closing the pane: %v", e)
 	}
-	over, err := srv.panes.Get(term)
-	if err != nil {
+	var closed panecmd.Reply
+	if err := w.c.Call(context.Background(), "pane.run", map[string]any{"cmd": "close", "to": term, "from": map[string]any{"server": srv.ServerID(), "pane": term}}, &closed); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.ws.ClosePane(over.WorkspaceID, over.ID, over.Prog); !errors.Is(err, workspace.ErrPaneUnsaved) || len(w.panes()) != 1 {
-		t.Errorf("closing the terminal: %v, panes %v", err, w.panes())
+	if closed.OK || !strings.Contains(closed.Error, workspace.ErrPaneUnsaved.Error()) || len(w.panes()) != 1 {
+		t.Errorf("closing the terminal: %+v, panes %v", closed, w.panes())
 	}
 	p.waits()
 	if err := closePane(true); err != nil {
@@ -309,7 +310,7 @@ func TestAppOverTerminalWaiterGone(t *testing.T) {
 // ターミナルの場所に App を出せないときは、断る（頼んだプログラムは、ターミナルの中で動く）。
 func TestAppOverTerminalRefused(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
-	_, sock := startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
+	_, sock := startFastWith(t, func(o *server.Options) { o.Apps = []string{fakeAppName} })
 	w := newAppWindow(t, sock, "", "")
 	_, term := createWS(t, w.c)
 	from := inTerm(t, w.c, sock, term, askInTerm)
@@ -364,11 +365,12 @@ func TestAppOverTerminalOtherSession(t *testing.T) {
 // 引き継ぎ：App も、待っているプログラムとの接続も続く。落ちた App は、同じ引数と環境変数で始め直せる。待っているプログラムを
 // 受け取れない serve には、引き継がない。
 func TestHandoverKeepsAppRuns(t *testing.T) {
-	srv, sock, w, term, from := overServer(t)
+	_, sock, w, term, from := overServer(t)
 	p, _ := cover(t, from, w, term)
 	pid := w.open().PID
-	if _, _, err := srv.collect(handoverWriteVersion, []string{apps.AcceptsApps}); !errors.Is(err, apps.ErrSuccessorNoApps) {
-		t.Errorf("a successor that does not know waiting programs: %v", err)
+	noRuns := frame{Type: "hello", Versions: []int{2}, Error: "", State: nil, Accepts: []string{apps.AcceptsApps}}
+	if got, err := askSuccessor(t, w.c, sock, noRuns); got.State != nil || !strings.Contains(err.Error(), apps.ErrSuccessorNoApps.Error()) {
+		t.Errorf("a successor that does not know waiting programs: %+v %v", got, err)
 	}
 	handOver(t, w.c, sock)
 	p.waits()

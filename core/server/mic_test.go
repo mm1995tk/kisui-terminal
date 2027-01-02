@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bufio"
@@ -298,12 +298,7 @@ func TestMicStream(t *testing.T) {
 	}
 
 	// Window がつながっていなければ断る（probe も）
-	c.Close()
-	waitFor(t, "owner gone", func() bool {
-		srv.mu.Lock()
-		defer srv.mu.Unlock()
-		return srv.owner == nil
-	})
+	srv.closeWindow(t, c)
 	if r := paneCmdDo(t, sock, panecmd.Request{
 		Cmd:        "mic",
 		Probe:      true,

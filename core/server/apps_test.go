@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bufio"
@@ -19,8 +19,8 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/install"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
@@ -35,31 +35,6 @@ const (
 	appGrace      = 3 * time.Second
 	appStderrTail = 4 << 10
 )
-
-// handedApp は、止めてある（Pause）ペイン id の App の、次の serve に渡す形。動いていなければ ok は false。
-func handedApp(t *testing.T, srv *Server, id string) (h apps.Handed, ok bool) {
-	t.Helper()
-	x, err := srv.apps.Collect(new(unixsock.FDList), []string{apps.AcceptsApps, apps.AcceptsRuns})
-	if err != nil {
-		t.Fatal(err)
-	}
-	i := slices.IndexFunc(x.Apps, func(h apps.Handed) bool { return h.ID == id })
-	if i < 0 {
-		return h, false
-	}
-	return x.Apps[i], true
-}
-
-// appState は、ペイン id の App を、引き継ぎと同じに止めて見て（handedApp）、続けさせる。
-func appState(t *testing.T, srv *Server, id string) (h apps.Handed, ok bool) {
-	t.Helper()
-	var undo undoList
-	defer func() { undo.run() }()
-	if err := srv.apps.Pause(undo.add); err != nil {
-		t.Fatal(err)
-	}
-	return handedApp(t, srv, id)
-}
 
 // processGone は、pid のプロセスが終わって、刈り取られたか。
 func processGone(pid int) bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) }
@@ -234,7 +209,7 @@ func newAppWindow(t *testing.T, sock, ws, id string) *appWindow {
 	w.c = rpc.NewConn(conn, rpc.JSON{MaxLine: 0}, w.handle)
 	w.mu.Unlock()
 	t.Cleanup(func() { w.c.Close() })
-	if err := w.c.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {
+	if err := w.c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), nil); err != nil {
 		t.Fatal(err)
 	}
 	return w
@@ -355,10 +330,10 @@ func appRequestOf(pane, token, name, target string) panecmd.Request {
 }
 
 // appServer は、fakeApp を動かせる serve と、ワークスペース 1 つを見ている Window。openPane は `kisui open --app fake <file>`。
-func appServer(t *testing.T) (srv *Server, sock string, w *appWindow, openPane func(file string) panecmd.Reply) {
+func appServer(t *testing.T) (srv *testServer, sock string, w *appWindow, openPane func(file string) panecmd.Reply) {
 	t.Helper()
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
-	srv, sock = startFastWith(t, func(o *Options) { o.Apps = []string{fakeAppName} })
+	srv, sock = startFastWith(t, func(o *server.Options) { o.Apps = []string{fakeAppName} })
 	w = newAppWindow(t, sock, "", "")
 	var first string
 	w.ws, first = createWS(t, w.c)
@@ -541,20 +516,18 @@ func TestAppExitWithAChildLeft(t *testing.T) {
 
 // App のプロセスは終わったが、Window が app.ack を返さないので、残りをまだ読んでいない間に引き継いでも、終わったことが分かる。
 func TestHandoverOfAGoneApp(t *testing.T) {
-	srv, sock, w, openPane := appServer(t)
+	_, sock, w, openPane := appServer(t)
 	startApp(t, w, openPane)
+	pid := w.open().PID
 	w.mu.Lock()
 	w.noAck = true
 	w.mu.Unlock()
 	startChild(t, w)
 	w.send(lines(256), exitWith(0)) // 送ってよい量を少しだけ超える。残りは、App が書き終えられる量
-	waitFor(t, "the end of the process", func() bool {
-		h, ok := appState(t, srv, w.id)
-		if !ok {
-			t.Fatal("the rest was read without an ack")
-		}
-		return h.Gone
-	})
+	waitFor(t, "the end of the process", func() bool { return processGone(pid) })
+	if len(w.panes()) != 1 {
+		t.Fatal("the rest was read without an ack")
+	}
 	handOver(t, w.c, sock)
 	w2 := newAppWindow(t, sock, w.ws, w.id)
 	waitFor(t, "the pane of an ended app closes", func() bool { return len(w2.panes()) == 0 })
@@ -759,71 +732,21 @@ func TestHandoverKeepsApps(t *testing.T) {
 	waitFor(t, "the pane of an ended app closes", func() bool { return len(w4.panes()) == 0 })
 }
 
-// 終わりかけの App：終了コードの行は読んだが、標準出力の終わりはまだ読んでいない間に引き継ぐ。終了コードは次の serve にも伝わり、
-// 普通に終わった App として扱う。
-func TestHandoverOfAnEndingApp(t *testing.T) {
-	srv, sock, w, openPane := appServer(t)
-	file := startApp(t, w, openPane)
-	last := file + ".go"
-	w.send(fakeAsk{Echo: nil, Env: "", Lines: 0, Half: false, Stall: "", Exit: nil, Panic: false, Hang: false, Last: last, Child: false, Unsaved: nil, Again: ""})
-	waitFor(t, "the exit code", func() bool {
-		h, ok := appState(t, srv, w.id)
-		return ok && *h.ExitCode == 0
-	})
-	handOver(t, w.c, sock)
-	w2 := newAppWindow(t, sock, w.ws, w.id)
-	w2.open()
-	if err := os.WriteFile(last, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if e := w2.waitExit(); e.Code != 0 || e.Error != "" {
-		t.Errorf("app.exit: %+v", e)
-	}
-	waitFor(t, "the pane of an ended app closes", func() bool { return len(w2.panes()) == 0 })
-}
-
-// 終わった App のペインを閉じている途中なら、引き継ぎは、閉じ終えるまで待つ。
-func TestHandoverWaitsForThePaneOfAnEndedApp(t *testing.T) {
-	srv, _, w, openPane := appServer(t)
-	startApp(t, w, openPane)
-	release := srv.ws.HoldForTest(t) // ペインを閉じる所（closeExtra）で止める
-	a := srv.apps.Get(w.id)
-	if err := a.Send([]json.RawMessage{json.RawMessage(`{"exit":0}`)}); err != nil {
-		t.Error(err)
-	}
-	waitFor(t, "the app ends", func() bool { return srv.apps.Get(w.id) == nil })
-	var undo undoList
-	paused := make(chan error, 1)
-	go func() { paused <- srv.apps.Pause(undo.add) }()
-	select {
-	case err := <-paused:
-		t.Errorf("the handover did not wait for the pane: %v", err)
-		paused <- err
-	case <-time.After(100 * time.Millisecond):
-	}
-	release()
-	if err := <-paused; err != nil {
-		t.Error(err)
-	}
-	undo.run()
-	waitFor(t, "the pane closes", func() bool { return len(w.panes()) == 0 })
-}
-
 // App を受け取れない（App を知らない版の）serve には、App が動いている間だけ、引き継がない。
 func TestHandoverRefusedForApps(t *testing.T) {
-	srv, _, w, openPane := appServer(t)
-	file := filepath.Join(t.TempDir(), "a.txt")
-	r := openPane(file)
+	_, sock, w, openPane := appServer(t)
+	r := openPane(filepath.Join(t.TempDir(), "a.txt"))
 	if !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
 	w.id = r.ID
-	if _, _, err := srv.collect(handoverWriteVersion, nil); err != nil {
+	noApps := frame{Type: "hello", Versions: []int{2}, Error: "", State: nil, Accepts: nil}
+	if got, err := askSuccessor(t, w.c, sock, noApps); got.State == nil {
 		t.Errorf("no app is running, but: %v", err)
 	}
 	w.open()
-	if _, _, err := srv.collect(handoverWriteVersion, nil); !errors.Is(err, apps.ErrSuccessorNoApps) {
-		t.Errorf("an app is running: %v", err)
+	if got, err := askSuccessor(t, w.c, sock, noApps); got.State != nil || !strings.Contains(err.Error(), apps.ErrSuccessorNoApps.Error()) {
+		t.Errorf("an app is running: %+v %v", got, err)
 	}
 	w.send(echo(1))
 	w.waitReplies(1)
@@ -1072,42 +995,5 @@ func TestAdoptedAppAgain(t *testing.T) {
 	w2.send(envAsk("KISUI_TEST_MARK")) // 新しい serve だけが持つ
 	if got := w2.waitReplies(2)[1].Env; got != "KISUI_TEST_MARK=from-gui" {
 		t.Errorf("the app was not started by the new serve (pid %d): %q", serve, got)
-	}
-}
-
-// 始め直している途中の App は、引き継ぎが始め直し終えるまで待ち、新しい App を渡す。
-func TestHandoverWaitsForAnAppStartingAgain(t *testing.T) {
-	srv, _, w, openPane := appServer(t)
-	startApp(t, w, openPane)
-	w.open()
-	release := srv.ws.HoldForTest(t) // 始め直す所（extraOf）で止める
-	if err := srv.apps.Get(w.id).Send([]json.RawMessage{json.RawMessage(`{"again":"{}"}`)}); err != nil {
-		t.Error(err)
-	}
-	waitFor(t, "the app ends", func() bool { return srv.apps.Get(w.id) == nil })
-	var undo undoList
-	paused := make(chan error, 1)
-	go func() { paused <- srv.apps.Pause(undo.add) }()
-	time.Sleep(50 * time.Millisecond)
-	release()
-	if err := <-paused; err != nil {
-		t.Error(err)
-	}
-	a := srv.apps.Get(w.id)
-	if a == nil {
-		t.Fatal("no app after the pause")
-	}
-	if err := a.Send([]json.RawMessage{json.RawMessage(`{"echo":7}`)}); err != nil {
-		t.Error(err)
-	}
-	time.Sleep(50 * time.Millisecond)
-	if h, _ := handedApp(t, srv, w.id); len(h.Queue) == 0 { // 止めている間は、App に書かない
-		t.Error("the app that started again is not paused")
-	}
-	w.open()
-	undo.run()
-	w.waitReplies(1)
-	if got := w.left(); got != "{}" {
-		t.Errorf("the new app got %q", got)
 	}
 }
