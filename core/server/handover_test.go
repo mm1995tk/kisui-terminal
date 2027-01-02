@@ -109,7 +109,9 @@ func talkOnce(f *os.File, hello []byte, got string) int {
 	if err != nil {
 		return 1
 	}
-	if err := os.WriteFile(got, b, 0o600); err != nil {
+	// 断った古い serve は、このプロセスをすぐ止める。書きかけを読ませない
+	part := got + ".part"
+	if err := errors.Join(os.WriteFile(part, b, 0o600), os.Rename(part, got)); err != nil {
 		return 1
 	}
 	return 0
@@ -272,7 +274,8 @@ func handOver(t *testing.T, c *rpc.Conn, sock string) int {
 	return startHandOver(t, c, sock)()
 }
 
-// startHandOver は、handOver の頼みを送る。返した関数は、引き継ぎが終わるのを待って、新しい serve の pid を返す。
+// startHandOver は、handOver の頼みを送る。返した関数は、引き継ぎが終わり、古い serve が c を閉じるのを待って、新しい serve の pid を
+// 返す。閉じるまでの間は、次につないだ接続を、まだ古い serve が受けて断ることがある。
 func startHandOver(t *testing.T, c *rpc.Conn, sock string) (wait func() int) {
 	t.Helper()
 	t.Setenv(handoverChildEnv, sock)
@@ -296,6 +299,11 @@ func startHandOver(t *testing.T, c *rpc.Conn, sock string) (wait func() int) {
 			t.Fatalf("pid of the new serve: %d", r.PID)
 		}
 		stopServe(t, r.PID)
+		select {
+		case <-c.Done():
+		case <-time.After(5 * time.Second):
+			t.Fatal("the old serve did not close the GUI connection")
+		}
 		return r.PID
 	}
 }
@@ -384,13 +392,6 @@ func TestHandoverKeepsShellsRunning(t *testing.T) {
 	before := listTerms(t, c)
 
 	pid := handOver(t, c, sock)
-
-	// 古い serve は GUI の接続を閉じる
-	select {
-	case <-c.Done():
-	case <-time.After(5 * time.Second):
-		t.Fatal("the old serve did not close the GUI connection")
-	}
 	c2, nt2 := termClient(t, sock)
 	var info server.InfoResult
 	if err := c2.Call(ctx, "server.info", struct{}{}, &info); err != nil {

@@ -42,7 +42,7 @@ func startWith(t *testing.T, mod func(*server.Options)) (*testServer, string) {
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	sock := filepath.Join(dir, "serve.rpc")
-	srv := &testServer{Server: nil, terms: nil, watch: &windowWatch{gone: atomic.Int64{}, hold: atomic.Pointer[windowHold]{}}, done: make(chan struct{})}
+	srv := &testServer{Server: nil, terms: nil, watch: &windowWatch{host: nil, gone: atomic.Int64{}, hold: atomic.Pointer[windowHold]{}}, done: make(chan struct{})}
 	opts := server.Options{
 		SocketPath:   sock,
 		Shj:          server.Shj{Version: "v1", Commit: "abc", Channel: "stable"},
@@ -74,7 +74,7 @@ func startWith(t *testing.T, mod func(*server.Options)) (*testServer, string) {
 	}
 	opts.Backends = append(opts.Backends, apphost.Spec{
 		Name: "watch", Capabilities: nil, Files: nil,
-		New: func(apphost.Host) apphost.Backend { return srv.watch },
+		New: func(h apphost.Host) apphost.Backend { srv.watch.host = h; return srv.watch },
 	})
 	if srv.Server, err = server.Listen(opts); err != nil {
 		t.Fatal(err)
@@ -86,6 +86,7 @@ func startWith(t *testing.T, mod func(*server.Options)) (*testServer, string) {
 
 // windowWatch は、Window がいなくなった・替わったことを数える App の裏の処理。
 type windowWatch struct {
+	host apphost.Host
 	gone atomic.Int64
 	hold atomic.Pointer[windowHold]
 }
@@ -119,12 +120,14 @@ func (*windowWatch) Command(context.Context, panecmd.Request) (panecmd.Reply, er
 	return panecmd.Reply{}, errors.New("no command")
 }
 
-// closeWindow は、今の Window の接続 c を閉じ、serve が、Window がいなくなったことを知るのを待つ。
+// closeWindow は、今の Window の接続 c を閉じ、serve が、Window がいなくなったことを知って、その片付けを終えるのを待つ。
 func (s *testServer) closeWindow(t *testing.T, c *rpc.Conn) {
 	t.Helper()
 	before := s.watch.gone.Load()
 	c.Close()
 	waitFor(t, "the window is gone", func() bool { return s.watch.gone.Load() > before })
+	// gone は片付けの途中で増える。WhileOwner は、片付けと同時には進まない
+	s.watch.host.WhileOwner(nil, func() {})
 }
 
 func dial(t *testing.T, sock string) *rpc.Conn {
