@@ -1,4 +1,4 @@
-package scene
+package scene_test
 
 import (
 	"testing"
@@ -12,20 +12,21 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
 // caretOn is the caret of an editor that shows f.txt, with the keys in the region on.
-func caretOn(t *testing.T, on regions.Focus) Caret {
+func caretOn(t *testing.T, on regions.Focus) scene.Caret {
 	t.Helper()
 	x, _ := shown(t, "one\n")
 	r, pal, line, box := regions.Start(on), palette.New(), cmdline.New(), find.New()
 	r.Resize(sizes())
 	r.LaidOut(frame.Layout{SideShown: true, TermShown: false, ResizeMode: false, TermInPane: false, ExplorerShare: 0})
-	return Caret{
+	return scene.Caret{
 		Taker: route.TakerNone, Regions: &r, Search: search.NewPanel(settings.Search{Include: nil, Exclude: nil}),
-		Side: Side{
+		Side: scene.Side{
 			Desk: x.desk, Tree: explorer.New(x.desk.Top()), Pulls: nil, Link: nil, Root: x.desk.Top(), TreeRows: 20, OnTree: true, OnChanges: false,
 		},
 		Palette: &pal, PaletteW: 60, Review: new(review.State), Line: &line, Find: &box,
@@ -37,19 +38,19 @@ func TestTypingGoesWhereTheKeysAre(t *testing.T) {
 	for _, c := range []struct {
 		on    regions.Focus
 		taker route.Taker
-		want  TypingIn
+		want  scene.TypingIn
 	}{
-		{on: regions.FocusEditor, taker: route.TakerNone, want: TypingText},
-		{on: regions.FocusTerminal, taker: route.TakerNone, want: TypingTerminal},
-		{on: regions.FocusExplorer, taker: route.TakerNone, want: TypingNowhere},
-		{on: regions.FocusTerminal, taker: route.TakerPalette, want: TypingPalette},
-		{on: regions.FocusEditor, taker: route.TakerFind, want: TypingFind},
-		{on: regions.FocusEditor, taker: route.TakerCmdline, want: TypingCmdline},
-		{on: regions.FocusEditor, taker: route.TakerConfirm, want: TypingNowhere},
+		{on: regions.FocusEditor, taker: route.TakerNone, want: scene.TypingText},
+		{on: regions.FocusTerminal, taker: route.TakerNone, want: scene.TypingTerminal},
+		{on: regions.FocusExplorer, taker: route.TakerNone, want: scene.TypingNowhere},
+		{on: regions.FocusTerminal, taker: route.TakerPalette, want: scene.TypingPalette},
+		{on: regions.FocusEditor, taker: route.TakerFind, want: scene.TypingFind},
+		{on: regions.FocusEditor, taker: route.TakerCmdline, want: scene.TypingCmdline},
+		{on: regions.FocusEditor, taker: route.TakerConfirm, want: scene.TypingNowhere},
 	} {
 		x := caretOn(t, c.on)
 		x.Taker = c.taker
-		if got := x.Typing(); got.In != c.want || got.Shown != (c.want != TypingNowhere) {
+		if got := x.Typing(); got.In != c.want || got.Shown != (c.want != scene.TypingNowhere) {
 			t.Errorf("keys in %v, taken by %v: typing goes to %+v, want %v", c.on, c.taker, got, c.want)
 		}
 	}
@@ -59,7 +60,7 @@ func TestTypingGoesWhereTheKeysAre(t *testing.T) {
 func TestTypingNowhereWithoutAFile(t *testing.T) {
 	x := caretOn(t, regions.FocusEditor)
 	x.Side.Desk.Close(x.Side.Desk.Cur())
-	if got := x.Typing(); got.In != TypingNowhere || got.Shown {
+	if got := x.Typing(); got.In != scene.TypingNowhere || got.Shown {
 		t.Errorf("typing goes to %+v", got)
 	}
 }
@@ -85,8 +86,8 @@ func TestCaretOfTheSideBar(t *testing.T) {
 func TestGuideOfCtrl(t *testing.T) {
 	x, tab := shown(t, "one\n")
 	var k editkeys.State
-	typing := TextKeys{Desk: x.desk, Keys: &k, Focus: regions.FocusEditor, Taker: route.TakerNone, CtrlHeld: true, Field: false}
-	guide := func(x TextKeys) bool { _, _, ok := x.CtrlGuide(); return ok }
+	typing := scene.TextKeys{Desk: x.desk, Keys: &k, Focus: regions.FocusEditor, Taker: route.TakerNone, CtrlHeld: true, Field: false}
+	guide := func(x scene.TextKeys) bool { _, _, ok := x.CtrlGuide(); return ok }
 	if guide(typing) || !typing.WantsReleases() || typing.TypedInto() != nil {
 		t.Error("normal mode is taken for insert mode")
 	}

@@ -1,4 +1,4 @@
-package searching
+package searching_test
 
 import (
 	"slices"
@@ -9,7 +9,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/searching"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
@@ -19,18 +21,25 @@ import (
 // searched is the project search of a folder.
 type searched struct {
 	opstest.Folder
-	SearchWindow
-	view  SearchView
+	searching.SearchWindow
+	view  searching.SearchView
+	panel *search.Panel
 	tours *agent.State
 }
 
 func open(t *testing.T, files map[string]string) searched {
 	t.Helper()
+	return openIn(t, files, false)
+}
+
+// openIn is open, in single-file mode or not.
+func openIn(t *testing.T, files map[string]string, single bool) searched {
+	t.Helper()
 	f, tours := opstest.Open(t, files), new(agent.State)
 	panel := search.NewPanel(settings.Search{Include: nil, Exclude: nil})
-	return searched{Folder: f, tours: tours, view: NewSearchView(panel, f.Desk, f.Regions.Sizes(), f.Root), SearchWindow: NewSearchWindow(
+	return searched{Folder: f, tours: tours, panel: panel, view: searching.NewSearchView(panel, f.Desk, f.Regions.Sizes(), f.Root), SearchWindow: searching.NewSearchWindow(
 		panel, f.Desk, f.Files, f.Keys,
-		stage.NewEdits(f.Files, tours, f.Root), f.Status, f.Root, false,
+		stage.NewEdits(f.Files, tours, f.Root), f.Status, f.Root, single,
 		settings.Search{Include: nil, Exclude: []string{"vendor/**"}},
 	)}
 }
@@ -132,8 +141,7 @@ func TestTourRefusesTheReplacement(t *testing.T) {
 }
 
 func TestSingleFileModeSearchesNoProject(t *testing.T) {
-	x := open(t, nil)
-	x.single = true
+	x := openIn(t, nil, true)
 	x.SearchWindow.Open(search.FQuery)
 	x.OpenArgs("two", false)
 	if x.panel.Open() {
@@ -157,17 +165,19 @@ func TestPreviewOfTheFoundLine(t *testing.T) {
 
 func TestPressingInTheWindow(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "two\ntwo\n"})
-	if effs := x.Press(searchTogglesAt, 0); effs != nil || x.panel.CaseSens() {
+	if effs := x.Press(0, 0); effs != nil || x.panel.CaseSens() {
 		t.Error("a press in the closed window does something")
 	}
 	x.finds(t, "two", false)
 	x.view.Fit()
-	x.Press(searchTogglesAt, 1)
-	x.Press(searchTogglesAt, 9)
+	window, _ := shape.Search(x.view.Shown())
+	toggles, word := opstest.ItemAt(t, window, shape.KeyName("alt+w"))
+	x.Press(toggles, word)
+	x.Press(toggles, 9)
 	if !x.panel.Word() || x.panel.CaseSens() {
 		t.Errorf("word %v, case %v", x.panel.Word(), x.panel.CaseSens())
 	}
-	x.Press(searchHitsAt, 1)
+	x.Press(toggles+1, 1) // the lines that are found come after the conditions
 	if x.panel.Cursor() != 1 {
 		t.Errorf("line %d is picked", x.panel.Cursor())
 	}

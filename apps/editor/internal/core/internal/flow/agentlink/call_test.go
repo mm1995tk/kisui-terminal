@@ -1,4 +1,4 @@
-package agentlink
+package agentlink_test
 
 import (
 	"context"
@@ -14,13 +14,14 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
 // answered is the one answer that tool gives at once.
-func answered(t *testing.T, s *State, d *desk.State, tool string, args map[string]string) ide.Reply {
+func answered(t *testing.T, s *agentlink.State, d *desk.State, tool string, args map[string]string) ide.Reply {
 	t.Helper()
 	outs, _ := call(t, s, d, tool, args)
 	rs := told(outs)
@@ -31,7 +32,7 @@ func answered(t *testing.T, s *State, d *desk.State, tool string, args map[strin
 }
 
 // object is the JSON that tool answers with.
-func object(t *testing.T, s *State, d *desk.State, tool string, args map[string]string) map[string]any {
+func object(t *testing.T, s *agentlink.State, d *desk.State, tool string, args map[string]string) map[string]any {
 	t.Helper()
 	r := answered(t, s, d, tool, args)
 	if r.Err != nil {
@@ -100,7 +101,7 @@ func TestClosingProposals(t *testing.T) {
 	}
 	var said []string
 	for _, o := range outs {
-		if n, ok := o.(Notice); ok {
+		if n, ok := o.(agentlink.Notice); ok {
 			said = append(said, n.Msg.String())
 		}
 	}

@@ -1,4 +1,4 @@
-package comparing
+package comparing_test
 
 import (
 	"testing"
@@ -16,6 +16,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/comparing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -31,9 +32,13 @@ import (
 // it what those answer.
 type compared struct {
 	opstest.Folder
-	Diffs
-	reviews Reviews
+	comparing.Diffs
+	follow  comparing.Followup
+	reviews comparing.Reviews
+	review  *review.State
 	asked   *ask.State[func() []event.Effect]
+	pal     *ops.Palette
+	trust   *trust.State
 	tours   *agent.State
 }
 
@@ -42,17 +47,19 @@ func open(t *testing.T, files map[string]string) compared {
 	f, asked, pal := opstest.Open(t, files), new(ask.State[func() []event.Effect]), ops.NewPalette()
 	link := agentlink.New(f.Root, true, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	pulls := pullreq.New(f.Root, worktree.Repo{Top: f.Root, Branch: "feature"})
-	follow := NewFollowup(
-		f.Files, f.Desk, f.Tree, &pulls, new(trust.State), asked, pal, f.Status, f.Root,
-		NewDiffFollowup(f.Files, f.Stage, f.Desk, &link, f.Status),
-		NewReviewFollowup(
+	trusted := new(trust.State)
+	follow := comparing.NewFollowup(
+		f.Files, f.Desk, f.Tree, &pulls, trusted, asked, pal, f.Status, f.Root,
+		comparing.NewDiffFollowup(f.Files, f.Stage, f.Desk, &link, f.Status),
+		comparing.NewReviewFollowup(
 			f.Files, f.Disk, f.Desk, f.Stage, f.Lang.Popups(), pulls.Review(), stage.NewEdits(f.Files, link.Agent(), f.Root),
 			pal, f.Status,
 		),
 	)
 	return compared{
-		Folder: f, Diffs: NewDiffs(f.Stage, f.Desk, follow), reviews: NewReviews(f.Desk, f.Regions, &pulls, follow),
-		asked: asked, tours: link.Agent(),
+		Folder: f, Diffs: comparing.NewDiffs(f.Stage, f.Desk, follow), follow: follow,
+		reviews: comparing.NewReviews(f.Desk, f.Regions, &pulls, follow), review: pulls.Review(),
+		asked: asked, pal: pal, trust: trusted, tours: link.Agent(),
 	}
 }
 
@@ -77,7 +84,7 @@ func thread(line int, body string) *prdata.Thread {
 
 // reviewed does what an outcome of the review asks.
 func (x compared) reviewed(o review.Outcome) []event.Effect {
-	return x.comparing.PullDid([]pullreq.Outcome{pullreq.InReview{Out: o}})
+	return x.follow.PullDid([]pullreq.Outcome{pullreq.InReview{Out: o}})
 }
 
 // ---- diff mode ----
@@ -85,23 +92,24 @@ func (x compared) reviewed(o review.Outcome) []event.Effect {
 func TestDiffModeShowsItsList(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "1\n2\n"})
 	opstest.Only[event.Run](t, x.FocusList())
-	if !x.desk.Diff().On() || !x.Regions.Layout().SideShown {
-		t.Errorf("on %v, layout %+v", x.desk.Diff().On(), x.Regions.Layout())
+	if !x.Desk.Diff().On() || !x.Regions.Layout().SideShown {
+		t.Errorf("on %v, layout %+v", x.Desk.Diff().On(), x.Regions.Layout())
 	}
 	if x.FocusList(); x.Regions.Focus() != regions.FocusChanges {
 		t.Errorf("the keys are in %v", x.Regions.Focus())
 	}
 	x.Toggle()
-	if x.desk.Diff().On() || x.Regions.Focus() != regions.FocusExplorer {
-		t.Errorf("closed: on %v, the keys are in %v", x.desk.Diff().On(), x.Regions.Focus())
+	if x.Desk.Diff().On() || x.Regions.Focus() != regions.FocusExplorer {
+		t.Errorf("closed: on %v, the keys are in %v", x.Desk.Diff().On(), x.Regions.Focus())
 	}
 }
 
 func TestSingleFileModeHasNoDiffMode(t *testing.T) {
 	x := open(t, nil)
-	x.Diffs.stage.Single = true
-	if effs := append(x.Diffs.Open(gitdiff.BaseHead), x.CycleSides()...); effs != nil || x.desk.Diff().On() {
-		t.Errorf("%#v, on %v", effs, x.desk.Diff().On())
+	x.Stage.Single = true
+	single := comparing.NewDiffs(x.Stage, x.Desk, x.follow)
+	if effs := append(single.Open(gitdiff.BaseHead), single.CycleSides()...); effs != nil || x.Desk.Diff().On() {
+		t.Errorf("%#v, on %v", effs, x.Desk.Diff().On())
 	}
 }
 
@@ -110,7 +118,7 @@ func TestLeavingTheList(t *testing.T) {
 	leaves := func(o gitdiff.Outcome, want regions.Focus) {
 		t.Helper()
 		x.Regions.SetFocus(regions.FocusChanges)
-		if x.comparing.DiffDid([]gitdiff.Outcome{o}); x.Regions.Focus() != want {
+		if x.follow.DiffDid([]gitdiff.Outcome{o}); x.Regions.Focus() != want {
 			t.Errorf("%T: the keys are in %v, want %v", o, x.Regions.Focus(), want)
 		}
 	}
@@ -137,10 +145,10 @@ func TestOpeningAChange(t *testing.T) {
 
 func TestDiffAskedByTheControlSocket(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "1\n"})
-	if a, _ := x.comparing.Asked(x.Root); a.Wire().OK || !x.desk.Diff().On() {
-		t.Errorf("a folder: answered %+v, on %v", a.Wire(), x.desk.Diff().On())
+	if a, _ := x.follow.Asked(x.Root); a.Wire().OK || !x.Desk.Diff().On() {
+		t.Errorf("a folder: answered %+v, on %v", a.Wire(), x.Desk.Diff().On())
 	}
-	if a, _ := x.comparing.Asked(x.At("a.txt")); !a.Wire().OK {
+	if a, _ := x.follow.Asked(x.At("a.txt")); !a.Wire().OK {
 		t.Errorf("answered %+v", a.Wire())
 	}
 	x.Shows(t, "a.txt", 0)
@@ -154,19 +162,19 @@ func TestQuestionOfAPullRequest(t *testing.T) {
 		return func() []pullreq.Outcome { return []pullreq.Outcome{pullreq.Notice{Msg: msg.S(what), Bad: false}} }
 	}
 	for key, want := range map[string]string{"y": "yes", "n": "no"} {
-		x.comparing.PullDid([]pullreq.Outcome{pullreq.Ask{
+		x.follow.PullDid([]pullreq.Outcome{pullreq.Ask{
 			Prompt: msg.S("?"), Yes: msg.S(""), No: msg.S(""), OnYes: says("yes"), OnNo: says("no"),
 		}})
 		ops.AnswerKey(x.asked, key)
 		x.Says(t, want, false)
 	}
-	x.comparing.PullDid([]pullreq.Outcome{pullreq.Pick{Rows: make([]gitdiff.PRRow, 2), OnPick: func(i int) []pullreq.Outcome {
+	x.follow.PullDid([]pullreq.Outcome{pullreq.Pick{Rows: make([]gitdiff.PRRow, 2), OnPick: func(i int) []pullreq.Outcome {
 		return []pullreq.Outcome{pullreq.Notice{Msg: msg.S([]string{"first", "second"}[i]), Bad: false}}
 	}}})
-	if !x.comparing.pal.Open() || !x.Status.Msg().IsZero() {
-		t.Errorf("listed %v, the status line says %q", x.comparing.pal.Open(), x.Status.Msg())
+	if !x.pal.Open() || !x.Status.Msg().IsZero() {
+		t.Errorf("listed %v, the status line says %q", x.pal.Open(), x.Status.Msg())
 	}
-	x.comparing.pal.Picked(1)
+	x.pal.Picked(1)
 	x.Says(t, "second", false)
 }
 
@@ -174,14 +182,14 @@ func TestQuestionOfAPullRequest(t *testing.T) {
 func TestPullRequestWaitsForTheTrust(t *testing.T) {
 	x := open(t, nil)
 	extcmd.Restrict(x.Root, extcmd.Guard)
-	x.comparing.PullDid([]pullreq.Outcome{pullreq.Trust{}})
-	if x.comparing.trust.Ask() == nil {
+	x.follow.PullDid([]pullreq.Outcome{pullreq.Trust{}})
+	if x.trust.Ask() == nil {
 		t.Error("not trusted: not asked")
 	}
 	x = open(t, nil)
 	extcmd.Restrict(x.Root, extcmd.Off)
-	x.comparing.PullDid([]pullreq.Outcome{pullreq.Trust{}})
-	if x.comparing.trust.Ask() != nil {
+	x.follow.PullDid([]pullreq.Outcome{pullreq.Trust{}})
+	if x.trust.Ask() != nil {
 		t.Error("trusted: asked")
 	}
 }
@@ -196,7 +204,7 @@ func TestGoingToAThread(t *testing.T) {
 	x.Shows(t, "a.txt", 2)
 	x.reviewed(review.Goto{Path: "a.txt", Line: 0})
 	x.Shows(t, "a.txt", 2)
-	x.Files.Jump(x.desk.Cur(), -1, func(*desk.Tab) (none desk.Hang) { return none })
+	x.Files.Jump(x.Desk.Cur(), -1, func(*desk.Tab) (none desk.Hang) { return none })
 	x.Shows(t, "b.txt", 0)
 }
 
@@ -212,7 +220,7 @@ func TestComposingClosesThePopups(t *testing.T) {
 
 // suggested is x with the card of a thread open that suggests "new" for line.
 func (x compared) suggested(line int) review.Outcome {
-	r := x.comparing.review.review
+	r := x.review
 	r.OpenCard(thread(line, "```suggestion\nnew\n```"), "a.txt")
 	return r.ApplySuggestion(false)[0]
 }
@@ -224,8 +232,8 @@ func TestSuggestionIsSaved(t *testing.T) {
 	x.Holds(t, "a.txt", "1\nnew\n3\n")
 	x.Shows(t, "a.txt", 1)
 	x.Says(t, dict.Current().ReviewSuggestionApplied("a.txt"), false)
-	if x.comparing.review.review.Card() != nil || x.Regions.Focus() != regions.FocusEditor {
-		t.Errorf("the card is open %v, the keys are in %v", x.comparing.review.review.Card() != nil, x.Regions.Focus())
+	if x.review.Card() != nil || x.Regions.Focus() != regions.FocusEditor {
+		t.Errorf("the card is open %v, the keys are in %v", x.review.Card() != nil, x.Regions.Focus())
 	}
 }
 
@@ -249,7 +257,7 @@ func TestSuggestionIsRefused(t *testing.T) {
 			x.reviewed(x.suggested(c.line))
 			x.Says(t, c.want, true)
 			x.Holds(t, "a.txt", "1\n2\n")
-			if x.comparing.review.review.Card() == nil {
+			if x.review.Card() == nil {
 				t.Error("the card is closed")
 			}
 		})

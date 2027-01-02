@@ -1,4 +1,4 @@
-package configuring
+package configuring_test
 
 import (
 	"os"
@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/configuring"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
@@ -24,13 +25,21 @@ import (
 // project is a folder whose settings are config, which is trusted or not, with what reads them.
 type project struct {
 	opstest.Folder
-	Configuration
-	trust FolderTrust
+	configuring.Configuration
+	inUse *configuring.InUse
+	trust configuring.FolderTrust
+	state *trust.State
 	panel *search.Panel
 }
 
 // configured is a folder with the settings config, in an otherwise empty home.
 func configured(t *testing.T, config string, trusted bool) project {
+	t.Helper()
+	return configuredIn(t, config, trusted, false)
+}
+
+// configuredIn is configured, in single-file mode or not.
+func configuredIn(t *testing.T, config string, trusted, single bool) project {
 	t.Helper()
 	home := t.TempDir()
 	for _, name := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
@@ -44,14 +53,15 @@ func configured(t *testing.T, config string, trusted bool) project {
 		}
 	}
 	state := trust.Open(build, f.Root)
-	c := NewConfiguration(
-		&InUse{Config: new(settings.Config), Commands: nil}, build, f.Root, false, &state, f.Status, f.UI, f.Lang, f.Tree,
+	inUse := &configuring.InUse{Config: new(settings.Config), Commands: nil}
+	c := configuring.NewConfiguration(
+		inUse, build, f.Root, single, &state, f.Status, f.UI, f.Lang, f.Tree,
 		f.Keys,
 	)
 	panel, pulls := search.NewPanel(settings.Search{Include: nil, Exclude: nil}), pullreq.New(f.Root, worktree.Repo{Top: "", Branch: ""})
 	return project{
-		Folder: f, Configuration: c, panel: panel,
-		trust: NewFolderTrust(&state, c, f.Disk.Servers, panel, f.Tree, f.Desk, &pulls, f.Status, f.Root),
+		Folder: f, Configuration: c, inUse: inUse, state: &state, panel: panel,
+		trust: configuring.NewFolderTrust(&state, c, f.Disk.Servers, panel, f.Tree, f.Desk, &pulls, f.Status, f.Root),
 	}
 }
 
@@ -116,14 +126,14 @@ func TestTrustReadsWhatWasLeftOut(t *testing.T) {
 	}
 	p.trust.Command()
 	p.trust.Key("esc")
-	if got := p.inUse.Config.Editor.LineNumber; got != "absolute" || !p.trust.state.Restricted() {
-		t.Errorf("not trusted: line-number = %q, restricted %v", got, p.trust.state.Restricted())
+	if got := p.inUse.Config.Editor.LineNumber; got != "absolute" || !p.state.Restricted() {
+		t.Errorf("not trusted: line-number = %q, restricted %v", got, p.state.Restricted())
 	}
 	p.trust.Command()
 	p.trust.Key("j")
 	p.trust.Key("enter")
-	if got := p.inUse.Config.Editor.LineNumber; got != "relative" || p.trust.state.Restricted() {
-		t.Errorf("trusted: line-number = %q, restricted %v", got, p.trust.state.Restricted())
+	if got := p.inUse.Config.Editor.LineNumber; got != "relative" || p.state.Restricted() {
+		t.Errorf("trusted: line-number = %q, restricted %v", got, p.state.Restricted())
 	}
 	if got := p.panel.In(search.FExclude).Value(); got != "vendor/**" {
 		t.Errorf("the search excludes %q", got)
@@ -138,8 +148,8 @@ func TestTrustKeepsTheMistakeInTheSettings(t *testing.T) {
 	p.trust.Command()
 	p.trust.Key("j")
 	p.trust.Key("enter")
-	if p.trust.state.Restricted() || !p.Status.Bad() || !strings.Contains(p.Status.Msg().String(), "config.toml") {
-		t.Errorf("restricted %v, the status line says %q", p.trust.state.Restricted(), p.Status.Msg())
+	if p.state.Restricted() || !p.Status.Bad() || !strings.Contains(p.Status.Msg().String(), "config.toml") {
+		t.Errorf("restricted %v, the status line says %q", p.state.Restricted(), p.Status.Msg())
 	}
 }
 
@@ -154,22 +164,22 @@ func TestTrustThatIsNotKept(t *testing.T) {
 	p.trust.Command()
 	p.trust.Key("j")
 	p.trust.Key("enter")
-	if p.trust.state.Restricted() || !p.Status.Bad() || !dicttest.Is(p.Status.Msg(), dict.Dict.TrustErrorSave) {
-		t.Errorf("restricted %v, the status line says %q", p.trust.state.Restricted(), p.Status.Msg())
+	if p.state.Restricted() || !p.Status.Bad() || !dicttest.Is(p.Status.Msg(), dict.Dict.TrustErrorSave) {
+		t.Errorf("restricted %v, the status line says %q", p.state.Restricted(), p.Status.Msg())
 	}
 }
 
 func TestSingleFileModeAsksForNoTrust(t *testing.T) {
-	p := configured(t, "", false)
-	p.trust.config.single = true
-	if p.trust.Command(); p.trust.state.Ask() != nil {
+	p := configuredIn(t, "", false, true)
+	if p.trust.Command(); p.state.Ask() != nil {
 		t.Error("asked")
 	}
 }
 
 func TestChoosingATheme(t *testing.T) {
 	f := opstest.Open(t, nil)
-	x := NewThemes(f.UI, f.Status, ops.NewPalette())
+	pal := ops.NewPalette()
+	x := configuring.NewThemes(f.UI, f.Status, pal)
 	x.Choose("light")
 	x.Choose("nope")
 	if want := []string{"theme light-plus"}; !slices.Equal(f.UI.Told, want) || !f.Status.Bad() {
@@ -178,10 +188,10 @@ func TestChoosingATheme(t *testing.T) {
 	f.UI.Told = nil
 	x.Choose("")
 	names := theme.Names()
-	if !x.palette.Open() || len(x.palette.Rows()) != len(names) || f.UI.Told != nil {
-		t.Fatalf("open %v with %d rows, told %q", x.palette.Open(), len(x.palette.Rows()), f.UI.Told)
+	if !pal.Open() || len(pal.Rows()) != len(names) || f.UI.Told != nil {
+		t.Fatalf("open %v with %d rows, told %q", pal.Open(), len(pal.Rows()), f.UI.Told)
 	}
-	x.palette.Picked(1)
+	pal.Picked(1)
 	if want := []string{"theme " + names[1]}; !slices.Equal(f.UI.Told, want) || f.Status.Bad() {
 		t.Errorf("the UI is told %q, want %q", f.UI.Told, want)
 	}

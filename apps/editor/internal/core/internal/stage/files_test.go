@@ -1,4 +1,4 @@
-package stage
+package stage_test
 
 import (
 	"os"
@@ -12,13 +12,16 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // shelf shows the files of a folder and writes them.
 type shelf struct {
-	Files
-	Disk
+	stage.Files
+	stage.Disk
+	on   stage.Stage
+	keys *editkeys.State
 }
 
 // filesIn is what shows and writes the files of a new folder, which holds a.txt and b.txt of three lines
@@ -36,10 +39,11 @@ func filesIn(t *testing.T, f regions.Focus, single bool) shelf {
 	t.Cleanup(lang.Stop)
 	s, _ := on(f, laid(true, false, false), single)
 	status := new(statusline.State)
-	disk := Disk{
-		Desk: &d, Servers: Servers{Lang: &lang, Status: status, Single: single}, Tree: explorer.New(root), Status: status, Root: root,
+	disk := stage.Disk{
+		Desk: &d, Servers: stage.Servers{Lang: &lang, Status: status, Single: single}, Tree: explorer.New(root), Status: status, Root: root,
 	}
-	return shelf{Files: NewFiles(s, disk, new(editkeys.State), func(uint32) {}), Disk: disk}
+	keys := new(editkeys.State)
+	return shelf{Files: stage.NewFiles(s, disk, keys, func(uint32) {}), Disk: disk, on: s, keys: keys}
 }
 
 func (f shelf) at(name string) string { return filepath.Join(f.Root, name) }
@@ -53,7 +57,7 @@ func TestShowGivesTheKeysToWhatIsShown(t *testing.T) {
 	if f.Show(f.at("folder"), func(*desk.Tab) { t.Error("the cursor is put in a file that is not shown") }) {
 		t.Error("a folder is shown")
 	}
-	if got := f.stage.Regions.Focus(); got != regions.FocusExplorer {
+	if got := f.on.Regions.Focus(); got != regions.FocusExplorer {
 		t.Errorf("the keys went to %v", got)
 	}
 	if !f.Show(f.at("a.txt"), func(tab *desk.Tab) { f.PutAt(tab, 2, 99) }) {
@@ -62,7 +66,7 @@ func TestShowGivesTheKeysToWhatIsShown(t *testing.T) {
 	if got, want := f.Desk.CurText().Buf.Cur, (buffer.Pos{Row: 1, Col: 3}); got != want {
 		t.Errorf("the cursor is at %v, want %v", got, want)
 	}
-	if got := f.stage.Regions.Focus(); got != regions.FocusEditor {
+	if got := f.on.Regions.Focus(); got != regions.FocusEditor {
 		t.Errorf("the keys are in %v", got)
 	}
 }
@@ -72,12 +76,12 @@ func TestGoToIsGoneBackOn(t *testing.T) {
 	f := filesIn(t, regions.FocusEditor, false)
 	f.Show(f.at("a.txt"), func(tab *desk.Tab) { f.PutAt(tab, 3, 0) })
 	f.GoTo(f.at("b.txt"), nil)
-	f.stage.Focus(regions.FocusExplorer)
+	f.on.Focus(regions.FocusExplorer)
 	f.Jump(f.Desk.Cur(), -1, func(*desk.Tab) (none desk.Hang) { return none })
 	if tab := f.Desk.CurText(); tab.Path() != f.at("a.txt") || tab.Buf.Cur.Row != 2 {
 		t.Errorf("back in %s at %v", tab.Path(), tab.Buf.Cur)
 	}
-	if got := f.stage.Regions.Focus(); got != regions.FocusEditor {
+	if got := f.on.Regions.Focus(); got != regions.FocusEditor {
 		t.Errorf("the keys are in %v", got)
 	}
 }
@@ -88,7 +92,7 @@ func TestClosingTheLastFile(t *testing.T) {
 		f := filesIn(t, regions.FocusEditor, single)
 		f.Open(f.at("a.txt"))
 		f.Close(f.Desk.CurTab())
-		if got := f.stage.Regions.Focus(); got != want {
+		if got := f.on.Regions.Focus(); got != want {
 			t.Errorf("single %v: the keys are in %v, want %v", single, got, want)
 		}
 	}
