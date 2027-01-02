@@ -2,7 +2,8 @@
 import { T } from "../../../../i18n/index.ts";
 import { createMemo, Show, type JSX } from "solid-js";
 
-import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
+import type { TabItem } from "../../../../features/workspaces/rows.ts";
+import type { Health } from "../../../../features/workspaces/machine_bands.ts";
 import {
   tabMark,
   type TabMark,

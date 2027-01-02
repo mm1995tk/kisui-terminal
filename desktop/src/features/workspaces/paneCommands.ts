@@ -8,7 +8,7 @@
 //
 // キーの行き先：pane.focus は、人のキーをその Pane へ向ける。リモートの Machine の Pane からは、Window の前の人が
 // 時間を決めて許している間（paneGrant.ts）か、キーが今その Machine の Terminal tab に向いていて、行き先の Pane もその Machine の
-// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/tabCommands.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない
+// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/reachable_tabs.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない
 // （zoom は、その Terminal tab でキーを向けている Pane だけを出すので、キーの行き先は変わらない）。
 import { untrack, type Accessor } from "solid-js";
 
@@ -36,10 +36,10 @@ import type { GwsState } from "./model.ts";
 import type { Row } from "./rows.ts";
 import type { ShowPane } from "./showPane.ts";
 import type { TabPanes } from "./tabPanes.ts";
-import { keysMayMove, tabEntries } from "./tabs/tabCommands.ts";
+import { keysMayMove, tabEntries } from "./tabs/reachable_tabs.ts";
 
 /** 1 回の `kisui pane resize` が動かす回数の上限（1 回分は分割の 2%。50 回で分割の全体） */
-export const MAX_RESIZE_STEPS = 50;
+const MAX_RESIZE_STEPS = 50;
 
 /** 指された Pane 1 つ。 */
 interface PaneRef {

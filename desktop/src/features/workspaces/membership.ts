@@ -1,11 +1,11 @@
 // どの中身（ターミナルのタブ・ブラウザ・DB・空のタブ）が、どのワークスペースの、どの Tab の、どの場所に属するかを変える決まり。
-// 足す・外す・移す・並べる・組から出す・マシンの一覧に合わせる、の全部がここにある。
+// 足す・外す・移す・並べる・組から出す、の全部がここにある。マシンの一覧に合わせるのは reconcile.ts。
 //
 // ワークスペースの記録（Gws）には、中身の並び（tabs）から決まるものが 2 つ付いている：1 つの Tab に並べた組（mixed）と、最後に使った
 // ターミナルのタブ（term）。中身の並びを変えたら、必ず settle がこの 2 つを合わせるので、呼ぶ側（閉じる・移す・並べる操作）は、
 // 組や term のことを知らなくてよい。
 //
-// 組の木の形と、画面に出る Tab の読み方は mixed.ts、ワークスペースそのもの（作る・名前・順・保存）は model.ts。
+// 組の木の形と、画面に出る Tab の読み方は mixed.ts、ワークスペースそのもの（作る・名前・順）は model.ts。
 // DOM も Tauri も Solid も使わない。
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
@@ -30,8 +30,6 @@ import {
   type MixedTab,
 } from "./mixed.ts";
 import {
-  addBrowserWorkspace,
-  addWorkspace,
   emptyTabOf,
   gwsOfTab,
   gwsOfTerm,
@@ -255,7 +253,7 @@ export function moveTabTo(
  * 動かせるのは同じワークスペースの中だけ。before がそのワークスペースのタブでなければ、一番後ろへ動かす（別のワークスペースへは移さない）。
  * 動かさなかったときは null。
  */
-export function moveTabBefore(
+function moveTabBefore(
   s: GwsState,
   id: string,
   key: string,
@@ -360,249 +358,312 @@ export function leaveTab(s: GwsState, gid: string, key: string): GwsState {
   );
 }
 
-/** reconcile に渡す、マシンのワークスペースの一覧（つながって一覧が分かっているマシンだけ）。 */
-export type Lists = Record<
-  string,
-  readonly { id: WorkspaceId; title: string }[] | undefined
->;
-
-export interface ReconcileInput {
-  lists: Lists;
-  /**
-   * 内蔵ブラウザのタブ全部。まだ読んでいない・内蔵ブラウザを使わないときは undefined
-   * （そのときは、ブラウザのタブの記録を捨てず、足しもしない）。
-   */
-  browser?: readonly { id: string; target: string; workspace: WorkspaceId }[];
-  /**
-   * GUI のワークスペースの記録より前の、並び順だけの記録（features/workspaces/order.ts）。新しく作るワークスペースを、この順に並べる。
-   * GUI のワークスペースの記録を持たない GUI が初めて一覧を見たときの、並びの移し方
-   */
-  legacyOrder?: readonly { target: string; id: WorkspaceId }[];
-  /**
-   * 一覧に無くても外さないターミナルのタブ（termKey）。作ったばかりで、マシンの一覧の知らせがまだ届いていないもの
-   */
-  keep?: ReadonlySet<string>;
-}
-
-export interface Reconciled {
-  state: GwsState;
-  /** 内蔵ブラウザで閉じるタブ（持ち主のワークスペースが無くなったもの） */
-  close: string[];
-}
-
-/**
- * マシンの一覧と内蔵ブラウザのタブに、ワークスペースの記録を合わせる。
- * - つながって一覧が分かっているマシンで、一覧に無いタブ（閉じられたもの）は外す。つながっていないマシンのタブは残す。
- * - どこにも入っていないターミナルのタブは、1 つにつき新しいワークスペースを作る。
- * - どこにも入っていないブラウザのタブは、開いたときのターミナルのタブがあるワークスペースに入れる。その元も無ければ（元のマシンの一覧が分かっていて）閉じる。
- *   ターミナルのタブから開いたのではないタブ（workspace が空。ブラウザのタブだけのワークスペースのもの。#257）は、新しいワークスペースを作って入れる。
- * - タブが 1 つも無くなったワークスペースも残す（#307）。最後に使っていたターミナルのタブが閉じられたら、その隣のターミナルのタブにする（settle）。
- * 変わらなければ同じ state を返す。
- */
-export function reconcile(s: GwsState, input: ReconcileInput): Reconciled {
-  const pruned = pruneTabs(s, input);
-  let state = adoptOrphanTerms(pruned.state, pruned.seen, input);
-  const adopted = adoptOrphanBrowsers(state, input);
-  return { state: settle(s, adopted.state), close: adopted.close };
-}
-
-/**
- * 一覧に無いタブ（閉じられたもの）と、ブラウザのタブが無くなった記録を外し、ターミナルのタブの名前を最新にする。
- * 重なったタブは先のものだけ残す。seen は、残ったタブのキー。
- */
-function pruneTabs(
-  s: GwsState,
-  input: ReconcileInput,
-): { state: GwsState; seen: Set<string> } {
-  const { lists, browser } = input;
-  const browserIds = browser ? new Set(browser.map((b) => b.id)) : undefined;
-  const seen = new Set<string>();
-  const list = s.list.map((g): Gws => {
-    const tabs: TabRef[] = [];
-    for (const r of g.tabs) {
-      const k = refKey(r);
-      if (seen.has(k)) continue;
-      if (r.kind === "term") {
-        const l = lists[r.target];
-        if (l) {
-          const w = l.find((x) => x.id === r.ws);
-          if (!w) {
-            if (!input.keep?.has(k)) continue;
-            seen.add(k);
-            tabs.push(r);
-            continue;
-          }
-          seen.add(k);
-          tabs.push(w.title === r.title ? r : { ...r, title: w.title });
-          continue;
-        }
-      } else if (r.kind === "browser" && browserIds && !browserIds.has(r.id))
-        continue;
-      seen.add(k);
-      tabs.push(r);
-    }
-    return sameTabs(tabs, g.tabs) ? g : { ...g, tabs };
-  });
-  return { state: sameList(list, s.list) ? s : { list }, seen };
-}
-
-/** どこにも入っていない（seen に無い）ターミナルのタブで、新しいワークスペースを作る。前の並び順の記録があれば、その順に並べる。 */
-function adoptOrphanTerms(
-  s: GwsState,
-  seen: ReadonlySet<string>,
-  input: ReconcileInput,
-): GwsState {
-  const orphans: { target: string; ws: WorkspaceId; title: string }[] = [];
-  for (const [target, l] of Object.entries(input.lists)) {
-    if (!l) continue;
-    for (const w of l)
-      if (!seen.has(termKey(target, w.id)))
-        orphans.push({ target, ws: w.id, title: w.title });
-  }
-  const legacy = input.legacyOrder ?? [];
-  const at = (o: { target: string; ws: WorkspaceId }) => {
-    const i = legacy.findIndex((l) => l.target === o.target && l.id === o.ws);
-    return i < 0 ? Infinity : i;
-  };
-  orphans.sort((a, b) => {
-    const x = at(a);
-    const y = at(b);
-    return x === y ? 0 : x < y ? -1 : 1; // 安定な並べ替え。記録に無いものは一覧の順のまま
-  });
-  let state = s;
-  for (const o of orphans) state = addWorkspace(state, o.target, o.ws, o.title);
-  return state;
-}
-
-/**
- * どこにも入っていないブラウザのタブを、開いたときのターミナルのタブがあるワークスペースに入れる。
- * その元も無ければ（元のマシンの一覧が分かっていれば）close に返す。元のマシンの一覧がまだ分からなければ、分かるまで待つ。
- */
-function adoptOrphanBrowsers(s: GwsState, input: ReconcileInput): Reconciled {
-  const close: string[] = [];
-  if (!input.browser) return { state: s, close };
-  const claimed = new Set(
-    s.list.flatMap((g) =>
-      g.tabs.flatMap((r) => (r.kind === "browser" ? [r.id] : [])),
-    ),
-  );
-  let state = s;
-  for (const b of input.browser) {
-    if (claimed.has(b.id)) continue;
-    if (b.workspace === "") {
-      state = addBrowserWorkspace(state, b.id);
-      continue;
-    }
-    const g = gwsOfTerm(state, b.target, b.workspace);
-    if (g) state = addPage(state, g.id, { kind: "browser", id: b.id });
-    else if (input.lists[b.target]) close.push(b.id);
-  }
-  return { state, close };
-}
-
-function sameTabs(a: readonly TabRef[], b: readonly TabRef[]): boolean {
-  return a.length === b.length && a.every((r, i) => r === b[i]);
-}
-
-function sameList(a: readonly Gws[], b: readonly Gws[]): boolean {
+/** 同じワークスペースの並びか（中身まで見ず、同じ記録かだけを見る）。 */
+export function sameList(a: readonly Gws[], b: readonly Gws[]): boolean {
   return a.length === b.length && a.every((g, i) => g === b[i]);
 }
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
   const { paneKey } = await import("./mixed.ts");
-  const { browserKey } = await import("./refs.ts");
+  const { down, gwsOf, key, order, right, tab, workspaces } =
+    await import("../../../tests/support/workspaces.ts");
 
-  const term = (ws: string): TabRef => ({
-    kind: "term",
-    target: "local",
-    ws,
-    title: "",
-  });
-  const page = (id: string) => ({ kind: "browser", id }) as const;
-  const key = (ws: string) => termKey("local", ws);
+  /** ターミナルのタブ dev の ws の、Pane のキー */
+  const p = (id: string, ws = "w1") => paneKey("dev", ws, id);
+  const B = key("page:b");
+  const D = key("db:d");
 
-  /** g1：ターミナルの a・b と、ブラウザの p。a と p を 1 つの Tab に並べ、最後に使ったのは a。g2：ターミナルの c。 */
-  function start(): GwsState {
-    const g1: Gws = {
-      id: "g1",
-      name: "",
-      num: 1,
-      tabs: [term("a"), page("p"), term("b")],
-      mixed: [
-        {
-          id: "m1",
-          tree: {
-            dir: "right",
-            ratio: 0.5,
-            a: { pane: paneKey("local", "a", "1") },
-            b: { pane: browserKey("p") },
-          },
-        },
-      ],
-      term: { target: "local", ws: "a" },
-    };
-    const g2: Gws = {
-      id: "g2",
-      name: "",
-      num: 2,
-      tabs: [term("c")],
-      term: { target: "local", ws: "c" },
-    };
-    return { list: [g1, g2] };
-  }
+  /** g1 は dev の w1（Pane は t1 と t2）・ページ b・DB d・dev の w2、g2 は dev の w3。最後に使ったのは、それぞれ最初のもの。 */
+  const plain = () =>
+    workspaces({
+      g1: ["dev:w1", "page:b", "db:d", "dev:w2"],
+      g2: ["dev:w3"],
+    });
+  const TREE = right(p("t1"), down(p("t2"), right(B, D)));
+  /** plain の、w1 と b と d を、1 つの Tab に並べたもの */
+  const mixed = () =>
+    workspaces(
+      { g1: ["dev:w1", "page:b", "db:d", "dev:w2"], g2: ["dev:w3"] },
+      { g1: { mixed: [{ id: "m1", tree: TREE }] } },
+    );
+  const termOf = (s: GwsState, id: string) => gwsOf(s, id).term?.ws;
+  const treesOf = (s: GwsState, id: string) =>
+    gwsOf(s, id).mixed?.map((m) => m.tree);
 
-  /** どのワークスペースの組も term も、その中身だけを指しているか */
-  function assertConsistent(s: GwsState): void {
-    expect(settle(s, s)).toBe(s);
-  }
+  /** ワークスペースごとの、Tab の並び（1 つの Tab の中身は + でつなぐ） */
+  const tabsOf = (s: GwsState) =>
+    s.list.map((g) =>
+      displayTabs(g)
+        .map((d) => d.refs.map((r) => (isTerm(r) ? r.ws : r.id)).join("+"))
+        .join(" "),
+    );
 
-  describe("中身の並びを変えると、組と、最後に使ったターミナルのタブも合う", () => {
-    it("ターミナルのタブを外す：組は無くなり、隣のターミナルのタブが最後に使ったものになる", () => {
-      const s = dropTab(start(), key("a"));
-      expect(s.list[0].mixed).toBeUndefined();
-      expect(s.list[0].term).toStrictEqual({ target: "local", ws: "b" });
-      assertConsistent(s);
+  describe("足す・外す", () => {
+    it("ページのタブは、ワークスペースの一番後ろに足す。もうどこかにあれば足さない", () => {
+      const s = addPage(plain(), "g2", tab("page:t1"));
+      expect(tabsOf(s)).toStrictEqual(["w1 b d w2", "w3 t1"]);
+      expect(addPage(s, "g1", tab("page:t1"))).toBe(s);
     });
 
-    it("ページのタブを外す：組は無くなり、最後に使ったターミナルのタブは変わらない", () => {
-      const s = dropTab(start(), browserKey("p"));
-      expect(s.list[0].mixed).toBeUndefined();
-      expect(s.list[0].term).toStrictEqual({ target: "local", ws: "a" });
-      assertConsistent(s);
-    });
-
-    it("別のワークスペースへ移す：組ごと移り、移動元の最後に使ったターミナルのタブは隣になる", () => {
-      const s = moveTabTo(start(), key("a"), "g2", null)!;
-      expect(s.list[0].mixed).toBeUndefined();
-      expect(s.list[1].mixed?.[0].id).toBe("m1");
-      expect(s.list[0].term).toStrictEqual({ target: "local", ws: "b" });
-      expect(s.list[1].term).toStrictEqual({ target: "local", ws: "c" });
-      assertConsistent(s);
-    });
-
-    it("ほかのワークスペースに入っていたターミナルのタブを足す：元のワークスペースの組と最後に使ったものも合う", () => {
-      const s = addTerm(start(), "g2", "local", "a");
-      expect(s.list[0].mixed).toBeUndefined();
-      expect(s.list[0].term).toStrictEqual({ target: "local", ws: "b" });
-      expect(s.list[1].term).toStrictEqual({ target: "local", ws: "a" });
-      assertConsistent(s);
-    });
-
-    it("マシンの一覧から消える：組も最後に使ったものも合う", () => {
-      const { state } = reconcile(start(), {
-        lists: { local: ["b", "c"].map((id) => ({ id, title: "" })) },
+    it("ターミナルのタブは、足すと最後に使ったものになる。activate が false なら、ほかにターミナルのタブがあるうちは変えない（kisui pane open）", () => {
+      const s = addTerm(plain(), "g2", "b", "w9", "新");
+      expect(gwsOf(s, "g2").tabs[1]).toStrictEqual({
+        ...tab("b:w9"),
+        title: "新",
       });
-      expect(state.list[0].mixed).toBeUndefined();
-      expect(state.list[0].term).toStrictEqual({ target: "local", ws: "b" });
-      assertConsistent(state);
+      expect(termOf(s, "g2")).toBe("w9");
+      expect(addTerm(s, "g2", "b", "w9")).toBe(s);
+      expect(addTerm(s, "nope", "b", "w8")).toBe(s);
+
+      const quiet = (to: string[]) =>
+        termOf(addTerm(workspaces({ g: to }), "g", "b", "w9", "", false), "g");
+      expect(quiet(["a:w1"])).toBe("w1");
+      expect(quiet([])).toBe("w9");
     });
 
-    it("変えることが無ければ、同じ記録を返す", () => {
-      const s = start();
-      expect(settle(s, s)).toBe(s);
-      expect(dropTab(s, key("none"))).toBe(s);
-      expect(addPage(s, "g2", page("p"))).toBe(s); // もうどこかにある
+    it("作った直後に、整理がそのタブのために作ったワークスペースに入っていたら、名前ごとそこから移し、空になったものは外す。人の空のワークスペースは残す（#307）", () => {
+      const s = addTerm(
+        workspaces(
+          { g1: ["a:w1"], g2: [], g3: ["b:w9"] },
+          { g3: { tabs: [{ ...tab("b:w9"), title: "新" }] } },
+        ),
+        "g1",
+        "b",
+        "w9",
+      );
+      expect(order(s)).toStrictEqual(["g1 a:w1 b:w9", "g2"]);
+      expect(gwsOf(s, "g1").tabs[1]).toMatchObject({ title: "新" });
+    });
+
+    it("最後のタブを外しても、ワークスペースは空のまま残る（#307）。無いタブなら、同じ記録", () => {
+      const s = dropTab(plain(), key("dev:w3"));
+      expect(order(s)[1]).toBe("g2");
+      expect(gwsOf(s, "g2")).toStrictEqual(
+        workspaces({ g1: [], g2: [] }).list[1],
+      );
+      expect(dropTab(s, key("dev:w3"))).toBe(s);
+    });
+  });
+
+  describe("中身の並びを変えると、最後に使ったターミナルのタブ（term）も合う", () => {
+    const tabs = ["a:w1", "b:w2", "page:t1", "a:w4"];
+    const from = (ws: string) =>
+      workspaces(
+        { g1: tabs, g2: ["a:w3"] },
+        { g1: { term: { target: ws === "w2" ? "b" : "a", ws } } },
+      );
+
+    it.each([
+      // 最後に使ったもの・外すもの・次に最後に使ったものになるもの
+      ["w2", "b:w2", "w4"],
+      ["w4", "a:w4", "w2"],
+      ["w2", "a:w1", "w2"],
+      ["w2", "page:t1", "w2"],
+    ])("%s を最後に使い、%s を外す・移すと、%s", (last, gone, want) => {
+      expect(termOf(dropTab(from(last), key(gone)), "g1")).toBe(want);
+      const moved = moveTabTo(from(last), key(gone), "g2", null)!;
+      expect(termOf(moved, "g1")).toBe(want);
+      expect(termOf(moved, "g2")).toBe("w3");
+    });
+
+    it("同じ Tab に別のターミナルのタブがあれば、隣の Tab のものより先", () => {
+      const s = workspaces(
+        { g: ["dev:w1", "dev:w2", "dev:w3"] },
+        { g: { mixed: [{ id: "m", tree: right(p("t1"), p("t1", "w3")) }] } },
+      );
+      expect(termOf(dropTab(s, key("dev:w1")), "g")).toBe("w3");
+    });
+
+    it("ほかのワークスペースにあったターミナルのタブを足すと、元のワークスペースのものも合う", () => {
+      const s = addTerm(from("w2"), "g2", "b", "w2");
+      expect(termOf(s, "g1")).toBe("w4");
+      expect(termOf(s, "g2")).toBe("w2");
+    });
+  });
+
+  describe("空のタブを、作ったタブに替える（fillEmpty）", () => {
+    it("空のタブと同じ場所に入り、ターミナルのタブなら最後に使ったものになる", () => {
+      const s = workspaces({ g1: ["a:w1", "empty:e1", "a:w2", "a:new"] });
+      const n = fillEmpty(s, "e1", key("a:new"));
+      expect(order(n)).toStrictEqual(["g1 a:w1 a:new a:w2"]);
+      expect(termOf(n, "g1")).toBe("new");
+    });
+
+    it("空のタブに付けた名前は、ページのタブに引き継ぐ", () => {
+      const s = renamePage(
+        workspaces({ g1: ["empty:e1", "page:t1"] }),
+        key("empty:e1"),
+        "調べもの",
+      );
+      expect(
+        gwsOf(fillEmpty(s, "e1", key("page:t1")), "g1").tabs,
+      ).toStrictEqual([{ ...tab("page:t1"), name: "調べもの" }]);
+    });
+
+    it("作るのを待つ間に、別のワークスペースへ動かしていれば、そこへ入れる。閉じていれば、足した場所のまま", () => {
+      const moved = workspaces({ g1: ["a:new"], g2: ["empty:e1", "a:w2"] });
+      expect(order(fillEmpty(moved, "e1", key("a:new")))).toStrictEqual([
+        "g1",
+        "g2 a:new a:w2",
+      ]);
+      const closed = workspaces({ g1: ["a:new"] });
+      expect(fillEmpty(closed, "e1", key("a:new"))).toBe(closed);
+    });
+  });
+
+  describe("タブを移す（#308）", () => {
+    it("別のワークスペースの、before の前へ移す。before が無い・移す先のタブでなければ一番後ろ。タブそのものは、同じものを使う", () => {
+      const s = plain();
+      const to = (before: string | null) =>
+        tabsOf(moveTabTo(s, D, "g2", before)!);
+      expect(to(key("dev:w3"))).toStrictEqual(["w1 b w2", "d w3"]);
+      expect(to(null)).toStrictEqual(["w1 b w2", "w3 d"]);
+      expect(to(key("dev:w1"))).toStrictEqual(["w1 b w2", "w3 d"]);
+      expect(gwsOf(moveTabTo(s, D, "g2", null)!, "g2").tabs[1]).toBe(
+        gwsOf(s, "g1").tabs[2],
+      );
+    });
+
+    it("同じワークスペースなら、中での並べ替えになる。moveTabBefore は、別のワークスペースへは移さない", () => {
+      const s = plain();
+      for (const f of [moveTabTo(s, D, "g1", B), moveTabBefore(s, "g1", D, B)])
+        expect(f && tabsOf(f)).toStrictEqual(["w1 d b w2", "w3"]);
+      // 落とし先が別のワークスペースのタブなら、一番後ろ
+      const z = moveTabBefore(s, "g1", B, key("dev:w3"))!;
+      expect(tabsOf(z)).toStrictEqual(["w1 d w2 b", "w3"]);
+      expect(z.list[1]).toBe(s.list[1]);
+      expect(moveTabBefore(s, "g2", B, null)).toBeNull();
+    });
+
+    it("動かない（今の場所・タブか移す先が無い）なら null", () => {
+      const s = plain();
+      expect(moveTabBefore(s, "g1", B, D)).toBeNull();
+      expect(moveTabBefore(s, "g1", key("dev:w2"), null)).toBeNull();
+      expect(moveTabTo(s, key("dev:zz"), "g2", null)).toBeNull();
+      expect(moveTabTo(s, B, "nope", null)).toBeNull();
+    });
+
+    it("1 つ上・下の隣と入れ替える。サイドバーに出ていないタブは飛び越え、端では動かない", () => {
+      const s = workspaces({ g1: ["a:w1", "page:gone", "a:w2", "page:t1"] });
+      const visible = ["a:w1", "a:w2", "page:t1"].map((x) => tab(x));
+      const step = (x: string, dir: "up" | "down", v?: TabRef[]) => {
+        const n = moveTabStep(s, "g1", key(x), dir, v);
+        return n && order(n)[0];
+      };
+      expect(step("a:w1", "down")).toBe("g1 page:gone a:w1 a:w2 page:t1");
+      expect(step("a:w1", "down", visible)).toBe(
+        "g1 page:gone a:w2 a:w1 page:t1",
+      );
+      expect(step("page:t1", "up", visible)).toBe(
+        "g1 a:w1 page:gone page:t1 a:w2",
+      );
+      expect(step("page:t1", "down", visible)).toBeNull();
+      expect(step("a:w1", "up")).toBeNull();
+      expect(step("a:none", "up")).toBeNull();
+      expect(moveTabStep(s, "nope", key("a:w1"), "up")).toBeNull();
+    });
+
+    it("並べた Tab は、中身ごと 1 つの Tab として動く。ふつうの Tab は、その間に入らない", () => {
+      const s = mixed();
+      expect(tabsOf(moveTabStep(s, "g1", B, "down")!)[0]).toBe("w2 w1+b+d");
+      expect(tabsOf(moveTabBefore(s, "g1", key("dev:w2"), D)!)[0]).toBe(
+        "w2 w1+b+d",
+      );
+      // 自分の中へは動かない
+      expect(moveTabBefore(s, "g1", key("dev:w1"), D)).toBeNull();
+      const z = moveTabTo(s, D, "g2", null)!;
+      expect(tabsOf(z)).toStrictEqual(["w2", "w3 w1+b+d"]);
+      expect(treesOf(z, "g1")).toBeUndefined();
+      expect(treesOf(z, "g2")).toStrictEqual([TREE]);
+    });
+  });
+
+  describe("1 つの Tab に並べる・出す", () => {
+    it("Pane の隣に、別の Tab の中身を並べる。並びでは、相手の Tab のすぐ後ろへ動く", () => {
+      const beside = joinTab(
+        plain(),
+        "g1",
+        { leaf: p("t2"), plain: right(p("t1"), p("t2")), dir: "down" },
+        { pane: B },
+        "m1",
+      );
+      const s = joinTab(
+        beside,
+        "g1",
+        { leaf: B, plain: { pane: B }, dir: "right" },
+        { pane: D },
+      );
+      expect(s).toStrictEqual(mixed());
+
+      const far = joinTab(
+        plain(),
+        "g1",
+        { leaf: B, plain: { pane: B }, dir: "left" },
+        { pane: p("t1", "w2") },
+      );
+      expect(tabsOf(far)[0]).toBe("w1 b+w2 d");
+      expect(treesOf(far, "g1")).toStrictEqual([right(p("t1", "w2"), B)]);
+    });
+
+    it("ほかの組にあった中身は、そこから外れる。残りが 1 つなら、その組は無くなる", () => {
+      const s = joinTab(
+        mixed(),
+        "g1",
+        {
+          leaf: p("t1", "w2"),
+          plain: { pane: p("t1", "w2") },
+          dir: "right",
+        },
+        { pane: D },
+      );
+      expect(tabsOf(s)[0]).toBe("w1+b w2+d");
+      const t = joinTab(
+        s,
+        "g1",
+        { leaf: D, plain: { pane: D }, dir: "right" },
+        { pane: B },
+      );
+      expect(tabsOf(t)[0]).toBe("w1 w2+d+b");
+      expect(treesOf(t, "g1")?.length).toBe(1);
+    });
+
+    it("同じ Tab にもうある中身・無い葉・無い中身・無いワークスペースなら、変えない", () => {
+      const s = mixed();
+      const at = {
+        leaf: p("t1"),
+        plain: { pane: p("t1") },
+        dir: "right" as const,
+      };
+      const W2 = { pane: key("dev:w2") };
+      expect(joinTab(s, "g1", at, { pane: D })).toBe(s);
+      expect(joinTab(s, "g1", { ...at, leaf: p("t9") }, W2)).toBe(s);
+      expect(joinTab(s, "g1", at, { pane: key("page:none") })).toBe(s);
+      expect(joinTab(s, "g9", at, W2)).toBe(s);
+    });
+
+    it("組から出した中身は、元の Tab のすぐ後ろの Tab になる。残りが 1 つになれば、ふつうの Tab に戻る", () => {
+      const s = leaveTab(mixed(), "g1", B);
+      expect(tabsOf(s)[0]).toBe("w1+d b w2");
+      expect(treesOf(s, "g1")).toStrictEqual([
+        right(p("t1"), down(p("t2"), D)),
+      ]);
+      const t = leaveTab(s, "g1", D);
+      expect(tabsOf(t)[0]).toBe("w1 d b w2");
+      expect(treesOf(t, "g1")).toBeUndefined();
+      expect(leaveTab(t, "g1", D)).toBe(t);
+    });
+
+    it("閉じた中身の Pane は組から外れ、残りが 1 つになった組は無くなる。合っている記録は、そのまま", () => {
+      const s = dropTab(mixed(), B);
+      expect(treesOf(s, "g1")).toStrictEqual([
+        right(p("t1"), down(p("t2"), D)),
+      ]);
+      const t = dropTab(s, key("dev:w1"));
+      expect(treesOf(t, "g1")).toBeUndefined();
+      expect(settle(t, t)).toBe(t);
+      const same = mixed();
+      expect(settle(same, same)).toBe(same);
     });
   });
 }

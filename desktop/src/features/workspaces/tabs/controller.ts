@@ -24,19 +24,21 @@ import { createTabClosing } from "./closing.ts";
 import { createTabRenaming } from "./renaming.ts";
 import { addPage, addTerm, moveTabStep, moveTabTo } from "../membership.ts";
 import {
-  browserOriginOf,
   gwsOfTab,
   refKey,
-  repTerm,
   setActiveTerm,
-  steppableTabs,
   termKey,
-  visibleTabs,
   type EmptyRef,
   type Gws,
   type GwsState,
   type TabRef,
 } from "../model.ts";
+import {
+  browserOriginOf,
+  repTerm,
+  steppableTabs,
+  visibleTabs,
+} from "../shown_content.ts";
 import {
   displayTabOf,
   displayTabs,
@@ -44,7 +46,7 @@ import {
   stepDisplay,
   type DisplayTab,
 } from "../mixed.ts";
-import type { Step } from "../rows.ts";
+import type { Step } from "../row_position.ts";
 
 /** createTabs が返す持ち物。 */
 export type Tabs = ReturnType<typeof createTabs>;
@@ -99,7 +101,7 @@ export function createTabs(deps: {
     const r = shownContent();
     return r?.kind === "empty" ? r : undefined;
   });
-  /** ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）の id（ターミナルのタブを出していれば undefined。model.ts の shownPage）。 */
+  /** ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）の id（ターミナルのタブを出していれば undefined。shown_content.ts の shownPage）。 */
   function shownIdOf(g: Gws): string | undefined {
     return untrack(() => shownPages.pageOf(g))?.id;
   }
@@ -435,7 +437,7 @@ export function createTabs(deps: {
     return deps.pages.openUrlTab(o.target, o.ws, url, incognito, g.id);
   }
 
-  /** ワークスペース g に足すブラウザのタブの「開いたところ」（model.ts の browserOriginOf）。 */
+  /** ワークスペース g に足すブラウザのタブの「開いたところ」（shown_content.ts の browserOriginOf）。 */
   function browserOrigin(g: Gws): { target: string; ws: WorkspaceId } {
     return browserOriginOf(
       g,

@@ -49,10 +49,8 @@ import { createAppStates } from "../../features/apps/states.ts";
 import { labelOf } from "../../features/sessions/machines.ts";
 import { paneKey } from "../../features/workspaces/mixed.ts";
 import { refKey, termKey } from "../../features/workspaces/model.ts";
-import {
-  createTabPanes,
-  paneMapOf,
-} from "../../features/workspaces/tabPanes.ts";
+import { createTabPanes } from "../../features/workspaces/tabPanes.ts";
+import { paneMapOf } from "../../features/workspaces/tab_pane-map.ts";
 import type {
   SplitDir,
   WorkspaceId,

@@ -1,6 +1,6 @@
 // GUI のワークスペース（#231）の持ち物と操作。
 // ワークスペースは手元の GUI が持つ。中のターミナルのタブは、各マシンの kisui serve のワークスペース 1 つずつ。
-// 名前・並び・中のタブは記録（KeyValueStore）に覚える（model.ts）。
+// 名前・並び・中のタブは記録（KeyValueStore）に覚える（saved_workspaces.ts）。
 // GUI のフォーカス（どのマシンの、どのワークスペースか）、ワークスペースを作る・並べ替える、を受け持つ。ターミナルのタブへ移る（返事を待つ）のは switching.ts、閉じるのは closing.ts、名前を変えるのは renaming.ts。
 // 中のタブを足す・閉じる・選ぶのは tabs/controller.ts。
 // 画面にも Tauri にも触らない。キーをターミナルに向ける・サイドバーを開けるのは、受け取った関数に頼む。
@@ -36,25 +36,19 @@ import { LOCAL } from "../sessions/native.ts";
 import { createWorkspaceClosing } from "./closing.ts";
 import { createWorkspaceRenaming } from "./renaming.ts";
 import { createWorkspaceSwitching } from "./switching.ts";
-import { reconcile, type Lists, settle } from "./membership.ts";
+import { settle } from "./membership.ts";
+import { reconcile, type Lists } from "./reconcile.ts";
 import {
   addBrowserWorkspace,
   addEmptyWorkspace,
   addWorkspace,
-  autoName,
   EMPTY_GWS,
   gwsOfTerm,
-  hiddenGws,
-  loadGws,
   move as moveGws,
   moveBefore,
-  gwsNameErrorText,
-  gwsTabsOf,
   newGwsId,
   freeNum,
   refKey,
-  repTerm,
-  saveGws,
   setActiveTerm,
   termKey,
   termsOf,
@@ -62,22 +56,15 @@ import {
   type GwsState,
   type TabRef,
 } from "./model.ts";
+import { autoName, gwsNameErrorText, gwsTabsOf } from "./names.ts";
+import { hiddenGws, repTerm } from "./shown_content.ts";
+import { loadGws, saveGws } from "./saved_workspaces.ts";
 import { changedTargets } from "./mixed.ts";
 import { loadOrder } from "./order.ts";
-import {
-  band,
-  buildSidebar,
-  gwsOfServeFocus,
-  gwsWithoutServeFocus,
-  gwsRows,
-  health,
-  isTermless,
-  rowNear,
-  stepRow,
-  type Row,
-  type Step,
-  type WorkspaceFocus,
-} from "./rows.ts";
+import { gwsRows, isTermless, type Row, type WorkspaceFocus } from "./rows.ts";
+import { band, buildSidebar, health } from "./machine_bands.ts";
+import { gwsOfServeFocus, gwsWithoutServeFocus } from "./first_workspace.ts";
+import { rowNear, stepRow, type Step } from "./row_position.ts";
 
 /** 今いる所を決めたのは、人か、アプリか（createWorkspaces の arrival）。 */
 export interface Arrival {
@@ -173,7 +160,7 @@ export function createWorkspaces(deps: {
 
   // ---- GUI のワークスペース（#231）----
   // ワークスペースは手元の GUI が持つ。中のターミナルのタブは、各マシンの kisui serve のワークスペース 1 つずつ。
-  // 名前・並び・中のタブは webview の localStorage に覚える（features/workspaces/model.ts）。
+  // 名前・並び・中のタブは webview の localStorage に覚える（saved_workspaces.ts）。
   // 内蔵ブラウザのタブ（#202）は GUI のワークスペースに属する。タブの中身と、ワークスペースごとに何を出しているかは tabs に持つ
   const [gws, setGwsState] = createSignal<GwsState>(
     loadGws(store) ?? EMPTY_GWS,
@@ -422,7 +409,7 @@ export function createWorkspaces(deps: {
     const g = currentGws();
     return !!g && g.tabs.length === 0 && !closing.isClosing(g.id);
   };
-  /** ターミナルのタブを持たないワークスペースで、行に出る（選べる）もの（model.ts の hiddenGws でないもの）。 */
+  /** ターミナルのタブを持たないワークスペースで、行に出る（選べる）もの（shown_content.ts の hiddenGws でないもの）。 */
   const landable = (g: Gws) =>
     termsOf(g).length === 0 && !hiddenGws(g, deps.browser);
   // 今いるワークスペースが、居る間に行に出ないものになったら（内蔵ブラウザを使わないときに、最後のターミナルのタブを閉じ、

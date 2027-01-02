@@ -66,7 +66,7 @@ export interface DetachOs {
  * ほかの所にあるもの。#616）：そのタブが、出しているタブのまま Window だけが替わったなら、前に出さない。答えるだけで、印は変えない
  * （外すのは呼ぶ側）。
  */
-export function windowToRaise(
+function windowToRaise(
   now: string,
   was: string | undefined,
   quiet: ReadonlySet<string>,
@@ -423,22 +423,34 @@ if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
   const { createRoot } = await import("solid-js");
 
-  const BROWSER: TabRef = { kind: "browser", id: "b1" };
+  const BROWSER = { kind: "browser", id: "b1" } as const;
   const TERM: TabRef = { kind: "term", target: "@local", ws: "1", title: "t" };
+  const DB: TabRef = {
+    kind: "db",
+    id: "d1",
+    target: "@local",
+    connection: "c",
+  };
 
+  /** タブを移す頼みは calls に、できない理由は cannot に覚える。新しい Window のラベルは detached-9 */
   function setup(
-    held: Record<string, string>,
-    connected = true,
-    pageReady: () => Promise<boolean> = async () => true,
-    members: (t: TabRef) => TabRef[] = (t) => [t],
-    fails?: TabRef["kind"],
+    opts: {
+      /** Detached Window にあるタブの種類 → ラベル */
+      held?: Partial<Record<TabRef["kind"], string>>;
+      connected?: boolean;
+      pageReady?: () => Promise<boolean>;
+      /** 1 つの Tab に並べている中身 */
+      together?: TabRef[];
+      /** 移せないタブの種類 */
+      fails?: TabRef["kind"];
+    } = {},
   ) {
     const calls: string[] = [];
     const cannot: string[] = [];
     const os: DetachOs = {
       detach: async (t, into) => {
         calls.push(`detach ${t.kind}${into ? ` into ${into}` : ""}`);
-        if (t.kind === fails) throw new Error("no page");
+        if (t.kind === opts.fails) throw new Error("no page");
         return into ?? "detached-9";
       },
       attach: async (t) => void calls.push(`attach ${t.kind}`),
@@ -450,174 +462,149 @@ if (import.meta.vitest) {
     const d = createRoot(() =>
       createDetach({
         os,
-        holder: (t) => held[t.kind],
-        members,
+        holder: (t) => opts.held?.[t.kind],
+        members: (t) => opts.together ?? [t],
         tabs: () => [],
         closeTabs: () => {},
         tabOf: () => undefined,
         activeIn: () => undefined,
         shown: () => undefined,
-        connected: () => connected,
+        connected: () => opts.connected !== false,
         activate: () => {},
         openSwitcher: () => {},
         newTab: () => {},
         keyInPane: () => true,
         report: () => {},
         cannot: (title) => void cannot.push(title),
-        pageReady,
+        pageReady: opts.pageReady ?? (async () => true),
       }),
     );
-    return { d, calls, cannot };
+    /** タブ t を移す・戻し、済むまでの頼みを返す */
+    const toggle = async (t: TabRef) => {
+      d.toggle(t);
+      await new Promise((r) => setTimeout(r));
+      return calls;
+    };
+    return { d, calls, cannot, toggle };
   }
 
   describe("タブを Detached Window へ移す・戻す（#614）", () => {
-    it("Main Window にあるタブは移し、Detached Window にあるタブは戻す", () => {
-      const { d, calls } = setup({ term: "detached-1" });
-      d.toggle(BROWSER);
-      d.toggle(TERM);
-      expect(calls).toStrictEqual(["detach browser", "attach term"]);
+    it("Main Window にあるタブは移し、Detached Window にあるタブは戻す", async () => {
+      const held = { term: "detached-1" };
+      expect(await setup({ held }).toggle(BROWSER)).toStrictEqual([
+        "detach browser",
+      ]);
+      expect(await setup({ held }).toggle(TERM)).toStrictEqual(["attach term"]);
     });
 
-    it("つながっていないマシンのターミナルのタブは、移さずに理由を伝える", () => {
-      const { d, calls, cannot } = setup({}, false);
-      d.toggle(TERM);
-      expect(calls).toStrictEqual([]);
+    it("つながっていないマシンのターミナルのタブは、移さずに理由を伝える", async () => {
+      const { toggle, cannot } = setup({ connected: false });
+      expect(await toggle(TERM)).toStrictEqual([]);
       expect(cannot.length).toBe(1);
     });
 
     it("Detached Window にあるタブは、選ぶとその Window を前に出す。Main Window にあれば何もしない", () => {
-      const { d, calls } = setup({ term: "detached-1" });
-      expect(d.reveal(TERM)).toBe(true);
-      expect(d.reveal(BROWSER)).toBe(false);
+      const { d, calls } = setup({ held: { term: "detached-1" } });
+      for (const [t, away] of [
+        [TERM, true],
+        [BROWSER, false],
+      ] as const) {
+        expect(d.reveal(t)).toBe(away);
+        expect(d.isDetached(t)).toBe(away);
+      }
       expect(calls).toStrictEqual(["focus detached-1"]);
-      expect(d.isDetached(TERM)).toBe(true);
-      expect(d.isDetached(BROWSER)).toBe(false);
     });
   });
 
-  describe("種類の違う Pane を並べた Tab を移す・戻す（#753）", () => {
-    const DB: TabRef = {
-      kind: "db",
-      id: "d1",
-      target: "@local",
-      connection: "c",
-    };
-    const together = () => [TERM, DB, BROWSER];
-    const settle = () => new Promise((r) => setTimeout(r, 0));
+  describe("種類の違う Pane を並べた Tab（#753）", () => {
+    const together = [TERM, DB, BROWSER];
+    const MOVED = [
+      "detach browser",
+      "detach term into detached-9",
+      "detach db into detached-9",
+    ];
 
     it("最初の中身で作った Window に、残りも入れる。移せないことのあるブラウザのページから移す", async () => {
-      const { d, calls } = setup({}, true, undefined, together);
-      d.toggle(TERM);
-      await settle();
-      expect(calls).toStrictEqual([
-        "detach browser",
-        "detach term into detached-9",
-        "detach db into detached-9",
-      ]);
+      expect(await setup({ together }).toggle(TERM)).toStrictEqual(MOVED);
     });
 
     it("途中で移せなければ、移した分を戻す", async () => {
-      const { d, calls } = setup({}, true, undefined, together, "db");
-      d.toggle(TERM);
-      await settle();
-      expect(calls).toStrictEqual([
-        "detach browser",
-        "detach term into detached-9",
-        "detach db into detached-9",
-        "attach browser",
-        "attach term",
-      ]);
+      expect(await setup({ together, fails: "db" }).toggle(TERM)).toStrictEqual(
+        [...MOVED, "attach browser", "attach term"],
+      );
     });
 
     it("どれを選んでいても、全部を戻す", async () => {
-      const all = {
+      const held = {
         term: "detached-1",
         db: "detached-1",
         browser: "detached-1",
       };
-      const { d, calls } = setup(all, true, undefined, together);
-      d.toggle(DB);
-      await settle();
-      expect(calls).toStrictEqual([
+      expect(await setup({ held, together }).toggle(DB)).toStrictEqual([
         "attach term",
         "attach db",
         "attach browser",
       ]);
     });
-  });
 
-  describe("中身の一部だけが Detached Window にある Tab（マシンの接続を外した。#753）", () => {
-    const together = () => [TERM, BROWSER];
-
-    it("持たれていない中身を選んでいても、残りを戻す・Window を前に出す", async () => {
-      const { d, calls } = setup(
-        { browser: "detached-1" },
-        true,
-        undefined,
-        together,
-      );
+    it("中身の一部だけが Detached Window にある（マシンの接続を外した）なら、持たれていない中身を選んでいても、残りを戻す・Window を前に出す", async () => {
+      const { d, toggle } = setup({
+        held: { browser: "detached-1" },
+        together: [TERM, BROWSER],
+      });
       expect(d.isDetached(TERM)).toBe(true);
       expect(d.reveal(TERM)).toBe(true);
-      d.toggle(TERM);
-      await new Promise((r) => setTimeout(r, 0));
-      expect(calls).toStrictEqual(["focus detached-1", "attach browser"]);
+      expect(await toggle(TERM)).toStrictEqual([
+        "focus detached-1",
+        "attach browser",
+      ]);
     });
   });
 
-  describe("作ったばかりの Browser tab を Detached Window へ移す（#617）", () => {
-    const NEW_TAB = { kind: "browser", id: "b2" } as const;
-
-    it("ページができたという知らせを待ってから移す", async () => {
+  it("作ったばかりの Browser tab は、ページができたという知らせを待ってから移す。できなかった・待つ間に閉じられたら、黙ってやめる（#617）", async () => {
+    for (const [ok, want] of [
+      [true, ["detach browser"]],
+      [false, []],
+    ] as const) {
       let ready!: (ok: boolean) => void;
-      const { d, calls } = setup(
-        {},
-        true,
-        () => new Promise((r) => (ready = r)),
-      );
-      const done = d.detachNew(NEW_TAB);
+      const page = new Promise<boolean>((r) => (ready = r));
+      const { d, calls } = setup({ pageReady: () => page });
+      const done = d.detachNew(BROWSER);
       await Promise.resolve();
       expect(calls).toStrictEqual([]);
-      ready(true);
+      ready(ok);
       await done;
-      expect(calls).toStrictEqual(["detach browser"]);
-    });
-
-    it("ページができなかった・待つ間にタブが閉じられたら、移さずに黙ってやめる", async () => {
-      const { d, calls } = setup({}, true, async () => false);
-      await d.detachNew(NEW_TAB);
-      expect(calls).toStrictEqual([]);
-    });
+      expect(calls).toStrictEqual(want);
+    }
   });
 
-  describe("次の起動で開き直したタブの Window を、前に出すか（#616）", () => {
-    const key = refKey(BROWSER);
-    const shown = (label = "") => `${key}\n${label}`;
+  it("次の起動での開き直しは、native 側の「移す」を呼ぶ（#616）", async () => {
+    const { d, calls } = setup();
+    await d.restore(BROWSER);
+    expect(calls).toStrictEqual(["detach browser"]);
+  });
 
-    it("前に出さないと決めたタブは、出しているタブでも、その Window を前に出さない（答えるだけで、印は変えない）", () => {
-      const quiet = new Set([key]);
-      expect(
-        windowToRaise(shown("detached-1"), shown(), quiet),
-      ).toBeUndefined();
-      expect(quiet.size).toBe(1);
-    });
+  describe("出しているタブの Window が替わったときに、前に出す Window（windowToRaise）", () => {
+    const at = (t: TabRef, label = "") => `${refKey(t)}\n${label}`;
+    const now = at(BROWSER, "detached-1");
 
-    it("d で移したとき（開き直しでない）は、今までどおり前に出す", () => {
-      expect(windowToRaise(shown("detached-1"), shown(), new Set())).toBe(
+    it.each<[string, string | undefined, TabRef[], string | undefined]>([
+      ["d で移した", at(BROWSER), [], "detached-1"],
+      ["替わっていない", now, [], undefined],
+      // 開き直したタブ（前に出さないと決めたもの。#616）
+      ["開き直した", at(BROWSER), [BROWSER], undefined],
+      [
+        "開き直したタブを、利用者があとで選んだ",
+        at(TERM),
+        [BROWSER],
         "detached-1",
-      );
+      ],
+    ])("%s", (_, was, quiet, want) => {
+      expect(windowToRaise(now, was, new Set(quiet.map(refKey)))).toBe(want);
     });
 
-    it("開き直したタブを、利用者があとで選んだときは前に出す", () => {
-      const quiet = new Set([key]);
-      expect(
-        windowToRaise(shown("detached-1"), `${refKey(TERM)}\n`, quiet),
-      ).toBe("detached-1");
-    });
-
-    it("開き直しは、native 側の「移す」を呼ぶ", async () => {
-      const { d, calls } = setup({});
-      await d.restore(BROWSER);
-      expect(calls).toStrictEqual(["detach browser"]);
+    it("Main Window に戻ったなら、前に出すものは無い", () => {
+      expect(windowToRaise(at(BROWSER), now, new Set())).toBeUndefined();
     });
   });
 }

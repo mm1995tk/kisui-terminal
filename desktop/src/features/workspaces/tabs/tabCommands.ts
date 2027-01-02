@@ -21,24 +21,20 @@ import {
   type WindowCommandTable,
 } from "../../commands/windowRun.ts";
 import type { Sessions } from "../../sessions/controller.ts";
-import type { Machine } from "../../sessions/machines.ts";
-import {
-  machineCliName,
-  windowReachAllowed,
-} from "../../sessions/machine_reach.ts";
+import { machineCliName } from "../../sessions/machine_reach.ts";
 import { LOCAL } from "../../sessions/native.ts";
-import {
-  displayName,
-  gwsByRef,
-  hiddenGws,
-  nameErrorText,
-  refKey,
-  type Gws,
-  type GwsState,
-  type TabRef,
-} from "../model.ts";
+import { refKey, type Gws, type GwsState } from "../model.ts";
+import { displayName, gwsByRef, nameErrorText } from "../names.ts";
+import { hiddenGws } from "../shown_content.ts";
 import type { Row } from "../rows.ts";
 import type { Tabs } from "./controller.ts";
+import {
+  keysMayMove,
+  pickTab,
+  reachableTabs,
+  tabEntries,
+  type TabEntry,
+} from "./reachable_tabs.ts";
 
 /** `kisui tab list --json` の 1 つ（cli/tab.go の tabInfo と同じ形）。 */
 export interface TabInfo {
@@ -57,134 +53,12 @@ export interface TabInfo {
   self?: true;
 }
 
-/** 指せる Tab 1 つ（Sidebar に出ている Tab）。 */
-export interface TabEntry {
-  /** CLI で指す id。Terminal tab は Machine のワークスペースの id、ほかの Tab はその Tab の id */
-  id: string;
-  /** Sidebar に出ている名前 */
-  name: string;
-  /** Tab が入っている Workspace */
-  gws: Gws;
-  /** Tab の Machine（ssh の行き先。手元の PC は LOCAL）。ほかの Tab は LOCAL */
-  target: string;
-  ref: TabRef;
-  /** その Workspace が今表示している Tab か */
-  shown: boolean;
-  /** 人のキーが今この Tab に向いているか（今いる Workspace が表示している Tab） */
-  focused: boolean;
-}
-
 const KIND = {
   term: "terminal",
   browser: "browser",
   db: "database",
   empty: "empty",
 } as const;
-
-/** Sidebar の行 rows から、指せる Tab を並びの順に作る（Sidebar に出ていない Workspace と Tab は入らない）。 */
-export function tabEntries(s: GwsState, rows: readonly Row[]): TabEntry[] {
-  const out: TabEntry[] = [];
-  for (const row of rows) {
-    const g = s.list.find((x) => x.id === row.gws);
-    if (!g) continue;
-    // 種類の違う Pane を並べた Tab は、中身を 1 つずつの Tab として指す
-    for (const item of row.tabs.items.flatMap((i) => i.members ?? i)) {
-      const ref = g.tabs.find((r) => refKey(r) === item.key);
-      if (!ref) continue;
-      out.push({
-        id: ref.kind === "term" ? ref.ws : ref.id,
-        name: item.title,
-        gws: g,
-        target: ref.kind === "term" ? ref.target : LOCAL,
-        ref,
-        shown: row.tabs.active === item.key,
-        focused: row.tabs.focused && row.tabs.active === item.key,
-      });
-    }
-  }
-  return out;
-}
-
-/**
- * 引数 tab（id か名前。前後の空白は落とす）が指す Tab を、届く Tab の並び list から探す。先に id で探し、無ければ名前で探す。
- * 1 つに決まればそれ。2 つ以上なら、それら（呼ぶ側が、id を並べて断る）。無ければ空。
- */
-export function findTabs(list: readonly TabEntry[], tab: string): TabEntry[] {
-  const t = tab.trim();
-  if (t === "") return [];
-  const byId = list.filter((e) => e.id === t);
-  return byId.length > 0 ? byId : list.filter((e) => e.name === t);
-}
-
-/** 人のキーが今、Machine from の Terminal tab に向いているか（リモートの Machine の Pane が、キーの行き先を変えてよいかの決まり。`kisui workspace` も使う）。 */
-export function keysOnMachine(
-  entries: readonly TabEntry[],
-  from: string,
-): boolean {
-  const now = entries.find((e) => e.focused);
-  return now?.ref.kind === "term" && now.target === from;
-}
-
-/**
- * Machine from の Pane が、人のキーの行き先を変えてよいか（キーの行き先を変える頼み全部の決まり。`kisui tab`・`kisui workspace`・
- * `kisui pane` が使う）。手元の PC の Pane と、Window の前の人が時間を決めて許している Machine（granted。paneGrant.ts）の Pane は、
- * いつでもよい。ほかのリモートの Machine の Pane は、キーが今その Machine の Terminal tab に向いているときだけ。
- * 行き先の Machine dest が決まっているときは、それも from のときだけ（キーの行き先が同じ Machine の中でしか変わらないので、手元の PC や
- * ほかの Machine で打っているキーを、その Machine に向けさせない）。dest を省くと、行き先は確かめない。
- */
-export function keysMayMove(
-  entries: readonly TabEntry[],
-  from: string,
-  granted: boolean,
-  dest?: string,
-): boolean {
-  if (from === LOCAL || granted) return true;
-  return keysOnMachine(entries, from) && (dest === undefined || dest === from);
-}
-
-/**
- * Machine from（手元の PC は LOCAL）の Pane から届く Tab（Sidebar の並びの順）。届く範囲の決まりは windowReachAllowed
- * （granted は、Window の前の人が from を、時間を決めて許しているか）。`kisui tab`・`kisui browser` が使う（片方だけ直す事故を防ぐ）。
- */
-export function reachableTabs(
-  machines: Machine[],
-  gws: GwsState,
-  rows: readonly Row[],
-  from: string,
-  granted: boolean,
-): TabEntry[] {
-  return tabEntries(gws, rows).filter((e) =>
-    windowReachAllowed(machines, from, e.target, granted),
-  );
-}
-
-/**
- * 届く Tab の並び reach から、引数 tab（id か名前）が指す 1 つを決める。無い・届かない・2 つ以上に当たるときは、#511 の文で断る
- * （届かない Tab があるかは教えない。labelOf は Machine の表示名）。
- */
-export function pickTab(
-  reach: readonly TabEntry[],
-  arg: string,
-  from: string,
-  labelOf: (target: string) => string,
-): TabEntry {
-  const tab = arg.trim();
-  const found = findTabs(reach, tab);
-  if (found.length === 1) return found[0];
-  if (found.length > 1)
-    throw new WindowCommandError(
-      T("tabCli.err.ambiguous", {
-        tab,
-        count: found.length,
-        ids: found.map((e) => e.id).join(", "),
-      }),
-    );
-  throw new WindowCommandError(
-    from === LOCAL
-      ? T("tabCli.err.noTab", { tab })
-      : T("tabCli.err.noTabReach", { tab, from: labelOf(from) }),
-  );
-}
 
 /** `kisui tab` の受け持ちの表を作る。 */
 export function createTabCommands(deps: {

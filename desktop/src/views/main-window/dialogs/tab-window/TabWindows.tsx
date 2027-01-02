@@ -8,10 +8,8 @@ import type { PaneMapPort } from "../../../../features/serve-panes/paneMap.ts";
 import type { TabKind } from "../../../../features/commands/tabWindow.ts";
 import type { BesideTab } from "../../../../features/workspaces/beside.ts";
 import { refKey } from "../../../../features/workspaces/model.ts";
-import {
-  paneMapOf,
-  type TabPanes,
-} from "../../../../features/workspaces/tabPanes.ts";
+import { type TabPanes } from "../../../../features/workspaces/tabPanes.ts";
+import { paneMapOf } from "../../../../features/workspaces/tab_pane-map.ts";
 import { PanesDialog } from "../../../modules/panes-dialog/PanesDialog.tsx";
 import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
 import {

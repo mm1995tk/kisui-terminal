@@ -276,244 +276,54 @@ export function changedTargets(now: GwsState, before: GwsState): string[] {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const {
-    joinTab,
-    leaveTab,
-    settle,
-    dropTab,
-    moveTabBefore,
-    moveTabStep,
-    moveTabTo,
-  } = await import("./membership.ts");
-  const { browserKey, dbKey, parseGws, refKey, termKey } =
-    await import("./model.ts");
+  const { down, key, right, tab, workspaces } =
+    await import("../../../tests/support/workspaces.ts");
 
-  // 1 つの Tab に種類の違う Pane を並べる記録（mixed.ts。#753）を確かめる。
-
-  const leaf = (pane: string): PaneLayout => ({ pane });
-  const right = (a: PaneLayout, b: PaneLayout, ratio = 0.5): PaneLayout => ({
-    dir: "right",
-    ratio,
-    a,
-    b,
-  });
-  const down = (a: PaneLayout, b: PaneLayout, ratio = 0.5): PaneLayout => ({
-    dir: "down",
-    ratio,
-    a,
-    b,
-  });
-
-  const T1 = termKey("dev", "w1");
-  const T2 = termKey("dev", "w2");
-  const B = browserKey("b1");
-  const D = dbKey("d1");
+  const T1 = key("dev:w1");
+  const T2 = key("dev:w2");
+  const B = key("page:b1");
+  const D = key("db:d1");
   const p = (id: string, ws = "w1") => paneKey("dev", ws, id);
 
-  const term = (ws: string): TabRef => ({
-    kind: "term",
-    target: "dev",
-    ws,
-    title: ws,
-  });
-  /** ワークスペース g1（ターミナル w1・ブラウザ b1・DB d1・ターミナル w2）と、空の g2。 */
-  const state = (over: Partial<Gws> = {}): GwsState => ({
-    list: [
-      {
-        id: "g1",
-        name: "",
-        num: 1,
-        tabs: [
-          term("w1"),
-          { kind: "browser", id: "b1" },
-          { kind: "db", id: "d1", target: "dev", connection: "main" },
-          term("w2"),
-        ],
-        term: { target: "dev", ws: "w1" },
-        ...over,
-      },
-      { id: "g2", name: "", num: 2, tabs: [] },
-    ],
-  });
-  const keys = (s: GwsState, i = 0) =>
-    displayTabs(s.list[i]).map((d) => d.refs.map(refKey));
-
-  /** w1（t1|t2）の t2 の下に、ブラウザを並べ、その右に DB を並べたもの。 */
-  function three(): GwsState {
-    const a = joinTab(
-      state(),
-      "g1",
-      {
-        leaf: p("t2"),
-        plain: right(leaf(p("t1")), leaf(p("t2"))),
-        dir: "down",
-      },
-      leaf(B),
-      "m1",
+  const TREE = right(p("t1"), down(p("t2"), right(B, D)));
+  /** g1 の w1（Pane は t1 と t2）・b1・d1 を 1 つの Tab に並べ、w2 は 1 つだけの Tab。 */
+  const state = (mixed: MixedTab[] = [{ id: "m1", tree: TREE }]): GwsState =>
+    workspaces(
+      { g1: ["dev:w1", "page:b1", "dev:w2", "db:d1"], g2: [] },
+      { g1: { mixed } },
     );
-    return joinTab(a, "g1", { leaf: B, plain: leaf(B), dir: "right" }, leaf(D));
-  }
+  const tabs = state().list[0].tabs;
 
-  describe("葉のキー", () => {
-    it("ターミナルの Pane は、そのタブに、ページと DB は自分に戻る", () => {
-      expect(paneOfKey(p("t1"))).toStrictEqual({
-        target: "dev",
-        ws: "w1",
-        pane: "t1",
-      });
-      expect(leafRef(p("t1"))).toBe(T1);
-      expect(leafRef(B)).toBe(B);
-      expect(leafRef(T1)).toBe(T1);
-      expect(paneOfKey(B)).toBeUndefined();
+  it("葉のキーは、ターミナルの Pane ならそのタブに、ページと DB なら自分に戻る", () => {
+    expect(paneOfKey(p("t1"))).toStrictEqual({
+      target: "dev",
+      ws: "w1",
+      pane: "t1",
     });
+    expect(paneOfKey(B)).toBeUndefined();
+    expect([p("t1"), B, T1].map(leafRef)).toStrictEqual([T1, B, T1]);
   });
 
-  describe("joinTab", () => {
-    it("Pane の隣に、別の Tab の中身を並べる。サイドバーでは 1 つの Tab になる", () => {
-      const s = three();
-      expect(keys(s)).toStrictEqual([[T1, B, D], [T2]]);
-      expect(s.list[0].mixed?.map((m) => [m.id, m.tree])).toStrictEqual([
-        [
-          "m1",
-          right(leaf(p("t1")), down(leaf(p("t2")), right(leaf(B), leaf(D)))),
-        ],
+  describe("画面に出る Tab", () => {
+    it("組は、最初の中身の場所に 1 つの Tab で出る", () => {
+      const g = state().list[0];
+      const keys = (list: DisplayTab[]) =>
+        list.map((d) => [d.key, ...d.refs.map(refKey)]);
+      expect(keys(displayTabs(g))).toStrictEqual([
+        [T1, T1, B, D],
+        [T2, T2],
       ]);
+      // 出していない中身を除く
+      expect(keys(displayTabs(g, g.tabs.slice(1)))).toStrictEqual([
+        [B, B, D],
+        [T2, T2],
+      ]);
+      expect(displayTabOf(g, D)?.key).toBe(T1);
+      expect(displayTabOf(g, key("page:none"))).toBeUndefined();
     });
 
-    it("並びで離れた中身は、相手の Tab のすぐ後ろへ動く", () => {
-      const s = joinTab(
-        state(),
-        "g1",
-        { leaf: B, plain: leaf(B), dir: "left" },
-        leaf(p("t1", "w2")),
-      );
-      expect(keys(s)).toStrictEqual([[T1], [B, T2], [D]]);
-      expect(s.list[0].mixed?.[0].tree).toStrictEqual(
-        right(leaf(p("t1", "w2")), leaf(B)),
-      );
-    });
-
-    it("ほかの組にあった中身は、そこから外れる。残りが 1 つなら、その組は無くなる", () => {
-      const a = joinTab(
-        state(),
-        "g1",
-        { leaf: B, plain: leaf(B), dir: "right" },
-        leaf(D),
-      );
-      const s = joinTab(
-        a,
-        "g1",
-        { leaf: p("t1"), plain: leaf(p("t1")), dir: "right" },
-        leaf(D),
-      );
-      expect(keys(s)).toStrictEqual([[T1, D], [B], [T2]]);
-      expect(s.list[0].mixed?.length).toBe(1);
-    });
-
-    it("同じ Tab にもうある中身・無い葉・無い中身では、変えない", () => {
-      const s = three();
-      const at = { leaf: p("t1"), plain: leaf(p("t1")), dir: "right" as const };
-      expect(joinTab(s, "g1", at, leaf(D))).toBe(s);
-      expect(joinTab(s, "g1", { ...at, leaf: p("t9") }, leaf(T2))).toBe(s);
-      expect(joinTab(s, "g1", at, leaf(browserKey("none")))).toBe(s);
-      expect(joinTab(s, "g9", at, leaf(T2))).toBe(s);
-    });
-  });
-
-  describe("leaveTab", () => {
-    it("組から出した中身は、元の Tab のすぐ後ろの Tab になる", () => {
-      const s = leaveTab(three(), "g1", B);
-      expect(keys(s)).toStrictEqual([[T1, D], [B], [T2]]);
-      expect(s.list[0].mixed?.[0].tree).toStrictEqual(
-        right(leaf(p("t1")), down(leaf(p("t2")), leaf(D))),
-      );
-      // もう 1 つ出すと、ふつうの Tab に戻る
-      const plain = leaveTab(s, "g1", D);
-      expect(plain.list[0].mixed).toBeUndefined();
-      expect(keys(plain)).toStrictEqual([[T1], [D], [B], [T2]]);
-    });
-  });
-
-  describe("組を、今ある中身に合わせる", () => {
-    it("閉じた中身の Pane を外し、中身が 1 つになった組を外す", () => {
-      const a = dropTab(three(), browserKey("b1"));
-      expect(a.list[0].mixed?.[0].tree).toStrictEqual(
-        right(leaf(p("t1")), down(leaf(p("t2")), leaf(D))),
-      );
-      const b = dropTab(a, termKey("dev", "w1"));
-      expect(b.list[0].mixed).toBeUndefined();
-      expect(keys(b)).toStrictEqual([[D], [T2]]);
-    });
-
-    it("変わらなければ、同じ記録を返す", () => {
-      const s = three();
-      expect(settle(s, s)).toBe(s);
-    });
-  });
-
-  describe("記録の読み書き", () => {
-    it("書いて読むと、同じ並びになる", () => {
-      const s = renameMixed(three(), "m1", " dev ");
-      expect(s.list[0].mixed?.[0].name).toBe("dev");
-      expect(parseGws(JSON.parse(JSON.stringify(s)))).toStrictEqual(s);
-    });
-
-    it("形の違う組・無い中身だけの組は捨てる（中身のタブは残る）", () => {
-      const raw = JSON.parse(JSON.stringify(three()));
-      raw.list[0].mixed = [
-        { id: "x", tree: { dir: "right" } },
-        { id: "y", tree: right(leaf(browserKey("no")), leaf(B)) },
-        7,
-      ];
-      const s = parseGws(raw);
-      expect(s.list[0].mixed).toBeUndefined();
-      expect(s.list[0].tabs.length).toBe(4);
-    });
-  });
-
-  describe("Tab を動かす", () => {
-    it("組は、中身ごと動く", () => {
-      const s = three();
-      // 1 つ下へ（隣の Tab を飛び越える）
-      const a = moveTabStep(s, "g1", B, "down");
-      expect(a && keys(a)).toStrictEqual([[T2], [T1, B, D]]);
-      // 端では動かない
-      expect(a && moveTabStep(a, "g1", B, "down")).toBeNull();
-      const b = a && moveTabBefore(a, "g1", D, T2);
-      expect(b && keys(b)).toStrictEqual([[T1, B, D], [T2]]);
-      // 自分の中へは動かない
-      expect(moveTabBefore(s, "g1", T1, D)).toBeNull();
-    });
-
-    it("ふつうの Tab は、組の前へ動く（組の間には入らない）", () => {
-      const s = moveTabBefore(three(), "g1", T2, D);
-      expect(s && keys(s)).toStrictEqual([[T2], [T1, B, D]]);
-    });
-
-    it("別のワークスペースへ移しても、組のまま。最後に使ったターミナルのタブは、残ったものになる", () => {
-      const s = moveTabTo(three(), D, "g2", null);
-      expect(s && keys(s)).toStrictEqual([[T2]]);
-      expect(s && keys(s, 1)).toStrictEqual([[T1, B, D]]);
-      expect(s?.list[0].mixed).toBeUndefined();
-      expect(s?.list[1].mixed?.[0].id).toBe("m1");
-      expect(s?.list[0].term).toStrictEqual({ target: "dev", ws: "w2" });
-    });
-  });
-
-  describe("閉じたあと・順に回る", () => {
-    it("同じ Tab に別のターミナルのタブがあれば、最後に使ったターミナルのタブを、そこへ渡す", () => {
-      const joined = joinTab(
-        state({ tabs: [term("w1"), term("w3"), term("w2")] }),
-        "g1",
-        { leaf: p("t1"), plain: leaf(p("t1")), dir: "right" },
-        leaf(p("t1", "w2")),
-      );
-      const s = dropTab(joined, termKey("dev", "w1"));
-      expect(s.list[0].term).toStrictEqual({ target: "dev", ws: "w2" });
-    });
-
-    it("stepDisplay は、Tab を並びの順に回る", () => {
-      const list = displayTabs(three().list[0]);
+    it("並びの順に回り、端では反対の端へ。1 つだけなら、移る先が無い", () => {
+      const list = displayTabs(state().list[0]);
       expect(stepDisplay(list, B, "next")?.key).toBe(T2);
       expect(stepDisplay(list, T2, "next")?.key).toBe(T1);
       expect(stepDisplay(list, T1, "prev")?.key).toBe(T2);
@@ -521,28 +331,64 @@ if (import.meta.vitest) {
     });
   });
 
+  describe("組の記録", () => {
+    it("読むときに、形の違う組・同じ id の 2 つ目・中身が 2 つに満たない組を捨て、無い中身の葉と、先の組にもうある中身を外す", () => {
+      const good = { id: "m1", tree: right(p("t1"), B), name: "作業" };
+      expect(
+        parseMixed(
+          [
+            7,
+            { id: "x", tree: { dir: "right" } },
+            { tree: right(B, D) },
+            good,
+            { ...good, tree: right(T2, D) },
+            { id: "m2", tree: right(B, right(T2, right(D, key("page:no")))) },
+            { id: "m3", tree: right(key("page:no"), B) },
+          ],
+          tabs,
+        ),
+      ).toStrictEqual([good, { id: "m2", tree: right(T2, D) }]);
+      expect(parseMixed([7], tabs)).toBeUndefined();
+      expect(parseMixed("x", tabs)).toBeUndefined();
+    });
+
+    it("名前を付ける。空にすると外す。木と名前が変わらなければ、同じ記録", () => {
+      const s = renameMixed(state(), "m1", " dev ");
+      expect(s.list[0].mixed).toStrictEqual([
+        { id: "m1", tree: TREE, name: "dev" },
+      ]);
+      expect(renameMixed(s, "m1", "")).toStrictEqual(state());
+      expect(renameMixed(s, "none", "x")).toBe(s);
+      expect(setMixedTree(s, "m1", TREE)).toBe(s);
+      expect(setMixedTree(s, "none", right(B, D))).toBe(s);
+    });
+  });
+
   describe("ターミナルのタブから見た木", () => {
     it("自分の Pane はマシンの中の id、ほかの葉はキーのまま。書き戻すと、組の木になる", () => {
-      const s = three();
+      const s = state();
       const t = sharedTree(s, "dev", "w1")!;
-      expect(t).toStrictEqual(
-        right(leaf("t1"), down(leaf("t2"), right(leaf(B), leaf(D)))),
+      expect(t).toStrictEqual(right("t1", down("t2", right(B, D))));
+      expect([p("t1"), B, "t1"].map(isForeignLeaf)).toStrictEqual([
+        true,
+        true,
+        false,
+      ]);
+      const next = setSharedTree(s, "dev", "w1", right("t3", t));
+      expect(mixedOf(next.list[0], T1)?.tree).toStrictEqual(
+        right(p("t3"), TREE),
       );
       expect(sharedTree(s, "dev", "w2")).toBeUndefined();
-      const next = setSharedTree(s, "dev", "w1", right(leaf("t3"), t));
-      expect(mixedOf(next.list[0], T1)?.tree).toStrictEqual(
-        right(leaf(p("t3")), s.list[0].mixed![0].tree),
-      );
-      expect(changedTargets(next, s)).toStrictEqual(["dev"]);
+      expect(setSharedTree(s, "dev", "w2", t)).toBe(s);
+    });
+
+    it("木が変わった組のマシンを挙げる。Pane がまだ分からないターミナルのタブの場所（termKey の葉）も数える", () => {
+      const s = state();
+      const pending = state([{ id: "m1", tree: right(B, key("pc:w9")) }]);
       expect(changedTargets(s, s)).toStrictEqual([]);
-      // Pane がまだ分からないターミナルのタブの場所も数える（増えた Pane に替えるため）
-      const pending = joinTab(
-        state(),
-        "g1",
-        { leaf: B, plain: leaf(B), dir: "down" },
-        leaf(T2),
-      );
-      expect(changedTargets(pending, state())).toStrictEqual(["dev"]);
+      expect(changedTargets(s, state([]))).toStrictEqual(["dev"]);
+      expect(changedTargets(state([]), s)).toStrictEqual(["dev"]);
+      expect(changedTargets(pending, s).sort()).toStrictEqual(["dev", "pc"]);
     });
   });
 }

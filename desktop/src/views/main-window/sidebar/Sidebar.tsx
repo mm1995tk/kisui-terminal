@@ -31,7 +31,8 @@ import {
   type JSX,
 } from "solid-js";
 
-import { focusedRow, type Row } from "../../../features/workspaces/rows.ts";
+import { type Row } from "../../../features/workspaces/rows.ts";
+import { focusedRow } from "../../../features/workspaces/row_position.ts";
 import { BandItem } from "./workspaces/BandItem.tsx";
 import { EmptyHeader } from "./workspaces/BandHeader.tsx";
 import { appSideShown, handlers, type Handlers } from "./handlers.ts";

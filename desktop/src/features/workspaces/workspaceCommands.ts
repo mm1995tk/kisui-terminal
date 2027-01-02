@@ -26,15 +26,10 @@ import {
 import type { Sessions } from "../sessions/controller.ts";
 import { windowReachAllowed } from "../sessions/machine_reach.ts";
 import { LOCAL } from "../sessions/native.ts";
-import { keysMayMove, tabEntries } from "./tabs/tabCommands.ts";
-import {
-  displayName,
-  gwsByRef,
-  hiddenGws,
-  type Gws,
-  type GwsState,
-  type TabRef,
-} from "./model.ts";
+import { keysMayMove, tabEntries } from "./tabs/reachable_tabs.ts";
+import { type Gws, type GwsState, type TabRef } from "./model.ts";
+import { displayName, gwsByRef } from "./names.ts";
+import { hiddenGws } from "./shown_content.ts";
 import type { Row } from "./rows.ts";
 import type { Tabs } from "./tabs/controller.ts";
 import type { Workspaces } from "./controller.ts";

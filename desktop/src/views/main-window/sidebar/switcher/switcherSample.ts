@@ -2,7 +2,7 @@
 import { createMemo, createSignal } from "solid-js";
 
 import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
-import { nameErrorText } from "../../../../features/workspaces/model.ts";
+import { nameErrorText } from "../../../../features/workspaces/names.ts";
 import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
 import { T } from "../../../../i18n/index.ts";
 import { emptyTab, row, sampleRows } from "./switcherFixtures.ts";

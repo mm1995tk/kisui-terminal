@@ -3,7 +3,8 @@
 import { For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import type { Health, TabItem } from "../../../../features/workspaces/rows.ts";
+import type { TabItem } from "../../../../features/workspaces/rows.ts";
+import type { Health } from "../../../../features/workspaces/machine_bands.ts";
 import { T } from "../../../../i18n/index.ts";
 import { DEFAULT_SIZES, LIMITS } from "../../panes.ts";
 import "../sidebar.css";

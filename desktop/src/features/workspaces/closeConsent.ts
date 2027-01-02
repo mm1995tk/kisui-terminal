@@ -34,7 +34,7 @@ export type Losses = ReadonlyMap<string, CloseRefusal>;
  * 失うもの losses を見せて、よいと答えたあとの承認。保存していないものは、そう見せた中身だけに効く。動いているプログラムは、聞いた中身の全部に
  * 効く（問いは 1 つで、ターミナルごとには聞き直さない）。前に承認したことは減らさない。
  */
-export function approveLosses(was: Approved, losses: Losses): Approved {
+function approveLosses(was: Approved, losses: Losses): Approved {
   if (!losses.size) return was;
   return new Map(
     [...was].map(([key, sure]) => {

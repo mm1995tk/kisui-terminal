@@ -9,7 +9,8 @@ import {
   type ContextInfo,
 } from "../workspace-context/info.ts";
 import { GLOBAL, type ContextItem } from "../workspace-context/items.ts";
-import { displayName, gwsOfTab, type GwsState } from "../workspaces/model.ts";
+import { gwsOfTab, type GwsState } from "../workspaces/model.ts";
+import { displayName } from "../workspaces/names.ts";
 
 /**
  * App のいるワークスペースのコンテキスト。`kisui workspace context`・`kisui global-context` で読めるものと同じで、メモの中身と、

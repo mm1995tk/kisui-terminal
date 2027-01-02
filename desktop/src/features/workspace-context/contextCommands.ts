@@ -40,7 +40,8 @@ import {
   type WindowCommandTable,
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { displayName, gwsOfTerm, type GwsState } from "../workspaces/model.ts";
+import { gwsOfTerm, type GwsState } from "../workspaces/model.ts";
+import { displayName } from "../workspaces/names.ts";
 import type { AskContextAdd } from "./addPrompt.ts";
 import {
   cliNameOf,

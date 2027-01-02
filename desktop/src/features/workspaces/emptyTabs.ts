@@ -2,7 +2,7 @@
 //
 // - 「新しいタブ」（サイドバーの「+」・リーダーの n・Workspace switcher の n）は、どれも空のタブを作るだけで、何も選ばせない。
 //   種類とマシンは、空のタブの画面（views/main-window/content/EmptyTab.tsx）で選ぶ。
-// - 種類を決めると、その種類の Pane を作り、空のタブを、同じ場所でその種類のタブに替える（model.ts の fillEmpty）。作れなかった・
+// - 種類を決めると、その種類の Pane を作り、空のタブを、同じ場所でその種類のタブに替える（membership.ts の fillEmpty）。作れなかった・
 //   選ぶ Dialog をやめたときは、空のタブのまま残る。
 // - マシンは Pane ごとに決まる。空のタブで選んだマシンは、これから作る Pane のもので、タブのものではない。
 //
@@ -19,16 +19,15 @@ import type { Workspaces } from "./controller.ts";
 import { addPage, fillEmpty } from "./membership.ts";
 import {
   browserKey,
-  browserOriginOf,
   emptyKey,
   emptyTabOf,
   gwsOfTab,
   newEmptyTabId,
-  repTerm,
   setEmptyTarget,
   type EmptyRef,
   type Gws,
 } from "./model.ts";
+import { browserOriginOf, repTerm } from "./shown_content.ts";
 import type { Tabs } from "./tabs/controller.ts";
 
 /** 空のタブに作れる Pane の種類。ペインの Dialog で隣に足せるもの（What）のうち、新しく作るもの。 */

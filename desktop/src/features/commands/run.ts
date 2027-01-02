@@ -16,7 +16,7 @@ import { focusLastNotified } from "../serve-panes/lastNotified.ts";
 import type { Updates } from "../updates/store.ts";
 import type { WorkspaceContext } from "../workspace-context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
-import type { Step } from "../workspaces/rows.ts";
+import type { Step } from "../workspaces/row_position.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
 import type { Beside } from "../serve-panes/paneMap.ts";

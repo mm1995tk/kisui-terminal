@@ -14,7 +14,8 @@ import {
 } from "../../features/serve-panes/resizeKeys.ts";
 import type { Direction } from "../../panes/tree.ts";
 import type { TabPanes } from "../../features/workspaces/tabPanes.ts";
-import { focusedRow, type Row } from "../../features/workspaces/rows.ts";
+import { type Row } from "../../features/workspaces/rows.ts";
+import { focusedRow } from "../../features/workspaces/row_position.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import type { WindowEls } from "./els.ts";
 import type { ResizeBarState } from "./resizeBar.ts";

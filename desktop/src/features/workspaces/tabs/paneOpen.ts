@@ -16,15 +16,13 @@ import type { Sessions } from "../../sessions/controller.ts";
 import { addTerm } from "../membership.ts";
 import {
   addEmptyWorkspace,
-  gwsByName,
-  gwsByRef,
-  gwsNameErrorText,
-  hiddenGws,
   isGwsIdLike,
   newGwsId,
   termKey,
   type GwsState,
 } from "../model.ts";
+import { gwsByName, gwsByRef, gwsNameErrorText } from "../names.ts";
+import { hiddenGws } from "../shown_content.ts";
 
 /** タブを入れる先：あるワークスペース（id）か、新しく作るワークスペース（名前）か、断る理由か。 */
 export type PaneOpenPlan =
@@ -42,7 +40,7 @@ export type PaneOpenPlan =
  * browser は内蔵ブラウザを使うか。使わないとき、ブラウザのタブしか持たないワークスペース（hiddenGws）はサイドバーに出ないので、
  * 入れ先には選ばない（--new の重なりには数える。内蔵ブラウザを有効に戻すと、同じ名前が 2 つ出てしまうため）。
  */
-export function planPaneOpen(
+function planPaneOpen(
   s: GwsState,
   name: string,
   isNew: boolean,
@@ -76,7 +74,7 @@ export function planPaneOpen(
  * 作るのを待つ間に、入れる先のワークスペースが閉じられていたら、その名前で作り直す（id で指していたら、同じ id では作り直せず、
  * id の形の名前も付けられないので、番号の名前で作る）。--new で、待つ間に同じ名前のものが 1 つできていたら、そこに入れる。
  */
-export function placeOpenedTab(
+function placeOpenedTab(
   s: GwsState,
   plan: Exclude<PaneOpenPlan, { kind: "error" }>,
   workspace: string,
@@ -154,162 +152,86 @@ export function createPaneOpen(deps: {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const { addBrowserWorkspace, addWorkspace, EMPTY_GWS, gwsOfTerm, rename } =
-    await import("../model.ts");
+  const { gwsOfTerm } = await import("../model.ts");
+  const { gwsOf, order, workspaces } =
+    await import("../../../../tests/support/workspaces.ts");
 
-  // g1「review」（a の w1）・g2「ws2」（a の w2）・g3「x」・g4「x」
-  function state(): GwsState {
-    let s = addWorkspace(EMPTY_GWS, "a", "w1", "w1", "g1");
-    s = addWorkspace(s, "a", "w2", "w2", "g2");
-    s = rename(s, "g1", "review");
-    s = addEmptyWorkspace(s, "x", "g3");
-    return addEmptyWorkspace(s, "x", "g4");
-  }
+  const ID = "gaaaaaaaaaa";
+  /** review（a の w1）・ws2（a の w2）・x が 2 つ・hidden（ブラウザのタブだけ）・名前の無い、id の形の id のもの */
+  const state = () =>
+    workspaces(
+      { g1: ["a:w1"], g2: ["a:w2"], g3: [], g4: [], g5: ["page:b1"], [ID]: [] },
+      {
+        g1: { name: "review" },
+        g3: { name: "x" },
+        g4: { name: "x" },
+        g5: { name: "hidden" },
+      },
+    );
 
-  describe("kisui pane open の入れ先", () => {
-    it("名前のワークスペースが 1 つだけならそこ。番号の名前でも指せる", () => {
-      expect(planPaneOpen(state(), " review ", false)).toStrictEqual({
-        kind: "into",
-        gid: "g1",
-      });
-      expect(planPaneOpen(state(), "ws2", false)).toStrictEqual({
-        kind: "into",
-        gid: "g2",
-      });
+  describe("kisui pane open の入れ先を決める（planPaneOpen）", () => {
+    const into = (gid: string) => ({ kind: "into", gid });
+    const error = (text: string) => ({ kind: "error", error: text });
+    const hidden = error(T("paneOpen.err.hidden", { name: "hidden" }));
+
+    it.each<[string, boolean, boolean, object]>([
+      // --workspace・--new か・内蔵ブラウザを使うか
+      [" review ", false, true, into("g1")],
+      ["ws2", false, true, into("g2")],
+      [ID, false, true, into(ID)],
+      [
+        "nope",
+        false,
+        true,
+        error(T("paneOpen.err.noWorkspace", { name: "nope" })),
+      ],
+      [
+        "x",
+        false,
+        true,
+        error(T("paneOpen.err.ambiguous", { name: "x", count: 2 })),
+      ],
+      [" new ", true, true, { kind: "new", name: "new" }],
+      ["ws2", true, true, error(T("paneOpen.err.exists", { name: "ws2" }))],
+      // --new の名前は id としては探さないが、id の形の名前は付けられない（#502）
+      [ID, true, true, error(gwsNameErrorText(ID)!)],
+      // サイドバーに出ないものには入れない。--new の有無によらず、別の名前を勧める（互いを勧め合わない）
+      ["hidden", false, true, into("g5")],
+      ["hidden", false, false, hidden],
+      ["hidden", true, false, hidden],
+    ])(
+      "「%s」（--new：%s、内蔵ブラウザ：%s）",
+      (name, isNew, browser, want) => {
+        expect(planPaneOpen(state(), name, isNew, browser)).toStrictEqual(want);
+      },
+    );
+  });
+
+  describe("作ったタブを入れる（placeOpenedTab）", () => {
+    const place = (
+      plan: Parameters<typeof placeOpenedTab>[1],
+      asked: string,
+      s = state(),
+    ) => placeOpenedTab(s, plan, asked, "a", "w9", "made");
+
+    it("一番後ろに入れ、最後に使っていたタブは変えない。--new なら、並びの一番下に作って入れる", () => {
+      const s = place({ kind: "into", gid: "g1" }, "review");
+      expect(order(s)[0]).toBe("g1 a:w1 a:w9");
+      expect(gwsOf(s, "g1").term).toStrictEqual({ target: "a", ws: "w1" });
+      const n = place({ kind: "new", name: "new" }, "new");
+      expect(order(n).at(-1)).toBe("made a:w9");
+      expect(gwsOf(n, "made").name).toBe("new");
     });
 
-    it("無い・2 つ以上なら断る。--new で、もうあれば断る。名前の決まりに合わなければ断る", () => {
-      const err = (p: ReturnType<typeof planPaneOpen>) =>
-        p.kind === "error" ? p.error : "";
-      expect(err(planPaneOpen(state(), "nope", false))).toMatch(/nope/);
-      expect(err(planPaneOpen(state(), "x", false))).toMatch(/2/);
-      expect(err(planPaneOpen(state(), "review", true))).toMatch(/review/);
-      expect(err(planPaneOpen(state(), "ws2", true))).toMatch(/ws2/);
-      expect(planPaneOpen(state(), "a".repeat(101), true).kind).toBe("error");
-      expect(planPaneOpen(state(), " new ", true)).toStrictEqual({
-        kind: "new",
-        name: "new",
-      });
+    it("待つ間に入れ先が閉じられていたら、その名前で作り直す。id で指していたら、番号の名前で作る", () => {
+      const gone = { kind: "into", gid: "gone" } as const;
+      expect(gwsOf(place(gone, " again "), "made").name).toBe("again");
+      expect(gwsOf(place(gone, "gbbbbbbbbbb"), "made").name).toBe("");
     });
 
-    it("id の形の値は id として探す。同じ名前が 2 つあっても、id なら 1 つに決まる（#502）", () => {
-      // 「dup」が 2 つ（gaaaaaaaaaa・gbbbbbbbbbb）
-      let s = addEmptyWorkspace(EMPTY_GWS, "dup", "gaaaaaaaaaa");
-      s = addEmptyWorkspace(s, "dup", "gbbbbbbbbbb");
-      expect(planPaneOpen(s, "dup", false).kind).toBe("error");
-      expect(planPaneOpen(s, " gbbbbbbbbbb ", false)).toStrictEqual({
-        kind: "into",
-        gid: "gbbbbbbbbbb",
-      });
-      // 無い id は断る（--new を付けても、id の形の名前では作らない）
-      const err = (p: ReturnType<typeof planPaneOpen>) =>
-        p.kind === "error" ? p.error : "";
-      expect(err(planPaneOpen(s, "gcccccccccc", false))).toMatch(/gcccccccccc/);
-      expect(err(planPaneOpen(s, "gcccccccccc", true))).toMatch(/id/);
-      // id の形の名前を付けられなくする前に付けた名前は、今までどおり名前で指せる（その id のワークスペースがあれば、id が先）
-      const old = rename(s, "gaaaaaaaaaa", "gzzzzzzzzzz");
-      expect(planPaneOpen(old, "gzzzzzzzzzz", false)).toStrictEqual({
-        kind: "into",
-        gid: "gaaaaaaaaaa",
-      });
-      expect(
-        planPaneOpen(
-          rename(s, "gaaaaaaaaaa", "gbbbbbbbbbb"),
-          "gbbbbbbbbbb",
-          false,
-        ),
-      ).toStrictEqual({
-        kind: "into",
-        gid: "gbbbbbbbbbb",
-      });
-    });
-
-    it("id で指したワークスペースが待つ間に閉じられていたら、番号の名前で作り直す（id の形の名前にしない）", () => {
-      const s = placeOpenedTab(
-        state(),
-        { kind: "into", gid: "ggggggggggg" },
-        "ggggggggggg",
-        "a",
-        "w9",
-        "g5",
-      );
-      expect(s.list.at(-1)?.id).toBe("g5");
-      expect(s.list.at(-1)?.name).toBe("");
-    });
-
-    it("内蔵ブラウザを使わないとき、サイドバーに出ないワークスペース（ブラウザのタブだけ）は入れ先にしない", () => {
-      const s = rename(
-        addBrowserWorkspace(state(), "b1", "g5"),
-        "g5",
-        "review",
-      );
-      expect(planPaneOpen(s, "review", false, false)).toStrictEqual({
-        kind: "into",
-        gid: "g1",
-      });
-      expect(planPaneOpen(s, "review", false, true).kind).toBe("error");
-      // --new の重なりには数える（内蔵ブラウザを有効に戻すと出てくる）
-      const only = rename(addBrowserWorkspace(state(), "b1", "g5"), "g5", "b");
-      // 隠れたものとだけ重なるときは、--new の有無によらず、別の名前を勧める（互いを勧め合わない）
-      for (const isNew of [false, true]) {
-        const p = planPaneOpen(only, "b", isNew, false);
-        expect(p.kind === "error" ? p.error : "").toMatch(/hidden/);
-      }
-    });
-
-    it("作ったタブを一番後ろに入れ、最後に使っていたタブは変えない", () => {
-      const s = placeOpenedTab(
-        state(),
-        { kind: "into", gid: "g1" },
-        "review",
-        "a",
-        "w9",
-      );
-      expect(
-        s.list[0].tabs.map((r) => (r.kind === "term" ? r.ws : r.id)),
-      ).toStrictEqual(["w1", "w9"]);
-      expect(s.list[0].term).toStrictEqual({ target: "a", ws: "w1" });
-      expect(s.list.length).toBe(4);
-    });
-
-    it("--new なら、その名前のワークスペースを並びの一番下に作って入れる", () => {
-      const s = placeOpenedTab(
-        state(),
-        { kind: "new", name: "new" },
-        "new",
-        "a",
-        "w9",
-        "g5",
-      );
-      expect(s.list.length).toBe(5);
-      expect(s.list[4].name).toBe("new");
-      expect(gwsOfTerm(s, "a", "w9")?.id).toBe("g5");
-    });
-
-    it("待つ間に入れ先が閉じられていたら、その名前で作り直す", () => {
-      const s = placeOpenedTab(
-        state(),
-        { kind: "into", gid: "gone" },
-        " review2 ",
-        "a",
-        "w9",
-        "g5",
-      );
-      expect(gwsOfTerm(s, "a", "w9")?.id).toBe("g5");
-      expect(s.list[4].name).toBe("review2");
-    });
-
-    it("一覧の知らせが先に届いて別のワークスペースとして入っていたら、そこから移す", () => {
-      const orphan = addWorkspace(state(), "a", "w9", "w9", "g9");
-      const s = placeOpenedTab(
-        orphan,
-        { kind: "into", gid: "g1" },
-        "review",
-        "a",
-        "w9",
-      );
+    it("--new で、待つ間に同じ名前のものが 1 つできていたら、そこに入れる", () => {
+      const s = place({ kind: "new", name: "review" }, "review");
       expect(gwsOfTerm(s, "a", "w9")?.id).toBe("g1");
-      expect(s.list.some((g) => g.id === "g9")).toBe(false);
     });
   });
 
@@ -323,75 +245,72 @@ if (import.meta.vitest) {
       env: ["PATH=/bin"],
     };
 
-    function setup(opts: {
-      connected?: boolean;
-      create?: () => Promise<{ id: string; termId: string }>;
-    }) {
+    function setup(
+      opts: { connected?: boolean; refused?: string; listed?: boolean } = {},
+    ) {
       let gws = state();
       const calls: unknown[] = [];
       const justCreated = new Set<string>();
       const session = {
-        createWorkspace: (dir?: string, cmd?: unknown) => {
-          calls.push({ dir, cmd });
-          return (opts.create ?? (async () => ({ id: "w9", termId: "t9" })))();
+        createWorkspace: async (...args: unknown[]) => {
+          calls.push(args);
+          if (opts.refused) throw new Error(opts.refused);
+          return { id: "w9", termId: "t9" };
         },
       };
+      const kind = opts.connected === false ? "connecting" : "connected";
       const open = createPaneOpen({
         sessions: {
           serveOf: () => session as never,
-          states: () =>
-            ({
-              a: {
-                kind: opts.connected === false ? "connecting" : "connected",
-              },
-            }) as never,
-          workspaces: () => ({ a: [] }) as never,
-          labelOf: (t: string) => t,
+          states: () => ({ a: { kind } }) as never,
+          workspaces: () => ({ a: opts.listed ? [{ id: "w9" }] : [] }) as never,
+          labelOf: (t) => t,
         },
         gws: () => gws,
-        setGws: (f) => {
-          gws = f(gws);
-        },
+        setGws: (f) => void (gws = f(gws)),
         browser: true,
         justCreated,
       });
       return { open, calls, justCreated, gws: () => gws };
     }
 
-    it("マシンにタブを作らせ、ワークスペースに入れて、ペインの id を返す", async () => {
-      const t = setup({});
-      expect(await t.open("a", rq)).toStrictEqual({ termId: "t9" });
-      expect(t.calls).toStrictEqual([
-        {
-          dir: "/src",
-          cmd: { argv: ["/bin/claude"], env: ["PATH=/bin"], name: "reviewer" },
-        },
-      ]);
+    it("マシンにタブを作らせ、ワークスペースに入れて、ペインの id を返す。一覧の知らせがまだなら、整理が外さないように覚える", async () => {
+      const t = setup();
+      const ancestry = [{ pane: "t1" }];
+      expect(await t.open("a", { ...rq, ancestry })).toStrictEqual({
+        termId: "t9",
+      });
+      const { argv, env, name } = rq;
+      expect(t.calls).toStrictEqual([["/src", { argv, env, name, ancestry }]]);
       expect(gwsOfTerm(t.gws(), "a", "w9")?.id).toBe("g1");
-      expect(t.justCreated.has(termKey("a", "w9"))).toBeTruthy();
+      expect([...t.justCreated]).toStrictEqual([termKey("a", "w9")]);
+
+      const listed = setup({ listed: true });
+      await listed.open("a", rq);
+      expect(listed.justCreated.size).toBe(0);
     });
 
-    it("入れ先が決まらなければ、マシンに頼まずに断る", async () => {
-      const t = setup({});
-      const r = await t.open("a", { ...rq, workspace: "nope" });
-      expect("error" in r).toBeTruthy();
-      expect(t.calls).toStrictEqual([]);
-    });
-
-    it("マシンにつながっていない・マシンが断ったら、その理由を返す（ワークスペースは作らない）", async () => {
-      const off = setup({ connected: false });
-      expect("error" in (await off.open("a", rq))).toBeTruthy();
-      const refused = setup({
-        create: async () => {
-          throw new Error("the name is already used by another pane");
-        },
-      });
+    it("入れ先が決まらない・マシンにつながっていないなら、頼まずに断る。マシンが断ったら、その理由を返し、ワークスペースは作らない", async () => {
+      const ask = async (
+        opts: Parameters<typeof setup>[0],
+        more: Partial<PaneOpenRequest>,
+      ) => {
+        const t = setup(opts);
+        const r = await t.open("a", { ...rq, ...more });
+        expect(t.gws()).toStrictEqual(state());
+        return [r, t.calls.length];
+      };
+      expect(await ask({}, { workspace: "nope" })).toStrictEqual([
+        { error: T("paneOpen.err.noWorkspace", { name: "nope" }) },
+        0,
+      ]);
+      expect(await ask({ connected: false }, {})).toStrictEqual([
+        { error: T("err.session.notConnected", { machine: "a" }) },
+        0,
+      ]);
       expect(
-        await refused.open("a", { ...rq, new: true, workspace: "n" }),
-      ).toStrictEqual({
-        error: "the name is already used by another pane",
-      });
-      expect(refused.gws().list.length).toBe(4);
+        await ask({ refused: "used" }, { workspace: "n", new: true }),
+      ).toStrictEqual([{ error: "used" }, 1]);
     });
   });
 }

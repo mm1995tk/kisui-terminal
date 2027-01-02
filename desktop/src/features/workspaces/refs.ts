@@ -38,7 +38,7 @@ export interface DbRef {
 }
 
 /**
- * 空のタブ 1 つ：まだ Pane の無いタブ。中に作る Pane の種類を選ぶと、同じ場所で、その種類のタブに替わる（model.ts の fillEmpty）。
+ * 空のタブ 1 つ：まだ Pane の無いタブ。中に作る Pane の種類を選ぶと、同じ場所で、その種類のタブに替わる（membership.ts の fillEmpty）。
  * この種類を知らない版の kisui は、記録を読むときに捨てる（中身が無いので、失うものは無い）。
  */
 export interface EmptyRef {

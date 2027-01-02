@@ -3,7 +3,7 @@
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../i18n/index.ts";
-import type { Health, MachineGroup } from "../workspaces/rows.ts";
+import type { Health, MachineGroup } from "../workspaces/machine_bands.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
 import { listStep } from "../commands/placeKeys.ts";
 import type { MachineStatus } from "./status.ts";

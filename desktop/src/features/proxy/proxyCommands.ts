@@ -24,7 +24,7 @@ import {
   findTabs,
   tabEntries,
   type TabEntry,
-} from "../workspaces/tabs/tabCommands.ts";
+} from "../workspaces/tabs/reachable_tabs.ts";
 import type { Proxy, ProxyFail, ProxySubject } from "./controller.ts";
 
 /** `kisui proxy` の答え（cli/proxywin.go の proxyState と同じ形）。 */
