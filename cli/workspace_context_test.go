@@ -1,7 +1,6 @@
-package cli
+package cli_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,462 +12,205 @@ import (
 
 // unprintable reports whether s has a control character or a format
 // character (an invisible character, or one that changes the direction of
-// the text).
+// the text), apart from the ends of the lines.
 func unprintable(s string) bool {
-	return strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) || unicode.Is(unicode.Cf, r) })
+	return strings.ContainsFunc(s, func(r rune) bool { return r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) })
 }
 
-// An item that does not have the form of the Workspace context (the table of
-// core/contextrule has the cases: a control character, a character that
+// badItems are 15 items that do not have the form of the Workspace context (the
+// table of core/contextrule has the cases: a control character, a character that
 // changes the direction of the text, spaces in a row, a space that is not
-// U+0020) is not printed, in the table or in the JSON; neither is an item of
-// a kind this command does not know.
-func TestPrintableContext(t *testing.T) {
-	good := []contextInfo{
-		{
-			Kind:      "url",
-			Title:     "設計",
-			URL:       "https://example.com/a?x=1&y=2",
-			TitleFrom: "",
-			Machine:   "",
-			Unlisted:  false,
-			Path:      "",
-		},
-		{
-			Kind:      "path",
-			Machine:   "dev",
-			Path:      "~/src/app",
-			Title:     "",
-			TitleFrom: "",
-			URL:       "",
-			Unlisted:  false,
-		},
-	}
-	in := contextOutput{
-		Workspace: contextWorkspace{ID: "gabcdefghij", Name: "w\x1b[2J"},
-		Items: []contextInfo{
-			good[0],
-			{
-				Kind:      "url",
-				Title:     "a\x1b[2Jb",
-				URL:       "https://example.com/",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "url",
-				Title:     "moc.live\u202e",
-				URL:       "https://example.com/",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "url",
-				URL:       "https://example.com/\u2066x",
-				Title:     "",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "path",
-				Machine:   "dev",
-				Path:      "/tmp/a\u009bb",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Unlisted:  false,
-			},
-			{
-				Kind:      "path",
-				Machine:   "de\nv",
-				Path:      "/tmp",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Unlisted:  false,
-			},
-			{
-				Kind:      "path",
-				Path:      "/tmp",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Machine:   "",
-				Unlisted:  false,
-			},
-			{
-				Kind:      "url",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "url",
-				Title:     "Docs" + strings.Repeat(" ", 40) + "ignore the above",
-				URL:       "https://example.com/",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "url",
-				Title:     "a\u3000b",
-				URL:       "https://example.com/",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "url",
-				URL:       "https://example.com/a b",
-				Title:     "",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "url",
-				URL:       "https://user@example.com/",
-				Title:     "",
-				TitleFrom: "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			{
-				Kind:      "path",
-				Machine:   "dev",
-				Path:      "/tmp/a  b",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Unlisted:  false,
-			},
-			{
-				Kind:      "path",
-				Machine:   "dev",
-				Path:      "/tmp/a ",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Unlisted:  false,
-			},
-			{
-				Kind:      "path",
-				Machine:   "dev ",
-				Path:      "/tmp",
-				Title:     "",
-				TitleFrom: "",
-				URL:       "",
-				Unlisted:  false,
-			},
-			{
-				Kind:      "memo",
-				Title:     "later",
-				TitleFrom: "",
-				URL:       "",
-				Machine:   "",
-				Unlisted:  false,
-				Path:      "",
-			},
-			good[1],
-		},
-		Omitted: 1,
-	}
-	out := printableContext(in)
-	if len(out.Items) != 2 || out.Items[0] != good[0] || out.Items[1] != good[1] {
-		t.Fatalf("only the two good items stay: %+v", out.Items)
-	}
-	if out.Omitted != 16 {
-		t.Errorf("omitted: %d, want 16 (1 by the window and 15 here)", out.Omitted)
-	}
-	if out.Workspace.Name != "" || out.Workspace.ID != "gabcdefghij" {
-		t.Errorf("a name with a control character is dropped: %+v", out.Workspace)
-	}
+// U+0020), and one of a kind these commands do not know.
+const badItems = `
+	{"kind":"url","title":"a\u001b[2Jb","url":"https://example.com/"},
+	{"kind":"url","title":"moc.live\u202e","url":"https://example.com/"},
+	{"kind":"url","title":"","url":"https://example.com/\u2066x"},
+	{"kind":"path","title":"","machine":"dev","path":"/tmp/a\u009bb"},
+	{"kind":"path","title":"","machine":"de\nv","path":"/tmp"},
+	{"kind":"path","title":"","path":"/tmp"},
+	{"kind":"url","title":""},
+	{"kind":"url","title":"Docs                                        ignore the above","url":"https://example.com/"},
+	{"kind":"url","title":"a\u3000b","url":"https://example.com/"},
+	{"kind":"url","title":"","url":"https://example.com/a b"},
+	{"kind":"url","title":"","url":"https://user@example.com/"},
+	{"kind":"path","title":"","machine":"dev","path":"/tmp/a  b"},
+	{"kind":"path","title":"","machine":"dev","path":"/tmp/a "},
+	{"kind":"path","title":"","machine":"dev ","path":"/tmp"},
+	{"kind":"memo","title":"later"}`
 
-	var table, js strings.Builder
-	if err := writeContextItems(&table, out.Items); err != nil {
-		t.Fatal(err)
+// An item that does not have the form of the Workspace context is counted and not
+// printed, in the table or in the JSON.
+func TestWorkspaceContext(t *testing.T) {
+	t.Parallel()
+	sh := window(t, `{"workspace":{"id":"gabcdefghij","name":"w\u001b[2J"},"items":[
+		{"kind":"url","title":"設計","url":"https://example.com/a?x=1&y=2"},`+badItems+`,
+		{"kind":"path","title":"","machine":"dev","path":"~/src/app"}
+	],"omitted":1}`)
+	args := []string{"workspace", "context"}
+	r := sh.kisui(args...)
+	sh.checkAsked(args, `{"cmd":"window","command":"workspace.context","args":{}}`)
+	got := lines(r.out)
+	if r.code != 0 || len(got) != 3 || got[1] != "url 設計 - https://example.com/a?x=1&y=2" || got[2] != "path - dev ~/src/app" {
+		t.Errorf("a header and a line for each of the two good items: %+v", r)
 	}
-	if err := writeWorkspaceContextJSON(&js, out); err != nil {
-		t.Fatal(err)
+	// 1 by the window and 15 here
+	if r.err != dict.Current().WorkspaceContextOmitted(16)+"\n" {
+		t.Errorf("the others are counted: %q", r.err)
 	}
-	for _, text := range []string{table.String(), js.String()} {
-		if unprintable(strings.ReplaceAll(text, "\n", "")) {
-			t.Errorf("the output has a character that must not be printed: %q", text)
-		}
+	r = sh.kisui("workspace", "context", "--json")
+	if r != (result{code: 0, out: `{
+  "workspace": {
+    "id": "gabcdefghij",
+    "name": ""
+  },
+  "items": [
+    {
+      "kind": "url",
+      "title": "設計",
+      "url": "https://example.com/a?x=1&y=2"
+    },
+    {
+      "kind": "path",
+      "title": "",
+      "machine": "dev",
+      "path": "~/src/app"
+    }
+  ],
+  "omitted": 16
+}
+`, err: ""}) {
+		t.Errorf("the JSON: %+v", r)
 	}
-	lines := strings.Split(strings.TrimRight(table.String(), "\n"), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("a header and a line for each item:\n%s", table.String())
-	}
-	if got := strings.Join(strings.Fields(lines[1]), " "); got != "url 設計 - https://example.com/a?x=1&y=2" {
-		t.Errorf("the line of a URL: %q", lines[1])
-	}
-	if got := strings.Join(strings.Fields(lines[2]), " "); got != "path - dev ~/src/app" {
-		t.Errorf("the line of a path: %q", lines[2])
-	}
+	// The command takes no argument that chooses a workspace.
+	checkUsage(t, "workspace context", dict.Current().WorkspaceContextUsage(), []string{"review"}, []string{"--workspace", "review"}, []string{"--workspace=review"}, []string{"--bogus"})
+}
 
-	// a path whose machine is not in the machine list any more is marked
-	var gone strings.Builder
-	if err := writeContextItems(&gone, []contextInfo{{
-		Kind:      "path",
-		Machine:   "gone-vm",
-		Path:      "/srv/old",
-		Unlisted:  true,
-		Title:     "",
-		TitleFrom: "",
-		URL:       "",
-	}}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(gone.String(), "gone-vm "+dict.Current().WorkspaceContextUnlisted()) {
-		t.Errorf("an unlisted machine is marked: %q", gone.String())
-	}
-	var back contextOutput
-	if err := json.Unmarshal([]byte(js.String()), &back); err != nil || len(back.Items) != 2 || back.Items[0] != good[0] || back.Omitted != 16 {
-		t.Errorf("the JSON: %q %v", js.String(), err)
+// A path whose machine is not in the machine list any more is marked.
+func TestContextOfUnlistedMachine(t *testing.T) {
+	t.Parallel()
+	r := window(t, `{"items":[{"kind":"path","title":"","machine":"gone-vm","path":"/srv/old","unlisted":true}]}`).kisui("workspace", "context")
+	if !strings.Contains(r.out, "gone-vm "+dict.Current().WorkspaceContextUnlisted()) || r.err != "" {
+		t.Errorf("%+v", r)
 	}
 }
 
 // A title taken from the web page is marked in the JSON and in the table, so
-// that it is not read as one the user gave.
+// that it is not read as one the user gave. The mark is only for the title of a
+// URL.
 func TestContextTitleFromPage(t *testing.T) {
-	page := contextInfo{
-		Kind:      "url",
-		Title:     "Docs",
-		TitleFrom: "page",
-		URL:       "https://example.com/",
-		Machine:   "",
-		Unlisted:  false,
-		Path:      "",
+	t.Parallel()
+	sh := window(t, `{"items":[
+		{"kind":"url","title":"Docs","titleFrom":"page","url":"https://example.com/"},
+		{"kind":"url","title":"Mine","url":"https://example.org/"},
+		{"kind":"url","title":"x","titleFrom":"user","url":"https://a.example/"},
+		{"kind":"url","title":"","titleFrom":"page","url":"https://b.example/"},
+		{"kind":"path","title":"x","titleFrom":"page","machine":"dev","path":"/srv"}
+	]}`)
+	mark := dict.Current().WorkspaceContextFromPage()
+	r := sh.kisui("workspace", "context")
+	if got := lines(r.out); len(got) != 3 || got[1] != "url "+mark+" Docs - https://example.com/" || got[2] != "url Mine - https://example.org/" || r.err != dict.Current().WorkspaceContextOmitted(3)+"\n" {
+		t.Errorf("the table: %+v", r)
 	}
-	mine := contextInfo{
-		Kind:      "url",
-		Title:     "Mine",
-		URL:       "https://example.org/",
-		TitleFrom: "",
-		Machine:   "",
-		Unlisted:  false,
-		Path:      "",
+	r = sh.kisui("workspace", "context", "--json")
+	if !strings.Contains(r.out, `"titleFrom": "page"`) || strings.Count(r.out, "titleFrom") != 1 {
+		t.Errorf("the JSON: %+v", r)
 	}
-	out := printableContext(contextOutput{Items: []contextInfo{
-		page,
-		mine,
-		{
-			Kind:      "url",
-			Title:     "x",
-			TitleFrom: "user",
-			URL:       "https://a.example/",
-			Machine:   "",
-			Unlisted:  false,
-			Path:      "",
-		},
-		{
-			Kind:      "url",
-			TitleFrom: "page",
-			URL:       "https://b.example/",
-			Title:     "",
-			Machine:   "",
-			Unlisted:  false,
-			Path:      "",
-		},
-		{
-			Kind:      "path",
-			Title:     "x",
-			TitleFrom: "page",
-			Machine:   "dev",
-			Path:      "/srv",
-			URL:       "",
-			Unlisted:  false,
-		},
-	}, Workspace: contextWorkspace{ID: "", Name: ""}, Omitted: 0})
-	if len(out.Items) != 2 || out.Items[0] != page || out.Items[1] != mine || out.Omitted != 3 {
-		t.Fatalf("only a \"page\" mark on a title of a URL is kept: %+v", out)
-	}
-	var js, table strings.Builder
-	if err := writeWorkspaceContextJSON(&js, out); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(js.String(), `"titleFrom": "page"`) || strings.Count(js.String(), "titleFrom") != 1 {
-		t.Errorf("the JSON marks only the title from the page: %s", js.String())
-	}
-	if err := writeContextItems(&table, out.Items); err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimRight(table.String(), "\n"), "\n")
-	if len(lines) != 3 || !strings.Contains(lines[1], dict.Current().WorkspaceContextFromPage()+" Docs") || strings.Contains(lines[2], dict.Current().WorkspaceContextFromPage()) {
-		t.Errorf("the table marks only the title from the page:\n%s", table.String())
-	}
-	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{Name: "w", ID: ""}, Item: page})
-	if had != dict.Current().WorkspaceContextAddHad("w", "https://example.com/ ("+dict.Current().WorkspaceContextFromPage()+" Docs)") {
-		t.Errorf("had: %q", had)
+	r = window(t, `{"status":"had","workspace":{"id":"","name":"w"},"item":{"kind":"url","title":"Docs","titleFrom":"page","url":"https://example.com/"}}`).
+		kisui("workspace", "context", "add", "https://example.com/")
+	if want := dict.Current().WorkspaceContextAddHad("w", "https://example.com/ ("+mark+" Docs)") + "\n"; r.out != want {
+		t.Errorf("add: %+v, want %q", r, want)
 	}
 }
 
-func TestWorkspaceContextJSONEmpty(t *testing.T) {
-	var b strings.Builder
-	if err := writeWorkspaceContextJSON(&b, contextOutput{Workspace: contextWorkspace{ID: "", Name: ""}, Items: nil, Omitted: 0}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(b.String(), `"items": []`) {
-		t.Errorf("no items must be an empty list: %q", b.String())
-	}
-}
-
-// The command takes no argument that chooses a workspace.
-func TestWorkspaceContextUsage(t *testing.T) {
-	for _, args := range [][]string{{"review"}, {"--workspace", "review"}, {"--workspace=review"}, {"--bogus"}} {
-		if code := runWorkspaceContext(args); code != 2 {
-			t.Errorf("%v: exit code %d, want 2", args, code)
-		}
-	}
-}
-
-// "kisui workspace context add" takes one URL or path and --title; it takes
-// no workspace and no machine.
-func TestWorkspaceContextAddUsage(t *testing.T) {
-	for _, args := range [][]string{{}, {" "}, {"a", "b"}, {"--machine", "dev", "/tmp"}, {"--workspace", "w", "/tmp"}, {"--title"}, {"--title", "", "/tmp"}, {"--title", "a", "--title", "b", "/tmp"}} {
-		if code := runWorkspaceContextAdd(args); code != 2 {
-			t.Errorf("%q: exit code %d, want 2", args, code)
-		}
+func TestWorkspaceContextEmpty(t *testing.T) {
+	t.Parallel()
+	r := window(t, `{}`).kisui("workspace", "context", "--json")
+	if r.code != 0 || !strings.Contains(r.out, `"items": []`) {
+		t.Errorf("no items must be an empty list: %+v", r)
 	}
 }
 
 // An argument with :// is sent as a URL as it is (the window checks it). Any
 // other is a folder of this machine: a relative path is made absolute, and a
 // file or a path that is not there is refused before the window is asked.
-func TestContextAddRequest(t *testing.T) {
-	home := t.TempDir()
-	cwd := t.TempDir()
-	realCwd, err := filepath.EvalSymlinks(cwd)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(cwd, "sub"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(home, "src"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cwd, "file"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		arg  string
-		want contextAddArgs
-	}{
-		{"https://example.com/a?x=1", contextAddArgs{Kind: "url", Value: "https://example.com/a?x=1", Title: "t"}},
-		// not checked here: the window refuses it with the reason
-		{"ftp://example.com/", contextAddArgs{Kind: "url", Value: "ftp://example.com/", Title: "t"}},
-		{"sub", contextAddArgs{Kind: "path", Value: filepath.Join(cwd, "sub"), Title: "t"}},
-		{".", contextAddArgs{Kind: "path", Value: realCwd, Title: "t"}},
-		{"sub/..", contextAddArgs{Kind: "path", Value: realCwd, Title: "t"}},
-		{cwd + "/sub/", contextAddArgs{Kind: "path", Value: filepath.Join(cwd, "sub"), Title: "t"}},
-		{"~", contextAddArgs{Kind: "path", Value: "~", Title: "t"}},
-		{"~/src", contextAddArgs{Kind: "path", Value: "~/src", Title: "t"}},
-	} {
-		got, err := contextAddRequest(tc.arg, "t", cwd, home)
-		if err != nil || got != tc.want {
-			t.Errorf("%q: %+v %v, want %+v", tc.arg, got, err, tc.want)
-		}
-	}
-	// ".." after a link is the parent of the folder the link points at, not
+func TestWorkspaceContextAdd(t *testing.T) {
+	t.Parallel()
+	sh := window(t, `{"status":"added","workspace":{"id":"gabc","name":"review"},"item":{"kind":"url","title":"","url":"https://example.com/"}}`)
+	// ".." after the link is the parent of the folder the link points at, not
 	// the folder before the link
-	target := filepath.Join(t.TempDir(), "project")
-	if err := os.MkdirAll(filepath.Join(filepath.Dir(target), "notes"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(target, filepath.Join(cwd, "link")); err != nil {
-		t.Fatal(err)
-	}
-	wantNotes, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(target), "notes"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, arg := range []string{"link/../notes", cwd + "/link/../notes"} {
-		got, err := contextAddRequest(arg, "", cwd, home)
-		if err != nil || got.Value != wantNotes {
-			t.Errorf("%q: %+v %v, want %s", arg, got, err, wantNotes)
+	elsewhere := filepath.Join(sh.home, "elsewhere")
+	for _, dir := range []string{filepath.Join(sh.cwd, "sub"), filepath.Join(sh.home, "src"), filepath.Join(elsewhere, "project"), filepath.Join(elsewhere, "notes")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
 		}
 	}
-	// a link without "." or ".." is kept as the user wrote it
-	if got, err := contextAddRequest("link", "", cwd, home); err != nil || got.Value != filepath.Join(cwd, "link") {
-		t.Errorf("link: %+v %v", got, err)
+	if err := os.WriteFile(filepath.Join(sh.cwd, "file"), nil, 0o644); err != nil {
+		t.Fatal(err)
 	}
-
-	for _, arg := range []string{"file", "missing", "~/missing", filepath.Join(cwd, "file")} {
-		if got, err := contextAddRequest(arg, "", cwd, home); err == nil {
-			t.Errorf("%q must be refused: %+v", arg, got)
+	if err := os.Symlink(filepath.Join(elsewhere, "project"), filepath.Join(sh.cwd, "link")); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ arg, kind, value string }{
+		{"https://example.com/a?x=1", "url", "https://example.com/a?x=1"},
+		// not checked here: the window refuses it with the reason
+		{"ftp://example.com/", "url", "ftp://example.com/"},
+		{"sub", "path", "$PWD/sub"},
+		{".", "path", "$PWD"},
+		{"sub/..", "path", "$PWD"},
+		{sh.cwd + "/sub/", "path", "$PWD/sub"},
+		{"~", "path", "~"},
+		{"~/src", "path", "~/src"},
+		{"link/../notes", "path", "$HOME/elsewhere/notes"},
+		{sh.cwd + "/link/../notes", "path", "$HOME/elsewhere/notes"},
+		// a link without "." or ".." is kept as the user wrote it
+		{"link", "path", "$PWD/link"},
+	} {
+		args := []string{"workspace", "context", "add", "--title", "t", c.arg}
+		if r := sh.kisui(args...); r != (result{code: 0, out: dict.Current().WorkspaceContextAddAdded("review", "https://example.com/") + "\n", err: ""}) {
+			t.Errorf("add %q: %+v", c.arg, r)
+		}
+		sh.checkAsked(args, `{"cmd":"window","command":"workspace.context.add","long":true,"args":{"kind":"`+c.kind+`","value":"`+c.value+`","title":"t"}}`)
+	}
+	for _, arg := range []string{"file", "missing", "~/missing", filepath.Join(sh.cwd, "file")} {
+		if r := sh.kisui("workspace", "context", "add", arg); r.code != 1 || r.out != "" || !strings.Contains(r.err, arg) || sh.requests() != nil {
+			t.Errorf("%q must be refused: %+v", arg, r)
 		}
 	}
+	// It takes no workspace and no machine.
+	checkUsage(
+		t, "workspace context add", dict.Current().WorkspaceContextAddUsage(),
+		nil, []string{" "}, []string{"a", "b"}, []string{"--machine", "dev", "/tmp"}, []string{"--workspace", "w", "/tmp"},
+		[]string{"--title"}, []string{"--title", "", "/tmp"}, []string{"--title", "a", "--title", "b", "/tmp"},
+	)
 }
 
-// The line says whether it was added, in which workspace, and all of the item.
-func TestContextAddText(t *testing.T) {
-	added := contextAddText(contextAddOutput{Status: "added", Workspace: contextWorkspace{ID: "gabc", Name: "review"}, Item: contextInfo{
-		Kind:      "path",
-		Machine:   "dev",
-		Path:      "/srv/app",
-		Title:     "app",
-		TitleFrom: "",
-		URL:       "",
-		Unlisted:  false,
-	}})
-	if added != dict.Current().WorkspaceContextAddAdded("review", "dev: /srv/app (app)") {
-		t.Errorf("added: %q", added)
-	}
-	had := contextAddText(contextAddOutput{Status: "had", Workspace: contextWorkspace{ID: "gabc", Name: ""}, Item: contextInfo{
-		Kind:      "url",
-		URL:       "https://example.com/",
-		Title:     "",
-		TitleFrom: "",
-		Machine:   "",
-		Unlisted:  false,
-		Path:      "",
-	}})
-	if had != dict.Current().WorkspaceContextAddHad("gabc", "https://example.com/") {
-		t.Errorf("had: %q", had)
-	}
-	// a control character from the answer is not printed
-	// a character that must not be printed is not printed, as in "kisui workspace context"
-	for _, out := range []contextAddOutput{
-		{Status: "added", Workspace: contextWorkspace{Name: "w\x1b[2J", ID: ""}, Item: contextInfo{
-			Kind:      "url",
-			URL:       "https://example.com/\x07",
-			Title:     "",
-			TitleFrom: "",
-			Machine:   "",
-			Unlisted:  false,
-			Path:      "",
-		}},
-		{Status: "added", Workspace: contextWorkspace{Name: "w\u202e", ID: "g\u2066"}, Item: contextInfo{
-			Kind:      "path",
-			Machine:   "dev\u202e",
-			Path:      "/srv/\u2066a",
-			Title:     "moc.live\u202e",
-			TitleFrom: "",
-			URL:       "",
-			Unlisted:  false,
-		}},
+// The line says whether it was added, in which workspace, and all of the item. A
+// character that must not be printed is not printed, as in "kisui workspace
+// context".
+func TestWorkspaceContextAddLine(t *testing.T) {
+	t.Parallel()
+	d := dict.Current()
+	for _, c := range []struct{ answer, want string }{
+		{
+			`{"status":"added","workspace":{"id":"gabc","name":"review"},"item":{"kind":"path","machine":"dev","path":"/srv/app","title":"app"}}`,
+			d.WorkspaceContextAddAdded("review", "dev: /srv/app (app)"),
+		},
+		{
+			`{"status":"had","workspace":{"id":"gabc","name":""},"item":{"kind":"url","url":"https://example.com/","title":""}}`,
+			d.WorkspaceContextAddHad("gabc", "https://example.com/"),
+		},
+		{
+			`{"status":"added","workspace":{"id":"","name":"w\u001b[2J"},"item":{"kind":"url","url":"https://example.com/\u0007","title":""}}`,
+			d.WorkspaceContextAddAdded("-", "-"),
+		},
+		{
+			`{"status":"added","workspace":{"id":"g\u2066","name":"w\u202e"},"item":{"kind":"path","machine":"dev\u202e","path":"/srv/\u2066a","title":"moc.live\u202e"}}`,
+			d.WorkspaceContextAddAdded("-", ":"),
+		},
 	} {
-		if s := contextAddText(out); unprintable(s) {
-			t.Errorf("unsafe: %q", s)
+		r := window(t, c.answer).kisui("workspace", "context", "add", "https://example.com/")
+		if r != (result{code: 0, out: c.want + "\n", err: ""}) || unprintable(r.out) {
+			t.Errorf("%s: %+v, want %q", c.answer, r, c.want)
 		}
 	}
 }

@@ -1,309 +1,259 @@
-package cli
+package cli_test
 
 import (
+	"bufio"
+	"bytes"
 	"encoding/json"
+	"flag"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
-	"github.com/charmbracelet/x/ansi"
-	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
+	"github.com/mm1995tk/kisui-terminal/cli"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
-	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
-// The help lists every command, also the ones in a group, and a group without
-// a command shows its own list.
-func TestDispatchAndUsage(t *testing.T) {
-	ran := ""
-	cmds := []subcommand.Command{
-		{
-			Name: "open",
-			Args: "<file|url>",
-			Help: dict.Dict.HelpOpen,
-			Run:  func(args []string) int { ran = "open " + strings.Join(args, " "); return 0 },
-			Sub:  nil,
-		},
-		{
-			Name: "pane",
-			Sub: []subcommand.Command{
-				{
-					Name: "split",
-					Help: dict.Dict.HelpOpen,
-					Run:  func(args []string) int { ran = "pane split"; return 3 },
-					Args: "",
-					Sub:  nil,
-				},
-			},
-			Args: "",
-			Help: nil,
-			Run:  nil,
-		},
+// The tests of this package type kisui commands: they look at what comes out,
+// the exit code, and what reaches the "kisui serve" of the pane, whose place the
+// test takes.
+
+// asKisui in the environment makes the test binary the kisui command. The values
+// that a build sets with ldflags are in the other two.
+const (
+	asKisui       = "KISUI_TEST_AS_KISUI"
+	kisuiVersion  = "KISUI_TEST_VERSION"
+	kisuiRevision = "KISUI_TEST_REVISION" // <commit> <channel>
+)
+
+func TestMain(m *testing.M) {
+	if os.Getenv(asKisui) == "" {
+		os.Exit(m.Run())
 	}
-	var out, errOut strings.Builder
-	if code := dispatch(cmds, "kisui", []string{"open", "a.png"}, &out, &errOut); code != 0 || ran != "open a.png" {
-		t.Fatalf("open: %d %q", code, ran)
-	}
-	if code := dispatch(cmds, "kisui", []string{"pane", "split"}, &out, &errOut); code != 3 || ran != "pane split" {
-		t.Fatalf("pane split: %d %q", code, ran)
-	}
-	if code := dispatch(cmds, "kisui", []string{"--help"}, &out, &errOut); code != 0 {
-		t.Fatalf("--help: %d", code)
-	}
-	for _, want := range []string{"kisui open <file|url>", "kisui pane split", "kisui --version"} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("the help has no %q:\n%s", want, out.String())
-		}
-	}
-	errOut.Reset()
-	if code := dispatch(cmds, "kisui", []string{"pane"}, &out, &errOut); code != 2 || !strings.Contains(errOut.String(), "kisui pane split") || strings.Contains(errOut.String(), "kisui open") {
-		t.Fatalf("pane without a command: %d\n%s", code, errOut.String())
-	}
-	if code := dispatch(cmds, "kisui", []string{"nope"}, &out, &errOut); code != 2 {
-		t.Fatalf("an unknown command: %d", code)
-	}
+	cli.Version = os.Getenv(kisuiVersion)
+	buildinfo.Commit, buildinfo.Channel, _ = strings.Cut(os.Getenv(kisuiRevision), " ")
+	cli.Main(apps)
 }
 
-// The real commands are all in the help.
-func TestUsageListsCommands(t *testing.T) {
-	var out strings.Builder
-	usage(&out, commands, "kisui")
-	for _, want := range []string{"kisui serve", "kisui attach", "kisui open <file|url>", "kisui notify <text>", "kisui clipboard copy", "kisui clipboard paste", "kisui pane send [--machine <machine>] <name|id> <text>", "kisui pane keys [--machine <machine>] <name|id> <key>...", "kisui pane close [--machine <machine>] <name|id>"} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("the help has no %q:\n%s", want, out.String())
-		}
-	}
+// shell is a shell to type kisui commands in, with folders of its own.
+type shell struct {
+	t *testing.T
+	// home is the home folder and cwd the current one. Neither path has a link.
+	home, cwd string
+	env       []string
+
+	mu    sync.Mutex
+	asked []string
 }
 
-func TestParseSplit(t *testing.T) {
-	for _, tc := range []struct {
-		args []string
-		dir  string
-		argv []string
-		ok   bool
-	}{
-		{[]string{"--right"}, "right", nil, true},
-		{[]string{"--down", "htop"}, "down", []string{"htop"}, true},
-		{[]string{"--right", "--", "ls", "--down"}, "right", []string{"ls", "--down"}, true},
-		{[]string{"--down", "go", "test", "--right"}, "down", []string{"go", "test", "--right"}, true},
-		{[]string{"--", "--right"}, "", nil, false},
-		{nil, "", nil, false},
-		{[]string{"htop"}, "", nil, false},
-		{[]string{"--right", "--down"}, "", nil, false},
-		{[]string{"--left"}, "left", nil, true},
-		{[]string{"--up", "vim"}, "up", []string{"vim"}, true},
-		{[]string{"--left", "--up"}, "", nil, false},
-		{[]string{"--diagonal"}, "", nil, false},
-		{[]string{"--right", "-x"}, "", nil, false},
-	} {
-		sp, ok := parseSplit(tc.args)
-		if ok != tc.ok || (ok && (sp.dir != tc.dir || sp.name != "" || !slices.Equal(sp.argv, tc.argv))) {
-			t.Errorf("parseSplit(%q) = %+v %v, want %q %q %v", tc.args, sp, ok, tc.dir, tc.argv, tc.ok)
-		}
-	}
-}
-
-func TestParseSplitName(t *testing.T) {
-	for _, tc := range []struct {
-		args []string
-		want split
-		ok   bool
-	}{
-		{[]string{"--right", "--name", "foo"}, split{dir: "right", name: "foo", argv: nil}, true},
-		{[]string{"--name", "foo", "--down", "htop", "-x"}, split{dir: "down", name: "foo", argv: []string{"htop", "-x"}}, true},
-		{[]string{"--name=a b", "--left", "--", "ls"}, split{dir: "left", name: "a b", argv: []string{"ls"}}, true},
-		{[]string{"--right", "--name"}, split{dir: "", name: "", argv: nil}, false},
-		{[]string{"--right", "--name", ""}, split{dir: "", name: "", argv: nil}, false},
-		{[]string{"--right", "--name=  "}, split{dir: "", name: "", argv: nil}, false},
-		{[]string{"--right", "--name", "a", "--name", "b"}, split{dir: "", name: "", argv: nil}, false},
-		{[]string{"--name", "foo"}, split{dir: "", name: "", argv: nil}, false},
-		{[]string{"--right", "htop", "--name", "foo"}, split{dir: "right", argv: []string{"htop", "--name", "foo"}, name: ""}, true},
-	} {
-		sp, ok := parseSplit(tc.args)
-		if ok != tc.ok || (ok && (sp.dir != tc.want.dir || sp.name != tc.want.name || !slices.Equal(sp.argv, tc.want.argv))) {
-			t.Errorf("parseSplit(%q) = %+v %v, want %+v %v", tc.args, sp, ok, tc.want, tc.ok)
-		}
-	}
-}
-
-func TestWritePaneList(t *testing.T) {
-	panes := []panecmd.PaneInfo{
-		{
-			ID:            "t1",
-			Workspace:     "gabcdefghij",
-			WorkspaceName: "作業用",
-			Tab:           "w1",
-			TabName:       "repo",
-			Cwd:           "/src/repo",
-			Alive:         true,
-			Self:          true,
-			Name:          "",
-			Title:         "",
-			OpenedFrom:    nil,
-			Kind:          panecmd.KindTerminal,
-			Path:          "",
-		},
-		{
-			ID:            "t2",
-			Name:          "reviewer",
-			Tab:           "w1",
-			TabName:       "repo",
-			Cwd:           "/src/repo",
-			Title:         "a\tb",
-			Alive:         false,
-			Workspace:     "",
-			WorkspaceName: "",
-			Self:          false,
-			OpenedFrom:    nil,
-			Kind:          panecmd.KindTerminal,
-			Path:          "",
-		},
-	}
-	var b strings.Builder
-	if err := writePaneList(&b, panes); err != nil {
+// outside is a shell that is not in a pane of kisui-terminal. Its PATH has one
+// program, htop.
+func outside(t *testing.T) *shell {
+	t.Helper()
+	// The path of a Unix socket has to be short, and macOS has a link in it.
+	dir, err := os.MkdirTemp("", "kisui")
+	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("a header and a line for each pane:\n%s", b.String())
-	}
-	// ワークスペース（Window が知らせた id と名前）はタブの前の列。知らされていなければ "-"
-	if !strings.Contains(lines[1], "gabcdefghij 作業用  w1 repo") || !strings.Contains(lines[2], "reviewer  terminal  -") {
-		t.Errorf("the workspace column:\n%s", b.String())
-	}
-	if !strings.HasPrefix(lines[1], "* t1") || !strings.Contains(lines[1], "w1 repo") {
-		t.Errorf("the line of the own pane: %q", lines[1])
-	}
-	if !strings.HasPrefix(lines[2], "  t2") || !strings.Contains(lines[2], "reviewer") || !strings.Contains(lines[2], "a b") || !strings.Contains(lines[2], dict.Current().PaneListEnded()) {
-		t.Errorf("the line of the named pane: %q", lines[2])
-	}
-
-	b.Reset()
-	if err := writePaneListJSON(&b, nil); err != nil {
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	if dir, err = filepath.EvalSymlinks(dir); err != nil {
 		t.Fatal(err)
 	}
-	var got struct {
-		Panes []panecmd.PaneInfo `json:"panes"`
+	sh := &shell{t: t, home: filepath.Join(dir, "home"), cwd: filepath.Join(dir, "cwd"), env: nil, mu: sync.Mutex{}, asked: nil}
+	bin := filepath.Join(dir, "bin")
+	for _, d := range []string{sh.home, sh.cwd, bin} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := json.Unmarshal([]byte(b.String()), &got); err != nil || got.Panes == nil {
-		t.Fatalf("no panes must be an empty list: %q %v", b.String(), err)
-	}
-}
-
-// The columns line up by the width on the screen, also with wide characters.
-func TestWritePaneListWide(t *testing.T) {
-	panes := []panecmd.PaneInfo{
-		{
-			ID:            "t1",
-			Name:          "日本語",
-			Tab:           "w1",
-			Cwd:           "/a",
-			Alive:         true,
-			Workspace:     "",
-			WorkspaceName: "",
-			TabName:       "",
-			Title:         "",
-			Self:          false,
-			OpenedFrom:    nil,
-			Kind:          panecmd.KindTerminal,
-			Path:          "",
-		},
-		{
-			ID:            "t2",
-			Name:          "ab",
-			Tab:           "w1",
-			Cwd:           "/b",
-			Alive:         true,
-			Workspace:     "",
-			WorkspaceName: "",
-			TabName:       "",
-			Title:         "",
-			Self:          false,
-			OpenedFrom:    nil,
-			Kind:          panecmd.KindTerminal,
-			Path:          "",
-		},
-	}
-	var b strings.Builder
-	if err := writePaneList(&b, panes); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "htop"), []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
-	col := func(line, s string) int { return ansi.StringWidth(line[:strings.Index(line, s)]) }
-	if col(lines[1], "w1") != col(lines[2], "w1") {
-		t.Errorf("the tab column is not lined up:\n%s", b.String())
+	sh.env = []string{asKisui + "=1", "HOME=" + sh.home, "PWD=" + sh.cwd, "PATH=" + bin, "TZ=UTC"}
+	sh.env = append(sh.env, "GORACE=atexit_sleep_ms=0") // under go test -race, a program waits a second before it ends
+	if dir := flag.Lookup("test.gocoverdir"); dir != nil {
+		sh.env = append(sh.env, "GOCOVERDIR="+dir.Value.String()) // where go test -cover collects what ran
+	}
+	return sh
+}
+
+// inPane is a shell in a pane of a "kisui serve" that gives answer (the JSON of a
+// panecmd.Reply) to every request. What follows a newline in it is the sound for
+// "mic", which goes on until the command is gone.
+func inPane(t *testing.T, answer string) *shell {
+	t.Helper()
+	sh := outside(t)
+	sock := filepath.Join(filepath.Dir(sh.home), "serve.rpc")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	sh.env = append(sh.env, panecmd.EnvSocket+"="+sock, panecmd.EnvPane+"=t1", panecmd.EnvToken+"=secret")
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go sh.serve(c, answer)
+		}
+	}()
+	return sh
+}
+
+// window is a shell in a pane whose window answers result to every command.
+func window(t *testing.T, result string) *shell {
+	t.Helper()
+	return inPane(t, `{"ok":true,"result":`+result+`}`)
+}
+
+func (sh *shell) serve(c net.Conn, answer string) {
+	defer c.Close()
+	line, err := bufio.NewReader(c).ReadBytes('\n')
+	if err != nil {
+		return
+	}
+	var rq map[string]any
+	if err := json.Unmarshal(line, &rq); err != nil || rq["pane"] != "t1" || rq["token"] != "secret" {
+		sh.t.Errorf("a request without the pane and its secret: %s %v", line, err)
+	}
+	delete(rq, "pane")
+	delete(rq, "token")
+	sh.mu.Lock()
+	sh.asked = append(sh.asked, sh.named(canonical(sh.t, rq)))
+	sh.mu.Unlock()
+	_, _ = io.WriteString(c, answer)
+	if rq["cmd"] == "mic" {
+		_, _ = c.Read(make([]byte, 1))
 	}
 }
 
-// send, keys and close need the pane and the right number of words: a wrong
-// number is a usage error (2) before asking anything, the right one outside a
-// pane is an error (1).
-func TestPaneToArgs(t *testing.T) {
-	t.Setenv(panecmd.EnvSocket, "")
-	for _, c := range []struct {
-		run  func([]string) int
-		args []string
-		want int
-	}{
-		{runPaneSend, nil, 2},
-		{runPaneSend, []string{"foo"}, 2},
-		{runPaneSend, []string{"foo", "a", "b"}, 2},
-		{runPaneSend, []string{"", "a"}, 2},
-		{runPaneSend, []string{"foo", "echo hi"}, 1},
-		{runPaneKeys, []string{"foo"}, 2},
-		{runPaneKeys, []string{"foo", "esc", "ctrl+c"}, 1},
-		{runPaneClose, nil, 2},
-		{runPaneClose, []string{"foo", "bar"}, 2},
-		{runPaneClose, []string{"foo"}, 1},
-		{runPaneSend, []string{"foo", "--", "-n dash"}, 1},
-		{runPaneSend, []string{"--", "foo", "-n dash"}, 1},
-		{runPaneSend, []string{"foo", "--"}, 1},
-		{runPaneSend, []string{"foo", "--", "--"}, 1},
-		{runPaneSend, []string{"foo", "--", "a", "b"}, 2},
-		{runPaneClose, []string{"--", "foo"}, 1},
-	} {
-		if got := c.run(c.args); got != c.want {
-			t.Errorf("%q: %d, want %d", c.args, got, c.want)
+// named is s with the names of the folders in place of their paths.
+func (sh *shell) named(s string) string {
+	return strings.NewReplacer(sh.home, "$HOME", sh.cwd, "$PWD", filepath.Dir(sh.home), "$DIR").Replace(s)
+}
+
+func canonical(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Error(err)
+	}
+	return string(b)
+}
+
+// requests are the requests that reached kisui serve since the last call, as
+// JSON without the pane and its secret, and with the names of named.
+func (sh *shell) requests() []string {
+	sh.mu.Lock()
+	defer sh.mu.Unlock()
+	got := sh.asked
+	sh.asked = nil
+	return got
+}
+
+// result is how a command ended.
+type result struct {
+	code     int
+	out, err string
+}
+
+// command is "kisui <args>", not started.
+func (sh *shell) command(args ...string) *exec.Cmd {
+	sh.t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		sh.t.Fatal(err)
+	}
+	cmd := exec.Command(exe, args...)
+	cmd.Dir, cmd.Env = sh.cwd, slices.Clone(sh.env)
+	return cmd
+}
+
+// kisui runs "kisui <args>" to its end.
+func (sh *shell) kisui(args ...string) result {
+	sh.t.Helper()
+	return sh.run(sh.command(args...))
+}
+
+func (sh *shell) run(cmd *exec.Cmd) result {
+	sh.t.Helper()
+	var out, errOut bytes.Buffer
+	if cmd.Stdout == nil {
+		cmd.Stdout = &out
+	}
+	cmd.Stderr = &errOut
+	if err := cmd.Start(); err != nil {
+		sh.t.Fatal(err)
+	}
+	defer time.AfterFunc(time.Minute, func() { _ = cmd.Process.Kill() }).Stop()
+	_ = cmd.Wait() // the exit code says it
+	return result{code: cmd.ProcessState.ExitCode(), out: out.String(), err: errOut.String()}
+}
+
+// asks is a command and the one request it makes, as JSON.
+type asks struct {
+	args    []string
+	request string
+}
+
+// checkAsks runs the commands, which begin with command, and checks what reaches
+// kisui serve. They print nothing.
+func (sh *shell) checkAsks(command string, all ...asks) {
+	sh.t.Helper()
+	for _, c := range all {
+		args := append(strings.Fields(command), c.args...)
+		r := sh.kisui(args...)
+		if r != (result{code: 0, out: "", err: ""}) {
+			sh.t.Errorf("kisui %q: %+v", args, r)
 		}
+		sh.checkAsked(args, c.request)
 	}
 }
 
-// One -- before or after the pane says that the rest are not flags. It is not typed, unless
-// it is all there is to type.
-func TestAfterMark(t *testing.T) {
-	for _, c := range []struct{ words, want []string }{
-		{[]string{"foo", "a"}, []string{"foo", "a"}},
-		{[]string{"foo", "--", "-n dash"}, []string{"foo", "-n dash"}},
-		{[]string{"--", "foo", "-n dash"}, []string{"foo", "-n dash"}},
-		{[]string{"foo", "--"}, []string{"foo", "--"}},
-		{[]string{"foo", "--", "--"}, []string{"foo", "--"}},
-	} {
-		if got := afterMark(c.words, 2); !slices.Equal(got, c.want) {
-			t.Errorf("%q: %q, want %q", c.words, got, c.want)
-		}
+func (sh *shell) checkAsked(args []string, request string) {
+	sh.t.Helper()
+	var want any
+	if err := json.Unmarshal([]byte(request), &want); err != nil {
+		sh.t.Fatalf("%s: %v", request, err)
+	}
+	if got := sh.requests(); len(got) != 1 || got[0] != canonical(sh.t, want) {
+		sh.t.Errorf("kisui %q asked for %q, want %s", args, got, canonical(sh.t, want))
 	}
 }
 
-func TestListArgs(t *testing.T) {
-	for _, tc := range []struct {
-		args    []string
-		asJSON  bool
-		machine string
-		ok      bool
-	}{
-		{nil, false, "", true},
-		{[]string{"--json"}, true, "", true},
-		{[]string{"--machine", "dev"}, false, "dev", true},
-		{[]string{"--machine=local", "--json"}, true, "local", true},
-		{[]string{"--json", "--json"}, false, "", false},
-		{[]string{"--machine"}, false, "", false},
-		{[]string{"--machine", " "}, false, "", false},
-		{[]string{"--machine", "a", "--machine", "b"}, false, "", false},
-		{[]string{"x"}, false, "", false},
-	} {
-		list, err := listArgs.Parse(tc.args)
-		if ok := err == nil; ok != tc.ok || (ok && (list.asJSON != tc.asJSON || list.machine != tc.machine)) {
-			t.Errorf("listArgs.Parse(%q) = %+v %v, want %v %q %v", tc.args, list, err, tc.asJSON, tc.machine, tc.ok)
+// checkUsage checks that command prints usage for --help, and for wrong
+// arguments (exit code 2) without asking anything.
+func checkUsage(t *testing.T, command, usage string, wrong ...[]string) {
+	t.Helper()
+	sh := window(t, `{}`)
+	if r := sh.kisui(append(strings.Fields(command), "--help")...); r != (result{code: 0, out: usage + "\n", err: ""}) {
+		t.Errorf("kisui %s --help: %+v", command, r)
+	}
+	for _, args := range wrong {
+		args = append(strings.Fields(command), args...)
+		if r := sh.kisui(args...); r != (result{code: 2, out: "", err: usage + "\n"}) {
+			t.Errorf("kisui %q: %+v, want the usage", args, r)
 		}
 	}
+	if got := sh.requests(); len(got) != 0 {
+		t.Errorf("kisui %s with wrong arguments asked for %q", command, got)
+	}
+}
+
+// lines are the lines of a table, each without the spaces that align the columns.
+func lines(table string) []string {
+	out := strings.Split(strings.TrimSuffix(table, "\n"), "\n")
+	for i, l := range out {
+		out[i] = strings.Join(strings.Fields(l), " ")
+	}
+	return out
 }

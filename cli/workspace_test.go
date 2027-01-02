@@ -1,72 +1,64 @@
-package cli
+package cli_test
 
 import (
-	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-func TestWriteWorkspaceList(t *testing.T) {
-	list := []workspaceInfo{
-		{ID: "gabcdefghij", Name: "作業用", Tabs: 3, Current: true, Self: true},
-		{
-			ID:      "gklmnopqrst",
-			Name:    "empty",
-			Tabs:    0,
-			Current: false,
-			Self:    false,
-		},
+func TestWorkspaceList(t *testing.T) {
+	t.Parallel()
+	sh := window(t, `{"workspaces":[
+		{"id":"gabcdefghij","name":"作業用","tabs":3,"current":true,"self":true},
+		{"id":"gklmnopqrst","name":"empty","tabs":0}
+	]}`)
+	r := sh.kisui("workspace", "list")
+	got := lines(r.out)
+	if r.code != 0 || len(got) != 3 {
+		t.Fatalf("a header and a line for each workspace: %+v", r)
 	}
-	var b strings.Builder
-	if err := writeWorkspaceList(&b, list); err != nil {
-		t.Fatal(err)
+	if got[1] != "* gabcdefghij 作業用 3 "+dict.Current().WorkspaceListCurrent() {
+		t.Errorf("the line of the own workspace: %q", got[1])
 	}
-	lines := strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("a header and a line for each workspace:\n%s", b.String())
+	if got[2] != "gklmnopqrst empty 0 -" {
+		t.Errorf("a workspace with no tab is listed: %q", got[2])
 	}
-	if got := strings.Fields(lines[1]); strings.Join(got, " ") != "* gabcdefghij 作業用 3 "+dict.Current().WorkspaceListCurrent() {
-		t.Errorf("the line of the own workspace: %q", lines[1])
+	sh.checkAsked(nil, `{"cmd":"window","command":"workspace.list","args":{}}`)
+	if r := window(t, `{}`).kisui("workspace", "list", "--json"); r.out != "{\n  \"workspaces\": []\n}\n" {
+		t.Errorf("no workspaces must be an empty list: %+v", r)
 	}
-	if got := strings.Fields(lines[2]); strings.Join(got, " ") != "gklmnopqrst empty 0 -" {
-		t.Errorf("a workspace with no tab is listed: %q", lines[2])
-	}
-
-	b.Reset()
-	if err := writeWorkspaceListJSON(&b, nil); err != nil {
-		t.Fatal(err)
-	}
-	var got struct {
-		Workspaces []workspaceInfo `json:"workspaces"`
-	}
-	if err := json.Unmarshal([]byte(b.String()), &got); err != nil || got.Workspaces == nil {
-		t.Fatalf("no workspaces must be an empty list: %q %v", b.String(), err)
-	}
+	checkUsage(t, "workspace list", dict.Current().WorkspaceListUsage(), []string{"extra"})
 }
 
-// The usage is printed for wrong arguments (exit code 2), before anything is asked.
-func TestWorkspaceUsage(t *testing.T) {
-	for _, tc := range []struct {
-		run  func([]string) int
-		args []string
-	}{
-		{runWorkspaceList, []string{"extra"}},
-		{runWorkspaceNew, []string{}},
-		{runWorkspaceNew, []string{"a", "b"}},
-		{runWorkspaceRename, []string{"a"}},
-		{runWorkspaceRename, []string{"", "b"}},
-		{runWorkspaceClose, []string{}},
-		{runWorkspaceClose, []string{"--bogus", "a"}},
-		{runWorkspaceShow, []string{""}},
-		{runWorkspaceMove, []string{"a"}},
-		{runWorkspaceMove, []string{"a", "--up", "--down"}},
-		{runWorkspaceMove, []string{"a", "--workspace", "w"}},
-		{runWorkspaceMove, []string{"--up"}},
-	} {
-		if code := tc.run(tc.args); code != 2 {
-			t.Errorf("%q: exit code %d, want 2", tc.args, code)
-		}
+func TestWorkspaceNew(t *testing.T) {
+	t.Parallel()
+	sh := window(t, `{"id":"gabcdefghij"}`)
+	args := []string{"workspace", "new", ""}
+	if r := sh.kisui(args...); r != (result{code: 0, out: "gabcdefghij\n", err: ""}) {
+		t.Errorf("%+v", r)
 	}
+	sh.checkAsked(args, `{"cmd":"window","command":"workspace.new","args":{"name":""}}`)
+	checkUsage(t, "workspace new", dict.Current().WorkspaceNewUsage(), nil, []string{"a", "b"})
+}
+
+func TestWorkspace(t *testing.T) {
+	t.Parallel()
+	sh := window(t, `{"moved":true}`)
+	sh.checkAsks(
+		"workspace",
+		asks{[]string{"rename", "a", ""}, `{"cmd":"window","command":"workspace.rename","args":{"workspace":"a","name":""}}`},
+		asks{[]string{"close", "a"}, `{"cmd":"window","command":"workspace.close","args":{"workspace":"a"}}`},
+		asks{[]string{"close", "a", "--force"}, `{"cmd":"window","command":"workspace.close","args":{"workspace":"a","force":true}}`},
+		asks{[]string{"show", "a"}, `{"cmd":"window","command":"workspace.show","args":{"workspace":"a"}}`},
+		asks{[]string{"move", "a", "--up"}, `{"cmd":"window","command":"workspace.move","args":{"workspace":"a","dir":"up"}}`},
+		asks{[]string{"move", "--down", "a"}, `{"cmd":"window","command":"workspace.move","args":{"workspace":"a","dir":"down"}}`},
+	)
+	d := dict.Current()
+	if r := window(t, `{"moved":false}`).kisui("workspace", "move", "a", "--up"); r != (result{code: 0, out: "", err: d.WorkspaceMoveEdge() + "\n"}) {
+		t.Errorf("move at the edge: %+v", r)
+	}
+	checkUsage(t, "workspace rename", d.WorkspaceRenameUsage(), []string{"a"}, []string{"", "b"})
+	checkUsage(t, "workspace close", d.WorkspaceCloseUsage(), nil, []string{"--bogus", "a"})
+	checkUsage(t, "workspace show", d.WorkspaceShowUsage(), []string{""})
+	checkUsage(t, "workspace move", d.WorkspaceMoveUsage(), []string{"a"}, []string{"a", "--up", "--down"}, []string{"a", "--workspace", "w"}, []string{"--up"})
 }
