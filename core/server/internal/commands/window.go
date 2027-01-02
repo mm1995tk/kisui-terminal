@@ -10,7 +10,7 @@ package commands
 // 届く範囲を決める（desktop/src/features/sessions/machines.ts の windowReachAllowed）。CLI を足すときは、serve は変えずに、コマンドと Window の受け口を足す。
 //
 // Window は session.hello の capabilities に "window.run" を入れて、受けられることを知らせる。入れていない古い Window には送らずに断る。
-// 待つのは windowWait まで。頼みの long が true なら（Window が人に聞くことがある頼み）windowRunLongWait まで。待つのをやめたら
+// 待つのは windowWait まで。頼みの long が true なら（Window が人に聞くことがある頼み）Deps.PersonWait まで。待つのをやめたら
 // （時間切れ・頼んだコマンドが切れた）、window.runCancel {id} で取り下げを知らせる。
 
 import (
@@ -19,7 +19,6 @@ import (
 	"errors"
 	"regexp"
 	"slices"
-	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
@@ -28,10 +27,6 @@ import (
 
 // CapWindowRun は、Window が session.hello の capabilities に入れる、window.run を受けられる印。
 const CapWindowRun = "window.run"
-
-// windowRunLongWait は、long の付いた頼み（Window が人に聞くことがある）が Window の答えを待つ時間。考え方は paneRelayWait と同じ。
-// 変数なのは、テストで短くするため。
-var windowRunLongWait = 90 * time.Second
 
 // maxWindowArgs は window.run の args の大きさの上限（バイト）。
 const maxWindowArgs = 256 << 10
@@ -84,7 +79,7 @@ func (m *Manager) windowRunStart(p *workspace.Pane, wsID string, rq panecmd.Requ
 	}
 	wait := windowWait
 	if rq.Long {
-		wait = windowRunLongWait
+		wait = m.deps.PersonWait
 	}
 	params := map[string]any{"pane": p.ID, "tab": wsID, "command": rq.Command, "args": json.RawMessage(args)}
 	withdraw := func(id string) { m.deps.Window.Notify("window.runCancel", map[string]any{"id": id}) }

@@ -1,8 +1,7 @@
-package server
+package server_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -20,18 +20,18 @@ import (
 func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
-	withState := func(o *Options) { o.StatePath, o.PaneReachAll = state, func() bool { return true } }
-	srv1, sock1 := startFastWith(t, withState)
+	withState := func(o *server.Options) { o.StatePath, o.PaneReachAll = state, func() bool { return true } }
+	_, sock1 := startFastWith(t, withState)
 	c1, _ := termClient(t, sock1)
 	ctx := context.Background()
 	a, ta := createWS(t, c1)
 	b, tb := createWS(t, c1)
 
-	var hello HelloResult
-	if err := c1.Call(ctx, "session.hello", map[string]any{"protocol": Protocol, "client": map[string]any{"name": "t"}}, &hello); err != nil {
+	var hello server.HelloResult
+	if err := c1.Call(ctx, "session.hello", map[string]any{"protocol": server.Protocol, "client": map[string]any{"name": "t"}}, &hello); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(hello.Capabilities, CapGwsSet) {
+	if !slices.Contains(hello.Capabilities, server.CapGwsSet) {
 		t.Fatalf("capabilities: %v", hello.Capabilities)
 	}
 
@@ -41,14 +41,6 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 		}
 		return c.Call(ctx, "gws.set", map[string]any{"tabs": tabs}, nil)
 	}
-	// listed は、別のマシンからの中継の kisui pane list の答え
-	listed := func(srv *Server) []panecmd.PaneInfo {
-		r, err := srv.commands.RunRelayed(json.RawMessage(`{"cmd":"list"}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return r.Panes
-	}
 	byID := func(panes []panecmd.PaneInfo) map[string]panecmd.PaneInfo {
 		m := map[string]panecmd.PaneInfo{}
 		for _, p := range panes {
@@ -57,7 +49,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 		return m
 	}
 	// 知らされる前は空
-	if p := byID(listed(srv1))[ta]; p.Workspace != "" || p.WorkspaceName != "" {
+	if p := byID(runPanes(t, c1, ta))[ta]; p.Workspace != "" || p.WorkspaceName != "" {
 		t.Errorf("before gws.set: %+v", p)
 	}
 	if err := set(c1,
@@ -67,27 +59,19 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	got := byID(listed(srv1))
+	got := byID(runPanes(t, c1, ta))
 	if p := got[ta]; p.Workspace != "gaaaaaaaaaa" || p.WorkspaceName != "作業用" || p.Tab != a {
 		t.Errorf("pane of a: %+v", p)
 	}
 	if p := got[tb]; p.Workspace != "gbbbbbbbbbb" || p.WorkspaceName != "ws2" {
 		t.Errorf("pane of b: %+v", p)
 	}
-	// 別のマシンからの中継（pane.run の list）でも出る
-	var r panecmd.Reply
-	if err := c1.Call(ctx, "pane.run", map[string]any{"cmd": "list"}, &r); err != nil {
-		t.Fatal(err)
-	}
-	if p := byID(r.Panes)[ta]; p.Workspace != "gaaaaaaaaaa" || p.WorkspaceName != "作業用" {
-		t.Errorf("pane.run list: %+v", p)
-	}
 	// workspaceId の無い知らせは、何も変えずに断る
 	var re *rpc.Error
 	if err := set(c1, map[string]any{"workspaceId": "", "id": "gaaaaaaaaaa", "name": "x"}); !errors.As(err, &re) || re.Code != rpc.CodeInvalidParams {
 		t.Errorf("gws.set without a workspaceId: %v", err)
 	}
-	if p := byID(listed(srv1))[ta]; p.Workspace != "gaaaaaaaaaa" {
+	if p := byID(runPanes(t, c1, ta))[ta]; p.Workspace != "gaaaaaaaaaa" {
 		t.Errorf("after refused gws.set: %+v", p)
 	}
 	// id が使えないタブは、その 1 つだけ対応を空にして、残りは受ける。長すぎる名前は切り、制御文字は空白に替える
@@ -99,7 +83,7 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 		); err != nil {
 			t.Fatalf("gws.set with the id %q: %v", badID, err)
 		}
-		got := byID(listed(srv1))
+		got := byID(runPanes(t, c1, ta))
 		if p := got[ta]; p.Workspace != "" || p.WorkspaceName != "" {
 			t.Errorf("the tab of the id %q: %+v", badID, p)
 		}
@@ -110,14 +94,14 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	if err := set(c1, map[string]any{"workspaceId": a, "id": "gaaaaaaaaaa", "name": "a\nb"}); err != nil {
 		t.Fatal(err)
 	}
-	if p := byID(listed(srv1))[ta]; p.WorkspaceName != "a b" {
+	if p := byID(runPanes(t, c1, ta))[ta]; p.WorkspaceName != "a b" {
 		t.Errorf("a control character in the name: %+v", p)
 	}
 	// 載っていないタブ（b）の対応は消える
 	if err := set(c1, map[string]any{"workspaceId": a, "id": "gaaaaaaaaaa", "name": "名前を変えた"}); err != nil {
 		t.Fatal(err)
 	}
-	got = byID(listed(srv1))
+	got = byID(runPanes(t, c1, ta))
 	if p := got[ta]; p.WorkspaceName != "名前を変えた" {
 		t.Errorf("renamed: %+v", p)
 	}
@@ -134,13 +118,13 @@ func TestGwsSetShownInPaneListAndRestored(t *testing.T) {
 	waitFor(t, "stopped", func() bool { _, err := os.Stat(sock1); return err != nil })
 
 	// 起動し直すと、Window がつながる前（gws.set の前）でも、最後に知らされたものが出る
-	srv2, _ := startFastWith(t, withState)
-	waitFor(t, "restored", func() bool {
-		for _, p := range listed(srv2) {
-			if p.Tab == a {
-				return p.Workspace == "gaaaaaaaaaa" && p.WorkspaceName == "名前を変えた"
-			}
-		}
-		return false
-	})
+	srv2, sock2 := startFastWith(t, withState)
+	if err := dial(t, sock2).Call(ctx, "session.ping", struct{}{}, nil); err != nil { // 返事が来るのは、戻し終えてから
+		t.Fatal(err)
+	}
+	var rq panecmd.Request
+	rq.Cmd, rq.Pane, rq.Token = "list", ta, termToken(t, srv2, ta)
+	if p := byID(paneCmdDo(t, sock2, rq).Panes)[ta]; p.Tab != a || p.Workspace != "gaaaaaaaaaa" || p.WorkspaceName != "名前を変えた" {
+		t.Errorf("after starting again: %+v", p)
+	}
 }

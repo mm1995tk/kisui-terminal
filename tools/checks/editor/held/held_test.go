@@ -1,14 +1,15 @@
-package held
+package held_test
 
 import (
+	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
-	"go/types"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/tools/checks/editor/held"
 )
 
 // feature is a package of a feature for TestHeld.
@@ -29,14 +30,6 @@ func (s *State) List() []int          { return s.list }
 func (s *State) Set() map[string]bool { return s.set }
 func (s *State) Row() *Row            { return s.row }
 func (s *State) Rows() []*Row         { return nil }
-`
-
-// sorting stands in for the package slices, because the source of the standard
-// library is not there in every place the test runs.
-const sorting = `package slices
-
-func Sort(l []int)        {}
-func Clone(l []int) []int { return append([]int(nil), l...) }
 `
 
 // The lines that end in "// no" are the ones the check stops at.
@@ -102,42 +95,29 @@ func (a *all) missed() {
 `
 
 func TestHeld(t *testing.T) {
-	fset := token.NewFileSet()
-	made := map[string]*types.Package{}
-	check := func(path, src string) (*ast.File, *types.Package, *types.Info) {
-		f, err := parser.ParseFile(fset, path+".go", src, parser.SkipObjectResolution)
-		if err != nil {
+	t.Setenv("GOFLAGS", "") // the module made here has no vendor folder
+	dir := t.TempDir()
+	for path, text := range map[string]string{
+		"go.mod": "module m\n\ngo 1.24\n",
+		"internal/core/internal/feature/part/part.go": feature,
+		"internal/core/internal/state/user.go":        user,
+	} {
+		file := filepath.Join(dir, path)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o755), os.WriteFile(file, []byte(text), 0o644)); err != nil {
 			t.Fatal(err)
 		}
-		info := types.Info{
-			Types:      map[ast.Expr]types.TypeAndValue{},
-			Defs:       map[*ast.Ident]types.Object{},
-			Uses:       map[*ast.Ident]types.Object{},
-			Selections: map[*ast.SelectorExpr]*types.Selection{},
-		}
-		conf := types.Config{Importer: importerFunc(func(p string) (*types.Package, error) {
-			if pkg := made[p]; pkg != nil {
-				return pkg, nil
-			}
-			return nil, fmt.Errorf("the test has no package %s", p)
-		})}
-		pkg, err := conf.Check(path, fset, []*ast.File{f}, &info)
-		if err != nil {
-			t.Fatal(err)
-		}
-		made[path] = pkg
-		return f, pkg, &info
 	}
-	check("slices", sorting)
-	check("m/internal/core/internal/feature/part", feature)
-	f, pkg, info := check("m/internal/core/internal/state", user)
+	found, err := held.Check(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got, want []string
-	for _, x := range checkHeld(fset, f, pkg, info) {
-		got = append(got, fmt.Sprint(x.Pos.Line))
+	for _, x := range found {
+		got = append(got, fmt.Sprintf("%s:%d", filepath.Base(x.Pos.Filename), x.Pos.Line))
 	}
 	for i, l := range strings.Split(user, "\n") {
 		if strings.HasSuffix(l, "// no") {
-			want = append(want, fmt.Sprint(i+1))
+			want = append(want, fmt.Sprintf("user.go:%d", i+1))
 		}
 	}
 	if !slices.Equal(got, want) {
@@ -147,7 +127,7 @@ func TestHeld(t *testing.T) {
 
 // The code of the editor keeps the rule.
 func TestEditor(t *testing.T) {
-	found, err := Check("../../../../apps/editor")
+	found, err := held.Check("../../../../apps/editor")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +135,3 @@ func TestEditor(t *testing.T) {
 		t.Error(f)
 	}
 }
-
-type importerFunc func(path string) (*types.Package, error)
-
-func (f importerFunc) Import(path string) (*types.Package, error) { return f(path) }

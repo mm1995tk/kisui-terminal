@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
@@ -24,7 +25,7 @@ func windowClient(t *testing.T, sock string, caps ...string) (*rpc.Conn, *notes)
 	}
 	cn := rpc.NewConn(c, rpc.JSON{MaxLine: 0}, nt.handle)
 	t.Cleanup(func() { cn.Close() })
-	h := hello(Protocol.Major)
+	h := hello(server.Protocol.Major)
 	if len(caps) > 0 {
 		h["capabilities"] = caps
 	}
@@ -411,11 +412,7 @@ func TestWindowRunNoWindowAndOldWindow(t *testing.T) {
 	if n := len(nt.all("window.run")); n != 0 {
 		t.Fatalf("window.run was sent to an old window %d times", n)
 	}
-	c.Close()
-	waitFor(t, "the window to go away", func() bool {
-		_, ok := srv.ownerCapabilities()
-		return !ok
-	})
+	srv.closeWindow(t, c)
 	if r := paneCmdDo(t, sock, rq); r.OK || r.Code != panecmd.CodeNoWindow || !strings.Contains(r.Error, "not connected") {
 		t.Fatalf("no window: %+v", r)
 	}

@@ -42,6 +42,8 @@ type Options struct {
 	Store *Store
 	// RootCAs は行き先の証明書を確かめる認証局。nil なら OS のもの（テストで差し替える）。
 	RootCAs *x509.CertPool
+	// Connect は、行き先 addr の名前を引いて、d でつなぐ。nil なら OS に名前を引かせる（d.DialContext）。
+	Connect func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error)
 	// Log は、クライアントとの間でうまくいかなかったこと（CONNECT を断った・TLS の handshake が切れた）を書く先。
 	// nil なら書かない。うまくいった通信は書かない（記録は Store にある）。
 	Log *slog.Logger
@@ -79,7 +81,7 @@ type Proxy struct {
 	hold holder
 	// loop は、内蔵ブラウザのページに使うループバックの別名（loopback.go）。使っていなければ nil
 	loop atomic.Pointer[loopback]
-	// connectTo は、行き先の名前を引いてつなぐ（dial）。テストで、名前の引き方を差し替える
+	// connectTo は Options.Connect（dial が呼ぶ）
 	connectTo func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error)
 }
 
@@ -117,12 +119,10 @@ type exchange struct {
 // New はプロキシを作る。Serve で待ち受けを始める。
 func New(o Options) *Proxy {
 	p := &Proxy{
-		ca:    o.CA,
-		store: o.Store,
-		log:   o.Log,
-		connectTo: func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
-			return d.DialContext(ctx, network, addr)
-		},
+		ca:          o.CA,
+		store:       o.Store,
+		log:         o.Log,
+		connectTo:   o.Connect,
 		conns:       make(chan net.Conn),
 		done:        make(chan struct{}),
 		transport:   nil,
@@ -152,6 +152,11 @@ func New(o Options) *Proxy {
 	}
 	if p.log == nil {
 		p.log = slog.New(slog.DiscardHandler)
+	}
+	if p.connectTo == nil {
+		p.connectTo = func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
+			return d.DialContext(ctx, network, addr)
+		}
 	}
 	p.resending = newCounter(MaxResending)
 	p.hold = newHolder()

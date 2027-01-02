@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -105,7 +105,7 @@ func TestPaneWithoutPlaceNeedsRoom(t *testing.T) {
 	if err := c.Call(context.Background(), "term.create", map[string]any{"workspaceId": id, "cols": 80, "rows": 24, "shell": "/bin/sh"}, nil); !isCode(err, rpc.CodeBusy) {
 		t.Errorf("term.create without split in a small tab: %v", err)
 	}
-	if n := srv.panes.Count(); n != 1 {
+	if n := len(listTerms(t, c)); n != 1 {
 		t.Errorf("%d terminals", n)
 	}
 	resize(39, 10) // 下には分けられる
@@ -125,8 +125,7 @@ func TestSplitNeedsWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := termToken(t, srv, first)
-	c.Close()
-	waitFor(t, "the window is gone", func() bool { return srv.needWindow() != nil })
+	srv.closeWindow(t, c)
 	for _, cmd := range []string{"split", "open"} {
 		var rq panecmd.Request
 		rq.Cmd, rq.Dir, rq.Pane, rq.Token = cmd, "right", first, token
@@ -137,7 +136,8 @@ func TestSplitNeedsWindow(t *testing.T) {
 			t.Errorf("%s without a window: %+v", cmd, r)
 		}
 	}
-	if l, _ := srv.ws.Snapshot(); len(l) != 1 || l[0].ID != id || len(l[0].Terms) != 1 || len(l[0].Extras) != 0 {
+	c, _ = termClient(t, sock)
+	if l := listWS(t, c).Workspaces; len(l) != 1 || l[0].ID != id || len(l[0].Terms) != 1 || len(l[0].Extras) != 0 {
 		t.Errorf("workspaces: %+v", l)
 	}
 }

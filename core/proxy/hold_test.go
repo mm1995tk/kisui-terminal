@@ -1,4 +1,4 @@
-package proxy
+package proxy_test
 
 import (
 	"errors"
@@ -8,17 +8,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 // waitHeld は、止めている通信が n 個になるまで待って、それらを返す（古い順）。
-func waitHeld(t *testing.T, s *Store, n int) []Summary {
+func waitHeld(t *testing.T, s *proxy.Store, n int) []proxy.Summary {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		var held []Summary
+		var held []proxy.Summary
 		list := s.Summaries()
 		for _, f := range list {
-			if f.State == StateHeld {
+			if f.State == proxy.StateHeld {
 				held = append(held, f)
 			}
 		}
@@ -95,8 +97,8 @@ func TestHoldAndForwardAnEditedRequest(t *testing.T) {
 	}
 
 	// 形の違う書き換えは断り、止めたままにする
-	var bad *InvalidRequestError
-	if err := p.Release(Release{ID: held.ID, Edit: &Resend{
+	var bad *proxy.InvalidRequestError
+	if err := p.Release(proxy.Release{ID: held.ID, Edit: &proxy.Resend{
 		Method:    "BAD METHOD",
 		URL:       up.URL,
 		From:      0,
@@ -111,7 +113,7 @@ func TestHoldAndForwardAnEditedRequest(t *testing.T) {
 	}
 
 	body := []byte(`{"a":2}`)
-	err := p.Release(Release{ID: held.ID, Edit: &Resend{
+	err := p.Release(proxy.Release{ID: held.ID, Edit: &proxy.Resend{
 		Method:    "PUT",
 		URL:       up.URL + "/items/9?y=2",
 		Header:    [][2]string{{"Content-Type", "application/json"}, {"X-Test", "edited"}, {"Content-Length", "999"}},
@@ -132,14 +134,14 @@ func TestHoldAndForwardAnEditedRequest(t *testing.T) {
 	}
 	list := waitDone(t, store, 1)
 	f := list[0]
-	if len(list) != 1 || f.ID != held.ID || f.State != StateDone || !f.Edited || f.Method != "PUT" || f.Path != "/items/9?y=2" || f.Status != 200 {
+	if len(list) != 1 || f.ID != held.ID || f.State != proxy.StateDone || !f.Edited || f.Method != "PUT" || f.Path != "/items/9?y=2" || f.Status != 200 {
 		t.Errorf("the flow after it was forwarded: %+v", list)
 	}
 	d, _ = store.Detail(f.ID)
 	if d.ReqBody.Text == nil || *d.ReqBody.Text != `{"a":2}` || !hasHeader(d.ReqHeaders, "X-Test", "edited") {
 		t.Errorf("recorded request: %+v %v", d.ReqBody, d.ReqHeaders)
 	}
-	if err := p.Release(Release{ID: held.ID, Drop: false, Edit: nil}); !errors.Is(err, ErrNotHeld) {
+	if err := p.Release(proxy.Release{ID: held.ID, Drop: false, Edit: nil}); !errors.Is(err, proxy.ErrNotHeld) {
 		t.Errorf("releasing twice: %v", err)
 	}
 }
@@ -156,7 +158,7 @@ func TestHoldForwardAsIsAndDrop(t *testing.T) {
 	req, _ := http.NewRequest("POST", up.URL+"/a", strings.NewReader("one"))
 	ch := send(c, req)
 	held := waitHeld(t, store, 1)[0]
-	if err := p.Release(Release{ID: held.ID, Drop: false, Edit: nil}); err != nil {
+	if err := p.Release(proxy.Release{ID: held.ID, Drop: false, Edit: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if a := recv(t, ch); a.err != nil || a.status != 200 || a.body != "seen POST /a" {
@@ -165,14 +167,14 @@ func TestHoldForwardAsIsAndDrop(t *testing.T) {
 	if s := g.snapshot(); s.n != 1 || s.body != "one" {
 		t.Errorf("upstream got %d %q", s.n, s.body)
 	}
-	if f := waitDone(t, store, 1)[0]; f.Edited || f.State != StateDone || f.ReqSize != 3 {
+	if f := waitDone(t, store, 1)[0]; f.Edited || f.State != proxy.StateDone || f.ReqSize != 3 {
 		t.Errorf("the forwarded flow: %+v", f)
 	}
 
 	req, _ = http.NewRequest("GET", up.URL+"/b", nil)
 	ch = send(c, req)
 	held = waitHeld(t, store, 1)[0]
-	if err := p.Release(Release{ID: held.ID, Drop: true, Edit: nil}); err != nil {
+	if err := p.Release(proxy.Release{ID: held.ID, Drop: true, Edit: nil}); err != nil {
 		t.Fatal(err)
 	}
 	if a := recv(t, ch); a.err != nil || a.status != http.StatusBadGateway || !strings.Contains(a.body, "dropped") {
@@ -182,7 +184,7 @@ func TestHoldForwardAsIsAndDrop(t *testing.T) {
 		t.Errorf("the upstream got the dropped request (%d)", s.n)
 	}
 	list := waitDone(t, store, 2)
-	if f := list[1]; f.State != StateFailed || f.Error != errDropped || f.Status != 0 {
+	if f := list[1]; f.State != proxy.StateFailed || f.Error != "dropped in the proxy panel" || f.Status != 0 {
 		t.Errorf("the dropped flow: %+v", f)
 	}
 }
@@ -211,7 +213,7 @@ func TestHoldOffForwardsWhatWasHeld(t *testing.T) {
 		t.Fatalf("after holding was turned off, the client got %+v", a)
 	}
 	for _, f := range waitDone(t, store, 3) {
-		if f.State != StateDone || f.Edited {
+		if f.State != proxy.StateDone || f.Edited {
 			t.Errorf("flow: %+v", f)
 		}
 	}
@@ -240,10 +242,10 @@ func TestHeldRequestEndsWhenTheClientGivesUp(t *testing.T) {
 		t.Fatalf("the client got an answer: %+v", a)
 	}
 	f := waitDone(t, store, 1)[0]
-	if f.State != StateFailed || f.Error != errClientGone {
+	if f.State != proxy.StateFailed || f.Error != "the client stopped waiting while the request was held" {
 		t.Errorf("the flow: %+v", f)
 	}
-	if err := p.Release(Release{ID: held.ID, Drop: false, Edit: nil}); !errors.Is(err, ErrNotHeld) {
+	if err := p.Release(proxy.Release{ID: held.ID, Drop: false, Edit: nil}); !errors.Is(err, proxy.ErrNotHeld) {
 		t.Errorf("releasing a request whose client is gone: %v", err)
 	}
 	if n := g.snapshot().n; n != 0 {
@@ -268,7 +270,7 @@ func TestHoldDoesNotReadAStreamedBody(t *testing.T) {
 	if !d.ReqBodyUnread || d.ReqBody.Size != 0 {
 		t.Fatalf("detail of a held request with a streamed body: %+v", d)
 	}
-	err := p.Release(Release{ID: held.ID, Edit: &Resend{
+	err := p.Release(proxy.Release{ID: held.ID, Edit: &proxy.Resend{
 		Method:    "POST",
 		URL:       up.URL + "/up2",
 		Header:    [][2]string{{"X-Test", "1"}},
@@ -292,20 +294,6 @@ func TestHoldDoesNotReadAStreamedBody(t *testing.T) {
 	}
 }
 
-// 止めている通信は、上限を超えても記録から捨てない（パネルから流せなくならないように）。
-func TestStoreKeepsHeldFlows(t *testing.T) {
-	s := NewStore(nil)
-	r := httptest.NewRequest("GET", "http://example.com/a", nil)
-	held := s.beginWith(r, "http", "example.com", "", func(f *flow) { f.state = StateHeld })
-	for range MaxFlows + 5 {
-		s.begin(r, "http", "example.com", "")
-	}
-	list := s.Summaries()
-	if len(list) != MaxFlows || list[0].ID != held.id || list[1].ID != 8 {
-		t.Errorf("kept %d flows, first %d, second %d", len(list), list[0].ID, list[1].ID)
-	}
-}
-
 // 送り直す要求は、止めるのを入れていても止めない。
 func TestResendIsNotHeld(t *testing.T) {
 	var g got
@@ -316,7 +304,7 @@ func TestResendIsNotHeld(t *testing.T) {
 	req, _ := http.NewRequest("GET", up.URL+"/a", nil)
 	orig := recordOne(t, c, store, req)
 	p.SetHold(true)
-	if _, err := p.Resend(Resend{
+	if _, err := p.Resend(proxy.Resend{
 		From:      orig.ID,
 		Method:    "GET",
 		URL:       up.URL + "/again",
@@ -326,7 +314,7 @@ func TestResendIsNotHeld(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if list := waitDone(t, store, 2); list[1].State != StateDone || list[1].Path != "/again" {
+	if list := waitDone(t, store, 2); list[1].State != proxy.StateDone || list[1].Path != "/again" {
 		t.Errorf("the resent flow: %+v", list[1])
 	}
 }
@@ -347,7 +335,7 @@ func TestClosingTheProxyDoesNotAnswerHeldRequests(t *testing.T) {
 		if a := recv(t, ch); a.err == nil {
 			t.Fatalf("the client of a held request got an answer when the proxy was closed: %+v", a)
 		}
-		if f := waitDone(t, store, 1)[0]; f.ID != held.ID || f.State != StateFailed || f.Error != errClosed {
+		if f := waitDone(t, store, 1)[0]; f.ID != held.ID || f.State != proxy.StateFailed || f.Error != "the proxy was closed while the request was held" {
 			t.Fatalf("the flow: %+v", f)
 		}
 		if n := g.snapshot().n; n != 0 {

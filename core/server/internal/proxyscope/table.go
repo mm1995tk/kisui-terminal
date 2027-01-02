@@ -194,7 +194,7 @@ func (t *Table) newScope(key, termID, wsID string, ln net.Listener, ca *proxy.CA
 	sc.store = proxy.NewStore(func(sum proxy.Summary) {
 		t.deps.Notify("proxy.flow", map[string]any{"scope": key, "flow": sum})
 	})
-	sc.px = proxy.New(proxy.Options{CA: ca, Store: sc.store, RootCAs: t.deps.RootCAs, Log: t.deps.Log.With("scope", key)})
+	sc.px = proxy.New(proxy.Options{CA: ca, Store: sc.store, RootCAs: t.deps.RootCAs, Connect: nil, Log: t.deps.Log.With("scope", key)})
 	t.scopes[key] = sc
 	return sc
 }
