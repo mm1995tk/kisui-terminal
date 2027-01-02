@@ -1,4 +1,4 @@
-// 新しい版の知らせの持ち物（C8・#94）。起動時の調べと `kisui update`（手で調べ直す）が同じ知らせ（UpdateBar.tsx）を出す。
+// 新しい版の知らせの持ち物（C8・#94）。起動時の調べと `kisui update`（手で調べ直す）が同じ知らせ（notice.tsx の UpdateBar）を出す。
 // native 側への頼みは UpdatesOs にまとめる（本物は infrastructure/tauri/updates.ts）。
 import { createSignal, type Accessor } from "solid-js";
 
@@ -44,7 +44,7 @@ export interface Updates {
   checkNow(): Promise<UpdateOutcome>;
   /**
    * 「更新して再起動」。入れ替えて起動し直す。失敗したら理由を error に出す。
-   * 知らせのボタン（UpdateBar.tsx）と、リーダーの `i u`（features/commands/run.ts）が同じものを呼ぶ。
+   * 知らせのボタン（notice.tsx の UpdateBar）と、リーダーの `i u`（features/commands/run.ts）が同じものを呼ぶ。
    */
   install(): Promise<void>;
   /**

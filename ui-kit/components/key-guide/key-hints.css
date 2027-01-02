@@ -1,4 +1,4 @@
-/* キー操作のヒント（KeyHints.tsx）。どこに置いても同じ字・同じキーの形にする */
+/* キー操作のヒント（key_guide.tsx の KeyHints）。どこに置いても同じ字・同じキーの形にする */
 .key-hints {
   display: flex;
   flex-wrap: wrap;

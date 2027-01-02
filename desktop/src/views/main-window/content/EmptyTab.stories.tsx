@@ -1,11 +1,11 @@
-// 空のタブ（まだ Pane の無いタブ）を出している間に、右のペインに出す画面（EmptyTab.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 空のタブ（まだ Pane の無いタブ）を出している間に、右のペインに出す画面（empty.tsx の EmptyTab）を、アプリと同じ部品・CSS・字・翻訳で出す。
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import type { PaneView } from "../../../panes/app.ts";
 import type { MachineChoice } from "../../../features/workspaces/emptyTabs.ts";
-import { EmptyTab } from "./EmptyTab.tsx";
+import { EmptyTab } from "./empty.tsx";
 
 const LOCAL: MachineChoice = {
   target: "@local",

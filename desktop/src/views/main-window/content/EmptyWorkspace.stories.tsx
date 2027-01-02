@@ -1,7 +1,7 @@
-// 空のワークスペース（#307）を選んでいる間に、右のペインに出す画面（EmptyWorkspace.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 空のワークスペース（#307）を選んでいる間に、右のペインに出す画面（empty.tsx の EmptyWorkspace）を、アプリと同じ部品・CSS・字・翻訳で出す。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
-import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
+import { EmptyWorkspace } from "./empty.tsx";
 
 const meta = {
   title: "main-window/content/EmptyWorkspace",

@@ -6,11 +6,9 @@
 import { T } from "../../../i18n/index.ts";
 import { createSignal, For, Show, type JSX } from "solid-js";
 
-import {
-  helpRows,
-  leaderKeyName,
-} from "../../../features/commands/commands.ts";
-import { KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { leaderKeyName } from "../../../features/commands/commands.ts";
+import { helpRows } from "../../../features/commands/guide_rows.ts";
+import { KeyHints } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { ModalCard } from "#ui-kit/components/card/Card.tsx";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import {

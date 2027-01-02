@@ -1,4 +1,4 @@
-/* 空のワークスペース（#307。EmptyWorkspace.tsx）を選んでいる間の、右のペインの中身。グリッドの場所すべてを覆う */
+/* 空のワークスペース（#307。empty.tsx の EmptyWorkspace）を選んでいる間の、右のペインの中身。グリッドの場所すべてを覆う */
 .empty {
   position: absolute;
   inset: 0;

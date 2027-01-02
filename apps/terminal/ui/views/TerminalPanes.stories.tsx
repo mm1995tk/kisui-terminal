@@ -1,4 +1,4 @@
-// ターミナルのペインを、アプリと同じ並び（PaneGrid）・枠（ProgramPane.tsx）・部品で出す。kisui serve の返事だけが見本。
+// ターミナルのペインを、アプリと同じ並び（PaneGrid）・枠（program_pane.tsx）・部品で出す。kisui serve の返事だけが見本。
 import { init } from "coneko-term";
 import { createResource, Show, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";

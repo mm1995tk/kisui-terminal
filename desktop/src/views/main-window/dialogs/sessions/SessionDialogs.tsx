@@ -7,12 +7,10 @@ import type { Sessions } from "../../../../features/sessions/controller.ts";
 import type { MachineRow } from "../../../../features/sessions/machineList.ts";
 import type { SessionState } from "../../../../features/sessions/session.ts";
 import { CloseCard } from "../../../modules/closing/CloseCard.tsx";
-import { AddMachine } from "./AddMachine.tsx";
+import { AddMachine, MachineDialog } from "./machine.tsx";
 import { AskpassDialog } from "./AskpassDialog.tsx";
 import { InstallCard } from "./InstallCard.tsx";
-import { MachineDialog } from "./MachineDialog.tsx";
-import { PaneApprovalDialog } from "./PaneApprovalDialog.tsx";
-import { PaneGrantDialog } from "./PaneGrantDialog.tsx";
+import { PaneApprovalDialog, PaneGrantDialog } from "./pane_permission.tsx";
 import {
   endPaneGrant,
   grantPanes,

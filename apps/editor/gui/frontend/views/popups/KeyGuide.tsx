@@ -3,7 +3,7 @@ import { For, Show, type JSX } from "solid-js";
 import { textOf } from "../../features/listParts.ts";
 import { guideGrid, GUIDE_PX, listsOf } from "../../features/popups.ts";
 import type { Popup } from "../../../schema/wire.ts";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { useEditorUi } from "../context.ts";
 import { Keys } from "../Keys.tsx";
 
@@ -15,7 +15,7 @@ export function KeyGuide(props: { popup: Popup }): JSX.Element {
   const ui = useEditorUi();
   const items = () => listsOf(props.popup.body)[0]?.items ?? [];
   const grid = () => {
-    // 置く箱と同じ広さで数える（PopupLayer.tsx の Placed）。SQL の欄では、欄ではなく、その外まで使える
+    // 置く箱と同じ広さで数える（popup_layer.tsx の Placed）。SQL の欄では、欄ではなく、その外まで使える
     const r = ui.corner();
     return guideGrid(
       items().length,

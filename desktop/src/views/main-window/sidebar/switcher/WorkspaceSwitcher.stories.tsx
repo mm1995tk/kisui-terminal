@@ -16,7 +16,7 @@ import type { Row } from "../../../../features/workspaces/rows.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Sidebar } from "../Sidebar.tsx";
 import { MainWindowLayout } from "../../layout.tsx";
-import { PaneHead } from "../../../modules/pane-head/PaneHead.tsx";
+import { PaneHead } from "../../../modules/pane-head/pane_head.tsx";
 import { createSwitching } from "./createSwitching.ts";
 import { createSample } from "./switcherSample.ts";
 import "../../../../panes/pane.css";

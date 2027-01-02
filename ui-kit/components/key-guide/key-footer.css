@@ -1,4 +1,4 @@
-/* Dialog の Key footer の、今効く操作の行（KeyFooter.tsx）。行ごとに、頭に何に効くかの見出しを置き、操作は右に流す */
+/* Dialog の Key footer の、今効く操作の行（key_guide.tsx の KeyFooter）。行ごとに、頭に何に効くかの見出しを置き、操作は右に流す */
 .key-footer-rows {
   display: grid;
   /* 見出しの列は、いちばん長い見出しに合わせる。長すぎる見出しは切らずに折り返す */

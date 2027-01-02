@@ -122,7 +122,7 @@ describe("Dialog の <Show>", () => {
     for (const f of [
       "desktop/src/views/main-window/page.tsx",
       "desktop/src/views/main-window/dialogs/workspaces/WorkspaceDialogs.tsx",
-      "apps/db-client/ui/views/DbDialogs.tsx",
+      "apps/db-client/ui/views/dialog/dialogs.tsx",
       ...Object.keys(NOT_WINDOWS),
     ])
       expect(screens.includes(f), f).toBeTruthy();

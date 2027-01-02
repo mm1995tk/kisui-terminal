@@ -1,4 +1,4 @@
-/* 通信を記録している Pane の印（ProxyMark.tsx）。サイドバーのタブの行の札（sidebar.css の .tab-proxied）と同じ形 */
+/* 通信を記録している Pane の印（pane_head.tsx の ProxyMark）。サイドバーのタブの行の札（sidebar.css の .tab-proxied）と同じ形 */
 .mark {
   flex: none;
   align-self: center;

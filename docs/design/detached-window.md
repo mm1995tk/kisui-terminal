@@ -460,7 +460,7 @@ Detached Window の画面 ◀──detached-window-tab── native 側（宛先
 - `desktop/src/registry/detached.tsx`：Detached Window に出す、内蔵ブラウザのページと DB のタブ。画面（`views/detached-window/`）は、これを通してだけ App を使う。ページの部品は `apps/browser/ui/views/detached/`。
 - `desktop/src/features/workspaces/detachedWindow.ts`：画面にも Tauri にも触らない部分（今はラベルの見分けだけ）。
 - `apps/browser/ui/features/detachedPage.ts`：Detached Window の画面が、そこに置いた Browser tab のページについて native 側に頼むことの受け口（`DetachedPageOs`）と、置く場所の決め方。本物は `apps/browser/ui/infrastructure/detachedPage.ts`。
-- `desktop/src/views/modules/apps/servePanes.tsx`：`kisui serve` が持つペインを、Pane の土台に渡す形にする。枠と帯は `ProgramPane.tsx`、中を描くのは登録した App の部品（`apps/terminal/ui/views/TerminalView.tsx`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `programView.ts` の `ProgramOutside` で渡す。
+- `desktop/src/views/modules/apps/servePanes.tsx`：`kisui serve` が持つペインを、Pane の土台に渡す形にする。枠と帯は `program_pane.tsx`、中を描くのは登録した App の部品（`apps/terminal/ui/views/TerminalView.tsx`）。Main Window と Detached Window の両方が使う。画面ごとに違うもの（クリップボード・ファイル転送・通知・Dialog）は `programView.ts` の `ProgramOutside` で渡す。
 - `desktop/src/features/serve-panes/detachedTerminal.ts`・`detachedKeys.ts`：Detached Window の画面の、Terminal tab の持ち物と、効くキー。
 - `desktop/src/features/serve-panes/`：Detached Window に置いた Terminal tab の中継。`detachedRelay.ts` に、画面どうしの取り決めと Main Window の画面の側（`TermRelay`）、`detached_relay-client.ts` に、Detached Window の画面の側（`DetachedTermClient`）。native 側に頼むことの受け口は `TermRelayOs` と `DetachedTermOs` で、本物は `desktop/src/infrastructure/tauri/detachedTerm.ts`。Main Window の画面の側を、接続とワークスペースの一覧につなぐのは `detachedRelayStore.ts`（`features/compose.ts` が作る）。
 - `apps/db-client/ui/views/DbTabView.tsx`：Database tab の画面。Main Window と Detached Window（`apps/db-client/ui/views/DetachedDbApp.tsx`）の両方が使う。

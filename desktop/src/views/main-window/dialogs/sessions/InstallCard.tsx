@@ -1,11 +1,11 @@
 // kisui が無いマシンに入れてよいかを聞く Dialog（C6）。何を・どこから・どこへ入れるかを見せ、
-// 入れると決められるまで何もしない（キーは ConfirmCard.tsx）。
+// 入れると決められるまで何もしない（キーは confirm.tsx）。
 import { T } from "../../../../i18n/index.ts";
 import { Show, type JSX } from "solid-js";
 
 import type { SessionState } from "../../../../features/sessions/session.ts";
 import { CardError, CardText } from "#ui-kit/components/card/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/confirm.tsx";
 
 /**
  * kisui が無いマシン（target）に、GUI と同じ版の kisui を入れてよいかを聞く Dialog。

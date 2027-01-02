@@ -12,7 +12,7 @@ import {
   type JSX,
 } from "solid-js";
 
-import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/key_guide.tsx";
 import {
   ModalCard,
   CardBody,

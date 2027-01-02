@@ -9,7 +9,7 @@ import { proxyEditKey } from "../../../../features/proxy/keys.ts";
 import { formatSize } from "../../../../features/proxy/model.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { PanelBar } from "./PanelBar.tsx";
 import styles from "./ProxyPanel.module.css";
 

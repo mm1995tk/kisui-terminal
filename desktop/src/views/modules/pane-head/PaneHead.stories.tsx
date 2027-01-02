@@ -1,11 +1,11 @@
-// Pane の上の端の帯（PaneHead.tsx）を、マシンの色（features/sessions/colors.ts）ごとに並べる。
+// Pane の上の端の帯（pane_head.tsx）を、マシンの色（features/sessions/colors.ts）ごとに並べる。
 import { For, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 import { MACHINE_COLORS } from "../../../features/sessions/colors.ts";
 import "../../../panes/pane.css";
 import { WindowGround } from "../window-ground/WindowGround.tsx";
-import { PaneHead } from "./PaneHead.tsx";
+import { PaneHead } from "./pane_head.tsx";
 
 /** 帯は、地の上に直接並ぶ Pane の、上の端にある。マシンの色をすべて並べ、最初の Pane にキーを向けている */
 function Demo(): JSX.Element {

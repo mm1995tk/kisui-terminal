@@ -1,6 +1,6 @@
 import { Show, type ComponentProps, type JSX } from "solid-js";
 
-import { AppPane } from "../modules/apps/AppPane.tsx";
+import { AppPane } from "../modules/apps/app_pane.tsx";
 import type { AppOutside } from "../modules/apps/view.ts";
 import { refuseUrl } from "./appUrl.ts";
 import { createNote } from "./note.ts";

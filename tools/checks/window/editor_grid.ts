@@ -10,7 +10,7 @@ it("木の行の高さは、CSS と計算で同じ", () => {
   const css = read(`${VIEWS}editor.css`);
   const height = (cls: string) =>
     new RegExp(`\\n\\.${cls} \\{[^}]*?\\n  height: (\\d+)px;`).exec(css)![1];
-  const nodePx = /const NODE_PX = (\d+);/.exec(read(`${VIEWS}TreePane.tsx`));
+  const nodePx = /const NODE_PX = (\d+);/.exec(read(`${VIEWS}pane.tsx`));
   expect(height("ed-node")).toBe(nodePx?.[1]);
   expect(height("ed-side-row")).toBe(`${SIDE_ROW_PX}`);
 });
@@ -32,7 +32,7 @@ it("桁の幅に CSS の単位 ch を使わず、測った幅（--ed-ch）で置
 
 // 幅いっぱいの行は、字の幅の端数の誤差で、わずかにはみ出す。そこで切ると、終わりの字が「…」に替わる（字の幅が 6.6px の Mac で、桁の数が 5 の倍数のとき）
 it("桁の数が決まっているポップアップの文章は、CSS で切らない", () => {
-  expect(read(`${VIEWS}PopupText.tsx`)).toMatch(
+  expect(read(`${VIEWS}popups/parts.tsx`)).toMatch(
     /data-fit=\{props\.view\.cols \? "" : undefined\}/,
   );
   expect(read(`${VIEWS}popups/popups.css`)).toMatch(

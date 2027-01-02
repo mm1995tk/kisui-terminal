@@ -1,4 +1,4 @@
-/* kisui serve が動かすプログラムのペインの枠（ProgramPane.tsx）。場所は Pane の土台が決める */
+/* kisui serve が動かすプログラムのペインの枠（program_pane.tsx の ProgramPane）。場所は Pane の土台が決める */
 .pane {
   position: absolute;
   box-sizing: border-box;

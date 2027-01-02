@@ -1,11 +1,11 @@
-// 入力欄（Field.tsx の Field・Input）を、アプリと同じ CSS・字・翻訳で出す。
+// 入力欄（input.tsx の Field・Input）を、アプリと同じ CSS・字・翻訳で出す。
 // Dialog の本文（CardBody）の中に置く決まりなので、Dialog の枠の中に並べて出す。失敗の理由は CardError（伝え方は未確定。docs/design/design-system.md）。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import { T } from "#desktop/i18n/index.ts";
 import { CardBody, CardError, CardTitle, ModalCard } from "../card/Card.tsx";
-import { Field, Input } from "./Field.tsx";
+import { Field, Input } from "./input.tsx";
 
 function FieldExample(props: { value: string; error?: string }) {
   return (

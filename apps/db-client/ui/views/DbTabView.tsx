@@ -2,12 +2,11 @@
 // Main Window と、Detached Window（#611。DetachedDbApp.tsx）の両方が使う。
 // 上に SQL の入力欄、その下に結果のタブの列（#404）、結果の表、件数とかかった時間を出す。
 // 中身（書きかけの SQL・結果・実行中の印）は apps/db-client/ui/features/controller.ts が持ち、ここは出すことと入力だけ。
-// スキーマとテーブルの木は、Main Window のサイドバーに出す（#348・#374。apps/db-client/ui/views/tree/DbTree.tsx）。
+// スキーマとテーブルの木は、Main Window のサイドバーに出す（#348・#374。apps/db-client/ui/views/tree/tree.tsx）。
 import { T } from "../i18n/index.ts";
 import {
   createEffect,
   createSignal,
-  For,
   Match,
   on,
   onCleanup,
@@ -15,44 +14,21 @@ import {
   Switch,
   type JSX,
 } from "solid-js";
-
 import { Dynamic, Portal } from "solid-js/web";
 
-import type { DbResultTab, DbRun, RunInto } from "../features/controller.ts";
-import { dbEditorKey, dbResultKey, dbResultTabKey } from "../features/keys.ts";
+import type { DbRun, RunInto } from "../features/controller.ts";
+import { dbEditorKey, dbResultTabKey } from "../features/keys.ts";
 import { activeRunning, activeTab } from "../features/results.ts";
+import { resultSummary } from "../features/result_text.ts";
 import {
-  cellText,
-  resultSummary,
-  resultTabLabel,
-} from "../features/result_text.ts";
-import {
-  ariaSort,
   canStep,
   pageable,
   sortable,
   type DbPage,
-  type DbSort,
   type PageStep,
 } from "../features/paging.ts";
-import type {
-  DbQueryResult,
-  DbStructure,
-} from "#desktop/infrastructure/rpc/protocol.ts";
-import {
-  indexKindText,
-  keyColumnsText,
-  referenceText,
-  type DbResultView,
-  type DbStructureState,
-} from "../features/structure.ts";
-import {
-  clampRange,
-  inRange,
-  rangeText,
-  type CellPos,
-  type CellRange,
-} from "../features/selection.ts";
+import type { DbQueryResult } from "#desktop/infrastructure/rpc/protocol.ts";
+import type { DbResultView, DbStructureState } from "../features/structure.ts";
 import {
   sqlCompletion,
   type SqlCompletionKind,
@@ -65,6 +41,8 @@ import type {
 } from "#desktop/features/apps/textField.ts";
 import type { TextField } from "#desktop/views/modules/apps/textField.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
+import { ResultTable, StructureTables } from "./table.tsx";
+import { focusSelectedTab, ResultTabs, ViewSwitch } from "./tabs.tsx";
 import styles from "./DbTabView.module.css";
 
 /** SQL の入力欄に置く、エディタの画面（登録表が渡す）。 */
@@ -436,144 +414,6 @@ function DataView(props: {
   );
 }
 
-/** 結果のタブの列で、選んでいるタブにキーを向ける。タブが無ければ false。 */
-function focusSelectedTab(root: HTMLElement): boolean {
-  const tab = root.querySelector<HTMLElement>(
-    '[role=tab][aria-selected="true"]',
-  );
-  tab?.focus();
-  return tab !== null;
-}
-
-/**
- * 結果のタブの列（#404）。タブ 1 つ（ResultTab）が、実行した文 1 つとその結果。多ければ、この列だけが横にスクロールする。
- * 列にキーがあるときは、`[` `]` と `←` `→` で切り替え、キーを選んだタブに移す（WAI-ARIA のタブの動き。ViewSwitch と同じ）。
- */
-function ResultTabs(props: {
-  run: DbRun;
-  onResult: (tab: string) => void;
-  onStepResult: (step: 1 | -1) => void;
-  onClose: (tab: string) => void;
-  /** 仮のタブを、残るタブに変える（ダブルクリック） */
-  onKeep: (tab: string) => void;
-  /**
-   * 結果が変わったら、キーを選んだタブ（無ければ SQL の入力欄）に向けるよう頼む。tab：キーがこの列にあれば向ける、
-   * lost：キーが消えた所にあったときだけ向ける
-   */
-  refocusAfterChange: (kind: "tab" | "lost") => void;
-}): JSX.Element {
-  let list!: HTMLDivElement;
-  function keydown(e: KeyboardEvent) {
-    const step = dbResultTabKey(e, true);
-    if (step === 0) return;
-    e.preventDefault();
-    // 結果の場所のキー（DbTabView の resultKeydown）に、もう一度受けさせない
-    e.stopPropagation();
-    props.refocusAfterChange("tab");
-    props.onStepResult(step);
-  }
-  /** タブを閉じる。キーが閉じたタブにあったなら、選んだタブ（無ければ SQL の入力欄）に移す */
-  function close(tab: string) {
-    props.refocusAfterChange("lost");
-    props.onClose(tab);
-  }
-  // 出しているタブが替わったら、列の見える所に入れる
-  createEffect(() => {
-    void props.run.active;
-    queueMicrotask(() =>
-      list
-        .querySelector('[role=tab][aria-selected="true"]')
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
-    );
-  });
-  return (
-    <div
-      ref={list}
-      class={styles.results}
-      role="tablist"
-      aria-label={T("db.view.results")}
-      onKeyDown={keydown}
-    >
-      {/* 行は、タブの id で見分ける。タブの中身（結果・ページ）は届くたびに作り直されるので、中身で見分けると、
-          そのたびにタブの DOM が作り直され、タブの見出しにあったキーが場所を失う */}
-      <For each={props.run.tabs.map((t) => t.id)}>
-        {(id) => (
-          <Show when={props.run.tabs.find((t) => t.id === id)}>
-            {(t) => (
-              <ResultTab
-                tab={t()}
-                selected={props.run.active === id}
-                running={props.run.running?.tab === id}
-                preview={props.run.preview === id}
-                onKeep={() => props.onKeep(id)}
-                onShow={() => props.onResult(id)}
-                onClose={() => close(id)}
-              />
-            )}
-          </Show>
-        )}
-      </For>
-    </div>
-  );
-}
-
-/**
- * 結果のタブ 1 つ（#404）：見出しのボタンと、閉じる ×。見出しは文の先頭（全部はツールチップ）で、失敗した文は赤い字、
- * 実行している文は斜体。× か、マウスの中ボタンで閉じる。
- */
-function ResultTab(props: {
-  tab: DbResultTab;
-  /** 結果の場所に出しているタブか */
-  selected: boolean;
-  /** このタブの文を実行しているか */
-  running: boolean;
-  /** 仮のタブか（木でテーブルを選んで出したもの。#405。斜体で見分ける。別のテーブルを選ぶと置き換わる） */
-  preview: boolean;
-  /** 仮のタブを、残るタブに変える（ダブルクリック） */
-  onKeep: () => void;
-  onShow: () => void;
-  onClose: () => void;
-}): JSX.Element {
-  const label = () => props.tab.label ?? resultTabLabel(props.tab.sql);
-  return (
-    <div
-      class={styles.resultTab}
-      role="presentation"
-      data-selected={props.selected ? "" : undefined}
-      data-failed={props.tab.failure?.kind === "error" ? "" : undefined}
-      data-running={props.running ? "" : undefined}
-      data-preview={props.preview ? "" : undefined}
-      onDblClick={props.onKeep}
-      onAuxClick={(e) => {
-        if (e.button !== 1) return;
-        e.preventDefault();
-        props.onClose();
-      }}
-    >
-      <button
-        type="button"
-        role="tab"
-        class={styles.resultLabel}
-        aria-selected={props.selected ? "true" : "false"}
-        tabindex={props.selected ? 0 : -1}
-        title={props.tab.sql}
-        onClick={props.onShow}
-      >
-        {label()}
-      </button>
-      <button
-        type="button"
-        class={styles.resultClose}
-        tabindex={-1}
-        aria-label={T("db.view.closeResult", { sql: label() })}
-        onClick={props.onClose}
-      >
-        ×
-      </button>
-    </div>
-  );
-}
-
 /** 結果の表の下の、件数とかかった時間と、ページ送り（#373。包める文で 2 ページ以上あるときだけ）。 */
 function ResultStatus(props: {
   result: DbQueryResult;
@@ -617,216 +457,6 @@ function ResultStatus(props: {
   );
 }
 
-/**
- * 結果の表。数の列は右に寄せ、NULL は印で出し、長い値は切る（全部はツールチップ）。
- * セルはクリックで選び、Shift+クリックかドラッグで矩形に広げ、Cmd+C / Ctrl+C でコピーする（#372。コピーする文字は
- * apps/db-client/ui/features/selection.ts）。表にフォーカスがあるときだけキーを受ける。
- */
-function ResultTable(props: {
-  result: DbQueryResult;
-  mac: boolean;
-  onCopy: (text: string) => void;
-  /** 並べ替えている列と、列を押したときの動き（並べ替えられない結果・実行している間は undefined） */
-  sort: DbSort | undefined;
-  onSort: ((column: number) => void) | undefined;
-  /** 出している結果のタブ（#404）。替わったら、別の文の結果なので選びを外す */
-  tab: string | undefined;
-}): JSX.Element {
-  const [range, setRange] = createSignal<CellRange | null>(null);
-  let dragging = false;
-  // 同じタブの結果が入れ替わったら（ページ送り・並べ替え）、選びを表の大きさに収める（収まるセルが無ければ外す）。
-  // 別のタブの結果に替わったら、前のタブで選んだ位置を持ち越さない
-  let shown = props.tab;
-  createEffect(() => {
-    const r = props.result;
-    const s = props.tab;
-    const same = s === shown;
-    shown = s;
-    setRange((cur) => (same ? clampRange(cur, r) : null));
-  });
-  const stopDrag = () => {
-    dragging = false;
-  };
-  window.addEventListener("pointerup", stopDrag);
-  onCleanup(() => window.removeEventListener("pointerup", stopDrag));
-
-  function down(e: PointerEvent, pos: CellPos) {
-    if (e.button !== 0) return;
-    // 文字の選びが走らないようにして、表にフォーカスを向ける
-    e.preventDefault();
-    (e.currentTarget as HTMLElement).closest("table")?.focus();
-    const cur = range();
-    setRange(
-      e.shiftKey && cur
-        ? { anchor: cur.anchor, focus: pos }
-        : { anchor: pos, focus: pos },
-    );
-    dragging = true;
-  }
-  function enter(e: PointerEvent, pos: CellPos) {
-    if (!dragging) return;
-    // Window の外で離して pointerup が届かなかったときの備え：今ボタンが押されていなければ、ドラッグは終わっている
-    if ((e.buttons & 1) === 0) {
-      dragging = false;
-      return;
-    }
-    setRange((cur) => (cur ? { anchor: cur.anchor, focus: pos } : cur));
-  }
-  function keydown(e: KeyboardEvent) {
-    const a = dbResultKey(e, props.mac);
-    const r = range();
-    if (a === null || r === null) return;
-    e.preventDefault();
-    if (a === "copy") props.onCopy(rangeText(props.result, r));
-    else props.onSort?.(r.focus.col);
-  }
-
-  return (
-    <Show
-      when={props.result.columns.length > 0}
-      fallback={<p class={styles.note}>{T("db.view.noTable")}</p>}
-    >
-      <Show
-        when={props.result.rows.length > 0}
-        fallback={
-          <>
-            <table class={styles.table}>
-              <Head
-                result={props.result}
-                sort={props.sort}
-                onSort={props.onSort}
-              />
-            </table>
-            <p class={styles.note}>{T("db.view.noRows")}</p>
-          </>
-        }
-      >
-        <table
-          class={styles.table}
-          tabindex={0}
-          data-place="dbResult"
-          // Cmd+C を、macOS の Edit メニューより先に受ける（ui-kit/behaviors/editKeys.ts）
-          data-edit-keys=""
-          onKeyDown={keydown}
-        >
-          <Head result={props.result} sort={props.sort} onSort={props.onSort} />
-          <tbody>
-            <For each={props.result.rows}>
-              {(row, r) => (
-                <tr>
-                  <For each={row}>
-                    {(v, i) => {
-                      const pos = (): CellPos => ({ row: r(), col: i() });
-                      return (
-                        <Cell
-                          value={v}
-                          kind={props.result.columns[i()]?.kind}
-                          selected={inRange(range(), pos())}
-                          onPointerDown={(e) => down(e, pos())}
-                          onPointerEnter={(e) => enter(e, pos())}
-                        />
-                      );
-                    }}
-                  </For>
-                </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
-      </Show>
-    </Show>
-  );
-}
-
-/**
- * 表の見出し（列の名前。型はツールチップ）。押すと、その列で並べ替える（#377。昇順 → 降順 → なし）。
- * 並べ替えている列には、向きの印（▲ 昇順・▼ 降順）を付ける。
- */
-function Head(props: {
-  result: DbQueryResult;
-  sort: DbSort | undefined;
-  onSort: ((column: number) => void) | undefined;
-}): JSX.Element {
-  return (
-    <thead>
-      <tr>
-        <For each={props.result.columns}>
-          {(c, i) => (
-            <th
-              class={styles.th}
-              title={c.type}
-              data-kind={c.kind}
-              data-sortable={props.onSort ? "" : undefined}
-              aria-sort={ariaSort(props.sort, i())}
-              onClick={() => props.onSort?.(i())}
-            >
-              {c.name}
-              <Show when={ariaSort(props.sort, i())}>
-                {(dir) => (
-                  <span class={styles.sortMark} aria-hidden="true">
-                    {dir() === "ascending" ? "▲" : "▼"}
-                  </span>
-                )}
-              </Show>
-            </th>
-          )}
-        </For>
-      </tr>
-    </thead>
-  );
-}
-
-/**
- * 結果の場所の上の切り替え（#379）：「データ」（SQL を実行した結果）と「Structure」（木で選んだテーブルの構造）。
- * 左右のキーでも移れる。DB のタブの Dialog（リーダーの a）の s でも切り替えられる。
- */
-function ViewSwitch(props: {
-  view: DbResultView;
-  /** 選んだテーブル（"schema.table"。読み上げとツールチップ） */
-  table: string;
-  onView: (view: DbResultView) => void;
-}): JSX.Element {
-  const views: { view: DbResultView; label: () => string }[] = [
-    { view: "data", label: () => T("db.view.data") },
-    { view: "structure", label: () => T("db.view.structure") },
-  ];
-  function keydown(e: KeyboardEvent) {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    const next: DbResultView = e.key === "ArrowLeft" ? "data" : "structure";
-    props.onView(next);
-    (e.currentTarget as HTMLElement)
-      .querySelector<HTMLElement>(`[data-view="${next}"]`)
-      ?.focus();
-  }
-  return (
-    <div
-      class={styles.views}
-      role="tablist"
-      aria-label={T("db.view.switch")}
-      title={props.table}
-      onKeyDown={keydown}
-    >
-      <For each={views}>
-        {(v) => (
-          <button
-            type="button"
-            role="tab"
-            class={styles.viewTab}
-            data-view={v.view}
-            aria-selected={props.view === v.view ? "true" : "false"}
-            tabindex={props.view === v.view ? 0 : -1}
-            onClick={() => props.onView(v.view)}
-          >
-            {v.label()}
-          </button>
-        )}
-      </For>
-      <span class={styles.viewTable}>{props.table}</span>
-    </div>
-  );
-}
-
 /** 木で選んだテーブルの構造（#379）：列・インデックス・外部キーの 3 つの表。 */
 function StructureView(props: { state: DbStructureState }): JSX.Element {
   const table = () => `${props.state.table.schema}.${props.state.table.table}`;
@@ -861,138 +491,9 @@ function StructureView(props: { state: DbStructureState }): JSX.Element {
   );
 }
 
-/** 構造の 3 つの表。値は 1 行で、はみ出す分は「…」（全部はツールチップ）。 */
-function StructureTables(props: {
-  structure: DbStructure;
-  schema: string;
-}): JSX.Element {
-  const words = () => ({
-    primary: T("db.structure.primary"),
-    unique: T("db.structure.unique"),
-  });
-  return (
-    <>
-      <Show when={props.structure.truncated}>
-        <p class={styles.note}>{T("db.structure.truncated")}</p>
-      </Show>
-      <Section
-        title={T("db.structure.columns")}
-        heads={[
-          T("db.structure.name"),
-          T("db.structure.type"),
-          T("db.structure.nullable"),
-          T("db.structure.default"),
-        ]}
-        rows={props.structure.columns.map((c) => [
-          c.name,
-          c.type,
-          c.nullable ? T("db.structure.yes") : T("db.structure.no"),
-          c.default,
-        ])}
-      />
-      <Section
-        title={T("db.structure.indexes")}
-        heads={[
-          T("db.structure.name"),
-          T("db.structure.keys"),
-          T("db.structure.kind"),
-          T("db.structure.method"),
-        ]}
-        rows={props.structure.indexes.map((ix) => [
-          ix.name,
-          keyColumnsText(ix.columns),
-          indexKindText(ix, words()),
-          ix.method,
-        ])}
-      />
-      <Section
-        title={T("db.structure.foreignKeys")}
-        heads={[
-          T("db.structure.name"),
-          T("db.structure.keys"),
-          T("db.structure.references"),
-          T("db.structure.onUpdate"),
-          T("db.structure.onDelete"),
-        ]}
-        rows={props.structure.foreignKeys.map((fk) => [
-          fk.name,
-          keyColumnsText(fk.columns),
-          referenceText(fk, props.schema),
-          fk.onUpdate,
-          fk.onDelete,
-        ])}
-      />
-    </>
-  );
-}
-
-/** 構造の表の 1 つ（見出しと行）。null のセルは NULL の印で出す。 */
-function Section(props: {
-  title: string;
-  heads: string[];
-  rows: (string | null)[][];
-}): JSX.Element {
-  return (
-    <section class={styles.section} aria-label={props.title}>
-      <h3 class={styles.sectionTitle}>{props.title}</h3>
-      <Show
-        when={props.rows.length > 0}
-        fallback={<p class={styles.note}>{T("db.structure.none")}</p>}
-      >
-        <table class={styles.table}>
-          <thead>
-            <tr>
-              <For each={props.heads}>
-                {(h) => <th class={styles.th}>{h}</th>}
-              </For>
-            </tr>
-          </thead>
-          <tbody>
-            <For each={props.rows}>
-              {(row) => (
-                <tr>
-                  <For each={row}>{(v) => <Cell value={v} />}</For>
-                </tr>
-              )}
-            </For>
-          </tbody>
-        </table>
-      </Show>
-    </section>
-  );
-}
-
-/**
- * 表のセル 1 つ（結果の表と構造の表で同じ）。長い値は切り（全部はツールチップ）、改行とタブは印にし、NULL は印で出す。
- */
-function Cell(props: {
-  value: string | null;
-  /** 列の種類（数の列は右に寄せる） */
-  kind?: string;
-  selected?: boolean;
-  onPointerDown?: (e: PointerEvent) => void;
-  onPointerEnter?: (e: PointerEvent) => void;
-}): JSX.Element {
-  const text = () => cellText(props.value);
-  return (
-    <td
-      class={styles.cell}
-      data-kind={props.kind}
-      data-null={text() === null ? "" : undefined}
-      data-selected={props.selected ? "" : undefined}
-      title={
-        props.value !== null && props.value !== text() ? props.value : undefined
-      }
-      onPointerDown={(e) => props.onPointerDown?.(e)}
-      onPointerEnter={(e) => props.onPointerEnter?.(e)}
-    >
-      {text() ?? "NULL"}
-    </td>
-  );
-}
-
 /** SQL の入力欄の最も低い高さ（px。CSS の .sql の min-height と同じ） */
 const SQL_MIN_HEIGHT = 64;
+
 /** SQL の入力欄の最も高い高さの、列（.query）の高さに対する割合（CSS の .sql の max-height と同じ） */
 const SQL_MAX_RATIO = 0.7;
 

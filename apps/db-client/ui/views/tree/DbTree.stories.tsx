@@ -7,7 +7,7 @@ import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import type { DbCatalog } from "#desktop/infrastructure/rpc/protocol.ts";
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
 import { DbSchemaPicker } from "./DbSchemaPicker.tsx";
-import { DbTree } from "./DbTree.tsx";
+import { DbTree } from "./tree.tsx";
 
 const table = (name: string, kind: "table" | "view" = "table") => ({
   name,

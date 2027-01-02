@@ -1,4 +1,4 @@
-/* 内蔵ブラウザの Pane の枠（kisui の AppFrame.tsx が描く）。URL バーの並べ方（下の @container）の、大きさの測り元にする */
+/* 内蔵ブラウザの Pane の枠（kisui の app_pane.tsx の AppFrame が描く）。URL バーの並べ方（下の @container）の、大きさの測り元にする */
 [data-place="browser"] {
   container-type: size;
 }
@@ -65,7 +65,7 @@
   white-space: nowrap;
 }
 
-/* ページ内検索の欄（#205。FindBar.tsx）。ブラウザを出す場所の下の端に置き、ページの上に重なる（data-overlay） */
+/* ページ内検索の欄（#205。bar.tsx の FindBar）。ブラウザを出す場所の下の端に置き、ページの上に重なる（data-overlay） */
 .find-bar {
   position: absolute;
   left: var(--space-8);
@@ -107,7 +107,7 @@
   white-space: nowrap;
 }
 
-/* URL バー（#232。UrlBar.tsx）。Pane の上の端の帯の、App の部分に並べる。帯の見た目は views/modules/pane-head/pane-head.css */
+/* URL バー（#232。bar.tsx の UrlBar）。Pane の上の端の帯の、App の部分に並べる。帯の見た目は views/modules/pane-head/pane-head.css */
 .url-bar {
   display: flex;
   flex: 1;
@@ -183,7 +183,7 @@
   font-size: var(--text-caption);
   overflow-wrap: anywhere;
 }
-/* Pane が低くて、ページを出せないこと（UrlBar.tsx の tooLow）。URL の欄の右に、バーの高さを変えずに出す */
+/* Pane が低くて、ページを出せないこと（UrlBar の tooLow）。URL の欄の右に、バーの高さを変えずに出す */
 .url-bar-note {
   flex: 2 1 0;
   min-width: 0;

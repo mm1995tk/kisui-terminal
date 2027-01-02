@@ -20,7 +20,7 @@ import {
   type TabRef,
 } from "../features/workspaces/model.ts";
 import type { PaneContent } from "../panes/app.ts";
-import { TabAppPane } from "../views/modules/apps/TabAppPane.tsx";
+import { TabAppPane } from "../views/modules/apps/app_pane.tsx";
 
 /** Tab に置く App が、Detached Window で、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedTabAppsOs {

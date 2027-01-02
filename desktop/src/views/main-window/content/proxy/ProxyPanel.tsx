@@ -1,5 +1,5 @@
-// プロキシのパネル（#409）。今の Tab の、通している Pane（ターミナル・内蔵ブラウザのページ）1 つの通信の一覧（FlowList.tsx）と、
-// 選んだ通信の中身（FlowDetail.tsx）を、グリッドの場所の右側に出す。何を出すか・操作の中身は features/proxy/controller.ts。
+// プロキシのパネル（#409）。今の Tab の、通している Pane（ターミナル・内蔵ブラウザのページ）1 つの通信の一覧（flow.tsx の FlowList）と、
+// 選んだ通信の中身（FlowDetail）を、グリッドの場所の右側に出す。何を出すか・操作の中身は features/proxy/controller.ts。
 // 要求を止めるのを入れていれば（#411）、止めている要求を選んだときに、流す・書き換える・捨てるの並びを中身の上に出す。
 // ここは、枠と、キーの受け口を持つ。キーがパネルにある間のキーは、場所のキー（features/proxy/keys.ts。`?` の一覧は placeKeys.ts の proxy）。
 import { For, onCleanup, Show, type JSX } from "solid-js";
@@ -17,9 +17,8 @@ import {
 import type { ProxyDraft } from "../../../../features/proxy/draft.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
-import { Kbd, KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
-import { FlowDetail } from "./FlowDetail.tsx";
-import { FlowList } from "./FlowList.tsx";
+import { Kbd, KeyHints } from "#ui-kit/components/key-guide/key_guide.tsx";
+import { FlowDetail, FlowList } from "./flow.tsx";
 import { PanelBar } from "./PanelBar.tsx";
 import { RequestEditor } from "./RequestEditor.tsx";
 import styles from "./ProxyPanel.module.css";

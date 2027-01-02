@@ -1,7 +1,7 @@
 // 空のタブ（まだ Pane の無いタブ）を作り、中に作る Pane の種類とマシンを選ぶ操作。
 //
 // - 「新しいタブ」（サイドバーの「+」・リーダーの n・Workspace switcher の n）は、どれも空のタブを作るだけで、何も選ばせない。
-//   種類とマシンは、空のタブの画面（views/main-window/content/EmptyTab.tsx）で選ぶ。
+//   種類とマシンは、空のタブの画面（views/main-window/content/empty.tsx の EmptyTab）で選ぶ。
 // - 種類を決めると、その種類の Pane を作り、空のタブを、同じ場所でその種類のタブに替える（membership.ts の fillEmpty）。作れなかった・
 //   選ぶ Dialog をやめたときは、空のタブのまま残る。
 // - マシンは Pane ごとに決まる。空のタブで選んだマシンは、これから作る Pane のもので、タブのものではない。

@@ -56,7 +56,7 @@
   background: transparent;
 }
 
-/* 右下に積むもの（Notices.tsx） */
+/* 右下に積むもの（notice.tsx） */
 .card-notices {
   position: fixed;
   right: var(--space-16);
@@ -199,7 +199,7 @@
   outline: 1px solid var(--state-focus-ring);
   outline-offset: -1px;
 }
-/* 選択肢を横に並べた欄（ChoiceField.tsx）。枠はキーがあるとき（:focus-visible でなく :focus。クリックでも渡る）青い縁 */
+/* 選択肢を横に並べた欄（input.tsx の ChoiceField）。枠はキーがあるとき（:focus-visible でなく :focus。クリックでも渡る）青い縁 */
 .card-choice {
   display: flex;
   align-self: flex-start;
@@ -433,7 +433,7 @@ html[data-ground="desktop"] .history-popup {
   outline-offset: var(--state-focus-ring-offset);
 }
 
-/* 別のマシンからの頼みを許すかを聞く Dialog（PaneApprovalDialog.tsx）の、頼みの中身。中身は、そのマシンが決めた字なので、
+/* 別のマシンからの頼みを許すかを聞く Dialog（pane_permission.tsx の PaneApprovalDialog）の、頼みの中身。中身は、そのマシンが決めた字なので、
    画面の字（見出し）と見分けられるよう、等幅で枠の中に出す。長くても切らずに折り返し、多ければこの中でスクロールする */
 .approval-items {
   max-height: 40vh;
@@ -459,13 +459,13 @@ html[data-ground="desktop"] .history-popup {
   margin-bottom: 0;
 }
 
-/* Add a remote（AddMachine.tsx）の ~/.ssh/config からの候補。多くても一覧の中でスクロールし、
+/* Add a remote（machine.tsx の AddMachine）の ~/.ssh/config からの候補。多くても一覧の中でスクロールし、
    下の状態の文と誤りの理由（CardError）を Dialog の中に見えたままにする（.history-rows・.bookmark-rows と同じ） */
 .add-machine-rows {
   max-height: 40vh;
 }
 
-/* マシンのダイアログ（MachineDialog.tsx）と、同じ形で一覧を出す Dialog。行は card-row を使い、キーはダイアログ全体で受ける。
+/* マシンのダイアログ（machine.tsx）と、同じ形で一覧を出す Dialog。行は card-row を使い、キーはダイアログ全体で受ける。
    一覧は縮めず、Dialog に収まらない分は .card-content がスクロールする（.card-modal の決まり） */
 .machine-dialog {
   display: flex;

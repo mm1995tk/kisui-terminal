@@ -1,5 +1,5 @@
 // `kisui machine`（#514）：Pane の中のコマンドが Window に頼む、Machine の一覧と操作（add・rename・remove・disconnect・reconnect・
-// terminal）。commands/windowRun.ts の受け持ちの表を作る。行うことは Machines の Dialog（リーダーの m。MachineDialog.tsx）の
+// terminal）。commands/windowRun.ts の受け持ちの表を作る。行うことは Machines の Dialog（リーダーの m。machine.tsx の MachineDialog）の
 // a・n・d・x・r・t と同じで、できるかの決まりも同じ（machineList.ts の canDo）。違いは、相手の Machine を引数（名前か ssh の行き先）で
 // 指すことと、Dialog を出さないこと。書き先も Dialog と同じ config.local.toml（「ローカル」のターミナルの始め方は [server]）。
 // 画面にも Tauri にも触らない。

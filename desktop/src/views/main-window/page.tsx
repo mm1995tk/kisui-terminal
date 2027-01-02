@@ -20,11 +20,11 @@ import { T } from "../../i18n/index.ts";
 import { readForApp } from "../../features/clipboard/appRead.ts";
 import { LOCAL } from "../../features/sessions/native.ts";
 import { OsClipboard } from "../../features/clipboard/osClipboard.ts";
+import { setBrowserEnabled } from "../../features/commands/commands.ts";
 import {
-  interceptKeys,
-  setBrowserEnabled,
   setUserShortcuts,
-} from "../../features/commands/commands.ts";
+  interceptKeys,
+} from "../../features/commands/shortcuts.ts";
 import { IS_MAC } from "../../features/commands/guiKeys.ts";
 import { placeOf } from "../../features/commands/placeKeys.ts";
 import { createFeatures } from "../../features/compose.ts";
@@ -48,8 +48,9 @@ import {
   CopiedToast,
   copiedNotice,
   showToast,
-} from "./notifications/CopiedToast.tsx";
-import { ScaleToast, showScale } from "./notifications/ScaleToast.tsx";
+  ScaleToast,
+  showScale,
+} from "./notifications/toast.tsx";
 import { Sidebar } from "./sidebar/Sidebar.tsx";
 import { WorkspaceDialogs } from "./dialogs/workspaces/WorkspaceDialogs.tsx";
 import { MainWindowLayout } from "./layout.tsx";
@@ -77,11 +78,10 @@ import { createFocus } from "./focus.ts";
 import { createGuiKeys } from "./keys.ts";
 import { canReplay, replayKey } from "./replayKey.ts";
 import { MascotDialog } from "./dialogs/mascot/MascotDialog.tsx";
-import { SettingsDialogs } from "./dialogs/settings/SettingsDialogs.tsx";
+import { SettingsDialogs } from "./dialogs/settings/settings.tsx";
 import { copyAndNotify } from "./notifications/copiedNotice.ts";
-import { Notices } from "./notifications/Notices.tsx";
+import { Notices, UpdateBar } from "./notifications/notice.tsx";
 import { createNotices } from "./notifications/notices.ts";
-import { UpdateBar } from "./notifications/UpdateBar.tsx";
 import { createPaneResize } from "./paneResize.ts";
 import { createAppSide } from "./sidebar/appSide.ts";
 import { createSwitching } from "./sidebar/switcher/createSwitching.ts";
@@ -92,7 +92,7 @@ import { SessionDialogs } from "./dialogs/sessions/SessionDialogs.tsx";
 import {
   TabWindows,
   type OpenTabWindow,
-} from "./dialogs/tab-window/TabWindows.tsx";
+} from "./dialogs/tab-window/tab_window.tsx";
 import { WorkspaceContextDialog } from "./dialogs/workspace-context/WorkspaceContextDialog.tsx";
 import { ContextAddDialog } from "./dialogs/workspace-context/ContextAddDialog.tsx";
 

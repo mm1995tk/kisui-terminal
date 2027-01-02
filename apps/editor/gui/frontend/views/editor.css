@@ -294,7 +294,7 @@
   background: var(--ed-accent) !important;
 }
 
-/* 本文の上の名前の行（TitleLine.tsx）。上の端の帯（PaneHead）の中か、区画の上に置く */
+/* 本文の上の名前の行（bar.tsx の TitleLine）。上の端の帯（PaneHead）の中か、区画の上に置く */
 .ed-top {
   display: contents;
 }
@@ -466,7 +466,7 @@
   color: var(--tone);
 }
 
-/* == 状態行（StatusBar.tsx） == */
+/* == 状態行（bar.tsx の StatusBar） == */
 
 .ed-foot {
   position: relative;
@@ -1219,7 +1219,7 @@
   transform: translateY(calc(-1 * var(--push, 0px)));
 }
 
-/* == 入力欄（FieldView.tsx） == */
+/* == 入力欄（field.tsx の FieldView） == */
 
 .ed-field {
   position: relative;

@@ -1,10 +1,10 @@
-// ワークスペースを作るマシンを選ぶ Dialog（MachinePicker.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// ワークスペースを作るマシンを選ぶ Dialog（machine.tsx の MachinePicker）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // Key footer は、Dialog だけの操作が無いので、何を選ぶかの見出しだけ（#489）。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import type { MachineRow } from "../../../../features/sessions/machineList.ts";
-import { MachinePicker } from "./MachinePicker.tsx";
+import { MachinePicker } from "./machine.tsx";
 
 const row = (target: string, label: string): MachineRow => ({
   target,

@@ -32,19 +32,16 @@ import { createShapes } from "./createShapes.ts";
 import { createSizeReport } from "./createSizeReport.ts";
 import { createTexts } from "./createTexts.ts";
 import { doOutside } from "./doOutside.ts";
-import { Caution } from "./Caution.tsx";
-import { FootArea } from "./StatusBar.tsx";
+import { Caution, FootArea, TitleLine } from "./bar.tsx";
 import { onNextFrame } from "./nextFrame.ts";
 import { offerSide } from "./offerSide.ts";
-import { MainArea } from "./Panes.tsx";
-import { PopupLayer } from "./PopupLayer.tsx";
+import { MainArea, SplitPane } from "./pane.tsx";
+import { PopupLayer } from "./popup_layer.tsx";
 import { keepFocus, pressed } from "./press.ts";
 import { OuterSide, SideArea } from "./SideArea.tsx";
 import { SpanMaker } from "./spans.ts";
-import { SplitPane } from "./SplitPane.tsx";
-import { TitleLine } from "./TitleLine.tsx";
 import type { Typing } from "./typing.ts";
-import { TypingField } from "./TypingField.tsx";
+import { TypingField } from "./field.tsx";
 import "./editor.css";
 
 /** 色を、editor.css の読む変数（--ed-…）にする。 */

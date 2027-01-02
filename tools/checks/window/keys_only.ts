@@ -9,7 +9,7 @@ it("ターミナルとエディタの見えない入力欄に、data-keys-only �
   expect(source("apps/terminal/ui/views/TerminalView.tsx")).toMatch(
     /class="terminal-host"[^>]*data-keys-only/,
   );
-  expect(source("apps/editor/gui/frontend/views/TypingField.tsx")).toMatch(
+  expect(source("apps/editor/gui/frontend/views/field.tsx")).toMatch(
     /class="ed-typing" data-keys-only/,
   );
 });

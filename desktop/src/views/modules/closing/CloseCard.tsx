@@ -1,11 +1,11 @@
-// 閉じてよいかを聞く Dialog（ConfirmCard.tsx）。行の無い操作（コマンド・ペインを閉じる操作・Detached Window）のときに出す。
-// 一覧の行の操作は、その行の中で聞く（ConfirmInline.tsx。失うものの文は closeLossText.ts）。閉じると決められるまで何もしない。
+// 閉じてよいかを聞く Dialog（confirm.tsx の ConfirmCard）。行の無い操作（コマンド・ペインを閉じる操作・Detached Window）のときに出す。
+// 一覧の行の操作は、その行の中で聞く（同じファイルの ConfirmInline。失うものの文は closeLossText.ts）。閉じると決められるまで何もしない。
 import { T } from "../../../i18n/index.ts";
 import { For, Show, type JSX } from "solid-js";
 
 import type { CloseLoss } from "../../../features/workspaces/closeAsk.ts";
 import { CardText } from "#ui-kit/components/card/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/confirm.tsx";
 
 /** 閉じるもの */
 export type CloseWhat = "workspace" | "tab" | "pane";

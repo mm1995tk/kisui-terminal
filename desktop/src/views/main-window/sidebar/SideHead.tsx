@@ -1,11 +1,11 @@
 // サイドバーの、App が出すもの（ファイルの木など）の上の見出し。どの Pane のものかを、並びの中の場所の図・マシン・App の付けた名前で出す。
-// 形は、Pane の上の端の帯（PaneHead.tsx）と同じ。
+// 形は、Pane の上の端の帯（pane_head.tsx）と同じ。
 // 出すのは、同じ Tab に、サイドバーに出すものを持つ Pane が 2 つ以上あるときだけ（appSide.ts の heading）。
 import { For, Show, type JSX } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
-import { MachineMark } from "../../modules/pane-head/PaneHead.tsx";
+import { MachineMark } from "../../modules/pane-head/pane_head.tsx";
 import type { SideHeading } from "./appSide.ts";
 import { paneSpots, SPOTS } from "./paneSpots.ts";
 

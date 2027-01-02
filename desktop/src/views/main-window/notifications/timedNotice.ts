@@ -1,4 +1,4 @@
-// 少しの間だけ出て、自分で消える表示。「コピーしました」（CopiedToast.tsx）と表示の大きさ（ScaleToast.tsx）が使う。
+// 少しの間だけ出て、自分で消える表示。「コピーしました」（CopiedToast）と表示の大きさ（ScaleToast）が使う（どちらも toast.tsx）。
 
 /** 表示が出ている時間（ミリ秒） */
 const NOTICE_VISIBLE_MS = 1500;

@@ -11,7 +11,7 @@ import {
 } from "../features/screenSize.ts";
 import type { EditorUi } from "./context.ts";
 import { SIDE_ROW_PX } from "./sideRow.ts";
-import { NODE_PX } from "./TreePane.tsx";
+import { NODE_PX } from "./pane.tsx";
 
 /** 大きさが変わり続けるとき、shj に知らせる間隔（ms）。 */
 const SIZE_MS = 80;

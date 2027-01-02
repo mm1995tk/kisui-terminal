@@ -1,5 +1,5 @@
 // Main Window の Tab に置く DB の App（#347）。SQL の入力欄と結果（DbTabView.tsx）を Pane に、スキーマとテーブルの木を
-// サイドバーに出す（tree/DbSide.tsx）。中身（書きかけの SQL・結果・実行中の印）は features/controller.ts が持つ。
+// サイドバーに出す（tree/tree.tsx の DbSide）。中身（書きかけの SQL・結果・実行中の印）は features/controller.ts が持つ。
 import { Show, type JSX } from "solid-js";
 
 import { IS_MAC } from "#desktop/features/commands/guiKeys.ts";
@@ -7,7 +7,7 @@ import { dbLabel } from "#desktop/features/workspaces/model.ts";
 import type { TabAppProps } from "#desktop/views/modules/apps/tabApp.ts";
 import type { DbTabs } from "../features/controller.ts";
 import { DbTabView, type SqlField } from "./DbTabView.tsx";
-import { DbSide } from "./tree/DbSide.tsx";
+import { DbSide } from "./tree/tree.tsx";
 
 /** DB のタブ 1 つ。 */
 export function DbApp(

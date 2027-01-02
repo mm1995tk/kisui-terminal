@@ -1,8 +1,8 @@
-// ワークスペースの種類（ターミナルかブラウザか）を選ぶ Dialog（WorkspaceKindPicker.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// ワークスペースの種類（ターミナルかブラウザか）を選ぶ Dialog（picker.tsx の WorkspaceKindPicker）を、アプリと同じ部品・CSS・字・翻訳で出す。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
-import { WorkspaceKindPicker } from "./WorkspaceKindPicker.tsx";
+import { WorkspaceKindPicker } from "./picker.tsx";
 
 const meta = {
   title: "main-window/dialogs/workspaces/WorkspaceKindPicker",

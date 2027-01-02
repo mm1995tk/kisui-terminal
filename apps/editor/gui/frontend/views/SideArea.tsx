@@ -3,7 +3,7 @@ import { Portal } from "solid-js/web";
 
 import type { View } from "../../schema/wire.ts";
 import { InSidebar } from "./context.ts";
-import { Shape } from "./Panes.tsx";
+import { Shape } from "./pane.tsx";
 
 /** shj のサイドバーの中身（ファイルツリーと変更の一覧）を、編集の場所の隣に出す。 */
 export function SideArea(props: { view: View }): JSX.Element {

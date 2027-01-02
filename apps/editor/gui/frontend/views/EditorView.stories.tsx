@@ -5,7 +5,7 @@ import type { JSX } from "solid-js";
 import { fn } from "storybook/test";
 
 import type { PaneView } from "#desktop/panes/app.ts";
-import { AppPane } from "#desktop/views/modules/apps/AppPane.tsx";
+import { AppPane } from "#desktop/views/modules/apps/app_pane.tsx";
 import {
   diff,
   editing,
