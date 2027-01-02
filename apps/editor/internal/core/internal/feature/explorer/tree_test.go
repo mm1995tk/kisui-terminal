@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 )
@@ -120,9 +121,19 @@ func TestCursorAndWheel(t *testing.T) {
 }
 
 // The tree is reloaded every RefreshTicks ticks, at once when open files
-// changed, and earlier when it was told to.
+// changed, and earlier when it was told to. The folder keeps its time here, so that
+// nothing but the reload finds the change.
 func TestTick(t *testing.T) {
 	tree, root := treeWith(t)
+	at := time.Now().Add(-time.Minute)
+	keepTime := func() {
+		t.Helper()
+		if err := os.Chtimes(root, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keepTime()
+	tree.Refresh()
 	reloaded := func() bool {
 		t.Helper()
 		f := filepath.Join(root, "zz.txt")
@@ -133,6 +144,7 @@ func TestTick(t *testing.T) {
 			} else {
 				os.WriteFile(f, nil, 0o644)
 			}
+			keepTime()
 			return true
 		}
 		return false
@@ -156,6 +168,78 @@ func TestTick(t *testing.T) {
 	step(false, false)
 	tree.RefreshIn(1)
 	step(false, true)
+}
+
+// What is added to or removed from the folders that show is in the tree at the next
+// tick, without waiting for the reload that is due (a git pull in a terminal).
+func TestTickFollowsTheEntries(t *testing.T) {
+	tree, root := treeWith(t)
+	tree.Toggle(tree.Flat()[0])
+	tree.Bottom() // on top.txt
+	past(t, root, filepath.Join(root, "dir"))
+	tree.Refresh()
+	if err := os.WriteFile(filepath.Join(root, "dir", "new.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tree.Tick(false)
+	if got, want := names(tree), []string{"dir", "in.txt", "new.txt", "top.txt"}; !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	if got := tree.Selected().Name; got != "top.txt" {
+		t.Errorf("the cursor went to %s", got)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "dir")); err != nil {
+		t.Fatal(err)
+	}
+	tree.Tick(false)
+	if got, want := names(tree), []string{"top.txt"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A folder that was open before shows what is on disk as soon as it is opened again, in
+// the open folders under it too, and not what it had then: by hand, and for a file in it.
+func TestOpeningReadsTheFolderAgain(t *testing.T) {
+	for name, open := range map[string]func(tree *explorer.Tree, dir *explorer.Node){
+		"Toggle": func(tree *explorer.Tree, dir *explorer.Node) { tree.Toggle(dir) },
+		"Reveal": func(tree *explorer.Tree, dir *explorer.Node) { tree.Reveal(filepath.Join(dir.Path, "kept.txt")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			tree, root := treeWith(t)
+			sub := filepath.Join(root, "dir", "sub")
+			if err := os.Mkdir(sub, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			dir := tree.Flat()[0]
+			tree.Toggle(dir)
+			tree.Toggle(tree.Flat()[1])
+			tree.Toggle(dir)
+			for _, f := range []string{filepath.Join(sub, "new.txt"), filepath.Join(root, "dir", "kept.txt")} {
+				if err := os.WriteFile(f, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Remove(filepath.Join(root, "dir", "in.txt")); err != nil {
+				t.Fatal(err)
+			}
+			open(tree, dir)
+			if got, want := names(tree), []string{"dir", "sub", "new.txt", "kept.txt", "top.txt"}; !slices.Equal(got, want) {
+				t.Errorf("got %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// past puts the folders dirs a minute back, so that the next change of their entries
+// gives them another time even on a disk with coarse times.
+func past(t *testing.T, dirs ...string) {
+	t.Helper()
+	at := time.Now().Add(-time.Minute)
+	for _, d := range dirs {
+		if err := os.Chtimes(d, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // The tree of single-file mode reads nothing.

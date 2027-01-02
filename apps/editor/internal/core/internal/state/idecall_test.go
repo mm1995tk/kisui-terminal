@@ -117,8 +117,8 @@ func TestIDEOpenDiffWaitsForQuestion(t *testing.T) {
 }
 
 // The status line says what was decided, the next proposal follows, and the
-// tree shows the file the client writes after an accepted one two watch ticks
-// later.
+// tree is reloaded, with the marks of git, two watch ticks after an accepted one:
+// the client writes the file by then.
 func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	a, f := ideApp(t)
 	made := filepath.Join(a.Facts().Root, "new.txt")
@@ -134,7 +134,15 @@ func TestIDEDecisionsReachTheEditor(t *testing.T) {
 	if !dicttest.Is(inside(a).Status.Msg(), dict.Dict.ProposalAccepted) || !strings.Contains(inside(a).Status.Msg().String(), "new.txt") || inside(a).Status.Bad() {
 		t.Errorf("y: status %+v", inside(a).Status)
 	}
+	// The folder keeps its time, so that the tree finds the file only by the whole reload.
+	before, err := os.Stat(a.Facts().Root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	os.WriteFile(made, []byte("x\n"), 0o644)
+	if err := os.Chtimes(a.Facts().Root, before.ModTime(), before.ModTime()); err != nil {
+		t.Fatal(err)
+	}
 	inTree := func() bool {
 		return slices.ContainsFunc(inside(a).Explorer.Flat(), func(n *explorer.Node) bool { return n.Path == made })
 	}
