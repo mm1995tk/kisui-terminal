@@ -274,10 +274,10 @@
               inherit pkgs self system;
             };
 
-            # 外のブラウザの拡張機能のテストと組み立て（npm run test:extension と build:extension）
+            # 外のブラウザの拡張機能の組み立て（npm run build:extension）
             extension = extensionDrv;
 
-            # GUI の native 側（cargo test も回る）と Web 画面のテスト（npm test）
+            # GUI の native 側（cargo test も回る）と Web 画面と拡張機能のテスト（npm test）
             kisui-terminal = guiDrv;
             web-test = guiDrv.web.overrideAttrs (_: {
               pname = "kisui-terminal-web-test";

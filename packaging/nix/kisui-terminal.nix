@@ -29,6 +29,7 @@ let
       ../../package-lock.json
       ../../tsconfig.json
       ../../vite.config.ts
+      ../../vitest.config.ts
       # tsconfig.json の include にあり、tsc --noEmit が Storybook の設定の型も検査する（アプリの成果物には入らない）
       ../../.storybook
       ../../desktop/index.html
@@ -47,8 +48,9 @@ let
       ../../apps/editor/gui/backend/testdata
       ../../apps/media-viewer/ui
       ../../apps/terminal/ui
-      # npm test が拡張機能の JavaScript の型も検査する（tsc -p apps/browser/extension）
+      # npm test が拡張機能の JavaScript の型とテストも回す（テストは、受け口の許す Firefox の拡張機能の id を passkey.rs から読む）
       ../../apps/browser/extension
+      ../../apps/browser/native/src/passkey.rs
       # startupBackground.test.ts が窓の背景色を読む
       ../../desktop/src-tauri/tauri.conf.json
       # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる

@@ -1,21 +1,11 @@
 // Detached Window に出している Tab の並びの中継（detachedTab.ts）と、その画面の側（detachedTabScreen.ts）を、偽の native 側でつないで確かめる（#753）。
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { NO_CONTEXT, type AppContext } from "../apps/context.ts";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
 
 import type { DetachedTabState, FromDetachedTab } from "./detachedTab.ts";
 import type { PaneMachine } from "../sessions/paneMachine.ts";
 import type { GwsState, PageRef, TabRef } from "./model.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createTabRelay } = await import("./detachedTab.ts");
 const { createDetachedTab } = await import("./detachedTabScreen.ts");
@@ -123,7 +113,7 @@ async function pair(
 describe("Detached Window に出している Tab の並びの中継（#753）", () => {
   it("その Window が持つ中身と、その組だけを渡す（ほかのタブは渡さない）", async () => {
     const p = await pair([TERM, PAGE], true);
-    assert.deepEqual(p.delivered, [
+    expect(p.delivered).toStrictEqual([
       {
         label: "d1",
         state: {
@@ -137,64 +127,66 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
         },
       },
     ]);
-    assert.deepEqual(p.screen.refs(), [TERM, PAGE]);
-    assert.deepEqual(p.screen.workspaces.currentGws()?.mixed?.[0].tree, TREE);
+    expect(p.screen.refs()).toStrictEqual([TERM, PAGE]);
+    expect(p.screen.workspaces.currentGws()?.mixed?.[0].tree).toStrictEqual(
+      TREE,
+    );
     p.dispose();
   });
 
   it("Main Window で選んでいた中身に、キーを向ける（その Window に無い中身は渡さない）", async () => {
     const page = await pair([TERM, PAGE], true, {}, PAGE);
-    assert.equal(page.delivered[0].state.active, browserKey("b1"));
-    assert.equal(page.screen.shownPages.views()["here"], "b1");
+    expect(page.delivered[0].state.active).toBe(browserKey("b1"));
+    expect(page.screen.shownPages.views()["here"]).toBe("b1");
     page.dispose();
 
     const term = await pair([TERM, PAGE], true, {}, TERM);
-    assert.equal(term.delivered[0].state.active, refKey(TERM));
-    assert.equal(term.screen.shownPages.views()["here"], undefined);
+    expect(term.delivered[0].state.active).toBe(refKey(TERM));
+    expect(term.screen.shownPages.views()["here"]).toBeUndefined();
     term.dispose();
 
     const other = await pair([TERM, PAGE], true, {}, OTHER);
-    assert.equal(other.delivered[0].state.active, undefined);
-    assert.equal(other.screen.shownPages.views()["here"], undefined);
+    expect(other.delivered[0].state.active).toBeUndefined();
+    expect(other.screen.shownPages.views()["here"]).toBeUndefined();
     other.dispose();
   });
 
   it("選んでいた中身が後から移ってきたら、それに向ける。移したあとに Main Window で選び直しても、渡さない", async () => {
     const p = await pair([PAGE], true, {}, TERM);
-    assert.equal(p.screen.shownPages.views()["here"], "b1");
-    assert.equal(p.screen.arrived(), 0);
+    expect(p.screen.shownPages.views()["here"]).toBe("b1");
+    expect(p.screen.arrived()).toBe(0);
     p.setInD1([PAGE, TERM]);
     await settle();
-    assert.equal(p.screen.shownPages.views()["here"], undefined);
-    assert.equal(p.screen.arrived(), 1);
+    expect(p.screen.shownPages.views()["here"]).toBeUndefined();
+    expect(p.screen.arrived()).toBe(1);
 
     const n = p.delivered.length;
     p.setChosen(PAGE);
     await settle();
-    assert.equal(p.delivered.length, n);
+    expect(p.delivered.length).toBe(n);
     // ほかの中身が増えて並びが届いても、この画面で向けている Pane のまま
     p.setInD1([PAGE, TERM, DB]);
     await settle();
-    assert.equal(p.screen.shownPages.views()["here"], undefined);
-    assert.equal(p.screen.arrived(), 1);
+    expect(p.screen.shownPages.views()["here"]).toBeUndefined();
+    expect(p.screen.arrived()).toBe(1);
     p.dispose();
   });
 
   it("中身のマシンの名前と色を渡す（ページのマシンと、その Window に無いマシンは渡さない）", async () => {
     const vm = { label: "VM", color: "#fff000" };
     const p = await pair([PAGE], false, { vm });
-    assert.deepEqual(p.delivered.at(-1)?.state.machines, {});
-    assert.equal(p.screen.machineOf("vm"), undefined);
+    expect(p.delivered.at(-1)?.state.machines).toStrictEqual({});
+    expect(p.screen.machineOf("vm")).toBeUndefined();
     p.setInD1([PAGE, DB]);
     await settle();
-    assert.deepEqual(p.delivered.at(-1)?.state.machines, { vm });
-    assert.deepEqual(p.screen.machineOf("vm"), vm);
+    expect(p.delivered.at(-1)?.state.machines).toStrictEqual({ vm });
+    expect(p.screen.machineOf("vm")).toStrictEqual(vm);
     p.dispose();
   });
 
   it("ワークスペースのコンテキストを渡し、替わるたびに渡し直す", async () => {
     const p = await pair([DB], false);
-    assert.deepEqual(p.screen.context(), NO_CONTEXT);
+    expect(p.screen.context()).toStrictEqual(NO_CONTEXT);
     const next: AppContext = {
       workspace: "main",
       items: [{ kind: "url", title: "Spec", url: "https://example.com/spec" }],
@@ -202,7 +194,7 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     };
     p.setContext(next);
     await settle();
-    assert.deepEqual(p.screen.context(), next);
+    expect(p.screen.context()).toStrictEqual(next);
     p.dispose();
   });
 
@@ -211,10 +203,12 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     const tree = { ...TREE, ratio: 0.3 };
     p.screen.workspaces.setGws((s) => setMixedTree(s, "m1", tree));
     await settle();
-    assert.deepEqual(p.gws().list[0].mixed?.[0].tree, tree);
+    expect(p.gws().list[0].mixed?.[0].tree).toStrictEqual(tree);
     // 受けたことが seq で返り、画面の並びもそのまま
-    assert.equal(p.delivered.at(-1)?.state.seq, 1);
-    assert.deepEqual(p.screen.workspaces.currentGws()?.mixed?.[0].tree, tree);
+    expect(p.delivered.at(-1)?.state.seq).toBe(1);
+    expect(p.screen.workspaces.currentGws()?.mixed?.[0].tree).toStrictEqual(
+      tree,
+    );
     p.dispose();
   });
 
@@ -231,7 +225,7 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
       tree: { ...TREE, ratio: 0.2 },
     });
     await settle();
-    assert.deepEqual(p.gws().list[0].mixed?.[0].tree, TREE);
+    expect(p.gws().list[0].mixed?.[0].tree).toStrictEqual(TREE);
     p.dispose();
   });
 
@@ -242,22 +236,22 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
     p.send({ kind: "close", client: "c1", pane: refKey(TERM) });
     p.send({ kind: "close", client: "c1", pane: dbKey("d1") });
     await settle();
-    assert.deepEqual(p.closed, [PAGE]);
+    expect(p.closed).toStrictEqual([PAGE]);
     p.dispose();
   });
 
   it("ページだけの Window では、そのページにキーを向ける。中身が増えても、キーを向けている所は変えない", async () => {
     const p = await pair([PAGE], false);
     const view = () => p.screen.shownPages.views().here;
-    assert.equal(view(), "b1");
+    expect(view()).toBe("b1");
     p.setInD1([TERM, PAGE]);
     await settle();
-    assert.equal(view(), "b1");
+    expect(view()).toBe("b1");
     // 出していたページが無くなったら、ターミナル
     p.setInD1([TERM]);
     await settle();
-    assert.equal(view(), undefined);
-    assert.deepEqual(p.screen.workspaces.currentGws()?.term, {
+    expect(view()).toBeUndefined();
+    expect(p.screen.workspaces.currentGws()?.term).toStrictEqual({
       target: "vm",
       ws: "1",
     });
@@ -266,18 +260,18 @@ describe("Detached Window に出している Tab の並びの中継（#753）", 
 
   it("Window の画面で、キーを向けている中身が分かる。その Window が持たない中身・前の画面の知らせは、使わない", async () => {
     const p = await pair([TERM, PAGE], true, {}, PAGE);
-    assert.deepEqual(p.relay.activeIn("d1"), PAGE);
-    assert.equal(p.relay.activeIn("d2"), undefined);
+    expect(p.relay.activeIn("d1")).toStrictEqual(PAGE);
+    expect(p.relay.activeIn("d2")).toBeUndefined();
 
     // ターミナルの Pane を押した
     p.screen.shownPages.show("here", null);
     await settle();
-    assert.deepEqual(p.relay.activeIn("d1"), TERM);
+    expect(p.relay.activeIn("d1")).toStrictEqual(TERM);
 
     p.send({ kind: "active", client: "old", pane: browserKey("b1") });
-    assert.deepEqual(p.relay.activeIn("d1"), TERM);
+    expect(p.relay.activeIn("d1")).toStrictEqual(TERM);
     p.send({ kind: "active", client: "c1", pane: browserKey("b2") });
-    assert.equal(p.relay.activeIn("d1"), undefined);
+    expect(p.relay.activeIn("d1")).toBeUndefined();
     p.dispose();
   });
 });

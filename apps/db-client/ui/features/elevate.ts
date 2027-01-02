@@ -1,4 +1,4 @@
-// DB の権限を、時間を決めて一時的に強める（#383）の、画面にも Solid にも Tauri にも依存しない部分（node --test で確かめられる）。
+// DB の権限を、時間を決めて一時的に強める（#383）の、画面にも Solid にも Tauri にも依存しない部分。
 // 強めてよいか・いつまでかを決めて覚えるのは kisui serve（apps/db-client/backend/elevate.go）。Window は、強める・戻すを頼み、
 // 強めていることと残りの時間を出すだけ。時間の書き方（"30m"・"1h30m"）を読むのも kisui serve で、Window は打たれた字をそのまま送る。
 import { T } from "../i18n/index.ts";

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
 import type {
@@ -125,30 +124,27 @@ describe("PasswordMemory（打って通ったパスワードを、メモリに�
     m.remember(owner(), "one");
     m.remember(owner("@local", { variant: "prod" }), "two");
     m.remember(owner("ssh-host"), "three");
-    assert.equal(
-      m.find({ target: "@local", connection: "shop" })?.password,
+    expect(m.find({ target: "@local", connection: "shop" })?.password).toBe(
       "one",
     );
-    assert.equal(
+    expect(
       m.find({ target: "@local", connection: "shop", variant: "prod" })
         ?.password,
-      "two",
-    );
-    assert.equal(
-      m.find({ target: "ssh-host", connection: "shop" })?.password,
+    ).toBe("two");
+    expect(m.find({ target: "ssh-host", connection: "shop" })?.password).toBe(
       "three",
     );
-    assert.equal(m.find({ target: "@local", connection: "logs" }), undefined);
+    expect(m.find({ target: "@local", connection: "logs" })).toBeUndefined();
     m.remember(owner("@local", { host: "other.example.com" }), "four");
     const e = m.find({ target: "@local", connection: "shop" });
-    assert.equal(e?.password, "four");
-    assert.equal(e?.owner.host, "other.example.com");
-    assert.deepEqual(
-      m.of("@local").map((x) => x.password),
-      ["four", "two"],
-    );
+    expect(e?.password).toBe("four");
+    expect(e?.owner.host).toBe("other.example.com");
+    expect(m.of("@local").map((x) => x.password)).toStrictEqual([
+      "four",
+      "two",
+    ]);
     m.forget({ target: "@local", connection: "shop" });
-    assert.equal(m.find({ target: "@local", connection: "shop" }), undefined);
+    expect(m.find({ target: "@local", connection: "shop" })).toBeUndefined();
   });
 
   it("drop は、その接続にもう別のものを覚えていれば、捨てない", () => {
@@ -157,8 +153,7 @@ describe("PasswordMemory（打って通ったパスワードを、メモリに�
     const old = m.find({ target: "@local", connection: "shop" })!;
     m.remember(owner(), "new");
     m.drop(old);
-    assert.equal(
-      m.find({ target: "@local", connection: "shop" })?.password,
+    expect(m.find({ target: "@local", connection: "shop" })?.password).toBe(
       "new",
     );
   });
@@ -166,7 +161,7 @@ describe("PasswordMemory（打って通ったパスワードを、メモリに�
 
 describe("handBack（覚えているパスワードを kisui serve に渡し直す）", () => {
   it("パスワードと、打ったときの行き先を送る。変種の無い接続では variant を付けない", () => {
-    assert.deepEqual(rememberParams({ owner: owner(), password: "pw" }), {
+    expect(rememberParams({ owner: owner(), password: "pw" })).toStrictEqual({
       connection: "shop",
       kind: "postgres",
       host: "db.example.com",
@@ -174,24 +169,22 @@ describe("handBack（覚えているパスワードを kisui serve に渡し直�
       user: "app",
       password: "pw",
     });
-    assert.equal(
+    expect(
       rememberParams({
         owner: owner("@local", { variant: "prod" }),
         password: "pw",
       }).variant,
-      "prod",
-    );
+    ).toBe("prod");
   });
 
   it("kisui serve が覚えなかったら（行き先が変わった）、Window も捨てる", async () => {
     const m = new PasswordMemory();
     m.remember(owner(), "pw");
     const e = m.find({ target: "@local", connection: "shop" })!;
-    assert.equal(
-      await handBack(m, e, async () => ({ remembered: false })),
+    expect(await handBack(m, e, async () => ({ remembered: false }))).toBe(
       false,
     );
-    assert.equal(m.find({ target: "@local", connection: "shop" }), undefined);
+    expect(m.find({ target: "@local", connection: "shop" })).toBeUndefined();
   });
 
   it("送れなかったら（切れた）、捨てずに残す", async () => {
@@ -201,8 +194,8 @@ describe("handBack（覚えているパスワードを kisui serve に渡し直�
     const failed = await handBack(m, e, async () => {
       throw new Error("not connected");
     });
-    assert.equal(failed, false);
-    assert.equal(m.find({ target: "@local", connection: "shop" }), e);
+    expect(failed).toBe(false);
+    expect(m.find({ target: "@local", connection: "shop" })).toBe(e);
   });
 
   it("handBackAll は、そのマシンに覚えているものだけを全部送る", async () => {
@@ -215,7 +208,7 @@ describe("handBack（覚えているパスワードを kisui serve に渡し直�
       sent.push(p.password);
       return { remembered: true };
     });
-    assert.deepEqual(sent.sort(), ["one", "two"]);
+    expect(sent.sort()).toStrictEqual(["one", "two"]);
   });
 });
 
@@ -231,19 +224,19 @@ describe("newlyConnected（session.hello が通ったマシンを見つける）
       a: { kind: "connecting" },
       b: { kind: "connected", hello: old },
     };
-    assert.deepEqual(newlyConnected(seen, states), []);
+    expect(newlyConnected(seen, states)).toStrictEqual([]);
     states = { ...states, a: { kind: "connected", hello: first } };
-    assert.deepEqual(newlyConnected(seen, states), ["a"]);
+    expect(newlyConnected(seen, states)).toStrictEqual(["a"]);
     // 同じ接続のまま、ほかのマシンの様子だけが変わった
-    assert.deepEqual(newlyConnected(seen, { ...states }), []);
+    expect(newlyConnected(seen, { ...states })).toStrictEqual([]);
     // 切れて、つなぎ直した（hello の返事は別のもの）
     states = { ...states, a: { kind: "reconnecting" } };
-    assert.deepEqual(newlyConnected(seen, states), []);
+    expect(newlyConnected(seen, states)).toStrictEqual([]);
     states = {
       ...states,
       a: { kind: "connected", hello: hello("db", "db-remember") },
     };
-    assert.deepEqual(newlyConnected(seen, states), ["a"]);
+    expect(newlyConnected(seen, states)).toStrictEqual(["a"]);
   });
 });
 
@@ -251,11 +244,11 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
   it("打って通ったパスワードを覚える。通らなかったものは覚えない", async () => {
     const serve = fakeServe();
     const w = fakeWindow(serve, ["wrong", "right"]);
-    assert.equal(await w.request(), "rows");
-    assert.deepEqual(w.asked, ["missing", "rejected"]);
+    expect(await w.request()).toBe("rows");
+    expect(w.asked).toStrictEqual(["missing", "rejected"]);
     const e = w.memory.find(w.place);
-    assert.equal(e?.password, "right");
-    assert.deepEqual(e?.owner, owner());
+    expect(e?.password).toBe("right");
+    expect(e?.owner).toStrictEqual(owner());
   });
 
   it("つなぎ直したあとに、覚えているパスワードを渡し直す（kisui serve は、聞かれずにまた使える）", async () => {
@@ -263,10 +256,10 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
     const w = fakeWindow(serve, ["right"]);
     await w.request();
     serve.forgetAll(); // Window の接続が切れた
-    assert.equal(serve.kept, undefined);
+    expect(serve.kept).toBeUndefined();
     await w.reconnect();
-    assert.equal(serve.kept, "right");
-    assert.deepEqual(serve.remembers, [
+    expect(serve.kept).toBe("right");
+    expect(serve.remembers).toStrictEqual([
       {
         connection: "shop",
         kind: "postgres",
@@ -276,8 +269,8 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
         password: "right",
       },
     ]);
-    assert.equal(await w.request(), "rows");
-    assert.deepEqual(w.asked, ["missing"]); // 聞いたのは、最初の 1 回だけ
+    expect(await w.request()).toBe("rows");
+    expect(w.asked).toStrictEqual(["missing"]); // 聞いたのは、最初の 1 回だけ
   });
 
   it("missing で断られたら、聞かずに 1 度だけ、渡し直して送り直す", async () => {
@@ -286,11 +279,11 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
     await w.request();
     serve.forgetAll();
     serve.queries.length = 0;
-    assert.equal(await w.request(), "rows");
-    assert.deepEqual(w.asked, ["missing"]); // 最初の 1 回だけ
-    assert.equal(serve.remembers.length, 1);
+    expect(await w.request()).toBe("rows");
+    expect(w.asked).toStrictEqual(["missing"]); // 最初の 1 回だけ
+    expect(serve.remembers.length).toBe(1);
     // 送り直しは、パスワードを付けない要求（パスワードは db.remember で渡した）
-    assert.deepEqual(serve.queries, [undefined, undefined]);
+    expect(serve.queries).toStrictEqual([undefined, undefined]);
   });
 
   it("キーチェーンかファイルのパスワードが断られたときも、覚えていれば渡し直して送り直す", async () => {
@@ -304,7 +297,7 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
         if (handedBack === 0) throw need("rejected", "keychain");
         return "rows";
       },
-      async () => assert.fail("聞かない"),
+      async () => expect.unreachable("聞かない"),
       passwordKeeper(
         m,
         { target: "@local", connection: "shop" },
@@ -317,9 +310,9 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
         },
       ),
     );
-    assert.equal(r, "rows");
-    assert.equal(handedBack, 1);
-    assert.deepEqual(sent, [undefined, undefined]);
+    expect(r).toBe("rows");
+    expect(handedBack).toBe(1);
+    expect(sent).toStrictEqual([undefined, undefined]);
   });
 
   it("渡し直しても missing のままなら、2 度目は渡し直さずに聞く", async () => {
@@ -350,27 +343,27 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
         },
       ),
     );
-    assert.equal(handedBack, 1);
-    assert.deepEqual(sent, [undefined, undefined, "again"]);
-    assert.deepEqual(asked, ["missing"]);
+    expect(handedBack).toBe(1);
+    expect(sent).toStrictEqual([undefined, undefined, "again"]);
+    expect(asked).toStrictEqual(["missing"]);
   });
 
   it("渡し直したパスワードを DB が断ったら、覚えたものを捨てて聞く", async () => {
     const serve = fakeServe("changed");
     const w = fakeWindow(serve, ["changed"]);
     w.memory.remember(owner(), "old");
-    assert.equal(await w.request(), "rows");
-    assert.deepEqual(w.asked, ["rejected"]);
-    assert.deepEqual(serve.queries, [undefined, undefined, "changed"]);
-    assert.equal(w.memory.find(w.place)?.password, "changed");
+    expect(await w.request()).toBe("rows");
+    expect(w.asked).toStrictEqual(["rejected"]);
+    expect(serve.queries).toStrictEqual([undefined, undefined, "changed"]);
+    expect(w.memory.find(w.place)?.password).toBe("changed");
   });
 
   it("渡し直したものが断られ、聞く Dialog もやめたら、覚えたものは残らない", async () => {
     const serve = fakeServe("changed");
     const w = fakeWindow(serve, [null]);
     w.memory.remember(owner(), "old");
-    await assert.rejects(w.request());
-    assert.equal(w.memory.find(w.place), undefined);
+    await expect(w.request()).rejects.toThrow();
+    expect(w.memory.find(w.place)).toBeUndefined();
   });
 
   it("kisui serve が覚えていたものを DB が断ったら、Window も捨てる", async () => {
@@ -378,10 +371,10 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
     const w = fakeWindow(serve, ["changed"]);
     w.memory.remember(owner(), "old");
     serve.kept = "old"; // つなぎ直したときに渡してある
-    assert.equal(await w.request(), "rows");
-    assert.equal(serve.remembers.length, 0); // 渡し直さない（kisui serve は持っていた）
-    assert.deepEqual(w.asked, ["rejected"]);
-    assert.equal(w.memory.find(w.place)?.password, "changed");
+    expect(await w.request()).toBe("rows");
+    expect(serve.remembers.length).toBe(0); // 渡し直さない（kisui serve は持っていた）
+    expect(w.asked).toStrictEqual(["rejected"]);
+    expect(w.memory.find(w.place)?.password).toBe("changed");
   });
 
   for (const [what, change] of [
@@ -399,14 +392,14 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
       serve.queries.length = 0;
       w.asked.length = 0;
       await w.reconnect();
-      assert.equal(serve.kept, undefined); // 渡し直しても、kisui serve は覚えない
-      assert.equal(w.memory.find(w.place), undefined); // Window も捨てた
+      expect(serve.kept).toBeUndefined(); // 渡し直しても、kisui serve は覚えない
+      expect(w.memory.find(w.place)).toBeUndefined(); // Window も捨てた
 
       w.memory.remember(owner(), "right"); // つなぎ直しより先に要求が出たとき
-      await assert.rejects(w.request());
-      assert.deepEqual(w.asked, ["missing"]); // 聞く（答えなかった）
-      assert.deepEqual(serve.queries, [undefined]); // 前の行き先のパスワードでは、ログインを試していない
-      assert.equal(w.memory.find(w.place), undefined);
+      await expect(w.request()).rejects.toThrow();
+      expect(w.asked).toStrictEqual(["missing"]); // 聞く（答えなかった）
+      expect(serve.queries).toStrictEqual([undefined]); // 前の行き先のパスワードでは、ログインを試していない
+      expect(w.memory.find(w.place)).toBeUndefined();
     });
   }
 
@@ -415,9 +408,9 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
     const w = fakeWindow(serve, []);
     w.memory.remember(owner("ssh-host"), "right");
     w.memory.remember(owner("@local", { variant: "prod" }), "right");
-    await assert.rejects(w.request());
-    assert.equal(serve.remembers.length, 0);
-    assert.deepEqual(w.asked, ["missing"]);
+    await expect(w.request()).rejects.toThrow();
+    expect(serve.remembers.length).toBe(0);
+    expect(w.asked).toStrictEqual(["missing"]);
   });
 
   it("行き先を聞けないまま通ったパスワードは覚えず、前に覚えたものも捨てる", async () => {
@@ -431,7 +424,7 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
       send: async () => ({ remembered: false }),
     });
     (await keeper.typed("new"))();
-    assert.equal(m.find(place), undefined);
+    expect(m.find(place)).toBeUndefined();
   });
 
   it("打ったパスワードでログインが通り、DB が文を断ったときも覚える。つながらなかったときは覚えない", async () => {
@@ -447,7 +440,7 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
         message: "refused",
         data: { kind },
       });
-      await assert.rejects(
+      await expect(
         withPassword(
           async (p) => {
             if (p === undefined) throw need("missing");
@@ -459,9 +452,8 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
             send: async () => ({ remembered: false }),
           }),
         ),
-        (e) => e === failure,
-      );
-      assert.equal(m.find(place)?.password, kept, kind);
+      ).rejects.toSatisfy((e) => e === failure);
+      expect(m.find(place)?.password, kind).toBe(kept);
     }
   });
 
@@ -479,7 +471,7 @@ describe("Window が覚えたパスワードで、聞かずに続ける", () => 
         return "typed";
       },
     );
-    assert.deepEqual(sent, [undefined, "typed"]);
-    assert.deepEqual(asked, ["missing"]);
+    expect(sent).toStrictEqual([undefined, "typed"]);
+    expect(asked).toStrictEqual(["missing"]);
   });
 });

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   isOperationKey,
@@ -24,18 +23,18 @@ describe("覚えるタブ（tabToRemember）", () => {
   const last = { target: "@local", ws: "a" };
 
   it("ターミナルのタブを出していれば、それ", () => {
-    assert.deepEqual(tabToRemember(g, D, last), {
+    expect(tabToRemember(g, D, last)).toStrictEqual({
       term: { target: "dev", ws: "d" },
     });
   });
 
   it("ページのタブなら、そのページと、最後に使ったターミナルのタブ。ターミナルが無ければ、ページだけ", () => {
     const page = browserKey("t1");
-    assert.deepEqual(tabToRemember(g, PAGE, last), { term: last, page });
-    assert.deepEqual(tabToRemember({ tabs: [PAGE] }, PAGE, undefined), {
+    expect(tabToRemember(g, PAGE, last)).toStrictEqual({ term: last, page });
+    expect(tabToRemember({ tabs: [PAGE] }, PAGE, undefined)).toStrictEqual({
       page,
     });
-    assert.deepEqual(tabToRemember({ tabs: [] }, undefined, undefined), {});
+    expect(tabToRemember({ tabs: [] }, undefined, undefined)).toStrictEqual({});
   });
 
   it("ターミナルと並べたページなら、最後に使ったものが別の Tab にあっても、並んでいるターミナル", () => {
@@ -53,7 +52,7 @@ describe("覚えるタブ（tabToRemember）", () => {
         },
       ],
     };
-    assert.deepEqual(tabToRemember(mixed, PAGE, last), {
+    expect(tabToRemember(mixed, PAGE, last)).toStrictEqual({
       term: { target: "dev", ws: "d" },
       page: browserKey("t1"),
     });
@@ -69,18 +68,18 @@ describe("記録を読む（loadLastTab）", () => {
 
   it("無い・空・壊れている・形が違うなら、無い", () => {
     for (const v of [null, "", "{", "null", "[]", '{"target":"dev"}'])
-      assert.deepEqual(read(v), {}, String(v));
-    assert.deepEqual(loadLastTab(undefined), {});
+      expect(read(v), String(v)).toStrictEqual({});
+    expect(loadLastTab(undefined)).toStrictEqual({});
   });
 
   it("マシンとワークスペースと、ページを読む。前の版の、ページの無い記録も読める", () => {
     const term = { target: "dev", ws: "d" };
-    assert.deepEqual(read('{"target":"dev","ws":"d","x":1}'), { term });
-    assert.deepEqual(read('{"target":"dev","ws":"d","page":"p"}'), {
+    expect(read('{"target":"dev","ws":"d","x":1}')).toStrictEqual({ term });
+    expect(read('{"target":"dev","ws":"d","page":"p"}')).toStrictEqual({
       term,
       page: "p",
     });
-    assert.deepEqual(read('{"page":"p"}'), { page: "p" });
+    expect(read('{"page":"p"}')).toStrictEqual({ page: "p" });
   });
 });
 
@@ -95,14 +94,14 @@ describe("操作に数えるキー（isOperationKey）", () => {
 
   it("修飾キーだけのキーと、Mac の Cmd+Q・Cmd+H・Cmd+M は数えない", () => {
     for (const k of ["Meta", "Shift", "Control", "Alt"])
-      assert.equal(isOperationKey(key(k), true), false, k);
+      expect(isOperationKey(key(k), true), k).toBe(false);
     for (const k of ["q", "Q", "h", "m"])
-      assert.equal(isOperationKey(key(k, true), true), false, k);
+      expect(isOperationKey(key(k, true), true), k).toBe(false);
   });
 
   it("字・リーダー・Enter は数える", () => {
-    assert.equal(isOperationKey(key("q"), true), true);
-    assert.equal(isOperationKey(key("Enter"), true), true);
-    assert.equal(isOperationKey(key("k", true), true), true);
+    expect(isOperationKey(key("q"), true)).toBe(true);
+    expect(isOperationKey(key("Enter"), true)).toBe(true);
+    expect(isOperationKey(key("k", true), true)).toBe(true);
   });
 });

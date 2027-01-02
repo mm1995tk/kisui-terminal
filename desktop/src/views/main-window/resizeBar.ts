@@ -1,4 +1,4 @@
-// Resize bar（ResizeBar.tsx。#706）に出す中身の決まり。DOM を使わないので node --test で確かめられる。
+// Resize bar（ResizeBar.tsx。#706）に出す中身の決まり。DOM を使わない。
 import { T } from "../../i18n/index.ts";
 import type { KeyHint } from "#ui-kit/components/key-guide/KeyHints.tsx";
 import type { ResizeScope } from "./paneResize.ts";

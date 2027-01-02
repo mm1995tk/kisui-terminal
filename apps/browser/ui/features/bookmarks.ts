@@ -1,7 +1,7 @@
 // 内蔵ブラウザのブックマーク（#205）。すべてのワークスペースで共有し、native 側がデータのフォルダの `browser-bookmarks.json` に覚える
 // （apps/browser/native/src/bookmarks.rs。形は Bookmark と同じ）。並びは新しく足したものが先。同じ URL は 1 つだけ持つ。
 // ブラウザのタブの Dialog（リーダーの `a`）の `b` で今のページを足し、`B` で一覧のダイアログ（BookmarkDialog.tsx）を開く。
-// DOM も Tauri も使わない（node --test で確かめられる）。
+// DOM も Tauri も使わない。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";

@@ -1,17 +1,7 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 import type { Problem } from "#desktop/features/problem.ts";
 
-// node では solid-js がサーバー用（onMount が動かない作り）に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ）
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot } = await import("solid-js");
 const { watchCookieMismatch } = await import("./cookieMismatch.ts");
 
@@ -38,19 +28,18 @@ describe("watchCookieMismatch", () => {
       return dispose;
     });
     await settle();
-    assert.ok(handler);
+    assert(handler);
     handler([
       "a (domain .x.com, path /): HttpOnly: want false, got true",
       "b (domain x.com, path /): not stored",
     ]);
-    assert.equal(reported.length, 1);
-    assert.equal(
-      reported[0]?.error,
+    expect(reported.length).toBe(1);
+    expect(reported[0]?.error).toBe(
       "a (domain .x.com, path /): HttpOnly: want false, got true\nb (domain x.com, path /): not stored",
     );
-    assert.notEqual(reported[0]?.title, "");
+    expect(reported[0]?.title).not.toBe("");
     dispose();
-    assert.equal(off, true);
+    expect(off).toBe(true);
   });
 
   it("内蔵ブラウザを使わないときは聞かない", async () => {
@@ -69,6 +58,6 @@ describe("watchCookieMismatch", () => {
       return dispose;
     });
     await settle();
-    assert.equal(listened, false);
+    expect(listened).toBe(false);
   });
 });

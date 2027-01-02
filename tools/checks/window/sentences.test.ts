@@ -1,7 +1,6 @@
 // 画面の文の表が守ること。kisui の表（desktop/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { globSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import type { Entry } from "#desktop/i18n/entry.ts";
 
@@ -48,10 +47,10 @@ const inEnglish = (e: Entry) => (typeof e === "string" ? e : e.en);
 describe("画面の文の表", () => {
   it("表を見つけている", () => {
     for (const dir of ["desktop/", "apps/browser/", "apps/editor/"])
-      assert.ok(
+      expect(
         sentences.some((s) => s.file.startsWith(dir)),
         dir,
-      );
+      ).toBeTruthy();
   });
 
   it("同じキーは 1 つだけ（App の表と kisui の表の間でも。どちらの文が出るか分からなくなる）", () => {
@@ -62,30 +61,30 @@ describe("画面の文の表", () => {
           (s.file.split("/i18n/")[0] === file.split("/i18n/")[0] ||
             s.file.startsWith("desktop/")),
       );
-      assert.ok(
+      expect(
         same.every((s) => s.file === file),
         `${key}: ${file} と ${same.map((s) => s.file).join("・")}`,
-      );
+      ).toBeTruthy();
     }
   });
 
   it("日本語と英語で、{名前} の穴が同じ", () => {
     for (const { key, entry } of sentences)
       if (typeof entry !== "string")
-        assert.deepEqual(holes(entry.ja), holes(entry.en), key);
+        expect(holes(entry.ja), key).toStrictEqual(holes(entry.en));
   });
 
   it("どの文も空ではなく、英語の文に日本語の字は無い", () => {
     for (const { key, entry } of sentences) {
-      if (typeof entry !== "string") assert.notEqual(entry.ja.trim(), "", key);
-      assert.notEqual(inEnglish(entry).trim(), "", key);
-      assert.doesNotMatch(inEnglish(entry), /[぀-ヿ一-鿿]/, key);
+      if (typeof entry !== "string") expect(entry.ja.trim(), key).not.toBe("");
+      expect(inEnglish(entry).trim(), key).not.toBe("");
+      expect(inEnglish(entry), key).not.toMatch(/[぀-ヿ一-鿿]/);
     }
   });
 
   it("操作の名前のキーは、文字列 1 つで書く（日本語の画面でも英語のまま）", () => {
     for (const { key, entry, file } of sentences)
       if (OPERATION_NAMES.some((p) => p.test(key)))
-        assert.equal(typeof entry, "string", `${file} の ${key}`);
+        expect(typeof entry, `${file} の ${key}`).toBe("string");
   });
 });

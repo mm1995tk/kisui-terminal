@@ -1,7 +1,5 @@
 // フォーカスしているペインだけを出す（Cmd+Shift+Enter）の決まり（#551）と、App のペインの隣のターミナルを確かめる。
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
@@ -14,14 +12,6 @@ import {
 import type { TermPort } from "#desktop/features/serve-panes/program.ts";
 import { newTermLink } from "./link.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ）
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createTerminals } =
   await import("#desktop/features/serve-panes/controller.ts");
@@ -100,20 +90,20 @@ describe("フォーカスしているペインだけを出す", () => {
   it("ほかのペインを隠しても、キーを向けているペインは変えない", () => {
     const { terminals, group, dispose } = setup(ws());
     group.activate("t2");
-    assert.equal(terminals.canZoomWs("local", "w1"), true);
-    assert.equal(terminals.setZoom(), true);
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(group.activeId, "t2");
-    assert.equal(terminals.setZoom(), false);
-    assert.equal(terminals.zoomed(), false);
+    expect(terminals.canZoomWs("local", "w1")).toBe(true);
+    expect(terminals.setZoom()).toBe(true);
+    expect(terminals.zoomed()).toBe(true);
+    expect(group.activeId).toBe("t2");
+    expect(terminals.setZoom()).toBe(false);
+    expect(terminals.zoomed()).toBe(false);
     dispose();
   });
 
   it("ペインが 1 つなら何もしない", () => {
     const { terminals, dispose } = setup(ws({ terms: [] }));
-    assert.equal(terminals.canZoomWs("local", "w1"), false);
-    assert.equal(terminals.setZoom(), false);
-    assert.equal(terminals.zoomed(), false);
+    expect(terminals.canZoomWs("local", "w1")).toBe(false);
+    expect(terminals.setZoom()).toBe(false);
+    expect(terminals.zoomed()).toBe(false);
     dispose();
   });
 
@@ -132,7 +122,7 @@ describe("フォーカスしているペインだけを出す", () => {
         ],
       }),
     );
-    assert.equal(terminals.setZoom(), true);
+    expect(terminals.setZoom()).toBe(true);
     dispose();
   });
 
@@ -143,7 +133,7 @@ describe("フォーカスしているペインだけを出す", () => {
     await settle();
     setWorkspaces({ local: [ws()] });
     await settle();
-    assert.equal(terminals.zoomed(), false);
+    expect(terminals.zoomed()).toBe(false);
     dispose();
   });
 });
@@ -183,33 +173,31 @@ describe("App のペインの隣のターミナル", () => {
       calls.filter((c) => c.method === m).map((c) => c.params);
 
     await terminals.appTerminal(at, "hide", ""); // まだ無いものは隠さない
-    assert.equal(terminals.zoomed(), false);
+    expect(terminals.zoomed()).toBe(false);
     // 続けて頼んでも、足すのは 1 つ
     await Promise.all([
       terminals.appTerminal(at, "run", "make", { SOCKET: "/s" }),
       terminals.appTerminal(at, "paste", "x"),
     ]);
-    assert.deepEqual(
-      sent("term.create").map((p) => [p.split, p.env]),
-      [[{ target: "x1", dir: "down" }, { SOCKET: "/s" }]],
-    );
-    assert.deepEqual(
+    expect(sent("term.create").map((p) => [p.split, p.env])).toStrictEqual([
+      [{ target: "x1", dir: "down" }, { SOCKET: "/s" }],
+    ]);
+    expect(
       sent("term.input").map((p) => [p.termId, atob(p.data)]),
-      [
-        ["t2", "make\r"],
-        ["t2", "x"],
-      ],
-    );
-    assert.equal(group.activeId, "t2");
+    ).toStrictEqual([
+      ["t2", "make\r"],
+      ["t2", "x"],
+    ]);
+    expect(group.activeId).toBe("t2");
 
     group.activateExtra("x1");
     await terminals.appTerminal(at, "toggle", "");
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(group.activeId, "x1");
+    expect(terminals.zoomed()).toBe(true);
+    expect(group.activeId).toBe("x1");
     await terminals.appTerminal(at, "toggle", "");
-    assert.equal(terminals.zoomed(), false);
-    assert.equal(group.activeId, "t2");
-    assert.equal(sent("term.create").length, 1);
+    expect(terminals.zoomed()).toBe(false);
+    expect(group.activeId).toBe("t2");
+    expect(sent("term.create").length).toBe(1);
     dispose();
 
     // Window を作り直しても、App のペインを下に分けたターミナルを、また使う
@@ -231,8 +219,8 @@ describe("App のペインの隣のターミナル", () => {
       ),
     );
     await again.terminals.appTerminal(at, "run", "ls");
-    assert.equal(sent("term.create").length, 1);
-    assert.deepEqual(sent("term.input").at(-1)?.termId, "t2");
+    expect(sent("term.create").length).toBe(1);
+    expect(sent("term.input").at(-1)?.termId).toStrictEqual("t2");
     again.dispose();
   });
 
@@ -279,20 +267,16 @@ describe("App のペインの隣のターミナル", () => {
       calls.filter((c) => c.method === m).map((c) => c.params);
 
     await terminals.appTerminal(at, "show", "");
-    assert.equal(group.activeId, "t2");
-    assert.equal(sent("term.create").length, 0);
+    expect(group.activeId).toBe("t2");
+    expect(sent("term.create").length).toBe(0);
     await terminals.appTerminal(at, "run", "make");
-    assert.deepEqual(
-      sent("term.create").map((p) => p.split),
-      [{ target: "t1", dir: "down" }],
-    );
-    assert.deepEqual(
-      sent("term.input").map((p) => p.termId),
-      ["t3"],
-    );
+    expect(sent("term.create").map((p) => p.split)).toStrictEqual([
+      { target: "t1", dir: "down" },
+    ]);
+    expect(sent("term.input").map((p) => p.termId)).toStrictEqual(["t3"]);
     await terminals.appTerminal(at, "hide", "");
-    assert.equal(terminals.zoomed(), true);
-    assert.equal(group.activeId, "t1");
+    expect(terminals.zoomed()).toBe(true);
+    expect(group.activeId).toBe("t1");
     dispose();
   });
 
@@ -344,22 +328,22 @@ describe("App のペインの隣のターミナル", () => {
     refuse = 1;
     await terminals.appTerminal(at, "cd", "/a/it's");
     const cd = { termId: "t2", path: "/a/it's" };
-    assert.deepEqual(sent("term.cd"), [cd, cd]);
-    assert.equal(group.activeId, "t2");
+    expect(sent("term.cd")).toStrictEqual([cd, cd]);
+    expect(group.activeId).toBe("t2");
 
     group.activateExtra("x1");
     refuse = 1;
-    await assert.rejects(terminals.appTerminal(at, "cd", "/b"), {
+    await expect(terminals.appTerminal(at, "cd", "/b")).rejects.toMatchObject({
       message: T("err.cd.running"),
     });
-    assert.equal(sent("term.cd").length, 3);
-    assert.equal(group.activeId, "x1");
+    expect(sent("term.cd").length).toBe(3);
+    expect(group.activeId).toBe("x1");
 
     // 断られたあとの頼みは、続けて行う
     await terminals.appTerminal(at, "cd", "/b");
-    assert.equal(group.activeId, "t2");
-    assert.equal(sent("term.create").length, 1);
-    assert.deepEqual(sent("term.input"), []);
+    expect(group.activeId).toBe("t2");
+    expect(sent("term.create").length).toBe(1);
+    expect(sent("term.input")).toStrictEqual([]);
     dispose();
   });
 });

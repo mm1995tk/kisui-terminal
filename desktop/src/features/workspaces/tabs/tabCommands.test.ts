@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   WindowCommandError,
@@ -155,10 +154,10 @@ async function refusal(p: () => unknown): Promise<WindowCommandError> {
   try {
     await p();
   } catch (e) {
-    assert.ok(e instanceof WindowCommandError, String(e));
+    assert(e instanceof WindowCommandError, String(e));
     return e;
   }
-  assert.fail("not refused");
+  expect.unreachable("not refused");
 }
 
 const ids = (r: unknown) =>
@@ -166,7 +165,7 @@ const ids = (r: unknown) =>
 
 describe("kisui tab の、指せる Tab", () => {
   it("Sidebar の行から、id・名前・Machine を並びの順に作る（Browser tab と Database tab は手元の PC の Tab）", () => {
-    assert.deepEqual(
+    expect(
       tabEntries(state, rows).map((e) => [
         e.id,
         e.name,
@@ -174,32 +173,25 @@ describe("kisui tab の、指せる Tab", () => {
         e.shown,
         e.focused,
       ]),
-      [
-        ["wlocal", "repo", LOCAL, true, true],
-        ["wdev", "repo", "dev-vm", false, false],
-        ["tpage", "Docs", LOCAL, false, false],
-        ["wbuild", "ci", "build", false, false],
-        ["dbmain", "main", LOCAL, true, false],
-      ],
-    );
+    ).toStrictEqual([
+      ["wlocal", "repo", LOCAL, true, true],
+      ["wdev", "repo", "dev-vm", false, false],
+      ["tpage", "Docs", LOCAL, false, false],
+      ["wbuild", "ci", "build", false, false],
+      ["dbmain", "main", LOCAL, true, false],
+    ]);
   });
 
   it("id で探し、無ければ名前で探す。同じ名前が 2 つあれば、どちらも返す", () => {
     const list = tabEntries(state, rows);
-    assert.deepEqual(
-      findTabs(list, " wdev ").map((e) => e.id),
-      ["wdev"],
-    );
-    assert.deepEqual(
-      findTabs(list, "ci").map((e) => e.id),
-      ["wbuild"],
-    );
-    assert.deepEqual(
-      findTabs(list, "repo").map((e) => e.id),
-      ["wlocal", "wdev"],
-    );
-    assert.deepEqual(findTabs(list, "nope"), []);
-    assert.deepEqual(findTabs(list, ""), []);
+    expect(findTabs(list, " wdev ").map((e) => e.id)).toStrictEqual(["wdev"]);
+    expect(findTabs(list, "ci").map((e) => e.id)).toStrictEqual(["wbuild"]);
+    expect(findTabs(list, "repo").map((e) => e.id)).toStrictEqual([
+      "wlocal",
+      "wdev",
+    ]);
+    expect(findTabs(list, "nope")).toStrictEqual([]);
+    expect(findTabs(list, "")).toStrictEqual([]);
   });
 });
 
@@ -209,7 +201,7 @@ describe("kisui tab list", () => {
     const r = (await run("tab.list", {}, LOCAL, "wlocal")) as {
       tabs: Record<string, unknown>[];
     };
-    assert.deepEqual(r.tabs, [
+    expect(r.tabs).toStrictEqual([
       {
         id: "wlocal",
         name: "repo",
@@ -258,32 +250,30 @@ describe("kisui tab list", () => {
 
   it("--workspace は、名前か id で 1 つの Workspace に絞る。無ければ断る", async () => {
     const { run } = setup();
-    assert.deepEqual(ids(await run("tab.list", { workspace: "review" })), [
+    expect(ids(await run("tab.list", { workspace: "review" }))).toStrictEqual([
       "wbuild",
       "dbmain",
     ]);
-    assert.deepEqual(ids(await run("tab.list", { workspace: "gaaaaaaaaaa" })), [
-      "wlocal",
-      "wdev",
-      "tpage",
-    ]);
+    expect(
+      ids(await run("tab.list", { workspace: "gaaaaaaaaaa" })),
+    ).toStrictEqual(["wlocal", "wdev", "tpage"]);
     await refusal(() => run("tab.list", { workspace: "nope" }));
   });
 
   it("リモートの Machine の Pane からは、その Machine の Tab と、allow_pane_to で許した Machine の Tab だけ", async () => {
     const { run } = setup();
     // dev は build を許している。手元の PC の Tab（Browser tab・Database tab も）は出ない
-    assert.deepEqual(ids(await run("tab.list", {}, "dev-vm")), [
+    expect(ids(await run("tab.list", {}, "dev-vm"))).toStrictEqual([
       "wdev",
       "wbuild",
     ]);
     // build は何も許していない
-    assert.deepEqual(ids(await run("tab.list", {}, "build")), ["wbuild"]);
+    expect(ids(await run("tab.list", {}, "build"))).toStrictEqual(["wbuild"]);
   });
 
   it("手元の PC の Tab は、Window の前の人が時間を決めて許している間だけ、リモートの Pane から届く", async () => {
     const { run } = setup({ granted: true });
-    assert.deepEqual(ids(await run("tab.list", {}, "build")), [
+    expect(ids(await run("tab.list", {}, "build"))).toStrictEqual([
       "wlocal",
       "tpage",
       "wbuild",
@@ -295,34 +285,38 @@ describe("kisui tab list", () => {
 describe("kisui tab の操作", () => {
   it("rename：名前を確かめて、その Tab の名前を変える（空なら自動の名前に戻す）", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("tab.rename", { tab: "ci", name: "build" }), {
-      id: "wbuild",
-    });
+    expect(await run("tab.rename", { tab: "ci", name: "build" })).toStrictEqual(
+      {
+        id: "wbuild",
+      },
+    );
     await run("tab.rename", { tab: "tpage", name: "" });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["rename", "gbbbbbbbbbb", termKey("build", "wbuild"), "build"],
       ["rename", "gaaaaaaaaaa", browserKey("tpage"), ""],
     ]);
     await refusal(() => run("tab.rename", { tab: "ci", name: "a\nb" }));
     await refusal(() => run("tab.rename", { tab: "ci" }));
-    assert.equal(calls.length, 2);
+    expect(calls.length).toBe(2);
   });
 
   it("rename・show：つながっていない Machine の Terminal tab は断る", async () => {
     const { run, calls } = setup({ down: ["build"] });
     await refusal(() => run("tab.rename", { tab: "ci", name: "x" }));
     await refusal(() => run("tab.show", { tab: "ci" }));
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("名前が 2 つ以上の Tab に当たるときは断り、id を並べる", async () => {
     const { run, calls } = setup();
     const e = await refusal(() => run("tab.show", { tab: "repo" }));
-    assert.ok(e.message.includes("wlocal") && e.message.includes("wdev"));
-    assert.deepEqual(calls, []);
+    expect(
+      e.message.includes("wlocal") && e.message.includes("wdev"),
+    ).toBeTruthy();
+    expect(calls).toStrictEqual([]);
     // id なら 1 つに決まる
     await run("tab.show", { tab: "wdev" });
-    assert.deepEqual(calls, [["show", "gaaaaaaaaaa", "term"]]);
+    expect(calls).toStrictEqual([["show", "gaaaaaaaaaa", "term"]]);
   });
 
   it("届かない Tab は、無い Tab と同じ文で断る（リモートの Machine に、あるかを教えない）", async () => {
@@ -333,13 +327,12 @@ describe("kisui tab の操作", () => {
     const none = await refusal(() =>
       run("tab.close", { tab: "nope" }, "dev-vm"),
     );
-    assert.equal(
-      hidden.message.replace("tpage", "X"),
+    expect(hidden.message.replace("tpage", "X")).toBe(
       none.message.replace("nope", "X"),
     );
-    assert.ok(hidden.message.includes("allow_pane_to"));
+    expect(hidden.message.includes("allow_pane_to")).toBeTruthy();
     await refusal(() => run("tab.rename", { tab: "wdev", name: "x" }, "build"));
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("close：Browser tab と Database tab はそのまま閉じ、Terminal tab は Dialog を出さずに閉じる", async () => {
@@ -347,7 +340,7 @@ describe("kisui tab の操作", () => {
     await run("tab.close", { tab: "Docs" });
     await run("tab.close", { tab: "dbmain" });
     await run("tab.close", { tab: "wbuild", force: true });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["closeContent", browserKey("tpage")],
       ["closeContent", dbKey("dbmain")],
       ["closeTerm", "build", "wbuild", "unsaved"],
@@ -357,65 +350,69 @@ describe("kisui tab の操作", () => {
   it("close：まだ実行していない SQL がある Database tab は、--force を案内して断る", async () => {
     const { run, calls } = setup({ unrun: "dbmain" });
     const e = await refusal(() => run("tab.close", { tab: "dbmain" }));
-    assert.equal(e.code, "busy");
-    assert.ok(e.message.includes("--force"));
-    assert.deepEqual(calls, []);
+    expect(e.code).toBe("busy");
+    expect(e.message.includes("--force")).toBeTruthy();
+    expect(calls).toStrictEqual([]);
     await run("tab.close", { tab: "dbmain", force: true });
-    assert.deepEqual(calls, [["closeContent", dbKey("dbmain")]]);
+    expect(calls).toStrictEqual([["closeContent", dbKey("dbmain")]]);
   });
 
   it("close：プログラムが動いている・保存していない App のある Terminal tab は、--force を案内して断る（code は busy）", async () => {
     for (const close of ["running", "unsaved"] as const) {
       const { run, calls } = setup({ close });
       const e = await refusal(() => run("tab.close", { tab: "ci" }));
-      assert.equal(e.code, "busy");
-      assert.ok(e.message.includes("--force"));
-      assert.deepEqual(calls, [["closeTerm", "build", "wbuild", false]]);
+      expect(e.code).toBe("busy");
+      expect(e.message.includes("--force")).toBeTruthy();
+      expect(calls).toStrictEqual([["closeTerm", "build", "wbuild", false]]);
     }
   });
 
   it("close：「操作のたびに聞く」Pane があるうちは、リモートの Machine に手元の PC の Terminal tab を閉じさせない", async () => {
     const { run, calls } = setup({ granted: true, askEach: true });
     await refusal(() => run("tab.close", { tab: "wlocal" }, "build"));
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
     // 手元の PC の Pane からは閉じられる。リモートの Machine も、自分の Tab は閉じられる
     await run("tab.close", { tab: "wlocal" });
     await run("tab.close", { tab: "wbuild" }, "build");
-    assert.equal(calls.length, 2);
+    expect(calls.length).toBe(2);
   });
 
   it("move：Workspace の中で 1 つ動かす。端で動かなければ moved は false", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("tab.move", { tab: "ci", dir: "down" }), {
+    expect(await run("tab.move", { tab: "ci", dir: "down" })).toStrictEqual({
       id: "wbuild",
       moved: true,
     });
-    assert.deepEqual(await run("tab.move", { tab: "ci", dir: "up" }), {
+    expect(await run("tab.move", { tab: "ci", dir: "up" })).toStrictEqual({
       id: "wbuild",
       moved: false,
     });
     await refusal(() => run("tab.move", { tab: "ci", dir: "left" }));
-    assert.equal(calls.length, 2);
+    expect(calls.length).toBe(2);
   });
 
   it("moveTo：名前か id で指した Workspace へ移す。今の Workspace・無い Workspace は断る", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("tab.moveTo", { tab: "ci", workspace: "ws1" }), {
+    expect(
+      await run("tab.moveTo", { tab: "ci", workspace: "ws1" }),
+    ).toStrictEqual({
       id: "wbuild",
       workspace: "gaaaaaaaaaa",
     });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["moveTo", termKey("build", "wbuild"), "gaaaaaaaaaa"],
     ]);
     await refusal(() => run("tab.moveTo", { tab: "ci", workspace: "review" }));
     await refusal(() => run("tab.moveTo", { tab: "ci", workspace: "nope" }));
-    assert.equal(calls.length, 1);
+    expect(calls.length).toBe(1);
   });
 
   it("show：その Tab を表示する", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("tab.show", { tab: "main" }), { id: "dbmain" });
-    assert.deepEqual(calls, [["show", "gbbbbbbbbbb", "db"]]);
+    expect(await run("tab.show", { tab: "main" })).toStrictEqual({
+      id: "dbmain",
+    });
+    expect(calls).toStrictEqual([["show", "gbbbbbbbbbb", "db"]]);
   });
 
   it("show・moveTo：リモートの Machine の Pane は、許可なしでは、キーが今その Machine の Terminal tab に向いているときだけ", async () => {
@@ -424,7 +421,7 @@ describe("kisui tab の操作", () => {
     const e1 = await refusal(() =>
       onLocal.run("tab.show", { tab: "wdev" }, "dev-vm"),
     );
-    assert.match(e1.message, /dev-vm/);
+    expect(e1.message).toMatch(/dev-vm/);
     await refusal(() =>
       onLocal.run("tab.moveTo", { tab: "wdev", workspace: "review" }, "dev-vm"),
     );
@@ -450,35 +447,34 @@ describe("kisui tab の操作", () => {
     await refusal(() => onBuild.run("tab.show", { tab: "wdev" }, "dev-vm"));
     const onPage = setup({ rows: rowsOn(browserKey("tpage")) });
     await refusal(() => onPage.run("tab.show", { tab: "wdev" }, "dev-vm"));
-    assert.deepEqual(
+    expect(
       [...onLocal.calls, ...onBuild.calls, ...onPage.calls],
-      [],
       "nothing was shown or moved",
-    );
+    ).toStrictEqual([]);
 
     // キーが dev の Terminal tab に向いていれば、dev の Pane は、届く Tab を表示・移動できる
     const onDev = setup({ rows: rowsOn(termKey("dev-vm", "wdev")) });
-    assert.deepEqual(await onDev.run("tab.show", { tab: "ci" }, "dev-vm"), {
+    expect(await onDev.run("tab.show", { tab: "ci" }, "dev-vm")).toStrictEqual({
       id: "wbuild",
     });
-    assert.deepEqual(
+    expect(
       await onDev.run(
         "tab.moveTo",
         { tab: "wdev", workspace: "review" },
         "dev-vm",
       ),
-      { id: "wdev", workspace: "gbbbbbbbbbb" },
-    );
+    ).toStrictEqual({ id: "wdev", workspace: "gbbbbbbbbbb" });
 
     // Window の前の人が dev に許している間は、キーがどこに向いていてもよい
     const granted = setup({ granted: true });
-    assert.deepEqual(await granted.run("tab.show", { tab: "wdev" }, "dev-vm"), {
+    expect(
+      await granted.run("tab.show", { tab: "wdev" }, "dev-vm"),
+    ).toStrictEqual({
       id: "wdev",
     });
     // 名前を変える・並べ替えるのは、キーの行き先を変えないので、キーがどこに向いていてもよい
-    assert.deepEqual(
+    expect(
       await onLocal.run("tab.rename", { tab: "wdev", name: "x" }, "dev-vm"),
-      { id: "wdev" },
-    );
+    ).toStrictEqual({ id: "wdev" });
   });
 });

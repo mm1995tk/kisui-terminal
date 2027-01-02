@@ -1,7 +1,5 @@
 // 中継を、接続とワークスペースの一覧の持ち物につなぐ所（detachedRelayStore.ts。#609）を確かめる。
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { Workspace } from "../../infrastructure/rpc/protocol.ts";
 import type { Session, TermEvent } from "../sessions/session.ts";
@@ -14,14 +12,6 @@ import type {
   ToDetached,
 } from "./detachedRelay.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { LayoutRecords, MachineLayouts } = await import("./layouts.ts");
 const { createTermRelay } = await import("./detachedRelayStore.ts");
@@ -134,15 +124,15 @@ describe("createTermRelay", () => {
       dispose,
     }));
     await settle();
-    assert.ok(native.listening());
-    assert.equal(a.listeners(), 3);
+    expect(native.listening()).toBeTruthy();
+    expect(a.listeners()).toBe(3);
 
     native.moved({ machine: "m1", workspace: "w1", label: "d1" });
-    assert.equal(relay.holder("m1", "w1"), "d1");
+    expect(relay.holder("m1", "w1")).toBe("d1");
     native.from([{ kind: "hello", client: "c1" }]);
     a.emit(output);
     await settle();
-    assert.deepEqual(native.delivered, [
+    expect(native.delivered).toStrictEqual([
       {
         kind: "state",
         workspace: { id: "w1", terms: ["t1"] },
@@ -155,7 +145,7 @@ describe("createTermRelay", () => {
     native.delivered.length = 0;
     setWorkspaces({ m1: [workspace("w1", ["t1", "t2"])] });
     await settle();
-    assert.deepEqual(native.delivered, [
+    expect(native.delivered).toStrictEqual([
       {
         kind: "state",
         workspace: { id: "w1", terms: ["t1", "t2"] },
@@ -167,22 +157,22 @@ describe("createTermRelay", () => {
     native.delivered.length = 0;
     a.changed();
     await settle();
-    assert.deepEqual(native.delivered, [{ kind: "connected" }]);
+    expect(native.delivered).toStrictEqual([{ kind: "connected" }]);
 
     // 接続を外したら、聞くのをやめ、タブを持っていた Window を閉じる
     setSessions({});
     await settle();
-    assert.equal(a.listeners(), 0);
-    assert.deepEqual(native.released, ["w1"]);
-    assert.equal(relay.holder("m1", "w1"), undefined);
+    expect(a.listeners()).toBe(0);
+    expect(native.released).toStrictEqual(["w1"]);
+    expect(relay.holder("m1", "w1")).toBeUndefined();
 
     const b = fakeSession();
     setSessions({ m1: b.session });
     await settle();
-    assert.equal(b.listeners(), 3);
+    expect(b.listeners()).toBe(3);
     dispose();
-    assert.equal(b.listeners(), 0);
-    assert.ok(!native.listening());
+    expect(b.listeners()).toBe(0);
+    expect(!native.listening()).toBeTruthy();
   });
 
   it("Detached Window からの並びへの頼みは、Main Window の持つ木を変える。kisui serve には送らず、変わった状態を返事より先に渡す", async () => {
@@ -239,13 +229,13 @@ describe("createTermRelay", () => {
       a: { pane: "t2" },
       b: { pane: "t1" },
     });
-    assert.deepEqual(got, [
+    expect(got).toStrictEqual([
       tree(0.5),
       { kind: "reply", id: 1, client: "c1", result: {} },
       tree(0.3),
       { kind: "reply", id: 2, client: "c1", result: { ratio: 0.3 } },
     ]);
-    assert.deepEqual(asked, []);
+    expect(asked).toStrictEqual([]);
     dispose();
   });
 
@@ -277,15 +267,15 @@ describe("createTermRelay", () => {
     // プログラムが動いていて、確認の Dialog を出した（タブはまだある）。Window は閉じない
     native.closeRequested();
     await settle();
-    assert.deepEqual(asked, ["m1/w1"]);
-    assert.deepEqual(native.released, []);
+    expect(asked).toStrictEqual(["m1/w1"]);
+    expect(native.released).toStrictEqual([]);
 
     // タブが閉じた（つながっていないマシンのタブは、記録から外れるだけ）。Window を閉じる
     gone = true;
     native.closeRequested();
     await settle();
-    assert.deepEqual(asked, ["m1/w1", "m1/w1"]);
-    assert.deepEqual(native.released, ["w1"]);
+    expect(asked).toStrictEqual(["m1/w1", "m1/w1"]);
+    expect(native.released).toStrictEqual(["w1"]);
     dispose();
   });
 
@@ -301,14 +291,14 @@ describe("createTermRelay", () => {
         workspaces,
         closeTab: async () => true,
       });
-      assert.equal(relay.holder("m1", "w1"), undefined);
+      expect(relay.holder("m1", "w1")).toBeUndefined();
       return dispose;
     });
     await settle();
     // タブが移った知らせ（onTermDetached）は、読み込み直す前の画面に届いたきり。native 側は、Window がタブを持っていると覚えている
     native.closeRequested();
     await settle();
-    assert.deepEqual(native.released, ["w1"]);
+    expect(native.released).toStrictEqual(["w1"]);
     dispose();
   });
 });

@@ -1,6 +1,6 @@
 // Workspace context と Global context の一覧（リーダーの r・g）の、選べる行。
 // 上の区画（ワークスペース）から順に、1 つの番号で数える。行を出す画面も、選んだ行を引くキーの処理も、同じ番号を使う。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
 import type { ContextItem, ContextScope } from "./items.ts";
 

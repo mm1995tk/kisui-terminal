@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { KeyLike } from "../../../../features/commands/guiKeys.ts";
 import {
@@ -46,7 +45,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
   afterEach(() => setLang("en"));
 
   it("全部効くマシンでは、選んでいるマシンの行に Enter r d x c t p P m を、マシンの一覧の行に a を出す", () => {
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -54,11 +53,10 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       ),
-      [
-        ["Selected machine", ["Enter", "r", "d", "x", "c", "t", "p", "P", "m"]],
-        ["Machine list", ["a"]],
-      ],
-    );
+    ).toStrictEqual([
+      ["Selected machine", ["Enter", "r", "d", "x", "c", "t", "p", "P", "m"]],
+      ["Machine list", ["a"]],
+    ]);
   });
 
   it("許していないマシンには P（途中で終える）も m（マイクを許したのを取り消す）も出さない。手元の PC には p も出さない", () => {
@@ -67,7 +65,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
       grant: undefined,
       micAlways: undefined,
     };
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -75,13 +73,15 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       )[0],
-      ["Selected machine", ["Enter", "r", "d", "x", "c", "t", "p"]],
-    );
+    ).toStrictEqual([
+      "Selected machine",
+      ["Enter", "r", "d", "x", "c", "t", "p"],
+    ]);
   });
 
   it("効かない操作は出さない（config.toml だけのマシン・つながっていないマシン・ワークスペースが無いとき）", () => {
     const fixed: MachineRow = { ...remote, fixed: true };
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -89,10 +89,9 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       )[0],
-      ["Selected machine", ["Enter", "x", "c", "p", "P", "m"]],
-    );
+    ).toStrictEqual(["Selected machine", ["Enter", "x", "c", "p", "P", "m"]]);
     const down: MachineRow = { ...remote, health: "down", hasSession: false };
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -100,8 +99,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: false,
         }),
       )[0],
-      ["Selected machine", ["r", "d", "c", "t", "p", "P", "m"]],
-    );
+    ).toStrictEqual(["Selected machine", ["r", "d", "c", "t", "p", "P", "m"]]);
     const local: MachineRow = {
       ...remote,
       removable: false,
@@ -109,7 +107,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
       grant: undefined,
       micAlways: undefined,
     };
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -117,12 +115,11 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       )[0],
-      ["Selected machine", ["Enter", "t"]],
-    );
+    ).toStrictEqual(["Selected machine", ["Enter", "t"]]);
   });
 
   it("マシンが無ければ、選んでいるマシンの行は見出しだけ。a は効く", () => {
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -130,15 +127,14 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       ),
-      [
-        ["Selected machine", []],
-        ["Machine list", ["a"]],
-      ],
-    );
+    ).toStrictEqual([
+      ["Selected machine", []],
+      ["Machine list", ["a"]],
+    ]);
   });
 
   it("名前を打っている間は、見出しだけ", () => {
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: true,
@@ -146,13 +142,12 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       ),
-      [["Typing a name", []]],
-    );
+    ).toStrictEqual([["Typing a name", []]]);
   });
 
   it("行の見出しは設定の言語（ja は日本語）、操作の名前はどちらも英語", () => {
     setLang("ja");
-    assert.deepEqual(
+    expect(
       shown(
         machineDialogFooter({
           renaming: false,
@@ -160,8 +155,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
           hasWorkspace: true,
         }),
       ).map(([t]) => t),
-      ["選んでいるマシン", "マシンの一覧"],
-    );
+    ).toStrictEqual(["選んでいるマシン", "マシンの一覧"]);
     const rows = machineDialogFooter({
       renaming: false,
       selected: remote,
@@ -173,8 +167,7 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
       selected: remote,
       hasWorkspace: true,
     });
-    assert.deepEqual(
-      rows.flatMap((r) => r.items.map((i) => i.label)),
+    expect(rows.flatMap((r) => r.items.map((i) => i.label))).toStrictEqual(
       en.flatMap((r) => r.items.map((i) => i.label)),
     );
   });
@@ -187,11 +180,10 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
     }))
       for (const i of r.items)
         for (const p of i.probes)
-          assert.notEqual(
+          expect(
             machineKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
-            null,
             `${i.keys}: ${p}`,
-          );
+          ).not.toBeNull();
   });
 
   it("`?` の一覧の表の操作は、どこでも同じキーと g G（同じ操作の別のキー）を除き、どれも Key footer に出る。Enter のほか、どこでも同じキーは出さない", () => {
@@ -203,8 +195,9 @@ describe("machineDialogFooter（マシンのダイアログの Key footer の今
     for (const r of placeKeys().machines.rows)
       for (const p of r.probes)
         if (!COMMON_KEYS.has(p))
-          assert.ok(probes.includes(p), `${r.keys}: ${p}`);
+          expect(probes.includes(p), `${r.keys}: ${p}`).toBeTruthy();
     // Enter は、この Dialog ではタブを作る操作（選ぶ Dialog の「決める」ではない）なので出す
-    for (const p of probes) assert.ok(p === "Enter" || !COMMON_KEYS.has(p), p);
+    for (const p of probes)
+      expect(p === "Enter" || !COMMON_KEYS.has(p), p).toBeTruthy();
   });
 });

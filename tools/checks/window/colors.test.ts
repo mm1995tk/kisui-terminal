@@ -1,7 +1,6 @@
 // 画面の色の検査（#315。決まりは docs/design/design-system.md）。色を直に書くと、ライトとダークの片方で読めない色が出る。無い名前を読むと、
 // 色も大きさも付かない。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { parseTokens, usedVars } from "#ui-kit/styles/tokens.ts";
 import { files, read } from "./files.ts";
@@ -31,36 +30,33 @@ describe("画面の CSS は、色を直に書かず、tokens.css の役割の名
       "desktop/src/views/main-window/sidebar/sidebar.css",
       "apps/browser/ui/views/browser.css",
     ])
-      assert.ok(cssFiles.includes(f), f);
+      expect(cssFiles.includes(f), f).toBeTruthy();
   });
 
   it("直に書いた色を見つける", () => {
-    assert.deepEqual(
+    expect(
       rawColors(
         "/* #fff */ #id { color: #FFF; background: url(a.png) rgb(0 0 0 / 5%); border-color: white; outline-color: transparent; fill: oklch(from var(--a) 0.4 c h) }",
       ),
-      ["color: #FFF", "background: rgb(", "border-color: white"],
-    );
-    assert.deepEqual(
+    ).toStrictEqual(["color: #FFF", "background: rgb(", "border-color: white"]);
+    expect(
       rawColors(".a { color: var(--gh-green); white-space: nowrap; }"),
-      [],
-    );
+    ).toStrictEqual([]);
   });
 
   for (const file of cssFiles)
     it(`${file} は、色もパレット（--gh-*）も直に書かない`, () => {
       const css = read(file);
-      assert.deepEqual(rawColors(css), []);
-      assert.deepEqual(
+      expect(rawColors(css)).toStrictEqual([]);
+      expect(
         usedVars(code(css)).filter((v) => v.startsWith("--gh-")),
-        [],
-      );
+      ).toStrictEqual([]);
     });
 
   it("部品の style 属性にも、色を直に書かない", () => {
     for (const file of tsxFiles)
       for (const m of read(file).matchAll(/style=\{\{([\s\S]*?)\}\}/g))
-        assert.equal(m[1]!.match(RAW_COLOR), null, file);
+        expect(m[1]!.match(RAW_COLOR), file).toBeNull();
   });
 
   it("CSS が読む名前は、tokens.css・ほかの CSS・部品のどこかで決めている（消した名前を読み続けない）", () => {
@@ -68,15 +64,18 @@ describe("画面の CSS は、色を直に書かず、tokens.css の役割の名
     for (const f of [...DEFINES, ...cssFiles])
       for (const m of code(read(f)).matchAll(/(--[\w-]+)\s*:/g))
         names.add(m[1]!);
-    assert.ok(
+    expect(
       parseTokens(read(DEFINES[1]!)).every((t) => names.has(t.name)),
       "tokens.css の名前を読めていない",
-    );
+    ).toBeTruthy();
     for (const f of [...tsxFiles, ...files("ts")])
       for (const m of read(f).matchAll(/["'`](--[\w-]+)/g)) names.add(m[1]!);
     for (const f of [...DEFINES, ...cssFiles])
       for (const v of usedVars(code(read(f))))
         // editor の色は、shj のテーマから起動のときに入れる（apps/editor/gui/frontend/views）
-        assert.ok(names.has(v) || v.startsWith("--ed-"), `${f} の ${v}`);
+        expect(
+          names.has(v) || v.startsWith("--ed-"),
+          `${f} の ${v}`,
+        ).toBeTruthy();
   });
 });

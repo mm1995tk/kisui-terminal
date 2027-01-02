@@ -1,4 +1,4 @@
-// 内蔵ブラウザのタブ（#202）の中身。DOM も Tauri も使わない（node --test で確かめられる）。
+// 内蔵ブラウザのタブ（#202）の中身。DOM も Tauri も使わない。
 //
 // タブは GUI のワークスペース（features/workspaces/model.ts）に属する。ワークスペースの中の並びは、ターミナルのタブと混ぜて features/workspaces/model.ts が持つ。
 // ここは、タブの中身（URL・題・表示の大きさ）を持つ。どのワークスペースがどのタブを出しているかは features/workspaces/shownPages.ts が持つ。

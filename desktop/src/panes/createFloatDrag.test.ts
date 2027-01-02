@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFloatDrag, RELEASE_MS } from "./createFloatDrag.ts";
 import type { Rect } from "./tree.ts";
@@ -41,40 +40,40 @@ function fire(type: string, x: number, y: number, more: object = {}) {
 describe("createFloatDrag", () => {
   const was = globalThis.window;
   beforeEach(() => {
-    mock.timers.enable({ apis: ["setTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     globalThis.window = new EventTarget() as Window & typeof globalThis;
   });
   afterEach(() => {
-    mock.timers.reset();
+    vi.useRealTimers();
     globalThis.window = was;
   });
 
   it("最初の動きでポインタが帯の外へ出ても、動く", () => {
     const { rect, captured } = press();
     fire("pointermove", 300, 310);
-    assert.ok(Math.abs(rect().y - 0.3) < 1e-9);
-    assert.deepEqual(captured, [1]);
+    expect(Math.abs(rect().y - 0.3) < 1e-9).toBeTruthy();
+    expect(captured).toStrictEqual([1]);
   });
 
   it("少ししか動いていなければ動かさず、離したら終わる", () => {
     const { rect, captured } = press();
     fire("pointermove", 301, 211);
-    assert.deepEqual(rect(), RECT);
+    expect(rect()).toStrictEqual(RECT);
     fire("pointerup", 301, 211, { buttons: 0 });
     fire("pointermove", 400, 400);
-    assert.deepEqual(rect(), RECT);
-    assert.deepEqual(captured, []);
+    expect(rect()).toStrictEqual(RECT);
+    expect(captured).toStrictEqual([]);
   });
 
   it("最後に動いた所で離したら、そこまで動く。取り消されたときは、離した所へ動かさない", () => {
     const up = press();
     fire("pointermove", 390, 210);
     fire("pointerup", 400, 210, { buttons: 0 });
-    assert.ok(Math.abs(up.rect().x - 0.3) < 1e-9);
+    expect(Math.abs(up.rect().x - 0.3) < 1e-9).toBeTruthy();
     const cancelled = press();
     fire("pointermove", 390, 210);
     fire("pointercancel", 0, 0, { buttons: 0 });
-    assert.ok(Math.abs(cancelled.rect().x - 0.29) < 1e-9);
+    expect(Math.abs(cancelled.rect().x - 0.29) < 1e-9).toBeTruthy();
   });
 
   it("離した後の動きが先に届いても、離した所まで動く。離したことが届かなければ、動かさずに終わる", () => {
@@ -82,13 +81,13 @@ describe("createFloatDrag", () => {
     fire("pointermove", 390, 210);
     fire("pointermove", 400, 210, { buttons: 0 });
     fire("pointerup", 400, 210, { buttons: 0 });
-    assert.ok(Math.abs(up.rect().x - 0.3) < 1e-9);
+    expect(Math.abs(up.rect().x - 0.3) < 1e-9).toBeTruthy();
     const lost = press();
     fire("pointermove", 390, 210);
     fire("pointermove", 500, 210, { buttons: 0 });
-    mock.timers.tick(RELEASE_MS);
+    vi.advanceTimersByTime(RELEASE_MS);
     fire("pointerup", 500, 210, { buttons: 0 });
-    assert.ok(Math.abs(lost.rect().x - 0.29) < 1e-9);
+    expect(Math.abs(lost.rect().x - 0.29) < 1e-9).toBeTruthy();
   });
 
   it("離したことが届かなくても、ボタンを押さずに動いたら終わる。ほかのポインタでは動かない", () => {
@@ -96,12 +95,12 @@ describe("createFloatDrag", () => {
     fire("pointermove", 400, 400, { pointerId: 2 });
     fire("pointermove", 400, 400, { buttons: 0 });
     fire("pointermove", 400, 400);
-    assert.deepEqual(rect(), RECT);
+    expect(rect()).toStrictEqual(RECT);
   });
 
   it("帯の中のボタンや入力欄からは、つかまない", () => {
     const { rect } = press({ pressable: true });
     fire("pointermove", 400, 400);
-    assert.deepEqual(rect(), RECT);
+    expect(rect()).toStrictEqual(RECT);
   });
 });

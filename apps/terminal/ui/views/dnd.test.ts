@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   droppedFiles,
@@ -12,7 +11,7 @@ import {
 
 describe("offeredMimes", () => {
   it("テキスト系が先、ファイルがあと。Files は除く", () => {
-    assert.deepEqual(
+    expect(
       offeredMimes(
         ["Files", "text/plain"],
         [
@@ -21,8 +20,7 @@ describe("offeredMimes", () => {
           { kind: "file", type: "" },
         ],
       ),
-      ["text/plain", "image/png", "application/octet-stream"],
-    );
+    ).toStrictEqual(["text/plain", "image/png", "application/octet-stream"]);
   });
 });
 
@@ -40,15 +38,14 @@ describe("droppedFiles", () => {
       ],
     }) as unknown as DataTransfer;
   it("ファイルを返す。フォルダが混ざっていれば folder", () => {
-    assert.deepEqual(droppedFiles(dt([false])), [png]);
-    assert.equal(droppedFiles(dt([false, true])), "folder");
+    expect(droppedFiles(dt([false]))).toStrictEqual([png]);
+    expect(droppedFiles(dt([false, true]))).toBe("folder");
   });
 });
 
 describe("pastedPaths", () => {
   it("シェルが解釈する字に \\ を付け、空白で区切る。日本語はそのまま", () => {
-    assert.equal(
-      pastedPaths(["/tmp/a-1.png", "/tmp/it's (画面) $x.png"]),
+    expect(pastedPaths(["/tmp/a-1.png", "/tmp/it's (画面) $x.png"])).toBe(
       "/tmp/a-1.png /tmp/it\\'s\\ \\(画面\\)\\ \\$x.png",
     );
   });
@@ -59,7 +56,7 @@ describe("locate", () => {
   const cell = { width: 8, height: 16 };
   const grid = { cols: 10, rows: 5 };
   it("セルと画素のずれ", () => {
-    assert.deepEqual(locate(rect, cell, grid, { x: 29, y: 60 }), {
+    expect(locate(rect, cell, grid, { x: 29, y: 60 })).toStrictEqual({
       x: 2,
       y: 2,
       pixelX: 3,
@@ -68,10 +65,10 @@ describe("locate", () => {
   });
   it("はみ出したら端に寄せる", () => {
     const l = locate(rect, cell, grid, { x: 5000, y: 5000 });
-    assert.equal(l.x, 9);
-    assert.equal(l.y, 4);
+    expect(l.x).toBe(9);
+    expect(l.y).toBe(4);
     const m = locate(rect, cell, grid, { x: 0, y: 0 });
-    assert.deepEqual(m, { x: 0, y: 0, pixelX: 0, pixelY: 0 });
+    expect(m).toStrictEqual({ x: 0, y: 0, pixelX: 0, pixelY: 0 });
   });
 });
 
@@ -81,20 +78,17 @@ describe("resolveRequest", () => {
   ];
   it("番号は 1 始まり", () => {
     const r = resolveRequest({ drop: 1, type: "data", index: 1 }, items);
-    assert.equal(r.kind, "data");
-    assert.deepEqual(
+    expect(r.kind).toBe("data");
+    expect(
       resolveRequest({ drop: 1, type: "data", index: 2 }, items),
-      { kind: "error", error: "ENOENT" },
-    );
+    ).toStrictEqual({ kind: "error", error: "ENOENT" });
   });
   it("ディレクトリや遠くの項目は断る。close は答えない", () => {
-    assert.deepEqual(
+    expect(
       resolveRequest({ drop: 1, type: "entry", index: 1, subIndex: 1 }, items),
-      { kind: "error", error: "EINVAL" },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ kind: "error", error: "EINVAL" });
+    expect(
       resolveRequest({ drop: 1, type: "dirClose", handle: 2 }, items),
-      { kind: "none" },
-    );
+    ).toStrictEqual({ kind: "none" });
   });
 });

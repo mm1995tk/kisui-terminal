@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { paneCells, selectedPane, type PaneSource } from "./paneMap.ts";
 
@@ -30,51 +29,50 @@ const source = (over: Partial<PaneSource> = {}): PaneSource => ({
 describe("paneCells（ターミナルのタブの Dialog に出すペインの地図）", () => {
   it("ターミナル、ターミナルでないペインの順に、画面と同じ位置で並べる", () => {
     const cells = paneCells(source(), false);
-    assert.deepEqual(
-      cells.map((c) => [c.id, c.kind]),
-      [
-        ["t1", "terminal"],
-        ["t2", "terminal"],
-        ["x1", "video"],
-      ],
-    );
-    assert.deepEqual(cells[0]!.rect, { x: 0, y: 0, w: 0.5, h: 1 });
-    assert.deepEqual(cells[2]!.rect, { x: 0.5, y: 0.5, w: 0.5, h: 0.5 });
+    expect(cells.map((c) => [c.id, c.kind])).toStrictEqual([
+      ["t1", "terminal"],
+      ["t2", "terminal"],
+      ["x1", "video"],
+    ]);
+    expect(cells[0]!.rect).toStrictEqual({ x: 0, y: 0, w: 0.5, h: 1 });
+    expect(cells[2]!.rect).toStrictEqual({ x: 0.5, y: 0.5, w: 0.5, h: 0.5 });
   });
 
   it("名前（kisui pane title）と、ターミナルでないペインのファイルの名前を持つ", () => {
     const cells = paneCells(source(), false);
-    assert.equal(cells[0]!.title, undefined);
-    assert.equal(cells[1]!.title, "logs");
-    assert.equal(cells[2]!.file, "a.mp4");
-    assert.equal(cells[0]!.file, undefined);
+    expect(cells[0]!.title).toBeUndefined();
+    expect(cells[1]!.title).toBe("logs");
+    expect(cells[2]!.file).toBe("a.mp4");
+    expect(cells[0]!.file).toBeUndefined();
   });
 
   it("キーを向けているペインに active が付く", () => {
-    assert.deepEqual(
-      paneCells(source(), false).map((c) => c.active),
-      [false, true, false],
-    );
+    expect(paneCells(source(), false).map((c) => c.active)).toStrictEqual([
+      false,
+      true,
+      false,
+    ]);
   });
 
   it("フォーカスしているペインだけを出している間も全部出し、隠れているペインに hidden を付ける", () => {
-    assert.deepEqual(
-      paneCells(source(), true).map((c) => c.hidden),
-      [true, false, true],
-    );
+    expect(paneCells(source(), true).map((c) => c.hidden)).toStrictEqual([
+      true,
+      false,
+      true,
+    ]);
     // ターミナルでないペインにキーを向けていれば、そのペインだけが出ている
-    assert.deepEqual(
+    expect(
       paneCells(source({ activeId: "x1" }), true).map((c) => c.hidden),
-      [true, true, false],
-    );
-    assert.deepEqual(
-      paneCells(source(), false).map((c) => c.hidden),
-      [false, false, false],
-    );
+    ).toStrictEqual([true, true, false]);
+    expect(paneCells(source(), false).map((c) => c.hidden)).toStrictEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("ペインを出せない（つながっていない）ときは空", () => {
-    assert.deepEqual(paneCells(undefined, false), []);
+    expect(paneCells(undefined, false)).toStrictEqual([]);
     const over = source({
       coverOf: (id) =>
         id === "t1"
@@ -90,7 +88,7 @@ describe("paneCells（ターミナルのタブの Dialog に出すペインの�
           : undefined,
     });
     const cell = paneCells(over, false).find((c) => c.id === "t1");
-    assert.deepEqual([cell?.kind, cell?.file], ["app", "project"]);
+    expect([cell?.kind, cell?.file]).toStrictEqual(["app", "project"]);
   });
 });
 
@@ -98,19 +96,18 @@ describe("selectedPane（Dialog で選んでいるペイン）", () => {
   const cells = paneCells(source(), false);
 
   it("選んでいたペインがあれば、そのまま", () => {
-    assert.equal(selectedPane(cells, "x1"), "x1");
+    expect(selectedPane(cells, "x1")).toBe("x1");
   });
 
   it("選んでいない・選んでいたペインが無くなったら、キーを向けているペイン", () => {
-    assert.equal(selectedPane(cells, undefined), "t2");
-    assert.equal(selectedPane(cells, "gone"), "t2");
+    expect(selectedPane(cells, undefined)).toBe("t2");
+    expect(selectedPane(cells, "gone")).toBe("t2");
   });
 
   it("キーを向けているペインも無ければ最初のペイン、ペインが無ければ undefined", () => {
-    assert.equal(
+    expect(
       selectedPane(paneCells(source({ activeId: undefined }), false), "gone"),
-      "t1",
-    );
-    assert.equal(selectedPane([], "t1"), undefined);
+    ).toBe("t1");
+    expect(selectedPane([], "t1")).toBeUndefined();
   });
 });

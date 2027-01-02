@@ -1,17 +1,7 @@
 // 許すボタンを押せるか（askQueue.ts と sessions/paneApproval.ts の canAllow）を、画面と同じく購読を通して読む。
 // 出してから ALLOW_DELAY_MS たつと、描いた側の値も true に替わる（先頭が替わったあとも同じ）。
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// node では solid-js がサーバー用（購読しない作り）に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ）
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createRenderEffect } = await import("solid-js");
 const { ALLOW_DELAY_MS } = await import("./allowDelay.ts");
 const { createAskQueue } = await import("./askQueue.ts");
@@ -34,10 +24,12 @@ function watch(read: () => boolean): {
 }
 
 describe("許すボタンを押せるかを、購読を通して読む", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
   afterEach(() => {
     resetPaneApprovals();
-    mock.timers.reset();
+    vi.useRealTimers();
   });
 
   it("askQueue：出してからたつと押せるようになり、先頭が替わると押せなくなって、またたつと押せる", () => {
@@ -45,14 +37,14 @@ describe("許すボタンを押せるかを、購読を通して読む", () => {
     const w = watch(q.canAllow);
     const a = q.ask({ name: "a" });
     q.ask({ name: "b" });
-    assert.equal(w.shown(), false);
-    mock.timers.tick(ALLOW_DELAY_MS);
-    assert.equal(w.shown(), true);
+    expect(w.shown()).toBe(false);
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
+    expect(w.shown()).toBe(true);
     a.cancel();
-    assert.equal(q.current()?.name, "b");
-    assert.equal(w.shown(), false);
-    mock.timers.tick(ALLOW_DELAY_MS);
-    assert.equal(w.shown(), true);
+    expect(q.current()?.name).toBe("b");
+    expect(w.shown()).toBe(false);
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
+    expect(w.shown()).toBe(true);
     w.dispose();
   });
 
@@ -68,9 +60,9 @@ describe("許すボタンを押せるかを、購読を通して読む", () => {
       cwd: "",
       argv: [],
     });
-    assert.equal(w.shown(), false);
-    mock.timers.tick(ALLOW_DELAY_MS);
-    assert.equal(w.shown(), true);
+    expect(w.shown()).toBe(false);
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
+    expect(w.shown()).toBe(true);
     w.dispose();
   });
 });

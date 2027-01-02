@@ -1,6 +1,5 @@
 // ペインの並びの持ち主（layouts.ts。#747）を確かめる。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {
@@ -99,38 +98,36 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
     const old = right(leaf("t1"), down(leaf("t2"), leaf("t3"), 0.3), 0.7);
     const mem = memory();
     const a = setup(mem.store);
-    assert.deepEqual(
+    expect(
       layoutOf(a.m.list([ws("w1", ["t1", "t2", "t3"], old)])),
-      old,
-    );
-    assert.deepEqual(mem.saved(), { local: { w1: old } });
+    ).toStrictEqual(old);
+    expect(mem.saved()).toStrictEqual({ local: { w1: old } });
 
     // Window を起動し直した。kisui serve は、木を渡さない版に替わった
     const b = setup(mem.store);
-    assert.deepEqual(layoutOf(b.m.list([ws("w1", ["t1", "t2", "t3"])])), old);
+    expect(layoutOf(b.m.list([ws("w1", ["t1", "t2", "t3"])]))).toStrictEqual(
+      old,
+    );
     // 木を渡す古い版のままでも、手元の記録が勝つ
     const c = setup(mem.store);
     const other = right(leaf("t3"), right(leaf("t2"), leaf("t1")));
-    assert.deepEqual(
+    expect(
       layoutOf(c.m.list([ws("w1", ["t1", "t2", "t3"], other)])),
-      old,
-    );
+    ).toStrictEqual(old);
   });
 
   it("ターミナルの場所に出す App（over）は、並びに足さない", () => {
     const { m } = setup();
     const w = ws("w1", ["t1", "t2"], undefined, ["x1", "x2"]);
     w.extras![0]!.over = "t2";
-    assert.deepEqual(
-      layoutOf(m.list([w])),
+    expect(layoutOf(m.list([w]))).toStrictEqual(
       layoutOf(setup().m.list([ws("w1", ["t1", "t2"], undefined, ["x2"])])),
     );
   });
 
   it("記録も木も無ければ、自動の場所に並べる", () => {
     const { m } = setup();
-    assert.deepEqual(
-      layoutOf(m.list([ws("w1", ["t1", "t2", "t3"])])),
+    expect(layoutOf(m.list([ws("w1", ["t1", "t2", "t3"])]))).toStrictEqual(
       right(leaf("t1"), down(leaf("t2"), leaf("t3"))),
     );
   });
@@ -141,8 +138,7 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
       ...ws("w1", ["t1", "t2", "t3"]),
       places: { t3: { target: "t1", dir: "left" as const } },
     };
-    assert.deepEqual(
-      layoutOf(m.list([w])),
+    expect(layoutOf(m.list([w]))).toStrictEqual(
       right(right(leaf("t3"), leaf("t1")), leaf("t2")),
     );
   });
@@ -155,7 +151,7 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
     });
     const { m } = setup(mem.store);
     const now = down(leaf("t8"), leaf("t9"), 0.6);
-    assert.deepEqual(layoutOf(m.list([ws("w1", ["t8", "t9"], now)])), now);
+    expect(layoutOf(m.list([ws("w1", ["t8", "t9"], now)]))).toStrictEqual(now);
   });
 
   it("壊れた記録・形の違う木は、無いものとする", () => {
@@ -169,7 +165,9 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
     ]) {
       const { m } = setup(memory({ [LAYOUTS_KEY]: bad }).store);
       const old = down(leaf("t1"), leaf("t2"), 0.4);
-      assert.deepEqual(layoutOf(m.list([ws("w1", ["t1", "t2"], old)])), old);
+      expect(layoutOf(m.list([ws("w1", ["t1", "t2"], old)]))).toStrictEqual(
+        old,
+      );
     }
   });
 
@@ -182,7 +180,7 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
     });
     const { m } = setup(mem.store);
     m.list([ws("w2", ["t2"])]);
-    assert.deepEqual(mem.saved(), {
+    expect(mem.saved()).toStrictEqual({
       local: { w2: leaf("t2") },
       remote: { w9: leaf("t1") },
     });
@@ -191,7 +189,7 @@ describe("MachineLayouts：前の版の並びの引き取り", () => {
   it("届いた項目も木も変わらないタブは、同じ物のまま返す", () => {
     const { m } = setup();
     const w = ws("w1", ["t1"]);
-    assert.equal(m.list([w])[0], m.list([w])[0]);
+    expect(m.list([w])[0]).toBe(m.list([w])[0]);
   });
 });
 
@@ -206,12 +204,13 @@ describe("MachineLayouts：並びへの頼み", () => {
       other: "t2",
     });
     const next = right(leaf("t2"), leaf("t1"), 0.3);
-    assert.deepEqual(layoutOf(shown.at(-1)), next);
-    assert.deepEqual(mem.saved(), { local: { w1: next } });
-    assert.deepEqual(sent(calls), []);
+    expect(layoutOf(shown.at(-1))).toStrictEqual(next);
+    expect(mem.saved()).toStrictEqual({ local: { w1: next } });
+    expect(sent(calls)).toStrictEqual([]);
     for (const other of ["t9", "t1"])
-      await assert.rejects(
+      await expect(
         m.request("layout.swap", { workspaceId: "w1", pane: "t1", other }),
+      ).rejects.toSatisfy(
         (e) => e instanceof RpcError && e.code === ErrorCode.NotFound,
       );
   });
@@ -224,15 +223,14 @@ describe("MachineLayouts：並びへの頼み", () => {
     const resize = (ratio: number, pane = "t2") =>
       m.request("layout.resize", { workspaceId: "w1", pane, ratio });
     const got = await Promise.all([resize(0.4), resize(0.6), resize(0.01)]);
-    assert.deepEqual(
-      got.map((x) => x.ratio),
-      [0.4, 0.6, 0.2],
+    expect(got.map((x) => x.ratio)).toStrictEqual([0.4, 0.6, 0.2]);
+    expect(shown.length).toBe(1);
+    expect(layoutOf(shown[0])).toStrictEqual(
+      right(leaf("t1"), leaf("t2"), 0.2),
     );
-    assert.equal(shown.length, 1);
-    assert.deepEqual(layoutOf(shown[0]), right(leaf("t1"), leaf("t2"), 0.2));
-    assert.deepEqual(sent(calls), ["term.resize", "term.resize"]);
-    await assert.rejects(resize(0.5, "t1"), /no such border/);
-    await assert.rejects(resize(1), /invalid ratio/);
+    expect(sent(calls)).toStrictEqual(["term.resize", "term.resize"]);
+    await expect(resize(0.5, "t1")).rejects.toThrow(/no such border/);
+    await expect(resize(1)).rejects.toThrow(/invalid ratio/);
   });
 });
 
@@ -247,7 +245,7 @@ describe("MachineLayouts：接続を外したあと", () => {
     });
     m.dispose();
     await done;
-    assert.deepEqual(shown, []);
+    expect(shown).toStrictEqual([]);
   });
 });
 
@@ -270,8 +268,7 @@ describe("MachineLayouts：ペインを足す", () => {
       },
     };
     // t5 は場所が決まっていないので、最後のペインを分けて入れる
-    assert.deepEqual(
-      layoutOf(m.list([w])),
+    expect(layoutOf(m.list([w]))).toStrictEqual(
       right(
         leaf("t2"),
         down(right(leaf("t3"), leaf("t4")), right(leaf("t1"), leaf("t5"))),
@@ -287,8 +284,7 @@ describe("MachineLayouts：ペインを足す", () => {
       ...ws("w1", ["t1", "t2"], undefined, ["x1"]),
       places: { t2: { target: "x1", dir: "up" as const } },
     };
-    assert.deepEqual(
-      layoutOf(m.list([w])),
+    expect(layoutOf(m.list([w]))).toStrictEqual(
       right(leaf("t1"), down(leaf("t2"), leaf("x1"))),
     );
   });
@@ -297,10 +293,9 @@ describe("MachineLayouts：ペインを足す", () => {
     const { m } = setup();
     const old = right(leaf("t1"), leaf("x1"));
     m.list([ws("w1", ["t1", "t2"], old)]);
-    assert.deepEqual(
+    expect(
       layoutOf(m.list([ws("w1", ["t1", "t2"], old, ["x1"])])),
-      right(leaf("t1"), down(leaf("t2"), leaf("x1"))),
-    );
+    ).toStrictEqual(right(leaf("t1"), down(leaf("t2"), leaf("x1"))));
   });
 
   it("自動の場所が小さすぎれば、分けられるペインのうち一番大きいものを分ける。どれも分けられなければ、最後のペイン", async () => {
@@ -322,7 +317,9 @@ describe("MachineLayouts：ペインを足す", () => {
       m.list([ws("w1", ["t1", "t2"])]);
       for (const [termId, [cols, rows]] of Object.entries(sizes))
         await m.request("term.resize", { termId, cols, rows });
-      assert.deepEqual(layoutOf(m.list([ws("w1", ["t1", "t2", "t3"])])), want);
+      expect(layoutOf(m.list([ws("w1", ["t1", "t2", "t3"])]))).toStrictEqual(
+        want,
+      );
     }
   });
 
@@ -333,12 +330,10 @@ describe("MachineLayouts：ペインを足す", () => {
       ...ws("w1", ["t1"], undefined, [id]),
       places: { [id]: { replaces } },
     });
-    assert.deepEqual(
-      layoutOf(m.list([next("x2", "x1")])),
+    expect(layoutOf(m.list([next("x2", "x1")]))).toStrictEqual(
       right(leaf("x2"), leaf("t1"), 0.3),
     );
-    assert.deepEqual(
-      layoutOf(m.list([next("x4", "x3")])),
+    expect(layoutOf(m.list([next("x4", "x3")]))).toStrictEqual(
       right(leaf("t1"), leaf("x4")),
     );
   });
@@ -356,10 +351,9 @@ describe("MachineLayouts：ペインを足す", () => {
     ]) {
       const { m } = setup();
       m.list([ws("w1", ["t1", "t2"], before)]);
-      assert.deepEqual(
+      expect(
         layoutOf(m.list([ws("w1", ["t1", "t2", "t3"], tree)])),
-        want,
-      );
+      ).toStrictEqual(want);
     }
   });
 
@@ -373,10 +367,9 @@ describe("MachineLayouts：ペインを足す", () => {
       other: "t2",
     });
     const served = right(down(leaf("t1"), leaf("t3")), leaf("t2"), 0.3);
-    assert.deepEqual(
+    expect(
       layoutOf(m.list([ws("w1", ["t1", "t2", "t3"], served)])),
-      right(leaf("t2"), down(leaf("t1"), leaf("t3")), 0.3),
-    );
+    ).toStrictEqual(right(leaf("t2"), down(leaf("t1"), leaf("t3")), 0.3));
   });
 
   it("前の版の kisui serve で、2 つ以上まとめて増えていても、それぞれ分けた相手の隣に入る", () => {
@@ -389,10 +382,9 @@ describe("MachineLayouts：ペインを足す", () => {
       const { m } = setup();
       m.list([ws("w1", ["t1", "t2"], before)]);
       const extras = JSON.stringify(served).includes("x1") ? ["x1"] : [];
-      assert.deepEqual(
+      expect(
         layoutOf(m.list([ws("w1", ["t1", "t2", "t3", "t4"], served, extras)])),
-        served,
-      );
+      ).toStrictEqual(served);
     }
   });
 
@@ -404,8 +396,7 @@ describe("MachineLayouts：ペインを足す", () => {
     const was = right(right(right(t4!, t2!), down(t0!, t3!)), t1!);
     m.list([ws("w1", ["t0", "t1", "t2", "t3", "t4"], was)]);
     const now = right(right(t4!, t3!), t5!);
-    assert.deepEqual(
-      layoutOf(m.list([ws("w1", ["t3", "t4", "t5"], now)])),
+    expect(layoutOf(m.list([ws("w1", ["t3", "t4", "t5"], now)]))).toStrictEqual(
       now,
     );
   });
@@ -414,10 +405,9 @@ describe("MachineLayouts：ペインを足す", () => {
     const { m } = setup();
     const at = (x: string) => right(leaf(x), leaf("t1"), 0.3);
     m.list([ws("w1", ["t1"], at("x1"), ["x1"])]);
-    assert.deepEqual(
+    expect(
       layoutOf(m.list([ws("w1", ["t1"], at("x2"), ["x2"])])),
-      at("x2"),
-    );
+    ).toStrictEqual(at("x2"));
   });
 
   it("閉じたペインは外れ、隣が場所を埋める", () => {
@@ -429,8 +419,7 @@ describe("MachineLayouts：ペインを足す", () => {
         right(leaf("t1"), down(leaf("t2"), leaf("t3")), 0.3),
       ),
     ]);
-    assert.deepEqual(
-      layoutOf(m.list([ws("w1", ["t1", "t3"])])),
+    expect(layoutOf(m.list([ws("w1", ["t1", "t3"])]))).toStrictEqual(
       right(leaf("t1"), leaf("t3"), 0.3),
     );
   });
@@ -467,11 +456,11 @@ describe("MachineLayouts：違う種類の Pane と並んでいるタブ", () =>
     const tree = right(leaf("t1"), down(leaf(PAGE), leaf("t2")));
     const x = mixed(tree);
     const list = x.m.list([ws("w1", ["t1", "t2"])]);
-    assert.deepEqual(layoutOf(list), right(leaf("t1"), leaf("t2")));
-    assert.equal(x.whole(), tree);
+    expect(layoutOf(list)).toStrictEqual(right(leaf("t1"), leaf("t2")));
+    expect(x.whole()).toBe(tree);
     // 変わらなければ、同じ項目を返す
     const again = ws("w1", ["t1", "t2"]);
-    assert.equal(x.m.list([again])[0], x.m.list([again])[0]);
+    expect(x.m.list([again])[0]).toBe(x.m.list([again])[0]);
   });
 
   it("足したペインは、頼まれた場所に入る。消えたペインの場所は、隣が埋める。ページは残る", () => {
@@ -482,21 +471,19 @@ describe("MachineLayouts：違う種類の Pane と並んでいるタブ", () =>
         places: { t2: { target: "t1", dir: "down" } },
       },
     ]);
-    assert.deepEqual(
-      x.whole(),
+    expect(x.whole()).toStrictEqual(
       right(down(leaf("t1"), leaf("t2")), leaf(PAGE)),
     );
     x.m.list([ws("w1", ["t2"])]);
-    assert.deepEqual(x.whole(), right(leaf("t2"), leaf(PAGE)));
+    expect(x.whole()).toStrictEqual(right(leaf("t2"), leaf(PAGE)));
   });
 
   it("作ったばかりで場所だけ取ってある所・全部のペインの id が替わった所に、今のペインを入れる", () => {
     const x = mixed(right(leaf(PAGE), leaf("new"), 0.3));
     x.m.list([ws("w1", ["t1"])]);
-    assert.deepEqual(x.whole(), right(leaf(PAGE), leaf("t1"), 0.3));
+    expect(x.whole()).toStrictEqual(right(leaf(PAGE), leaf("t1"), 0.3));
     x.m.list([ws("w1", ["t8", "t9"], down(leaf("t8"), leaf("t9")))]);
-    assert.deepEqual(
-      x.whole(),
+    expect(x.whole()).toStrictEqual(
       right(leaf(PAGE), down(leaf("t8"), leaf("t9")), 0.3),
     );
   });
@@ -509,8 +496,7 @@ describe("MachineLayouts：違う種類の Pane と並んでいるタブ", () =>
       pane: "t1",
       other: "t2",
     });
-    assert.deepEqual(
-      x.whole(),
+    expect(x.whole()).toStrictEqual(
       right(leaf("t2"), down(leaf(PAGE), leaf("t1"))),
     );
     await x.m.request("layout.resize", {
@@ -518,19 +504,17 @@ describe("MachineLayouts：違う種類の Pane と並んでいるタブ", () =>
       pane: "t1",
       ratio: 0.7,
     });
-    assert.deepEqual(
-      x.whole(),
+    expect(x.whole()).toStrictEqual(
       right(leaf("t2"), down(leaf(PAGE), leaf("t1"), 0.7)),
     );
-    assert.deepEqual(x.calls, []);
+    expect(x.calls).toStrictEqual([]);
   });
 
   it("並べるのをやめたら、そのときのペインの並びを引き継ぐ", () => {
     const x = mixed(right(leaf("t1"), down(leaf(PAGE), leaf("t2")), 0.4));
     x.m.list([ws("w1", ["t1", "t2"])]);
     x.leave();
-    assert.deepEqual(
-      layoutOf(x.m.list([ws("w1", ["t1", "t2"])])),
+    expect(layoutOf(x.m.list([ws("w1", ["t1", "t2"])]))).toStrictEqual(
       right(leaf("t1"), leaf("t2"), 0.4),
     );
   });

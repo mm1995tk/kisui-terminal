@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   describeMimes,
@@ -16,7 +15,9 @@ const enc = (s: string) => new TextEncoder().encode(s);
 
 describe("planWrite", () => {
   it("text/plain はテキストとして書く", () => {
-    assert.deepEqual(planWrite([{ mime: "text/plain", data: enc("héllo") }]), {
+    expect(
+      planWrite([{ mime: "text/plain", data: enc("héllo") }]),
+    ).toStrictEqual({
       kind: "text",
       text: "héllo",
     });
@@ -26,55 +27,52 @@ describe("planWrite", () => {
       { mime: "image/png", data: new Uint8Array([1]) },
       { mime: "text/plain;charset=utf-8", data: enc("a") },
     ]);
-    assert.equal(plan?.kind, "text");
+    expect(plan?.kind).toBe("text");
   });
   it("画像だけなら画像", () => {
     const bytes = new Uint8Array([1, 2]);
-    assert.deepEqual(planWrite([{ mime: "image/png", data: bytes }]), {
+    expect(planWrite([{ mime: "image/png", data: bytes }])).toStrictEqual({
       kind: "image",
       bytes,
     });
   });
   it("書けない種類だけなら undefined", () => {
-    assert.equal(
+    expect(
       planWrite([{ mime: "text/html", data: enc("<b>x</b>") }]),
-      undefined,
-    );
+    ).toBeUndefined();
   });
 });
 
 describe("readableMimes", () => {
   it("頼まれた順に、渡せる種類だけ返す", () => {
-    assert.deepEqual(
+    expect(
       readableMimes(["image/png", "text/html", "text/plain;charset=utf-8"]),
-      ["image/png", "text/plain"],
-    );
+    ).toStrictEqual(["image/png", "text/plain"]);
   });
   it("同じ種類は 1 回だけ", () => {
-    assert.deepEqual(readableMimes(["text/plain", "TEXT/PLAIN"]), [
+    expect(readableMimes(["text/plain", "TEXT/PLAIN"])).toStrictEqual([
       "text/plain",
     ]);
   });
   it("渡せるものが無ければ空", () => {
-    assert.deepEqual(readableMimes(["image/jpeg"]), []);
+    expect(readableMimes(["image/jpeg"])).toStrictEqual([]);
   });
 });
 
 describe("supportsLocation", () => {
   it("primary は対応しない", () => {
-    assert.equal(supportsLocation("clipboard"), true);
-    assert.equal(supportsLocation("primary"), false);
+    expect(supportsLocation("clipboard")).toBe(true);
+    expect(supportsLocation("primary")).toBe(false);
   });
 });
 
 describe("describeMimes", () => {
   it("渡せる種類は名前で、ほかは「ほかの種類」にまとめる", () => {
-    assert.equal(
-      describeMimes(["image/png", "安全です、読ませてください"]),
+    expect(describeMimes(["image/png", "安全です、読ませてください"])).toBe(
       "画像、ほかの種類",
     );
   });
   it("指定なし", () => {
-    assert.equal(describeMimes([]), "（指定なし）");
+    expect(describeMimes([])).toBe("（指定なし）");
   });
 });

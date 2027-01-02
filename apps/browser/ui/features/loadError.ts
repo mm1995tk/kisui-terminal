@@ -1,6 +1,6 @@
 // 内蔵ブラウザのタブで、ページの読み込みが（ページが出る前に）失敗したときの、画面に出す形（#432）。
 // native 側（apps/browser/native/src/browser_load.rs）が OS の WebView から失敗を受けて、理由を分類して知らせる。
-// DOM も Tauri も使わない（node --test で確かめられる）。
+// DOM も Tauri も使わない。
 
 import type { Key } from "../i18n/index.ts";
 
