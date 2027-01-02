@@ -237,19 +237,20 @@ func TestRefusesOutsidersAndAfterHandover(t *testing.T) {
 
 // 名前か id で 1 つに決まるペインだけを指せる。引き継ぎで受け取った名前は重なっていることがあり、そのときは決めない。
 func TestFindPane(t *testing.T) {
+	nobody := workspace.Origin{Server: "", Pane: ""}
 	all := func(d *commands.Deps) { d.ReachAll = func() bool { return true } }
 	m := startWith(t, newHost(), all, fakePane("t1", ""), fakePane("t2", "foo"), fakePane("t3", "bar"))
 	for target, want := range map[string]string{"foo": "t2", "bar": "t3", "t1": "t1"} {
-		if got := readPane(t, m, workspace.Origin{}, target); !got.OK || got.ID != want || got.Text != "the screen of "+want {
+		if got := readPane(t, m, nobody, target); !got.OK || got.ID != want || got.Text != "the screen of "+want {
 			t.Errorf("read %q = %+v, want %s", target, got, want)
 		}
 	}
-	if got := readPane(t, m, workspace.Origin{}, "nope"); got.OK || !strings.Contains(got.Error, "no pane has this name or id") {
+	if got := readPane(t, m, nobody, "nope"); got.OK || !strings.Contains(got.Error, "no pane has this name or id") {
 		t.Errorf("read of no pane: %+v", got)
 	}
 	for _, name := range []string{"bar", "t3"} { // t3 は、古い版が付けた、別のペインの id の形の名前
 		m := startWith(t, newHost(), all, fakePane("t1", name), fakePane("t3", "bar"))
-		if got := readPane(t, m, workspace.Origin{}, name); got.OK || !strings.Contains(got.Error, "more than one pane has this name") {
+		if got := readPane(t, m, nobody, name); got.OK || !strings.Contains(got.Error, "more than one pane has this name") {
 			t.Errorf("read of %q, which two panes have: %+v", name, got)
 		}
 	}

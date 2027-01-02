@@ -83,6 +83,7 @@ func TestGitHeadReadsOnlySmallRegularFiles(t *testing.T) {
 	}{
 		{"device", func(t *testing.T, p string, _ int64) { link(t, "/dev/zero", p) }},
 		{"FIFO", func(t *testing.T, p string, _ int64) { fifo(t, p) }},
+		{"link to nothing", func(t *testing.T, p string, _ int64) { link(t, p+".to", p) }},
 		{"link to a FIFO", func(t *testing.T, p string, _ int64) { fifo(t, p+".to"); link(t, p+".to", p) }},
 		{"large", large},
 		{"link to a large file", func(t *testing.T, p string, limit int64) { large(t, p+".to", limit); link(t, p+".to", p) }},

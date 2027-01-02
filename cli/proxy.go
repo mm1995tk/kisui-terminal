@@ -62,6 +62,7 @@ func runProxy(args []string) int {
 		CA:      ca,
 		Store:   store,
 		RootCAs: nil,
+		Connect: nil,
 		Log:     nil,
 	})
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {

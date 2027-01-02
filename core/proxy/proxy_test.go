@@ -1,4 +1,4 @@
-package proxy
+package proxy_test
 
 import (
 	"bufio"
@@ -7,9 +7,11 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -20,43 +22,50 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 // startProxy は、テスト用の認証局とプロキシを動かす。upstream は行き先の証明書を確かめる認証局（nil なら OS のもの）。
-func startProxy(t *testing.T, upstream *x509.CertPool) (*Proxy, *Store, *CA, string) {
+func startProxy(t *testing.T, upstream *x509.CertPool) (*proxy.Proxy, *proxy.Store, *proxy.CA, string) {
 	t.Helper()
-	return startProxyWithHosts(t, upstream, nil)
+	return startProxyWith(t, upstream, nil)
 }
 
-// startProxyWithHosts は、startProxy の、行き先の名前を hosts（名前 → IP アドレス）のとおりに引くもの（nil なら OS に引かせる）。
-// hosts に無い名前は、localhost のほかは引けない。
-func startProxyWithHosts(t *testing.T, upstream *x509.CertPool, hosts map[string]string) (*Proxy, *Store, *CA, string) {
+// connectFunc は Options.Connect。
+type connectFunc = func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error)
+
+// hostsOnly は、行き先の名前を hosts（名前 → IP アドレス）のとおりに引いてつなぐ。hosts に無い名前は、localhost のほかは引けない。
+func hostsOnly(hosts map[string]string) connectFunc {
+	return func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		if ip := hosts[host]; ip != "" {
+			addr = net.JoinHostPort(ip, port)
+		} else if host != "localhost" && net.ParseIP(host) == nil {
+			return nil, &net.OpError{Op: "dial", Net: network, Source: nil, Addr: nil, Err: &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}}
+		}
+		return d.DialContext(ctx, network, addr)
+	}
+}
+
+// startProxyWith は、startProxy の、行き先に connect でつなぐもの（nil なら OS に名前を引かせる）。
+func startProxyWith(t *testing.T, upstream *x509.CertPool, connect connectFunc) (*proxy.Proxy, *proxy.Store, *proxy.CA, string) {
 	t.Helper()
-	ca, err := LoadOrCreateCA(t.TempDir())
+	ca, err := proxy.LoadOrCreateCA(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := NewStore(nil)
-	p := New(Options{
+	store := proxy.NewStore(nil)
+	p := proxy.New(proxy.Options{
 		CA:      ca,
 		Store:   store,
 		RootCAs: upstream,
+		Connect: connect,
 		Log:     nil,
 	})
-	if hosts != nil {
-		p.connectTo = func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, err
-			}
-			if ip := hosts[host]; ip != "" {
-				addr = net.JoinHostPort(ip, port)
-			} else if host != "localhost" && net.ParseIP(host) == nil {
-				return nil, &net.OpError{Op: "dial", Net: network, Source: nil, Addr: nil, Err: &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}}
-			}
-			return d.DialContext(ctx, network, addr)
-		}
-	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +73,25 @@ func startProxyWithHosts(t *testing.T, upstream *x509.CertPool, hosts map[string
 	go func() { _ = p.Serve(ln) }()
 	t.Cleanup(p.Close)
 	return p, store, ca, ln.Addr().String()
+}
+
+// get は、c で u を読み終え、応答を返す（Body はもう閉じてある）。
+func get(t *testing.T, c *http.Client, u string, header http.Header) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest("GET", u, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if header != nil {
+		req.Header = header
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	return resp
 }
 
 // clientVia は、addr のプロキシに通し、roots の認証局を信じるクライアント。
@@ -88,14 +116,14 @@ func gz(s string) []byte {
 }
 
 // waitDone は、通信が 1 つ終わるまで待って、その一覧を返す。
-func waitDone(t *testing.T, s *Store, n int) []Summary {
+func waitDone(t *testing.T, s *proxy.Store, n int) []proxy.Summary {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		list := s.Summaries()
 		done := 0
 		for _, f := range list {
-			if f.State == StateDone || f.State == StateFailed {
+			if f.State == proxy.StateDone || f.State == proxy.StateFailed {
 				done++
 			}
 		}
@@ -158,7 +186,7 @@ func TestRecordsHTTPSThroughTheProxy(t *testing.T) {
 	}
 	f := list[0]
 	host := strings.TrimPrefix(up.URL, "https://")
-	if f.Method != "GET" || f.Scheme != "https" || f.Host != host || f.Path != "/api/items?x=1" || f.Status != 200 || f.State != StateDone || f.MIME != "application/json" {
+	if f.Method != "GET" || f.Scheme != "https" || f.Host != host || f.Path != "/api/items?x=1" || f.Status != 200 || f.State != proxy.StateDone || f.MIME != "application/json" {
 		t.Errorf("summary = %+v", f)
 	}
 	d, ok := store.Detail(f.ID)
@@ -255,7 +283,7 @@ func TestRefusesAnUntrustedUpstream(t *testing.T) {
 		t.Errorf("response = %d %q, want 502 without the page", resp.StatusCode, body)
 	}
 	list := waitDone(t, store, 1)
-	if list[0].State != StateFailed || list[0].Error == "" {
+	if list[0].State != proxy.StateFailed || list[0].Error == "" {
 		t.Errorf("flow = %+v, want failed with the reason", list[0])
 	}
 }
@@ -273,23 +301,27 @@ func TestClientWithoutTheCAIsNotServed(t *testing.T) {
 
 func TestCAIsCreatedOnceAndPrivate(t *testing.T) {
 	dir := t.TempDir()
-	a, err := LoadOrCreateCA(dir)
+	a, err := proxy.LoadOrCreateCA(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	fi, err := os.Stat(filepath.Join(dir, caKeyFile))
+	fi, err := os.Stat(filepath.Join(dir, "proxy-ca-key.pem"))
 	if err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("key file: %v, mode %v, want 0600", err, fi.Mode().Perm())
 	}
-	b, err := LoadOrCreateCA(dir)
+	b, err := proxy.LoadOrCreateCA(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(a.CertPEM(), b.CertPEM()) {
 		t.Error("the second load made another CA")
 	}
-	if !a.cert.IsCA || !a.cert.MaxPathLenZero {
-		t.Errorf("CA constraints: IsCA=%v MaxPathLenZero=%v", a.cert.IsCA, a.cert.MaxPathLenZero)
+	block, _ := pem.Decode(a.CertPEM())
+	if block == nil {
+		t.Fatal("the certificate of the CA is not in PEM")
+	}
+	if c, err := x509.ParseCertificate(block.Bytes); err != nil || !c.IsCA || !c.MaxPathLenZero {
+		t.Errorf("CA constraints: %+v %v", c, err)
 	}
 	bundle, err := os.ReadFile(a.BundlePath())
 	if err != nil || !bytes.HasSuffix(bundle, a.CertPEM()) {
@@ -300,92 +332,181 @@ func TestCAIsCreatedOnceAndPrivate(t *testing.T) {
 		t.Error("the certificate file is not the certificate alone")
 	}
 	// 秘密鍵がほかの人に読める権限なら、使わない
-	if err := os.Chmod(filepath.Join(dir, caKeyFile), 0o644); err != nil {
+	if err := os.Chmod(filepath.Join(dir, "proxy-ca-key.pem"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadOrCreateCA(dir); err == nil {
+	if _, err := proxy.LoadOrCreateCA(dir); err == nil {
 		t.Error("a key readable by others was accepted")
 	}
 }
 
+// 間に入った接続には、行き先の名前の証明書を見せる。同じ名前には、同じ証明書を使う。
 func TestLeafIsForTheNameAndReused(t *testing.T) {
-	ca, err := LoadOrCreateCA(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
+	_, _, ca, addr := startProxy(t, nil)
+	leafOf := func(name string) *x509.Certificate {
+		t.Helper()
+		c, err := net.Dial("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		if _, err := fmt.Fprintf(c, "CONNECT %s:443 HTTP/1.1\r\nHost: %[1]s:443\r\n\r\n", name); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.ReadResponse(bufio.NewReader(c), nil)
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("CONNECT %s: %v %v", name, resp, err)
+		}
+		tc := tls.Client(c, &tls.Config{RootCAs: ca.Pool(), ServerName: name}) // 名前に合わない証明書なら、Handshake が断る
+		if err := tc.Handshake(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return tc.ConnectionState().PeerCertificates[0]
 	}
-	l, err := ca.leaf("example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := l.Leaf.Verify(x509.VerifyOptions{Roots: ca.Pool(), DNSName: "example.com"}); err != nil {
-		t.Errorf("leaf does not verify: %v", err)
-	}
-	if l2, _ := ca.leaf("example.com"); l2 != l {
+	if a, b := leafOf("example.com"), leafOf("example.com"); !a.Equal(b) {
 		t.Error("the leaf was made again")
 	}
-	ip, err := ca.leaf("127.0.0.1")
-	if err != nil || len(ip.Leaf.IPAddresses) != 1 {
-		t.Errorf("leaf for an IP address: %v %v", err, ip)
+	if ip := leafOf("127.0.0.1"); len(ip.IPAddresses) != 1 {
+		t.Errorf("leaf for an IP address: %v", ip.IPAddresses)
 	}
 }
 
+// 覚える通信は MaxFlows まで。止めている通信は、上限を超えても捨てない（パネルから流せなくならないように）。
 func TestStoreDropsTheOldest(t *testing.T) {
-	var seen []int64
-	s := NewStore(func(sum Summary) { seen = append(seen, sum.ID) })
-	r := httptest.NewRequest("GET", "http://example.com/a", nil)
-	for range MaxFlows + 5 {
-		s.begin(r, "http", "example.com", "")
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	defer up.Close()
+	ca, err := proxy.LoadOrCreateCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	list := s.Summaries()
-	if len(list) != MaxFlows || list[0].ID != 6 || list[len(list)-1].ID != MaxFlows+5 {
-		t.Errorf("kept %d flows, %d..%d", len(list), list[0].ID, list[len(list)-1].ID)
+	var p *proxy.Proxy
+	const held = 3 // 止めたままにする通信の id
+	var mu sync.Mutex
+	seen := map[int64]bool{}
+	release := make(chan int64, proxy.MaxFlows)
+	store := proxy.NewStore(func(sum proxy.Summary) {
+		mu.Lock()
+		defer mu.Unlock()
+		seen[sum.ID] = true
+		if sum.State == proxy.StateHeld && sum.ID != held {
+			release <- sum.ID
+		}
+	})
+	p = proxy.New(proxy.Options{CA: ca, Store: store, RootCAs: nil, Connect: nil, Log: nil})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(seen) != MaxFlows+5 {
-		t.Errorf("onChange was called %d times", len(seen))
+	go func() { _ = p.Serve(ln) }()
+	defer p.Close()
+	go func() {
+		for id := range release {
+			_ = p.Release(proxy.Release{ID: id, Drop: false, Edit: nil})
+		}
+	}()
+	c := clientVia(t, ln.Addr().String(), ca.Pool())
+	p.SetHold(true)
+	for range held - 1 {
+		get(t, c, up.URL, nil)
 	}
-	if _, ok := s.Detail(1); ok {
+	req, err := http.NewRequest("GET", up.URL+"/held", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := send(c, req)
+	waitHeld(t, store, 1)
+	for range proxy.MaxFlows + 5 - held {
+		get(t, c, up.URL, nil)
+	}
+	list := store.Summaries()
+	if len(list) != proxy.MaxFlows || list[0].ID != held || list[0].State != proxy.StateHeld || list[1].ID != 7 || list[len(list)-1].ID != proxy.MaxFlows+5 {
+		t.Errorf("kept %d flows, %d %d..%d", len(list), list[0].ID, list[1].ID, list[len(list)-1].ID)
+	}
+	mu.Lock()
+	if len(seen) != proxy.MaxFlows+5 {
+		t.Errorf("onChange told of %d flows", len(seen))
+	}
+	mu.Unlock()
+	if _, ok := store.Detail(1); ok {
 		t.Error("a dropped flow still has its detail")
+	}
+	p.SetHold(false)
+	if a := recv(t, waiting); a.err != nil || a.status != http.StatusOK {
+		t.Errorf("the client of the held request got %+v", a)
 	}
 }
 
 func TestStoreDropsByTotalBodySize(t *testing.T) {
-	s := NewStore(nil)
-	r := httptest.NewRequest("GET", "http://example.com/a", nil)
-	big := make([]byte, MaxBody)
-	n := MaxStoreBytes/MaxBody + 3
-	for range n {
-		f := s.begin(r, "http", "example.com", "")
-		s.update(f, func(f *flow) { f.respBody = Body{Data: big, Size: int64(len(big)), Truncated: false} })
+	big := make([]byte, proxy.MaxBody)
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(big) }))
+	defer up.Close()
+	_, store, ca, addr := startProxy(t, nil)
+	c := clientVia(t, addr, ca.Pool())
+	for range proxy.MaxStoreBytes/proxy.MaxBody + 3 {
+		get(t, c, up.URL, nil)
 	}
-	if got := len(s.Summaries()); got != MaxStoreBytes/MaxBody {
-		t.Errorf("kept %d flows, want %d", got, MaxStoreBytes/MaxBody)
+	if got := len(waitDone(t, store, proxy.MaxStoreBytes/proxy.MaxBody)); got != proxy.MaxStoreBytes/proxy.MaxBody {
+		t.Errorf("kept %d flows, want %d", got, proxy.MaxStoreBytes/proxy.MaxBody)
 	}
 }
 
 func TestViewBody(t *testing.T) {
-	h := func(enc string) http.Header { return http.Header{"Content-Encoding": {enc}} }
-	if v := viewBody(Body{Data: []byte{0xff, 0x00, 0x01}, Size: 3, Truncated: false}, http.Header{}); !v.Binary || v.Text != nil {
+	// 圧縮しても MaxBody より大きい字
+	var lines strings.Builder
+	rnd := rand.New(rand.NewPCG(1, 2))
+	for i := range 60000 {
+		fmt.Fprintf(&lines, "kisui line %d %x\n", i, rnd.Uint64())
+	}
+	bodies := map[string]struct {
+		encoding string
+		data     []byte
+	}{
+		"/binary":   {"", []byte{0xff, 0x00, 0x01}},
+		"/br":       {"br", []byte("x")},
+		"/cut-gzip": {"gzip", gz(lines.String())},
+		"/cut-text": {"", []byte(strings.Repeat("あ", proxy.MaxBody/3+1))},
+	}
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b := bodies[r.URL.Path]
+		if b.encoding != "" {
+			w.Header().Set("Content-Encoding", b.encoding)
+		}
+		_, _ = w.Write(b.data)
+	}))
+	defer up.Close()
+	_, store, ca, addr := startProxy(t, nil)
+	c := clientVia(t, addr, ca.Pool())
+	n := 0
+	view := func(path string) proxy.BodyView {
+		t.Helper()
+		get(t, c, up.URL+path, nil)
+		n++
+		d, _ := store.Detail(waitDone(t, store, n)[n-1].ID)
+		return d.RespBody
+	}
+	if v := view("/binary"); !v.Binary || v.Text != nil || v.Size != 3 {
 		t.Errorf("binary body = %+v", v)
 	}
-	if v := viewBody(Body{Data: []byte("x"), Size: 1, Truncated: false}, h("br")); !v.Binary || v.Encoding != "br" {
+	if v := view("/br"); !v.Binary || v.Encoding != "br" {
 		t.Errorf("br body = %+v", v)
 	}
 	// 途中で切れた gzip は、読めた所まで見せる
-	var lines strings.Builder
-	for i := range 20000 {
-		fmt.Fprintf(&lines, "kisui line %d\n", i*7919)
-	}
-	full := gz(lines.String())
-	if v := viewBody(Body{Data: full[:len(full)/2], Size: int64(len(full)), Truncated: true}, h("gzip")); v.Text == nil || !strings.HasPrefix(*v.Text, "kisui line 0\nkisui line 7919\n") || !v.Truncated {
-		t.Errorf("cut gzip body = %+v", v)
+	if v := view("/cut-gzip"); v.Text == nil || !strings.HasPrefix(lines.String(), *v.Text) || len(*v.Text) < proxy.MaxBody || !v.Truncated {
+		t.Errorf("cut gzip body: size %d, truncated %v, text %v", v.Size, v.Truncated, v.Text != nil)
 	}
 	// 切れた本文の最後の字が途中でも、字として見せる
-	if v := viewBody(Body{Data: []byte("あい")[:5], Size: 6, Truncated: true}, http.Header{}); v.Text == nil || *v.Text != "あ" {
-		t.Errorf("cut text = %+v", v)
+	if v := view("/cut-text"); v.Text == nil || *v.Text != strings.Repeat("あ", proxy.MaxBody/3) || !v.Truncated {
+		t.Errorf("cut text: size %d, truncated %v, text %v", v.Size, v.Truncated, v.Text != nil)
 	}
 }
 
+// 行き先には、プロキシが展開できる圧縮だけを頼む。
 func TestNarrowEncoding(t *testing.T) {
+	asked := make(chan string, 1)
+	up := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { asked <- r.Header.Get("Accept-Encoding") }))
+	defer up.Close()
+	_, _, ca, addr := startProxy(t, nil)
+	c := clientVia(t, addr, ca.Pool())
 	for in, want := range map[string]string{
 		"gzip, deflate, br":    "gzip",
 		"br;q=1.0, GZIP;q=0.8": "gzip",
@@ -393,18 +514,19 @@ func TestNarrowEncoding(t *testing.T) {
 		"gzip;q=0, br":         "identity",
 		"identity":             "identity",
 	} {
-		if got := narrowEncoding(in); got != want {
-			t.Errorf("narrowEncoding(%q) = %q, want %q", in, got, want)
+		get(t, c, up.URL, http.Header{"Accept-Encoding": {in}})
+		if got := <-asked; got != want {
+			t.Errorf("Accept-Encoding %q reaches the upstream as %q, want %q", in, got, want)
 		}
 	}
 }
 
 func TestEnvPointsAtTheProxyAndTheCA(t *testing.T) {
-	ca, err := LoadOrCreateCA(t.TempDir())
+	ca, err := proxy.LoadOrCreateCA(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	env := strings.Join(Env("127.0.0.1:4321", ca), "\n")
+	env := strings.Join(proxy.Env("127.0.0.1:4321", ca), "\n")
 	for _, want := range []string{
 		"HTTPS_PROXY=http://127.0.0.1:4321", "http_proxy=http://127.0.0.1:4321",
 		"SSL_CERT_FILE=" + ca.BundlePath(), "NODE_EXTRA_CA_CERTS=" + ca.CertPath(), "REQUESTS_CA_BUNDLE=" + ca.BundlePath(),
@@ -618,12 +740,12 @@ func TestCloseEndsRelayedConnections(t *testing.T) {
 func TestLogsAClientThatRejectsTheCertificate(t *testing.T) {
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	defer up.Close()
-	ca, err := LoadOrCreateCA(t.TempDir())
+	ca, err := proxy.LoadOrCreateCA(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	var buf syncBuffer
-	p := New(Options{CA: ca, Store: NewStore(nil), RootCAs: upstreamPool(up), Log: slog.New(slog.NewTextHandler(&buf, nil))})
+	p := proxy.New(proxy.Options{CA: ca, Store: proxy.NewStore(nil), RootCAs: upstreamPool(up), Connect: nil, Log: slog.New(slog.NewTextHandler(&buf, nil))})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
