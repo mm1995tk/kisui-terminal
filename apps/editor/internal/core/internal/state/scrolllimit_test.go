@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"fmt"
@@ -26,7 +26,7 @@ import (
 // copy has lines deleted and changed near the end (the first change is there),
 // so that the diff view has more rows than the file has lines. With diff set
 // it is in the diff mode; otherwise the same file is shown plain.
-func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
+func scrollLimitApp(t *testing.T, diff bool) (*editor, *desk.Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -53,11 +53,11 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 
 	a, f := newTestCore(t, dir, file, 100, 30)
 	if diff {
-		a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+		inside(a).Desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 		readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 	}
 	f.push() // the sizes of the editor in the diff mode
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	if (a.DiffSides().DiffFor(tb) != nil) != diff {
 		t.Fatalf("diff view = %v, want %v", a.DiffSides().DiffFor(tb) != nil, diff)
 	}
@@ -66,10 +66,10 @@ func scrollLimitApp(t *testing.T, diff bool) (*State, *desk.Tab) {
 
 // lastRowOnBottom reports whether the scroll s of tb is the first at which
 // the last row of the view is on screen, which is the lowest the view may go.
-func lastRowOnBottom(a *State, tb *desk.Tab, s int) (ok bool, detail string) {
-	rows, h, start := len(tb.Buf.Lines), a.regions.Sizes().EditRows, func(s int) int { return s }
+func lastRowOnBottom(a *editor, tb *desk.Tab, s int) (ok bool, detail string) {
+	rows, h, start := len(tb.Buf.Lines), inside(a).Regions.Sizes().EditRows, func(s int) int { return s }
 	if dv := a.DiffSides().DiffFor(tb); dv != nil {
-		rows, h, start = len(dv.Rows()), max(0, a.regions.Sizes().EditRows), dv.Start
+		rows, h, start = len(dv.Rows()), max(0, inside(a).Regions.Sizes().EditRows), dv.Start
 	}
 	shown := func(s int) bool { return start(s)+h >= rows }
 	ok = shown(s) && (s == 0 || !shown(s-1))
@@ -81,47 +81,47 @@ func lastRowOnBottom(a *State, tb *desk.Tab, s int) (ok bool, detail string) {
 var scrollRoutes = []struct {
 	name string
 	only string // "", "plain" or "diff"
-	run  func(t *testing.T, a *State, tb *desk.Tab)
+	run  func(t *testing.T, a *editor, tb *desk.Tab)
 }{
-	{name: "wheel", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) { a.Scroll().Wheel(10000) }},
-	{name: "cursor", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
+	{name: "wheel", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) { a.Scroll().Wheel(10000) }},
+	{name: "cursor", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) {
 		tb.Buf.SetCursor(len(tb.Buf.Lines)-1, 0, false)
-		a.desk.Follow()
-		fit(a, tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
+		inside(a).Desk.Follow()
+		fit(a, tb, inside(a).Regions.Sizes().TextCols, inside(a).Regions.Sizes().EditRows)
 	}},
-	{name: "half page", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
+	{name: "half page", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) {
 		for range 40 {
 			a.Update(ctrlD)
 		}
 	}},
-	{name: "half page, view only", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
+	{name: "half page, view only", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) {
 		for range 40 {
 			a.Update(ctrlAltD)
 		}
 	}},
-	{name: "held half page", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
+	{name: "held half page", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) {
 		a.Update(event.ReleasesReported{On: true})
 		a.Update(ctrlD)
 		for range 1000 {
-			a.Update(event.HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
+			a.Update(event.HoldScrollTick{Seq: inside(a).EditKeys.ScrollSeq()})
 		}
 	}},
-	{name: "held half page, view only", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
+	{name: "held half page, view only", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) {
 		a.Update(event.ReleasesReported{On: true})
 		a.Update(ctrlAltD)
 		for range 1000 {
-			a.Update(event.HoldScrollTick{Seq: a.editKeys.ScrollSeq()})
+			a.Update(event.HoldScrollTick{Seq: inside(a).EditKeys.ScrollSeq()})
 		}
 	}},
-	{name: "open a change", only: "diff", run: func(t *testing.T, a *State, tb *desk.Tab) {
-		a.desk.ShowFirstChange(tb, a.texts().Sight(tb))
-		fit(a, tb, a.regions.Sizes().TextCols, a.regions.Sizes().EditRows)
+	{name: "open a change", only: "diff", run: func(t *testing.T, a *editor, tb *desk.Tab) {
+		inside(a).Desk.ShowFirstChange(tb, a.Panes().Texts.Sight(tb))
+		fit(a, tb, inside(a).Regions.Sizes().TextCols, inside(a).Regions.Sizes().EditRows)
 	}},
-	{name: "scroll bar", only: "", run: func(t *testing.T, a *State, tb *desk.Tab) {
+	{name: "scroll bar", only: "", run: func(t *testing.T, a *editor, tb *desk.Tab) {
 		if dv := a.DiffSides().DiffFor(tb); dv != nil {
 			g := frame.DiffGeom{
 				Top:    2,
-				H:      max(0, a.regions.Sizes().EditRows),
+				H:      max(0, inside(a).Regions.Sizes().EditRows),
 				LeftW:  0,
 				RightX: 0,
 				RightW: 0,
@@ -130,7 +130,7 @@ var scrollRoutes = []struct {
 			dv.BarClick(tb.Buf, g, g.Top+g.H-1)
 			return
 		}
-		a.Scroll().PressBar(tb, a.regions.Sizes().EditRows, a.regions.Sizes().EditRows-1)
+		a.Scroll().PressBar(tb, inside(a).Regions.Sizes().EditRows, inside(a).Regions.Sizes().EditRows-1)
 	}},
 }
 

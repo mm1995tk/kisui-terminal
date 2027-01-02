@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"fmt"
@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -24,14 +25,14 @@ import (
 // prSidesApp is prApp with two lines added after line 4 of a.txt, so that the
 // lines after them have another number on each side: base line 10 (linej) is
 // changed, and is head line 12.
-func prSidesApp(t *testing.T, split bool) (*State, *desk.Tab, *desk.DiffView) {
+func prSidesApp(t *testing.T, split bool) (*editor, *desk.Tab, *desk.DiffView) {
 	t.Helper()
 	a, _ := prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
 		return slices.Insert(lines, 4, "new1", "new2")
 	})
-	*gitdiff.PartsForTest(a.desk.Diff()).Split = split
-	tb := a.desk.CurText()
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Split = split
+	tb := a.Facts().Cur.Text()
 	return a, tb, a.DiffSides().DiffFor(tb)
 }
 
@@ -63,7 +64,7 @@ func TestCardOfBaseThread(t *testing.T) {
 	}
 	same := &thread2
 	at := func(th *prdata.Thread) string {
-		a.pulls.Review().OpenOnMark(th, a.desk.RepoPath(tb.Path()), false)
+		inside(a).Review.OpenOnMark(th, inside(a).Desk.RepoPath(tb.Path()), false)
 		p := popupNamed(t, a, view.PopupCard)
 		at, ok := p.At.(view.AtText)
 		if !ok {
@@ -89,7 +90,7 @@ func TestCardOfBaseThread(t *testing.T) {
 		t.Errorf("side by side, unchanged line: %q, want %q", got, want)
 	}
 	// one pane: on the row that shows the line, a deleted one too
-	a.desk.Diff().Command("unified")
+	inside(a).Desk.Diff().Command("unified")
 	a.DiffSides().DiffFor(tb)
 	if got, want := at(same), file+" 8"; got != want {
 		t.Errorf("unified, unchanged line: %q, want %q", got, want)
@@ -104,21 +105,21 @@ func TestCardOfBaseThread(t *testing.T) {
 // not from the lines of the file with the same numbers.
 func TestSuggestFromTheShownHead(t *testing.T) {
 	a, file := prApp(t)
-	b := a.desk.CurText().Buf
+	b := a.Facts().Cur.Text().Buf
 	b.InsertAt(buffer.Pos{Row: 0, Col: 0}, "local1\nlocal2\n")
 	if err := b.Save(); err != nil {
 		t.Fatal(err)
 	}
-	*gitdiff.PartsForTest(a.desk.Diff()).Right = gitdiff.RightHead
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Right = gitdiff.RightHead
 	loadSides(a)
-	shown := a.desk.CurText()
-	if !shown.ReadOnlyShown() || a.desk.CurTab().Path() != file {
+	shown := a.Facts().Cur.Text()
+	if !shown.ReadOnlyShown() || inside(a).Desk.CurTab().Path() != file {
 		t.Fatal("the HEAD view is not shown")
 	}
 	shown.Buf.Cur = buffer.Pos{Row: 9, Col: 0}
-	SpaceMode(a, "v", "c")
-	if a.pulls.Review().Composer() == nil {
-		t.Fatalf("no comment editor: %q", a.status.Msg().String())
+	state.SpaceMode(a.State, "v", "c")
+	if inside(a).Review.Composer() == nil {
+		t.Fatalf("no comment editor: %q", inside(a).Status.Msg().String())
 	}
 	a.HandleKey(keys.Key{
 		Code:        's',
@@ -128,7 +129,7 @@ func TestSuggestFromTheShownHead(t *testing.T) {
 		BaseCode:    0,
 		Repeat:      false,
 	})
-	if got := a.pulls.Review().Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
+	if got := inside(a).Review.Composer().Input().Value(); got != "```suggestion\nchanged\n```\n" {
 		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
 	}
 }

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -39,25 +39,25 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		mode   editkeys.Mode
-		change func(a *State, t *desk.Tab) []event.Effect
+		change func(a *editor, t *desk.Tab) []event.Effect
 		want   string
 	}{
-		{name: "a key", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []event.Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
-		{name: "a paste", mode: editkeys.Insert, change: func(a *State, _ *desk.Tab) []event.Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
-		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *State, _ *desk.Tab) []event.Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
-		{name: "the formatter", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []event.Effect {
+		{name: "a key", mode: editkeys.Insert, change: func(a *editor, _ *desk.Tab) []event.Effect { return a.Update(textKey("x")) }, want: "xone\ntwo\n"},
+		{name: "a paste", mode: editkeys.Insert, change: func(a *editor, _ *desk.Tab) []event.Effect { return a.Update(keys.Paste{Content: "a\nb"}) }, want: "a\nbone\ntwo\n"},
+		{name: "a command of the normal mode", mode: editkeys.Normal, change: func(a *editor, _ *desk.Tab) []event.Effect { return a.Update(textKey("d")) }, want: "ne\ntwo\n"},
+		{name: "the formatter", mode: editkeys.Normal, change: func(a *editor, tb *desk.Tab) []event.Effect {
 			return a.Update(event.LSPReply{Reply: language.Rewritten{Tab: tb, In: before, Out: "one\n\ntwo\n", Err: nil, Save: false}})
 		}, want: "one\n\ntwo\n"},
-		{name: "the language server", mode: editkeys.Normal, change: func(a *State, tb *desk.Tab) []event.Effect {
+		{name: "the language server", mode: editkeys.Normal, change: func(a *editor, tb *desk.Tab) []event.Effect {
 			return a.Update(event.LSPReply{Reply: language.Formatting{Tab: tb, Edits: []lspdata.TextEdit{lspEdit}, Save: false}})
 		}, want: "ONE\ntwo\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, before)
-			a.settings.Config.Editor.AutoSave = true
-			tb := a.desk.CurText()
+			inside(a).Cfg.Editor.AutoSave = true
+			tb := a.Facts().Cur.Text()
 			if c.mode == editkeys.Insert {
-				a.editKeys.StartInsert()
+				inside(a).EditKeys.StartInsert()
 			}
 			effs := c.change(a, tb)
 			got := tb.Buf.Text()
@@ -87,8 +87,8 @@ func TestEveryWayToChangeTheText(t *testing.T) {
 // undo brings back the text before, which is one.
 func TestReloadIsNoChangeToSave(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	a.settings.Config.Editor.AutoSave = true
-	tb := a.desk.CurText()
+	inside(a).Cfg.Editor.AutoSave = true
+	tb := a.Facts().Cur.Text()
 	touchLater(t, tb.Buf.Path, "agent\n")
 	effs := a.Update(event.WatchTick{})
 	if tb.Buf.Text() != "agent\n" || tb.Dirty() || len(timersOf(effs)) != 0 {

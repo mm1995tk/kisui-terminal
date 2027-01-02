@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -11,20 +11,17 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// The menu of Space, the palette and the operations go together: each row does an operation
-// that is there or a ":" command that is there, and no operation is out of reach.
-func TestRowsAndOperationsGoTogether(t *testing.T) {
-	reached := map[string]bool{}
+// Each row of the menu of Space and of the palette does one thing: an operation, or a ":"
+// command that is there. That the operations are there, and that none is out of reach, is
+// checked where they are put together.
+func TestRowsDoOneThing(t *testing.T) {
 	check := func(row, name, line string) {
 		switch {
 		case (name == "") == (line == ""):
 			t.Errorf("%s does %q and %q: a row has a name or a : command", row, name, line)
-		case name != "" && named[name] == nil:
-			t.Errorf("%s: there is no operation %q", row, name)
 		case line != "" && excmd.Parse(line).What == excmd.Command(excmd.Unknown{}):
 			t.Errorf("%s: there is no command :%s", row, line)
 		}
-		reached[name] = true
 	}
 	var walk func(path string, rows []spacemenu.Node)
 	walk = func(path string, rows []spacemenu.Node) {
@@ -43,20 +40,27 @@ func TestRowsAndOperationsGoTogether(t *testing.T) {
 	for _, c := range palette.Commands() {
 		check(c.Name.String(), c.Cmd, c.Ex)
 	}
-	for name := range named {
-		if !reached[name] {
-			t.Errorf("no row does the operation %q", name)
-		}
-	}
 }
 
 // Without a pull request, the palette says where reviewing works.
 func TestReviewOperationsNeedAPullRequest(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	for name := range reviewOperations {
-		a.status.Clear()
-		if effs := a.operate(name, ""); effs != nil || !dicttest.Is(a.status.Msg(), dict.Dict.ReviewNeedPR) {
-			t.Errorf("%s: %v, %q", name, effs, a.status.Msg())
+	reviewing := map[string]bool{}
+	for _, n := range spacemenu.Find(spacemenu.Tree, "v").Rows {
+		reviewing[n.Cmd] = true
+	}
+	for _, c := range palette.Commands() {
+		if !reviewing[c.Cmd] {
+			continue
 		}
+		delete(reviewing, c.Cmd)
+		name := c.Name.String()
+		inside(a).Status.Clear()
+		if effs := fromPalette(a, name); effs != nil || !dicttest.Is(inside(a).Status.Msg(), dict.Dict.ReviewNeedPR) {
+			t.Errorf("%s: %v, %q", name, effs, inside(a).Status.Msg())
+		}
+	}
+	if len(reviewing) != 0 {
+		t.Errorf("not in the palette: %v", reviewing)
 	}
 }

@@ -1,10 +1,9 @@
-package state
+package state_test
 
 import (
 	"slices"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/cmdline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
@@ -17,9 +16,9 @@ import (
 // takes is something that takes every key while it is open.
 type takes struct {
 	name  string
-	open  func(a *State)
-	shown func(a *State) bool
-	typed func(a *State) string // the text typed into it; nil when it takes none
+	open  func(a *editor)
+	shown func(a *editor) bool
+	typed func(a *editor) string // the text typed into it; nil when it takes none
 }
 
 // takers is all of them, the one that has the keys first when all are open.
@@ -30,81 +29,82 @@ func takers() []takes {
 	return []takes{
 		{
 			name:  "the question before quitting",
-			open:  func(a *State) { a.ask.OpenLeaving(question()) },
-			shown: func(a *State) bool { return a.ask.Leaving() },
+			open:  func(a *editor) { inside(a).Ask.OpenLeaving(question()) },
+			shown: func(a *editor) bool { return inside(a).Ask.Leaving() },
 			typed: nil,
 		},
 		{
 			name: "the trust of the folder",
-			open: func(a *State) {
-				a.trust.AskForPR()
+			open: func(a *editor) {
+				inside(a).Trust.AskForPR()
 			},
-			shown: func(a *State) bool { return a.trust.Ask() != nil },
+			shown: func(a *editor) bool { return inside(a).Trust.Ask() != nil },
 			typed: nil,
 		},
 		{
 			name:  "the project search",
-			open:  func(a *State) { a.SearchWindow().Open(search.FQuery) },
-			shown: func(a *State) bool { return a.search.Open() },
-			typed: func(a *State) string { return a.search.In(search.FQuery).Value() },
+			open:  func(a *editor) { a.SearchWindow().Open(search.FQuery) },
+			shown: func(a *editor) bool { return inside(a).Search.Open() },
+			typed: func(a *editor) string { return inside(a).Search.In(search.FQuery).Value() },
 		},
 		{
 			name:  "the palette",
-			open:  func(a *State) { a.pal.Show(a.root, "") },
-			shown: func(a *State) bool { return a.pal.Open() },
-			typed: func(a *State) string { return a.pal.Input().Value() },
+			open:  func(a *editor) { inside(a).Pal.Show(a.Facts().Root, "") },
+			shown: func(a *editor) bool { return inside(a).Pal.Open() },
+			typed: func(a *editor) string { return inside(a).Pal.Input().Value() },
 		},
 		{
 			name: "the comment editor",
-			open: func(a *State) {
-				a.pulls.Review().Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
+			open: func(a *editor) {
+				inside(a).Review.Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
 			},
-			shown: func(a *State) bool { return a.pulls.Review().Composing() },
-			typed: func(a *State) string { return a.pulls.Review().Composer().Input().Value() },
+			shown: func(a *editor) bool { return a.Facts().Composing },
+			typed: func(a *editor) string { return inside(a).Review.Composer().Input().Value() },
 		},
 		{
 			name:  "a question",
-			open:  func(a *State) { a.ask.Open(question()) },
-			shown: func(a *State) bool { return a.ask.Asking() },
+			open:  func(a *editor) { inside(a).Ask.Open(question()) },
+			shown: func(a *editor) bool { return inside(a).Ask.Asking() },
 			typed: nil,
 		},
 		{
 			name: "the change an agent asks to make",
-			open: func(a *State) {
-				a.link.Propose("x", a.desk.CurText().Path(), "one\n", "two\n", make(chan ide.Reply, 1))
+			open: func(a *editor) {
+				path := a.Facts().Cur.Text().Path()
+				ideCallRaw(a, "openDiff", map[string]any{"old_file_path": path, "new_file_path": path, "new_file_contents": "two\n", "tab_name": "x"})
 			},
-			shown: func(a *State) bool { return a.link.Proposals().Len() > 0 },
+			shown: func(a *editor) bool { return inside(a).Proposals.Len() > 0 },
 			typed: nil,
 		},
 		{
 			name:  "the context for the agent",
-			open:  func(a *State) { a.link.Agent().OfferContext("context") },
-			shown: func(a *State) bool { return a.link.Agent().Context() != nil },
+			open:  func(a *editor) { inside(a).Agent.OfferContext("context") },
+			shown: func(a *editor) bool { return inside(a).Agent.Context() != nil },
 			typed: nil,
 		},
 		{
 			name:  "the command line",
-			open:  func(a *State) { a.cmd.Open(cmdline.GoTo, "") },
-			shown: func(a *State) bool { return a.cmd.IsOpen() },
-			typed: func(a *State) string { return a.cmd.Input().Value() },
+			open:  func(a *editor) { inside(a).Cmd.Open(cmdline.GoTo, "") },
+			shown: func(a *editor) bool { return inside(a).Cmd.IsOpen() },
+			typed: func(a *editor) string { return inside(a).Cmd.Input().Value() },
 		},
 		{
 			name:  "the find box",
-			open:  func(a *State) { a.FindBox().Open(a.desk.Cur(), false) },
-			shown: func(a *State) bool { return a.find.Open() },
-			typed: func(a *State) string { return a.find.Input().Value() },
+			open:  func(a *editor) { a.FindBox().Open(a.Facts().Cur.Tab, false) },
+			shown: func(a *editor) bool { return a.Facts().FindOpen },
+			typed: func(a *editor) string { return inside(a).Find.Input().Value() },
 		},
 		{
 			name:  "the resize mode",
-			open:  func(a *State) { a.Regions().StartResize() },
-			shown: func(a *State) bool { return a.regions.Layout().ResizeMode },
+			open:  func(a *editor) { a.Regions().StartResize() },
+			shown: func(a *editor) bool { return a.Facts().Layout.ResizeMode },
 			typed: nil,
 		},
 	}
 }
 
 // cursorsIn is the text of each field that shows the cursor.
-func cursorsIn(a *State) []string {
+func cursorsIn(a *editor) []string {
 	var out []string
 	for _, p := range a.Popups(popupRoom()) {
 		for _, f := range p.Fields {
@@ -153,7 +153,7 @@ func TestOneOfTwoOpenTakesTheInput(t *testing.T) {
 				if first.shown(a) || !second.shown(a) {
 					t.Errorf("%s over %s: after Esc, open: %v and %v; want only the second", first.name, second.name, first.shown(a), second.shown(a))
 				}
-				if got := a.desk.CurText().Buf.Text(); got != "one\ntwo\n" {
+				if got := a.Facts().Cur.Text().Buf.Text(); got != "one\ntwo\n" {
 					t.Errorf("%s over %s: the text is %q", first.name, second.name, got)
 				}
 			}

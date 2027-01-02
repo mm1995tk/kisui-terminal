@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -12,12 +12,12 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -64,12 +64,12 @@ func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)
 // thread of the card. The review is read again after each.
 func TestReviewGoesToTheHostOnce(t *testing.T) {
 	a, _ := prApp(t)
-	a.root = glabfake.Repo(t, "https://gitlab.com/g/r.git")
-	*pullreq.PartsForTest(&a.pulls).Root = a.root
-	pr := *a.desk.Diff().Pr()
+	*inside(a).Root = glabfake.Repo(t, "https://gitlab.com/g/r.git")
+	*pullreq.PartsForTest(inside(a).Pulls).Root = a.Facts().Root
+	pr := *inside(a).Desk.Diff().Pr()
 	pr.ID, pr.Host, pr.HeadRefOid = "42", prdata.GitLab, glabfake.Head
-	*gitdiff.PartsForTest(a.desk.Diff()).Pr = &pr
-	a.pulls.Review().Show(&pr)
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Pr = &pr
+	inside(a).Review.Show(&pr)
 	calls := fakeGlab(t, glabfake.New().Answer)
 	// posts are the runs that change something on the host since the last look
 	posts := func() []string {
@@ -83,7 +83,7 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		return out
 	}
 	submit := func(text string) []event.Effect {
-		a.pulls.Review().Composer().Input().SetValue(text)
+		inside(a).Review.Composer().Input().SetValue(text)
 		return a.HandleKey(keys.Key{
 			Code:        keys.KeyEnter,
 			Mod:         keys.ModCtrl,
@@ -99,16 +99,16 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		if len(effs) != 1 {
 			t.Fatalf("%s: effects = %#v", what, effs)
 		}
-		loads := *review.PartsForTest(a.pulls.Review()).Seq
+		loads := *review.PartsForTest(inside(a).Review).Seq
 		effs = a.HandleEvent(runOf(t, effs))
-		if !dicttest.Is(a.status.Msg(), says) || a.status.Bad() || len(effs) != 1 || *review.PartsForTest(a.pulls.Review()).Seq != loads+1 {
-			t.Errorf("%s: says %s, %d effects, load %d after %d", what, a.status.Msg().String(), len(effs), *review.PartsForTest(a.pulls.Review()).Seq, loads)
+		if !dicttest.Is(inside(a).Status.Msg(), says) || inside(a).Status.Bad() || len(effs) != 1 || *review.PartsForTest(inside(a).Review).Seq != loads+1 {
+			t.Errorf("%s: says %s, %d effects, load %d after %d", what, inside(a).Status.Msg().String(), len(effs), *review.PartsForTest(inside(a).Review).Seq, loads)
 		}
 	}
 	card := func(p *prdata.Thread) {
-		a.pulls.Review().OpenCard(p, p.Path)
+		inside(a).Review.OpenCard(p, p.Path)
 	}
-	*review.PartsForTest(a.pulls.Review()).Pending = []*prdata.Thread{{
+	*review.PartsForTest(inside(a).Review).Pending = []*prdata.Thread{{
 		Path:     "a.go",
 		Lines:    prline.Line(prline.Head, 2),
 		Comments: []prdata.Comment{{Body: "one", Author: "", Created: time.Time{}}},
@@ -118,10 +118,10 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		Outdated: false,
 		Pending:  true,
 	}}
-	SpaceMode(a, "v", "R")
+	state.SpaceMode(a.State, "v", "R")
 	effs := submit("all in all")
-	if !dicttest.Is(a.status.Msg(), dict.Dict.ReviewSubmitting) || len(posts()) != 0 {
-		t.Errorf("sent on the main loop: %s", a.status.Msg().String())
+	if !dicttest.Is(inside(a).Status.Msg(), dict.Dict.ReviewSubmitting) || len(posts()) != 0 {
+		t.Errorf("sent on the main loop: %s", inside(a).Status.Msg().String())
 	}
 	done("review", effs, dict.Dict.ReviewSubmitted)
 	drafts, published := 0, 0 // the body is a draft too
@@ -132,8 +132,8 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 			drafts++
 		}
 	}
-	if drafts != 2 || published != 1 || len(*review.PartsForTest(a.pulls.Review()).Pending) != 0 {
-		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(*review.PartsForTest(a.pulls.Review()).Pending))
+	if drafts != 2 || published != 1 || len(*review.PartsForTest(inside(a).Review).Pending) != 0 {
+		t.Errorf("the review: %d drafts, published %d times, %d comments wait", drafts, published, len(*review.PartsForTest(inside(a).Review).Pending))
 	}
 	thread := prdata.Thread{
 		Path:     "a.go",
@@ -146,13 +146,13 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 		Pending:  false,
 	}
 	card(&thread)
-	a.areaKey(regions.AreaCard, "r")
+	a.HandleKey(textKey("r"))
 	done("reply", submit("yes"), dict.Dict.ReviewReplied)
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9/notes") || !strings.Contains(got[0], "yes") {
 		t.Errorf("the reply ran %q", got)
 	}
 	card(&thread)
-	effs, _ = a.areaKey(regions.AreaCard, "x")
+	effs = a.HandleKey(textKey("x"))
 	done("resolve", effs, dict.Dict.ReviewResolved)
 	if got := posts(); len(got) != 1 || !strings.Contains(got[0], "projects/42/merge_requests/7/discussions/ab9") || !strings.Contains(got[0], "resolved") {
 		t.Errorf("resolving ran %q", got)
@@ -164,18 +164,18 @@ func TestReviewGoesToTheHostOnce(t *testing.T) {
 func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one","headRefName":"feature"},{"number":8,"title":"two","headRefName":"feature"}]`)
-	a.root, *pullreq.PartsForTest(&a.pulls).Root, pullreq.PartsForTest(&a.pulls).Repo.Branch = root, root, "feature"
-	effs := SpaceMode(a, "g", "p")
-	if a.status.Msg().String() != dict.Current().DiffFindingPR() || calls() != "" {
-		t.Errorf("asked on the main loop: %s", a.status.Msg().String())
+	*inside(a).Root, *pullreq.PartsForTest(inside(a).Pulls).Root, pullreq.PartsForTest(inside(a).Pulls).Repo.Branch = root, root, "feature"
+	effs := state.SpaceMode(a.State, "g", "p")
+	if inside(a).Status.Msg().String() != dict.Current().DiffFindingPR() || calls() != "" {
+		t.Errorf("asked on the main loop: %s", inside(a).Status.Msg().String())
 	}
-	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !a.pal.Open() || !a.status.Msg().IsZero() {
-		t.Fatalf("the list: open=%v msg=%s effects=%#v", a.pal.Open(), a.status.Msg().String(), effs)
+	if effs := a.HandleEvent(runOf(t, effs)); effs != nil || !inside(a).Pal.Open() || !inside(a).Status.Msg().IsZero() {
+		t.Fatalf("the list: open=%v msg=%s effects=%#v", inside(a).Pal.Open(), inside(a).Status.Msg().String(), effs)
 	}
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--head\nfeature\n") {
 		t.Errorf("the pull requests of the branch ran gh with %q", got)
 	}
-	a.pal.FitIn(a.regions.Sizes(), a.settings.Commands) // as drawing the list does
+	inside(a).Pal.FitIn(inside(a).Regions.Sizes(), *inside(a).Commands) // as drawing the list does
 	a.HandleKey(keys.Key{
 		Code:        keys.KeyDown,
 		Mod:         0,
@@ -193,8 +193,8 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 		Repeat:      false,
 	})
 	runOf(t, effs)
-	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || a.status.Msg().String() != dict.Current().DiffFindingPR() {
-		t.Errorf("the one picked ran gh with %q (%s)", got, a.status.Msg().String())
+	if got := calls(); !strings.HasPrefix(got, "pr\nview\n8\n") || inside(a).Status.Msg().String() != dict.Current().DiffFindingPR() {
+		t.Errorf("the one picked ran gh with %q (%s)", got, inside(a).Status.Msg().String())
 	}
 }
 
@@ -203,9 +203,9 @@ func TestBranchPRIsPickedFromTheHost(t *testing.T) {
 func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	root, calls := fakeGH(t, `[{"number":7,"title":"one"},{"number":8,"title":"two"}]`)
-	a.root = root
-	*pullreq.PartsForTest(&a.pulls).Root = a.root
-	none := event.PullReply{Reply: pullreq.OfBranch{Seq: a.desk.Diff().PrSeq(), PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}}
+	*inside(a).Root = root
+	*pullreq.PartsForTest(inside(a).Pulls).Root = a.Facts().Root
+	none := event.PullReply{Reply: pullreq.OfBranch{Seq: inside(a).Desk.Diff().PrSeq(), PRs: nil, Right: gitdiff.RightHead, Quiet: false, Err: nil}}
 	list, ok := pullReply(t, a.HandleEvent(none)).(pullreq.List)
 	if !ok || list.Err != nil || len(list.PRs) != 2 || list.Right != gitdiff.RightHead {
 		t.Fatalf("list = %+v", list)
@@ -213,11 +213,11 @@ func TestOpenPRsAreListedFromTheHost(t *testing.T) {
 	if got := calls(); !strings.HasPrefix(got, "pr\nlist\n--limit\n100\n") {
 		t.Errorf("the list ran gh with %q", got)
 	}
-	if a.HandleEvent(event.PullReply{Reply: list}); !a.pal.Open() || len(a.pal.Rows()) != 2 {
-		t.Errorf("open=%v items=%d", a.pal.Open(), len(a.pal.Rows()))
+	if a.HandleEvent(event.PullReply{Reply: list}); !inside(a).Pal.Open() || len(inside(a).Pal.Rows()) != 2 {
+		t.Errorf("open=%v items=%d", inside(a).Pal.Open(), len(inside(a).Pal.Rows()))
 	}
 	t.Setenv("GH_EXIT", "1")
-	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !a.status.Bad() {
-		t.Errorf("a list that failed says %s", a.status.Msg().String())
+	if a.HandleEvent(runOf(t, a.HandleEvent(none))); !inside(a).Status.Bad() {
+		t.Errorf("a list that failed says %s", inside(a).Status.Msg().String())
 	}
 }

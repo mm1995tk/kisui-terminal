@@ -4,6 +4,8 @@ import (
 	"maps"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/spacemenu"
 )
 
 // The operations of the editor that have a name: the menu of Space (feature/spacemenu), the
@@ -27,6 +29,34 @@ func init() {
 			}
 		}
 		maps.Copy(named, part)
+	}
+	checkRows(named)
+}
+
+// checkRows panics unless each row of the menu and of the palette that names an operation
+// names one of ops, and a row names each of ops: another could not be reached.
+func checkRows(ops operations) {
+	reached := map[string]bool{"": true} // a row with no name is a ":" command
+	for _, c := range palette.Commands() {
+		reached[c.Cmd] = true
+	}
+	var walk func(rows []spacemenu.Node)
+	walk = func(rows []spacemenu.Node) {
+		for _, n := range rows {
+			reached[n.Cmd] = true
+			walk(n.Rows)
+		}
+	}
+	walk(spacemenu.Tree)
+	for name := range reached {
+		if name != "" && ops[name] == nil {
+			panic("there is no operation " + name)
+		}
+	}
+	for name := range ops {
+		if !reached[name] {
+			panic("no row does the operation " + name)
+		}
 	}
 }
 
