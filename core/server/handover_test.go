@@ -700,6 +700,36 @@ func TestHandoverKeepsExitRule(t *testing.T) {
 	}
 }
 
+// 終わって残したペイン（kisui pane open のコマンドが終わった後のもの）も、次の serve に渡す。ワークスペースと出力が残り、始め直せる。
+func TestHandoverPassesEndedKeptPane(t *testing.T) {
+	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
+	_, sock := startFast(t)
+	c, nt := termClient(t, sock)
+	ctx := context.Background()
+	var cmd struct {
+		ID     string `json:"id"`
+		TermID string `json:"termId"`
+	}
+	if err := c.Call(ctx, "workspace.create", map[string]any{"argv": []string{"/bin/sh", "-c", "printf done"}}, &cmd); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the command ends", func() bool { return nt.find("term.exit") != nil })
+	handOver(t, c, sock)
+	c2, _ := termClient(t, sock)
+	if x := listTerms(t, c2)[cmd.TermID]; x == nil || x["alive"] != false {
+		t.Fatalf("the ended pane after the handover: %v", x)
+	}
+	if w := listWS(t, c2).find(cmd.ID); w == nil || !slices.Equal(w.Terms, []string{cmd.TermID}) {
+		t.Errorf("the workspace of the ended pane after the handover: %+v", w)
+	}
+	if out := attachTerm(t, c2, cmd.TermID).snapshot(t); !bytes.Contains(out, []byte("done")) {
+		t.Errorf("the output of the command after the handover: %q", out)
+	}
+	if err := c2.Call(ctx, "term.restart", map[string]any{"termId": cmd.TermID}, nil); err != nil {
+		t.Errorf("restart the ended pane after the handover: %v", err)
+	}
+}
+
 // 渡す版は 2 だけ（プライマリターミナルの区別が無い形。#552）。版 1 しか受け取れない serve には渡さない。
 func TestHandoverVersions(t *testing.T) {
 	_, sock := start(t)
