@@ -230,6 +230,13 @@ if (import.meta.vitest) {
       expect(other.asked).toStrictEqual([]);
     });
 
+    it("一覧に無いペインへの頼みは、聞かずに通す（断るのは kisui serve）", async () => {
+      const rq = { cmd: "read", to: "nothing" };
+      const { r, asked } = await ask(rq, { each });
+      expect(r).toStrictEqual({ run: rq, askEach: false });
+      expect(asked).toStrictEqual([]);
+    });
+
     it("相手のペインを引けなければ、聞かずにその理由で断る", async () => {
       const { r, asked } = await ask(
         { cmd: "read", to: "a" },

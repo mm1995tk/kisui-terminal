@@ -732,12 +732,13 @@ if (import.meta.vitest) {
     });
 
     it("キーを向けているペインが消えたら、同じ場所のペインに向ける。端なら 1 つ前", () => {
-      const { g } = setup(tab("t1 t2 t3"));
-      g.update(tab("t2 t3"));
-      expect(g.activeId).toBe("t2");
-      g.activate("t3");
-      g.update(tab("t2"));
-      expect(g.activeId).toBe("t2");
+      const { g } = setup(tab("t1 t2 t3 t4"));
+      g.activate("t2");
+      g.update(tab("t1 t3 t4"));
+      expect(g.activeId).toBe("t3");
+      g.activate("t4");
+      g.update(tab("t1 t3"));
+      expect(g.activeId).toBe("t3");
     });
 
     it("ターミナルでないペインには、ターミナルの後でキーを向けられる。消えたら、前のターミナルに戻る", () => {
@@ -811,6 +812,13 @@ if (import.meta.vitest) {
       expect(f.focus).toStrictEqual(["t1", "t2", "t2"]);
     });
 
+    it("この画面が描いている間は、移ったあとに届いた古い一覧で、キーを戻さない", () => {
+      const { g } = setup(tab("t1 t2", { focused: "t1" }));
+      g.activate("t2");
+      g.update(tab("t1 t2", { focused: "t1" }));
+      expect(g.activeId).toBe("t2");
+    });
+
     it("別の画面（Detached Window の画面）が描いている間は、知らせずに、serve のフォーカスに合わせる", async () => {
       const { f, g, seen } = setup(tab("t1 t2", { extras, focused: "t1" }));
       seen.remote = true;
@@ -849,6 +857,7 @@ if (import.meta.vitest) {
         return { termId: "t10", pid: 1, cwd: "/w" };
       };
       await g.add();
+      expect(g.paneIds).toStrictEqual(["t1", "t10"]);
       g.update(tab("t1 t10"));
       expect(g.paneIds).toStrictEqual(["t1", "t10"]);
       expect(g.activeId).toBe("t10");
@@ -1159,6 +1168,17 @@ if (import.meta.vitest) {
       expect(g.paneIds).toStrictEqual(["t1", "t2"]);
       expect(f.calls.map((c) => c.method)).toStrictEqual(["extra.close"]);
       expect(kept).toStrictEqual(["unsaved"]);
+    });
+
+    it("App が一覧から消えたあとなら、閉じる返事が来ていなくても、次に閉じるとターミナルを閉じる", async () => {
+      const { f, g } = setup(at, {
+        "extra.close": () => new Promise(() => {}),
+      });
+      expect(g.closeActive()).toBe("asked");
+      g.update(tab("t1 t2", { focused: "t2" }));
+      expect(g.closeActive()).toBe(true);
+      await settle();
+      expect(f.params("term.close")).toHaveLength(1);
     });
   });
 }

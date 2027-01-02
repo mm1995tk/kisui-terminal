@@ -129,6 +129,7 @@ if (import.meta.vitest) {
       "tauri://localhost/",
       "kisui-key://key?n=x",
       "https://user:pw@a.example/",
+      "https://user@a.example/",
       "https://a.example/\nx",
     ])("開かない：%j", (input) => {
       expect(urlOrSearch(input)).toBeNull();
