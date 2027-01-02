@@ -1,27 +1,40 @@
-package snippet
+package snippet_test
 
 import (
-	"reflect"
+	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-func TestParse(t *testing.T) {
-	cases := []struct {
-		in    string
-		text  string
-		stops []stop
-	}{
-		{in: "Printf(${1:format}, ${2:a...})", text: "Printf(format, a...)", stops: []stop{{n: 1, start: 7, end: 13}, {n: 2, start: 15, end: 19}}},
-		{in: "f($1)$0", text: "f()", stops: []stop{{n: 1, start: 2, end: 2}, {n: 0, start: 3, end: 3}}},
-		{in: "${1|a,b|} x", text: "a x", stops: []stop{{n: 1, start: 0, end: 1}}},
-		{in: `\$1 \} ${1:x}`, text: "$1 } x", stops: []stop{{n: 1, start: 5, end: 6}}},
-		{in: "${1:a ${2:b}}", text: "a b", stops: []stop{{n: 2, start: 2, end: 3}, {n: 1, start: 0, end: 3}}},
-		{in: "${TM_FILENAME:x}$HOME", text: "x", stops: nil},
-	}
-	for _, c := range cases {
-		text, stops := parse(c.in)
-		if text != c.text || !reflect.DeepEqual(stops, c.stops) {
-			t.Errorf("%q: got %q %v, want %q %v", c.in, text, stops, c.text, c.stops)
+// The text a snippet expands to, and the places Tab goes to in it, in order: the
+// last one is the end.
+func TestExpand(t *testing.T) {
+	for _, c := range []struct{ in, text, stops string }{
+		{in: "Printf(${1:format}, ${2:a...})", text: "Printf(format, a...)", stops: "7-13 15-19 20-20"},
+		{in: "f($1)$0", text: "f()", stops: "2-2 3-3"},
+		{in: "${1|a,b|} x", text: "a x", stops: "0-1 3-3"},
+		{in: `\$1 \} ${1:x}`, text: "$1 } x", stops: "5-6 6-6"},
+		{in: "${1:a ${2:b}}", text: "a b", stops: "0-3 2-3 3-3"},
+		{in: "${TM_FILENAME:x}$HOME", text: "x", stops: "1-1"},
+	} {
+		s, b := started(t, "", c.in)
+		stops := []string{selected(b)}
+		for s.Key("tab", b) {
+			stops = append(stops, selected(b))
+		}
+		if got := strings.Join(stops, " "); b.Text() != c.text || got != c.stops {
+			t.Errorf("%q: got %q %s, want %q %s", c.in, b.Text(), got, c.text, c.stops)
 		}
 	}
+}
+
+// selected is the columns of what b has selected, or of its cursor.
+func selected(b *buffer.Buffer) string {
+	from, to, ok := b.Selection()
+	if !ok {
+		from, to = b.Cur, b.Cur
+	}
+	return fmt.Sprintf("%d-%d", from.Col, to.Col)
 }

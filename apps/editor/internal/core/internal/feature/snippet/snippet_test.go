@@ -1,17 +1,18 @@
-package snippet
+package snippet_test
 
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // started is a buffer with text, the snippet put at its end, and the snippet.
-func started(t *testing.T, text, snip string) (*State, *buffer.Buffer) {
+func started(t *testing.T, text, snip string) (*snippet.State, *buffer.Buffer) {
 	t.Helper()
 	b := buffer.New()
 	b.Insert(text)
-	var s State
+	var s snippet.State
 	s.Start(b, b.Cur, snip)
 	return &s, b
 }
