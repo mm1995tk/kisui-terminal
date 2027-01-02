@@ -118,6 +118,7 @@ func (f *Feed) Snapshot(maxScrollback int) <-chan Result {
 // 新しいほうから scrollback 行まで足したもの。色や装飾は入らず、行末の空白と、終わりの空の行（プロンプトより下の、まだ何も
 // 書かれていない行）を落とし、字があれば改行で終える。wait より長くかかるなら ErrNotReady。
 func (f *Feed) Text(scrollback int, wait time.Duration) (string, error) {
+	began := time.Now()
 	res := f.request(&snapReq{max: scrollback, text: true, res: make(chan Result, 1)})
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
@@ -125,6 +126,10 @@ func (f *Feed) Text(scrollback int, wait time.Duration) (string, error) {
 	case r := <-res:
 		if r.Err != nil {
 			return "", r.Err
+		}
+		// 答えと timer が両方揃っていると、select はどちらを選ぶか決まらない
+		if time.Since(began) > wait {
+			return "", ErrNotReady
 		}
 		return trimBlank(string(r.Data)), nil
 	case <-timer.C:
