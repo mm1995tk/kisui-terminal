@@ -127,12 +127,12 @@ func TestOpenNotUTF8(t *testing.T) {
 	sjis := filepath.Join(filepath.Dir(ps[0]), "sjis")
 	write(t, sjis, "\x93\xfa\x96\x7b\n")
 	outs := open(t, s, sjis)
-	if n, ok := outs[len(outs)-1].(desk.Notice); !ok || !n.Bad || !dicttest.Is(n.Msg.String(), dict.Dict.BufferNotUTF8) {
+	if n, ok := outs[len(outs)-1].(desk.Notice); !ok || !n.Bad || !dicttest.Is(n.Msg, dict.Dict.BufferNotUTF8) {
 		t.Errorf("opening gave %v", outs)
 	}
 	s.CurText().Buf.Insert("x")
 	outs = s.TakeRefused()
-	if len(outs) != 1 || !dicttest.Is(outs[0].(desk.Failed).Err.Error(), dict.Dict.BufferNotUTF8) {
+	if len(outs) != 1 || outs[0].(desk.Failed).Err.Error() != dict.Current().BufferNotUTF8() {
 		t.Errorf("typing gave %v", outs)
 	}
 	if _, found := s.Texts()[sjis]; found {
