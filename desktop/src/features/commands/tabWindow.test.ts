@@ -1,26 +1,23 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { tabKindOf } from "./tabWindow.ts";
 
 describe("tabKindOf（出している中身の、タブの種類）", () => {
   it("ターミナルのタブは terminal", () => {
-    assert.equal(
-      tabKindOf({ kind: "term", target: "pc", ws: "w1", title: "" }),
+    expect(tabKindOf({ kind: "term", target: "pc", ws: "w1", title: "" })).toBe(
       "terminal",
     );
   });
 
   it("ページのタブは、そのページの種類", () => {
-    assert.equal(tabKindOf({ kind: "browser", id: "b1" }), "browser");
-    assert.equal(
+    expect(tabKindOf({ kind: "browser", id: "b1" })).toBe("browser");
+    expect(
       tabKindOf({ kind: "db", id: "d1", target: "pc", connection: "main" }),
-      "db",
-    );
-    assert.equal(tabKindOf({ kind: "empty", id: "e1", target: "pc" }), "empty");
+    ).toBe("db");
+    expect(tabKindOf({ kind: "empty", id: "e1", target: "pc" })).toBe("empty");
   });
 
   it("何も出していなければ undefined", () => {
-    assert.equal(tabKindOf(undefined), undefined);
+    expect(tabKindOf(undefined)).toBeUndefined();
   });
 });

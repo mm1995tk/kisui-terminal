@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { DbCatalog } from "#desktop/infrastructure/rpc/protocol.ts";
 import {
@@ -67,7 +66,7 @@ function at(text: string, src = pg, explicit = false) {
 describe("sqlCompletion（SQL の入力欄の補完の候補）", () => {
   it("打った字で始まる予約語・テーブル・列だけを出す（途中に含むだけのものは出さない）", () => {
     const r = at("select * from orders where o|");
-    assert.deepEqual(r, {
+    expect(r).toStrictEqual({
       from: 27,
       options: [
         "ordered_at:column",
@@ -82,96 +81,91 @@ describe("sqlCompletion（SQL の入力欄の補完の候補）", () => {
       ],
     });
     // 途中に「or」を含むだけの users・audit.operations は出ない
-    assert.equal(
-      at("select * from users where em|")!.options[0],
+    expect(at("select * from users where em|")!.options[0]).toBe(
       "email:column",
     );
   });
 
   it("予約語は、打った字が小文字なら小文字、大文字を含めば大文字で出す", () => {
-    assert.ok(at("SEL|")!.options.includes("SELECT:keyword"));
-    assert.ok(at("sel|")!.options.includes("select:keyword"));
+    expect(at("SEL|")!.options.includes("SELECT:keyword")).toBeTruthy();
+    expect(at("sel|")!.options.includes("select:keyword")).toBeTruthy();
   });
 
   it("別名の後ろでは、そのテーブルの列だけを出す", () => {
-    assert.deepEqual(
+    expect(
       at("select o.| from orders o join users u on u.id = o.user_id")!.options,
-      ["id:column", "user_id:column", "ordered_at:column"],
-    );
-    assert.deepEqual(
+    ).toStrictEqual(["id:column", "user_id:column", "ordered_at:column"]);
+    expect(
       at("select u.e| from orders o join users as u on true")!.options,
-      ["email:column"],
-    );
+    ).toStrictEqual(["email:column"]);
   });
 
   it("テーブル名の後ろでは、そのテーブルの列を出す（FROM に無くても）", () => {
-    assert.deepEqual(at("select users.n|")!.options, ["name:column"]);
+    expect(at("select users.n|")!.options).toStrictEqual(["name:column"]);
   });
 
   it("スキーマ名の後ろでは、そのスキーマのテーブルを出す", () => {
-    assert.deepEqual(at("select * from audit.|")!.options, [
+    expect(at("select * from audit.|")!.options).toStrictEqual([
       "operations:table",
     ]);
   });
 
   it("分からない修飾の後ろでは出さない", () => {
-    assert.equal(at("select x.|"), null);
+    expect(at("select x.|")).toBeNull();
   });
 
   it("スキーマ名を書かないテーブルは、既定のスキーマのものだけを出す", () => {
     // audit.operations は既定のスキーマ（public）に無い
-    assert.equal(at("select * from op|"), null);
+    expect(at("select * from op|")).toBeNull();
     // 既定のスキーマが無ければ、全部のスキーマのテーブルを出す
-    assert.deepEqual(
+    expect(
       at("select * from op|", { ...pg, defaultSchema: null })!.options,
-      ["operations:table"],
-    );
+    ).toStrictEqual(["operations:table"]);
   });
 
   it("文字列とコメントの中では出さない", () => {
-    assert.equal(at("select 'sel|"), null);
-    assert.equal(at("select 1 -- sel|"), null);
-    assert.equal(at("/* sel|"), null);
-    assert.ok(at("select 'a' -- x\nsel|"));
+    expect(at("select 'sel|")).toBeNull();
+    expect(at("select 1 -- sel|")).toBeNull();
+    expect(at("/* sel|")).toBeNull();
+    expect(at("select 'a' -- x\nsel|")).toBeTruthy();
   });
 
   it("何も打っていなければ、頼まれたときだけ出す", () => {
-    assert.equal(at("select |"), null);
-    assert.ok(at("select |", pg, true)!.options.length > 0);
+    expect(at("select |")).toBeNull();
+    expect(at("select |", pg, true)!.options.length > 0).toBeTruthy();
   });
 
   it("スキーマを読んでいなければ、予約語だけを出す", () => {
-    assert.deepEqual(at("sel|", { dialect: "postgres" })!.options, [
+    expect(at("sel|", { dialect: "postgres" })!.options).toStrictEqual([
       "select:keyword",
     ]);
   });
 
   it("方言ごとの予約語を出す", () => {
-    assert.ok(at("ilik|")!.options.includes("ilike:keyword"));
-    assert.equal(at("ilik|", { dialect: "mysql" }), null);
-    assert.ok(
+    expect(at("ilik|")!.options.includes("ilike:keyword")).toBeTruthy();
+    expect(at("ilik|", { dialect: "mysql" })).toBeNull();
+    expect(
       at("sho|", { dialect: "mysql" })!.options.includes("show:keyword"),
-    );
+    ).toBeTruthy();
   });
 
   it("打ち終えた語そのものは候補に出さない", () => {
-    assert.equal(at("select|", { dialect: "postgres" }), null);
+    expect(at("select|", { dialect: "postgres" })).toBeNull();
   });
 });
 
 describe("tableRefs（文の中のテーブルの参照）", () => {
   it("FROM・JOIN・UPDATE・INTO の後ろのテーブルと別名を集める", () => {
-    assert.deepEqual(
+    expect(
       tableRefs(
         "select * from public.orders o, users as u join audit.operations where x = 1",
       ),
-      [
-        { schema: "public", table: "orders", alias: "o" },
-        { table: "users", alias: "u" },
-        { schema: "audit", table: "operations" },
-      ],
-    );
-    assert.deepEqual(tableRefs('update "Users" set a = 1'), [
+    ).toStrictEqual([
+      { schema: "public", table: "orders", alias: "o" },
+      { table: "users", alias: "u" },
+      { schema: "audit", table: "operations" },
+    ]);
+    expect(tableRefs('update "Users" set a = 1')).toStrictEqual([
       { table: '"Users"' },
     ]);
   });
@@ -208,44 +202,43 @@ describe("sqlCompletion の、引用符と文の区切り", () => {
   };
 
   it('引用符で囲まないと使えない名前は、囲んで入れる（PostgreSQL は "…"、MySQL は `…`）', () => {
-    assert.deepEqual(at2("select * from UserAcc|")!.options[0], {
+    expect(at2("select * from UserAcc|")!.options[0]).toStrictEqual({
       label: "UserAccounts",
       kind: "table",
       apply: '"UserAccounts"',
     });
-    assert.deepEqual(at2("select * from UserAcc|", "mysql")!.options[0], {
+    expect(at2("select * from UserAcc|", "mysql")!.options[0]).toStrictEqual({
       label: "UserAccounts",
       kind: "table",
     });
-    assert.deepEqual(at2('select u.ord| from "UserAccounts" u')!.options[0], {
+    expect(
+      at2('select u.ord| from "UserAccounts" u')!.options[0],
+    ).toStrictEqual({
       label: "order",
       kind: "column",
       apply: '"order"',
     });
-    assert.deepEqual(
+    expect(
       at2('select u.ord| from "UserAccounts" u', "mysql")!.options[0],
-      { label: "order", kind: "column", apply: "`order`" },
-    );
+    ).toStrictEqual({ label: "order", kind: "column", apply: "`order`" });
   });
 
   it("別名は、カーソルのある文の中だけで探す", () => {
-    assert.deepEqual(
+    expect(
       at("select o.id from orders o; select o.| from users o")!.options,
-      ["id:column", "name:column", "email:column"],
-    );
-    assert.deepEqual(
+    ).toStrictEqual(["id:column", "name:column", "email:column"]);
+    expect(
       at("select o.| from orders o; select o.id from users o")!.options,
-      ["id:column", "user_id:column", "ordered_at:column"],
-    );
+    ).toStrictEqual(["id:column", "user_id:column", "ordered_at:column"]);
   });
 
   it("PostgreSQL の $$ … $$ と E'…' の中では出さない", () => {
-    assert.equal(at("select $$some text sel|"), null);
-    assert.equal(at("select $fn$ x sel|"), null);
-    assert.ok(at("select $$a$$, sel|"));
-    assert.equal(at("select E'it\\'s sel|"), null);
+    expect(at("select $$some text sel|")).toBeNull();
+    expect(at("select $fn$ x sel|")).toBeNull();
+    expect(at("select $$a$$, sel|")).toBeTruthy();
+    expect(at("select E'it\\'s sel|")).toBeNull();
     // MySQL では $ は囲みではない
-    assert.ok(at("select $$ sel|", { dialect: "mysql" }));
+    expect(at("select $$ sel|", { dialect: "mysql" })).toBeTruthy();
   });
 });
 
@@ -283,12 +276,12 @@ describe("sqlCompletion の、大文字と小文字の違う名前（PostgreSQL�
   };
 
   it('引用符で囲んだ "Users" は字のとおり、囲まない Users は小文字の users を指す', () => {
-    assert.deepEqual(cols('select u.| from "Users" u'), ["Nick"]);
-    assert.deepEqual(cols("select u.| from Users u"), ["id"]);
-    assert.deepEqual(cols('select "Users".|'), ["Nick"]);
+    expect(cols('select u.| from "Users" u')).toStrictEqual(["Nick"]);
+    expect(cols("select u.| from Users u")).toStrictEqual(["id"]);
+    expect(cols('select "Users".|')).toStrictEqual(["Nick"]);
   });
 
   it("引用符で囲んだ別名は、字のとおりに比べる", () => {
-    assert.equal(cols('select "U".| from users u'), undefined);
+    expect(cols('select "U".| from users u')).toBeUndefined();
   });
 });

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { choiceIn, type Before } from "./detachedChoice.ts";
 import { browserKey, refKey, termKey, type TabRef } from "./refs.ts";
@@ -29,22 +28,22 @@ describe("choiceIn：Detached Window が並びを受けたあとに出すもの"
 
   it("初めて受けたら、選んでいた中身。無ければ、最初のターミナル", () => {
     const none: Before = { tabs: [] };
-    assert.deepEqual(choose(none, [A, T1, T2], T2), {
+    expect(choose(none, [A, T1, T2], T2)).toStrictEqual({
       term: termKey("dev", "w2"),
       page: undefined,
       came: termKey("dev", "w2"),
     });
-    assert.deepEqual(choose(none, [A, T1, T2], A), {
+    expect(choose(none, [A, T1, T2], A)).toStrictEqual({
       term: termKey("dev", "w1"),
       page: browserKey("a"),
       came: browserKey("a"),
     });
-    assert.equal(choose(none, [A, T1]).term, termKey("dev", "w1"));
-    assert.equal(choose(none, [A, B]).page, browserKey("a"));
+    expect(choose(none, [A, T1]).term).toBe(termKey("dev", "w1"));
+    expect(choose(none, [A, B]).page).toBe(browserKey("a"));
   });
 
   it("前からある中身は、Main Window で選び直しても替えない", () => {
-    assert.deepEqual(choose(before({ page: "b" }), [T1, A, B, T2], A), {
+    expect(choose(before({ page: "b" }), [T1, A, B, T2], A)).toStrictEqual({
       term: termKey("dev", "w2"),
       page: browserKey("b"),
       came: undefined,
@@ -53,16 +52,16 @@ describe("choiceIn：Detached Window が並びを受けたあとに出すもの"
 
   it("出していたページが無くなったら、最後に使ったターミナル。ターミナルが無ければ、残っている最初のページ", () => {
     const b = before({ page: "a" });
-    assert.deepEqual(choose(b, [T1, B, T2]), {
+    expect(choose(b, [T1, B, T2])).toStrictEqual({
       term: termKey("dev", "w2"),
       page: undefined,
       came: undefined,
     });
-    assert.equal(choose(b, [B]).page, browserKey("b"));
+    expect(choose(b, [B]).page).toBe(browserKey("b"));
   });
 
   it("最後に使ったターミナルが無くなったら、最初のターミナル", () => {
-    assert.equal(choose(before(), [T1, A]).term, termKey("dev", "w1"));
-    assert.equal(choose(before(), [A]).term, undefined);
+    expect(choose(before(), [T1, A]).term).toBe(termKey("dev", "w1"));
+    expect(choose(before(), [A]).term).toBeUndefined();
   });
 });

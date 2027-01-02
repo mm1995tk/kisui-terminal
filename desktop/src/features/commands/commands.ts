@@ -4,7 +4,7 @@
 //
 // キーを足す・変えるときは LEADER を直す（足すだけなら、グループの children に leaf() を 1 つ足す）。
 // 動きの中身は run.ts の runCommand が id で受ける。docs/key-design.md の表も一緒に直す。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "./guiKeys.ts";

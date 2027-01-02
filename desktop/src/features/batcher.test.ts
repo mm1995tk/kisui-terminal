@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { Batcher } from "./batcher.ts";
 
@@ -21,15 +20,15 @@ describe("Batcher", () => {
     b.push(3);
     await settle();
     // 最初の 1 つはすぐ送る。残りは、済むまで送らない（native 側への頼みは 1 つずつ）
-    assert.deepEqual(batches, [[1]]);
+    expect(batches).toStrictEqual([[1]]);
     release!();
     await settle();
-    assert.deepEqual(batches, [[1], [2, 3]]);
+    expect(batches).toStrictEqual([[1], [2, 3]]);
     release!();
     await settle();
     b.push(4);
     await settle();
-    assert.deepEqual(batches, [[1], [2, 3], [4]]);
+    expect(batches).toStrictEqual([[1], [2, 3], [4]]);
   });
 
   it("送るのに失敗しても止まらず、失敗した分を知らせる", async () => {
@@ -45,7 +44,7 @@ describe("Batcher", () => {
     b.push(1);
     b.push(2);
     await settle();
-    assert.deepEqual(failed, [[1]]);
-    assert.deepEqual(sent, [[2]]);
+    expect(failed).toStrictEqual([[1]]);
+    expect(sent).toStrictEqual([[2]]);
   });
 });

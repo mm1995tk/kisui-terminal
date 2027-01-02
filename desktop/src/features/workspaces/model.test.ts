@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { moveIn } from "./shownPages.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
@@ -81,56 +80,62 @@ function two(): GwsState {
 describe("番号の名前", () => {
   it("名前を付けていなければ ws1・ws2…、付ければその名前、空にすれば番号の名前に戻る", () => {
     let s = two();
-    assert.deepEqual(s.list.map(displayName), ["ws1", "ws2"]);
+    expect(s.list.map(displayName)).toStrictEqual(["ws1", "ws2"]);
     s = rename(s, "g1", "  調査 ");
-    assert.equal(displayName(s.list[0]), "調査");
+    expect(displayName(s.list[0])).toBe("調査");
     s = rename(s, "g1", "");
-    assert.equal(displayName(s.list[0]), "ws1");
-    assert.equal(autoName(7), "ws7");
-    assert.equal(rename(s, "g1", ""), s);
-    assert.equal(rename(s, "nope", "x"), s);
+    expect(displayName(s.list[0])).toBe("ws1");
+    expect(autoName(7)).toBe("ws7");
+    expect(rename(s, "g1", "")).toBe(s);
+    expect(rename(s, "nope", "x")).toBe(s);
   });
 
   it("番号は、作ったときに空いている一番小さい番号。閉じるまで変えない", () => {
     let s = two();
-    assert.equal(freeNum(s.list), 3);
+    expect(freeNum(s.list)).toBe(3);
     // 1 番のタブが全部閉じても、1 番は空のまま残る（#307）
     s = reconcile(s, {
       lists: { a: list("w3"), b: list() },
     }).state;
-    assert.deepEqual(nums(s), [1, 2]);
-    assert.deepEqual(s.list[0].tabs, []);
+    expect(nums(s)).toStrictEqual([1, 2]);
+    expect(s.list[0].tabs).toStrictEqual([]);
     // 1 番を閉じたら、次に作るワークスペースが 1 番になる。2 番は変わらない
     s = removeGws(s, "g1");
-    assert.deepEqual(nums(s), [2]);
+    expect(nums(s)).toStrictEqual([2]);
     s = addWorkspace(s, "a", "w4");
-    assert.deepEqual(nums(s), [2, 1]);
+    expect(nums(s)).toStrictEqual([2, 1]);
     // 名前を付けても、番号は変わらない
     s = rename(s, "g2", "x");
-    assert.deepEqual(nums(s), [2, 1]);
+    expect(nums(s)).toStrictEqual([2, 1]);
   });
 
   it("名前に付けられない理由", () => {
-    assert.equal(nameError("a".repeat(100)), undefined);
-    assert.equal(nameError("a".repeat(101)), "too_long");
-    assert.equal(nameError("a\nb"), "control");
-    assert.equal(nameError(""), undefined);
+    expect(nameError("a".repeat(100))).toBeUndefined();
+    expect(nameError("a".repeat(101))).toBe("too_long");
+    expect(nameError("a\nb")).toBe("control");
+    expect(nameError("")).toBeUndefined();
   });
 });
 
 describe("ワークスペースの操作", () => {
   it("ターミナルのタブを、ワークスペースの一番後ろに足して、最後に使ったタブにする", () => {
     const s = addTerm(two(), "g2", "b", "w9", "新");
-    assert.deepEqual(s.list[1].tabs, [term("a", "w3"), term("b", "w9", "新")]);
-    assert.deepEqual(s.list[1].term, { target: "b", ws: "w9" });
-    assert.equal(addTerm(s, "g2", "b", "w9"), s); // もう入っている
-    assert.equal(addTerm(s, "nope", "b", "w8"), s);
+    expect(s.list[1].tabs).toStrictEqual([
+      term("a", "w3"),
+      term("b", "w9", "新"),
+    ]);
+    expect(s.list[1].term).toStrictEqual({ target: "b", ws: "w9" });
+    expect(addTerm(s, "g2", "b", "w9")).toBe(s); // もう入っている
+    expect(addTerm(s, "nope", "b", "w8")).toBe(s);
   });
 
   it("activate が false なら、最後に使っていたタブを変えない（ほかにターミナルのタブが無ければ、足したタブ。kisui pane open）", () => {
     const s = addTerm(two(), "g2", "b", "w9", "", false);
-    assert.deepEqual(s.list[1].tabs, [term("a", "w3"), term("b", "w9", "")]);
-    assert.deepEqual(s.list[1].term, { target: "a", ws: "w3" });
+    expect(s.list[1].tabs).toStrictEqual([
+      term("a", "w3"),
+      term("b", "w9", ""),
+    ]);
+    expect(s.list[1].term).toStrictEqual({ target: "a", ws: "w3" });
     const e = addTerm(
       addEmptyWorkspace(two(), "", "g3"),
       "g3",
@@ -139,26 +144,17 @@ describe("ワークスペースの操作", () => {
       "",
       false,
     );
-    assert.deepEqual(e.list[2].term, { target: "b", ws: "w9" });
+    expect(e.list[2].term).toStrictEqual({ target: "b", ws: "w9" });
   });
 
   it("画面に出す名前でワークスペースを探す（kisui pane open --workspace）", () => {
     let s = rename(two(), "g1", "review");
-    assert.deepEqual(
-      gwsByName(s, " review ").map((g) => g.id),
-      ["g1"],
-    );
-    assert.deepEqual(
-      gwsByName(s, "ws2").map((g) => g.id),
-      ["g2"],
-    );
-    assert.deepEqual(gwsByName(s, "ws1"), []);
-    assert.deepEqual(gwsByName(s, ""), []);
+    expect(gwsByName(s, " review ").map((g) => g.id)).toStrictEqual(["g1"]);
+    expect(gwsByName(s, "ws2").map((g) => g.id)).toStrictEqual(["g2"]);
+    expect(gwsByName(s, "ws1")).toStrictEqual([]);
+    expect(gwsByName(s, "")).toStrictEqual([]);
     s = rename(s, "g2", "review");
-    assert.deepEqual(
-      gwsByName(s, "review").map((g) => g.id),
-      ["g1", "g2"],
-    );
+    expect(gwsByName(s, "review").map((g) => g.id)).toStrictEqual(["g1", "g2"]);
   });
 
   it("作った直後に別のワークスペースとして入っていたら、そこから移す（空になれば並びから外す）", () => {
@@ -168,8 +164,8 @@ describe("ワークスペースの操作", () => {
       "b",
       "w9",
     );
-    assert.deepEqual(ids(s), ["g1", "g2"]);
-    assert.equal(gwsOfTerm(s, "b", "w9")?.id, "g1");
+    expect(ids(s)).toStrictEqual(["g1", "g2"]);
+    expect(gwsOfTerm(s, "b", "w9")?.id).toBe("g1");
   });
 
   it("知らせが返事より先に届く順（孤児として入る → 移す → 一覧から消える → 整理）で、閉じたタブの行が残らない", () => {
@@ -177,100 +173,98 @@ describe("ワークスペースの操作", () => {
     const lists = { b: [...list("w2"), { id: "w9", title: "新" }] };
     let s = reconcile(two(), { lists, keep: new Set() }).state;
     const orphan = gwsOfTerm(s, "b", "w9");
-    assert.ok(orphan && !["g1", "g2"].includes(orphan.id));
+    expect(orphan && !["g1", "g2"].includes(orphan.id)).toBeTruthy();
     // 返事：addTerm が元のワークスペースへ移す。名前は引き継ぐ
     s = addTerm(s, "g1", "b", "w9");
-    assert.deepEqual(ids(s), ["g1", "g2"]);
-    assert.deepEqual(s.list[0].tabs.at(-1), term("b", "w9", "新"));
+    expect(ids(s)).toStrictEqual(["g1", "g2"]);
+    expect(s.list[0].tabs.at(-1)).toStrictEqual(term("b", "w9", "新"));
     // 閉じた知らせ：印を付けていなければ、行は消える
     s = reconcile(s, { lists: { b: list("w2") }, keep: new Set() }).state;
-    assert.equal(gwsOfTerm(s, "b", "w9"), undefined);
-    assert.deepEqual(ids(s), ["g1", "g2"]);
+    expect(gwsOfTerm(s, "b", "w9")).toBeUndefined();
+    expect(ids(s)).toStrictEqual(["g1", "g2"]);
   });
 
   it("ターミナルのタブがもうどこかにあれば、足さない", () => {
     const s = two();
-    assert.equal(addWorkspace(s, "b", "w2"), s);
-    assert.equal(gwsOfTerm(s, "b", "w2")?.id, "g1");
-    assert.equal(gwsOfTerm(s, "b", "nope"), undefined);
+    expect(addWorkspace(s, "b", "w2")).toBe(s);
+    expect(gwsOfTerm(s, "b", "w2")?.id).toBe("g1");
+    expect(gwsOfTerm(s, "b", "nope")).toBeUndefined();
   });
 
   it("1 つ上・下へ動かす。端では動かさない", () => {
     const s = two();
-    assert.deepEqual(ids(move(s, "g1", "down")!), ["g2", "g1"]);
-    assert.deepEqual(ids(move(s, "g2", "up")!), ["g2", "g1"]);
-    assert.equal(move(s, "g1", "up"), null);
-    assert.equal(move(s, "g2", "down"), null);
-    assert.equal(move(s, "nope", "up"), null);
+    expect(ids(move(s, "g1", "down")!)).toStrictEqual(["g2", "g1"]);
+    expect(ids(move(s, "g2", "up")!)).toStrictEqual(["g2", "g1"]);
+    expect(move(s, "g1", "up")).toBeNull();
+    expect(move(s, "g2", "down")).toBeNull();
+    expect(move(s, "nope", "up")).toBeNull();
   });
 
   it("最後に使っていたターミナルのタブを覚え、帯が出すタブはフォーカスのタブ、無ければそれ、無ければ最初", () => {
     let s = two();
     const g = () => s.list[0];
-    assert.equal(repTerm(g())?.ws, "w1");
-    assert.equal(repTerm(g(), { target: "b", id: "w2" })?.ws, "w2");
-    assert.equal(repTerm(g(), { target: "b", id: "other" })?.ws, "w1");
+    expect(repTerm(g())?.ws).toBe("w1");
+    expect(repTerm(g(), { target: "b", id: "w2" })?.ws).toBe("w2");
+    expect(repTerm(g(), { target: "b", id: "other" })?.ws).toBe("w1");
     s = setActiveTerm(s, "b", "w2");
-    assert.equal(repTerm(g())?.ws, "w2");
+    expect(repTerm(g())?.ws).toBe("w2");
     // 最後に使ったタブのマシンが切れていれば、つながっているマシンのタブにする。どれも切れていればそのまま
-    assert.equal(repTerm(g(), null, (t) => t === "a")?.ws, "w1");
-    assert.equal(repTerm(g(), null, () => false)?.ws, "w2");
-    assert.equal(
-      repTerm(g(), { target: "b", id: "w2" }, () => false)?.ws,
-      "w2",
-    );
-    assert.equal(setActiveTerm(s, "b", "w2"), s);
-    assert.equal(setActiveTerm(s, "zz", "w2"), s);
+    expect(repTerm(g(), null, (t) => t === "a")?.ws).toBe("w1");
+    expect(repTerm(g(), null, () => false)?.ws).toBe("w2");
+    expect(repTerm(g(), { target: "b", id: "w2" }, () => false)?.ws).toBe("w2");
+    expect(setActiveTerm(s, "b", "w2")).toBe(s);
+    expect(setActiveTerm(s, "zz", "w2")).toBe(s);
   });
 
   it("ブラウザのタブを足す・名前を付ける・外す", () => {
     let s = two();
     s = addPage(s, "g1", { kind: "browser", id: "t1" });
     s = addPage(s, "g1", { kind: "browser", id: "t2" });
-    assert.equal(addPage(s, "g2", { kind: "browser", id: "t1" }), s); // どこかにあれば足さない
-    assert.deepEqual(
-      s.list[0].tabs.map((r) => r.kind),
-      ["term", "term", "browser", "browser"],
-    );
-    assert.equal(gwsOfBrowser(s, "t2")?.id, "g1");
+    expect(addPage(s, "g2", { kind: "browser", id: "t1" })).toBe(s); // どこかにあれば足さない
+    expect(s.list[0].tabs.map((r) => r.kind)).toStrictEqual([
+      "term",
+      "term",
+      "browser",
+      "browser",
+    ]);
+    expect(gwsOfBrowser(s, "t2")?.id).toBe("g1");
     s = renameBrowser(s, "t1", " メモ ");
-    assert.deepEqual(s.list[0].tabs[2], {
+    expect(s.list[0].tabs[2]).toStrictEqual({
       kind: "browser",
       id: "t1",
       name: "メモ",
     });
     s = renameBrowser(s, "t1", "");
-    assert.deepEqual(s.list[0].tabs[2], { kind: "browser", id: "t1" });
+    expect(s.list[0].tabs[2]).toStrictEqual({ kind: "browser", id: "t1" });
     s = dropTab(s, browserKey("t1"));
-    assert.equal(gwsOfBrowser(s, "t1"), undefined);
-    assert.equal(dropTab(s, browserKey("t1")), s);
+    expect(gwsOfBrowser(s, "t1")).toBeUndefined();
+    expect(dropTab(s, browserKey("t1"))).toBe(s);
   });
 
   it("切れているマシンのタブだけを記録から外す", () => {
     const s = dropTab(two(), termKey("b", "w2"));
-    assert.deepEqual(
-      s.list[0].tabs.map((r) => r.kind === "term" && r.ws),
-      ["w1"],
-    );
-    assert.equal(dropTab(s, termKey("b", "w2")), s);
+    expect(s.list[0].tabs.map((r) => r.kind === "term" && r.ws)).toStrictEqual([
+      "w1",
+    ]);
+    expect(dropTab(s, termKey("b", "w2"))).toBe(s);
   });
 
   it("最後のタブ（ターミナルのタブ）を外しても、ワークスペースは空のまま残る（#307）", () => {
     const s = setActiveTerm(two(), "a", "w3");
     const r = dropTab(s, termKey("a", "w3"));
-    assert.deepEqual(ids(r), ["g1", "g2"]);
-    assert.deepEqual(r.list[1].tabs, []);
-    assert.equal(r.list[1].num, 2);
+    expect(ids(r)).toStrictEqual(["g1", "g2"]);
+    expect(r.list[1].tabs).toStrictEqual([]);
+    expect(r.list[1].num).toBe(2);
     // 最後に使っていたターミナルのタブの覚えは消す（隣のターミナルのタブが無い）
-    assert.equal(r.list[1].term, undefined);
-    assert.equal(repTerm(r.list[1]), undefined);
+    expect(r.list[1].term).toBeUndefined();
+    expect(repTerm(r.list[1])).toBeUndefined();
   });
 
   it("removeGws：ワークスペースを並びから外す（空のワークスペースも。#307）。無い id なら、そのまま", () => {
     const s = dropTab(two(), termKey("a", "w3"));
-    assert.deepEqual(ids(removeGws(s, "g2")), ["g1"]);
-    assert.deepEqual(ids(removeGws(s, "g1")), ["g2"]);
-    assert.equal(removeGws(s, "nope"), s);
+    expect(ids(removeGws(s, "g2"))).toStrictEqual(["g1"]);
+    expect(ids(removeGws(s, "g1"))).toStrictEqual(["g2"]);
+    expect(removeGws(s, "nope")).toBe(s);
   });
 
   it("最後に使っていたターミナルのタブを外すと、その隣（後ろ、無ければ前）のターミナルのタブを最後に使ったものにする", () => {
@@ -279,16 +273,16 @@ describe("ワークスペースの操作", () => {
     s = addTerm(s, "g1", "a", "w4");
     s = setActiveTerm(s, "b", "w2");
     let r = dropTab(s, termKey("b", "w2"));
-    assert.deepEqual(r.list[0].term, { target: "a", ws: "w4" });
+    expect(r.list[0].term).toStrictEqual({ target: "a", ws: "w4" });
     r = dropTab(r, termKey("a", "w4"));
-    assert.deepEqual(r.list[0].term, { target: "a", ws: "w1" });
+    expect(r.list[0].term).toStrictEqual({ target: "a", ws: "w1" });
     // 一覧から消えた（reconcile）ときも同じ
     const rc = reconcile(s, {
       lists: { a: list("w1", "w3", "w4"), b: list() },
     }).state;
-    assert.deepEqual(rc.list[0].term, { target: "a", ws: "w4" });
+    expect(rc.list[0].term).toStrictEqual({ target: "a", ws: "w4" });
     // 最後に使っていたのでないタブを外しても、変えない
-    assert.deepEqual(dropTab(s, termKey("a", "w1")).list[0].term, {
+    expect(dropTab(s, termKey("a", "w1")).list[0].term).toStrictEqual({
       target: "b",
       ws: "w2",
     });
@@ -297,54 +291,54 @@ describe("ワークスペースの操作", () => {
   it("最後のターミナルのタブを外しても、ブラウザのタブがあれば、ワークスペースは残る（#257）", () => {
     const s = addPage(two(), "g2", { kind: "browser", id: "t1" });
     const r = dropTab(s, termKey("a", "w3"));
-    assert.deepEqual(ids(r), ["g1", "g2"]);
-    assert.deepEqual(r.list[1].tabs, [{ kind: "browser", id: "t1" }]);
-    assert.equal(r.list[1].term, undefined);
-    assert.equal(repTerm(r.list[1]), undefined);
+    expect(ids(r)).toStrictEqual(["g1", "g2"]);
+    expect(r.list[1].tabs).toStrictEqual([{ kind: "browser", id: "t1" }]);
+    expect(r.list[1].term).toBeUndefined();
+    expect(repTerm(r.list[1])).toBeUndefined();
   });
 
   it("shownPage：ターミナルのタブがあれば出しているブラウザのタブだけ。無ければ、出しているもの、なければ最初のブラウザのタブ（#257）", () => {
     const all = () => true;
     const withTerm = addPage(two(), "g1", { kind: "browser", id: "t1" })
       .list[0];
-    assert.equal(shownPage(withTerm, undefined, all)?.id, undefined);
-    assert.equal(shownPage(withTerm, "t1", all)?.id, "t1");
-    assert.equal(shownPage(withTerm, "t1", () => false)?.id, undefined);
+    expect(shownPage(withTerm, undefined, all)?.id).toBeUndefined();
+    expect(shownPage(withTerm, "t1", all)?.id).toBe("t1");
+    expect(shownPage(withTerm, "t1", () => false)?.id).toBeUndefined();
     let s = addBrowserWorkspace(two(), "a", "g9");
     s = addPage(s, "g9", { kind: "browser", id: "b" });
     const only = s.list[2];
-    assert.equal(shownPage(only, undefined, all)?.id, "a");
-    assert.equal(shownPage(only, "b", all)?.id, "b");
+    expect(shownPage(only, undefined, all)?.id).toBe("a");
+    expect(shownPage(only, "b", all)?.id).toBe("b");
     // 出しているタブが無くなっていれば、残っている最初のもの。他のワークスペースのタブは出さない
-    assert.equal(shownPage(only, "a", (id) => id === "b")?.id, "b");
-    assert.equal(shownPage(only, "t1", all)?.id, "a");
-    assert.equal(shownPage(only, undefined, () => false)?.id, undefined);
+    expect(shownPage(only, "a", (id) => id === "b")?.id).toBe("b");
+    expect(shownPage(only, "t1", all)?.id).toBe("a");
+    expect(shownPage(only, undefined, () => false)?.id).toBeUndefined();
   });
 
   it("ブラウザのタブだけのワークスペースを足せる（#257）。最後のブラウザのタブを外しても、空のまま残る（#307）", () => {
     let s = addBrowserWorkspace(two(), "t1", "g9");
-    assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
-    assert.equal(s.list[2].num, 3);
-    assert.equal(gwsOfBrowser(s, "t1")?.id, "g9");
-    assert.equal(addBrowserWorkspace(s, "t1"), s);
+    expect(ids(s)).toStrictEqual(["g1", "g2", "g9"]);
+    expect(s.list[2].num).toBe(3);
+    expect(gwsOfBrowser(s, "t1")?.id).toBe("g9");
+    expect(addBrowserWorkspace(s, "t1")).toBe(s);
     s = addPage(s, "g9", { kind: "browser", id: "t2" });
     s = dropTab(s, browserKey("t1"));
-    assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
+    expect(ids(s)).toStrictEqual(["g1", "g2", "g9"]);
     s = dropTab(s, browserKey("t2"));
-    assert.deepEqual(ids(s), ["g1", "g2", "g9"]);
-    assert.deepEqual(s.list[2].tabs, []);
+    expect(ids(s)).toStrictEqual(["g1", "g2", "g9"]);
+    expect(s.list[2].tabs).toStrictEqual([]);
   });
 
   it("addTerm：作ったばかりのタブのために整理が作ったワークスペースは、タブを移すと外す（空のワークスペースとして残さない）", () => {
     // 一覧の知らせが返事より先に届き、w9 が新しいワークスペース g3 に入ってしまった
     let s = addWorkspace(two(), "a", "w9", "w9", "g3");
     s = addTerm(s, "g1", "a", "w9");
-    assert.deepEqual(ids(s), ["g1", "g2"]);
+    expect(ids(s)).toStrictEqual(["g1", "g2"]);
     // ユーザーの空のワークスペースは、ほかのワークスペースにタブを足しても残る
     s = dropTab(s, termKey("a", "w3"));
     s = addTerm(s, "g1", "a", "w10");
-    assert.deepEqual(ids(s), ["g1", "g2"]);
-    assert.deepEqual(s.list[1].tabs, []);
+    expect(ids(s)).toStrictEqual(["g1", "g2"]);
+    expect(s.list[1].tabs).toStrictEqual([]);
   });
 });
 
@@ -352,53 +346,61 @@ describe("ドラッグでの並べ替え", () => {
   const three = (): GwsState => addWorkspace(two(), "b", "w9", "w9", "g3"); // g1, g2, g3
 
   it("ワークスペースを、落とした先の帯の前へ動かす（null なら一番後ろ）", () => {
-    assert.deepEqual(ids(moveBefore(three(), "g3", "g1")!), ["g3", "g1", "g2"]);
-    assert.deepEqual(ids(moveBefore(three(), "g1", "g3")!), ["g2", "g1", "g3"]);
-    assert.deepEqual(ids(moveBefore(three(), "g1", null)!), ["g2", "g3", "g1"]);
+    expect(ids(moveBefore(three(), "g3", "g1")!)).toStrictEqual([
+      "g3",
+      "g1",
+      "g2",
+    ]);
+    expect(ids(moveBefore(three(), "g1", "g3")!)).toStrictEqual([
+      "g2",
+      "g1",
+      "g3",
+    ]);
+    expect(ids(moveBefore(three(), "g1", null)!)).toStrictEqual([
+      "g2",
+      "g3",
+      "g1",
+    ]);
   });
 
   it("ワークスペースが動かないとき（今の場所・自分の前・id が無い）は null", () => {
-    assert.equal(moveBefore(three(), "g1", "g2"), null);
-    assert.equal(moveBefore(three(), "g3", null), null);
-    assert.equal(moveBefore(three(), "g2", "g2"), null);
-    assert.equal(moveBefore(three(), "nope", "g1"), null);
+    expect(moveBefore(three(), "g1", "g2")).toBeNull();
+    expect(moveBefore(three(), "g3", null)).toBeNull();
+    expect(moveBefore(three(), "g2", "g2")).toBeNull();
+    expect(moveBefore(three(), "nope", "g1")).toBeNull();
   });
 
   it("タブを、同じワークスペースの中で動かす", () => {
     const s = addTerm(two(), "g1", "b", "w5", "x"); // g1: w1, w2, w5
     const k = (w: string, t = "b") => termKey(t, w);
     const a = moveTabBefore(s, "g1", k("w5"), termKey("a", "w1"))!;
-    assert.deepEqual(
+    expect(
       a.list[0].tabs.map((r) => (r.kind === "term" ? r.ws : "")),
-      ["w5", "w1", "w2"],
-    );
+    ).toStrictEqual(["w5", "w1", "w2"]);
     const z = moveTabBefore(s, "g1", termKey("a", "w1"), null)!;
-    assert.deepEqual(
+    expect(
       z.list[0].tabs.map((r) => (r.kind === "term" ? r.ws : "")),
-      ["w2", "w5", "w1"],
-    );
-    assert.equal(z.list[1], s.list[1]); // 他のワークスペースはそのまま
+    ).toStrictEqual(["w2", "w5", "w1"]);
+    expect(z.list[1]).toBe(s.list[1]); // 他のワークスペースはそのまま
   });
 
   it("タブは別のワークスペースへ移さない（落とし先が別のワークスペースのタブなら、一番後ろ）", () => {
     const s = two();
     const z = moveTabBefore(s, "g1", termKey("a", "w1"), termKey("a", "w3"))!;
-    assert.deepEqual(
+    expect(
       z.list[0].tabs.map((r) => (r.kind === "term" ? r.ws : "")),
-      ["w2", "w1"],
-    );
-    assert.deepEqual(z.list[1], s.list[1]);
+    ).toStrictEqual(["w2", "w1"]);
+    expect(z.list[1]).toStrictEqual(s.list[1]);
   });
 
   it("タブが動かないとき（今の場所・id やキーが無い）は null", () => {
     const s = two();
-    assert.equal(
+    expect(
       moveTabBefore(s, "g1", termKey("a", "w1"), termKey("b", "w2")),
-      null,
-    );
-    assert.equal(moveTabBefore(s, "g1", termKey("b", "w2"), null), null);
-    assert.equal(moveTabBefore(s, "nope", termKey("a", "w1"), null), null);
-    assert.equal(moveTabBefore(s, "g1", termKey("a", "zz"), null), null);
+    ).toBeNull();
+    expect(moveTabBefore(s, "g1", termKey("b", "w2"), null)).toBeNull();
+    expect(moveTabBefore(s, "nope", termKey("a", "w1"), null)).toBeNull();
+    expect(moveTabBefore(s, "g1", termKey("a", "zz"), null)).toBeNull();
   });
 });
 
@@ -407,17 +409,14 @@ describe("reconcile", () => {
     const { state } = reconcile(EMPTY_GWS, {
       lists: { a: list("w1", "w2"), b: list("w3") },
     });
-    assert.deepEqual(
-      state.list.map((g) => g.tabs.length),
-      [1, 1, 1],
-    );
-    assert.deepEqual(nums(state), [1, 2, 3]);
+    expect(state.list.map((g) => g.tabs.length)).toStrictEqual([1, 1, 1]);
+    expect(nums(state)).toStrictEqual([1, 2, 3]);
     // もう一度合わせても変わらない
     const again = reconcile(state, {
       lists: { a: list("w1", "w2"), b: list("w3") },
     });
-    assert.equal(again.state, state);
-    assert.deepEqual(again.close, []);
+    expect(again.state).toBe(state);
+    expect(again.close).toStrictEqual([]);
   });
 
   it("すでに入っているものは、そのワークスペースのまま（別のワークスペースを作らない）。タブの名前は最新にする", () => {
@@ -431,9 +430,8 @@ describe("reconcile", () => {
         b: list("w2"),
       },
     });
-    assert.deepEqual(ids(state), ["g1", "g2"]);
-    assert.equal(
-      (state.list[0].tabs[0] as { title: string }).title,
+    expect(ids(state)).toStrictEqual(["g1", "g2"]);
+    expect((state.list[0].tabs[0] as { title: string }).title).toBe(
       "新しい名前",
     );
   });
@@ -442,9 +440,9 @@ describe("reconcile", () => {
     const s = two();
     const { state } = reconcile(s, { lists: { a: list("w1", "w3") } });
     // b は一覧が分からない。w2 は残る
-    assert.equal(state.list[0].tabs.length, 2);
+    expect(state.list[0].tabs.length).toBe(2);
     const closed = reconcile(s, { lists: { a: list("w1", "w3"), b: list() } });
-    assert.equal(closed.state.list[0].tabs.length, 1);
+    expect(closed.state.list[0].tabs.length).toBe(1);
   });
 
   it("ターミナルのタブが 1 つも無くなったワークスペースは、ブラウザのタブがあれば残し（#257）、タブが 1 つも無くなっても残す（#307）", () => {
@@ -453,25 +451,25 @@ describe("reconcile", () => {
       lists: { a: list("w1"), b: list("w2") },
       browser: [{ id: "t1", target: "a", workspace: "w3" }],
     });
-    assert.deepEqual(ids(r.state), ["g1", "g2"]);
-    assert.deepEqual(r.state.list[1].tabs, [{ kind: "browser", id: "t1" }]);
-    assert.deepEqual(r.close, []);
+    expect(ids(r.state)).toStrictEqual(["g1", "g2"]);
+    expect(r.state.list[1].tabs).toStrictEqual([{ kind: "browser", id: "t1" }]);
+    expect(r.close).toStrictEqual([]);
     // ブラウザのタブも無くなれば、空のワークスペースになる（並びの場所・名前・番号は変わらない）
     const named = rename(r.state, "g2", "調査");
     const r2 = reconcile(named, {
       lists: { a: list("w1"), b: list("w2") },
       browser: [],
     });
-    assert.deepEqual(ids(r2.state), ["g1", "g2"]);
-    assert.deepEqual(r2.state.list[1].tabs, []);
-    assert.equal(displayName(r2.state.list[1]), "調査");
-    assert.equal(r2.state.list[1].num, 2);
+    expect(ids(r2.state)).toStrictEqual(["g1", "g2"]);
+    expect(r2.state.list[1].tabs).toStrictEqual([]);
+    expect(displayName(r2.state.list[1])).toBe("調査");
+    expect(r2.state.list[1].num).toBe(2);
     // 空のワークスペースは、もう一度合わせても変わらない
     const r3 = reconcile(r2.state, {
       lists: { a: list("w1"), b: list("w2") },
       browser: [],
     });
-    assert.equal(r3.state, r2.state);
+    expect(r3.state).toBe(r2.state);
   });
 
   it("ターミナルのタブから開いたのではないブラウザのタブ（workspace が空）がどこにも無ければ、新しいワークスペースを作る（#257）", () => {
@@ -479,15 +477,15 @@ describe("reconcile", () => {
       lists: { a: list("w1", "w3"), b: list("w2") },
       browser: [{ id: "t1", target: "a", workspace: "" }],
     });
-    assert.deepEqual(ids(r.state).length, 3);
-    assert.deepEqual(r.state.list[2].tabs, [{ kind: "browser", id: "t1" }]);
-    assert.deepEqual(r.close, []);
+    expect(ids(r.state).length).toStrictEqual(3);
+    expect(r.state.list[2].tabs).toStrictEqual([{ kind: "browser", id: "t1" }]);
+    expect(r.close).toStrictEqual([]);
     // もう入っていれば、足さない
     const again = reconcile(r.state, {
       lists: { a: list("w1", "w3"), b: list("w2") },
       browser: [{ id: "t1", target: "a", workspace: "" }],
     });
-    assert.equal(again.state, r.state);
+    expect(again.state).toBe(r.state);
   });
 
   it("どこにも入っていないブラウザのタブは、開いたときのターミナルのタブがあるワークスペースに入れる", () => {
@@ -499,9 +497,9 @@ describe("reconcile", () => {
         { id: "t2", target: "a", workspace: "w3" },
       ],
     });
-    assert.equal(gwsOfBrowser(r.state, "t1")?.id, "g1");
-    assert.equal(gwsOfBrowser(r.state, "t2")?.id, "g2");
-    assert.deepEqual(r.close, []);
+    expect(gwsOfBrowser(r.state, "t1")?.id).toBe("g1");
+    expect(gwsOfBrowser(r.state, "t2")?.id).toBe("g2");
+    expect(r.close).toStrictEqual([]);
   });
 
   it("元のターミナルのタブが（一覧が分かっているマシンに）無ければ閉じ、元のマシンの一覧がまだ分からなければ待つ", () => {
@@ -513,20 +511,20 @@ describe("reconcile", () => {
         { id: "wait", target: "c", workspace: "w1" },
       ],
     });
-    assert.deepEqual(r.close, ["gone"]);
-    assert.equal(gwsOfBrowser(r.state, "wait"), undefined);
+    expect(r.close).toStrictEqual(["gone"]);
+    expect(gwsOfBrowser(r.state, "wait")).toBeUndefined();
   });
 
   it("ブラウザのタブをまだ読んでいない（undefined）あいだは、記録のブラウザのタブを捨てず、足しもしない", () => {
     const s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     const r = reconcile(s, { lists: { a: list("w1", "w3"), b: list("w2") } });
-    assert.equal(r.state, s);
+    expect(r.state).toBe(s);
     // 読み終えて、タブが無ければ外す
     const r2 = reconcile(s, {
       lists: { a: list("w1", "w3"), b: list("w2") },
       browser: [],
     });
-    assert.equal(gwsOfBrowser(r2.state, "t1"), undefined);
+    expect(gwsOfBrowser(r2.state, "t1")).toBeUndefined();
   });
 
   it("並びの記録（前の版）があれば、新しく作るワークスペースをその順に並べる。記録の無いものは一覧の順のまま後ろ", () => {
@@ -537,10 +535,9 @@ describe("reconcile", () => {
         { target: "a", id: "w2" },
       ],
     });
-    assert.deepEqual(
+    expect(
       state.list.map((g) => (g.tabs[0] as { ws: string }).ws),
-      ["w3", "w2", "w1"],
-    );
+    ).toStrictEqual(["w3", "w2", "w1"]);
   });
 
   it("同じタブが 2 つのワークスペースにあれば、先のものだけ残す", () => {
@@ -556,10 +553,7 @@ describe("reconcile", () => {
       ],
     };
     const { state } = reconcile(s, { lists: { a: list("w1", "w2") } });
-    assert.deepEqual(
-      state.list.map((g) => g.tabs.length),
-      [1, 1],
-    );
+    expect(state.list.map((g) => g.tabs.length)).toStrictEqual([1, 1]);
   });
 });
 
@@ -580,11 +574,11 @@ describe("記録", () => {
     s = setActiveTerm(s, "b", "w2");
     const store = mem();
     saveGws(store, s);
-    assert.deepEqual(loadGws(store), s);
-    assert.equal(loadGws(mem()), null);
-    assert.equal(loadGws(mem("{")), null);
-    assert.equal(loadGws(undefined), null);
-    assert.equal(typeof GWS_KEY, "string");
+    expect(loadGws(store)).toStrictEqual(s);
+    expect(loadGws(mem())).toBeNull();
+    expect(loadGws(mem("{"))).toBeNull();
+    expect(loadGws(undefined)).toBeNull();
+    expect(typeof GWS_KEY).toBe("string");
   });
 
   it("空のワークスペースも、名前・id・番号・並び順のまま読める（#307）。閉じたものは読んでも戻らない", () => {
@@ -593,11 +587,11 @@ describe("記録", () => {
     const store = mem();
     saveGws(store, s);
     const loaded = loadGws(store)!;
-    assert.deepEqual(loaded, s);
-    assert.deepEqual(ids(loaded), ["g2", "g1"]);
-    assert.deepEqual(loaded.list[0].tabs, []);
+    expect(loaded).toStrictEqual(s);
+    expect(ids(loaded)).toStrictEqual(["g2", "g1"]);
+    expect(loaded.list[0].tabs).toStrictEqual([]);
     saveGws(store, removeGws(loaded, "g2"));
-    assert.deepEqual(ids(loadGws(store)!), ["g1"]);
+    expect(ids(loadGws(store)!)).toStrictEqual(["g1"]);
   });
 
   it("前の版が書いた folded（タブの並びを畳む印）は読み捨てる（#283）", () => {
@@ -607,8 +601,8 @@ describe("記録", () => {
     const raw = JSON.parse(store.v!);
     raw.list[0].folded = true;
     const loaded = loadGws(mem(JSON.stringify(raw)));
-    assert.deepEqual(loaded, s);
-    assert.equal("folded" in loaded!.list[0], false);
+    expect(loaded).toStrictEqual(s);
+    expect("folded" in loaded!.list[0]).toBe(false);
   });
 
   it("保存できなくても例外にしない", () => {
@@ -621,7 +615,7 @@ describe("記録", () => {
       },
     };
     saveGws(bad, two());
-    assert.equal(loadGws(bad), null);
+    expect(loadGws(bad)).toBeNull();
   });
 
   it("形の違うもの・重なりは捨てる。ブラウザのタブだけのもの・タブが 1 つも無いもの（#307）は残す。番号が壊れていれば振り直す", () => {
@@ -647,15 +641,15 @@ describe("記録", () => {
         "x",
       ],
     });
-    assert.deepEqual(ids(s), ["g1", "g2", "g3", "g5", "g4"]);
-    assert.deepEqual(s.list[1].tabs.length, 1); // w1 は g1 にある
-    assert.deepEqual(s.list[3].tabs, []); // 形の違うタブだけを捨てて、空のワークスペースとして残る
-    assert.equal(s.list[3].num, 6);
-    assert.equal(new Set(nums(s)).size, 5);
-    assert.equal(s.list[4].name, "");
-    assert.equal(s.list[4].term, undefined);
-    assert.deepEqual(parseGws(null), EMPTY_GWS);
-    assert.deepEqual(parseGws({ list: 3 }), EMPTY_GWS);
+    expect(ids(s)).toStrictEqual(["g1", "g2", "g3", "g5", "g4"]);
+    expect(s.list[1].tabs.length).toStrictEqual(1); // w1 は g1 にある
+    expect(s.list[3].tabs).toStrictEqual([]); // 形の違うタブだけを捨てて、空のワークスペースとして残る
+    expect(s.list[3].num).toBe(6);
+    expect(new Set(nums(s)).size).toBe(5);
+    expect(s.list[4].name).toBe("");
+    expect(s.list[4].term).toBeUndefined();
+    expect(parseGws(null)).toStrictEqual(EMPTY_GWS);
+    expect(parseGws({ list: 3 })).toStrictEqual(EMPTY_GWS);
   });
 });
 
@@ -663,52 +657,51 @@ describe("reconcile の keep", () => {
   it("作ったばかりでまだ一覧に無いタブは、keep に入れておけば外さない", () => {
     const s = addWorkspace(two(), "a", "w9", "", "g3");
     const lists = { a: list("w1", "w3"), b: list("w2") };
-    assert.deepEqual(reconcile(s, { lists }).state.list[2].tabs, []);
+    expect(reconcile(s, { lists }).state.list[2].tabs).toStrictEqual([]);
     const kept = reconcile(s, {
       lists,
       keep: new Set([termKey("a", "w9")]),
     });
-    assert.equal(kept.state, s);
+    expect(kept.state).toBe(s);
   });
 });
 
 describe("nameErrorText", () => {
   it("付けられる名前なら undefined、付けられなければ理由の文", () => {
-    assert.equal(nameErrorText("調査"), undefined);
-    assert.ok(nameErrorText("a".repeat(101)));
-    assert.ok(nameErrorText("a\nb"));
-    assert.notEqual(nameErrorText("a".repeat(101)), nameErrorText("a\nb"));
+    expect(nameErrorText("調査")).toBeUndefined();
+    expect(nameErrorText("a".repeat(101))).toBeTruthy();
+    expect(nameErrorText("a\nb")).toBeTruthy();
+    expect(nameErrorText("a".repeat(101))).not.toBe(nameErrorText("a\nb"));
   });
 });
 
 describe("ワークスペースの id の形と、kisui serve への知らせ（#502）", () => {
   it("newGwsId の id は id の形。ワークスペースの名前には使えない（タブの名前には使える）", () => {
     const id = newGwsId();
-    assert.ok(isGwsIdLike(id));
-    assert.ok(
+    expect(isGwsIdLike(id)).toBeTruthy();
+    expect(
       !isGwsIdLike("ws1") &&
         !isGwsIdLike("g123") &&
         !isGwsIdLike("gABCDEFGHIJ"),
-    );
-    assert.match(gwsNameErrorText(` ${id} `) ?? "", new RegExp(id));
-    assert.equal(nameErrorText(id), undefined);
-    assert.equal(gwsNameErrorText("review"), undefined);
-    assert.equal(gwsNameErrorText(""), undefined);
-    assert.ok(gwsNameErrorText("a".repeat(101)));
+    ).toBeTruthy();
+    expect(gwsNameErrorText(` ${id} `) ?? "").toMatch(new RegExp(id));
+    expect(nameErrorText(id)).toBeUndefined();
+    expect(gwsNameErrorText("review")).toBeUndefined();
+    expect(gwsNameErrorText("")).toBeUndefined();
+    expect(gwsNameErrorText("a".repeat(101))).toBeTruthy();
   });
 
   it("gwsByRef は、id の形の値を id として探し、無ければ名前で探す", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "dup", "gaaaaaaaaaa");
     s = addEmptyWorkspace(s, "dup", "gbbbbbbbbbb");
-    assert.deepEqual(
-      gwsByRef(s, "dup").map((g) => g.id),
-      ["gaaaaaaaaaa", "gbbbbbbbbbb"],
-    );
-    assert.deepEqual(
-      gwsByRef(s, "gbbbbbbbbbb").map((g) => g.id),
-      ["gbbbbbbbbbb"],
-    );
-    assert.deepEqual(gwsByRef(s, "gcccccccccc"), []);
+    expect(gwsByRef(s, "dup").map((g) => g.id)).toStrictEqual([
+      "gaaaaaaaaaa",
+      "gbbbbbbbbbb",
+    ]);
+    expect(gwsByRef(s, "gbbbbbbbbbb").map((g) => g.id)).toStrictEqual([
+      "gbbbbbbbbbb",
+    ]);
+    expect(gwsByRef(s, "gcccccccccc")).toStrictEqual([]);
   });
 
   it("gwsTabsOf は、そのマシンのタブごとに、入っているワークスペースの id と画面に出す名前を返す", () => {
@@ -716,12 +709,12 @@ describe("ワークスペースの id の形と、kisui serve への知らせ（
     s = addWorkspace(s, "b", "w1", "w1", "g2");
     s = addTerm(s, "g1", "a", "w2", "w2");
     s = rename(s, "g1", "review");
-    assert.deepEqual(gwsTabsOf(s, "a", ["w2", "w1", "w9"]), [
+    expect(gwsTabsOf(s, "a", ["w2", "w1", "w9"])).toStrictEqual([
       { workspaceId: "w2", id: "g1", name: "review" },
       { workspaceId: "w1", id: "g1", name: "review" },
     ]);
     // 名前を付けていなければ番号の名前
-    assert.deepEqual(gwsTabsOf(s, "b", ["w1"]), [
+    expect(gwsTabsOf(s, "b", ["w1"])).toStrictEqual([
       { workspaceId: "w1", id: "g2", name: "ws2" },
     ]);
   });
@@ -742,72 +735,75 @@ describe("moveTabTo（タブを別のワークスペースへ移す。#308）", 
     const s = three();
     const ref = s.list[0].tabs[1];
     const z = moveTabTo(s, termKey("b", "w2"), "g2", null)!;
-    assert.deepEqual(keys(z, "g1"), [termKey("a", "w1"), browserKey("t1")]);
-    assert.deepEqual(keys(z, "g2"), [termKey("a", "w3"), termKey("b", "w2")]);
-    assert.equal(z.list[1].tabs[1], ref);
-    assert.equal(gwsOfTab(z, termKey("b", "w2"))?.id, "g2");
+    expect(keys(z, "g1")).toStrictEqual([termKey("a", "w1"), browserKey("t1")]);
+    expect(keys(z, "g2")).toStrictEqual([
+      termKey("a", "w3"),
+      termKey("b", "w2"),
+    ]);
+    expect(z.list[1].tabs[1]).toBe(ref);
+    expect(gwsOfTab(z, termKey("b", "w2"))?.id).toBe("g2");
     // どのタブも、どこか 1 つのワークスペースにだけある
     const all = z.list.flatMap((g) => g.tabs.map(refKey));
-    assert.equal(new Set(all).size, all.length);
-    assert.equal(all.length, 4);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.length).toBe(4);
   });
 
   it("ブラウザのタブを、落とした位置（before の前）に入れる。つけた名前も付いて行く", () => {
     const s = renameBrowser(three(), "t1", "docs");
     const z = moveTabTo(s, browserKey("t1"), "g2", termKey("a", "w3"))!;
-    assert.deepEqual(keys(z, "g2"), [browserKey("t1"), termKey("a", "w3")]);
-    assert.deepEqual(z.list[1].tabs[0], {
+    expect(keys(z, "g2")).toStrictEqual([browserKey("t1"), termKey("a", "w3")]);
+    expect(z.list[1].tabs[0]).toStrictEqual({
       kind: "browser",
       id: "t1",
       name: "docs",
     });
     // before が移動先のタブでなければ、一番後ろ
     const y = moveTabTo(s, browserKey("t1"), "g2", termKey("a", "w1"))!;
-    assert.deepEqual(keys(y, "g2"), [termKey("a", "w3"), browserKey("t1")]);
+    expect(keys(y, "g2")).toStrictEqual([termKey("a", "w3"), browserKey("t1")]);
   });
 
   it("空のワークスペースへ移せる。移動元の最後のタブを移しても、移動元は空のまま残る", () => {
     const s = three();
     const z = moveTabTo(s, termKey("a", "w3"), "g3", null)!;
-    assert.deepEqual(ids(z), ["g1", "g2", "g3"]);
-    assert.deepEqual(keys(z, "g2"), []);
-    assert.deepEqual(keys(z, "g3"), [termKey("a", "w3")]);
-    assert.deepEqual(nums(z), [1, 2, 3]);
+    expect(ids(z)).toStrictEqual(["g1", "g2", "g3"]);
+    expect(keys(z, "g2")).toStrictEqual([]);
+    expect(keys(z, "g3")).toStrictEqual([termKey("a", "w3")]);
+    expect(nums(z)).toStrictEqual([1, 2, 3]);
     // 移動元に、最後に使ったターミナルのタブの古い参照を残さない
-    assert.equal(z.list[1].term, undefined);
-    assert.deepEqual(repTerm(z.list[2]), term("a", "w3"));
+    expect(z.list[1].term).toBeUndefined();
+    expect(repTerm(z.list[2])).toStrictEqual(term("a", "w3"));
   });
 
   it("移動元が最後に使っていたターミナルのタブを移したら、隣のターミナルのタブを最後に使ったものにする。移動先のものは変えない", () => {
     const s = setActiveTerm(three(), "a", "w1");
     const z = moveTabTo(s, termKey("a", "w1"), "g2", null)!;
-    assert.deepEqual(z.list[0].term, { target: "b", ws: "w2" });
-    assert.deepEqual(z.list[1].term, { target: "a", ws: "w3" });
+    expect(z.list[0].term).toStrictEqual({ target: "b", ws: "w2" });
+    expect(z.list[1].term).toStrictEqual({ target: "a", ws: "w3" });
     // 使っていなかったタブを移しても、移動元の最後に使ったタブは変わらない
     const y = moveTabTo(s, termKey("b", "w2"), "g2", null)!;
-    assert.deepEqual(y.list[0].term, { target: "a", ws: "w1" });
+    expect(y.list[0].term).toStrictEqual({ target: "a", ws: "w1" });
   });
 
   it("同じワークスペースへは、中での並べ替えになる", () => {
     const s = three();
     const z = moveTabTo(s, browserKey("t1"), "g1", termKey("a", "w1"))!;
-    assert.deepEqual(keys(z, "g1"), [
+    expect(keys(z, "g1")).toStrictEqual([
       browserKey("t1"),
       termKey("a", "w1"),
       termKey("b", "w2"),
     ]);
-    assert.equal(moveTabTo(s, browserKey("t1"), "g1", null), null);
+    expect(moveTabTo(s, browserKey("t1"), "g1", null)).toBeNull();
   });
 
   it("タブか移動先が無ければ null", () => {
     const s = three();
-    assert.equal(moveTabTo(s, termKey("a", "zz"), "g2", null), null);
-    assert.equal(moveTabTo(s, termKey("a", "w1"), "nope", null), null);
+    expect(moveTabTo(s, termKey("a", "zz"), "g2", null)).toBeNull();
+    expect(moveTabTo(s, termKey("a", "w1"), "nope", null)).toBeNull();
   });
 
   it("移した所属と並びは、記録に書いて読み直しても同じ", () => {
     const z = moveTabTo(three(), termKey("b", "w2"), "g3", null)!;
-    assert.deepEqual(parseGws(JSON.parse(JSON.stringify(z))), z);
+    expect(parseGws(JSON.parse(JSON.stringify(z)))).toStrictEqual(z);
   });
 
   it("移したあとの整理（reconcile）は、タブを元のワークスペースへ戻さない（ブラウザのタブの開いたところが移動元のターミナルのタブでも）", () => {
@@ -816,8 +812,8 @@ describe("moveTabTo（タブを別のワークスペースへ移す。#308）", 
       lists: { a: list("w1", "w3"), b: list("w2") },
       browser: [{ id: "t1", target: "a", workspace: "w1" }],
     });
-    assert.equal(r.state, z);
-    assert.deepEqual(r.close, []);
+    expect(r.state).toBe(z);
+    expect(r.close).toStrictEqual([]);
   });
 });
 
@@ -831,7 +827,7 @@ describe("タブを移したあとに、移動先が出すタブ（moveTabTo と
     s = addBrowserWorkspace(s, "b1", "B");
     const has = () => true;
     const before = shownPage(s.list[1], undefined, has)?.id;
-    assert.equal(before, "b1");
+    expect(before).toBe("b1");
     const z = moveTabTo(s, browserKey("b0"), "B", browserKey("b1"))!;
     const v = moveIn(
       {},
@@ -843,11 +839,11 @@ describe("タブを移したあとに、移動先が出すタブ（moveTabTo と
         destShown: before,
       },
     );
-    assert.deepEqual(z.list[1].tabs.map(refKey), [
+    expect(z.list[1].tabs.map(refKey)).toStrictEqual([
       browserKey("b0"),
       browserKey("b1"),
     ]);
-    assert.equal(shownPage(z.list[1], v.B, has)?.id, "b1");
+    expect(shownPage(z.list[1], v.B, has)?.id).toBe("b1");
   });
 });
 
@@ -855,15 +851,13 @@ describe("shownContent", () => {
   it("ブラウザのタブを出していればそれ、そうでなければ最後に使ったターミナルのタブ。タブが無ければ undefined", () => {
     const s = addPage(two(), "g1", { kind: "browser", id: "t1" });
     const has = () => true;
-    assert.equal(refKey(shownContent(s.list[0], "t1", has)!), browserKey("t1"));
-    assert.equal(
-      refKey(shownContent(s.list[0], undefined, has)!),
+    expect(refKey(shownContent(s.list[0], "t1", has)!)).toBe(browserKey("t1"));
+    expect(refKey(shownContent(s.list[0], undefined, has)!)).toBe(
       termKey("a", "w1"),
     );
-    assert.equal(
+    expect(
       shownContent({ id: "g", name: "", num: 9, tabs: [] }, undefined, has),
-      undefined,
-    );
+    ).toBeUndefined();
   });
 });
 
@@ -886,12 +880,12 @@ describe("moveTabStep（t J / t K）", () => {
   it("1 つ下・上へ動かし、端では動かさない", () => {
     const s = mk();
     const [a, b, c] = keys(s);
-    assert.deepEqual(keys(moveTabStep(s, "g1", a, "down")!), [b, a, c]);
-    assert.deepEqual(keys(moveTabStep(s, "g1", b, "down")!), [a, c, b]);
-    assert.deepEqual(keys(moveTabStep(s, "g1", c, "up")!), [a, c, b]);
-    assert.equal(moveTabStep(s, "g1", c, "down"), null);
-    assert.equal(moveTabStep(s, "g1", a, "up"), null);
-    assert.equal(moveTabStep(s, "g1", "nope", "up"), null);
+    expect(keys(moveTabStep(s, "g1", a, "down")!)).toStrictEqual([b, a, c]);
+    expect(keys(moveTabStep(s, "g1", b, "down")!)).toStrictEqual([a, c, b]);
+    expect(keys(moveTabStep(s, "g1", c, "up")!)).toStrictEqual([a, c, b]);
+    expect(moveTabStep(s, "g1", c, "down")).toBeNull();
+    expect(moveTabStep(s, "g1", a, "up")).toBeNull();
+    expect(moveTabStep(s, "g1", "nope", "up")).toBeNull();
   });
 });
 
@@ -911,46 +905,44 @@ describe("t の操作が数えるタブ（visibleTabs・steppableTabs・moveTabS
   const has = (id: string) => id === "b1";
   it("消えたブラウザのタブは出ない。つながっていないマシンのタブは t j で飛ばす（今のタブなら残す）", () => {
     const v = visibleTabs(g, has);
-    assert.deepEqual(v.map(refKey), [
+    expect(v.map(refKey)).toStrictEqual([
       termKey("m", "a"),
       termKey("off", "b"),
       browserKey("b1"),
     ]);
     const up = (m: string) => m === "m";
-    assert.deepEqual(steppableTabs(v, up, termKey("m", "a")).map(refKey), [
+    expect(steppableTabs(v, up, termKey("m", "a")).map(refKey)).toStrictEqual([
       termKey("m", "a"),
       browserKey("b1"),
     ]);
-    assert.deepEqual(steppableTabs(v, up, termKey("off", "b")).map(refKey), [
-      termKey("m", "a"),
-      termKey("off", "b"),
-      browserKey("b1"),
-    ]);
+    expect(steppableTabs(v, up, termKey("off", "b")).map(refKey)).toStrictEqual(
+      [termKey("m", "a"), termKey("off", "b"), browserKey("b1")],
+    );
   });
   it("t J は、出ていないタブを飛び越えて、出ている隣と入れ替える", () => {
     const v = visibleTabs(g, has);
     const n = moveTabStep(s, "g1", termKey("m", "a"), "down", v)!;
-    assert.deepEqual(n.list[0].tabs.map(refKey), [
+    expect(n.list[0].tabs.map(refKey)).toStrictEqual([
       browserKey("gone"),
       termKey("off", "b"),
       termKey("m", "a"),
       browserKey("b1"),
     ]);
     const u = moveTabStep(s, "g1", browserKey("b1"), "up", v)!;
-    assert.deepEqual(u.list[0].tabs.map(refKey), [
+    expect(u.list[0].tabs.map(refKey)).toStrictEqual([
       termKey("m", "a"),
       browserKey("gone"),
       browserKey("b1"),
       termKey("off", "b"),
     ]);
-    assert.equal(moveTabStep(s, "g1", browserKey("b1"), "down", v), null);
+    expect(moveTabStep(s, "g1", browserKey("b1"), "down", v)).toBeNull();
   });
 });
 
 describe("browserOriginOf（足すブラウザのタブの開いたところ）", () => {
   it("ターミナルのタブがあれば、最後に使ったそのタブ", () => {
     const s = setActiveTerm(two(), "b", "w2");
-    assert.deepEqual(browserOriginOf(s.list[0], [], "local"), {
+    expect(browserOriginOf(s.list[0], [], "local")).toStrictEqual({
       target: "b",
       ws: "w2",
     });
@@ -959,15 +951,14 @@ describe("browserOriginOf（足すブラウザのタブの開いたところ）"
   it("ターミナルのタブが無ければ、中のブラウザのタブのマシンか fallback と、空のワークスペース。ほかのワークスペースのタブは元にしない（#307）", () => {
     const empty = dropTab(two(), termKey("a", "w3")).list[1];
     const tabs = [{ id: "other", target: "far" }];
-    assert.deepEqual(browserOriginOf(empty, tabs, "local"), {
+    expect(browserOriginOf(empty, tabs, "local")).toStrictEqual({
       target: "local",
       ws: "",
     });
     const only = addBrowserWorkspace(EMPTY_GWS, "t1", "g9").list[0];
-    assert.deepEqual(
+    expect(
       browserOriginOf(only, [...tabs, { id: "t1", target: "dev" }], "local"),
-      { target: "dev", ws: "" },
-    );
+    ).toStrictEqual({ target: "dev", ws: "" });
   });
 });
 
@@ -979,18 +970,16 @@ describe("hiddenGws（行に出ないワークスペース）", () => {
       termKey("a", "w3"),
     );
     const g2 = s.list[1];
-    assert.equal(hiddenGws(g2, false), true);
-    assert.equal(hiddenGws(g2, true), false);
+    expect(hiddenGws(g2, false)).toBe(true);
+    expect(hiddenGws(g2, true)).toBe(false);
     // ターミナルのタブがあれば出る。空のワークスペースは出る
-    assert.equal(
+    expect(
       hiddenGws(
         addPage(two(), "g2", { kind: "browser", id: "t1" }).list[1],
         false,
       ),
-      false,
-    );
-    assert.equal(
-      hiddenGws(dropTab(two(), termKey("a", "w3")).list[1], false),
+    ).toBe(false);
+    expect(hiddenGws(dropTab(two(), termKey("a", "w3")).list[1], false)).toBe(
       false,
     );
   });
@@ -1000,24 +989,22 @@ describe("addEmptyWorkspace（Workspace switcher の n。#330）", () => {
   it("タブの無いワークスペースを、並びの一番下に足す", () => {
     let s = addWorkspace(EMPTY_GWS, "local", "w1", "", "g1");
     s = addEmptyWorkspace(s, "", "g2");
-    assert.deepEqual(
+    expect(
       s.list.map((g) => [g.id, g.name, g.num, g.tabs.length]),
-      [
-        ["g1", "", 1, 1],
-        ["g2", "", 2, 0],
-      ],
-    );
-    assert.equal(displayName(s.list[1]), "ws2");
+    ).toStrictEqual([
+      ["g1", "", 1, 1],
+      ["g2", "", 2, 0],
+    ]);
+    expect(displayName(s.list[1])).toBe("ws2");
   });
   it("名前を付けて作れる（前後の空白は除く）。空きの一番小さい番号になる", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "  docs ", "g1");
     s = addEmptyWorkspace(s, "", "g2");
     s = removeGws(s, "g1");
     s = addEmptyWorkspace(s, "", "g3");
-    assert.equal(s.list[0].num, 2);
-    assert.equal(s.list[1].num, 1);
-    assert.equal(
-      displayName(addEmptyWorkspace(EMPTY_GWS, "  docs ").list[0]),
+    expect(s.list[0].num).toBe(2);
+    expect(s.list[1].num).toBe(1);
+    expect(displayName(addEmptyWorkspace(EMPTY_GWS, "  docs ").list[0])).toBe(
       "docs",
     );
   });
@@ -1036,38 +1023,32 @@ describe("DB のタブ（#347）", () => {
   }
 
   it("id は db で始まり、ブラウザのタブの id（t で始まる）と重ならない", () => {
-    assert.match(
-      newDbTabId(() => 0.5),
-      /^db[0-9a-z]{12}$/,
-    );
-    assert.notEqual(dbKey("x"), browserKey("x"));
+    expect(newDbTabId(() => 0.5)).toMatch(/^db[0-9a-z]{12}$/);
+    expect(dbKey("x")).not.toBe(browserKey("x"));
   });
 
   it("足す・外す。同じ id は 2 度足さない。外しても、ワークスペースは空のまま残る", () => {
     let s = withDb();
-    assert.equal(gwsOfDb(s, "db1")?.id, "g1");
-    assert.equal(addPage(s, "g2", db("db1")), s);
-    assert.deepEqual(
-      dbTabsOf(s).map((r) => r.id),
-      ["db1", "db2"],
-    );
+    expect(gwsOfDb(s, "db1")?.id).toBe("g1");
+    expect(addPage(s, "g2", db("db1"))).toBe(s);
+    expect(dbTabsOf(s).map((r) => r.id)).toStrictEqual(["db1", "db2"]);
     s = dropTab(s, dbKey("db2"));
-    assert.equal(gwsOfDb(s, "db2"), undefined);
-    assert.deepEqual(ids(s), ["g1", "g2"]);
-    assert.equal(s.list[1].tabs.length, 0);
+    expect(gwsOfDb(s, "db2")).toBeUndefined();
+    expect(ids(s)).toStrictEqual(["g1", "g2"]);
+    expect(s.list[1].tabs.length).toBe(0);
   });
 
   it("記録に書いて読み直すと、マシン・接続・名前・並びが戻る。形の違うものは捨てる", () => {
     const s = renamePage(withDb(), dbKey("db1"), " main ");
     const back = parseGws(JSON.parse(JSON.stringify(s)));
-    assert.deepEqual(back.list[0].tabs[1], {
+    expect(back.list[0].tabs[1]).toStrictEqual({
       kind: "db",
       id: "db1",
       target: "a",
       connection: "prod",
       name: "main",
     });
-    assert.deepEqual(
+    expect(
       parseGws({
         list: [
           {
@@ -1080,8 +1061,7 @@ describe("DB のタブ（#347）", () => {
           },
         ],
       }).list[0].tabs,
-      [],
-    );
+    ).toStrictEqual([]);
   });
 
   it("環境の変種は、記録に書いて読み直すと戻る。変種の無い接続には付かない", () => {
@@ -1091,7 +1071,7 @@ describe("DB のタブ（#347）", () => {
     const back = parseGws({
       ...JSON.parse(JSON.stringify(s)),
     });
-    assert.deepEqual(back.list[0].tabs, [
+    expect(back.list[0].tabs).toStrictEqual([
       {
         kind: "db",
         id: "db1",
@@ -1105,25 +1085,23 @@ describe("DB のタブ（#347）", () => {
     const odd = JSON.parse(JSON.stringify(s));
     odd.list[0].tabs[0].variant = 1;
     odd.list[0].tabs[1].variant = "";
-    assert.deepEqual(
-      parseGws(odd).list[0].tabs.map((r) => "variant" in r),
+    expect(parseGws(odd).list[0].tabs.map((r) => "variant" in r)).toStrictEqual(
       [false, false],
     );
   });
 
   it("出す名前は、変種があれば「接続 (変種)」。要求の引数は、変種があるときだけ variant を持つ", () => {
-    assert.equal(dbLabel("shop", "prod"), "shop (prod)");
-    assert.equal(dbLabel("shop"), "shop");
-    assert.equal(dbLabel("shop", ""), "shop");
-    assert.equal(
-      dbRefLabel({ connection: "shop", variant: "prod" }),
+    expect(dbLabel("shop", "prod")).toBe("shop (prod)");
+    expect(dbLabel("shop")).toBe("shop");
+    expect(dbLabel("shop", "")).toBe("shop");
+    expect(dbRefLabel({ connection: "shop", variant: "prod" })).toBe(
       "shop (prod)",
     );
-    assert.deepEqual(dbRefParams({ connection: "shop", variant: "prod" }), {
+    expect(dbRefParams({ connection: "shop", variant: "prod" })).toStrictEqual({
       connection: "shop",
       variant: "prod",
     });
-    assert.deepEqual(dbRefParams({ connection: "shop" }), {
+    expect(dbRefParams({ connection: "shop" })).toStrictEqual({
       connection: "shop",
     });
   });
@@ -1131,67 +1109,59 @@ describe("DB のタブ（#347）", () => {
   it("名前を空にすると、接続の名前に戻る（名前を外す）", () => {
     let s = renamePage(withDb(), dbKey("db1"), "main");
     s = renamePage(s, dbKey("db1"), "  ");
-    assert.equal("name" in s.list[0].tabs[1], false);
+    expect("name" in s.list[0].tabs[1]).toBe(false);
   });
 
   it("出しているタブ：views に DB のタブがあればそれ。ターミナルのタブが無ければ、並びで最初のページのタブ", () => {
     const s = withDb();
     const [g1, g2] = s.list;
-    assert.deepEqual(shownPage(g1, "db1", none), db("db1"));
-    assert.equal(shownPage(g1, undefined, none), undefined);
-    assert.deepEqual(shownPage(g2, undefined, none), db("db2", "b", "dev"));
-    assert.deepEqual(shownContent(g1, "db1", none), db("db1"));
-    assert.equal(
-      refKey(shownContent(g1, undefined, none)!),
-      termKey("a", "w1"),
-    );
+    expect(shownPage(g1, "db1", none)).toStrictEqual(db("db1"));
+    expect(shownPage(g1, undefined, none)).toBeUndefined();
+    expect(shownPage(g2, undefined, none)).toStrictEqual(db("db2", "b", "dev"));
+    expect(shownContent(g1, "db1", none)).toStrictEqual(db("db1"));
+    expect(refKey(shownContent(g1, undefined, none)!)).toBe(termKey("a", "w1"));
   });
 
   it("ブラウザのタブより前にある DB のタブは、ターミナルのタブが無いワークスペースで先に出る", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "", "g");
     s = addPage(s, "g", db("d"));
     s = addPage(s, "g", { kind: "browser", id: "t1" });
-    assert.equal(shownPage(s.list[0], undefined, () => true)?.id, "d");
-    assert.equal(shownPage(s.list[0], "t1", () => true)?.id, "t1");
+    expect(shownPage(s.list[0], undefined, () => true)?.id).toBe("d");
+    expect(shownPage(s.list[0], "t1", () => true)?.id).toBe("t1");
   });
 
   it("サイドバーに出て、t j / t k で移れる（マシンにつながっていなくても、入力欄は見られる）", () => {
     const g = withDb().list[0];
-    assert.deepEqual(visibleTabs(g, none).map(refKey), [
+    expect(visibleTabs(g, none).map(refKey)).toStrictEqual([
       termKey("a", "w1"),
       dbKey("db1"),
     ]);
-    assert.deepEqual(
+    expect(
       steppableTabs(visibleTabs(g, none), none, termKey("a", "w1")).map(refKey),
-      [termKey("a", "w1"), dbKey("db1")],
-    );
+    ).toStrictEqual([termKey("a", "w1"), dbKey("db1")]);
   });
 
   it("DB のタブがあるワークスペースは、内蔵ブラウザを使わなくても行に出る", () => {
     let s = addEmptyWorkspace(EMPTY_GWS, "", "g");
     s = addPage(s, "g", { kind: "browser", id: "t1" });
-    assert.equal(hiddenGws(s.list[0], false), true);
+    expect(hiddenGws(s.list[0], false)).toBe(true);
     s = addPage(s, "g", db("d"));
-    assert.equal(hiddenGws(s.list[0], false), false);
+    expect(hiddenGws(s.list[0], false)).toBe(false);
   });
 
   it("reconcile は DB のタブを外さない（ブラウザのタブの一覧に無くても）", () => {
     const s = withDb();
     const r = reconcile(s, { lists: { a: list("w1") }, browser: [] });
-    assert.deepEqual(
-      dbTabsOf(r.state).map((x) => x.id),
-      ["db1", "db2"],
-    );
-    assert.deepEqual(r.close, []);
+    expect(dbTabsOf(r.state).map((x) => x.id)).toStrictEqual(["db1", "db2"]);
+    expect(r.close).toStrictEqual([]);
   });
 
   it("別のワークスペースへ移せる。移す先で出すと、views は DB のタブの id になる", () => {
     const s = withDb();
     const next = moveTabTo(s, dbKey("db1"), "g2", null)!;
-    assert.equal(gwsOfDb(next, "db1")?.id, "g2");
-    assert.deepEqual(
+    expect(gwsOfDb(next, "db1")?.id).toBe("g2");
+    expect(
       moveIn({ g1: "db1" }, { tab: "db1", from: "g1", to: "g2", show: true }),
-      { g2: "db1" },
-    );
+    ).toStrictEqual({ g2: "db1" });
   });
 });

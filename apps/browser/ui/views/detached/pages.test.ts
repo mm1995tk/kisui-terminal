@@ -1,18 +1,8 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { DetachedPageOs } from "../../features/detachedPage.ts";
 import type { Bounds } from "../overlay.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createDetachedPages } = await import("./pages.ts");
 const { OVERLAY_GAP, PAINT_FRAMES } = await import("../overlay.ts");
@@ -109,7 +99,7 @@ async function setup({ native = true } = {}) {
     for (let i = 0; i <= PAINT_FRAMES; i++) await tick();
   };
   await tick();
-  assert.deepEqual(calls.splice(0), [400]);
+  expect(calls.splice(0)).toStrictEqual([400]);
   return {
     pages,
     calls,
@@ -130,14 +120,14 @@ describe("Detached Window のページの上に重なるもの", () => {
     const s = await setup();
     page.dialog = true;
     await s.tick();
-    assert.deepEqual(s.calls, ["hide"]);
-    assert.equal(s.pages.covered(), true);
+    expect(s.calls).toStrictEqual(["hide"]);
+    expect(s.pages.covered()).toBe(true);
     page.dialog = false;
     for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-    assert.deepEqual(s.calls, ["hide"]);
+    expect(s.calls).toStrictEqual(["hide"]);
     await s.tick();
-    assert.deepEqual(s.calls, ["hide", 400]);
-    assert.equal(s.pages.covered(), false);
+    expect(s.calls).toStrictEqual(["hide", 400]);
+    expect(s.pages.covered()).toBe(false);
     s.dispose();
   });
 
@@ -147,10 +137,10 @@ describe("Detached Window のページの上に重なるもの", () => {
     await s.tick();
     s.pages.focus("b1");
     await s.tick();
-    assert.deepEqual(s.focused, []);
+    expect(s.focused).toStrictEqual([]);
     page.dialog = false;
     await s.painted();
-    assert.deepEqual(s.focused, ["b1"]);
+    expect(s.focused).toStrictEqual(["b1"]);
     s.dispose();
   });
 
@@ -158,14 +148,14 @@ describe("Detached Window のページの上に重なるもの", () => {
     const s = await setup();
     page.floats = [onPage];
     await s.tick();
-    assert.deepEqual(s.calls, ["ui"]);
-    assert.equal(dataset.pageOverlay, "");
+    expect(s.calls).toStrictEqual(["ui"]);
+    expect(dataset.pageOverlay).toBe("");
     page.floats = [];
     for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-    assert.deepEqual(s.calls, ["ui"]);
+    expect(s.calls).toStrictEqual(["ui"]);
     await s.tick();
-    assert.deepEqual(s.calls, ["ui", "pages"]);
-    assert.equal(dataset.pageOverlay, undefined);
+    expect(s.calls).toStrictEqual(["ui", "pages"]);
+    expect(dataset.pageOverlay).toBeUndefined();
     s.dispose();
   });
 
@@ -173,7 +163,7 @@ describe("Detached Window のページの上に重なるもの", () => {
     const s = await setup();
     page.floats = [{ left: 450, top: 340, width: 200, height: 40 }];
     await s.painted();
-    assert.deepEqual(s.calls, []);
+    expect(s.calls).toStrictEqual([]);
     s.dispose();
   });
 
@@ -181,11 +171,11 @@ describe("Detached Window のページの上に重なるもの", () => {
     const s = await setup({ native: false });
     page.floats = [onPage];
     await s.painted();
-    assert.equal(s.calls.at(-1), onPage.top - OVERLAY_GAP);
+    expect(s.calls.at(-1)).toBe(onPage.top - OVERLAY_GAP);
     page.floats = [];
     await s.painted();
-    assert.equal(s.calls.at(-1), 400);
-    assert.equal(s.calls.includes("pages"), false);
+    expect(s.calls.at(-1)).toBe(400);
+    expect(s.calls.includes("pages")).toBe(false);
     s.dispose();
   });
 
@@ -196,14 +186,14 @@ describe("Detached Window のページの上に重なるもの", () => {
     page.activeElement = new El();
     page.floats = [];
     await s.painted();
-    assert.equal(s.calls.at(-1), "pages");
-    assert.equal(s.backs(), 0);
+    expect(s.calls.at(-1)).toBe("pages");
+    expect(s.backs()).toBe(0);
     page.activeElement = body;
     page.floats = [onPage];
     await s.tick();
     page.floats = [];
     await s.painted();
-    assert.equal(s.backs(), 1);
+    expect(s.backs()).toBe(1);
     s.dispose();
   });
 
@@ -212,13 +202,13 @@ describe("Detached Window のページの上に重なるもの", () => {
     page.floats = [onPage];
     s.setHint(true);
     await s.tick();
-    assert.deepEqual(s.calls, ["ui"]);
+    expect(s.calls).toStrictEqual(["ui"]);
     page.activeElement = new El();
     page.floats = [];
     s.setHint(false);
     await s.tick();
-    assert.deepEqual(s.calls, ["ui", "pages"]);
-    assert.equal(s.backs(), 1);
+    expect(s.calls).toStrictEqual(["ui", "pages"]);
+    expect(s.backs()).toBe(1);
     s.dispose();
   });
 });

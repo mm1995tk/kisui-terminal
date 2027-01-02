@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import { isTextField, watchWebMenu, type Pressed } from "./webMenu.ts";
 
@@ -20,17 +19,17 @@ const el = (...tags: string[]): Pressed => ({
 
 describe("字を打つ入力欄か（isTextField）", () => {
   it("input・textarea・contenteditable", () => {
-    assert.equal(isTextField(el("input")), true);
-    assert.equal(isTextField(el("input[type=search]")), true);
-    assert.equal(isTextField(el("textarea")), true);
-    assert.equal(isTextField(el("span", "[contenteditable]")), true);
+    expect(isTextField(el("input"))).toBe(true);
+    expect(isTextField(el("input[type=search]"))).toBe(true);
+    expect(isTextField(el("textarea"))).toBe(true);
+    expect(isTextField(el("span", "[contenteditable]"))).toBe(true);
   });
 
   it("字を打たない input・ほかの要素・打ったものを受けるだけの見えない欄は、数えない", () => {
-    assert.equal(isTextField(el("input[type=checkbox]")), false);
-    assert.equal(isTextField(el("span", "button")), false);
-    assert.equal(isTextField(el("textarea", "[data-keys-only]")), false);
-    assert.equal(isTextField(null), false);
+    expect(isTextField(el("input[type=checkbox]"))).toBe(false);
+    expect(isTextField(el("span", "button"))).toBe(false);
+    expect(isTextField(el("textarea", "[data-keys-only]"))).toBe(false);
+    expect(isTextField(null)).toBe(false);
   });
 
   it("ターミナルとエディタの見えない入力欄に、印が付いている", () => {
@@ -39,12 +38,10 @@ describe("字を打つ入力欄か（isTextField）", () => {
         /\s+/g,
         " ",
       );
-    assert.match(
-      src("apps/terminal/ui/views/TerminalView.tsx"),
+    expect(src("apps/terminal/ui/views/TerminalView.tsx")).toMatch(
       /class="terminal-host"[^>]*data-keys-only/,
     );
-    assert.match(
-      src("apps/editor/gui/frontend/views/TypingField.tsx"),
+    expect(src("apps/editor/gui/frontend/views/TypingField.tsx")).toMatch(
       /class="ed-typing" data-keys-only/,
     );
   });
@@ -77,11 +74,7 @@ function fakeWindow() {
     /** (x, x) を右クリックする。WebView のメニューが出るなら true。between は、押したあとメニューが出る前に起こること */
     rightClick(at: Pressed, x = 5, between?: () => void): boolean {
       const more = { button: 2, ctrlKey: false, clientX: x, clientY: x };
-      assert.equal(
-        fire("pointerdown", at, more),
-        false,
-        "押したことは止めない",
-      );
+      expect(fire("pointerdown", at, more), "押したことは止めない").toBe(false);
       between?.();
       return !fire("contextmenu", at, more);
     },
@@ -91,23 +84,23 @@ function fakeWindow() {
 describe("右クリックで WebView のメニューを出さない（watchWebMenu）", () => {
   it("字の無い所・字の上では出さず、入力欄では出す", () => {
     const w = fakeWindow();
-    assert.equal(w.rightClick(el("li")), false);
-    assert.equal(w.rightClick(el("canvas", "[data-keys-only]")), false);
-    assert.equal(w.rightClick(el("input")), true);
+    expect(w.rightClick(el("li"))).toBe(false);
+    expect(w.rightClick(el("canvas", "[data-keys-only]"))).toBe(false);
+    expect(w.rightClick(el("input"))).toBe(true);
   });
 
   it("選んである字の上では、コピーのために出す。選んでいない所では出さない", () => {
     const w = fakeWindow();
     w.select(true);
-    assert.equal(w.rightClick(el("p"), 5), true);
-    assert.equal(w.rightClick(el("p"), 50), false);
-    assert.equal(w.selected(), true);
+    expect(w.rightClick(el("p"), 5)).toBe(true);
+    expect(w.rightClick(el("p"), 50)).toBe(false);
+    expect(w.selected()).toBe(true);
   });
 
   it("右クリックで WebKit が選んだ単語は、選んであった字に数えず、選択を戻す", () => {
     const w = fakeWindow();
     const word = () => w.select(true);
-    assert.equal(w.rightClick(el("p"), 5, word), false);
-    assert.equal(w.selected(), false);
+    expect(w.rightClick(el("p"), 5, word)).toBe(false);
+    expect(w.selected()).toBe(false);
   });
 });

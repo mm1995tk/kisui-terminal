@@ -1,17 +1,7 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import type { AppHandlers, AppPort } from "#desktop/features/apps/port.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal, onMount } = await import("solid-js");
 const { createConnection } = await import("./createConnection.ts");
 const { createDiscardAsked } = await import("./createDiscardAsked.ts");
@@ -48,16 +38,16 @@ it("聞き始めたことと聞き終わったことを、shj に知らせる。
   const s = screen(false);
   s.attach();
   await settle();
-  assert.deepEqual(s.sent, []);
+  expect(s.sent).toStrictEqual([]);
   s.setAsked(true);
   await settle();
   s.attach();
   await settle();
-  assert.deepEqual(s.sent, [ASKED, ASKED]);
+  expect(s.sent).toStrictEqual([ASKED, ASKED]);
   s.setAsked(false);
   await settle();
   s.leave();
-  assert.deepEqual(s.sent, [ASKED, ASKED, OVER, OVER]);
+  expect(s.sent).toStrictEqual([ASKED, ASKED, OVER, OVER]);
 });
 
 it("聞き終わったすぐ後に画面が外れても、聞き終わったことが届く", async () => {
@@ -67,7 +57,7 @@ it("聞き終わったすぐ後に画面が外れても、聞き終わったこ�
   s.setAsked(false);
   s.leave();
   await settle();
-  assert.deepEqual(s.sent, [ASKED, OVER]);
+  expect(s.sent).toStrictEqual([ASKED, OVER]);
 });
 
 it("聞いていなければ、画面が外れるときに何も送らない", async () => {
@@ -75,7 +65,7 @@ it("聞いていなければ、画面が外れるときに何も送らない", a
   s.attach();
   await settle();
   s.leave();
-  assert.deepEqual(s.sent, []);
+  expect(s.sent).toStrictEqual([]);
 });
 
 it("聞いている間に画面が外れたら、聞き終わったと、切る前に知らせる", async () => {
@@ -85,5 +75,5 @@ it("聞いている間に画面が外れたら、聞き終わったと、切る�
   s.leave();
   s.setAsked(false);
   await settle();
-  assert.deepEqual(s.sent, [ASKED, OVER]);
+  expect(s.sent).toStrictEqual([ASKED, OVER]);
 });

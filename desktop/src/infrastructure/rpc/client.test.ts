@@ -1,6 +1,5 @@
 // プロトコルのクライアントのテスト。Node 組み込みのテストランナーで回す（npm test）。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 import { Client, type Transport } from "./client.ts";
 import {
@@ -37,11 +36,11 @@ describe("要求と応答の対応", () => {
     const { t, c } = setup();
     const a = c.request("server.info", {});
     const b = c.request("workspace.list", {});
-    assert.equal(t.sent.length, 2);
-    assert.equal(t.sent[0].jsonrpc, "2.0");
-    assert.equal(t.sent[0].method, "server.info");
-    assert.equal(t.sent[1].method, "workspace.list");
-    assert.notEqual(t.sent[0].id, t.sent[1].id);
+    expect(t.sent.length).toBe(2);
+    expect(t.sent[0].jsonrpc).toBe("2.0");
+    expect(t.sent[0].method).toBe("server.info");
+    expect(t.sent[1].method).toBe("workspace.list");
+    expect(t.sent[0].id).not.toBe(t.sent[1].id);
 
     // b の返事が先に来る
     c.feed(
@@ -52,8 +51,8 @@ describe("要求と応答の対応", () => {
       }),
     );
     c.feed(line({ jsonrpc: "2.0", id: t.sent[0].id, result: { pid: 7 } }));
-    assert.deepEqual(await b, { workspaces: [], focus: null });
-    assert.deepEqual(await a, { pid: 7 });
+    expect(await b).toStrictEqual({ workspaces: [], focus: null });
+    expect(await a).toStrictEqual({ pid: 7 });
   });
 
   it("エラー応答は RpcError で失敗する", async () => {
@@ -66,10 +65,10 @@ describe("要求と応答の対応", () => {
         error: { code: -32003, message: "no such terminal" },
       }),
     );
-    await assert.rejects(p, (e: unknown) => {
-      assert.ok(e instanceof RpcError);
-      assert.equal(e.code, ErrorCode.NotFound);
-      assert.equal(e.codeName, "not_found");
+    await expect(p).rejects.toSatisfy((e: unknown) => {
+      assert(e instanceof RpcError);
+      expect(e.code).toBe(ErrorCode.NotFound);
+      expect(e.codeName).toBe("not_found");
       return true;
     });
   });
@@ -84,7 +83,7 @@ describe("要求と応答の対応", () => {
         error: { code: -32700, message: "parse error" },
       }),
     );
-    assert.equal(discards.length, 2);
+    expect(discards.length).toBe(2);
   });
 
   it("接続が閉じたら待っていた要求は ConnectionClosedError で失敗し、以後の要求も失敗する", async () => {
@@ -93,16 +92,18 @@ describe("要求と応答の対応", () => {
     let closedWith: string | undefined;
     c.onClose((r) => (closedWith = r));
     c.close("eof");
-    await assert.rejects(p, ConnectionClosedError);
-    await assert.rejects(c.request("session.ping", {}), ConnectionClosedError);
-    assert.equal(closedWith, "eof");
-    assert.equal(t.closed, true);
+    await expect(p).rejects.toThrow(ConnectionClosedError);
+    await expect(c.request("session.ping", {})).rejects.toThrow(
+      ConnectionClosedError,
+    );
+    expect(closedWith).toBe("eof");
+    expect(t.closed).toBe(true);
   });
 
   it("要求の形は JSON-RPC 2.0", () => {
     const { c, t } = setup();
     void c.request("workspace.rename", { id: "w1", name: "a" });
-    assert.deepEqual(t.sent[0], {
+    expect(t.sent[0]).toStrictEqual({
       jsonrpc: "2.0",
       id: t.sent[0].id,
       method: "workspace.rename",
@@ -131,7 +132,7 @@ describe("通知", () => {
         params: { workspaceId: "later" },
       }),
     );
-    assert.deepEqual(got, [{ workspaceId: "hi" }]);
+    expect(got).toStrictEqual([{ workspaceId: "hi" }]);
   });
 
   it("知らない通知は無視する（onAny には見える）", () => {
@@ -139,8 +140,8 @@ describe("通知", () => {
     const seen: string[] = [];
     c.onAny((m) => seen.push(m));
     c.feed(line({ jsonrpc: "2.0", method: "future.thing", params: { x: 1 } }));
-    assert.deepEqual(seen, ["future.thing"]);
-    assert.deepEqual(discards, []);
+    expect(seen).toStrictEqual(["future.thing"]);
+    expect(discards).toStrictEqual([]);
   });
 
   it("受け取る側が例外を投げても、続きの通知を処理する", () => {
@@ -164,14 +165,14 @@ describe("通知", () => {
         params: { level: "info", text: "ok" },
       }),
     );
-    assert.deepEqual(got, ["ok"]);
-    assert.equal(discards.length, 1);
+    expect(got).toStrictEqual(["ok"]);
+    expect(discards.length).toBe(1);
   });
 
   it("kisui-terminal からの通知は id を付けずに送る", () => {
     const { c, t } = setup();
     c.notify("term.ack", { termId: "t1", seq: 5 });
-    assert.deepEqual(t.sent[0], {
+    expect(t.sent[0]).toStrictEqual({
       jsonrpc: "2.0",
       method: "term.ack",
       params: { termId: "t1", seq: 5 },
@@ -181,9 +182,8 @@ describe("通知", () => {
   it("shj からの要求には method_not_found を返す", () => {
     const { c, t } = setup();
     c.feed(line({ jsonrpc: "2.0", id: 1, method: "future.ask", params: {} }));
-    assert.equal(t.sent[0].id, 1);
-    assert.equal(
-      (t.sent[0].error as { code: number }).code,
+    expect(t.sent[0].id).toBe(1);
+    expect((t.sent[0].error as { code: number }).code).toBe(
       ErrorCode.MethodNotFound,
     );
   });
@@ -202,9 +202,9 @@ describe("1 行 1 メッセージ", () => {
     const bytes = l.length;
     c.feed(l.slice(0, 10));
     c.feed(l.slice(10, bytes - 1));
-    assert.deepEqual(got, []);
+    expect(got).toStrictEqual([]);
     c.feed("\n");
-    assert.deepEqual(got, ["日本語\nの中の改行"]);
+    expect(got).toStrictEqual(["日本語\nの中の改行"]);
   });
 
   it("1 回に複数行来ても、CRLF でも、空行があっても読む", () => {
@@ -218,7 +218,7 @@ describe("1 行 1 メッセージ", () => {
         params: { level: "i", text },
       });
     c.feed(`${m("a")}\r\n\n${m("b")}\n${m("c")}`);
-    assert.deepEqual(got, ["a", "b"]);
+    expect(got).toStrictEqual(["a", "b"]);
   });
 
   it("読めない行は捨てて、続きを読む", () => {
@@ -234,8 +234,8 @@ describe("1 行 1 メッセージ", () => {
         params: { level: "i", text: "ok" },
       }),
     );
-    assert.deepEqual(got, ["ok"]);
-    assert.equal(discards.length, 2);
+    expect(got).toStrictEqual(["ok"]);
+    expect(discards.length).toBe(2);
   });
 });
 
@@ -244,7 +244,7 @@ describe("始まりの目印", () => {
     const { c, t } = setup({ waitForMarker: true });
     const got: string[] = [];
     c.on("notify", (p) => got.push(p.text));
-    assert.equal(c.isReady, false);
+    expect(c.isReady).toBe(false);
 
     c.feed("Welcome to host (motd)\n");
     c.feed(
@@ -254,11 +254,11 @@ describe("始まりの目印", () => {
         params: { level: "i", text: "before" },
       }),
     );
-    assert.deepEqual(got, []);
-    assert.equal(c.isReady, false);
+    expect(got).toStrictEqual([]);
+    expect(c.isReady).toBe(false);
 
     c.feed(MARKER + "\n");
-    assert.equal(c.isReady, true);
+    expect(c.isReady).toBe(true);
     c.feed(
       line({
         jsonrpc: "2.0",
@@ -266,7 +266,7 @@ describe("始まりの目印", () => {
         params: { level: "i", text: "after" },
       }),
     );
-    assert.deepEqual(got, ["after"]);
+    expect(got).toStrictEqual(["after"]);
 
     const p = c.request("session.ping", {});
     c.feed(line({ jsonrpc: "2.0", id: t.sent[0].id, result: {} }));
@@ -276,9 +276,9 @@ describe("始まりの目印", () => {
   it("目印が途中で切れて届いても、CRLF でも見つける", () => {
     const { c } = setup({ waitForMarker: true });
     c.feed("motd\r\n@@shj-");
-    assert.equal(c.isReady, false);
+    expect(c.isReady).toBe(false);
     c.feed("rpc 1@@\r\n");
-    assert.equal(c.isReady, true);
+    expect(c.isReady).toBe(true);
   });
 
   it("目印と同じ塊に続きが付いていても、続きは読む", () => {
@@ -293,7 +293,7 @@ describe("始まりの目印", () => {
           params: { level: "i", text: "x" },
         }),
     );
-    assert.deepEqual(got, ["x"]);
+    expect(got).toStrictEqual(["x"]);
   });
 
   it("目印が来ないまま閉じたら、要求は失敗する", async () => {
@@ -304,30 +304,32 @@ describe("始まりの目印", () => {
       encoding: ["json"],
     });
     c.close("eof before marker");
-    await assert.rejects(p, ConnectionClosedError);
+    await expect(p).rejects.toThrow(ConnectionClosedError);
   });
 });
 
 describe("メッセージの読み取り", () => {
   it("id が null の要求は通知として読む", () => {
     const m = parseMessage('{"jsonrpc":"2.0","id":null,"method":"x"}');
-    assert.equal("id" in m, false);
+    expect("id" in m).toBe(false);
   });
 
   it("形が標準に合わないものは断る", () => {
-    assert.throws(() => parseMessage("[]"));
-    assert.throws(() => parseMessage('{"jsonrpc":"2.0"}'));
-    assert.throws(() => parseMessage('{"jsonrpc":"2.0","id":{},"method":"x"}'));
-    assert.throws(() =>
+    expect(() => parseMessage("[]")).toThrow();
+    expect(() => parseMessage('{"jsonrpc":"2.0"}')).toThrow();
+    expect(() =>
+      parseMessage('{"jsonrpc":"2.0","id":{},"method":"x"}'),
+    ).toThrow();
+    expect(() =>
       parseMessage('{"jsonrpc":"2.0","id":1,"error":{"code":"x"}}'),
-    );
+    ).toThrow();
   });
 });
 
 describe("capabilities", () => {
   it("あるものだけ true", () => {
     const hello = { capabilities: ["term", "tree"] };
-    assert.equal(hasCapability(hello, "tree"), true);
-    assert.equal(hasCapability(hello, "msgpack"), false);
+    expect(hasCapability(hello, "tree")).toBe(true);
+    expect(hasCapability(hello, "msgpack")).toBe(false);
   });
 });

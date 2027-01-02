@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { watchCtrlAltKeys } from "./ctrlAltKeys.ts";
 
@@ -115,8 +114,8 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
     p.compose("ls\x0e", true);
     p.key("keydown", "n", 10, p.mods);
     p.key("keyup", "n", 20, p.mods);
-    assert.deepEqual(p.got, ["keydown n 78", "keyup n 78"]);
-    assert.equal(p.field.value, "ls");
+    expect(p.got).toStrictEqual(["keydown n 78", "keyup n 78"]);
+    expect(p.field.value).toBe("ls");
   });
 
   it("離したことが先に届いたら、押したことの後に、もう 1 度伝える", () => {
@@ -125,7 +124,7 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
     p.key("keyup", "k", 20, p.mods);
     p.compose("\x0b", true);
     p.key("keydown", "k", 10, p.mods);
-    assert.deepEqual(p.got, ["keyup k 75", "keydown k 75", "keyup k 75"]);
+    expect(p.got).toStrictEqual(["keyup k 75", "keydown k 75", "keyup k 75"]);
   });
 
   it("先に変換していた途中のキーは、変換のキーのまま届く", () => {
@@ -135,13 +134,13 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
     p.hold();
     p.compose("a\x0e", false);
     p.key("keydown", "n", 10, p.mods);
-    assert.deepEqual(p.got, [
+    expect(p.got).toStrictEqual([
       "compositionupdate",
       "beforeinput",
       "input",
       "keydown n 229",
     ]);
-    assert.equal(p.field.value, "a\x0e");
+    expect(p.field.value).toBe("a\x0e");
   });
 
   it("キーを離したあとと、ほかのアプリから戻ったあとの変換は、そのまま届く", () => {
@@ -153,7 +152,7 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
       p.got.length = 0;
       p.compose("あ", true);
       p.key("keydown", "a", 10);
-      assert.deepEqual(p.got, [...COMPOSED, "input", "keydown a 229"]);
+      expect(p.got).toStrictEqual([...COMPOSED, "input", "keydown a 229"]);
     }
   });
 
@@ -165,12 +164,12 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
       // 行き先がページに移ると、keydown の前に変換が終わる
       if (ends) p.deliver("compositionend", {});
       p.key("keydown", "n", 10, p.mods);
-      assert.deepEqual(p.got, [
+      expect(p.got).toStrictEqual([
         "compositionstart",
         "compositionend",
         "keydown n 78",
       ]);
-      assert.equal(p.field.value, "ls");
+      expect(p.field.value).toBe("ls");
     }
   });
 
@@ -178,8 +177,8 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
     const p = page();
     p.compose("1", true);
     p.key("keydown", "1", 10, { ...p.mods, code: "Digit1" });
-    assert.deepEqual(p.got.slice(-2), ["compositionend", "keydown 1 49"]);
-    assert.equal(p.field.value, "");
+    expect(p.got.slice(-2)).toStrictEqual(["compositionend", "keydown 1 49"]);
+    expect(p.field.value).toBe("");
   });
 
   it("フォーカスがよそへ移っていたら、取り戻さない", () => {
@@ -187,16 +186,16 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
     p.hold();
     p.compose("\x0e", true);
     p.win.document.activeElement = {};
-    p.field.focus = () => assert.fail("フォーカスを取り戻した");
+    p.field.focus = () => expect.unreachable("フォーカスを取り戻した");
     p.key("keydown", "n", 10, p.mods);
-    assert.deepEqual(p.got, ["keydown n 78"]);
-    assert.equal(p.field.value, "");
+    expect(p.got).toStrictEqual(["keydown n 78"]);
+    expect(p.field.value).toBe("");
   });
 
   it("変換が始まらずに、変換中の形のキーだけが届いたら、ふつうのキーにする", () => {
     const p = page();
     p.key("keydown", "n", 10, { ...p.mods, target: { isConnected: false } });
-    assert.deepEqual(p.got, ["keydown n 78"]);
+    expect(p.got).toStrictEqual(["keydown n 78"]);
   });
 
   it("見張りをやめたら、何もしない", () => {
@@ -205,6 +204,6 @@ describe("日本語入力がオンの間の Ctrl+Alt のキー", () => {
     p.stop();
     p.compose("\x0e", true);
     p.key("keydown", "n", 10, p.mods);
-    assert.deepEqual(p.got, [...COMPOSED, "input", "keydown n 229"]);
+    expect(p.got).toStrictEqual([...COMPOSED, "input", "keydown n 229"]);
   });
 });

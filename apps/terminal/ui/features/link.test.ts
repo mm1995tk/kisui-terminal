@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
@@ -114,18 +113,18 @@ describe("TermLink", () => {
     const link = new TermLink(f.port, "t1");
     link.bind(s.sink);
     await tick();
-    assert.deepEqual(
-      f.calls.map((c) => c.method),
-      ["term.attach", "term.list"],
-    );
-    assert.deepEqual(f.calls[0]!.params, { termId: "t1" });
-    assert.equal(s.text(), "$ ");
+    expect(f.calls.map((c) => c.method)).toStrictEqual([
+      "term.attach",
+      "term.list",
+    ]);
+    expect(f.calls[0]!.params).toStrictEqual({ termId: "t1" });
+    expect(s.text()).toBe("$ ");
 
     link.handle(output("t1", 7, "hello"));
-    assert.equal(s.text(), "$ hello");
-    assert.deepEqual(f.acks, []); // 書き終えるまで返さない
+    expect(s.text()).toBe("$ hello");
+    expect(f.acks).toStrictEqual([]); // 書き終えるまで返さない
     s.flush();
-    assert.deepEqual(f.acks, [{ termId: "t1", seq: 7 }]);
+    expect(f.acks).toStrictEqual([{ termId: "t1", seq: 7 }]);
   });
 
   it("取り直した分と重なる出力は重なりを捨て、別のターミナルの出力は無視する", async () => {
@@ -143,7 +142,7 @@ describe("TermLink", () => {
     link.handle(output("t1", 3, "abc")); // 全部取り直し済み
     link.handle(output("t1", 6, "cdef")); // cd は取り直し済み
     link.handle(output("t9", 10, "zzz"));
-    assert.equal(s.text(), "abcdef");
+    expect(s.text()).toBe("abcdef");
   });
 
   it("seq が飛んだら、term.attach で画面の状態を取り直し、reset してから書く。返事を待つ間の出力は、書き出しのあとの分だけをつなぐ", async () => {
@@ -164,14 +163,14 @@ describe("TermLink", () => {
     link.handle(output("t1", 20, "late!")); // attach の返事待ちの間。書き出し（seq 20）に入っている
     link.handle(output("t1", 25, "next!")); // 書き出しのあとの分
     await tick();
-    assert.deepEqual(f.calls.at(-1), {
+    expect(f.calls.at(-1)).toStrictEqual({
       method: "term.attach",
       params: { termId: "t1" },
     });
-    assert.equal(s.resets(), resets + 1);
-    assert.equal(s.text(), "[rest]next!");
+    expect(s.resets()).toBe(resets + 1);
+    expect(s.text()).toBe("[rest]next!");
     link.handle(output("t1", 27, "ok"));
-    assert.equal(s.text(), "[rest]next!ok");
+    expect(s.text()).toBe("[rest]next!ok");
   });
 
   it("つないだターミナルの大きさが画面と違えば合わせる", async () => {
@@ -181,11 +180,17 @@ describe("TermLink", () => {
     link.resize(120, 40);
     link.bind(s.sink);
     await tick();
-    assert.deepEqual(
-      f.calls.map((c) => c.method),
-      ["term.resize", "term.attach", "term.list", "term.resize"],
-    );
-    assert.deepEqual(f.calls[3]!.params, { termId: "t3", cols: 120, rows: 40 });
+    expect(f.calls.map((c) => c.method)).toStrictEqual([
+      "term.resize",
+      "term.attach",
+      "term.list",
+      "term.resize",
+    ]);
+    expect(f.calls[3]!.params).toStrictEqual({
+      termId: "t3",
+      cols: 120,
+      rows: 40,
+    });
   });
 
   it("キー入力を base64 にして送り、大きさが変わったら term.resize を送る", async () => {
@@ -197,7 +202,7 @@ describe("TermLink", () => {
     link.resize(90, 20);
     link.resize(90, 20);
     await tick();
-    assert.deepEqual(f.calls.slice(2), [
+    expect(f.calls.slice(2)).toStrictEqual([
       { method: "term.input", params: { termId: "t1", data: b64("ls\r") } },
       { method: "term.resize", params: { termId: "t1", cols: 90, rows: 20 } },
     ]);
@@ -213,7 +218,7 @@ describe("TermLink", () => {
     f.calls.length = 0;
     link.reconnected();
     await tick();
-    assert.deepEqual(f.calls, [
+    expect(f.calls).toStrictEqual([
       { method: "term.attach", params: { termId: "t1" } },
       { method: "term.list", params: {} },
     ]);
@@ -231,18 +236,17 @@ describe("TermLink", () => {
       new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
     link.handle(exitOf("t1"));
     await tick();
-    assert.equal(s.text(), "", "作り直しの案内を出さない");
-    assert.equal(link.hasExited, true);
+    expect(s.text(), "作り直しの案内を出さない").toBe("");
+    expect(link.hasExited).toBe(true);
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     link.input(enc.encode("a"));
     await tick();
-    assert.deepEqual(
+    expect(
       f.calls,
-      [],
       "Enter を待たない（term.restart を送らない）",
-    );
-    assert.deepEqual(errors, []);
+    ).toStrictEqual([]);
+    expect(errors).toStrictEqual([]);
   });
 
   it("外している間にシェルが終わってペインが閉じていたら、付け直しても知らせを出さず、Enter にも応えない", async () => {
@@ -256,12 +260,12 @@ describe("TermLink", () => {
     const s = fakeSink();
     link.bind(s.sink);
     await tick();
-    assert.equal(s.text(), "");
-    assert.equal(link.hasExited, true);
+    expect(s.text()).toBe("");
+    expect(link.hasExited).toBe(true);
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     await tick();
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
   });
 
   it("付け直したとき、term.list にターミナルが無ければ（ペインが閉じた）、知らせを出さない", async () => {
@@ -274,11 +278,11 @@ describe("TermLink", () => {
     const s = fakeSink();
     link.bind(s.sink);
     await tick();
-    assert.equal(s.text(), "");
+    expect(s.text()).toBe("");
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     await tick();
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
   });
 
   it("終わっても serve にターミナルが残ったら（kisui pane open のコマンド）、知らせを出して Enter で term.restart する", async () => {
@@ -295,12 +299,12 @@ describe("TermLink", () => {
     });
     link.handle(exitOf("t1"));
     await tick();
-    assert.equal(s.text(), "exit\n" + exitedNotice());
+    expect(s.text()).toBe("exit\n" + exitedNotice());
 
     f.calls.length = 0;
     link.input(enc.encode("a")); // Enter 以外は何もしない
     await tick();
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
 
     f.handlers["term.attach"] = () => ({
       seq: 8,
@@ -311,21 +315,18 @@ describe("TermLink", () => {
     link.input(enc.encode("\r"));
     link.input(enc.encode("\r")); // 続けて押しても 1 回だけ
     await tick();
-    assert.deepEqual(f.calls, [
+    expect(f.calls).toStrictEqual([
       { method: "term.restart", params: { termId: "t1" } },
       { method: "term.attach", params: { termId: "t1" } },
     ]);
-    assert.equal(link.id, "t1");
-    assert.equal(link.hasExited, false);
-    assert.equal(s.text(), "new\n"); // 取り直した画面に置き換わる（終わった知らせは消える）
+    expect(link.id).toBe("t1");
+    expect(link.hasExited).toBe(false);
+    expect(s.text()).toBe("new\n"); // 取り直した画面に置き換わる（終わった知らせは消える）
 
     // 作り直したシェルの入力は、また送る
     link.input(enc.encode("ls"));
     await tick();
-    assert.equal(
-      (f.calls as { method: string }[]).at(-1)!.method,
-      "term.input",
-    );
+    expect((f.calls as { method: string }[]).at(-1)!.method).toBe("term.input");
   });
 
   it("term.restart が断られたら知らせ、また Enter で試せる", async () => {
@@ -340,14 +341,14 @@ describe("TermLink", () => {
       new RpcError({ code: ErrorCode.Busy, message: "still running" });
     link.input(enc.encode("\r"));
     await tick();
-    assert.equal(errors.length, 1);
-    assert.match(errors[0]!, /term\.restart/);
-    assert.equal(link.hasExited, true);
+    expect(errors.length).toBe(1);
+    expect(errors[0]!).toMatch(/term\.restart/);
+    expect(link.hasExited).toBe(true);
     f.calls.length = 0;
     f.handlers["term.restart"] = () => ({ pid: 3, cwd: "/w" });
     link.input(enc.encode("\r"));
     await tick();
-    assert.equal(f.calls[0]!.method, "term.restart");
+    expect(f.calls[0]!.method).toBe("term.restart");
   });
 
   it("外したら出力を書かず ack もしない。また付けたら画面の状態を取り直す", async () => {
@@ -360,13 +361,13 @@ describe("TermLink", () => {
     link.unbind();
     s.flush(); // 外す前に書いた分の書き終わり
     link.handle(output("t1", 4, "cd"));
-    assert.deepEqual(f.acks, []);
+    expect(f.acks).toStrictEqual([]);
 
     const s2 = fakeSink();
     f.calls.length = 0;
     link.bind(s2.sink);
     await tick();
-    assert.deepEqual(f.calls, [
+    expect(f.calls).toStrictEqual([
       { method: "term.attach", params: { termId: "t1" } },
       { method: "term.list", params: {} },
     ]);
@@ -386,19 +387,19 @@ describe("TermLink", () => {
     };
     link.handle(output("t1", 10, "x")); // 0..9 が欠けた
     await tick();
-    assert.equal(attaches, 1);
+    expect(attaches).toBe(1);
     // 書き終える前に、また欠ける
     link.handle(output("t1", 150, "y"));
     link.handle(output("t1", 180, "z"));
     await tick();
-    assert.equal(attaches, 1);
+    expect(attaches).toBe(1);
     s.flush(); // 取り直した分を書き終えた
     await tick();
-    assert.equal(attaches, 2);
-    assert.deepEqual(f.calls.at(-1)!.params, { termId: "t1" });
+    expect(attaches).toBe(2);
+    expect(f.calls.at(-1)!.params).toStrictEqual({ termId: "t1" });
     s.flush();
     await tick();
-    assert.equal(attaches, 2); // 欠けが無ければもう取り直さない
+    expect(attaches).toBe(2); // 欠けが無ければもう取り直さない
   });
 
   it("取り直しの返事を待つ間のキー入力も送る", async () => {
@@ -414,7 +415,7 @@ describe("TermLink", () => {
     link.handle(output("t1", 20, "x")); // 欠けたので取り直す
     link.input(enc.encode("\x03"));
     await tick();
-    assert.deepEqual(f.calls.at(-1), {
+    expect(f.calls.at(-1)).toStrictEqual({
       method: "term.input",
       params: { termId: "t1", data: b64("\x03") },
     });
@@ -432,12 +433,12 @@ describe("TermLink", () => {
     const s = fakeSink();
     link.bind(s.sink);
     await tick();
-    assert.ok(s.text().endsWith(exitedNotice()));
-    assert.equal(s.text().split(exitedNotice()).length - 1, 1); // 1 回だけ
+    expect(s.text().endsWith(exitedNotice())).toBeTruthy();
+    expect(s.text().split(exitedNotice()).length - 1).toBe(1); // 1 回だけ
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     await tick();
-    assert.equal(f.calls[0]!.method, "term.restart");
+    expect(f.calls[0]!.method).toBe("term.restart");
   });
 
   it("term.input が not_found で、ターミナルがもう無ければ、シェルが終わってタブが閉じたものとして扱う（知らせは出さない）", async () => {
@@ -454,12 +455,12 @@ describe("TermLink", () => {
     f.handlers["term.list"] = () => ({ terms: [] });
     link.input(enc.encode("a"));
     await tick();
-    assert.equal(s.text(), "");
-    assert.equal(link.hasExited, true);
+    expect(s.text()).toBe("");
+    expect(link.hasExited).toBe(true);
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     await tick();
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
   });
 
   it("term.input が not_found で、終わったターミナルが残っていれば（kisui pane open のコマンド）、知らせて Enter で作り直せる", async () => {
@@ -476,11 +477,11 @@ describe("TermLink", () => {
     f.handlers["term.list"] = () => ({ terms: [alive("t1", false)] });
     link.input(enc.encode("a"));
     await tick();
-    assert.ok(s.text().endsWith(exitedNotice()));
+    expect(s.text().endsWith(exitedNotice())).toBeTruthy();
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     await tick();
-    assert.equal(f.calls[0]!.method, "term.restart");
+    expect(f.calls[0]!.method).toBe("term.restart");
   });
 
   it("serve にターミナルが無ければ（serve が作り直された）、知らせを出さず、Enter にも応えない", async () => {
@@ -493,12 +494,12 @@ describe("TermLink", () => {
       new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
     link.reconnected();
     await tick();
-    assert.equal(link.hasExited, true);
-    assert.equal(s.text(), "");
+    expect(link.hasExited).toBe(true);
+    expect(s.text()).toBe("");
     f.calls.length = 0;
     link.input(enc.encode("\r"));
     await tick();
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
   });
 
   it("終わって残ったペインをつなぎ直すと、画面は書き出しに置き換わるので、終わった知らせをもう一度出す", async () => {
@@ -518,7 +519,7 @@ describe("TermLink", () => {
     f.handlers["term.list"] = () => ({ terms: [alive("t1", false)] });
     link.reconnected();
     await tick();
-    assert.equal(s.text(), "exit\n" + exitedNotice());
+    expect(s.text()).toBe("exit\n" + exitedNotice());
   });
 
   it("書き出しの返事を待つ間に届いた出力が、書き出しより前の分だけなら書かない", async () => {
@@ -537,7 +538,7 @@ describe("TermLink", () => {
     link.handle(output("t1", 10, "olde")); // これも
     answer();
     await tick();
-    assert.equal(s.text(), "S");
+    expect(s.text()).toBe("S");
   });
 
   // タブを切り替えた直後に、空の画面（カーソルだけ）を見せないため（PaneGrid が drawn まで前のペインを残す）
@@ -554,20 +555,20 @@ describe("TermLink", () => {
     const link = new TermLink(f.port, "t1");
     link.bind(s.sink);
     await tick();
-    assert.equal(drawn, 0); // 返事を待つ間は、画面は空
+    expect(drawn).toBe(0); // 返事を待つ間は、画面は空
     answer();
     await tick();
-    assert.equal(s.text(), "$ ");
-    assert.equal(drawn, 0); // 書き終えるまでは、まだ描けていない
+    expect(s.text()).toBe("$ ");
+    expect(drawn).toBe(0); // 書き終えるまでは、まだ描けていない
     s.flush();
-    assert.equal(drawn, 1);
+    expect(drawn).toBe(1);
     // 取り直し（つなぎ直し）では呼ばない
     link.reconnected();
     await tick();
     answer();
     await tick();
     s.flush();
-    assert.equal(drawn, 1);
+    expect(drawn).toBe(1);
   });
 
   it("書き出しが空・取り直せなかったときも drawn を呼び、外したあとの返事では呼ばない", async () => {
@@ -577,7 +578,7 @@ describe("TermLink", () => {
     s1.sink.drawn = () => d1++;
     new TermLink(empty.port, "t1").bind(s1.sink);
     await tick();
-    assert.equal(d1, 1);
+    expect(d1).toBe(1);
 
     const fail = fakePort();
     fail.handlers["term.attach"] = () => new Error("not connected");
@@ -586,7 +587,7 @@ describe("TermLink", () => {
     s2.sink.drawn = () => d2++;
     new TermLink(fail.port, "t1").bind(s2.sink);
     await tick();
-    assert.equal(d2, 1);
+    expect(d2).toBe(1);
 
     const late = fakePort();
     let answer!: () => void;
@@ -603,16 +604,16 @@ describe("TermLink", () => {
     answer();
     await tick();
     s3.flush();
-    assert.equal(d3, 0);
+    expect(d3).toBe(0);
   });
 });
 
 describe("base64", () => {
   it("どのバイトも行き来できる", () => {
     const all = Uint8Array.from({ length: 256 }, (_, i) => i);
-    assert.deepEqual(decodeBase64(encodeBase64(all)), all);
+    expect(decodeBase64(encodeBase64(all))).toStrictEqual(all);
     const big = new Uint8Array(100_000).fill(0x79);
-    assert.equal(decodeBase64(encodeBase64(big)).length, 100_000);
+    expect(decodeBase64(encodeBase64(big)).length).toBe(100_000);
   });
 });
 
@@ -628,35 +629,38 @@ describe("putFile", () => {
     const { link, calls } = setup();
     const size = 512 * 1024;
     const file = new File([new Uint8Array(size).fill(1), "end"], "a.png");
-    assert.equal(await link.putFile(file), "/tmp/a.png");
-    assert.deepEqual(
+    expect(await link.putFile(file)).toBe("/tmp/a.png");
+    expect(
       calls.map(({ params: { data, ...rest } }) => ({
         ...rest,
         length: decodeBase64(data).length,
       })),
-      [
-        { termId: "t1", name: "a.png", more: true, length: size },
-        { termId: "t1", path: "/tmp/a.png", length: 3 },
-      ],
-    );
+    ).toStrictEqual([
+      { termId: "t1", name: "a.png", more: true, length: size },
+      { termId: "t1", path: "/tmp/a.png", length: 3 },
+    ]);
   });
 
   it("空のファイルも置く", async () => {
     const { link, calls } = setup();
-    assert.equal(await link.putFile(new File([], "e")), "/tmp/e");
-    assert.deepEqual(calls[0]!.params, { termId: "t1", name: "e", data: "" });
+    expect(await link.putFile(new File([], "e"))).toBe("/tmp/e");
+    expect(calls[0]!.params).toStrictEqual({
+      termId: "t1",
+      name: "e",
+      data: "",
+    });
   });
 
   it("大きすぎるファイルは送らない。古い serve なら、そう伝える", async () => {
     const { link, calls, handlers } = setup();
     const big = { name: "b", size: 100 * 1024 * 1024 + 1 } as File;
-    await assert.rejects(link.putFile(big), {
+    await expect(link.putFile(big)).rejects.toMatchObject({
       message: T("terminal.drop.tooLarge", { name: "b", max: "100" }),
     });
-    assert.equal(calls.length, 0);
+    expect(calls.length).toBe(0);
     handlers["term.putFile"] = () =>
       new RpcError({ code: ErrorCode.MethodNotFound, message: "no" });
-    await assert.rejects(link.putFile(new File(["a"], "a")), {
+    await expect(link.putFile(new File(["a"], "a"))).rejects.toMatchObject({
       message: T("terminal.drop.oldServe"),
     });
   });

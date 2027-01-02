@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   createWindowRun,
@@ -99,9 +98,9 @@ describe("kisui machine", () => {
   it("only a pane of the computer of the window may ask", async () => {
     const { table, calls } = setup();
     for (const [name, h] of Object.entries(table))
-      assert.equal(h.remote, undefined, name);
+      expect(h.remote, name).toBeUndefined();
     // p・P（許す）は CLI にしない
-    assert.deepEqual(Object.keys(table).sort(), [
+    expect(Object.keys(table).sort()).toStrictEqual([
       "machine.add",
       "machine.disconnect",
       "machine.list",
@@ -118,8 +117,8 @@ describe("kisui machine", () => {
       command: "machine.remove",
       args: { machine: "dev" },
     });
-    assert.ok("error" in r);
-    assert.deepEqual(calls, []);
+    expect("error" in r).toBeTruthy();
+    expect(calls).toStrictEqual([]);
     // 手元の PC の Pane からの同じ頼みは行う（calls が、この table の呼び出しを数えている）
     await wr.run(LOCAL, {
       id: "2",
@@ -128,12 +127,12 @@ describe("kisui machine", () => {
       command: "machine.remove",
       args: { machine: "dev" },
     });
-    assert.deepEqual(calls, [["remove", "dev-vm"]]);
+    expect(calls).toStrictEqual([["remove", "dev-vm"]]);
   });
 
   it("lists the machines as the dialog does", async () => {
     const { run } = setup();
-    assert.deepEqual(await run("machine.list", {}), {
+    expect(await run("machine.list", {})).toStrictEqual({
       machines: [
         {
           name: "local",
@@ -164,14 +163,13 @@ describe("kisui machine", () => {
     const { run, calls } = setup();
     await run("machine.disconnect", { machine: "dev" });
     await run("machine.disconnect", { machine: "dev-vm" });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["disconnect", "dev-vm"],
       ["disconnect", "dev-vm"],
     ]);
-    await assert.rejects(
+    await expect(
       run("machine.disconnect", { machine: "nope" }),
-      WindowCommandError,
-    );
+    ).rejects.toThrow(WindowCommandError);
   });
 
   it("refuses what the dialog refuses", async () => {
@@ -185,15 +183,14 @@ describe("kisui machine", () => {
       ["machine.disconnect", "build"],
       ["machine.reconnect", "dev"],
     ])
-      await assert.rejects(
+      await expect(
         run(name, { machine, name: "x" }),
-        WindowCommandError,
         `${name} ${machine}`,
-      );
+      ).rejects.toThrow(WindowCommandError);
     await run("machine.reconnect", { machine: "build" });
     await run("machine.rename", { machine: "dev", name: "d2" });
     await run("machine.remove", { machine: "dev" });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["retry", "build"],
       ["rename", "dev-vm", "d2"],
       ["remove", "dev-vm"],
@@ -202,42 +199,40 @@ describe("kisui machine", () => {
 
   it("adds a machine and answers its name", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("machine.add", { ssh: "dev-vm" }), {
+    expect(await run("machine.add", { ssh: "dev-vm" })).toStrictEqual({
       name: "dev",
     });
-    await assert.rejects(run("machine.add", { ssh: "bad" }), /no/);
-    assert.deepEqual(calls[0], ["add", "dev-vm", ""]);
+    await expect(run("machine.add", { ssh: "bad" })).rejects.toThrow(/no/);
+    expect(calls[0]).toStrictEqual(["add", "dev-vm", ""]);
   });
 
   it("prints and changes the terminal settings", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(await run("machine.terminal", { machine: "dev" }), {
+    expect(await run("machine.terminal", { machine: "dev" })).toStrictEqual({
       startDir: "~/work",
     });
     // config.toml にだけある Machine は、見られるが、変えられない
-    assert.deepEqual(await run("machine.terminal", { machine: "build" }), {});
-    await assert.rejects(
-      run("machine.terminal", { machine: "build", shell: "/bin/sh" }),
-      WindowCommandError,
-    );
-    // 付けなかった項目は今のまま
-    assert.deepEqual(
-      await run("machine.terminal", { machine: "dev", shell: "/usr/bin/fish" }),
-      { startDir: "~/work", shell: "/usr/bin/fish" },
-    );
-    assert.deepEqual(
-      await run("machine.terminal", { machine: "local", unsetShell: true }),
+    expect(await run("machine.terminal", { machine: "build" })).toStrictEqual(
       {},
     );
-    await assert.rejects(
+    await expect(
+      run("machine.terminal", { machine: "build", shell: "/bin/sh" }),
+    ).rejects.toThrow(WindowCommandError);
+    // 付けなかった項目は今のまま
+    expect(
+      await run("machine.terminal", { machine: "dev", shell: "/usr/bin/fish" }),
+    ).toStrictEqual({ startDir: "~/work", shell: "/usr/bin/fish" });
+    expect(
+      await run("machine.terminal", { machine: "local", unsetShell: true }),
+    ).toStrictEqual({});
+    await expect(
       run("machine.terminal", {
         machine: "dev",
         shell: "/bin/sh",
         unsetShell: true,
       }),
-      WindowCommandError,
-    );
-    assert.deepEqual(calls, [
+    ).rejects.toThrow(WindowCommandError);
+    expect(calls).toStrictEqual([
       ["terminal", "dev-vm", "~/work", "/usr/bin/fish"],
       ["terminal", LOCAL, "", ""],
     ]);

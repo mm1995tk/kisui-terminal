@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { TabRef } from "./model.ts";
 import {
@@ -38,57 +37,49 @@ describe("前の起動で Detached Window にあったタブを開き直す（#6
       [S_TERM, TERM],
       [S_DB, DB],
     ] as const)
-      assert.deepEqual(restoreStep(saved, view()), { kind: "open", tab });
+      expect(restoreStep(saved, view())).toStrictEqual({ kind: "open", tab });
   });
 
   it("Terminal tab は、マシンにつながって、ワークスペースの一覧が届くまで待つ", () => {
-    assert.equal(
-      restoreStep(S_TERM, view({ connected: () => false })).kind,
+    expect(restoreStep(S_TERM, view({ connected: () => false })).kind).toBe(
       "wait",
     );
-    assert.equal(
+    expect(
       restoreStep(S_TERM, view({ serveWorkspaces: () => undefined })).kind,
-      "wait",
-    );
+    ).toBe("wait");
     // 一覧にあるが、まだ GUI のワークスペースの記録に入っていない（reconcile を待つ）
-    assert.equal(restoreStep(S_TERM, view({ tabs: () => [] })).kind, "wait");
+    expect(restoreStep(S_TERM, view({ tabs: () => [] })).kind).toBe("wait");
   });
 
   it("Terminal tab のワークスペースが kisui serve の一覧に無ければ捨てる", () => {
-    assert.equal(
+    expect(
       restoreStep(S_TERM, view({ serveWorkspaces: () => ["2"] })).kind,
-      "drop",
-    );
+    ).toBe("drop");
   });
 
   it("Database tab は、マシンにつながるまで待つ", () => {
-    assert.equal(
-      restoreStep(S_DB, view({ connected: () => false })).kind,
+    expect(restoreStep(S_DB, view({ connected: () => false })).kind).toBe(
       "wait",
     );
   });
 
   it("Browser tab は、覚えていたタブを読み終えるまで待つ。新しいタブのページと、内蔵ブラウザを使わないときは捨てる", () => {
-    assert.equal(
+    expect(
       restoreStep(S_BROWSER, view({ browserReady: () => false })).kind,
-      "wait",
-    );
-    assert.equal(
-      restoreStep(S_BROWSER, view({ browserUrl: () => "" })).kind,
+    ).toBe("wait");
+    expect(restoreStep(S_BROWSER, view({ browserUrl: () => "" })).kind).toBe(
       "drop",
     );
-    assert.equal(
+    expect(
       restoreStep(S_BROWSER, view({ browserUrl: () => undefined })).kind,
-      "drop",
-    );
-    assert.equal(restoreStep(S_BROWSER, view({ browser: false })).kind, "drop");
+    ).toBe("drop");
+    expect(restoreStep(S_BROWSER, view({ browser: false })).kind).toBe("drop");
   });
 
   it("無くなったタブと、もう Detached Window にあるタブは捨てる", () => {
-    assert.equal(restoreStep(S_DB, view({ tabs: () => [] })).kind, "drop");
-    assert.equal(restoreStep(S_BROWSER, view({ tabs: () => [] })).kind, "drop");
-    assert.equal(
-      restoreStep(S_DB, view({ holder: () => "detached-1" })).kind,
+    expect(restoreStep(S_DB, view({ tabs: () => [] })).kind).toBe("drop");
+    expect(restoreStep(S_BROWSER, view({ tabs: () => [] })).kind).toBe("drop");
+    expect(restoreStep(S_DB, view({ holder: () => "detached-1" })).kind).toBe(
       "drop",
     );
   });
@@ -112,14 +103,19 @@ describe("前の起動で Detached Window にあったタブを開き直す（#6
     await r.load();
     r.run();
     // つながる前：無くなったタブだけ捨てる
-    assert.deepEqual(calls, ["drop gone"]);
+    expect(calls).toStrictEqual(["drop gone"]);
     connected = true;
     r.run();
     // 移している途中に見直しても、2 度は移さない
     r.run();
     await new Promise((res) => setTimeout(res, 0));
     r.run();
-    assert.deepEqual(calls, ["drop gone", "open term", "open db", "drop db1"]);
+    expect(calls).toStrictEqual([
+      "drop gone",
+      "open term",
+      "open db",
+      "drop db1",
+    ]);
   });
 });
 
@@ -129,9 +125,9 @@ describe("1 つの Tab に並べていた中身を、一緒に開き直す（#75
   it("全部が開き直せるようになるまで待ち、1 つでも開き直せなければ、どれも開き直さない", () => {
     const step = (over: Partial<RestoreView>) =>
       restoreStep(S_BROWSER, view({ members, ...over })).kind;
-    assert.equal(step({}), "open");
-    assert.equal(step({ serveWorkspaces: () => undefined }), "wait");
-    assert.equal(step({ serveWorkspaces: () => [] }), "drop");
+    expect(step({})).toBe("open");
+    expect(step({ serveWorkspaces: () => undefined })).toBe("wait");
+    expect(step({ serveWorkspaces: () => [] })).toBe("drop");
   });
 
   it("中身ごとに覚えていても、移すのは 1 回だけ", async () => {
@@ -149,7 +145,7 @@ describe("1 つの Tab に並べていた中身を、一緒に開き直す（#75
     await r.load();
     await new Promise((f) => setTimeout(f, 0));
     r.run();
-    assert.deepEqual(opened, [TERM]);
-    assert.deepEqual(dropped, []);
+    expect(opened).toStrictEqual([TERM]);
+    expect(dropped).toStrictEqual([]);
   });
 });

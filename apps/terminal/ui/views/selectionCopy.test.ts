@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { SelectionCopy } from "./selectionCopy.ts";
 
@@ -8,19 +7,19 @@ describe("SelectionCopy", () => {
     const s = new SelectionCopy();
     s.press();
     s.selectionChanged();
-    assert.equal(s.release(), true);
+    expect(s.release()).toBe(true);
   });
 
   it("クリックだけ（選択が変わらない）ならコピーしない", () => {
     const s = new SelectionCopy();
     s.press();
-    assert.equal(s.release(), false);
+    expect(s.release()).toBe(false);
   });
 
   it("押していないときの選択の変化と離しはコピーしない", () => {
     const s = new SelectionCopy();
     s.selectionChanged();
-    assert.equal(s.release(), false);
+    expect(s.release()).toBe(false);
   });
 
   it("前の選択の変化を引きずらない", () => {
@@ -29,6 +28,6 @@ describe("SelectionCopy", () => {
     s.selectionChanged();
     s.release();
     s.press();
-    assert.equal(s.release(), false);
+    expect(s.release()).toBe(false);
   });
 });

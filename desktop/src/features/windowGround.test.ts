@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   barGrowth,
@@ -19,22 +18,21 @@ const bytes = (s: string) => new TextEncoder().encode(s);
 
 describe("Window に敷く画像", () => {
   it("平均の明るさで、明るい画像か暗い画像かを決める", () => {
-    assert.equal(toneOf([255, 255, 255, 255, 200, 220, 240, 255]), "light");
-    assert.equal(toneOf([10, 12, 40, 255, 90, 80, 120, 255]), "dark");
-    assert.equal(toneOf([]), "dark");
+    expect(toneOf([255, 255, 255, 255, 200, 220, 240, 255])).toBe("light");
+    expect(toneOf([10, 12, 40, 255, 90, 80, 120, 255])).toBe("dark");
+    expect(toneOf([])).toBe("dark");
   });
 
   it("中身の初めの字で、画像の種類を決める", () => {
-    assert.equal(
-      imageTypeOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47])),
+    expect(imageTypeOf(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))).toBe(
       "image/png",
     );
-    assert.equal(imageTypeOf(new Uint8Array([0xff, 0xd8, 0xff])), "image/jpeg");
-    assert.equal(imageTypeOf(bytes("RIFF0000WEBPVP8 ")), "image/webp");
-    assert.equal(imageTypeOf(bytes("\0\0\0 ftypheic")), "image/heic");
-    assert.equal(imageTypeOf(bytes("<svg xmlns=''/>")), "image/svg+xml");
-    assert.equal(imageTypeOf(bytes("hello")), undefined);
-    assert.equal(imageTypeOf(new Uint8Array()), undefined);
+    expect(imageTypeOf(new Uint8Array([0xff, 0xd8, 0xff]))).toBe("image/jpeg");
+    expect(imageTypeOf(bytes("RIFF0000WEBPVP8 "))).toBe("image/webp");
+    expect(imageTypeOf(bytes("\0\0\0 ftypheic"))).toBe("image/heic");
+    expect(imageTypeOf(bytes("<svg xmlns=''/>"))).toBe("image/svg+xml");
+    expect(imageTypeOf(bytes("hello"))).toBeUndefined();
+    expect(imageTypeOf(new Uint8Array())).toBeUndefined();
   });
 });
 
@@ -55,14 +53,19 @@ describe("Window の大きさが変わる間の、面の場所", () => {
   };
 
   it("Pane の帯は、Pane の割合で動いて伸び、高さは変わらない", () => {
-    assert.deepEqual(growthOf("a"), { x: 0, y: 0, w: 0.3, h: 0 });
-    assert.deepEqual(growthOf("c"), { x: 0.3, y: 0.5, w: 0.7, h: 0 });
+    expect(growthOf("a")).toStrictEqual({ x: 0, y: 0, w: 0.3, h: 0 });
+    expect(growthOf("c")).toStrictEqual({ x: 0.3, y: 0.5, w: 0.7, h: 0 });
     // プロキシのパネルが、右の欄の 45% を取っている
-    assert.deepEqual(growthOf("c", 0.5), { x: 0.15, y: 0.5, w: 0.35, h: 0 });
+    expect(growthOf("c", 0.5)).toStrictEqual({
+      x: 0.15,
+      y: 0.5,
+      w: 0.35,
+      h: 0,
+    });
   });
 
   it("1 つだけの Pane の帯は、変わった幅の全部を受ける", () => {
-    assert.deepEqual(barGrowth({ left: "0px", top: "0px", width: "" }), {
+    expect(barGrowth({ left: "0px", top: "0px", width: "" })).toStrictEqual({
       x: 0,
       y: 0,
       w: 1,
@@ -74,7 +77,7 @@ describe("Window の大きさが変わる間の、面の場所", () => {
     const side = { x: 4, y: 4, w: 300, r: 18, top: false };
     const at = (vw: number, vh: number) =>
       settledPlace({ ...side, h: vh - 8, grow: sidebarGrowth() }, vw, vh);
-    assert.deepEqual(at(1200, 800), at(1500, 900));
+    expect(at(1200, 800)).toStrictEqual(at(1500, 900));
   });
 
   it("サイドバーを 2 枚に分けている間、上の面はタブの段の割合だけ伸び、下の面は同じだけ下がって残りだけ伸びる", () => {
@@ -93,7 +96,7 @@ describe("Window の大きさが変わる間の、面の場所", () => {
       ].flatMap((p) => settledPlace(p, 1200, vh));
     };
     for (const share of [0, 0.4])
-      assert.deepEqual(at(share, 800), at(share, 900));
+      expect(at(share, 800)).toStrictEqual(at(share, 900));
   });
 });
 
@@ -109,80 +112,80 @@ describe("面を native 側に送る時", () => {
       stop: () => void,
     ) => void,
   ) => {
-    mock.timers.enable({ apis: ["setTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const sent: [number, number][] = [];
       const s = createPlateSender((list, _, vh) => sent.push([list[0]!.h, vh]));
       run((h, vh) => s.measured(top(h), 1200, vh), sent, s.stop);
     } finally {
-      mock.timers.reset();
+      vi.useRealTimers();
     }
   };
 
   it("Window の大きさだけが変わる間は送らず、落ち着いてから 1 回だけ送る", () => {
     withSender((measured, sent) => {
       measured(200, 800);
-      mock.timers.tick(SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
       sent.length = 0;
       for (const vh of [780, 760, 740]) {
         measured(200, vh);
-        mock.timers.tick(16);
+        vi.advanceTimersByTime(16);
       }
-      assert.deepEqual(sent, []);
-      mock.timers.tick(SETTLE_MS);
-      assert.deepEqual(sent, [[200, 740]]);
+      expect(sent).toStrictEqual([]);
+      vi.advanceTimersByTime(SETTLE_MS);
+      expect(sent).toStrictEqual([[200, 740]]);
     });
   });
 
   it("元の大きさに戻っても、落ち着いたら送り直す", () => {
     withSender((measured, sent) => {
       measured(200, 800);
-      mock.timers.tick(SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
       sent.length = 0;
       measured(200, 760);
       measured(200, 800);
-      mock.timers.tick(SETTLE_MS);
-      assert.deepEqual(sent, [[200, 800]]);
+      vi.advanceTimersByTime(SETTLE_MS);
+      expect(sent).toStrictEqual([[200, 800]]);
     });
   });
 
   it("大きさが変わったあと、同じ大きさのまま場所が変わっても、落ち着いたら送り直す", () => {
     withSender((measured, sent) => {
       measured(200, 760);
-      mock.timers.tick(SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
       sent.length = 0;
       measured(240, 800);
       measured(200, 800);
-      mock.timers.tick(16);
-      assert.deepEqual(sent.at(-1), [200, 800]);
+      vi.advanceTimersByTime(16);
+      expect(sent.at(-1)).toStrictEqual([200, 800]);
       const before = sent.length;
-      mock.timers.tick(SETTLE_MS);
-      assert.equal(sent.length, before + 1);
-      assert.deepEqual(sent.at(-1), [200, 800]);
+      vi.advanceTimersByTime(SETTLE_MS);
+      expect(sent.length).toBe(before + 1);
+      expect(sent.at(-1)).toStrictEqual([200, 800]);
     });
   });
 
   it("大きさが変わっていなければ、場所が変わったときに 1 回だけ送る", () => {
     withSender((measured, sent) => {
       measured(200, 800);
-      mock.timers.tick(SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
       sent.length = 0;
       measured(260, 800);
       measured(260, 800);
-      mock.timers.tick(SETTLE_MS);
-      assert.deepEqual(sent, [[260, 800]]);
+      vi.advanceTimersByTime(SETTLE_MS);
+      expect(sent).toStrictEqual([[260, 800]]);
     });
   });
 
   it("1 ピクセルに満たない動きは、落ち着いてから送る", () => {
     withSender((measured, sent) => {
       measured(200, 800);
-      mock.timers.tick(SETTLE_MS);
+      vi.advanceTimersByTime(SETTLE_MS);
       sent.length = 0;
       for (const h of [201.5, 202.1, 202.4]) measured(h, 800);
-      assert.deepEqual(sent, [[201.5, 800]]);
-      mock.timers.tick(SETTLE_MS);
-      assert.deepEqual(sent, [
+      expect(sent).toStrictEqual([[201.5, 800]]);
+      vi.advanceTimersByTime(SETTLE_MS);
+      expect(sent).toStrictEqual([
         [201.5, 800],
         [202.4, 800],
       ]);
@@ -194,8 +197,8 @@ describe("面を native 側に送る時", () => {
       measured(200, 800);
       sent.length = 0;
       stop();
-      mock.timers.tick(SETTLE_MS);
-      assert.deepEqual(sent, []);
+      vi.advanceTimersByTime(SETTLE_MS);
+      expect(sent).toStrictEqual([]);
     });
   });
 });

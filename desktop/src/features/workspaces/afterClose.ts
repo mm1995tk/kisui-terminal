@@ -6,7 +6,7 @@
 //
 // どちらも、閉じる前の並び was と、実際に残った中身 left から決める。閉じる途中で断られることも、待つ間にほかの中身が増える・消えることも
 // あるので、閉じるつもりだったものからは決めない。閉じること・確かめること・キーを向けることは、呼ぶ側（tabs/closing.ts・tabs/controller.ts・model.ts）がする。
-// 状態を持たず、DOM も Tauri も Solid も使わない（node --test で確かめられる）。
+// 状態を持たず、DOM も Tauri も Solid も使わない。
 
 import { displayTabOf } from "./mixed.ts";
 import type { Gws } from "./model.ts";

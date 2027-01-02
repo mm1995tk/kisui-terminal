@@ -16,6 +16,7 @@ _: {
       "oxlint.config.ts"
       ".oxfmtrc.json"
       "vite.config.ts"
+      "vitest.config.ts"
       ".storybook/*.ts"
       ".storybook/*.tsx"
       "apps/*/ui/**/*.ts"
@@ -33,7 +34,7 @@ _: {
       # 外のブラウザの拡張機能
       "apps/browser/extension/*.js"
       "apps/browser/extension/*.mjs"
-      "apps/browser/extension/*.ts"
+      "apps/browser/extension/**/*.ts"
       "apps/browser/extension/*.json"
       "apps/browser/extension/**/*.json"
     ];

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { DbQueryResult } from "#desktop/infrastructure/rpc/protocol.ts";
 import { resultSummary } from "./model.ts";
@@ -40,21 +39,18 @@ describe("dbWindowRows", () => {
       running: { queryId: "q", target: "local", tab: "r2" },
     };
     const rows = dbWindowRows(run, none);
-    assert.deepEqual(
-      rows.map((r) => [r.id, r.name, r.state, r.shown]),
+    expect(rows.map((r) => [r.id, r.name, r.state, r.shown])).toStrictEqual([
       [
-        [
-          "r1",
-          "SELECT 1",
-          { kind: "done", summary: resultSummary(result) },
-          true,
-        ],
-        ["r2", "SELECT pg_sleep(9)", { kind: "running" }, false],
-        ["r3", "SELECT x", { kind: "cancelled" }, false],
-        ["r4", "SELEC", { kind: "error", sqlState: "42601" }, false],
-        ["r5", "SELECT 2", { kind: "none" }, false],
+        "r1",
+        "SELECT 1",
+        { kind: "done", summary: resultSummary(result) },
+        true,
       ],
-    );
+      ["r2", "SELECT pg_sleep(9)", { kind: "running" }, false],
+      ["r3", "SELECT x", { kind: "cancelled" }, false],
+      ["r4", "SELEC", { kind: "error", sqlState: "42601" }, false],
+      ["r5", "SELECT 2", { kind: "none" }, false],
+    ]);
   });
 
   it("木で選んだテーブルの名前と、仮のタブ・Structure の印を付ける", () => {
@@ -75,14 +71,14 @@ describe("dbWindowRows", () => {
       view: "structure",
     };
     const [row] = dbWindowRows(run, (tab) => (tab === "r1" ? s : undefined));
-    assert.equal(row!.name, "users");
-    assert.equal(row!.preview, true);
-    assert.equal(row!.table, "public.users");
-    assert.equal(row!.structure, true);
+    expect(row!.name).toBe("users");
+    expect(row!.preview).toBe(true);
+    expect(row!.table).toBe("public.users");
+    expect(row!.structure).toBe(true);
   });
 
   it("結果のタブが無ければ空", () => {
-    assert.deepEqual(dbWindowRows({ tabs: [] }, none), []);
+    expect(dbWindowRows({ tabs: [] }, none)).toStrictEqual([]);
   });
 });
 
@@ -98,24 +94,24 @@ const row = (id: string, shown = false): DbWindowRow => ({
 describe("selectedResult", () => {
   const rows = [row("a"), row("b", true), row("c")];
   it("選んだ行がまだあれば、それ", () => {
-    assert.equal(selectedResult(rows, "c"), "c");
+    expect(selectedResult(rows, "c")).toBe("c");
   });
   it("初めと、選んだ行が無くなったときは、出しているタブ", () => {
-    assert.equal(selectedResult(rows, undefined), "b");
-    assert.equal(selectedResult(rows, "gone"), "b");
+    expect(selectedResult(rows, undefined)).toBe("b");
+    expect(selectedResult(rows, "gone")).toBe("b");
   });
   it("出しているタブも無ければ先頭、行が無ければ undefined", () => {
-    assert.equal(selectedResult([row("a"), row("b")], undefined), "a");
-    assert.equal(selectedResult([], "a"), undefined);
+    expect(selectedResult([row("a"), row("b")], undefined)).toBe("a");
+    expect(selectedResult([], "a")).toBeUndefined();
   });
 });
 
 describe("stepResult", () => {
   const rows = [row("a"), row("b"), row("c")];
   it("上下に 1 つ動き、端では止まる", () => {
-    assert.equal(stepResult(rows, "b", 1), "c");
-    assert.equal(stepResult(rows, "c", 1), "c");
-    assert.equal(stepResult(rows, "b", -1), "a");
-    assert.equal(stepResult(rows, "a", -1), "a");
+    expect(stepResult(rows, "b", 1)).toBe("c");
+    expect(stepResult(rows, "c", 1)).toBe("c");
+    expect(stepResult(rows, "b", -1)).toBe("a");
+    expect(stepResult(rows, "a", -1)).toBe("a");
   });
 });

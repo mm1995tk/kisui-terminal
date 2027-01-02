@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { DbQueryResult } from "#desktop/infrastructure/rpc/protocol.ts";
 import { clampRange, inRange, rangeText } from "./selection.ts";
@@ -21,38 +20,32 @@ const at = (row: number, col: number) => ({ row, col });
 
 describe("rangeText", () => {
   it("1 つのセルは、値そのまま", () => {
-    assert.equal(
-      rangeText(result, { anchor: at(0, 1), focus: at(0, 1) }),
+    expect(rangeText(result, { anchor: at(0, 1), focus: at(0, 1) })).toBe(
       "alice",
     );
-    assert.equal(
-      rangeText(result, { anchor: at(1, 2), focus: at(1, 2) }),
+    expect(rangeText(result, { anchor: at(1, 2), focus: at(1, 2) })).toBe(
       "a\tb",
     );
   });
   it("1 つの NULL と空の文字列は、空", () => {
-    assert.equal(rangeText(result, { anchor: at(0, 2), focus: at(0, 2) }), "");
-    assert.equal(rangeText(result, { anchor: at(1, 1), focus: at(1, 1) }), "");
+    expect(rangeText(result, { anchor: at(0, 2), focus: at(0, 2) })).toBe("");
+    expect(rangeText(result, { anchor: at(1, 1), focus: at(1, 1) })).toBe("");
   });
   it("範囲は、列を tab で、行を LF で区切る", () => {
-    assert.equal(
-      rangeText(result, { anchor: at(0, 0), focus: at(1, 1) }),
+    expect(rangeText(result, { anchor: at(0, 0), focus: at(1, 1) })).toBe(
       '1\talice\n2\t""',
     );
   });
   it("向きが逆でも同じ", () => {
-    assert.equal(
-      rangeText(result, { anchor: at(1, 1), focus: at(0, 0) }),
+    expect(rangeText(result, { anchor: at(1, 1), focus: at(0, 0) })).toBe(
       '1\talice\n2\t""',
     );
   });
   it("2 つ以上のとき、NULL は空、tab・引用符・改行は囲む", () => {
-    assert.equal(
-      rangeText(result, { anchor: at(0, 2), focus: at(2, 2) }),
+    expect(rangeText(result, { anchor: at(0, 2), focus: at(2, 2) })).toBe(
       '\n"a\tb"\n"line1\nline2"',
     );
-    assert.equal(
-      rangeText(result, { anchor: at(2, 0), focus: at(2, 1) }),
+    expect(rangeText(result, { anchor: at(2, 0), focus: at(2, 1) })).toBe(
       '3\t"say ""hi"""',
     );
   });
@@ -61,29 +54,27 @@ describe("rangeText", () => {
 describe("inRange", () => {
   it("範囲の中だけ true", () => {
     const r = { anchor: at(2, 1), focus: at(0, 0) };
-    assert.equal(inRange(r, at(1, 1)), true);
-    assert.equal(inRange(r, at(1, 2)), false);
-    assert.equal(inRange(null, at(0, 0)), false);
+    expect(inRange(r, at(1, 1))).toBe(true);
+    expect(inRange(r, at(1, 2))).toBe(false);
+    expect(inRange(null, at(0, 0))).toBe(false);
   });
 });
 
 describe("clampRange", () => {
   it("表からはみ出したら収める", () => {
-    assert.deepEqual(
+    expect(
       clampRange({ anchor: at(0, 0), focus: at(9, 9) }, result),
-      {
-        anchor: at(0, 0),
-        focus: at(2, 2),
-      },
-    );
+    ).toStrictEqual({
+      anchor: at(0, 0),
+      focus: at(2, 2),
+    });
   });
   it("行が無ければ null", () => {
-    assert.equal(
+    expect(
       clampRange(
         { anchor: at(0, 0), focus: at(0, 0) },
         { ...result, rows: [] },
       ),
-      null,
-    );
+    ).toBeNull();
   });
 });

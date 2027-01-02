@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import { macEditKey } from "./macEditKeys.ts";
 
@@ -14,10 +13,10 @@ const key = (name: string, more: object = {}) => ({
 });
 
 it("Cmd+A は全部選び、Cmd+C はコピーし、Cmd+X・Z・Shift+Z は何もしない", () => {
-  assert.equal(macEditKey(key("a"), false), "all");
-  assert.equal(macEditKey(key("c"), false), "copy");
+  expect(macEditKey(key("a"), false)).toBe("all");
+  expect(macEditKey(key("c"), false)).toBe("copy");
   for (const e of [key("x"), key("z"), key("Z", { shiftKey: true })])
-    assert.equal(macEditKey(e, false), "nothing");
+    expect(macEditKey(e, false)).toBe("nothing");
 });
 
 it("ほかのキーと、変換中のキーは受けない", () => {
@@ -28,10 +27,10 @@ it("ほかのキーと、変換中のキーは受けない", () => {
     key("a", { altKey: true }),
     key("a", { isComposing: true }),
   ])
-    assert.equal(macEditKey(e, false), undefined);
+    expect(macEditKey(e, false)).toBeUndefined();
 });
 
 it("プログラムがマウスを受けている間の Cmd+A は、消せない選択を作らない", () => {
-  assert.equal(macEditKey(key("a"), true), "nothing");
-  assert.equal(macEditKey(key("c"), true), "copy");
+  expect(macEditKey(key("a"), true)).toBe("nothing");
+  expect(macEditKey(key("c"), true)).toBe("copy");
 });

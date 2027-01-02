@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { confirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
 import { confirmFooter } from "./confirmFooter.ts";
@@ -7,21 +6,19 @@ import { confirmFooter } from "./confirmFooter.ts";
 describe("確かめている間の Key footer", () => {
   it("y と n だけを出し、どちらも問いの判定が受ける", () => {
     const rows = confirmFooter("close");
-    assert.deepEqual(
-      rows.map((r) => r.items.map((i) => i.keys.join(" "))),
+    expect(rows.map((r) => r.items.map((i) => i.keys.join(" ")))).toStrictEqual(
       [["y", "n"]],
     );
     for (const i of rows[0]!.items)
       for (const p of i.probes)
-        assert.notEqual(
+        expect(
           confirmKey({
             key: p,
             ctrlKey: false,
             altKey: false,
             metaKey: false,
           }),
-          null,
           p,
-        );
+        ).not.toBeNull();
   });
 });

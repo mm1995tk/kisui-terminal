@@ -319,7 +319,7 @@ The Workspace switcher (at the bottom of the sidebar) and the database tab dialo
 
 ## Development
 
-Use the Nix devShell (Go, gopls, gomod2nix, git, Node.js, Rust, rust-analyzer, and on Linux the WebView libraries). With direnv, `.envrc` enters it automatically. Every command runs from the root of the repository: `go.mod` (`kisui`, the server, and `shj`), `package.json` (the web UI, sources in `desktop/`) and `Cargo.toml` (a workspace whose member is the native side, `desktop/src-tauri`) are all there.
+Use the Nix devShell (Go, gopls, gomod2nix, git, Node.js, TypeScript, Rust, rust-analyzer, and on Linux the WebView libraries). With direnv, `.envrc` enters it automatically. Every command runs from the root of the repository: `go.mod` (`kisui`, the server, and `shj`), `package.json` (the web UI, sources in `desktop/`) and `Cargo.toml` (a workspace whose member is the native side, `desktop/src-tauri`) are all there.
 
 ```sh
 nix develop

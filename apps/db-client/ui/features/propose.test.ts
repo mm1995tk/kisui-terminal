@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   DbProposeReport,
@@ -41,31 +40,31 @@ describe("kisui db propose の書く先のタブ", () => {
   ];
 
   it("マシン・接続・変種が同じ DB のタブ。変種の無い接続は、変種の無いタブ", () => {
-    assert.equal(proposeTab(tabs, undefined, "a", "shop", "dev")?.id, "d1");
-    assert.equal(proposeTab(tabs, undefined, "b", "shop", "prod")?.id, "d4");
-    assert.equal(proposeTab(tabs, undefined, "a", "local")?.id, "d5");
+    expect(proposeTab(tabs, undefined, "a", "shop", "dev")?.id).toBe("d1");
+    expect(proposeTab(tabs, undefined, "b", "shop", "prod")?.id).toBe("d4");
+    expect(proposeTab(tabs, undefined, "a", "local")?.id).toBe("d5");
   });
 
   it("2 つ以上あれば、今出しているタブ。出していなければ並びの最初", () => {
-    assert.equal(proposeTab(tabs, "d3", "a", "shop", "prod")?.id, "d3");
-    assert.equal(proposeTab(tabs, "d1", "a", "shop", "prod")?.id, "d2");
-    assert.equal(proposeTab(tabs, undefined, "a", "shop", "prod")?.id, "d2");
+    expect(proposeTab(tabs, "d3", "a", "shop", "prod")?.id).toBe("d3");
+    expect(proposeTab(tabs, "d1", "a", "shop", "prod")?.id).toBe("d2");
+    expect(proposeTab(tabs, undefined, "a", "shop", "prod")?.id).toBe("d2");
   });
 
   it("別のマシン・別の変種・変種の有り無しが違うタブは選ばない", () => {
-    assert.equal(proposeTab(tabs, undefined, "c", "shop", "prod"), undefined);
-    assert.equal(proposeTab(tabs, undefined, "a", "shop", "stg"), undefined);
-    assert.equal(proposeTab(tabs, undefined, "a", "shop"), undefined);
-    assert.equal(proposeTab(tabs, undefined, "a", "local", "dev"), undefined);
+    expect(proposeTab(tabs, undefined, "c", "shop", "prod")).toBeUndefined();
+    expect(proposeTab(tabs, undefined, "a", "shop", "stg")).toBeUndefined();
+    expect(proposeTab(tabs, undefined, "a", "shop")).toBeUndefined();
+    expect(proposeTab(tabs, undefined, "a", "local", "dev")).toBeUndefined();
   });
 });
 
 describe("入力欄の SQL を聞かずに替えてよいか", () => {
   it("空・空白だけ・もう同じ SQL なら聞かない。違う SQL があれば聞く", () => {
-    assert.equal(replaceable("", "SELECT 1"), true);
-    assert.equal(replaceable(" \n\t", "SELECT 1"), true);
-    assert.equal(replaceable("SELECT 1", "SELECT 1"), true);
-    assert.equal(replaceable("SELECT 2", "SELECT 1"), false);
+    expect(replaceable("", "SELECT 1")).toBe(true);
+    expect(replaceable(" \n\t", "SELECT 1")).toBe(true);
+    expect(replaceable("SELECT 1", "SELECT 1")).toBe(true);
+    expect(replaceable("SELECT 2", "SELECT 1")).toBe(false);
   });
 });
 
@@ -133,34 +132,32 @@ describe("kisui db propose の頼み", () => {
 
   it("今のワークスペースの同じ接続のタブの、空の入力欄には、聞かずに書く", async () => {
     const t = setup();
-    assert.deepEqual(await t.p.propose("a", rq("x1", "SELECT 1")), {
+    expect(await t.p.propose("a", rq("x1", "SELECT 1"))).toStrictEqual({
       status: "written",
     });
-    assert.deepEqual(t.drafts, { d1: "SELECT 1" });
-    assert.equal(t.p.proposeAsk(), null);
-    assert.equal(t.toasts.length, 1);
-    assert.match(t.toasts[0]!, /shop \(prod\)/);
-    assert.match(t.toasts[0]!, /machine a/);
+    expect(t.drafts).toStrictEqual({ d1: "SELECT 1" });
+    expect(t.p.proposeAsk()).toBeNull();
+    expect(t.toasts.length).toBe(1);
+    expect(t.toasts[0]!).toMatch(/shop \(prod\)/);
+    expect(t.toasts[0]!).toMatch(/machine a/);
     // タブは増えず、キーの行き先も変えない
-    assert.deepEqual(tabsOf(t.gws(), "g1"), ["d1"]);
-    assert.equal(t.focused(), 0);
+    expect(tabsOf(t.gws(), "g1")).toStrictEqual(["d1"]);
+    expect(t.focused()).toBe(0);
   });
 
   it("同じ接続のタブが今のワークスペースに無ければ、新しく開いて書く（ほかのワークスペースのタブは使わない）", async () => {
     const t = setup();
-    assert.deepEqual(await t.p.propose("a", rq("x1", "SELECT 1", "dev")), {
+    expect(await t.p.propose("a", rq("x1", "SELECT 1", "dev"))).toStrictEqual({
       status: "written",
     });
-    assert.deepEqual(tabsOf(t.gws(), "g1"), ["d1", "new1"]);
-    assert.deepEqual(
-      dbTabsOf(t.gws()).find((r) => r.id === "new1"),
+    expect(tabsOf(t.gws(), "g1")).toStrictEqual(["d1", "new1"]);
+    expect(dbTabsOf(t.gws()).find((r) => r.id === "new1")).toStrictEqual(
       dbTab("new1", "a", "shop", "dev"),
     );
-    assert.deepEqual(t.drafts, { new1: "SELECT 1" });
+    expect(t.drafts).toStrictEqual({ new1: "SELECT 1" });
     // 別のマシンの同じ名前の接続も、別のタブ。変種の無い接続のタブには variant を付けない
     await t.p.propose("b", rq("x2", "SELECT 2", ""));
-    assert.deepEqual(
-      dbTabsOf(t.gws()).find((r) => r.id === "new2"),
+    expect(dbTabsOf(t.gws()).find((r) => r.id === "new2")).toStrictEqual(
       dbTab("new2", "b", "shop"),
     );
   });
@@ -170,19 +167,19 @@ describe("kisui db propose の頼み", () => {
     t.drafts.d1 = "SELECT old";
     const done = t.p.propose("a", rq("x1", "SELECT new"));
     await tick();
-    assert.deepEqual(t.p.proposeAsk(), {
+    expect(t.p.proposeAsk()).toStrictEqual({
       tab: "d1",
       connection: "shop (prod)",
       machine: "machine a",
       current: "SELECT old",
       sql: "SELECT new",
     });
-    assert.equal(t.drafts.d1, "SELECT old");
+    expect(t.drafts.d1).toBe("SELECT old");
     t.p.replyPropose(true);
-    assert.deepEqual(await done, { status: "written" });
-    assert.equal(t.drafts.d1, "SELECT new");
-    assert.equal(t.p.proposeAsk(), null);
-    assert.equal(t.focused(), 1);
+    expect(await done).toStrictEqual({ status: "written" });
+    expect(t.drafts.d1).toBe("SELECT new");
+    expect(t.p.proposeAsk()).toBeNull();
+    expect(t.focused()).toBe(1);
   });
 
   it("人が断ったら、書かずに declined を返す", async () => {
@@ -191,32 +188,32 @@ describe("kisui db propose の頼み", () => {
     const done = t.p.propose("a", rq("x1", "SELECT new"));
     await tick();
     t.p.replyPropose(false);
-    assert.deepEqual(await done, { status: "declined" });
-    assert.equal(t.drafts.d1, "SELECT old");
-    assert.deepEqual(t.toasts, []);
-    assert.equal(t.p.proposeAsk(), null);
+    expect(await done).toStrictEqual({ status: "declined" });
+    expect(t.drafts.d1).toBe("SELECT old");
+    expect(t.toasts).toStrictEqual([]);
+    expect(t.p.proposeAsk()).toBeNull();
   });
 
   it("もう同じ SQL が入っていれば、聞かない", async () => {
     const t = setup();
     t.drafts.d1 = "SELECT 1";
-    assert.deepEqual(await t.p.propose("a", rq("x1", "SELECT 1")), {
+    expect(await t.p.propose("a", rq("x1", "SELECT 1"))).toStrictEqual({
       status: "written",
     });
-    assert.equal(t.p.proposeAsk(), null);
+    expect(t.p.proposeAsk()).toBeNull();
   });
 
   it("頼みは 1 つずつ扱う：前の頼みが書いた SQL を、次の頼みは上書きとして聞く", async () => {
     const t = setup();
     const first = t.p.propose("a", rq("x1", "SELECT 1"));
     const second = t.p.propose("a", rq("x2", "SELECT 2"));
-    assert.deepEqual(await first, { status: "written" });
+    expect(await first).toStrictEqual({ status: "written" });
     await tick();
-    assert.equal(t.p.proposeAsk()?.current, "SELECT 1");
-    assert.equal(t.p.proposeAsk()?.sql, "SELECT 2");
+    expect(t.p.proposeAsk()?.current).toBe("SELECT 1");
+    expect(t.p.proposeAsk()?.sql).toBe("SELECT 2");
     t.p.replyPropose(true);
-    assert.deepEqual(await second, { status: "written" });
-    assert.equal(t.drafts.d1, "SELECT 2");
+    expect(await second).toStrictEqual({ status: "written" });
+    expect(t.drafts.d1).toBe("SELECT 2");
   });
 
   it("聞いている途中で取り下げられたら、Dialog を閉じて書かない。次の頼みは続ける", async () => {
@@ -229,21 +226,21 @@ describe("kisui db propose の頼み", () => {
     // 別のマシンの同じ id・もう無い id の取り下げは、何もしない
     t.p.cancelPropose("b", "x1");
     t.p.cancelPropose("a", "nope");
-    assert.equal(t.p.proposeAsk()?.sql, "SELECT 1");
+    expect(t.p.proposeAsk()?.sql).toBe("SELECT 1");
     // 順番を待っている頼みの取り下げ
     t.p.cancelPropose("a", "x2");
     t.p.cancelPropose("a", "x1");
-    assert.ok("error" in ((await first) as DbProposeReport));
-    assert.ok("error" in ((await second) as DbProposeReport));
+    expect("error" in ((await first) as DbProposeReport)).toBeTruthy();
+    expect("error" in ((await second) as DbProposeReport)).toBeTruthy();
     await tick();
-    assert.equal(t.p.proposeAsk()?.sql, "SELECT 3");
-    assert.equal(t.drafts.d1, "SELECT old");
+    expect(t.p.proposeAsk()?.sql).toBe("SELECT 3");
+    expect(t.drafts.d1).toBe("SELECT old");
     t.p.replyPropose(true);
-    assert.deepEqual(await third, { status: "written" });
-    assert.equal(t.drafts.d1, "SELECT 3");
+    expect(await third).toStrictEqual({ status: "written" });
+    expect(t.drafts.d1).toBe("SELECT 3");
     // 済んだ頼みの取り下げは、何もしない
     t.p.cancelPropose("a", "x3");
-    assert.equal(t.drafts.d1, "SELECT 3");
+    expect(t.drafts.d1).toBe("SELECT 3");
   });
 
   it("マシンとの接続が切れたら、そのマシンの頼みだけを取り下げる（聞く Dialog を残さない）", async () => {
@@ -253,13 +250,13 @@ describe("kisui db propose の頼み", () => {
     const second = t.p.propose("a", rq("x2", "SELECT 2"));
     const other = t.p.propose("b", rq("x1", "SELECT 3", ""));
     await tick();
-    assert.equal(t.p.proposeAsk()?.sql, "SELECT 1");
+    expect(t.p.proposeAsk()?.sql).toBe("SELECT 1");
     t.p.withdrawProposesWhere((target) => target === "a");
-    assert.ok("error" in ((await first) as DbProposeReport));
-    assert.ok("error" in ((await second) as DbProposeReport));
-    assert.deepEqual(await other, { status: "written" });
-    assert.equal(t.p.proposeAsk(), null);
-    assert.equal(t.drafts.d1, "SELECT old");
+    expect("error" in ((await first) as DbProposeReport)).toBeTruthy();
+    expect("error" in ((await second) as DbProposeReport)).toBeTruthy();
+    expect(await other).toStrictEqual({ status: "written" });
+    expect(t.p.proposeAsk()).toBeNull();
+    expect(t.drafts.d1).toBe("SELECT old");
   });
 
   it("聞いている間にタブが閉じられたら、書かずに理由を返す", async () => {
@@ -271,13 +268,15 @@ describe("kisui db propose の頼み", () => {
       list: s.list.map((g) => ({ ...g, tabs: [] })),
     }));
     t.p.replyPropose(true);
-    assert.ok("error" in ((await done) as DbProposeReport));
-    assert.equal(t.drafts.d1, "SELECT old");
+    expect("error" in ((await done) as DbProposeReport)).toBeTruthy();
+    expect(t.drafts.d1).toBe("SELECT old");
   });
 
   it("今のワークスペースが無ければ、理由を返す", async () => {
     const t = setup({ current: null });
-    assert.ok("error" in (await t.p.propose("a", rq("x1", "SELECT 1"))));
-    assert.deepEqual(t.drafts, {});
+    expect(
+      "error" in (await t.p.propose("a", rq("x1", "SELECT 1"))),
+    ).toBeTruthy();
+    expect(t.drafts).toStrictEqual({});
   });
 });

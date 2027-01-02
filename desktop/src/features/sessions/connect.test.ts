@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { AskpassRequest, ClosedEvent, NativeApi } from "./native.ts";
 import {
@@ -129,11 +128,11 @@ describe("connectShj", () => {
         h.line.forEach((fn) => fn({ id, line }));
     });
     const c = await connectShj(f.api, "myhost", { id: "t1" });
-    assert.equal(f.connects[0].target, "myhost");
-    assert.equal(c.hello.serverId, "s");
-    assert.equal(JSON.parse(f.sent[0].text).method, "session.hello");
+    expect(f.connects[0].target).toBe("myhost");
+    expect(c.hello.serverId).toBe("s");
+    expect(JSON.parse(f.sent[0].text).method).toBe("session.hello");
     // 受けられる通知の印を名乗る（serve は、印の無い Window には window.run・mic.start を送らない）
-    assert.deepEqual(JSON.parse(f.sent[0].text).params.capabilities, [
+    expect(JSON.parse(f.sent[0].text).params.capabilities).toStrictEqual([
       "window.run",
       "mic",
       "app.over",
@@ -142,8 +141,8 @@ describe("connectShj", () => {
     // 他の接続の行は無視する
     f.h.line.forEach((fn) => fn({ id: "other", line: "{garbage" }));
     await c.close();
-    assert.ok(f.disconnects.includes("t1"));
-    assert.equal(f.h.line.length, 0, "聞くのをやめている");
+    expect(f.disconnects.includes("t1")).toBeTruthy();
+    expect(f.h.line.length, "聞くのをやめている").toBe(0);
   });
 
   it("1 つ前の major の serve には、その major で session.hello を通し直し、切り替え用の接続の印を付ける（#552）", async () => {
@@ -151,8 +150,10 @@ describe("connectShj", () => {
       h.line.forEach((fn) => fn({ id, line: "@@shj-rpc 1@@" }));
     const same = fakeApi(mark);
     const c0 = await connectShj(same.api, "h", { id: "s0" });
-    assert.equal(c0.incompatible, undefined);
-    assert.deepEqual(JSON.parse(same.sent[0].text).params.protocol, PROTOCOL);
+    expect(c0.incompatible).toBeUndefined();
+    expect(JSON.parse(same.sent[0].text).params.protocol).toStrictEqual(
+      PROTOCOL,
+    );
     await c0.close();
 
     const old = fakeApi(mark, PREVIOUS_MAJOR);
@@ -160,27 +161,27 @@ describe("connectShj", () => {
     const hellos = old.sent
       .map((x) => JSON.parse(x.text))
       .filter((m) => m.method === "session.hello");
-    assert.deepEqual(
-      hellos.map((m) => m.params.protocol.major),
-      [PROTOCOL.major, PREVIOUS_MAJOR],
-    );
-    assert.match(c1.incompatible ?? "", /incompatible protocol/);
-    assert.equal(c1.hello.protocol.major, PREVIOUS_MAJOR);
+    expect(hellos.map((m) => m.params.protocol.major)).toStrictEqual([
+      PROTOCOL.major,
+      PREVIOUS_MAJOR,
+    ]);
+    expect(c1.incompatible ?? "").toMatch(/incompatible protocol/);
+    expect(c1.hello.protocol.major).toBe(PREVIOUS_MAJOR);
     await c1.close();
 
     // それより古い major・新しい major の serve には、つながらない
     for (const major of [PREVIOUS_MAJOR - 1, PROTOCOL.major + 1]) {
       const f = fakeApi(mark, major);
-      await assert.rejects(
+      await expect(
         connectShj(f.api, "h", { id: `s${major}` }),
+      ).rejects.toSatisfy(
         (e: unknown) =>
           e instanceof ConnectError && /incompatible protocol/.test(e.message),
       );
-      assert.equal(
+      expect(
         f.sent.filter((x) => JSON.parse(x.text).method === "session.hello")
           .length,
-        1,
-      );
+      ).toBe(1);
     }
   });
 
@@ -192,13 +193,12 @@ describe("connectShj", () => {
         ),
       );
     });
-    await assert.rejects(
-      connectShj(f.api, "badhost", { id: "t2" }),
+    await expect(connectShj(f.api, "badhost", { id: "t2" })).rejects.toSatisfy(
       (e: unknown) =>
         e instanceof ConnectError && e.stderr.includes("Permission denied"),
     );
-    assert.equal(f.h.line.length, 0);
-    assert.equal(f.h.closed.length, 0);
+    expect(f.h.line.length).toBe(0);
+    expect(f.h.closed.length).toBe(0);
   });
 
   it("ローカルも同じ流れ", async () => {
@@ -206,7 +206,7 @@ describe("connectShj", () => {
       h.line.forEach((fn) => fn({ id, line: "@@shj-rpc 1@@" })),
     );
     const c = await connectShj(f.api, "@local", { id: "t3" });
-    assert.equal(f.connects[0].target, "@local");
+    expect(f.connects[0].target).toBe("@local");
     await c.close();
   });
 
@@ -216,8 +216,7 @@ describe("connectShj", () => {
         h.closed.forEach((fn) => fn({ id, code: 97, stderr: "" })),
       );
     });
-    await assert.rejects(
-      connectShj(f.api, "nohost", { id: "t4" }),
+    await expect(connectShj(f.api, "nohost", { id: "t4" })).rejects.toSatisfy(
       (e: unknown) => e instanceof ShjMissingError && e instanceof ConnectError,
     );
   });
@@ -228,8 +227,7 @@ describe("connectShj", () => {
         h.closed.forEach((fn) => fn({ id, code: 97, stderr: "" })),
       );
     });
-    await assert.rejects(
-      connectShj(f.api, "@local", { id: "t5" }),
+    await expect(connectShj(f.api, "@local", { id: "t5" })).rejects.toSatisfy(
       (e: unknown) =>
         e instanceof ConnectError && !(e instanceof ShjMissingError),
     );
@@ -241,8 +239,7 @@ describe("connectShj", () => {
         h.closed.forEach((fn) => fn({ id, code: 78, stderr: "idle: 誤り" })),
       );
     });
-    await assert.rejects(
-      connectShj(f.api, "@local", { id: "t6" }),
+    await expect(connectShj(f.api, "@local", { id: "t6" })).rejects.toSatisfy(
       (e: unknown) =>
         e instanceof ConfigMistakeError && e.stderr.includes("idle: 誤り"),
     );

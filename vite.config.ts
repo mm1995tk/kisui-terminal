@@ -35,6 +35,8 @@ export const CSS_TARGET = ["safari17.5"];
 // Tauri は dev のとき devUrl（tauri.conf.json）の固定ポートに繋ぎに来るので、strictPort にする。
 export default defineConfig({
   root: "desktop",
+  // コードと同じファイルに書いた単体テスト（if (import.meta.vitest) { … }）を、ビルドで取り除く
+  define: { "import.meta.vitest": "undefined" },
   plugins: [dropWoffFallback(), solid()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },

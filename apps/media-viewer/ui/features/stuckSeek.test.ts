@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   NUDGE_LIMIT_MS,
@@ -56,8 +55,10 @@ class Video extends EventTarget {
 }
 
 describe("watchStuckSeek", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
-  afterEach(() => mock.timers.reset());
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
+  afterEach(() => vi.useRealTimers());
   const start = () => {
     const v = new Video();
     return { v, watch: watchStuckSeek(v as unknown as SeekingVideo) };
@@ -66,8 +67,8 @@ describe("watchStuckSeek", () => {
   const startNudging = () => {
     const s = start();
     s.v.seek(11);
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.deepEqual([s.v.paused, s.v.muted], [false, true]);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect([s.v.paused, s.v.muted]).toStrictEqual([false, true]);
     s.v.begin();
     return s;
   };
@@ -76,51 +77,51 @@ describe("watchStuckSeek", () => {
     const { v } = startNudging();
     v.done();
     v.show(2);
-    assert.equal(v.paused, false, "古いコマでは止めない");
+    expect(v.paused, "古いコマでは止めない").toBe(false);
     v.show(11);
-    assert.deepEqual([v.paused, v.muted], [true, false]);
+    expect([v.paused, v.muted]).toStrictEqual([true, false]);
   });
 
   it("コマが先に出ても、移動が終わるまでは止めない", () => {
     const { v } = startNudging();
     v.show(11);
-    assert.equal(v.paused, false);
+    expect(v.paused).toBe(false);
     v.done();
-    assert.equal(v.paused, true);
+    expect(v.paused).toBe(true);
   });
 
   it("コマが先に出ても、再生が本当に始まるまでは止めない（始まる前に止めると、後から再生が始まるため）", () => {
     const { v } = start();
     v.seek(11);
-    mock.timers.tick(SEEK_WAIT_MS);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
     v.done();
     v.show(11);
-    assert.equal(v.paused, false);
+    expect(v.paused).toBe(false);
     v.begin();
-    assert.deepEqual([v.paused, v.muted], [true, false]);
+    expect([v.paused, v.muted]).toStrictEqual([true, false]);
   });
 
   it("消音にしていた動画は、消音のままにする", () => {
     const { v } = start();
     v.muted = true;
     v.seek(11);
-    mock.timers.tick(SEEK_WAIT_MS);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
     v.begin();
     v.done();
     v.show(11);
-    assert.deepEqual([v.paused, v.muted], [true, true]);
+    expect([v.paused, v.muted]).toStrictEqual([true, true]);
   });
 
   it("すぐ終わる移動と、再生中の移動には、何もしない", () => {
     const { v } = start();
     v.seek(11);
     v.done();
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.equal(v.plays, 0);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect(v.plays).toBe(0);
     v.paused = false;
     v.seek(21);
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.deepEqual([v.plays, v.paused], [0, false]);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect([v.plays, v.paused]).toStrictEqual([0, false]);
   });
 
   it("移動が終わらなかったことのある動画は、終わっても、コマが出なければ再生する", () => {
@@ -129,52 +130,52 @@ describe("watchStuckSeek", () => {
     v.show(11);
     v.seek(6);
     v.done();
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.equal(v.plays, 2);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect(v.plays).toBe(2);
     v.begin();
     v.show(6);
-    assert.equal(v.paused, true);
+    expect(v.paused).toBe(true);
     v.seek(16);
     v.done();
     v.show(16);
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.equal(v.plays, 2, "コマが出た移動では再生しない");
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect(v.plays, "コマが出た移動では再生しない").toBe(2);
   });
 
   it("終わりまで進めたら、再生しない（初めに戻るため）", () => {
     const { v } = start();
     v.seek(60);
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.equal(v.plays, 0);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect(v.plays).toBe(0);
   });
 
   it("再生しても終わらなければ、止めて、音を戻す", () => {
     const { v } = startNudging();
-    mock.timers.tick(NUDGE_LIMIT_MS);
-    assert.deepEqual([v.paused, v.muted], [true, false]);
+    vi.advanceTimersByTime(NUDGE_LIMIT_MS);
+    expect([v.paused, v.muted]).toStrictEqual([true, false]);
   });
 
   it("続けて移動したら、最後の移動から待つ", () => {
     const { v } = start();
     v.seek(11);
-    mock.timers.tick(SEEK_WAIT_MS - 1);
+    vi.advanceTimersByTime(SEEK_WAIT_MS - 1);
     v.seek(21);
-    mock.timers.tick(SEEK_WAIT_MS - 1);
-    assert.equal(v.plays, 0);
-    mock.timers.tick(1);
-    assert.equal(v.plays, 1);
+    vi.advanceTimersByTime(SEEK_WAIT_MS - 1);
+    expect(v.plays).toBe(0);
+    vi.advanceTimersByTime(1);
+    expect(v.plays).toBe(1);
   });
 
   it("再生している間に次の移動が来たら、その先のコマまで再生する", () => {
     const { v } = startNudging();
-    mock.timers.tick(NUDGE_LIMIT_MS - 1);
+    vi.advanceTimersByTime(NUDGE_LIMIT_MS - 1);
     v.seek(21);
     v.done();
     v.show(11);
-    mock.timers.tick(NUDGE_LIMIT_MS - 1);
-    assert.equal(v.paused, false);
+    vi.advanceTimersByTime(NUDGE_LIMIT_MS - 1);
+    expect(v.paused).toBe(false);
     v.show(21);
-    assert.deepEqual([v.paused, v.muted, v.plays], [true, false, 1]);
+    expect([v.paused, v.muted, v.plays]).toStrictEqual([true, false, 1]);
   });
 
   it("再生している間に人が再生を頼んだら、音を戻して、そのまま再生を続ける", () => {
@@ -182,29 +183,29 @@ describe("watchStuckSeek", () => {
     watch.toggle();
     v.done();
     v.show(11);
-    mock.timers.tick(NUDGE_LIMIT_MS);
-    assert.deepEqual([v.paused, v.muted], [false, false]);
+    vi.advanceTimersByTime(NUDGE_LIMIT_MS);
+    expect([v.paused, v.muted]).toStrictEqual([false, false]);
     watch.toggle();
-    assert.equal(v.paused, true);
+    expect(v.paused).toBe(true);
   });
 
   it("再生している間に人が消音を切り替えたら、止めた後に効く", () => {
     const { v, watch } = startNudging();
     watch.toggleMute();
-    assert.equal(v.muted, true);
+    expect(v.muted).toBe(true);
     v.done();
     v.show(11);
-    assert.equal(v.muted, true);
+    expect(v.muted).toBe(true);
     watch.toggleMute();
-    assert.equal(v.muted, false);
+    expect(v.muted).toBe(false);
   });
 
   it("見張るのをやめたら、再生を止めて、あとは何もしない", () => {
     const { v, watch } = startNudging();
     watch.dispose();
-    assert.deepEqual([v.paused, v.muted], [true, false]);
+    expect([v.paused, v.muted]).toStrictEqual([true, false]);
     v.seek(21);
-    mock.timers.tick(SEEK_WAIT_MS);
-    assert.equal(v.plays, 1);
+    vi.advanceTimersByTime(SEEK_WAIT_MS);
+    expect(v.plays).toBe(1);
   });
 });
