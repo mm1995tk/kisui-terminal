@@ -446,14 +446,9 @@ func (t *Panel) Pointer(msg mouse.Event, inBody bool) PointerResult {
 }
 
 // renderVTRow turns one emulator row into an SGR-styled string w cells wide.
-// cursorX is the column of the cursor, or -1.
-func renderVTRow(cells []vt.Cell, w, cursorX int) string {
-	return renderVTRowSel(cells, w, cursorX, 0, 0)
-}
-
-// renderVTRowSel is renderVTRow with the columns [s0, s1) drawn reversed, as
-// selected.
-func renderVTRowSel(cells []vt.Cell, w, cursorX, s0, s1 int) string {
+// cursorX is the column of the cursor, or -1. The columns [s0, s1) are drawn
+// reversed, as selected.
+func renderVTRow(cells []vt.Cell, w, cursorX, s0, s1 int) string {
 	var sb strings.Builder
 	type style struct {
 		fg, bg vt.Color

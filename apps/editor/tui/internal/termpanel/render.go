@@ -39,7 +39,7 @@ func (t *Panel) Render(w, h int, focused bool) []string {
 			cx = sn.CursorX
 		}
 		s0, s1 := t.selCols(sn.Top + y)
-		out = append(out, renderVTRowSel(sn.Cells[y], w, cx, s0, s1))
+		out = append(out, renderVTRow(sn.Cells[y], w, cx, s0, s1))
 	}
 	return out[:h]
 }

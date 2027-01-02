@@ -1,4 +1,4 @@
-package draw
+package draw_test
 
 import (
 	"bytes"
@@ -11,6 +11,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/theme"
 )
 
@@ -37,7 +38,7 @@ func (m scrolledText) View() tea.View {
 	text := reading(40, m.top, 100, lines...)
 	bar := core.Scroll{Total: 100, Top: m.top, Rows: 10, Marks: nil, Dim: false}
 	text.Bar = &bar
-	return tea.NewView(strings.Join(Text(text, 40, 10, nil), "\n"))
+	return tea.NewView(strings.Join(draw.Text(text, 40, 10, nil), "\n"))
 }
 
 type toEnd struct{}

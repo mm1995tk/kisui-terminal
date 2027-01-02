@@ -1,4 +1,4 @@
-package draw
+package draw_test
 
 import (
 	"slices"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
 )
 
 func span(text, link string) core.Span {
@@ -41,8 +42,8 @@ func popupOf(name core.PopupName, title, hint string, body ...core.View) core.Po
 	return core.Popup{Name: name, At: core.AtPlace{Place: core.PlaceTop}, Title: title, More: "", Fields: nil, Body: body, Hint: hint, Keys: nil, From: core.KeyHint{Key: "", Name: ""}, Sections: nil}
 }
 
-var room = Room{
-	W: 80, H: 24, Area: Area{X: 20, Y: 1, W: 60, H: 20}, Search: core.SearchGeom{X: 0, Y: 0, Pw: 0, Inner: 0, Lw: 0, Rw: 0, Bl: 0, Br: 0, BodyH: 0}, Img: nil,
+var room = draw.Room{
+	W: 80, H: 24, Area: draw.Area{X: 20, Y: 1, W: 60, H: 20}, Search: core.SearchGeom{X: 0, Y: 0, Pw: 0, Inner: 0, Lw: 0, Rw: 0, Bl: 0, Br: 0, BodyH: 0}, Img: nil,
 }
 
 // plain is rows without their colors.
@@ -102,7 +103,7 @@ func TestPopupsAreSquare(t *testing.T) {
 					p.Fields = []core.Field{inputField("", words, "")}
 					p.Fields[0].Cols = 20
 				}
-				box := Popup(p, r)
+				box := draw.Popup(p, r)
 				if len(box) == 0 {
 					t.Errorf("%s in %d cells: nothing is drawn", name, w)
 					continue
@@ -115,26 +116,26 @@ func TestPopupsAreSquare(t *testing.T) {
 
 func TestSignatureIsCutToTheRoom(t *testing.T) {
 	p := popupOf(core.PopupSignature, "", "", reading(0, 0, 1, coretest.PlainLine(0, []core.Span{span("f(a int, b string)", "")})))
-	if got := plain(Popup(p, room)); len(got) != 1 || got[0] != " f(a int, b string) " {
+	if got := plain(draw.Popup(p, room)); len(got) != 1 || got[0] != " f(a int, b string) " {
 		t.Errorf("with room = %q", got)
 	}
 	r := room
 	r.W = 30 // 10 cells right of the edge of the text
-	if got := plain(Popup(p, r)); got[0] != " f(a int,…" {
+	if got := plain(draw.Popup(p, r)); got[0] != " f(a int,…" {
 		t.Errorf("without = %q", got)
 	}
 }
 
 func TestPopupAboveACell(t *testing.T) {
-	a := Area{X: 10, Y: 2, W: 0, H: 20}
+	a := draw.Area{X: 10, Y: 2, W: 0, H: 20}
 	box := []string{"abc"}
-	if x, y := AbovePos(a, 80, 30, 8, box); x != 30 || y != 7 {
+	if x, y := draw.AbovePos(a, 80, 30, 8, box); x != 30 || y != 7 {
 		t.Errorf("above the cell: %d,%d", x, y)
 	}
-	if _, y := AbovePos(a, 80, 30, 2, box); y != 3 {
+	if _, y := draw.AbovePos(a, 80, 30, 2, box); y != 3 {
 		t.Errorf("in the top row it goes below: y=%d", y)
 	}
-	if x, _ := AbovePos(a, 80, 79, 8, box); x != 77 {
+	if x, _ := draw.AbovePos(a, 80, 79, 8, box); x != 77 {
 		t.Errorf("at the right edge: x=%d", x)
 	}
 }
@@ -146,7 +147,7 @@ func TestPaletteStaysWithALongQuestion(t *testing.T) {
 	for _, question := range []string{"name: ", strings.Repeat("path/", 20)} {
 		p := popupOf(core.PopupPalette, "", "")
 		p.Fields = []core.Field{{Label: question, Text: "", Cursor: 0, Placeholder: "", Focused: true, Rows: 1, Cols: 0, Shown: nil}}
-		x, _ := room.Place(core.PlaceTop, p.Name, Popup(p, room))
+		x, _ := room.Place(core.PlaceTop, p.Name, draw.Popup(p, room))
 		places[x] = true
 	}
 	if len(places) != 1 || places[0] {
@@ -154,19 +155,28 @@ func TestPaletteStaysWithALongQuestion(t *testing.T) {
 	}
 }
 
-// What scrolls a line to the left is its first match, not those that touch it.
-func TestLeftOfIsOfTheFirstMatch(t *testing.T) {
+// A line found in a file that is too long for its room is moved so that its first match
+// shows, not those that touch it.
+func TestFoundLineShowsItsFirstMatch(t *testing.T) {
 	match := func(s string) core.Span {
 		m := span(s, "")
 		m.Bg = core.StyleMatch
 		return m
 	}
-	spans := []core.Span{span("0123456789", ""), match("--"), span("", ""), match("--"), span("", ""), match("--")}
-	if got := leftOf(spans, 13); got != 0 {
-		t.Errorf("with the first match in view: %d", got)
-	}
-	if got := leftOf(spans, 12); got != 6 {
-		t.Errorf("without: %d", got)
+	found := entry("", "f:1", "")
+	found.Detail = []core.Span{span("0123456789", ""), match("--"), span("", ""), match("--"), span("", ""), match("--")}
+	const place = "  f:1  " // the mark and where it is
+	for room, want := range map[int]string{13: "0123456789---", 12: "6789------  "} {
+		lines, text := listOf(0, found), reading(10, 0, 0)
+		split := core.Split{Head: core.NoBar(), First: lines, Second: text, Border: core.BorderSearch, Active: 0}
+		r := draw.Room{
+			W: 80, H: 24, Area: draw.Area{X: 0, Y: 0, W: 80, H: 24}, Img: nil,
+			Search: core.SearchGeom{X: 0, Y: 0, Pw: len(place) + room + 13, Inner: len(place) + room + 11, Lw: len(place) + room, Rw: 10, Bl: 0, Br: 0, BodyH: 1},
+		}
+		row := plain(draw.Popup(popupOf(core.PopupSearch, "", "", split), r))[2]
+		if !strings.HasPrefix(row, "│"+place+want+"│") {
+			t.Errorf("in %d cells: %q, want %q", room, row, want)
+		}
 	}
 }
 
@@ -174,7 +184,7 @@ func TestLeftOfIsOfTheFirstMatch(t *testing.T) {
 func TestCompletionKinds(t *testing.T) {
 	short, long := entry("", "a", ""), entry("", strings.Repeat("b", 90), "")
 	short.Kind, long.Kind = "func", "var"
-	box := plain(Popup(popupOf(core.PopupCompletion, "", "", listOf(0, short, long)), room))
+	box := plain(draw.Popup(popupOf(core.PopupCompletion, "", "", listOf(0, short, long)), room))
 	if len(box) != 2 || !strings.HasSuffix(box[0], " func    ") || !strings.HasSuffix(box[1], "… var     ") || ansi.StringWidth(box[0]) != 60 {
 		t.Errorf("box = %q", box)
 	}
@@ -190,7 +200,7 @@ func TestTrustKeepsItsAnswers(t *testing.T) {
 	for h, whys := range map[int]int{24: 8, 10: 3, 5: 0} {
 		r := room
 		r.H = h
-		all := strings.Join(plain(Popup(p, r)), "\n")
+		all := strings.Join(plain(draw.Popup(p, r)), "\n")
 		if got := strings.Count(all, "why"); got != whys || !strings.Contains(all, "yes") || !strings.Contains(all, "no") {
 			t.Errorf("%d rows: %d lines of the explanation, want %d:\n%s", h, got, whys, all)
 		}
@@ -199,24 +209,28 @@ func TestTrustKeepsItsAnswers(t *testing.T) {
 
 // Keys side by side are never cut, and a switch is cut rather than left out.
 func TestKeyRow(t *testing.T) {
+	answers := func(l core.List, w int) string {
+		r := room
+		r.W = w
+		return plain(draw.Popup(popupOf(core.PopupConfirm, "", "", l), r))[0]
+	}
 	keys := listOf(-1, entry("Enter", "open", ""), entry("Tab", "next", ""))
-	if got := ansi.Strip(keyRow(keys, 30)); got != " Enter open  Tab next         " {
+	if got := answers(keys, 30); got != " Enter open  Tab next " {
 		t.Errorf("with room = %q", got)
 	}
-	if got := ansi.Strip(keyRow(keys, 20)); got != " Enter open         " {
+	if got := answers(keys, 20); got != " Enter open         " {
 		t.Errorf("without = %q", got)
 	}
 	on, off := entry("Alt+c", "case", ""), entry("Alt+w", "word", "")
 	on.Toggle, off.Toggle = core.ToggleOn, core.ToggleOff
-	switches := listOf(-1, on, off)
-	if got := ansi.Strip(keyRow(switches, 20)); got != " Alt+c case  Alt+w w" {
+	if got := answers(listOf(-1, on, off), 20); got != " Alt+c case  Alt+w w" {
 		t.Errorf("switches = %q", got)
 	}
 }
 
 // hoverBox is a popup with a heading, a line with a link, a rule and a line, two rows
 // down in a text of ten.
-func hoverBox() Box {
+func hoverBox() draw.Box {
 	head := coretest.PlainLine(2, []core.Span{span("● ", core.ActionPrefix+"section"), span("Title", "")})
 	head.Right = []core.Span{span("copy", core.ActionPrefix+"copy")}
 	rule := coretest.PlainLine(4, nil)
@@ -225,7 +239,7 @@ func hoverBox() Box {
 		head, coretest.PlainLine(3, []core.Span{span("see ", ""), span("日本", "https://example.com")}), rule, coretest.PlainLine(5, []core.Span{span("end", "")}),
 	}
 	p := popupOf(core.PopupHover, "", "next: tab", reading(20, 2, 10, lines...))
-	return Box{Rows: Popup(p, room), X: 30, Y: 5, Of: p}
+	return draw.Box{Rows: draw.Popup(p, room), X: 30, Y: 5, Of: p}
 }
 
 // What a press hits is what is drawn at the cell.
@@ -300,7 +314,7 @@ func TestMark(t *testing.T) {
 		}
 		return 0, 0
 	})
-	if want := Reversed(b.Rows[2], 2+4, 2+6); half.Rows[2] != want {
+	if want := draw.Reversed(b.Rows[2], 2+4, 2+6); half.Rows[2] != want {
 		t.Errorf("half of a wide character: %q, want %q", half.Rows[2], want)
 	}
 	if !slices.Equal(plain(all.Rows), plain(b.Rows)) {
