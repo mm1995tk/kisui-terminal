@@ -11,6 +11,7 @@
 # - TAG は GitHub の Release のタグ（既定 nightly）。その Release の .dmg を入れる。
 # - 拡張は、指定が無ければ pane-apps/browser/extension/dist の一番新しい zip を入れる（npm run build:extension で作る）。
 # - 設定は、指定が無ければ同じフォルダの config.local.toml を、VM の config.local.toml として入れる。
+# - 確認用 VM の音は消す（ホストの Mac から鳴るため）。
 # - 環境変数 GOLDEN・VM で、元イメージと確認用 VM の名前を変えられる。MAC で MAC アドレスを決められる。
 #   MAC を固定するのは、VM が既定の kisui-vm のときか、MAC を指定したときだけ（同じ MAC アドレスの VM が
 #   2 つ並ぶと、DHCP が同じ IP アドレスを両方に貸す）。
@@ -89,6 +90,15 @@ lume run "$VM" --detach --display none
 echo "== $VM の起動を待ちます"
 ip=$(wait_ssh "$VM")
 vssh() { ssh "${VM_SSH_OPTS[@]}" "lume@$ip" "$@"; }
+
+# 操作の警告音や動画の音がホストの Mac から鳴らないように、VM の中の音を消す
+echo "== $VM の音を消します"
+vssh 'set -e
+osascript -e "set volume output volume 0" -e "set volume output muted true" -e "set volume alert volume 0"
+for key in beep.feedback beep.volume uiaudio.enabled; do
+  defaults write -g "com.apple.sound.$key" -int 0
+done
+osascript -e "get volume settings"'
 
 # 3. kisui-terminal を入れ替える
 echo "== $(basename "$dmg") を入れます"
