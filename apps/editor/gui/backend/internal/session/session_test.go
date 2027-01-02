@@ -216,6 +216,35 @@ func TestScrollIsTheWindows(t *testing.T) {
 	}
 }
 
+// A key that only moves the cursor makes none of the lines again that the window
+// holds: with thousands of them, making all takes far more allocations than the rest
+// of the two frames (about 98,000 against 13,000 for these).
+func TestMovingTheCursorMakesNoLine(t *testing.T) {
+	const held, most = 3000, 30000
+	dir := folder(t, map[string]string{"a.txt": numbered(held)})
+	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
+	w := newWindow()
+	w.take(t, s.Frame())
+	send(s, fmt.Sprintf(`{"t":"hold","key":"0.text","from":0,"to":%d}`, held))
+	w.take(t, s.Frame())
+	if n := len(w.lines["0.text"]); n != held {
+		t.Fatalf("the window holds %d lines", n)
+	}
+	row := func() int { return s.core.Facts().Cur.Text().Buf.Cur.Row }
+	got := testing.AllocsPerRun(20, func() {
+		for i, k := range []string{"j", "k"} {
+			press(s, k)
+			s.Frame()
+			if row() != 1-i {
+				t.Fatalf("after %s the cursor is in row %d", k, row())
+			}
+		}
+	})
+	if got > most {
+		t.Errorf("moving down and up takes %.0f allocations, want at most %d", got, most)
+	}
+}
+
 // A line typed at the top of a file sends that line, and says of the others that
 // their numbers moved.
 func TestAnEditSendsWhatChanged(t *testing.T) {

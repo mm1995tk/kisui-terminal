@@ -1,16 +1,11 @@
 package held_test
 
 import (
-	"os"
-	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/held"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/session"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/schema"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
@@ -91,49 +86,5 @@ func TestMadeLooksAtEveryField(t *testing.T) {
 				t.Errorf("with another %s: the line is %+v after %+v, want %+v", name, got[0], c.was, want)
 			}
 		}
-	}
-}
-
-// A key that only moves the cursor makes no line again.
-func TestMovingTheCursorMakesNoLine(t *testing.T) {
-	home, dir := t.TempDir(), t.TempDir()
-	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
-		t.Setenv(k, home)
-	}
-	file := filepath.Join(dir, "a.txt")
-	if err := os.WriteFile(file, []byte(strings.Repeat("a line\n", 60)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	port := session.New(session.Host{Focused: func() {}, Unsaved: func(bool) []byte { return nil }, Again: nil, Left: nil})
-	defer port.End()
-	c, err := core.New(port, dir, file, core.Build{Config: core.ConfigOptions{DirSuffix: "", Sections: nil, NoProject: false}, Version: "test"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer c.Close()
-	pane := core.PaneRoom{
-		Width: 80, Cols: 79, Rows: 20, PreviewCols: 0, Hold: core.RowRange{From: 0, To: 40}, HoldPreview: core.RowRange{From: 0, To: 0},
-		Diff: core.DiffGeom{Top: 0, H: 20, LeftW: 0, RightX: 0, RightW: 79, BarX: 79},
-	}
-	room := core.Room{Main: pane, Other: pane, Split: false, SideRows: 20, Whole: true}
-	var m held.Made
-	line := func() *schema.Span {
-		c.Fit(room)
-		v, ok := c.Screen(room).Main.(core.Text)
-		if !ok {
-			t.Fatal("no text is shown")
-		}
-		lines, _ := m.Lines(liner(v), v)
-		return &lines[5].Spans[0]
-	}
-	was := line()
-	for _, r := range "jl" {
-		c.Update(core.Key{Code: r, ShiftedCode: 0, BaseCode: 0, Text: string(r), Mod: 0, Repeat: false})
-	}
-	if at := c.Facts().Cur.Text().Buf.Cur; at.Row != 1 || at.Col != 1 {
-		t.Fatalf("the cursor is at %v", at)
-	}
-	if line() != was {
-		t.Error("the line is made again")
 	}
 }
