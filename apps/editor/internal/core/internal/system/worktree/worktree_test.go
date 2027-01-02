@@ -1,10 +1,12 @@
-package worktree
+package worktree_test
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 )
 
 // A project opened through a symbolic link keeps the link in the paths of the
@@ -43,7 +45,7 @@ func TestTopKeepsTheLinkOfTheOpenedPath(t *testing.T) {
 		filepath.Join(mid, "deep"):         realTop,
 		filepath.Join(repo, "sub"):         repo,
 	} {
-		got, err := Top(dir)
+		got, err := worktree.Top(dir)
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)
 		}
@@ -57,7 +59,7 @@ func TestTopOutsideARepository(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", "/dev/null")
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(t.TempDir()))
-	if _, err := Top(t.TempDir()); err == nil {
+	if _, err := worktree.Top(t.TempDir()); err == nil {
 		t.Fatal("expected an error outside a repository")
 	}
 }
@@ -69,7 +71,7 @@ func TestRepo(t *testing.T) {
 	t.Setenv("GIT_CONFIG_SYSTEM", "/dev/null")
 	dir := t.TempDir()
 	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(dir))
-	if r := Read(dir); r != (Repo{Top: "", Branch: ""}) || r.TopOr(dir) != dir {
+	if r := worktree.Read(dir); r != (worktree.Repo{Top: "", Branch: ""}) || r.TopOr(dir) != dir {
 		t.Errorf("outside a repository: %+v", r)
 	}
 	sub := filepath.Join(dir, "sub")
@@ -86,8 +88,8 @@ func TestRepo(t *testing.T) {
 	}
 	git("init", "-q", "-b", "main")
 	git("commit", "-q", "--allow-empty", "-m", "one")
-	r := Read(sub)
-	if r != (Repo{Top: dir, Branch: "main"}) || r.TopOr(sub) != dir {
+	r := worktree.Read(sub)
+	if r != (worktree.Repo{Top: dir, Branch: "main"}) || r.TopOr(sub) != dir {
 		t.Errorf("in a repository: %+v", r)
 	}
 	git("checkout", "-q", "-b", "other")

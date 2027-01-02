@@ -1,8 +1,9 @@
-package formatter
+package formatter_test
 
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/formatter"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
@@ -11,7 +12,7 @@ import (
 func TestRun(t *testing.T) {
 	root := t.TempDir()
 	f := settings.Formatter{Command: "sh", Args: []string{"-c", `pwd; echo "$1"; cat`, "sh", "<%{buffer_name}>"}}
-	got, err := Run(&f, root, "sub/a.txt", "one\n")
+	got, err := formatter.Run(&f, root, "sub/a.txt", "one\n")
 	if want := root + "\n<sub/a.txt>\none\n"; err != nil || got != want {
 		t.Errorf("got %q (%v), want %q", got, err, want)
 	}
@@ -25,7 +26,7 @@ func TestRunFails(t *testing.T) {
 		{script: "echo garbage; exit 3", want: "exit status 3"},
 	} {
 		f := settings.Formatter{Command: "sh", Args: []string{"-c", c.script}}
-		got, err := Run(&f, t.TempDir(), "a.txt", "one\n")
+		got, err := formatter.Run(&f, t.TempDir(), "a.txt", "one\n")
 		if got != "" || err == nil || err.Error() != c.want {
 			t.Errorf("%s: %q, %v; want the error %q", c.script, got, err, c.want)
 		}

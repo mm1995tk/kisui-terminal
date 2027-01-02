@@ -1,4 +1,4 @@
-package textline
+package textline_test
 
 import (
 	"fmt"
@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -24,8 +25,8 @@ func textBuffer(src string) *buffer.Buffer {
 }
 
 // plainView is a View with indent guides unit columns apart and nothing else.
-func plainView(unit int) View {
-	return View{Unit: unit, Diags: nil, Point: nil, Under: hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}}}
+func plainView(unit int) textline.View {
+	return textline.View{Unit: unit, Diags: nil, Point: nil, Under: hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}}}
 }
 
 // brightRows are the rows of src whose guide at column col is bright with the
@@ -86,7 +87,7 @@ func TestLinesBrightenTheBlock(t *testing.T) {
 }
 
 // rowsOf is lines as text: the line numbers, "~" for a note and "-" for a blank.
-func rowsOf(lines []Line) string {
+func rowsOf(lines []textline.Line) string {
 	var out []string
 	for _, l := range lines {
 		switch {
@@ -147,20 +148,20 @@ func TestDiagnosticsOnLines(t *testing.T) {
 		diag(lspdata.Position{Line: 0, Character: 3}, lspdata.Position{Line: 1, Character: 1}, 0, "error"),
 	}
 	lines := v.Lines(b, nil, nil, 2)
-	want := []Diagnostic{
+	want := []textline.Diagnostic{
 		{Start: 1, End: 2, Severity: lspdata.SeverityWarning, Message: "warning", Cont: false}, // an empty range is one rune
 		{Start: 2, End: 4, Severity: lspdata.SeverityError, Message: "error", Cont: false},     // the end of the line is in it
 	}
 	if !slices.Equal(lines[0].Diag, want) {
 		t.Errorf("line 0: %+v, want %+v", lines[0].Diag, want)
 	}
-	if d, ok := HeadDiagnostic(lines[0].Diag); !ok || d.Message != "error" || lines[0].Marks[0].Style != style.StyleDiagError {
+	if d, ok := textline.HeadDiagnostic(lines[0].Diag); !ok || d.Message != "error" || lines[0].Marks[0].Style != style.StyleDiagError {
 		t.Errorf("head = %+v (%v), marks %v", d, ok, lines[0].Marks)
 	}
-	if want := []Diagnostic{{Start: 0, End: 1, Severity: lspdata.SeverityError, Message: "error", Cont: true}}; !slices.Equal(lines[1].Diag, want) {
+	if want := []textline.Diagnostic{{Start: 0, End: 1, Severity: lspdata.SeverityError, Message: "error", Cont: true}}; !slices.Equal(lines[1].Diag, want) {
 		t.Errorf("line 1: %+v, want %+v", lines[1].Diag, want)
 	}
-	if _, ok := HeadDiagnostic(lines[1].Diag); ok || len(lines[1].Marks) != 0 {
+	if _, ok := textline.HeadDiagnostic(lines[1].Diag); ok || len(lines[1].Marks) != 0 {
 		t.Error("a line that a diagnostic goes on to shows it as its own")
 	}
 }

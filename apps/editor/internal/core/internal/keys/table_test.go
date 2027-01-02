@@ -1,9 +1,10 @@
-package keys
+package keys_test
 
 import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -11,7 +12,7 @@ import (
 // still a key of the place.
 func TestTable(t *testing.T) {
 	does := func(s string) func(int) []string { return func(int) []string { return []string{s} } }
-	table := Table[int, string]{
+	table := keys.Table[int, string]{
 		{Key: "x", Also: []string{"X"}, Label: dict.Dict.KeyUp, OK: func(n int) bool { return n == 1 }, Run: does("one")},
 		{Key: "x", Also: nil, Label: dict.Dict.KeyDown, OK: func(n int) bool { return n == 2 }, Run: does("two")},
 		{Key: "y", Also: nil, Label: dict.Dict.KeyTop, OK: nil, Run: does("y")},

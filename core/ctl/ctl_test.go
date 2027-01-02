@@ -1,18 +1,20 @@
-package ctl
+package ctl_test
 
 import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/core/ctl"
 )
 
 func TestSocketDirIsSeparatePerChannel(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	stable, err := ServeSocketPath("")
+	stable, err := ctl.ServeSocketPath("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	nightly, err := ServeSocketPath("-nightly")
+	nightly, err := ctl.ServeSocketPath("-nightly")
 	if err != nil {
 		t.Fatal(err)
 	}

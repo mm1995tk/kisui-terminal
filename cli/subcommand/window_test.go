@@ -1,9 +1,11 @@
-package subcommand
+package subcommand_test
 
 import (
 	"maps"
 	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
 )
 
 func TestParseFlags(t *testing.T) {
@@ -29,7 +31,7 @@ func TestParseFlags(t *testing.T) {
 		{[]string{"--bogus"}, nil, nil, nil, false},
 		{[]string{"-f"}, nil, nil, nil, false},
 	} {
-		f, ok := ParseFlags(tc.args, value, toggle)
+		f, ok := subcommand.ParseFlags(tc.args, value, toggle)
 		if ok != tc.ok {
 			t.Errorf("ParseFlags(%q) ok = %v, want %v", tc.args, ok, tc.ok)
 			continue

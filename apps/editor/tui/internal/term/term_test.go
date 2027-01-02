@@ -1,13 +1,15 @@
-package term
+package term_test
 
 import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/term"
 )
 
 func TestSessionRunsShellAndReportsExit(t *testing.T) {
-	s, err := Start(Options{
+	s, err := term.Start(term.Options{
 		Shell: "/bin/sh",
 		Args:  []string{"-c", "echo $FOO-$TERM; exit 3"},
 		Env:   []string{"FOO=bar"},
@@ -31,7 +33,7 @@ func TestSessionRunsShellAndReportsExit(t *testing.T) {
 }
 
 func TestSessionWriteAndResize(t *testing.T) {
-	s, err := Start(Options{
+	s, err := term.Start(term.Options{
 		Shell: "/bin/sh",
 		Args:  []string{"-c", "read x; stty size; echo got-$x"},
 		Cols:  100,
@@ -55,7 +57,7 @@ func TestSessionWriteAndResize(t *testing.T) {
 }
 
 func TestStartFailsForMissingShell(t *testing.T) {
-	if _, err := Start(Options{
+	if _, err := term.Start(term.Options{
 		Shell: "/no/such/shell",
 		Args:  nil,
 		Dir:   "",
