@@ -83,11 +83,13 @@ func TestMadeLooksAtEveryField(t *testing.T) {
 			before.Guides = []int{0}
 		}
 		do(&after)
-		var m held.Made
-		m.Lines(liner(textOf(before)), textOf(before))
-		got, rows := m.Lines(liner(textOf(after)), textOf(after))
-		if want := liner(textOf(after)).Line(after); !reflect.DeepEqual(got[0], want) || rows[0] != held.RowOf(want) {
-			t.Errorf("with another %s: the line is %+v, want %+v", name, got[0], want)
+		for _, c := range []struct{ was, now core.PaneLine }{{was: before, now: after}, {was: after, now: before}} {
+			var m held.Made
+			m.Lines(liner(textOf(c.was)), textOf(c.was))
+			got, rows := m.Lines(liner(textOf(c.now)), textOf(c.now))
+			if want := liner(textOf(c.now)).Line(c.now); !reflect.DeepEqual(got[0], want) || rows[0] != held.RowOf(want) {
+				t.Errorf("with another %s: the line is %+v after %+v, want %+v", name, got[0], c.was, want)
+			}
 		}
 	}
 }
