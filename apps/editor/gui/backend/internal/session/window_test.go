@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -131,8 +132,9 @@ func folder(t testing.TB, files map[string]string) string {
 
 // ---- a window ----
 
-// window is what a window does with the messages: it keeps the last of each, and
-// puts the lines and the nodes together from their parts.
+// window is what a window does with the messages: it keeps the last of each, puts
+// the lines and the nodes together from their parts, and forgets those of a text or a
+// tree that is no longer in a view.
 type window struct {
 	last  map[string]json.RawMessage // by the kind, or the kind and the key
 	lines map[string][]json.RawMessage
@@ -185,12 +187,18 @@ func (w *window) take(t testing.TB, b []byte) {
 		}
 		w.last[name] = bytes.TrimSpace(l)
 		switch m.T {
+		case "side", "main":
+			w.forget(t)
 		case "lines":
 			was, from := w.lines[m.Key], w.from[m.Key]
 			var now []json.RawMessage
 			for _, p := range m.Parts {
 				now = append(now, p.Lines...)
-				for _, l := range was[max(0, p.Row-from):max(0, p.Row-from+p.N)] {
+				at, end := max(0, p.Row-from), max(0, p.Row-from+p.N)
+				if end > len(was) {
+					t.Fatalf("%s: the window holds %d lines from %d, and not those of %s", m.Key, len(was), from, l)
+				}
+				for _, l := range was[at:end] {
 					now = append(now, shifted(t, l, p.Shift))
 				}
 			}
@@ -199,6 +207,9 @@ func (w *window) take(t testing.TB, b []byte) {
 			was := w.nodes[m.Key]
 			var now []json.RawMessage
 			for _, p := range m.Parts {
+				if p.Row+p.N > len(was) {
+					t.Fatalf("%s: the window holds %d nodes, and not those of %s", m.Key, len(was), l)
+				}
 				now = append(append(now, p.Nodes...), was[p.Row:p.Row+p.N]...)
 			}
 			w.nodes[m.Key] = now
@@ -208,8 +219,27 @@ func (w *window) take(t testing.TB, b []byte) {
 	}
 }
 
+// forget drops the lines and the nodes of what neither view shows.
+func (w *window) forget(t testing.TB) {
+	t.Helper()
+	shown := append(w.keys(t, "side", "text", "tree"), w.keys(t, "main", "text", "tree")...)
+	gone := func(key string, _ []json.RawMessage) bool { return !slices.Contains(shown, key) }
+	maps.DeleteFunc(w.lines, gone)
+	maps.DeleteFunc(w.nodes, gone)
+	maps.DeleteFunc(w.from, func(key string, _ int) bool { return !slices.Contains(shown, key) })
+}
+
 // texts is the keys of the texts that the panes show, in order.
 func (w *window) texts(t testing.TB) []string {
+	t.Helper()
+	keys := w.keys(t, "main", "text")
+	slices.Sort(keys)
+	return keys
+}
+
+// keys is the keys of the views of the kinds in the last message called name, if
+// there was one.
+func (w *window) keys(t testing.TB, name string, kinds ...string) []string {
 	t.Helper()
 	type view struct {
 		Kind   string `json:"kind"`
@@ -220,21 +250,22 @@ func (w *window) texts(t testing.TB) []string {
 	var m struct {
 		View *view `json:"view"`
 	}
-	w.get(t, "main", &m)
+	if w.last[name] != nil {
+		w.get(t, name, &m)
+	}
 	var keys []string
 	var walk func(v *view)
 	walk = func(v *view) {
 		if v == nil {
 			return
 		}
-		if v.Kind == "text" {
+		if slices.Contains(kinds, v.Kind) {
 			keys = append(keys, v.Key)
 		}
 		walk(v.First)
 		walk(v.Second)
 	}
 	walk(m.View)
-	slices.Sort(keys)
 	return keys
 }
 
