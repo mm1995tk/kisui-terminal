@@ -138,3 +138,126 @@ export function elevateFailure(e: unknown): string {
   }
   return e instanceof Error ? e.message : String(e);
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { dbConnection } = await import("../tests/support/connection.ts");
+
+  const elevate = { to: "free", run: "free", maxSeconds: 1800 } as const;
+  const conn = dbConnection({
+    human: { permission: "reader", run: "read", elevate },
+  });
+  /** 人の権限を free に強めている接続（残り 100 秒）。 */
+  const elevated = dbConnection({
+    human: {
+      permission: "free",
+      run: "free",
+      elevate,
+      elevated: {
+        from: "reader",
+        until: "2026-01-02T03:04:05Z",
+        remainingSeconds: 100,
+      },
+    },
+  });
+
+  describe("時間の字", () => {
+    it.each([
+      [1800, "30m"],
+      [3600, "1h"],
+      [5400, "1h30m"],
+      [90, "1m30s"],
+      [3605, "1h5s"],
+      [0, "0s"],
+    ])(
+      "durationText は kisui serve が読む書き方（0 の単位は書かない）：%d は %s",
+      (seconds, want) => {
+        expect(durationText(seconds)).toBe(want);
+      },
+    );
+
+    it.each([
+      [45, "45s"],
+      [60, "1m"],
+      [61, "2m"],
+      [725, "13m"],
+      [3601, "1h1m"],
+      [-5, "0s"],
+    ])(
+      "remainingText は 1 分より短ければ秒、長ければ分に切り上げる：%d は %s",
+      (seconds, want) => {
+        expect(remainingText(seconds)).toBe(want);
+      },
+    );
+
+    it("remainingSeconds は切り上げ、過ぎていれば 0", () => {
+      expect(remainingSeconds(10_000, 9_001)).toBe(1);
+      expect(remainingSeconds(10_000, 4_000)).toBe(6);
+      expect(remainingSeconds(10_000, 10_000)).toBe(0);
+      expect(remainingSeconds(10_000, 12_000)).toBe(0);
+    });
+  });
+
+  describe("強められる権限と、強めている権限", () => {
+    const humanRow = { actor: "human", from: "reader", ...elevate };
+
+    it("elevateRows は、強められるものだけを人・エージェントの順に", () => {
+      const agent = {
+        permission: "off",
+        run: "none",
+        propose: true,
+        user: "app",
+      } as const;
+      expect(elevateRows({ ...conn, agent })).toStrictEqual([humanRow]);
+      expect(
+        elevateRows({
+          ...conn,
+          agent: {
+            ...agent,
+            elevate: { to: "reader", run: "read", maxSeconds: 600 },
+          },
+        }).map((r) => r.actor),
+      ).toStrictEqual(["human", "agent"]);
+      // 権限を知らない古い kisui serve の接続（human・agent が無い）
+      expect(elevateRows(dbConnection())).toStrictEqual([]);
+    });
+
+    it("強めている間の行は、元の権限の名前と残りの時間を持つ", () => {
+      expect(elevateRows(elevated)).toStrictEqual([
+        { ...humanRow, remainingSeconds: 100 },
+      ]);
+    });
+
+    it("elevationsOf は、残りの時間を Window の時計の時刻にし、elevationTexts は、誰の権限を・何に・残りどれだけかを書く", () => {
+      expect(elevationsOf(conn, 1000)).toStrictEqual([]);
+      const list = elevationsOf(elevated, 1000);
+      expect(list).toStrictEqual([
+        { actor: "human", permission: "free", deadline: 101_000 },
+      ]);
+      expect(elevationTexts(list, 41_000)).toStrictEqual([
+        T("db.elevate.badge", {
+          who: T("db.elevate.human"),
+          permission: "free",
+          time: "1m",
+        }),
+      ]);
+    });
+  });
+
+  describe("elevateFailure（db.elevate の断りの文）", () => {
+    it("上限を超えた・強められない・時間の書き方・接続が無いは画面の文。ほかは、相手の文のまま", () => {
+      const text = (code: number, data?: unknown) =>
+        elevateFailure(new RpcError({ code, message: "raw", data }));
+      expect(
+        text(ErrorCode.Denied, { reason: "over_max", maxSeconds: 1800 }),
+      ).toBe(T("db.elevate.err.overMax", { max: "30m" }));
+      expect(text(ErrorCode.Denied, { reason: "not_elevatable" })).toBe(
+        T("db.elevate.err.notElevatable"),
+      );
+      expect(text(ErrorCode.InvalidParams)).toBe(T("db.elevate.err.time"));
+      expect(text(ErrorCode.NotFound)).toBe(T("db.err.noConnection"));
+      expect(text(ErrorCode.Denied)).toBe("raw");
+      expect(elevateFailure(new Error("boom"))).toBe("boom");
+    });
+  });
+}

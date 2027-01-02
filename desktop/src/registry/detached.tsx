@@ -7,7 +7,7 @@ import type { DetachedPageOs } from "#apps/browser/ui/features/detachedPage.ts";
 import { PagePane } from "#apps/browser/ui/views/detached/PagePane.tsx";
 import { createDetachedPages } from "#apps/browser/ui/views/detached/pages.ts";
 import { pageTookKeys } from "#apps/browser/ui/views/pageKeys.ts";
-import type { DetachedDbOs } from "#apps/db-client/ui/features/detachedRelay.ts";
+import type { DetachedDbOs } from "#apps/db-client/ui/features/detached_relay-client.ts";
 import { DetachedDbApp } from "#apps/db-client/ui/views/DetachedDbApp.tsx";
 import { EditorField } from "#apps/editor/gui/frontend/views/EditorField.tsx";
 import type { AppContext } from "../features/apps/context.ts";

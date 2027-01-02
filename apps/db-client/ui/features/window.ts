@@ -2,8 +2,8 @@
 // Dialog は、DB のタブ 1 つの結果のタブ（#404）を左から順に 1 行ずつ並べ、1 つを選んで操作する（出す・閉じる・データと Structure・ページ・書き出す）。
 // 画面にも Solid にも依存しない。
 
-import { resultSummary } from "./model.ts";
-import { resultTabLabel, type DbRun } from "./results.ts";
+import { resultSummary, resultTabLabel } from "./result_text.ts";
+import type { DbRun } from "./results.ts";
 import type { DbStructureState } from "./structure.ts";
 import type { DbQueryResult } from "#desktop/infrastructure/rpc/protocol.ts";
 
@@ -98,8 +98,6 @@ if (import.meta.vitest) {
     elapsedMs: 3,
   };
 
-  const none = () => undefined;
-
   describe("dbWindowRows", () => {
     it("結果のタブを左から順に並べ、状態と印を付ける", () => {
       const run: DbRun = {
@@ -117,81 +115,66 @@ if (import.meta.vitest) {
         active: "r1",
         running: { queryId: "q", target: "local", tab: "r2" },
       };
-      const rows = dbWindowRows(run, none);
-      expect(rows.map((r) => [r.id, r.name, r.state, r.shown])).toStrictEqual([
-        [
-          "r1",
-          "SELECT 1",
-          { kind: "done", summary: resultSummary(result) },
-          true,
-        ],
-        ["r2", "SELECT pg_sleep(9)", { kind: "running" }, false],
-        ["r3", "SELECT x", { kind: "cancelled" }, false],
-        ["r4", "SELEC", { kind: "error", sqlState: "42601" }, false],
-        ["r5", "SELECT 2", { kind: "none" }, false],
+      const rows = dbWindowRows(run, () => undefined);
+      expect(rows.map((r) => [r.name, r.state, r.shown])).toStrictEqual([
+        ["SELECT 1", { kind: "done", summary: resultSummary(result) }, true],
+        ["SELECT pg_sleep(9)", { kind: "running" }, false],
+        ["SELECT x", { kind: "cancelled" }, false],
+        ["SELEC", { kind: "error", sqlState: "42601" }, false],
+        ["SELECT 2", { kind: "none" }, false],
       ]);
     });
 
     it("木で選んだテーブルの名前と、仮のタブ・Structure の印を付ける", () => {
       const run: DbRun = {
-        tabs: [
-          {
-            id: "r1",
-            sql: 'SELECT * FROM "public"."users" LIMIT 100',
-            label: "users",
-            result,
-          },
-        ],
+        tabs: [{ id: "r1", sql: "SELECT * FROM users", label: "users" }],
         active: "r1",
         preview: "r1",
       };
-      const s: DbStructureState = {
-        table: { schema: "public", table: "users" },
-        view: "structure",
-      };
-      const [row] = dbWindowRows(run, (tab) => (tab === "r1" ? s : undefined));
-      expect(row!.name).toBe("users");
-      expect(row!.preview).toBe(true);
-      expect(row!.table).toBe("public.users");
-      expect(row!.structure).toBe(true);
-    });
-
-    it("結果のタブが無ければ空", () => {
-      expect(dbWindowRows({ tabs: [] }, none)).toStrictEqual([]);
+      const table = { schema: "public", table: "users" };
+      expect(
+        dbWindowRows(run, () => ({ table, view: "structure" })),
+      ).toStrictEqual([
+        {
+          id: "r1",
+          name: "users",
+          state: { kind: "none" },
+          shown: true,
+          preview: true,
+          table: "public.users",
+          structure: true,
+        },
+      ]);
     });
   });
 
-  const row = (id: string, shown = false): DbWindowRow => ({
-    id,
-    name: id,
-    state: { kind: "none" },
-    shown,
-    preview: false,
-    structure: false,
-  });
+  /** 行 a・b・c。shown の行を出している。 */
+  const rows = (shown?: string) =>
+    ["a", "b", "c"].map((id): DbWindowRow => ({
+      id,
+      name: id,
+      state: { kind: "none" },
+      shown: id === shown,
+      preview: false,
+      structure: false,
+    }));
 
   describe("selectedResult", () => {
-    const rows = [row("a"), row("b", true), row("c")];
-    it("選んだ行がまだあれば、それ", () => {
-      expect(selectedResult(rows, "c")).toBe("c");
-    });
-    it("初めと、選んだ行が無くなったときは、出しているタブ", () => {
-      expect(selectedResult(rows, undefined)).toBe("b");
-      expect(selectedResult(rows, "gone")).toBe("b");
-    });
-    it("出しているタブも無ければ先頭、行が無ければ undefined", () => {
-      expect(selectedResult([row("a"), row("b")], undefined)).toBe("a");
+    it("選んだ行がまだあれば、それ。初めと、無くなったときは、出しているタブ、それも無ければ先頭", () => {
+      expect(selectedResult(rows("b"), "c")).toBe("c");
+      expect(selectedResult(rows("b"), undefined)).toBe("b");
+      expect(selectedResult(rows("b"), "gone")).toBe("b");
+      expect(selectedResult(rows(), undefined)).toBe("a");
       expect(selectedResult([], "a")).toBeUndefined();
     });
   });
 
   describe("stepResult", () => {
-    const rows = [row("a"), row("b"), row("c")];
     it("上下に 1 つ動き、端では止まる", () => {
-      expect(stepResult(rows, "b", 1)).toBe("c");
-      expect(stepResult(rows, "c", 1)).toBe("c");
-      expect(stepResult(rows, "b", -1)).toBe("a");
-      expect(stepResult(rows, "a", -1)).toBe("a");
+      expect(stepResult(rows(), "b", 1)).toBe("c");
+      expect(stepResult(rows(), "c", 1)).toBe("c");
+      expect(stepResult(rows(), "b", -1)).toBe("a");
+      expect(stepResult(rows(), "a", -1)).toBe("a");
     });
   });
 }

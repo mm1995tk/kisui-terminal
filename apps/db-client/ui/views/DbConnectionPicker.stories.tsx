@@ -9,7 +9,7 @@ import {
   type LocalDbConnections,
 } from "../features/connectionForm.ts";
 import type { DbPicker } from "../features/controller.ts";
-import type { DbChoice } from "../features/model.ts";
+import type { DbChoice } from "../features/connections.ts";
 import { LOCAL } from "#desktop/features/sessions/native.ts";
 import { T } from "../i18n/index.ts";
 import { DbConnectionPicker } from "./DbConnectionPicker.tsx";

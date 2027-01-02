@@ -110,132 +110,82 @@ export function createDbKeyCommands(deps: {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
+  type Deps = Parameters<typeof createDbKeyCommands>[0];
 
-  /** どの名前を引いても、何もしない関数を返す偽物（over は、その名前だけ差し替える）。 */
-  function stub(over: Record<string, unknown> = {}): never {
-    return new Proxy(over, {
-      get: (t, k) => (k in t ? t[k as string] : () => undefined),
-    }) as never;
-  }
-
-  /** DB のタブを出しているか（tab）を決めて、コマンドを動かす道具を作る。 */
-  function setup(tab: { id: string } | undefined) {
+  /** DB のタブ shown を出しているとき（省くと出していない）に、コマンドを順に実行する。行ったことの並びを返す。 */
+  function run(shown: string | undefined, ...commands: AppCommand<"db">[]) {
     const seen: string[] = [];
+    // db のどの操作も、名前と引数を覚える。showView だけは、テーブルを選んでいるタブ t1 でだけ切り替わる
+    const db = new Proxy(
+      {},
+      {
+        get: (_, name) =>
+          name === "shownDbTab"
+            ? () => (shown ? { id: shown } : undefined)
+            : (...args: unknown[]) => {
+                seen.push([name, ...args].join(" "));
+                return args[0] === "t1";
+              },
+      },
+    ) as Deps["db"];
     const runCommand = createDbKeyCommands({
-      db: stub({
-        shownDbTab: () => tab,
-        reloadCatalog: (id: string) => void seen.push(`reload ${id}`),
-        reloadStructure: (id: string) =>
-          void seen.push(`reloadStructure ${id}`),
-        stepResultTab: (id: string, step: number) =>
-          void seen.push(`stepResultTab ${id} ${step}`),
-        closeResult: (id: string) => {
-          seen.push(`closeResult ${id}`);
-          return true;
-        },
-        openElevate: (id: string) => void seen.push(`openElevate ${id}`),
-        endElevation: (id: string) => void seen.push(`endElevation ${id}`),
-        showView: (id: string) => {
-          seen.push(`showView ${id}`);
-          return id === "t1";
-        },
-      }),
-      cannot: (title) => void seen.push(`cannot ${title}`),
+      db,
+      cannot: (title) => void seen.push(`cannot: ${title}`),
       focusTerminal: () => void seen.push("focusTerminal"),
       focusAppSide: () => void seen.push("focusAppSide"),
     });
-    return { seen, runCommand };
+    for (const c of commands) runCommand(c);
+    return seen;
   }
 
-  describe("db.tree（サイドバーの木にキーを向ける。#374）", () => {
-    it("DB のタブを出していなければ、キーを向けず、その旨を伝える", () => {
-      const { seen, runCommand } = setup(undefined);
-      runCommand({ id: "db.tree" });
-      expect(seen).toStrictEqual(["cannot " + "No database tab is shown"]);
-    });
+  describe("DB のタブのコマンド", () => {
+    it.each<[string, AppCommand<"db">, string[]]>([
+      // サイドバーの木にキーを向ける（#374）
+      ["木にキーを向ける", { id: "db.tree" }, ["focusAppSide"]],
+      [
+        "木を読み直し、キーを入力欄に向ける（木には向けない）",
+        { id: "db.refresh" },
+        ["reloadCatalog t1", "reloadStructure t1", "focusTerminal"],
+      ],
+      // データと Structure（#379）
+      ["データと Structure を切り替える", { id: "db.view" }, ["showView t1"]],
+      // 結果のタブ（#404）
+      [
+        "次の結果のタブ",
+        { id: "db.result", arg: "next" },
+        ["stepResultTab t1 1"],
+      ],
+      [
+        "前の結果のタブ",
+        { id: "db.result", arg: "prev" },
+        ["stepResultTab t1 -1"],
+      ],
+      ["結果のタブを閉じる", { id: "db.closeResult" }, ["closeResult t1"]],
+      // 権限を時間を決めて強める・元に戻す（#383）
+      ["強める Dialog を出す", { id: "db.elevate" }, ["openElevate t1"]],
+      ["元に戻す", { id: "db.elevateEnd" }, ["endElevation t1"]],
+    ])(
+      "%s。DB のタブを出していなければ、何もせず、その旨を伝える",
+      (_, command, want) => {
+        expect(run("t1", command)).toStrictEqual(want);
+        expect(run(undefined, command)).toStrictEqual([
+          "cannot: No database tab is shown",
+        ]);
+      },
+    );
 
-    it("DB のタブを出していれば、続けて 2 回実行しても、2 回とも木にキーを向ける（出し隠しではない）", () => {
-      const { seen, runCommand } = setup({ id: "t1" });
-      runCommand({ id: "db.tree" });
-      runCommand({ id: "db.tree" });
-      expect(seen).toStrictEqual(["focusAppSide", "focusAppSide"]);
-    });
-
-    it("db.refresh は木を読み直し、キーを入力欄に向ける（木にはキーを向けない）", () => {
-      const { seen, runCommand } = setup({ id: "t1" });
-      runCommand({ id: "db.refresh" });
-      expect(seen).toStrictEqual([
-        "reload t1",
-        "reloadStructure t1",
-        "focusTerminal",
+    it("木にキーを向けるのは、続けて 2 回実行しても同じ（出し隠しではない）", () => {
+      expect(run("t1", { id: "db.tree" }, { id: "db.tree" })).toStrictEqual([
+        "focusAppSide",
+        "focusAppSide",
       ]);
     });
-  });
 
-  describe("db.view（結果の場所のデータと Structure の切り替え。#379）", () => {
-    it("DB のタブを出していなければ、切り替えず、その旨を伝える", () => {
-      const { seen, runCommand } = setup(undefined);
-      runCommand({ id: "db.view" });
-      expect(seen).toStrictEqual(["cannot " + "No database tab is shown"]);
-    });
-
-    it("テーブルを選んだタブなら切り替える", () => {
-      const { seen, runCommand } = setup({ id: "t1" });
-      runCommand({ id: "db.view" });
-      expect(seen).toStrictEqual(["showView t1"]);
-    });
-
-    it("テーブルを選んでいないタブ（切り替えが無い）なら、その旨を伝える", () => {
-      const { seen, runCommand } = setup({ id: "t2" });
-      runCommand({ id: "db.view" });
-      expect(seen).toStrictEqual([
+    it("テーブルを選んでいないタブで db.view を実行したら、その旨を伝える", () => {
+      expect(run("t2", { id: "db.view" })).toStrictEqual([
         "showView t2",
-        "cannot " + "No table is chosen",
+        "cannot: No table is chosen",
       ]);
-    });
-  });
-
-  describe("db.result・db.closeResult（結果のタブの切り替えと、閉じる。#404）", () => {
-    it("DB のタブを出していなければ、何もせず、その旨を伝える", () => {
-      const { seen, runCommand } = setup(undefined);
-      runCommand({ id: "db.result", arg: "next" });
-      runCommand({ id: "db.closeResult" });
-      expect(seen).toStrictEqual([
-        "cannot " + "No database tab is shown",
-        "cannot " + "No database tab is shown",
-      ]);
-    });
-
-    it("d ] は次、d [ は前の結果のタブへ", () => {
-      const { seen, runCommand } = setup({ id: "t1" });
-      runCommand({ id: "db.result", arg: "next" });
-      runCommand({ id: "db.result", arg: "prev" });
-      expect(seen).toStrictEqual(["stepResultTab t1 1", "stepResultTab t1 -1"]);
-    });
-
-    it("d x は、出している結果のタブを閉じる", () => {
-      const { seen, runCommand } = setup({ id: "t1" });
-      runCommand({ id: "db.closeResult" });
-      expect(seen).toStrictEqual(["closeResult t1"]);
-    });
-  });
-
-  describe("db.elevate・db.elevateEnd（権限を時間を決めて強める・元に戻す。#383）", () => {
-    it("DB のタブを出していなければ、何もせず、その旨を伝える", () => {
-      const { seen, runCommand } = setup(undefined);
-      runCommand({ id: "db.elevate" });
-      runCommand({ id: "db.elevateEnd" });
-      expect(seen).toStrictEqual([
-        "cannot " + "No database tab is shown",
-        "cannot " + "No database tab is shown",
-      ]);
-    });
-
-    it("d p は出している DB のタブの接続の強める Dialog を出し、d P は元に戻す", () => {
-      const { seen, runCommand } = setup({ id: "t1" });
-      runCommand({ id: "db.elevate" });
-      runCommand({ id: "db.elevateEnd" });
-      expect(seen).toStrictEqual(["openElevate t1", "endElevation t1"]);
     });
   });
 }

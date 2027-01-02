@@ -309,6 +309,7 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | `tools/checks/window/fonts.ts`              | 字の並びが CSS とターミナルで同じで、どの Window の画面も字の土台を読む                                                                                                      |
 | `tools/checks/window/keys_only.ts`          | ターミナルとエディタの見えない入力欄に、`data-keys-only` が付いている                                                                                                        |
 | `tools/checks/window/hidden_chars.ts`       | 見えない字（文字の向きを変える字など）を、そのまま書いていない                                                                                                               |
+| `tools/checks/window/page_overlay.ts` | ブラウザのページの上に重なる部品に `data-overlay` の印が付いている。CSS の `--pane-page-inset` が、ページを内側に寄せる幅（`pageInset`）と同じ |
 | `desktop/tests/`                             | 機能の持ち物のつなぎ（`features/compose.ts`）。偽の native 側（kisui serve と内蔵ブラウザの代わり。`support/`）につないで、起動・移る・閉じる・タブを足す・プロキシなどの流れが通ること。流れごとに 1 ファイル |
 
 リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。

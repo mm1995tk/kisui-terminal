@@ -1,4 +1,4 @@
-// kisui-terminal の拡張機能の、ブラウザの API に触れない部分（background.js が使う。テストは tests/extension.ts）。
+// kisui-terminal の拡張機能の、ブラウザの API に触れない部分（background.js が使う。テストは tests/login_rules.ts）。
 // 取り決めは docs/passkey-extension.md。
 //
 // Firefox の background の scripts（manifest.json の background.scripts。lib.js を先に読む）で読めるよう、

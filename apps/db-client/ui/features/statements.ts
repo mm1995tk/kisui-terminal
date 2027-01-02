@@ -27,7 +27,7 @@ function dollarTagLength(sql: string, i: number): number {
 }
 
 /** 読み方を決める DB の種類の違い。 */
-export type SplitOptions = { mysql?: boolean };
+type SplitOptions = { mysql?: boolean };
 
 /** sql の `;` で区切った文を、上から順に返す。空の文と、コメントと空白だけの文は含めない。 */
 export function splitStatements(
@@ -148,72 +148,117 @@ export function statementsToRun(
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  const texts = (sql: string) => splitStatements(sql).map((s) => s.text);
+  const texts = (sql: string, mysql = false) =>
+    splitStatements(sql, { mysql }).map((s) => s.text);
 
   describe("splitStatements", () => {
-    it("; で区切り、前後の空白と空の文を除く", () => {
-      expect(texts("select 1;\n\n select 2 ;;  select 3")).toStrictEqual([
-        "select 1",
-        "select 2",
-        "select 3",
-      ]);
-      expect(texts("  \n ")).toStrictEqual([]);
-      expect(texts(";;")).toStrictEqual([]);
-    });
-
-    it("文字列・引用符の名前の中の ; は区切りにしない（'' と \"\" は打ち消し）", () => {
-      expect(
-        texts(`select 'a;b''c;d'; select "x;""y"; select \`p;q\``),
-      ).toStrictEqual([`select 'a;b''c;d'`, `select "x;""y"`, "select `p;q`"]);
-    });
-
-    it("E'...' の中では \\ が次の字を打ち消す。ふつうの文字列では字", () => {
-      expect(texts(`select E'a\\';b'; select 2`)).toStrictEqual([
-        `select E'a\\';b'`,
-        "select 2",
-      ]);
-      expect(texts(`select 'C:\\'; select 2`)).toStrictEqual([
-        `select 'C:\\'`,
-        "select 2",
-      ]);
-    });
-
-    it("コメントの中の ; は区切りにしない（-- と /* */、入れ子も）", () => {
-      expect(
-        texts("select 1 -- a;b\n; select 2 /* c;d /* e;f */ g;h */"),
-      ).toStrictEqual(["select 1 -- a;b", "select 2 /* c;d /* e;f */ g;h */"]);
-    });
-
-    it("コメントと空白だけの文は含めない", () => {
-      expect(texts("select 1; -- 終わり\n/* x */")).toStrictEqual(["select 1"]);
-    });
-
-    it("$$ と $タグ$ で囲んだ中の ; は区切りにしない", () => {
-      expect(
-        texts(
-          "create function f() returns int as $$ begin select 1; return 1; end $$ language plpgsql; select $fn$a;$$b$fn$; select 3",
-        ),
-      ).toStrictEqual([
-        "create function f() returns int as $$ begin select 1; return 1; end $$ language plpgsql",
-        "select $fn$a;$$b$fn$",
-        "select 3",
-      ]);
-    });
-
-    it("$1 のような引数と、名前の中の $ は $ で囲む印と見ない", () => {
-      expect(texts("select $1; select a$b$c; select 3")).toStrictEqual([
-        "select $1",
-        "select a$b$c",
-        "select 3",
-      ]);
-    });
-
-    it("閉じていない文字列・コメント・$$ は、最後まで 1 つの文", () => {
-      expect(texts("select 'a; select 2")).toStrictEqual([
+    it.each<[string, string, string[]]>([
+      [
+        "; で区切り、前後の空白と空の文を除く",
+        "select 1;\n\n select 2 ;;  select 3",
+        ["select 1", "select 2", "select 3"],
+      ],
+      ["空白と ; だけなら空", "  \n ;;", []],
+      [
+        "文字列・引用符の名前の中の ; は区切りにしない（'' と \"\" は打ち消し）",
+        `select 'a;b''c;d'; select "x;""y"; select \`p;q\``,
+        [`select 'a;b''c;d'`, `select "x;""y"`, "select `p;q`"],
+      ],
+      [
+        "コメントの中の ; は区切りにしない（入れ子も）",
+        "select 1 -- a;b\n; select 2 /* c;d /* e;f */ g;h */",
+        ["select 1 -- a;b", "select 2 /* c;d /* e;f */ g;h */"],
+      ],
+      [
+        "コメントと空白だけの文は含めない",
+        "select 1; -- 終わり\n/* x */",
+        ["select 1"],
+      ],
+      [
+        "$$ と $タグ$ で囲んだ中の ; は区切りにしない",
+        "do $$ begin; end $$ language plpgsql; select $fn$a;$$b$fn$; select 3",
+        [
+          "do $$ begin; end $$ language plpgsql",
+          "select $fn$a;$$b$fn$",
+          "select 3",
+        ],
+      ],
+      [
+        "$1 のような引数と、名前の中の $ は $ で囲む印と見ない",
+        "select $1; select a$b$c; select 3",
+        ["select $1", "select a$b$c", "select 3"],
+      ],
+      [
+        "閉じていない文字列は、最後まで 1 つの文",
         "select 'a; select 2",
-      ]);
-      expect(texts("select 1 /* a; b")).toStrictEqual(["select 1 /* a; b"]);
-      expect(texts("select $$a; b")).toStrictEqual(["select $$a; b"]);
+        ["select 'a; select 2"],
+      ],
+      [
+        "閉じていないコメントは、最後まで 1 つの文",
+        "select 1 /* a; b",
+        ["select 1 /* a; b"],
+      ],
+      [
+        "閉じていない $$ は、最後まで 1 つの文",
+        "select $$a; b",
+        ["select $$a; b"],
+      ],
+    ])("%s", (_, sql, want) => {
+      expect(texts(sql)).toStrictEqual(want);
+    });
+
+    it.each<[string, string, string[], string[]]>([
+      [
+        "E'…' の中では、どちらも \\ が次の字を打ち消す",
+        `select E'a\\';b'; select 2`,
+        [`select E'a\\';b'`, "select 2"],
+        [`select E'a\\';b'`, "select 2"],
+      ],
+      [
+        "ふつうの文字列の \\ は、MySQL だけ打ち消し",
+        `select 'C:\\'; select 2`,
+        [`select 'C:\\'`, "select 2"],
+        [`select 'C:\\'; select 2`],
+      ],
+      [
+        '引用符の名前の \\ は、MySQL の " だけ打ち消し',
+        `select "a\\"; select \`b\\\`; select 3`,
+        [`select "a\\"`, "select `b\\`", "select 3"],
+        [`select "a\\"; select \`b\\\`; select 3`],
+      ],
+      [
+        "MySQL の \\\\ は 1 字で、` の名前の中の \\ は字",
+        "select 'a\\\\'; select `b\\`; select 3",
+        ["select 'a\\\\'", "select `b\\`", "select 3"],
+        ["select 'a\\\\'", "select `b\\`", "select 3"],
+      ],
+      [
+        "MySQL の /* */ は入れ子にならない",
+        "/* a /* b */ select 1; select 2",
+        [], // PostgreSQL では、全部がコメントの中
+        ["/* a /* b */ select 1", "select 2"],
+      ],
+      [
+        "# は、MySQL だけコメント",
+        "select 1 # a;b\n; select 3",
+        ["select 1 # a", "b", "select 3"],
+        ["select 1 # a;b", "select 3"],
+      ],
+      [
+        "MySQL の -- は、後ろに空白が続くときだけコメント",
+        "select 1--1; select 2 -- c;d\n; select 3",
+        ["select 1--1; select 2 -- c;d", "select 3"],
+        ["select 1--1", "select 2 -- c;d", "select 3"],
+      ],
+      [
+        "$$ は、MySQL では囲みではない",
+        "select $$; select 2; select $$",
+        ["select $$; select 2; select $$"],
+        ["select $$", "select 2", "select $$"],
+      ],
+    ])("%s", (_, sql, postgres, mysql) => {
+      expect(texts(sql)).toStrictEqual(postgres);
+      expect(texts(sql, true)).toStrictEqual(mysql);
     });
 
     it("from と to は、入力欄の字の位置", () => {
@@ -223,137 +268,57 @@ if (import.meta.vitest) {
     });
   });
 
-  describe("statementAt", () => {
-    const sql = "select 1;\n\nselect 'a;b';\n-- c\nselect 3";
-    const at = (n: number) => statementAt(sql, n)?.text;
-
-    it("カーソルのある文", () => {
-      expect(at(3)).toBe("select 1");
-      expect(at(sql.indexOf("a;b") + 2)).toBe("select 'a;b'");
-      expect(at(sql.length)).toBe("-- c\nselect 3".trim());
-    });
-
-    it("文の直後（; の次）は、その文。次の行の頭は、次の文", () => {
-      expect(at(9)).toBe("select 1");
-      expect(at(sql.indexOf("select 'a"))).toBe("select 'a;b'");
-    });
-
-    it("文と文の間（空行）は、上の文。先頭より前は、最初の文", () => {
-      expect(at(10)).toBe("select 1");
-      expect(statementAt("\n\nselect 1", 0)?.text).toBe("select 1");
-    });
-
-    it("文が無ければ null", () => {
-      expect(statementAt("  ", 1)).toBeNull();
-      expect(statementAt("-- x", 2)).toBeNull();
+  describe("statementAt（カーソルのある文）", () => {
+    it.each([
+      ["文の中", "sel|ect 1;\nselect 2", "select 1"],
+      ["文字列の ; の後ろ", "select 'a;|b'; select 2", "select 'a;b'"],
+      ["文の直後（; の次）は、その文", "select 1;|\nselect 2", "select 1"],
+      ["次の行の頭は、次の文", "select 1;\n|select 2", "select 2"],
+      ["文の間の空行は、上の文", "select 1;\n|\nselect 2", "select 1"],
+      ["先頭より前は、最初の文", "|\n\nselect 1", "select 1"],
+      ["最後", "select 1;\n-- c\nselect 2|", "-- c\nselect 2"],
+      ["文が無い", " | ", undefined],
+      ["コメントだけ", "--| x", undefined],
+    ])("%s", (_, text, want) => {
+      const sql = text.replace("|", "");
+      expect(statementAt(sql, text.indexOf("|"))?.text).toBe(want);
     });
   });
 
-  describe("statementsToRun", () => {
+  describe("statementsToRun（実行する文）", () => {
     const sql = "select 1;\nselect 2;\nselect 3";
 
-    it("選んでいなければ、カーソルのある文", () => {
-      expect(statementsToRun(sql, 12, 12)).toStrictEqual(["select 2"]);
+    it.each<[string, string, [number, number], string[]]>([
+      ["選んでいなければ、カーソルのある文", sql, [12, 12], ["select 2"]],
+      [
+        "選んでいれば、選んだ部分（; と空白を除く）",
+        sql,
+        [10, 20],
+        ["select 2"],
+      ],
+      ["選んだ向きは関係ない", sql, [20, 10], ["select 2"]],
+      ["文の一部だけでも、選んだ字", sql, [7, 8], ["1"]],
+      [
+        "2 つ以上あれば、文ごとに上から順に",
+        sql,
+        [0, 19],
+        ["select 1", "select 2"],
+      ],
+      ["選んだ部分が空白だけなら空", "select 1;   \n", [9, 12], []],
+      ["選んだ部分がコメントだけなら空", "-- x\n", [0, 5], []],
+      ["文が無ければ空", "  ", [1, 1], []],
+    ])("%s", (_, text, [from, to], want) => {
+      expect(statementsToRun(text, from, to)).toStrictEqual(want);
     });
 
-    it("選んでいれば、選んだ部分（1 つの文なら ; と空白を除く）", () => {
-      expect(statementsToRun(sql, 10, 20)).toStrictEqual(["select 2"]);
-      expect(statementsToRun(sql, 7, 8)).toStrictEqual(["1"]); // 文の一部だけでも、選んだ字
-      expect(statementsToRun(sql, 20, 10)).toStrictEqual(["select 2"]); // 向きは関係ない
-    });
-
-    it("選んだ部分に文が 2 つ以上あれば、文ごとに上から順に", () => {
-      expect(statementsToRun(sql, 0, 19)).toStrictEqual([
-        "select 1",
-        "select 2",
-      ]);
-      expect(statementsToRun(sql, 0, sql.length)).toStrictEqual([
-        "select 1",
-        "select 2",
-        "select 3",
-      ]);
-    });
-
-    it("選んだ部分の文字列・コメント・$$ の中の ; では分けない", () => {
-      const s = "select ';';\n-- a; b\nselect 2;\ndo $$ begin; end $$";
-      expect(statementsToRun(s, 0, s.length)).toStrictEqual([
-        "select ';'",
-        "-- a; b\nselect 2",
-        "do $$ begin; end $$",
-      ]);
-    });
-
-    it("選んだ部分が空白・コメントだけなら空", () => {
-      expect(statementsToRun("select 1;   \n", 9, 12)).toStrictEqual([]);
-      expect(statementsToRun("-- x\n", 0, 5)).toStrictEqual([]);
-      expect(statementsToRun("  ", 1, 1)).toStrictEqual([]);
-    });
-  });
-
-  describe("MySQL の読み方（opts.mysql）", () => {
-    const my = { mysql: true };
-    const mtexts = (sql: string) => splitStatements(sql, my).map((s) => s.text);
-
-    it("文字列の中の \\' は打ち消し（後ろの文を巻き込まない）", () => {
-      const sql = "select 'it\\'s';\nselect 2;\nselect 3";
-      expect(mtexts(sql)).toStrictEqual([
+    it("MySQL の読み方（opts.mysql）で分ける", () => {
+      const my = "select 'it\\'s';\nselect 2";
+      expect(
+        statementsToRun(my, my.length, my.length, { mysql: true }),
+      ).toStrictEqual(["select 2"]);
+      expect(statementsToRun(my, 0, my.length, { mysql: true })).toStrictEqual([
         "select 'it\\'s'",
         "select 2",
-        "select 3",
-      ]);
-      expect(statementsToRun(sql, sql.length, sql.length, my)).toStrictEqual([
-        "select 3",
-      ]);
-      expect(mtexts(`select "a\\"b;c"; select 2`)).toStrictEqual([
-        `select "a\\"b;c"`,
-        "select 2",
-      ]);
-      expect(mtexts("select 'a\\\\'; select 2")).toStrictEqual([
-        "select 'a\\\\'",
-        "select 2",
-      ]);
-    });
-
-    it("バッククォートの名前の中の \\ は字", () => {
-      expect(mtexts("select `a\\`; select 2")).toStrictEqual([
-        "select `a\\`",
-        "select 2",
-      ]);
-    });
-
-    it("/* */ は入れ子にならない", () => {
-      expect(mtexts("/* a /* b */ select 1;\nselect 2")).toStrictEqual([
-        "/* a /* b */ select 1",
-        "select 2",
-      ]);
-    });
-
-    it("# と、後ろに空白が続く -- はコメント。-- の直後に字が続くのは違う", () => {
-      expect(
-        mtexts("select 1 # a;b\n; select 2 -- c;d\n; select 3"),
-      ).toStrictEqual(["select 1 # a;b", "select 2 -- c;d", "select 3"]);
-      expect(mtexts("select 1--1; select 2")).toStrictEqual([
-        "select 1--1",
-        "select 2",
-      ]);
-    });
-
-    it("$$ は囲みではない", () => {
-      expect(mtexts("select '$$'; select $$; select 3")).toStrictEqual([
-        "select '$$'",
-        "select $$",
-        "select 3",
-      ]);
-    });
-
-    it("PostgreSQL では、同じ字が別の意味になる", () => {
-      expect(texts("select 'a\\'; select 2")).toStrictEqual([
-        "select 'a\\'",
-        "select 2",
-      ]);
-      expect(texts("select 1 # 2; select 3")).toStrictEqual([
-        "select 1 # 2",
-        "select 3",
       ]);
     });
   });

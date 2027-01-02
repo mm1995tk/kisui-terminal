@@ -338,3 +338,284 @@ export function createDbCommands(deps: {
     },
   };
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { browserKey, dbKey, termKey } =
+    await import("#desktop/features/workspaces/model.ts");
+
+  const GWS = "gaaaaaaaaaa";
+  const state: GwsState = {
+    list: [
+      {
+        id: GWS,
+        name: "",
+        num: 1,
+        tabs: [
+          { kind: "term", target: LOCAL, ws: "wlocal", title: "" },
+          { kind: "term", target: "dev-vm", ws: "wdev", title: "" },
+          { kind: "browser", id: "tpage" },
+          { kind: "db", id: "dbmain", target: LOCAL, connection: "main" },
+        ],
+      },
+    ],
+  };
+  const row = {
+    gws: GWS,
+    tabs: {
+      shown: termKey(LOCAL, "wlocal"),
+      focused: true,
+      items: [
+        { key: termKey(LOCAL, "wlocal"), title: "repo" },
+        { key: termKey("dev-vm", "wdev"), title: "repo" },
+        { key: browserKey("tpage"), title: "Docs" },
+        { key: dbKey("dbmain"), title: "main" },
+      ],
+    },
+  } as unknown as Row;
+
+  /** `kisui db` を、手元の PC の Pane（local）と、リモートの Machine の Pane（remote）から動かす。calls は、DB のタブにしたこと。 */
+  function setup(
+    opts: {
+      /** リモートの Machine に、手元の PC の操作を許している */
+      granted?: boolean;
+      /** 「操作のたびに聞く」と決めた Pane がある */
+      askEach?: boolean;
+      /** エージェントの実行の段階 */
+      run?: "none" | "read";
+      /** エージェントは、接続の user とは別の DB のユーザー */
+      otherUser?: boolean;
+      running?: boolean;
+    } = {},
+  ) {
+    const calls: unknown[][] = [];
+    const note =
+      <R>(name: string, result: R) =>
+      (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return result;
+      };
+    const table = createDbCommands({
+      sessions: {
+        machines: () => [{ target: "dev-vm", name: "dev" }],
+        labelOf: (t) => t,
+      },
+      gws: () => state,
+      rows: () => [row],
+      browser: true,
+      granted: () => opts.granted === true,
+      anyAskEach: () => opts.askEach === true,
+      db: {
+        openConnection: note(
+          "open",
+          Promise.resolve({
+            kind: "db" as const,
+            id: "dbnew",
+            target: LOCAL,
+            connection: "shop",
+          }),
+        ),
+        reloadCatalog: note("catalog", Promise.resolve()),
+        reloadStructure: note("structure", undefined),
+        stepPage: note("page", null),
+        showView: note("view", true),
+        stepResultTab: note("result", true),
+        closeResult: note("closeResult", true),
+        exportData: note("export", {
+          tab: "dbmain",
+          rows: 1,
+          truncated: false,
+          truncatedCells: false,
+          text: "a\n1\n",
+        }),
+        historyOf: note(
+          "history",
+          Promise.resolve([
+            { sql: "SELECT 1", at: "2026-01-01T00:00:00.000Z", ok: true },
+          ]),
+        ),
+        agentAccessOf: async () => ({
+          run: opts.run ?? "read",
+          sameUser: opts.otherUser !== true,
+        }),
+        endNow: note("end", Promise.resolve({ who: "you" })),
+        runOf: () =>
+          (opts.running ? { running: { queryId: "q" } } : {}) as never,
+      },
+    });
+    const from =
+      (target: string, tab: string) =>
+      async (command: string, args: Record<string, unknown>) =>
+        table[command]!.run(args, {
+          from: target,
+          pane: "t1",
+          tab,
+          signal: new AbortController().signal,
+        } satisfies WindowCaller);
+    return {
+      table,
+      calls,
+      local: from(LOCAL, "wlocal"),
+      remote: from("dev-vm", "wdev"),
+    };
+  }
+
+  /** 頼みが、画面の文 why で断られる。 */
+  const refused = async (r: Promise<unknown>, why: RegExp) => {
+    const e = await r.catch((e: unknown) => e);
+    expect(e).toBeInstanceOf(WindowCommandError);
+    expect((e as Error).message).toMatch(why);
+  };
+  const exportCsv = ["db.export", { tab: "main", format: "csv" }] as const;
+  const history = ["db.history", { tab: "main" }] as const;
+
+  it("権限を強めるコマンドと、木にキーを移すコマンドは無い", () => {
+    expect(Object.keys(setup().table).sort()).toStrictEqual([
+      "db.elevateEnd",
+      "db.export",
+      "db.history",
+      "db.open",
+      "db.page",
+      "db.refresh",
+      "db.result",
+      "db.view",
+    ]);
+  });
+
+  describe("手元の PC の Pane から", () => {
+    it.each([
+      [
+        "db.refresh",
+        { tab: "dbmain" }, // id でも名前でも指せる
+        { id: "dbmain" },
+        [
+          ["catalog", "dbmain"],
+          ["structure", "dbmain"],
+        ],
+      ],
+      [
+        "db.page",
+        { tab: "main", dir: "next" },
+        { id: "dbmain" },
+        [["page", "dbmain", "next"]],
+      ],
+      [
+        "db.view",
+        { tab: "main", view: "structure" },
+        { id: "dbmain" },
+        [["view", "dbmain", "structure"]],
+      ],
+      [
+        "db.result",
+        { tab: "main", to: "prev" },
+        { id: "dbmain", moved: true },
+        [["result", "dbmain", -1]],
+      ],
+      [
+        "db.result",
+        { tab: "main", to: "close" },
+        { id: "dbmain", moved: true },
+        [["closeResult", "dbmain"]],
+      ],
+      [
+        "db.elevateEnd",
+        { tab: "main" },
+        { id: "dbmain", ended: "you" },
+        [["end", "dbmain"]],
+      ],
+      [
+        "db.open", // 頼んだ Pane の Workspace に開く
+        { connection: "shop", variant: "prod" },
+        { id: "dbnew", workspace: GWS },
+        [["open", GWS, LOCAL, "shop", "prod"]],
+      ],
+      [
+        ...exportCsv,
+        {
+          id: "dbmain",
+          format: "csv",
+          text: "a\n1\n",
+          rows: 1,
+          truncated: false,
+          truncatedCells: false,
+        },
+        [["export", "dbmain", "csv"]],
+      ],
+      [
+        ...history,
+        {
+          id: "dbmain",
+          entries: [
+            { sql: "SELECT 1", at: "2026-01-01T00:00:00.000Z", ok: true },
+          ],
+        },
+        [["history", "dbmain"]],
+      ],
+    ])("%s %j は、キーと同じことをする", async (command, args, want, did) => {
+      const { calls, local } = setup();
+      expect(await local(command, args)).toStrictEqual(want);
+      expect(calls).toStrictEqual(did);
+    });
+
+    it("Database tab でない・無いタブは断る", async () => {
+      const { local } = setup();
+      await refused(local("db.refresh", { tab: "Docs" }), /not a database tab/);
+      await refused(local("db.refresh", { tab: "none" }), /No tab/);
+    });
+
+    it.each([
+      ["エージェントが SQL を実行できない", { run: "none" }, /RUN is none/],
+      [
+        "エージェントが別の DB のユーザーでログインする",
+        { otherUser: true },
+        /another database user/,
+      ],
+    ] as const)("%s接続では、結果と履歴を返さない", async (_, opts, why) => {
+      const { calls, local } = setup(opts);
+      await refused(local(...exportCsv), why);
+      await refused(local(...history), why);
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("書き出しは、実行している間と、知らない形では断る", async () => {
+      await refused(setup({ running: true }).local(...exportCsv), /running/);
+      await refused(
+        setup().local("db.export", { tab: "main", format: "xml" }),
+        /format/,
+      );
+    });
+  });
+
+  describe("リモートの Machine の Pane から", () => {
+    it("許していなければ、タブは無いものとして断り、新しくも開かない", async () => {
+      const { calls, remote } = setup();
+      await refused(remote("db.refresh", { tab: "dbmain" }), /No tab/);
+      await refused(remote("db.open", { connection: "shop" }), /allows/);
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("人が許している間は届く", async () => {
+      const { calls, remote } = setup({ granted: true });
+      await remote("db.page", { tab: "dbmain", dir: "next" });
+      await remote(...exportCsv);
+      await remote("db.open", { connection: "shop" });
+      expect(calls.map(([name]) => name)).toStrictEqual([
+        "page",
+        "export",
+        "open",
+      ]);
+    });
+
+    it("操作のたびに聞く Pane があるうちは、結果と履歴を返さない。何も返さない操作と、権限を弱める操作は通す", async () => {
+      const { calls, remote } = setup({ granted: true, askEach: true });
+      await refused(remote(...exportCsv), /ask the person every time/);
+      await refused(remote(...history), /ask the person every time/);
+      await remote("db.page", { tab: "dbmain", dir: "prev" });
+      await remote("db.elevateEnd", { tab: "dbmain" });
+      expect(calls).toStrictEqual([
+        ["page", "dbmain", "prev"],
+        ["end", "dbmain"],
+      ]);
+    });
+  });
+}

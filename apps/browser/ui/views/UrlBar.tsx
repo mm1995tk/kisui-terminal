@@ -1,5 +1,5 @@
 // 内蔵ブラウザのページの上の端の URL バー（#232）。ブラウザのタブを出している間、今のページの URL（中継しているタブは中継前の元の URL）を出す。
-// 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。tabs.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す（ほかのアプリに切り替えただけなら、打ちかけのまま残す）。
+// 押すか、ブラウザのタブの Dialog（リーダーの a）の u で書き換えられる。Enter で開き（URL でなければ Google で検索する。features/url_input.ts の urlOrSearch）、Esc か、ほかへキーが移ると元の URL に戻す（ほかのアプリに切り替えただけなら、打ちかけのまま残す）。
 // Pane の上の端の帯の、App の部分に描く（帯の面と高さは kisui が描く。docs/design/panes.md の「Pane の上の端の帯」）。
 import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../i18n/index.ts";
@@ -8,7 +8,7 @@ import { Portal } from "solid-js/web";
 
 import { isCancelKey } from "#ui-kit/behaviors/cancelKey.ts";
 import { focusLeft } from "#ui-kit/behaviors/focusLeft.ts";
-import { urlOrSearch } from "../features/tabs.ts";
+import { urlOrSearch } from "../features/url_input.ts";
 import "./browser.css";
 
 /**

@@ -2,18 +2,18 @@
 // DOM には触らない。表示は、ペインに収めた大きさ（倍率 1）に、倍率と平行移動を CSS の transform で重ねる。
 //
 // 場所のキーなので、リーダーの木（commands.ts）には載せない。`?` の一覧に出す行は placeKeys.ts の表にあり、
-// 受ける判定（imageKey）と合っているかは placeKeys.test.ts が確かめる。
+// 受ける判定（imageKey）と合っているかは、表の側のテストが確かめる。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
 
 /** 倍率の下限と上限（ペインに収めた大きさを 1 とする）。 */
-export const MIN_SCALE = 0.25;
-export const MAX_SCALE = 16;
+const MIN_SCALE = 0.25;
+const MAX_SCALE = 16;
 /** キーで 1 回押すと変わる倍率（1.25 倍）。 */
 export const KEY_STEP = 1.25;
 /** 矢印・h j k l で 1 回に動かす幅（見える範囲に対する割合）。 */
-export const PAN_STEP = 0.1;
+const PAN_STEP = 0.1;
 
 export type Dir = "left" | "right" | "up" | "down";
 
@@ -82,7 +82,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /** 倍率を範囲に収める。1 に近いときは 1 にそろえる（拡大して縮小したとき、ずれが残らないように）。 */
-export function clampScale(s: number): number {
+function clampScale(s: number): number {
   const c = clamp(s, MIN_SCALE, MAX_SCALE);
   return Math.abs(c - 1) < 1e-6 ? 1 : c;
 }
@@ -171,133 +171,105 @@ if (import.meta.vitest) {
   });
 
   describe("imageKey", () => {
-    it("+ = で拡大、- で縮小、0 で元に戻す", () => {
-      expect(imageKey(key("+", { shiftKey: true }))).toStrictEqual({
-        kind: "zoom",
-        dir: "in",
-      });
-      expect(imageKey(key("="))).toStrictEqual({ kind: "zoom", dir: "in" });
-      expect(imageKey(key("-"))).toStrictEqual({ kind: "zoom", dir: "out" });
-      expect(imageKey(key("0"))).toStrictEqual({ kind: "reset" });
+    it.each<[string, ImageKey | null]>([
+      ["+", { kind: "zoom", dir: "in" }],
+      ["=", { kind: "zoom", dir: "in" }],
+      ["-", { kind: "zoom", dir: "out" }],
+      ["0", { kind: "reset" }],
+      ["h", { kind: "pan", dir: "left" }],
+      ["j", { kind: "pan", dir: "down" }],
+      ["k", { kind: "pan", dir: "up" }],
+      ["l", { kind: "pan", dir: "right" }],
+      ["ArrowLeft", { kind: "pan", dir: "left" }],
+      ["ArrowDown", { kind: "pan", dir: "down" }],
+      ["ArrowUp", { kind: "pan", dir: "up" }],
+      ["ArrowRight", { kind: "pan", dir: "right" }],
+      ["Escape", { kind: "leave" }],
+      ["?", { kind: "help" }],
+      ["a", null],
+      ["H", null],
+    ])("%s は %j", (k, want) => {
+      expect(imageKey(key(k))).toStrictEqual(want);
     });
 
-    it("矢印と h j k l で動かす", () => {
-      expect(imageKey(key("h"))).toStrictEqual({ kind: "pan", dir: "left" });
-      expect(imageKey(key("j"))).toStrictEqual({ kind: "pan", dir: "down" });
-      expect(imageKey(key("k"))).toStrictEqual({ kind: "pan", dir: "up" });
-      expect(imageKey(key("l"))).toStrictEqual({ kind: "pan", dir: "right" });
-      expect(imageKey(key("ArrowLeft"))).toStrictEqual({
-        kind: "pan",
-        dir: "left",
-      });
-      expect(imageKey(key("ArrowDown"))).toStrictEqual({
-        kind: "pan",
-        dir: "down",
-      });
+    it("全体の倍率のキー（Cmd+=・Ctrl+=・Cmd+0）や修飾キー付き・変換中は受けない", () => {
+      for (const over of ["ctrlKey", "metaKey", "altKey", "isComposing"])
+        for (const k of ["=", "-", "0", "h"])
+          expect(imageKey(key(k, { [over]: true })), `${over} ${k}`).toBeNull();
     });
 
-    it("Esc で戻る、? で一覧", () => {
-      expect(imageKey(key("Escape"))).toStrictEqual({ kind: "leave" });
-      expect(imageKey(key("?", { shiftKey: true }))).toStrictEqual({
-        kind: "help",
-      });
-    });
-
-    it("全体の倍率のキー（Cmd+=・Ctrl+=・Cmd+0）や修飾キー付きは受けない", () => {
-      for (const mod of ["ctrlKey", "metaKey", "altKey"]) {
-        expect(imageKey(key("=", { [mod]: true }))).toBeNull();
-        expect(imageKey(key("-", { [mod]: true }))).toBeNull();
-        expect(imageKey(key("0", { [mod]: true }))).toBeNull();
-        expect(imageKey(key("h", { [mod]: true }))).toBeNull();
-      }
-    });
-
-    it("Shift+矢印・Shift+0・かな漢字変換中・ほかの字は受けない", () => {
-      expect(imageKey(key("ArrowLeft", { shiftKey: true }))).toBeNull();
-      expect(imageKey(key("0", { shiftKey: true }))).toBeNull();
-      expect(imageKey(key("h", { isComposing: true }))).toBeNull();
-      expect(imageKey(key("a"))).toBeNull();
-      expect(imageKey(key("H"))).toBeNull();
+    it("Shift を重ねても、+ と ? は受け、矢印と 0 は受けない", () => {
+      const shift = (k: string) => imageKey(key(k, { shiftKey: true }));
+      expect(shift("+")).toStrictEqual({ kind: "zoom", dir: "in" });
+      expect(shift("?")).toStrictEqual({ kind: "help" });
+      expect(shift("ArrowLeft")).toBeNull();
+      expect(shift("0")).toBeNull();
     });
   });
 
+  // 400×300 の画像を、800×600 のペインで見る
   const base = { w: 400, h: 300 };
   const view = { w: 800, h: 600 };
+  const center = { x: 0, y: 0 };
+  const zoom = (v: View, factor: number, at = center) =>
+    zoomBy(v, factor, at, base, view);
 
   describe("zoomBy", () => {
     it("段階で拡大して同じだけ縮小すると、元に戻る", () => {
-      let v = HOME;
-      for (let i = 0; i < 3; i++)
-        v = zoomBy(v, KEY_STEP, { x: 0, y: 0 }, base, view);
-      for (let i = 0; i < 3; i++)
-        v = zoomBy(v, 1 / KEY_STEP, { x: 0, y: 0 }, base, view);
-      expect(v).toStrictEqual(HOME);
+      const steps = [1, 1, 1, -1, -1, -1].map((n) => KEY_STEP ** n);
+      expect(steps.reduce((v, f) => zoom(v, f), HOME)).toStrictEqual(HOME);
     });
 
     it("上限と下限で止まる", () => {
-      const big = zoomBy(HOME, 1000, { x: 0, y: 0 }, base, view);
-      expect(big.scale).toBe(MAX_SCALE);
-      const small = zoomBy(HOME, 0.0001, { x: 0, y: 0 }, base, view);
-      expect(small.scale).toBe(MIN_SCALE);
+      expect(zoom(HOME, 1000).scale).toBe(MAX_SCALE);
+      expect(zoom(HOME, 0.0001).scale).toBe(MIN_SCALE);
     });
 
-    it("マウスの下の点は動かない", () => {
+    it("マウスの下の点は動かない（画像の中心からの距離が、倍率の分だけ伸びる）", () => {
       const at = { x: 100, y: 50 };
-      const v = zoomBy(HOME, 4, at, { w: 800, h: 600 }, { w: 800, h: 600 });
-      // 画像の中心からの距離 q が、倍率で s 倍になる位置にあった点が、同じ場所に残る
-      expect(v.scale).toBe(4);
-      expect(at.x - v.x).toBe(4 * (at.x - 0));
-      expect(at.y - v.y).toBe(4 * (at.y - 0));
+      const v = zoomBy(HOME, 4, at, view, view);
+      expect([v.scale, at.x - v.x, at.y - v.y]).toStrictEqual([4, 400, 200]);
+    });
+
+    it("縮小して収まると、位置は中央に戻る", () => {
+      expect(zoom({ scale: 4, x: 300, y: 200 }, 1 / 8)).toStrictEqual({
+        scale: 0.5,
+        x: 0,
+        y: 0,
+      });
     });
   });
 
-  describe("clampView / panBy / dragBy", () => {
+  describe("clampView・panBy・dragBy", () => {
     it("収まっているうちは中央のまま（動かせない）", () => {
       expect(panBy(HOME, "right", base, view)).toStrictEqual(HOME);
       expect(dragBy(HOME, 50, 50, base, view)).toStrictEqual(HOME);
     });
 
     it("拡大するとはみ出した分だけ動かせる", () => {
-      const z = { scale: 4, x: 0, y: 0 }; // 1600x1200 の画像を 800x600 で見る
-      const r = panBy(z, "left", base, view);
-      expect(r.x).toBe(80); // 見える場所が左へ（画像は右へ）
-      const far = dragBy(z, 5000, -5000, base, view);
-      expect(far).toStrictEqual({ scale: 4, x: 400, y: -300 });
+      const z = { scale: 4, x: 0, y: 0 }; // 1600×1200
+      // 見える場所が左・下へ（画像は逆へ）、ペインの 1 割
+      expect(panBy(z, "left", base, view)).toStrictEqual({ ...z, x: 80 });
+      expect(panBy(z, "down", base, view)).toStrictEqual({ ...z, y: -60 });
+      const edge = { scale: 4, x: 400, y: -300 };
+      expect(dragBy(z, 5000, -5000, base, view)).toStrictEqual(edge);
       expect(
-        clampView({ scale: 4, x: -9999, y: 9999 }, base, view),
-      ).toStrictEqual({
-        scale: 4,
-        x: -400,
-        y: 300,
-      });
-    });
-
-    it("縮小して収まると、位置は中央に戻る", () => {
-      const v = zoomBy(
-        { scale: 4, x: 300, y: 200 },
-        1 / 8,
-        { x: 0, y: 0 },
-        base,
-        view,
-      );
-      expect(v.scale).toBe(0.5);
-      expect(v.x).toBe(0);
-      expect(v.y).toBe(0);
+        clampView({ scale: 4, x: 9999, y: -9999 }, base, view),
+      ).toStrictEqual(edge);
     });
   });
 
-  describe("wheelFactor / transformOf", () => {
-    it("上へ回すと拡大、下へ回すと縮小。大きな値は頭打ち", () => {
-      expect(wheelFactor(-10) > 1).toBeTruthy();
-      expect(wheelFactor(10) < 1).toBeTruthy();
-      expect(wheelFactor(-100000)).toBe(wheelFactor(-200));
-      expect(wheelFactor(-1, 1) > wheelFactor(-1, 0)).toBeTruthy();
-    });
+  it("wheelFactor：上へ回すと拡大、下へ回すと縮小。大きな値は頭打ち", () => {
+    expect(wheelFactor(-10)).toBeGreaterThan(1);
+    expect(wheelFactor(10)).toBeLessThan(1);
+    expect(wheelFactor(-100000)).toBe(wheelFactor(-200));
+    // 行の単位（deltaMode 1）は、px より大きく効く
+    expect(wheelFactor(-1, 1)).toBeGreaterThan(wheelFactor(-1, 0));
+  });
 
-    it("transform の文字列", () => {
-      expect(transformOf({ scale: 2, x: 3, y: -4 })).toBe(
-        "translate(3px, -4px) scale(2)",
-      );
-    });
+  it("transformOf は、CSS の transform の文字列", () => {
+    expect(transformOf({ scale: 2, x: 3, y: -4 })).toBe(
+      "translate(3px, -4px) scale(2)",
+    );
   });
 }

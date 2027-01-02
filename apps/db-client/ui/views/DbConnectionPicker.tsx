@@ -16,7 +16,7 @@ import {
   type LocalDbConnections,
 } from "../features/connectionForm.ts";
 import type { DbPicker } from "../features/controller.ts";
-import { connectionDetail, type DbChoice } from "../features/model.ts";
+import { connectionDetail, type DbChoice } from "../features/connections.ts";
 import { dbPickerFooter, dbPickerKey } from "../features/pickerKeys.ts";
 import { dbLabel } from "#desktop/features/workspaces/model.ts";
 import { takeConfirmKey } from "#ui-kit/components/confirm/confirmKey.ts";

@@ -1,14 +1,13 @@
 // Detached Window の画面の、そこに置いた Database tab の持ち物（#611）。Main Window の画面が渡す状態（入力欄の SQL・見出し・
-// 結果）を signal にし、操作を中継（detachedRelay.ts の DetachedDbClient）に渡す。画面にも Tauri にも触らない。
+// 結果）を signal にし、操作を中継（detached_relay-client.ts の DetachedDbClient）に渡す。画面にも Tauri にも触らない。
 // 書きかけの SQL は、webview の記録に書かない（書くのは Main Window の画面だけ）。
 import { createSignal, onCleanup, onMount } from "solid-js";
 
 import {
   DetachedDbClient,
-  type DbHead,
-  type DbOp,
   type DetachedDbOs,
-} from "./detachedRelay.ts";
+} from "./detached_relay-client.ts";
+import type { DbHead, DbOp } from "./detached_relay-messages.ts";
 import { EMPTY_RUN, type DbRun } from "./results.ts";
 import type { DbStructureState } from "./structure.ts";
 

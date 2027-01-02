@@ -33,10 +33,9 @@ export interface TreeRow {
 
 const SEP = "\u0001";
 /** スキーマの行の id（TreeRow.id）。 */
-export const schemaId = (schema: string) => schema;
+const schemaId = (schema: string) => schema;
 /** テーブル・ビューの行の id（TreeRow.id）。 */
-export const tableId = (schema: string, table: string) =>
-  `${schema}${SEP}${table}`;
+const tableId = (schema: string, table: string) => `${schema}${SEP}${table}`;
 
 /**
  * 一覧から、開いている枝（expanded の id）の下だけを、上から順に並べる。
@@ -221,10 +220,10 @@ export function keepDefaultSchema(catalog: DbCatalog, schema: string): boolean {
 // ---- テーブルを選んだときの SQL ----
 
 /** 一度に見る行数 */
-export const PREVIEW_LIMIT = 100;
+const PREVIEW_LIMIT = 100;
 
 /** DB の名前の引用（PostgreSQL は "…"、MySQL は `…`。中の引用符は 2 つにする）。 */
-export function quoteIdent(kind: DbConnection["kind"], name: string): string {
+function quoteIdent(kind: DbConnection["kind"], name: string): string {
   const q = kind === "mysql" ? "`" : '"';
   return q + name.split(q).join(q + q) + q;
 }
@@ -241,322 +240,222 @@ export function previewSql(
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
+  const table = (name: string, kind: "table" | "view" = "table") => ({
+    name,
+    kind,
+    columns: [{ name: "id", type: "integer" }],
+  });
   const catalog: DbCatalog = {
     truncated: false,
     schemas: [
       {
         name: "public",
-        tables: [
-          {
-            name: "users",
-            kind: "table",
-            columns: [
-              { name: "id", type: "integer" },
-              { name: "name", type: "text" },
-            ],
-          },
-          { name: "active_users", kind: "view", columns: [] },
-        ],
+        tables: [table("users"), table("active_users", "view")],
       },
       { name: "empty", tables: [] },
+      { name: "audit", tables: [table("Log_Users")] },
     ],
   };
+  const closed = new Set<string>();
+  const open = new Set([schemaId("public")]);
+
+  /** 行を、字下げした名前の並びにする（ビューは斜線で始める。テーブル・ビューは開け閉めできない）。 */
+  const look = (rows: readonly TreeRow[]) =>
+    rows.map(
+      (r) => `${"  ".repeat(r.depth)}${r.kind === "view" ? "/" : ""}${r.label}`,
+    );
 
   describe("visibleRows（木の見える行）", () => {
-    it("閉じていればスキーマだけ", () => {
-      const r = visibleRows(catalog, new Set());
-      expect(r.map((x) => [x.kind, x.label, x.depth])).toStrictEqual([
-        ["schema", "public", 0],
-        ["schema", "empty", 0],
+    it("閉じていればスキーマだけ。開けた枝の下にテーブル・ビューが並ぶ。列の行は出ない", () => {
+      expect(look(visibleRows(catalog, closed))).toStrictEqual([
+        "public",
+        "empty",
+        "audit",
       ]);
-    });
-
-    it("開けた枝の下にテーブル・ビューが並ぶ。列の行は出ない", () => {
-      const r = visibleRows(catalog, new Set([schemaId("public")]));
-      expect(r.map((x) => [x.kind, x.label, x.depth])).toStrictEqual([
-        ["schema", "public", 0],
-        ["table", "users", 1],
-        ["view", "active_users", 1],
-        ["schema", "empty", 0],
+      const rows = visibleRows(catalog, open);
+      expect(look(rows)).toStrictEqual([
+        "public",
+        "  users",
+        "  /active_users",
+        "empty",
+        "audit",
       ]);
-      expect(r.every((x) => x.kind !== ("column" as string))).toBeTruthy();
-      // 列のあるテーブルも開けられない（列は Structure で見る）
-      expect(r.find((x) => x.label === "users")!.expandable).toBe(false);
-      expect(r.find((x) => x.label === "users")!.parent).toBe("public");
+      expect(rows[1]).toStrictEqual({
+        id: tableId("public", "users"),
+        kind: "table",
+        depth: 1,
+        label: "users",
+        expandable: false, // 列は Structure で見る
+        expanded: false,
+        parent: "public",
+        schema: "public",
+        table: "users",
+      });
     });
 
     it("スキーマが 1 つならそれを開けておく", () => {
       expect(initialExpanded(catalog)).toStrictEqual([]);
       expect(
-        initialExpanded({ truncated: false, schemas: [catalog.schemas[0]!] }),
+        initialExpanded({ ...catalog, schemas: catalog.schemas.slice(0, 1) }),
       ).toStrictEqual(["public"]);
     });
   });
 
   describe("visibleRows の絞り込み（テーブル名）", () => {
-    const two: DbCatalog = {
-      truncated: false,
-      schemas: [
-        ...catalog.schemas,
-        {
-          name: "audit",
-          tables: [{ name: "Log_Users", kind: "table", columns: [] }],
-        },
+    it.each([
+      [
+        "名前の一部が合うテーブルだけが残り、そのスキーマは閉じていても開いて出る",
+        "users",
+        ["public", "  users", "  /active_users", "audit", "  Log_Users"],
       ],
-    };
-    const labels = (r: ReturnType<typeof visibleRows>) =>
-      r.map((x) => [x.kind, x.label]);
-
-    it("名前の一部が合うテーブルだけが残り、そのスキーマは閉じていても開いて出る", () => {
-      // どのスキーマも閉じている
-      expect(labels(visibleRows(two, new Set(), "users"))).toStrictEqual([
-        ["schema", "public"],
-        ["table", "users"],
-        ["view", "active_users"],
-        ["schema", "audit"],
-        ["table", "Log_Users"],
-      ]);
-      const r = visibleRows(two, new Set(), "users");
-      expect(
-        r.filter((x) => x.kind === "schema").every((x) => x.expanded),
-      ).toBeTruthy();
-    });
-
-    it("大文字と小文字は区別しない", () => {
-      expect(labels(visibleRows(two, new Set(), "LOG"))).toStrictEqual([
-        ["schema", "audit"],
-        ["table", "Log_Users"],
-      ]);
-      expect(labels(visibleRows(two, new Set(), "ACTIVE"))).toStrictEqual([
-        ["schema", "public"],
-        ["view", "active_users"],
-      ]);
-    });
-
-    it("合うものが無ければ、行は 1 つも無い（スキーマの名前では絞らない）", () => {
-      expect(visibleRows(two, new Set(), "zzz")).toStrictEqual([]);
-      expect(visibleRows(two, new Set(), "public")).toStrictEqual([]);
+      ["大文字と小文字は区別しない", "LOG", ["audit", "  Log_Users"]],
+      ["前後の空白は無視する", " log ", ["audit", "  Log_Users"]],
+      ["合うものが無ければ、行は 1 つも無い", "zzz", []],
+      ["スキーマの名前では絞らない", "public", []],
+    ])("%s", (_, filter, want) => {
+      expect(look(visibleRows(catalog, closed, filter))).toStrictEqual(want);
     });
 
     it("空・空白だけなら絞らず、開けている枝のまま", () => {
-      const open = new Set([schemaId("public")]);
-      for (const f of ["", "  "])
-        expect(visibleRows(two, open, f)).toStrictEqual(visibleRows(two, open));
-      expect(labels(visibleRows(two, open, ""))).toStrictEqual([
-        ["schema", "public"],
-        ["table", "users"],
-        ["view", "active_users"],
-        ["schema", "empty"],
-        ["schema", "audit"],
-      ]);
-    });
-
-    it("絞り込み中のスキーマは開け閉めできず、h は閉じずに動くだけ（開けている枝を書き換えない）", () => {
-      const r = visibleRows(two, new Set(), "users");
-      expect(
-        r.filter((x) => x.kind === "schema").every((x) => !x.expandable),
-      ).toBeTruthy();
-      expect(treeStep(r, "public", "collapse")).toStrictEqual({});
-      expect(treeStep(r, "audit", "collapse")).toStrictEqual({});
-      expect(treeStep(r, "public", "expand")).toStrictEqual({
-        cursor: tableId("public", "users"),
-      });
-      expect(
-        treeStep(r, tableId("audit", "Log_Users"), "collapse"),
-      ).toStrictEqual({
-        cursor: "audit",
-      });
-    });
-
-    it("前後の空白は無視する", () => {
-      expect(visibleRows(two, new Set(), " log ")).toStrictEqual(
-        visibleRows(two, new Set(), "log"),
-      );
-    });
-  });
-
-  describe("treeStep（木のキーの動き）", () => {
-    const open = new Set([schemaId("public")]);
-    const rows = visibleRows(catalog, open);
-    const id = (label: string) => rows.find((r) => r.label === label)!.id;
-
-    it("上下は端で止まる。選んでいる行が無ければ先頭から", () => {
-      expect(treeStep(rows, undefined, "next")).toStrictEqual({
-        cursor: rows[0]!.id,
-      });
-      expect(treeStep(rows, id("public"), "next")).toStrictEqual({
-        cursor: id("users"),
-      });
-      expect(treeStep(rows, id("public"), "prev")).toStrictEqual({
-        cursor: id("public"),
-      });
-      expect(treeStep(rows, id("empty"), "next")).toStrictEqual({
-        cursor: id("empty"),
-      });
-      expect(treeStep(rows, id("users"), "last")).toStrictEqual({
-        cursor: id("empty"),
-      });
-      expect(treeStep(rows, id("users"), "first")).toStrictEqual({
-        cursor: id("public"),
-      });
-    });
-
-    it("右：閉じていれば開け、開いていれば中へ。テーブルは何もしない", () => {
-      const closed = visibleRows(catalog, new Set());
-      expect(treeStep(closed, closed[0]!.id, "expand")).toStrictEqual({
-        toggle: { id: "public", open: true },
-      });
-      expect(treeStep(rows, id("public"), "expand")).toStrictEqual({
-        cursor: id("users"),
-      });
-      expect(treeStep(rows, id("users"), "expand")).toStrictEqual({});
-    });
-
-    it("左：開いていれば閉じ、閉じていれば上へ", () => {
-      expect(treeStep(rows, id("public"), "collapse")).toStrictEqual({
-        toggle: { id: "public", open: false },
-      });
-      expect(treeStep(rows, id("users"), "collapse")).toStrictEqual({
-        cursor: id("public"),
-      });
-      expect(treeStep(rows, id("active_users"), "collapse")).toStrictEqual({
-        cursor: id("public"),
-      });
-      expect(treeStep(rows, id("empty"), "collapse")).toStrictEqual({});
-    });
-
-    it("Enter：スキーマは開け閉めする（既定のスキーマにはしない。#398）、テーブル・ビューは中身を見る", () => {
-      expect(treeStep(rows, id("public"), "enter")).toStrictEqual({
-        toggle: { id: "public", open: false },
-      });
-      expect(treeStep(rows, id("empty"), "enter")).toStrictEqual({
-        toggle: { id: "empty", open: true },
-      });
-      // 絞り込み中のスキーマは開け閉めできない
-      const filtered = visibleRows(catalog, new Set(), "users");
-      expect(treeStep(filtered, id("public"), "enter")).toStrictEqual({});
-      expect(treeStep(rows, id("users"), "enter")).toStrictEqual({
-        preview: { schema: "public", table: "users" },
-      });
-      expect(treeStep(rows, id("active_users"), "enter")).toStrictEqual({
-        preview: { schema: "public", table: "active_users" },
-      });
-    });
-
-    it("/ は絞り込みの入力欄に移る。行が無くても移れる", () => {
-      expect(treeStep(rows, id("users"), "filter")).toStrictEqual({
-        focusFilter: true,
-      });
-      expect(treeStep([], undefined, "filter")).toStrictEqual({
-        focusFilter: true,
-      });
-    });
-
-    it("s は既定のスキーマを選ぶ一覧を開く。行が無くてもできる（#398）", () => {
-      expect(treeStep(rows, id("users"), "schema")).toStrictEqual({
-        focusSchema: true,
-      });
-      expect(treeStep([], undefined, "schema")).toStrictEqual({
-        focusSchema: true,
-      });
-    });
-
-    it("スキーマを 1 つに絞った木（#398）：テーブルの行だけを上下に動き、Enter で中身を見る。上の行は無い", () => {
-      const flat = visibleRows(catalog, new Set(), "", "public");
-      expect(treeStep(flat, undefined, "next")).toStrictEqual({
-        cursor: id("users"),
-      });
-      expect(treeStep(flat, id("users"), "next")).toStrictEqual({
-        cursor: id("active_users"),
-      });
-      expect(treeStep(flat, id("users"), "collapse")).toStrictEqual({});
-      expect(treeStep(flat, id("users"), "expand")).toStrictEqual({});
-      expect(treeStep(flat, id("users"), "enter")).toStrictEqual({
-        preview: { schema: "public", table: "users" },
-      });
-    });
-
-    it("Esc は入力欄に戻る。行が無くても戻れる", () => {
-      expect(treeStep([], undefined, "back")).toStrictEqual({ leave: true });
-      expect(treeStep([], undefined, "next")).toStrictEqual({});
-    });
-  });
-
-  describe("previewSql（テーブルを選んだときの SQL）", () => {
-    it("PostgreSQL は二重引用符、MySQL はバッククォートで、スキーマも付ける", () => {
-      expect(previewSql("postgres", "public", "users")).toBe(
-        'SELECT * FROM "public"."users" LIMIT 100',
-      );
-      expect(previewSql("mysql", "shop", "users")).toBe(
-        "SELECT * FROM `shop`.`users` LIMIT 100",
-      );
-    });
-
-    it("名前の中の引用符は 2 つにする", () => {
-      expect(quoteIdent("postgres", 'a"b')).toBe('"a""b"');
-      expect(quoteIdent("mysql", "a`b")).toBe("`a``b`");
-      expect(quoteIdent("mysql", 'a"b')).toBe('`a"b`');
+      for (const filter of ["", "  "])
+        expect(visibleRows(catalog, open, filter)).toStrictEqual(
+          visibleRows(catalog, open),
+        );
     });
   });
 
   describe("visibleRows（スキーマを 1 つに絞る。#398）", () => {
+    const only = (schema: string, filter = "") =>
+      visibleRows(catalog, closed, filter, schema);
+
     it("そのスキーマのテーブル・ビューだけを、スキーマの行なしで並べる（開けている枝は見ない）", () => {
-      const r = visibleRows(catalog, new Set(), "", "public");
-      expect(
-        r.map((x) => [x.kind, x.label, x.depth, x.parent, x.schema]),
-      ).toStrictEqual([
-        ["table", "users", 0, undefined, "public"],
-        ["view", "active_users", 0, undefined, "public"],
-      ]);
-      expect(r.every((x) => !x.expandable)).toBeTruthy();
-      expect(r[0]!.id).toBe(tableId("public", "users"));
+      const rows = only("public");
+      expect(look(rows)).toStrictEqual(["users", "/active_users"]);
+      expect(rows[0]).toStrictEqual({
+        id: tableId("public", "users"),
+        kind: "table",
+        depth: 0,
+        label: "users",
+        expandable: false,
+        expanded: false,
+        schema: "public",
+        table: "users",
+      });
     });
 
-    it("テーブル名の絞り込みは、そのスキーマを先に、ほかのスキーマの合うテーブルを「スキーマ.テーブル」で後ろに並べる", () => {
-      const two: DbCatalog = {
-        truncated: false,
-        schemas: [
-          ...catalog.schemas,
-          {
-            name: "audit",
-            tables: [{ name: "users_log", kind: "table", columns: [] }],
-          },
-        ],
-      };
-      const r = visibleRows(two, new Set(), "USERS", "public");
-      expect(r.map((x) => [x.label, x.schema, x.other])).toStrictEqual([
-        ["users", "public", undefined],
-        ["active_users", "public", undefined],
-        ["audit.users_log", "audit", true],
+    it("テーブル名で絞り込むと、そのスキーマを先に、ほかのスキーマの合うテーブルを「スキーマ.テーブル」で後ろに並べる", () => {
+      const rows = only("public", "USERS");
+      expect(look(rows)).toStrictEqual([
+        "users",
+        "/active_users",
+        "audit.Log_Users",
       ]);
-      expect(r[2]!.id).toBe(tableId("audit", "users_log"));
+      expect(rows[2]).toMatchObject({
+        id: tableId("audit", "Log_Users"),
+        schema: "audit",
+        other: true,
+      });
       // 今のスキーマに合うものが無くても、ほかのスキーマの分は出る
-      expect(
-        visibleRows(two, new Set(), "log", "public").map((x) => x.label),
-      ).toStrictEqual(["audit.users_log"]);
-      // 絞り込みが空なら、ほかのスキーマは出さない
-      expect(
-        visibleRows(two, new Set(), "", "public").every((x) => !x.other),
-      ).toBeTruthy();
-      // 絞らなければ、すべてのスキーマから探す
-      expect(
-        visibleRows(two, new Set(), "log").map((x) => x.label),
-      ).toStrictEqual(["audit", "users_log"]);
+      expect(look(only("public", "log"))).toStrictEqual(["audit.Log_Users"]);
     });
 
     it("テーブルの無いスキーマ・一覧に無いスキーマは、何も並ばない", () => {
-      expect(visibleRows(catalog, new Set(), "", "empty")).toStrictEqual([]);
-      expect(visibleRows(catalog, new Set(), "", "gone")).toStrictEqual([]);
+      expect(only("empty")).toStrictEqual([]);
+      expect(only("gone")).toStrictEqual([]);
+    });
+  });
+
+  describe("treeStep（木のキーの動き）", () => {
+    const users = tableId("public", "users");
+    const active = tableId("public", "active_users");
+    const log = tableId("audit", "Log_Users");
+    const trees = {
+      開いた木: visibleRows(catalog, open),
+      閉じた木: visibleRows(catalog, closed),
+      絞り込んだ木: visibleRows(catalog, closed, "users"),
+      // スキーマを 1 つに絞った木（#398）：テーブルの行だけで、上の行は無い
+      平らな木: visibleRows(catalog, closed, "", "public"),
+      空の木: [],
+    };
+
+    it.each<[keyof typeof trees, string | undefined, DbTreeAction, TreeStep]>([
+      // 上下は端で止まる。選んでいる行が無ければ先頭から
+      ["開いた木", undefined, "next", { cursor: "public" }],
+      ["開いた木", "public", "next", { cursor: users }],
+      ["開いた木", "public", "prev", { cursor: "public" }],
+      ["開いた木", "audit", "next", { cursor: "audit" }],
+      ["開いた木", users, "last", { cursor: "audit" }],
+      ["開いた木", users, "first", { cursor: "public" }],
+      ["平らな木", users, "next", { cursor: active }],
+      ["空の木", undefined, "next", {}],
+      // 右：閉じていれば開け、開いていれば中へ。テーブルは何もしない
+      [
+        "閉じた木",
+        "public",
+        "expand",
+        { toggle: { id: "public", open: true } },
+      ],
+      ["開いた木", "public", "expand", { cursor: users }],
+      ["開いた木", users, "expand", {}],
+      // 左：開いていれば閉じ、閉じていれば上へ
+      [
+        "開いた木",
+        "public",
+        "collapse",
+        { toggle: { id: "public", open: false } },
+      ],
+      ["開いた木", users, "collapse", { cursor: "public" }],
+      ["開いた木", "empty", "collapse", {}],
+      ["平らな木", users, "collapse", {}],
+      // Enter：スキーマは開け閉めする（既定のスキーマにはしない。#398）、テーブル・ビューは中身を見る
+      [
+        "開いた木",
+        "public",
+        "enter",
+        { toggle: { id: "public", open: false } },
+      ],
+      ["開いた木", "empty", "enter", { toggle: { id: "empty", open: true } }],
+      [
+        "開いた木",
+        users,
+        "enter",
+        { preview: { schema: "public", table: "users" } },
+      ],
+      [
+        "開いた木",
+        active,
+        "enter",
+        { preview: { schema: "public", table: "active_users" } },
+      ],
+      // 絞り込み中のスキーマは開け閉めできず、動くだけ（見えないまま、開けている枝を書き換えない）
+      ["絞り込んだ木", "public", "enter", {}],
+      ["絞り込んだ木", "public", "collapse", {}],
+      ["絞り込んだ木", "public", "expand", { cursor: users }],
+      ["絞り込んだ木", log, "collapse", { cursor: "audit" }],
+      // 木から出るキー。行が無くても効く
+      ["空の木", undefined, "filter", { focusFilter: true }],
+      ["空の木", undefined, "schema", { focusSchema: true }],
+      ["空の木", undefined, "back", { leave: true }],
+    ])("%s の %j で %s", (tree, cursor, action, want) => {
+      expect(treeStep(trees[tree], cursor, action)).toStrictEqual(want);
+    });
+  });
+
+  describe("previewSql（テーブルを選んだときの SQL）", () => {
+    it("スキーマも付ける。名前は引用符（PostgreSQL は二重引用符、MySQL はバッククォート）で囲み、中の引用符は 2 つにする", () => {
+      expect(previewSql("postgres", "public", 'a"b`')).toBe(
+        'SELECT * FROM "public"."a""b`" LIMIT 100',
+      );
+      expect(previewSql("mysql", "shop", 'a"b`')).toBe(
+        'SELECT * FROM `shop`.`a"b``` LIMIT 100',
+      );
     });
   });
 
   describe("keepDefaultSchema（読み直したあとも既定のスキーマを残すか。#378）", () => {
-    it("一覧にあれば残し、無ければ捨てる", () => {
+    it("一覧にあれば残し、無ければ捨てる。一覧が途中で切れていれば、無くても残す（無いとは言えない）", () => {
       expect(keepDefaultSchema(catalog, "empty")).toBe(true);
       expect(keepDefaultSchema(catalog, "gone")).toBe(false);
-    });
-
-    it("一覧が途中で切れていれば、無くても残す（無いとは言えない）", () => {
       expect(keepDefaultSchema({ ...catalog, truncated: true }, "gone")).toBe(
         true,
       );

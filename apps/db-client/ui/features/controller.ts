@@ -6,7 +6,7 @@
 // - タブそのもの（どのワークスペースの、どのマシンの、どの接続か・並び・名前）は、GUI のワークスペースの記録（features/workspaces/model.ts の DbRef）。
 //   ターミナルのタブ・ブラウザのタブと同じ所に並ぶので、並べ替え・別のワークスペースへの移動・閉じるは、タブ全体の操作（tabs/controller.ts）がそのまま扱う。
 // - どのワークスペースが DB のタブを出しているかは、ブラウザのタブと同じ views（apps/browser/ui/features/tabs.ts）。
-// - 入力欄の書きかけの SQL は、ここが KeyValueStore（webview の localStorage）に覚える（model.ts の loadDrafts・saveDrafts）。
+// - 入力欄の書きかけの SQL は、ここが KeyValueStore（webview の localStorage）に覚える（drafts.ts）。
 //   タブが閉じたら捨てる。アプリを開き直したら戻る。
 // - 選んだ既定のスキーマは、接続ごとに同じ KeyValueStore に覚える（#398。treeController.ts）。
 // - 結果のタブ（#404。結果・実行中の印・間違い）は、メモリだけに持つ（アプリを開き直したら残らない。もう一度実行する）。
@@ -27,7 +27,7 @@ import type { FromApp } from "#desktop/features/apps/states.ts";
 import type { KeyValueStore } from "#desktop/features/keyValueStore.ts";
 import type { Sessions } from "#desktop/features/sessions/controller.ts";
 import type { Session } from "#desktop/features/sessions/session.ts";
-import type { DbMethod } from "./dbMethod.ts";
+import { newQueryId, type DbMethod } from "./dbMethod.ts";
 import type { Workspaces } from "#desktop/features/workspaces/controller.ts";
 import type { PlaceTab } from "#desktop/features/apps/tabPicker.ts";
 import { addPage } from "#desktop/features/workspaces/membership.ts";
@@ -61,17 +61,12 @@ import { MACHINE_COLORS } from "#desktop/features/sessions/colors.ts";
 import {
   collectConnections,
   connectionOf,
-  loadDrafts,
-  newQueryId,
-  PasswordCancelled,
-  PasswordNeeded,
-  withPassword,
-  queryFailure,
-  saveDrafts,
   type DbChoice,
-  type Drafts,
   type MachineConnections,
-} from "./model.ts";
+} from "./connections.ts";
+import { loadDrafts, saveDrafts, type Drafts } from "./drafts.ts";
+import { PasswordCancelled, PasswordNeeded, queryFailure } from "./failure.ts";
+import { withPassword } from "./password_request.ts";
 import {
   pageable,
   firstPage,
@@ -378,7 +373,7 @@ export function createDbTabs(deps: {
   /**
    * タブ ref の接続に、DB の要求を送る。kisui serve が password_required を返したら、パスワードを聞いて、
    * それを付けて送り直す（DB が断ったら、また聞く）。聞く Dialog をやめたら PasswordCancelled を投げる。
-   * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（model.ts の withPassword）。
+   * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（password_request.ts）。
    * SQL の実行（run）が使う。スキーマの一覧（#348）のような、ほかの db.* の要求も、これで送れば同じ流れになる。
    * ask が false なら、人に聞く代わりに PasswordNeeded を投げる（人の操作と関係なく送る要求）。
    */

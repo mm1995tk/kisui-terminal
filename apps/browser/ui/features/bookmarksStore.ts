@@ -14,17 +14,17 @@ import {
 import type { ReportProblem } from "#desktop/features/problem.ts";
 import {
   addBookmark,
-  firefoxProblemFromLoaded,
-  firefoxProblemKey,
   fromLoaded as bookmarksFromLoaded,
   removeBookmark,
   type Bookmark,
-  type FirefoxProblem,
 } from "./bookmarks.ts";
 import {
+  firefoxProblemFromLoaded,
+  firefoxProblemKey,
   firefoxTreeFromLoaded,
   countFirefox,
   type FirefoxNode,
+  type FirefoxProblem,
 } from "./bookmarkTree.ts";
 import type { BrowserOs } from "./os.ts";
 import type { BrowserTab } from "./tabs.ts";

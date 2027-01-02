@@ -26,14 +26,14 @@ export type MediaFetch = (
 
 /** apps/media-viewer/backend/kinds.go の fileKinds の maxSize と同じ値にする（片方だけ変えない）。 */
 /** 取って開くファイルの大きさの上限（バイト）。種類（ExtraPane.kind）ごと。種類を足すときはここにも足す。 */
-export const MAX_BYTES: Record<string, number> = {
+const MAX_BYTES: Record<string, number> = {
   video: 512 * 1024 * 1024,
   image: 64 * 1024 * 1024,
   pdf: 128 * 1024 * 1024,
 };
 
 /** 動画の上限（バイト）。 */
-export const MAX_VIDEO_BYTES = MAX_BYTES.video!;
+const MAX_VIDEO_BYTES = MAX_BYTES.video!;
 
 /** 欄の見出しや失敗の理由に出す、種類の呼び名。 */
 export function fileLabel(kind: string): string {
@@ -58,10 +58,7 @@ export function tooLarge(kind: string, size: number): boolean {
  * ペインの種類（ExtraPane.kind）ごとの、拡張子（小文字。点つき）から Blob の type への表。
  * apps/media-viewer/backend/kinds.go の fileKinds の mime と同じにする（このファイルのテストが、違えば落ちる）。
  */
-export const FILE_MIME: ReadonlyMap<
-  string,
-  ReadonlyMap<string, string>
-> = new Map([
+const FILE_MIME: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map([
   [
     "video",
     new Map([
@@ -126,8 +123,8 @@ export async function loadFile(
   read: MediaFetch,
   signal: AbortSignal,
   type: string,
-  progress: (ratio: number) => void = () => {},
-  max: number = MAX_VIDEO_BYTES,
+  progress: (ratio: number) => void,
+  max: number,
 ): Promise<Blob> {
   const parts: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
@@ -196,199 +193,162 @@ if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
   const { readFileSync } = await import("node:fs");
 
-  const b64 = (s: string) => Buffer.from(s).toString("base64");
-
   describe("loadFile", () => {
-    it("eof まで offset をずらして取り、1 つの Blob にする", async () => {
-      const body = "0123456789";
-      const calls: (number | undefined)[] = [];
-      const seen: number[] = [];
-      const blob = await loadFile(
+    /** ファイル body を、1 回に 4 文字ずつ返す media.read。answer を渡せば、どの返事もそれで置き換える。 */
+    function load(
+      body: string,
+      answer: Partial<MediaRead["result"]> = {},
+      o: { max?: number; onRead?: (ac: AbortController) => void } = {},
+    ) {
+      const offsets: (number | undefined)[] = [];
+      const ratios: number[] = [];
+      const ac = new AbortController();
+      const blob = loadFile(
         async ({ offset }) => {
-          calls.push(offset);
+          offsets.push(offset);
+          o.onRead?.(ac);
           const at = offset ?? 0;
           const data = body.slice(at, at + 4);
           return {
-            mime: "video/webm",
+            mime: "text/html", // 返事の mime は使わない
             size: body.length,
-            data: b64(data),
+            data: btoa(data),
             eof: at + data.length >= body.length,
+            ...answer,
           };
         },
-        new AbortController().signal,
+        ac.signal,
         "video/webm",
-        (r) => seen.push(r),
+        (r) => ratios.push(r),
+        o.max ?? 100,
       );
-      expect(calls).toStrictEqual([undefined, 4, 8]);
-      expect(blob.type).toBe("video/webm");
-      expect(await blob.text()).toBe(body);
-      expect(seen).toStrictEqual([0.4, 0.8, 1]);
+      return { blob, offsets, ratios };
+    }
+
+    it("eof まで offset をずらして取り、渡した type の 1 つの Blob にする", async () => {
+      const { blob, offsets, ratios } = load("0123456789");
+      expect((await blob).type).toBe("video/webm");
+      expect(await (await blob).text()).toBe("0123456789");
+      expect(offsets).toStrictEqual([undefined, 4, 8]);
+      expect(ratios).toStrictEqual([0.4, 0.8, 1]);
     });
 
-    it("Blob の type は渡したもので、media.read の返事の mime は使わない", async () => {
-      const body = "<p>x</p>";
-      const served = async () => ({
-        mime: "text/html",
-        size: body.length,
-        data: b64(body),
-        eof: true,
-      });
-      const signal = new AbortController().signal;
-      const pdf = fileMime("pdf", "/a/doc.pdf", "text/html");
-      expect(pdf).toBe("application/pdf");
-      expect((await loadFile(served, signal, pdf!)).type).toBe(
-        "application/pdf",
+    it("上限より大きいファイルは断る", async () => {
+      await expect(load("01234567890", {}, { max: 10 }).blob).rejects.toThrow(
+        /too large/,
       );
-      const png = fileMime("image", "/a/pic.png", "text/html");
-      expect(png).toBe("image/png");
-      expect((await loadFile(served, signal, png!)).type).toBe("image/png");
-      const mp4 = fileMime("video", "/a/clip.mp4", "text/html");
-      expect(mp4).toBe("video/mp4");
-      expect((await loadFile(served, signal, mp4!)).type).toBe("video/mp4");
-    });
-
-    it("大きすぎる動画は取らない", async () => {
-      await expect(
-        loadFile(
-          async () => ({
-            mime: "video/mp4",
-            size: MAX_VIDEO_BYTES + 1,
-            data: "",
-            eof: false,
-          }),
-          new AbortController().signal,
-          "video/mp4",
-        ),
-      ).rejects.toThrow(/too large/);
-    });
-
-    it("種類ごとの上限で断る", async () => {
-      const r = async () => ({
-        mime: "image/png",
-        size: 11,
-        data: "",
-        eof: false,
-      });
-      await expect(
-        loadFile(r, new AbortController().signal, "image/png", () => {}, 10),
-      ).rejects.toThrow(/too large/);
-      expect(tooLarge("image", MAX_BYTES.image! + 1)).toBe(true);
-      expect(tooLarge("image", MAX_BYTES.image!)).toBe(false);
-      expect(tooLarge("video", MAX_BYTES.image! + 1)).toBe(false);
-      expect(tooLarge("pdf", MAX_BYTES.pdf! + 1)).toBe(true);
     });
 
     it("進まなければ打ち切る", async () => {
       await expect(
-        loadFile(
-          async () => ({ mime: "video/mp4", size: 10, data: "", eof: false }),
-          new AbortController().signal,
-          "video/mp4",
-        ),
+        load("0123456789", { data: "", eof: false }).blob,
       ).rejects.toThrow(/empty chunk/);
     });
 
     it("中止したら続きを取らない", async () => {
-      const ac = new AbortController();
-      let n = 0;
-      await expect(
-        loadFile(
-          async () => {
-            n++;
-            ac.abort();
-            return { mime: "video/mp4", size: 10, data: b64("ab"), eof: false };
-          },
-          ac.signal,
-          "video/mp4",
-        ),
-      ).rejects.toThrow();
-      expect(n).toBe(1);
+      const { blob, offsets } = load(
+        "0123456789",
+        {},
+        { onRead: (ac) => ac.abort() },
+      );
+      await expect(blob).rejects.toThrow();
+      expect(offsets.length).toBe(1);
     });
   });
 
+  it("tooLarge は、種類ごとの上限で断る", () => {
+    for (const kind of ["image", "video", "pdf"]) {
+      expect(tooLarge(kind, MAX_BYTES[kind]!), kind).toBe(false);
+      expect(tooLarge(kind, MAX_BYTES[kind]! + 1), kind).toBe(true);
+    }
+  });
+
+  it("baseName は、最後の / か \\ の後ろ", () => {
+    expect(baseName("/a/b.png")).toBe("b.png");
+    expect(baseName("C:\\a\\b.png")).toBe("b.png");
+    expect(baseName("b.png")).toBe("b.png");
+  });
+
   describe("fileMime", () => {
-    it("ペインの種類と拡張子で決める（serve の言う型より先）", () => {
-      expect(fileMime("pdf", "/a/b.PDF", "text/html")).toBe("application/pdf");
-      expect(fileMime("image", "/a/b.JPG", "text/html")).toBe("image/jpeg");
-      expect(fileMime("image", "/a/b.svg", "image/png")).toBe("image/svg+xml");
-      expect(fileMime("video", "/a.b/c.mov", "text/html")).toBe(
-        "video/quicktime",
-      );
-      expect(fileMime("video", "C:\\a\\c.webm", "")).toBe("video/webm");
-    });
-
-    it("拡張子がその種類のものでなければ、serve の言う型がその種類の型のときだけ使う", () => {
-      // kisui open が中身から種類を決めたファイル（拡張子が無い・違う）
-      expect(fileMime("image", "/a/photo", "image/png")).toBe("image/png");
-      expect(fileMime("pdf", "/a/doc.bin", "application/pdf")).toBe(
-        "application/pdf",
-      );
-      expect(fileMime("video", "/a.mp4/clip", "video/webm")).toBe("video/webm");
+    it.each([
+      // ペインの種類と拡張子で決める（serve の言う型より先）
+      ["pdf", "/a/b.PDF", "text/html", "application/pdf"],
+      ["image", "/a/b.JPG", "text/html", "image/jpeg"],
+      ["image", "/a/b.svg", "image/png", "image/svg+xml"],
+      ["video", "/a.b/c.mov", "text/html", "video/quicktime"],
+      ["video", "C:\\a\\c.webm", "", "video/webm"],
+      // 拡張子がその種類のものでなければ（kisui open が中身から種類を決めたファイル）、serve の言う型がその種類の型のときだけ使う
+      ["image", "/a/photo", "image/png", "image/png"],
+      ["pdf", "/a/doc.bin", "application/pdf", "application/pdf"],
+      ["video", "/a.mp4/clip", "video/webm", "video/webm"],
       // ほかの種類の型・HTML・空は使わない
-      expect(fileMime("pdf", "/a/doc", "text/html")).toBeUndefined();
-      expect(fileMime("pdf", "/a/doc.html", "text/html")).toBeUndefined();
-      expect(fileMime("pdf", "/a/doc.png", "image/png")).toBeUndefined();
-      expect(fileMime("image", "/a/photo", "application/pdf")).toBeUndefined();
-      expect(fileMime("image", "/a/photo.pdf", "")).toBeUndefined();
-      expect(fileMime("video", "/a/clip", "image/svg+xml")).toBeUndefined();
-    });
-
-    it("知らない種類は決めない", () => {
-      expect(fileMime("html", "/a/b.html", "text/html")).toBeUndefined();
-      expect(fileMime("constructor", "/a/b.png", "image/png")).toBeUndefined();
-      expect(fileMime("", "/a/b.pdf", "application/pdf")).toBeUndefined();
+      ["pdf", "/a/doc", "text/html", undefined],
+      ["pdf", "/a/doc.png", "image/png", undefined],
+      ["image", "/a/photo", "application/pdf", undefined],
+      ["image", "/a/photo.pdf", "", undefined],
+      ["video", "/a/clip", "image/svg+xml", undefined],
+      // 知らない種類は決めない
+      ["html", "/a/b.html", "text/html", undefined],
+      ["constructor", "/a/b.png", "image/png", undefined],
+      ["", "/a/b.pdf", "application/pdf", undefined],
+    ])("%s のペインの %s（serve は %j）は %s", (kind, path, served, want) => {
+      expect(fileMime(kind, path, served)).toBe(want);
     });
 
     it("拡張子の表は apps/media-viewer/backend/kinds.go の fileKinds と同じ", () => {
       const go = readFileSync("apps/media-viewer/backend/kinds.go", "utf8");
       const start = go.indexOf("var fileKinds");
       const table = go.slice(start, go.indexOf("\n}\n", start));
-      const want = new Map<string, Map<string, string>>();
-      let kind: Map<string, string> | undefined;
+      const want: [string, string, string][] = [];
+      let kind = "";
       for (const line of table.split("\n")) {
-        const k = /^\t"([a-z]+)": \{/.exec(line);
-        if (k) want.set(k[1]!, (kind = new Map()));
+        kind = /^\t"([a-z]+)": \{/.exec(line)?.[1] ?? kind;
         for (const m of line.matchAll(/"(\.[a-z0-9]+)":\s*"([^"]+)"/g))
-          kind!.set(m[1]!, m[2]!);
+          want.push([kind, m[1]!, m[2]!]);
       }
-      const sorted = (t: ReadonlyMap<string, ReadonlyMap<string, string>>) =>
-        [...t]
-          .map(([k, v]) => [k, [...v].sort()] as const)
-          .sort(([a], [b]) => a.localeCompare(b));
-      expect(want.size).toBe(3);
-      expect(sorted(FILE_MIME)).toStrictEqual(sorted(want));
+      const got = [...FILE_MIME].flatMap(([kind, mimes]) =>
+        [...mimes].map(([ext, mime]) => [kind, ext, mime]),
+      );
+      expect(got.sort()).toStrictEqual(want.sort());
     });
   });
 
-  describe("操作", () => {
-    const k = (key: string, o: object = {}) =>
+  describe("videoKey", () => {
+    const key = (key: string, over: object = {}) =>
       videoKey({
         key,
         ctrlKey: false,
         altKey: false,
         metaKey: false,
         shiftKey: false,
-        ...o,
+        ...over,
       });
-    it("キーを動画の操作にする", () => {
-      expect(k(" ")).toStrictEqual({ kind: "toggle" });
-      expect(k("ArrowLeft")).toStrictEqual({ kind: "seek", dt: -5 });
-      expect(k("l")).toStrictEqual({ kind: "seek", dt: 10 });
-      expect(k("m")).toStrictEqual({ kind: "mute" });
-      expect(k("Escape")).toStrictEqual({ kind: "leave" });
-      expect(k("x")).toBeNull();
-      // GUI のショートカット（Cmd+D・リーダーなど）は動画で受けない
-      expect(k("ArrowLeft", { ctrlKey: true, shiftKey: true })).toBeNull();
-      expect(k("k", { metaKey: true })).toBeNull();
+
+    it.each<[string, VideoKey | null]>([
+      [" ", { kind: "toggle" }],
+      ["k", { kind: "toggle" }],
+      ["ArrowLeft", { kind: "seek", dt: -5 }],
+      ["ArrowRight", { kind: "seek", dt: 5 }],
+      ["j", { kind: "seek", dt: -10 }],
+      ["l", { kind: "seek", dt: 10 }],
+      ["m", { kind: "mute" }],
+      ["Escape", { kind: "leave" }],
+      ["?", { kind: "help" }],
+      ["x", null],
+    ])("%j は %j", (k, want) => {
+      expect(key(k)).toStrictEqual(want);
     });
-    it("再生位置は 0 から長さまで", () => {
-      expect(seekTo(3, -5, 100)).toBe(0);
-      expect(seekTo(98, 5, 100)).toBe(100);
-      expect(seekTo(10, 5, NaN)).toBe(15);
+
+    it("GUI のショートカット（Cmd+K・リーダーなど）は受けない", () => {
+      expect(key("ArrowLeft", { ctrlKey: true, shiftKey: true })).toBeNull();
+      expect(key("ArrowLeft", { shiftKey: true })).toBeNull();
+      expect(key("k", { metaKey: true })).toBeNull();
     });
-    it("見出しはパスの最後の名前", () => {
-      expect(baseName("/a/b/c.mp4")).toBe("c.mp4");
-      expect(baseName("c.mp4")).toBe("c.mp4");
-    });
+  });
+
+  it("seekTo は、0 から長さまで（長さが分からなければ、上は決めない）", () => {
+    expect(seekTo(3, -5, 100)).toBe(0);
+    expect(seekTo(98, 5, 100)).toBe(100);
+    expect(seekTo(10, 5, NaN)).toBe(15);
   });
 }

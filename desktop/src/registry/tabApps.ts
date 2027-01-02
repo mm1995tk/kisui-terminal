@@ -12,7 +12,7 @@ import { createBrowserTabs } from "#apps/browser/ui/features/tabsStore.ts";
 import type { DbConfigFiles } from "#apps/db-client/ui/features/connectionForm.ts";
 import { createDbTabs } from "#apps/db-client/ui/features/controller.ts";
 import { createDbCommands } from "#apps/db-client/ui/features/dbCommands.ts";
-import type { DbRelayOs } from "#apps/db-client/ui/features/detachedRelay.ts";
+import type { DbRelayOs } from "#apps/db-client/ui/features/detached_relay-main_window.ts";
 import { createDbRelay } from "#apps/db-client/ui/features/detachedRelayStore.ts";
 import type { SaveTextFile } from "#apps/db-client/ui/features/export.ts";
 import { createDbKeyCommands } from "#apps/db-client/ui/features/keyCommands.ts";
