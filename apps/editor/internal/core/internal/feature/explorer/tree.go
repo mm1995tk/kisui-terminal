@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
 )
 
 // Node is a file or directory in the file tree.
@@ -364,7 +366,7 @@ func (t *Tree) CollapseOrParent() {
 // Reveal expands parents of path and selects it.
 func (t *Tree) Reveal(path string) {
 	rel, err := filepath.Rel(t.root.Path, path)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	if err != nil || !paths.Within(path, t.root.Path) {
 		return
 	}
 	cur := t.root

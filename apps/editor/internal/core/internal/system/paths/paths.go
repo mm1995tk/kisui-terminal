@@ -16,7 +16,7 @@ var SkipDirs = map[string]bool{".git": true, "node_modules": true, ".direnv": tr
 
 // RelTo is p relative to root, or p itself when it is outside root.
 func RelTo(root, p string) string {
-	if r, err := filepath.Rel(root, p); err == nil && !strings.HasPrefix(r, "..") {
+	if r, err := filepath.Rel(root, p); err == nil && Within(p, root) {
 		return r
 	}
 	return p
@@ -51,8 +51,9 @@ func Canonical(dir string) string {
 	return abs
 }
 
-// Within reports whether dir is root or a folder under it.
-func Within(dir, root string) bool {
-	rel, err := filepath.Rel(root, dir)
+// Within reports whether p is root or a path under it. A name that only
+// starts with two dots (such as "..notes") is under it.
+func Within(p, root string) bool {
+	rel, err := filepath.Rel(root, p)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
