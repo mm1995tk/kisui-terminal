@@ -1,6 +1,5 @@
 // ペインの中のコマンドの頼みを受け持つ所へ渡し、答えを返すこと（paneEvents.ts）のテスト
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   GuiNotifications,
@@ -87,44 +86,46 @@ describe("routePaneEvents", () => {
       ["mic.stop", { id: "m1" }, ["micStop", "dev", "m1"]],
     ];
     for (const [method, params, call] of cases)
-      assert.deepEqual(await emit(method, params), { calls: [call], sent: [] });
+      expect(await emit(method, params)).toStrictEqual({
+        calls: [call],
+        sent: [],
+      });
   });
 
   it("答えの要る頼みは、受け持ちの答えに頼みの id を付けて返す", async () => {
     const { emit } = setup();
     const open = { id: "o1", workspace: "w", name: "n", dir: "/src" };
-    assert.deepEqual(await emit("update.check", { id: "u1" }), {
+    expect(await emit("update.check", { id: "u1" })).toStrictEqual({
       calls: [["checkNow"]],
       sent: [
         ["update.result", { id: "u1", status: "latest", current: "0.1.0" }],
       ],
     });
-    assert.deepEqual(await emit("pane.open", open), {
+    expect(await emit("pane.open", open)).toStrictEqual({
       calls: [["openTab", "dev", open]],
       sent: [["pane.opened", { id: "o1", termId: "t9" }]],
     });
-    assert.deepEqual(
+    expect(
       await emit("pane.relay", {
         id: "r1",
         machine: "build",
         pane: "t1",
         request: { cmd: "list" },
       }),
-      {
-        calls: [
-          [
-            "relay",
-            "dev",
-            "build",
-            { cmd: "list" },
-            { id: "r1", pane: "t1", ancestry: undefined },
-          ],
+    ).toStrictEqual({
+      calls: [
+        [
+          "relay",
+          "dev",
+          "build",
+          { cmd: "list" },
+          { id: "r1", pane: "t1", ancestry: undefined },
         ],
-        sent: [["pane.relayed", { id: "r1", reply: { ok: true } }]],
-      },
-    );
+      ],
+      sent: [["pane.relayed", { id: "r1", reply: { ok: true } }]],
+    });
     const propose = { id: "d1", connection: "shop", sql: "SELECT 1" };
-    assert.deepEqual(await emit("db.propose", propose), {
+    expect(await emit("db.propose", propose)).toStrictEqual({
       calls: [["dbPropose", "dev", propose]],
       sent: [["db.proposed", { id: "d1", status: "declined" }]],
     });
@@ -135,12 +136,12 @@ describe("routePaneEvents", () => {
       command: "tab.list",
       args: {},
     };
-    assert.deepEqual(await emit("window.run", run), {
+    expect(await emit("window.run", run)).toStrictEqual({
       calls: [["windowRun", "dev", run]],
       sent: [["window.ran", { id: "x1", result: 1 }]],
     });
     const mic = { id: "m1", pane: "t1", workspaceId: "w1" };
-    assert.deepEqual(await emit("mic.start", mic), {
+    expect(await emit("mic.start", mic)).toStrictEqual({
       calls: [["micStart", "dev", { ...mic, program: "" }, true]],
       sent: [["mic.started", { id: "m1" }]],
     });
@@ -151,8 +152,8 @@ describe("routePaneEvents", () => {
     const methods = [...handlers.keys()] as (keyof Notifications)[];
     for (const method of methods)
       for (const bad of [null, {}, { id: 1 }, { workspaceId: "w1" }])
-        assert.deepEqual(await emit(method, bad), { calls: [], sent: [] });
+        expect(await emit(method, bad)).toStrictEqual({ calls: [], sent: [] });
     off();
-    assert.equal(handlers.size, 0);
+    expect(handlers.size).toBe(0);
   });
 });

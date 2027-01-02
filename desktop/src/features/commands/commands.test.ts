@@ -1,6 +1,5 @@
+import { assert, afterAll, beforeAll, describe, expect, it } from "vitest";
 import { T } from "../../i18n/index.ts";
-import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
 
 import {
   afterKeyUp,
@@ -102,11 +101,11 @@ describe("コマンドの表", () => {
       const seen = new Set<string>();
       for (const n of list) {
         for (const k of n.type === "group" ? [n.key] : n.keys) {
-          assert.equal(seen.has(k), false, `${where} で ${k} が重なっている`);
+          expect(seen.has(k), `${where} で ${k} が重なっている`).toBe(false);
           seen.add(k);
         }
         if (n.type === "group") {
-          assert.ok(n.children.length > 0, `${n.label} が空`);
+          expect(n.children.length > 0, `${n.label} が空`).toBeTruthy();
           check(n.children, `${where} ${n.key}`);
         }
       }
@@ -121,11 +120,10 @@ describe("コマンドの表", () => {
       for (const { path, node } of leaves()) {
         const s = shortcutOn(node, mac);
         if (!s) continue;
-        assert.equal(
+        expect(
           seen.has(s),
-          false,
           `${s}（${path.join(" ")}）が ${seen.get(s)} と重なっている`,
-        );
+        ).toBe(false);
         seen.set(s, path.join(" "));
       }
     }
@@ -135,19 +133,19 @@ describe("コマンドの表", () => {
     for (const { node } of leaves()) {
       const s = shortcutOn(node, LINUX);
       if (!s) continue;
-      assert.ok(
+      expect(
         /^Ctrl\+Shift\+[A-Z]$/.test(s) ||
           ["Ctrl+=", "Ctrl+0", "Ctrl+,"].includes(s),
         s,
-      );
+      ).toBeTruthy();
     }
-    assert.match(leaderKeyName(LINUX), /^Ctrl\+Shift\+K$/);
-    assert.equal(leaderKeyName(MAC), "Cmd+K");
+    expect(leaderKeyName(LINUX)).toMatch(/^Ctrl\+Shift\+K$/);
+    expect(leaderKeyName(MAC)).toBe("Cmd+K");
   });
 
   it("キーの定義の、docs/key-design.md の表のとおりの並び（#51 のキーはまだ無い。#93 は場所のキーで、ここには足さない）", () => {
     const rows = helpRows(MAC).map((r) => r.path.join(" "));
-    assert.deepEqual(rows, [
+    expect(rows).toStrictEqual([
       // 空の行は、層の見出し（Window・Workspace・Tab・App）
       "",
       "b",
@@ -201,8 +199,8 @@ describe("コマンドの表", () => {
     for (const mac of [MAC, LINUX]) {
       for (const k of ["t", "r", "e", "h", "s", "j", "]", "x", "p"]) {
         const r = press(mac, [LEADER_KEY(mac), key("d"), key(k)]);
-        assert.deepEqual(r.runs, [{ id: "tab.detach" }], k);
-        assert.equal(r.state.leader, null);
+        expect(r.runs, k).toStrictEqual([{ id: "tab.detach" }]);
+        expect(r.state.leader).toBeNull();
       }
     }
     const ids = (list: Node[]): string[] =>
@@ -221,12 +219,11 @@ describe("コマンドの表", () => {
       "db.elevate",
       "db.elevateEnd",
     ] as const) {
-      assert.equal(tree.includes(id), false, id);
-      assert.equal(outside.includes(id), true, id);
+      expect(tree.includes(id), id).toBe(false);
+      expect(outside.includes(id), id).toBe(true);
     }
     // 既定の Shortcut は無いので、`?` の一覧にも出ない
-    assert.equal(
-      helpRows(MAC).some((r) => r.label === T("leader.db.history")),
+    expect(helpRows(MAC).some((r) => r.label === T("leader.db.history"))).toBe(
       false,
     );
   });
@@ -237,14 +234,14 @@ describe("コマンドの表", () => {
       ["a", "app.window", undefined],
     ] as const) {
       const n = LEADER.find((x) => x.type === "leaf" && x.keys.includes(k));
-      assert.ok(n && n.type === "leaf");
-      assert.deepEqual(n.run, { id });
-      assert.deepEqual(n.shortcut, shortcut);
-      assert.equal(childrenAt([k]), undefined);
+      assert(n && n.type === "leaf");
+      expect(n.run).toStrictEqual({ id });
+      expect(n.shortcut).toStrictEqual(shortcut);
+      expect(childrenAt([k])).toBeUndefined();
       for (const mac of [MAC, LINUX]) {
         const r = press(mac, [LEADER_KEY(mac), key(k)]);
-        assert.deepEqual(r.runs, [{ id }]);
-        assert.equal(r.state.leader, null);
+        expect(r.runs).toStrictEqual([{ id }]);
+        expect(r.state.leader).toBeNull();
       }
     }
   });
@@ -254,47 +251,39 @@ describe("コマンドの表", () => {
     const layers = new Map<string | undefined, string[]>();
     for (const n of LEADER)
       layers.set(n.layer, [...(layers.get(n.layer) ?? []), keysOf(n)]);
-    assert.deepEqual(
-      [...layers],
-      [
-        ["window", ["b", "B", "m", "g", "y", "v", "i", "c", ",", "?"]],
-        ["workspace", ["w", "t", "n", "r", "R"]],
-        ["tab", ["p", "f", "d"]],
-        ["app", ["a", "x"]],
-      ],
-    );
-    assert.deepEqual(
+    expect([...layers]).toStrictEqual([
+      ["window", ["b", "B", "m", "g", "y", "v", "i", "c", ",", "?"]],
+      ["workspace", ["w", "t", "n", "r", "R"]],
+      ["tab", ["p", "f", "d"]],
+      ["app", ["a", "x"]],
+    ]);
+    expect(
       LEADER.map((n) => n.layer).filter((l, i, all) => l !== all[i - 1]),
-      ["window", "workspace", "tab", "app"],
-    );
+    ).toStrictEqual(["window", "workspace", "tab", "app"]);
   });
 
   it("案内と `?` の一覧は、層が替わる所に見出しを出す", () => {
     const titles = ["Window", "Workspace", "Tab", "App"];
     const rows = menuRows([], LINUX);
-    assert.deepEqual(
+    expect(
       rows.flatMap((r) => (r.heading ? [[r.heading, r.keys]] : [])),
-      [
-        ["Window", "b"],
-        ["Workspace", "w"],
-        ["Tab", "p"],
-        ["App", "a"],
-      ],
-    );
+    ).toStrictEqual([
+      ["Window", "b"],
+      ["Workspace", "w"],
+      ["Tab", "p"],
+      ["App", "a"],
+    ]);
     // 一段下の一覧には、見出しは無い
-    assert.ok(menuRows(["x"], LINUX).every((r) => !r.heading));
+    expect(menuRows(["x"], LINUX).every((r) => !r.heading)).toBeTruthy();
     const help = helpRows(LINUX).filter((r) => r.heading);
-    assert.deepEqual(help.map((r) => r.label).slice(0, 4), titles);
-    assert.ok(help.every((r) => r.path.length === 0));
+    expect(help.map((r) => r.label).slice(0, 4)).toStrictEqual(titles);
+    expect(help.every((r) => r.path.length === 0)).toBeTruthy();
   });
 
   it("Dialog の無い App では、案内に a を出さず、App の見出しは次の行に付く", () => {
     const rows = menuRows([], LINUX, LEADER, (c) => c.id === "app.window");
-    assert.equal(
-      rows.some((r) => r.keys === "a"),
-      false,
-    );
-    assert.equal(rows.find((r) => r.keys === "x")?.heading, "App");
+    expect(rows.some((r) => r.keys === "a")).toBe(false);
+    expect(rows.find((r) => r.keys === "x")?.heading).toBe("App");
   });
 
   it("表示の大きさの Shortcut は、ブラウザを出している間はページに、ほかでは画面全体に効く。リーダーの v はいつも画面全体", () => {
@@ -302,17 +291,16 @@ describe("コマンドの表", () => {
       [MAC, key("=", "m", "Equal")],
       [LINUX, key("=", "c", "Equal")],
     ] as const) {
-      assert.deepEqual(press(mac, [k]).runs, [{ id: "scale", arg: "in" }]);
+      expect(press(mac, [k]).runs).toStrictEqual([{ id: "scale", arg: "in" }]);
       setBrowserEnabled(true);
       try {
-        assert.deepEqual(press(mac, [k], { browser: true }).runs, [
+        expect(press(mac, [k], { browser: true }).runs).toStrictEqual([
           { id: "browser.zoomIn" },
         ]);
-        assert.deepEqual(
+        expect(
           press(mac, [LEADER_KEY(mac), key("v"), key("-")], { browser: true })
             .runs,
-          [{ id: "scale", arg: "out" }],
-        );
+        ).toStrictEqual([{ id: "scale", arg: "out" }]);
       } finally {
         setBrowserEnabled(false);
       }
@@ -324,8 +312,8 @@ describe("コマンドの表", () => {
       // Cmd+Shift+P / Ctrl+Shift+P は、ペインの Dialog を直接開く（#597）。ターミナルには届かない
       const P = mac ? key("P", "ms", "KeyP") : key("P", "cs", "KeyP");
       const direct = press(mac, [P]);
-      assert.deepEqual(direct.runs, [{ id: "tab.panes" }]);
-      assert.equal(direct.passed.length, 0);
+      expect(direct.runs).toStrictEqual([{ id: "tab.panes" }]);
+      expect(direct.passed.length).toBe(0);
     }
     const ids = (list: Node[]): string[] =>
       list.flatMap((n) => (n.type === "leaf" ? [n.run.id] : ids(n.children)));
@@ -337,9 +325,9 @@ describe("コマンドの表", () => {
       "pane.zoom",
       "pane.resize",
     ])
-      assert.equal(inTree.has(id as Command["id"]), false, id);
+      expect(inTree.has(id as Command["id"]), id).toBe(false);
     // 隣のペインへ移る h j k l は木に無い（#597）
-    assert.equal(inTree.has("pane.focus"), false);
+    expect(inTree.has("pane.focus")).toBe(false);
   });
 
   it("木の外の操作のうち Shortcut があるものは、`?` の一覧の最後に、見出しの行を付けて並ぶ", () => {
@@ -348,7 +336,7 @@ describe("コマンドの表", () => {
       const at = rows.findIndex((r) => r.label === T("leader.direct.group"));
       return rows.slice(at).map((r) => [r.label, r.shortcut ?? "", r.group]);
     };
-    assert.deepEqual(tail(MAC), [
+    expect(tail(MAC)).toStrictEqual([
       [T("leader.direct.group"), "", true],
       [T("leader.pane.split.right"), "Cmd+D", false],
       [T("leader.pane.split.down"), "Cmd+Shift+D", false],
@@ -357,7 +345,7 @@ describe("コマンドの表", () => {
       [T("leader.pane.resize"), "Cmd+R", false],
     ]);
     // Linux には、ペインを閉じる Shortcut が無い（行も出ない）
-    assert.deepEqual(tail(LINUX), [
+    expect(tail(LINUX)).toStrictEqual([
       [T("leader.direct.group"), "", true],
       [T("leader.pane.split.right"), "Ctrl+Shift+D", false],
       [T("leader.pane.split.down"), "Ctrl+Shift+E", false],
@@ -368,15 +356,17 @@ describe("コマンドの表", () => {
 
   it("w はグループではなく、Workspace switcher を開く 1 つの葉（#296）。その下にほかの操作は無く、Cmd+1〜9 も無い", () => {
     const w = LEADER.find((n) => n.type === "leaf" && n.keys.includes("w"));
-    assert.ok(w && w.type === "leaf");
-    assert.deepEqual(w.run, { id: "workspace.switch" });
-    assert.deepEqual(w.shortcut, { mac: "Cmd+Shift+W", other: "Ctrl+Shift+W" });
-    assert.equal(childrenAt(["w"]), undefined);
+    assert(w && w.type === "leaf");
+    expect(w.run).toStrictEqual({ id: "workspace.switch" });
+    expect(w.shortcut).toStrictEqual({
+      mac: "Cmd+Shift+W",
+      other: "Ctrl+Shift+W",
+    });
+    expect(childrenAt(["w"])).toBeUndefined();
     for (const mac of [MAC, LINUX])
-      assert.equal(
+      expect(
         helpRows(mac).some((r) => r.shortcut && /\+[1-9]$/.test(r.shortcut)),
-        false,
-      );
+      ).toBe(false);
   });
 });
 
@@ -387,84 +377,86 @@ describe("リーダー", () => {
 
     it(`${os}：リーダーを押すと入り、次のキーで動き、行ったら出る`, () => {
       const r = press(mac, [L, key("x"), key("p")]);
-      assert.deepEqual(r.runs, [{ id: "proxy.panel" }]);
-      assert.equal(r.state.leader, null);
-      assert.deepEqual(r.passed, []);
+      expect(r.runs).toStrictEqual([{ id: "proxy.panel" }]);
+      expect(r.state.leader).toBeNull();
+      expect(r.passed).toStrictEqual([]);
     });
 
     it(`${os}：グループに入ると、案内の位置が一段下がる`, () => {
-      assert.deepEqual(press(mac, [L]).state.leader, []);
-      assert.deepEqual(press(mac, [L, key("x")]).state.leader, ["x"]);
+      expect(press(mac, [L]).state.leader).toStrictEqual([]);
+      expect(press(mac, [L, key("x")]).state.leader).toStrictEqual(["x"]);
       // w と t はグループではなく、Dialog を開く葉（入った先は無く、リーダーを出る）。t は右のタブの列にキーを置いて開く（#454）
       const w = press(mac, [L, key("w")]);
-      assert.deepEqual(w.runs, [{ id: "workspace.switch" }]);
-      assert.equal(w.state.leader, null);
+      expect(w.runs).toStrictEqual([{ id: "workspace.switch" }]);
+      expect(w.state.leader).toBeNull();
       const t = press(mac, [L, key("t")]);
-      assert.deepEqual(t.runs, [{ id: "workspace.switch", arg: "tab" }]);
-      assert.equal(t.state.leader, null);
+      expect(t.runs).toStrictEqual([{ id: "workspace.switch", arg: "tab" }]);
+      expect(t.state.leader).toBeNull();
     });
 
     it(`${os}：続けて押せる葉は、行ってもリーダーを出ない`, () => {
       const r = press(mac, [L, key("v"), key("-"), key("-")]);
-      assert.deepEqual(r.runs, [
+      expect(r.runs).toStrictEqual([
         { id: "scale", arg: "out" },
         { id: "scale", arg: "out" },
       ]);
-      assert.deepEqual(r.state.leader, ["v"]);
+      expect(r.state.leader).toStrictEqual(["v"]);
       // 続けて押せない葉は出る
-      assert.equal(press(mac, [L, key("y")]).state.leader, null);
+      expect(press(mac, [L, key("y")]).state.leader).toBeNull();
     });
 
     it(`${os}：Esc で出る。Backspace は一段戻り、一番上では出る`, () => {
-      assert.equal(press(mac, [L, key("Escape")]).state.leader, null);
-      assert.deepEqual(
+      expect(press(mac, [L, key("Escape")]).state.leader).toBeNull();
+      expect(
         press(mac, [L, key("x"), key("Backspace")]).state.leader,
-        [],
-      );
-      assert.equal(press(mac, [L, key("Backspace")]).state.leader, null);
+      ).toStrictEqual([]);
+      expect(press(mac, [L, key("Backspace")]).state.leader).toBeNull();
     });
 
     it(`${os}：リーダーのキーをもう 1 度押しても出る`, () => {
-      assert.equal(press(mac, [L, L]).state.leader, null);
-      assert.equal(press(mac, [L, key("x"), L]).state.leader, null);
+      expect(press(mac, [L, L]).state.leader).toBeNull();
+      expect(press(mac, [L, key("x"), L]).state.leader).toBeNull();
     });
 
     it(`${os}：一覧に無いキーは捨てて（ターミナルに送らない）出る`, () => {
       const r = press(mac, [L, key("q")]);
-      assert.equal(r.state.leader, null);
-      assert.deepEqual(r.runs, []);
-      assert.deepEqual(r.passed, []);
+      expect(r.state.leader).toBeNull();
+      expect(r.runs).toStrictEqual([]);
+      expect(r.passed).toStrictEqual([]);
       // 出たあとのキーは、いつもどおりターミナルに届く
-      assert.deepEqual(press(mac, [L, key("q"), key("q")]).passed.length, 1);
+      expect(press(mac, [L, key("q"), key("q")]).passed.length).toStrictEqual(
+        1,
+      );
     });
 
     it(`${os}：修飾キーだけを押しても出ない（Shift を押して ? を打てる）`, () => {
       const r = press(mac, [L, key("Shift", "s"), key("?", "s", "Slash")]);
-      assert.deepEqual(r.runs, [{ id: "help.keys" }]);
+      expect(r.runs).toStrictEqual([{ id: "help.keys" }]);
     });
 
     it(`${os}：Ctrl・Cmd・Option を押した字は一覧のキーに当たらない`, () => {
-      assert.deepEqual(press(mac, [L, key("h", "c")]).runs, []);
-      assert.deepEqual(press(mac, [L, key("h", "m")]).runs, []);
-      assert.deepEqual(press(mac, [L, key("h", "a")]).runs, []);
+      expect(press(mac, [L, key("h", "c")]).runs).toStrictEqual([]);
+      expect(press(mac, [L, key("h", "m")]).runs).toStrictEqual([]);
+      expect(press(mac, [L, key("h", "a")]).runs).toStrictEqual([]);
     });
 
     it(`${os}：変換中・ダイアログ・リサイズモードの中では入らない`, () => {
-      assert.deepEqual(
+      expect(
         press(mac, [{ ...L, isComposing: true }]).state.leader,
+      ).toStrictEqual(null);
+      // 変換を確定する Enter が keyCode 229 で来たときと同じ見分け方（ime.ts の isComposingKey）
+      expect(press(mac, [{ ...L, keyCode: 229 }]).state.leader).toStrictEqual(
         null,
       );
-      // 変換を確定する Enter が keyCode 229 で来たときと同じ見分け方（ime.ts の isComposingKey）
-      assert.deepEqual(press(mac, [{ ...L, keyCode: 229 }]).state.leader, null);
       const d = press(mac, [L], { dialogOpen: true });
-      assert.equal(d.state.leader, null);
-      assert.equal(d.passed.length, 1);
-      assert.equal(press(mac, [L], { resizeMode: true }).state.leader, null);
+      expect(d.state.leader).toBeNull();
+      expect(d.passed.length).toBe(1);
+      expect(press(mac, [L], { resizeMode: true }).state.leader).toBeNull();
     });
 
     it(`${os}：入るキーの押しっぱなしの繰り返しで、出てしまわない`, () => {
       const r = press(mac, [L, { ...L, repeat: true }, key("y")]);
-      assert.deepEqual(r.runs, [{ id: "clipboard.history" }]);
+      expect(r.runs).toStrictEqual([{ id: "clipboard.history" }]);
     });
 
     it(`${os}：最後のキーを押しっぱなしにした繰り返しは、ターミナルに送らない。離すと解ける`, () => {
@@ -472,27 +464,27 @@ describe("リーダー", () => {
       for (const k of [L, key("q")]) s = route(s, k, env(mac)).state;
       // L のあとは [] の位置なので q は一覧に無い。出て、swallow になる
       const rep = route(s, { ...key("q"), repeat: true }, env(mac));
-      assert.equal(rep.consume, true);
+      expect(rep.consume).toBe(true);
       const up = afterKeyUp(rep.state);
-      assert.equal(route(up, key("q"), env(mac)).consume, false);
+      expect(route(up, key("q"), env(mac)).consume).toBe(false);
       // 押し直せば（repeat でない）、keyup が無くても解ける
-      assert.equal(route(rep.state, key("q"), env(mac)).consume, false);
+      expect(route(rep.state, key("q"), env(mac)).consume).toBe(false);
     });
   }
 
   it("Cmd+Shift+W / Ctrl+Shift+W は、リーダーを通さずに Workspace switcher を開く。グループに 1 回で入る Shortcut は無い（#457）", () => {
-    assert.deepEqual(press(MAC, [key("W", "ms", "KeyW")]).runs, [
+    expect(press(MAC, [key("W", "ms", "KeyW")]).runs).toStrictEqual([
       { id: "workspace.switch" },
     ]);
     const r = press(LINUX, [key("W", "cs", "KeyW")]);
-    assert.deepEqual(r.runs, [{ id: "workspace.switch" }]);
+    expect(r.runs).toStrictEqual([{ id: "workspace.switch" }]);
     // Shortcut では、リーダーに入らない
-    assert.equal(r.state.leader, null);
+    expect(r.state.leader).toBeNull();
   });
 
   it("Mac の Cmd+K は Linux では、Linux の Ctrl+Shift+K は Mac ではリーダーに入らない", () => {
-    assert.equal(press(LINUX, [LEADER_KEY(MAC)]).state.leader, null);
-    assert.equal(press(MAC, [LEADER_KEY(LINUX)]).state.leader, null);
+    expect(press(LINUX, [LEADER_KEY(MAC)]).state.leader).toBeNull();
+    expect(press(MAC, [LEADER_KEY(LINUX)]).state.leader).toBeNull();
   });
 });
 
@@ -567,9 +559,9 @@ describe("リーダーを押したとき以外は、キーがターミナル（s
       if (!mac && k.metaKey) continue;
       it(`${mac ? "Mac" : "Linux"}：${name}`, () => {
         const r = press(mac, [k]);
-        assert.equal(r.passed.length, 1, "受けてはいけない");
-        assert.deepEqual(r.runs, []);
-        assert.equal(r.state.leader, null);
+        expect(r.passed.length, "受けてはいけない").toBe(1);
+        expect(r.runs).toStrictEqual([]);
+        expect(r.state.leader).toBeNull();
       });
     }
   }
@@ -578,7 +570,7 @@ describe("リーダーを押したとき以外は、キーがターミナル（s
     for (const mac of [MAC, LINUX]) {
       const L = LEADER_KEY(mac);
       const r = press(mac, [L, key("Escape"), key(" ", "", "Space"), key("h")]);
-      assert.equal(r.passed.length, 2);
+      expect(r.passed.length).toBe(2);
     }
   });
 
@@ -586,8 +578,8 @@ describe("リーダーを押したとき以外は、キーがターミナル（s
     const L = LEADER_KEY(LINUX);
     const r = press(LINUX, [key("h"), L, key("h"), key("h")]);
     // 1 つ目の h はターミナルへ。L のあとの h は葉に当たらない（#597 で外した）ので、何も動かさずリーダーを出て、次の h はターミナルへ
-    assert.equal(r.passed.length, 2);
-    assert.equal(r.runs.length, 0);
+    expect(r.passed.length).toBe(2);
+    expect(r.runs.length).toBe(0);
   });
 });
 
@@ -595,103 +587,109 @@ describe("Shortcut（リーダーを通さずに 1 回で押せるキー）", ()
   const cmd = (mac: boolean, k: KeyLike) => shortcutCommand(k, mac);
 
   it("Mac は Cmd のキー", () => {
-    assert.deepEqual(cmd(MAC, key("d", "m", "KeyD")), {
+    expect(cmd(MAC, key("d", "m", "KeyD"))).toStrictEqual({
       id: "pane.split",
       arg: "right",
     });
-    assert.deepEqual(cmd(MAC, key("D", "ms", "KeyD")), {
+    expect(cmd(MAC, key("D", "ms", "KeyD"))).toStrictEqual({
       id: "pane.split",
       arg: "down",
     });
-    assert.deepEqual(cmd(MAC, key("Enter", "ms")), { id: "pane.zoom" });
-    assert.deepEqual(cmd(MAC, key("r", "m", "KeyR")), { id: "pane.resize" });
-    assert.deepEqual(cmd(MAC, key("H", "ms", "KeyH")), {
+    expect(cmd(MAC, key("Enter", "ms"))).toStrictEqual({ id: "pane.zoom" });
+    expect(cmd(MAC, key("r", "m", "KeyR"))).toStrictEqual({
+      id: "pane.resize",
+    });
+    expect(cmd(MAC, key("H", "ms", "KeyH"))).toStrictEqual({
       id: "clipboard.history",
     });
-    assert.deepEqual(cmd(MAC, key("w", "m", "KeyW")), { id: "pane.close" });
+    expect(cmd(MAC, key("w", "m", "KeyW"))).toStrictEqual({ id: "pane.close" });
     // Cmd+1〜9 は無い（ワークスペースは、リーダーの w の Workspace switcher で選ぶ。#296）
-    assert.equal(cmd(MAC, key("1", "m", "Digit1")), null);
-    assert.equal(cmd(MAC, key("9", "m", "Digit9")), null);
-    assert.equal(cmd(MAC, key("0", "m", "Digit0")) !== null, true);
+    expect(cmd(MAC, key("1", "m", "Digit1"))).toBeNull();
+    expect(cmd(MAC, key("9", "m", "Digit9"))).toBeNull();
+    expect(cmd(MAC, key("0", "m", "Digit0")) !== null).toBe(true);
   });
 
   it("Mac は表示の大きさの Cmd = + - 0。Shift 付きの + も受ける", () => {
-    assert.deepEqual(cmd(MAC, key("=", "m", "Equal")), {
+    expect(cmd(MAC, key("=", "m", "Equal"))).toStrictEqual({
       id: "scale",
       arg: "in",
     });
-    assert.deepEqual(cmd(MAC, key("+", "ms", "Equal")), {
+    expect(cmd(MAC, key("+", "ms", "Equal"))).toStrictEqual({
       id: "scale",
       arg: "in",
     });
-    assert.deepEqual(cmd(MAC, key("-", "m", "Minus")), {
+    expect(cmd(MAC, key("-", "m", "Minus"))).toStrictEqual({
       id: "scale",
       arg: "out",
     });
-    assert.deepEqual(cmd(MAC, key("0", "m", "Digit0")), {
+    expect(cmd(MAC, key("0", "m", "Digit0"))).toStrictEqual({
       id: "scale",
       arg: "reset",
     });
-    assert.equal(cmd(MAC, key("_", "ms", "Minus")), null);
+    expect(cmd(MAC, key("_", "ms", "Minus"))).toBeNull();
   });
 
   it("Linux は Ctrl+Shift+字。表示の大きさは Ctrl+= と Ctrl+0 だけで、Ctrl+- は無い", () => {
-    assert.deepEqual(cmd(LINUX, key("D", "cs", "KeyD")), {
+    expect(cmd(LINUX, key("D", "cs", "KeyD"))).toStrictEqual({
       id: "pane.split",
       arg: "right",
     });
-    assert.deepEqual(cmd(LINUX, key("E", "cs", "KeyE")), {
+    expect(cmd(LINUX, key("E", "cs", "KeyE"))).toStrictEqual({
       id: "pane.split",
       arg: "down",
     });
-    assert.deepEqual(cmd(LINUX, key("M", "cs", "KeyM")), { id: "pane.zoom" });
-    assert.deepEqual(cmd(LINUX, key("R", "cs", "KeyR")), { id: "pane.resize" });
-    assert.deepEqual(cmd(LINUX, key("H", "cs", "KeyH")), {
+    expect(cmd(LINUX, key("M", "cs", "KeyM"))).toStrictEqual({
+      id: "pane.zoom",
+    });
+    expect(cmd(LINUX, key("R", "cs", "KeyR"))).toStrictEqual({
+      id: "pane.resize",
+    });
+    expect(cmd(LINUX, key("H", "cs", "KeyH"))).toStrictEqual({
       id: "clipboard.history",
     });
-    assert.deepEqual(cmd(LINUX, key("=", "c", "Equal")), {
+    expect(cmd(LINUX, key("=", "c", "Equal"))).toStrictEqual({
       id: "scale",
       arg: "in",
     });
-    assert.deepEqual(cmd(LINUX, key("+", "cs", "Equal")), {
+    expect(cmd(LINUX, key("+", "cs", "Equal"))).toStrictEqual({
       id: "scale",
       arg: "in",
     });
-    assert.deepEqual(cmd(LINUX, key("0", "c", "Digit0")), {
+    expect(cmd(LINUX, key("0", "c", "Digit0"))).toStrictEqual({
       id: "scale",
       arg: "reset",
     });
-    assert.equal(cmd(LINUX, key("-", "c", "Minus")), null);
+    expect(cmd(LINUX, key("-", "c", "Minus"))).toBeNull();
   });
 
   it("消したキー：Mac の Ctrl+Shift+M、Cmd+Option+矢印、Linux の Ctrl+Shift+矢印・Ctrl+-、Linux の Cmd+W と Ctrl+数字", () => {
-    assert.equal(cmd(MAC, key("M", "cs", "KeyM")), null);
-    assert.equal(cmd(MAC, key("ArrowLeft", "ma")), null);
-    assert.equal(cmd(MAC, key("ArrowLeft", "cs")), null);
-    assert.equal(cmd(LINUX, key("ArrowLeft", "cs")), null);
-    assert.equal(cmd(LINUX, key("-", "c", "Minus")), null);
-    assert.equal(cmd(LINUX, key("w", "m", "KeyW")), null);
-    assert.deepEqual(cmd(LINUX, key("W", "cs", "KeyW")), {
+    expect(cmd(MAC, key("M", "cs", "KeyM"))).toBeNull();
+    expect(cmd(MAC, key("ArrowLeft", "ma"))).toBeNull();
+    expect(cmd(MAC, key("ArrowLeft", "cs"))).toBeNull();
+    expect(cmd(LINUX, key("ArrowLeft", "cs"))).toBeNull();
+    expect(cmd(LINUX, key("-", "c", "Minus"))).toBeNull();
+    expect(cmd(LINUX, key("w", "m", "KeyW"))).toBeNull();
+    expect(cmd(LINUX, key("W", "cs", "KeyW"))).toStrictEqual({
       id: "workspace.switch",
     });
-    assert.equal(cmd(LINUX, key("1", "c", "Digit1")), null);
-    assert.equal(cmd(LINUX, key("1", "a", "Digit1")), null);
+    expect(cmd(LINUX, key("1", "c", "Digit1"))).toBeNull();
+    expect(cmd(LINUX, key("1", "a", "Digit1"))).toBeNull();
   });
 
   it("route：Shortcut は受けて、コマンドを返す。押しっぱなしの繰り返しは、表示の大きさの + と - だけ", () => {
     const s = IDLE;
     const k = { ...key("d", "m", "KeyD"), repeat: true };
     const r = route(s, k, env(MAC));
-    assert.equal(r.consume, true);
-    assert.deepEqual(r.consume && r.repeat, false);
+    expect(r.consume).toBe(true);
+    expect(r.consume && r.repeat).toStrictEqual(false);
     const big = route(s, { ...key("=", "m", "Equal"), repeat: true }, env(MAC));
-    assert.deepEqual(big.consume && big.repeat, true);
+    expect(big.consume && big.repeat).toStrictEqual(true);
   });
 
   it("Cmd+W は、キーがペインにも向いていない所（入力欄など）では受けない", () => {
     const k = key("w", "m", "KeyW");
-    assert.equal(route(IDLE, k, env(MAC, { inPane: true })).consume, true);
-    assert.equal(route(IDLE, k, env(MAC, { inPane: false })).consume, false);
+    expect(route(IDLE, k, env(MAC, { inPane: true })).consume).toBe(true);
+    expect(route(IDLE, k, env(MAC, { inPane: false })).consume).toBe(false);
   });
 
   it("リサイズモードの中でも、Cmd+R（出る）は受ける", () => {
@@ -700,12 +698,12 @@ describe("Shortcut（リーダーを通さずに 1 回で押せるキー）", ()
       key("r", "m", "KeyR"),
       env(MAC, { resizeMode: true }),
     );
-    assert.deepEqual(r.consume && r.run, { id: "pane.resize" });
+    expect(r.consume && r.run).toStrictEqual({ id: "pane.resize" });
   });
 
   it("かな漢字変換中は受けない", () => {
     const k = { ...key("d", "m", "KeyD"), isComposing: true };
-    assert.equal(route(IDLE, k, env(MAC)).consume, false);
+    expect(route(IDLE, k, env(MAC)).consume).toBe(false);
   });
 });
 
@@ -714,21 +712,16 @@ describe("案内の一覧（`?`）", () => {
     const mac = helpRows(MAC);
     const lin = helpRows(LINUX);
     const split = T("leader.pane.split.down");
-    assert.equal(mac.find((r) => r.label === split)?.shortcut, "Cmd+Shift+D");
-    assert.equal(lin.find((r) => r.label === split)?.shortcut, "Ctrl+Shift+E");
+    expect(mac.find((r) => r.label === split)?.shortcut).toBe("Cmd+Shift+D");
+    expect(lin.find((r) => r.label === split)?.shortcut).toBe("Ctrl+Shift+E");
     // ペインを閉じる Shortcut は Mac だけ（Linux には行も無い）
     const close = T("leader.pane.close");
-    assert.equal(mac.find((r) => r.label === close)?.shortcut, "Cmd+W");
-    assert.equal(
-      lin.find((r) => r.label === close),
-      undefined,
-    );
-    assert.equal(
+    expect(mac.find((r) => r.label === close)?.shortcut).toBe("Cmd+W");
+    expect(lin.find((r) => r.label === close)).toBeUndefined();
+    expect(
       lin.find((r) => r.path.join(" ") === "v -")?.shortcut,
-      undefined,
-    );
-    assert.equal(
-      mac.find((r) => r.path.join(" ") === "w")?.shortcut,
+    ).toBeUndefined();
+    expect(mac.find((r) => r.path.join(" ") === "w")?.shortcut).toBe(
       "Cmd+Shift+W",
     );
   });
@@ -747,7 +740,7 @@ describe("案内の一覧（`?`）", () => {
         press1(first),
       ];
       const r = press(MAC, seq);
-      assert.deepEqual(r.runs, [node.run], path.join(" "));
+      expect(r.runs, path.join(" ")).toStrictEqual([node.run]);
     }
   });
 });
@@ -755,11 +748,11 @@ describe("案内の一覧（`?`）", () => {
 describe("keyspec", () => {
   it("Shortcut の書き方を読み、修飾キーが多くても少なくても当たらない", () => {
     const s = parseSpec("Cmd+Shift+D");
-    assert.equal(matchSpec(key("D", "ms", "KeyD"), s), true);
-    assert.equal(matchSpec(key("d", "m", "KeyD"), s), false);
-    assert.equal(matchSpec(key("D", "mas", "KeyD"), s), false);
-    assert.equal(matchSpec(key("D", "cms", "KeyD"), s), false);
-    assert.throws(() => parseSpec("Super+K"));
+    expect(matchSpec(key("D", "ms", "KeyD"), s)).toBe(true);
+    expect(matchSpec(key("d", "m", "KeyD"), s)).toBe(false);
+    expect(matchSpec(key("D", "mas", "KeyD"), s)).toBe(false);
+    expect(matchSpec(key("D", "cms", "KeyD"), s)).toBe(false);
+    expect(() => parseSpec("Super+K")).toThrow();
   });
 });
 
@@ -768,10 +761,10 @@ describe("リーダーの中の字の当たり方", () => {
 
   it("打った字（key）で探す。AZERTY の q（物理キーは KeyA）は、a の葉に当たらない", () => {
     const r = press(LINUX, [L, key("q", "", "KeyA")]);
-    assert.deepEqual(r.runs, []);
-    assert.equal(r.state.leader, null);
+    expect(r.runs).toStrictEqual([]);
+    expect(r.state.leader).toBeNull();
     // 同じ配列で、字が a なら（物理キーは KeyQ）a の葉
-    assert.deepEqual(press(LINUX, [L, key("a", "", "KeyQ")]).runs, [
+    expect(press(LINUX, [L, key("a", "", "KeyQ")]).runs).toStrictEqual([
       { id: "app.window" },
     ]);
   });
@@ -781,10 +774,10 @@ describe("リーダーの中の字の当たり方", () => {
       ...key("Process", "", code),
       isComposing: true,
     });
-    assert.deepEqual(press(LINUX, [L, key("i"), ime("KeyD")]).runs, [
+    expect(press(LINUX, [L, key("i"), ime("KeyD")]).runs).toStrictEqual([
       { id: "notice.dismiss" },
     ]);
-    assert.deepEqual(press(LINUX, [L, ime("Digit1")]).runs, []);
+    expect(press(LINUX, [L, ime("Digit1")]).runs).toStrictEqual([]);
   });
 });
 
@@ -793,110 +786,109 @@ describe("リーダーの案内（menuRows）", () => {
     menuRows(path, mac).map((r) => r.keys);
 
   it("Mac では表示の大きさのグループ（v）を案内に出さず、Linux では出す", () => {
-    assert.equal(keysOf([], MAC).includes("v"), false);
-    assert.equal(keysOf([], LINUX).includes("v"), true);
+    expect(keysOf([], MAC).includes("v")).toBe(false);
+    expect(keysOf([], LINUX).includes("v")).toBe(true);
   });
 
   it("v の中の案内は、Linux では + - 0 の 3 行", () => {
-    assert.deepEqual(
-      menuRows(["v"], LINUX).map((r) => [r.keys, r.label]),
-      [
-        ["+ =", T("leader.scale.in")],
-        ["-", T("leader.scale.out")],
-        ["0", T("leader.scale.reset")],
-      ],
-    );
+    expect(menuRows(["v"], LINUX).map((r) => [r.keys, r.label])).toStrictEqual([
+      ["+ =", T("leader.scale.in")],
+      ["-", T("leader.scale.out")],
+      ["0", T("leader.scale.reset")],
+    ]);
   });
 
   it("`?` の一覧（helpRows）には、どの OS でも v の 3 つが載る", () => {
     for (const mac of [MAC, LINUX]) {
       const paths = helpRows(mac).map((r) => r.path.join(" "));
       for (const p of ["v", "v + =", "v -", "v 0"])
-        assert.ok(paths.includes(p), `${mac ? "Mac" : "Linux"} に ${p}`);
+        expect(
+          paths.includes(p),
+          `${mac ? "Mac" : "Linux"} に ${p}`,
+        ).toBeTruthy();
     }
   });
 
   it("t は、案内の板を持たない葉（#454）。旧 t の下のキーは、木にも `?` の一覧にも無い", () => {
-    assert.equal(childrenAt(["t"]), undefined);
-    assert.equal(
+    expect(childrenAt(["t"])).toBeUndefined();
+    expect(
       helpRows(LINUX).some((r) => r.path[0] === "t" && r.path.length > 1),
-      false,
-    );
+    ).toBe(false);
   });
 
   it("Notice は i のグループ（#456）。a は無く、新しい版に更新する u がある。n の下には無い", () => {
-    assert.deepEqual(keysOf(["i"], MAC), ["u", "d", "g", "o", "f"]);
-    assert.equal(childrenAt(["n"]), undefined);
+    expect(keysOf(["i"], MAC)).toStrictEqual(["u", "d", "g", "o", "f"]);
+    expect(childrenAt(["n"])).toBeUndefined();
     for (const mac of [MAC, LINUX]) {
       // 旧 n u は、Notice の操作を動かさない（n で空のタブを作ってリーダーを出るので、u はリーダーでは受けない）
-      assert.deepEqual(press(mac, [LEADER_KEY(mac), key("n"), key("u")]).runs, [
-        { id: "tab.create" },
-      ]);
-      assert.deepEqual(press(mac, [LEADER_KEY(mac), key("i"), key("u")]).runs, [
-        { id: "notice.update" },
-      ]);
+      expect(
+        press(mac, [LEADER_KEY(mac), key("n"), key("u")]).runs,
+      ).toStrictEqual([{ id: "tab.create" }]);
+      expect(
+        press(mac, [LEADER_KEY(mac), key("i"), key("u")]).runs,
+      ).toStrictEqual([{ id: "notice.update" }]);
     }
   });
 
   it("n は、空のタブを作る葉（種類は、空のタブの中で選ぶ）。種類ごとの作るキー（旧 o n・o N・d n）は木に無い", () => {
     for (const mac of [MAC, LINUX]) {
       const r = press(mac, [LEADER_KEY(mac), key("n")]);
-      assert.deepEqual(r.runs, [{ id: "tab.create" }]);
-      assert.equal(r.state.leader, null);
+      expect(r.runs).toStrictEqual([{ id: "tab.create" }]);
+      expect(r.state.leader).toBeNull();
       // d は葉（#614）。押すと動いてリーダーを出る
       const d = press(mac, [LEADER_KEY(mac), key("d"), key("n")]);
-      assert.deepEqual(d.runs, [{ id: "tab.detach" }]);
-      assert.equal(d.state.leader, null);
+      expect(d.runs).toStrictEqual([{ id: "tab.detach" }]);
+      expect(d.state.leader).toBeNull();
     }
     const ids = (list: Node[]): string[] =>
       list.flatMap((n) => (n.type === "leaf" ? [n.run.id] : ids(n.children)));
     for (const id of ["browser.new", "browser.incognito", "db.open", "tab.new"])
-      assert.equal(ids(LEADER).includes(id), false, id);
+      expect(ids(LEADER).includes(id), id).toBe(false);
   });
 
   it("リーダーの 1 段目に h j k l は無い（#597）。Tab も無い", () => {
     const rows = (path: string[]) =>
       menuRows(path, LINUX).map((r) => [r.keys, r.label]);
-    assert.ok(!rows([]).some((r) => r[0] === "Tab"));
+    expect(!rows([]).some((r) => r[0] === "Tab")).toBeTruthy();
     for (const k of ["h", "j", "k", "l"])
-      assert.equal(press(LINUX, [LEADER_KEY(LINUX), key(k)]).runs.length, 0, k);
+      expect(press(LINUX, [LEADER_KEY(LINUX), key(k)]).runs.length, k).toBe(0);
     // 旧 p のグループ（分ける・入れ替える向き）は無い（#457）
-    assert.deepEqual(rows(["p"]), []);
+    expect(rows(["p"])).toStrictEqual([]);
   });
 
   it("`?` の一覧でも、向きと番号の同種の操作は 1 行にまとまり、Shortcut はどのキーのものかを添えて残る。押したときの動きは葉ごとで変わらない", () => {
     const rows = helpRows(MAC);
     const paths = rows.map((r) => r.path.join(" "));
-    assert.ok(!paths.includes("h|j|k|l"));
-    for (const k of ["h", "j", "k", "l"]) assert.ok(!paths.includes(k), k);
+    expect(!paths.includes("h|j|k|l")).toBeTruthy();
+    for (const k of ["h", "j", "k", "l"])
+      expect(!paths.includes(k), k).toBeTruthy();
     // 番号指定（1–9）の行は、#454 で t の下から無くなり、木のどこにも無い
-    assert.ok(!paths.some((p) => /(^| )[1-9]$/.test(p)));
+    expect(!paths.some((p) => /(^| )[1-9]$/.test(p))).toBeTruthy();
     // 案内（menuRows）と一覧（helpRows）で、まとめる行は同じ
     for (const p of [[], ["x"]]) {
       const menu = menuRows(p, MAC)
         .filter((r) => !r.group && /[|]/.test(r.keys))
         .map((r) => [...p, r.keys].join(" "));
-      for (const m of menu) assert.ok(paths.includes(m), m);
+      for (const m of menu) expect(paths.includes(m), m).toBeTruthy();
     }
-    assert.equal(press(LINUX, [LEADER_KEY(LINUX), key("Tab")]).runs.length, 0);
+    expect(press(LINUX, [LEADER_KEY(LINUX), key("Tab")]).runs.length).toBe(0);
   });
 
   it("t は、Workspace switcher を、右のタブの列にキーを置いて開く葉（#454）。後に押したキーは、リーダーでは受けない", () => {
     const r = press(LINUX, [LEADER_KEY(LINUX), key("t")]);
-    assert.deepEqual(r.runs, [{ id: "workspace.switch", arg: "tab" }]);
-    assert.equal(r.state.leader, null);
+    expect(r.runs).toStrictEqual([{ id: "workspace.switch", arg: "tab" }]);
+    expect(r.state.leader).toBeNull();
     // リーダーを出たあとの n は、リーダーの葉には当たらない（Dialog の中のキーとして扱われる）
-    assert.deepEqual(
+    expect(
       press(LINUX, [LEADER_KEY(LINUX), key("t"), key("n")]).runs,
-      [{ id: "workspace.switch", arg: "tab" }],
-    );
+    ).toStrictEqual([{ id: "workspace.switch", arg: "tab" }]);
   });
 
   it("m は、グループではなくマシンのダイアログを開く葉（中の操作はダイアログのキー）", () => {
     const r = press(LINUX, [LEADER_KEY(LINUX), key("m")]);
-    assert.deepEqual(r.runs, [{ id: "machine.dialog" }]);
-    assert.equal(r.state.leader, null);
-    assert.equal(keysOf([], MAC).includes("m"), true);
+    expect(r.runs).toStrictEqual([{ id: "machine.dialog" }]);
+    expect(r.state.leader).toBeNull();
+    expect(keysOf([], MAC).includes("m")).toBe(true);
   });
 });
 
@@ -907,17 +899,14 @@ describe("リーダーの閉じ方（キャラクターが案内を押してい�
   ] as const) {
     const L = LEADER_KEY(mac);
     it(`${os}：Esc で出たときだけ escaped が付く`, () => {
-      assert.equal(press(mac, [L, key("Escape")]).state.escaped, true);
-      assert.equal(
-        press(mac, [L, key("x"), key("Escape")]).state.escaped,
-        true,
-      );
+      expect(press(mac, [L, key("Escape")]).state.escaped).toBe(true);
+      expect(press(mac, [L, key("x"), key("Escape")]).state.escaped).toBe(true);
     });
     it(`${os}：リーダーのキー・Backspace・一覧に無いキー・操作の実行で出たときは付かない`, () => {
-      assert.notEqual(press(mac, [L, L]).state.escaped, true);
-      assert.notEqual(press(mac, [L, key("Backspace")]).state.escaped, true);
-      assert.notEqual(press(mac, [L, key("F13")]).state.escaped, true);
-      assert.notEqual(press(mac, [L, key("y")]).state.escaped, true);
+      expect(press(mac, [L, L]).state.escaped).not.toBe(true);
+      expect(press(mac, [L, key("Backspace")]).state.escaped).not.toBe(true);
+      expect(press(mac, [L, key("F13")]).state.escaped).not.toBe(true);
+      expect(press(mac, [L, key("y")]).state.escaped).not.toBe(true);
     });
   }
 });
@@ -931,49 +920,47 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
 
   it("有効にしていなければ、ブラウザのコマンドは Shortcut にも `?` の一覧にも無く、設定の Shortcut にも書けない", () => {
     setBrowserEnabled(false);
-    assert.deepEqual(browserIds(), []);
-    assert.ok(
+    expect(browserIds()).toStrictEqual([]);
+    expect(
       !helpRows(MAC).some((r) => r.label === T("leader.browser.reload")),
-    );
+    ).toBeTruthy();
     // Cmd+R はリサイズモードのまま
-    assert.deepEqual(
+    expect(
       press(MAC, [key("r", "m", "KeyR")], { browser: true }).runs,
-      [{ id: "pane.resize" }],
-    );
-    assert.deepEqual(
+    ).toStrictEqual([{ id: "pane.resize" }]);
+    expect(
       setUserShortcuts([{ key: "Ctrl+Alt+B", command: "browser.back" }], MAC),
-      [
-        `gui.shortcuts."Ctrl+Alt+B": ${T("shortcut.err.noCommand", { command: "browser.back" })}`,
-      ],
-    );
+    ).toStrictEqual([
+      `gui.shortcuts."Ctrl+Alt+B": ${T("shortcut.err.noCommand", { command: "browser.back" })}`,
+    ]);
     setUserShortcuts([], MAC);
   });
 
   it("リーダーの o のグループは無い（#459。ページへの操作は、リーダーの a で開くブラウザのタブの Dialog の中のキー）", () => {
     for (const on of [false, true]) {
       setBrowserEnabled(on);
-      assert.equal(childrenAt(["o"]), undefined);
-      assert.ok(!helpRows(MAC).some((r) => r.path[0] === "o"));
-      assert.ok(!menuRows([], MAC).some((r) => r.keys === "o"));
+      expect(childrenAt(["o"])).toBeUndefined();
+      expect(!helpRows(MAC).some((r) => r.path[0] === "o")).toBeTruthy();
+      expect(!menuRows([], MAC).some((r) => r.keys === "o")).toBeTruthy();
       for (const k of ["u", "h", "b", "B", "x", "R", "j"]) {
         const r = press(MAC, [
           LEADER_KEY(MAC),
           key("o"),
           key(k, /^[A-Z]$/.test(k) ? "s" : ""),
         ]);
-        assert.deepEqual(r.runs, [], `o ${k}`);
-        assert.equal(r.state.leader, null);
+        expect(r.runs, `o ${k}`).toStrictEqual([]);
+        expect(r.state.leader).toBeNull();
       }
     }
     setBrowserEnabled(false);
   });
 
   describe("有効にしたとき", () => {
-    before(() => setBrowserEnabled(true));
-    after(() => setBrowserEnabled(false));
+    beforeAll(() => setBrowserEnabled(true));
+    afterAll(() => setBrowserEnabled(false));
 
     it("ブラウザのコマンドは、全部木の外（設定の Shortcut だけ）にある。#459 までのリーダーの o の葉と、#456 までの o n・o N", () => {
-      assert.deepEqual(browserIds(), [
+      expect(browserIds()).toStrictEqual([
         "browser.new",
         "browser.incognito",
         "browser.url",
@@ -998,7 +985,7 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
       const repeat = outsideLeaves()
         .filter((n) => n.run.id.startsWith("browser.") && n.repeat)
         .map((n) => n.run.id);
-      assert.deepEqual(repeat, [
+      expect(repeat).toStrictEqual([
         "browser.back",
         "browser.forward",
         "browser.zoomIn",
@@ -1011,16 +998,16 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
         [T("leader.browser.find"), "Cmd+F"],
         [T("leader.browser.zoomIn"), "Cmd+="],
       ])
-        assert.equal(
-          outside.find((r) => r.label === label)?.shortcut,
+        expect(outside.find((r) => r.label === label)?.shortcut, label).toBe(
           shortcut,
-          label,
         );
-      assert.ok(!outside.some((r) => r.label === T("leader.browser.back")));
+      expect(
+        !outside.some((r) => r.label === T("leader.browser.back")),
+      ).toBeTruthy();
     });
 
     it("設定の Shortcut に、ブラウザのコマンド（閉じる・名前を変えるも）を書ける（#459 で木から外しても、書いた設定は壊れない）", () => {
-      assert.deepEqual(
+      expect(
         setUserShortcuts(
           [
             { key: "Ctrl+Alt+B", command: "browser.bookmark" },
@@ -1030,22 +1017,20 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
           ],
           LINUX,
         ),
-        [],
-      );
-      assert.deepEqual(
+      ).toStrictEqual([]);
+      expect(
         press(LINUX, [
           key("b", "ca"),
           key("h", "ca"),
           key("x", "ca"),
           key("r", "ca"),
         ]).runs,
-        [
-          { id: "browser.bookmark" },
-          { id: "browser.back" },
-          { id: "browser.close" },
-          { id: "browser.rename" },
-        ],
-      );
+      ).toStrictEqual([
+        { id: "browser.bookmark" },
+        { id: "browser.back" },
+        { id: "browser.close" },
+        { id: "browser.rename" },
+      ]);
       setUserShortcuts([], LINUX);
     });
 
@@ -1054,39 +1039,37 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
       const R = mac ? key("r", "m", "KeyR") : key("R", "cs", "KeyR");
 
       it(`${os}：ブラウザを出している間だけ、Cmd+R / Ctrl+Shift+R は読み込み直す。ほかのときはリサイズモード`, () => {
-        assert.deepEqual(press(mac, [R], { browser: true }).runs, [
+        expect(press(mac, [R], { browser: true }).runs).toStrictEqual([
           { id: "browser.reload" },
         ]);
-        assert.deepEqual(press(mac, [R]).runs, [{ id: "pane.resize" }]);
+        expect(press(mac, [R]).runs).toStrictEqual([{ id: "pane.resize" }]);
         // リサイズモードの中は、出る（リサイズモードのキーを先にする）
-        assert.deepEqual(
+        expect(
           press(mac, [R], { browser: true, resizeMode: true }).runs,
-          [{ id: "pane.resize" }],
-        );
+        ).toStrictEqual([{ id: "pane.resize" }]);
         // リサイズモードを出るキーの判定（panes.ts）は、ブラウザの Shortcut に取られない
-        assert.equal(shortcutCommand(R, mac)?.id, "pane.resize");
+        expect(shortcutCommand(R, mac)?.id).toBe("pane.resize");
       });
 
       it(`${os}：ブラウザを出している間だけ、${mac ? "Cmd+F" : "Ctrl+F"} はページ内検索（#205）。ほかのときはターミナルに届く`, () => {
         const F = mac ? key("f", "m", "KeyF") : key("f", "c", "KeyF");
-        assert.deepEqual(press(mac, [F], { browser: true }).runs, [
+        expect(press(mac, [F], { browser: true }).runs).toStrictEqual([
           { id: "browser.find" },
         ]);
         const r = press(mac, [F]);
-        assert.deepEqual(r.runs, []);
-        assert.equal(r.passed.length, 1);
+        expect(r.runs).toStrictEqual([]);
+        expect(r.passed.length).toBe(1);
         // リサイズモードの中は受けない
-        assert.deepEqual(
+        expect(
           press(mac, [F], { browser: true, resizeMode: true }).runs,
-          [],
-        );
+        ).toStrictEqual([]);
         // ページにキーがある間も受ける
-        assert.ok(
+        expect(
           interceptKeys(mac).some(
             (k) =>
               k.key === "f" && k.meta === mac && k.ctrl === !mac && !k.shift,
           ),
-        );
+        ).toBeTruthy();
       });
     }
 
@@ -1100,7 +1083,7 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
             if (node.type === "group") continue;
             const s = shortcutOn(node, mac);
             if (!s) continue;
-            assert.equal(seen.has(s), false, `${s}（${path.join(" ")}）`);
+            expect(seen.has(s), `${s}（${path.join(" ")}）`).toBe(false);
             seen.set(s, path.join(" "));
           }
         }
@@ -1116,8 +1099,8 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
           ["Ctrl+=", "Ctrl+0", "Ctrl+,"].includes(s)
         )
           continue;
-        assert.equal(s, "Ctrl+F");
-        assert.ok(node.type === "leaf" && node.shortcutInBrowser);
+        expect(s).toBe("Ctrl+F");
+        expect(node.type === "leaf" && node.shortcutInBrowser).toBeTruthy();
       }
     });
 
@@ -1129,25 +1112,25 @@ describe("内蔵ブラウザ（#202。設定で有効にしたときだけ）", 
             (k) =>
               JSON.stringify({ ...parseSpec(s), enter }) === JSON.stringify(k),
           );
-        assert.ok(has(mac ? "Cmd+K" : "Ctrl+Shift+K", true));
-        assert.ok(has(mac ? "Cmd+Shift+W" : "Ctrl+Shift+W", false));
+        expect(has(mac ? "Cmd+K" : "Ctrl+Shift+K", true)).toBeTruthy();
+        expect(has(mac ? "Cmd+Shift+W" : "Ctrl+Shift+W", false)).toBeTruthy();
         // ペインの Dialog の Shortcut（#597）は渡す。続くキーは受けない
-        assert.ok(has(mac ? "Cmd+Shift+P" : "Ctrl+Shift+P", false));
-        assert.ok(has(mac ? "Cmd+R" : "Ctrl+Shift+R", false));
-        assert.ok(has(mac ? "Cmd+D" : "Ctrl+Shift+D", false));
+        expect(has(mac ? "Cmd+Shift+P" : "Ctrl+Shift+P", false)).toBeTruthy();
+        expect(has(mac ? "Cmd+R" : "Ctrl+Shift+R", false)).toBeTruthy();
+        expect(has(mac ? "Cmd+D" : "Ctrl+Shift+D", false)).toBeTruthy();
         // Cmd+C・Cmd+V（ページのコピー・貼り付け）は渡さない
-        assert.ok(!has(mac ? "Cmd+C" : "Ctrl+Shift+C", false));
-        assert.ok(!has(mac ? "Cmd+V" : "Ctrl+Shift+V", false));
+        expect(!has(mac ? "Cmd+C" : "Ctrl+Shift+C", false)).toBeTruthy();
+        expect(!has(mac ? "Cmd+V" : "Ctrl+Shift+V", false)).toBeTruthy();
       }
     });
   });
 });
 
 describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
-  after(() => setUserShortcuts([], LINUX));
+  afterAll(() => setUserShortcuts([], LINUX));
 
   it("リーダーから外した h j k l のコマンド（pane.focus。#597）は、設定の Shortcut に足せ、`?` の一覧には Shortcut のある分だけ出る", () => {
-    assert.deepEqual(
+    expect(
       setUserShortcuts(
         [
           { key: "Ctrl+Alt+J", command: "pane.focus:down" },
@@ -1155,24 +1138,23 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
         ],
         LINUX,
       ),
-      [],
-    );
+    ).toStrictEqual([]);
     const rows = helpRows(LINUX);
     const of = (label: string) => rows.find((r) => r.label === label)?.shortcut;
-    assert.equal(of(T("leader.pane.focus.left")), "Ctrl+Alt+H");
-    assert.equal(of(T("leader.pane.focus.down")), "Ctrl+Alt+J");
-    assert.equal(of(T("leader.pane.focus.up")), undefined);
+    expect(of(T("leader.pane.focus.left"))).toBe("Ctrl+Alt+H");
+    expect(of(T("leader.pane.focus.down"))).toBe("Ctrl+Alt+J");
+    expect(of(T("leader.pane.focus.up"))).toBeUndefined();
     // 押しっぱなしの繰り返しも受ける（リーダーにあったときの葉と同じ）
     const held = route(IDLE, { ...key("j", "ca"), repeat: true }, env(LINUX));
-    assert.equal(held.consume && held.repeat, true);
-    assert.deepEqual(press(LINUX, [key("j", "ca"), key("h", "ca")]).runs, [
+    expect(held.consume && held.repeat).toBe(true);
+    expect(press(LINUX, [key("j", "ca"), key("h", "ca")]).runs).toStrictEqual([
       { id: "pane.focus", arg: "down" },
       { id: "pane.focus", arg: "left" },
     ]);
   });
 
   it("木の外のペインの操作（#457）は、設定の Shortcut に足せる。既定の Shortcut のある行には並べて出し、無いものは行が増える", () => {
-    assert.deepEqual(
+    expect(
       setUserShortcuts(
         [
           { key: "Ctrl+Alt+J", command: "pane.split:down" },
@@ -1182,25 +1164,22 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
         ],
         LINUX,
       ),
-      [],
-    );
-    assert.deepEqual(
+    ).toStrictEqual([]);
+    expect(
       press(LINUX, [key("h", "ca"), key("s", "ca"), key("a", "ca")]).runs,
-      [
-        { id: "pane.split", arg: "left" },
-        { id: "pane.swap", arg: "right" },
-        { id: "tab.panes" },
-      ],
-    );
+    ).toStrictEqual([
+      { id: "pane.split", arg: "left" },
+      { id: "pane.swap", arg: "right" },
+      { id: "tab.panes" },
+    ]);
     const rows = helpRows(LINUX);
     const of = (label: string) => rows.find((r) => r.label === label)?.shortcut;
-    assert.equal(of(T("leader.pane.split.down")), "Ctrl+Shift+E, Ctrl+Alt+J");
-    assert.equal(of(T("leader.pane.split.left")), "Ctrl+Alt+H");
-    assert.equal(of(T("leader.pane.swap.right")), "Ctrl+Alt+S");
-    assert.equal(of(T("leader.pane.swap.left")), undefined);
+    expect(of(T("leader.pane.split.down"))).toBe("Ctrl+Shift+E, Ctrl+Alt+J");
+    expect(of(T("leader.pane.split.left"))).toBe("Ctrl+Alt+H");
+    expect(of(T("leader.pane.swap.right"))).toBe("Ctrl+Alt+S");
+    expect(of(T("leader.pane.swap.left"))).toBeUndefined();
     // 木の葉（p）に足した Shortcut は、既定の Shortcut（#597）と並んで、その行に出る
-    assert.equal(
-      rows.find((r) => r.path.join(" ") === "p")?.shortcut,
+    expect(rows.find((r) => r.path.join(" ") === "p")?.shortcut).toBe(
       "Ctrl+Shift+P, Ctrl+Alt+A",
     );
   });
@@ -1214,16 +1193,16 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       ],
       LINUX,
     );
-    assert.deepEqual(problems, []);
+    expect(problems).toStrictEqual([]);
     const r = press(LINUX, [key("n", "ca"), key("j", "a"), key("+", "c")]);
-    assert.deepEqual(r.runs, [
+    expect(r.runs).toStrictEqual([
       { id: "workspace.new" },
       { id: "pane.focus", arg: "down" },
       { id: "scale", arg: "in" },
     ]);
-    assert.equal(r.passed.length, 0);
+    expect(r.passed.length).toBe(0);
     // 足していないキーは今までどおりターミナルに届く
-    assert.equal(press(LINUX, [key("j", "")]).passed.length, 1);
+    expect(press(LINUX, [key("j", "")]).passed.length).toBe(1);
   });
 
   it("リーダーの木に無いワークスペースのコマンド（#296）も、Shortcut に足せる（引数つきも）。`?` の一覧では、w の下ではなく、最後の Shortcut だけの操作に並ぶ", () => {
@@ -1238,7 +1217,7 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       ],
       LINUX,
     );
-    assert.deepEqual(problems, []);
+    expect(problems).toStrictEqual([]);
     const r = press(LINUX, [
       key("1", "ca"),
       key("j", "ca"),
@@ -1247,7 +1226,7 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       key("x", "ca"),
       key("r", "ca"),
     ]);
-    assert.deepEqual(r.runs, [
+    expect(r.runs).toStrictEqual([
       { id: "workspace.nth", arg: 0 },
       { id: "workspace.step", arg: "next" },
       { id: "workspace.move", arg: "up" },
@@ -1256,15 +1235,16 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       { id: "workspace.rename" },
     ]);
     const rows = helpRows(LINUX);
-    assert.ok(!rows.some((r) => r.path[0] === "w" && r.path.length > 1));
-    assert.equal(
-      rows.find((r) => r.label === T("leader.ws.close"))?.shortcut,
+    expect(
+      !rows.some((r) => r.path[0] === "w" && r.path.length > 1),
+    ).toBeTruthy();
+    expect(rows.find((r) => r.label === T("leader.ws.close"))?.shortcut).toBe(
       "Ctrl+Alt+X",
     );
   });
 
   it("同じキーの既定の Shortcut に勝ち、none なら既定の Shortcut を消すだけ", () => {
-    assert.deepEqual(
+    expect(
       setUserShortcuts(
         [
           { key: "Ctrl+Shift+D", command: "pane.close" },
@@ -1272,18 +1252,17 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
         ],
         LINUX,
       ),
-      [],
-    );
-    assert.deepEqual(press(LINUX, [key("D", "cs")]).runs, [
+    ).toStrictEqual([]);
+    expect(press(LINUX, [key("D", "cs")]).runs).toStrictEqual([
       { id: "pane.close" },
     ]);
-    assert.equal(press(LINUX, [key("E", "cs")]).passed.length, 1);
+    expect(press(LINUX, [key("E", "cs")]).passed.length).toBe(1);
     // `?` の一覧：消した・奪われた既定の Shortcut は出ず、足した Shortcut は最初の行に出る
     const rows = helpRows(LINUX);
     const of = (label: string) => rows.find((r) => r.label === label);
-    assert.equal(of(T("leader.pane.split.right")), undefined);
-    assert.equal(of(T("leader.pane.split.down")), undefined);
-    assert.equal(of(T("leader.pane.close"))?.shortcut, "Ctrl+Shift+D");
+    expect(of(T("leader.pane.split.right"))).toBeUndefined();
+    expect(of(T("leader.pane.split.down"))).toBeUndefined();
+    expect(of(T("leader.pane.close"))?.shortcut).toBe("Ctrl+Shift+D");
   });
 
   it("間違いは理由を返し、ほかの Shortcut は使う", () => {
@@ -1298,13 +1277,13 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       ],
       LINUX,
     );
-    assert.equal(problems.length, 5);
-    assert.match(problems[0], /nothing\.here/);
-    assert.match(problems[1], /Hyper/);
-    assert.ok(problems[3].endsWith(T("shortcut.err.leader")));
+    expect(problems.length).toBe(5);
+    expect(problems[0]).toMatch(/nothing\.here/);
+    expect(problems[1]).toMatch(/Hyper/);
+    expect(problems[3].endsWith(T("shortcut.err.leader"))).toBeTruthy();
     // 内蔵ブラウザを使わないときは、browser.* は使えない
-    assert.match(problems[4], /browser\.new/);
-    assert.deepEqual(press(LINUX, [key("y", "ca")]).runs, [
+    expect(problems[4]).toMatch(/browser\.new/);
+    expect(press(LINUX, [key("y", "ca")]).runs).toStrictEqual([
       { id: "clipboard.history" },
     ]);
   });
@@ -1318,10 +1297,10 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       ],
       LINUX,
     );
-    assert.equal(problems.length, 1);
-    assert.match(problems[0], /Foo/);
+    expect(problems.length).toBe(1);
+    expect(problems[0]).toMatch(/Foo/);
     const r = press(LINUX, [key("Enter", "ca"), key("ArrowLeft", "ca")]);
-    assert.deepEqual(r.runs, [
+    expect(r.runs).toStrictEqual([
       { id: "workspace.new" },
       { id: "pane.focus", arg: "left" },
     ]);
@@ -1337,11 +1316,11 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       ],
       LINUX,
     );
-    assert.equal(problems.length, 1);
-    assert.deepEqual(press(LINUX, [key("n", "ca")]).runs, [
+    expect(problems.length).toBe(1);
+    expect(press(LINUX, [key("n", "ca")]).runs).toStrictEqual([
       { id: "workspace.close" },
     ]);
-    assert.deepEqual(press(LINUX, [key("m", "ca")]).runs, [
+    expect(press(LINUX, [key("m", "ca")]).runs).toStrictEqual([
       { id: "workspace.new" },
     ]);
   });
@@ -1354,20 +1333,19 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
       { key: "Ctrl+Alt+N", command: "tab.create" },
     ];
     const off = setUserShortcuts(list, LINUX);
-    assert.equal(off.length, 2);
-    assert.match(off[0], /browser\.new/);
-    assert.match(off[1], /browser\.incognito/);
-    assert.deepEqual(press(LINUX, [key("d", "ca"), key("n", "ca")]).runs, [
+    expect(off.length).toBe(2);
+    expect(off[0]).toMatch(/browser\.new/);
+    expect(off[1]).toMatch(/browser\.incognito/);
+    expect(press(LINUX, [key("d", "ca"), key("n", "ca")]).runs).toStrictEqual([
       { id: "db.open" },
       { id: "tab.create" },
     ]);
     setBrowserEnabled(true);
     try {
-      assert.deepEqual(setUserShortcuts(list, LINUX), []);
-      assert.deepEqual(press(LINUX, [key("b", "ca"), key("i", "ca")]).runs, [
-        { id: "browser.new" },
-        { id: "browser.incognito" },
-      ]);
+      expect(setUserShortcuts(list, LINUX)).toStrictEqual([]);
+      expect(press(LINUX, [key("b", "ca"), key("i", "ca")]).runs).toStrictEqual(
+        [{ id: "browser.new" }, { id: "browser.incognito" }],
+      );
     } finally {
       setBrowserEnabled(false);
     }
@@ -1375,11 +1353,11 @@ describe("設定で足す Shortcut（[gui.shortcuts]）", () => {
 
   it("ページに渡すキーに入る", () => {
     setUserShortcuts([{ key: "Ctrl+Alt+N", command: "workspace.new" }], LINUX);
-    assert.ok(
+    expect(
       interceptKeys(LINUX).some(
         (k) => k.ctrl && k.alt && k.key === "n" && !k.enter,
       ),
-    );
+    ).toBeTruthy();
   });
 });
 
@@ -1390,31 +1368,28 @@ describe("Detached Window のリーダー（#614）", () => {
     for (const mac of [MAC, LINUX]) {
       const run = (k: string) =>
         press(mac, [LEADER_KEY(mac), key(k)], ENV).runs;
-      assert.deepEqual(run("w"), [{ id: "workspace.switch" }]);
-      assert.deepEqual(run("t"), [{ id: "workspace.switch", arg: "tab" }]);
-      assert.deepEqual(run("n"), [{ id: "tab.create" }]);
-      assert.deepEqual(run("d"), [{ id: "tab.detach" }]);
-      assert.deepEqual(run("p"), [{ id: "tab.panes" }]);
-      assert.deepEqual(run("a"), []);
-      assert.deepEqual(run("x"), []);
+      expect(run("w")).toStrictEqual([{ id: "workspace.switch" }]);
+      expect(run("t")).toStrictEqual([{ id: "workspace.switch", arg: "tab" }]);
+      expect(run("n")).toStrictEqual([{ id: "tab.create" }]);
+      expect(run("d")).toStrictEqual([{ id: "tab.detach" }]);
+      expect(run("p")).toStrictEqual([{ id: "tab.panes" }]);
+      expect(run("a")).toStrictEqual([]);
+      expect(run("x")).toStrictEqual([]);
     }
   });
 
   it("ペインの Dialog を開けないタブには、p が無い", () => {
     const tree = detachedLeader(false);
     const r = press(LINUX, [LEADER_KEY(LINUX), key("p")], { tree });
-    assert.deepEqual(r.runs, []);
-    assert.equal(
-      menuRows([], LINUX, tree).some((m) => m.keys === "p"),
-      false,
-    );
+    expect(r.runs).toStrictEqual([]);
+    expect(menuRows([], LINUX, tree).some((m) => m.keys === "p")).toBe(false);
   });
 
   it("リーダーを通さない Shortcut は受けない（shortcuts が偽）。リーダーのキーは受ける", () => {
     const r = press(MAC, [key("w", "m")], ENV);
-    assert.deepEqual(r.runs, []);
-    assert.equal(r.passed.length, 1);
-    assert.deepEqual(press(MAC, [LEADER_KEY(MAC)], ENV).state.leader, []);
+    expect(r.runs).toStrictEqual([]);
+    expect(r.passed.length).toBe(1);
+    expect(press(MAC, [LEADER_KEY(MAC)], ENV).state.leader).toStrictEqual([]);
   });
 });
 
@@ -1443,16 +1418,15 @@ describe("設定の画面の Shortcut の一覧", () => {
         ],
         MAC,
       );
-      assert.equal(find("Cmd+,")?.command, "settings.open");
-      assert.equal(find("Cmd+,")?.source, undefined);
-      assert.equal(find("Ctrl+Alt+N")?.source, 0);
+      expect(find("Cmd+,")?.command).toBe("settings.open");
+      expect(find("Cmd+,")?.source).toBeUndefined();
+      expect(find("Ctrl+Alt+N")?.source).toBe(0);
       const off = listShortcuts(MAC).filter((s) => s.key === "Cmd+D");
-      assert.deepEqual(
-        off.map((s) => [s.command, s.source]),
-        [["none", 1]],
-      );
+      expect(off.map((s) => [s.command, s.source])).toStrictEqual([
+        ["none", 1],
+      ]);
       // 何を消しているかが分かる
-      assert.notEqual(off[0]?.label, "");
+      expect(off[0]?.label).not.toBe("");
     } finally {
       reset();
     }
@@ -1462,8 +1436,8 @@ describe("設定の画面の Shortcut の一覧", () => {
     try {
       setBrowserEnabled(true);
       const keys = listShortcuts(MAC).map((s) => s.key);
-      assert.equal(new Set(keys).size, keys.length);
-      assert.match(find("Cmd+R")?.label ?? "", / \/ /);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(find("Cmd+R")?.label ?? "").toMatch(/ \/ /);
     } finally {
       reset();
     }
@@ -1471,7 +1445,7 @@ describe("設定の画面の Shortcut の一覧", () => {
 
   it("選べる操作の名前は、どれも設定に書ける", () => {
     const list = commandChoices();
-    assert.deepEqual(
+    expect(
       setUserShortcuts(
         list.map((c, i) => ({
           key: `Ctrl+Alt+${String.fromCharCode(0x4e00 + i)}`,
@@ -1479,38 +1453,44 @@ describe("設定の画面の Shortcut の一覧", () => {
         })),
         MAC,
       ),
-      [],
-    );
+    ).toStrictEqual([]);
     reset();
-    assert.ok(list.every((c) => c.label !== ""));
+    expect(list.every((c) => c.label !== "")).toBeTruthy();
   });
 
   it("押したキーを、設定の書き方にする", () => {
     const key = (e: KeyLike) => writeKey(e, MAC);
-    assert.deepEqual(key(ev("D", "KeyD", { metaKey: true, shiftKey: true })), {
+    expect(
+      key(ev("D", "KeyD", { metaKey: true, shiftKey: true })),
+    ).toStrictEqual({
       key: "Cmd+Shift+D",
     });
     // Option を押すと字が替わるキーは、物理キーの字にする
-    assert.deepEqual(key(ev("˜", "KeyN", { ctrlKey: true, altKey: true })), {
-      key: "Ctrl+Alt+N",
-    });
-    assert.deepEqual(key(ev(",", "Comma", { metaKey: true })), {
+    expect(key(ev("˜", "KeyN", { ctrlKey: true, altKey: true }))).toStrictEqual(
+      {
+        key: "Ctrl+Alt+N",
+      },
+    );
+    expect(key(ev(",", "Comma", { metaKey: true }))).toStrictEqual({
       key: "Cmd+,",
     });
-    assert.deepEqual(key(ev(" ", "Space", { ctrlKey: true })), {
+    expect(key(ev(" ", "Space", { ctrlKey: true }))).toStrictEqual({
       key: "Ctrl+Space",
     });
     // Option+Space は、Mac では空白でない字になる
-    assert.deepEqual(key(ev("\u00a0", "Space", { altKey: true })), {
+    expect(key(ev("\u00a0", "Space", { altKey: true }))).toStrictEqual({
       key: "Alt+Space",
     });
     // 字のまま打てるなら、物理キーの字（QWERTY の Q の所）でなく、その字
-    assert.deepEqual(key(ev("a", "KeyQ", { ctrlKey: true })), {
+    expect(key(ev("a", "KeyQ", { ctrlKey: true }))).toStrictEqual({
       key: "Ctrl+A",
     });
-    assert.equal(key(ev("Meta", "MetaLeft", { metaKey: true })), null);
-    assert.ok(key(ev("a", "KeyA"))?.error);
-    assert.ok(key(ev("k", "KeyK", { metaKey: true }))?.error, "リーダー");
+    expect(key(ev("Meta", "MetaLeft", { metaKey: true }))).toBeNull();
+    expect(key(ev("a", "KeyA"))?.error).toBeTruthy();
+    expect(
+      key(ev("k", "KeyK", { metaKey: true }))?.error,
+      "リーダー",
+    ).toBeTruthy();
   });
 
   it("+ と = は同じキー。付けた操作は、既定の Shortcut に勝つ", () => {
@@ -1521,10 +1501,12 @@ describe("設定の画面の Shortcut の一覧", () => {
       ]) {
         reset();
         const k = writeKey(e, MAC);
-        assert.deepEqual(k, { key: "Cmd+=" });
+        expect(k).toStrictEqual({ key: "Cmd+=" });
         for (const written of [k?.key ?? "", "Cmd++", "Cmd+Shift++"]) {
           setUserShortcuts([{ key: written, command: "tab.new" }], MAC);
-          assert.deepEqual(shortcutCommand(e, MAC), { id: "tab.new" }, written);
+          expect(shortcutCommand(e, MAC), written).toStrictEqual({
+            id: "tab.new",
+          });
         }
       }
     } finally {
@@ -1535,10 +1517,9 @@ describe("設定の画面の Shortcut の一覧", () => {
   it("設定に別の書き方で書いてあるキーは、その書き方のまま書く", () => {
     try {
       setUserShortcuts([{ key: "ctrl+alt+n", command: "tab.new" }], MAC);
-      assert.deepEqual(
+      expect(
         writeKey(ev("n", "KeyN", { ctrlKey: true, altKey: true }), MAC),
-        { key: "ctrl+alt+n" },
-      );
+      ).toStrictEqual({ key: "ctrl+alt+n" });
     } finally {
       reset();
     }

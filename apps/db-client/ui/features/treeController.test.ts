@@ -1,18 +1,8 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { DbRef } from "#desktop/features/workspaces/model.ts";
 import type { DbCatalog } from "#desktop/infrastructure/rpc/protocol.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createDbTree } = await import("./treeController.ts");
 const { PasswordCancelled, PasswordNeeded } = await import("./model.ts");
@@ -40,7 +30,7 @@ function setup(opts: {
   const asked: string[] = [];
   const [focused, focus] = createSignal(opts.focused);
   const [machine, setMachine] = createSignal(opts.machine ?? "up");
-  const unused = () => assert.fail("not used");
+  const unused = () => expect.unreachable("not used");
   const deps: Deps = {
     store: undefined,
     refOf: ref,
@@ -87,31 +77,31 @@ function setup(opts: {
 describe("スキーマの一覧を、出したら自分で聞く", () => {
   it("キーを向けていない Pane の分も、押さなくても聞く", async () => {
     const s = setup({});
-    assert.deepEqual(await s.sent(), ["d1", "d2"]);
-    assert.equal(s.tree.catalogOf("d1").catalog, CATALOG);
-    assert.equal(s.tree.catalogOf("d2").catalog, CATALOG);
+    expect(await s.sent()).toStrictEqual(["d1", "d2"]);
+    expect(s.tree.catalogOf("d1").catalog).toBe(CATALOG);
+    expect(s.tree.catalogOf("d2").catalog).toBe(CATALOG);
     s.focus("d1");
-    assert.deepEqual(await s.sent(), []);
+    expect(await s.sent()).toStrictEqual([]);
     s.dispose();
   });
 
   it("起動の直後は、マシンにつながるのを待って聞く", async () => {
     const s = setup({ machine: "starting" });
-    assert.deepEqual(await s.sent(), []);
-    assert.equal(s.tree.catalogOf("d1").error, undefined);
+    expect(await s.sent()).toStrictEqual([]);
+    expect(s.tree.catalogOf("d1").error).toBeUndefined();
     s.setMachine("up");
-    assert.deepEqual(await s.sent(), ["d1", "d2"]);
+    expect(await s.sent()).toStrictEqual(["d1", "d2"]);
     s.dispose();
   });
 
   it("つながっていなければ理由を出し、つながったら聞き直す", async () => {
     const s = setup({ machine: "down", focused: "d1" });
-    assert.deepEqual(await s.sent(), []);
-    assert.equal(s.tree.catalogOf("d1").error, "not connected");
+    expect(await s.sent()).toStrictEqual([]);
+    expect(s.tree.catalogOf("d1").error).toBe("not connected");
     s.setMachine("up");
-    assert.deepEqual(await s.sent(), ["d1 ask", "d2"]);
-    assert.equal(s.tree.catalogOf("d1").error, undefined);
-    assert.equal(s.tree.catalogOf("d1").catalog, CATALOG);
+    expect(await s.sent()).toStrictEqual(["d1 ask", "d2"]);
+    expect(s.tree.catalogOf("d1").error).toBeUndefined();
+    expect(s.tree.catalogOf("d1").catalog).toBe(CATALOG);
     s.dispose();
   });
 
@@ -120,16 +110,16 @@ describe("スキーマの一覧を、出したら自分で聞く", () => {
       answer: (ask) =>
         Promise.reject(ask ? new PasswordCancelled() : new PasswordNeeded()),
     });
-    assert.deepEqual(await s.sent(), ["d1", "d2"]);
-    assert.ok(s.tree.catalogOf("d1").error);
+    expect(await s.sent()).toStrictEqual(["d1", "d2"]);
+    expect(s.tree.catalogOf("d1").error).toBeTruthy();
     s.focus("d1");
-    assert.deepEqual(await s.sent(), ["d1 ask"]);
+    expect(await s.sent()).toStrictEqual(["d1 ask"]);
     // やめたら、行き来しても、もう聞かない（「読み直す」で聞く）
     s.focus(undefined);
     s.focus("d1");
-    assert.deepEqual(await s.sent(), []);
+    expect(await s.sent()).toStrictEqual([]);
     void s.tree.reloadCatalog("d1");
-    assert.deepEqual(await s.sent(), ["d1 ask"]);
+    expect(await s.sent()).toStrictEqual(["d1 ask"]);
     s.dispose();
   });
 
@@ -144,23 +134,23 @@ describe("スキーマの一覧を、出したら自分で聞く", () => {
               refuse = () => (was(), no(new PasswordNeeded()));
             }),
     });
-    assert.deepEqual(await s.sent(), ["d1", "d2"]);
+    expect(await s.sent()).toStrictEqual(["d1", "d2"]);
     s.focus("d2");
-    assert.deepEqual(await s.sent(), []);
+    expect(await s.sent()).toStrictEqual([]);
     refuse();
-    assert.deepEqual(await s.sent(), ["d2 ask"]);
-    assert.equal(s.tree.catalogOf("d2").catalog, CATALOG);
+    expect(await s.sent()).toStrictEqual(["d2 ask"]);
+    expect(s.tree.catalogOf("d2").catalog).toBe(CATALOG);
     s.dispose();
   });
 
   it("DB が断ったら、理由を出したままにし、自分では繰り返さない", async () => {
     const s = setup({ answer: () => Promise.reject(new Error("refused")) });
-    assert.deepEqual(await s.sent(), ["d1", "d2"]);
-    assert.equal(s.tree.catalogOf("d1").error, "refused");
+    expect(await s.sent()).toStrictEqual(["d1", "d2"]);
+    expect(s.tree.catalogOf("d1").error).toBe("refused");
     s.focus("d1");
     s.setMachine("down");
     s.setMachine("up");
-    assert.deepEqual(await s.sent(), []);
+    expect(await s.sent()).toStrictEqual([]);
     s.dispose();
   });
 });

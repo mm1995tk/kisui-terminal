@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
 import type { ContextItem } from "../workspace-context/items.ts";
 import { GLOBAL } from "../workspace-context/items.ts";
@@ -53,15 +52,13 @@ test("App は、自分のいるワークスペースのコンテキストと Glo
     itemsNow: (gid) => items[gid] ?? [],
   });
   const c = contextOf(dbKey("d1"));
-  assert.equal(c.workspace, "main");
-  assert.deepEqual(
-    c.items.map((i) => (i.kind === "url" ? i.url : i.path)),
+  expect(c.workspace).toBe("main");
+  expect(c.items.map((i) => (i.kind === "url" ? i.url : i.path))).toStrictEqual(
     ["https://example.com/spec", "/work"],
   );
-  assert.deepEqual(
-    c.global.map((i) => i.kind === "url" && i.url),
-    ["https://example.com/other"],
-  );
+  expect(c.global.map((i) => i.kind === "url" && i.url)).toStrictEqual([
+    "https://example.com/other",
+  ]);
 });
 
 test("どのワークスペースにも無い中身には、何も渡さない", () => {
@@ -70,5 +67,5 @@ test("どのワークスペースにも無い中身には、何も渡さない",
     gws,
     itemsNow: () => [URL_ITEM],
   });
-  assert.equal(contextOf(dbKey("gone")), NO_CONTEXT);
+  expect(contextOf(dbKey("gone"))).toBe(NO_CONTEXT);
 });

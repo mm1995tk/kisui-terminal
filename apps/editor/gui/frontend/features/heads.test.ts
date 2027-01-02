@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { headsOf } from "./heads.ts";
 import type { Bar, View } from "../../schema/wire.ts";
@@ -17,11 +16,11 @@ describe("headsOf", () => {
 
   it("区画が 1 つなら、その見出しを帯に出す", () => {
     const got = headsOf([], a);
-    assert.equal(got.top?.left?.[0]?.s, "a.go");
-    assert.equal(got.sole, true);
+    expect(got.top?.left?.[0]?.s).toBe("a.go");
+    expect(got.sole).toBe(true);
     // 中を 2 つに分けた区画（差分の左右・プレビュー）も、区画としては 1 つ
     const diff = { kind: "split", border: "diff", head: bar("d.go") } as View;
-    assert.equal(headsOf([], diff).top?.left?.[0]?.s, "d.go");
+    expect(headsOf([], diff).top?.left?.[0]?.s).toBe("d.go");
   });
 
   it("左右に分けているときは、帯には出さず、それぞれの区画に任せる", () => {
@@ -31,7 +30,7 @@ describe("headsOf", () => {
       first: a,
       second: b,
     } as View;
-    assert.deepEqual(headsOf([], two), {
+    expect(headsOf([], two)).toStrictEqual({
       top: undefined,
       rest: [],
       sole: false,
@@ -40,12 +39,12 @@ describe("headsOf", () => {
 
   it("差分モードでは、比べているものを帯に出し、注意は下に残す", () => {
     const got = headsOf([bar("DIFF"), bar("⚠")], a);
-    assert.equal(got.top?.left?.[0]?.s, "DIFF");
-    assert.deepEqual(got.rest, [bar("⚠")]);
-    assert.equal(got.sole, false);
+    expect(got.top?.left?.[0]?.s).toBe("DIFF");
+    expect(got.rest).toStrictEqual([bar("⚠")]);
+    expect(got.sole).toBe(false);
   });
 
   it("何も開いていなければ、何も出さない", () => {
-    assert.equal(headsOf([], null).top, undefined);
+    expect(headsOf([], null).top).toBeUndefined();
   });
 });

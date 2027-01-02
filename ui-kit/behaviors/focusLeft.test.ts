@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import { focusLeft } from "./focusLeft.ts";
 
@@ -11,12 +10,12 @@ const el = {} as Element;
 el.contains = (n) => n === el || n === button;
 
 it("kisui のほかの所を押した・内蔵ブラウザのページを押して画面からフォーカスを外したときは、やめる", () => {
-  assert.equal(focusLeft(el, other), true);
-  assert.equal(focusLeft(el, body), true);
-  assert.equal(focusLeft(el, null), true);
+  expect(focusLeft(el, other)).toBe(true);
+  expect(focusLeft(el, body)).toBe(true);
+  expect(focusLeft(el, null)).toBe(true);
 });
 
 it("ほかのアプリに切り替えただけ・中の別の要素へ移っただけなら、やめない", () => {
-  assert.equal(focusLeft(el, el), false);
-  assert.equal(focusLeft(el, button), false);
+  expect(focusLeft(el, el)).toBe(false);
+  expect(focusLeft(el, button)).toBe(false);
 });

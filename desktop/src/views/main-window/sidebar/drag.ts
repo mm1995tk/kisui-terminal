@@ -3,7 +3,7 @@
 // 落とし先は、つかんだ行の端が、隣の行の 4 分の 1 を越えたかで決める（下へなら下端、上へなら上端。越えたら、その行はよける）。
 // つかんだ行は不透明で、手を離すと落ちる先までなめらかに動いてから並べ替える（#311）。落ちる先には、薄い枠を出す。
 // 並びそのものは持たない（落とし先を「どの行の前か」で呼ぶ側に返し、features/workspaces/ の controller が model.ts の moveBefore・moveTabBefore で動かして覚える）。
-// DOM を触るのは startDrag だけ。落とし先を決める dropBefore、よける量を決める layoutShifts と、自動のスクロールの量 edgeScroll は DOM を使わない（node --test で確かめられる）。
+// DOM を触るのは startDrag だけ。落とし先を決める dropBefore、よける量を決める layoutShifts と、自動のスクロールの量 edgeScroll は DOM を使わない。
 //
 // 行の DOM は、ドラッグの途中でも作り直される（サイドバーの行は、ターミナルの題名や git の知らせで作り直される）。
 // そのため、行の要素を覚えず、動くたびに items() で引き直す。動かしている行も、そのたびに印を付け直す。

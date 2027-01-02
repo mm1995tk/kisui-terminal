@@ -1,17 +1,7 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { Switcher } from "./createSwitcher.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createEffect, createMemo, createRoot, createSignal } =
   await import("solid-js");
 const { createSwitcherSlide } = await import("./slide.ts");
@@ -73,13 +63,13 @@ describe("サイドバーをずらす段階", () => {
     const p = opened();
     s.set(p);
     tick();
-    assert.equal(s.slide.phase(), "open");
+    expect(s.slide.phase()).toBe("open");
     s.set(undefined);
-    assert.equal(s.slide.phase(), "leaving");
+    expect(s.slide.phase()).toBe("leaving");
     finish.forEach((f) => f());
     await settle();
-    assert.equal(s.slide.phase(), undefined);
-    assert.deepEqual(s.shown, [undefined, p, undefined]);
+    expect(s.slide.phase()).toBeUndefined();
+    expect(s.shown).toStrictEqual([undefined, p, undefined]);
     s.dispose();
   });
 
@@ -92,8 +82,8 @@ describe("サイドバーをずらす段階", () => {
     s.set(next);
     finish.forEach((f) => f());
     await settle();
-    assert.equal(s.slide.shown(), next);
-    assert.notEqual(s.slide.phase(), "leaving");
+    expect(s.slide.shown()).toBe(next);
+    expect(s.slide.phase()).not.toBe("leaving");
     s.dispose();
   });
 
@@ -103,10 +93,10 @@ describe("サイドバーをずらす段階", () => {
     s.set(opened());
     tick();
     tick();
-    assert.equal(s.slide.phase(), "start");
+    expect(s.slide.phase()).toBe("start");
     delete dataset.pagesFront;
     tick();
-    assert.equal(s.slide.phase(), "open");
+    expect(s.slide.phase()).toBe("open");
     s.dispose();
   });
 
@@ -115,7 +105,7 @@ describe("サイドバーをずらす段階", () => {
     dataset.pagesFront = "";
     s.set(opened());
     for (let i = 0; i < 11; i++) tick();
-    assert.equal(s.slide.phase(), "open");
+    expect(s.slide.phase()).toBe("open");
     s.dispose();
   });
 
@@ -123,7 +113,7 @@ describe("サイドバーをずらす段階", () => {
     const s = setup();
     s.set(opened());
     s.set(undefined);
-    assert.equal(s.slide.phase(), undefined);
+    expect(s.slide.phase()).toBeUndefined();
     s.dispose();
   });
 });

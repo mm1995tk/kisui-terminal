@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ALLOW_DELAY_MS } from "../allowDelay.ts";
 import {
@@ -28,10 +27,12 @@ const open = (id: string, from: string) =>
   });
 
 describe("別のマシンからの頼みを、人に聞く", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
   afterEach(() => {
     resetPaneApprovals();
-    mock.timers.reset();
+    vi.useRealTimers();
   });
 
   it("頼みは 1 つずつ、来た順に出す。答えたら次を出す", async () => {
@@ -45,37 +46,37 @@ describe("別のマシンからの頼みを、人に聞く", () => {
       text: "ls",
     });
     const first = currentPaneApproval();
-    assert.equal(first?.id, "r1");
-    mock.timers.tick(ALLOW_DELAY_MS);
+    expect(first?.id).toBe("r1");
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
     if (first?.kind === "open") first.resolve("allow-ask");
-    assert.equal(await a, "allow-ask");
+    expect(await a).toBe("allow-ask");
     const second = currentPaneApproval();
-    assert.equal(second?.id, "r2");
-    mock.timers.tick(ALLOW_DELAY_MS);
+    expect(second?.id).toBe("r2");
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
     if (second?.kind === "op") second.resolve(true);
-    assert.equal(await b, true);
-    assert.equal(currentPaneApproval(), undefined);
+    expect(await b).toBe(true);
+    expect(currentPaneApproval()).toBeUndefined();
   });
 
   it("出したばかりの頼み（取り下げで替わった直後を含む）を許す答えは効かず、断る答えは効く", async () => {
     const a = open("r1", "dev");
     const b = open("r2", "dev");
-    mock.timers.tick(ALLOW_DELAY_MS);
-    assert.equal(canAllowPaneApproval(), true);
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
+    expect(canAllowPaneApproval()).toBe(true);
     cancelPaneApproval("dev", "r1");
-    assert.equal(await a, "deny");
+    expect(await a).toBe("deny");
     const shown = currentPaneApproval();
-    assert.equal(shown?.id, "r2");
-    assert.equal(canAllowPaneApproval(), false);
+    expect(shown?.id).toBe("r2");
+    expect(canAllowPaneApproval()).toBe(false);
     if (shown?.kind === "open") shown.resolve("allow");
-    assert.equal(currentPaneApproval(), shown);
-    mock.timers.tick(ALLOW_DELAY_MS - 1);
+    expect(currentPaneApproval()).toBe(shown);
+    vi.advanceTimersByTime(ALLOW_DELAY_MS - 1);
     if (shown?.kind === "open") shown.resolve("allow-ask");
-    assert.equal(currentPaneApproval(), shown);
-    mock.timers.tick(1);
-    assert.equal(canAllowPaneApproval(), true);
+    expect(currentPaneApproval()).toBe(shown);
+    vi.advanceTimersByTime(1);
+    expect(canAllowPaneApproval()).toBe(true);
     if (shown?.kind === "open") shown.resolve("allow");
-    assert.equal(await b, "allow");
+    expect(await b).toBe("allow");
 
     const c = askPaneOp({
       kind: "op",
@@ -87,9 +88,9 @@ describe("別のマシンからの頼みを、人に聞く", () => {
     });
     const op = currentPaneApproval();
     if (op?.kind === "op") op.resolve(true);
-    assert.equal(currentPaneApproval(), op);
+    expect(currentPaneApproval()).toBe(op);
     if (op?.kind === "op") op.resolve(false);
-    assert.equal(await c, false);
+    expect(await c).toBe(false);
   });
 
   it("取り下げた頼みは、断ったことにして片付ける（同じマシンの、その id だけ）", async () => {
@@ -97,26 +98,26 @@ describe("別のマシンからの頼みを、人に聞く", () => {
     const b = open("r1", "build");
     const c = open("r2", "dev");
     cancelPaneApproval("dev", "r1");
-    assert.equal(await a, "deny");
-    assert.equal(currentPaneApproval()?.from, "build");
+    expect(await a).toBe("deny");
+    expect(currentPaneApproval()?.from).toBe("build");
     cancelPaneApprovalsFrom("dev");
-    assert.equal(await c, "deny");
-    mock.timers.tick(ALLOW_DELAY_MS);
+    expect(await c).toBe("deny");
+    vi.advanceTimersByTime(ALLOW_DELAY_MS);
     const left = currentPaneApproval();
     if (left?.kind === "open") left.resolve("allow");
-    assert.equal(await b, "allow");
+    expect(await b).toBe("allow");
   });
 
   it("「毎回聞く」は、そのペインと、そこから作られたペインに当たる", () => {
-    assert.equal(anyAskEach(), false);
+    expect(anyAskEach()).toBe(false);
     markAskEach("sid", "t8");
-    assert.equal(anyAskEach(), true);
-    assert.equal(mustAskEach("sid", "t8", []), true);
-    assert.equal(mustAskEach("sid", "t9", ["t8"]), true);
-    assert.equal(mustAskEach("sid", "t10", ["t3", "t8", "t9"]), true);
-    assert.equal(mustAskEach("sid", "t5", []), false);
-    assert.equal(mustAskEach("sid", "t5", ["t3"]), false);
+    expect(anyAskEach()).toBe(true);
+    expect(mustAskEach("sid", "t8", [])).toBe(true);
+    expect(mustAskEach("sid", "t9", ["t8"])).toBe(true);
+    expect(mustAskEach("sid", "t10", ["t3", "t8", "t9"])).toBe(true);
+    expect(mustAskEach("sid", "t5", [])).toBe(false);
+    expect(mustAskEach("sid", "t5", ["t3"])).toBe(false);
     // serve が替われば（id が同じでも）別のペイン
-    assert.equal(mustAskEach("other", "t8", []), false);
+    expect(mustAskEach("other", "t8", [])).toBe(false);
   });
 });

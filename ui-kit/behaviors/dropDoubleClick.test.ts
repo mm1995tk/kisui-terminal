@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
 import { dropDoubleClick } from "./dropDoubleClick.ts";
 
@@ -18,7 +17,7 @@ test("続けて押した 2 回目のダブルクリックは捨てる", () => {
   const s = setup();
   s.fire("mousedown", 2);
   s.fire("dblclick", 2);
-  assert.equal(s.opened(), 0);
+  expect(s.opened()).toBe(0);
 });
 
 test("押し直したあとのダブルクリックは届く", () => {
@@ -26,7 +25,7 @@ test("押し直したあとのダブルクリックは届く", () => {
   s.fire("mousedown", 1);
   s.fire("mousedown", 2);
   s.fire("dblclick", 2);
-  assert.equal(s.opened(), 1);
+  expect(s.opened()).toBe(1);
 });
 
 test("捨てるのは 1 回だけ", () => {
@@ -34,5 +33,5 @@ test("捨てるのは 1 回だけ", () => {
   s.fire("mousedown", 2);
   s.fire("dblclick", 2);
   s.fire("dblclick", 2);
-  assert.equal(s.opened(), 1);
+  expect(s.opened()).toBe(1);
 });

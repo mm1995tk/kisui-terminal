@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { T } from "../i18n/index.ts";
 import type { BrowserTab } from "./tabs.ts";
@@ -26,37 +25,34 @@ const why = (t: BrowserTab) =>
 
 describe("ブラウザのタブの Dialog の行（#459）", () => {
   it("行は o のグループの字を引き継ぎ、上から 戻る・進む・読み込み直す・止める・URL・コピー・外部・ログイン・検索・ページの大きさ・足す・一覧・開発者ツール", () => {
-    assert.deepEqual(
-      browserWindowRows(tab()).map((r) => r.key),
-      [
-        "h",
-        "l",
-        "r",
-        "c",
-        "u",
-        "y",
-        "e",
-        "s",
-        "/",
-        "+",
-        "-",
-        "0",
-        "b",
-        "B",
-        "i",
-      ],
-    );
+    expect(browserWindowRows(tab()).map((r) => r.key)).toStrictEqual([
+      "h",
+      "l",
+      "r",
+      "c",
+      "u",
+      "y",
+      "e",
+      "s",
+      "/",
+      "+",
+      "-",
+      "0",
+      "b",
+      "B",
+      "i",
+    ]);
   });
 
   it("ふつうのページ：履歴が無ければ戻る・進むができず、読み込み中でなければ止められない。ほかはできる", () => {
     const w = why(tab());
-    assert.equal(w.h, T("browserWindow.why.noBack"));
-    assert.equal(w.l, T("browserWindow.why.noForward"));
-    assert.equal(w.c, T("browserWindow.why.notLoading"));
-    assert.equal(w["0"], T("browserWindow.why.notZoomed"));
+    expect(w.h).toBe(T("browserWindow.why.noBack"));
+    expect(w.l).toBe(T("browserWindow.why.noForward"));
+    expect(w.c).toBe(T("browserWindow.why.notLoading"));
+    expect(w["0"]).toBe(T("browserWindow.why.notZoomed"));
     for (const k of ["r", "u", "y", "e", "s", "/", "+", "-", "b", "B", "i"])
-      assert.equal(w[k], "", k);
-    assert.equal(why(tab({ zoom: 1.5 }))["0"], "");
+      expect(w[k], k).toBe("");
+    expect(why(tab({ zoom: 1.5 }))["0"]).toBe("");
   });
 
   it("履歴があれば戻る・進むができ、読み込み中なら止められる", () => {
@@ -66,22 +62,21 @@ describe("ブラウザのタブの Dialog の行（#459）", () => {
         loading: { progress: 40 },
       }),
     );
-    assert.equal(w.h, "");
-    assert.equal(w.l, "");
-    assert.equal(w.c, "");
+    expect(w.h).toBe("");
+    expect(w.l).toBe("");
+    expect(w.c).toBe("");
   });
 
   it("新しいタブのページ：URL（検索欄へ）とブックマークの一覧のほかは、まだページが無い", () => {
     const w = why(tab({ url: "", title: "" }));
-    assert.equal(w.u, "");
-    assert.equal(w.B, "");
+    expect(w.u).toBe("");
+    expect(w.B).toBe("");
     for (const k of ["h", "l", "r", "y", "e", "s", "/", "b", "i"])
-      assert.equal(w[k], T("browserWindow.why.noPage"), k);
+      expect(w[k], k).toBe(T("browserWindow.why.noPage"));
   });
 
   it("シークレットのタブは、外部ブラウザでログインできない（理由は今の文と同じ）", () => {
-    assert.equal(
-      why(tab({ incognito: true })).s,
+    expect(why(tab({ incognito: true })).s).toBe(
       T("cannot.browser.login.incognito"),
     );
   });
@@ -91,37 +86,35 @@ describe("選ぶ行", () => {
   const rows = browserWindowRows(tab());
 
   it("初めは、上から見て最初のできる行（履歴が無ければ読み込み直す）", () => {
-    assert.equal(selectedRow(rows, undefined), "reload");
-    assert.equal(
+    expect(selectedRow(rows, undefined)).toBe("reload");
+    expect(
       selectedRow(
         browserWindowRows(tab({ history: { back: true, forward: false } })),
         undefined,
       ),
-      "back",
-    );
+    ).toBe("back");
     // 新しいタブのページは URL
-    assert.equal(
-      selectedRow(browserWindowRows(tab({ url: "" })), undefined),
+    expect(selectedRow(browserWindowRows(tab({ url: "" })), undefined)).toBe(
       "url",
     );
   });
 
   it("選んだ行を覚える（できない行も、字で選んだなら）", () => {
-    assert.equal(selectedRow(rows, "stop"), "stop");
+    expect(selectedRow(rows, "stop")).toBe("stop");
   });
 
   it("j k は、できない行を飛ばし、端で止まる", () => {
-    assert.equal(stepRow(rows, "reload", 1), "url");
-    assert.equal(stepRow(rows, "url", -1), "reload");
-    assert.equal(stepRow(rows, "reload", -1), "reload");
-    assert.equal(stepRow(rows, "devtools", 1), "devtools");
+    expect(stepRow(rows, "reload", 1)).toBe("url");
+    expect(stepRow(rows, "url", -1)).toBe("reload");
+    expect(stepRow(rows, "reload", -1)).toBe("reload");
+    expect(stepRow(rows, "devtools", 1)).toBe("devtools");
   });
 });
 
 describe("Dialog の上の印と見出し", () => {
   it("シークレット・読み込み中・読み込めなかった・通信を記録中・表示の大きさ", () => {
-    assert.deepEqual(browserWindowMarks(tab()), []);
-    assert.deepEqual(
+    expect(browserWindowMarks(tab())).toStrictEqual([]);
+    expect(
       browserWindowMarks(
         tab({
           incognito: true,
@@ -135,24 +128,19 @@ describe("Dialog の上の印と見出し", () => {
           zoom: 1.25,
         }),
       ),
-      [
-        { text: T("browserWindow.incognito") },
-        { text: T("browserWindow.loading", { percent: 42 }) },
-        { text: T("browserWindow.loadFailed"), alert: true },
-        { text: T("browserWindow.proxy") },
-        { text: T("browserWindow.zoom", { percent: 125 }) },
-      ],
-    );
+    ).toStrictEqual([
+      { text: T("browserWindow.incognito") },
+      { text: T("browserWindow.loading", { percent: 42 }) },
+      { text: T("browserWindow.loadFailed"), alert: true },
+      { text: T("browserWindow.proxy") },
+      { text: T("browserWindow.zoom", { percent: 125 }) },
+    ]);
   });
 
   it("見出しはページの題。無ければ URL、新しいタブのページは「新しいタブ」", () => {
-    assert.equal(browserWindowTitle(tab()), "Example");
-    assert.equal(
-      browserWindowTitle(tab({ title: "" })),
-      "https://example.com/",
-    );
-    assert.equal(
-      browserWindowTitle(tab({ url: "", title: "" })),
+    expect(browserWindowTitle(tab())).toBe("Example");
+    expect(browserWindowTitle(tab({ title: "" }))).toBe("https://example.com/");
+    expect(browserWindowTitle(tab({ url: "", title: "" }))).toBe(
       T("browserWindow.newTabTitle"),
     );
   });

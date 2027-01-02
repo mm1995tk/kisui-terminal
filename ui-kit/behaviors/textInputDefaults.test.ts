@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 import {
   applyTextInputDefaults,
   type AttrTarget,
@@ -20,16 +19,16 @@ describe("applyTextInputDefaults", () => {
   it("属性の無い欄に、大文字化・自動修正・スペルチェックを切る属性を付ける", () => {
     const el = fakeEl();
     applyTextInputDefaults(el);
-    assert.equal(el.attrs.get("autocapitalize"), "off");
-    assert.equal(el.attrs.get("autocorrect"), "off");
-    assert.equal(el.attrs.get("spellcheck"), "false");
+    expect(el.attrs.get("autocapitalize")).toBe("off");
+    expect(el.attrs.get("autocorrect")).toBe("off");
+    expect(el.attrs.get("spellcheck")).toBe("false");
   });
 
   it("欄が自分で付けた属性は上書きしない", () => {
     const el = fakeEl({ autocapitalize: "sentences", spellcheck: "true" });
     applyTextInputDefaults(el);
-    assert.equal(el.attrs.get("autocapitalize"), "sentences");
-    assert.equal(el.attrs.get("spellcheck"), "true");
-    assert.equal(el.attrs.get("autocorrect"), "off");
+    expect(el.attrs.get("autocapitalize")).toBe("sentences");
+    expect(el.attrs.get("spellcheck")).toBe("true");
+    expect(el.attrs.get("autocorrect")).toBe("off");
   });
 });

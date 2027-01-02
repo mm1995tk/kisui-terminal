@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { resizeBarContent, type ResizeBarState } from "./resizeBar.ts";
 
@@ -16,13 +15,13 @@ describe("resizeBarContent（Resize bar の今効くキー。#706）", () => {
   };
 
   it("タブのリサイズモード：境目が 1 つなら Tab を、選ぶまでは = を出さない", () => {
-    assert.deepEqual(keys(panes), ["h j k l", "Esc"]);
-    assert.deepEqual(keys({ ...panes, canPick: true }), [
+    expect(keys(panes)).toStrictEqual(["h j k l", "Esc"]);
+    expect(keys({ ...panes, canPick: true })).toStrictEqual([
       "h j k l",
       "Tab",
       "Esc",
     ]);
-    assert.deepEqual(keys({ ...panes, canPick: true, picked: true }), [
+    expect(keys({ ...panes, canPick: true, picked: true })).toStrictEqual([
       "h j k l",
       "Tab",
       "=",
@@ -32,8 +31,8 @@ describe("resizeBarContent（Resize bar の今効くキー。#706）", () => {
 
   it("Sidebar resize：段に分けていなければ j k を出さない", () => {
     const s: ResizeBarState = { ...panes, scope: "sidebar" };
-    assert.deepEqual(keys(s), ["h l", "=", "Esc"]);
-    assert.deepEqual(keys({ ...s, tabsShown: true }), [
+    expect(keys(s)).toStrictEqual(["h l", "=", "Esc"]);
+    expect(keys({ ...s, tabsShown: true })).toStrictEqual([
       "h l",
       "j k",
       "=",
@@ -45,6 +44,6 @@ describe("resizeBarContent（Resize bar の今効くキー。#706）", () => {
     const titles = (["panes", "sidebar"] as const).map(
       (scope) => resizeBarContent({ ...panes, scope }).title,
     );
-    assert.deepEqual(titles, ["Resize mode", "Sidebar resize"]);
+    expect(titles).toStrictEqual(["Resize mode", "Sidebar resize"]);
   });
 });

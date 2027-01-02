@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   DbStructure,
@@ -27,7 +26,7 @@ const posts = { schema: "public", table: "posts" };
 
 describe("selectTable（木でテーブルを選ぶ。#379）", () => {
   it("初めて選んだら、データの側を出す", () => {
-    assert.deepEqual(selectTable(undefined, users), {
+    expect(selectTable(undefined, users)).toStrictEqual({
       table: users,
       view: "data",
     });
@@ -39,7 +38,7 @@ describe("selectTable（木でテーブルを選ぶ。#379）", () => {
       view: "structure",
       structure,
     };
-    assert.deepEqual(selectTable(cur, posts), {
+    expect(selectTable(cur, posts)).toStrictEqual({
       table: posts,
       view: "structure",
     });
@@ -51,34 +50,31 @@ describe("selectTable（木でテーブルを選ぶ。#379）", () => {
       view: "structure",
       structure,
     };
-    assert.equal(selectTable(cur, { ...users }), cur);
+    expect(selectTable(cur, { ...users })).toBe(cur);
   });
 });
 
 describe("needsStructure（構造を聞きに行くか）", () => {
   it("Structure を出していて、まだ聞いていなければ聞く", () => {
-    assert.equal(needsStructure({ table: users, view: "structure" }), true);
+    expect(needsStructure({ table: users, view: "structure" })).toBe(true);
   });
 
   it("データの側・聞いた後・聞いている最中・失敗の後・テーブルを選んでいないときは聞かない", () => {
-    assert.equal(needsStructure(undefined), false);
-    assert.equal(needsStructure({ table: users, view: "data" }), false);
-    assert.equal(
-      needsStructure({ table: users, view: "structure", structure }),
+    expect(needsStructure(undefined)).toBe(false);
+    expect(needsStructure({ table: users, view: "data" })).toBe(false);
+    expect(needsStructure({ table: users, view: "structure", structure })).toBe(
       false,
     );
-    assert.equal(
+    expect(
       needsStructure({
         table: users,
         view: "structure",
         loading: { queryId: "q", target: "local" },
       }),
-      false,
-    );
-    assert.equal(
+    ).toBe(false);
+    expect(
       needsStructure({ table: users, view: "structure", error: "no" }),
-      false,
-    );
+    ).toBe(false);
   });
 
   it("聞き直す（forgetStructure）と、また聞く", () => {
@@ -87,42 +83,38 @@ describe("needsStructure（構造を聞きに行くか）", () => {
       view: "structure",
       error: "no",
     });
-    assert.equal(needsStructure(s), true);
-    assert.equal(
+    expect(needsStructure(s)).toBe(true);
+    expect(
       needsStructure(
         forgetStructure({ table: users, view: "structure", structure }),
       ),
-      true,
-    );
+    ).toBe(true);
   });
 });
 
 describe("otherView", () => {
   it("データと Structure を行き来する", () => {
-    assert.equal(otherView("data"), "structure");
-    assert.equal(otherView("structure"), "data");
+    expect(otherView("data")).toBe("structure");
+    expect(otherView("structure")).toBe("data");
   });
 });
 
 describe("表のセルの文字", () => {
   it("キーの列はカンマで並べ、名前の無い式のキーは (…) にする", () => {
-    assert.equal(keyColumnsText(["a", "b"]), "a, b");
-    assert.equal(keyColumnsText(["a", ""]), "a, (…)");
+    expect(keyColumnsText(["a", "b"])).toBe("a, b");
+    expect(keyColumnsText(["a", ""])).toBe("a, (…)");
   });
 
   it("インデックスの種類は、主キー・一意・どちらでもない", () => {
     const words = { primary: "PK", unique: "U" };
     const ix = { name: "i", columns: ["a"], method: "btree" };
-    assert.equal(
-      indexKindText({ ...ix, primary: true, unique: true }, words),
+    expect(indexKindText({ ...ix, primary: true, unique: true }, words)).toBe(
       "PK",
     );
-    assert.equal(
-      indexKindText({ ...ix, primary: false, unique: true }, words),
+    expect(indexKindText({ ...ix, primary: false, unique: true }, words)).toBe(
       "U",
     );
-    assert.equal(
-      indexKindText({ ...ix, primary: false, unique: false }, words),
+    expect(indexKindText({ ...ix, primary: false, unique: false }, words)).toBe(
       "",
     );
   });
@@ -137,7 +129,7 @@ describe("表のセルの文字", () => {
       onUpdate: "NO ACTION",
       onDelete: "CASCADE",
     };
-    assert.equal(referenceText(fk, "public"), "users (id)");
-    assert.equal(referenceText(fk, "other"), "public.users (id)");
+    expect(referenceText(fk, "public")).toBe("users (id)");
+    expect(referenceText(fk, "other")).toBe("public.users (id)");
   });
 });

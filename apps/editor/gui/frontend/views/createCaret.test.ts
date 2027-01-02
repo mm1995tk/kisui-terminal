@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, it } from "node:test";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { createRoot } from "solid-js";
 
 import type { Box } from "../features/geometry.ts";
@@ -96,7 +95,7 @@ it("画面の欄に打つ間は、欄の行に、欄の字の見た目で重ね�
   const { at, calls } = caret();
   at.setCaret(field(false), true);
   draw();
-  assert.deepEqual(calls, [
+  expect(calls).toStrictEqual([
     [
       "cover",
       { x: 100, y: 40, width: 200, height: 20, indent: 14, above: 0 },
@@ -119,7 +118,7 @@ it("字を桁にそろえて描く欄かを伝える", () => {
   const { at, calls } = caret();
   at.setCaret(field(true), true);
   draw();
-  assert.equal(calls[0]![2], true);
+  expect(calls[0]![2]).toBe(true);
 });
 
 it("欄が閉じたら、本文のカーソルの行に、その行の地の色で出す", () => {
@@ -129,5 +128,5 @@ it("欄が閉じたら、本文のカーソルの行に、その行の地の色�
   draw();
   at.setCaret(closing, false);
   draw();
-  assert.deepEqual(calls.at(-1), ["moveTo", 14, 0, "ground of 0"]);
+  expect(calls.at(-1)).toStrictEqual(["moveTo", 14, 0, "ground of 0"]);
 });

@@ -1,7 +1,6 @@
 // shj の側のテスト（apps/editor/gui/backend/golden_test.go）が書き出した、やりとりの見本を読む。
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import { EditorStore } from "./store.ts";
 import type { TextView, View } from "../../schema/wire.ts";
@@ -16,7 +15,7 @@ function leaves(v: View | null | undefined): View[] {
 
 describe("shj とのやりとりの見本", () => {
   const files = readdirSync(dir).filter((f) => f.endsWith(".jsonl"));
-  it("見本がある", () => assert.ok(files.length > 0));
+  it("見本がある", () => expect(files.length > 0).toBeTruthy());
   for (const file of files)
     it(`${file}：届いたとおりに当てれば、行に欠けが無い`, () => {
       const store = new EditorStore();
@@ -27,20 +26,20 @@ describe("shj とのやりとりの見本", () => {
         const { from, message } = JSON.parse(line);
         if (from !== "shj") continue;
         const ch = store.apply([message]);
-        assert.equal(ch.lost, false, line.slice(0, 200));
+        expect(ch.lost, line.slice(0, 200)).toBe(false);
         if (ch.shapes.side !== undefined) side = ch.shapes.side;
         if (ch.shapes.main !== undefined) main = ch.shapes.main;
       }
-      assert.ok(store.ready);
-      assert.ok(main);
+      expect(store.ready).toBeTruthy();
+      expect(main).toBeTruthy();
       for (const v of [...leaves(side), ...leaves(main)]) {
         if (v.kind === "tree" && v.key !== undefined)
-          assert.ok(store.nodes(v.key).length > 0, v.key);
+          expect(store.nodes(v.key).length > 0, v.key).toBeTruthy();
         if (v.kind !== "text" || v.key === undefined) continue;
         const text = store.text(v.key);
-        assert.equal(text?.id, (v as TextView).id);
-        assert.ok(text!.rows.length > 0);
-        assert.ok(text!.from + text!.rows.length <= text!.total);
+        expect(text?.id).toBe((v as TextView).id);
+        expect(text!.rows.length > 0).toBeTruthy();
+        expect(text!.from + text!.rows.length <= text!.total).toBeTruthy();
       }
     });
 });

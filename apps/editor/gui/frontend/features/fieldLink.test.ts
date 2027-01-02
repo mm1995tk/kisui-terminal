@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { FieldLink } from "./fieldLink.ts";
 import type { ToEditor } from "../../schema/wire.ts";
@@ -33,7 +32,7 @@ describe("FieldLink", () => {
     link.start();
     link.stop();
     link.start();
-    assert.deepEqual(sent, [
+    expect(sent).toStrictEqual([
       { t: "fieldStart", n: 1, text: "select 1" },
       { t: "fieldStart", n: 2, text: "select 1" },
     ]);
@@ -44,19 +43,23 @@ describe("FieldLink", () => {
     link.start();
     link.arrived([{ t: "fieldText", n: 1, text: "a" }]);
     link.set("a");
-    assert.deepEqual(typed, ["a"]);
-    assert.equal(sent.length, 1);
+    expect(typed).toStrictEqual(["a"]);
+    expect(sent.length).toBe(1);
   });
 
   it("外から字を替えたら、その前に打った字が後から届いても捨てる", () => {
     const { link, sent, typed } = setup("");
     link.start();
     link.set("履歴の SQL");
-    assert.deepEqual(sent.at(-1), { t: "fieldSet", n: 2, text: "履歴の SQL" });
+    expect(sent.at(-1)).toStrictEqual({
+      t: "fieldSet",
+      n: 2,
+      text: "履歴の SQL",
+    });
     link.arrived([{ t: "fieldText", n: 1, text: "a" }]);
-    assert.deepEqual(typed, []);
+    expect(typed).toStrictEqual([]);
     link.arrived([{ t: "fieldText", n: 2, text: "履歴の SQL;" }]);
-    assert.deepEqual(typed, ["履歴の SQL;"]);
+    expect(typed).toStrictEqual(["履歴の SQL;"]);
   });
 
   it("欄のものだけを受けて、ほかは返す", () => {
@@ -64,23 +67,23 @@ describe("FieldLink", () => {
     link.start();
     const hello = { t: "hello", v: 1 };
     const rest = link.arrived([hello, { t: "fieldText", n: 1, text: "a" }]);
-    assert.deepEqual(rest, [hello]);
-    assert.deepEqual(typed, ["a"]);
+    expect(rest).toStrictEqual([hello]);
+    expect(typed).toStrictEqual(["a"]);
   });
 
   it("選んだ範囲は、同じ番号の答えを待つ。切れたら undefined", async () => {
     const { link, sent } = setup("abc");
-    assert.equal(await link.picked(), undefined);
+    expect(await link.picked()).toBeUndefined();
     link.start();
     const [a, b] = [link.picked(), link.picked()];
-    assert.deepEqual(sent.slice(1), [
+    expect(sent.slice(1)).toStrictEqual([
       { t: "fieldPick", n: 1 },
       { t: "fieldPick", n: 2 },
     ]);
     link.arrived([{ t: "fieldPicked", n: 2, text: "abc", from: 1, to: 2 }]);
-    assert.deepEqual(await b, { text: "abc", from: 1, to: 2 });
+    expect(await b).toStrictEqual({ text: "abc", from: 1, to: 2 });
     link.stop();
-    assert.equal(await a, undefined);
+    expect(await a).toBeUndefined();
   });
 
   it("補完は、聞かれた番号で答える。候補が無ければ空で答える", () => {
@@ -97,7 +100,7 @@ describe("FieldLink", () => {
       },
     ]);
     link.arrived([{ t: "fieldEscaped" }]);
-    assert.deepEqual(sent.slice(1), [
+    expect(sent.slice(1)).toStrictEqual([
       {
         t: "fieldOffer",
         n: 5,
@@ -106,6 +109,6 @@ describe("FieldLink", () => {
       },
       { t: "fieldOffer", n: 6, from: 4, items: [] },
     ]);
-    assert.equal(escaped(), 1);
+    expect(escaped()).toBe(1);
   });
 });

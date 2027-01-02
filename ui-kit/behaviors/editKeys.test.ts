@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import { watchEditKeys } from "./editKeys.ts";
 
@@ -22,20 +21,21 @@ it("始めと、属性の付いた入力欄に出入りしたときだけ伝え�
   const { doc, move } = fakeDocument();
   const told: boolean[] = [];
   const stop = watchEditKeys(doc, (on) => told.push(on));
-  assert.deepEqual(told, [false], "読み込み直した画面が、前の知らせを取り消す");
+  expect(told, "読み込み直した画面が、前の知らせを取り消す").toStrictEqual([
+    false,
+  ]);
   await move(true, "focusin");
   await move(true, "focusin");
-  assert.deepEqual(told, [false, true]);
+  expect(told).toStrictEqual([false, true]);
   await move(false, "focusout");
-  assert.deepEqual(told, [false, true, false]);
+  expect(told).toStrictEqual([false, true, false]);
   await move(true, "focusin");
   await move(false, "pointerdown");
-  assert.deepEqual(
-    told.slice(3),
-    [true, false],
-    "入力欄が消えて focusout が無い",
-  );
+  expect(told.slice(3), "入力欄が消えて focusout が無い").toStrictEqual([
+    true,
+    false,
+  ]);
   stop();
   await move(true, "focusin");
-  assert.equal(told.length, 5);
+  expect(told.length).toBe(5);
 });

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
@@ -54,34 +53,34 @@ const elevatedConn = (seconds: number): DbConnection =>
 
 describe("時間の字", () => {
   it("durationText は kisui serve が読む書き方（0 の単位は書かない）", () => {
-    assert.equal(durationText(1800), "30m");
-    assert.equal(durationText(3600), "1h");
-    assert.equal(durationText(5400), "1h30m");
-    assert.equal(durationText(90), "1m30s");
-    assert.equal(durationText(3605), "1h5s");
-    assert.equal(durationText(0), "0s");
+    expect(durationText(1800)).toBe("30m");
+    expect(durationText(3600)).toBe("1h");
+    expect(durationText(5400)).toBe("1h30m");
+    expect(durationText(90)).toBe("1m30s");
+    expect(durationText(3605)).toBe("1h5s");
+    expect(durationText(0)).toBe("0s");
   });
 
   it("remainingText は 1 分より短ければ秒、長ければ分に切り上げる", () => {
-    assert.equal(remainingText(45), "45s");
-    assert.equal(remainingText(60), "1m");
-    assert.equal(remainingText(61), "2m");
-    assert.equal(remainingText(725), "13m");
-    assert.equal(remainingText(3601), "1h1m");
-    assert.equal(remainingText(-5), "0s");
+    expect(remainingText(45)).toBe("45s");
+    expect(remainingText(60)).toBe("1m");
+    expect(remainingText(61)).toBe("2m");
+    expect(remainingText(725)).toBe("13m");
+    expect(remainingText(3601)).toBe("1h1m");
+    expect(remainingText(-5)).toBe("0s");
   });
 
   it("remainingSeconds は切り上げ、過ぎていれば 0", () => {
-    assert.equal(remainingSeconds(10_000, 9_001), 1);
-    assert.equal(remainingSeconds(10_000, 4_000), 6);
-    assert.equal(remainingSeconds(10_000, 10_000), 0);
-    assert.equal(remainingSeconds(10_000, 12_000), 0);
+    expect(remainingSeconds(10_000, 9_001)).toBe(1);
+    expect(remainingSeconds(10_000, 4_000)).toBe(6);
+    expect(remainingSeconds(10_000, 10_000)).toBe(0);
+    expect(remainingSeconds(10_000, 12_000)).toBe(0);
   });
 });
 
 describe("強められる権限と、強めている権限", () => {
   it("elevateRows は、強められるものだけを人・エージェントの順に", () => {
-    assert.deepEqual(elevateRows(conn()), [
+    expect(elevateRows(conn())).toStrictEqual([
       {
         actor: "human",
         from: "reader",
@@ -99,19 +98,18 @@ describe("強められる権限と、強めている権限", () => {
         elevate: { to: "reader", run: "read", maxSeconds: 600 },
       },
     });
-    assert.deepEqual(
-      elevateRows(both).map((r) => r.actor),
-      ["human", "agent"],
-    );
+    expect(elevateRows(both).map((r) => r.actor)).toStrictEqual([
+      "human",
+      "agent",
+    ]);
     // 権限を知らない古い kisui serve の接続（human・agent が無い）
-    assert.deepEqual(
+    expect(
       elevateRows(conn({ human: undefined, agent: undefined })),
-      [],
-    );
+    ).toStrictEqual([]);
   });
 
   it("強めている間の行は、元の権限の名前と残りの時間を持つ", () => {
-    assert.deepEqual(elevateRows(elevatedConn(100)), [
+    expect(elevateRows(elevatedConn(100))).toStrictEqual([
       {
         actor: "human",
         from: "reader",
@@ -124,23 +122,22 @@ describe("強められる権限と、強めている権限", () => {
   });
 
   it("elevationsOf は、残りの時間を Window の時計の時刻にする", () => {
-    assert.deepEqual(elevationsOf(conn(), 1000), []);
-    assert.deepEqual(elevationsOf(elevatedConn(100), 1000), [
+    expect(elevationsOf(conn(), 1000)).toStrictEqual([]);
+    expect(elevationsOf(elevatedConn(100), 1000)).toStrictEqual([
       { actor: "human", permission: "free", deadline: 101_000 },
     ]);
   });
 
   it("elevationTexts は、誰の権限を・何に・残りどれだけ", () => {
-    assert.deepEqual(
+    expect(
       elevationTexts(elevationsOf(elevatedConn(100), 1000), 41_000),
-      [
-        T("db.elevate.badge", {
-          who: T("db.elevate.human"),
-          permission: "free",
-          time: "1m",
-        }),
-      ],
-    );
+    ).toStrictEqual([
+      T("db.elevate.badge", {
+        who: T("db.elevate.human"),
+        permission: "free",
+        time: "1m",
+      }),
+    ]);
   });
 });
 
@@ -149,29 +146,25 @@ describe("db.elevate の断りの文", () => {
     new RpcError({ code, message: "raw", ...(data ? { data } : {}) });
 
   it("上限を超えた・強められない・時間の書き方・接続が無い", () => {
-    assert.equal(
+    expect(
       elevateFailure(
         err(ErrorCode.Denied, { reason: "over_max", maxSeconds: 1800 }),
       ),
-      T("db.elevate.err.overMax", { max: "30m" }),
-    );
-    assert.equal(
+    ).toBe(T("db.elevate.err.overMax", { max: "30m" }));
+    expect(
       elevateFailure(err(ErrorCode.Denied, { reason: "not_elevatable" })),
-      T("db.elevate.err.notElevatable"),
-    );
-    assert.equal(
-      elevateFailure(err(ErrorCode.InvalidParams)),
+    ).toBe(T("db.elevate.err.notElevatable"));
+    expect(elevateFailure(err(ErrorCode.InvalidParams))).toBe(
       T("db.elevate.err.time"),
     );
-    assert.equal(
-      elevateFailure(err(ErrorCode.NotFound)),
+    expect(elevateFailure(err(ErrorCode.NotFound))).toBe(
       T("db.err.noConnection"),
     );
   });
 
   it("ほかは、相手の文のまま", () => {
-    assert.equal(elevateFailure(err(ErrorCode.Denied)), "raw");
-    assert.equal(elevateFailure(new Error("boom")), "boom");
+    expect(elevateFailure(err(ErrorCode.Denied))).toBe("raw");
+    expect(elevateFailure(new Error("boom"))).toBe("boom");
   });
 });
 
@@ -180,18 +173,21 @@ describe("強める Dialog のキー", () => {
     ({ key, ...mod }) as KeyboardEvent;
 
   it("↓ ↑・Ctrl+J / Ctrl+K で選び、Enter で強める。字と ? は入力欄へ", () => {
-    assert.deepEqual(dbElevateKey(key("ArrowDown")), { kind: "step", step: 1 });
-    assert.deepEqual(dbElevateKey(key("k", { ctrlKey: true })), {
+    expect(dbElevateKey(key("ArrowDown"))).toStrictEqual({
+      kind: "step",
+      step: 1,
+    });
+    expect(dbElevateKey(key("k", { ctrlKey: true }))).toStrictEqual({
       kind: "step",
       step: -1,
     });
-    assert.deepEqual(dbElevateKey(key("Enter")), { kind: "choose" });
-    assert.equal(dbElevateKey(key("j")), null);
-    assert.equal(dbElevateKey(key("?")), null);
+    expect(dbElevateKey(key("Enter"))).toStrictEqual({ kind: "choose" });
+    expect(dbElevateKey(key("j"))).toBeNull();
+    expect(dbElevateKey(key("?"))).toBeNull();
   });
 
   it("かな漢字変換を確定する Enter は受けない", () => {
-    assert.equal(dbElevateKey(key("Enter", { isComposing: true })), null);
+    expect(dbElevateKey(key("Enter", { isComposing: true }))).toBeNull();
   });
 });
 
@@ -279,13 +275,12 @@ describe("強める操作（elevateController）", () => {
   it("Dialog を出し、強める：打った時間をそのまま送り、Dialog を閉じて知らせ、残りの時間を出す", async () => {
     const s = setup();
     await s.e.openElevate("d1");
-    assert.deepEqual(
-      s.e.elevateAsk()?.rows?.map((r) => r.actor),
-      ["human"],
-    );
-    assert.deepEqual(s.e.elevatedOf("d1"), []);
+    expect(s.e.elevateAsk()?.rows?.map((r) => r.actor)).toStrictEqual([
+      "human",
+    ]);
+    expect(s.e.elevatedOf("d1")).toStrictEqual([]);
     await s.e.submitElevate("human", " 10m ");
-    assert.deepEqual(s.sent.at(-1), {
+    expect(s.sent.at(-1)).toStrictEqual({
       method: "db.elevate",
       params: {
         connection: "shop",
@@ -294,23 +289,23 @@ describe("強める操作（elevateController）", () => {
         duration: "10m",
       },
     });
-    assert.equal(s.e.elevateAsk(), null);
-    assert.equal(s.focused(), 1);
-    assert.deepEqual(s.toasts, [
+    expect(s.e.elevateAsk()).toBeNull();
+    expect(s.focused()).toBe(1);
+    expect(s.toasts).toStrictEqual([
       T("db.elevate.done", {
         who: T("db.elevate.human"),
         permission: "free",
         time: "10m",
       }),
     ]);
-    assert.deepEqual(s.e.elevatedOf("d1"), [
+    expect(s.e.elevatedOf("d1")).toStrictEqual([
       T("db.elevate.badge", {
         who: T("db.elevate.human"),
         permission: "free",
         time: "10m",
       }),
     ]);
-    assert.equal(s.clockRunning(), true);
+    expect(s.clockRunning()).toBe(true);
   });
 
   it("残りの時間は時計で減り、過ぎたら外して kisui serve に聞き直す", async () => {
@@ -318,7 +313,7 @@ describe("強める操作（elevateController）", () => {
     await s.e.openElevate("d1");
     await s.e.submitElevate("human", "10m");
     s.advance(9 * 60_000 + 30_000);
-    assert.deepEqual(s.e.elevatedOf("d1"), [
+    expect(s.e.elevatedOf("d1")).toStrictEqual([
       T("db.elevate.badge", {
         who: T("db.elevate.human"),
         permission: "free",
@@ -328,10 +323,10 @@ describe("強める操作（elevateController）", () => {
     s.setCurrent(conn());
     const before = s.sent.length;
     s.advance(30_000);
-    assert.deepEqual(s.e.elevatedOf("d1"), []);
+    expect(s.e.elevatedOf("d1")).toStrictEqual([]);
     await settle();
-    assert.deepEqual(s.methods().slice(before), ["db.connections"]);
-    assert.equal(s.clockRunning(), false);
+    expect(s.methods().slice(before)).toStrictEqual(["db.connections"]);
+    expect(s.clockRunning()).toBe(false);
   });
 
   it("断られたら、理由を Dialog に出して開いたままにする", async () => {
@@ -345,13 +340,12 @@ describe("強める操作（elevateController）", () => {
       }),
     );
     await s.e.submitElevate("human", "2h");
-    assert.equal(
-      s.e.elevateAsk()?.error,
+    expect(s.e.elevateAsk()?.error).toBe(
       T("db.elevate.err.overMax", { max: "30m" }),
     );
-    assert.equal(s.e.elevateAsk()?.rows?.length, 1);
-    assert.deepEqual(s.toasts, []);
-    assert.deepEqual(s.e.elevatedOf("d1"), []);
+    expect(s.e.elevateAsk()?.rows?.length).toBe(1);
+    expect(s.toasts).toStrictEqual([]);
+    expect(s.e.elevatedOf("d1")).toStrictEqual([]);
   });
 
   it("強められる権限が無ければ、Dialog を出さずに理由を伝える", async () => {
@@ -359,8 +353,8 @@ describe("強める操作（elevateController）", () => {
       current: conn({ human: { permission: "reader", run: "read" } }),
     });
     await s.e.openElevate("d1");
-    assert.equal(s.e.elevateAsk(), null);
-    assert.deepEqual(s.fails, [
+    expect(s.e.elevateAsk()).toBeNull();
+    expect(s.fails).toStrictEqual([
       [T("cannot.dbElevate.title"), T("cannot.dbElevate.none")],
     ]);
   });
@@ -369,8 +363,8 @@ describe("強める操作（elevateController）", () => {
     const s = setup({ supported: "no" });
     await s.e.openElevate("d1");
     await s.e.endElevation("d1");
-    assert.deepEqual(s.sent, []);
-    assert.deepEqual(s.fails, [
+    expect(s.sent).toStrictEqual([]);
+    expect(s.fails).toStrictEqual([
       [T("cannot.dbElevate.title"), T("cannot.dbElevate.old")],
       [T("cannot.dbElevate.title"), T("cannot.dbElevate.old")],
     ]);
@@ -379,19 +373,19 @@ describe("強める操作（elevateController）", () => {
   it("元に戻す：強めているものを全部戻して知らせる。無ければ、その旨を伝える", async () => {
     const s = setup({ current: elevatedConn(600) });
     await s.e.refreshElevation(ref);
-    assert.equal(s.e.elevatedOf("d1").length, 1);
+    expect(s.e.elevatedOf("d1").length).toBe(1);
     await s.e.endElevation("d1");
-    assert.deepEqual(s.sent.at(-1), {
+    expect(s.sent.at(-1)).toStrictEqual({
       method: "db.elevateEnd",
       params: { connection: "shop", variant: "prod", actor: "human" },
     });
-    assert.deepEqual(s.toasts, [
+    expect(s.toasts).toStrictEqual([
       T("db.elevate.ended", { who: T("db.elevate.human") }),
     ]);
-    assert.deepEqual(s.e.elevatedOf("d1"), []);
-    assert.equal(s.clockRunning(), false);
+    expect(s.e.elevatedOf("d1")).toStrictEqual([]);
+    expect(s.clockRunning()).toBe(false);
     await s.e.endElevation("d1");
-    assert.deepEqual(s.fails, [
+    expect(s.fails).toStrictEqual([
       [T("cannot.dbElevateEnd.title"), T("cannot.dbElevateEnd.none")],
     ]);
   });
@@ -399,22 +393,22 @@ describe("強める操作（elevateController）", () => {
   it("つながっていない間に聞き直すと、強めていないことにする（kisui serve には聞かない）", async () => {
     const s = setup({ current: elevatedConn(600) });
     await s.e.refreshElevation(ref);
-    assert.equal(s.e.elevatedOf("d1").length, 1);
+    expect(s.e.elevatedOf("d1").length).toBe(1);
     s.setSupported("unknown");
     const before = s.sent.length;
     await s.e.refreshElevation(ref);
-    assert.deepEqual(s.e.elevatedOf("d1"), []);
-    assert.equal(s.sent.length, before);
-    assert.equal(s.clockRunning(), false);
+    expect(s.e.elevatedOf("d1")).toStrictEqual([]);
+    expect(s.sent.length).toBe(before);
+    expect(s.clockRunning()).toBe(false);
   });
 
   it("DB のタブが残っていない接続の分は忘れる", async () => {
     const s = setup({ current: elevatedConn(600) });
     await s.e.refreshElevation(ref);
     s.e.forgetElevations(() => true);
-    assert.equal(s.e.elevatedOf("d1").length, 1);
+    expect(s.e.elevatedOf("d1").length).toBe(1);
     s.e.forgetElevations(() => false);
-    assert.deepEqual(s.e.elevatedOf("d1"), []);
-    assert.equal(s.clockRunning(), false);
+    expect(s.e.elevatedOf("d1")).toStrictEqual([]);
+    expect(s.clockRunning()).toBe(false);
   });
 });

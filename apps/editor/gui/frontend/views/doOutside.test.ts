@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import type { Outside } from "../features/store.ts";
 import type { ToEditor } from "../../schema/wire.ts";
@@ -36,7 +35,7 @@ it("URL を開いた結果・クリップボードの字と、ターミナルに
       doOutside(o, to(fail));
       await new Promise(setImmediate);
     }
-  assert.deepEqual(sent, [
+  expect(sent).toStrictEqual([
     { t: "opened", error: "" },
     { t: "clipboard", n: 3, text: "字", error: "" },
     { t: "opened", error: "no" },

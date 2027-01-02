@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   WindowCommandError,
@@ -133,15 +132,14 @@ function setup(
 }
 
 const refused = (f: () => unknown, re?: RegExp) =>
-  assert.rejects(
-    async () => f(),
+  expect(async () => f()).rejects.toSatisfy(
     (e) => e instanceof WindowCommandError && (re ? re.test(e.message) : true),
   );
 
 describe("kisui db: what has no command", () => {
   it("has no elevate and no tree, and everything else is there", () => {
     const { table } = setup();
-    assert.deepEqual(Object.keys(table).sort(), [
+    expect(Object.keys(table).sort()).toStrictEqual([
       "db.elevateEnd",
       "db.export",
       "db.history",
@@ -160,16 +158,16 @@ describe("kisui db: from a pane of this computer", () => {
     await run("db.refresh", { tab: "dbmain" });
     await run("db.page", { tab: "main", dir: "next" });
     await run("db.view", { tab: "main", view: "structure" });
-    assert.deepEqual(await run("db.result", { tab: "main", to: "prev" }), {
+    expect(await run("db.result", { tab: "main", to: "prev" })).toStrictEqual({
       id: "dbmain",
       moved: true,
     });
     await run("db.result", { tab: "main", to: "close" });
-    assert.deepEqual(await run("db.elevateEnd", { tab: "main" }), {
+    expect(await run("db.elevateEnd", { tab: "main" })).toStrictEqual({
       id: "dbmain",
       ended: "you",
     });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["catalog", "dbmain"],
       ["structure", "dbmain"],
       ["page", "dbmain", "next"],
@@ -194,9 +192,9 @@ describe("kisui db: from a pane of this computer", () => {
     const out = (await run("db.export", { tab: "main", format: "csv" })) as {
       text: string;
     };
-    assert.equal(out.text, "a\n1\n");
+    expect(out.text).toBe("a\n1\n");
     await run("db.history", { tab: "main" });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["export", "dbmain", "csv"],
       ["history", "dbmain"],
     ]);
@@ -209,7 +207,7 @@ describe("kisui db: from a pane of this computer", () => {
       /RUN is none/,
     );
     await refused(() => run("db.history", { tab: "main" }), /RUN is none/);
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("refuses export and history when the agent logs in as another database user", async () => {
@@ -222,7 +220,7 @@ describe("kisui db: from a pane of this computer", () => {
       () => run("db.history", { tab: "main" }),
       /another database user/,
     );
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("refuses export while a statement runs, and a bad format", async () => {
@@ -242,8 +240,10 @@ describe("kisui db: from a pane of this computer", () => {
   it("opens a tab in the workspace of the pane", async () => {
     const { calls, run } = setup();
     const out = await run("db.open", { connection: "shop", variant: "prod" });
-    assert.deepEqual(out, { id: "dbnew", workspace: "gaaaaaaaaaa" });
-    assert.deepEqual(calls, [["open", "gaaaaaaaaaa", LOCAL, "shop", "prod"]]);
+    expect(out).toStrictEqual({ id: "dbnew", workspace: "gaaaaaaaaaa" });
+    expect(calls).toStrictEqual([
+      ["open", "gaaaaaaaaaa", LOCAL, "shop", "prod"],
+    ]);
   });
 });
 
@@ -258,7 +258,7 @@ describe("kisui db: from a pane of a remote machine", () => {
       () => run("db.open", { connection: "shop" }, "dev-vm", "wdev"),
       /allows/,
     );
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
   });
 
   it("reaches it while the person allows the machine", async () => {
@@ -266,8 +266,8 @@ describe("kisui db: from a pane of a remote machine", () => {
     await run("db.page", { tab: "dbmain", dir: "next" }, "dev-vm", "wdev");
     await run("db.export", { tab: "dbmain", format: "json" }, "dev-vm", "wdev");
     const open = await run("db.open", { connection: "shop" }, "dev-vm", "wdev");
-    assert.deepEqual(open, { id: "dbnew", workspace: "gaaaaaaaaaa" });
-    assert.equal(calls.length, 3);
+    expect(open).toStrictEqual({ id: "dbnew", workspace: "gaaaaaaaaaa" });
+    expect(calls.length).toBe(3);
   });
 
   it("does not return the result or the history while a pane asks each time", async () => {
@@ -281,7 +281,7 @@ describe("kisui db: from a pane of a remote machine", () => {
     // what shows nothing to the pane still works, and ending an elevation only lowers a permission
     await run("db.page", { tab: "dbmain", dir: "prev" }, "dev-vm", "wdev");
     await run("db.elevateEnd", { tab: "dbmain" }, "dev-vm", "wdev");
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["page", "dbmain", "prev"],
       ["end", "dbmain"],
     ]);

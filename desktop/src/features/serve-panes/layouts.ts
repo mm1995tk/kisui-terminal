@@ -11,7 +11,7 @@
 // - 違う種類の Pane と 1 つの Tab に並んでいるタブ（workspaces/mixed.ts）の木は、その Tab の木の一部。木の持ち主はワークスペースの
 //   記録で、MachineLayouts は、増えた・消えたペインをその木に合わせ（SharedTrees）、Workspace.layout にはこのタブのペインだけの木を入れる。
 //
-// DOM を使わないので node --test で確かめられる。
+// DOM を使わない。
 
 import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {

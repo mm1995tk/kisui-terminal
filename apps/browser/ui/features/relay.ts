@@ -1,5 +1,5 @@
 // 内蔵ブラウザのタブで、リモート（ssh）のマシンの localhost 系の URL を開くときの、中継前と中継後の URL の対応（#203）。
-// DOM も Tauri も使わない（node --test で確かめられる）。
+// DOM も Tauri も使わない。
 //
 // タブは、中継前の元の URL（`http://localhost:3000/`）を覚え、入力欄にもそれを出す。ページ（子の webview）が実際に開くのは、
 // native 側が `kisui relay` の中継を用意して返す手元の URL（`http://127.0.0.1:<ポート>/`。open_url.rs の browser_resolve_url）。

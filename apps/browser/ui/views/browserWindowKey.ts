@@ -1,5 +1,5 @@
 // ブラウザのタブの Dialog（リーダーの `a`。BrowserWindow.tsx。#459）の中のキー。
-// 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
+// 画面の仕組み（Solid）に依らない。決まりは docs/key-design.md。
 
 import {
   BROWSER_WINDOW_ORDER,

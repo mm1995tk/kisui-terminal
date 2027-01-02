@@ -1,19 +1,9 @@
 // 開き直し（restore）と、出しているタブの Window が替わったら前に出す createEffect の、つなぎ目を確かめる（detach.ts。#616）。
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { DetachedAskEvent, DetachOs } from "./detach.ts";
 import type { TabRef } from "./model.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createDetach } = await import("./detach.ts");
 
@@ -80,14 +70,14 @@ describe("開き直したタブの Window を、前に出すか（つなぎ目�
   it("出しているタブを開き直しで移したら、キーがペインにあれば、その Window を前に出す（打った字が消えない）", async () => {
     const { d, calls, dispose } = setup();
     await d.restore(BROWSER);
-    assert.deepEqual(calls, ["focus detached-1"]);
+    expect(calls).toStrictEqual(["focus detached-1"]);
     dispose();
   });
 
   it("Dialog やサイドバーを使っていれば、前に出さない", async () => {
     const { d, calls, dispose } = setup(false);
     await d.restore(BROWSER);
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
     dispose();
   });
 
@@ -95,7 +85,7 @@ describe("開き直したタブの Window を、前に出すか（つなぎ目�
     const { d, calls, dispose, setShown } = setup();
     setShown({ kind: "db", id: "d", target: "x", connection: "c" });
     await d.restore(BROWSER);
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
     dispose();
   });
 
@@ -103,7 +93,7 @@ describe("開き直したタブの Window を、前に出すか（つなぎ目�
     const { d, calls, dispose } = setup();
     d.detach(BROWSER);
     await new Promise((r) => setTimeout(r, 0));
-    assert.deepEqual(calls, ["focus detached-1"]);
+    expect(calls).toStrictEqual(["focus detached-1"]);
     dispose();
   });
 
@@ -114,7 +104,7 @@ describe("開き直したタブの Window を、前に出すか（つなぎ目�
     await new Promise((r) => setTimeout(r, 0));
     d.detach(BROWSER);
     await new Promise((r) => setTimeout(r, 0));
-    assert.deepEqual(calls, ["focus detached-2"]);
+    expect(calls).toStrictEqual(["focus detached-2"]);
     dispose();
   });
 });
@@ -137,22 +127,21 @@ describe("開き直した Window がキーを受けられるようになった�
   }
 
   it("そのタブを出したままで、キーがペインにあれば、前に出す", async () => {
-    assert.deepEqual(await readyAfter(() => {}), ["focus detached-1"]);
+    expect(await readyAfter(() => {})).toStrictEqual(["focus detached-1"]);
   });
 
   it("見えるまでに Dialog を開いた・ほかのタブへ移ったなら、前に出さない", async () => {
-    assert.deepEqual(await readyAfter((x) => x.setKeyInPane(false)), []);
-    assert.deepEqual(
+    expect(await readyAfter((x) => x.setKeyInPane(false))).toStrictEqual([]);
+    expect(
       await readyAfter((x) =>
         x.setShown({ kind: "db", id: "d", target: "x", connection: "c" }),
       ),
-      [],
-    );
+    ).toStrictEqual([]);
   });
 
   it("出しているタブのものでない Window なら、前に出さない", async () => {
     const other: DetachedAskEvent = { label: "detached-2", op: "ready" };
-    assert.deepEqual(await readyAfter(() => {}, other), []);
+    expect(await readyAfter(() => {}, other)).toStrictEqual([]);
   });
 });
 
@@ -164,10 +153,10 @@ describe("開き直しの途中で、そのタブが出た（起動したとき�
     const done = d.restore(BROWSER);
     setShown(BROWSER);
     await done;
-    assert.deepEqual(calls, []);
+    expect(calls).toStrictEqual([]);
     setShown(OTHER);
     setShown(BROWSER);
-    assert.deepEqual(calls, ["focus detached-1"]);
+    expect(calls).toStrictEqual(["focus detached-1"]);
     dispose();
   });
 });
@@ -195,12 +184,12 @@ describe("種類の違う Pane を並べた Detached Window を閉じる（#753�
     await settle();
     setRecord([term("1"), term("2"), BROWSER]);
     ask(close);
-    assert.deepEqual(calls, ["close term term browser"]);
+    expect(calls).toStrictEqual(["close term term browser"]);
     // 確認の Dialog で答えるまで、残るものがある
     setRecord([term("2"), BROWSER]);
-    assert.deepEqual(calls.slice(1), ["attach 1"]);
+    expect(calls.slice(1)).toStrictEqual(["attach 1"]);
     setRecord([]);
-    assert.deepEqual(calls.slice(1), ["attach 1", "attach 2", "page b1"]);
+    expect(calls.slice(1)).toStrictEqual(["attach 1", "attach 2", "page b1"]);
     dispose();
   });
 
@@ -208,7 +197,7 @@ describe("種類の違う Pane を並べた Detached Window を閉じる（#753�
     const { calls, dispose, ask } = setup();
     await settle();
     ask(close);
-    assert.deepEqual(calls, ["attach 1", "attach 2", "page b1"]);
+    expect(calls).toStrictEqual(["attach 1", "attach 2", "page b1"]);
     dispose();
   });
 });
@@ -271,7 +260,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
   }
 
   it("ページを使っていたら、ページにキーを向けて戻す", async () => {
-    assert.deepEqual(await back(BROWSER, BROWSER), [
+    expect(await back(BROWSER, BROWSER)).toStrictEqual([
       "activate browser",
       "attach term (browser)",
       "attach browser (browser)",
@@ -280,7 +269,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
   });
 
   it("Main Window ではページを選んでいても、ターミナルを使っていたら、ページが戻る前にターミナルを選ぶ。Window は前に出さない", async () => {
-    assert.deepEqual(await back(BROWSER, TERM), [
+    expect(await back(BROWSER, TERM)).toStrictEqual([
       "activate term",
       "attach term (term)",
       "attach browser (term)",
@@ -289,7 +278,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
   });
 
   it("Main Window でほかの Tab を出していたら、戻し終えてから出す", async () => {
-    assert.deepEqual(await back(OTHER, BROWSER), [
+    expect(await back(OTHER, BROWSER)).toStrictEqual([
       "attach term (other)",
       "attach browser (other)",
       "activate browser",
@@ -297,7 +286,7 @@ describe("Detached Window の d で、ターミナルとページを並べた Ta
   });
 
   it("使っていた中身が分からなければ、Window が持つ最初のタブを出す", async () => {
-    assert.deepEqual(await back(OTHER, undefined), [
+    expect(await back(OTHER, undefined)).toStrictEqual([
       "attach term (other)",
       "attach browser (other)",
       "activate term",
@@ -311,20 +300,20 @@ describe("Detached Window を前に出すのと行き違いに、リーダーに
     await x.d.detach(BROWSER);
     x.d.reveal(BROWSER);
     x.calls.length = 0;
-    assert.equal(x.d.takeBack(), true);
-    assert.deepEqual(x.calls, ["main"]);
-    assert.equal(x.d.takeBack(), false);
+    expect(x.d.takeBack()).toBe(true);
+    expect(x.calls).toStrictEqual(["main"]);
+    expect(x.d.takeBack()).toBe(false);
     // リーダーを閉じたら、もう一度前に出す
     x.calls.length = 0;
     x.d.leaderLeft();
-    assert.deepEqual(x.calls, ["focus detached-1"]);
+    expect(x.calls).toStrictEqual(["focus detached-1"]);
     x.dispose();
   });
 
   it("頼んでいなければ、利用者がほかの Window へ移ったので、何もしない", () => {
     const x = setup();
-    assert.equal(x.d.takeBack(), false);
-    assert.deepEqual(x.calls, []);
+    expect(x.d.takeBack()).toBe(false);
+    expect(x.calls).toStrictEqual([]);
     x.dispose();
   });
 });
@@ -338,7 +327,7 @@ describe("リーダーの途中で、開き直した Window がキーを受け�
     x.calls.length = 0;
     x.setKeyInPane(false);
     x.ask({ label: "detached-1", op: "ready" });
-    assert.deepEqual(x.calls, []);
+    expect(x.calls).toStrictEqual([]);
     return x;
   }
 
@@ -347,7 +336,7 @@ describe("リーダーの途中で、開き直した Window がキーを受け�
     x.setKeyInPane(true);
     x.d.leaderLeft();
     x.d.leaderLeft();
-    assert.deepEqual(x.calls, ["focus detached-1"]);
+    expect(x.calls).toStrictEqual(["focus detached-1"]);
     x.dispose();
   });
 
@@ -356,7 +345,7 @@ describe("リーダーの途中で、開き直した Window がキーを受け�
     x.ask({ label: "detached-9", op: "ready" });
     x.setKeyInPane(true);
     x.d.leaderLeft();
-    assert.deepEqual(x.calls, ["focus detached-1"]);
+    expect(x.calls).toStrictEqual(["focus detached-1"]);
     x.dispose();
   });
 
@@ -365,7 +354,7 @@ describe("リーダーの途中で、開き直した Window がキーを受け�
     x.d.leaderLeft();
     x.setKeyInPane(true);
     x.d.leaderLeft();
-    assert.deepEqual(x.calls, []);
+    expect(x.calls).toStrictEqual([]);
     x.dispose();
   });
 });

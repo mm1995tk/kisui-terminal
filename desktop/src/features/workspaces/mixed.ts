@@ -7,7 +7,7 @@
 // - 組は、木から決まる：木に葉のある中身が、その Tab に並んでいる。中身が 1 つになったら、組は無くなる（ふつうの Tab に戻る）。
 // - この記録を知らない版の kisui は、中身を 1 つずつの Tab として出す（読み飛ばすだけで、中身は失わない）。
 //
-// DOM も Tauri も Solid も使わない（node --test で確かめられる）。
+// DOM も Tauri も Solid も使わない。
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 import {

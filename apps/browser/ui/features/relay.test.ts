@@ -1,19 +1,19 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 
 describe("relayedOf", () => {
   it("中継した（origin が変わった）ときだけ対応を作る", () => {
-    assert.deepEqual(
+    expect(
       relayedOf("http://localhost:3000/a", "http://127.0.0.1:23456/a"),
-      { local: "http://127.0.0.1:23456", original: "http://localhost:3000" },
-    );
-    assert.equal(
+    ).toStrictEqual({
+      local: "http://127.0.0.1:23456",
+      original: "http://localhost:3000",
+    });
+    expect(
       relayedOf("https://example.com/", "https://example.com/"),
-      null,
-    );
-    assert.equal(relayedOf("not a url", "http://127.0.0.1:1/"), null);
+    ).toBeNull();
+    expect(relayedOf("not a url", "http://127.0.0.1:1/")).toBeNull();
   });
 });
 
@@ -22,8 +22,7 @@ describe("unrelay", () => {
     { local: "http://127.0.0.1:23456", original: "http://localhost:3000" },
   ];
   it("中継の origin の URL を、元の origin に戻す（パス・クエリ・# は残す）", () => {
-    assert.equal(
-      unrelay("http://127.0.0.1:23456/x/y?q=1#f", r),
+    expect(unrelay("http://127.0.0.1:23456/x/y?q=1#f", r)).toBe(
       "http://localhost:3000/x/y?q=1#f",
     );
   });
@@ -31,19 +30,14 @@ describe("unrelay", () => {
     const d = [
       { local: "http://127.0.0.1:23456", original: "http://app.localhost" },
     ];
-    assert.equal(
-      unrelay("http://127.0.0.1:23456/", d),
-      "http://app.localhost/",
-    );
+    expect(unrelay("http://127.0.0.1:23456/", d)).toBe("http://app.localhost/");
   });
   it("ほかの origin と、対応の無いタブは、そのまま", () => {
-    assert.equal(unrelay("https://example.com/", r), "https://example.com/");
-    assert.equal(
-      unrelay("http://127.0.0.1:23457/", r),
+    expect(unrelay("https://example.com/", r)).toBe("https://example.com/");
+    expect(unrelay("http://127.0.0.1:23457/", r)).toBe(
       "http://127.0.0.1:23457/",
     );
-    assert.equal(
-      unrelay("http://127.0.0.1:23456/", undefined),
+    expect(unrelay("http://127.0.0.1:23456/", undefined)).toBe(
       "http://127.0.0.1:23456/",
     );
   });
@@ -59,12 +53,10 @@ describe("unrelay", () => {
       if (x) list = addRelayed(list, x);
     }
     // 戻ると、ページは前の中継の URL に戻る
-    assert.equal(
-      unrelay("http://127.0.0.1:23999/b", list),
+    expect(unrelay("http://127.0.0.1:23999/b", list)).toBe(
       "http://localhost:4000/b",
     );
-    assert.equal(
-      unrelay("http://127.0.0.1:23456/a", list),
+    expect(unrelay("http://127.0.0.1:23456/a", list)).toBe(
       "http://localhost:3000/a",
     );
   });
@@ -84,6 +76,6 @@ describe("addRelayed", () => {
       local: "http://127.0.0.1:1",
       original: "http://127.0.0.1:3000",
     };
-    assert.deepEqual(addRelayed(addRelayed([a], b), a2), [b, a2]);
+    expect(addRelayed(addRelayed([a], b), a2)).toStrictEqual([b, a2]);
   });
 });

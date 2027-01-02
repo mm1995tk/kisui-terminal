@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { placeKeys } from "#desktop/features/commands/placeKeys.ts";
 import { firefoxTreeFromLoaded } from "./bookmarkTree.ts";
@@ -31,12 +30,9 @@ describe("ブックマーク（#205）", () => {
   it("足したものは先頭に入る。同じ URL は 1 つにし、題を新しくして先頭へ", () => {
     let l = addBookmark([], A);
     l = addBookmark(l, B);
-    assert.deepEqual(
-      l.map((b) => b.url),
-      [B.url, A.url],
-    );
+    expect(l.map((b) => b.url)).toStrictEqual([B.url, A.url]);
     l = addBookmark(l, { url: A.url, title: "  Alpha 2 " });
-    assert.deepEqual(l, [{ url: A.url, title: "Alpha 2" }, B]);
+    expect(l).toStrictEqual([{ url: A.url, title: "Alpha 2" }, B]);
   });
 
   it("上限を超えたら古いものから捨てる", () => {
@@ -45,28 +41,28 @@ describe("ブックマーク（#205）", () => {
       title: "",
     }));
     const l = addBookmark(many, A);
-    assert.equal(l.length, MAX_BOOKMARKS);
-    assert.equal(l[0].url, A.url);
-    assert.ok(
+    expect(l.length).toBe(MAX_BOOKMARKS);
+    expect(l[0].url).toBe(A.url);
+    expect(
       !l.some((b) => b.url === `https://e.example/${MAX_BOOKMARKS - 1}`),
-    );
+    ).toBeTruthy();
   });
 
   it("消すのは URL の同じもの", () => {
-    assert.deepEqual(removeBookmark([A, B], A.url), [B]);
-    assert.deepEqual(removeBookmark([A, B], "https://c.example/"), [A, B]);
+    expect(removeBookmark([A, B], A.url)).toStrictEqual([B]);
+    expect(removeBookmark([A, B], "https://c.example/")).toStrictEqual([A, B]);
   });
 
   it("絞り込みは、空白で区切った語がすべて題か URL に含まれるもの（大文字小文字を問わない）", () => {
-    assert.deepEqual(filterBookmarks([A, B], ""), [A, B]);
-    assert.deepEqual(filterBookmarks([A, B], "beta"), [B]);
-    assert.deepEqual(filterBookmarks([A, B], "B.EXAMPLE docs"), [B]);
-    assert.deepEqual(filterBookmarks([A, B], "alpha docs"), []);
+    expect(filterBookmarks([A, B], "")).toStrictEqual([A, B]);
+    expect(filterBookmarks([A, B], "beta")).toStrictEqual([B]);
+    expect(filterBookmarks([A, B], "B.EXAMPLE docs")).toStrictEqual([B]);
+    expect(filterBookmarks([A, B], "alpha docs")).toStrictEqual([]);
   });
 
   it("native 側が読んだものは、形の違うもの・同じ URL の 2 つ目を捨てる", () => {
-    assert.deepEqual(fromLoaded(null), []);
-    assert.deepEqual(
+    expect(fromLoaded(null)).toStrictEqual([]);
+    expect(
       fromLoaded([
         A,
         { url: 1 },
@@ -74,60 +70,58 @@ describe("ブックマーク（#205）", () => {
         { url: A.url, title: "dup" },
         { url: B.url },
       ]),
-      [A, { url: B.url, title: "" }],
-    );
+    ).toStrictEqual([A, { url: B.url, title: "" }]);
   });
 });
 
 describe("ブックマークの一覧のキー（bookmarkKey）", () => {
   it("↓ ↑ と Ctrl+J / Ctrl+K で選ぶ行を動かす", () => {
-    assert.deepEqual(bookmarkKey(ev("ArrowDown"), true), {
+    expect(bookmarkKey(ev("ArrowDown"), true)).toStrictEqual({
       kind: "step",
       step: 1,
     });
-    assert.deepEqual(bookmarkKey(ev("ArrowUp"), true), {
+    expect(bookmarkKey(ev("ArrowUp"), true)).toStrictEqual({
       kind: "step",
       step: -1,
     });
-    assert.deepEqual(bookmarkKey(ev("j", "c"), false), {
+    expect(bookmarkKey(ev("j", "c"), false)).toStrictEqual({
       kind: "step",
       step: 1,
     });
-    assert.deepEqual(bookmarkKey(ev("k", "c"), false), {
+    expect(bookmarkKey(ev("k", "c"), false)).toStrictEqual({
       kind: "step",
       step: -1,
     });
   });
 
   it("Enter で開き、Ctrl+D で消す", () => {
-    assert.deepEqual(bookmarkKey(ev("Enter"), false), { kind: "open" });
-    assert.deepEqual(bookmarkKey(ev("d", "c"), false), { kind: "delete" });
-    assert.deepEqual(bookmarkKey(ev("D", "c"), false), { kind: "delete" });
+    expect(bookmarkKey(ev("Enter"), false)).toStrictEqual({ kind: "open" });
+    expect(bookmarkKey(ev("d", "c"), false)).toStrictEqual({ kind: "delete" });
+    expect(bookmarkKey(ev("D", "c"), false)).toStrictEqual({ kind: "delete" });
     // 修飾キーの違うものは受けない（Ctrl+Shift+D は右に分ける Shortcut）
-    assert.equal(bookmarkKey(ev("D", "cs"), false), null);
-    assert.equal(bookmarkKey(ev("d", "m"), false), null);
-    assert.equal(bookmarkKey(ev("Enter", "m"), false), null);
+    expect(bookmarkKey(ev("D", "cs"), false)).toBeNull();
+    expect(bookmarkKey(ev("d", "m"), false)).toBeNull();
+    expect(bookmarkKey(ev("Enter", "m"), false)).toBeNull();
   });
 
   it("? は絞り込みが空のときだけキーの一覧。打っている途中の ? は入力欄の字", () => {
-    assert.deepEqual(bookmarkKey(ev("?", "s"), true), { kind: "help" });
-    assert.equal(bookmarkKey(ev("?", "s"), false), null);
+    expect(bookmarkKey(ev("?", "s"), true)).toStrictEqual({ kind: "help" });
+    expect(bookmarkKey(ev("?", "s"), false)).toBeNull();
   });
 
   it("字と、変換中のキーは入力欄に渡す", () => {
     for (const k of ["a", "j", "d", "/"])
-      assert.equal(bookmarkKey(ev(k), true), null, k);
-    assert.equal(bookmarkKey(ev("Enter", "", true), false), null);
+      expect(bookmarkKey(ev(k), true), k).toBeNull();
+    expect(bookmarkKey(ev("Enter", "", true), false)).toBeNull();
   });
 
   it("`?` の一覧の表のキーは、どれも判定が受ける", () => {
     for (const r of placeKeys().bookmarks.rows)
       for (const p of r.probes)
-        assert.notEqual(
+        expect(
           bookmarkKey(ev(p, p === "?" ? "s" : ""), true),
-          null,
           `${r.keys}: ${p}`,
-        );
+        ).not.toBeNull();
   });
 });
 
@@ -142,9 +136,9 @@ it("Firefox のブックマークの読み込みから、ブックマークと�
     ],
     problem: null,
   };
-  assert.equal(firefoxTreeFromLoaded(ok).length, 1);
-  assert.equal(firefoxProblemFromLoaded(ok), undefined);
-  assert.equal(firefoxProblemFromLoaded([]), undefined);
+  expect(firefoxTreeFromLoaded(ok).length).toBe(1);
+  expect(firefoxProblemFromLoaded(ok)).toBeUndefined();
+  expect(firefoxProblemFromLoaded([])).toBeUndefined();
   const denied = {
     roots: [],
     problem: {
@@ -153,13 +147,12 @@ it("Firefox のブックマークの読み込みから、ブックマークと�
       needsPermission: true,
     },
   };
-  assert.equal(firefoxTreeFromLoaded(denied).length, 0);
+  expect(firefoxTreeFromLoaded(denied).length).toBe(0);
   const p = firefoxProblemFromLoaded(denied);
-  assert.deepEqual(p, denied.problem);
-  assert.equal(firefoxProblemKey(p!), firefoxProblemKey({ ...denied.problem }));
-  assert.notEqual(
-    firefoxProblemKey(p!),
+  expect(p).toStrictEqual(denied.problem);
+  expect(firefoxProblemKey(p!)).toBe(firefoxProblemKey({ ...denied.problem }));
+  expect(firefoxProblemKey(p!)).not.toBe(
     firefoxProblemKey({ ...denied.problem, reason: "invalid JSON" }),
   );
-  assert.equal(firefoxProblemFromLoaded({ problem: { path: 1 } }), undefined);
+  expect(firefoxProblemFromLoaded({ problem: { path: 1 } })).toBeUndefined();
 });

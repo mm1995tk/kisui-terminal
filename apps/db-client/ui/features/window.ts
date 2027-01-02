@@ -1,6 +1,6 @@
 // DB のタブの Dialog（リーダーの `a`。#458）に並べる結果のタブの行。Dialog の画面は apps/db-client/ui/views/DbWindow.tsx。
 // Dialog は、DB のタブ 1 つの結果のタブ（#404）を左から順に 1 行ずつ並べ、1 つを選んで操作する（出す・閉じる・データと Structure・ページ・書き出す）。
-// 画面にも Solid にも依存しない（node --test で確かめられる）。
+// 画面にも Solid にも依存しない。
 
 import { resultSummary } from "./model.ts";
 import { resultTabLabel, type DbRun } from "./results.ts";

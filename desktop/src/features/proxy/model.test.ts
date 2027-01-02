@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   ProxyFlow,
@@ -42,85 +41,70 @@ describe("プロキシの通信の一覧", () => {
     let list = applyFlow([], flow(1, { state: "pending", status: 0 }));
     list = applyFlow(list, flow(3));
     list = applyFlow(list, flow(2));
-    assert.deepEqual(
-      list.map((f) => f.id),
-      [1, 2, 3],
-    );
+    expect(list.map((f) => f.id)).toStrictEqual([1, 2, 3]);
     list = applyFlow(list, flow(1, { status: 404 }));
-    assert.deepEqual(
-      list.map((f) => [f.id, f.status]),
-      [
-        [1, 404],
-        [2, 200],
-        [3, 200],
-      ],
-    );
+    expect(list.map((f) => [f.id, f.status])).toStrictEqual([
+      [1, 404],
+      [2, 200],
+      [3, 200],
+    ]);
   });
 
   it("上限を超えたら、古いものから捨てる", () => {
     let list: ProxyFlow[] = [];
     for (let i = 1; i <= 5; i++) list = applyFlow(list, flow(i), 3);
-    assert.deepEqual(
-      list.map((f) => f.id),
-      [3, 4, 5],
-    );
+    expect(list.map((f) => f.id)).toStrictEqual([3, 4, 5]);
   });
 
   it("選ぶ通信を動かす（端では止まる。選んでいなければ、次はいちばん新しいもの）", () => {
     const list = [flow(4), flow(5), flow(7)];
-    assert.equal(stepSelection(list, undefined, "next"), 7);
-    assert.equal(stepSelection(list, undefined, "prev"), 4);
-    assert.equal(stepSelection(list, 5, "next"), 7);
-    assert.equal(stepSelection(list, 7, "next"), 7);
-    assert.equal(stepSelection(list, 5, "prev"), 4);
-    assert.equal(stepSelection(list, 4, "prev"), 4);
-    assert.equal(stepSelection(list, 5, "first"), 4);
-    assert.equal(stepSelection(list, 5, "last"), 7);
+    expect(stepSelection(list, undefined, "next")).toBe(7);
+    expect(stepSelection(list, undefined, "prev")).toBe(4);
+    expect(stepSelection(list, 5, "next")).toBe(7);
+    expect(stepSelection(list, 7, "next")).toBe(7);
+    expect(stepSelection(list, 5, "prev")).toBe(4);
+    expect(stepSelection(list, 4, "prev")).toBe(4);
+    expect(stepSelection(list, 5, "first")).toBe(4);
+    expect(stepSelection(list, 5, "last")).toBe(7);
     // 選んでいた通信が捨てられていたら、選んでいないのと同じ
-    assert.equal(stepSelection(list, 1, "next"), 7);
-    assert.equal(stepSelection([], 1, "next"), undefined);
+    expect(stepSelection(list, 1, "next")).toBe(7);
+    expect(stepSelection([], 1, "next")).toBeUndefined();
   });
 
   it("1 行に出す字", () => {
-    assert.equal(
-      flowUrl(flow(1, { path: "/a?b=1" })),
+    expect(flowUrl(flow(1, { path: "/a?b=1" }))).toBe(
       "https://example.com/a?b=1",
     );
-    assert.equal(formatSize(999), "999 B");
-    assert.equal(formatSize(1536), "1.5 kB");
-    assert.equal(formatSize(2_000_000), "2.0 MB");
-    assert.equal(formatDuration(42), "42 ms");
-    assert.equal(formatDuration(1234), "1.2 s");
-    assert.equal(statusText(flow(1)), "200");
-    assert.equal(statusText(flow(1, { status: 0, state: "pending" })), "…");
-    assert.equal(statusText(flow(1, { status: 0, state: "failed" })), "!");
-    assert.equal(statusKind(flow(1, { status: 302 })), "ok");
-    assert.equal(statusKind(flow(1, { status: 404 })), "warn");
-    assert.equal(statusKind(flow(1, { status: 502 })), "error");
-    assert.equal(
-      statusKind(flow(1, { status: 200, state: "failed" })),
-      "error",
-    );
-    assert.equal(
-      statusKind(flow(1, { status: 0, state: "pending" })),
+    expect(formatSize(999)).toBe("999 B");
+    expect(formatSize(1536)).toBe("1.5 kB");
+    expect(formatSize(2_000_000)).toBe("2.0 MB");
+    expect(formatDuration(42)).toBe("42 ms");
+    expect(formatDuration(1234)).toBe("1.2 s");
+    expect(statusText(flow(1))).toBe("200");
+    expect(statusText(flow(1, { status: 0, state: "pending" }))).toBe("…");
+    expect(statusText(flow(1, { status: 0, state: "failed" }))).toBe("!");
+    expect(statusKind(flow(1, { status: 302 }))).toBe("ok");
+    expect(statusKind(flow(1, { status: 404 }))).toBe("warn");
+    expect(statusKind(flow(1, { status: 502 }))).toBe("error");
+    expect(statusKind(flow(1, { status: 200, state: "failed" }))).toBe("error");
+    expect(statusKind(flow(1, { status: 0, state: "pending" }))).toBe(
       "pending",
     );
   });
 
   it("止めている要求（#411）は、状態の欄に || と出て、進み具合はいちばん手前", () => {
     const held = flow(1, { status: 0, state: "held" });
-    assert.equal(statusText(held), "||");
-    assert.equal(statusKind(held), "held");
+    expect(statusText(held)).toBe("||");
+    expect(statusKind(held)).toBe("held");
     const pending = flow(1, { status: 0, state: "pending" });
-    assert.ok(flowProgress(held) < flowProgress(pending));
-    assert.ok(
+    expect(flowProgress(held) < flowProgress(pending)).toBeTruthy();
+    expect(
       flowProgress(pending) < flowProgress(flow(1, { state: "pending" })),
-    );
-    assert.ok(
+    ).toBeTruthy();
+    expect(
       flowProgress(flow(1, { state: "pending" })) < flowProgress(flow(1)),
-    );
-    assert.equal(
-      flowProgress(flow(1, { status: 0, state: "failed" })),
+    ).toBeTruthy();
+    expect(flowProgress(flow(1, { status: 0, state: "failed" }))).toBe(
       flowProgress(flow(1)),
     );
   });
@@ -131,16 +115,16 @@ describe("プロキシの通信の一覧", () => {
       flow(2, { status: 0, state: "held" }),
       flow(3, { status: 0, state: "held" }),
     ];
-    assert.equal(oldestHeld(list), 2);
-    assert.equal(oldestHeld(list, 2), 3);
-    assert.equal(oldestHeld(list.slice(0, 2), 2), undefined);
-    assert.equal(oldestHeld([]), undefined);
+    expect(oldestHeld(list)).toBe(2);
+    expect(oldestHeld(list, 2)).toBe(3);
+    expect(oldestHeld(list.slice(0, 2), 2)).toBeUndefined();
+    expect(oldestHeld([])).toBeUndefined();
   });
 
   it("scope の名前は、kisui serve との取り決めの形", () => {
-    assert.equal(paneScope("t3"), "pane:t3");
-    assert.equal(browserScope("tabc"), "browser:tabc");
-    assert.notEqual(scopeKey("@local", "pane:t1"), scopeKey("host", "pane:t1"));
+    expect(paneScope("t3")).toBe("pane:t3");
+    expect(browserScope("tabc")).toBe("browser:tabc");
+    expect(scopeKey("@local", "pane:t1")).not.toBe(scopeKey("host", "pane:t1"));
   });
 });
 
@@ -165,7 +149,7 @@ describe("書き換えて送り直す（#410）", () => {
   });
 
   it("draftFrom：URL とヘッダーと字の本文を下書きにする。URL と同じ Host と Content-Length は出さない", () => {
-    assert.deepEqual(draftFrom(detail()), {
+    expect(draftFrom(detail())).toStrictEqual({
       from: 3,
       method: "POST",
       url: "https://api.example.com:8443/v1?x=1",
@@ -175,71 +159,65 @@ describe("書き換えて送り直す（#410）", () => {
   });
 
   it("draftFrom：止めている要求の、読んでいない本文は、元のまま送る（#411）", () => {
-    assert.deepEqual(
+    expect(
       draftFrom(
         detail({ state: "held", reqBodyUnread: true, reqBody: { size: 0 } }),
       ).body,
-      { text: undefined, note: "unread", size: 0 },
-    );
+    ).toStrictEqual({ text: undefined, note: "unread", size: 0 });
     // 読んである本文は、ふつうに書き換えられる
-    assert.equal(draftFrom(detail({ state: "held" })).body.text, '{"a":1}');
+    expect(draftFrom(detail({ state: "held" })).body.text).toBe('{"a":1}');
   });
 
   it("draftFrom：Host と違う所につないだ通信は、つないだ先を持つ（curl --connect-to）", () => {
-    assert.equal(
-      draftFrom(detail({ connectTo: "127.0.0.1:8443" })).connectTo,
+    expect(draftFrom(detail({ connectTo: "127.0.0.1:8443" })).connectTo).toBe(
       "127.0.0.1:8443",
     );
-    assert.equal(draftFrom(detail()).connectTo, undefined);
+    expect(draftFrom(detail()).connectTo).toBeUndefined();
   });
 
   it("draftFrom：URL と違う Host は残す", () => {
     const d = draftFrom(detail({ reqHeaders: [["Host", "other.example"]] }));
-    assert.equal(d.headers, "Host: other.example");
+    expect(d.headers).toBe("Host: other.example");
   });
 
   it("draftFrom：字でない・圧縮した本文は元のまま送り、切れた本文は書いたものを送る", () => {
-    assert.deepEqual(
+    expect(
       draftFrom(detail({ reqBody: { size: 9, binary: true } })).body,
-      { text: undefined, note: "binary", size: 9 },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ text: undefined, note: "binary", size: 9 });
+    expect(
       draftFrom(
         detail({
           reqHeaders: [["Content-Encoding", "gzip"]],
           reqBody: { size: 30, text: "decoded" },
         }),
       ).body,
-      { text: undefined, note: "encoded", size: 30 },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ text: undefined, note: "encoded", size: 30 });
+    expect(
       draftFrom(
         detail({ reqBody: { size: 300000, text: "abc", truncated: true } }),
       ).body,
-      { text: "", note: "cut", size: 300000 },
-    );
-    assert.deepEqual(draftFrom(detail({ reqBody: { size: 0 } })).body, {
+    ).toStrictEqual({ text: "", note: "cut", size: 300000 });
+    expect(draftFrom(detail({ reqBody: { size: 0 } })).body).toStrictEqual({
       text: "",
       size: 0,
     });
   });
 
   it("parseHeaders：1 行に 1 つ。空の行は飛ばし、値の中の : は残す", () => {
-    assert.deepEqual(
+    expect(
       parseHeaders("Accept: */*\n\n  X-Url :  http://a:1/  \r\nEmpty:"),
-      {
-        headers: [
-          ["Accept", "*/*"],
-          ["X-Url", "http://a:1/"],
-          ["Empty", ""],
-        ],
-      },
-    );
+    ).toStrictEqual({
+      headers: [
+        ["Accept", "*/*"],
+        ["X-Url", "http://a:1/"],
+        ["Empty", ""],
+      ],
+    });
   });
 
   it("parseHeaders：名前の無い・空白を含む行は、その行の番号", () => {
-    assert.deepEqual(parseHeaders("Accept: */*\nno colon"), { badLine: 2 });
-    assert.deepEqual(parseHeaders(": v"), { badLine: 1 });
-    assert.deepEqual(parseHeaders("Bad Name: v"), { badLine: 1 });
+    expect(parseHeaders("Accept: */*\nno colon")).toStrictEqual({ badLine: 2 });
+    expect(parseHeaders(": v")).toStrictEqual({ badLine: 1 });
+    expect(parseHeaders("Bad Name: v")).toStrictEqual({ badLine: 1 });
   });
 });
