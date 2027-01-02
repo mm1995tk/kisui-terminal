@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -23,10 +23,10 @@ func TestTypingFollowsWhatIsOpen(t *testing.T) {
 		{name: "the text", do: func() {}, want: scene.TypingText},
 		{name: "the terminal", do: func() { a.SetFocus(regions.FocusTerminal) }, want: scene.TypingTerminal},
 		{name: "the file tree", do: func() { a.SetFocus(regions.FocusExplorer) }, want: scene.TypingNowhere},
-		{name: "the find box", do: func() { a.SetFocus(regions.FocusEditor); a.FindBox().Open(a.desk.CurText(), false) }, want: scene.TypingFind},
+		{name: "the find box", do: func() { a.SetFocus(regions.FocusEditor); a.FindBox().Open(a.Facts().Cur.Text(), false) }, want: scene.TypingFind},
 		{name: "the terminal, with the find box open", do: func() { a.SetFocus(regions.FocusTerminal) }, want: scene.TypingTerminal},
 		{name: "the find box again", do: func() { a.SetFocus(regions.FocusEditor) }, want: scene.TypingFind},
-		{name: "the palette over it", do: func() { a.pal.Show(a.root, "") }, want: scene.TypingPalette},
+		{name: "the palette over it", do: func() { inside(a).Pal.Show(a.Facts().Root, "") }, want: scene.TypingPalette},
 		{name: "the project search over it", do: func() { a.SearchWindow().Open(search.FQuery) }, want: scene.TypingSearch},
 	}
 	for _, s := range steps {
@@ -40,13 +40,13 @@ func TestTypingFollowsWhatIsOpen(t *testing.T) {
 // has none.
 func TestFactsOfATab(t *testing.T) {
 	a := popupCore(t)
-	was := a.desk.CurText()
+	was := a.Facts().Cur.Text()
 	a.TwoPanes().Split()
-	next := filepath.Join(a.root, "next.txt")
+	next := filepath.Join(a.Facts().Root, "next.txt")
 	if err := os.WriteFile(next, []byte("x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	a.files().Open(next)
+	inside(a).Files.Open(next)
 	f := a.Facts()
 	if !f.Split || f.Cur.Tab == was || f.Other.Tab != was {
 		t.Fatalf("not two files side by side: %+v beside %+v", f.Cur, f.Other)

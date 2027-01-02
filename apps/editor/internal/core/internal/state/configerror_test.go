@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
@@ -49,7 +50,7 @@ func TestNewFailsOnConfigMistake(t *testing.T) {
 		inPane:      false,
 		termShows:   "",
 	}
-	c, err := New(&testFront2, dir, "", testBuild())
+	c, err := state.New(&testFront2, dir, "", testBuild())
 	var ce *settings.Error
 	if c != nil || !errors.As(err, &ce) || len(ce.Problems) != 1 {
 		t.Fatalf("core = %v, err = %v", c, err)
@@ -76,8 +77,8 @@ func TestUnknownKeyWarnsAndStarts(t *testing.T) {
 	file := filepath.Join(dir, ".shijimi-editor", "config.toml")
 	os.WriteFile(file, []byte("theme = \"github-dark\"\nfuture-key = 1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	if len(a.settings.Config.Warnings) != 1 || !dicttest.In(a.status.Msg().String(), dict.Dict.ConfigWarningIgnored) || !a.status.Bad() {
-		t.Fatalf("warnings = %+v, msg = %q", a.settings.Config.Warnings, a.status.Msg().String())
+	if len(inside(a).Cfg.Warnings) != 1 || !dicttest.In(inside(a).Status.Msg().String(), dict.Dict.ConfigWarningIgnored) || !inside(a).Status.Bad() {
+		t.Fatalf("warnings = %+v, msg = %q", inside(a).Cfg.Warnings, inside(a).Status.Msg().String())
 	}
 	if _, err := newSingleCore(filepath.Join(dir, "a.txt")); err != nil {
 		t.Fatal(err)

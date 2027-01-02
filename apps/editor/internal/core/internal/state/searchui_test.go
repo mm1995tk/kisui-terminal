@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -36,8 +36,8 @@ func TestTypingInTheSearchWindowSearches(t *testing.T) {
 		t.Fatalf("got %#v", effs[0])
 	}
 	a.HandleEvent(run.Run())
-	if a.search.Busy() || len(a.search.Res().Hits) != 1 {
-		t.Fatalf("the result was not taken: busy=%v hits=%d", a.search.Busy(), len(a.search.Res().Hits))
+	if inside(a).Search.Busy() || len(inside(a).Search.Res().Hits) != 1 {
+		t.Fatalf("the result was not taken: busy=%v hits=%d", inside(a).Search.Busy(), len(inside(a).Search.Res().Hits))
 	}
 }
 
@@ -56,13 +56,13 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			a := newCoreWithText(t, "needle\n")
-			a.editKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
+			inside(a).EditKeys.SearchFor(match.New(match.Cond{Text: "before", Case: false, Word: false, Regex: false}), false)
 			for _, e := range a.SearchWindow().OpenArgs("needle", false) {
 				a.HandleEvent(e.(event.RunSearch).Run())
 			}
-			a.search.In(search.FQuery).SetValue(c.query)
+			inside(a).Search.In(search.FQuery).SetValue(c.query)
 			if c.regex {
-				a.search.ToggleRegex()
+				inside(a).Search.ToggleRegex()
 			}
 			a.SearchWindow().Take(keys.Key{
 				Code:        keys.KeyEnter,
@@ -72,16 +72,16 @@ func TestChosenLineSetsWhatIsLookedFor(t *testing.T) {
 				Mod:         0,
 				Repeat:      false,
 			})
-			if a.search.Open() || a.editKeys.Search().Cond.Text != c.want {
-				t.Fatalf("open=%v for=%q", a.search.Open(), a.editKeys.Search().Cond.Text)
+			if inside(a).Search.Open() || inside(a).EditKeys.Search().Cond.Text != c.want {
+				t.Fatalf("open=%v for=%q", inside(a).Search.Open(), inside(a).EditKeys.Search().Cond.Text)
 			}
-			if pressKeys(a, "/"); (dicttest.Is(a.find.Input().Placeholder, dict.Dict.FindTitle)) != (c.want == "") {
-				t.Errorf("the empty find box shows %+v", a.find.Input().Placeholder)
+			if pressKeys(a, "/"); (dicttest.Is(inside(a).Find.Input().Placeholder, dict.Dict.FindTitle)) != (c.want == "") {
+				t.Errorf("the empty find box shows %+v", inside(a).Find.Input().Placeholder)
 			}
 			pressKeys(a, "esc")
-			b := a.desk.CurText().Buf
-			if b.SelectedText() != "needle" || a.editKeys.Lit(b) == nil {
-				t.Fatalf("selected %q, lit %v", b.SelectedText(), a.editKeys.Lit(b) != nil)
+			b := a.Facts().Cur.Text().Buf
+			if b.SelectedText() != "needle" || inside(a).EditKeys.Lit(b) == nil {
+				t.Fatalf("selected %q, lit %v", b.SelectedText(), inside(a).EditKeys.Lit(b) != nil)
 			}
 		})
 	}

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"fmt"
@@ -31,10 +31,10 @@ func TestCursorStaysInViewWhenTheDiffArrives(t *testing.T) {
 
 	a := newCoreAt(dir, file)
 	resized(a, 120, 40)
-	a.regions.SetFocus(regions.FocusEditor)
-	tab := a.desk.CurText()
+	inside(a).Regions.SetFocus(regions.FocusEditor)
+	tab := a.Facts().Cur.Text()
 	tab.Buf.GotoLine(lines)
-	a.desk.Follow()
+	inside(a).Desk.Follow()
 	fit(a, tab, cols, rows)
 
 	effs := a.Diffs().Open(gitdiff.BaseHead)
@@ -42,7 +42,7 @@ func TestCursorStaysInViewWhenTheDiffArrives(t *testing.T) {
 	settle(a, effs)
 	fit(a, tab, cols, rows)
 
-	dv := a.texts().DiffOf(tab)
+	dv := a.Panes().Texts.DiffOf(tab)
 	if dv == nil {
 		t.Fatal("setup: no diff")
 	}

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -27,7 +28,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 
 // gitDiffApp makes a repository with a committed file a.txt (a..e) whose
 // working copy has "b" removed and "x" added after "d", plus an untracked file.
-func gitDiffApp(t *testing.T) (*State, string) {
+func gitDiffApp(t *testing.T) (*editor, string) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -42,14 +43,14 @@ func gitDiffApp(t *testing.T) (*State, string) {
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("n1\nn2\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+	inside(a).Desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 	return a, file
 }
 
 func TestDiffViewFollowsEdits(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	if dv := a.DiffSides().DiffFor(tb); dv.Changed()[1] {
 		t.Fatalf("line c should be unchanged")
 	}
@@ -61,15 +62,15 @@ func TestDiffViewFollowsEdits(t *testing.T) {
 	}
 }
 
-func openNewFile(t *testing.T, a *State) *desk.DiffView {
+func openNewFile(t *testing.T, a *editor) *desk.DiffView {
 	t.Helper()
-	for i, f := range a.desk.Diff().Files() {
+	for i, f := range inside(a).Desk.Diff().Files() {
 		if f.Path() == "new.txt" {
-			*gitdiff.PartsForTest(a.desk.Diff()).Sel = i
+			*gitdiff.PartsForTest(inside(a).Desk.Diff()).Sel = i
 		}
 	}
-	a.Diffs().OpenChange(a.desk.Diff().File())
-	dv := a.DiffSides().DiffFor(a.desk.CurText())
+	a.Diffs().OpenChange(inside(a).Desk.Diff().File())
+	dv := a.DiffSides().DiffFor(a.Facts().Cur.Text())
 	if dv == nil {
 		t.Fatal("no diff view")
 	}
@@ -81,41 +82,41 @@ func TestSwitchingBaseRebuildsSingleView(t *testing.T) {
 	if dv := openNewFile(t, a); !dv.Single() {
 		t.Fatal("not single against HEAD")
 	}
-	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BasePR
-	*gitdiff.PartsForTest(a.desk.Diff()).Rev = "other"
-	if dv := a.DiffSides().DiffFor(a.desk.CurText()); !dv.Single() || dv.Rev() != "other" {
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Base = gitdiff.BasePR
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Rev = "other"
+	if dv := a.DiffSides().DiffFor(a.Facts().Cur.Text()); !dv.Single() || dv.Rev() != "other" {
 		t.Errorf("view not rebuilt after switching to PR: %+v", dv)
 	}
-	*gitdiff.PartsForTest(a.desk.Diff()).Base = gitdiff.BaseHead
-	if dv := a.DiffSides().DiffFor(a.desk.CurText()); !dv.Single() {
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Base = gitdiff.BaseHead
+	if dv := a.DiffSides().DiffFor(a.Facts().Cur.Text()); !dv.Single() {
 		t.Error("view not single after switching back to HEAD")
 	}
 }
 
 func TestToggleGitDiffAndKeys(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	a.desk.Diff().Close()
+	inside(a).Desk.Diff().Close()
 	a.Diffs().Toggle()
-	if !a.desk.Diff().On() {
+	if !a.Facts().DiffOn {
 		t.Fatal("not on")
 	}
 	a.SetFocus(regions.FocusChanges)
 	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
-	a.handleChangesKey(textKey("s"))
-	if a.desk.Diff().Split() {
+	a.HandleKey(textKey("s"))
+	if inside(a).Desk.Diff().Split() {
 		t.Errorf("s did not switch to unified")
 	}
-	a.handleChangesKey(textKey("j"))
-	if *gitdiff.PartsForTest(a.desk.Diff()).Sel != 1 {
-		t.Errorf("sel = %d", *gitdiff.PartsForTest(a.desk.Diff()).Sel)
+	a.HandleKey(textKey("j"))
+	if *gitdiff.PartsForTest(inside(a).Desk.Diff()).Sel != 1 {
+		t.Errorf("sel = %d", *gitdiff.PartsForTest(inside(a).Desk.Diff()).Sel)
 	}
-	gen := a.desk.Diff().Gen()
-	if a.handleChangesKey(textKey("r")); a.desk.Diff().Gen() == gen {
+	gen := inside(a).Desk.Diff().Gen()
+	if a.HandleKey(textKey("r")); inside(a).Desk.Diff().Gen() == gen {
 		t.Error("r does not read the list again")
 	}
 	a.Diffs().Toggle()
-	if a.desk.Diff().On() || a.regions.Focus() == regions.FocusChanges {
-		t.Errorf("not turned off: on=%v focus=%v", a.desk.Diff().On(), a.regions.Focus())
+	if a.Facts().DiffOn || a.Facts().Focus == regions.FocusChanges {
+		t.Errorf("not turned off: on=%v focus=%v", a.Facts().DiffOn, a.Facts().Focus)
 	}
 }
 
@@ -132,17 +133,17 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	os.WriteFile(file, []byte("a\nc\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+	inside(a).Desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
 
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	tb.Preview().Restore(markdown.PreviewFull)
-	if a.desk.DiffFileOf(tb) == nil || a.desk.FullPreview(tb) {
-		t.Fatalf("diffFile %v fullPreview %v", a.desk.DiffFileOf(tb), a.desk.FullPreview(tb))
+	if inside(a).Desk.DiffFileOf(tb) == nil || inside(a).Desk.FullPreview(tb) {
+		t.Fatalf("diffFile %v fullPreview %v", inside(a).Desk.DiffFileOf(tb), inside(a).Desk.FullPreview(tb))
 	}
 	ver := tb.Buf.Version
 	for _, k := range []string{"i", "Z"} {
-		a.HandleEditKey(a.desk.Cur(), textKey(k))
+		a.HandleEditKey(a.Facts().Cur.Tab, textKey(k))
 	}
 	if tb.Buf.Version == ver {
 		t.Fatal("editing was blocked while the diff is visible")
@@ -168,8 +169,8 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	}
 	a.Diffs().Show(gitdiff.BasePR, &info)
 	a.ExecCommand("gitdiff ")
-	if !a.desk.Diff().On() || a.desk.Diff().Base() != gitdiff.BaseHead {
-		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.desk.Diff().On(), a.desk.Diff().Base())
+	if !a.Facts().DiffOn || inside(a).Desk.Diff().Base() != gitdiff.BaseHead {
+		t.Errorf(":gitdiff with the PR base shown: on=%v base=%s", a.Facts().DiffOn, inside(a).Desk.Diff().Base())
 	}
 	info2 := prdata.Info{
 		Number:      3,
@@ -188,19 +189,19 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 	}
 	a.Diffs().Show(gitdiff.BasePR, &info2)
 	a.ExecCommand("gitdiff on")
-	if a.desk.Diff().Base() != gitdiff.BaseHead {
-		t.Errorf(":gitdiff on kept base %s", a.desk.Diff().Base())
+	if inside(a).Desk.Diff().Base() != gitdiff.BaseHead {
+		t.Errorf(":gitdiff on kept base %s", inside(a).Desk.Diff().Base())
 	}
 	a.ExecCommand("gitdiff ")
-	if !a.desk.Diff().On() || a.desk.Diff().Base() != gitdiff.BaseHead {
+	if !a.Facts().DiffOn || inside(a).Desk.Diff().Base() != gitdiff.BaseHead {
 		t.Error(":gitdiff with HEAD shown closed it instead of reloading")
 	}
 	a.ExecCommand("gitdiff off")
-	if a.desk.Diff().On() {
+	if a.Facts().DiffOn {
 		t.Error(":gitdiff off did not close")
 	}
-	if effs := a.ExecCommand("pr 7"); len(effs) != 1 || a.status.Msg().String() != dict.Current().DiffFindingPR() {
-		t.Errorf(":pr 7: effects %#v, the status line says %q", effs, a.status.Msg())
+	if effs := a.ExecCommand("pr 7"); len(effs) != 1 || inside(a).Status.Msg().String() != dict.Current().DiffFindingPR() {
+		t.Errorf(":pr 7: effects %#v, the status line says %q", effs, inside(a).Status.Msg())
 	}
 }
 
@@ -209,9 +210,9 @@ func TestGitDiffCommandComparesWithHead(t *testing.T) {
 func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.Diffs().Open(gitdiff.BaseHead)
-	gen := a.desk.Diff().Gen()
-	if cmd := a.Diffs().Open(gitdiff.BaseHead); cmd == nil || !a.desk.Diff().On() || a.desk.Diff().Gen() == gen {
-		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.desk.Diff().On(), gen, a.desk.Diff().Gen())
+	gen := inside(a).Desk.Diff().Gen()
+	if cmd := a.Diffs().Open(gitdiff.BaseHead); cmd == nil || !a.Facts().DiffOn || inside(a).Desk.Diff().Gen() == gen {
+		t.Errorf("Space g h with HEAD shown: cmd=%v on=%v gen %d→%d", cmd, a.Facts().DiffOn, gen, inside(a).Desk.Diff().Gen())
 	}
 	info := prdata.Info{
 		Number:      3,
@@ -230,8 +231,8 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 	}
 	a.Diffs().Show(gitdiff.BasePR, &info)
 	a.Diffs().Open(gitdiff.BasePR)
-	if !a.desk.Diff().On() || a.desk.Diff().Base() != gitdiff.BasePR {
-		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.desk.Diff().On(), a.desk.Diff().Base())
+	if !a.Facts().DiffOn || inside(a).Desk.Diff().Base() != gitdiff.BasePR {
+		t.Errorf("Space g p with the PR base shown: on=%v base=%s", a.Facts().DiffOn, inside(a).Desk.Diff().Base())
 	}
 	for _, base := range []string{gitdiff.BaseHead, gitdiff.BasePR} {
 		if base == gitdiff.BaseHead {
@@ -254,8 +255,8 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 			}
 			a.Diffs().Show(gitdiff.BasePR, &info2)
 		}
-		SpaceMode(a, "g", "q")
-		if a.desk.Diff().On() {
+		state.SpaceMode(a.State, "g", "q")
+		if a.Facts().DiffOn {
 			t.Errorf("Space g q with %s shown did not close", base)
 		}
 	}
@@ -265,7 +266,7 @@ func TestDiffKeysReloadAndSpaceGQCloses(t *testing.T) {
 func TestTheBandOfADriftTakesARow(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	body := a.SideBar().BodyH()
-	*gitdiff.PartsForTest(a.desk.Diff()).Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Drift = gitdiff.HeadDrift{Ref: "origin/main", PR: false, Sync: prdata.Sync{Known: true, Ahead: 1, Behind: 0, NotFetched: false}}
 	if got := a.SideBar().BodyH(); got != body-1 {
 		t.Errorf("%d rows with the band, %d without", got, body)
 	}
@@ -283,13 +284,13 @@ func TestSavingReadsTheChangesOnce(t *testing.T) {
 		{line: "only", want: 0},
 	} {
 		a, file := gitDiffApp(t)
-		a.files().Open(filepath.Join(filepath.Dir(file), "new.txt"))
-		for _, tb := range a.desk.All() {
+		inside(a).Files.Open(filepath.Join(filepath.Dir(file), "new.txt"))
+		for _, tb := range inside(a).Desk.All() {
 			tb.Buf.Insert("x")
 		}
-		gen := a.desk.Diff().Gen()
+		gen := inside(a).Desk.Diff().Gen()
 		a.Apply(func() []event.Effect { return a.ExecCommand(c.line) })
-		if got := a.desk.Diff().Gen() - gen; got != c.want {
+		if got := inside(a).Desk.Diff().Gen() - gen; got != c.want {
 			t.Errorf(":%s: the list was read %d times, want %d", c.line, got, c.want)
 		}
 	}
