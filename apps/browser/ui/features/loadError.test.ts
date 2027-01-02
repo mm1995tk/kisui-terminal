@@ -1,37 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { en } from "../i18n/en.ts";
-import { ja } from "../i18n/ja.ts";
-import {
-  isCertReason,
-  reasonKey,
-  toLoadError,
-  type LoadReason,
-} from "./loadError.ts";
-
-const REASONS: LoadReason[] = [
-  "cert-untrusted",
-  "cert-expired",
-  "cert-not-yet-valid",
-  "cert-name",
-  "cert-other",
-  "host-not-found",
-  "refused",
-  "timed-out",
-  "offline",
-  "lost",
-  "other",
-];
+import { isCertReason, reasonKey, toLoadError } from "./loadError.ts";
 
 describe("reasonKey", () => {
-  it("どの理由にも、日本語と英語の文がある", () => {
-    for (const r of REASONS) {
-      const k = reasonKey(r) as keyof typeof en;
-      assert.ok(en[k], `en ${r}`);
-      assert.ok(ja[k], `ja ${r}`);
-    }
-  });
   it("知らない分類は「そのほか」の文", () => {
     assert.equal(reasonKey("brand-new"), reasonKey("other"));
     assert.equal(reasonKey("toString"), reasonKey("other"));

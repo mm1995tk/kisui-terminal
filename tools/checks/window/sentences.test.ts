@@ -1,105 +1,91 @@
-// 画面の文の表（en.ts と ja.ts の組）が守ること。kisui の表（desktop/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
+// 画面の文の表が守ること。kisui の表（desktop/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
 import assert from "node:assert/strict";
 import { globSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { tableOf } from "#desktop/i18n/index.ts";
-import { isOperationNameKey } from "#desktop/i18n/operationNames.ts";
+import type { Entry } from "#desktop/i18n/entry.ts";
 
 import { root } from "./files.ts";
 
-type Table = Record<string, string>;
+/** 話題ごとのファイル（引く側の index.ts と、型の entry.ts は除く） */
+const files = globSync("{desktop/src,apps/*/{ui,gui/frontend}}/i18n/*.ts", {
+  cwd: root,
+})
+  .map((f) => f.replaceAll("\\", "/"))
+  .filter((f) => !/\/(index|entry)\.ts$|\.test\.ts$/.test(f))
+  .sort();
+
+const sentences: { key: string; entry: Entry; file: string }[] = [];
+for (const file of files)
+  for (const table of Object.values(await import(new URL(file, root).href)))
+    for (const [key, entry] of Object.entries(table as Record<string, Entry>))
+      sentences.push({ key, entry, file });
+
+/**
+ * キーの名前の決まりで、操作の名前になるもの。操作の名前は、日本語の画面でも英語のままにするので、文字列 1 つで書く
+ * （何が操作の名前かは desktop/src/i18n/entry.ts）。
+ */
+const OPERATION_NAMES: readonly RegExp[] = [
+  // リーダーの案内（`leader.foot.*` の「Esc で抜ける」は案内の説明）
+  /^leader\.(?!foot\.)/,
+  // `?` のキーの一覧の、場所ごとの見出しと操作の名前（`.lead` はその場所の説明）
+  /^place\.(?!.*\.lead$)/,
+  // `?` のキーの一覧の列の見出し
+  /^keys\.col\./,
+  // ボタン・右クリックのメニュー
+  /^button\./,
+  /^treeMenu\./,
+  // 画面の下に出るキーの案内（「select」「cancel」など）
+  /^basic\./,
+  /\.keys\.[A-Za-z]+$/,
+  /^proxy\.hint\./,
+];
 
 const holes = (s: string) =>
   [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+const inEnglish = (e: Entry) => (typeof e === "string" ? e : e.en);
 
-/** 表の組を確かめる `it` を並べる。isName は、日本語の画面でも英語のままにする操作の名前のキーか。 */
-function checkTables(
-  { en, ja }: { en: Table; ja: Table },
-  isName: (key: string) => boolean,
-): void {
-  it("英語と日本語で、キーが同じ", () => {
-    assert.deepEqual(
-      Object.keys(en).filter((k) => !Object.hasOwn(ja, k)),
-      [],
-      "日本語の表に無いキー",
-    );
-    assert.deepEqual(
-      Object.keys(ja).filter((k) => !Object.hasOwn(en, k)),
-      [],
-      "英語の表に無いキー",
-    );
+describe("画面の文の表", () => {
+  it("表を見つけている", () => {
+    for (const dir of ["desktop/", "apps/browser/", "apps/editor/"])
+      assert.ok(
+        sentences.some((s) => s.file.startsWith(dir)),
+        dir,
+      );
   });
 
-  it("英語と日本語で、{名前} の穴が同じ", () => {
-    for (const k of Object.keys(en))
-      assert.deepEqual(holes(en[k]), holes(ja[k] ?? ""), k);
+  it("同じキーは 1 つだけ（App の表と kisui の表の間でも。どちらの文が出るか分からなくなる）", () => {
+    for (const { key, file } of sentences) {
+      const same = sentences.filter(
+        (s) =>
+          s.key === key &&
+          (s.file.split("/i18n/")[0] === file.split("/i18n/")[0] ||
+            s.file.startsWith("desktop/")),
+      );
+      assert.ok(
+        same.every((s) => s.file === file),
+        `${key}: ${file} と ${same.map((s) => s.file).join("・")}`,
+      );
+    }
   });
 
-  it("どの文も空ではない", () => {
-    for (const [l, table] of Object.entries({ en, ja }))
-      for (const [k, v] of Object.entries(table))
-        assert.notEqual(v.trim(), "", `${l}: ${k}`);
+  it("日本語と英語で、{名前} の穴が同じ", () => {
+    for (const { key, entry } of sentences)
+      if (typeof entry !== "string")
+        assert.deepEqual(holes(entry.ja), holes(entry.en), key);
   });
 
-  it("英語の表に日本語の字は無い", () => {
-    for (const [k, v] of Object.entries(en))
-      assert.doesNotMatch(v, /[぀-ヿ一-鿿]/, k);
+  it("どの文も空ではなく、英語の文に日本語の字は無い", () => {
+    for (const { key, entry } of sentences) {
+      if (typeof entry !== "string") assert.notEqual(entry.ja.trim(), "", key);
+      assert.notEqual(inEnglish(entry).trim(), "", key);
+      assert.doesNotMatch(inEnglish(entry), /[぀-ヿ一-鿿]/, key);
+    }
   });
 
-  it("操作の名前のキーは、日本語の表でも英語の表と同じ文（英語のまま）", () => {
-    for (const k of Object.keys(en).filter(isName))
-      assert.equal(ja[k], en[k], `${k}: 操作の名前は ja.ts でも英語のまま`);
-  });
-}
-
-const shared: { en: Table; ja: Table } = {
-  en: tableOf("en"),
-  ja: tableOf("ja"),
-};
-
-describe("kisui の文の表", () => {
-  checkTables(shared, isOperationNameKey);
-
-  it("操作の名前のキーを見つけている", () => {
-    const names = Object.keys(shared.en).filter(isOperationNameKey);
-    assert.ok(names.length > 100, "操作の名前のキーが見つからない");
-  });
-
-  it("操作の名前でないキーの文（ヒント・Notice・エラーなど）は、日本語の表では日本語", () => {
-    const sentences = Object.keys(shared.en).filter(
-      (k) => !isOperationNameKey(k) && /[ぁ-ヿ一-鿿]/.test(shared.ja[k]),
-    );
-    assert.ok(sentences.length > 300, "説明の文が日本語になっていない");
+  it("操作の名前のキーは、文字列 1 つで書く（日本語の画面でも英語のまま）", () => {
+    for (const { key, entry, file } of sentences)
+      if (OPERATION_NAMES.some((p) => p.test(key)))
+        assert.equal(typeof entry, "string", `${file} の ${key}`);
   });
 });
-
-/** App の文の表のフォルダ（根からの相対） */
-const dirs = globSync("apps/*/{ui,gui/frontend}/i18n", { cwd: root })
-  .map((d) => d.replaceAll("\\", "/"))
-  .sort();
-
-it("App の文の表を見つけている", () => assert.ok(dirs.length > 0));
-
-for (const dir of dirs) {
-  const load = (file: string) => import(new URL(`${dir}/${file}`, root).href);
-  const { en } = (await load("en.ts")) as { en: Table };
-  const { ja } = (await load("ja.ts")) as { ja: Table };
-  const { OPERATION_NAME_KEYS } = (await load("operationNames.ts")) as {
-    OPERATION_NAME_KEYS: readonly string[];
-  };
-
-  describe(`${dir} の文の表`, () => {
-    checkTables(
-      { en, ja },
-      (k) => isOperationNameKey(k) || OPERATION_NAME_KEYS.includes(k),
-    );
-
-    it("kisui の表と同じキーは無い（どちらの文が出るか分からなくなる）", () => {
-      assert.deepEqual(
-        Object.keys(en).filter((k) => Object.hasOwn(shared.en, k)),
-        [],
-      );
-    });
-  });
-}

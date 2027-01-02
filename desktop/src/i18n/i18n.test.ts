@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_LANG, lang, setLang, tableOf, textOf } from "./index.ts";
+import { DEFAULT_LANG, lang, setLang, T, textOf } from "./index.ts";
 
 afterEach(() => setLang(undefined));
 
@@ -19,11 +19,10 @@ describe("画面の文を引く", () => {
 
   it("textOf は、App の表のキーを App の表から、ほかのキーをここの表から引く", () => {
     const t = textOf({
-      en: { "app.hello": "Hello {name}" },
-      ja: { "app.hello": "こんにちは {name}" },
+      "app.hello": { ja: "こんにちは {name}", en: "Hello {name}" },
     });
     assert.equal(t("app.hello", { name: "a" }), "Hello a");
-    assert.equal(t("button.cancel"), tableOf("en")["button.cancel"]);
+    assert.equal(t("button.cancel"), T("button.cancel"));
     setLang("ja");
     assert.equal(t("app.hello", { name: "a" }), "こんにちは a");
   });

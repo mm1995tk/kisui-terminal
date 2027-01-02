@@ -155,7 +155,7 @@ apps/<名前>/                # その App に要るものだけを、直下に�
     features/               # 状態・操作・規則。`desktop/src/features/` と同じ決まり
     views/                  # 表示と入力。`desktop/src/views/` と同じ決まり
     infrastructure/         # 外への頼みの本物（Tauri の native 側の命令と知らせ）。今あるのはブラウザと DB
-    i18n/                   # その App だけが使う画面の文（en.ts・ja.ts）と、それを引く `T`（index.ts）。どの App にもある
+    i18n/                   # その App だけが使う画面の文（話題ごとのファイルに、日本語と英語を並べて書く）と、それを引く `T`（index.ts）。どの App にもある
   native/                   # Tauri の native 側（Rust の crate）のうち、その App の部分。kisui の native 側（desktop/native/）だけを使う
   backend/                  # `kisui serve` の中で動く、裏の処理（Go）。画面は知らない
   cli/                      # コマンド（Go）。今あるのは DB の `kisui db`
