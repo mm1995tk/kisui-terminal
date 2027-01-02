@@ -229,14 +229,19 @@ func (t *Tab) Speak(l *settings.Language) {
 	t.IndentAs(l)
 }
 
-// IndentAs sets the indent of t as the settings of l say.
+// IndentAs sets the indent of t as the settings of l say, nil for no language. The other
+// revisions of its file that diff mode has made follow it.
 func (t *Tab) IndentAs(l *settings.Language) {
-	if l == nil {
-		return
+	unit, width := "", 0
+	if l != nil {
+		unit, width = l.IndentUnit, l.TabWidth
 	}
-	t.Buf.SetTabWidth(l.TabWidth)
-	if l.IndentUnit != "" {
-		t.Buf.SetIndentUnit(l.IndentUnit)
+	t.Buf.SetIndent(unit, width)
+	if t.view != nil && t.view.Left != nil {
+		t.view.Left.Buf.IndentLike(t.Buf)
+	}
+	if t.head.tab != nil {
+		t.head.tab.Buf.IndentLike(t.Buf)
 	}
 }
 

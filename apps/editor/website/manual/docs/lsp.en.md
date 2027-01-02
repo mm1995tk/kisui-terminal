@@ -184,6 +184,8 @@ indent = { tab-width = 4 }
 
 Tab, a new line, `>` / `<` and the formatting of the language server (`Space l f`) use the same indentation. `Spaces: 2` at the bottom right is the indentation now. A file written with tabs is indented with tabs. Go files and Makefiles always use tabs.
 
+After you change the settings, open the editor again, or press `Space o r` (reload the settings) and then `Space l R` (restart the language servers). The files that are open follow the new settings too.
+
 How many spaces the file you opened uses does not count. A TypeScript file written with 4 spaces becomes 2 when it is formatted, unless your settings say otherwise.
 
 To choose between tabs and spaces too, write `indent.unit`: `unit = "\t"` is a tab, and `unit = "  "` is 2 spaces. It takes priority over how the file is written.

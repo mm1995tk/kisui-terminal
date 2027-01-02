@@ -1725,9 +1725,7 @@ func (b *Buffer) Reload() error {
 	b.begin(editOther)
 	b.Lines = nb.Lines
 	b.crlf = nb.crlf
-	if b.indentUnit == "" {
-		b.UseTabs = nb.UseTabs
-	}
+	b.UseTabs = nb.UseTabs
 	b.stamp = nb.stamp
 	b.Dirty = false
 	b.Anchor = nil

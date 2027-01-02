@@ -88,7 +88,7 @@ func TestWidthAndCols(t *testing.T) {
 		t.Errorf("columns of a line with no indent = %v", got)
 	}
 	b = textBuffer("\t\tb")
-	b.SetTabWidth(2)
+	b.SetIndent("", 2)
 	if got := guide.Width(len(b.Lines), line, 0, b.TabWidth()); got != 4 {
 		t.Errorf("width of two tabs of two = %d, want 4", got)
 	}

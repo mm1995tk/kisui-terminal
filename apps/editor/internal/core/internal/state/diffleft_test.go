@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -42,6 +43,17 @@ func shortenedApp(t *testing.T) (a *editor, right, left *desk.Tab) {
 	left = inside(a).Desk.DiffLeft(right)
 	left.Buf.Cur = buffer.Pos{Row: 8, Col: 0}
 	return a, right, left
+}
+
+// The base beside a file has its indent, also when the settings are read again.
+func TestLeftSideHasTheIndentOfTheFile(t *testing.T) {
+	_, right, left := shortenedApp(t)
+	right.IndentAs(&settings.Language{
+		Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: nil, TabWidth: 7, IndentUnit: "  ",
+	})
+	if unit, width := left.Buf.IndentUnit(), left.Buf.TabWidth(); unit != "  " || width != 7 {
+		t.Errorf("the left side has the indent %q with tabs of %d", unit, width)
+	}
 }
 
 // What is typed in the find box and in the line at the bottom acts on the side of the diff the cursor is on:
