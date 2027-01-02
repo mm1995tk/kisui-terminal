@@ -35,7 +35,7 @@ func brightRows(t *testing.T, src string, at buffer.Pos, col int) []int {
 	t.Helper()
 	b := textBuffer(src)
 	var rows []int
-	for _, ln := range plainView(guide.UnitWidth(b)).Lines(b, nil, guide.Around(b, nil, at), len(b.Lines)) {
+	for _, ln := range plainView(b.IndentWidth()).Lines(b, nil, guide.Around(b, nil, at), len(b.Lines)) {
 		if len(ln.Bright) == 0 {
 			continue
 		}

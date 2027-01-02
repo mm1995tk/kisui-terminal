@@ -98,6 +98,28 @@ func TestClosingTheLastFile(t *testing.T) {
 	}
 }
 
+// Single-file mode has no language server, and the indent of the language all the same.
+func TestSingleFileModeHasTheIndentOfTheLanguage(t *testing.T) {
+	f := filesIn(t, regions.FocusEditor, true)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	cfg, err := settings.Load(f.Root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Servers.Lang.Configure(cfg)
+	if err := os.WriteFile(f.at("a.ts"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tab, ok := f.OpenText(f.at("a.ts"))
+	if !ok {
+		t.Fatal("a.ts is not shown")
+	}
+	if got := tab.Buf.IndentUnit(); got != "  " || tab.Lang() != nil {
+		t.Errorf("one level is %q, and the language servers are of %v", got, tab.Lang())
+	}
+}
+
 // A file that cannot be written keeps its changes, and the caller and the person are told.
 func TestSaveSaysHowItWent(t *testing.T) {
 	f := filesIn(t, regions.FocusEditor, false)

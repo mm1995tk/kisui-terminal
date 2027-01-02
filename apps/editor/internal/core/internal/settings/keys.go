@@ -100,6 +100,16 @@ func milliseconds(n int64) (time.Duration, error) {
 	return time.Duration(n) * time.Millisecond, nil
 }
 
+// mostTabWidth is the widest a tab can be, as in Helix.
+const mostTabWidth = 16
+
+func columns(n int64) (int, error) {
+	if n < 1 || n > mostTabWidth {
+		return 0, mistake{reason: msg.T2(dict.Dict.ConfigErrorBetween, 1, mostTabWidth)}
+	}
+	return int(n), nil
+}
+
 // languagesFile is what one languages.toml says.
 type languagesFile struct {
 	servers   map[string]serverTable
@@ -121,6 +131,7 @@ type languageTable struct {
 	fileTypes  *[]fileType
 	roots      *[]string
 	servers    *[]serverRef
+	tabWidth   *int
 	indentUnit *string
 	formatter  *Formatter
 }
@@ -157,7 +168,7 @@ func languagesKeys(user bool) config.Keys[languagesFile] {
 			config.Ignored[serverRef]("except-features", config.Texts),
 		)))),
 		config.At("indent.unit", func(l *languageTable) **string { return &l.indentUnit }, config.Maybe(config.Text)),
-		config.Ignored[languageTable]("indent.tab-width", config.Int),
+		config.At("indent.tab-width", func(l *languageTable) **int { return &l.tabWidth }, config.Maybe(config.Then(config.Int, columns))),
 	)
 	if user {
 		server = append(server,

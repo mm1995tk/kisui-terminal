@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
 )
 
 // Full-width characters take two cells and a tab goes to the next tab stop.
@@ -16,7 +17,7 @@ import (
 func TestPaneWideAndCombining(t *testing.T) {
 	line := []rune("世é\tx")
 	for _, c := range []struct{ col, vis int }{{col: 0, vis: 0}, {col: 1, vis: 2}, {col: 2, vis: 3}, {col: 3, vis: 4}, {col: 4, vis: 8}, {col: 5, vis: 9}} {
-		if got := core.VisualCol(line, c.col); got != c.vis {
+		if got := core.VisualCol(line, c.col, core.UsualTabWidth); got != c.vis {
 			t.Errorf("VisualCol(%d) = %d, want %d", c.col, got, c.vis)
 		}
 	}
@@ -82,5 +83,21 @@ func TestMouseDragIncludesCharUnderPointer(t *testing.T) {
 	drag(0, 20)
 	if got := sel(); got != "ef" {
 		t.Errorf("drag past end = %q, want ef", got)
+	}
+}
+
+// A tab is as wide as the text says, in the lines of the file and in the deleted ones of a
+// diff.
+func TestTabsOfAWidth(t *testing.T) {
+	line := core.PaneLine{
+		No: 0, Spans: []core.Span{{Text: "\ta", Style: "", Bg: "", Bold: false, Italic: false, Underline: false, Strike: false, Link: ""}},
+		Marks: nil, Diag: nil, Guides: nil, Bright: nil, Blank: false, Words: nil, Indent: 0, Dim: false, Point: false, Right: nil, Rule: false, Note: "",
+	}
+	for _, side := range []core.DiffSide{core.SideNone, core.SideOld} {
+		text := textOf(1, side, line)
+		text.Edit.TabWidth = 2
+		if got := ansi.Strip(draw.Text(text, 20, 1, nil)[0]); !strings.HasSuffix(strings.TrimRight(got, " "), "1   a") {
+			t.Errorf("side %v: drawn as %q", side, got)
+		}
 	}
 }

@@ -223,10 +223,19 @@ func (t *Tab) Reload() error {
 // Lang is the language of a text tab, nil when none is set for it.
 func (t *Tab) Lang() *settings.Language { return t.lang }
 
-// Speak sets the language of t, and the indent its settings say.
+// Speak sets the language of t, and its indent.
 func (t *Tab) Speak(l *settings.Language) {
 	t.lang = l
-	if l != nil && l.IndentUnit != "" {
+	t.IndentAs(l)
+}
+
+// IndentAs sets the indent of t as the settings of l say.
+func (t *Tab) IndentAs(l *settings.Language) {
+	if l == nil {
+		return
+	}
+	t.Buf.SetTabWidth(l.TabWidth)
+	if l.IndentUnit != "" {
 		t.Buf.SetIndentUnit(l.IndentUnit)
 	}
 }

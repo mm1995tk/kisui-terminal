@@ -23,61 +23,67 @@ func opened(t *testing.T, name, text string) *buffer.Buffer {
 	return b
 }
 
-func TestIndentIsReadFromTheFile(t *testing.T) {
-	for _, c := range []struct{ name, file, text, want string }{
-		{name: "two spaces", file: "a.ts", text: "f({\n  a: {\n    b: 1,\n  },\n});\n", want: "  "},
-		{name: "four spaces", file: "a.ts", text: "if (x) {\n    y();\n}\n", want: "    "},
-		{name: "a few continued lines", file: "a.ts", text: "a {\n  b(\n      c);\n}\nd {\n  e\n}\n", want: "  "},
-		{name: "a block comment", file: "a.ts", text: "/**\n * a\n */\nf() {\n  /**\n   * b\n   */\n  g();\n}\n", want: "  "},
-		{name: "aligned far to the right", file: "a.ts", text: "call(a,\n            b);\n", want: "    "},
-		{name: "no indent", file: "a.ts", text: "a\nb\n", want: "    "},
-		{name: "empty", file: "a.ts", text: "", want: "    "},
-		{name: "tabs", file: "a.ts", text: "a {\n\tb\n}\n", want: "\t"},
-		{name: "one tab in a file of spaces", file: "a.ts", text: "a {\n  b\n  c\n\td\n}\n", want: "  "},
-		{name: "a language of tabs", file: "a.go", text: "var s = `\n  a\n  b`\n", want: "\t"},
+func TestIndentOfAText(t *testing.T) {
+	const two, four, tabs = "a {\n  b\n}\n", "a {\n    b\n}\n", "a {\n\tb\n}\n"
+	for _, c := range []struct {
+		name, file, text string
+		unit             string // what the settings say
+		width            int    // the same, 0 for nothing
+		want             string
+		level            int // the columns of one level
+	}{
+		{name: "nothing says", file: "a.x", text: "", unit: "", width: 0, want: "    ", level: 4},
+		{name: "the spaces of the file do not count", file: "a.x", text: two, unit: "", width: 0, want: "    ", level: 4},
+		{name: "a width", file: "a.x", text: "", unit: "", width: 2, want: "  ", level: 2},
+		{name: "a width in a file of four", file: "a.x", text: four, unit: "", width: 2, want: "  ", level: 2},
+		{name: "a unit", file: "a.x", text: four, unit: "   ", width: 2, want: "   ", level: 3},
+		{name: "a file of tabs", file: "a.x", text: tabs, unit: "", width: 0, want: "\t", level: 4},
+		{name: "a width in a file of tabs", file: "a.x", text: tabs, unit: "", width: 2, want: "\t", level: 2},
+		{name: "a unit in a file of tabs", file: "a.x", text: tabs, unit: "  ", width: 0, want: "  ", level: 2},
+		{name: "a unit of a tab and a width", file: "a.x", text: two, unit: "\t", width: 8, want: "\t", level: 8},
+		{name: "one tab in a file of spaces", file: "a.x", text: "a {\n  b\n  c\n\td\n}\n", unit: "", width: 2, want: "  ", level: 2},
+		{name: "a language of tabs", file: "a.go", text: "var s = `\n  a\n  b`\n", unit: "", width: 0, want: "\t", level: 4},
 	} {
-		if got := opened(t, c.file, c.text).IndentUnit(); got != c.want {
+		b := opened(t, c.file, c.text)
+		b.SetTabWidth(c.width)
+		if c.unit != "" {
+			b.SetIndentUnit(c.unit)
+		}
+		if err := b.Reload(); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.IndentUnit(); got != c.want {
 			t.Errorf("%s: one level is %q, want %q", c.name, got, c.want)
+		}
+		if got := b.IndentWidth(); got != c.level {
+			t.Errorf("%s: one level is %d columns, want %d", c.name, got, c.level)
 		}
 	}
 }
 
-func TestSettingsWinOverTheIndentOfTheFile(t *testing.T) {
-	b := opened(t, "a.ts", "a {\n  b\n}\n")
-	b.SetIndentUnit("   ")
-	if err := b.Reload(); err != nil {
-		t.Fatal(err)
+// The cursor goes by the columns that a tab takes: down from one line to the next, and to
+// where the mouse is.
+func TestCursorInTabsOfAWidth(t *testing.T) {
+	b := opened(t, "a.go", "\t\tab\n    cd\n")
+	b.SetTabWidth(2)
+	b.Cur = buffer.Pos{Row: 0, Col: 3}
+	if got := b.VisualCol(b.Cur); got != 5 {
+		t.Errorf("the cursor is at column %d, want 5", got)
 	}
-	if got := b.IndentUnit(); got != "   " {
-		t.Errorf("one level is %q, want the one of the settings", got)
+	b.SetCursor(0, 5, false)
+	if want := (buffer.Pos{Row: 0, Col: 3}); b.Cur != want {
+		t.Errorf("a click at column 5 is %v, want %v", b.Cur, want)
 	}
-}
-
-func TestReloadReadsTheIndentAgain(t *testing.T) {
-	b := opened(t, "a.ts", "")
-	if err := os.WriteFile(b.Path, []byte("a {\n  b\n}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.Reload(); err != nil {
-		t.Fatal(err)
-	}
-	if got := b.IndentUnit(); got != "  " {
-		t.Errorf("one level is %q, want the one of the new text", got)
-	}
-	if err := os.WriteFile(b.Path, []byte("a\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := b.Reload(); err != nil {
-		t.Fatal(err)
-	}
-	if got := b.IndentUnit(); got != "  " {
-		t.Errorf("one level is %q after a text with no indent, want the one before", got)
+	b.MoveLines(1, false)
+	if want := (buffer.Pos{Row: 1, Col: 5}); b.Cur != want {
+		t.Errorf("one line down is %v, want %v", b.Cur, want)
 	}
 }
 
 func TestIndentAndOutdentAreOneLevel(t *testing.T) {
 	text := "a {\n  b {\n    c\n  }\n}\n"
 	b := opened(t, "a.ts", text)
+	b.SetTabWidth(2)
 	b.Cur = buffer.Pos{Row: 2, Col: 0}
 	b.Outdent()
 	if got, want := b.Text(), strings.Replace(text, "    c", "  c", 1); got != want {

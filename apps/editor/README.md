@@ -134,7 +134,7 @@ roots = ["go.mod"]
 indent = { tab-width = 4, unit = "\t" }
 ```
 
-Supported keys: `command`, `args`, `config` and `environment` of `[language-server.*]`; `name`, `language-id`, `file-types`, `roots`, `language-servers` and `indent.unit` of `[[language]]`.
+Supported keys: `command`, `args`, `config` and `environment` of `[language-server.*]`; `name`, `language-id`, `file-types`, `roots`, `language-servers`, `indent.tab-width` and `indent.unit` of `[[language]]`.
 
 ### TypeScript 7 (tsgo)
 

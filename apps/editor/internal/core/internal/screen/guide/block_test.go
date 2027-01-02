@@ -77,7 +77,7 @@ func TestWidthAndCols(t *testing.T) {
 	b := textBuffer("a\n    b\n\n        c\n\n")
 	line := func(i int) []rune { return b.Lines[i] }
 	for row, want := range []int{0, 4, 8, 8, 8, 8} {
-		if got := guide.Width(len(b.Lines), line, row); got != want {
+		if got := guide.Width(len(b.Lines), line, row, b.TabWidth()); got != want {
 			t.Errorf("width of row %d = %d, want %d", row, got, want)
 		}
 	}
@@ -87,8 +87,9 @@ func TestWidthAndCols(t *testing.T) {
 	if got := guide.Cols(0, 4); got != nil {
 		t.Errorf("columns of a line with no indent = %v", got)
 	}
-	b.UseTabs = true
-	if got := guide.UnitWidth(b); got != buffer.TabWidth {
-		t.Errorf("one level of tabs = %d columns, want %d", got, buffer.TabWidth)
+	b = textBuffer("\t\tb")
+	b.SetTabWidth(2)
+	if got := guide.Width(len(b.Lines), line, 0, b.TabWidth()); got != 4 {
+		t.Errorf("width of two tabs of two = %d, want 4", got)
 	}
 }

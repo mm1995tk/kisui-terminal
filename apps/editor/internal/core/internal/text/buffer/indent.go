@@ -1,80 +1,69 @@
 package buffer
 
 import (
-	"slices"
+	"cmp"
 	"strings"
 )
 
-// The indent of a text: the unit the settings name (SetIndentUnit), or else the
-// one the text has when it is read from its file (readIndent), or else TabWidth
-// spaces. Whatever indents (Tab, a new line, the formatting of a language
-// server) uses it, so a file keeps the indent it has.
+// The indent of a text: the unit the user's settings name (SetIndentUnit), or
+// else a tab when the file is written with tabs (readTabs), or else as many spaces
+// as a tab is wide (SetTabWidth). So one width is both how deep a level is and how
+// a tab looks. How many spaces the file itself uses does not count: that is for the
+// settings to say. Whatever indents (Tab, a new line, the formatting of a language
+// server) uses it.
 
 // IndentUnit is the string inserted for one level of indentation.
 func (b *Buffer) IndentUnit() string {
-	if b.indentUnit != "" {
+	switch {
+	case b.indentUnit != "":
 		return b.indentUnit
-	}
-	if b.UseTabs {
+	case b.UseTabs:
 		return "\t"
 	}
-	if b.indentWidth > 0 {
-		return strings.Repeat(" ", b.indentWidth)
-	}
-	return strings.Repeat(" ", TabWidth)
+	return strings.Repeat(" ", b.TabWidth())
 }
 
-// SetIndentUnit overrides the indentation inserted by Tab.
+// IndentWidth is the screen width of one level of indentation.
+func (b *Buffer) IndentWidth() int {
+	if unit := b.IndentUnit(); unit != "\t" {
+		return len(unit)
+	}
+	return b.TabWidth()
+}
+
+// TabWidth is how many columns a tab takes at most.
+func (b *Buffer) TabWidth() int { return cmp.Or(b.tabWidth, UsualTabWidth) }
+
+// SetIndentUnit sets the unit that the user's settings say.
 func (b *Buffer) SetIndentUnit(unit string) {
 	b.indentUnit = unit
 	b.UseTabs = unit == "\t"
 }
 
+// SetTabWidth sets the width that the settings say, 0 when they say none.
+func (b *Buffer) SetTabWidth(n int) {
+	b.tabWidth = n
+	b.syncWant()
+}
+
 // IndentLike gives b the indent of o: b is another revision of its file.
 func (b *Buffer) IndentLike(o *Buffer) {
-	b.indentUnit, b.UseTabs, b.indentWidth = o.indentUnit, o.UseTabs, o.indentWidth
+	b.indentUnit, b.UseTabs = o.indentUnit, o.UseTabs
+	b.SetTabWidth(o.tabWidth)
 }
 
-// readIndent reads the indent from the text of the file at b.Path.
-func (b *Buffer) readIndent() {
-	tabs, width := indentOf(b.Lines)
-	b.UseTabs = tabs || prefersTabs(b.Path)
-	b.indentWidth = width
-}
-
-// maxIndentWidth is the widest indent that is taken for one level. A deeper step is the
-// alignment of a continued line.
-const maxIndentWidth = 8
-
-// indentOf is how lines are indented: with tabs, when at least as many lines start with a
-// tab as with spaces, and how many spaces one level is, 0 when no line tells. That is the
-// commonest step from a line to a deeper one below it, and the smaller of two that are as
-// common. One space is no level: the lines of a block comment (" * ") are one deeper.
-func indentOf(lines [][]rune) (tabs bool, width int) {
-	var steps [maxIndentWidth + 1]int // by width
-	tabbed, spaced, above := 0, 0, 0
-	for _, l := range lines {
-		n := slices.IndexFunc(l, func(r rune) bool { return r != ' ' })
+// readTabs reads from the text of the file at b.Path whether it is written with tabs: at
+// least as many lines start with a tab as with spaces. One space does not count, as the
+// lines of a block comment (" * ") start with it.
+func (b *Buffer) readTabs() {
+	tabs, spaces := 0, 0
+	for _, l := range b.Lines {
 		switch {
-		case n < 0:
-			continue // blank
-		case l[n] == '\t':
-			if n == 0 {
-				tabbed++
-			}
-			continue
-		case n > 1:
-			spaced++
-		}
-		if step := n - above; step > 1 && step <= maxIndentWidth {
-			steps[step]++
-		}
-		above = n
-	}
-	for w, n := range steps {
-		if n > steps[width] {
-			width = w
+		case len(l) > 0 && l[0] == '\t':
+			tabs++
+		case len(l) > 1 && l[0] == ' ' && l[1] == ' ':
+			spaces++
 		}
 	}
-	return tabbed > 0 && tabbed >= spaced, width
+	b.UseTabs = prefersTabs(b.Path) || tabs > 0 && tabs >= spaces
 }

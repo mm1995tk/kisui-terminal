@@ -68,6 +68,7 @@ type Edit struct {
 	Focused    bool         // キーを受けている。カーソルはこのときだけ描く
 	Relative   bool         // 行番号を CurLine からの差で出す
 	Numbers    int          // 行番号の一番大きい数（行番号の幅を決める）
+	TabWidth   int          // タブの幅（桁）
 	Found      []Found      // 検索に合った所。上から、左からの順
 }
 

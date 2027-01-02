@@ -69,6 +69,40 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 
 // A crate of a Cargo workspace is served from the root of the workspace, which
 // has the Cargo.lock: a rust-analyzer for each crate would load all of it again.
+// The width and a unit of spaces are one setting: the one of the later file wins.
+func TestLaterIndentWins(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("HOME", t.TempDir())
+	user, project := filepath.Join(home, "shijimi-editor"), filepath.Join(root, ".shijimi-editor")
+	for _, dir := range []string{user, project} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		user, project, unit string
+		width               int
+	}{
+		{user: `unit = "    "`, project: "tab-width = 3", unit: "", width: 3},
+		{user: "tab-width = 3", project: `unit = "    "`, unit: "    ", width: 4},
+		{user: `unit = "\t"`, project: "tab-width = 3", unit: "\t", width: 3},
+		{user: "tab-width = 3", project: `unit = "\t"`, unit: "\t", width: 3},
+		{user: "tab-width = 3", project: `tab-width = 8, unit = "  "`, unit: "  ", width: 8},
+	} {
+		for dir, indent := range map[string]string{user: c.user, project: c.project} {
+			text := "[[language]]\nname = \"rust\"\nindent = { " + indent + " }\n"
+			if err := os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		l := load(root).Languages["rust"]
+		if l.IndentUnit != c.unit || l.TabWidth != c.width {
+			t.Errorf("%s, and then %s: unit %q and width %d, want %q and %d", c.user, c.project, l.IndentUnit, l.TabWidth, c.unit, c.width)
+		}
+	}
+}
+
 func TestFindRoot(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())

@@ -46,6 +46,13 @@ func (s *State) Attach(t *desk.Tab) []error {
 	return errs
 }
 
+// Indent sets the indent of t as its language says, without a language server.
+func (s *State) Indent(t *desk.Tab) {
+	if t.IsText() {
+		t.IndentAs(s.servers.Cfg.LanguageFor(t.Buf.Path))
+	}
+}
+
 // Detach closes t, whose tab was closed, on its servers.
 func (s *State) Detach(t *desk.Tab) {
 	cs, _ := s.clientsFor(t)

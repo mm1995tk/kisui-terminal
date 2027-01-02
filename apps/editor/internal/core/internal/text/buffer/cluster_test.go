@@ -66,14 +66,14 @@ func TestCharactersOfOneRuneGoByRunes(t *testing.T) {
 			t.Errorf("NextCol(%d) = %d", col, got)
 		}
 	}
-	for vis := range buffer.VisualCol(line, len(line)) + 2 {
+	for vis := range buffer.VisualCol(line, len(line), buffer.UsualTabWidth) + 2 {
 		want := 0 // the nearest place between two runes, the first of two that are as near
 		for col := range len(line) + 1 {
-			if max(buffer.VisualCol(line, col)-vis, vis-buffer.VisualCol(line, col)) < max(buffer.VisualCol(line, want)-vis, vis-buffer.VisualCol(line, want)) {
+			if max(buffer.VisualCol(line, col, buffer.UsualTabWidth)-vis, vis-buffer.VisualCol(line, col, buffer.UsualTabWidth)) < max(buffer.VisualCol(line, want, buffer.UsualTabWidth)-vis, vis-buffer.VisualCol(line, want, buffer.UsualTabWidth)) {
 				want = col
 			}
 		}
-		if got := buffer.ColFromVisual(line, vis); got != want {
+		if got := buffer.ColFromVisual(line, vis, buffer.UsualTabWidth); got != want {
 			t.Errorf("ColFromVisual(%d) = %d, want %d", vis, got, want)
 		}
 	}
@@ -124,7 +124,7 @@ func TestJoinedCharacterIsOne(t *testing.T) {
 		b.ReplaceChars('z')
 		check("replace", b, "xzy", 1)
 
-		for vis := range buffer.VisualCol([]rune(same), 1+n) {
+		for vis := range buffer.VisualCol([]rune(same), 1+n, buffer.UsualTabWidth) {
 			b = at(0)
 			b.StartDrag(0, vis)
 			if c := b.Cur.Col; c > 1 && c < 1+n {

@@ -20,7 +20,7 @@ func formattedBy(t *testing.T, f *settings.Formatter, text string) (*State, *des
 	tab := tabOf(t, dir, "a.txt", text)
 	d.Add(tab)
 	lang := settings.Language{
-		Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: f, IndentUnit: "",
+		Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: f, TabWidth: 0, IndentUnit: "",
 	}
 	tab.Speak(&lang)
 	return s, d, tab

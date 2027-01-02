@@ -111,10 +111,10 @@ func TestTextAreaWrapsAndScrolls(t *testing.T) {
 func TestTextAreaTabsBecomeSpaces(t *testing.T) {
 	ta := widget.NewTextArea("")
 	ta.Update(keys.Paste{Content: "\tfoo()"})
-	if got := shownRows(ta)[0]; got != strings.Repeat(" ", buffer.TabWidth)+"foo()" {
+	if got := shownRows(ta)[0]; got != strings.Repeat(" ", buffer.UsualTabWidth)+"foo()" {
 		t.Fatalf("row %q", got)
 	}
-	if x, _, _ := ta.CursorCell(); x != buffer.TabWidth+5 {
+	if x, _, _ := ta.CursorCell(); x != buffer.UsualTabWidth+5 {
 		t.Fatalf("x %d", x)
 	}
 }

@@ -99,7 +99,7 @@ func (d Diff) Panes(g frame.DiffGeom, hold frame.RowRange) []Pane {
 		case two || r.Bubble: // the bubble is drawn over its rows
 			right.Lines = append(right.Lines, textline.Blank())
 		default:
-			ln := oldLine(dv, r, lines.Unit)
+			ln := oldLine(dv, r, lines.Unit, d.File.Buf.TabWidth())
 			// a deleted line does not cut the bright guide of the lines around it
 			if block.Has(lastNew) || block.Has(lastNew+1) {
 				ln.Brighten(block)
@@ -108,7 +108,7 @@ func (d Diff) Panes(g frame.DiffGeom, hold frame.RowRange) []Pane {
 		}
 		if two {
 			if r.Old >= 0 {
-				ln := oldLine(dv, r, lines.Unit)
+				ln := oldLine(dv, r, lines.Unit, d.File.Buf.TabWidth())
 				if leftBlock.Has(r.Old) {
 					ln.Brighten(leftBlock)
 				}
@@ -159,10 +159,10 @@ func (d Diff) basePane(g frame.DiffGeom, top int) Pane {
 // oldLine is the line of the base that row r shows: textline.Source, as a line
 // of the buffer's side is made, with the changed parts of the line and
 // marked deleted when it is part of a change.
-func oldLine(dv *gitdiff.View, r gitdiff.Row, unit int) textline.Line {
+func oldLine(dv *gitdiff.View, r gitdiff.Row, unit, tab int) textline.Line {
 	old := dv.Old()
 	line := func(i int) []rune { return []rune(old[i]) }
-	ln := textline.Source(len(old), line, syntax.Line(old[r.Old], dv.Lexer()), r.Old, unit)
+	ln := textline.Source(len(old), line, syntax.Line(old[r.Old], dv.Lexer()), r.Old, unit, tab)
 	ln.Words = ColsOf(dv.OldSpans()[r.Old])
 	if r.Changed {
 		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
@@ -232,7 +232,7 @@ func (d Diff) side(p Pane, left bool, l Look, hold frame.RowRange, head view.Bar
 		View:   vw,
 		From:   hold.From,
 		Lines:  p.Lines,
-		Edit:   editOf(p, l, left == d.OnBase, found),
+		Edit:   editOf(p, l, left == d.OnBase, d.File.Buf.TabWidth(), found),
 		Side:   p.Diff.Side,
 		Dim:    p.Dim,
 		Images: nil,
