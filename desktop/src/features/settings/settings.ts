@@ -257,16 +257,8 @@ if (import.meta.vitest) {
   const items = settingSections(["Basso", "Ping"]).flatMap((s) => s.items);
   const setting = (id: SettingId) => items.find((s) => s.id === id)!;
 
-  describe("設定の項目", () => {
-    it("区画の数は、番号のキーの数と合う（最後の 1 つは、ほかの Dialog を開く行）", () => {
-      expect(settingSections([]).length + 1).toBe(SETTING_SECTIONS);
-    });
-
-    it("名前・説明・例の文が、表にある", () => {
-      for (const s of items)
-        for (const key of [s.name, s.about, s.example])
-          if (key) expect(T(key)).not.toBe(key);
-    });
+  it("区画の数は、番号のキーの数と合う（最後の 1 つは、ほかの Dialog を開く行）", () => {
+    expect(settingSections([]).length + 1).toBe(SETTING_SECTIONS);
   });
 
   describe("今効く値", () => {

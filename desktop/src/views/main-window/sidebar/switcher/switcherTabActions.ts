@@ -5,7 +5,7 @@ import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
 import type { RowEdit } from "./WorkspaceColumn.tsx";
 
 /** タブ key を閉じたあとに選ぶタブ（隣のタブ、無ければ前のタブ。ほかにタブが無ければ undefined）。 */
-export function nextTabAfterClose(
+function nextTabAfterClose(
   items: readonly { key: string }[],
   key: string,
 ): string | undefined {

@@ -2,11 +2,11 @@
 import { createSignal, type Accessor } from "solid-js";
 
 import { draggedRatio } from "./place.ts";
-import type { Bar } from "./tree.ts";
+import type { Bar } from "./border.ts";
 
 /** createBorderDrag が返す持ち物。 */
 export interface BorderDrag {
-  /** つかんでいる Pane border（tree.ts の Bar の key）。光らせる */
+  /** つかんでいる Pane border（border.ts の Bar の key）。光らせる */
   dragging: Accessor<string | undefined>;
   /** つまみを押した（pointerdown） */
   grab: (bar: Bar, e: PointerEvent) => void;

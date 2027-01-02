@@ -21,7 +21,6 @@ import {
   type SettingValue,
   type Written,
 } from "./settings.ts";
-import type { Problem } from "../problem.ts";
 
 /** 設定の画面に出すもの（native 側の config_settings.rs の Settings）。 */
 export interface SettingsFile {
@@ -61,7 +60,7 @@ const FORM_ERRORS: Partial<Record<SettingId, Parameters<typeof T>[0]>> = {
 };
 
 /** native 側が書けなかった理由を、画面に出す文にする（native 側から来たもの以外も受ける）。 */
-export function settingError(e: unknown): string {
+function settingError(e: unknown): string {
   if (typeof e !== "object" || e === null || !("kind" in e))
     return T("settings.err.write", { error: String(e) });
   const { kind, detail } = e as SettingError;
@@ -202,7 +201,7 @@ if (import.meta.vitest) {
 
   /** native 側の代わり。config.local.toml に書いたことにする。 */
   function start(file: SettingsFile, os: Partial<SettingsOs> = {}) {
-    const problems: (Problem | null)[] = [];
+    const problems: Parameters<ReportProblem>[0][] = [];
     const told: [SettingId, SettingValue | undefined][] = [];
     const settings = createSettings({
       mac: true,

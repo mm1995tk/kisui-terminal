@@ -155,3 +155,163 @@ export function createProxyCommands(deps: {
     },
   };
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { createWindowRun } = await import("../commands/windowRun.ts");
+  const { LOCAL } = await import("../sessions/native.ts");
+  const { refKey } = await import("../workspaces/model.ts");
+
+  // Workspace 1 つに、手元の PC の Terminal tab が 2 つ（同じ名前）・Browser tab・Database tab
+  const tabs: GwsState["list"][number]["tabs"] = [
+    { kind: "term", target: LOCAL, ws: "w1", title: "" },
+    { kind: "term", target: LOCAL, ws: "w2", title: "" },
+    { kind: "browser", id: "tpage" },
+    { kind: "db", id: "dbmain", target: LOCAL, connection: "main" },
+  ];
+  const titles = ["repo", "repo", "Docs", "main"];
+  const gws = "gaaaaaaaaaa";
+  const rows = [
+    {
+      gws,
+      tabs: {
+        shown: refKey(tabs[0]!),
+        focused: true,
+        items: tabs.map((t, i) => ({ key: refKey(t), title: titles[i] })),
+      },
+    },
+  ] as unknown as Row[];
+
+  /** fail は、操作ができない理由。held は、止めた要求の数 */
+  function setup(opts: { fail?: string; held?: number } = {}) {
+    const calls: unknown[][] = [];
+    const on = new Set<string>();
+    const act = (
+      name: string,
+      s: ProxySubject,
+      fail: ProxyFail,
+      ...rest: unknown[]
+    ) => {
+      calls.push([name, s.scope, ...rest]);
+      if (opts.fail)
+        fail({ title: "Cannot use the proxy here", error: opts.fail });
+      return !opts.fail;
+    };
+    const table = createProxyCommands({
+      proxy: {
+        subjectOf: (ref) =>
+          ref.kind === "term"
+            ? ({ kind: "term", scope: `pane:t-${ref.ws}` } as ProxySubject)
+            : ref.kind === "browser"
+              ? ({ kind: "browser", scope: `b:${ref.id}` } as ProxySubject)
+              : undefined,
+        openPanelOf: async (s, fail) => {
+          if (!act("panel", s, fail)) return undefined;
+          on.add(s.scope);
+          return s;
+        },
+        closePanelOf: (s) => {
+          calls.push(["close", s.scope]);
+          return true;
+        },
+        stopOf: async (s, fail) => {
+          on.delete(s.scope);
+          return act("stop", s, fail);
+        },
+        holdOf: async (s, hold, fail) => act("hold", s, fail, hold),
+        stateOf: (s) =>
+          on.has(s.scope)
+            ? { port: 40000, holding: false, held: opts.held ?? 0 }
+            : undefined,
+      },
+      gws: () => ({ list: [{ id: gws, name: "", num: 1, tabs }] }),
+      rows: () => rows,
+    });
+    const w = createWindowRun([table]);
+    const run = (
+      command: string,
+      args: Record<string, unknown>,
+      from = LOCAL,
+    ) => w.run(from, { id: "x", pane: "t1", tab: "w1", command, args });
+    return { calls, run };
+  }
+  /** 断る答え。why は、理由に入っている字 */
+  const refused = (why = /./) => ({ error: expect.stringMatching(why) });
+
+  describe("kisui proxy panel・close・stop・hold（#517）", () => {
+    it("id か名前で指した Tab に、キー操作と同じ操作をし、今の状態を返す", async () => {
+      const { calls, run } = setup();
+      expect(await run("proxy.panel", { tab: "w2" })).toStrictEqual({
+        result: { id: "w2", on: true, holding: false },
+      });
+      expect(await run("proxy.hold", { tab: "Docs" })).toStrictEqual({
+        result: { id: "tpage", on: false, holding: false },
+      });
+      await run("proxy.hold", { tab: "w2", off: true });
+      await run("proxy.close", { tab: "w2" });
+      expect(await run("proxy.stop", { tab: "w2" })).toStrictEqual({
+        result: { id: "w2", on: false, holding: false },
+      });
+      expect(calls).toStrictEqual([
+        ["panel", "pane:t-w2"],
+        ["hold", "b:tpage", true],
+        ["hold", "pane:t-w2", false],
+        ["close", "pane:t-w2"],
+        ["stop", "pane:t-w2"],
+      ]);
+    });
+
+    it("無い・2 つ以上に当たる・Database tab は、何もせずに断る", async () => {
+      const { calls, run } = setup();
+      expect(await run("proxy.panel", { tab: "nope" })).toMatchObject(
+        refused(/nope/),
+      );
+      expect(await run("proxy.panel", { tab: "repo" })).toMatchObject(
+        refused(/w1, w2/),
+      );
+      expect(await run("proxy.panel", { tab: "main" })).toMatchObject(
+        refused(),
+      );
+      expect(await run("proxy.panel", {})).toMatchObject(refused());
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("できなかった理由を、そのまま返す", async () => {
+      const fail = "This tab is not sent through the proxy.";
+      const { run } = setup({ fail });
+      expect(await run("proxy.stop", { tab: "w1" })).toMatchObject({
+        error: fail,
+      });
+    });
+
+    it("止めた要求が残っている間の close と hold --off は、流さずに断る（hold を入れるのは通す）", async () => {
+      const { calls, run } = setup({ held: 2 });
+      await run("proxy.panel", { tab: "w1" });
+      expect(await run("proxy.close", { tab: "w1" })).toMatchObject(
+        refused(/2/),
+      );
+      expect(await run("proxy.hold", { tab: "w1", off: true })).toMatchObject(
+        refused(),
+      );
+      expect(await run("proxy.hold", { tab: "w1" })).toHaveProperty("result");
+      expect(calls).toStrictEqual([
+        ["panel", "pane:t-w1"],
+        ["hold", "pane:t-w1", true],
+      ]);
+    });
+
+    it("リモートの Machine の Pane の頼みは断る", async () => {
+      const { calls, run } = setup();
+      for (const c of [
+        "proxy.panel",
+        "proxy.close",
+        "proxy.stop",
+        "proxy.hold",
+      ])
+        expect(await run(c, { tab: "w1" }, "dev-vm"), c).toMatchObject(
+          refused(),
+        );
+      expect(calls).toStrictEqual([]);
+    });
+  });
+}

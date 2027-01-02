@@ -28,7 +28,7 @@ export interface DragItem {
 }
 
 /** つかんだ行の端が、隣の行のこの割合に入ったら、その行はよける。 */
-export const DODGE_FRACTION = 0.25;
+const DODGE_FRACTION = 0.25;
 
 /**
  * y に落としたとき、どの行の前に入るか（一番後ろなら null）。
@@ -76,7 +76,7 @@ function slotSpan(items: readonly DragSlot[], i: number): number {
  * つかんだ行（self）が before の行の前に入るとき、ほかの行がよける量（px。下へなら正）。
  * items は動かす前の位置で、上から順（self も含む）。つかんだ行が抜けた空きと、入る空きの間にある行だけが、1 行分（行間も）動く。
  */
-export function layoutShifts(
+function layoutShifts(
   items: readonly DragSlot[],
   self: string,
   before: string | null,
@@ -104,7 +104,7 @@ export function layoutShifts(
 export const DRAG_THRESHOLD = 4;
 
 /** 一覧の端から、この距離（px）に入ると、一覧を自動でスクロールする。 */
-export const EDGE = 28;
+const EDGE = 28;
 
 /**
  * 押している位置 y のときの、1 フレームのスクロール量（上なら負、下なら正、端から離れていれば 0）。
@@ -131,7 +131,7 @@ export interface DragPosition {
  * 下へ動かすときは、つかんだ行の下端を、上へ動かすときは上端を、ほかの行と比べる（背の高い行でも、空く場所とつかんだ行の位置が合う。上下とも、隣の行の 4 分の 1 に入るとよける。confine で端に止めたときも、端の行の前後に入れる）。
  * confine なら、全部の行の上端から下端までの内に収める（タブの行が、帯の外で切れて見えなくならないように）。
  */
-export function dragPosition(
+function dragPosition(
   items: readonly DragSlot[],
   self: string,
   want: number,
@@ -159,7 +159,7 @@ export function dragPosition(
  * つかんだ行が、落ちる先に収まったときの上端（画面での位置）。items は動かす前の位置で上から順（self も含む）、shifts は layoutShifts の結果。
  * before の行が空けた場所に入る。一番後ろなら、いちばん後ろの行の下に、行間をあけて入る。
  */
-export function dropTop(
+function dropTop(
   items: readonly DragSlot[],
   self: string,
   before: string | null,
@@ -270,7 +270,7 @@ function landThenSettle(
 }
 
 /** 手を離したとき、つかんだ行が落ちる先まで動くのにかける時間（ms）。CSS の transition（data-dropping）と合わせる。 */
-export const DROP_MS = 150;
+const DROP_MS = 150;
 
 /** つかんだ行に selfShift、ほかの行に shifts の量（どちらも画面の px）の transform と印を掛ける。transform には zoom で割った CSS の値を入れる。掛けた要素を返す。 */
 function applyDrag(

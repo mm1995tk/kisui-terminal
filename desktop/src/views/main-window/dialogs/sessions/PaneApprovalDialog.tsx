@@ -28,7 +28,7 @@ function Item(props: { label: string; value: string }): JSX.Element {
 }
 
 /** コマンドの語を、区切りが分かるように 1 行にする（空白や引用符を含む語は JSON の書き方で囲む）。 */
-export function commandText(argv: readonly string[]): string {
+function commandText(argv: readonly string[]): string {
   return argv
     .map((a) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : JSON.stringify(a)))
     .join(" ");

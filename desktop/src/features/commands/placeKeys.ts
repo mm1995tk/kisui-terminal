@@ -1,7 +1,7 @@
 // 場所のキー（docs/key-design.md の 5 章）の定義。動画のペイン・画像のペイン・Dialog（ダイアログ）の
 // キーを、リーダーの木（commands.ts）と同じ流儀で、ここ 1 か所に書く。`?` の一覧（KeyListDialog.tsx）はこの表から作る。
 // 実際にキーを受ける判定は、場所ごとのファイル（apps/media-viewer/ui/features/media.ts・apps/media-viewer/ui/views/imageView.ts・
-// features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/ui/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・views/main-window/sidebar/switcher/switcherKey.ts・
+// features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/ui/features/bookmarks.ts・features/workspace-context/keys.ts・features/clipboard/history.ts・views/main-window/sidebar/switcher/switcherKey.ts・
 // views/main-window/dialogs/tab-window/panesDialogKey.ts・apps/db-client/ui/views/dbWindowKey.ts・apps/browser/ui/views/browserWindowKey.ts・apps/db-client/ui/features/keys.ts）にあり、
 // placeKeys.test.ts（Workspace switcher は switcherKey.ts のテスト、ターミナルのタブの Dialog は panesDialogKey.ts のテスト、DB のタブの Dialog は dbWindowKey.ts のテスト、ブラウザのタブの Dialog は browserWindowKey.ts のテスト）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
@@ -193,7 +193,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
       row("Esc", T("place.row.close"), []),
     ],
   },
-  // Workspace context と Global context の一覧（リーダーの r・g。#607・#736）。足す a m は、選んでいる行の区画に足す。判定は features/workspace-context/items.ts の contextKey
+  // Workspace context と Global context の一覧（リーダーの r・g。#607・#736）。足す a m は、選んでいる行の区画に足す。判定は features/workspace-context/keys.ts の contextKey
   workspaceContext: {
     title: T("place.workspaceContext.title"),
     lead: T("place.workspaceContext.lead"),

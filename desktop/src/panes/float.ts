@@ -9,9 +9,9 @@ import {
 } from "./tree.ts";
 
 /** 浮かせた Pane の、いちばん小さい幅と高さ */
-export const FLOAT_MIN = 0.2;
+const FLOAT_MIN = 0.2;
 /** リサイズモードで、1 回のキーで動かす大きさ */
-export const FLOAT_KEY_STEP = 0.02;
+const FLOAT_KEY_STEP = 0.02;
 /** 初めて浮かせるときの場所 */
 export const FLOAT_RECT: Rect = { x: 0.51, y: 0.44, w: 0.46, h: 0.52 };
 
@@ -101,7 +101,8 @@ export const floatOps = (
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const { keepPanes, layoutBars, layoutRects } = await import("./tree.ts");
+  const { layoutBars } = await import("./border.ts");
+  const { keepPanes, layoutRects } = await import("./tree.ts");
 
   const p = (pane: string): PaneLayout => ({ pane });
   const split = (

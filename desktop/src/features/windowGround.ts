@@ -60,11 +60,7 @@ export function barGrowth(
 }
 
 /** 面の場所のうち、Window の大きさだけが変わったときには変わらない数。 */
-export const settledPlace = (
-  p: PlateRect,
-  vw: number,
-  vh: number,
-): number[] => [
+const settledPlace = (p: PlateRect, vw: number, vh: number): number[] => [
   p.x - p.grow.x * vw,
   p.y - p.grow.y * vh,
   p.w - p.grow.w * vw,
@@ -172,7 +168,8 @@ export function imageTypeOf(bytes: Uint8Array): string | undefined {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it, vi } = import.meta.vitest;
+  const { afterEach, beforeEach, describe, expect, it, vi } = import.meta
+    .vitest;
   const { panePlace } = await import("../panes/place.ts");
   const { layoutRects } = await import("../panes/tree.ts");
 
@@ -216,7 +213,13 @@ if (import.meta.vitest) {
       );
     };
 
-    it("Pane の帯は、Pane の割合で動いて伸び、高さは変わらない", () => {
+    it("Pane の帯は、Pane の割合で動いて伸び、高さは変わらない。1 つだけなら、変わった幅の全部を受ける", () => {
+      expect(barGrowth({ left: "0px", top: "0px", width: "" })).toStrictEqual({
+        x: 0,
+        y: 0,
+        w: 1,
+        h: 0,
+      });
       expect(growthOf("a")).toStrictEqual({ x: 0, y: 0, w: 0.3, h: 0 });
       expect(growthOf("c")).toStrictEqual({ x: 0.3, y: 0.5, w: 0.7, h: 0 });
       // プロキシのパネルが、右の欄の 45% を取っている
@@ -224,15 +227,6 @@ if (import.meta.vitest) {
         x: 0.15,
         y: 0.5,
         w: 0.35,
-        h: 0,
-      });
-    });
-
-    it("1 つだけの Pane の帯は、変わった幅の全部を受ける", () => {
-      expect(barGrowth({ left: "0px", top: "0px", width: "" })).toStrictEqual({
-        x: 0,
-        y: 0,
-        w: 1,
         h: 0,
       });
     });
@@ -265,107 +259,87 @@ if (import.meta.vitest) {
   });
 
   describe("面を native 側に送る時", () => {
-    /** 上の面の高さを h として測ったことにする。Window の高さが変わった分は、下の面が受ける */
-    const top = (h: number) => [
-      { x: 8, y: 8, w: 240, h, r: 12, top: false, grow: sidebarGrowth(0) },
-    ];
-    const withSender = (
-      run: (
-        measured: (h: number, vh: number) => void,
-        sent: [h: number, vh: number][],
-        stop: () => void,
-      ) => void,
-    ) => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        const sent: [number, number][] = [];
-        const s = createPlateSender((list, _, vh) =>
-          sent.push([list[0]!.h, vh]),
+    beforeEach(
+      () => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+    );
+    afterEach(() => void vi.useRealTimers());
+
+    /** 高さ vh の Window で、上の面の高さを h と測って送り、落ち着いた所から始める。sent は、そのあと送ったもの */
+    function settledAt(h: number, vh: number) {
+      const sent: [h: number, vh: number][] = [];
+      const s = createPlateSender((list, _, vh) => sent.push([list[0]!.h, vh]));
+      // Window の高さが変わった分は、下の面が受ける
+      const grow = sidebarGrowth(0);
+      const measured = (h: number, vh: number) =>
+        s.measured(
+          [{ x: 8, y: 8, w: 240, h, r: 12, top: false, grow }],
+          1200,
+          vh,
         );
-        run((h, vh) => s.measured(top(h), 1200, vh), sent, s.stop);
-      } finally {
-        vi.useRealTimers();
-      }
-    };
+      const settle = () => void vi.advanceTimersByTime(SETTLE_MS);
+      measured(h, vh);
+      settle();
+      sent.length = 0;
+      return { measured, settle, sent, stop: s.stop };
+    }
 
     it("Window の大きさだけが変わる間は送らず、落ち着いてから 1 回だけ送る", () => {
-      withSender((measured, sent) => {
-        measured(200, 800);
-        vi.advanceTimersByTime(SETTLE_MS);
-        sent.length = 0;
-        for (const vh of [780, 760, 740]) {
-          measured(200, vh);
-          vi.advanceTimersByTime(16);
-        }
-        expect(sent).toStrictEqual([]);
-        vi.advanceTimersByTime(SETTLE_MS);
-        expect(sent).toStrictEqual([[200, 740]]);
-      });
+      const s = settledAt(200, 800);
+      for (const vh of [780, 760, 740]) {
+        s.measured(200, vh);
+        vi.advanceTimersByTime(16);
+      }
+      expect(s.sent).toStrictEqual([]);
+      s.settle();
+      expect(s.sent).toStrictEqual([[200, 740]]);
     });
 
     it("元の大きさに戻っても、落ち着いたら送り直す", () => {
-      withSender((measured, sent) => {
-        measured(200, 800);
-        vi.advanceTimersByTime(SETTLE_MS);
-        sent.length = 0;
-        measured(200, 760);
-        measured(200, 800);
-        vi.advanceTimersByTime(SETTLE_MS);
-        expect(sent).toStrictEqual([[200, 800]]);
-      });
+      const s = settledAt(200, 800);
+      s.measured(200, 760);
+      s.measured(200, 800);
+      s.settle();
+      expect(s.sent).toStrictEqual([[200, 800]]);
     });
 
     it("大きさが変わったあと、同じ大きさのまま場所が変わっても、落ち着いたら送り直す", () => {
-      withSender((measured, sent) => {
-        measured(200, 760);
-        vi.advanceTimersByTime(SETTLE_MS);
-        sent.length = 0;
-        measured(240, 800);
-        measured(200, 800);
-        vi.advanceTimersByTime(16);
-        expect(sent.at(-1)).toStrictEqual([200, 800]);
-        const before = sent.length;
-        vi.advanceTimersByTime(SETTLE_MS);
-        expect(sent.length).toBe(before + 1);
-        expect(sent.at(-1)).toStrictEqual([200, 800]);
-      });
+      const s = settledAt(200, 760);
+      s.measured(240, 800);
+      s.measured(200, 800);
+      const moved = [
+        [240, 800],
+        [200, 800],
+      ];
+      expect(s.sent).toStrictEqual(moved);
+      s.settle();
+      expect(s.sent).toStrictEqual([...moved, [200, 800]]);
     });
 
     it("大きさが変わっていなければ、場所が変わったときに 1 回だけ送る", () => {
-      withSender((measured, sent) => {
-        measured(200, 800);
-        vi.advanceTimersByTime(SETTLE_MS);
-        sent.length = 0;
-        measured(260, 800);
-        measured(260, 800);
-        vi.advanceTimersByTime(SETTLE_MS);
-        expect(sent).toStrictEqual([[260, 800]]);
-      });
+      const s = settledAt(200, 800);
+      s.measured(260, 800);
+      s.measured(260, 800);
+      s.settle();
+      expect(s.sent).toStrictEqual([[260, 800]]);
     });
 
     it("1 ピクセルに満たない動きは、落ち着いてから送る", () => {
-      withSender((measured, sent) => {
-        measured(200, 800);
-        vi.advanceTimersByTime(SETTLE_MS);
-        sent.length = 0;
-        for (const h of [201.5, 202.1, 202.4]) measured(h, 800);
-        expect(sent).toStrictEqual([[201.5, 800]]);
-        vi.advanceTimersByTime(SETTLE_MS);
-        expect(sent).toStrictEqual([
-          [201.5, 800],
-          [202.4, 800],
-        ]);
-      });
+      const s = settledAt(200, 800);
+      for (const h of [201.5, 202.1, 202.4]) s.measured(h, 800);
+      expect(s.sent).toStrictEqual([[201.5, 800]]);
+      s.settle();
+      expect(s.sent).toStrictEqual([
+        [201.5, 800],
+        [202.4, 800],
+      ]);
     });
 
     it("止めたあとは、待っている分も送らない", () => {
-      withSender((measured, sent, stop) => {
-        measured(200, 800);
-        sent.length = 0;
-        stop();
-        vi.advanceTimersByTime(SETTLE_MS);
-        expect(sent).toStrictEqual([]);
-      });
+      const s = settledAt(200, 800);
+      s.measured(200, 760);
+      s.stop();
+      s.settle();
+      expect(s.sent).toStrictEqual([]);
     });
   });
 }

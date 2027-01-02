@@ -33,7 +33,7 @@ export interface ClipboardPopupOs {
 }
 
 /** 一覧の 1 行に出す文字の最大の長さ。 */
-export const PREVIEW_MAX = 120;
+const PREVIEW_MAX = 120;
 
 /** 1 行の見出し。空白と改行を 1 つの空白にたたみ、長ければ切って … を付ける。 */
 export function preview(text: string, max = PREVIEW_MAX): string {

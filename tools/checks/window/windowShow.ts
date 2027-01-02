@@ -113,10 +113,8 @@ describe("Dialog の <Show>", () => {
     ]);
   });
 
-  // Dialog を出しているかを持つ、機能の持ち物（desktop/src/features/ と App の features/ の .ts。テストは除く）
-  const features = files("ts").filter(
-    (f) => /\/features\//.test(f) && !f.endsWith(".test.ts"),
-  );
+  // Dialog を出しているかを持つ、機能の持ち物（desktop/src/features/ と App の features/ の .ts）
+  const features = files("ts").filter((f) => /\/features\//.test(f));
   const closers = features.map(read).join("\n");
   const screens = files("tsx");
 

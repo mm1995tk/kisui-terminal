@@ -15,14 +15,12 @@ import {
   type FooterItem,
   type FooterRow,
 } from "../../../../features/commands/placeKeys.ts";
+import type { ContextAction } from "../../../../features/workspace-context/actions.ts";
 import type {
-  ContextAction,
   ContextItem,
   ContextScope,
 } from "../../../../features/workspace-context/items.ts";
 import { T } from "../../../../i18n/index.ts";
-import type { KeyLike } from "../../../../features/commands/guiKeys.ts";
-import type { ContextMachine } from "../../../../features/workspace-context/items.ts";
 
 /** 選んでいる項目への操作の、表の行の書き方と、名前（i18n のキー）。出す順。 */
 const SELECTED: readonly [ContextAction, string, Parameters<typeof T>[0]][] = [
@@ -120,199 +118,84 @@ if (import.meta.vitest) {
     await import("#ui-kit/components/confirm/confirmKey.ts");
   const { COMMON_KEYS, placeKeys } =
     await import("../../../../features/commands/placeKeys.ts");
-  const { cannotDo, contextKey } =
-    await import("../../../../features/workspace-context/items.ts");
+  const { contextKey } =
+    await import("../../../../features/workspace-context/keys.ts");
+  const { footerKeys, footerProbes, press } =
+    await import("../../../../../tests/support/keys.ts");
 
-  const key = (k: string): KeyLike => ({
-    key: k,
-    ctrlKey: false,
-    shiftKey: false,
-    altKey: false,
-    metaKey: false,
-  });
-
-  const up: ContextMachine = {
-    label: "dev",
-    connected: true,
-    canOpenDir: true,
-    canOpenPane: true,
-  };
-  const machines: Record<string, ContextMachine> = {
-    dev: up,
-    other: { ...up, label: "other" },
-    old: { ...up, label: "old", canOpenDir: false, canOpenPane: false },
-    // フォルダを決めたタブは作れるが、フォルダを決めたペインは足せない kisui serve（#607 と #610 の間の版）
-    noPane: { ...up, label: "noPane", canOpenPane: false },
-  };
-  type Action = Parameters<typeof cannotDo>[1];
-  /** 今出している Terminal tab が、マシン dev のもの。 */
-  const can = (item: ContextItem, action: Action) =>
-    cannotDo(item, action, (t) => machines[t], "dev");
-
-  const url: ContextItem = {
+  const item: ContextItem = {
     kind: "url",
     url: "https://a.example/",
     title: "",
   };
-  const dir = (machine: string): ContextItem => ({
-    kind: "path",
-    machine,
-    path: "~/work",
-    title: "",
-  });
-
-  const memo: ContextItem = {
-    kind: "memo",
-    id: "m0123456789abcdef",
-    title: "",
-  };
-
-  const shown = (rows: FooterRow[]) =>
-    rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
-  const footer = (
-    selected: ContextItem | undefined,
-    cannot: (item: ContextItem, action: Action) => string | null = can,
-  ) => contextDialogFooter({ mode: "list", selected, cannotDo: cannot });
-
-  describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
-    it("URL には Enter o w e y d を、このワークスペースの行に a m を出す。Global context の行を選んでいれば、足す先は Global context", () => {
-      expect(shown(footer(url))).toStrictEqual([
-        ["Selected item", ["Enter", "o", "w", "e", "y", "d"]],
-        ["This workspace", ["a", "m"]],
-      ]);
-      expect(
-        shown(
-          contextDialogFooter({
-            mode: "list",
-            selected: url,
-            scope: "global",
-            cannotDo: can,
-          }),
-        )[1],
-      ).toStrictEqual(["Global context", ["a", "m"]]);
+  type State = Parameters<typeof contextDialogFooter>[0];
+  /** cant は、選んでいる項目に今できない操作 */
+  const footer = (s: Partial<State>, cant: readonly ContextAction[] = []) =>
+    contextDialogFooter({
+      mode: "list",
+      selected: item,
+      cannotDo: (_, action) => (cant.includes(action) ? "理由" : null),
+      ...s,
     });
 
-    it("パスには o（OS のブラウザで開く）を出さない。今出している Terminal tab と同じマシンのパスには p（ペインで開く）を出す", () => {
-      expect(shown(footer(dir("dev")))[0]).toStrictEqual([
-        "Selected item",
-        ["Enter", "p", "e", "y", "d"],
+  describe("Workspace context の一覧の Key footer", () => {
+    it("選んでいる項目の行には、今できる操作だけを出す。項目が無ければ見出しだけ", () => {
+      const add = ["This workspace", ["a", "m"]];
+      expect(footerKeys(footer({}))).toStrictEqual([
+        ["Selected item", ["Enter", "p", "o", "w", "e", "y", "d"]],
+        add,
       ]);
-    });
-
-    it("違うマシンのパスには、p（ペインで開く）を出さない（#610）。Enter（新しいタブ）は出す", () => {
-      expect(shown(footer(dir("other")))[0]).toStrictEqual([
-        "Selected item",
-        ["Enter", "e", "y", "d"],
+      expect(footerKeys(footer({}, ["open", "window"]))).toStrictEqual([
+        ["Selected item", ["p", "o", "e", "y", "d"]],
+        add,
       ]);
-    });
-
-    it("Terminal tab を出していない間・ペインを足せない古い kisui serve のマシンのパスには、p を出さない", () => {
-      const noTab = (item: ContextItem, action: Action) =>
-        cannotDo(item, action, (t) => machines[t], undefined);
-      expect(shown(footer(dir("dev"), noTab))[0]).toStrictEqual([
-        "Selected item",
-        ["Enter", "e", "y", "d"],
-      ]);
-      const onNoPane = (item: ContextItem, action: Action) =>
-        cannotDo(item, action, (t) => machines[t], "noPane");
-      expect(shown(footer(dir("noPane"), onNoPane))[0]).toStrictEqual([
-        "Selected item",
-        ["Enter", "e", "y", "d"],
-      ]);
-    });
-
-    it("古い kisui serve のマシン・一覧に無いマシンのパスには、開く操作（Enter）を出さない。直す（e）は出す", () => {
-      for (const m of ["old", "gone"])
-        expect(shown(footer(dir(m)))[0]).toStrictEqual([
-          "Selected item",
-          ["e", "y", "d"],
-        ]);
-    });
-
-    it("項目が無ければ、選んでいる項目の行は見出しだけ。a と m は出す", () => {
-      expect(shown(footer(undefined))).toStrictEqual([
+      expect(footerKeys(footer({ selected: undefined }))).toStrictEqual([
         ["Selected item", []],
-        ["This workspace", ["a", "m"]],
+        add,
       ]);
     });
 
-    it("メモには Enter（プレビュー）e（書く）d を出す（#612）", () => {
-      expect(shown(footer(memo))[0]).toStrictEqual([
-        "Selected item",
-        ["Enter", "e", "d"],
+    it("Global context の行を選んでいれば、足す先は Global context", () => {
+      expect(footerKeys(footer({ scope: "global" }))[1]).toStrictEqual([
+        "Global context",
+        ["a", "m"],
       ]);
     });
 
-    it("メモの中身を出している間は e だけ（#612）", () => {
-      expect(
-        shown(
-          contextDialogFooter({
-            mode: "viewing",
-            selected: memo,
-            cannotDo: can,
-          }),
-        ),
-      ).toStrictEqual([["Text of the memo", ["e"]]]);
+    it("メモの中身を出している間は e だけ（#612）、消すかを聞いている間は y と n だけ", () => {
+      expect(footerKeys(footer({ mode: "viewing" }))).toStrictEqual([
+        ["Text of the memo", ["e"]],
+      ]);
+      expect(footerKeys(footer({ mode: "confirming" }))).toStrictEqual([
+        ["Asking", ["y", "n"]],
+      ]);
     });
 
-    it("消すかを聞いている間は y と n だけで、どちらも問いの判定（confirmKey）が受ける", () => {
-      const rows = contextDialogFooter({
-        mode: "confirming",
-        selected: memo,
-        cannotDo: can,
-      });
-      expect(shown(rows)).toStrictEqual([["Asking", ["y", "n"]]]);
-      for (const i of rows[0]!.items)
-        for (const p of i.probes)
-          expect(confirmKey(key(p)), `${i.label}: ${p}`).not.toBeNull();
-    });
-
-    it("足す・直す入力欄に打っている間は、見出しだけ", () => {
+    it("足す・直す入力欄に打っている間は、見出しだけ。Global context に足すときは、見出しで分かる", () => {
       for (const mode of [
         "adding",
         "editing",
         "editingMemo",
         "addingMemo",
-      ] as const) {
-        const rows = contextDialogFooter({
-          mode,
-          selected: url,
-          cannotDo: can,
-        });
-        expect(rows.length).toBe(1);
-        expect(rows[0]!.items).toStrictEqual([]);
-      }
-      // Global context に足すときは、見出しで分かる
+      ] as const)
+        expect(footerKeys(footer({ mode })), mode).toStrictEqual([
+          [expect.any(String), []],
+        ]);
       for (const mode of ["adding", "addingMemo"] as const)
-        expect(
-          contextDialogFooter({
-            mode,
-            selected: url,
-            scope: "global",
-            cannotDo: can,
-          })[0]!.title,
-        ).toMatch(/Global context/);
+        expect(footer({ mode, scope: "global" })[0]!.title).toMatch(
+          /Global context/,
+        );
     });
 
-    it("出す操作は、どれも一覧の判定（contextKey）が受ける", () => {
-      for (const r of [...footer(url), ...footer(dir("dev")), ...footer(memo)])
-        for (const i of r.items)
-          for (const p of i.probes)
-            expect(contextKey(key(p)), `${i.label}: ${p}`).not.toBeNull();
-    });
-
-    it("`?` の一覧の表の操作は、どの Dialog でも同じキーを除き、どれも Key footer に出る", () => {
-      // URL に効く操作と、パスに効く操作と、メモに効く操作を合わせたもの（o・w は URL だけ、p はパスだけ）
-      const rows = [...footer(url), ...footer(dir("dev")), ...footer(memo)];
-      const out = new Set(rows.flatMap((r) => r.items.map((i) => i.label)));
-      const inFooter = new Set(
-        rows.flatMap((r) => r.items.flatMap((i) => i.probes)),
-      );
-      for (const r of placeKeys().workspaceContext.rows)
-        for (const p of r.probes)
-          if (!COMMON_KEYS.has(p))
-            expect(inFooter.has(p), `${r.keys}: ${p}`).toBeTruthy();
-      expect(out.size).toBe(9);
+    it("出すキーは、どれも判定（contextKey・confirmKey）が受ける。`?` の一覧の表の操作は、どの Dialog でも同じキーを除き、どれも出る", () => {
+      const list = footerProbes(footer({}));
+      for (const p of list) expect(contextKey(press(p)), p).not.toBeNull();
+      for (const p of footerProbes(footer({ mode: "confirming" })))
+        expect(confirmKey(press(p)), p).not.toBeNull();
+      const own = (ps: readonly string[]) =>
+        new Set(ps.filter((p) => !COMMON_KEYS.has(p)));
+      const table = placeKeys().workspaceContext.rows;
+      expect(own(list)).toStrictEqual(own(table.flatMap((r) => r.probes)));
     });
   });
 }

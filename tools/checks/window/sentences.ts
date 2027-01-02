@@ -11,7 +11,7 @@ const files = globSync("{desktop/src,apps/*/{ui,gui/frontend}}/i18n/*.ts", {
   cwd: root,
 })
   .map((f) => f.replaceAll("\\", "/"))
-  .filter((f) => !/\/(index|entry)\.ts$|\.test\.ts$/.test(f))
+  .filter((f) => !/\/(index|entry)\.ts$/.test(f))
   .sort();
 
 const sentences: { key: string; entry: Entry; file: string }[] = [];

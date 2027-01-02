@@ -21,6 +21,7 @@
     "tools/checks/window",
     "ui-kit",
     "desktop/src",
+    "desktop/tests",
     "oxlint.config.ts",
     "vite.config.ts",
     "vitest.config.ts",

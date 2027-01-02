@@ -67,108 +67,61 @@ export function machineListKey(e: KeyLike): MachineListKey | null {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
   const { placeKeys } = await import("../../../features/commands/placeKeys.ts");
+  const { composing, press, presses } =
+    await import("../../../../tests/support/keys.ts");
 
-  const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
-    key: k,
-    ctrlKey: false,
-    shiftKey: false,
-    altKey: false,
-    metaKey: false,
-    ...mods,
-  });
   const ALL: NewPaneKind[] = ["terminal", "browser", "incognito", "db"];
 
-  describe("空のタブの画面のキー", () => {
-    it("種類の字で、その種類の Pane を作る。無い種類の字は受けない", () => {
-      expect(emptyTabKey(key("t"), ALL)).toStrictEqual({
-        kind: "make",
-        what: "terminal",
-      });
-      expect(emptyTabKey(key("b"), ALL)).toStrictEqual({
-        kind: "make",
-        what: "browser",
-      });
-      expect(emptyTabKey(key("B", { shiftKey: true }), ALL)).toStrictEqual({
-        kind: "make",
-        what: "incognito",
-      });
-      expect(emptyTabKey(key("d"), ALL)).toStrictEqual({
-        kind: "make",
-        what: "db",
-      });
-      for (const k of ["b", "B"])
-        expect(emptyTabKey(key(k), ["terminal", "db"]), k).toBeNull();
-    });
-
-    it("j k g G と矢印で選び、Enter で決める。空のタブを作った Enter を押したままでも、決めない", () => {
-      expect(emptyTabKey(key("j"), ALL)).toStrictEqual({
-        kind: "move",
-        to: "next",
-      });
-      expect(emptyTabKey(key("ArrowUp"), ALL)).toStrictEqual({
-        kind: "move",
-        to: "prev",
-      });
-      expect(emptyTabKey(key("G"), ALL)).toStrictEqual({
-        kind: "move",
-        to: "last",
-      });
-      expect(emptyTabKey(key("Enter"), ALL)).toStrictEqual({ kind: "choose" });
-      expect(emptyTabKey(key("Enter", { repeat: true }), ALL)).toBeNull();
-    });
-
-    it("Tab・Shift+Tab でマシンを替え、x で閉じ、? で一覧を出す", () => {
-      expect(emptyTabKey(key("Tab"), ALL)).toStrictEqual({
-        kind: "machine",
-        to: "next",
-      });
-      expect(emptyTabKey(key("Tab", { shiftKey: true }), ALL)).toStrictEqual({
-        kind: "machine",
-        to: "prev",
-      });
-      expect(emptyTabKey(key("x"), ALL)).toStrictEqual({ kind: "close" });
-      expect(emptyTabKey(key("?", { shiftKey: true }), ALL)).toStrictEqual({
-        kind: "help",
-      });
-    });
-
-    it("変換中のキーと、Ctrl・Cmd・Alt を重ねたものは受けない", () => {
-      expect(emptyTabKey(key("t", { isComposing: true }), ALL)).toBeNull();
-      expect(emptyTabKey(key("Enter", { keyCode: 229 }), ALL)).toBeNull();
-      for (const mod of ["ctrlKey", "metaKey", "altKey"] as const)
-        for (const k of ["t", "x", "Tab"])
-          expect(emptyTabKey(key(k, { [mod]: true }), ALL), k).toBeNull();
-    });
-
-    it("`?` の一覧の表のキーは、どれも判定が受ける。判定が受ける字は、どれも表にある", () => {
-      const rows = placeKeys().emptyTab.rows;
-      for (const r of rows)
-        for (const p of r.probes)
-          expect(emptyTabKey(key(p), ALL), `${r.keys}: ${p}`).not.toBeNull();
-      const listed = new Set(rows.flatMap((r) => r.probes));
-      for (const k of "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ?")
-        if (emptyTabKey(key(k), ALL) !== null)
-          expect(listed.has(k), k).toBeTruthy();
-    });
+  it("空のタブの画面のキー：種類の字で作り、選んで決め、Tab でマシンを替え、x で閉じる", () => {
+    const table: [string, EmptyTabKey][] = [
+      ["t", { kind: "make", what: "terminal" }],
+      ["b", { kind: "make", what: "browser" }],
+      ["B", { kind: "make", what: "incognito" }],
+      ["d", { kind: "make", what: "db" }],
+      ["j", { kind: "move", to: "next" }],
+      ["ArrowUp", { kind: "move", to: "prev" }],
+      ["G", { kind: "move", to: "last" }],
+      ["Enter", { kind: "choose" }],
+      ["Tab", { kind: "machine", to: "next" }],
+      ["Shift+Tab", { kind: "machine", to: "prev" }],
+      ["x", { kind: "close" }],
+      ["?", { kind: "help" }],
+    ];
+    for (const [k, want] of table)
+      expect(emptyTabKey(press(k), ALL), k).toStrictEqual(want);
   });
 
-  describe("マシンの一覧のキー", () => {
-    it("j k・矢印で選び、Enter で決め、Esc で閉じる。ほかは受けない", () => {
-      expect(machineListKey(key("j"))).toStrictEqual({
-        kind: "move",
-        to: "next",
-      });
-      expect(machineListKey(key("ArrowUp"))).toStrictEqual({
-        kind: "move",
-        to: "prev",
-      });
-      expect(machineListKey(key("Enter"))).toStrictEqual({ kind: "choose" });
-      expect(machineListKey(key("Escape"))).toStrictEqual({ kind: "close" });
-      expect(machineListKey(key("t"))).toBeNull();
-      expect(machineListKey(key("Enter", { keyCode: 229 }))).toBeNull();
-      expect(machineListKey(key("j", { ctrlKey: true }))).toBeNull();
-    });
+  it("無い種類の字・修飾キーを重ねたもの・変換中のキー・空のタブを作ったまま押し続けた Enter は受けない", () => {
+    for (const [k, e] of presses("b B"))
+      expect(emptyTabKey(e, ["terminal", "db"]), k).toBeNull();
+    for (const [k, e] of presses("Ctrl+t Cmd+x Alt+Tab Ctrl+d"))
+      expect(emptyTabKey(e, ALL), k).toBeNull();
+    for (const k of ["t", "Enter"])
+      for (const e of composing(k)) expect(emptyTabKey(e, ALL), k).toBeNull();
+    expect(emptyTabKey(press("Enter", { repeat: true }), ALL)).toBeNull();
+  });
+
+  it("`?` の一覧の表のキーは、どれも判定が受ける。判定が受ける字は、どれも表にある", () => {
+    const table = placeKeys().emptyTab.rows.flatMap((r) => r.probes);
+    for (const p of table) expect(emptyTabKey(press(p), ALL), p).not.toBeNull();
+    for (const k of "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ?")
+      if (emptyTabKey(press(k), ALL) !== null) expect(table).toContain(k);
+  });
+
+  it("マシンの一覧は、j k・矢印で選び、Enter で決め、Esc で閉じる。ほかは受けない", () => {
+    const table: [string, MachineListKey][] = [
+      ["j ArrowDown", { kind: "move", to: "next" }],
+      ["k ArrowUp", { kind: "move", to: "prev" }],
+      ["Enter", { kind: "choose" }],
+      ["Escape", { kind: "close" }],
+    ];
+    for (const [keys, want] of table)
+      for (const [k, e] of presses(keys))
+        expect(machineListKey(e), k).toStrictEqual(want);
+    for (const [k, e] of presses("t Ctrl+j"))
+      expect(machineListKey(e), k).toBeNull();
+    for (const e of composing("Enter")) expect(machineListKey(e)).toBeNull();
   });
 }

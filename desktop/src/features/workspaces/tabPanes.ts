@@ -35,19 +35,21 @@ import {
   wholeBorder,
 } from "../../panes/float.ts";
 import {
-  besidePanes,
   borderToward,
-  keepPanes,
   layoutBars,
-  layoutPanes,
-  layoutRects,
   limitedRatio,
-  neighbor,
-  renamePanes,
   SPLIT_KEY_STEP,
-  swapPanes,
   withRatio,
   type Bar,
+} from "../../panes/border.ts";
+import {
+  besidePanes,
+  keepPanes,
+  layoutPanes,
+  layoutRects,
+  neighbor,
+  renamePanes,
+  swapPanes,
   type Direction,
   type Rect,
   type SplitDir,

@@ -4,7 +4,6 @@
 // （features/workspaces/tabs/closing.ts の closeTermTabNow）。マシンの側で閉じたときは、一覧の知らせで記録から外れるだけで、
 // 消えたターミナルの欄が持っていたキーが body に落ちたままになる。
 import type { WorkspaceFocus } from "../../features/workspaces/rows.ts";
-import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
 
 /**
  * 今のキーの行き先。terminal は、ターミナルの欄（消えていく欄も含む）か、ターミナルの欄から body に落ちたもの。
@@ -32,6 +31,7 @@ export function refocusAfterGone(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
+  type WorkspaceId = WorkspaceFocus["id"];
 
   const f = (id: string) => ({ target: "local", id: id as WorkspaceId });
   const gone = () => false;

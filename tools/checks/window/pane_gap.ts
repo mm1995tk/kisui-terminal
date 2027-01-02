@@ -1,23 +1,24 @@
+// Pane のすき間・余白・角の丸みは、CSS（tokens.css）と、画面の計算（TypeScript）と、native 側（Rust）に同じ値がある。ずれたらここで落とす。
 import { expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 
-import { DEFAULT_PANE_GAP, PANE_RADIUS } from "../../panes/gap.ts";
-import { sidebarGap, windowEdge } from "./panes.ts";
+import { DEFAULT_PANE_GAP, PANE_RADIUS } from "#desktop/panes/gap.ts";
+import {
+  sidebarGap,
+  windowEdge,
+} from "#desktop/views/main-window/sidebar_max.ts";
+import { TERM_PADDING_X } from "#ui-kit/styles/monoFont.ts";
 import { parseTokens } from "#ui-kit/styles/tokens.ts";
+import { read } from "./files.ts";
 
-const read = (rel: string) =>
-  readFileSync(new URL(rel, import.meta.url), "utf8");
+const css = parseTokens(read("ui-kit/styles/tokens.css"));
+const value = (name: string) => css.find((t) => t.name === name)?.value;
 
 it("すき間の元の値は、CSS と画面の計算で同じ", () => {
-  const css = parseTokens(read("../../../../ui-kit/styles/tokens.css"));
-  const value = (name: string) => css.find((t) => t.name === name)?.value;
   expect(value("--pane-gap")).toBe("var(--space-6)");
   expect(value("--space-6")).toBe(`${DEFAULT_PANE_GAP}px`);
 });
 
 it("面のまわりの余白と角の丸みは、CSS と画面の計算と native 側で同じ", () => {
-  const css = parseTokens(read("../../../../ui-kit/styles/tokens.css"));
-  const value = (name: string) => css.find((t) => t.name === name)?.value;
   const px = (name: string): string | undefined => {
     const v = value(name);
     const of = /^var\((--[\w-]+)\)$/.exec(v ?? "")?.[1];
@@ -34,11 +35,18 @@ it("面のまわりの余白と角の丸みは、CSS と画面の計算と nativ
   expect(value("--radius-plate")).toBe(
     "calc(var(--radius-18) + var(--plate-pad))",
   );
-  const rust = read("../../../native/src/clipboard_popup.rs");
+  const rust = read("desktop/native/src/clipboard_popup.rs");
   expect(Number(/const CARD_RADIUS: f64 = ([\d.]+);/.exec(rust)?.[1])).toBe(
     PANE_RADIUS + parseFloat(px("--plate-pad") ?? ""),
   );
   expect(px("--popup-margin")).toBe(
     `${Number(/const MARGIN: f64 = ([1-9][\d.]*);/.exec(rust)?.[1])}px`,
   );
+});
+
+it("ターミナルの字の左右の余白は、CSS と画面の計算で同じ（ずれると、サイドバーの幅の上限で 20 列残らない。#501）", () => {
+  const margin = /\.terminal-host\s*\{[^}]*?margin:\s*\d+px\s+(\d+)px/.exec(
+    read("apps/terminal/ui/views/terminal.css"),
+  );
+  expect(Number(margin?.[1])).toBe(TERM_PADDING_X);
 });

@@ -23,7 +23,7 @@ describe("Enter・Esc を見るファイル", () => {
   it("isComposingKey で変換のキーを除く", () => {
     expect(
       [...files("ts"), ...files("tsx")]
-        .filter((f) => !/\.test\.tsx?$/.test(f) && f !== "ui-kit/ime.ts")
+        .filter((f) => f !== "ui-kit/ime.ts")
         .filter((f) => forgets(read(f))),
     ).toStrictEqual([]);
   });

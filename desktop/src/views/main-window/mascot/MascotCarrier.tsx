@@ -19,6 +19,7 @@ import {
   startPush,
   startRest,
 } from "./mascotMotion.ts";
+import type { LoadedMascot } from "../../../features/mascot/load.ts";
 import {
   MASCOT_HEIGHT,
   nextAction,
@@ -28,7 +29,6 @@ import {
   reducedMotion,
   restingScene,
   type CloseReason,
-  type LoadedMascot,
 } from "../../../features/mascot/mascot.ts";
 import type { MascotStore } from "../../../features/mascot/mascotStore.ts";
 

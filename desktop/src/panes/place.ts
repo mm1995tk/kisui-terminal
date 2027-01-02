@@ -1,6 +1,6 @@
 // Pane と Pane border を、並びの中のどこに置くかの計算。分割の木（tree.ts）の割合と、すき間の幅（px）から、CSS の値にする。
-import type { Bar, Rect } from "./tree.ts";
-import type { PaneLayout } from "./tree.ts";
+import type { Bar } from "./border.ts";
+import type { Rect } from "./tree.ts";
 
 /**
  * Pane border のつまみの、いちばん狭い幅（px）。すき間がこれより狭いときは、両側の Pane の縁に少し重ねる
@@ -111,7 +111,9 @@ export function draggedRatio(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const { layoutBars, layoutRects } = await import("./tree.ts");
+  type PaneLayout = import("./tree.ts").PaneLayout;
+  const { layoutBars } = await import("./border.ts");
+  const { layoutRects } = await import("./tree.ts");
 
   // Pane と Pane border の場所の計算（place.ts）を確かめる。
 

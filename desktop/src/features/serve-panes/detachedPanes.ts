@@ -3,13 +3,8 @@
 // 画面にも Tauri にも触らない。
 import { createSignal } from "solid-js";
 
-import {
-  borderToward,
-  SPLIT_KEY_STEP,
-  type Bar,
-  type Direction,
-  type PaneLayout,
-} from "../../panes/tree.ts";
+import { borderToward, SPLIT_KEY_STEP, type Bar } from "../../panes/border.ts";
+import type { Direction, PaneLayout } from "../../panes/tree.ts";
 import {
   directionOf,
   nextBorder,
@@ -50,7 +45,7 @@ export function createDetachedPanes(deps: {
     setFocusBar(undefined);
   }
 
-  /** リサイズモードで光らせる Pane border（desktop/src/panes/tree.ts の key）。無ければ undefined。 */
+  /** リサイズモードで光らせる Pane border（desktop/src/panes/border.ts の key）。無ければ undefined。 */
   const litBorder = (): string | undefined => {
     if (!resizing()) return undefined;
     const k = byFocus() ? focusBar() : (picked() ?? undefined);

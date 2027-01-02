@@ -9,18 +9,18 @@
 
 今あるのは土台と、Browser tab と Terminal tab と Database tab を移す native 側の命令と、それを利用者に出す操作（#614。下の「利用者に見える操作」）。
 
-| もの                                                                       | 今                                                                                                                                                                                                               |
-| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Detached Window を作る・閉じる・前に出す native 側の命令                   | ある（`detached_window.rs`）                                                                                                                                                                                     |
-| 命令を呼んだ画面の検査（Main Window だけ／Main Window と Detached Window） | ある（`caller.rs`）                                                                                                                                                                                              |
+| もの                                                                       | 今                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Detached Window を作る・閉じる・前に出す native 側の命令                   | ある（`detached_window.rs`）                                                                                                                                                                                          |
+| 命令を呼んだ画面の検査（Main Window だけ／Main Window と Detached Window） | ある（`caller.rs`）                                                                                                                                                                                                   |
 | Detached Window の画面                                                     | Main Window の画面が渡す並びのとおりに、ターミナル・内蔵ブラウザのページ・DB の Pane を、Main Window と同じ土台（`desktop/src/panes/`）で並べる。タブを持たなければ空（`desktop/src/views/detached-window/page.tsx`） |
-| Main Window を閉じたら Detached Window も全部閉じる                        | ある                                                                                                                                                                                                             |
-| Browser tab を移す・戻す                                                   | ある（native 側の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608）                                                                                                                     |
-| Terminal tab を移す・戻す                                                  | ある（native 側の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609）                                           |
-| Database tab を移す・戻す                                                  | ある（native 側の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611）                                                   |
-| 利用者に見える操作とキー                                                   | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614）                                                                                                                             |
-| 種類の違う Pane を並べた Tab を移す・戻す                                  | ある（並べた中身を全部、1 つの Window が持つ。下の「種類の違う Pane を並べた Tab を移す」。#753）                                                                                                                |
-| 位置と大きさを覚えて、次の起動で開き直す                                   | ある（`detached_place.rs`・`features/workspaces/restoreDetached.ts`。下の「保存の形」。#616）                                                                                                                    |
+| Main Window を閉じたら Detached Window も全部閉じる                        | ある                                                                                                                                                                                                                  |
+| Browser tab を移す・戻す                                                   | ある（native 側の命令 `browser_detach`・`browser_attach`。下の「Browser tab を移す」。#608）                                                                                                                          |
+| Terminal tab を移す・戻す                                                  | ある（native 側の命令 `term_detach`・`term_attach`。`kisui serve` とは Main Window の画面が中継し、Detached Window がペインを描く。下の「Terminal tab を移す」。#609）                                                |
+| Database tab を移す・戻す                                                  | ある（native 側の命令 `db_detach`・`db_attach`。状態は Main Window の画面が持ち、Detached Window の画面は描いて操作を渡す。下の「Database tab を移す」。#611）                                                        |
+| 利用者に見える操作とキー                                                   | ある（リーダーの `d`、Detached Window のリーダー。下の「利用者に見える操作」。#614）                                                                                                                                  |
+| 種類の違う Pane を並べた Tab を移す・戻す                                  | ある（並べた中身を全部、1 つの Window が持つ。下の「種類の違う Pane を並べた Tab を移す」。#753）                                                                                                                     |
+| 位置と大きさを覚えて、次の起動で開き直す                                   | ある（`detached_place.rs`・`features/workspaces/restoreDetached.ts`。下の「保存の形」。#616）                                                                                                                         |
 
 これから足すものの、利用者から見た動き：
 
@@ -84,7 +84,7 @@ tauri の権限（`desktop/src-tauri/capabilities/`）：
 - ラベルは作るたびに変わるので、`detached-*` のワイルドカードで指す。`browser-` で始まるラベルには当たらない。`open_url.rs` のテスト `no_capability_for_remote_pages` が、capability の指し方がこの形だけであること、タブのページに当たらないことを見張る。
 - 渡すのは知らせの listen だけ。クリップボードなどは、要るタブの種類を足すときに、要る分だけ足す。
 
-`kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`desktop/src/features/` の `…Commands.ts`）には足さない（`tools/checks/window/detachedWindow.test.ts` が見張る）。
+`kisui` コマンドからは Detached Window を開けない・タブを移せない。Pane の中のプログラムが Window を増やせないようにするため、`window.run` の受け持ち（`desktop/src/features/` の `…Commands.ts`）には足さない（`tools/checks/window/detachedWindow.ts` が見張る）。
 
 ## 利用者に見える操作（#614）
 

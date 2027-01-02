@@ -4,11 +4,9 @@
 import { onCleanup, Show, type JSX } from "solid-js";
 
 import type { ProxyEditState } from "../../../../features/proxy/controller.ts";
+import type { ProxyDraft } from "../../../../features/proxy/draft.ts";
 import { proxyEditKey } from "../../../../features/proxy/keys.ts";
-import {
-  formatSize,
-  type ProxyDraft,
-} from "../../../../features/proxy/model.ts";
+import { formatSize } from "../../../../features/proxy/model.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
 import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";

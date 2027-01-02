@@ -10,7 +10,7 @@ import {
   PROXY_PANEL_MIN_WIDTH,
   PROXY_PANEL_RATIO,
   rightMinWidth,
-} from "./panes.ts";
+} from "./sidebar_max.ts";
 import { paneGap } from "../../panes/gap.ts";
 import { WindowGround } from "../modules/window-ground/WindowGround.tsx";
 import type { WindowGround as Ground } from "../modules/window-ground/ground.ts";

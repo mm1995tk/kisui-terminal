@@ -340,7 +340,7 @@
    Window の地（modules/window-ground/）は、ページの所だけをくり抜く（すき間と URL バーの色を変えない）。
    html と body には、起動時の白いチラつきを防ぐインラインの背景（index.html。#129）があり、インラインの指定は
    !important の無い規則に勝つ。!important で消さないと、ページの場所が背景の色で塗られ、ページが見えない（真っ黒になる）。
-   startupBackground.test.ts が確かめる */
+   tools/checks/window/startup_background.ts が確かめる */
 html[data-page-overlay],
 html[data-page-overlay] body {
   background: transparent !important;

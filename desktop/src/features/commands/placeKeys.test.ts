@@ -4,7 +4,7 @@ import { bookmarkKey } from "#apps/browser/ui/features/bookmarks.ts";
 import { historyKey } from "../clipboard/history.ts";
 import { machineKey, pickerKey } from "../sessions/machineList.ts";
 import { settingsKey, shortcutsKey } from "../settings/keys.ts";
-import { contextKey } from "../workspace-context/items.ts";
+import { contextKey } from "../workspace-context/keys.ts";
 import { dbPickerKey } from "#apps/db-client/ui/features/pickerKeys.ts";
 import {
   basicHints,

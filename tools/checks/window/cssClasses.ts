@@ -43,9 +43,8 @@ function sharedClasses(files: Record<string, string>): Map<string, string[]> {
   return out;
 }
 
-/** 見ない CSS：Main Window の CSS と同時には読まれないもの（Detached Window とクリップボードの履歴の Window の画面と、見本）と、色の値だけを決めるもの（theme.css） */
-const SKIP =
-  /^ui\/gui\/src\/ui\/(detached-window|clipboard-window)\/|-story\.css$|\/styles\/theme\.css$/;
+/** 見ない CSS：画面と同時には読まれない見本と、色の値だけを決めるもの（theme.css） */
+const SKIP = /-story\.css$|\/styles\/theme\.css$/;
 
 describe("CSS のクラス名", () => {
   const css = files("css").filter(

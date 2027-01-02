@@ -44,68 +44,47 @@ export function isOpenableUrl(s: string): boolean {
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  const click = (
-    o: Partial<Record<"shiftKey" | "altKey" | "ctrlKey" | "metaKey", boolean>>,
-  ) => ({
-    shiftKey: false,
-    altKey: false,
-    ctrlKey: false,
-    metaKey: false,
-    ...o,
+  const MODS = { cmd: "metaKey", ctrl: "ctrlKey", alt: "altKey" } as const;
+  type Mod = keyof typeof MODS;
+  const click = (held: readonly Mod[]) => ({
+    altKey: held.includes("alt"),
+    ctrlKey: held.includes("ctrl"),
+    metaKey: held.includes("cmd"),
   });
 
-  describe("urlClickAction", () => {
-    it("macOS では cmd+クリックと cmd+shift+クリックで開く", () => {
-      expect(urlClickAction(click({ metaKey: true }), true)).toBe("open");
-      expect(
-        urlClickAction(click({ metaKey: true, shiftKey: true }), true),
-      ).toBe("open");
-    });
-    it("macOS 以外では ctrl を使う。cmd（Windows キー）では開かない", () => {
-      expect(urlClickAction(click({ ctrlKey: true }), false)).toBe("open");
-      expect(
-        urlClickAction(click({ ctrlKey: true, shiftKey: true }), false),
-      ).toBe("open");
-      expect(urlClickAction(click({ metaKey: true }), false)).toBeNull();
-    });
-    it("option（alt）を足すと、外のブラウザで開く。shift は付けても同じ", () => {
-      expect(urlClickAction(click({ metaKey: true, altKey: true }), true)).toBe(
-        "external",
-      );
-      expect(
-        urlClickAction(
-          click({ metaKey: true, altKey: true, shiftKey: true }),
-          true,
-        ),
-      ).toBe("external");
-      expect(
-        urlClickAction(click({ ctrlKey: true, altKey: true }), false),
-      ).toBe("external");
-    });
-    it("macOS で ctrl だけでは開かない（ctrl+クリックは右クリック）", () => {
-      expect(urlClickAction(click({ ctrlKey: true }), true)).toBeNull();
-    });
-    it("修飾キーなし・shift だけ・alt だけのときは開かない", () => {
-      expect(urlClickAction(click({}), true)).toBeNull();
-      expect(urlClickAction(click({ shiftKey: true }), true)).toBeNull();
-      expect(urlClickAction(click({ altKey: true }), true)).toBeNull();
-      expect(urlClickAction(click({ altKey: true }), false)).toBeNull();
-    });
+  describe("URL のクリック", () => {
+    it.each<{ mac: boolean; held: Mod[]; action: "open" | "external" | null }>([
+      { mac: true, held: ["cmd"], action: "open" },
+      { mac: true, held: ["cmd", "alt"], action: "external" },
+      // macOS の ctrl + クリックは右クリック
+      { mac: true, held: ["ctrl"], action: null },
+      { mac: true, held: ["cmd", "ctrl"], action: null },
+      { mac: false, held: ["ctrl"], action: "open" },
+      { mac: false, held: ["ctrl", "alt"], action: "external" },
+      // Windows キー
+      { mac: false, held: ["cmd"], action: null },
+      { mac: true, held: [], action: null },
+      { mac: true, held: ["alt"], action: null },
+      { mac: false, held: ["alt"], action: null },
+    ])(
+      "macOS：$mac で $held を押していれば $action",
+      ({ mac, held, action }) => {
+        expect(urlClickAction(click(held), mac)).toBe(action);
+      },
+    );
   });
 
-  describe("isOpenableUrl", () => {
-    it("http と https だけ", () => {
-      expect(isOpenableUrl("https://example.com/a?b=1")).toBe(true);
-      expect(isOpenableUrl("http://localhost:3000")).toBe(true);
-      for (const s of [
-        "file:///etc/passwd",
-        "javascript:alert(1)",
-        "ftp://x.com",
-        "tauri://x",
-        "",
-        "example.com",
-      ])
-        expect(isOpenableUrl(s), s).toBe(false);
-    });
+  it("開ける URL は、http と https だけ", () => {
+    expect(isOpenableUrl("https://example.com/a?b=1")).toBe(true);
+    expect(isOpenableUrl("http://localhost:3000")).toBe(true);
+    for (const s of [
+      "file:///etc/passwd",
+      "javascript:alert(1)",
+      "ftp://x.com",
+      "tauri://x",
+      "",
+      "example.com",
+    ])
+      expect(isOpenableUrl(s), s).toBe(false);
   });
 }

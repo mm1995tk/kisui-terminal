@@ -6,7 +6,13 @@
 import { createEffect, createSignal, on, type Accessor } from "solid-js";
 
 import type { KeyValueStore } from "../../features/keyValueStore.ts";
-import { borderToward, type Direction } from "../../panes/tree.ts";
+import { borderToward, SPLIT_KEY_STEP } from "../../panes/border.ts";
+import {
+  directionOf,
+  nextBorder,
+  resizeAction,
+} from "../../features/serve-panes/resizeKeys.ts";
+import type { Direction } from "../../panes/tree.ts";
 import type { TabPanes } from "../../features/workspaces/tabPanes.ts";
 import { focusedRow, type Row } from "../../features/workspaces/rows.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
@@ -14,23 +20,18 @@ import type { WindowEls } from "./els.ts";
 import type { ResizeBarState } from "./resizeBar.ts";
 import { paneGap } from "../../panes/gap.ts";
 import { termCellWidth } from "./termCell.ts";
+import { sidebarMax, windowEdge } from "./sidebar_max.ts";
 import {
   applyMove,
-  directionOf,
-  nextBorder,
   KEY_STEP,
   LIMITS,
   loadSidebarOpen,
   loadSizes,
-  resizeAction,
   saveSidebarOpen,
   saveSizes,
-  sidebarMax,
-  SPLIT_KEY_STEP,
   sizeOf,
   withoutSize,
   withSize,
-  windowEdge,
   type Border,
   type PaneSizes,
 } from "./panes.ts";
@@ -106,11 +107,11 @@ export function createPaneResize(deps: {
   const resizeMode = () => resizeScope() !== null;
   // リサイズモードで動かす Pane border（光らせる）。ドラッグ中の Pane border も光る
   const [dragging, setDragging] = createSignal<Border | null>(null);
-  // panes で、Tab で選んだペインどうしの境目（desktop/src/panes/tree.ts の key）
+  // panes で、Tab で選んだペインどうしの境目（desktop/src/panes/border.ts の key）
   const [resizeSel, setResizeSel] = createSignal<string | null>(null);
   // panes で、Tab で境目を選ぶまでの間（入るたびにここから始める）は、h・j・k・l がフォーカスしているペインの、その向きの境目を動かす（`kisui pane resize` と同じ）
   const [byFocus, setByFocus] = createSignal(true);
-  // byFocus の間、最後に動かした境目（desktop/src/panes/tree.ts の key）。光らせる
+  // byFocus の間、最後に動かした境目（desktop/src/panes/border.ts の key）。光らせる
   const [focusBar, setFocusBar] = createSignal<string | undefined>();
   createEffect(
     on(resizeMode, (m) => {

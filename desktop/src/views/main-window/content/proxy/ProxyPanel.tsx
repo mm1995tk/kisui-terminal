@@ -14,7 +14,7 @@ import {
   proxyEditKey,
   proxyPanelKey,
 } from "../../../../features/proxy/keys.ts";
-import type { ProxyDraft } from "../../../../features/proxy/model.ts";
+import type { ProxyDraft } from "../../../../features/proxy/draft.ts";
 import { T } from "../../../../i18n/index.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
 import { Kbd, KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";

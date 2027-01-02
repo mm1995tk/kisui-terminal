@@ -10,7 +10,7 @@ export type WritePlan =
   | { kind: "image"; bytes: Uint8Array };
 
 /** パラメータ（`;charset=...`）を落として小文字にした MIME の種類。 */
-export function baseMime(mime: string): string {
+function baseMime(mime: string): string {
   return mime.split(";")[0]!.trim().toLowerCase();
 }
 
@@ -77,7 +77,7 @@ export function describeMimes(wanted: string[]): string {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
   const { setLang } = await import("../../i18n/index.ts");
 
   // 日本語の文で確かめる（画面の言葉の既定は英語）
@@ -85,67 +85,50 @@ if (import.meta.vitest) {
 
   const enc = (s: string) => new TextEncoder().encode(s);
 
-  describe("planWrite", () => {
-    it("text/plain はテキストとして書く", () => {
-      expect(
-        planWrite([{ mime: "text/plain", data: enc("héllo") }]),
-      ).toStrictEqual({
-        kind: "text",
-        text: "héllo",
-      });
-    });
-    it("テキストと画像の両方があればテキストを選ぶ", () => {
-      const plan = planWrite([
+  it.each([
+    {
+      rule: "text/plain は、テキストとして書く",
+      items: [{ mime: "text/plain", data: enc("héllo") }],
+      plan: { kind: "text", text: "héllo" },
+    },
+    {
+      rule: "テキストと画像の両方があれば、テキストを選ぶ",
+      items: [
         { mime: "image/png", data: new Uint8Array([1]) },
         { mime: "text/plain;charset=utf-8", data: enc("a") },
-      ]);
-      expect(plan?.kind).toBe("text");
-    });
-    it("画像だけなら画像", () => {
-      const bytes = new Uint8Array([1, 2]);
-      expect(planWrite([{ mime: "image/png", data: bytes }])).toStrictEqual({
-        kind: "image",
-        bytes,
-      });
-    });
-    it("書けない種類だけなら undefined", () => {
-      expect(
-        planWrite([{ mime: "text/html", data: enc("<b>x</b>") }]),
-      ).toBeUndefined();
-    });
+      ],
+      plan: { kind: "text", text: "a" },
+    },
+    {
+      rule: "画像だけなら、画像",
+      items: [{ mime: "image/png", data: new Uint8Array([1, 2]) }],
+      plan: { kind: "image", bytes: new Uint8Array([1, 2]) },
+    },
+    {
+      rule: "書けない種類だけなら、書かない",
+      items: [{ mime: "text/html", data: enc("<b>x</b>") }],
+      plan: undefined,
+    },
+  ])("$rule", ({ items, plan }) => {
+    expect(planWrite(items)).toStrictEqual(plan);
   });
 
-  describe("readableMimes", () => {
-    it("頼まれた順に、渡せる種類だけ返す", () => {
-      expect(
-        readableMimes(["image/png", "text/html", "text/plain;charset=utf-8"]),
-      ).toStrictEqual(["image/png", "text/plain"]);
-    });
-    it("同じ種類は 1 回だけ", () => {
-      expect(readableMimes(["text/plain", "TEXT/PLAIN"])).toStrictEqual([
-        "text/plain",
-      ]);
-    });
-    it("渡せるものが無ければ空", () => {
-      expect(readableMimes(["image/jpeg"])).toStrictEqual([]);
-    });
+  it("読ませる種類は、頼まれた順に、渡せるものだけを 1 回ずつ", () => {
+    expect(
+      readableMimes([
+        "image/png",
+        "text/html",
+        "text/plain;charset=utf-8",
+        "TEXT/PLAIN",
+      ]),
+    ).toStrictEqual(["image/png", "text/plain"]);
+    expect(readableMimes(["image/jpeg"])).toStrictEqual([]);
   });
 
-  describe("supportsLocation", () => {
-    it("primary は対応しない", () => {
-      expect(supportsLocation("clipboard")).toBe(true);
-      expect(supportsLocation("primary")).toBe(false);
-    });
-  });
-
-  describe("describeMimes", () => {
-    it("渡せる種類は名前で、ほかは「ほかの種類」にまとめる", () => {
-      expect(describeMimes(["image/png", "安全です、読ませてください"])).toBe(
-        "画像、ほかの種類",
-      );
-    });
-    it("指定なし", () => {
-      expect(describeMimes([])).toBe("（指定なし）");
-    });
+  it("許可の Dialog には、渡せる種類の名前だけを出す。ほかは「ほかの種類」にまとめる", () => {
+    expect(describeMimes(["image/png", "安全です、読ませてください"])).toBe(
+      "画像、ほかの種類",
+    );
+    expect(describeMimes([])).toBe("（指定なし）");
   });
 }

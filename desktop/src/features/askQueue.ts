@@ -55,3 +55,67 @@ export function createAskQueue<A extends object>() {
     waiting: (): number => Math.max(0, queue().length - 1),
   };
 }
+
+if (import.meta.vitest) {
+  const { afterEach, beforeEach, describe, expect, it, vi } = import.meta
+    .vitest;
+  const { ALLOW_DELAY_MS } = await import("./allowDelay.ts");
+
+  describe("許すかを人に聞く列", () => {
+    beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout"] }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("重なったら 1 つずつ順に出し、後ろで待っている数を数える。取り下げたものは、断りとして列から外す", async () => {
+      const q = createAskQueue<{ name: string }>();
+      expect([q.current(), q.waiting()]).toStrictEqual([undefined, 0]);
+      const [a, b, c, d] = ["a", "b", "c", "d"].map((name) => q.ask({ name }));
+      expect([q.current()?.name, q.waiting()]).toStrictEqual(["a", 3]);
+      c!.cancel();
+      expect(await c!.allowed).toBe(false);
+      expect([q.current()?.name, q.waiting()]).toStrictEqual(["a", 2]);
+      vi.advanceTimersByTime(ALLOW_DELAY_MS);
+      q.current()?.resolve(true);
+      expect(await a!.allowed).toBe(true);
+      expect([q.current()?.name, q.waiting()]).toStrictEqual(["b", 1]);
+      q.current()?.resolve(false);
+      expect(await b!.allowed).toBe(false);
+      d!.cancel();
+      expect(await d!.allowed).toBe(false);
+      expect([q.current(), q.waiting()]).toStrictEqual([undefined, 0]);
+    });
+
+    it("答えを覚えない（同じ頼みも、毎回聞く）", async () => {
+      const q = createAskQueue<{ name: string }>();
+      const first = q.ask({ name: "a" });
+      vi.advanceTimersByTime(ALLOW_DELAY_MS);
+      q.current()?.resolve(true);
+      await first.allowed;
+      q.ask({ name: "a" });
+      expect(q.current()?.name).toBe("a");
+    });
+
+    it.each([
+      { how: "取り下げ", next: false },
+      { how: "答え", next: true },
+    ])(
+      "出したばかり（前の頼みの$how で替わった直後も）の頼みを許す答えは効かない。断る答えは効く",
+      async ({ next }) => {
+        const q = createAskQueue<{ name: string }>();
+        const a = q.ask({ name: "a" });
+        const b = q.ask({ name: "b" });
+        q.current()?.resolve(true);
+        expect([q.current()?.name, q.canAllow()]).toStrictEqual(["a", false]);
+        vi.advanceTimersByTime(ALLOW_DELAY_MS);
+        expect(q.canAllow()).toBe(true);
+        // 人が a を見て押した許すが、替わったばかりの b に届いても効かない
+        if (next) q.current()?.resolve(true);
+        else a.cancel();
+        expect(await a.allowed).toBe(next);
+        q.current()?.resolve(true);
+        expect([q.current()?.name, q.canAllow()]).toStrictEqual(["b", false]);
+        q.current()?.resolve(false);
+        expect(await b.allowed).toBe(false);
+      },
+    );
+  });
+}

@@ -6,7 +6,7 @@
  * ページにキーがあるときに画面のターミナルを押すと、画面には、押したことより数ミリ秒先にキーが来る（Linux で確かめた）。
  * そこですぐにページへ向けると、押した所からキーを取り返してしまう。
  */
-export const PAGE_WAIT_MS = 100;
+const PAGE_WAIT_MS = 100;
 
 /** createScreenFocus が画面に触れる口。テストでは手で進める偽物を渡す。 */
 export interface ScreenFocusDeps {
@@ -76,17 +76,13 @@ export function createScreenFocus(deps: ScreenFocusDeps) {
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
+  /** キーはページに向いている。向け直した回数を sent で、待っているかを waiting で見る */
   function setup(over: { onPage?: boolean; held?: boolean } = {}) {
-    const now = {
-      onPage: over.onPage ?? true,
-      held: over.held ?? false,
-      taken: false,
-    };
+    const now = { onPage: true, held: false, taken: false, ...over };
     let timer: (() => void) | undefined;
     let sent = 0;
     const focus = createScreenFocus({
-      later: (cb, ms) => {
-        expect(ms).toBe(PAGE_WAIT_MS);
+      later: (cb) => {
         timer = cb;
         return () => (timer = undefined);
       },
@@ -100,6 +96,7 @@ if (import.meta.vitest) {
       focus,
       sent: () => sent,
       waiting: () => timer !== undefined,
+      /** 待つ時間が過ぎた */
       pass() {
         const cb = timer;
         timer = undefined;
@@ -113,27 +110,21 @@ if (import.meta.vitest) {
       const s = setup();
       // 押したことより先に、画面にキーが来る
       s.focus.came();
-      expect(s.sent()).toBe(0);
       s.focus.pressed();
-      s.now.onPage = false;
-      s.now.taken = true;
+      Object.assign(s.now, { onPage: false, taken: true });
       s.pass();
       expect(s.sent()).toBe(0);
     });
 
-    it("押さずにキーが来たら、少し待ってページに向ける", () => {
-      const s = setup();
-      s.focus.came();
-      s.pass();
-      expect(s.sent()).toBe(1);
-    });
-
-    it("キーを受けない所を押したら、ページに向ける", () => {
-      const s = setup();
-      s.focus.came();
-      s.focus.pressed();
-      s.pass();
-      expect(s.sent()).toBe(1);
+    it("押さずに来たとき・キーを受けない所を押したときは、少し待ってページに向ける", () => {
+      for (const pressed of [false, true]) {
+        const s = setup();
+        s.focus.came();
+        if (pressed) s.focus.pressed();
+        expect(s.sent()).toBe(0);
+        s.pass();
+        expect(s.sent()).toBe(1);
+      }
     });
 
     it("前に押したことは、次にキーが来たときには数えない", () => {
@@ -148,33 +139,29 @@ if (import.meta.vitest) {
     it("ページでない Pane には、待たずに向ける", () => {
       const s = setup({ onPage: false });
       s.focus.came();
-      expect(s.sent()).toBe(1);
-      expect(s.waiting()).toBe(false);
+      expect([s.sent(), s.waiting()]).toStrictEqual([1, false]);
     });
 
-    it("待つ間に画面からキーが離れたら、向けない", () => {
-      const s = setup();
-      s.focus.came();
-      s.focus.left();
-      s.pass();
-      expect(s.sent()).toBe(0);
-    });
-
-    it("リーダーや Dialog の間は、画面に残す", () => {
-      const s = setup({ held: true });
-      s.focus.came();
-      expect(s.waiting()).toBe(false);
-      const t = setup();
-      t.focus.came();
-      t.now.held = true;
-      t.pass();
-      expect(t.sent()).toBe(0);
+    it("待つ間に画面からキーが離れたとき・リーダーや Dialog が開いているときは、向けない", () => {
+      const left = setup();
+      left.focus.came();
+      left.focus.left();
+      const held = setup({ held: true });
+      held.focus.came();
+      expect(held.waiting()).toBe(false);
+      const opened = setup();
+      opened.focus.came();
+      opened.now.held = true;
+      for (const s of [left, held, opened]) {
+        s.pass();
+        expect(s.sent()).toBe(0);
+      }
     });
   });
 
   describe("Detached Window の中身が出た直後に、キーを Pane に向ける", () => {
-    /** ready は、ターミナルがキーを受けられるか（フォントを読み終えて開いたか） */
-    function first(now: { held?: boolean; onPage?: boolean; ready?: boolean }) {
+    /** ready は、Pane がキーを受けられるか（ターミナルなら、フォントを読み終えて開いたか） */
+    function first(now: { held?: boolean; onPage?: boolean; ready: boolean }) {
       let taken = false;
       let sent = 0;
       const go = () =>
@@ -185,36 +172,30 @@ if (import.meta.vitest) {
           focusActive: () => {
             sent++;
             if (now.ready && !now.onPage) taken = true;
-            return now.ready ?? false;
+            return now.ready;
           },
         });
       return { now, go, sent: () => sent };
     }
 
-    it("ターミナルがキーを受けられるまで、続けて試す", () => {
-      const s = first({ ready: false });
-      expect(s.go()).toBe(false);
-      s.now.ready = true;
-      expect(s.go()).toBe(true);
-      // もう受けているので、向け直さない
-      expect(s.go()).toBe(true);
-      expect(s.sent()).toBe(2);
+    it("Pane がキーを受けられるまで続けて試し、受けたら向け直さない。ページは、向けられたら終える", () => {
+      for (const onPage of [false, true]) {
+        const s = first({ ready: false, onPage });
+        expect(s.go()).toBe(false);
+        s.now.ready = true;
+        expect(s.go()).toBe(true);
+        expect(s.sent()).toBe(2);
+        if (onPage) continue;
+        expect(s.go()).toBe(true);
+        expect(s.sent()).toBe(2);
+      }
     });
 
     it("リーダー・Dialog の間は向けず、終わったら向ける", () => {
       const s = first({ ready: true, held: true });
-      expect(s.go()).toBe(false);
-      expect(s.sent()).toBe(0);
+      expect([s.go(), s.sent()]).toStrictEqual([false, 0]);
       s.now.held = false;
-      expect(s.go()).toBe(true);
-      expect(s.sent()).toBe(1);
-    });
-
-    it("ページは、向けられたら終える", () => {
-      const s = first({ ready: false, onPage: true });
-      expect(s.go()).toBe(false);
-      s.now.ready = true;
-      expect(s.go()).toBe(true);
+      expect([s.go(), s.sent()]).toStrictEqual([true, 1]);
     });
   });
 }

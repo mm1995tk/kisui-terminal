@@ -6,7 +6,7 @@
 // 画面にも Tauri にも触らない。触れるもの（フレーム・入力の見張り・ターミナルへの向け直し）は env で受け取る。
 
 /** 試すのをやめるまでのフレーム数（60fps でおよそ 10 秒）。 */
-export const START_FOCUS_MAX_FRAMES = 600;
+const START_FOCUS_MAX_FRAMES = 600;
 
 /** startPaneFocus が画面に触れる口（フレーム・入力の見張り・ターミナルへの向け直し）。テストでは手で進める偽物を渡す。 */
 export interface StartPaneFocusEnv {

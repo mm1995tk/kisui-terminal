@@ -168,7 +168,7 @@ apps/<名前>/                # その App に要るものだけを、直下に�
 
 - 読むときの名前は、`#apps/…`（App）・`#desktop/…`（`desktop/src/`。Pane の土台は `#desktop/panes/…`）・`#ui-kit/…`（画面の部品）。`package.json` の `imports` で決めている。同じ App の中と、`desktop/src/` の中どうしは、相対のパスで読む。
 - **App は、ほかの App を読まない。** 2 つの App が使うものは、App の外（`desktop/src/` か `ui-kit/`）に置く。
-- **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`desktop/src/i18n/` の表に置く。App の `T`（画面のコードの `i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`tools/checks/window/sentences.test.ts`）。
+- **App の画面の文は、その App の `i18n/` の表に置く。** kisui や別の App も使う文（`button.cancel` など）と、kisui が持つコマンドの表・キーの一覧の文（`leader.…`・`place.…`）は、`desktop/src/i18n/` の表に置く。App の `T`（画面のコードの `i18n/index.ts`）は、両方の表から引く。同じキーを両方に置かない（`tools/checks/window/sentences.ts`）。
 - **native 側（Rust）も同じ分け方にする。** App の画面のコードの `infrastructure/` が呼ぶ命令は、その App の `native/` にある。kisui 自身の native 側は `desktop/native/` で、App のことは知らない。両方をつなぐのは、起動の入口 `desktop/src-tauri/` だけ（`Cargo.toml` の依存で決まる）。
 - `apps/editor/gui/frontend/` は、Go の shj が別のプロセスで編集し、送ってくる画面の形を描く。やりとりする型は `apps/editor/gui/schema/wire.ts` にある。取り決めは [gui-screen.md](../editor/design/gui-screen.md)。
 - App は、画面（`views/main-window/`・`views/detached-window/`・`views/clipboard-window/`）と登録表（`registry/`）を読まない。画面から要るものは、props で受け取る。
@@ -298,12 +298,17 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 
 `npm test` が確かめるもの：
 
-| テスト                                       | 確かめること                                                                                                                                                                 |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tools/checks/window/cssClasses.test.ts`     | 同じクラス名を、2 つ以上の CSS ファイルが飾っていない（読む順で見た目が変わるため。CSS Modules は見ない）                                                                    |
-| `tools/checks/window/windowShow.test.ts`     | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                    |
-| `tools/checks/window/composingKey.test.ts`   | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ                                                                                                                         |
-| `tools/checks/window/detachedWindow.test.ts` | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように）                                                                             |
-| `desktop/src/features/compose.test.ts`       | 機能の持ち物のつなぎ。偽の native 側（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
+| テスト                                      | 確かめること                                                                                                                                                                 |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tools/checks/window/cssClasses.ts`         | 同じクラス名を、2 つ以上の CSS ファイルが飾っていない（読む順で見た目が変わるため。CSS Modules は見ない）                                                                    |
+| `tools/checks/window/windowShow.ts`         | Dialog の `<Show>` が `keyed`（閉じる操作が機能の持ち物にあるものも見る）                                                                                                    |
+| `tools/checks/window/composingKey.ts`       | Enter・Esc を見るファイルが、`isComposingKey` を呼ぶ                                                                                                                         |
+| `tools/checks/window/detachedWindow.ts`     | `features/` に、Detached Window を作る口が無い（`kisui` コマンドから Window を増やせないように）                                                                             |
+| `tools/checks/window/startup_background.ts` | 起動時の背景の色が、CSS・`index.html`・`tauri.conf.json`・ターミナルで同じ                                                                                                   |
+| `tools/checks/window/pane_gap.ts`           | Pane のすき間・余白・角の丸みが、CSS・画面の計算・native 側で同じ                                                                                                            |
+| `tools/checks/window/fonts.ts`              | 字の並びが CSS とターミナルで同じで、どの Window の画面も字の土台を読む                                                                                                      |
+| `tools/checks/window/keys_only.ts`          | ターミナルとエディタの見えない入力欄に、`data-keys-only` が付いている                                                                                                        |
+| `tools/checks/window/hidden_chars.ts`       | 見えない字（文字の向きを変える字など）を、そのまま書いていない                                                                                                               |
+| `desktop/src/features/compose.test.ts`      | 機能の持ち物のつなぎ。偽の native 側（kisui serve の代わり）につないで、接続 → フォーカス、作る・閉じる → 移る、タブ → ブラウザのページ、shj の頼み → 画面、の流れが通ること |
 
 リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。

@@ -16,27 +16,18 @@ export function confirmFooter(yes: string): FooterRow[] {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
   const { confirmKey } =
     await import("#ui-kit/components/confirm/confirmKey.ts");
+  const { footerKeys, footerProbes, press } =
+    await import("../../../../tests/support/keys.ts");
 
-  describe("確かめている間の Key footer", () => {
-    it("y と n だけを出し、どちらも問いの判定が受ける", () => {
-      const rows = confirmFooter("close");
-      expect(
-        rows.map((r) => r.items.map((i) => i.keys.join(" "))),
-      ).toStrictEqual([["y", "n"]]);
-      for (const i of rows[0]!.items)
-        for (const p of i.probes)
-          expect(
-            confirmKey({
-              key: p,
-              ctrlKey: false,
-              altKey: false,
-              metaKey: false,
-            }),
-            p,
-          ).not.toBeNull();
-    });
+  it("確かめている間の Key footer は、y と n だけ。どちらも問いの判定が受ける", () => {
+    const rows = confirmFooter("close");
+    expect(footerKeys(rows)).toStrictEqual([["Asking", ["y", "n"]]]);
+    expect(footerProbes(rows).map((p) => confirmKey(press(p)))).toStrictEqual([
+      "yes",
+      "no",
+    ]);
   });
 }
