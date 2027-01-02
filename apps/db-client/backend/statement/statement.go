@@ -1,8 +1,15 @@
-package driver
+// Package statement tells what one SQL statement is, by its words, and writes the
+// statement that reads its rows again, a page at a time or sorted. It sends
+// nothing to a database (package driver does) and does not parse SQL: a small
+// scanner knows the comments and the quotes of both databases. The kind of a
+// database is the one of a connection (connection.DBPostgres or
+// connection.DBMySQL).
+package statement
 
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 )
@@ -25,13 +32,11 @@ import (
 // quoting is needed for either database, and two columns of the same name
 // (which PostgreSQL lets a derived table have) cannot be mixed up.
 //
-// because a session is closed after each statement (see the package), so
+// because a session is closed after each statement (see package driver), so
 // there is no cursor to read on from. The database does the skipping, and
 // the extra row tells whether there is a page after.
 //
-// Only a SELECT (or a WITH ... SELECT) can be wrapped. A statement is told
-// apart by its words, read by a small scanner that knows the comments and
-// the quotes of both databases; it does not parse SQL.
+// Only a SELECT (or a WITH ... SELECT) can be wrapped.
 
 // wrapAlias is the name of the wrapped statement in the outer one.
 const wrapAlias = "q"
@@ -52,18 +57,18 @@ type stmt struct {
 	modifying bool
 }
 
-// wrappable is true when sql, which gave the columns cols, can be run again
-// wrapped (see wrapSQL). MySQL refuses a derived table with two columns of
+// Wrappable is true when sql, which gave the columns with these names, can be run
+// again wrapped (Wrap). MySQL refuses a derived table with two columns of
 // the same name (names are compared without case), which a SELECT * of a
 // join often has; PostgreSQL takes it.
-func wrappable(kind, sql string, cols []Column) bool {
-	if len(cols) == 0 || !scan(kind, sql).canWrap() {
+func Wrappable(kind, sql string, columns []string) bool {
+	if len(columns) == 0 || !scan(kind, sql).canWrap() {
 		return false
 	}
 	if kind == connection.DBMySQL {
-		seen := make(map[string]bool, len(cols))
-		for _, c := range cols {
-			k := strings.ToLower(c.Name)
+		seen := make(map[string]bool, len(columns))
+		for _, name := range columns {
+			k := strings.ToLower(name)
 			if seen[k] {
 				return false
 			}
@@ -77,13 +82,13 @@ func (s stmt) canWrap() bool {
 	return !s.multi && (s.first == "select" || (s.first == "with" && !s.modifying))
 }
 
-// wrapSQL gives sql wrapped to read limit rows after the first offset, sorted
+// Wrap gives sql wrapped to read limit rows after the first offset, sorted
 // by the column at position orderBy (1 is the first; 0 is no sorting), in
-// descending order when desc.
-func wrapSQL(kind, sql string, offset, limit, orderBy int, desc bool) (string, error) {
+// descending order when desc. ok is false when sql cannot be wrapped.
+func Wrap(kind, sql string, offset, limit, orderBy int, desc bool) (wrapped string, ok bool) {
 	s := scan(kind, sql)
 	if !s.canWrap() {
-		return "", &Error{Kind: KindQuery, Message: "only a SELECT can be paged", SQLState: ""}
+		return "", false
 	}
 	// The line breaks keep a `--` comment at the end of a line of the
 	// statement from swallowing the closing parenthesis.
@@ -94,7 +99,7 @@ func wrapSQL(kind, sql string, offset, limit, orderBy int, desc bool) (string, e
 			order += " DESC"
 		}
 	}
-	return fmt.Sprintf("SELECT * FROM (\n%s\n) AS %s%s LIMIT %d OFFSET %d", s.body, wrapAlias, order, limit, offset), nil
+	return fmt.Sprintf("SELECT * FROM (\n%s\n) AS %s%s LIMIT %d OFFSET %d", s.body, wrapAlias, order, limit, offset), true
 }
 
 // KeepsState is true for a statement that is run for what it leaves in the
@@ -118,6 +123,46 @@ func KeepsState(kind, sql string) bool {
 			return true
 		}
 		prev, i = tok, next
+	}
+}
+
+// IsCopy is true for a COPY statement. It is refused before it is sent:
+// `COPY ... FROM STDIN` makes the server wait for data that nobody sends, so
+// the statement would never return, and `COPY ... TO STDOUT` sends its rows
+// in a form that is not a result, so they would be lost. COPY to or from a
+// file of the server is refused with them; telling it apart needs a parser.
+func IsCopy(sql string) bool {
+	return strings.EqualFold(firstWord(sql), "copy")
+}
+
+// firstWord is the first word of a statement, after white space and
+// comments (`-- ...` and `/* ... */`, which PostgreSQL lets nest).
+func firstWord(sql string) string {
+	for {
+		sql = strings.TrimLeft(sql, " \t\r\n\f")
+		switch {
+		case strings.HasPrefix(sql, "--"):
+			_, sql, _ = strings.Cut(sql, "\n")
+		case strings.HasPrefix(sql, "/*"):
+			depth, i := 1, 2
+			for ; depth > 0 && i < len(sql); i++ {
+				switch {
+				case strings.HasPrefix(sql[i:], "/*"):
+					depth++
+					i++
+				case strings.HasPrefix(sql[i:], "*/"):
+					depth--
+					i++
+				}
+			}
+			sql = sql[i:]
+		default:
+			end := strings.IndexFunc(sql, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '_' })
+			if end < 0 {
+				return sql
+			}
+			return sql[:end]
+		}
 	}
 }
 

@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"context"
@@ -7,22 +7,30 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 )
 
 // dbCmdServer は、接続 conns を設定に持つ serve と、その GUI の役（c・nt）と、ペインの中のコマンドの役（do）を用意する。
 // password は、ファイル（~/.pgpass など）にあることにするパスワード（nil なら、どこにも無い）。
-func dbCmdServer(t *testing.T, password *string, conns ...connection.DBConnection) (srv *dbHarness, sock string, c *servertest.Conn, nt *servertest.Notes, do func(panecmd.Request) panecmd.Reply) {
+func dbCmdServer(t *testing.T, password *string, conns ...connection.DBConnection) (srv *server.Server, sock string, c *servertest.Conn, nt *servertest.Notes, do func(panecmd.Request) panecmd.Reply) {
+	t.Helper()
+	return dbCmdServerWaiting(t, 0, password, conns...)
+}
+
+// dbCmdServerWaiting は dbCmdServer に、kisui db propose が GUI の答えを待つ時間（0 なら本物のまま）を足したもの。
+func dbCmdServerWaiting(t *testing.T, proposeWait time.Duration, password *string, conns ...connection.DBConnection) (srv *server.Server, sock string, c *servertest.Conn, nt *servertest.Notes, do func(panecmd.Request) panecmd.Reply) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	pw := &driver.Passwords{
-		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		Keychain: noKeychain,
 		File: func(connection.DBLogin) (string, bool) {
 			if password == nil {
 				return "", false
@@ -30,13 +38,15 @@ func dbCmdServer(t *testing.T, password *string, conns ...connection.DBConnectio
 			return *password, true
 		},
 	}
-	srv, sock = startDB(t, options{
+	srv, sock = startDB(t, backend.Options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
+		TabIdle:     0,
+		ProposeWait: proposeWait,
 	})
 	c, nt = servertest.Connect(t, sock)
-	pane := servertest.OpenPane(t, srv.Server, sock, c)
+	pane := servertest.OpenPane(t, srv, sock, c)
 	return srv, sock, c, nt, func(rq panecmd.Request) panecmd.Reply { return pane.Do(t, rq) }
 }
 
@@ -424,11 +434,11 @@ func TestDBCmdConnectionsAndPassword(t *testing.T) {
 		Probe:      false,
 		Program:    "",
 	})
-	var list DBConnectionsResult
+	var list backend.DBConnectionsResult
 	if !r.OK || json.Unmarshal(r.DB, &list) != nil || len(list.Connections) != 1 {
 		t.Fatalf("db-connections: %+v", r)
 	}
-	if got := list.Connections[0]; got.Name != conn.Name || got.Agent != (DBAgentAccess{
+	if got := list.Connections[0]; got.Name != conn.Name || got.Agent != (backend.DBAgentAccess{
 		Permission: "r",
 		Run:        connection.DBRunRead,
 		Propose:    true,
@@ -485,7 +495,8 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 	}
 	password := dbtest.Password
 	srv, sock, c, _, _ := dbCmdServer(t, &password, conn)
-	pane := servertest.OpenPane(t, srv.Server, sock, c)
+	pane := servertest.OpenPane(t, srv, sock, c)
+	w := watchDB(t, conn)
 	nc := pane.Send(t, panecmd.Request{
 		Cmd:        "db-query",
 		Pane:       "",
@@ -515,9 +526,7 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 		Program:    "",
 	})
 	running := func() int {
-		srv.m.mu.Lock()
-		defer srv.m.mu.Unlock()
-		return len(srv.m.running)
+		return len(w.column("SELECT pid::text FROM pg_stat_activity WHERE state = 'active' AND query = 'SELECT pg_sleep(60)'"))
 	}
 	servertest.WaitFor(t, "the statement runs", func() bool { return running() == 1 })
 	// 接続の最初の 1 行を待つための期限（primaryConn の 5 秒）を過ぎても、コマンドが切れたことにはしない（文は動き続ける）
@@ -530,7 +539,7 @@ func TestDBCmdCancelledWhenTheCommandGoesAway(t *testing.T) {
 }
 
 // kisui db propose は、権限が許すときだけ GUI に db.propose を通知し、GUI の db.proposed を待って返す。
-// 権限を書いていない接続では書ける。人が断れば declined。答えが無ければ時間切れで断り、GUI に取り下げを知らせる。
+// 権限を書いていない接続では書ける。人が断れば declined。
 func TestDBCmdPropose(t *testing.T) {
 	conn := connection.DBConnection{
 		Name:     "shop",
@@ -686,7 +695,7 @@ func TestDBCmdPropose(t *testing.T) {
 	}); r.OK || r.Code != panecmd.CodeDenied {
 		t.Fatalf("without propose: %+v", r)
 	}
-	for _, sql := range []string{"", "  \n", strings.Repeat("x", maxProposeSQL+1), "a\x00b"} {
+	for _, sql := range []string{"", "  \n", strings.Repeat("x", driver.MaxHistorySQL+1), "a\x00b"} {
 		if r := do(panecmd.Request{
 			Cmd:        "db-propose",
 			Connection: "shop",
@@ -757,24 +766,57 @@ func TestDBCmdPropose(t *testing.T) {
 	if r := <-done; r.OK || r.Error != "there is no workspace" || r.Code != "" {
 		t.Fatalf("refused by the window: %+v", r)
 	}
+}
 
-	// 答えが無ければ時間切れで断り、GUI に取り下げを知らせる。遅れて来た答えは捨てる
-	old := dbProposeWait
-	dbProposeWait = 50 * time.Millisecond
-	t.Cleanup(func() { dbProposeWait = old })
-	propose("plain", "", "SELECT 4")
-	p = nth(4)
-	if r := <-done; r.OK || r.Error != errProposeTimeout.Error() {
+// 人が答えなければ、kisui db propose は時間切れで断り、GUI に取り下げを知らせる。遅れて来た答えは捨てる。
+func TestDBCmdProposeTimeout(t *testing.T) {
+	_, _, c, nt, do := dbCmdServerWaiting(t, 50*time.Millisecond, nil, rememberConn)
+	r := do(panecmd.Request{
+		Cmd:        "db-propose",
+		Connection: rememberConn.Name,
+		SQL:        "SELECT 4",
+		Pane:       "",
+		Token:      "",
+		Target:     "",
+		Dir:        "",
+		Argv:       nil,
+		Cwd:        "",
+		Env:        nil,
+		Title:      "",
+		Name:       "",
+		To:         "",
+		Text:       "",
+		Keys:       nil,
+		Lines:      0,
+		Workspace:  "",
+		New:        false,
+		Variant:    "",
+		MaxRows:    0,
+		Machine:    "",
+		Command:    "",
+		Args:       nil,
+		Long:       false,
+		Probe:      false,
+		Program:    "",
+	})
+	if r.OK || r.Error != "nobody answered in the window in time, so the SQL was not written" {
 		t.Fatalf("no answer: %+v", r)
 	}
-	servertest.WaitFor(t, "db.proposeCancel", func() bool {
-		all := nt.All("db.proposeCancel")
+	var id [2]string
+	for i, method := range []string{"db.propose", "db.proposeCancel"} {
+		servertest.WaitFor(t, method, func() bool { return len(nt.All(method)) == 1 })
 		var got struct {
 			ID string `json:"id"`
 		}
-		return len(all) == 1 && json.Unmarshal(all[0], &got) == nil && got.ID == p.ID
-	})
-	if err := c.Notify("db.proposed", map[string]any{"id": p.ID, "status": "written"}); err != nil {
+		if err := json.Unmarshal(nt.All(method)[0], &got); err != nil {
+			t.Fatal(err)
+		}
+		id[i] = got.ID
+	}
+	if id[0] == "" || id[0] != id[1] {
+		t.Errorf("asked %q, withdrew %q", id[0], id[1])
+	}
+	if err := c.Notify("db.proposed", map[string]any{"id": id[0], "status": "written"}); err != nil {
 		t.Fatal(err)
 	}
 }

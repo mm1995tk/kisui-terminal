@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"context"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
@@ -30,15 +31,17 @@ func dbServer(t *testing.T, pw *driver.Passwords, conns ...connection.DBConnecti
 		pw = &driver.Passwords{Keychain: nil, File: nil}
 	}
 	if pw.Keychain == nil {
-		pw.Keychain = func(context.Context, connection.DBLogin) (string, bool) { return "", false }
+		pw.Keychain = noKeychain
 	}
 	if pw.File == nil {
 		pw.File = func(connection.DBLogin) (string, bool) { return "", false }
 	}
-	_, sock := startDB(t, options{
+	_, sock := startDB(t, backend.Options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
+		TabIdle:     0,
+		ProposeWait: 0,
 	})
 	return helloed(t, sock)
 }
@@ -81,13 +84,13 @@ func bothDB(t *testing.T, f func(t *testing.T, c connection.DBConnection)) {
 }
 
 func TestDBCapability(t *testing.T) {
-	_, sock := startDB(t, options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
+	_, sock := startDB(t, backend.Options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir(), TabIdle: 0, ProposeWait: 0})
 	c := servertest.Dial(t, sock)
 	var h server.HelloResult
 	if err := c.Call(context.Background(), "session.hello", servertest.Hello(), &h); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(h.Capabilities, CapDB) || !slices.Contains(h.Capabilities, CapDBPermissions) || !slices.Contains(h.Capabilities, CapDBSchema) || !slices.Contains(h.Capabilities, CapDBStructure) || !slices.Contains(h.Capabilities, CapDBElevate) {
+	if !slices.Contains(h.Capabilities, backend.CapDB) || !slices.Contains(h.Capabilities, backend.CapDBPermissions) || !slices.Contains(h.Capabilities, backend.CapDBSchema) || !slices.Contains(h.Capabilities, backend.CapDBStructure) || !slices.Contains(h.Capabilities, backend.CapDBElevate) {
 		t.Errorf("capabilities: %v", h.Capabilities)
 	}
 	err := c.Call(context.Background(), "db.nosuch", struct{}{}, nil)
@@ -144,7 +147,7 @@ func TestDBConnections(t *testing.T) {
 		Local: false,
 	}
 	pw := &driver.Passwords{
-		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "keychain-secret", true },
+		Keychain: func(context.Context, string, string) (string, bool) { return "keychain-secret", true },
 		File:     func(connection.DBLogin) (string, bool) { return "file-secret", true },
 	}
 	pw.Remember(dbtest.Login(conn), "typed-secret")
@@ -189,13 +192,13 @@ func TestDBFromConfigFile(t *testing.T) {
 		}
 		write(entry("kisui-test-from-file"))
 
-		_, sock := startDB(t, options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
+		_, sock := startDB(t, backend.Options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir(), TabIdle: 0, ProposeWait: 0})
 		c := servertest.Dial(t, sock)
 		ctx := context.Background()
 		if err := c.Call(ctx, "session.hello", servertest.Hello(), nil); err != nil {
 			t.Fatal(err)
 		}
-		var list DBConnectionsResult
+		var list backend.DBConnectionsResult
 		if err := c.Call(ctx, "db.connections", struct{}{}, &list); err != nil {
 			t.Fatal(err)
 		}
@@ -264,7 +267,7 @@ func TestDBPasswordFromMachine(t *testing.T) {
 			find := func() (string, bool) { return found, true }
 			pw := &driver.Passwords{Keychain: nil, File: nil}
 			if src == "keychain" {
-				pw.Keychain = func(context.Context, connection.DBLogin) (string, bool) { return find() }
+				pw.Keychain = func(context.Context, string, string) (string, bool) { return find() }
 			} else {
 				pw.File = func(connection.DBLogin) (string, bool) { return find() }
 			}
@@ -462,13 +465,15 @@ func TestDBCancel(t *testing.T) {
 func dbServerAt(t *testing.T, historyDir string, conns ...connection.DBConnection) *servertest.Conn {
 	t.Helper()
 	pw := &driver.Passwords{
-		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		Keychain: noKeychain,
 		File:     func(connection.DBLogin) (string, bool) { return dbtest.Password, true },
 	}
-	_, sock := startDB(t, options{
+	_, sock := startDB(t, backend.Options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  historyDir,
+		TabIdle:     0,
+		ProposeWait: 0,
 	})
 	return helloed(t, sock)
 }
@@ -690,13 +695,15 @@ func TestDBHistory(t *testing.T) {
 func TestDBHistoryOnlyWhatRan(t *testing.T) {
 	conn := dbtest.Postgres(t)
 	dir := t.TempDir()
-	_, sock := startDB(t, options{
+	_, sock := startDB(t, backend.Options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return []connection.DBConnection{conn}, nil },
 		Passwords: &driver.Passwords{
-			Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+			Keychain: noKeychain,
 			File:     func(connection.DBLogin) (string, bool) { return "", false },
 		},
-		HistoryDir: dir,
+		HistoryDir:  dir,
+		TabIdle:     0,
+		ProposeWait: 0,
 	})
 	c := servertest.Dial(t, sock)
 	ctx := context.Background()
@@ -730,7 +737,7 @@ func TestDBVariants(t *testing.T) {
 		c.Close()
 
 		c = dbServerAt(t, dir, local, prod)
-		var list DBConnectionsResult
+		var list backend.DBConnectionsResult
 		if err := c.Call(ctx, "db.connections", struct{}{}, &list); err != nil {
 			t.Fatal(err)
 		}

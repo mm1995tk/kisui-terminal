@@ -64,9 +64,10 @@ var ErrPasswordRequired = errors.New("a password is required")
 //
 // The zero value looks in the real keychain and the real files.
 type Passwords struct {
-	// Keychain looks a connection up in the keychain. nil means the keychain
-	// of the OS.
-	Keychain func(ctx context.Context, c connection.DBLogin) (password string, ok bool)
+	// Keychain looks an item up in the keychain by its service
+	// (KeychainService or KeychainAgentService) and its account
+	// (KeychainAccount). nil means the keychain of the OS.
+	Keychain func(ctx context.Context, service, account string) (password string, ok bool)
 	// File looks a connection up in the password file of its kind. nil means
 	// ~/.pgpass and ~/.my.cnf.
 	File func(c connection.DBLogin) (password string, ok bool)
@@ -82,9 +83,7 @@ type Passwords struct {
 func (p *Passwords) Find(ctx context.Context, c connection.DBLogin, typed *string) (string, Source, error) {
 	keychain, file := p.Keychain, p.File
 	if keychain == nil {
-		keychain = func(ctx context.Context, c connection.DBLogin) (string, bool) {
-			return keychainPassword(ctx, keychainService(c), KeychainAccount(c))
-		}
+		keychain = keychainPassword
 	}
 	if file == nil {
 		file = filePassword
@@ -98,7 +97,7 @@ func (p *Passwords) Find(ctx context.Context, c connection.DBLogin, typed *strin
 	if ok {
 		return pw, SourceMemory, nil
 	}
-	if pw, ok := keychain(ctx, c); ok {
+	if pw, ok := keychain(ctx, keychainService(c), KeychainAccount(c)); ok {
 		return pw, SourceKeychain, nil
 	}
 	if pw, ok := file(c); ok {

@@ -3,6 +3,7 @@
 package backend
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/statement"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
@@ -64,8 +66,8 @@ type manager struct {
 	elevations map[dbElevKey]dbElevation
 	// tabs は、ログインを残している DB のタブ（タブの id → ログイン。tab.go）。
 	tabs map[string]*dbTab
-	// tabIdle は、残したログインを、次の文が来ないまま持っておく時間。
-	tabIdle time.Duration
+	// tabIdle と proposeWait は Options の TabIdle と ProposeWait。
+	tabIdle, proposeWait time.Duration
 }
 
 // dbRun は動いている db.query の 1 つ。
@@ -74,22 +76,27 @@ type dbRun struct {
 	cancel context.CancelFunc
 }
 
-// options は、DB の裏の処理が外から受け取るもの。ゼロ値なら本物を使い、テストは差し替える。
-type options struct {
+// Options は、DB の裏の処理が外から受け取るもの。書かないもの（ゼロ値）は、Spec が使うものになる。
+type Options struct {
 	// Connections は設定の [[db.connections]] を読む（db.* の要求のたびに呼ぶ）。nil なら connection.LoadDB。
 	Connections func() ([]connection.DBConnection, []settings.Problem)
 	// Passwords は DB の接続のパスワードを探すもの。nil なら OS のキーチェーンと ~/.pgpass・~/.my.cnf を見る。
 	Passwords *driver.Passwords
 	// HistoryDir は DB の接続ごとの SQL の履歴を置くフォルダ。"" なら serve.log と同じフォルダの db-history。
 	HistoryDir string
+	// TabIdle は、DB のタブに残したログインを、次の文が来ないまま持っておく時間（tab.go）。0 なら 30 分。
+	TabIdle time.Duration
+	// ProposeWait は、kisui db propose が GUI の答え（人が上書きを許すか）を待つ時間（cmd.go）。0 なら 90 秒。
+	ProposeWait time.Duration
 }
 
-// Spec は、kisui serve に差し込む DB の裏の処理。
+// Spec は、kisui serve に差し込む DB の裏の処理。このマシンの設定・パスワード・履歴を使う。
 func Spec() apphost.Spec {
-	return newSpec(options{Connections: nil, Passwords: nil, HistoryDir: ""})
+	return SpecWith(Options{Connections: nil, Passwords: nil, HistoryDir: "", TabIdle: 0, ProposeWait: 0})
 }
 
-func newSpec(opts options) apphost.Spec {
+// SpecWith は、opts の接続やパスワードを使う Spec。
+func SpecWith(opts Options) apphost.Spec {
 	return apphost.Spec{
 		Name:         "db",
 		Capabilities: []string{CapDB, CapDBPermissions, CapDBSchema, CapDBStructure, CapDBElevate, CapDBRemember},
@@ -98,17 +105,18 @@ func newSpec(opts options) apphost.Spec {
 	}
 }
 
-func newManager(host apphost.Host, opts options) *manager {
+func newManager(host apphost.Host, opts Options) *manager {
 	m := &manager{
-		host:       host,
-		load:       opts.Connections,
-		passwords:  opts.Passwords,
-		history:    &driver.History{Dir: historyDir(host, opts)},
-		running:    map[*dbRun]struct{}{},
-		elevations: map[dbElevKey]dbElevation{},
-		tabs:       map[string]*dbTab{},
-		tabIdle:    dbTabIdle,
-		mu:         sync.Mutex{},
+		host:        host,
+		load:        opts.Connections,
+		passwords:   opts.Passwords,
+		history:     &driver.History{Dir: historyDir(host, opts)},
+		running:     map[*dbRun]struct{}{},
+		elevations:  map[dbElevKey]dbElevation{},
+		tabs:        map[string]*dbTab{},
+		tabIdle:     cmp.Or(opts.TabIdle, dbTabIdle),
+		proposeWait: cmp.Or(opts.ProposeWait, dbProposeWait),
+		mu:          sync.Mutex{},
 	}
 	if m.load == nil {
 		m.load = func() ([]connection.DBConnection, []settings.Problem) { return connection.LoadDB(buildinfo.Suffix()) }
@@ -120,7 +128,7 @@ func newManager(host apphost.Host, opts options) *manager {
 }
 
 // historyDir は DB の SQL の履歴を置くフォルダ。決められなければ ""（履歴を残さない）。
-func historyDir(host apphost.Host, opts options) string {
+func historyDir(host apphost.Host, opts Options) string {
 	if opts.HistoryDir != "" {
 		return opts.HistoryDir
 	}
@@ -366,7 +374,7 @@ func (m *manager) dbWith(ctx context.Context, p dbLogin, what string, run bool, 
 	}
 	remember := func() { m.rememberDBPassword(p.from, c, password) }
 	err = m.run(ctx, c, password, src, remember, func(sess driver.Session) (keep bool, err error) {
-		if err := f(ctx, conf, sess); err != nil || p.tab == nil || !driver.KeepsState(c.Kind, p.tab.sql) {
+		if err := f(ctx, conf, sess); err != nil || p.tab == nil || !statement.KeepsState(c.Kind, p.tab.sql) {
 			return false, err
 		}
 		if err := settle(ctx, sess); err != nil {
@@ -504,11 +512,11 @@ type dbQueryParams struct {
 	dbLogin
 	SQL     string `json:"sql"`
 	MaxRows int    `json:"maxRows"`
-	// Offset は、前に実行した結果の続きのページ（#373）。0 より大きければ、SQL を包んで（apps/db-client/backend/driver の wrap.go）、
+	// Offset は、前に実行した結果の続きのページ（#373）。0 より大きければ、SQL を包んで（apps/db-client/backend/statement）、
 	// その行数の後から読む。
 	Offset int `json:"offset"`
 	// OrderBy は、結果の列の位置（1 が最初の列）での並べ替え（#377）。0 か省けば並べ替えない。Desc は降順。
-	// SQL を包んで ORDER BY を付ける（apps/db-client/backend/driver の wrap.go）ので、全部の行が並び、offset のページもその順になる。
+	// SQL を包んで ORDER BY を付ける（apps/db-client/backend/statement）ので、全部の行が並び、offset のページもその順になる。
 	OrderBy int  `json:"orderBy"`
 	Desc    bool `json:"desc"`
 	// Rerun は、前に実行した SQL を読み直すだけの実行（ページ・並べ替え・並べ替えをやめる）。履歴に残さない。
