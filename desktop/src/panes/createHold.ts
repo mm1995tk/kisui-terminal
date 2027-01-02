@@ -100,8 +100,6 @@ if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
   const { createRoot } = await import("solid-js");
 
-  const { floatOps } = await import("./float.ts");
-
   /** 出しているタブのペイン shown と、見せずに描いておくペイン kept を動かしながら試す。 */
   function setup(f: (t: ReturnType<typeof make>) => void) {
     createRoot((dispose) => {
@@ -157,44 +155,6 @@ if (import.meta.vitest) {
         go(["a"], ["b"]);
         expect(hold.holding()).toBe(false);
         expect(hold.settled()).toBe(true);
-      }));
-
-    it("浮かせた Pane の帯は、Tab を切り替えて残している間も、見せずに描いておく間も消えない（押しても何もしない）", () =>
-      createRoot((dispose) => {
-        const [shown, show] = createSignal("a");
-        let hides = 0;
-        // Tab a では Pane a が浮いている。Tab b には、浮かせた Pane が無い
-        const hold = createHold<
-          string,
-          { behind: boolean; floating: boolean },
-          string
-        >({
-          links: () => ["a", "b"],
-          view: (l) => ({ behind: l !== shown(), floating: l === "a" }),
-          seen: (v) => !v.behind,
-          frame: shown,
-        });
-        const float = (l: string) =>
-          floatOps({
-            floating: hold.heldOf(l)?.floating ?? l === "a",
-            usable: () => !hold.heldOf(l) && l === shown(),
-            grab: () => {},
-            hide: () => void hides++,
-          });
-        hold.markDrawn("a", true);
-        float("a")!.hide();
-        expect(hides).toBe(1);
-        show("b");
-        expect(hold.heldOf("a")).toBeTruthy();
-        expect(float("a")).toBeTruthy();
-        float("a")!.hide();
-        hold.markDrawn("b", true);
-        expect(hold.heldOf("a")).toBeUndefined();
-        expect(float("a")).toBeTruthy();
-        float("a")!.hide();
-        expect(hides).toBe(1);
-        expect(float("b")).toBeUndefined();
-        dispose();
       }));
   });
 }

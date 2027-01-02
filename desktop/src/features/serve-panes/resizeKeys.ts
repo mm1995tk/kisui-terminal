@@ -2,7 +2,7 @@
 // Detached Window（Detached Window の画面の page.tsx。#614）の両方が使う。キーは TUI の apps/editor/tui/resize.go と同じ。
 // DOM には触らない。
 
-import { shortcutCommand } from "../commands/commands.ts";
+import { shortcutCommand } from "../commands/shortcuts.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { Direction } from "../../panes/tree.ts";

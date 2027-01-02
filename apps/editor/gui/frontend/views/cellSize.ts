@@ -137,12 +137,11 @@ export function evenGap(text: string): string {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
-  const { readdirSync, readFileSync } = await import("node:fs");
+  const { afterEach, expect, it, vi } = import.meta.vitest;
 
-  const here = "apps/editor/gui/frontend/views";
+  afterEach(() => vi.unstubAllGlobals());
 
-  /** 字の幅（px）。画面の大きさを変えると、丸めのために、わずかに変わる。 */
+  /** 字の幅（px）。 */
   interface Widths {
     half: number;
     full: number;
@@ -158,18 +157,18 @@ if (import.meta.vitest) {
       append() {},
       remove() {},
       getBoundingClientRect() {
-        const n = this.textContent.length;
+        const { length } = this.textContent;
         const one = this.textContent.startsWith("0")
           ? widths.half
           : widths.full;
-        return {
-          width: n * (one + (parseFloat(this.style.letterSpacing) || 0)),
-        };
+        const gap = parseFloat(this.style.letterSpacing) || 0;
+        return { width: length * (one + gap) };
       },
     });
-    Object.assign(globalThis, {
-      document: { createElement: element },
-      ResizeObserver: class {
+    vi.stubGlobal("document", { createElement: element });
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
         constructor(f: () => void) {
           tell = f;
         }
@@ -178,13 +177,13 @@ if (import.meta.vitest) {
           tell = () => {};
         }
       },
-    });
-    const host = {
-      append() {},
-      style: { setProperty: (k: string, v: string) => vars.set(k, v) },
-    };
+    );
+    const setProperty = (k: string, v: string) => vars.set(k, v);
     return {
-      host: host as unknown as HTMLElement,
+      host: {
+        append() {},
+        style: { setProperty },
+      } as unknown as HTMLElement,
       px: (name: string) => parseFloat(vars.get(name) ?? "NaN"),
       resize(to: Widths) {
         Object.assign(widths, to);
@@ -192,103 +191,72 @@ if (import.meta.vitest) {
       },
     };
   }
-  const near = (a: number, b: number) =>
-    expect(Math.abs(a - b) < 1e-9, `${a} と ${b}`).toBeTruthy();
 
-  describe("fitCell", () => {
-    it("画面の大きさを変えるたびに、全角の 1 文字を、桁の幅のちょうど 2 つ分にする", () => {
-      const s = screen({ half: 6.6, full: 11 });
-      const cell: Cell = measureCell(s.host);
-      const stop = fitCell(s.host, cell);
-      // 0.8・0.9・1.1・1.25 倍で、字の幅が丸められたとき。代わりの字は、1em より狭いことがある
-      for (const w of [
-        { half: 6.6, full: 11 },
-        { half: 6.625, full: 10.15 },
-        { half: 6.611, full: 10.2 },
-        { half: 6.59, full: 11.02 },
-        { half: 6.6, full: 13.4 },
-      ]) {
-        s.resize(w);
-        near(s.px("--ed-ch"), w.half);
-        near(cell.w, w.half);
-        near(w.full + s.px("--ed-wide-gap"), 2 * w.half);
-        near(w.full + s.px("--ed-wide-gap-bold"), 2 * w.half);
-      }
-      stop();
-      s.resize({ half: 9, full: 9 });
-      near(cell.w, 6.6);
-    });
-
-    it("最初の画面を描く前に、桁の幅が決まっている", () => {
-      const s = screen({ half: 6.6, full: 11 });
-      fitCell(s.host, { w: 0, h: 14 });
-      near(s.px("--ed-ch"), 6.6);
-    });
+  it("fitCell は、すぐにも、画面の大きさを変えるたびにも、桁の幅を測り、全角の 1 文字をそのちょうど 2 つ分にする", () => {
+    const s = screen({ half: 6.6, full: 11 });
+    const cell: Cell = { w: 0, h: 14 };
+    const stop = fitCell(s.host, cell);
+    const fits = ({ half, full }: Widths) => {
+      expect(cell.w).toBeCloseTo(half, 9);
+      expect(s.px("--ed-ch")).toBeCloseTo(half, 9);
+      for (const gap of ["--ed-wide-gap", "--ed-wide-gap-bold"])
+        expect(full + s.px(gap)).toBeCloseTo(2 * half, 9);
+    };
+    fits({ half: 6.6, full: 11 });
+    // 0.8・0.9・1.1・1.25 倍で、字の幅が丸められたとき。代わりの字は、1em より狭いことがある
+    for (const w of [
+      { half: 6.625, full: 10.15 },
+      { half: 6.611, full: 10.2 },
+      { half: 6.59, full: 11.02 },
+      { half: 6.6, full: 13.4 },
+    ]) {
+      s.resize(w);
+      fits(w);
+    }
+    stop();
+    s.resize({ half: 9, full: 9 });
+    expect(cell.w).toBeCloseTo(6.6, 9);
   });
 
-  describe("evenGap", () => {
+  it("evenGap は、かなと漢字の幅が違っても、桁にそろえて描いたときと同じ幅にする", () => {
     /** 全角の字の送り幅（px）。macOS の代わりの字のように、かなは漢字より狭い */
     const advance = (c: string) => (/[ぁ-ん]/.test(c) ? 9.5 : 10.15);
-    /** text を gap の間で並べた幅。wideGap は、漢字 1 文字を 2 桁にする間 */
-    const laid = (text: string, wideGap: number) => {
+    let inDocument = false;
+    // 文書の外で font を決めると、OS の言語の字になり、漢字の幅が画面の字と違う（macOS の OS が英語、画面が日本語のとき）
+    let elsewhere = true;
+    const canvas = {
+      style: {},
+      remove: () => (inDocument = false),
+      getContext: () => ({
+        set font(_: string) {
+          elsewhere = !inDocument;
+        },
+        measureText: (c: string) => ({
+          width: elsewhere && !/[ぁ-ん]/.test(c) ? 10.94 : advance(c),
+        }),
+      }),
+    };
+    vi.stubGlobal("document", {
+      createElement: () => canvas,
+      body: { append: () => (inDocument = true) },
+    });
+    /** 漢字 1 文字を 2 桁にする間 */
+    const wideGap = 2 * 6.6 - advance("漢");
+    /** text を、その字の間で並べた幅（桁）。 */
+    const cols = (text: string) => {
       const [, share, px] = /^calc\((.+) \* var\(.+\) \+ (.+)px\)$/.exec(
         evenGap(text),
       )!;
-      const natural = [...text].reduce(
-        (w, c) => w + (/[ -~]/.test(c) ? 6.6 : advance(c)),
-        0,
-      );
-      return (
-        natural + [...text].length * (Number(share) * wideGap + Number(px))
-      );
+      const gap = Number(share) * wideGap + Number(px);
+      let width = 0;
+      for (const c of text) width += (/[ -~]/.test(c) ? 6.6 : advance(c)) + gap;
+      return width / 6.6;
     };
-
-    it("かなと漢字の幅が違っても、桁にそろえて描いたときと同じ幅にする", () => {
-      let inDocument = false;
-      // 文書の外で font を決めると、OS の言語の字になり、漢字の幅が画面の字と違う（macOS の OS が英語、画面が日本語のとき）
-      let elsewhere = true;
-      const canvas = {
-        style: { cssText: "" },
-        remove: () => (inDocument = false),
-        getContext: () => ({
-          set font(_: string) {
-            elsewhere = !inDocument;
-          },
-          measureText: (c: string) => ({
-            width: elsewhere && !/[ぁ-ん]/.test(c) ? 10.94 : advance(c),
-          }),
-        }),
-      };
-      Object.assign(globalThis, {
-        document: {
-          createElement: () => canvas,
-          body: { append: () => (inDocument = true) },
-        },
-      });
-      const wideGap = 2 * 6.6 - 10.15;
-      near(laid("世界", wideGap), 4 * 6.6);
-      near(laid("ありがとう", wideGap), 10 * 6.6);
-      near(laid("有り難う", wideGap), 8 * 6.6);
-      near(laid("ありg", wideGap), 5 * 6.6);
-      expect(evenGap("abc")).toBe("normal");
-      expect(evenGap("")).toBe("normal");
-    });
-  });
-
-  describe("桁の幅", () => {
-    // 画面の大きさが等倍でないと、ch に倍率を 2 回掛ける WebKit がある（cellSize.ts）
-    it("CSS の単位 ch を使わず、測った幅（--ed-ch）で置く", () => {
-      expect(inCols(3)).toBe("calc(3 * var(--ed-ch))");
-      const found = readdirSync(here)
-        .filter((f) => /\.(css|tsx?)$/.test(f) && !f.endsWith(".test.ts"))
-        .flatMap((f) =>
-          readFileSync(`${here}/${f}`, "utf8")
-            .replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")
-            .split("\n")
-            .filter((l) => /[\d}]ch\b/.test(l))
-            .map((l) => `${f}: ${l.trim()}`),
-        );
-      expect(found).toStrictEqual([]);
-    });
+    expect(cols("世界")).toBeCloseTo(4, 9);
+    expect(cols("ありがとう")).toBeCloseTo(10, 9);
+    expect(cols("有り難う")).toBeCloseTo(8, 9);
+    expect(cols("ありg")).toBeCloseTo(5, 9);
+    expect(evenGap("abc")).toBe("normal");
+    expect(evenGap("")).toBe("normal");
   });
 }

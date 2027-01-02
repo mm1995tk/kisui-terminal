@@ -175,6 +175,8 @@ writeFileSync(
 // 絵は vscode-icons（https://github.com/vscode-icons/vscode-icons）のもの。@iconify-json/vscode-icons ${version} から抜き出し、id に前置きを付けた。
 // アイコンの絵のライセンスは CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/）。desktop/src/assets/vscode-icons-LICENSE.txt を見ること。
 
+import type { TreeIconName } from "../features/fileIcons.ts";
+
 /** vscode-icons の絵 1 つ。<svg> の viewBox と中身を持つ。 */
 export interface VscodeIcon {
   viewBox: string;
@@ -182,11 +184,8 @@ export interface VscodeIcon {
   body: string;
 }
 
-/**
- * ファイルツリーの絵。キーは apps/editor/gui/frontend/features/fileIcons.ts の iconFor が返す絵の名前で、
- * allIconNames() の絵だけを持つ（vscodeIcons.test.ts が確かめる）。
- */
-export const VSCODE_ICONS: Record<string, VscodeIcon> = {
+/** ファイルツリーの絵。キーは、apps/editor/gui/frontend/features/fileIcons.ts の iconFor が返しうる絵の名前。 */
+export const VSCODE_ICONS: Readonly<Record<TreeIconName, VscodeIcon>> = {
 ${lines.join("\n")}
 };
 `,

@@ -81,14 +81,7 @@ if (import.meta.vitest) {
   }
 
   describe("throttle", () => {
-    it("最初の呼び出しはすぐ実行する", () => {
-      const { timers } = fakeTimers();
-      let n = 0;
-      throttle(() => n++, 100, timers)();
-      expect(n).toBe(1);
-    });
-
-    it("間隔の間の呼び出しは、明けたとき 1 回にまとめる", () => {
+    it("最初の呼び出しはすぐ実行し、間隔の間の呼び出しは、明けたとき 1 回にまとめる", () => {
       const { timers, fire } = fakeTimers();
       let n = 0;
       const t = throttle(() => n++, 100, timers);

@@ -11,13 +11,8 @@ import {
 import { Portal } from "solid-js/web";
 
 import type { Cell } from "../features/geometry.ts";
-import {
-  activePane,
-  activeText,
-  EditorStore,
-  focusedText,
-  type Shapes,
-} from "../features/store.ts";
+import { EditorStore, type Shapes } from "../features/store.ts";
+import { activePane, activeText, focusedText } from "../features/view_tree.ts";
 import { headsOf } from "../features/heads.ts";
 import { T } from "../i18n/index.ts";
 import { monoFontsReady } from "#ui-kit/styles/fonts.ts";

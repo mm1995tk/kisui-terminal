@@ -6,15 +6,17 @@
 import { createSignal, onCleanup } from "solid-js";
 
 import {
-  afterKeyUp,
   detachedLeader,
-  IDLE,
-  route,
   type Command,
   type Node,
   type Path,
-  type RouterState,
 } from "../../features/commands/commands.ts";
+import {
+  afterKeyUp,
+  IDLE,
+  route,
+  type RouterState,
+} from "../../features/commands/key_route.ts";
 import type { KeyLike } from "../../features/commands/guiKeys.ts";
 import { resizeKeyName } from "../../features/serve-panes/resizeKeys.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";

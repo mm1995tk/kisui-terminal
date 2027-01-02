@@ -2,7 +2,7 @@
 // 機能と画面はこの形だけを知る。本物は apps/browser/ui/infrastructure/browser.ts にあり、registry/os.ts が渡す。
 
 import type { DownloadDone } from "#desktop/features/apps/downloads.ts";
-import type { InterceptKey } from "#desktop/features/commands/commands.ts";
+import type { InterceptKey } from "#desktop/features/commands/shortcuts.ts";
 import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
 import type { Bookmark } from "./bookmarks.ts";
 import type { PageAnswer, PageAskEvent } from "./pageAsk.ts";

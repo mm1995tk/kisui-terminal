@@ -14,7 +14,7 @@ kisui-terminal の Dialog（`desktop/`）が受けているキー操作と、マ
 
 ### 1.1 全体（どこにフォーカスがあっても効く）
 
-`features/commands/commands.ts` のコマンドの表が、リーダーと Shortcut を持つ。`views/main-window/keys.ts` の `onGuiKey` が `window` の `keydown` を capture（ペインに届く前）で受け、表の `route` に渡す。表のキーに当たったキーは `preventDefault` と `stopPropagation` をして、シェルにも shj にも送らない。当たらないキーは何も受けず、今までどおりターミナル（shj やシェル）に届く（リーダーに入っている間だけは、一覧に無いキーも捨てて出る）。
+`features/commands/commands.ts` のコマンドの表が、リーダーと Shortcut を持つ。`views/main-window/keys.ts` の `onGuiKey` が `window` の `keydown` を capture（ペインに届く前）で受け、`features/commands/key_route.ts` の `route` に渡す。表のキーに当たったキーは `preventDefault` と `stopPropagation` をして、シェルにも shj にも送らない。当たらないキーは何も受けず、今までどおりターミナル（shj やシェル）に届く（リーダーに入っている間だけは、一覧に無いキーも捨てて出る）。
 
 リーダー（Mac は Cmd+K、Linux は Ctrl+Shift+K）を押すと、次に押せるキーの一覧が画面の右下に出る（`views/main-window/commands/LeaderMenu.tsx`。右下の Notice のカードより手前に重なる）。案内の文は短くしてあり（「ワークスペースを作る」「サイドバーを開け閉めする」など）、補足は下のリーダーの説明に書く。Mac では `v`（表示の大きさ）のグループを案内に出さない（Cmd+= / Cmd+- / Cmd+0 が共通の操作のため）。Linux では出す（Ctrl+- が端末の Ctrl+_ と同じ信号で Shortcut が無く、`v -` しか小さくするキーが無いため）。向きの `h` `j` `k` `l` のような同じ操作の向き違いは 1 行にまとめる（ワークスペースの中だけ `j|k` と `h|l` の 2 行。リーダーの 1 段目には、まとめる行は無い）。1 段目は、操作の相手ごとに 4 つの見出し（Window・Workspace・Tab・App）を付けて並べる（`key-design.md` の 2 章の方針 8。高さが足りない Window では、案内の見出しを省く。`?` の一覧にも同じ見出しが付く）。キーを向けているペインの App に Dialog が無いときは、案内に `a` を出さない。`?` の一覧は、どの OS でも全部出す。`?` の一覧も案内と同じく、同じ操作の向き違いを 1 行にまとめる。まとめた行に設定で Shortcut を足すと、どのキーのものかを添えて並べる（`Alt+J (j)`）。リーダーの木に無い操作のうち Shortcut があるもの（ペインを分ける Cmd+D など。下の表の「リーダー」が `p` や `a` の Dialog のもの）は、木のあとの「Shortcuts only」の行に並ぶ（#457）。説明文と列見出し（「リーダーの後に押すキー・操作・Shortcut」）は、一覧をスクロールしても上に残る。リーダーの木と、そこへの Shortcut は `key-design.md` の 3 章・4 章。`?` で全部のキーの一覧（`views/modules/commands/KeyListDialog.tsx`）が出る。
 

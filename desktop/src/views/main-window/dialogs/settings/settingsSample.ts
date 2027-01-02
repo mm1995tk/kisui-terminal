@@ -1,13 +1,13 @@
 // 設定の Dialog の見本のデータ（Storybook）。2 つのファイルに書いてある値を持ち、書く・消すを、native 側と同じ決まりのうち主なものだけ確かめて行う。
 import { createStore, reconcile } from "solid-js/store";
 
+import { setBrowserEnabled } from "../../../../features/commands/commands.ts";
 import {
   commandChoices,
   listShortcuts,
-  setBrowserEnabled,
   setUserShortcuts,
   writeKey,
-} from "../../../../features/commands/commands.ts";
+} from "../../../../features/commands/shortcuts.ts";
 import type {
   SettingId,
   SettingValue,

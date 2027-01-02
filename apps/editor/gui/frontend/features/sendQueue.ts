@@ -7,8 +7,8 @@ const typed = (m: ToEditor): boolean =>
   m.t === "key" || m.t === "keyup" || m.t === "text" || m.t === "paste";
 
 /** 初めの attach を待って取っておく時間（ms）と、件数。 */
-export const EARLY_MS = 2000;
-export const EARLY_MAX = 64;
+const EARLY_MS = 2000;
+const EARLY_MAX = 64;
 
 /**
  * 続けて送るものを、1 回にまとめて送る。つながっていない間は捨てる（つながったら、最初から全部をもらう）。
@@ -71,84 +71,80 @@ export class SendQueue {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
 
+  /** s.posted は、1 回ずつに送ったもの（字は中身、ほかは種類）。 */
   function setup() {
     const s = { up: true, now: 0, posted: [] as string[][] };
-    const { send } = new SendQueue(
-      (ms) => s.posted.push(ms.map((m) => m.t)),
+    const queue = new SendQueue(
+      (ms) => s.posted.push(ms.map((m) => ("text" in m ? m.text : m.t))),
       () => s.up,
       () => s.now,
     );
-    return { s, send };
+    const type = (text: string, t: "text" | "paste" = "text") =>
+      queue.send({ t, text });
+    /** ts を続けて送り、送り終わるのを待つ。 */
+    const send = async (...ts: ("attach" | "leave" | "close")[]) => {
+      for (const t of ts) queue.send({ t });
+      await Promise.resolve();
+    };
+    return { s, type, send };
   }
 
-  describe("SendQueue", () => {
-    it("続けて送ったものを、順に 1 回で送る", async () => {
-      const { s, send } = setup();
-      send({ t: "attach" });
-      send({ t: "leave" });
-      expect(s.posted).toStrictEqual([]);
-      await Promise.resolve();
-      send({ t: "close" });
-      await Promise.resolve();
-      expect(s.posted).toStrictEqual([["attach", "leave"], ["close"]]);
-    });
+  it("続けて送ったものを、順に 1 回で送る", async () => {
+    const { s, send } = setup();
+    const sending = send("attach", "leave");
+    expect(s.posted).toStrictEqual([]);
+    await sending;
+    await send("close");
+    expect(s.posted).toStrictEqual([["attach", "leave"], ["close"]]);
+  });
 
-    it("つながっていない間のものは捨て、つながった後に送らない", async () => {
-      const { s, send } = setup();
-      send({ t: "leave" });
-      s.up = false; // 送る前に切れた
-      send({ t: "leave" });
-      await Promise.resolve();
-      s.up = true;
-      send({ t: "attach" });
-      await Promise.resolve();
-      expect(s.posted).toStrictEqual([["attach"]]);
-    });
+  it("つながっていない間のものと、送る前に切れたものは捨て、つながった後に送らない", async () => {
+    const { s, send } = setup();
+    const sending = send("leave");
+    s.up = false;
+    await sending;
+    await send("leave");
+    s.up = true;
+    await send("attach");
+    expect(s.posted).toStrictEqual([["attach"]]);
+  });
 
-    it("初めの attach より前に打ったものは、つながる前のものも、attach の後に送る", async () => {
-      const { s, send } = setup();
-      s.up = false;
-      send({ t: "paste", text: "a" });
-      send({ t: "leave" });
-      s.up = true;
-      send({ t: "text", text: "b" });
-      send({ t: "size" } as never);
-      await Promise.resolve();
-      send({ t: "attach" });
-      send({ t: "focus", on: true });
-      await Promise.resolve();
-      send({ t: "text", text: "c" });
-      await Promise.resolve();
-      s.up = false; // つなぎ直す間のものは、画面が古いので捨てる
-      send({ t: "text", text: "d" });
-      s.up = true;
-      send({ t: "attach" });
-      await Promise.resolve();
-      expect(s.posted).toStrictEqual([
-        ["size"],
-        ["attach", "focus", "paste", "text"],
-        ["text"],
-        ["attach"],
-      ]);
-    });
+  it("初めの attach より前に打ったものは、つながる前のものも、attach の後に送る", async () => {
+    const { s, type, send } = setup();
+    s.up = false;
+    type("a", "paste");
+    await send("leave");
+    s.up = true;
+    type("b");
+    await send("leave");
+    await send("attach", "close");
+    type("c");
+    await send();
+    s.up = false; // つなぎ直す間のものは、画面が古いので捨てる
+    type("d");
+    s.up = true;
+    await send("attach");
+    expect(s.posted).toStrictEqual([
+      ["leave"],
+      ["attach", "close", "a", "b"],
+      ["c"],
+      ["attach"],
+    ]);
+  });
 
-    it("長く待ったか、たくさん打ったら、attach の前に打ったものを全部捨てる", async () => {
-      for (const [n, wait] of [
-        [1, EARLY_MS + 1],
-        [EARLY_MAX + 1, 0],
-      ] as const) {
-        const { s, send } = setup();
-        for (let i = 0; i < n; i++) send({ t: "text", text: "a" });
-        s.now = wait;
-        send({ t: "text", text: "b" });
-        send({ t: "attach" });
-        await Promise.resolve();
-        send({ t: "text", text: "c" });
-        await Promise.resolve();
-        expect(s.posted).toStrictEqual([["attach"], ["text"]]);
-      }
-    });
+  it.each([
+    ["長く待った", 1, EARLY_MS + 1],
+    ["たくさん打った", EARLY_MAX + 1, 0],
+  ])("%sら、attach の前に打ったものを全部捨てる", async (_, n, wait) => {
+    const { s, type, send } = setup();
+    for (let i = 0; i < n; i++) type("a");
+    s.now = wait;
+    type("b");
+    await send("attach");
+    type("c");
+    await send();
+    expect(s.posted).toStrictEqual([["attach"], ["c"]]);
   });
 }

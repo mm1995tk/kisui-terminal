@@ -223,7 +223,7 @@ export default defineConfig({
   categories: { correctness: "off" },
   plugins: [],
   // テストは、アプリに入らない。確かめるために何を読んでもよい
-  ignorePatterns: ["**/*.test.ts", "**/*.test.tsx"],
+  ignorePatterns: ["**/tests/**", "**/*.test.ts", "**/*.test.tsx"],
   overrides: [
     {
       files: ["{desktop/src,ui-kit,apps}/**/*.{ts,tsx}"],

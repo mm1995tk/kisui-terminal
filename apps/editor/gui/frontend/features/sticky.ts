@@ -15,7 +15,7 @@ export interface Sticky {
 const ALIGNED_PX = 1;
 
 /** 位置 top に近い、行の境目。 */
-export const nearestRow = (top: number, rowPx: number): number =>
+const nearestRow = (top: number, rowPx: number): number =>
   Math.round(top / rowPx) * rowPx;
 
 /** 上に固定するもの。top は見えている先頭の位置（px）、rowPx は行の高さ。 */
@@ -53,27 +53,19 @@ export function stickyRows(
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  // a > b > (c, d), e > f, g
-  const nodes = [0, 1, 2, 2, 0, 1, 0].map((depth) => ({ depth }));
-  const at = (row: number) => stickyRows(nodes, row * 20, 20);
-  const rows = (row: number) => at(row).rows;
-
   describe("上に固定する親フォルダ", () => {
-    it("動かしていなければ、フォルダはそのままの場所にあるので、固定しない", () =>
-      expect(rows(0)).toStrictEqual([]));
-    it("中身が先頭に来たら、外側から順に固定する", () => {
-      expect(rows(1)).toStrictEqual([0, 1]);
-      expect(rows(2)).toStrictEqual([0, 1]);
+    // a > b > (c, d), e > f, g
+    const nodes = [0, 1, 2, 2, 0, 1, 0].map((depth) => ({ depth }));
+    const at = (row: number) => stickyRows(nodes, row * 20, 20);
+
+    it("中身が先頭に来たら外側から順に固定し、その中身が終わったら内側から外す", () => {
+      expect([0, 1, 2, 3, 4, 5, 9].map(at)).toStrictEqual(
+        [[], [0, 1], [0, 1], [0], [], [4], []].map((rows) => ({
+          rows,
+          push: 0,
+        })),
+      );
     });
-    it("固定した行の下に、もうその中身が無ければ、内側から外れる", () => {
-      expect(rows(3)).toStrictEqual([0]);
-    });
-    it("次のフォルダが先頭に来たら、前のフォルダは外れる", () => {
-      expect(rows(4)).toStrictEqual([]);
-      expect(rows(5)).toStrictEqual([4]);
-    });
-    it("終わりより下では、何も固定しない", () =>
-      expect(rows(9)).toStrictEqual([]));
 
     it("行の境目にそろえた位置が、読み返すとわずかにずれても、固定する行は同じ", () => {
       for (let row = 0; row <= nodes.length; row++)
@@ -105,14 +97,9 @@ if (import.meta.vitest) {
         for (let i = first - 1; i >= 0 && depth > 0; i--)
           if (nodes[i]!.depth < depth) {
             depth = nodes[i]!.depth;
-            expect(rows.includes(i), `top ${top}: ${i}`).toBeTruthy();
+            expect(rows, `top ${top}`).toContain(i);
           }
       }
     });
-  });
-
-  it("近い方の行の境目", () => {
-    expect(nearestRow(29, 20)).toBe(20);
-    expect(nearestRow(31, 20)).toBe(40);
   });
 }

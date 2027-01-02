@@ -4,13 +4,13 @@
 import { onCleanup, onMount, untrack, type Accessor } from "solid-js";
 
 import type { TabAppFeatures } from "../../features/apps/tabApps.ts";
+import type { Command } from "../../features/commands/commands.ts";
 import {
   afterKeyUp,
   IDLE,
   route,
-  type Command,
   type RouterState,
-} from "../../features/commands/commands.ts";
+} from "../../features/commands/key_route.ts";
 import {
   closeTarget,
   IS_MAC,

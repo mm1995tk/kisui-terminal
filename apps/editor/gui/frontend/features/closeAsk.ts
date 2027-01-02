@@ -1,7 +1,7 @@
 import type { CloseAnswer } from "#desktop/features/apps/port.ts";
 
 /** 閉じるように頼んでから、返事が無いと見るまでの時間（ms）。 */
-export const CLOSE_WAIT_MS = 2000;
+const CLOSE_WAIT_MS = 2000;
 
 /**
  * Pane を閉じる頼みを、shj に回す。保存していないものがあれば shj が確かめるので、こちらから「閉じてよい」と言うのは、頼んだのに
@@ -35,47 +35,40 @@ export class CloseAsk {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
 
+  /** ask は、wait ms 待ってから閉じるように頼む。s.sent は、shj に回した数。 */
   function setup() {
     const s = { sent: 0, at: 0 };
     const c = new CloseAsk(
       () => s.sent++,
       () => s.at,
     );
-    return { c, s };
+    const ask = (wait: number, reachable = true) => {
+      s.at += wait;
+      return c.ask(reachable);
+    };
+    return { c, s, ask };
   }
 
-  describe("CloseAsk", () => {
-    it("つながる前は、shj に聞けていないので、閉じてよいとは言わない", () => {
-      const { c, s } = setup();
-      expect(c.ask(false)).toBe("unready");
-      s.at += CLOSE_WAIT_MS + 1;
-      expect(c.ask(false)).toBe("unready");
-      expect(s.sent).toBe(0);
-      expect(c.ask(true)).toBe("asked");
-      expect(s.sent).toBe(1);
-    });
+  it("つながっていない間は、shj に聞けていないので、閉じてよいとは言わない。つながったら頼む", () => {
+    const { c, s, ask } = setup();
+    expect(ask(0, false)).toBe("unready");
+    expect(ask(CLOSE_WAIT_MS + 1, false)).toBe("unready");
+    expect(s.sent).toBe(0);
+    expect(ask(0)).toBe("asked");
+    c.reset(); // 返事を待つ間に切れた
+    expect(ask(CLOSE_WAIT_MS + 1, false)).toBe("unready");
+    expect(ask(0)).toBe("asked");
+    expect(s.sent).toBe(2);
+  });
 
-    it("頼んで待っても返事が無いときだけ、返事が無いと言う", () => {
-      const { c, s } = setup();
-      expect(c.ask(true)).toBe("asked");
-      s.at += CLOSE_WAIT_MS;
-      expect(c.ask(true)).toBe("asked");
-      s.at += 1;
-      expect(c.ask(true)).toBe("silent");
-      c.reset(); // 何か届いた
-      expect(c.ask(true)).toBe("asked");
-    });
-
-    it("返事を待つ間に切れたら、つなぎ直した後に、もう一度頼む", () => {
-      const { c, s } = setup();
-      expect(c.ask(true)).toBe("asked");
-      c.reset(); // 切れた
-      s.at += CLOSE_WAIT_MS + 1;
-      expect(c.ask(false)).toBe("unready");
-      expect(c.ask(true)).toBe("asked");
-      expect(s.sent).toBe(2);
-    });
+  it("頼んで待っても返事が無いときだけ、返事が無いと言う", () => {
+    const { c, ask } = setup();
+    expect(ask(0)).toBe("asked");
+    expect(ask(CLOSE_WAIT_MS)).toBe("asked");
+    expect(ask(1)).toBe("silent");
+    c.reset(); // 何か届いた
+    expect(ask(0)).toBe("asked");
   });
 }

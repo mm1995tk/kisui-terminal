@@ -1250,7 +1250,7 @@
   visibility: hidden;
 }
 
-/* 打つ所。変換している間だけ、打ちかけの字を見せる。欄に重ねるときの場所と字の見た目は、typing.ts の cover が決める */
+/* 打つ所。変換している間だけ、打ちかけの字を見せる。欄に重ねるときの場所と字の見た目は、typing-place.ts の cover が決める */
 .ed-typing {
   position: absolute;
   top: 0;

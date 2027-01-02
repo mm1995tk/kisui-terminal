@@ -19,10 +19,10 @@ export interface Run {
 
 const ASCII = /^[\x20-\x7e]*$/;
 /** JetBrains Mono（同梱の 4 つの太さと斜体の全部）にあり、1 桁の幅で並ぶ文字。無い文字は代わりの字で出て、幅が分からない。 */
-export const PLAIN =
+const PLAIN =
   /^[\x20-\x7e\xa0-\xac\xae-\u0131\u0134-\u017f\u0384-\u038a\u038c\u038e-\u03a1\u03a3-\u03cf\u0401-\u040c\u040e-\u044f\u0451-\u045c\u045e\u045f\u0490-\u0493\u1ea0-\u1ef9\u2010\u2013\u2014\u2016\u2018-\u2022\u2024\u2026\u2030\u2032-\u2034\u2039\u203a\u203c-\u203f\u2190-\u2193\u2500-\u259f]$/;
 /** 代わりの字で出て、送り幅がそろう全角の文字。JetBrains Mono にある全角の括弧（﹢｛｝）は、幅が違うので入れない。 */
-export const FULL =
+const FULL =
   /^[\u2e80-\u303e\u3041-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe61\ufe63-\ufe6f\uff00-\uff5a\uff5c\uff5e-\uff60\uffe0-\uffe6\u{20000}-\u{3fffd}]$/u;
 
 /** "300-36f" の形（16 進）の範囲の並びを、始めと終わりの並びにする。 */
@@ -128,20 +128,6 @@ export function cut(s: string, w: number, tail = ""): string {
   return out + tail;
 }
 
-/** s の終わりから w 桁に入る分。入りきらないときは head を前に付ける。 */
-export function cutStart(s: string, w: number, head: string): string {
-  if (widthOf(s) <= w) return s;
-  const gs = [...segments.segment(s)].map((x) => x.segment);
-  let used = widthOf(head);
-  let at = gs.length;
-  while (at > 0) {
-    used += kindOf(gs[at - 1]!).w;
-    if (used > w) break;
-    at--;
-  }
-  return head + gs.slice(at).join("");
-}
-
 /** 行の文字の並び spans の、桁 col から始まる文字。無いか、文字の途中なら空（文字は先頭の桁に描いてある）。 */
 export function charAt(
   spans: readonly Span[] | null | undefined,
@@ -167,61 +153,98 @@ export function charAt(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
+  const { advances } = await import("../tests/support/font_widths.ts");
 
-  describe("runsOf", () => {
-    it("全角の並びは wide、等幅の字に無い記号は 1 文字ずつ箱にする", () => {
-      expect(runsOf("ab 日本語…●✅é")).toStrictEqual([
-        { kind: "plain", s: "ab ", w: 3 },
-        { kind: "wide", s: "日本語", w: 6 },
-        { kind: "plain", s: "…", w: 1 },
-        { kind: "box", s: "●", w: 1 },
-        { kind: "box", s: "✅", w: 2 },
-        { kind: "plain", s: "é", w: 1 },
-      ]);
-      expect(runsOf("")).toStrictEqual([]);
+  describe("幅の数え方は、shj の表（widths.json）と同じ", () => {
+    it("どの 1 文字も同じ幅になる", () => {
+      const want = new Uint8Array(0x110000).fill(1);
+      for (const [w, list] of [
+        [0, ZERO],
+        [2, WIDE],
+      ] as const)
+        for (const [from, to] of list) want.fill(w, from, to + 1);
+      const wrong: string[] = [];
+      for (const [from, to] of [
+        [0xa0, 0xd7ff],
+        [0xe000, 0x3ffff],
+        // この間は、字の割り当ての無い面
+        [0xe0000, 0xe0fff],
+      ] as const)
+        for (let c = from; c <= to; c++) {
+          const got = widthOf(String.fromCodePoint(c));
+          if (got !== want[c]) wrong.push(`${c.toString(16)}: ${got}`);
+        }
+      expect(wrong).toStrictEqual([]);
     });
 
-    it("apart は、送り幅の違う全角の文字だけを、箱に分ける", () => {
-      expect(apart(runsOf("a漢〇字"), (c) => c === "〇")).toStrictEqual(
-        runsOf("a漢").concat([
-          { kind: "box", s: "〇", w: 2 },
-          { kind: "wide", s: "字", w: 2 },
-        ]),
+    it("記号・絵文字・結合した字の並びも同じ幅になり、区間に分けても変わらない", () => {
+      const texts = Object.keys(widths.texts);
+      const counted = (w: (s: string) => number) =>
+        Object.fromEntries(texts.map((s) => [s, w(s)]));
+      expect(counted(widthOf)).toStrictEqual(widths.texts);
+      expect(
+        counted((s) => runsOf(s).reduce((n, r) => n + r.w, 0)),
+      ).toStrictEqual(widths.texts);
+    });
+  });
+
+  // 違う幅の文字が入ると、その後ろの文字の桁がずれる
+  it("箱に入れずに並べる文字は、同梱の字で幅がそろう：PLAIN は 1 桁で並び、FULL は無い（代わりの字の 1em で出る）", () => {
+    const chars = (re: RegExp) =>
+      Array.from({ length: 0x40000 }, (_, c) => c).filter(
+        (c) => (c < 0xd800 || c > 0xdfff) && re.test(String.fromCodePoint(c)),
       );
-    });
-
-    it("分解した形のアクセントとアイコンの字は 1 桁、色つきにした記号は 2 桁", () => {
-      expect(widthOf("e\u0301")).toBe(1);
-      expect(widthOf("\ue0a0")).toBe(1);
-      expect(widthOf("✈\ufe0f")).toBe(2);
-    });
+    const [plain, full] = [chars(PLAIN), chars(FULL)];
+    for (const style of ["Regular", "Bold", "Italic", "BoldItalic"]) {
+      const has = advances(`JetBrainsMono-${style}`);
+      const wrong = [
+        ...plain.filter((c) => has.get(c) !== has.get(0x30)),
+        ...full.filter((c) => has.has(c)),
+      ];
+      expect(has.get(0x30)).toBeGreaterThan(0);
+      expect(
+        wrong.map((c) => `${c.toString(16)} ${String.fromCodePoint(c)}`),
+        style,
+      ).toStrictEqual([]);
+    }
   });
 
-  describe("切る", () => {
-    it("全角の途中では切らず、省いた印も幅に入れる", () => {
-      expect(cut("日本語", 5)).toBe("日本");
-      expect(cut("日本語", 5, "…")).toBe("日本…");
-      expect(cut("abc", 3, "…")).toBe("abc");
-      expect(cutStart("src/日本/a.go", 8, "…")).toBe("…本/a.go");
-    });
-  });
-
-  it("shj が幅を決めた 1 文字は、その幅に数え、先頭の桁にだけある", () => {
-    const spans = [{ s: "a" }, { s: "か\u3099", w: 3 }, { s: "b" }];
-    expect(spansWidth(spans)).toBe(5);
-    expect([0, 1, 2, 3, 4].map((c) => charAt(spans, c))).toStrictEqual([
-      "a",
-      "か\u3099",
-      "",
-      "",
-      "b",
+  it("全角の並びは wide、等幅の字に無い記号は 1 文字ずつ箱にする", () => {
+    expect(runsOf("ab 日本語…●✅é")).toStrictEqual([
+      { kind: "plain", s: "ab ", w: 3 },
+      { kind: "wide", s: "日本語", w: 6 },
+      { kind: "plain", s: "…", w: 1 },
+      { kind: "box", s: "●", w: 1 },
+      { kind: "box", s: "✅", w: 2 },
+      { kind: "plain", s: "é", w: 1 },
     ]);
+    expect(runsOf("")).toStrictEqual([]);
   });
 
-  it("桁から始まる文字を引く。2 桁の文字の途中には無い（先頭の桁に描いてある）", () => {
-    const spans = [{ s: "ab" }, { s: "日🇯🇵⚠\ufe0fx", fg: "syntax.name" }];
+  it("apart は、送り幅の違う全角の文字だけを、箱に分ける", () => {
+    expect(apart(runsOf("a漢〇字"), (c) => c === "〇")).toStrictEqual(
+      runsOf("a漢").concat([
+        { kind: "box", s: "〇", w: 2 },
+        { kind: "wide", s: "字", w: 2 },
+      ]),
+    );
+  });
+
+  it("全角の途中では切らず、省いた印も幅に入れる", () => {
+    expect(cut("日本語", 5)).toBe("日本");
+    expect(cut("日本語", 5, "…")).toBe("日本…");
+    expect(cut("abc", 3, "…")).toBe("abc");
+  });
+
+  it("桁から始まる文字を引く。2 桁以上の文字は先頭の桁に描いてあり、途中の桁には無い", () => {
+    const chars = (spans: Span[]) =>
+      Array.from({ length: spansWidth(spans) + 1 }, (_, c) => charAt(spans, c));
     expect(
-      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => charAt(spans, c)),
+      chars([{ s: "ab" }, { s: "日🇯🇵⚠\ufe0fx", fg: "syntax.name" }]),
     ).toStrictEqual(["a", "b", "日", "", "🇯🇵", "", "⚠\ufe0f", "", "x", ""]);
+    // shj が幅を決めた 1 文字は、その幅に数える
+    expect(
+      chars([{ s: "a" }, { s: "か\u3099", w: 3 }, { s: "b" }]),
+    ).toStrictEqual(["a", "か\u3099", "", "", "b", ""]);
   });
 }

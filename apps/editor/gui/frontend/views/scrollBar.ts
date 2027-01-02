@@ -1,6 +1,6 @@
 // 文章に重ねる細いスクロールバー。つまみは、スクロールのたびに transform だけを書き換える。
 
-import { barMarks, thumb } from "../features/geometry.ts";
+import { barMarks, thumb } from "../features/scroll_bar.ts";
 import type { Scroll, MarkKind } from "../../schema/wire.ts";
 
 const MARK_COLOR: Readonly<Record<MarkKind, string>> = {

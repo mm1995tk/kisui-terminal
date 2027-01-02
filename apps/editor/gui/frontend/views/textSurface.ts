@@ -10,7 +10,6 @@ import {
   gutterCols,
   hasSelection,
   hit,
-  numberOf,
   onRightHalf,
   selectionStrips,
   type Cell,
@@ -37,6 +36,7 @@ import {
   stripEl,
   underEl,
   type RowLook,
+  numberOf,
 } from "./rowDom.ts";
 import { ScrollBar } from "./scrollBar.ts";
 import { colorOf, SpanMaker } from "./spans.ts";

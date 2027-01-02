@@ -1,4 +1,4 @@
-// 設定の Dialog と、その Shortcut の Dialog の中のキーの判定。入力欄の中のキーは、入力欄が受ける。案内（placeKeys.ts）はこれと合っていること（placeKeys.test.ts）。
+// 設定の Dialog と、その Shortcut の Dialog の中のキーの判定。入力欄の中のキーは、入力欄が受ける。案内（placeKeys.ts）がこれと合っていることは、desktop/tests/place_keys.ts が確かめる。
 import type { KeyLike } from "../commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import { pickerKey, type PickerKey } from "../sessions/machineList.ts";

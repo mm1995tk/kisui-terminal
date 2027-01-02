@@ -17,7 +17,7 @@ export interface KeyLike extends ComposingKeyLike {
 }
 
 /** 動いている OS が macOS か。 */
-export function isMac(platform: string): boolean {
+function isMac(platform: string): boolean {
   return /mac|iphone|ipad/i.test(platform);
 }
 
@@ -30,10 +30,7 @@ export const IS_MAC =
  * フォーカスがどの要素にも無いときに起こる（Mac の実機では、どの場面で起こるかを確かめていない）。
  * このとき Cmd+W を受けないと、OS のメニューの「閉じる」にまで届いて、アプリの Window が閉じる（#83）。
  */
-export function isFocusLost(
-  target: unknown,
-  doc: Document = document,
-): boolean {
+function isFocusLost(target: unknown, doc: Document = document): boolean {
   return !target || target === doc.body || target === doc.documentElement;
 }
 
@@ -58,40 +55,36 @@ export function closeTarget(
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  describe("isFocusLost", () => {
-    it("body・html・null は、どこにも向いていない", () => {
-      const doc = { body: {}, documentElement: {} } as unknown as Document;
-      expect(isFocusLost(doc.body, doc)).toBe(true);
-      expect(isFocusLost(doc.documentElement, doc)).toBe(true);
-      expect(isFocusLost(null, doc)).toBe(true);
-      expect(isFocusLost({}, doc)).toBe(false);
-    });
+  const doc = { body: {}, documentElement: {} } as unknown as Document;
+  const inside = {};
+  const outside = {};
+
+  it("isFocusLost：body・html・null は、どこにも向いていない", () => {
+    for (const target of [doc.body, doc.documentElement, null])
+      expect(isFocusLost(target, doc)).toBe(true);
+    expect(isFocusLost(inside, doc)).toBe(false);
   });
 
   describe("closeTarget", () => {
-    const doc = { body: {}, documentElement: {} } as unknown as Document;
-    const inside = {};
     const card = { contains: (n: unknown) => n === inside };
-    it("ターミナルの欄の中（PDF の iframe を含む）とどこにも向いていないときは、欄", () => {
+
+    it("ターミナルの欄の中（PDF の iframe を含む）か、どこにも向いていないときは欄。欄の外（サイドバー・入力欄など）なら Dialog", () => {
       expect(closeTarget(inside, card, true, doc)).toBe("pane");
       expect(closeTarget(doc.body, card, true, doc)).toBe("pane");
       expect(closeTarget(null, null, true, doc)).toBe("pane");
+      expect(closeTarget(outside, card, true, doc)).toBe("window");
+      expect(closeTarget(outside, null, true, doc)).toBe("window");
     });
-    it("欄の外（サイドバー・入力欄など）や、欄が無いときは、Dialog", () => {
-      expect(closeTarget({}, card, true, doc)).toBe("window");
-      expect(closeTarget({}, null, true, doc)).toBe("window");
-    });
+
     it("欄を持つ画面が無いときは、どこにも向いていなくても Dialog", () => {
       expect(closeTarget(doc.body, card, false, doc)).toBe("window");
       expect(closeTarget(inside, card, false, doc)).toBe("window");
     });
   });
 
-  describe("isMac", () => {
-    it("macOS だけ true", () => {
-      expect(isMac("MacIntel")).toBe(true);
-      expect(isMac("Linux x86_64")).toBe(false);
-      expect(isMac("Win32")).toBe(false);
-    });
+  it("isMac は、macOS だけ真", () => {
+    expect(isMac("MacIntel")).toBe(true);
+    for (const other of ["Linux x86_64", "Win32"])
+      expect(isMac(other)).toBe(false);
   });
 }

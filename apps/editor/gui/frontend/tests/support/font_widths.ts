@@ -1,9 +1,6 @@
-// 箱に入れずに並べる文字（PLAIN と FULL）の送り幅を、同梱の等幅の字で確かめる。違う幅の文字が入ると、その後ろの文字の桁がずれる。
-import { expect, it } from "vitest";
+// 同梱の字のファイル（woff2）から、文字の送り幅を読む。
 import { readFileSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
-
-import { FULL, PLAIN } from "./cells.ts";
 
 /** woff2 の表の番号（よく使う表は、名前でなく番号で書いてある）。 */
 const CMAP = 0;
@@ -13,11 +10,9 @@ const GLYF = 10;
 const LOCA = 11;
 const NAMED = 63;
 
-/** 字のファイル（woff2）にある文字と、その送り幅。 */
-function advances(name: string): Map<number, number> {
-  const file = readFileSync(
-    new URL(`../../../../../ui-kit/assets/${name}.woff2`, import.meta.url),
-  );
+/** 同梱の字 name にある文字と、その送り幅。 */
+export function advances(name: string): Map<number, number> {
+  const file = readFileSync(`ui-kit/assets/${name}.woff2`);
   let at = 48;
   const number = () => {
     let n = 0;
@@ -65,24 +60,3 @@ function advances(name: string): Map<number, number> {
   }
   return out;
 }
-
-const chars = (re: RegExp) => {
-  const out: number[] = [];
-  for (let c = 0x20; c < 0x40000; c++)
-    if ((c < 0xd800 || c > 0xdfff) && re.test(String.fromCodePoint(c)))
-      out.push(c);
-  return out;
-};
-const show = (cs: number[]) =>
-  cs.map((c) => `${c.toString(16)} ${String.fromCodePoint(c)}`);
-
-for (const name of ["Regular", "Bold", "Italic", "BoldItalic"])
-  it(`JetBrains Mono ${name}：PLAIN は 1 桁の幅で並び、FULL は無い（代わりの字の 1em で出る）`, () => {
-    const has = advances(`JetBrainsMono-${name}`);
-    const cell = has.get(0x30);
-    expect(cell).toBeTruthy();
-    const plain = chars(PLAIN);
-    expect(plain.length > 600).toBeTruthy();
-    expect(show(plain.filter((c) => has.get(c) !== cell))).toStrictEqual([]);
-    expect(show(chars(FULL).filter((c) => has.has(c)))).toStrictEqual([]);
-  });

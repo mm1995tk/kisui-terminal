@@ -7,7 +7,7 @@ import {
 } from "solid-js";
 
 import type { PaneSidebar } from "#desktop/panes/app.ts";
-import { firstTree } from "../features/store.ts";
+import { firstTree } from "../features/view_tree.ts";
 import type { View } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
 

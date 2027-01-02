@@ -93,7 +93,7 @@ desktop/src/
     settings/               # 設定の画面：変えられる設定の一覧と値の決まり、読み書き、中のキー
     updates/
     scale/                  # 表示の大きさ
-    commands/               # コマンドの表（リーダーと Shortcut）、キーの書き方、コマンドを動かす、Window に頼む CLI の受け口（`windowRun.ts`。#511）、Window 全体に効く Command の CLI の受け持ち（`globalCommands.ts`・`noticeCommands.ts`）
+    commands/               # コマンドの表（リーダーの木と既定の Shortcut。`commands.ts`）と、そこから作るもの（今効く Shortcut `shortcuts.ts`・キーの受け方 `key_route.ts`・案内と `?` の一覧の行 `guide_rows.ts`）、キーの書き方、コマンドを動かす、Window に頼む CLI の受け口（`windowRun.ts`。#511）、Window 全体に効く Command の CLI の受け持ち（`globalCommands.ts`・`noticeCommands.ts`）
     compose.ts              # 機能の持ち物（各 controller）を作って、互いをつなぐ
     keyValueStore.ts        # 小さな記録の読み書きの受け口（機能をまたいで使う）
     urlOpen.ts              # URL のクリックの読み方と、開いてよい URL
@@ -310,6 +310,8 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | `tools/checks/window/keys_only.ts`          | ターミナルとエディタの見えない入力欄に、`data-keys-only` が付いている                                                                                                        |
 | `tools/checks/window/hidden_chars.ts`       | 見えない字（文字の向きを変える字など）を、そのまま書いていない                                                                                                               |
 | `tools/checks/window/page_overlay.ts` | ブラウザのページの上に重なる部品に `data-overlay` の印が付いている。CSS の `--pane-page-inset` が、ページを内側に寄せる幅（`pageInset`）と同じ |
+| `tools/checks/window/editor_grid.ts` | エディタの画面の行の高さが CSS と計算で同じで、桁の幅に CSS の単位 `ch` を使わず、桁の数の決まった文章を CSS で切らない |
+| `tools/checks/window/icon_ids.ts` | ファイルツリーの絵の中の id が、絵の名前で始まる（同じ画面に並ぶほかの絵と重ならない） |
 | `desktop/tests/`                             | 機能の持ち物のつなぎ（`features/compose.ts`）。偽の native 側（kisui serve と内蔵ブラウザの代わり。`support/`）につないで、起動・移る・閉じる・タブを足す・プロキシなどの流れが通ること。流れごとに 1 ファイル |
 
 リポジトリの決まりを、ソースを読んで確かめる検査は、`tools/checks/` に置く（プロダクトのコードの隣に置かない）。既製の lint かコンパイラで止められるものは、そちらに任せる。
