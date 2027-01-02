@@ -1,6 +1,7 @@
-package prhost
+package prhost_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -21,72 +23,43 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
-// The host of the URL of a remote, in the forms git takes.
-func TestRemoteHost(t *testing.T) {
-	for remote, want := range map[string]string{
-		"https://github.com/o/r.git":                 "github.com",
-		"https://GitLab.com/group/sub/r.git":         "gitlab.com",
-		"https://user:secret@gitlab.com/g/r":         "gitlab.com",
-		"http://git.example.com:8080/g/r.git":        "git.example.com",
-		"ssh://git@gitlab.example.com:2222/g/r.git":  "gitlab.example.com",
-		"git@gitlab.com:group/r.git":                 "gitlab.com",
-		"git@github.com:o/r.git":                     "github.com",
-		"work:o/r.git":                               "work",
-		"gitlab.com:group/r.git":                     "gitlab.com",
-		"git://example.com/r.git":                    "example.com",
-		"/srv/git/r.git":                             "",
-		"../r.git":                                   "",
-		"./a:b/r.git":                                "",
-		"file:///srv/git/r.git":                      "",
-		"":                                           "",
-		"https://exa mple.com/r":                     "",
-		"git@bad host:o/r.git":                       "",
-		"http://local_proxy@127.0.0.1:1234/git/o/r":  "127.0.0.1",
-		"https://[::1]:8443/g/r.git":                 "::1",
-		"ssh://git@ssh.github.com:443/o/r.git":       "ssh.github.com",
-		"git@github.example-corp.com:team/app.git":   "github.example-corp.com",
-		"https://codeberg.org/o/r.git":               "codeberg.org",
-		"git@gitlab-work:group/r.git":                "gitlab-work",
-		"https://gitlab.com.evil.example/group/r":    "gitlab.com.evil.example",
-		"https://example.com/gitlab.com/group/r.git": "example.com",
-	} {
-		if got := remoteHost(remote); got != want {
-			t.Errorf("remoteHost(%q) = %q, want %q", remote, got, want)
-		}
-	}
-}
-
 // Which kind of server a host is. Only gitlab.com and a host the user named
 // are GitLab: every other host, and no host at all, is GitHub, as before
 // there was a choice.
 func TestPRHostKind(t *testing.T) {
-	named := map[string]string{"git.example.com": "gitlab", "gitlab.example.com": "gitlab", "gitlab.internal": "github", "odd.example.com": "bitbucket", "gitlab-work": "gitlab"}
+	kind := kinds(t)
+	root := glabfake.Repo(t, "https://example.com/g/r.git")
+	on := func(host string) string {
+		glGit(t, root, "remote", "set-url", "origin", "git@"+host+":g/r.git")
+		return kind(root)
+	}
+	prSettingsFor(t, map[string]string{"git.example.com": "gitlab", "gitlab.example.com": "gitlab", "gitlab.internal": "github", "odd.example.com": "bitbucket", "gitlab-work": "gitlab"}, "")
 	for host, want := range map[string]string{
-		"":                        hostGitHub,
-		"github.com":              hostGitHub,
-		"ssh.github.com":          hostGitHub,
-		"github.example-corp.com": hostGitHub, // GitHub Enterprise
-		"git.corp.example":        hostGitHub, // GitHub Enterprise, or anything
-		"work":                    hostGitHub, // the alias of an SSH host
-		"127.0.0.1":               hostGitHub,
-		"codeberg.org":            prdata.Forgejo,
-		"gitlab.com.evil.example": hostGitHub, // a name that looks like GitLab is not enough
-		"gitlab.example.org":      hostGitHub,
-		"mygitlab.example.com":    hostGitHub,
-		"example.com":             hostGitHub,
-		"gitlab.com":              prdata.GitLab,
-		"gitlab.example.com":      prdata.GitLab, // named by the user
-		"git.example.com":         prdata.GitLab, // named by the user
-		"gitlab-work":             prdata.GitLab, // an alias, named by the user
-		"gitlab.internal":         hostGitHub,    // the user says otherwise
-		"odd.example.com":         hostGitHub,    // a kind this version does not know
+		"github.com":              onGitHub,
+		"ssh.github.com":          onGitHub,
+		"github.example-corp.com": onGitHub, // GitHub Enterprise
+		"git.corp.example":        onGitHub, // GitHub Enterprise, or anything
+		"work":                    onGitHub, // the alias of an SSH host
+		"127.0.0.1":               onGitHub,
+		"codeberg.org":            onForgejo,
+		"gitlab.com.evil.example": onGitHub, // a name that looks like GitLab is not enough
+		"gitlab.example.org":      onGitHub,
+		"mygitlab.example.com":    onGitHub,
+		"example.com":             onGitHub,
+		"gitlab.com":              onGitLab,
+		"gitlab.example.com":      onGitLab, // named by the user
+		"git.example.com":         onGitLab, // named by the user
+		"gitlab-work":             onGitLab, // an alias, named by the user
+		"gitlab.internal":         onGitHub, // the user says otherwise
+		"odd.example.com":         onGitHub, // a kind this version does not know
 	} {
-		if got := prHostKind(host, named); got != want {
-			t.Errorf("prHostKind(%q) = %q, want %q", host, got, want)
+		if got := on(host); got != want {
+			t.Errorf("%s is %s, want %s", host, got, want)
 		}
 	}
-	if got := prHostKind("git.example.com", nil); got != hostGitHub {
-		t.Errorf("a host nobody named = %q", got)
+	prSettingsFor(t, nil, "")
+	if got := on("git.example.com"); got != onGitHub {
+		t.Errorf("a host nobody named is %s", got)
 	}
 }
 
@@ -102,18 +75,30 @@ func glGit(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// prSettingsFor sets the settings of pull requests for the test.
-func prSettingsFor(t *testing.T, hosts map[string]string, stateDir string) {
+// prSettingsFor sets the settings of pull requests for the test: the kind of
+// each of hosts, and the folder that the state directory of the editor is in
+// ("": there is none).
+func prSettingsFor(t *testing.T, hosts map[string]string, stateHome string) {
 	t.Helper()
-	prSettings.Lock()
-	oldHosts, oldDir := prSettings.hosts, prSettings.stateDir
-	prSettings.hosts, prSettings.stateDir = hosts, stateDir
-	prSettings.Unlock()
-	t.Cleanup(func() {
-		prSettings.Lock()
-		prSettings.hosts, prSettings.stateDir = oldHosts, oldDir
-		prSettings.Unlock()
-	})
+	use := func(hosts map[string]string, stateHome string) {
+		env := map[string]string{"XDG_STATE_HOME": stateHome}
+		if stateHome == "" {
+			env["HOME"], env["USERPROFILE"] = "", "" // where it is by default
+		}
+		for k, v := range env {
+			if was, ok := os.LookupEnv(k); ok {
+				defer os.Setenv(k, was)
+			} else {
+				defer os.Unsetenv(k)
+			}
+			os.Setenv(k, v)
+		}
+		var cfg settings.Config
+		cfg.PR.Hosts = hosts
+		prhost.UseSettings(&cfg, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	}
+	use(hosts, stateHome)
+	t.Cleanup(func() { use(nil, "") })
 }
 
 // The host of a folder comes from its remote origin, and is GitHub whenever
@@ -121,12 +106,14 @@ func prSettingsFor(t *testing.T, hosts map[string]string, stateDir string) {
 // without the remote, and one that is not trusted.
 func TestPRHostOfFolder(t *testing.T) {
 	prSettingsFor(t, map[string]string{"git.example.com": "gitlab"}, "")
+	kind := kinds(t)
 	isGitLab := func(root string) bool {
-		_, ok := prHostOf(root).(gitlabHost)
-		if _, gh := prHostOf(root).(githubHost); gh == ok {
-			t.Fatalf("the host of %s is neither or both", root)
+		t.Helper()
+		on := kind(root)
+		if on != onGitLab && on != onGitHub {
+			t.Errorf("the host of %s is %s", root, on)
 		}
-		return ok
+		return on == onGitLab
 	}
 	if isGitLab(t.TempDir()) {
 		t.Error("a folder that is not a repository is on GitLab")
@@ -171,70 +158,64 @@ func TestPRHostOfFolder(t *testing.T) {
 	root = glabfake.Repo(t, "https://gitlab.com/group/r.git")
 	extcmd.Restrict(root, extcmd.Full)
 	defer extcmd.Restrict(root, extcmd.Off)
-	if !isGitLab(root) {
-		t.Error("a folder that is not trusted is not GitLab")
+	// gh would run there, and glab does not
+	if _, err := prhost.List(root); !errors.Is(err, extcmd.ErrRestricted) {
+		t.Errorf("a folder that is not trusted is not GitLab: err = %v", err)
 	}
 }
 
 // The settings name the kind of a host, and reading them again takes the
-// names away again.
+// names away again. The editor's own notes are kept in its state directory.
 func TestUsePRSettings(t *testing.T) {
 	prSettingsFor(t, nil, "")
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	kind := kinds(t)
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
 	root := glabfake.Repo(t, "https://git.example.com/g/r.git")
-	if prHostKindOf(root) != hostGitHub {
-		t.Fatal("a host nobody named is not GitHub")
+	if got := kind(root); got != onGitHub {
+		t.Fatalf("a host nobody named is %s", got)
 	}
-	config2 := settings.Config{
-		PR: settings.PR{Hosts: map[string]string{"git.example.com": "gitlab"}},
-		Editor: settings.Editor{
-			AutoSave:       false,
-			AutoSaveDelay:  0,
-			WatchFiles:     false,
-			MermaidCommand: "",
-			LineNumber:     "",
-			FileIcons:      false,
-			MouseHover:     false,
-			IndentGuides:   false,
-			Theme:          "",
-		},
-		Keys:      settings.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    settings.Search{Exclude: nil, Include: nil},
-		Languages: nil,
-		Servers:   nil,
-		Sources:   nil,
-		Warnings:  nil,
+	use := func(hosts map[string]string, o settings.Options) {
+		var cfg settings.Config
+		cfg.PR.Hosts = hosts
+		prhost.UseSettings(&cfg, o)
 	}
-	UseSettings(&config2, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	if prHostKindOf(root) != prdata.GitLab {
-		t.Error("the host the settings name is not GitLab")
+	use(map[string]string{"git.example.com": "gitlab"}, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	if got := kind(root); got != onGitLab {
+		t.Errorf("the host the settings name as GitLab is %s", got)
 	}
-	if dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "shijimi-editor"); prSettings.stateDir != dir {
-		t.Errorf("state directory = %q, want %q", prSettings.stateDir, dir)
+	info := prdata.Info{
+		ID:          "42",
+		Number:      7,
+		URL:         "https://git.example.com/g/r/-/merge_requests/7",
+		Host:        prdata.GitLab,
+		Title:       "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
 	}
-	config3 := settings.Config{
-		Editor: settings.Editor{
-			AutoSave:       false,
-			AutoSaveDelay:  0,
-			WatchFiles:     false,
-			MermaidCommand: "",
-			LineNumber:     "",
-			FileIcons:      false,
-			MouseHover:     false,
-			IndentGuides:   false,
-			Theme:          "",
-		},
-		Keys:      settings.Keys{Normal: nil, Insert: nil, Select: nil},
-		Search:    settings.Search{Exclude: nil, Include: nil},
-		PR:        settings.PR{Hosts: nil},
-		Languages: nil,
-		Servers:   nil,
-		Sources:   nil,
-		Warnings:  nil,
+	if err := prhost.SetViewed(root, &info, "a.go", true); err != nil {
+		t.Fatal(err)
 	}
-	UseSettings(&config3, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	if prHostKindOf(root) != hostGitHub {
-		t.Error("the name stayed after the settings lost it")
+	if notes, err := os.ReadDir(filepath.Join(state, "shijimi-editor", "pr-viewed")); err != nil || len(notes) != 1 {
+		t.Errorf("the notes in the state directory: %v, %v", notes, err)
+	}
+	use(nil, settings.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false})
+	if got := kind(root); got != onGitHub {
+		t.Errorf("after the settings lost the name the host is %s", got)
+	}
+	info.Host = prdata.Forgejo
+	glGit(t, root, "remote", "set-url", "origin", "https://codeberg.org/g/r.git")
+	if err := prhost.SetViewed(root, &info, "a.go", true); err != nil {
+		t.Fatal(err)
+	}
+	if notes, err := os.ReadDir(filepath.Join(state, "shijimi-editor-nightly", "pr-viewed")); err != nil || len(notes) != 1 {
+		t.Errorf("the notes in the state directory of a nightly build: %v, %v", notes, err)
 	}
 }
 
@@ -273,20 +254,20 @@ func TestGitLabMergeRequests(t *testing.T) {
 		}
 		return strings.Replace(one, `"opened"`, `"`+state+`"`, 1), nil
 	})
-	h := gitlabHost{root: glRepo(t)}
+	root := glRepo(t)
 
-	prs, err := h.listPRs()
+	prs, err := prhost.List(root)
 	if err != nil || len(prs) != 2 || prs[0].Number != 7 || prs[0].Title != "t" || prs[0].HeadRefName != "feature" || !prs[0].IsDraft || prs[0].Author.Login != "u" || prs[1].Number != 8 || !prs[1].IsDraft {
 		t.Errorf("prs = %+v, %v", prs, err)
 	}
 	checkCalls(t, "list", calls, "api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100")
 
-	if _, err := h.branchPRs("feat/a b&state=all:id#x"); err != nil {
+	if _, err := prhost.OfBranch(root, "feat/a b&state=all:id#x"); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "branch", calls, "api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100&source_branch=feat%2Fa+b%26state%3Dall%3Aid%23x")
 
-	pr, err := h.viewPR(7)
+	pr, err := prhost.View(root, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +292,7 @@ func TestGitLabMergeRequests(t *testing.T) {
 	checkCalls(t, "view", calls, "api --method GET projects/g%2Fr/merge_requests/7")
 	for gl, want := range map[string]string{"merged": "MERGED", "closed": "CLOSED", "locked": "OPEN", "opened": "OPEN"} {
 		state = gl
-		if pr, err := h.viewPR(7); err != nil || pr.State != want {
+		if pr, err := prhost.View(root, 7); err != nil || pr.State != want {
 			t.Errorf("state %s = %+v, %v", gl, pr, err)
 		}
 	}
@@ -331,7 +312,7 @@ func TestGitLabViewOfBranch(t *testing.T) {
 		}
 		return one, nil
 	})
-	pr, err := View(root, 0)
+	pr, err := prhost.View(root, 0)
 	if err != nil || pr.Number != 9 {
 		t.Fatalf("pr = %+v, %v", pr, err)
 	}
@@ -339,7 +320,7 @@ func TestGitLabViewOfBranch(t *testing.T) {
 		"api --method GET projects/g%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature",
 		"api --method GET projects/g%2Fr/merge_requests/9")
 	list = `[]`
-	if _, err := View(root, 0); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabNoMR) {
+	if _, err := prhost.View(root, 0); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabNoMR) {
 		t.Errorf("no merge request: err = %v", err)
 	}
 	for _, bad := range []string{
@@ -348,7 +329,7 @@ func TestGitLabViewOfBranch(t *testing.T) {
 		`{"iid":9,"project_id":1,"target_branch":"main"}`,
 	} {
 		one = bad
-		if _, err := View(root, 9); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabBadPR) {
+		if _, err := prhost.View(root, 9); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabBadPR) {
 			t.Errorf("%s: err = %v", bad, err)
 		}
 	}
@@ -361,7 +342,7 @@ func TestGitLabErrors(t *testing.T) {
 	fakeGlab(t, func(method, endpoint string) (string, error) {
 		return answer, errors.New("glab: 404 Not Found (HTTP 404)")
 	})
-	h := gitlabHost{root: glRepo(t)}
+	root := glRepo(t)
 	for body, want := range map[string]string{
 		`{"message":"404 Project Not Found\nmore"}`:  "GitLab: 404 Project Not Found",
 		`{"error":"insufficient_scope"}`:             "GitLab: insufficient_scope",
@@ -372,7 +353,7 @@ func TestGitLabErrors(t *testing.T) {
 		`[{"message":"an item of a list is not a word"}]`: "glab: 404 Not Found (HTTP 404)",
 	} {
 		answer = body
-		if _, err := h.listPRs(); err == nil || err.Error() != want {
+		if _, err := prhost.List(root); err == nil || err.Error() != want {
 			t.Errorf("%s: err = %v, want %s", body, err, want)
 		}
 	}
@@ -405,7 +386,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	glGit(t, server, "update-ref", "refs/merge-requests/7/head", head)
 	glGit(t, server, "update-ref", "refs/pull/7/head", base) // not the ref of GitLab
 
-	h := gitlabHost{root: root}
+	serve(t, root, "git@gitlab.com:team/app.git", server)
 	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
@@ -425,7 +406,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	if prdata.SyncWith(root, head).Known {
 		t.Fatal("the head is there before the fetch")
 	}
-	h.fetchPR(pr)
+	prhost.Fetch(root, pr)
 	if s := prdata.SyncWith(root, head); !s.Known || s.Behind != 2 || s.Ahead != 0 {
 		t.Errorf("after the fetch: %+v", s)
 	}
@@ -434,12 +415,11 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	}
 
 	// glab is told the project of origin
-	glGit(t, root, "remote", "set-url", "origin", "https://gitlab.com/team/app.git")
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
 	os.WriteFile(filepath.Join(bin, "glab"), []byte("#!/bin/sh\nprintf '%s ' \"$@\" >> "+log+"\n"), 0o755)
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if err := h.checkoutPR(pr); err != nil {
+	if err := prhost.Checkout(root, pr); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(log); string(b) != "mr checkout 7 --repo https://gitlab.com/team/app " {
@@ -500,7 +480,7 @@ func TestGitLabLoadReview(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	d, err := gitlabHost{root: glRepo(t)}.loadReview(pr)
+	d, err := prhost.LoadReview(glRepo(t), pr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -540,7 +520,7 @@ func TestGitLabLoadReview(t *testing.T) {
 // whose id is not what GitLab gives is not put into a request.
 func TestGitLabReplyAndResolve(t *testing.T) {
 	calls := fakeGlab(t, func(method, endpoint string) (string, error) { return `{}`, nil })
-	h := gitlabHost{root: glRepo(t)}
+	root := glRepo(t)
 	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
@@ -557,23 +537,23 @@ func TestGitLabReplyAndResolve(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	if err := h.replyThread(pr, "0a1b2c", "hello\n@file \"quoted\""); err != nil {
+	if err := prhost.Reply(root, pr, "0a1b2c", "hello\n@file \"quoted\""); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "reply", calls, `api --method POST projects/42/merge_requests/7/discussions/0a1b2c/notes`+jsonIn+` <<< {"body":"hello\n@file \"quoted\""}`)
-	if err := h.resolveThread(pr, "0a1b2c", true); err != nil {
+	if err := prhost.Resolve(root, pr, "0a1b2c", true); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "resolve", calls, `api --method PUT projects/42/merge_requests/7/discussions/0a1b2c`+jsonIn+` <<< {"resolved":true}`)
-	if err := h.resolveThread(pr, "0a1b2c", false); err != nil {
+	if err := prhost.Resolve(root, pr, "0a1b2c", false); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "reopen", calls, `api --method PUT projects/42/merge_requests/7/discussions/0a1b2c`+jsonIn+` <<< {"resolved":false}`)
 	for _, id := range []string{"", "../../7", ":id", "a/b", "abc?x=1", "PRRT_x"} {
-		if err := h.replyThread(pr, id, "x"); err == nil {
+		if err := prhost.Reply(root, pr, id, "x"); err == nil {
 			t.Errorf("thread %q was replied to", id)
 		}
-		if err := h.resolveThread(pr, id, true); err == nil {
+		if err := prhost.Resolve(root, pr, id, true); err == nil {
 			t.Errorf("thread %q was resolved", id)
 		}
 	}
@@ -662,152 +642,17 @@ func TestGitLabReplyAndResolve(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}} {
-		if err := h.replyThread(bad, "0a", "x"); err == nil {
+		if err := prhost.Reply(root, bad, "0a", "x"); err == nil {
 			t.Errorf("pull request %+v was replied to", bad)
 		}
-		if _, err := h.loadReview(bad); err == nil {
+		if _, err := prhost.LoadReview(root, bad); err == nil {
 			t.Errorf("pull request %+v was read", bad)
 		}
-		if err := h.submitReview(bad, "COMMENT", "x", nil); err == nil {
+		if err := prhost.Submit(root, bad, "COMMENT", "x", nil); err == nil {
 			t.Errorf("pull request %+v was reviewed", bad)
 		}
 	}
 	checkCalls(t, "bad ids", calls)
-}
-
-// Where a line of the new side is in a diff, as GitLab names lines.
-func TestGlLineOf(t *testing.T) {
-	// old: 1 a, 2 b, 3 c, 4 d, 5 e, 6 f, 7 g, 8 h, 9 i, 10 j, 11 k, 12 l
-	// new: a, B1, B2 (for b), c, d, e, f, g, h, i (j removed), k, l, M
-	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n\\ No newline at end of file\n"
-	for line, want := range map[int]glLine{
-		1: {
-			new:     1,
-			old:     1,
-			added:   false,
-			removed: false,
-		},
-		2: {
-			new:     2,
-			old:     3,
-			added:   true,
-			removed: false,
-		}, // the old side stands after b there
-		3: {
-			new:     3,
-			old:     3,
-			added:   true,
-			removed: false,
-		},
-		4: {
-			new:     4,
-			old:     3,
-			added:   false,
-			removed: false,
-		},
-		5: {
-			new:     5,
-			old:     4,
-			added:   false,
-			removed: false,
-		},
-		6: {
-			new:     6,
-			old:     5,
-			added:   false,
-			removed: false,
-		}, // between the hunks
-		7: {
-			new:     7,
-			old:     6,
-			added:   false,
-			removed: false,
-		},
-		8: {
-			new:     8,
-			old:     7,
-			added:   false,
-			removed: false,
-		},
-		10: {
-			new:     10,
-			old:     9,
-			added:   false,
-			removed: false,
-		},
-		11: {
-			new:     11,
-			old:     11,
-			added:   false,
-			removed: false,
-		},
-		12: {
-			new:     12,
-			old:     12,
-			added:   false,
-			removed: false,
-		},
-		13: {
-			new:     13,
-			old:     13,
-			added:   true,
-			removed: false,
-		},
-		20: {
-			new:     20,
-			old:     19,
-			added:   false,
-			removed: false,
-		}, // past the diff
-	} {
-		if got := glLineOf(text, prline.Head, line); got != want {
-			t.Errorf("line %d = %+v, want %+v", line, got, want)
-		}
-	}
-	// a new file: GitLab counts its old side from 0
-	if got := glLineOf("@@ -0,0 +1,2 @@\n+x\n+y\n", prline.Head, 2); got != (glLine{
-		new:     2,
-		old:     0,
-		added:   true,
-		removed: false,
-	}) {
-		t.Errorf("new file: %+v", got)
-	}
-	// no diff (a file only renamed): every line is unchanged
-	if got := glLineOf("", prline.Head, 4); got != (glLine{
-		new:     4,
-		old:     4,
-		added:   false,
-		removed: false,
-	}) {
-		t.Errorf("no diff: %+v", got)
-	}
-	// the output of git: the headers of the file are not lines
-	git := "diff --git a/a.go b/a.go\nindex 1..2 100644\n--- a/a.go\n+++ b/a.go\n@@ -3,3 +3,4 @@ func x() {\n c\n+N\n d\n e\n"
-	if got := glLineOf(git, prline.Head, 4); got != (glLine{
-		new:     4,
-		old:     4,
-		added:   true,
-		removed: false,
-	}) {
-		t.Errorf("git diff, added: %+v", got)
-	}
-	if got := glLineOf(git, prline.Head, 5); got != (glLine{
-		new:     5,
-		old:     4,
-		added:   false,
-		removed: false,
-	}) {
-		t.Errorf("git diff, unchanged: %+v", got)
-	}
-	if got := glLineOf(git, prline.Head, 2); got != (glLine{
-		new:     2,
-		old:     2,
-		added:   false,
-		removed: false,
-	}) {
-		t.Errorf("git diff, before the hunk: %+v", got)
-	}
 }
 
 // What is sent to GitLab for a review: the drafts with their places, the
@@ -823,7 +668,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 	}
 	r := glabfake.New()
 	calls := fakeGlab(t, r.Answer)
-	h := gitlabHost{root: glRepo(t)}
+	root := glRepo(t)
 	info := prdata.Info{
 		ID:          "42",
 		Number:      7,
@@ -895,7 +740,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 	// the SHA-1 of "a.go" (printf a.go | sha1sum) starts the line codes
 	const sha = "1bf4fdcca6c69b16320601b75601e06a8a68d102"
 	shas := `"base_sha":"BASE","head_sha":"` + glabfake.Head + `",`
-	if err := h.submitReview(pr, "REQUEST_CHANGES", "body", threads); err != nil {
+	if err := prhost.Submit(root, pr, "REQUEST_CHANGES", "body", threads); err != nil {
 		t.Fatal(err)
 	}
 	prelude := []string{get("/draft_notes?per_page=1"), get("")}
@@ -913,7 +758,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 		get("/reviewers?per_page=100&page=1"),
 	)...)
 
-	if err := h.submitReview(pr, "COMMENT", "only a word", nil); err != nil {
+	if err := prhost.Submit(root, pr, "COMMENT", "only a word", nil); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "comment", calls, append(prelude,
@@ -921,7 +766,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 		post("/draft_notes/bulk_publish", ""),
 	)...)
 
-	if err := h.submitReview(pr, "APPROVE", "", nil); err != nil {
+	if err := prhost.Submit(root, pr, "APPROVE", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "approve", calls, append(prelude,
@@ -931,7 +776,7 @@ func TestGitLabSubmitReview(t *testing.T) {
 
 	// one who has approved is not made to approve again
 	r.Approved = true
-	if err := h.submitReview(pr, "APPROVE", "fine", nil); err != nil {
+	if err := prhost.Submit(root, pr, "APPROVE", "fine", nil); err != nil {
 		t.Fatal(err)
 	}
 	checkCalls(t, "approve again", calls, append(prelude,
@@ -983,7 +828,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 			Pending:  false,
 		},
 	}
-	h := gitlabHost{root: glRepo(t)}
+	root := glRepo(t)
 	// tail returns the runs after the first n, as "METHOD endpoint"
 	tail := func(calls *[]glabfake.Call, n int) string {
 		var out []string
@@ -999,7 +844,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	r := glabfake.New()
 	r.Drafts = `[{"id":1}]`
 	calls := fakeGlab(t, r.Answer)
-	err := h.submitReview(pr, "COMMENT", "body", threads)
+	err := prhost.Submit(root, pr, "COMMENT", "body", threads)
 	if err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabPendingDraft) {
 		t.Errorf("a draft left over: err = %v", err)
 	}
@@ -1016,7 +861,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		r = glabfake.New()
 		r.MR = moved
 		calls = fakeGlab(t, r.Answer)
-		err = h.submitReview(pr, "APPROVE", "body", threads)
+		err = prhost.Submit(root, pr, "APPROVE", "body", threads)
 		if err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitLabMoved) {
 			t.Errorf("moved on: err = %v", err)
 		}
@@ -1030,7 +875,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		r = glabfake.New()
 		r.Version = version
 		calls = fakeGlab(t, r.Answer)
-		err = h.submitReview(pr, "REQUEST_CHANGES", "body", nil)
+		err = prhost.Submit(root, pr, "REQUEST_CHANGES", "body", nil)
 		if got := err != nil && dicttest.In(msg.Of(err).String(), dict.Dict.GitLabNoRequest); got != refused {
 			t.Errorf("GitLab %s: err = %v", version, err)
 		}
@@ -1038,7 +883,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 			t.Errorf("GitLab %s: ran %s", version, got)
 		}
 		// a comment does not ask for the version
-		if err := h.submitReview(pr, "COMMENT", "body", nil); err != nil {
+		if err := prhost.Submit(root, pr, "COMMENT", "body", nil); err != nil {
 			t.Errorf("GitLab %s, a comment: err = %v", version, err)
 		}
 		if got := tail(calls, 0); strings.Contains(got, "version") {
@@ -1049,7 +894,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	r = glabfake.New()
 	r.FailOn = "GET version"
 	fakeGlab(t, r.Answer)
-	if err := h.submitReview(pr, "REQUEST_CHANGES", "body", nil); err != nil {
+	if err := prhost.Submit(root, pr, "REQUEST_CHANGES", "body", nil); err != nil {
 		t.Errorf("no version: err = %v", err)
 	}
 
@@ -1066,7 +911,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		Outdated: false,
 		Pending:  false,
 	}
-	err = h.submitReview(pr, "COMMENT", "", append(threads[:1:1], &thread))
+	err = prhost.Submit(root, pr, "COMMENT", "", append(threads[:1:1], &thread))
 	if err == nil || !strings.HasPrefix(err.Error(), "zzz.go: ") {
 		t.Errorf("not in the diff: err = %v", err)
 	}
@@ -1086,7 +931,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		r = glabfake.New()
 		r.FailOn = c.failOn
 		calls = fakeGlab(t, r.Answer)
-		err = h.submitReview(pr, c.event, "body", threads)
+		err = prhost.Submit(root, pr, c.event, "body", threads)
 		if err == nil || err.Error() != "GitLab: no" {
 			t.Errorf("%s, %s fails: err = %v", c.event, c.failOn, err)
 		}
@@ -1109,7 +954,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 		}
 		return r.Answer(method, endpoint)
 	})
-	err = h.submitReview(pr, "COMMENT", "body", threads)
+	err = prhost.Submit(root, pr, "COMMENT", "body", threads)
 	if err == nil || !strings.HasPrefix(err.Error(), "a.go: GitLab: 400 Bad request") {
 		t.Errorf("a draft fails: err = %v", err)
 	}
@@ -1157,8 +1002,8 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 		{what: "the user cannot be read", reviewers: "", failOn: "GET user"},
 	} {
 		calls := fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
-		err := gitlabHost{root: root}.submitReview(pr, "REQUEST_CHANGES", "body", threads)
-		var but *SentBut
+		err := prhost.Submit(root, pr, "REQUEST_CHANGES", "body", threads)
+		var but *prhost.SentBut
 		if !errors.As(err, &but) || !dicttest.Is(but.Msg, dict.Dict.GitLabNotRequested) || !strings.Contains(but.Error(), pr.URL) {
 			t.Errorf("%s: err = %v", c.what, err)
 		}
@@ -1168,6 +1013,59 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 			}
 		}
 	}
+}
+
+// placeOn sends a comment on lines of path to the merge request of r, and
+// returns the place GitLab is given for it: the number of its last line on the
+// new and the old side, and the range of its lines.
+func placeOn(t *testing.T, root string, r *glabfake.Review, path string, lines prline.Range) (string, error) {
+	t.Helper()
+	var mr struct {
+		SHA string `json:"sha"`
+	}
+	if err := json.Unmarshal([]byte(r.MR), &mr); err != nil {
+		t.Fatal(err)
+	}
+	calls := fakeGlab(t, r.Answer)
+	info := prdata.Info{
+		ID:          "42",
+		Number:      7,
+		HeadRefOid:  mr.SHA,
+		URL:         "https://gitlab.com/g/r/-/merge_requests/7",
+		Host:        prdata.GitLab,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
+	err := prhost.Submit(root, &info, "COMMENT", "", []*prdata.Thread{{
+		Path:     path,
+		Lines:    lines,
+		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
+		ID:       "",
+		File:     false,
+		Resolved: false,
+		Outdated: false,
+		Pending:  false,
+	}})
+	place := ""
+	for _, c := range *calls {
+		if !strings.Contains(c.Args, "--method POST projects/42/merge_requests/7/draft_notes ") {
+			continue
+		}
+		var note struct {
+			Position map[string]any `json:"position"`
+		}
+		if err := json.Unmarshal([]byte(c.Stdin), &note); err != nil {
+			t.Fatal(err)
+		}
+		place = fmt.Sprintf("new=%v old=%v range=%v", note.Position["new_line"], note.Position["old_line"], note.Position["line_range"])
+	}
+	return place, err
 }
 
 // The diff of a large file, which GitLab leaves out, is made by git.
@@ -1180,57 +1078,24 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "big.txt"), []byte("N\na\nb\nc\n"), 0o644)
 	glGit(t, root, "commit", "-qam", "head")
 	head := glGit(t, root, "rev-parse", "HEAD")
-	h := gitlabHost{root: root}
-	refs := glDiffRefs{BaseSha: base, StartSha: base, HeadSha: head}
-	diffs := map[string]glFileDiff{"big.txt": {
-		OldPath:   "big.txt",
-		NewPath:   "big.txt",
-		TooLarge:  true,
-		Diff:      "",
-		Collapsed: false,
-	}}
-	thread := prdata.Thread{
-		Path:     "big.txt",
-		Lines:    prline.Line(prline.Head, 1),
-		ID:       "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-		Comments: nil,
+	r := glabfake.New()
+	from := func(base string) {
+		r.MR = fmt.Sprintf(`{"iid":7,"project_id":42,"sha":%q,"diff_refs":{"base_sha":%q,"start_sha":%q,"head_sha":%q}}`, head, base, base, head)
 	}
-	pos, err := h.position(refs, diffs, &thread)
-	if err != nil || pos["new_line"] != 1 || pos["old_line"] != nil {
-		t.Errorf("the added line: %v, %v", pos, err)
-	}
-	thread2 := prdata.Thread{
-		Path:     "big.txt",
-		Lines:    prline.Line(prline.Head, 3),
-		ID:       "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-		Comments: nil,
-	}
-	pos, err = h.position(refs, diffs, &thread2)
-	if err != nil || pos["new_line"] != 3 || pos["old_line"] != 2 {
-		t.Errorf("an unchanged line: %v, %v", pos, err)
+	from(base)
+	for _, left := range []string{"too_large", "collapsed"} {
+		r.Diffs = `[{"old_path":"big.txt","new_path":"big.txt","diff":"","` + left + `":true}]`
+		if got, err := placeOn(t, root, r, "big.txt", prline.Line(prline.Head, 1)); err != nil || got != "new=1 old=<nil> range=<nil>" {
+			t.Errorf("%s, the added line: %s, %v", left, got, err)
+		}
+		if got, err := placeOn(t, root, r, "big.txt", prline.Line(prline.Head, 3)); err != nil || got != "new=3 old=2 range=<nil>" {
+			t.Errorf("%s, an unchanged line: %s, %v", left, got, err)
+		}
 	}
 	// without the commits there is no diff to read the line from
-	refs = glDiffRefs{BaseSha: strings.Repeat("0", 40), StartSha: base, HeadSha: head}
-	thread3 := prdata.Thread{
-		Path:     "big.txt",
-		Lines:    prline.Line(prline.Head, 3),
-		ID:       "",
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-		Comments: nil,
-	}
-	if _, err := h.position(refs, diffs, &thread3); err == nil {
-		t.Error("a diff of a commit that is not there gave a place")
+	from(strings.Repeat("0", 40))
+	if got, err := placeOn(t, root, r, "big.txt", prline.Line(prline.Head, 3)); err == nil || got != "" {
+		t.Errorf("a diff of a commit that is not there gave a place: %s, %v", got, err)
 	}
 }
 
@@ -1238,8 +1103,9 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 // when the review is read again, and a file that changed since is not viewed
 // any more.
 func TestGitLabViewed(t *testing.T) {
-	state := t.TempDir()
-	prSettingsFor(t, nil, state)
+	home := t.TempDir()
+	state := filepath.Join(home, "shijimi-editor")
+	prSettingsFor(t, nil, home)
 	fakeGlab(t, func(method, endpoint string) (string, error) { return `[]`, nil })
 	root := glabfake.Repo(t, "https://gitlab.com/g/r.git")
 	os.WriteFile(filepath.Join(root, "a.go"), []byte("a\n"), 0o644)
@@ -1265,7 +1131,7 @@ func TestGitLabViewed(t *testing.T) {
 	pr := &info
 	viewed := func(pr *prdata.Info) string {
 		t.Helper()
-		d, err := LoadReview(root, pr)
+		d, err := prhost.LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1281,14 +1147,14 @@ func TestGitLabViewed(t *testing.T) {
 		t.Fatalf("viewed at first: %s", got)
 	}
 	for _, p := range []string{"a.go", "b.go", "-x", "gone.go"} {
-		if err := SetViewed(root, pr, p, true); err != nil {
+		if err := prhost.SetViewed(root, pr, p, true); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if got := viewed(pr); got != "-x a.go b.go gone.go" {
 		t.Errorf("viewed after marking: %s", got)
 	}
-	if err := SetViewed(root, pr, "-x", false); err != nil {
+	if err := prhost.SetViewed(root, pr, "-x", false); err != nil {
 		t.Fatal(err)
 	}
 	if got := viewed(pr); got != "a.go b.go gone.go" {
@@ -1327,7 +1193,7 @@ func TestGitLabViewed(t *testing.T) {
 	}
 	// without a state directory the mark is refused, not lost in silence
 	prSettingsFor(t, nil, "")
-	if err := SetViewed(root, pr, "a.go", true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ReviewViewedNoState) {
+	if err := prhost.SetViewed(root, pr, "a.go", true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ReviewViewedNoState) {
 		t.Errorf("a mark with nowhere to keep it: err = %v", err)
 	}
 }
@@ -1337,6 +1203,6 @@ func TestGitLabViewed(t *testing.T) {
 func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)) *[]glabfake.Call {
 	t.Helper()
 	var calls []glabfake.Call
-	t.Cleanup(StubGlab(glabfake.Runner(t, answer, &calls)))
+	t.Cleanup(prhost.StubGlab(glabfake.Runner(t, answer, &calls)))
 	return &calls
 }

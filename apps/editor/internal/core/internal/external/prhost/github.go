@@ -72,13 +72,10 @@ func (h githubHost) fetchPR(pr *prdata.Info) {
 	extcmd.Run(h.root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
-// ghRun runs gh for gql; tests replace it.
-var ghRun = extcmd.Run
-
 // gql runs a GraphQL query through gh and decodes the "data" member into out.
 func gql(root, query string, vars map[string]any, out any) error {
 	req, _ := json.Marshal(map[string]any{"query": query, "variables": vars})
-	data, err := ghRun(root, req, "gh", "api", "graphql", "--input", "-")
+	data, err := extcmd.Run(root, req, "gh", "api", "graphql", "--input", "-")
 	if err != nil {
 		return err
 	}

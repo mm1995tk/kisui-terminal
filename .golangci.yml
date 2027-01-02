@@ -378,6 +378,20 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/
+        # prhost の中だけで使う、文字列を読む部品。git もサーバーも呼ばない
+        prhost-parts:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/external/prhost/internal/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: prhost の部品は、行の範囲の値（protocol/prline）だけを使う
+            - pkg: os/exec
+              desc: prhost の部品は、コマンドを動かさない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline$
         layer-external-test:
           list-mode: lax
           files:

@@ -1,4 +1,4 @@
-package prhost
+package prhost_test
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -13,18 +14,20 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
-// stubGH replaces gh with f for the test.
+// stubGH puts a gh in PATH for the test, which answers a request to the
+// GraphQL API as f does. It returns the queries so far.
 func stubGH(t *testing.T, f func(req map[string]any) string) *[]string {
 	t.Helper()
 	var queries []string
-	old := ghRun
-	ghRun = func(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
+	standIn(t, "gh", func(r run) printed {
 		var req map[string]any
-		json.Unmarshal(stdin, &req)
+		if err := json.Unmarshal([]byte(r.Stdin), &req); err != nil {
+			t.Errorf("ran gh %v with %q: %v", r.Args, r.Stdin, err)
+			return said("")
+		}
 		queries = append(queries, req["query"].(string))
-		return []byte(f(req)), nil
-	}
-	t.Cleanup(func() { ghRun = old })
+		return said(f(req))
+	})
 	return &queries
 }
 
@@ -77,7 +80,7 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 		}
 		return `{"data":{}}`
 	})
-	if err := Submit("", pr, "COMMENT", "body", threads); err != nil {
+	if err := prhost.Submit("", pr, "COMMENT", "body", threads); err != nil {
 		t.Fatal(err)
 	}
 	all := strings.Join(*q, "\n")
@@ -103,7 +106,7 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 		}
 		return `{"data":{}}`
 	})
-	if err := Submit("", pr, "COMMENT", "", threads); err == nil || !strings.Contains(err.Error(), "a.go") {
+	if err := prhost.Submit("", pr, "COMMENT", "", threads); err == nil || !strings.Contains(err.Error(), "a.go") {
 		t.Errorf("err = %v", err)
 	}
 	if !strings.Contains(strings.Join(*q, "\n"), "deletePullRequestReview") {
@@ -114,7 +117,7 @@ func TestSubmitReviewBuildsAndCleansUp(t *testing.T) {
 	q = stubGH(t, func(req map[string]any) string {
 		return `{"data":{"node":{"reviews":{"nodes":[{"viewerDidAuthor":true}]}}}}`
 	})
-	if err := Submit("", pr, "APPROVE", "", nil); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitHubPendingDraft) {
+	if err := prhost.Submit("", pr, "APPROVE", "", nil); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.GitHubPendingDraft) {
 		t.Errorf("err = %v", err)
 	}
 	if len(*q) != 1 {
@@ -152,7 +155,7 @@ func TestLoadReviewReadsEveryPage(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	d, err := LoadReview("", &info)
+	d, err := prhost.LoadReview("", &info)
 	if err != nil {
 		t.Fatal(err)
 	}
