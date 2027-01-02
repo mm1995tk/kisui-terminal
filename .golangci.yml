@@ -110,11 +110,34 @@ linters:
           list-mode: lax
           files:
             - "${base-path}/apps/terminal/backend/pty/**"
+            - "${base-path}/apps/terminal/backend/internal/**"
           deny:
             - pkg: charm.land/
               desc: term は画面を知らない
             - pkg: github.com/charmbracelet/
               desc: term は画面を知らない
+        # PTY の出力を読むもの・打つものを作るもの・ロケールを決めるものは、値だけを扱う
+        terminal-parts:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/terminal/backend/internal/input/*.go"
+            - "${base-path}/apps/terminal/backend/internal/locale/*.go"
+            - "${base-path}/apps/terminal/backend/internal/outscan/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: このリポジトリのほかのパッケージを import しない
+        # 画面の状態は、ターミナルの App の決まり（流量・引き継ぎ）も kisui も知らない
+        terminal-screen:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/terminal/backend/internal/screen/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: screen が使うのは emulator だけ
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator$
         # 記録するプロキシは、kisui も App も知らない
         proxy:
           list-mode: lax
@@ -245,6 +268,33 @@ linters:
               desc: gui は端末の UI を import しない
             - pkg: github.com/charmbracelet/
               desc: gui は端末の UI を import しない
+        # Pane の App の部品は、shapes → held → session の順に、自分より前に並ぶものだけを使う
+        editor-gui-shapes:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/gui/backend/internal/shapes/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend
+              desc: shapes は、core の形をメッセージに写すだけ
+        editor-gui-held:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/gui/backend/internal/held/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend
+              desc: held が使うのは shapes だけ
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes$
+        editor-gui-session:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/gui/backend/internal/session/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend$
+              desc: session は、読み書き（gui/backend）を知らない
         # core の層（apps/editor/AGENTS.md の「Layers of core」）。部品のフォルダは、自分より前に並ぶものだけを使う
         layer-msg:
           list-mode: lax

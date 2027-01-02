@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { Line, LinePart, TextView, View } from "../../schema/wire.ts";
 import { EditorStore } from "../features/store.ts";
 
-/** shj の側のテスト（apps/editor/gui/backend/golden_test.go）が書き出した、やりとりの見本。 */
+/** shj の側のテスト（apps/editor/gui/backend/internal/session/golden_test.go）が書き出した、やりとりの見本。 */
 const SAMPLES = "apps/editor/gui/backend/testdata";
 
 /** v の中の、文章と木。 */

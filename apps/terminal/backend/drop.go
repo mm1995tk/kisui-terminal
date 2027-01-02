@@ -19,6 +19,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/input"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
@@ -143,7 +144,7 @@ func removeOldDrops(base string, now time.Time) {
 func dropName(name string) string {
 	name = strings.ToValidUTF8(name[strings.LastIndexByte(name, '/')+1:], "_")
 	name = strings.Map(func(r rune) rune {
-		if hasControlChar(string(r)) {
+		if input.HasControlChar(string(r)) {
 			return '_'
 		}
 		return r

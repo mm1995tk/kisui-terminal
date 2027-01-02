@@ -1,13 +1,15 @@
-package emulator
+package emulator_test
 
 import (
 	"bytes"
 	"sync"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator"
 )
 
 func TestWriteMovesCursorAndResizes(t *testing.T) {
-	e, err := New(24, 80)
+	e, err := emulator.New(24, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +34,7 @@ func TestWriteMovesCursorAndResizes(t *testing.T) {
 // 問い合わせ（DA1・DECRQM）には返事を作る。それを Write が捨てる（捨てた数が戻る）ことで、
 // 返事がどこにも出ないことを確かめる。
 func TestRepliesAreDropped(t *testing.T) {
-	e, err := New(24, 80)
+	e, err := emulator.New(24, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,12 +55,12 @@ func TestRepliesAreDropped(t *testing.T) {
 }
 
 func TestLargeWriteIsChunked(t *testing.T) {
-	e, err := New(24, 80)
+	e, err := emulator.New(24, 80)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer e.Close()
-	big := bytes.Repeat([]byte("a\r\n"), chunk) // chunk を超える
+	big := bytes.Repeat([]byte("a\r\n"), 64<<10) // 1 回で wasm に渡す大きさ（64 KiB）を超える
 	if _, err := e.Write(big); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +73,7 @@ func TestInstancesAreIndependentAndClose(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() {
-			e, err := New(10, 10)
+			e, err := emulator.New(10, 10)
 			if err != nil {
 				t.Error(err)
 				return
@@ -88,7 +90,7 @@ func TestInstancesAreIndependentAndClose(t *testing.T) {
 }
 
 func BenchmarkWrite(b *testing.B) {
-	e, err := New(24, 80)
+	e, err := emulator.New(24, 80)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -102,7 +104,7 @@ func BenchmarkWrite(b *testing.B) {
 
 // Text は色を落とした字を返す。折り返した行はつなげ、scrollback は頼んだ行数だけ遡る。
 func TestText(t *testing.T) {
-	e, err := New(3, 10)
+	e, err := emulator.New(3, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

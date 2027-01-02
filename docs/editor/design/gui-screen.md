@@ -2,7 +2,7 @@
 
 kisui-terminal の Pane の中で、shj の画面を GUI の部品で描くための決まり。shj の側は `gui/backend`（Go）、描く側は `gui/frontend/`（TypeScript。kisui-terminal の Window に入る）。メッセージの型の元は [`gui/schema/wire.go`](../../../apps/editor/gui/schema/wire.go) で、TypeScript の型（隣の [`wire.ts`](../../../apps/editor/gui/schema/wire.ts)）は同じ形を書き写す。`gui/backend/testdata/` の見本を、両方のテストが読む。
 
-見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./gui/backend -run TestScenes -update`）が作る。
+見本は、1 つの場面のやりとりを順に並べたもので、1 行が `{"from": "window" か "shj", "message": …}`。`colors` は省き、開いたフォルダは `/work` に置き換えてある。shj の側のテスト（`go test ./gui/backend/internal/session -run TestScenes -update`）が作る。
 
 ## 役割の分け方
 
@@ -169,7 +169,7 @@ shj は、同じことを 2 つの形で送る。1 つは、端末の shj が出
 
 ## 欄
 
-ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/ops/embedding`・`gui/backend/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
+ほかの App の画面の中に置く「字を書く欄」としても動く（`kisui app editor --field <名前>`。`internal/core/internal/ops/embedding`・`gui/backend/internal/session/field.go`。今は、kisui-terminal の DB のタブの SQL の入力欄）。欄は、ファイルでない 1 つの文章を編集する。`<名前>`（`query.sql`）は、色付けを決めるためだけに使い、その名前のファイルは読み書きしない。
 
 - 文章・補完の候補・文章の使い道は、欄を置いた App（host）が持つ。shj が持つのは、キーと画面だけ。だから、いつ終わっても、host の文章で始め直せる。
 - ファイルとプロジェクトの操作（保存・パレット・木・git・LSP・タブ）は無い。`Space` は、クリップボードの `y`・`p`・`P`・`r` だけ。
