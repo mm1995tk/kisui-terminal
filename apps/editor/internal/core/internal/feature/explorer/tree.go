@@ -382,11 +382,9 @@ func (t *Tree) Reveal(path string) {
 		if next == nil {
 			break
 		}
-		if next.isDir {
+		if next.isDir && !next.expanded {
 			next.expanded = true
-			if next.outdated() {
-				t.load(next)
-			}
+			t.loadOpen(next) // as Toggle does
 		}
 		cur = next
 	}

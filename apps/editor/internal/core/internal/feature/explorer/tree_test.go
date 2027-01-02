@@ -198,26 +198,35 @@ func TestTickFollowsTheEntries(t *testing.T) {
 }
 
 // A folder that was open before shows what is on disk as soon as it is opened again, in
-// the open folders under it too, and not what it had then.
-func TestToggleReadsTheFolderAgain(t *testing.T) {
-	tree, root := treeWith(t)
-	sub := filepath.Join(root, "dir", "sub")
-	if err := os.Mkdir(sub, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	dir := tree.Flat()[0]
-	tree.Toggle(dir)
-	tree.Toggle(tree.Flat()[1])
-	tree.Toggle(dir)
-	if err := os.WriteFile(filepath.Join(sub, "new.txt"), nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(filepath.Join(root, "dir", "in.txt")); err != nil {
-		t.Fatal(err)
-	}
-	tree.Toggle(dir)
-	if got, want := names(tree), []string{"dir", "sub", "new.txt", "top.txt"}; !slices.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want)
+// the open folders under it too, and not what it had then: by hand, and for a file in it.
+func TestOpeningReadsTheFolderAgain(t *testing.T) {
+	for name, open := range map[string]func(tree *explorer.Tree, dir *explorer.Node){
+		"Toggle": func(tree *explorer.Tree, dir *explorer.Node) { tree.Toggle(dir) },
+		"Reveal": func(tree *explorer.Tree, dir *explorer.Node) { tree.Reveal(filepath.Join(dir.Path, "kept.txt")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			tree, root := treeWith(t)
+			sub := filepath.Join(root, "dir", "sub")
+			if err := os.Mkdir(sub, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			dir := tree.Flat()[0]
+			tree.Toggle(dir)
+			tree.Toggle(tree.Flat()[1])
+			tree.Toggle(dir)
+			for _, f := range []string{filepath.Join(sub, "new.txt"), filepath.Join(root, "dir", "kept.txt")} {
+				if err := os.WriteFile(f, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Remove(filepath.Join(root, "dir", "in.txt")); err != nil {
+				t.Fatal(err)
+			}
+			open(tree, dir)
+			if got, want := names(tree), []string{"dir", "sub", "new.txt", "kept.txt", "top.txt"}; !slices.Equal(got, want) {
+				t.Errorf("got %v, want %v", got, want)
+			}
+		})
 	}
 }
 
