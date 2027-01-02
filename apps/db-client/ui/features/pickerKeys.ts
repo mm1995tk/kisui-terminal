@@ -1,4 +1,4 @@
-// DB の接続を選ぶ Dialog（apps/db-client/ui/views/DbConnectionPicker.tsx）のキーと、Dialog の Key footer（#486）。
+// DB の接続を選ぶ Dialog（apps/db-client/ui/views/dialog/connection.tsx の DbConnectionPicker）のキーと、Dialog の Key footer（#486）。
 // 動かす・決める・`?` は、ほかの一覧から選ぶ Dialog と同じ（machineList.ts の pickerKey）。足す・直す・消すは、この Dialog だけの字（a e d）。
 // 画面の仕組み（Solid）に依らない。決まりは docs/key-design.md。
 import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";

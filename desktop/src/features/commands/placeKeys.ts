@@ -677,7 +677,7 @@ export function pickOnlyRows(title: string): FooterRow[] {
   return [{ title, items: [] }];
 }
 
-/** Dialog の Key footer（共通フッタ）に出すヒントの 1 項目（ui-kit/components/key-guide/KeyHints.tsx の KeyHint と同じ形）。 */
+/** Dialog の Key footer（共通フッタ）に出すヒントの 1 項目（ui-kit/components/key-guide/key_guide.tsx の KeyHint と同じ形）。 */
 export interface BasicHint {
   keys: string[];
   label: string;

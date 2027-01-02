@@ -1,4 +1,4 @@
-// その場の入力欄（InlineInput.tsx）のキー。Enter で決め、Esc でやめる。
+// その場の入力欄（input.tsx の InlineInput）のキー。Enter で決め、Esc でやめる。
 // かな漢字変換のキー（変換を確定する Enter・取り消す Esc を含む）は何もしない。見分け方は ime.ts の isComposingKey。
 
 import { type ComposingKeyLike, isComposingKey } from "../../ime.ts";

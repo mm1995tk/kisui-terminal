@@ -1,5 +1,5 @@
-/* 動画・画像・PDF のペインの中（VideoView.tsx・FileView.tsx）と、帯に出すもの（FileBar.tsx）。枠と帯は kisui が描く
-   （desktop/src/views/modules/apps/AppFrame.tsx）。上の帯は地を透かすので、地はここで塗る */
+/* 動画・画像・PDF のペインの中（view.tsx の VideoView・FileView）と、帯に出すもの（FileBar）。枠と帯は kisui が描く
+   （desktop/src/views/modules/apps/app_pane.tsx）。上の帯は地を透かすので、地はここで塗る */
 .view {
   box-sizing: border-box;
   display: flex;

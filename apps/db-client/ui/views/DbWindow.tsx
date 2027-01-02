@@ -28,7 +28,7 @@ import {
   ModalCard,
 } from "#ui-kit/components/card/Card.tsx";
 import { Badge } from "#ui-kit/components/badge/Badge.tsx";
-import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { openKeyList } from "#desktop/views/modules/commands/KeyListDialog.tsx";
 import { dbWindowFooter, dbWindowKey } from "./dbWindowKey.ts";
 import styles from "./DbWindow.module.css";

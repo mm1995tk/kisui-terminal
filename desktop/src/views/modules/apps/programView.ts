@@ -1,4 +1,4 @@
-// kisui serve が動かしているプログラム（今はターミナルだけ）のペインの枠（ProgramPane.tsx）と、それを描く App の部品の間の取り決め。
+// kisui serve が動かしているプログラム（今はターミナルだけ）のペインの枠（program_pane.tsx）と、それを描く App の部品の間の取り決め。
 
 import type { Component } from "solid-js";
 

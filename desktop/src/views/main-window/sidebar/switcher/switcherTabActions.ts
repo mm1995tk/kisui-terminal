@@ -2,7 +2,7 @@
 import { createEffect, createSignal } from "solid-js";
 
 import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
-import type { RowEdit } from "./WorkspaceColumn.tsx";
+import type { RowEdit } from "./switcher.tsx";
 
 /** タブ key を閉じたあとに選ぶタブ（隣のタブ、無ければ前のタブ。ほかにタブが無ければ undefined）。 */
 function nextTabAfterClose(

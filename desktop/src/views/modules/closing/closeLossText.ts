@@ -1,4 +1,4 @@
-// 閉じると一緒に失うもの（features/workspaces/closeAsk.ts の CloseLoss）の、行の中の問い（ui-kit/components/confirm/ConfirmInline.tsx）に添える短い文。
+// 閉じると一緒に失うもの（features/workspaces/closeAsk.ts の CloseLoss）の、行の中の問い（ui-kit/components/confirm/confirm.tsx の ConfirmInline）に添える短い文。
 import type { CloseLoss } from "../../../features/workspaces/closeAsk.ts";
 import { T } from "../../../i18n/index.ts";
 

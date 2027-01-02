@@ -132,7 +132,7 @@
   font-size: var(--text-body);
 }
 
-/* 列の幅（FlowList.tsx の colgroup）。大きさと時間は、狭いとき（パネルが 420px 以下）にやめる */
+/* 列の幅（flow.tsx の FlowList の colgroup）。大きさと時間は、狭いとき（パネルが 420px 以下）にやめる */
 .colMethod {
   width: 10ch;
 }

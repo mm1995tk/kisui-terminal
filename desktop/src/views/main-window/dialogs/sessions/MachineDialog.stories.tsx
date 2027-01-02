@@ -1,11 +1,11 @@
-// マシンのダイアログ（MachineDialog.tsx。リーダーの m）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// マシンのダイアログ（machine.tsx の MachineDialog。リーダーの m）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // 行は見本のデータ（アプリでは features/sessions/machineList.ts が作る）。操作は Storybook の Actions に出る。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import type { MachineRow } from "../../../../features/sessions/machineList.ts";
 import { T } from "../../../../i18n/index.ts";
-import { MachineDialog } from "./MachineDialog.tsx";
+import { MachineDialog } from "./machine.tsx";
 
 /** 見本の行。状態の文は story を出すときの言語で引く */
 function rows(): MachineRow[] {

@@ -1,4 +1,4 @@
-// App のペインの枠（AppPane.tsx）と、App ごとの描く部品の間の取り決め。
+// App のペインの枠（app_pane.tsx の AppPane）と、App ごとの描く部品の間の取り決め。
 
 import type { Accessor, Component } from "solid-js";
 

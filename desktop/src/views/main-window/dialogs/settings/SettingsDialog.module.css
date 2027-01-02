@@ -1,4 +1,4 @@
-/* 設定の Dialog（SettingsDialog.tsx・SettingControl.tsx・ShortcutsDialog.tsx。Cmd+,）。カードと一覧の行（.card-rows・.card-row）は card.css。
+/* 設定の Dialog（settings.tsx・ShortcutsDialog.tsx。Cmd+,）。カードと一覧の行（.card-rows・.card-row）は card.css。
    左に区画、右に設定の一覧。1 行は、左に名前と説明、右に値の部品（右の端をそろえる）。 */
 .head {
   display: flex;

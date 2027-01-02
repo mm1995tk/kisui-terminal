@@ -8,7 +8,7 @@ import { fn } from "storybook/test";
 
 import { T } from "#desktop/i18n/index.ts";
 import { ModalCard, CardBody, CardTitle, CardText } from "./Card.tsx";
-import { KeyHints } from "../key-guide/KeyHints.tsx";
+import { KeyHints } from "../key-guide/key_guide.tsx";
 
 /** label と中身は翻訳の表から render の中で引くので、引数からは外す */
 type Args = Omit<

@@ -1,7 +1,7 @@
 import type { JSX } from "solid-js";
 
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { leaderKeyName } from "../../../features/commands/commands.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
 import { T } from "../../../i18n/index.ts";

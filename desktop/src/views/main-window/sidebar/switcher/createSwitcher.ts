@@ -1,15 +1,15 @@
 // Workspace switcher（リーダーの w・t）の状態と動き：選んでいる行・キーの効く列・名前を変える・閉じる・並べ替える・タブをつかんで移す。
 // サイドバーの中で選ぶ。並びは、左がワークスペース、右がタブ。サイドバーの中身がその幅だけ右へずれて、グリッドの上に重なり、空いた所にワークスペースの一覧が出る。
 // w はワークスペースの列、t はタブの列にキーを置いて始める。h l は、2 つの列の間でキーを移すだけ。
-// 選んでいる間だけある持ち物で、始めるたびに作る（createSwitching.ts）。描くのは ../Sidebar.tsx（ずらす。slide.ts）・../workspaces/BandItem.tsx（タブ）・
-// WorkspaceColumn.tsx（ワークスペース）・SwitcherFooter.tsx（Key footer）。要素は bind… で受け取る。
+// 選んでいる間だけある持ち物で、始めるたびに作る（createSwitching.ts）。描くのは ../Sidebar.tsx（ずらす。slide.ts）・../workspaces/band.tsx（タブ）・
+// switcher.tsx（ワークスペースの列と Key footer）。要素は bind… で受け取る。
 // キーは switcherKey.ts、決まりは docs/key-design.md。
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 
 import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { startDrag } from "../drag.ts";
 import type { Row } from "../../../../features/workspaces/rows.ts";
-import type { RowEdit } from "./WorkspaceColumn.tsx";
+import type { RowEdit } from "./switcher.tsx";
 import type { SwitcherStart } from "../../../../features/commands/run.ts";
 import type { CloseAsk } from "../../../../features/workspaces/closeAsk.ts";
 import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";

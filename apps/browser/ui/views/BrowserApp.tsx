@@ -18,12 +18,11 @@ import type { BrowserTab } from "../features/tabs.ts";
 import { T } from "../i18n/index.ts";
 import { Button } from "#ui-kit/components/button/Button.tsx";
 import type { BrowserOs } from "../features/os.ts";
-import { FindBar } from "./FindBar.tsx";
+import { FindBar, UrlBar } from "./bar.tsx";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageAskBar } from "./PageAskBar.tsx";
 import { PageGround } from "./PageGround.tsx";
 import { createPageViews, type PageViews } from "./pageViews.ts";
-import { UrlBar } from "./UrlBar.tsx";
 import "./browser.css";
 
 /** Window が持っている、ブラウザの持ち物。どのタブの Pane にも同じものを渡す。 */

@@ -16,7 +16,7 @@ import {
   confirmKey,
   createTypingPause,
 } from "#ui-kit/components/confirm/confirmKey.ts";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { askedBy, type PageAnswer, type PageAsk } from "../features/pageAsk.ts";
 import "./page-ask.css";
 

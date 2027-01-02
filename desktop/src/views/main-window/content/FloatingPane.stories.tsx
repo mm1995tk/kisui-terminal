@@ -6,7 +6,7 @@ import type { PaneContent } from "../../../panes/app.ts";
 import { PaneGrid } from "../../../panes/PaneGrid.tsx";
 import { FLOAT_RECT } from "../../../panes/float.ts";
 import type { PaneLayout } from "../../../panes/tree.ts";
-import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
+import { PaneHead } from "../../modules/pane-head/pane_head.tsx";
 import { MainWindowLayout } from "../layout.tsx";
 import { Sidebar } from "../sidebar/Sidebar.tsx";
 import { FloatTab } from "./FloatTab.tsx";

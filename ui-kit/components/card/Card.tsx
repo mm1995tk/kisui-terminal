@@ -1,6 +1,6 @@
 // Dialog のカード（モック Connect.dc.html のカードと同じ決まり）。
 // リモートを足す Dialog・kisui を入れるかの確認・ssh の質問の Dialog は、真ん中に出して後ろを触らせないもの（ModalCard）。
-// つながらない・引き継がれた・新しい版の知らせは、右下に積んで後ろも触れるもの（.card-notice。Notices.tsx）。
+// つながらない・引き継がれた・新しい版の知らせは、右下に積んで後ろも触れるもの（.card-notice。notice.tsx）。
 // 寸法と色は card.css（値は ui-kit/styles/tokens.css）、下に並べるボタンは Button.tsx。使い方の決まりは docs/design/design-system.md の「Dialog の枠」。
 import {
   children,

@@ -2,7 +2,7 @@
 // どの種類の App を知っているのもここだけで、土台には PaneContent の形で渡す。
 // 別の Tab を出している間も、最近出したターミナルのタブのペイン（ターミナルと App）は外さずに隠しておく（戻ったときに、すぐ続きが見える。
 // features/workspaces/recentTabs.ts）。
-// 空のワークスペース（#307）を選んでいる間は、タブが無いことを伝える画面（EmptyWorkspace.tsx）で覆う。
+// 空のワークスペース（#307）を選んでいる間は、タブが無いことを伝える画面（empty.tsx の EmptyWorkspace）で覆う。
 // プロキシのパネル（#409）を開いているタブでは、場所を左右に分け、右にパネル（proxy/ProxyPanel.tsx）を出す（左の Pane は縮む）。
 import {
   createEffect,
@@ -59,7 +59,7 @@ import type { FocusUi } from "../focus.ts";
 import { askClipboardRead } from "../../../features/clipboard/clipboardPrompt.ts";
 import { askTransfer } from "../../../features/file-transfer/transferPrompt.ts";
 import { usePorts } from "../../ports.ts";
-import { copiedNotice } from "../notifications/CopiedToast.tsx";
+import { copiedNotice } from "../notifications/toast.tsx";
 import { reportTermCellWidth } from "../termCell.ts";
 // CSS を持つ部品の import は、この順（ペインの枠 → 空のワークスペース → 空のタブ → プロキシのパネル）を変えない（理由は page.tsx）
 import { othersText, servePanes } from "../../modules/apps/servePanes.tsx";
@@ -67,16 +67,17 @@ import type {
   ProgramOutside,
   ProgramViewProps,
 } from "../../modules/apps/programView.ts";
-import { AppPane } from "../../modules/apps/AppPane.tsx";
-import { FileAppPane } from "../../modules/apps/FileAppPane.tsx";
+import {
+  AppPane,
+  FileAppPane,
+  TabAppPane,
+} from "../../modules/apps/app_pane.tsx";
 import type { FileApps } from "../../modules/apps/fileApp.ts";
-import { TabAppPane } from "../../modules/apps/TabAppPane.tsx";
 import type { TabApps } from "../../modules/apps/tabApp.ts";
 import type { AppOutside, AppViews } from "../../modules/apps/view.ts";
-import { PaneHead } from "../../modules/pane-head/PaneHead.tsx";
+import { PaneHead } from "../../modules/pane-head/pane_head.tsx";
 import { paneName } from "../../modules/panes-dialog/paneName.ts";
-import { EmptyWorkspace } from "./EmptyWorkspace.tsx";
-import { EmptyTab } from "./EmptyTab.tsx";
+import { EmptyWorkspace, EmptyTab } from "./empty.tsx";
 import { FloatTab } from "./FloatTab.tsx";
 import { openKeyList } from "../../modules/commands/KeyListDialog.tsx";
 import { ProxyPanel } from "./proxy/ProxyPanel.tsx";

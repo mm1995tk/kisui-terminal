@@ -33,15 +33,13 @@ import {
 
 import { type Row } from "../../../features/workspaces/rows.ts";
 import { focusedRow } from "../../../features/workspaces/row_position.ts";
-import { BandItem } from "./workspaces/BandItem.tsx";
-import { EmptyHeader } from "./workspaces/BandHeader.tsx";
+import { BandItem, EmptyHeader } from "./workspaces/band.tsx";
 import { appSideShown, handlers, type Handlers } from "./handlers.ts";
 import { PopupMenu } from "#ui-kit/components/popup-menu/PopupMenu.tsx";
 // CSS は import の順に並ぶ。Workspace switcher（switcher.css）は、サイドバーの見た目に重ねて書くので、後に読む
 import "./sidebar.css";
-import { SwitcherFooter } from "./switcher/SwitcherFooter.tsx";
+import { SwitcherFooter, WorkspaceColumn } from "./switcher/switcher.tsx";
 import { createSwitcherSlide } from "./switcher/slide.ts";
-import { WorkspaceColumn } from "./switcher/WorkspaceColumn.tsx";
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
 
 /**

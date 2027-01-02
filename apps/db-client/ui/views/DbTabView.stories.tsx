@@ -28,7 +28,7 @@ import { fakeField } from "#apps/editor/gui/frontend/views/fakeField.ts";
 import "#desktop/panes/pane.css";
 import { NO_CONTEXT } from "#desktop/features/apps/context.ts";
 import type { PaneView } from "#desktop/panes/app.ts";
-import { TabAppPane } from "#desktop/views/modules/apps/TabAppPane.tsx";
+import { TabAppPane } from "#desktop/views/modules/apps/app_pane.tsx";
 import { DbTabView } from "./DbTabView.tsx";
 
 /** 1 つだけ出している Pane */

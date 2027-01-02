@@ -3,7 +3,7 @@
 // 既定の Shortcut を消すと、config.local.toml に "キー" = "none" と書く。もう一度 d で戻る。config.toml に書いてある Shortcut は、消せない（操作は変えられる）。
 import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
 
-import type { ListedShortcut } from "../../../../features/commands/commands.ts";
+import type { ListedShortcut } from "../../../../features/commands/shortcuts.ts";
 import type { KeyLike } from "../../../../features/commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 import { placeItem } from "../../../../features/commands/placeKeys.ts";
@@ -18,9 +18,8 @@ import {
   CardTitle,
   ModalCard,
 } from "#ui-kit/components/card/Card.tsx";
-import { Input } from "#ui-kit/components/input/Field.tsx";
-import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Input } from "#ui-kit/components/input/input.tsx";
+import { KeyFooter, Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
 import styles from "./SettingsDialog.module.css";
@@ -31,7 +30,7 @@ const LOCAL = 1;
 export function ShortcutsDialog(props: {
   shortcuts: readonly ListedShortcut[];
   commands: readonly { command: string; label: string }[];
-  /** 押したキーを、設定に書く書き方にする（features/commands/commands.ts の writeKey） */
+  /** 押したキーを、設定に書く書き方にする（features/commands/shortcuts.ts の writeKey） */
   writeKey: (e: KeyLike) => { key: string; error?: string } | null;
   /** config.local.toml に書く（command が null なら消す）。書けなかったら理由を返す */
   onWrite: (key: string, command: string | null) => Promise<string | undefined>;

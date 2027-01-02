@@ -1,4 +1,4 @@
-/* App のペインの枠（AppPane.tsx）。場所は Pane の土台が決め、中身は App の部品がいっぱいに広がる */
+/* App のペインの枠（app_pane.tsx の AppPane）。場所は Pane の土台が決め、中身は App の部品がいっぱいに広がる */
 .app {
   position: absolute;
   box-sizing: border-box;

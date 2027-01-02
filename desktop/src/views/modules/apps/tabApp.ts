@@ -1,4 +1,4 @@
-// Tab に置く App の Pane の枠（TabAppPane.tsx）と、App の部品の間の取り決め（docs/design/panes.md の「Pane の上の端の帯」）。
+// Tab に置く App の Pane の枠（app_pane.tsx の TabAppPane）と、App の部品の間の取り決め（docs/design/panes.md の「Pane の上の端の帯」）。
 
 import type { Accessor, Component } from "solid-js";
 

@@ -54,16 +54,16 @@ kisui-terminal の Dialog（`desktop/src/`）の表示と操作を、画面を�
 - **再現する操作**：リーダー `m`・`w`・`o B`（#459 からは、ブラウザのタブでリーダー `a` → `B`）・`y`・`t m`（#454 からはリーダーに無い。設定の Shortcut の `tab.moveTo`）・`c s` で、それぞれの Dialog を開いて Key footer を見比べる。
 - **利用者への影響**：同じ「選ぶ・決める・やめる」が、Dialog ごとに違う場所・違う字・違う順で出る。操作の多い Dialog ではヒントが 2〜3 行になり、基本の操作が埋もれる。
 - **そろえ方**（4.7 の決まり。#487 で変えた）：#306 では、Key footer（共通フッタ）には基本操作だけを、どの Dialog でも同じ順・同じ字で出し、詳しい操作は `?` で出すとした。#487 で、Key footer に今効く操作を全部、何に効くかの見出し付きの行で出し、どの Dialog でも同じキーは出さない決まりに変えた。`?` の一覧は、その Dialog のキーだけを出す。
-- **根拠**：`ui-kit/components/key-guide/KeyFooter.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`views/modules/commands/KeyListDialog.tsx`。
+- **根拠**：`ui-kit/components/key-guide/key_guide.tsx`、`features/commands/placeKeys.ts` の `basicHints` と `placeKeys()`、`views/modules/commands/KeyListDialog.tsx`。
 - **優先度**：中。
 
 まだ文のままのヒント（そろえていない。5 章の案 G）：
 
 | 所                                      | 今の出し方                                                         | 根拠                                                                   |
 | --------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/views/FindBar.tsx` の `find.hint`                     |
+| ページ内検索の帯                        | 「Enter で次・Shift+Enter で前・Esc で閉じる」の 1 文              | `apps/browser/ui/views/bar.tsx` の `find.hint`                         |
 | 新しいタブのページ                      | 検索欄の下の 1 文                                                  | `apps/browser/ui/views/NewTabPage.tsx` の `newTab.hint`                |
-| リモートを足す Dialog                   | 候補を選ぶキー（`↓` `↑`・Ctrl+J / Ctrl+K）の案内が無い             | `sessions/AddMachine.tsx`                                              |
+| リモートを足す Dialog                   | 候補を選ぶキー（`↓` `↑`・Ctrl+J / Ctrl+K）の案内が無い             | `sessions/machine.tsx`                                                 |
 | キーの一覧                              | Key footer は `Esc` 閉じるのヒントだけ。表の色はパレットを直に読む | `views/modules/commands/KeyListDialog.tsx`・`KeyListDialog.module.css` |
 | 確認の Dialog・ssh の質問・ファイル転送 | ボタンだけ（`Enter`・`Esc` の案内は無い）                          | 4.4 の決まりどおり。意図した差                                         |
 

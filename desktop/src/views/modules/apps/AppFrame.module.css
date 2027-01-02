@@ -1,4 +1,4 @@
-/* Tab に置く App の Pane の枠（TabAppPane.tsx）。場所は Pane の土台が決める。帯が地を透かすので、地は App が塗る */
+/* Tab に置く App の Pane の枠（app_pane.tsx の AppFrame）。場所は Pane の土台が決める。帯が地を透かすので、地は App が塗る */
 .pane {
   position: absolute;
   box-sizing: border-box;

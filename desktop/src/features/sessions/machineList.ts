@@ -1,4 +1,4 @@
-// マシンのダイアログ（リーダーの m。MachineDialog.tsx）の、画面の仕組み（Solid）に依らない部分。
+// マシンのダイアログ（リーダーの m。machine.tsx の MachineDialog）の、画面の仕組み（Solid）に依らない部分。
 // 一覧の行の組み立てと、ダイアログの中のキー、操作ができるかの判定。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
@@ -232,7 +232,7 @@ export function canDo(
   }
 }
 
-/** ワークスペースを作るマシンを選ぶ Dialog（リーダーの `w n`。MachinePicker.tsx）の、行の中のキーが表す動き。 */
+/** ワークスペースを作るマシンを選ぶ Dialog（リーダーの `w n`。machine.tsx の MachinePicker）の、行の中のキーが表す動き。 */
 export type PickerKey =
   | { kind: "move"; to: "next" | "prev" | "first" | "last" }
   | { kind: "choose" }

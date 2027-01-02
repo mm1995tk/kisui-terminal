@@ -1,4 +1,4 @@
-/* サイドバーの DB のタブの木（#348・#374。DbTree.tsx）。タブの一覧の下に出る */
+/* サイドバーの DB のタブの木（#348・#374。tree.tsx）。タブの一覧の下に出る */
 .tree {
   flex: 1;
   min-width: 0;
@@ -59,7 +59,7 @@
 .row[aria-selected="true"] {
   background: var(--state-selected-bg);
 }
-/* 木の下の、木で押せるキー（DbTree.tsx）。木にキーがある間だけ出す */
+/* 木の下の、木で押せるキー（tree.tsx）。木にキーがある間だけ出す */
 .keys {
   display: none;
   flex: none;

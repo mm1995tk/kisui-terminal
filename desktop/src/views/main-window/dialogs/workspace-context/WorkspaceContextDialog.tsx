@@ -63,10 +63,10 @@ import {
   CardText,
   CardTitle,
 } from "#ui-kit/components/card/Card.tsx";
-import { Field, Input } from "#ui-kit/components/input/Field.tsx";
+import { Field, Input } from "#ui-kit/components/input/input.tsx";
 import { Badge } from "#ui-kit/components/badge/Badge.tsx";
-import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
-import { ConfirmInline } from "#ui-kit/components/confirm/ConfirmInline.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/key_guide.tsx";
+import { ConfirmInline } from "#ui-kit/components/confirm/confirm.tsx";
 import { openKeyList } from "../../../modules/commands/KeyListDialog.tsx";
 import { contextDialogFooter } from "./contextFooter.ts";
 import styles from "./WorkspaceContextDialog.module.css";

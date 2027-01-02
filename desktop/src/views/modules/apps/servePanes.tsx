@@ -9,7 +9,7 @@ import type { PaneMachine } from "../../../features/sessions/paneMachine.ts";
 import type { UrlClick } from "../../../features/urlOpen.ts";
 import { T } from "../../../i18n/index.ts";
 import type { ExtraPane } from "../../../infrastructure/rpc/protocol.ts";
-import { CoverablePane } from "./CoverablePane.tsx";
+import { CoverablePane } from "./program_pane.tsx";
 import type { ProgramOutside, ProgramViewProps } from "./programView.ts";
 
 /** ターミナルでないペイン 1 つを描く部品に渡すもの。view の中身は変わるので、関数で読む。 */

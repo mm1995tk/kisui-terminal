@@ -1,6 +1,6 @@
 // ssh 先のターミナルのプログラム（Claude Code の /voice）が、このコンピュータのマイクで録りたいときに、許すかを聞く Dialog（#717）。
 // 決まりは features/mic/mic.ts と micPrompt.ts。選ぶのは「Do not allow」「Allow once」「Always allow on <Machine>」。
-// 今回だけ許すのは y、いつも許すのは a（ConfirmCard.tsx）。
+// 今回だけ許すのは y、いつも許すのは a（confirm.tsx）。
 // プログラムの名前は ssh 先が決めた字なので、どのマシンかとは別の所（括弧の中）に出す。
 import { Show, type JSX } from "solid-js";
 
@@ -10,7 +10,7 @@ import {
   currentMicPrompt,
 } from "../../../../features/mic/micPrompt.ts";
 import { CardText } from "#ui-kit/components/card/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/confirm.tsx";
 
 /** 頼みが無ければ何も出さない。 */
 export function MicDialog(): JSX.Element {

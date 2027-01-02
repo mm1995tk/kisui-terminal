@@ -10,7 +10,7 @@
   z-index: 1000;
 }
 
-/* 内蔵ブラウザのページを出している間は、画面の下の中央に出す（ページの上に重なる。ScaleToast.tsx） */
+/* 内蔵ブラウザのページを出している間は、画面の下の中央に出す（ページの上に重なる。toast.tsx の ScaleToast） */
 .overPage {
   top: auto;
   right: auto;

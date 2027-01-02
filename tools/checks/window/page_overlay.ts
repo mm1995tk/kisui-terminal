@@ -8,15 +8,17 @@ import { pageInset } from "#apps/browser/ui/views/overlay.ts";
 import { read } from "./files.ts";
 
 it.each([
-  "desktop/src/views/main-window/notifications/Notices.tsx",
-  "desktop/src/views/main-window/notifications/CopiedToast.tsx",
-  "desktop/src/views/main-window/notifications/ScaleToast.tsx",
-  "desktop/src/views/main-window/commands/LeaderMenu.tsx",
-  "ui-kit/components/popup-menu/PopupMenu.tsx",
-  "apps/browser/ui/views/FindBar.tsx",
-])("ページの上に浮かべる %s は、data-overlay の印を付ける", (file) => {
-  expect(read(file)).toMatch(/\sdata-overlay=/);
-});
+  ["desktop/src/views/main-window/notifications/notice.tsx", 1],
+  ["desktop/src/views/main-window/notifications/toast.tsx", 2], // CopiedToast・ScaleToast
+  ["desktop/src/views/main-window/commands/LeaderMenu.tsx", 1],
+  ["ui-kit/components/popup-menu/PopupMenu.tsx", 1],
+  ["apps/browser/ui/views/bar.tsx", 1],
+])(
+  "ページの上に浮かべる %s の部品（%i 個）は、data-overlay の印を付ける",
+  (file, n) => {
+    expect(read(file).match(/\sdata-overlay=/g)).toHaveLength(n);
+  },
+);
 
 it("ページのまわりに CSS が塗ったままにする縁の太さ（--pane-page-inset）は、ページを置く側の macOS の値と同じ", () => {
   expect(

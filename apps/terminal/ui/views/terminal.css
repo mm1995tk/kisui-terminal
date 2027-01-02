@@ -1,4 +1,4 @@
-/* ターミナルのペインの中（F1）。枠・地・上の端の帯は kisui（desktop/src/views/modules/apps/ProgramPane.tsx）が描く */
+/* ターミナルのペインの中（F1）。枠・地・上の端の帯は kisui（desktop/src/views/modules/apps/program_pane.tsx）が描く */
 .terminal-view {
   display: flex;
   flex: 1;

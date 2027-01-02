@@ -1,4 +1,4 @@
-/* 確かめる問い（行の中の ConfirmInline.tsx）。値は ui-kit/styles/tokens.css の役割から選ぶ */
+/* 確かめる問い（行の中の、confirm.tsx の ConfirmInline）。値は ui-kit/styles/tokens.css の役割から選ぶ */
 
 /* 確かめている行の赤い面は glass.css（どの一覧でも同じ） */
 .confirm-inline {

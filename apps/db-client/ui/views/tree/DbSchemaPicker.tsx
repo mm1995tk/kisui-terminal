@@ -1,6 +1,6 @@
 // DB のタブの木の上で、接続の既定のスキーマを選ぶ所（#398）。木の `s` か、既定のスキーマの欄を押すと、その欄の場所で開く
 // （Dialog は出さない）。欄が絞り込みの入力欄になり、その下にスキーマの一覧が出る。
-// キーはクエリの履歴の Dialog（apps/db-client/ui/views/DbHistoryDialog.tsx）と同じ：字を打って絞り込み、↓ ↑・Ctrl+J / Ctrl+K で選び、
+// キーはクエリの履歴の Dialog（apps/db-client/ui/views/dialog/sql.tsx の DbHistoryDialog）と同じ：字を打って絞り込み、↓ ↑・Ctrl+J / Ctrl+K で選び、
 // Enter かクリックで決め、Esc で閉じる。ほかの所を押してフォーカスが外れても閉じる。
 import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { T } from "../../i18n/index.ts";

@@ -1,4 +1,4 @@
-// 組み合わせの例：右下の知らせ（UpdateBar.tsx。新しい版）を、アプリと同じ部品・CSS・字・翻訳で出す（#315）。
+// 組み合わせの例：右下の知らせ（notice.tsx の UpdateBar。新しい版）を、アプリと同じ部品・CSS・字・翻訳で出す（#315）。
 // 後ろを触れたままのカード（.card-notice）・本文・失敗の理由（.card-error）・処理中のボタン（Button の busy）の組み合わせ。
 // 新しい版の持ち物は本物（features/updates/store.ts の createUpdates）で、native 側への頼み（UpdatesOs）だけを偽物にする。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -8,7 +8,7 @@ import {
   createUpdates,
   type UpdatesOs,
 } from "../../../features/updates/store.ts";
-import { UpdateBar } from "./UpdateBar.tsx";
+import { UpdateBar } from "./notice.tsx";
 
 /** native 側の「入れ替えて起動し直す」。story ごとに偽物を渡す */
 type Args = { install: UpdatesOs["install"] };
@@ -27,7 +27,7 @@ function updatesWith(install: UpdatesOs["install"]) {
 
 const meta = {
   title: "main-window/notifications/UpdateBar",
-  // 右下に積む入れ物（Notices.tsx の .card-notices）に入れる
+  // 右下に積む入れ物（Notices の .card-notices）に入れる
   decorators: [
     (Story) => (
       <div class="card-notices">

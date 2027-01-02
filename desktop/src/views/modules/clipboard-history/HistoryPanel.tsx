@@ -32,8 +32,8 @@ import {
   CardText,
   CardTitle,
 } from "#ui-kit/components/card/Card.tsx";
-import { Input } from "#ui-kit/components/input/Field.tsx";
-import { KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Input } from "#ui-kit/components/input/input.tsx";
+import { KeyHints } from "#ui-kit/components/key-guide/key_guide.tsx";
 
 /** クリップボードに戻したと「コピーしました」を見せておく時間（ミリ秒）。 */
 const COPIED_MS = 600;

@@ -5,11 +5,10 @@ import { Show, type JSX } from "solid-js";
 
 import type { Workspaces } from "../../../../features/workspaces/controller.ts";
 import type { Tabs } from "../../../../features/workspaces/tabs/controller.ts";
-import { MachinePicker } from "../sessions/MachinePicker.tsx";
+import { MachinePicker } from "../sessions/machine.tsx";
 import type { CloseAsks } from "../../../../features/workspaces/closeAsk.ts";
 import { CloseCard } from "../../../modules/closing/CloseCard.tsx";
-import { WorkspaceKindPicker } from "./WorkspaceKindPicker.tsx";
-import { TabMovePicker } from "./TabMovePicker.tsx";
+import { WorkspaceKindPicker, TabMovePicker } from "./picker.tsx";
 
 /** ワークスペースとタブにかかわる Dialog をまとめて出す。出していない Dialog は何も描かない。 */
 export function WorkspaceDialogs(props: {

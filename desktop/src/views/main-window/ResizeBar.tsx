@@ -2,7 +2,7 @@
 // 効かないキーは出さない（Key footer と同じ決まり）。中身の決まりは resizeBar.ts、見た目の決まりは layout.css の .resize-bar。
 import type { JSX } from "solid-js";
 
-import { KeyHints } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { KeyHints } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { resizeBarContent, type ResizeBarState } from "./resizeBar.ts";
 import { glass } from "#ui-kit/components/glass/Glass.tsx";
 

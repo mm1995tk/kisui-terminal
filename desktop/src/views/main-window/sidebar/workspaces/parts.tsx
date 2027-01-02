@@ -1,7 +1,7 @@
 // 帯とタブの行が共に使う小さな部品（絵の字・つかむ所・切れた名前のツールチップ）。
 import type { JSX } from "solid-js";
 
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 
 /**
  * 切れているときだけ、その部分の全文を title に出す。切れていなければ title を外し、帯のフルパス（親の title）を出す。

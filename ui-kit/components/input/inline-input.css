@@ -1,4 +1,4 @@
-/* その場の入力欄（InlineInput.tsx）。置いた行の名前と同じ字・高さにし、行の幅いっぱいに広げる */
+/* その場の入力欄（input.tsx の InlineInput）。置いた行の名前と同じ字・高さにし、行の幅いっぱいに広げる */
 .inline-edit {
   display: flex;
   flex: 1;

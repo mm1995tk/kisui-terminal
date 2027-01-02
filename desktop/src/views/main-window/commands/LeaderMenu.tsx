@@ -8,11 +8,11 @@ import { batch, createMemo, createSignal, For, Show, type JSX } from "solid-js";
 import {
   LEADER,
   leaderKeyName,
-  menuRows,
   type Path,
 } from "../../../features/commands/commands.ts";
+import { menuRows } from "../../../features/commands/guide_rows.ts";
 import { IS_MAC } from "../../../features/commands/guiKeys.ts";
-import { Kbd } from "#ui-kit/components/key-guide/KeyHints.tsx";
+import { Kbd } from "#ui-kit/components/key-guide/key_guide.tsx";
 import styles from "./LeaderMenu.module.css";
 import { MascotCarrier } from "../mascot/MascotCarrier.tsx";
 import type { CloseReason } from "../../../features/mascot/mascot.ts";

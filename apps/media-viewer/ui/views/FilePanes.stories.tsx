@@ -1,4 +1,4 @@
-// 画像・動画・PDF のペインを、アプリと同じ枠（FileAppPane.tsx）・部品・CSS で出す。中身を取るのは偽物。
+// 画像・動画・PDF のペインを、アプリと同じ枠（app_pane.tsx の FileAppPane）・部品・CSS で出す。中身を取るのは偽物。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
@@ -6,10 +6,9 @@ import "#desktop/panes/pane.css";
 import { NO_CONTEXT } from "#desktop/features/apps/context.ts";
 import { MACHINE_COLORS } from "#desktop/features/sessions/colors.ts";
 import type { PaneView } from "#desktop/panes/app.ts";
-import { FileAppPane } from "#desktop/views/modules/apps/FileAppPane.tsx";
+import { FileAppPane } from "#desktop/views/modules/apps/app_pane.tsx";
 import type { FileAppProps } from "#desktop/views/modules/apps/fileApp.ts";
-import { FileView } from "./FileView.tsx";
-import { VideoView } from "./VideoView.tsx";
+import { FileView, VideoView } from "./view.tsx";
 
 const VIEW: PaneView = {
   active: () => true,

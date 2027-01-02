@@ -7,8 +7,8 @@ import { T } from "#desktop/i18n/index.ts";
 import { Button } from "../button/Button.tsx";
 import "../card/card.css";
 import { Glass, glass, type GlassKind } from "./Glass.tsx";
-import { Kbd } from "../key-guide/KeyHints.tsx";
-import { PaneHead } from "#desktop/views/modules/pane-head/PaneHead.tsx";
+import { Kbd } from "../key-guide/key_guide.tsx";
+import { PaneHead } from "#desktop/views/modules/pane-head/pane_head.tsx";
 import "#desktop/panes/pane.css";
 import { WindowGround } from "#desktop/views/modules/window-ground/WindowGround.tsx";
 

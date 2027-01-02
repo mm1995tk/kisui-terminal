@@ -10,16 +10,6 @@ import type { KeyLike } from "./guiKeys.ts";
 import { T } from "../../i18n/index.ts";
 import { matchSpec, parseSpec } from "./keyspec.ts";
 
-// 画面の部品（.tsx）は、表から作るものも、ここから読む
-export { helpRows, menuRows } from "./guide_rows.ts";
-export {
-  commandChoices,
-  interceptKeys,
-  setUserShortcuts,
-  writeKey,
-  type ListedShortcut,
-} from "./shortcuts.ts";
-
 /** コマンドの名前。動きは run.ts の runCommand が持つ。 */
 export type CommandId =
   | "pane.focus"

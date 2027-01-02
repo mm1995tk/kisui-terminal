@@ -1,4 +1,4 @@
-// ページの上の端の URL バー（UrlBar.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。開けなかった理由は、入力欄のすぐ下に出る。
+// ページの上の端の URL バー（bar.tsx の UrlBar）を、アプリと同じ部品・CSS・字・翻訳で出す。開けなかった理由は、入力欄のすぐ下に出る。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn, userEvent, within } from "storybook/test";
 

@@ -1,4 +1,4 @@
-/* 空のタブ（EmptyTab.tsx）を出している間の、右のペインの中身。位置と大きさは、Pane の土台（PaneGrid.tsx）が決める */
+/* 空のタブ（empty.tsx の EmptyTab）を出している間の、右のペインの中身。位置と大きさは、Pane の土台（PaneGrid.tsx）が決める */
 .tab {
   position: absolute;
   display: flex;

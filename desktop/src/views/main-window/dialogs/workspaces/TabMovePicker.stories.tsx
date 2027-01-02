@@ -1,10 +1,10 @@
-// タブを移す先のワークスペースを選ぶ Dialog（TabMovePicker.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// タブを移す先のワークスペースを選ぶ Dialog（picker.tsx の TabMovePicker）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // Key footer は、Dialog だけの操作が無いので、何を選ぶかの見出しだけ（#489）。行（Row）は見本のデータ。
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import { fn } from "storybook/test";
 
 import type { Row } from "../../../../features/workspaces/rows.ts";
-import { TabMovePicker } from "./TabMovePicker.tsx";
+import { TabMovePicker } from "./picker.tsx";
 
 function row(gws: string, title: string, tabs: number): Row {
   return {

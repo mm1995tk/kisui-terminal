@@ -1,5 +1,5 @@
 // 内蔵ブラウザのブックマークの一覧（#205。ブラウザのタブの Dialog の B）。字を打って題か URL で絞り込み、Enter で今のワークスペースの新しいタブに開く。
-// Ctrl+D で、選んでいるものを、その行の中で確かめてから消す（ConfirmInline.tsx。聞いている間、入力欄は字を受けない）。キーの判定は bookmarks.ts の bookmarkKey、`?` の一覧の表は placeKeys.ts の bookmarks。
+// Ctrl+D で、選んでいるものを、その行の中で確かめてから消す（confirm.tsx の ConfirmInline。聞いている間、入力欄は字を受けない）。キーの判定は bookmarks.ts の bookmarkKey、`?` の一覧の表は placeKeys.ts の bookmarks。
 // 見た目はクリップボードの履歴（ClipboardHistoryDialog.tsx）と同じカードの一覧。
 import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { T } from "../i18n/index.ts";
@@ -11,11 +11,11 @@ import {
   CardBody,
   CardTitle,
 } from "#ui-kit/components/card/Card.tsx";
-import { ConfirmInline } from "#ui-kit/components/confirm/ConfirmInline.tsx";
+import { ConfirmInline } from "#ui-kit/components/confirm/confirm.tsx";
 import { takeConfirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
 import { confirmFooter } from "#desktop/views/modules/commands/confirmFooter.ts";
 import { Badge } from "#ui-kit/components/badge/Badge.tsx";
-import { KeyFooter } from "#ui-kit/components/key-guide/KeyFooter.tsx";
+import { KeyFooter } from "#ui-kit/components/key-guide/key_guide.tsx";
 import { bookmarkDialogFooter, canDeleteRow } from "./bookmarkFooter.ts";
 import { moveSelection } from "#desktop/features/clipboard/history.ts";
 import { IS_MAC } from "#desktop/features/commands/guiKeys.ts";
@@ -28,7 +28,7 @@ import {
   type FirefoxNode,
 } from "../features/bookmarkTree.ts";
 import "./browser.css";
-import { Input } from "#ui-kit/components/input/Field.tsx";
+import { Input } from "#ui-kit/components/input/input.tsx";
 
 /** 一覧の 1 行（フォルダか、ブックマーク）。フォルダは深さだけ字下げする。 */
 function BookmarkDialogRow(props: {

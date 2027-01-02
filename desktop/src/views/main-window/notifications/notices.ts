@@ -1,5 +1,5 @@
 // 右下に積む知らせを組み立てる（文とボタン）。つながらない・別の GUI に移った・できなかったこと・Shortcut の間違い・使わない passkey_sites の項目・ダウンロード。
-// 描くのは Notices.tsx。
+// 描くのは notice.tsx。
 import { T } from "../../../i18n/index.ts";
 import { createMemo, createSignal, type Accessor } from "solid-js";
 
@@ -26,7 +26,7 @@ import {
   describeClient,
   handoverFailure,
 } from "../../../features/sessions/status.ts";
-import type { Notice } from "./Notices.tsx";
+import type { Notice } from "./notice.tsx";
 
 /** 右下に積む知らせの並びを作る（古い順）。元の状態が同じ間は、同じ知らせのオブジェクトを返す（描き直さないため）。 */
 export function createNotices(deps: {

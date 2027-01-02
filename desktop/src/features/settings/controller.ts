@@ -1,4 +1,4 @@
-// 設定の画面（SettingsDialog.tsx・ShortcutsDialog.tsx）の持ち物。開いたときに 2 つの設定ファイルを読み、変えたものを config.local.toml に書く。
+// 設定の画面（settings.tsx・ShortcutsDialog.tsx）の持ち物。開いたときに 2 つの設定ファイルを読み、変えたものを config.local.toml に書く。
 // 書いたあとの効かせ方：
 // - 読むたびに見る設定（通知の音・メモのプレビュー・ターミナルの始め方）は、書くだけでよい。
 // - Shortcut は、ここで入れ替える。

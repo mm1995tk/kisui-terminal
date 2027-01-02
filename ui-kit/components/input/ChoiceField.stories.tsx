@@ -1,4 +1,4 @@
-// 選択肢の欄（ChoiceField.tsx）を、アプリと同じ CSS・字・翻訳で出す。Dialog の本文（CardBody）の中に置く決まりなので、枠の中に並べて出す。
+// 選択肢の欄（input.tsx の ChoiceField）を、アプリと同じ CSS・字・翻訳で出す。Dialog の本文（CardBody）の中に置く決まりなので、枠の中に並べて出す。
 // 欄をクリックするか Tab で移すと枠に青い縁が付き、選択肢の字か h・l で選べる。
 import { createSignal } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -6,7 +6,7 @@ import { fn } from "storybook/test";
 
 import { T } from "#apps/db-client/ui/i18n/index.ts";
 import { CardBody, CardTitle, ModalCard } from "../card/Card.tsx";
-import { ChoiceField, type ChoiceFieldOption } from "./ChoiceField.tsx";
+import { ChoiceField, type ChoiceFieldOption } from "./input.tsx";
 
 const KINDS: ChoiceFieldOption[] = [
   { value: "postgres", key: "p", label: "PostgreSQL" },

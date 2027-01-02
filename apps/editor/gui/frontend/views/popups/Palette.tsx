@@ -15,11 +15,10 @@ import {
   type Popup,
   type TextView,
 } from "../../../schema/wire.ts";
-import { FieldView } from "../FieldView.tsx";
+import { FieldView } from "../field.tsx";
 import { FileIcon, Icon, type IconName } from "../Icon.tsx";
 import { Keys } from "../Keys.tsx";
-import { PopupText } from "../PopupText.tsx";
-import { Foot, keysOf, Kind, Matched, Rows } from "./parts.tsx";
+import { PopupText, Foot, keysOf, Kind, Matched, Rows } from "./parts.tsx";
 
 /** 選ぶ画面：入力欄と、合った項目。問いのときは、入力欄だけ。 */
 export function Palette(props: { popup: Popup }): JSX.Element {

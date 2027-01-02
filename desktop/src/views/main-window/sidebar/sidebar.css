@@ -408,7 +408,7 @@ div.band-main {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-/* 帯のすぐ下の、ワークスペースを閉じてよいかの問い（ConfirmInline.tsx の ConfirmBelow）。赤い面は glass.css */
+/* 帯のすぐ下の、ワークスペースを閉じてよいかの問い（confirm.tsx の ConfirmBelow）。赤い面は glass.css */
 .band-ask {
   flex: none;
   margin: 4px 8px;

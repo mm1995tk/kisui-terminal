@@ -1,4 +1,4 @@
-// 設定の Dialog（SettingsDialog.tsx。Cmd+,）と、その Shortcut の Dialog（ShortcutsDialog.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
+// 設定の Dialog（settings.tsx。Cmd+,）と、その Shortcut の Dialog（ShortcutsDialog.tsx）を、アプリと同じ部品・CSS・字・翻訳で出す。
 // 見本の設定を持ち（settingsSample.ts）、変えると、その場で値と「変更済み」の印が替わる。
 import type { JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
@@ -7,7 +7,7 @@ import { fn } from "storybook/test";
 import type { SettingId } from "../../../../features/settings/settings.ts";
 import { T } from "../../../../i18n/index.ts";
 import { KeyListDialog } from "../../../modules/commands/KeyListDialog.tsx";
-import { SettingsDialog } from "./SettingsDialog.tsx";
+import { SettingsDialog } from "./settings.tsx";
 import { createSettingsSample, SOUNDS } from "./settingsSample.ts";
 import { ShortcutsDialog } from "./ShortcutsDialog.tsx";
 

@@ -1,4 +1,4 @@
-// サイドバーの行の中で、閉じてよいかを聞いているところ（ConfirmInline.tsx の ConfirmBelow）。Sidebar.tsx を、見本の行（Row）で出す。
+// サイドバーの行の中で、閉じてよいかを聞いているところ（confirm.tsx の ConfirmBelow）。Sidebar.tsx を、見本の行（Row）で出す。
 // 帯・タブの行の ✕ を押すと聞き、y・n・Esc か、行のボタンで答えると消える（アプリで聞く条件は features/workspaces/closeAsk.ts）。
 import { createSignal, type JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";

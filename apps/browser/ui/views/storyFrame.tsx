@@ -1,10 +1,10 @@
-// Storybook で、ブラウザの部品を、アプリと同じ Pane の枠と帯（AppFrame.tsx）の中に出すための枠。
+// Storybook で、ブラウザの部品を、アプリと同じ Pane の枠と帯（app_pane.tsx の AppFrame）の中に出すための枠。
 import type { ComponentProps, JSX } from "solid-js";
 
 import "#desktop/panes/pane.css";
 import type { PaneView } from "#desktop/panes/app.ts";
-import { AppFrame } from "#desktop/views/modules/apps/AppFrame.tsx";
-import { UrlBar } from "./UrlBar.tsx";
+import { AppFrame } from "#desktop/views/modules/apps/app_pane.tsx";
+import { UrlBar } from "./bar.tsx";
 
 const VIEW: PaneView = {
   active: () => true,

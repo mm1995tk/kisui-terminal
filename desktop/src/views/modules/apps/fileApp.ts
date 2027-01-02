@@ -1,4 +1,4 @@
-// kisui serve が覚えているファイルのペイン（kisui open --pane で開いた動画・画像・PDF）の枠（FileAppPane.tsx）と、App の部品の間の取り決め。
+// kisui serve が覚えているファイルのペイン（kisui open --pane で開いた動画・画像・PDF）の枠（app_pane.tsx の FileAppPane）と、App の部品の間の取り決め。
 
 import type { Accessor, Component } from "solid-js";
 

@@ -16,7 +16,7 @@ import {
   CardError,
   CardActions,
 } from "#ui-kit/components/card/Card.tsx";
-import { Field, Input } from "#ui-kit/components/input/Field.tsx";
+import { Field, Input } from "#ui-kit/components/input/input.tsx";
 
 /**
  * ターミナルの始め方を変える Dialog。machine はマシンの名前（出すだけ）、values は今の設定（入力欄に初めに入れる）。

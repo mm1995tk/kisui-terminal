@@ -13,7 +13,7 @@ import {
 } from "#ui-kit/components/card/Card.tsx";
 import type { AskpassMachine } from "../../../../features/sessions/askpass.ts";
 import type { AskpassRequest } from "../../../../features/sessions/native.ts";
-import { Field, Input } from "#ui-kit/components/input/Field.tsx";
+import { Field, Input } from "#ui-kit/components/input/input.tsx";
 import styles from "./AskpassDialog.module.css";
 
 /** 入力欄の form。Key footer の OK（form の外）が、この id で送る */

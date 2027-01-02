@@ -8,7 +8,7 @@ import { fn } from "storybook/test";
 import { T } from "#desktop/i18n/index.ts";
 import { Button } from "./Button.tsx";
 import { glass } from "../glass/Glass.tsx";
-// 並び（.card-actions）とカードの地は card.css（アプリでは Card.tsx・Notices.tsx が読む）
+// 並び（.card-actions）とカードの地は card.css（アプリでは Card.tsx・notice.tsx が読む）
 import "../card/card.css";
 import { CardActions } from "../card/Card.tsx";
 

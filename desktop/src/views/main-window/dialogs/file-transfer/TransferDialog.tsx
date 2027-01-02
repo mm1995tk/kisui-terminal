@@ -5,7 +5,7 @@ import { For, Show, type JSX } from "solid-js";
 
 import { T } from "../../../../i18n/index.ts";
 import { CardText } from "#ui-kit/components/card/Card.tsx";
-import { ConfirmCard } from "#ui-kit/components/confirm/ConfirmCard.tsx";
+import { ConfirmCard } from "#ui-kit/components/confirm/confirm.tsx";
 import { formatBytes } from "../../../../features/format_bytes.ts";
 import {
   canAllowTransfer,

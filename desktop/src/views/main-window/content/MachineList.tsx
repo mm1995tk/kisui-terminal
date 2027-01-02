@@ -1,4 +1,4 @@
-// 空のタブの画面（EmptyTab.tsx）で、Pane を作るマシンを選ぶ一覧。
+// 空のタブの画面（empty.tsx の EmptyTab）で、Pane を作るマシンを選ぶ一覧。
 import { createSignal, For, untrack, type JSX } from "solid-js";
 
 import type { MachineChoice } from "../../../features/workspaces/emptyTabs.ts";
