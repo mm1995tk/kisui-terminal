@@ -4,7 +4,7 @@ shijimi-editor（`shj`）は、同じリポジトリの kisui-terminal と**一�
 
 `shj` の版は、kisui-terminal の版とは別です（`pane-apps/editor/VERSION`）。kisui-terminal の版より進んでいて、npm では版を戻せないためです。
 
-`shj` の中身（`pane-apps/editor/`・`cmd/shj`・`cmd/shijimi`・`go.mod`・`go.sum`）が前に出したものから変わっていなければ、`shj` は npm に出しません。kisui-terminal だけが出ます。
+`shj` の中身（`pane-apps/editor/`・`cmd/shj`・`cmd/internal/`・`go.mod`・`go.sum`）が前に出したものから変わっていなければ、`shj` は npm に出しません。kisui-terminal だけが出ます。
 
 ## 名前
 

@@ -6,7 +6,6 @@ import (
 	"net"
 	"os"
 	"slices"
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -20,29 +19,26 @@ type AppPane struct {
 	r *bufio.Reader
 }
 
-// OpenApp asks "kisui serve" to show its App named app in place of the terminal
-// this process runs in, started with args, in the working directory and with the
-// environment of this process. ok is false when there is no such terminal
-// (core.EnvGUIPrimary is not set) or kisui-terminal does not do it: the program
-// then goes on in the terminal.
-func OpenApp(suffix, app string, args []string) (p *AppPane, ok bool) {
-	termID := os.Getenv(core.EnvGUIPrimary)
+// App is an App to show in place of the terminal with the id Terminal, which this
+// process is a program of. It starts with Args and the environment Env ("NAME=value").
+type App struct {
+	Terminal, Name string
+	Args, Env      []string
+}
+
+// OpenApp asks "kisui serve" to show a in the working directory of this process. ok is
+// false when kisui-terminal does not do it: the program then goes on in the terminal.
+func OpenApp(suffix string, a App) (p *AppPane, ok bool) {
 	cwd, err := os.Getwd()
-	if termID == "" || err != nil {
+	if err != nil {
 		return nil, false
 	}
 	path, err := core.ServePrimarySocketPath(suffix)
 	if err != nil {
 		return nil, false
 	}
-	var env []string
-	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, core.EnvGUIPrimary+"=") {
-			env = append(env, kv)
-		}
-	}
 	return openApp(path, core.AppRequest{
-		Op: core.OpApp, TermID: termID, App: app, Args: args, Cwd: cwd, Env: env,
+		Op: core.OpApp, TermID: a.Terminal, App: a.Name, Args: a.Args, Cwd: cwd, Env: a.Env,
 	})
 }
 

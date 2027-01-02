@@ -193,13 +193,6 @@ func (d Dict) ControlUnknownCmd() string {
 	})
 }
 
-func (d Dict) ControlUnknownSub() string {
-	return d.pick({
-		ja: "不明なサブコマンド: ",
-		en: "Unknown subcommand: ",
-	})
-}
-
 func (d Dict) ControlUnsavedBefore() string {
 	return d.pick({
 		ja: "未保存の変更があるため :",

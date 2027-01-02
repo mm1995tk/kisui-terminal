@@ -28,7 +28,6 @@
 nix run github:mm1995tk/shijimi-editor/release   # その場で起動
 nix profile install github:mm1995tk/shijimi-editor/release
 go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest      # shj コマンドとして入れる
-go install github.com/mm1995tk/shijimi-editor/cmd/shijimi@latest  # 同じものを shijimi コマンドとして入れる
 npm install -g shijimi-editor                                     # shj と shijimi の両方を入れる（Linux と、Apple シリコンの macOS）
 ```
 

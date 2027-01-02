@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -20,18 +19,18 @@ type tourStop struct {
 	Text string          `json:"text"`
 }
 
-// readTour reads the tour in the file name ("-" is stdin): a JSON
-// array of {"path", "line", "text"}. A relative path is from the current
-// directory, as in "shj point".
-func readTour(name string, stdin io.Reader) ([]core.TourStop, error) {
-	var data []byte
-	var err error
-	if name == "-" {
-		data, err = io.ReadAll(stdin)
-	} else {
-		// not support/regular: the user names the file, and it may be a pipe ("shj tour <(...)")
-		data, err = os.ReadFile(name) //nolint:forbidigo // see above
+// Tour shows the editor t the tour in r, a JSON array of {"path", "line", "text"}. A
+// relative path is from the current directory, as in "shj point".
+func Tour(t Target, r io.Reader) (string, error) {
+	stops, err := readTour(r)
+	if err != nil {
+		return "", err
 	}
+	return ask(t, core.CtlRequest{Cmd: "tour", Op: "", Path: "", Line: "", Text: "", Stops: stops})
+}
+
+func readTour(r io.Reader) ([]core.TourStop, error) {
+	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}

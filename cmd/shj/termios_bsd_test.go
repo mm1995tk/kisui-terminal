@@ -1,6 +1,6 @@
 //go:build darwin || dragonfly || freebsd || netbsd || openbsd
 
-package cli_test
+package main_test
 
 import "golang.org/x/sys/unix"
 

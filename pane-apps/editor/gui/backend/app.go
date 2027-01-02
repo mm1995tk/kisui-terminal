@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/launch"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/start"
 )
 
 // EnvWorkspace is the variable in which the terminal's server names the
@@ -26,45 +27,42 @@ type Lines struct {
 	Again func(left []byte) []byte
 }
 
-// Run shows the folder or the file that argv names on in and out until the person
-// closes it or in ends, and returns the exit code. What keeps it from starting,
-// a mistake in the settings among others, is told on problems, and nothing on
-// out. left is what the editor whose place this one takes handed on (Lines.Again),
-// or nil.
-func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, lines Lines) int {
-	if len(argv) == 2 && argv[0] == FieldFlag {
-		return runField(argv[1], in, out, problems, lines)
-	}
-	a, err := launch.Parse(argv)
-	if err != nil {
-		cfg, _ := core.LoadConfig(".", launch.ConfigOptions()) // for the language
-		launch.SetLangFrom(cfg)
-		fmt.Fprintln(problems, err)
-		return 2
-	}
-	root := ""
+// Refuse tells on problems why the arguments of an editor cannot be read, and returns
+// the exit code.
+func Refuse(err error, problems io.Writer) int {
+	cfg, _ := core.LoadConfig(".", launch.ConfigOptions()) // for the language
+	launch.SetLangFrom(cfg)
+	fmt.Fprintln(problems, err)
+	return 2
+}
+
+// Run shows what on in and out until the person closes it or in ends, and returns the
+// exit code. What keeps it from starting, a mistake in the settings among others, is
+// told on problems, and nothing on out. left is what the editor whose place this one
+// takes handed on (Lines.Again), or nil.
+func Run(what start.Start, left []byte, in io.Reader, out, problems io.Writer, lines Lines) int {
+	root := "" // of an editor of a folder
 	open := func(p core.Port) (*core.State, error) {
-		if a.Single {
-			c, err := core.NewSingle(p, a.File, launch.Build())
-			if err == nil && a.Preview {
+		switch what := what.(type) {
+		case start.File:
+			c, err := core.NewSingle(p, what.Path, launch.Build())
+			if err == nil && what.Preview {
 				c.Preview().Show()
 			}
 			return c, err
+		case start.Folder:
+			dir, err := filepath.Abs(what.Dir)
+			if err != nil {
+				return nil, err
+			}
+			root = dir
+			return core.New(p, dir, "", launch.Build()) // what was open is in left
 		}
-		dir, err := filepath.Abs(a.Dir)
-		if err != nil {
-			return nil, err
-		}
-		root = dir
-		file := a.File
-		if left != nil {
-			file = "" // what was open is in left
-		}
-		return core.New(p, dir, file, launch.Build())
+		panic("backend: nothing to open")
 	}
 	link := linkIn("", "")
 	started := func(c *core.State, send func(any)) func() {
-		if a.Single { // as in a terminal, nothing reaches an editor of one file
+		if root == "" { // as in a terminal, nothing reaches an editor of one file
 			return func() {}
 		}
 		others := launch.Listen(forListeners{c: c}, root, send)
@@ -88,14 +86,10 @@ func Run(argv []string, left []byte, in io.Reader, out, problems io.Writer, line
 	return 0
 }
 
-// FieldFlag comes before a file name (such as "query.sql") in the arguments of an
-// editor that is an input field of another App: it edits one text, which the window
-// gives it, and the name only decides the syntax.
-const FieldFlag = "--field"
-
-// runField is Run for a field. It has nothing to lose and nothing to hand on: the
-// window keeps its text.
-func runField(name string, in io.Reader, out, problems io.Writer, lines Lines) int {
+// RunField is Run for an editor that is an input field of another App: it edits one
+// text, which the window gives it, and the name (such as "query.sql") only decides the
+// syntax. It has nothing to lose and nothing to hand on: the window keeps its text.
+func RunField(name string, in io.Reader, out, problems io.Writer, lines Lines) int {
 	open := func(p core.Port, h core.FieldHost) (*core.State, error) {
 		return core.NewField(p, h, name, launch.Build())
 	}

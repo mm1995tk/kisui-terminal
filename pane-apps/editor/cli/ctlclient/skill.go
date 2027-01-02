@@ -4,21 +4,13 @@ import (
 	_ "embed"
 	"os"
 	"path/filepath"
-
-	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/dict"
 )
 
 //go:embed skill/SKILL.md
 var skillMD []byte
 
-// DefaultSkillDir returns where `skill install` writes by default.
-func DefaultSkillDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".claude", "skills", "shijimi"), nil
-}
+// SkillDir is where "skill install" writes by default, for the home directory home.
+func SkillDir(home string) string { return filepath.Join(home, ".claude", "skills", "shijimi") }
 
 // InstallSkill writes SKILL.md into dir and returns the file path.
 func InstallSkill(dir string) (string, error) {
@@ -30,29 +22,4 @@ func InstallSkill(dir string) (string, error) {
 		return "", err
 	}
 	return path, nil
-}
-
-func runSkill(args []string, stdout, stderr func(string)) int {
-	if len(args) < 1 || len(args) > 2 || args[0] != "install" {
-		stderr(dict.Current().SkillUsage())
-		return 2
-	}
-	var dir string
-	if len(args) == 2 {
-		dir = args[1]
-	} else {
-		d, err := DefaultSkillDir()
-		if err != nil {
-			stderr(err.Error())
-			return 1
-		}
-		dir = d
-	}
-	path, err := InstallSkill(dir)
-	if err != nil {
-		stderr(err.Error())
-		return 1
-	}
-	stdout(dict.Current().SkillWritten(path))
-	return 0
 }

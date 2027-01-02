@@ -1,4 +1,4 @@
-package cli_test
+package main_test
 
 import (
 	"bufio"
@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -19,31 +20,35 @@ import (
 
 	"github.com/creack/pty"
 	"golang.org/x/sys/unix"
-
-	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // These tests run shj on a PTY that is a pane of kisui-terminal: the terminal is
 // hidden behind the App while shj waits for it.
 
+// request is what shj asks "kisui serve" for (docs/editor/design/kisui-shj-protocol.md).
+type request struct {
+	TermID string   `json:"termId"`
+	Args   []string `json:"args"`
+	Cwd    string   `json:"cwd"`
+	Env    []string `json:"env"`
+}
+
 // asked is a shj that waits for the App: what it asked for, and the connection.
 type asked struct {
-	rq core.AppRequest
+	rq request
 	c  net.Conn
 }
 
 func (a asked) end(t *testing.T, code int, reason string) {
 	t.Helper()
-	b, _ := json.Marshal(core.AppResult{Exit: code, Error: reason})
-	if _, err := a.c.Write(append(b, '\n')); err != nil {
+	if _, err := fmt.Fprintf(a.c, `{"exit":%d,"error":%q}`+"\n", code, reason); err != nil {
 		t.Error(err)
 	}
 	a.c.Close()
 }
 
 // hidden is a terminal of kisui-terminal whose "kisui serve" says yes to every
-// AppRequest.
+// request.
 type hidden struct {
 	t         *testing.T
 	ptmx, tty *os.File
@@ -58,17 +63,11 @@ type hidden struct {
 // startHidden runs argv in the folder dir, with env too, on a terminal of its own.
 func startHidden(t *testing.T, dir string, env []string, argv ...string) *hidden {
 	t.Helper()
-	run, err := os.MkdirTemp("/tmp", "shj") // the path of a socket has to be short
-	if err != nil {
+	runtime, sockets := runtimeDir(t)
+	if err := os.Mkdir(sockets, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(run) })
-	t.Setenv("XDG_RUNTIME_DIR", run)
-	path, err := core.ServePrimarySocketPath(buildinfo.Suffix())
-	if err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("unix", path)
+	ln, err := net.Listen("unix", filepath.Join(sockets, "serve-primary.rpc"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +79,7 @@ func startHidden(t *testing.T, dir string, env []string, argv ...string) *hidden
 	t.Cleanup(func() { ptmx.Close(); tty.Close() })
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), asShj+"=1", core.EnvGUIPrimary+"=t1", "TMUX=", "STY=", "ZELLIJ=", "HERDR_ENV=")
+	cmd.Env = append(os.Environ(), runtime, "SHIJIMI_GUI_PRIMARY=t1", "TMUX=", "STY=", "ZELLIJ=", "HERDR_ENV=")
 	if dir := flag.Lookup("test.gocoverdir"); dir != nil {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir.Value.String()) // where go test -cover collects what ran
 	}
@@ -101,7 +100,7 @@ func startHidden(t *testing.T, dir string, env []string, argv ...string) *hidden
 				return
 			}
 			b, _ := bufio.NewReader(c).ReadBytes('\n')
-			var rq core.AppRequest
+			var rq request
 			_ = json.Unmarshal(b, &rq)
 			_, _ = c.Write([]byte(`{"ok":true}` + "\n"))
 			h.asks <- asked{rq: rq, c: c}
@@ -189,15 +188,6 @@ func (h *hidden) key(s string) {
 	}
 }
 
-func testBinary(t *testing.T) string {
-	t.Helper()
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return exe
-}
-
 func TestWaitForApp(t *testing.T) {
 	for _, tc := range []struct {
 		what string
@@ -211,10 +201,14 @@ func TestWaitForApp(t *testing.T) {
 		{what: "lost", end: func(a asked) { a.c.Close() }, code: 1, out: "kisui"},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
-			h := startHidden(t, t.TempDir(), nil, testBinary(t), "a.txt")
+			h := startHidden(t, t.TempDir(), nil, shj, "a.txt")
 			a := h.waiting()
 			if a.rq.TermID != "t1" || !slices.Equal(a.rq.Args, []string{"a.txt"}) {
 				t.Errorf("the request: %+v", a.rq)
+			}
+			// the App is not a program of this terminal
+			if slices.Contains(a.rq.Env, "SHIJIMI_GUI_PRIMARY=t1") || !slices.Contains(a.rq.Env, "TMUX=") {
+				t.Errorf("the environment of the App: %q", a.rq.Env)
 			}
 			h.key("typed\n")
 			h.until("the keys reach the terminal", func() bool {
@@ -238,7 +232,7 @@ func TestWaitForApp(t *testing.T) {
 func TestWaitForAppSignals(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
 		t.Run(sig.String(), func(t *testing.T) {
-			h := startHidden(t, t.TempDir(), nil, testBinary(t), "a.txt")
+			h := startHidden(t, t.TempDir(), nil, shj, "a.txt")
 			a := h.waiting()
 			if err := h.cmd.Process.Signal(sig); err != nil {
 				t.Fatal(err)
@@ -257,7 +251,7 @@ func TestWaitForAppSignals(t *testing.T) {
 // Ctrl+C under a program that ends by itself after it: no shell puts the
 // terminal back then. A parent that ignores Ctrl+C has it ignored in shj too.
 func TestWaitForAppInterruptedUnderProgram(t *testing.T) {
-	h := startHidden(t, t.TempDir(), nil, "/bin/sh", "-c", `trap : INT; "$0" a.txt; echo "code $?"; exit 1`, testBinary(t))
+	h := startHidden(t, t.TempDir(), nil, "/bin/sh", "-c", `trap : INT; "$0" a.txt; echo "code $?"; exit 1`, shj)
 	h.waiting()
 	h.key("\x03")
 	if code := h.ended(); code != 1 {
@@ -265,7 +259,7 @@ func TestWaitForAppInterruptedUnderProgram(t *testing.T) {
 	}
 	h.until("the exit code of shj", func() bool { return strings.Contains(h.output(), "code 130") })
 
-	h = startHidden(t, t.TempDir(), nil, "/bin/sh", "-c", `trap '' INT; "$0" a.txt; exit $?`, testBinary(t))
+	h = startHidden(t, t.TempDir(), nil, "/bin/sh", "-c", `trap '' INT; "$0" a.txt; exit $?`, shj)
 	a := h.waiting()
 	h.key("\x03")
 	time.Sleep(50 * time.Millisecond)
@@ -277,7 +271,7 @@ func TestWaitForAppInterruptedUnderProgram(t *testing.T) {
 
 // Ctrl+Z does not bring the shell back behind the App.
 func TestWaitForAppCtrlZ(t *testing.T) {
-	h := startHidden(t, t.TempDir(), nil, "/bin/sh", "-c", `set -m; "$0" a.txt; echo "code $?"`, testBinary(t))
+	h := startHidden(t, t.TempDir(), nil, "/bin/sh", "-c", `set -m; "$0" a.txt; echo "code $?"`, shj)
 	a := h.waiting()
 	h.key("\x1a")
 	time.Sleep(50 * time.Millisecond)
@@ -292,7 +286,7 @@ func TestWaitForAppCtrlZ(t *testing.T) {
 // When shj was stopped by other means, and the shell has put the terminal back,
 // the terminal is quiet again once shj goes on.
 func TestWaitForAppStopped(t *testing.T) {
-	h := startHidden(t, t.TempDir(), nil, testBinary(t), "a.txt")
+	h := startHidden(t, t.TempDir(), nil, shj, "a.txt")
 	a := h.waiting()
 	var ws syscall.WaitStatus
 	if err := h.cmd.Process.Signal(syscall.SIGSTOP); err != nil {
@@ -333,7 +327,7 @@ func TestWaitForAppAsGitEditor(t *testing.T) {
 		t.Run(tc.what, func(t *testing.T) {
 			dir := t.TempDir()
 			env := []string{
-				"GIT_EDITOR=" + testBinary(t), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+				"GIT_EDITOR=" + shj, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
 				"GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com",
 			}
 			run := func(args ...string) (string, error) {

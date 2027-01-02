@@ -78,6 +78,6 @@ Then commit `app/desktop/native/assets/public_suffix_list.dat`.
 - One pull request is one change. Say what changed and why.
 - `README.md` and `README.ja.md` describe the same things: change both.
 - A change to how kisui-terminal and `shj` talk (`docs/protocol.md`) changes both sides, here and in `pane-apps/editor/`, in one pull request.
-- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the native side with the updater. For a pull request that changes only shj (`pane-apps/editor/`, `docs/editor/`, `cmd/shj` and `cmd/shijimi`), it runs only the checks of shj and the `go test` of kisui.
+- CI runs `nix flake check`, `nix run .#tidy` (it must leave no diff) and builds the native side with the updater. For a pull request that changes only shj (`pane-apps/editor/`, `docs/editor/` and `cmd/shj`), it runs only the checks of shj and the `go test` of kisui.
 
 By sending a pull request, you agree that your contribution is licensed under the [MIT License](LICENSE).

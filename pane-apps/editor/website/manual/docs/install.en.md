@@ -8,7 +8,6 @@ Run one of the following.
 nix run github:mm1995tk/shijimi-editor/release   # run it right away without installing
 nix profile install github:mm1995tk/shijimi-editor/release
 go install github.com/mm1995tk/shijimi-editor/cmd/shj@latest      # installs the shj command
-go install github.com/mm1995tk/shijimi-editor/cmd/shijimi@latest  # installs the same thing as shijimi
 npm install -g shijimi-editor                                     # installs both shj and shijimi (Linux, and macOS on Apple silicon)
 ```
 
