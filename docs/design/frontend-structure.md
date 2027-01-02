@@ -311,6 +311,7 @@ CSS は部品ごとのファイルに分けてあり、ビルドすると、部�
 | `tools/checks/window/hidden_chars.ts`       | 見えない字（文字の向きを変える字など）を、そのまま書いていない                                                                                                               |
 | `tools/checks/window/page_overlay.ts` | ブラウザのページの上に重なる部品に `data-overlay` の印が付いている。CSS の `--pane-page-inset` が、ページを内側に寄せる幅（`pageInset`）と同じ |
 | `tools/checks/window/editor_grid.ts` | エディタの画面の行の高さが CSS と計算で同じで、桁の幅に CSS の単位 `ch` を使わず、桁の数の決まった文章を CSS で切らない |
+| `tools/checks/window/file_names.ts` | ファイルとフォルダの名前が小文字で、`xxx.test.ts` が無い（名前の決まりは根の `AGENTS.md`） |
 | `tools/checks/window/icon_ids.ts` | ファイルツリーの絵の中の id が、絵の名前で始まる（同じ画面に並ぶほかの絵と重ならない） |
 | `desktop/tests/`                             | 機能の持ち物のつなぎ（`features/compose.ts`）。偽の native 側（kisui serve と内蔵ブラウザの代わり。`support/`）につないで、起動・移る・閉じる・タブを足す・プロキシなどの流れが通ること。流れごとに 1 ファイル |
 
