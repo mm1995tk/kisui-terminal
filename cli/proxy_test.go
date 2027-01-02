@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -106,8 +107,34 @@ func TestProxyIntroduction(t *testing.T) {
 	}
 }
 
-// get sends a request with body through the proxy of intro.
-func get(t *testing.T, intro, target string, body []byte) {
+// The proxy listens on the address of --listen: it cannot start on one that is taken.
+func TestProxyListen(t *testing.T) {
+	t.Parallel()
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer taken.Close()
+	cmd := clitest.Outside(t).Command("proxy", "--listen", taken.Addr().String())
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	said, err := bufio.NewReader(stderr).ReadString('\n')
+	if want := "listen tcp " + taken.Addr().String() + ": "; err != nil || !strings.Contains(said, want) {
+		_ = cmd.Process.Kill() // it listens on another address
+		t.Errorf("stderr: %q %v, want %q in it", said, err, want)
+	}
+	if _ = cmd.Wait(); cmd.ProcessState.ExitCode() != 1 {
+		t.Errorf("exit code: %v", cmd.ProcessState)
+	}
+}
+
+// send sends a request with body through the proxy of intro, and reads the response.
+func send(t *testing.T, intro, method, target string, body io.Reader) {
 	t.Helper()
 	m := regexp.MustCompile(`HTTP_PROXY='(.*)'`).FindStringSubmatch(intro)
 	if m == nil {
@@ -117,7 +144,7 @@ func get(t *testing.T, intro, target string, body []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rq, err := http.NewRequest(http.MethodGet, target, bytes.NewReader(body))
+	rq, err := http.NewRequest(method, target, body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,8 +170,8 @@ func TestProxyPrintsExchanges(t *testing.T) {
 	// Another address: the proxy may still hold a connection to site.
 	gone := httptest.NewServer(nil)
 	gone.Close()
-	get(t, intro, site.URL+"/a?b=1", nil)
-	get(t, intro, gone.URL+"/", nil)
+	send(t, intro, http.MethodGet, site.URL+"/a?b=1", nil)
+	send(t, intro, http.MethodGet, gone.URL+"/", nil)
 	got := strings.Split(strings.TrimSuffix(end(), "\n"), "\n")
 	if len(got) != 2 {
 		t.Fatalf("lines = %q", got)
@@ -158,6 +185,25 @@ func TestProxyPrintsExchanges(t *testing.T) {
 	}
 }
 
+// An exchange has one line, also when the response ends before the body of the request.
+func TestProxyPrintsEarlyResponseOnce(t *testing.T) {
+	t.Parallel()
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if err := http.NewResponseController(w).EnableFullDuplex(); err != nil {
+			t.Error(err)
+		}
+		_, _ = io.WriteString(w, "early")
+	}))
+	t.Cleanup(site.Close)
+	intro, end := startProxy(t, clitest.Outside(t))
+	body, rest := io.Pipe()
+	send(t, intro, http.MethodPost, site.URL+"/", body)
+	rest.Close()
+	if got := end(); strings.Count(got, "\n") != 1 || !strings.Contains(got, " POST "+site.URL+"/ -> 200 5B ") {
+		t.Errorf("lines = %q", got)
+	}
+}
+
 // -v prints the headers and the bodies too: "> " for the request, "< " for the
 // response, and the size of a body that is not text.
 func TestProxyVerbose(t *testing.T) {
@@ -168,12 +214,14 @@ func TestProxyVerbose(t *testing.T) {
 		_, _ = io.WriteString(w, "{\"ok\":true}\n")
 	}))
 	t.Cleanup(site.Close)
-	intro, end := startProxy(t, clitest.Outside(t), "--verbose")
-	get(t, intro, site.URL+"/", bytes.Repeat([]byte{0, 255}, 1024))
-	got := end()
-	for _, want := range []string{"\n> Accept: */*\n", "\n> " + dict.Current().ProxyBodyBinary("2.0kB") + "\n>\n< ", "\n< Content-Type: application/json\n", "\n< {\"ok\":true}\n<\n"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("no %q in\n%s", want, got)
+	for _, flag := range []string{"-v", "--verbose"} {
+		intro, end := startProxy(t, clitest.Outside(t), flag)
+		send(t, intro, http.MethodGet, site.URL+"/", bytes.NewReader(bytes.Repeat([]byte{0, 255}, 1024)))
+		got := end()
+		for _, want := range []string{"\n> Accept: */*\n", "\n> " + dict.Current().ProxyBodyBinary("2.0kB") + "\n>\n< ", "\n< Content-Type: application/json\n", "\n< {\"ok\":true}\n<\n"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%s: no %q in\n%s", flag, want, got)
+			}
 		}
 	}
 }
