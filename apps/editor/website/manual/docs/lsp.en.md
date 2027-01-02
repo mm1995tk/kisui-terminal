@@ -167,6 +167,13 @@ name = "go"
 language-servers = ["gopls"]
 ```
 
+## The width of the indentation
+
+Whether the indentation is tabs or spaces, and how many spaces, is read from how the file is written when you open it. Tab, a new line, `>` / `<` and the formatting of the language server (`Space l f`) use it. `Spaces: 2` at the bottom right is the width now.
+
+- In a file that does not tell (an empty one, or one with no indentation), it is 4 spaces. Go files and Makefiles always use tabs.
+- `indent.unit` in `[[language]]` takes priority over how the file is written.
+
 ## Formatting with a formatter
 
 `Space l f` normally asks the language server to format.

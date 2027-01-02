@@ -32,7 +32,7 @@ On the left, from the left, it shows:
 On the right, it shows:
 
 1. The cursor position (`line:column`). With multiple cursors, the number of cursors. During a selection, the number of selected characters
-2. The indentation (`Spaces: 4` or `Tab`)
+2. The indentation (`Spaces: 4` or `Tab`), read from how the file is written ([LSP](lsp.en.md#the-width-of-the-indentation))
 3. The language name and the LSP status
 
 ## Resizing panes

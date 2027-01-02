@@ -113,7 +113,7 @@ func (s *State) newView(f *diff.File) *DiffView {
 func newLeft(dv *DiffView, t *Tab) *Tab {
 	l := NewTab(buffer.NewReadOnly(t.Buf.Path, strings.Join(dv.Old(), "\n")))
 	l.leftOf = t
-	l.Buf.UseTabs = t.Buf.UseTabs
+	l.Buf.IndentLike(t.Buf)
 	l.Buf.Cur = l.Buf.ClampPos(buffer.Pos{Row: dv.NearestOld(dv.NewRow(t.Buf.Cur.Row)), Col: 0})
 	return l
 }
