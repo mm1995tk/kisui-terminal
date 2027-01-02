@@ -1,36 +1,39 @@
-package tui
+package tui_test
 
 import (
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
-// The core's Exit (the Port) ends the program: tea.Quit, and it is marked as ending.
+// The core's Exit (the Port) ends the program. From then on the App asks the terminal for
+// the same keyboard enhancements: the answer to another request would reach the shell.
 func TestExitEndsProgram(t *testing.T) {
 	a := newTestApp(t, "one\n")
-	a.Exit()
-	cmd := a.effectCmd()
-	if cmd == nil {
-		t.Fatal("no command")
+	if !a.View().KeyboardEnhancements.ReportEventTypes {
+		t.Fatal("setup: normal mode asks for key releases")
 	}
-	if _, ok := cmd().(tea.QuitMsg); !ok {
+	a.Exit()
+	if !isQuit(a.settle()) {
 		t.Fatal("Exit must end the program")
 	}
-	if !a.quitting {
-		t.Fatal("quitting not set")
+	keys(a, "i")
+	if !a.View().KeyboardEnhancements.ReportEventTypes {
+		t.Error("the request to the terminal changed after Exit")
 	}
 }
 
+// A timer that the core asks for comes back as its event.
 func TestStartTimerDeliversEvent(t *testing.T) {
-	a := newTestApp(t, "one\n")
-	cmd := a.effectCmd(core.StartTimer{After: 1, Fire: core.HoverDwell{Seq: 7}})
-	if m, ok := cmd().(core.HoverDwell); !ok || m.Seq != 7 {
-		t.Fatalf("got %#v", cmd())
+	a := newTestApp(t, "hello world\n")
+	x, y := textCell(a, 0, 1)
+	var got []core.HoverDwell
+	for _, msg := range collect(a.move(x, y)) {
+		if m, ok := msg.(core.HoverDwell); ok {
+			got = append(got, m)
+		}
+	}
+	if len(got) != 1 {
+		t.Fatalf("the pointer that rests on a word gives %v, want one HoverDwell", got)
 	}
 }
-
-// cmdOf is the tea.Cmd that carries out effs, for tests that run the result.
-func cmdOf(a *App, effs []core.Effect) tea.Cmd { return a.effectCmd(effs...) }

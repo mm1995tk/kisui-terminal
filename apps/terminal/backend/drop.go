@@ -19,10 +19,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/input"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
-// maxDropSize は、落とせるファイル 1 つの大きさ（バイト）。Window の側（apps/terminal/ui/features/link.ts の MAX_DROP_SIZE）と同じ。
+// maxDropSize は、落とせるファイル 1 つの大きさ（バイト）。Window の側（apps/terminal/ui/features/file_drop.ts の MAX_DROP_MB）と同じ。
 const maxDropSize = 100 << 20
 
 // dropKeep は、置いたファイルを残す時間。
@@ -143,7 +144,7 @@ func removeOldDrops(base string, now time.Time) {
 func dropName(name string) string {
 	name = strings.ToValidUTF8(name[strings.LastIndexByte(name, '/')+1:], "_")
 	name = strings.Map(func(r rune) rune {
-		if hasControlChar(string(r)) {
+		if input.HasControlChar(string(r)) {
 			return '_'
 		}
 		return r

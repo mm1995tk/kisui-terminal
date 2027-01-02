@@ -1,9 +1,11 @@
-package workspace
+package workspace_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 func mkdir(t *testing.T, p ...string) string {
@@ -15,8 +17,8 @@ func mkdir(t *testing.T, p ...string) string {
 	return d
 }
 
-func TestFindRoot(t *testing.T) {
-	base := NormalizePath(t.TempDir())
+func TestFolderOfCwd(t *testing.T) {
+	base := workspace.NormalizePath(t.TempDir())
 	home := mkdir(t, base, "home")
 
 	gitRepo := mkdir(t, home, "repo")
@@ -39,25 +41,23 @@ func TestFindRoot(t *testing.T) {
 	mkdir(t, home, ".git")
 	dotfilesSub := mkdir(t, home, "notes")
 
-	cases := []struct {
-		name, cwd, root, kind string
-		ok                    bool
-	}{
-		{"git root", gitRepo, gitRepo, "git", true},
-		{"git subdir", gitSub, gitRepo, "git", true},
-		{"worktree .git file", wtSub, wt, "git", true},
-		{"worktree root", wt, wt, "git", true},
-		{"shijimi-editor dir", shjSub, shj, "shijimi", true},
-		{"no marker uses cwd", plain, plain, "cwd", true},
-		{"home itself (even with .git)", home, home, "cwd", true},
-		{"slash itself", "/", "/", "cwd", true},
-		{"home with .git is not a root", dotfilesSub, dotfilesSub, "cwd", true},
-		{"relative path", "rel", "", "", false},
+	t.Setenv("HOME", home)
+	cases := []struct{ name, cwd, root, kind string }{
+		{"git root", gitRepo, gitRepo, "git"},
+		{"git subdir", gitSub, gitRepo, "git"},
+		{"worktree .git file", wtSub, wt, "git"},
+		{"worktree root", wt, wt, "git"},
+		{"shijimi-editor dir", shjSub, shj, "shijimi"},
+		{"no marker uses cwd", plain, plain, "cwd"},
+		{"home itself (even with .git)", home, home, "cwd"},
+		{"slash itself", "/", "/", "cwd"},
+		{"home with .git is not a root", dotfilesSub, dotfilesSub, "cwd"},
+		{"relative path", "rel", "", ""},
 	}
 	for _, c := range cases {
-		root, kind, ok := findRoot(c.cwd, home)
-		if root != c.root || kind != c.kind || ok != c.ok {
-			t.Errorf("%s: findRoot(%q) = %q, %q, %v; want %q, %q, %v", c.name, c.cwd, root, kind, ok, c.root, c.kind, c.ok)
+		x := folderInfo(c.cwd)
+		if root, kind := str(x.Folder), str(x.Kind); root != c.root || kind != c.kind {
+			t.Errorf("%s: the folder of %q is %q (%q), want %q (%q)", c.name, c.cwd, root, kind, c.root, c.kind)
 		}
 	}
 }
@@ -70,9 +70,8 @@ func TestGitHead(t *testing.T) {
 	head := func(dir, s string) { os.WriteFile(filepath.Join(dir, "HEAD"), []byte(s+"\n"), 0o644) }
 	want := func(root, branch, sha string) {
 		t.Helper()
-		b, s, ok := gitHead(root)
-		if !ok || b != branch || s != sha {
-			t.Errorf("gitHead = %q, %q, %v; want %q, %q", b, s, ok, branch, sha)
+		if x := folderInfo(root); x.Branch != branch || x.Sha != sha {
+			t.Errorf("branch %q, sha %q; want %q, %q", x.Branch, x.Sha, branch, sha)
 		}
 	}
 	// ブランチは ref のファイルから
@@ -103,7 +102,5 @@ func TestGitHead(t *testing.T) {
 	os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+wgd+"\n"), 0o644)
 	want(wt, "wt", "bbbbbbb")
 	// git が無い
-	if _, _, ok := gitHead(t.TempDir()); ok {
-		t.Error("no git: ok")
-	}
+	want(t.TempDir(), "", "")
 }

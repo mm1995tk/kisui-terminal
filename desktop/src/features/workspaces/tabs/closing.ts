@@ -2,14 +2,14 @@
 // - タブの行の ✕・コマンド tab.close（closeTabRow・closeCurrentTab）：画面に見える Tab 全体。種類の違う Pane を並べた Tab は、中身を全部
 // - CLI の `kisui tab close`（closeContent・closeTermTabNow）：中身 1 つ。人に聞かない
 // - ペインを閉じる操作でページを閉じたとき（closePage）：中身 1 つ。失うものがあれば聞く
-//   （ターミナルの Pane を 1 つだけ閉じるのは、ここを通らない。../tabPanes.ts の close）
-// どれも、閉じる所は closeContent（ページ）と closeTermTabNow（ターミナルのタブ）。閉じたあとに何を出すかは ../afterClose.ts。
+//   （ターミナルの Pane を 1 つだけ閉じるのは、ここを通らない。../tab_panes.ts の close）
+// どれも、閉じる所は closeContent（ページ）と closeTermTabNow（ターミナルのタブ）。閉じたあとに何を出すかは ../after_close.ts。
 // 画面にも Tauri にも触らない。
 import { createEffect, createSignal, untrack } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
 import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
-import type { PageTabs } from "../../apps/pageTabs.ts";
+import type { PageTabs } from "../../apps/page_tabs.ts";
 import type { AppStates } from "../../apps/states.ts";
 import type { ReportProblem } from "../../problem.ts";
 import {
@@ -18,14 +18,14 @@ import {
   type CloseRefusal,
 } from "../../sessions/closing.ts";
 import type { Sessions } from "../../sessions/controller.ts";
-import { tabAfter } from "../afterClose.ts";
-import { type AskPlace, type CloseAsk } from "../closeAsk.ts";
+import { tabAfter } from "../after_close.ts";
+import { type AskPlace, type CloseAsk } from "../close_ask.ts";
 import {
   createCloseConsents,
   inOneTab,
   type CloseConsent,
   type Losses,
-} from "../closeConsent.ts";
+} from "../close_consent.ts";
 import type { Workspaces } from "../controller.ts";
 import { dropTab } from "../membership.ts";
 import { displayTabOf } from "../mixed.ts";
@@ -38,7 +38,7 @@ import {
   type PageRef,
   type TabRef,
 } from "../model.ts";
-import type { ShownPages } from "../shownPages.ts";
+import type { ShownPages } from "../shown_pages.ts";
 
 /** タブを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createTabClosing(deps: {
@@ -79,7 +79,7 @@ export function createTabClosing(deps: {
   const consents = createCloseConsents({ ...deps, gws });
 
   /**
-   * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（afterClose.ts の tabAfter。
+   * ページのタブ（ブラウザ・DB・空のタブ）を閉じる。出していたものなら、残った中身から次に出すものを決めて、出す（after_close.ts の tabAfter。
    * back も同じ）。人が選んだのではないので、今いるワークスペースも、返事を待っている移動も変えない。ワークスペースの最後のタブなら、ワークスペースは空になって残る（#307）。いま居るなら、そこに留まる（タブが無いことを
    * 伝える画面を出す）。DB のタブの書きかけの SQL を捨て、実行中の SQL を取り消すのは、記録から外れたのを見た apps/db-client/ui/features/controller.ts。
    */
@@ -281,7 +281,7 @@ export function createTabClosing(deps: {
    * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
    * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
-   * 変わらず、出るものは記録から決まる（membership.ts の settle と、model.ts の shownPage）。
+   * 変わらず、出るものは記録から決まる（membership.ts の settle と、shown_content.ts の shownPage）。
    */
   async function closeTermTabNow(
     target: string,

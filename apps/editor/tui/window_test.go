@@ -1,13 +1,14 @@
-package tui
+package tui_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
 
 func TestSplitShowsTwoFiles(t *testing.T) {
@@ -25,11 +26,16 @@ func TestSplitShowsTwoFiles(t *testing.T) {
 		}
 	}
 	l := a.layout()
-	if l.otherW+l.rightW+1 != l.fullW || l.otherX >= l.rightX {
-		t.Fatalf("layout %+v", l)
+	for _, row := range cut(a.render(), l.fullX, l.top, l.fullW, l.editY+l.editH-l.top) {
+		if got := ansi.Strip(ansi.Cut(row, l.otherW, l.otherW+1)); got != "│" {
+			t.Fatalf("between the panes is %q in %q", got, ansi.Strip(row))
+		}
+	}
+	if d := l.otherW - l.rightW; d < -1 || d > 1 || l.otherX >= l.rightX {
+		t.Fatalf("the panes are not halves: %+v", l)
 	}
 	for row := range strings.SplitSeq(a.render(), "\n") {
-		if w := ansi.StringWidth(row); w > a.w {
+		if w := ansi.StringWidth(row); w > a.sizes().ScreenW {
 			t.Fatalf("row too wide (%d): %q", w, ansi.Strip(row))
 		}
 	}
@@ -38,17 +44,7 @@ func TestSplitShowsTwoFiles(t *testing.T) {
 func TestSplitMouseFocusesPane(t *testing.T) {
 	a, ps := splitApp(t)
 	l := a.layout()
-	a.HandleMouse(a.locate(l.otherX+3, l.editY+1, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.press(l.otherX+3, l.editY+1)
 	if inside(a).Desk.PaneSide() != 0 || inside(a).Desk.OtherTab().Path() != ps[0] {
 		t.Fatalf("pane=%d", inside(a).Desk.PaneSide())
 	}
@@ -57,20 +53,27 @@ func TestSplitMouseFocusesPane(t *testing.T) {
 func TestSplitOffInDiffAndSingle(t *testing.T) {
 	a, _ := splitApp(t)
 	*coretest.DiffParts(inside(a).Desk.Diff()).On = true
-	if l := a.layout(); l.split {
+	if twoTitles(a) {
 		t.Fatal("split in diff mode")
 	}
 	inside(a).Desk.Diff().Close()
-	if l := a.layout(); !l.split {
+	if !twoTitles(a) {
 		t.Fatal("split did not come back")
 	}
+}
+
+// twoTitles reports whether the title row over the editor area names both files of splitApp.
+func twoTitles(a *testApp) bool {
+	l := a.layout()
+	row := ansi.Strip(cut(a.render(), l.fullX, l.top, l.fullW, 1)[0])
+	return strings.Contains(row, "a.txt") && strings.Contains(row, "b.txt")
 }
 
 func TestSplitFocusMovesCommands(t *testing.T) {
 	a, ps := splitApp(t)
 	keys(a, "space", "w", "h")
 	a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -90,7 +93,7 @@ func TestSplitFocusMovesCommands(t *testing.T) {
 	inside(a).Pal.Picked(0)
 	inside(a).Pal.Close()
 	a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -107,7 +110,7 @@ func TestSplitOpeningOtherPaneFileMovesFocus(t *testing.T) {
 	left := inside(a).Desk.All()[0].Path()
 	inside(a).Files.Open(left)
 	a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -123,7 +126,7 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	a, ps := splitApp(t)
 	inside(a).Files.Open(ps[1]) // right pane: b -> c
 	a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -132,7 +135,7 @@ func TestSplitSwitchLastActsOnFocusedPane(t *testing.T) {
 	})
 	inside(a).Desk.ShowLast(a.core.Facts().Cur.Tab)
 	a.Update(core.Key{
-		Code:        KeyEscape,
+		Code:        tui.KeyEscape,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

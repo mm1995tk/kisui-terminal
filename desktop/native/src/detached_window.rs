@@ -9,7 +9,7 @@
 //! （`kisui` コマンド＝`window.run` の受け持ちには足さない。ペインのプログラムから Window を開けないようにするため）。
 //!
 //! - 中身は Main Window と同じ画面（index.html）。画面側は Window のラベルを見て、Detached Window の画面
-//!   （desktop/src/views/detached-window/page.tsx）を出す。
+//!   （desktop/src/views/detached_window/page.tsx）を出す。
 //! - ラベルは native 側が作る（`detached-<番号>`）。画面から受け取った文字をラベルにしない。内蔵ブラウザのタブ（`browser-…`）と
 //!   同じ始まりにしない（capabilities/detached-window.json の `detached-*` が、タブのページに当たらないように）。
 //! - 命令を呼んだのが Detached Window の画面かは、ラベルの形ではなく、ここが覚えているラベルの集合で確かめる（caller.rs）。
@@ -31,7 +31,7 @@ use tauri::{
 use crate::caller::{from_detached, from_main, MAIN};
 use crate::detached_place::{Place, SavedTab};
 
-/// ラベルの始まり（画面側の desktop/src/features/workspaces/detachedWindow.ts・capabilities/detached-window.json と同じ）。
+/// ラベルの始まり（画面側の desktop/src/features/workspaces/detached_window.ts・capabilities/detached-window.json と同じ）。
 pub const LABEL_PREFIX: &str = "detached-";
 /// Detached Window が閉じたことを、Main Window の画面に知らせるイベント。中身は閉じた Window のラベル。
 const EVENT_CLOSED: &str = "detached-window-closed";

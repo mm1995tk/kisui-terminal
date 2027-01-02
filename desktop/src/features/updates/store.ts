@@ -1,4 +1,4 @@
-// 新しい版の知らせの持ち物（C8・#94）。起動時の調べと `kisui update`（手で調べ直す）が同じ知らせ（UpdateBar.tsx）を出す。
+// 新しい版の知らせの持ち物（C8・#94）。起動時の調べと `kisui update`（手で調べ直す）が同じ知らせ（notice.tsx の UpdateBar）を出す。
 // native 側への頼みは UpdatesOs にまとめる（本物は infrastructure/tauri/updates.ts）。
 import { createSignal, type Accessor } from "solid-js";
 
@@ -44,7 +44,7 @@ export interface Updates {
   checkNow(): Promise<UpdateOutcome>;
   /**
    * 「更新して再起動」。入れ替えて起動し直す。失敗したら理由を error に出す。
-   * 知らせのボタン（UpdateBar.tsx）と、リーダーの `i u`（features/commands/run.ts）が同じものを呼ぶ。
+   * 知らせのボタン（notice.tsx の UpdateBar）と、リーダーの `i u`（features/commands/run.ts）が同じものを呼ぶ。
    */
   install(): Promise<void>;
   /**
@@ -132,4 +132,74 @@ export function createUpdates(os: UpdatesOs): Updates {
     updateNow,
     dismiss,
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const NEW = { current: "0.1.0", version: "0.2.0", notes: null };
+
+  /** native 側の偽物。check は起動時の答え、checkNow は調べ直したときの答え。調べ直した回数と入れた回数を数える。 */
+  function fakeOs(opts: {
+    check?: typeof NEW | null;
+    checkNow?: UpdateOutcome;
+    installFails?: boolean;
+  }) {
+    const calls = { checkNow: 0, install: 0 };
+    const os: UpdatesOs = {
+      check: async () => opts.check ?? null,
+      checkNow: async () => {
+        calls.checkNow++;
+        return opts.checkNow ?? { status: "latest", current: "0.1.0" };
+      },
+      install: async () => {
+        calls.install++;
+        if (opts.installFails) throw new Error("download failed");
+      },
+    };
+    return { os, calls };
+  }
+
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  describe("新しい版の updateNow（リーダーの i u）", () => {
+    it("「あとで」で知らせを閉じたあとも、調べ直して知らせを出し直し、入れる", async () => {
+      const { os, calls } = fakeOs({
+        check: NEW,
+        checkNow: { status: "available", ...NEW },
+      });
+      const u = createUpdates(os);
+      u.checkOnStart();
+      await tick();
+      u.dismiss();
+      expect(u.info()).toBeNull();
+      expect(await u.updateNow()).toBeNull();
+      expect(calls.checkNow).toBe(1);
+      expect(calls.install).toBe(1);
+      expect(u.info()).toStrictEqual(NEW);
+    });
+
+    it("調べ直しても新しい版が無ければ、入れずに答えを返す", async () => {
+      const { os, calls } = fakeOs({});
+      const u = createUpdates(os);
+      expect(await u.updateNow()).toStrictEqual({
+        status: "latest",
+        current: "0.1.0",
+      });
+      expect(calls.install).toBe(0);
+      expect(u.info()).toBeNull();
+    });
+
+    it("入れるのに失敗したら、知らせに理由を出す", async () => {
+      const { os } = fakeOs({
+        checkNow: { status: "available", ...NEW },
+        installFails: true,
+      });
+      const u = createUpdates(os);
+      await u.updateNow();
+      expect(u.info()).toStrictEqual(NEW);
+      expect(u.error()).toMatch(/download failed/);
+      expect(u.busy()).toBe(false);
+    });
+  });
 }

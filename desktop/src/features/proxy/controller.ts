@@ -23,7 +23,7 @@ import {
 } from "solid-js";
 
 import type { Layer } from "../../panes/layer.ts";
-import type { PageTab, PageTabs } from "../apps/pageTabs.ts";
+import type { PageTab, PageTabs } from "../apps/page_tabs.ts";
 import {
   hasCapability,
   type ProxyFlow,
@@ -49,18 +49,16 @@ import {
   termKey,
   type TabRef,
 } from "../workspaces/model.ts";
-import type { TabPanes } from "../workspaces/tabPanes.ts";
+import type { TabPanes } from "../workspaces/tab_panes.ts";
+import { draftFrom, parseHeaders, type ProxyDraft } from "./draft.ts";
 import {
   applyFlow,
   browserScope,
-  draftFrom,
   flowProgress,
   oldestHeld,
   paneScope,
-  parseHeaders,
   scopeKey,
   stepSelection,
-  type ProxyDraft,
 } from "./model.ts";
 
 /** 通す相手の Pane。 */
@@ -115,7 +113,7 @@ export interface ProxyEditState {
 }
 
 /**
- * できなかったことの伝え先。キー操作は画面の右下の知らせ（setFocusError）に出し、CLI（`kisui proxy`。proxyCommands.ts）は
+ * できなかったことの伝え先。キー操作は画面の右下の知らせ（setFocusError）に出し、CLI（`kisui proxy`。proxy-commands.ts）は
  * 頼んだコマンドに返す。
  */
 export type ProxyFail = (p: Problem) => void;

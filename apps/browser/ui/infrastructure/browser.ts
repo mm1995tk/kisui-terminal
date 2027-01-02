@@ -5,9 +5,9 @@ import type { DownloadDone } from "#desktop/features/apps/downloads.ts";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
 import type { BrowserOs, RefusedMove, TabPopup } from "../features/os.ts";
-import type { PageAskEvent } from "../features/pageAsk.ts";
+import type { PageAskEvent } from "../features/page_ask.ts";
 
 /** BrowserOs の本物。native 側の `browser_*`・`download_*` の命令と `browser-*` の知らせを呼ぶ。 */
 export const tauriBrowser: BrowserOs = {

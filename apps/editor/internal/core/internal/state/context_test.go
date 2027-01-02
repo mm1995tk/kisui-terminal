@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -16,12 +16,12 @@ func TestSendContextLineSelection(t *testing.T) {
 	f := filepath.Join(dir, "a.txt")
 	os.WriteFile(f, []byte("one\ntwo\nthree\n"), 0o644)
 	a := newCoreAt(dir, f)
-	b := a.desk.CurText().Buf
+	b := a.Facts().Cur.Text().Buf
 	b.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 2, Col: 0})
 	a.Agents().SendContext()
 	want := "a.txt:1-2\n```\none\ntwo\n```\n"
-	if a.link.Agent().Context() == nil || a.link.Agent().Context().Text != want {
-		t.Fatalf("got %+v want %q", a.link.Agent().Context(), want)
+	if inside(a).Agent.Context() == nil || inside(a).Agent.Context().Text != want {
+		t.Fatalf("got %+v want %q", inside(a).Agent.Context(), want)
 	}
 
 	// Enter opens the terminal panel, moves the keys there and pastes the text
@@ -33,8 +33,8 @@ func TestSendContextLineSelection(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	front := a.out.ui.(*testFront)
-	if a.link.Agent().Context() != nil || !front.term || a.regions.Focus() != regions.FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
-		t.Errorf("box %v, panel %v, focus %v, pasted %q", a.link.Agent().Context(), front.term, a.regions.Focus(), front.termPasted)
+	front := a.front
+	if inside(a).Agent.Context() != nil || !front.term || a.Facts().Focus != regions.FocusTerminal || !slices.Equal(front.termPasted, []string{want}) {
+		t.Errorf("box %v, panel %v, focus %v, pasted %q", inside(a).Agent.Context(), front.term, a.Facts().Focus, front.termPasted)
 	}
 }

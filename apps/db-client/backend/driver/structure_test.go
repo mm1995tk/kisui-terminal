@@ -1,4 +1,4 @@
-package driver
+package driver_test
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 )
 
 // TestStructure: ReadStructure gives the columns (with NULL and the
@@ -15,10 +16,10 @@ import (
 func TestStructure(t *testing.T) {
 	both(t, func(t *testing.T, c connection.DBLogin) {
 		schema := "kisui"
-		quote := myQuoteIdent
 		if c.Kind == connection.DBPostgres {
-			schema, quote = "st_s", pgQuoteIdent
+			schema = "st_s"
 		}
+		quote := func(name string) string { return ident(c, name) }
 		s := open(t, c)
 		// A name with both quotes, a backslash, upper case and letters that are not ASCII.
 		child := `st "C'\` + "`子`"
@@ -48,7 +49,7 @@ func TestStructure(t *testing.T) {
 			query(t, s, "CREATE INDEX st_expr ON "+qs+"."+qc+" (lower("+quote(note)+"), id)")
 		}
 
-		st, err := ReadStructure(context.Background(), s, c.Kind, schema, child)
+		st, err := driver.ReadStructure(context.Background(), s, c.Kind, schema, child)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -63,7 +64,7 @@ func TestStructure(t *testing.T) {
 		if c.Kind == connection.DBMySQL {
 			intType, varchar = "int", "varchar(20)"
 		}
-		wantCols := []StructureColumn{
+		wantCols := []driver.StructureColumn{
 			{
 				Name:     "id",
 				Type:     intType,
@@ -89,7 +90,7 @@ func TestStructure(t *testing.T) {
 		if c.Kind == connection.DBMySQL {
 			pk = "PRIMARY"
 		}
-		wantIx := []StructureIndex{
+		wantIx := []driver.StructureIndex{
 			{Name: pk, Columns: []string{"id"}, Unique: true, Primary: true, Method: "btree"},
 			{
 				Name:    "st_note",
@@ -100,7 +101,7 @@ func TestStructure(t *testing.T) {
 			},
 		}
 		if c.Kind == connection.DBPostgres {
-			wantIx = []StructureIndex{wantIx[0], {
+			wantIx = []driver.StructureIndex{wantIx[0], {
 				Name:    "st_expr",
 				Columns: []string{"lower(\"Note名\"::text)", "id"},
 				Method:  "btree",
@@ -112,14 +113,14 @@ func TestStructure(t *testing.T) {
 		if c.Kind == connection.DBMySQL {
 			// MySQL makes an index for the foreign key, named after it.
 			if len(got) == 3 && got[1].Name == "st_fk" {
-				got = []StructureIndex{got[0], got[2]}
+				got = []driver.StructureIndex{got[0], got[2]}
 			}
 		}
 		if !reflect.DeepEqual(got, wantIx) {
 			t.Errorf("indexes: %+v", st.Indexes)
 		}
 		onUpdate := "NO ACTION"
-		wantFK := []StructureForeignKey{{
+		wantFK := []driver.StructureForeignKey{{
 			Name: "st_fk", Columns: []string{"pa", "pb"},
 			RefSchema: schema, RefTable: parent, RefColumns: []string{"a", "b"},
 			OnUpdate: onUpdate, OnDelete: "CASCADE",
@@ -130,7 +131,7 @@ func TestStructure(t *testing.T) {
 
 		// The parent: no foreign keys of its own (the one pointing at it is
 		// not its), and the primary key over two columns.
-		st, err = ReadStructure(context.Background(), s, c.Kind, schema, parent)
+		st, err = driver.ReadStructure(context.Background(), s, c.Kind, schema, parent)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,8 +141,8 @@ func TestStructure(t *testing.T) {
 
 		// A table that is not there, and one whose name differs only in case.
 		for _, name := range []string{"st_nothing", "ST_PARENT"} {
-			_, err = ReadStructure(context.Background(), s, c.Kind, schema, name)
-			if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindQuery {
+			_, err = driver.ReadStructure(context.Background(), s, c.Kind, schema, name)
+			if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindQuery {
 				t.Errorf("%s: %v", name, err)
 			}
 		}

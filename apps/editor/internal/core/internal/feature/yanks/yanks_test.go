@@ -1,15 +1,19 @@
-package yanks
+package yanks_test
 
 import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/yanks"
 )
 
-func yank(text string) Yank { return Yank{Text: text, Path: "a.go", Line: 1, At: time.Time{}} }
+func yank(text string) yanks.Yank {
+	return yanks.Yank{Text: text, Path: "a.go", Line: 1, At: time.Time{}}
+}
 
 func TestHistory(t *testing.T) {
-	var h History
+	var h yanks.History
 	for _, s := range []string{"one", "two", " \n", "", "one"} {
 		h.Add(yank(s))
 	}
@@ -17,6 +21,7 @@ func TestHistory(t *testing.T) {
 	if len(all) != 2 || all[0].Text != "one" || all[1].Text != "two" {
 		t.Fatalf("history = %+v", all)
 	}
+	const most = 50 // the history keeps no more
 	for i := range most + 5 {
 		h.Add(yank(fmt.Sprint("n", i)))
 	}

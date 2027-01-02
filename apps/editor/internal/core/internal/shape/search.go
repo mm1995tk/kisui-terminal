@@ -13,6 +13,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -224,7 +225,7 @@ func (in SearchIn) file() view.Text {
 	text.Head = view.Caption(style.StylePaletteBg, view.Loud(fmt.Sprintf(" %s:%d", cells.Visible(paths.RelTo(in.Root, hit.Path)), hit.Row+1), style.StyleHeading))
 	edit := view.Edit{
 		CurLine: hit.Row, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false,
-		Numbers: len(file.Lines), Found: nil,
+		Numbers: len(file.Lines), TabWidth: buffer.UsualTabWidth, Found: nil,
 	}
 	text.Edit = &edit
 	return text

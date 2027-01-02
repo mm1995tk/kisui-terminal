@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -34,16 +33,16 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 	if gw := core.GutterWidth(tb.Buf); gw != 5 {
 		t.Fatalf("GutterWidth = %d, want 5", gw)
 	}
-	rows := a.drawLines(tb, 30, 2)
+	rows := a.drawLines(30, 2)
 	if got := strings.TrimRight(ansi.Strip(rows[0]), " "); got != "   1 abcdef" {
 		t.Errorf("drawn = %q", got)
 	}
 	l := a.layout()
-	a.mouseToCursor(l, l.editY-l.top, 5+3, false) // on the "d"
+	a.click(l.rightX+5+3, l.editY) // on the "d"
 	if got := tb.Buf.Cur; got != (core.Pos{Row: 0, Col: 3}) {
 		t.Errorf("cursor = %+v, want col 3", got)
 	}
-	a.mouseToCursor(l, l.editY-l.top, 4, false) // on the space of the gutter
+	a.click(l.rightX+4, l.editY) // on the space of the gutter
 	if got := tb.Buf.Cur; got.Col != 0 {
 		t.Errorf("cursor = %+v, want col 0", got)
 	}
@@ -111,14 +110,13 @@ func TestGutterWidthDiffClick(t *testing.T) {
 	if gw := core.GutterWidth(tb.Buf); gw != 3 {
 		t.Fatalf("GutterWidth = %d, want 3", gw)
 	}
-	l := a.layout()
-	g := a.dvGeom(l)
-	row, left := g.Top-l.top, g.RightX-l.rightX
-	a.mouseToCursor(l, row, left+3+3, false) // the 4th cell of the text: "d"
+	a.settle()
+	g := a.dvGeom()
+	a.click(g.RightX+3+3, g.Top) // the 4th cell of the text: "d"
 	if got := tb.Buf.Cur; got != (core.Pos{Row: 0, Col: 3}) {
 		t.Errorf("cursor = %+v, want col 3", got)
 	}
-	a.mouseToCursor(l, row, left+2, false) // the space after the number
+	a.click(g.RightX+2, g.Top) // the space after the number
 	if got := tb.Buf.Cur; got.Col != 0 {
 		t.Errorf("cursor = %+v, want col 0", got)
 	}

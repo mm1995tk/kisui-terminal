@@ -4,12 +4,12 @@ package tui
 
 import (
 	"path/filepath"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/caret"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/termpanel"
 )
 
@@ -20,8 +20,9 @@ import (
 type App struct {
 	core *core.State // the editor; App draws it and is its Port
 
-	caret       *caret.Writer     // the terminal output; nil in tests
-	cellSize    func() (w, h int) // terminal cell size in pixels; nil in tests
+	out         *caret.Writer     // the terminal, for what is not in a frame: images, and copies with OSC 52
+	images      sentImages        // the images that the terminal holds (image_send.go)
+	cellSize    func() (w, h int) // terminal cell size in pixels; nil keeps the size core assumes
 	w, h        int
 	term        *termpanel.Panel
 	cardFrom    pointerCard  // the review card the pointer opened, and where
@@ -35,30 +36,34 @@ type App struct {
 
 }
 
-// New creates the app rooted at dir, optionally opening file. A mistake in a
-// configuration file is the error (a *core.ConfigError), and there is no app.
-func New(dir, file string, b core.Build) (*App, error) {
-	abs, _ := filepath.Abs(dir)
-	return start(abs, true, func(a *App) (*core.State, error) { return core.New(a, dir, file, b) })
+// Options is what an App opens.
+type Options struct {
+	Dir     string // the project; not used when Single
+	File    string // the file to open; "" for none
+	Single  bool   // edit only File, as $EDITOR does (see New)
+	Preview bool   // start with the Markdown preview of File; only when Single
+	Build   core.Build
 }
 
-// NewSingle creates the app in single-file mode: only file is edited, with no
-// file tree, language server, terminal or diff mode, and the app
-// ends when the file is closed. A file that does not exist opens as an empty
-// buffer, which creates the file when saved. It is meant for $EDITOR.
-func NewSingle(file string, b core.Build) (*App, error) {
-	abs, _ := filepath.Abs(file)
-	return start(filepath.Dir(abs), false, func(a *App) (*core.State, error) { return core.NewSingle(a, file, b) })
-}
-
-// start is what New and NewSingle share: the App whose terminal starts in dir,
-// around the core newCore makes with the App as its Port.
-func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (*App, error) {
+// New makes the App that opens o on the terminal out, and gives with it the editor
+// that it shows, for what is told to the editor and not through the screen. A mistake in
+// a configuration file is the error (a *core.ConfigError), and there is no app.
+//
+// With Single there is no file tree, language server, terminal or diff mode, and the app
+// ends when the file is closed. A file that does not exist opens as an empty buffer, which
+// creates the file when saved.
+func New(o Options, out *caret.Writer) (*App, *core.State, error) {
+	dir, _ := filepath.Abs(o.Dir)
+	if o.Single {
+		file, _ := filepath.Abs(o.File)
+		dir = filepath.Dir(file)
+	}
 	app := App{
 		term:     termpanel.New(dir),
-		areas:    areaSizes{showSide: showSide, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: core.ResizeNone},
+		areas:    areaSizes{showSide: !o.Single, showTerm: false, sideW: 0, panelH: 0, previewPct: 0, diffLeftPct: 0, explorerPct: 0, resizeMode: false, resizing: core.ResizeNone},
 		core:     nil,
-		caret:    nil,
+		out:      out,
+		images:   newSentImages(),
 		cellSize: nil,
 		w:        0,
 		h:        0,
@@ -66,17 +71,10 @@ func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (
 		toast:    copiedToast{seq: 0, on: false},
 		ptr: pointerState{
 			capture:    0,
-			lastClick:  click{x: 0, y: 0, at: time.Time{}},
+			clicks:     mouse.ClickCounter{},
 			dragging:   false,
 			dragButton: false,
-			wheelAxis: wheelLock{
-				last:       time.Time{},
-				horizontal: false,
-				otherSince: time.Time{},
-				otherLast:  time.Time{},
-				otherCount: 0,
-				now:        nil,
-			},
+			wheelAxis:  mouse.WheelLock{},
 		},
 		askReleases: false,
 		quitting:    false,
@@ -84,13 +82,24 @@ func start(dir string, showSide bool, newCore func(*App) (*core.State, error)) (
 		later:       nil,
 	}
 	a := &app
-	c, err := newCore(a)
+	c, err := newCore(a, o)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	a.core = c
 	a.pushLayout()
-	return a, nil
+	if o.Single && o.Preview {
+		c.Preview().Show()
+	}
+	return a, c, nil
+}
+
+// newCore makes the editor of o, with a as its Port.
+func newCore(a *App, o Options) (*core.State, error) {
+	if o.Single {
+		return core.NewSingle(a, o.File, o.Build)
+	}
+	return core.New(a, o.Dir, o.File, o.Build)
 }
 
 // Close stops language servers and removes what the program left in the

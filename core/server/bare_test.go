@@ -1,14 +1,16 @@
-package server
+package server_test
 
 import (
 	"context"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -16,8 +18,8 @@ import (
 func bareClient(t *testing.T, sock string) *rpc.Conn {
 	t.Helper()
 	c := dial(t, sock)
-	h := hello(Protocol.Major)
-	h["capabilities"] = []string{CapBareWorkspace}
+	h := hello(server.Protocol.Major)
+	h["capabilities"] = []string{server.CapBareWorkspace}
 	if err := c.Call(context.Background(), "session.hello", h, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +27,7 @@ func bareClient(t *testing.T, sock string) *rpc.Conn {
 }
 
 // openFile は、ペイン term で kisui open <path> を打ち、できたペインの id を返す。
-func openFile(t *testing.T, srv *Server, sock, term, path string) string {
+func openFile(t *testing.T, srv *testServer, sock, term, path string) string {
 	t.Helper()
 	if err := os.WriteFile(path, []byte("12345"), 0o600); err != nil {
 		t.Fatal(err)
@@ -104,8 +106,8 @@ func TestWorkspaceWithoutTerminals(t *testing.T) {
 // 保存していないもののある App の横で最後のターミナルを閉じると、代わりのシェルは始めず、App が残る。App が終わると、タブも閉じる。
 func TestUnsavedAppWithoutTerminals(t *testing.T) {
 	_, _, w, openPane := appServer(t)
-	h := hello(Protocol.Major)
-	h["capabilities"] = []string{CapBareWorkspace}
+	h := hello(server.Protocol.Major)
+	h["capabilities"] = []string{server.CapBareWorkspace}
 	callOK(t, w.c, "session.hello", h)
 	startApp(t, w, openPane)
 	w.send(unsavedNow(true))
@@ -161,7 +163,7 @@ func TestHandoverWithoutTerminals(t *testing.T) {
 func TestExtrasRestored(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
-	opts := func(o *Options) { o.StatePath, o.Apps = state, []string{fakeAppName} }
+	opts := func(o *server.Options) { o.StatePath, o.Apps = state, []string{fakeAppName} }
 	stop := func(c *rpc.Conn, sock string) {
 		t.Helper()
 		callOK(t, c, "server.shutdown", map[string]any{"force": true})
@@ -203,14 +205,21 @@ func TestExtrasRestored(t *testing.T) {
 	if y == nil || len(y.Terms) != 0 || !slices.Equal(extraIDs(y), []string{app.ID}) || y.Focused != app.ID || folderOfWS(t, c, bare) != dir {
 		t.Fatalf("the tab with an app: %+v", y)
 	}
-	if e, ok := srv.ws.ExtraOf(bare, app.ID); !ok || e.App != fakeAppName || e.EnvPath == "" {
+	if e := y.Extras[0]; e.App != fakeAppName {
 		t.Errorf("the app: %+v", e)
 	}
 	// 新しいペインの番号は、戻したものの先から
 	if id := openFile(t, srv, sock, term, filepath.Join(dir, "b.mp4")); workspace.ExtraIDNum(id) <= workspace.ExtraIDNum(app.ID) {
 		t.Errorf("a new pane took the id %s", id)
 	}
-	stop(c, sock)
+	// App は、開いたペインの PATH で始まる
+	w := newAppWindow(t, sock, bare, app.ID)
+	w.open()
+	w.send(envAsk("PATH"))
+	if got := w.waitReplies(1)[0].Env; !strings.HasPrefix(got, "PATH=/from/the/pane:") {
+		t.Errorf("PATH of the app: %q", got)
+	}
+	stop(w.c, sock)
 
 	// 前の版が書いた形：内容が 1 文字でも違えば、組ではない
 	if err := os.WriteFile(state, append(before, '\n'), 0o600); err != nil {

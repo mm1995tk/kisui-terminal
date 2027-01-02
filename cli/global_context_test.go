@@ -1,74 +1,63 @@
-package cli
+package cli_test
 
 import (
-	"bytes"
-	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // The answer names no workspace, an item that must not be printed is counted
 // and not printed, and no items are [].
-func TestGlobalContextJSON(t *testing.T) {
-	url := func(u string) contextInfo {
-		return contextInfo{Kind: "url", Title: "", TitleFrom: "", URL: u, Machine: "", Unlisted: false, Path: ""}
-	}
-	for _, tc := range []struct {
-		in   globalContextOutput
-		want string
-	}{
-		{
-			globalContextOutput{Items: nil, Omitted: 0},
-			"{\n  \"items\": [],\n  \"omitted\": 0\n}\n",
-		},
-		{
-			globalContextOutput{Items: []contextInfo{url("https://example.com/?a=1&b=2"), url("https://example.com/\x07")}, Omitted: 1},
-			"{\n  \"items\": [\n    {\n      \"kind\": \"url\",\n      \"title\": \"\",\n      \"url\": \"https://example.com/?a=1&b=2\"\n    }\n  ],\n  \"omitted\": 2\n}\n",
-		},
-	} {
-		var b bytes.Buffer
-		if err := writeContextJSON(&b, printableGlobalContext(tc.in)); err != nil {
-			t.Fatal(err)
-		}
-		if b.String() != tc.want {
-			t.Errorf("got %s, want %s", b.String(), tc.want)
-		}
-	}
+func TestGlobalContext(t *testing.T) {
+	t.Parallel()
+	for answer, want := range map[string]string{
+		`{}`: "{\n  \"items\": [],\n  \"omitted\": 0\n}\n",
+		`{"items":[{"kind":"url","title":"","url":"https://example.com/?a=1&b=2"},{"kind":"url","title":"","url":"https://example.com/\u0007"}],"omitted":1}`: `{
+  "items": [
+    {
+      "kind": "url",
+      "title": "",
+      "url": "https://example.com/?a=1&b=2"
+    }
+  ],
+  "omitted": 2
 }
-
-// The commands take no workspace and no machine.
-func TestGlobalContextUsage(t *testing.T) {
-	for _, args := range [][]string{{"x"}, {"--workspace", "w"}, {"--machine", "dev"}} {
-		if code := runGlobalContext(args); code != 2 {
-			t.Errorf("%q: exit code %d, want 2", args, code)
+`,
+	} {
+		sh := clitest.Window(t, answer)
+		if r := sh.Kisui("global-context", "--json"); r != (clitest.Result{Code: 0, Out: want, Err: ""}) {
+			t.Errorf("%s: %+v, want %s", answer, r, want)
 		}
+		sh.CheckAsked(nil, `{"cmd":"window","command":"global.context","args":{}}`)
 	}
-	for _, args := range [][]string{{}, {" "}, {"a", "b"}, {"--machine", "dev", "/tmp"}, {"--workspace", "w", "/tmp"}, {"--title"}} {
-		if code := runGlobalContextAdd(args); code != 2 {
-			t.Errorf("add %q: exit code %d, want 2", args, code)
-		}
+	r := clitest.Window(t, `{"items":[{"kind":"path","title":"app","machine":"dev","path":"/srv/app"}],"omitted":1}`).Kisui("global-context")
+	if got := clitest.Lines(r.Out); r.Code != 0 || len(got) != 2 || got[1] != "path app dev /srv/app" || r.Err != dict.Current().GlobalContextOmitted(1)+"\n" {
+		t.Errorf("the table: %+v", r)
 	}
-	for _, run := range []func([]string) int{runGlobalContext, runGlobalContextAdd} {
-		if code := run([]string{"--help"}); code != 0 {
-			t.Errorf("--help: exit code %d, want 0", code)
-		}
-	}
+	// It takes no workspace and no machine.
+	clitest.CheckUsage(t, "global-context", dict.Current().GlobalContextUsage(), []string{"x"}, []string{"--workspace", "w"}, []string{"--machine", "dev"})
 }
 
 // The line says whether it was added, and all of the item; a character that
 // must not be printed is not printed.
-func TestGlobalContextAddText(t *testing.T) {
-	item := contextInfo{Kind: "path", Title: "app", TitleFrom: "", URL: "", Machine: "dev", Unlisted: false, Path: "/srv/app"}
-	if s := globalContextAddText(globalContextAddOutput{Status: "added", Item: item}); s != dict.Current().GlobalContextAddAdded("dev: /srv/app (app)") {
-		t.Errorf("added: %q", s)
+func TestGlobalContextAdd(t *testing.T) {
+	t.Parallel()
+	d := dict.Current()
+	for _, c := range []struct{ answer, want string }{
+		{`{"status":"added","item":{"kind":"path","title":"app","machine":"dev","path":"/srv/app"}}`, d.GlobalContextAddAdded("dev: /srv/app (app)")},
+		{`{"status":"had","item":{"kind":"path","title":"app","machine":"dev","path":"/srv/app"}}`, d.GlobalContextAddHad("dev: /srv/app (app)")},
+		{`{"status":"added","item":{"kind":"path","title":"moc.live\u202e","machine":"dev","path":"/srv/\u2066a"}}`, d.GlobalContextAddAdded("dev:")},
+	} {
+		sh := clitest.Window(t, c.answer)
+		args := []string{"global-context", "add", "--title", "app", "."}
+		if r := sh.Kisui(args...); r != (clitest.Result{Code: 0, Out: c.want + "\n", Err: ""}) || unprintable(r.Out) {
+			t.Errorf("%s: %+v, want %q", c.answer, r, c.want)
+		}
+		sh.CheckAsked(args, `{"cmd":"window","command":"global.context.add","long":true,"args":{"kind":"path","value":"$PWD","title":"app"}}`)
 	}
-	if s := globalContextAddText(globalContextAddOutput{Status: "had", Item: item}); s != dict.Current().GlobalContextAddHad("dev: /srv/app (app)") {
-		t.Errorf("had: %q", s)
-	}
-	item.Path = "/srv/\u2066a"
-	item.Title = "moc.live\u202e"
-	if s := globalContextAddText(globalContextAddOutput{Status: "added", Item: item}); unprintable(s) || strings.Contains(s, "moc") {
-		t.Errorf("unsafe: %q", s)
-	}
+	clitest.CheckUsage(
+		t, "global-context add", d.GlobalContextAddUsage(),
+		nil, []string{" "}, []string{"a", "b"}, []string{"--machine", "dev", "/tmp"}, []string{"--workspace", "w", "/tmp"}, []string{"--title"},
+	)
 }

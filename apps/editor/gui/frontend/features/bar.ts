@@ -7,7 +7,7 @@ import type { Bar, Span } from "../../schema/wire.ts";
 const BUTTON_ROOM = 8;
 
 /** spans の先頭から w 桁。切った後には何も続けない。 */
-export function cutSpans(spans: readonly Span[], w: number): Span[] {
+function cutSpans(spans: readonly Span[], w: number): Span[] {
   const out: Span[] = [];
   for (const s of spans) {
     const full = widthOf(s.s);
@@ -45,4 +45,59 @@ export function fitBar(b: Bar, w: number): { left: Span[]; right: Span[] } {
     left[shrink] = { ...name, s: cut(name.s, Math.max(0, room - others), "…") };
   }
   return { left: cutSpans([...left, ...(b.tail ?? [])], room), right };
+}
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+
+  /** 帯 b を w 桁に合わせたときの、左と右。 */
+  const fit = (b: Partial<Bar>, w: number) => {
+    const { left, right } = fitBar(
+      { bg: "tab.bg", shrink: -1, left: [], ...b },
+      w,
+    );
+    return [left, right].map((spans) => spans.map((s) => s.s).join("|"));
+  };
+
+  it("入れば、そのまま", () => {
+    const b = { left: [{ s: "name" }], right: [{ s: "12:3" }] };
+    expect(fit(b, 20)).toStrictEqual(["name", "12:3"]);
+  });
+
+  it("隣に 8 桁残らなければ、先頭の押せる印を出さない", () => {
+    const b = { left: [{ s: "[c]", do: "copy" }, { s: "a.go" }] };
+    expect(fit(b, 11)).toStrictEqual(["[c]|a.go", ""]);
+    expect(fit(b, 10)).toStrictEqual(["a.go", ""]);
+  });
+
+  it("短い形があれば、それに替える", () => {
+    const b = { left: [{ s: "viewed 1/20" }], short: [{ s: "1/20" }] };
+    expect(fit(b, 11)).toStrictEqual(["viewed 1/20", ""]);
+    expect(fit(b, 10)).toStrictEqual(["1/20", ""]);
+  });
+
+  it("続きを切り、縮めてよいものを「…」で縮める", () => {
+    const b = {
+      left: [{ s: "long-name.go" }, { s: " +1" }],
+      tail: [{ s: " note" }],
+      right: [{ s: "R" }],
+      shrink: 0,
+    };
+    expect(fit(b, 18)).toStrictEqual(["long-name.go| +1| n", "R"]);
+    expect(fit(b, 10)).toStrictEqual(["long-…| +1", "R"]);
+  });
+
+  it("右端のものは、give のとおりに切るか、出さない", () => {
+    const b = { left: [{ s: "name" }], right: [{ s: "12345" }], shrink: 0 };
+    expect(fit({ ...b, give: "cut" }, 3)).toStrictEqual(["", "123"]);
+    expect(fit({ ...b, give: "hide" }, 9)).toStrictEqual(["name", ""]);
+    expect(fit({ ...b, give: "hide" }, 10)).toStrictEqual(["name", "12345"]);
+  });
+
+  it("何も縮められなければ、後ろから切る。全角の途中では切らない", () => {
+    expect(fit({ left: [{ s: "日本" }, { s: "ab" }] }, 3)).toStrictEqual([
+      "日",
+      "",
+    ]);
+  });
 }

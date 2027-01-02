@@ -912,7 +912,7 @@ mod tests {
         assert_eq!(origin_from_parts("about", "", 0), "");
     }
 
-    /// 画面が受ける形（apps/browser/ui/features/pageAsk.ts の PageAsk）。
+    /// 画面が受ける形（apps/browser/ui/features/page_ask.ts の PageAsk）。
     #[test]
     fn the_shape_the_screen_receives() {
         let mut a = Asks::default();

@@ -1,8 +1,10 @@
-package config
+package config_test
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/support/config"
 )
 
 type look struct {
@@ -13,14 +15,14 @@ type look struct {
 // The keys are applied in the order they are declared, not in the order of the
 // file, and a key declared With set can join what the files before it said.
 func TestDeclaredOrder(t *testing.T) {
-	keys := Of(
-		At("theme", func(l *look) *string { return &l.theme }, Text),
-		At("editor.theme", func(l *look) *string { return &l.theme }, Text),
-		With("seen", func(l *look, s string) { l.seen = append(l.seen, s) }, Text),
+	keys := config.Of(
+		config.At("theme", func(l *look) *string { return &l.theme }, config.Text),
+		config.At("editor.theme", func(l *look) *string { return &l.theme }, config.Text),
+		config.With("seen", func(l *look, s string) { l.seen = append(l.seen, s) }, config.Text),
 	)
 	l := look{theme: "", seen: nil}
 	for _, text := range []string{"seen = \"a\"\ntheme = \"top\"\n[editor]\ntheme = \"table\"\n", "seen = \"b\"\n"} {
-		f, err := Parse(text)
+		f, err := config.Parse(text)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -35,9 +37,9 @@ func TestDeclaredOrder(t *testing.T) {
 
 // An ignored key is not unknown, and its value is still checked.
 func TestIgnored(t *testing.T) {
-	keys := Of(Ignored[look]("old", OneOf("save", "discard")))
+	keys := config.Of(config.Ignored[look]("old", config.OneOf("save", "discard")))
 	for text, want := range map[string]int{"old = \"save\"": 0, "old = \"other\"": 1, "old = 1": 1} {
-		f, err := Parse(text)
+		f, err := config.Parse(text)
 		if err != nil {
 			t.Fatal(err)
 		}

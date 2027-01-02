@@ -1,9 +1,10 @@
-package gitdiff
+package gitdiff_test
 
 import (
 	"errors"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
@@ -55,37 +56,50 @@ func summaries(nums ...int) []prdata.Summary {
 }
 
 // loaded is the list of files read for the mode as it is.
-func loaded(g *State, err error, files ...*diff.File) Loaded {
-	return Loaded{
-		Gen:      g.gen,
-		Base:     g.base,
-		Right:    g.right,
+func loaded(g *gitdiff.State, err error, files ...*diff.File) gitdiff.Loaded {
+	return gitdiff.Loaded{
+		Gen:      g.Gen(),
+		Base:     g.Base(),
+		Right:    g.RightSide(),
 		Head:     "h",
 		Rev:      "r",
-		Pr:       g.pr,
+		Pr:       g.Pr(),
 		Files:    files,
 		Stale:    nil,
 		StaleAll: false,
-		Drift:    noDrift(),
+		Drift:    synced,
 		Err:      err,
 	}
 }
 
-func closed() *State {
-	g := NewState()
+// synced is a HEAD that has no remote to differ from.
+var synced = gitdiff.HeadDrift{Ref: "", PR: false, Sync: prdata.Sync{Known: false, Ahead: 0, Behind: 0, NotFetched: false}}
+
+func closed() *gitdiff.State {
+	g := gitdiff.NewState()
 	return &g
 }
 
 // showing is diff mode with files read.
-func showing(files ...*diff.File) *State {
+func showing(files ...*diff.File) *gitdiff.State {
 	g := closed()
-	g.Show(BaseHead, RightWork, nil)
+	g.Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
 	g.Apply(loaded(g, nil, files...), "/top")
 	return g
 }
 
+// list is the list of changes as it is drawn, all of it.
+func list(g *gitdiff.State) gitdiff.ChangesList {
+	return g.Changes(0, len(g.Rows()), 0, func(string) gitdiff.FileNotes {
+		return gitdiff.FileNotes{Viewed: false, Threads: 0, Marks: 0}
+	})
+}
+
+// folder is the path of the folder that is selected, "" when a file is.
+func folder(g *gitdiff.State) string { return g.Rows()[g.SelRow()].Path }
+
 // last is the last of outs, which are n.
-func last(t *testing.T, outs []Outcome, n int) Outcome {
+func last(t *testing.T, outs []gitdiff.Outcome, n int) gitdiff.Outcome {
 	t.Helper()
 	if len(outs) != n {
 		t.Fatalf("outcomes = %#v, want %d", outs, n)
@@ -94,12 +108,12 @@ func last(t *testing.T, outs []Outcome, n int) Outcome {
 }
 
 // notice is the message of the first of outs, a Notice.
-func notice(t *testing.T, outs []Outcome) msg.Msg {
+func notice(t *testing.T, outs []gitdiff.Outcome) msg.Msg {
 	t.Helper()
 	if len(outs) == 0 {
 		t.Fatal("nothing is said")
 	}
-	n, ok := outs[0].(Notice)
+	n, ok := outs[0].(gitdiff.Notice)
 	if !ok {
 		t.Fatalf("outcomes = %#v", outs)
 	}
@@ -110,17 +124,19 @@ func notice(t *testing.T, outs []Outcome) msg.Msg {
 // calling it opened, and closing leaves nothing to read.
 func TestOpenReloadClose(t *testing.T) {
 	g := closed()
-	outs := g.Open(BaseHead)
-	if last(t, outs, 2) != (Read{Gen: 1, Base: BaseHead, Right: RightWork, PR: nil}) || outs[0] != (Opened{}) || !g.on || !g.loading {
+	outs := g.Open(gitdiff.BaseHead)
+	if last(t, outs, 2) != (gitdiff.Read{Gen: 1, Base: gitdiff.BaseHead, Right: gitdiff.RightWork, PR: nil}) || outs[0] != (gitdiff.Opened{}) || !g.On() || !list(g).Loading {
 		t.Fatalf("opened: %#v, %+v", outs, g)
 	}
-	g.Apply(loaded(g, nil), "/top")
-	if last(t, g.Open(BaseHead), 1) != (Read{Gen: 2, Base: BaseHead, Right: RightWork, PR: nil}) || g.loading {
+	g.Apply(loaded(g, nil, file("a.go", "modified")), "/top")
+	if last(t, g.Open(gitdiff.BaseHead), 1) != (gitdiff.Read{Gen: 2, Base: gitdiff.BaseHead, Right: gitdiff.RightWork, PR: nil}) || list(g).Loading {
 		t.Error("the same pair does not just read the list again")
 	}
-	g.left = true
+	if g.Cross(g.FileAt("/top/a.go"), true); !g.Left() {
+		t.Fatal("setup: the cursor is not on the left side")
+	}
 	outs = g.Toggle()
-	if len(outs) != 2 || outs[0] != (Closed{}) || g.on || g.left {
+	if len(outs) != 2 || outs[0] != (gitdiff.Closed{}) || g.On() || g.Left() {
 		t.Errorf("closed: %#v", outs)
 	}
 	if outs := g.Command("off"); outs != nil {
@@ -134,14 +150,14 @@ func TestOpenReloadClose(t *testing.T) {
 // ":gitdiff pr" and ":gitdiff pr-head" open the pair they name, and read its list again when it
 // is shown already.
 func TestCommandOfAPullRequest(t *testing.T) {
-	for word, right := range map[string]string{"pr": RightWork, "pr-head": RightHead} {
+	for word, right := range map[string]string{"pr": gitdiff.RightWork, "pr-head": gitdiff.RightHead} {
 		g, pr := closed(), pull(7, "b")
 		outs := g.Command(word)
-		if last(t, outs, 2) != (FindBranchPR{Seq: g.prSeq, Right: right, Quiet: true}) || g.on {
-			t.Errorf("%s: %#v, on %v", word, outs, g.on)
+		if last(t, outs, 2) != (gitdiff.FindBranchPR{Seq: g.PrSeq(), Right: right, Quiet: true}) || g.On() {
+			t.Errorf("%s: %#v, on %v", word, outs, g.On())
 		}
-		g.Show(BasePR, right, pr)
-		if outs := g.Command(word); len(outs) != 1 || outs[0] != (Read{Gen: g.gen, Base: BasePR, Right: right, PR: pr}) {
+		g.Show(gitdiff.BasePR, right, pr)
+		if outs := g.Command(word); len(outs) != 1 || outs[0] != (gitdiff.Read{Gen: g.Gen(), Base: gitdiff.BasePR, Right: right, PR: pr}) {
 			t.Errorf("%s again: %#v", word, outs)
 		}
 	}
@@ -161,17 +177,17 @@ func TestCommandOfTheLayout(t *testing.T) {
 // list of a pull request cannot be read, the mode goes back to HEAD.
 func TestApplyTheLastListOnly(t *testing.T) {
 	g := closed()
-	g.Show(BasePR, RightHead, pull(7, "b"))
+	g.Show(gitdiff.BasePR, gitdiff.RightHead, pull(7, "b"))
 	old := loaded(g, nil, file("a.go", "modified"))
 	g.Reload()
-	if outs := g.Apply(old, "/top"); outs != nil || !g.loading || g.files != nil {
+	if outs := g.Apply(old, "/top"); outs != nil || !list(g).Loading || g.Files() != nil {
 		t.Errorf("an older list was taken: %#v", outs)
 	}
 	outs := g.Apply(loaded(g, errors.New("no")), "/top")
-	if n, ok := last(t, outs, 1).(Notice); !ok || !n.Bad {
+	if n, ok := last(t, outs, 1).(gitdiff.Notice); !ok || !n.Bad {
 		t.Errorf("not told: %#v", outs)
 	}
-	if g.loading || g.pr != nil || g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+	if list(g).Loading || g.Pr() != nil || g.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
 		t.Errorf("after an error: %+v", g)
 	}
 }
@@ -184,17 +200,17 @@ func TestCycle(t *testing.T) {
 		t.Errorf("closed: %#v", outs)
 	}
 	pr := pull(7, "b")
-	g.Show(BasePR, RightWork, pr)
+	g.Show(gitdiff.BasePR, gitdiff.RightWork, pr)
 	g.Cycle()
-	if g.Sides() != (Sides{Left: BasePR, Right: RightHead}) || g.pr != pr {
+	if g.Sides() != (gitdiff.Sides{Left: gitdiff.BasePR, Right: gitdiff.RightHead}) || g.Pr() != pr {
 		t.Errorf("sides = %v", g.Sides())
 	}
 	g.Cycle()
-	if g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+	if g.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
 		t.Errorf("sides = %v", g.Sides())
 	}
 	outs := g.Cycle()
-	if last(t, outs, 2) != (FindBranchPR{Seq: g.prSeq, Right: RightWork, Quiet: true}) || g.Sides() != (Sides{Left: BaseHead, Right: RightWork}) {
+	if last(t, outs, 2) != (gitdiff.FindBranchPR{Seq: g.PrSeq(), Right: gitdiff.RightWork, Quiet: true}) || g.Sides() != (gitdiff.Sides{Left: gitdiff.BaseHead, Right: gitdiff.RightWork}) {
 		t.Errorf("from HEAD: %#v", outs)
 	}
 }
@@ -202,35 +218,35 @@ func TestCycle(t *testing.T) {
 // The branch's only pull request is looked up at once, one of several is
 // picked, and with none every open one is listed, unless only a word is wanted.
 func TestTakeBranchPRs(t *testing.T) {
-	answer := func(g *State, quiet bool, nums ...int) BranchPRs {
-		return BranchPRs{Seq: g.prSeq, PRs: summaries(nums...), Right: RightHead, Quiet: quiet, Err: nil}
+	answer := func(g *gitdiff.State, quiet bool, nums ...int) gitdiff.BranchPRs {
+		return gitdiff.BranchPRs{Seq: g.PrSeq(), PRs: summaries(nums...), Right: gitdiff.RightHead, Quiet: quiet, Err: nil}
 	}
 	g := closed()
-	g.Open(BasePR)
+	g.Open(gitdiff.BasePR)
 	stale := answer(g, false, 4)
 	outs := g.TakeBranchPRs(stale)
-	if last(t, outs, 2) != (FindPR{Seq: g.prSeq, Num: 4, Refresh: false, Right: RightHead}) {
+	if last(t, outs, 2) != (gitdiff.FindPR{Seq: g.PrSeq(), Num: 4, Refresh: false, Right: gitdiff.RightHead}) {
 		t.Errorf("one: %#v", outs)
 	}
 	if outs := g.TakeBranchPRs(stale); outs != nil {
 		t.Errorf("an answer from before the lookup: %#v", outs)
 	}
-	pick, ok := last(t, g.TakeBranchPRs(answer(g, false, 4, 9)), 1).(PickPR)
+	pick, ok := last(t, g.TakeBranchPRs(answer(g, false, 4, 9)), 1).(gitdiff.PickPR)
 	if !ok || len(pick.Rows) != 2 || pick.Rows[1].Label.String() != "#9 t [draft]" {
 		t.Fatalf("two: %#v", pick)
 	}
 	outs = g.Picked(pick.Rows[1])
-	if last(t, outs, 2) != (FindPR{Seq: g.prSeq, Num: 9, Refresh: false, Right: RightHead}) {
+	if last(t, outs, 2) != (gitdiff.FindPR{Seq: g.PrSeq(), Num: 9, Refresh: false, Right: gitdiff.RightHead}) {
 		t.Errorf("picked: %#v", outs)
 	}
-	if outs := g.TakeBranchPRs(answer(g, false)); last(t, outs, 2) != (ListPRs{Right: RightHead}) {
+	if outs := g.TakeBranchPRs(answer(g, false)); last(t, outs, 2) != (gitdiff.ListPRs{Right: gitdiff.RightHead}) {
 		t.Errorf("none: %#v", outs)
 	}
 	outs = g.TakeBranchPRs(answer(g, true))
 	if last(t, outs, 1); !dicttest.Is(notice(t, outs), dict.Dict.DiffNoBranchPRHead) {
 		t.Errorf("none, quiet: %#v", outs)
 	}
-	if !dicttest.Is(notice(t, g.TakePRs(PRList{PRs: nil, Right: "", Err: nil})), dict.Dict.DiffNoOpenPRs) {
+	if !dicttest.Is(notice(t, g.TakePRs(gitdiff.PRList{PRs: nil, Right: "", Err: nil})), dict.Dict.DiffNoOpenPRs) {
 		t.Error("an empty list is not told")
 	}
 }
@@ -240,35 +256,37 @@ func TestTakeBranchPRs(t *testing.T) {
 func TestOpenFound(t *testing.T) {
 	g := closed()
 	pr := pull(7, "b")
-	found := func(outs []Outcome) Found {
-		f, ok := last(t, outs, 1).(Found)
+	found := func(outs []gitdiff.Outcome) gitdiff.Found {
+		f, ok := last(t, outs, 1).(gitdiff.Found)
 		if !ok {
 			t.Fatalf("outcomes = %#v", outs)
 		}
 		return f
 	}
-	lookup := func(refresh bool) FindPR { return FindPR{Seq: g.prSeq, Num: 7, Refresh: refresh, Right: RightHead} }
+	lookup := func(refresh bool) gitdiff.FindPR {
+		return gitdiff.FindPR{Seq: g.PrSeq(), Num: 7, Refresh: refresh, Right: gitdiff.RightHead}
+	}
 	f := found(g.TakePR(lookup(false).Found(pr, nil)))
-	if last(t, g.OpenFound(f, "main"), 1) != (Switch{PR: pr, Right: RightHead}) || g.on {
+	if last(t, g.OpenFound(f, "main"), 1) != (gitdiff.Switch{PR: pr, Right: gitdiff.RightHead}) || g.On() {
 		t.Error("opened on another branch")
 	}
 	outs := g.OpenFound(f, "b")
-	if last(t, outs, 3) != (ReadReview{}) || outs[0] != (Opened{}) || g.pr != pr || g.RightSide() != RightHead {
+	if last(t, outs, 3) != (gitdiff.ReadReview{}) || outs[0] != (gitdiff.Opened{}) || g.Pr() != pr || g.RightSide() != gitdiff.RightHead {
 		t.Errorf("opened: %#v", outs)
 	}
 	g.Apply(loaded(g, nil, file("a.go", "modified")), "/top")
 	newer := pull(7, "b")
 	outs = g.OpenFound(found(g.TakePR(lookup(true).Found(newer, nil))), "main")
-	if last(t, outs, 2) != (ReadReview{}) || g.pr != newer || g.loading || len(g.files) != 1 {
+	if last(t, outs, 2) != (gitdiff.ReadReview{}) || g.Pr() != newer || list(g).Loading || len(g.Files()) != 1 {
 		t.Errorf("looked up again: %#v", outs)
 	}
 	// it cannot be looked up again: the list is still read
 	outs = g.TakePR(lookup(true).Found(nil, errors.New("offline")))
-	if _, ok := last(t, outs, 2).(Read); !ok {
+	if _, ok := last(t, outs, 2).(gitdiff.Read); !ok {
 		t.Errorf("offline: %#v", outs)
 	}
 	outs = g.TakePR(lookup(false).Found(nil, errors.New("not found")))
-	if n, ok := last(t, outs, 1).(Notice); !ok || !n.Bad {
+	if n, ok := last(t, outs, 1).(gitdiff.Notice); !ok || !n.Bad {
 		t.Errorf("not found: %#v", outs)
 	}
 	stale := lookup(false).Found(pr, nil)
@@ -283,26 +301,26 @@ func TestOpenFound(t *testing.T) {
 func TestCheckoutAndPull(t *testing.T) {
 	g := closed()
 	pr := pull(7, "b")
-	outs := g.Checkout(pr, true, RightWork)
-	if last(t, outs, 2) != (Checkout{Seq: g.prSeq, PR: pr, Stash: true, Right: RightWork}) {
+	outs := g.Checkout(pr, true, gitdiff.RightWork)
+	if last(t, outs, 2) != (gitdiff.Checkout{Seq: g.PrSeq(), PR: pr, Stash: true, Right: gitdiff.RightWork}) {
 		t.Fatalf("checkout: %#v", outs)
 	}
-	done := CheckedOut{Seq: g.prSeq, PR: pr, Right: RightWork, Err: nil}
-	failed := CheckedOut{Seq: g.prSeq, PR: pr, Right: RightWork, Err: errors.New("no")}
-	if last(t, g.TakeCheckout(failed, "main"), 1); g.on {
+	done := gitdiff.CheckedOut{Seq: g.PrSeq(), PR: pr, Right: gitdiff.RightWork, Err: nil}
+	failed := gitdiff.CheckedOut{Seq: g.PrSeq(), PR: pr, Right: gitdiff.RightWork, Err: errors.New("no")}
+	if last(t, g.TakeCheckout(failed, "main"), 1); g.On() {
 		t.Error("opened though the checkout failed")
 	}
 	outs = g.TakeCheckout(done, "b")
-	if n, ok := last(t, outs, 4).(Notice); !ok || !dicttest.Is(n.Msg, dict.Dict.DiffSwitched) || g.pr != pr {
+	if n, ok := last(t, outs, 4).(gitdiff.Notice); !ok || !dicttest.Is(n.Msg, dict.Dict.DiffSwitched) || g.Pr() != pr {
 		t.Errorf("checked out: %#v", outs)
 	}
 	outs = g.RefreshPR(true)
-	if last(t, outs, 2) != (Pull{Seq: g.prSeq}) {
+	if last(t, outs, 2) != (gitdiff.Pull{Seq: g.PrSeq()}) {
 		t.Fatalf("pull: %#v", outs)
 	}
-	last(t, g.TakePull(Pulled{Seq: g.prSeq, Err: errors.New("no")}), 1)
-	outs = g.TakePull(Pulled{Seq: g.prSeq, Err: nil})
-	if last(t, outs, 2) != (FindPR{Seq: g.prSeq, Num: 7, Refresh: true, Right: RightWork}) {
+	last(t, g.TakePull(gitdiff.Pulled{Seq: g.PrSeq(), Err: errors.New("no")}), 1)
+	outs = g.TakePull(gitdiff.Pulled{Seq: g.PrSeq(), Err: nil})
+	if last(t, outs, 2) != (gitdiff.FindPR{Seq: g.PrSeq(), Num: 7, Refresh: true, Right: gitdiff.RightWork}) {
 		t.Errorf("pulled: %#v", outs)
 	}
 }
@@ -312,50 +330,54 @@ func TestCheckoutAndPull(t *testing.T) {
 func TestLateCheckoutAndPull(t *testing.T) {
 	no := msg.ErrOf(msg.S("no"))
 	for what, c := range map[string]struct {
-		took func(g *State) []Outcome
+		took func(g *gitdiff.State) []gitdiff.Outcome
 		says any
 		bad  bool
 	}{
 		"checkout": {
-			took: func(g *State) []Outcome {
-				return g.TakeCheckout(CheckedOut{Seq: g.prSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: nil}, "b")
+			took: func(g *gitdiff.State) []gitdiff.Outcome {
+				return g.TakeCheckout(gitdiff.CheckedOut{Seq: g.PrSeq() - 1, PR: pull(7, "b"), Right: gitdiff.RightWork, Err: nil}, "b")
 			},
 			says: dict.Dict.DiffSwitched,
 			bad:  false,
 		},
 		"checkout failed": {
-			took: func(g *State) []Outcome {
-				return g.TakeCheckout(CheckedOut{Seq: g.prSeq - 1, PR: pull(7, "b"), Right: RightWork, Err: no}, "main")
+			took: func(g *gitdiff.State) []gitdiff.Outcome {
+				return g.TakeCheckout(gitdiff.CheckedOut{Seq: g.PrSeq() - 1, PR: pull(7, "b"), Right: gitdiff.RightWork, Err: no}, "main")
 			},
 			says: "no",
 			bad:  true,
 		},
 		"pull": {
-			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.prSeq - 1, Err: nil}) },
+			took: func(g *gitdiff.State) []gitdiff.Outcome {
+				return g.TakePull(gitdiff.Pulled{Seq: g.PrSeq() - 1, Err: nil})
+			},
 			says: dict.Dict.DiffPulled,
 			bad:  false,
 		},
 		"pull failed": {
-			took: func(g *State) []Outcome { return g.TakePull(Pulled{Seq: g.prSeq - 1, Err: no}) },
+			took: func(g *gitdiff.State) []gitdiff.Outcome {
+				return g.TakePull(gitdiff.Pulled{Seq: g.PrSeq() - 1, Err: no})
+			},
 			says: "no",
 			bad:  true,
 		},
 	} {
 		g := showing()
 		outs := c.took(g)
-		if last(t, outs, 2) != (Read{Gen: g.gen, Base: BaseHead, Right: RightWork, PR: nil}) || g.pr != nil {
+		if last(t, outs, 2) != (gitdiff.Read{Gen: g.Gen(), Base: gitdiff.BaseHead, Right: gitdiff.RightWork, PR: nil}) || g.Pr() != nil {
 			t.Errorf("%s, against HEAD: %#v", what, outs)
 		}
-		if n, ok := outs[0].(Notice); !ok || !dicttest.Is(n.Msg, c.says) || n.Bad != c.bad {
+		if n, ok := outs[0].(gitdiff.Notice); !ok || !dicttest.Is(n.Msg, c.says) || n.Bad != c.bad {
 			t.Errorf("%s says %#v", what, outs[0])
 		}
 		shown := pull(9, "c")
-		g.Show(BasePR, RightHead, shown)
-		if outs := c.took(g); last(t, outs, 3) != (ReadReview{}) || g.pr != shown {
+		g.Show(gitdiff.BasePR, gitdiff.RightHead, shown)
+		if outs := c.took(g); last(t, outs, 3) != (gitdiff.ReadReview{}) || g.Pr() != shown {
 			t.Errorf("%s, with #9 shown: %#v", what, outs)
 		}
 		g.Close()
-		if outs := c.took(g); !dicttest.Is(notice(t, outs), c.says) || len(outs) != 1 || g.on {
+		if outs := c.took(g); !dicttest.Is(notice(t, outs), c.says) || len(outs) != 1 || g.On() {
 			t.Errorf("%s, closed: %#v", what, outs)
 		}
 	}
@@ -366,15 +388,15 @@ func TestLateCheckoutAndPull(t *testing.T) {
 // to look up again, but HEAD has moved.
 func TestPulledAfterTheListFailed(t *testing.T) {
 	g := closed()
-	g.Show(BasePR, RightWork, pull(7, "b"))
+	g.Show(gitdiff.BasePR, gitdiff.RightWork, pull(7, "b"))
 	g.RefreshPR(true)
 	failed := loaded(g, errors.New("no"))
-	failed.Base = BasePR
+	failed.Base = gitdiff.BasePR
 	if g.Apply(failed, ""); g.PrShown() {
 		t.Fatal("setup: the pull request is still shown")
 	}
-	outs := g.TakePull(Pulled{Seq: g.prSeq, Err: nil})
-	if last(t, outs, 1) != (Read{Gen: g.gen, Base: BaseHead, Right: RightWork, PR: nil}) {
+	outs := g.TakePull(gitdiff.Pulled{Seq: g.PrSeq(), Err: nil})
+	if last(t, outs, 1) != (gitdiff.Read{Gen: g.Gen(), Base: gitdiff.BaseHead, Right: gitdiff.RightWork, PR: nil}) {
 		t.Errorf("pulled: %#v", outs)
 	}
 }
@@ -402,13 +424,13 @@ func TestCross(t *testing.T) {
 		t.Errorf("a new file: %v %q", turned, why)
 	}
 	a := g.FileAt("/top/a.go")
-	if turned, why := g.Cross(a, true); !why.IsZero() || !turned || !g.left {
+	if turned, why := g.Cross(a, true); !why.IsZero() || !turned || !g.Left() {
 		t.Errorf("to the left: %v %q", turned, why)
 	}
 	if turned, why := g.Cross(a, true); !why.IsZero() || turned {
 		t.Errorf("there already: %v %q", turned, why)
 	}
-	if last(t, g.ToggleSplit(), 1) != (Follow{}) || g.left || g.split {
+	if last(t, g.ToggleSplit(), 1) != (gitdiff.Follow{}) || g.Left() || g.Split() {
 		t.Error("the unified diff has a left side")
 	}
 	if _, why := g.Cross(a, true); why.IsZero() {
@@ -423,8 +445,8 @@ func TestChooseInTheList(t *testing.T) {
 	if g.FileAt("/top/d/y.go") != nil || g.FileAt("/top/d/x.go") == nil {
 		t.Error("the files with a diff are wrong")
 	}
-	g.left = true
-	if last(t, g.Enter(), 1) != (Chosen{Path: "d/x.go"}) || g.left {
+	g.Cross(g.FileAt("/top/d/x.go"), true)
+	if last(t, g.Enter(), 1) != (gitdiff.Chosen{Path: "d/x.go"}) || g.Left() {
 		t.Error("the selected file is not opened on the right side")
 	}
 	g.Move(1)
@@ -433,8 +455,8 @@ func TestChooseInTheList(t *testing.T) {
 	}
 	g.Parent() // to the folder
 	g.Parent() // closes it
-	if g.selDir != "d" || len(g.Vis()) != 1 {
-		t.Fatalf("selected %q, %d rows", g.selDir, len(g.Vis()))
+	if folder(g) != "d" || len(g.Vis()) != 1 {
+		t.Fatalf("selected %q, %d rows", folder(g), len(g.Vis()))
 	}
 	if g.Enter(); len(g.Vis()) != 3 {
 		t.Error("Enter does not open the folder")
@@ -443,7 +465,7 @@ func TestChooseInTheList(t *testing.T) {
 		t.Errorf("a press on the folder: %#v, %d rows", outs, len(g.Vis()))
 	}
 	g.Click(0)
-	if last(t, g.Click(1), 1) != (Chosen{Path: "d/x.go"}) || g.Click(3) != nil {
+	if last(t, g.Click(1), 1) != (gitdiff.Chosen{Path: "d/x.go"}) || g.Click(3) != nil {
 		t.Error("a press on a file does not open it")
 	}
 }

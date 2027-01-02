@@ -1,10 +1,11 @@
-package workspace
+package workspace_test
 
 import (
 	"testing"
 )
 
-func TestTildePath(t *testing.T) {
+// 見せるパスは、ホームの中なら ~ から書く。
+func TestDisplayPath(t *testing.T) {
 	for _, c := range []struct{ p, home, want string }{
 		{"/home/me/workspaces/x", "/home/me", "~/workspaces/x"},
 		{"/home/me", "/home/me", "~"},
@@ -13,8 +14,9 @@ func TestTildePath(t *testing.T) {
 		{"/etc/nginx", "", "/etc/nginx"},
 		{"/etc/nginx", "/", "/etc/nginx"},
 	} {
-		if got := tildePath(c.p, c.home); got != c.want {
-			t.Errorf("tildePath(%q, %q) = %q, want %q", c.p, c.home, got, c.want)
+		t.Setenv("HOME", c.home)
+		if got := folderInfo(c.p).Display; got != c.want {
+			t.Errorf("%q with the home %q is shown as %q, want %q", c.p, c.home, got, c.want)
 		}
 	}
 }

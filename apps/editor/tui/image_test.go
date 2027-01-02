@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -15,7 +16,6 @@ import (
 
 func TestImageViewSendsOncePerSize(t *testing.T) {
 	core.UpdateCellSize(10, 20)
-	takeGraphics()
 	imageView := core.ImageView{
 		Path:      "a.png",
 		Img:       image.NewRGBA(image.Rect(0, 0, 400, 400)),
@@ -29,33 +29,35 @@ func TestImageViewSendsOncePerSize(t *testing.T) {
 		CacheGen:  0,
 		Cache:     nil,
 	}
-	v := &imageView
-	a := appWithTabs(t, nil, core.NewImageTab(v))
-	lines := a.drawLines(inside(a).Desk.All()[0], 30, 12)
-	if g := takeGraphics(); g != "" {
-		t.Errorf("drawing sent the image")
+	a := appWithTabs(t, nil, core.NewImageTab(&imageView))
+	a.ShowSide(false)
+	a.Update(tea.WindowSizeMsg{Width: 30, Height: 14})
+	a.render()
+	if g := a.term.take(); !strings.HasPrefix(g, "\x1b_Ga=T,U=1,f=100,i=7,c=22,r=11,") {
+		t.Errorf("the image is not sent: %q", g[:min(len(g), 60)])
 	}
-	a.sendImagePane(inside(a).Desk.All()[0], 30, 12)
-	if len(lines) != 12 {
-		t.Fatalf("got %d lines", len(lines))
+	rows := a.textRows()
+	if len(rows) != 12 {
+		t.Fatalf("got %d rows", len(rows))
 	}
-	for i, l := range lines {
-		if w := ansi.StringWidth(l); w != 30 {
-			t.Errorf("line %d width = %d", i, w)
+	for i, r := range rows {
+		if w := ansi.StringWidth(r); w != 30 {
+			t.Errorf("row %d width = %d", i, w)
 		}
 	}
-	g := takeGraphics()
-	if !strings.Contains(g, "\x1b_Ga=T,U=1,f=100,i=7,c=22,r=11,") {
-		t.Errorf("transmit not queued: %q", g[:min(len(g), 60)])
-	}
 	core.ActivateTheme(core.CurTheme()) // rebuild the lines without changing the size
-	a.sendImagePane(inside(a).Desk.All()[0], 30, 12)
-	a.drawLines(inside(a).Desk.All()[0], 30, 12)
-	if g := takeGraphics(); g != "" {
+	a.render()
+	if g := a.term.take(); g != "" {
 		t.Errorf("same size sent again")
 	}
-	a.ImageClosed(v.Id)
-	if g := takeGraphics(); g != "\x1b_Ga=d,d=I,i=7,q=2\x1b\\" {
+	a.Update(tea.WindowSizeMsg{Width: 40, Height: 8})
+	a.render()
+	if g := a.term.take(); !strings.HasPrefix(g, "\x1b_Ga=T,U=1,f=100,i=7,c=10,r=5,") {
+		t.Errorf("the image is not sent at its new size: %q", g[:min(len(g), 60)])
+	}
+	a.core.Closing().Close(true)
+	a.render()
+	if g := a.term.take(); g != "\x1b_Ga=d,d=I,i=7,q=2\x1b\\" {
 		t.Errorf("close = %q", g)
 	}
 }
@@ -69,7 +71,7 @@ func TestImageViewOfAFile(t *testing.T) {
 	if v == nil || v.Err != nil || v.Format != "png" || v.Name() != "page.png" {
 		t.Fatalf("view = %+v", v)
 	}
-	if got := len(a.drawLines(a.core.Facts().Cur.Tab, 10, 5)); got != 5 {
+	if got := len(a.drawLines(10, 5)); got != 5 {
 		t.Fatalf("render lines = %d", got)
 	}
 }
@@ -126,10 +128,10 @@ func TestBuildImagePane(t *testing.T) {
 	if p.Image != nil || !strings.Contains(p.Caption.String(), "boom") {
 		t.Fatalf("pane = %+v", p)
 	}
-	if first := strings.TrimSpace(ansi.Strip(a.drawLines(inside(a).Desk.All()[1], 8, 4)[0])); !strings.HasSuffix(first, "…") {
+	if first := strings.TrimSpace(ansi.Strip(a.drawLines(8, 4)[0])); !strings.HasSuffix(first, "…") {
 		t.Errorf("a reason that does not fit ends with %q", first)
 	}
-	lines := a.drawLines(inside(a).Desk.All()[1], 30, 4)
+	lines := a.drawLines(30, 4)
 	if len(lines) != 4 {
 		t.Fatalf("got %d lines", len(lines))
 	}

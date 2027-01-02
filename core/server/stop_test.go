@@ -1,14 +1,13 @@
-package server
+package server_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 )
 
 // fakeClock は差し替えられる時計。
@@ -24,46 +23,16 @@ func (c *fakeClock) add(d time.Duration) {
 	c.mu.Unlock()
 }
 
-func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*Server, string, chan struct{}) {
+func startIdle(t *testing.T, idle time.Duration, clk *fakeClock) (*testServer, string) {
 	t.Helper()
 	return startIdleReading(t, idle, nil, clk)
 }
 
-func startIdleReading(t *testing.T, idle time.Duration, read func() (time.Duration, bool), clk *fakeClock) (*Server, string, chan struct{}) {
+func startIdleReading(t *testing.T, idle time.Duration, read func() (time.Duration, bool), clk *fakeClock) (*testServer, string) {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "shjsrv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
-	sock := filepath.Join(dir, "serve.rpc")
-	srv, err := Listen(Options{
-		SocketPath:   sock,
-		IdleStop:     idle,
-		IdleCheck:    5 * time.Millisecond,
-		Now:          clk.now,
-		Shj:          Shj{Version: "", Commit: "", Channel: ""},
-		Logger:       nil,
-		StartDir:     "",
-		Shell:        "",
-		ReadDefaults: nil,
-		ReadIdleStop: read,
-		PaneReachAll: nil,
-		Apps:         nil,
-		StatePath:    "",
-		CwdInterval:  0,
-		Terminal:     fakeTerminals(),
-		Backends:     filesApps(),
-		ProxyCADir:   "",
-		ProxyRootCAs: nil,
+	return startWith(t, func(o *server.Options) {
+		o.IdleStop, o.ReadIdleStop, o.IdleCheck, o.Now = idle, read, 5*time.Millisecond, clk.now
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	go func() { srv.Serve(context.Background()); close(done) }()
-	t.Cleanup(func() { srv.Close(); <-done })
-	return srv, sock, done
 }
 
 func waitDone(t *testing.T, done chan struct{}, want bool) {
@@ -82,13 +51,13 @@ func waitDone(t *testing.T, done chan struct{}, want bool) {
 
 func TestIdleStop(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
-	srv, sock, done := startIdle(t, 7*24*time.Hour, clk)
+	srv, sock := startIdle(t, 7*24*time.Hour, clk)
 
 	c := dial(t, sock)
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), nil); err != nil {
 		t.Fatal(err)
 	}
-	var info InfoResult
+	var info server.InfoResult
 	if err := c.Call(context.Background(), "server.info", struct{}{}, &info); err != nil {
 		t.Fatal(err)
 	}
@@ -97,31 +66,21 @@ func TestIdleStop(t *testing.T) {
 	}
 	// つながっている間は何日経っても止まらない。
 	clk.add(30 * 24 * time.Hour)
-	waitDone(t, done, false)
+	waitDone(t, srv.done, false)
 
-	c.Close()
-	deadline := time.Now().Add(2 * time.Second)
-	for srv.idleStopAt() == nil && time.Now().Before(deadline) {
-		time.Sleep(5 * time.Millisecond)
-	}
-	at := srv.idleStopAt()
-	if at == nil || !at.Equal(clk.now().Add(7*24*time.Hour)) {
-		t.Fatalf("idleStopAt: %v", at)
-	}
+	// 止まるのは、いなくなってからちょうど 7 日。
+	srv.closeWindow(t, c)
 	clk.add(7*24*time.Hour - time.Second)
-	waitDone(t, done, false)
+	waitDone(t, srv.done, false)
 	clk.add(time.Second)
-	waitDone(t, done, true)
+	waitDone(t, srv.done, true)
 }
 
 func TestIdleStopZeroNeverStops(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
-	srv, _, done := startIdle(t, 0, clk)
+	srv, _ := startIdle(t, 0, clk)
 	clk.add(1000 * 24 * time.Hour)
-	waitDone(t, done, false)
-	if srv.idleStopAt() != nil {
-		t.Fatal("idleStopAt must be null")
-	}
+	waitDone(t, srv.done, false)
 }
 
 // 日数を設定で変えたら、serve を止めずに効く。読めない間は、最後に読めた値のまま。
@@ -135,32 +94,30 @@ func TestIdleStopFollowsTheSettings(t *testing.T) {
 		defer mu.Unlock()
 		idle, ok = d, readable
 	}
-	srv, _, done := startIdleReading(t, 7*day, func() (time.Duration, bool) {
+	srv, _ := startIdleReading(t, 7*day, func() (time.Duration, bool) {
 		mu.Lock()
 		defer mu.Unlock()
 		return idle, ok
 	}, clk)
 	clk.add(30 * day)
-	waitDone(t, done, false)
+	waitDone(t, srv.done, false)
 	set(0, false)
-	if at := srv.idleStopAt(); at != nil {
-		t.Fatalf("unreadable: must keep 0: %v", at)
-	}
+	waitDone(t, srv.done, false) // 起動のときの 7 日には戻らない
 	set(40*day, true)
-	waitDone(t, done, false)
+	waitDone(t, srv.done, false)
 	set(3*day, true)
-	waitDone(t, done, true)
+	waitDone(t, srv.done, true)
 }
 
 func TestShutdown(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
-	_, sock, done := startIdle(t, 0, clk)
+	srv, sock := startIdle(t, 0, clk)
 	c := dial(t, sock)
 	ctx := context.Background()
 	if err := c.Call(ctx, "server.shutdown", struct{}{}, nil); err == nil || err.(*rpc.Error).Code != rpc.CodeInvalidRequest {
 		t.Fatalf("before hello: %v", err)
 	}
-	if err := c.Call(ctx, "session.hello", hello(Protocol.Major), nil); err != nil {
+	if err := c.Call(ctx, "session.hello", hello(server.Protocol.Major), nil); err != nil {
 		t.Fatal(err)
 	}
 	createTerm(t, c, nil)
@@ -168,7 +125,7 @@ func TestShutdown(t *testing.T) {
 	if e, ok := err.(*rpc.Error); !ok || e.Code != rpc.CodeBusy {
 		t.Fatalf("busy expected: %v", err)
 	}
-	waitDone(t, done, false)
+	waitDone(t, srv.done, false)
 	var r struct {
 		Terminals int `json:"terminals"`
 	}
@@ -178,18 +135,18 @@ func TestShutdown(t *testing.T) {
 	if r.Terminals != 2 { // 最初のターミナルと足したターミナル
 		t.Fatalf("terminals: %d", r.Terminals)
 	}
-	waitDone(t, done, true)
+	waitDone(t, srv.done, true)
 }
 
 func TestShutdownWithoutTerminals(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1_000_000, 0), mu: sync.Mutex{}}
-	_, sock, done := startIdle(t, 0, clk)
+	srv, sock := startIdle(t, 0, clk)
 	c := dial(t, sock)
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Call(context.Background(), "server.shutdown", struct{}{}, nil); err != nil {
 		t.Fatal(err)
 	}
-	waitDone(t, done, true)
+	waitDone(t, srv.done, true)
 }

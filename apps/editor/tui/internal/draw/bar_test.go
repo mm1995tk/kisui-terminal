@@ -1,4 +1,4 @@
-package draw
+package draw_test
 
 import (
 	"strings"
@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
 )
 
 func say(text string) core.Span {
@@ -40,14 +41,14 @@ func TestBarGivesWay(t *testing.T) {
 		{name: "the right end goes", bar: hide, w: 20, want: " c a long name +1 no"},
 		{name: "a wide character is cut", bar: wide, w: 8, want: " 比較 → "},
 	} {
-		if got := ansi.Strip(Bar(c.bar, c.w)); got != c.want {
+		if got := ansi.Strip(draw.Bar(c.bar, c.w)); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
 	for w := range 40 {
 		for _, b := range []core.Bar{bar, short, cut, hide, wide} {
-			if got := ansi.StringWidth(Bar(b, w)); got != w && !(b.Give == core.GiveNone && w < 4) {
-				t.Errorf("a bar of %d cells is %d wide: %q", w, got, ansi.Strip(Bar(b, w)))
+			if got := ansi.StringWidth(draw.Bar(b, w)); got != w && !(b.Give == core.GiveNone && w < 4) {
+				t.Errorf("a bar of %d cells is %d wide: %q", w, got, ansi.Strip(draw.Bar(b, w)))
 			}
 		}
 	}
@@ -61,7 +62,7 @@ func TestBarAction(t *testing.T) {
 	bar.Left, bar.Right = []core.Span{copyIt, say("name")}, []core.Span{toggle}
 	got := make([]string, 20)
 	for x := range got {
-		got[x] = BarAction(bar, 20, x)
+		got[x] = draw.BarAction(bar, 20, x)
 	}
 	want := append(append([]string{"copy", "copy", "copy"}, make([]string, 13)...), "toggle", "toggle", "toggle", "toggle")
 	if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -88,13 +89,13 @@ func TestTreeGivesWay(t *testing.T) {
 		{give: core.GiveCut, w: 10, want: "✓M  ●3 +12"},
 		{give: core.GiveNone, w: 13, want: "✓M ●3 +12 -5 "},
 	} {
-		if got := ansi.Strip(Tree(tree(c.give), c.w, 2, false)[1]); got != c.want {
+		if got := ansi.Strip(draw.Tree(tree(c.give), c.w, 2, false)[1]); got != c.want {
 			t.Errorf("Give %q in %d cells: %q, want %q", c.give, c.w, got, c.want)
 		}
 	}
 	for w := range 40 {
 		for _, give := range []core.Give{core.GiveNone, core.GiveCut} {
-			if row := Tree(tree(give), w, 2, false)[1]; ansi.StringWidth(row) != w {
+			if row := draw.Tree(tree(give), w, 2, false)[1]; ansi.StringWidth(row) != w {
 				t.Errorf("a row of %d cells is %d wide: %q", w, ansi.StringWidth(row), ansi.Strip(row))
 			}
 		}

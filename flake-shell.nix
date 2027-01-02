@@ -28,6 +28,10 @@ in
       pkgs.mysql84
       # Web 画面（package.json はリポジトリの根）
       pkgs.nodejs_26
+      # エディタ（shj）で TypeScript と JavaScript を読み書きするときの言語サーバー（tsc --lsp。版が 7 以上のもの）。
+      # npm の node_modules/.bin/tsc は、storybook の依存が連れてくる 6 になるので使えない。
+      # 型の検査とビルドに使うのは、これでなく npm の版（package.json の scripts）
+      pkgs.typescript
       # native 側（desktop/src-tauri と desktop/native。Cargo.toml の workspace はリポジトリの根）
       pkgs.cargo
       pkgs.rustc

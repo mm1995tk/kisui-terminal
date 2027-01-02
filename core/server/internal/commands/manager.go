@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"sync"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
@@ -41,6 +42,8 @@ type Deps struct {
 	// AppCommand は、App のコマンド（kisui db など）の頼み rq を行うもの。App のコマンドでなければ nil
 	AppCommand func(rq panecmd.Request) func(ctx context.Context) (panecmd.Reply, error)
 	Window     Window
+	// PersonWait は、Window の前の人が決めることのある頼み（kisui pane の --machine と、long の付いた window.run）の答えを待つ時間
+	PersonWait time.Duration
 	Serving    Serving
 }
 

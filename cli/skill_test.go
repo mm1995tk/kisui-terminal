@@ -1,63 +1,71 @@
-package cli
+package cli_test
 
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-// walkCommands calls f with the words of each command that runs ("pane split").
-func walkCommands(cmds []subcommand.Command, prefix string, f func(path string, c subcommand.Command)) {
-	for _, c := range cmds {
-		path := strings.TrimSpace(prefix + " " + c.Name)
-		if c.Run != nil {
-			f(path, c)
-		}
-		walkCommands(c.Sub, path, f)
-	}
-}
-
-// SKILL.md has a heading for every command that runs in a pane. The commands
-// that do not ("serve", "attach", "skill install") are not for the agent, and
-// "proxy" is for a person who watches the exchanges in a terminal.
+// SKILL.md has a heading for every command of the help that runs in a pane. The
+// commands that do not ("serve", "attach", "skill install") are not for the
+// agent, and "proxy" is for a person who watches the exchanges in a terminal.
 func TestSkillCoversCommands(t *testing.T) {
-	notForAgent := map[string]bool{"serve": true, "attach": true, "relay": true, "proxy": true, "skill install": true, "arecord": true}
-	text := string(skillMD)
-	walkCommands(commands, "", func(path string, c subcommand.Command) {
-		if notForAgent[path] {
-			return
+	t.Parallel()
+	skip := []string{"serve", "attach", "relay", "proxy [--listen <addr>] [-v]", "skill install [dir]", "arecord [-f S16_LE -r 16000 -c 1 -t raw] [-|<file>]", "--version", "--help"}
+	for _, c := range apps["mine"].Commands {
+		skip = append(skip, c.Name) // not a command of kisui itself
+	}
+	text, err := os.ReadFile("skill/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	checked := 0
+	for l := range strings.Lines(clitest.Outside(t).Kisui("--help").Out) {
+		l, ok := strings.CutPrefix(l, "  kisui ")
+		if !ok {
+			continue
 		}
-		synopsis := "kisui " + path
-		if c.Args != "" {
-			synopsis += " " + c.Args
+		synopsis, _, _ := strings.Cut(l, "  ")
+		if slices.Contains(skip, synopsis) || slices.Contains(skip, strings.Fields(synopsis)[0]) {
+			continue
 		}
-		if !strings.Contains(text, "### "+synopsis+"\n") {
-			t.Errorf("SKILL.md has no heading %q: add the usage of the new command (or list it in notForAgent)", "### "+synopsis)
+		checked++
+		if !strings.Contains(string(text), "### kisui "+synopsis+"\n") {
+			t.Errorf("SKILL.md has no heading %q: add the usage of the new command (or list it in skip)", "### kisui "+synopsis)
 		}
-	})
+	}
+	if checked < 50 {
+		t.Errorf("only %d commands were found in the help", checked)
+	}
 }
 
 func TestSkillInstall(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	if code := runSkillInstall(nil); code != 0 {
-		t.Fatalf("exit code %d", code)
+	t.Parallel()
+	skill, err := os.ReadFile("skill/SKILL.md")
+	if err != nil {
+		t.Fatal(err)
 	}
-	got, err := os.ReadFile(filepath.Join(home, ".claude", "skills", "kisui-terminal", "SKILL.md"))
-	if err != nil || string(got) != string(skillMD) {
-		t.Fatalf("default dir: %v", err)
+	sh := clitest.Outside(t)
+	given := filepath.Join(sh.Home, "a", "b")
+	for _, c := range []struct {
+		args []string
+		dir  string
+	}{
+		{nil, filepath.Join(sh.Home, ".claude", "skills", "kisui-terminal")},
+		{[]string{given}, given},
+	} {
+		path := filepath.Join(c.dir, "SKILL.md")
+		if r := sh.Kisui(append([]string{"skill", "install"}, c.args...)...); r != (clitest.Result{Code: 0, Out: dict.Current().SkillInstallWritten(path) + "\n", Err: ""}) {
+			t.Errorf("skill install %q: %+v", c.args, r)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != string(skill) {
+			t.Errorf("skill install %q wrote another text: %v", c.args, err)
+		}
 	}
-	dir := filepath.Join(t.TempDir(), "a", "b")
-	if code := runSkillInstall([]string{dir}); code != 0 {
-		t.Fatalf("exit code %d", code)
-	}
-	if got, err := os.ReadFile(filepath.Join(dir, "SKILL.md")); err != nil || string(got) != string(skillMD) {
-		t.Fatalf("given dir: %v", err)
-	}
-	if code := runSkillInstall([]string{"a", "b"}); code != 2 {
-		t.Fatalf("two arguments: %d", code)
-	}
+	clitest.CheckUsage(t, "skill install", dict.Current().SkillInstallUsage(), []string{"a", "b"})
 }

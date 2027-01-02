@@ -39,7 +39,7 @@ const codeNames: Record<number, string> = {
 };
 
 /** コードの名前。知らないコードは "" */
-export function codeName(code: number): string {
+function codeName(code: number): string {
   return codeNames[code] ?? "";
 }
 
@@ -169,4 +169,34 @@ export function parseMessage(line: string): Message {
     throw new Error("a response must have an id");
   }
   return o as unknown as SuccessResponse;
+}
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+
+  it("id が null の要求は、通知として読む", () => {
+    const m = parseMessage('{"jsonrpc":"2.0","id":null,"method":"x"}');
+    expect([isNotification(m), isRequest(m)]).toStrictEqual([true, false]);
+  });
+
+  it.each([
+    "[]",
+    '{"jsonrpc":"1.0","method":"x"}',
+    '{"jsonrpc":"2.0"}',
+    '{"jsonrpc":"2.0","method":""}',
+    '{"jsonrpc":"2.0","result":{}}',
+    '{"jsonrpc":"2.0","id":{},"method":"x"}',
+    '{"jsonrpc":"2.0","id":1,"error":{"code":"x"}}',
+  ])("形が標準に合わないものは断る：%s", (line) => {
+    expect(() => parseMessage(line)).toThrow();
+  });
+
+  it("エラーは、コードの名前と、相手が書いた文そのままを持つ", () => {
+    const e = new RpcError({ code: ErrorCode.NotFound, message: "no" });
+    expect([e.codeName, e.reason]).toStrictEqual(["not_found", "no"]);
+    expect(e.message).toBe("rpc error -32003 (not_found): no");
+    expect(new RpcError({ code: 1, message: "no" }).message).toBe(
+      "rpc error 1: no",
+    );
+  });
 }

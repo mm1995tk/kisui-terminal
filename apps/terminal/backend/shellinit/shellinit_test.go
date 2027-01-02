@@ -1,4 +1,4 @@
-package shellinit
+package shellinit_test
 
 import (
 	"fmt"
@@ -11,8 +11,12 @@ import (
 	"time"
 
 	"github.com/creack/pty"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/shellinit"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
+
+// kisuiExeEnv は、pbcopy・pbpaste が呼ぶ kisui の実行ファイルを渡す環境変数。
+const kisuiExeEnv = "KISUI_EXE"
 
 // writeShj は、dir に実行できる shj を置く。
 func writeShj(t *testing.T, dir string) {
@@ -33,7 +37,7 @@ func runShell(t *testing.T, sh, home, script string, extraEnv ...string) string 
 	if err != nil {
 		t.Skipf("%s is not installed", sh)
 	}
-	args, env := Command(path, extraEnv, tools)
+	args, env := shellinit.Command(path, extraEnv, tools)
 	args = append(args, "-i", "-c", script)
 	cmd := exec.Command(path, args...)
 	cmd.Dir = home
@@ -98,11 +102,11 @@ func TestCommandPath(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin:/bin")
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root, err := writeInit()
+	cache, err := os.UserCacheDir()
 	if err != nil {
 		t.Fatal(err)
 	}
-	bin := filepath.Join(root, "bin") // pbcopy・pbpaste のフォルダ。shj の有無に関係なく足す
+	bin := filepath.Join(cache, "kisui-terminal", "shell-integration", "bin") // pbcopy・pbpaste のフォルダ。shj の有無に関係なく足す
 	for _, c := range []struct {
 		name, shj string
 		env       []string
@@ -114,12 +118,12 @@ func TestCommandPath(t *testing.T) {
 		{name: "already in the PATH", shj: "/shj", env: []string{"PATH=/shj:/x"}, want: "/shj:" + bin + ":/x"},
 	} {
 		n := len(c.env)
-		_, env := Command("/bin/sh", c.env, apphost.PaneTools{ShjDir: c.shj, KisuiExe: "/k/kisui"})
+		_, env := shellinit.Command("/bin/sh", c.env, apphost.PaneTools{ShjDir: c.shj, KisuiExe: "/k/kisui"})
 		if got := lastValue(env, "PATH"); got != c.want {
 			t.Errorf("%s: PATH = %q, want %q", c.name, got, c.want)
 		}
-		if got := lastValue(env, envKisuiExe); got != "/k/kisui" {
-			t.Errorf("%s: %s = %q", c.name, envKisuiExe, got)
+		if got := lastValue(env, kisuiExeEnv); got != "/k/kisui" {
+			t.Errorf("%s: %s = %q", c.name, kisuiExeEnv, got)
 		}
 		if len(c.env) != n {
 			t.Errorf("%s: the input env was modified", c.name)
@@ -132,7 +136,7 @@ func TestCommandSetsShell(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("SHELL", "/bin/sh")
 	for sh, want := range map[string]string{"/bin/sh": "", "/opt/own": "/opt/own"} {
-		if _, env := Command(sh, nil, apphost.PaneTools{ShjDir: "", KisuiExe: ""}); lastValue(env, "SHELL") != want {
+		if _, env := shellinit.Command(sh, nil, apphost.PaneTools{ShjDir: "", KisuiExe: ""}); lastValue(env, "SHELL") != want {
 			t.Errorf("%s: SHELL = %q, want %q", sh, lastValue(env, "SHELL"), want)
 		}
 	}
@@ -195,7 +199,7 @@ func setupClipboardTest(t *testing.T, other string) {
 		}
 	}
 	t.Setenv("PATH", fake+":"+os.Getenv("PATH"))
-	t.Setenv(envKisuiExe, "")
+	t.Setenv(kisuiExeEnv, "")
 }
 
 // 欄のシェルでは pbcopy・pbpaste が kisui clipboard copy / paste を呼ぶ。ユーザーの起動ファイルが別の pbcopy を
@@ -233,7 +237,7 @@ func TestShellIntegrationPbcopyUnsupportedShell(t *testing.T) {
 	home, _, other := setupShellTest(t)
 	withShj(t, "")
 	setupClipboardTest(t, other)
-	args, env := Command("/bin/sh", nil, tools)
+	args, env := shellinit.Command("/bin/sh", nil, tools)
 	if args != nil {
 		t.Fatalf("args=%v", args)
 	}
@@ -256,10 +260,10 @@ func TestShellIntegrationPbcopyKisuiExe(t *testing.T) {
 	if err := os.WriteFile(exe, []byte("#!/bin/sh\necho \"exe $*\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, env := Command("/bin/sh", nil, tools)
+	_, env := shellinit.Command("/bin/sh", nil, tools)
 	cmd := exec.Command("/bin/sh", "-c", "pbpaste")
 	cmd.Dir = home
-	cmd.Env = append(os.Environ(), append(env, envKisuiExe+"="+exe)...)
+	cmd.Env = append(os.Environ(), append(env, kisuiExeEnv+"="+exe)...)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -273,10 +277,10 @@ func TestShellIntegrationPbcopyKisuiExe(t *testing.T) {
 func TestShellIntegrationPbcopyKisuiExeGone(t *testing.T) {
 	home, _, other := setupShellTest(t)
 	setupClipboardTest(t, other)
-	_, env := Command("/bin/sh", nil, tools)
+	_, env := shellinit.Command("/bin/sh", nil, tools)
 	cmd := exec.Command("/bin/sh", "-c", "echo hi | pbcopy")
 	cmd.Dir = home
-	cmd.Env = append(os.Environ(), append(env, envKisuiExe+"="+filepath.Join(t.TempDir(), "kisui"))...)
+	cmd.Env = append(os.Environ(), append(env, kisuiExeEnv+"="+filepath.Join(t.TempDir(), "kisui"))...)
 	out, err := cmd.Output()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -288,7 +292,7 @@ func TestShellIntegrationPbcopyKisuiExeGone(t *testing.T) {
 
 func TestShellIntegrationUnsupportedShell(t *testing.T) {
 	_, bundled, _ := setupShellTest(t)
-	args, env := Command("/bin/sh", nil, tools)
+	args, env := shellinit.Command("/bin/sh", nil, tools)
 	if args != nil || lastValue(env, "PATH") == "" || !strings.HasPrefix(lastValue(env, "PATH"), bundled) {
 		t.Fatalf("args=%v env=%v", args, env)
 	}
@@ -328,7 +332,7 @@ func startPTYShell(t *testing.T, sh, home string, rows, cols int, on func([]byte
 	if err != nil {
 		t.Skipf("%s is not installed", sh)
 	}
-	args, env := Command(path, nil, tools)
+	args, env := shellinit.Command(path, nil, tools)
 	cmd := exec.Command(path, append(args, "-i")...)
 	cmd.Dir = home
 	cmd.Env = append(append(os.Environ(), env...), "TERM=xterm-256color")

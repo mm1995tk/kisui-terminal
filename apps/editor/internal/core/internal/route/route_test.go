@@ -1,4 +1,4 @@
-package route
+package route_test
 
 import (
 	"os"
@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
@@ -28,7 +29,7 @@ func (q *questions) Leaving() bool { return q.leaving }
 func (q *questions) Asking() bool  { return q.asking }
 
 // routed is an editor of a.txt with nothing open and the keys in the text.
-func routed(t *testing.T) (Route, *questions) {
+func routed(t *testing.T) (route.Route, *questions) {
 	t.Helper()
 	root := t.TempDir()
 	path := filepath.Join(root, "a.txt")
@@ -40,7 +41,7 @@ func routed(t *testing.T) (Route, *questions) {
 		t.Fatal("setup: the file is not shown")
 	}
 	q, r, box, line, pal := new(questions), regions.Start(regions.FocusEditor), find.New(), cmdline.New(), palette.New()
-	return Route{
+	return route.Route{
 		Ask: q, Trust: new(trust.State), Search: search.NewPanel(settings.Search{Include: nil, Exclude: nil}), Palette: &pal,
 		Review: new(review.State), Proposals: new(proposal.State), Agent: new(agent.State), Line: &line, Find: &box, Regions: &r,
 		Desk: &d, Keys: new(editkeys.State),
@@ -48,7 +49,7 @@ func routed(t *testing.T) (Route, *questions) {
 }
 
 // tours has a tour of the text of r shown.
-func tours(r Route) {
+func tours(r route.Route) {
 	r.Agent.Begin(agent.NewTour([]agent.Pointer{agent.PointerTo(r.Desk.CurText().Path(), 0, 0)}))
 }
 
@@ -56,26 +57,26 @@ func tours(r Route) {
 // opened last.
 func TestTakerIsTheFirstOfThoseOpen(t *testing.T) {
 	r, q := routed(t)
-	if got := r.Taker(); got != TakerNone {
+	if got := r.Taker(); got != route.TakerNone {
 		t.Fatalf("nothing is open: %d", got)
 	}
 	for _, c := range []struct {
 		opens func()
-		want  Taker
+		want  route.Taker
 	}{
 		// from the last to the first
-		{opens: r.Regions.StartResize, want: TakerResizeMode},
-		{opens: func() { r.Find.Show(r.Desk.CurText().Buf, "", false, nil) }, want: TakerFind},
-		{opens: func() { r.Line.Open(cmdline.GoTo, "") }, want: TakerCmdline},
-		{opens: func() { r.Agent.OfferContext("context") }, want: TakerContext},
-		{opens: func() { q.asking = true }, want: TakerConfirm},
+		{opens: r.Regions.StartResize, want: route.TakerResizeMode},
+		{opens: func() { r.Find.Show(r.Desk.CurText().Buf, "", false, nil) }, want: route.TakerFind},
+		{opens: func() { r.Line.Open(cmdline.GoTo, "") }, want: route.TakerCmdline},
+		{opens: func() { r.Agent.OfferContext("context") }, want: route.TakerContext},
+		{opens: func() { q.asking = true }, want: route.TakerConfirm},
 		{opens: func() {
 			r.Review.Compose(msg.S("comment"), "", nil, func(string) []review.Outcome { return nil })
-		}, want: TakerComposer},
-		{opens: func() { r.Palette.Ask(msg.S("?"), "") }, want: TakerPalette},
-		{opens: func() { r.Search.Show(search.FQuery) }, want: TakerSearch},
-		{opens: func() { r.Trust.AskForPR() }, want: TakerTrust},
-		{opens: func() { q.leaving = true }, want: TakerLeaving},
+		}, want: route.TakerComposer},
+		{opens: func() { r.Palette.Ask(msg.S("?"), "") }, want: route.TakerPalette},
+		{opens: func() { r.Search.Show(search.FQuery) }, want: route.TakerSearch},
+		{opens: func() { r.Trust.AskForPR() }, want: route.TakerTrust},
+		{opens: func() { q.leaving = true }, want: route.TakerLeaving},
 	} {
 		if c.opens(); r.Taker() != c.want {
 			t.Errorf("got %d, want %d", r.Taker(), c.want)
@@ -88,7 +89,7 @@ func TestFindBoxTakesTheKeysOfTheText(t *testing.T) {
 	r, _ := routed(t)
 	r.Find.Show(r.Desk.CurText().Buf, "", false, nil)
 	r.Regions.SetFocus(regions.FocusTerminal)
-	if got := r.Taker(); got != TakerNone {
+	if got := r.Taker(); got != route.TakerNone {
 		t.Errorf("in the terminal: %d", got)
 	}
 }
@@ -96,13 +97,13 @@ func TestFindBoxTakesTheKeysOfTheText(t *testing.T) {
 func TestPlaceWithTheKeys(t *testing.T) {
 	r, _ := routed(t)
 	for focus, want := range map[regions.Focus]struct {
-		at, withCard Place
+		at, withCard route.Place
 		area         regions.Area
 	}{
-		regions.FocusEditor:   {at: PlaceText, withCard: PlaceCard, area: regions.AreaNone},
-		regions.FocusExplorer: {at: PlaceTree, withCard: PlaceCard, area: regions.AreaTree},
-		regions.FocusChanges:  {at: PlaceChanges, withCard: PlaceCard, area: regions.AreaChanges},
-		regions.FocusTerminal: {at: PlaceTerminal, withCard: PlaceTerminal, area: regions.AreaNone},
+		regions.FocusEditor:   {at: route.PlaceText, withCard: route.PlaceCard, area: regions.AreaNone},
+		regions.FocusExplorer: {at: route.PlaceTree, withCard: route.PlaceCard, area: regions.AreaTree},
+		regions.FocusChanges:  {at: route.PlaceChanges, withCard: route.PlaceCard, area: regions.AreaChanges},
+		regions.FocusTerminal: {at: route.PlaceTerminal, withCard: route.PlaceTerminal, area: regions.AreaNone},
 	} {
 		r.Regions.SetFocus(focus)
 		r.Review = new(review.State)
@@ -159,9 +160,9 @@ func TestAimChangesWithThePlace(t *testing.T) {
 }
 
 // through is what gets a key that everything passes on, with nothing closed by it.
-func through(r Route) []Receiver {
-	var out []Receiver
-	for to := r.Next(Nobody); to != Nobody; to = r.Next(to) {
+func through(r route.Route) []route.Receiver {
+	var out []route.Receiver
+	for to := r.Next(route.Nobody); to != route.Nobody; to = r.Next(to) {
 		out = append(out, to)
 	}
 	return out
@@ -169,29 +170,29 @@ func through(r Route) []Receiver {
 
 func TestOrderOfTheReceivers(t *testing.T) {
 	r, _ := routed(t)
-	check := func(what string, want ...Receiver) {
+	check := func(what string, want ...route.Receiver) {
 		t.Helper()
 		if got := through(r); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", what, got, want)
 		}
 	}
-	check("a text", Field, Bubble, Hover, Completion, Snippet, Commands, Text)
+	check("a text", route.Field, route.Bubble, route.Hover, route.Completion, route.Snippet, route.Commands, route.Text)
 	tours(r)
-	check("a tour", Field, Bubble, Hover, Completion, Snippet, Commands, Tour, Text)
+	check("a tour", route.Field, route.Bubble, route.Hover, route.Completion, route.Snippet, route.Commands, route.Tour, route.Text)
 	r.Review.OpenCard(nil, "a.txt")
 	r.Regions.SetFocus(regions.FocusExplorer)
-	check("the card over the tree", Field, Card, Bubble, Commands)
+	check("the card over the tree", route.Field, route.Card, route.Bubble, route.Commands)
 	r.Review.CloseCard()
-	check("the tree", Field, Bubble, Commands, Tree)
+	check("the tree", route.Field, route.Bubble, route.Commands, route.Tree)
 	r.Regions.SetFocus(regions.FocusChanges)
-	check("the changes", Field, Bubble, Commands, Changes)
+	check("the changes", route.Field, route.Bubble, route.Commands, route.Changes)
 	r.Regions.SetFocus(regions.FocusTerminal)
-	check("the terminal", Field, Terminal, Bubble, Commands)
+	check("the terminal", route.Field, route.Terminal, route.Bubble, route.Commands)
 	r.Regions.SetFocus(regions.FocusEditor)
 	r.Desk.Close(r.Desk.CurTab())
-	check("the first screen", Field, Bubble, Hover, Completion, Snippet, Commands, FirstScreen)
+	check("the first screen", route.Field, route.Bubble, route.Hover, route.Completion, route.Snippet, route.Commands, route.FirstScreen)
 	r.Palette.Ask(msg.S("?"), "")
-	if got := through(r); len(got) < 2 || got[1] != Taken {
+	if got := through(r); len(got) < 2 || got[1] != route.Taken {
 		t.Errorf("the palette is not before the rest: %v", got)
 	}
 }
@@ -201,11 +202,11 @@ func TestKeyThatTheCardPassesOn(t *testing.T) {
 	r, _ := routed(t)
 	r.Regions.SetFocus(regions.FocusExplorer)
 	r.Review.OpenCard(nil, "a.txt")
-	if r.Next(Field) != Card {
-		t.Fatalf("the first is %v", r.Next(Field))
+	if r.Next(route.Field) != route.Card {
+		t.Fatalf("the first is %v", r.Next(route.Field))
 	}
 	r.Review.CloseCard()
-	if r.Next(Card) != Bubble || r.Next(Commands) != Tree {
-		t.Errorf("after the card: %v, then %v", r.Next(Card), r.Next(Commands))
+	if r.Next(route.Card) != route.Bubble || r.Next(route.Commands) != route.Tree {
+		t.Errorf("after the card: %v, then %v", r.Next(route.Card), r.Next(route.Commands))
 	}
 }

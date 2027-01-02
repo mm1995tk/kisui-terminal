@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -20,6 +20,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/proxy"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/proxyscope"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
@@ -38,11 +39,11 @@ type proxyStarted struct {
 }
 
 // startProxyServe は、プロキシの認証局をテストのフォルダに置く serve を動かす。roots は行き先を確かめる認証局。
-func startProxyServe(t *testing.T, roots *x509.CertPool) (*Server, string, string) {
+func startProxyServe(t *testing.T, roots *x509.CertPool) (*testServer, string, string) {
 	t.Helper()
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	dir := t.TempDir()
-	srv, sock := startFastWith(t, func(o *Options) { o.ProxyCADir, o.ProxyRootCAs = dir, roots })
+	srv, sock := startFastWith(t, func(o *server.Options) { o.ProxyCADir, o.ProxyRootCAs = dir, roots })
 	return srv, sock, dir
 }
 
@@ -100,11 +101,11 @@ func proxyUpstream(t *testing.T) (*httptest.Server, *x509.CertPool) {
 func TestHelloAdvertisesProxy(t *testing.T) {
 	_, sock := start(t)
 	c := dial(t, sock)
-	var r HelloResult
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+	var r server.HelloResult
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Capabilities, CapProxy) || !slices.Contains(r.Capabilities, CapProxyResend) || !slices.Contains(r.Capabilities, CapProxyPane) {
+	if !slices.Contains(r.Capabilities, server.CapProxy) || !slices.Contains(r.Capabilities, server.CapProxyResend) || !slices.Contains(r.Capabilities, server.CapProxyPane) {
 		t.Fatalf("capabilities = %v", r.Capabilities)
 	}
 }
@@ -360,7 +361,7 @@ func TestHandoverKeepsProxyPorts(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	t.Setenv(handoverProxyDirEnv, dir)
-	_, sock := startFastWith(t, func(o *Options) { o.ProxyCADir = dir })
+	_, sock := startFastWith(t, func(o *server.Options) { o.ProxyCADir = dir })
 	c, _ := termClient(t, sock)
 	wsID, _ := createWS(t, c)
 	pane := createTerm(t, c, map[string]any{"workspaceId": wsID, "proxy": true})
@@ -476,14 +477,14 @@ func TestProxyResend(t *testing.T) {
 // Window がいなくなると、止めるのをやめて、止めていた要求をそのまま流す。
 func TestProxyHoldAndRelease(t *testing.T) {
 	up, roots := proxyUpstream(t)
-	srv, sock, dir := startProxyServe(t, roots)
+	_, sock, dir := startProxyServe(t, roots)
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
-	var hr HelloResult
-	if err := c.Call(ctx, "session.hello", hello(Protocol.Major), &hr); err != nil {
+	var hr server.HelloResult
+	if err := c.Call(ctx, "session.hello", hello(server.Protocol.Major), &hr); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(hr.Capabilities, CapProxyHold) {
+	if !slices.Contains(hr.Capabilities, server.CapProxyHold) {
 		t.Fatalf("capabilities = %v", hr.Capabilities)
 	}
 	st := proxyStart(t, c, map[string]any{"scope": "browser:tab1"})
@@ -573,7 +574,8 @@ func TestProxyHoldAndRelease(t *testing.T) {
 	if a := answer(ch); a != "200 hello from /left" {
 		t.Errorf("after the window left, the client got %q", a)
 	}
-	if l := srv.proxy.List(); len(l) != 1 || l[0].Holding {
+	c, _ = termClient(t, sock)
+	if l := proxyScopes(t, c); len(l) != 1 || l[0].Holding {
 		t.Error("still holding after the window left")
 	}
 }

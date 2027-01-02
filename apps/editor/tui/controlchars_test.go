@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
@@ -53,7 +54,7 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 			t.Errorf("%s: no stand-in for the name: %q", what, screen)
 		}
 	}
-	open := func() *App {
+	open := func() *testApp {
 		a := mustNew(dir, p)
 		a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 		return a
@@ -92,7 +93,7 @@ func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
 		t.Errorf("CHANGES = %q", list)
 	}
 	a.core.Facts().Cur.Text().Buf.Path = filepath.Join(*inside(a).Root, name)
-	header := diffHeader(a, a.layout())
+	header := a.paneRows()[0]
 	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {
 		t.Errorf("diff header = %q", header)
 	}

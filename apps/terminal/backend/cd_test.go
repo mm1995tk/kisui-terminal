@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"encoding/json"
@@ -14,7 +14,11 @@ import (
 func TestCdMovesShell(t *testing.T) {
 	h := newHost(t)
 	h.start(t, "t1")
-	dir := filepath.Join(normalizePath(t.TempDir()), "it's a dir")
+	tmp, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(tmp, "it's a dir")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +35,7 @@ func TestCdBusyWhenProgramRuns(t *testing.T) {
 	h := newHost(t)
 	tm := h.start(t, "t1")
 	h.typeIn(t, "t1", "sleep 60\n")
-	waitFor(t, "program running", tm.Busy)
+	waitFor(t, "program running", func() bool { return busy(tm) })
 	_, err := h.request("term.cd", map[string]any{"termId": "t1", "path": "/"})
 	if !isCode(err, apphost.CodeBusy) {
 		t.Fatalf("err = %v", err)

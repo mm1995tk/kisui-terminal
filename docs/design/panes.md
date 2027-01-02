@@ -25,18 +25,19 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 
 ## `desktop/src/panes/` の中
 
-| ファイル                        | 受け持つこと                                                               |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `app.ts`                        | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`）   |
-| `tree.ts`                       | 分割の木。分ける・入れ替える・隣を探す・Pane border の割合。DOM を使わない |
-| `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                      |
-| `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）               |
-| `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
-| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す   |
-| `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか。見出しが要るか     |
-| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク）  |
-| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                       |
-| `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
+| ファイル                        | 受け持つこと                                                              |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `app.ts`                        | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`）  |
+| `tree.ts`                       | 分割の木。分ける・入れ替える・隣を探す。DOM を使わない                    |
+| `border.ts`                     | Pane border の場所と、動かせる割合。DOM を使わない                        |
+| `pane_grid.tsx`・`pane_grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                     |
+| `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）              |
+| `create_border_drag.ts`           | Pane border のドラッグ                                                    |
+| `create_pane_focus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す  |
+| `create_pane_sides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか。見出しが要るか    |
+| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク） |
+| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                      |
+| `create_hold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す     |
 
 ## App を Pane に入れる
 
@@ -62,7 +63,7 @@ const pane: PaneContent = {
 ```
 
 - 要素にはクラス `pane` と `view.place()` を付ける。枠・角の丸み・すき間・Focus frame は土台が決めるので、App は書かない。
-- 地の色は App が、中身の所に不透明に塗る（土台は塗らない。塗らない所は、後ろの地が透けて見える）。ターミナル・DB・内蔵ブラウザ・エディタは、上の端の帯（`views/modules/pane-head/PaneHead.tsx`）の所だけを塗らずに空ける。
+- 地の色は App が、中身の所に不透明に塗る（土台は塗らない。塗らない所は、後ろの地が透けて見える）。ターミナル・DB・内蔵ブラウザ・エディタは、上の端の帯（`views/modules/pane_head/pane_head.tsx`）の所だけを塗らずに空ける。
 - 要素の `position` は `absolute` にする（場所は、並び全体に対する割合で渡る）。
 - 同じ Pane には、いつも同じ `PaneContent` のオブジェクトを渡す。別のオブジェクトになると、土台は要素を作り直す。
 - `view.focusRef` に、その Pane にキーを向ける関数を渡す。Pane が無くなるときは `undefined` を渡す。
@@ -72,10 +73,10 @@ const pane: PaneContent = {
 
 Focus frame の出ている Pane と、打った字の行き先は、いつも同じにする。
 
-- Dialog（`ModalCard`）を閉じると、開く前にフォーカスがあった所へ戻る。その間にキーを向ける Pane が替わっていたら（Dialog の中で Pane を足した、など）、前の Pane へは戻さず、今の Pane に向ける（`createPaneFocus.ts` の `holdKeys`。Dialog が開くときに、キーを向けている Pane を覚える）。開く前にキーがあった要素が消えていたときも、今の Pane に向ける。サイドバーから開いた Dialog は、Pane が替わっていてもサイドバーに戻す。
-- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/views/pageKeys.ts`）。
+- Dialog（`ModalCard`）を閉じると、開く前にフォーカスがあった所へ戻る。その間にキーを向ける Pane が替わっていたら（Dialog の中で Pane を足した、など）、前の Pane へは戻さず、今の Pane に向ける（`create_pane_focus.ts` の `holdKeys`。Dialog が開くときに、キーを向けている Pane を覚える）。開く前にキーがあった要素が消えていたときも、今の Pane に向ける。サイドバーから開いた Dialog は、Pane が替わっていてもサイドバーに戻す。
+- 内蔵ブラウザのページにキーがある間は、画面の要素にフォーカスを残さない。残すと、同じターミナルを押し直しても `focusin` が来ず（WebKit）、枠がページに残る。ページにキーを向けるときと、ページを押した知らせを受けたときに外す（`apps/browser/ui/views/page-keys.ts`）。
 - 今の Pane の中身がまだキーを受けないとき（ページを開いている途中など）は、前の Pane からキーを外す。打った字が、枠の無い Pane に入ることは無い。
-- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/views/pageViews.ts`）。
+- ページが出るのを待つ間に、キーを向ける Pane がほかへ移ったら、ページが出てもキーを取らない（`apps/browser/ui/views/page_views.ts`）。
 
 ### サイドバーに出す
 
@@ -92,16 +93,16 @@ App は、ファイルツリーやテーブルの木のような「中身を選�
 | `open()`               | 閉じているサイドバーを開く。App のキーで、サイドバーの中へ移ったときに呼ぶ                                                                                                       |
 
 - 出るのは、同じ Tab の中の 1 つの Pane のもの。キーを向けている Pane に出すものがあれば、それ。無ければ（ターミナルなど）、最後に出していたもののまま。エディタの隣のターミナルへ移っても、ファイルツリーは消えない。
-- 同じ Tab に、サイドバーに出すものを持つ Pane が 2 つ以上ある間は、その面の上の端に、Pane の上の端の帯と同じ形で、どの Pane のものかを示す見出し（Side heading。`views/main-window/sidebar/SideHead.tsx`）を kisui が 1 行出す。中身は、Pane の並びの小さな図（出しているものの Pane を塗る）・マシンの名前（Pane の上の端の帯と同じく、マシンが「ローカル」だけなら出さない）・App の渡した `name`。1 つだけなら、見分ける相手がいないので出さない。
+- 同じ Tab に、サイドバーに出すものを持つ Pane が 2 つ以上ある間は、その面の上の端に、Pane の上の端の帯と同じ形で、どの Pane のものかを示す見出し（Side heading。`views/main_window/sidebar/side_head.tsx`）を kisui が 1 行出す。中身は、Pane の並びの小さな図（出しているものの Pane を塗る）・マシンの名前（Pane の上の端の帯と同じく、マシンが「ローカル」だけなら出さない）・App の渡した `name`。1 つだけなら、見分ける相手がいないので出さない。
 - 出すものを持つ別の Pane や、別の Tab に移ると消えるので、続きから見せたいもの（スクロールの位置など）は、App の Pane の側で覚える。
 - サイドバーを閉じたら、キーを中に残さない。出している要素がフォーカスを持つ App（DB の木）では、閉じるときに kisui がフォーカスを Pane へ戻すので、App は何もしなくてよい。フォーカスは Pane の中に置いたまま、キーの行き先を App が決めるもの（エディタ）は、`closed()` が真の間、キーを Pane の中のものに向ける。別の Pane へ移っただけなら `closed()` は偽のままなので、戻ったときに続きから使える。
 - 場所の要素は、入れた要素をいっぱいに広げる。中のスクロールは App が受け持つ。 地の色も App が決める：自分の色を敷けばそれが、敷かなければ後ろのリキッドグラスが見える。kisui は、どの App かで見た目を変えない。
 
-例：`apps/db-client/ui/views/tree/DbSide.tsx`（スキーマとテーブルの木）、`apps/editor/gui/frontend/views/SideArea.tsx`（ファイルツリーと変更の一覧）。
+例：`apps/db-client/ui/views/tree/tree.tsx` の `DbSide`（スキーマとテーブルの木）、`apps/editor/gui/frontend/views/side_area.tsx`（ファイルツリーと変更の一覧）。
 
 ### Pane の上の端の帯
 
-Tab に置く App（`desktop/src/registry/views.tsx` の `createTabApps` に登録したもの。DB と内蔵ブラウザ）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`desktop/src/views/modules/apps/AppFrame.tsx`）、帯を 2 つに分ける。
+Tab に置く App（`desktop/src/registry/views.tsx` の `createTabApps` に登録したもの。DB と内蔵ブラウザ）と、ファイルのペイン（同じ `FILE_APPS`。画像・動画・PDF）では、枠と帯を kisui が描き（`desktop/src/views/modules/apps/app_pane.tsx` の `AppFrame`）、帯を 2 つに分ける。
 
 | 部分         | 描くもの                                                                                                                                 | 描く人 |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -111,10 +112,10 @@ Tab に置く App（`desktop/src/registry/views.tsx` の `createTabApps` に登�
 - App は、受け取った要素（`TabAppProps`・`FileAppProps` の `bar`）に、自分の部品を Solid の `Portal` で描く。何が描かれているかを、kisui は知らない。
 - 狭い Pane では、先に App の部分が縮む。マシンの名前は、帯の 6 割までで「…」にする。
 - 帯のどこを押しても、その Pane にキーが向く。App の部分の部品（ボタンなど）は、押されたことを自分で受ける。
-- 別のプロセスで動く App（エディタ）も同じ形で、枠は `AppPane.tsx` が描く。出すものがあるかを `useBar` で知らせ、無く、マシンの名前も出さないなら、kisui は帯ごと出さない。
+- 別のプロセスで動く App（エディタ）も同じ形で、枠は `app_pane.tsx` の `AppPane` が描く。出すものがあるかを `useBar` で知らせ、無く、マシンの名前も出さないなら、kisui は帯ごと出さない。
 - 帯に出すものが無い間、App は `useBar(false)` で帯ごと消せる（内蔵ブラウザの新しいタブのページ）。その間、帯の下の場所は Pane いっぱいに広がる。
-- 登録（`tabApp.ts` の `TabApp`）には、部品のほかに、傍受できる通信の層（`layers`。記録している間、kisui が帯に印を出す）と、Detached Window に出しているタブの Main Window の側の画面も自分で描くか（`drawsDetached`）を書く。
-- ターミナルの枠と帯も kisui が描く（`ProgramPane.tsx`）。登録（`PROGRAM_APP`。形は `programView.ts` の `ProgramApp`）は、`kisui serve` とやりとりするものの作り方と、帯の下を描く部品の 2 つ。ターミナルは帯に何も描かないので、帯には kisui の部分と、`kisui pane title` で付けた名前だけを出し、どれも無ければ帯ごと出さない。最初の画面を描けるまで中身を隠すのも、前の Tab のペインを残すのも、枠がする。
+- 登録（`tab_app.ts` の `TabApp`）には、部品のほかに、傍受できる通信の層（`layers`。記録している間、kisui が帯に印を出す）と、Detached Window に出しているタブの Main Window の側の画面も自分で描くか（`drawsDetached`）を書く。
+- ターミナルの枠と帯も kisui が描く（`program_pane.tsx` の `ProgramPane`）。登録（`PROGRAM_APP`。形は `program_view.ts` の `ProgramApp`）は、`kisui serve` とやりとりするものの作り方と、帯の下を描く部品の 2 つ。ターミナルは帯に何も描かないので、帯には kisui の部分と、`kisui pane title` で付けた名前だけを出し、どれも無ければ帯ごと出さない。最初の画面を描けるまで中身を隠すのも、前の Tab のペインを残すのも、枠がする。
 
 ### App が kisui に知らせること
 
@@ -156,7 +157,7 @@ cli・core/・dict/（kisui の土台）   App の名前だけを受け取り、
 - kisui の土台（`core/`・`cli`・`dict/`）は App を import しない。App どうしも、互いを import しない。`apps/editor/` は kisui のコードを import しない（`shj` だけで作れて、動くように）。`.golangci.yml` の `depguard` が見張る。
 - App は、標準入力が閉じたら、片付けてすぐ終わる。標準出力には、メッセージ（1 行 1 件の JSON）だけを書く。
 - 描く component は `AppPort`（`desktop/src/features/apps/port.ts`）で App とやりとりする。`onUp` が呼ばれるたび（始めた・つなぎ直した）に、App に全部をもらい直す。
-- 枠（`desktop/src/views/modules/apps/AppPane.tsx`）は土台が描く。App が落ちたら、理由と、始め直すボタン・閉じるボタンを出す。
+- 枠（`desktop/src/views/modules/apps/app_pane.tsx` の `AppPane`）は土台が描く。App が落ちたら、理由と、始め直すボタン・閉じるボタンを出す。
 - kisui を更新しても、動いている App は古い版のまま動き続ける（保存していないものを失わないため）。新しい版に替わる操作は、App が自分のキーに置く（エディタは `Space` `q` `r`）。App は、続きに要るものを残して終わり、`kisui serve` が同じ Pane で新しい版を始める（[gui-protocol.md](gui-protocol.md) の「App のペイン」の「始め直す」）。どの App でも使える。描く component がすることは、つなぎ直したときと同じ（`onUp` で全部をもらい直す）。
 - コピー・URL を開く・隣のターミナルは、`AppViewProps` の `outside` に頼む。隣のターミナルは、最初の頼みで App の Pane を下に分けて足し、次からは同じものを使う。シェルをフォルダへ移す頼み（`cd`）は、シェルのほかのプログラムが前面で動いていれば断られ、理由が App に返るので、App が人に見せる（Main Window でも Detached Window でも同じ）。
 - App は、ターミナルの Pane の中に出すこともできる（ターミナルで `shj` と打ったとき。[gui-protocol.md](gui-protocol.md) の「ターミナルの場所に出す App」）。Pane は増えず、閉じるとターミナルに戻る。App と描く component は、どちらに出ているかを知らない。
@@ -171,8 +172,8 @@ apps/db-client ──▶ TextFieldProps ◀── registry/ ──▶ apps/edito
             （字・選んだ範囲・補完。どちらの App も知らない型）
 ```
 
-- 使う側は、`TextField`（`desktop/src/views/modules/apps/textField.ts`）を受け取って描く。渡すのは、字・字が変わったときの受け口・補完の候補の出し方・欄が使わなかった `Esc` の受け口・候補を出してよい枠。字と補完の候補と、字をどう使うか（SQL の実行）は、使う側が持つ。
-- 描く側（`apps/editor/gui/frontend/views/EditorField.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../editor/design/gui-screen.md) の「欄」。
+- 使う側は、`TextField`（`desktop/src/views/modules/apps/text_field.ts`）を受け取って描く。渡すのは、字・字が変わったときの受け口・補完の候補の出し方・欄が使わなかった `Esc` の受け口・候補を出してよい枠。字と補完の候補と、字をどう使うか（SQL の実行）は、使う側が持つ。
+- 描く側（`apps/editor/gui/frontend/views/editor_field.tsx`）は、欄ごとに App のプロセスを 1 つ始める（[gui-protocol.md](gui-protocol.md) の「App の中の欄」）。プロセスとのやりとりは `AppPort` で、ペインに出すときと同じ。中身は [gui-screen.md](../editor/design/gui-screen.md) の「欄」。
 - App のプロセスは、いつ終わってもよい。欄は、つながるたびに、使う側の今の字で始め直す（取り消しの履歴は消える）。始められないときは、理由と始め直すボタンを欄の場所に出す。
 - Detached Window の画面は `kisui serve` に要求を送れないので、欄のメッセージも Main Window の画面が中継する（[detached-window.md](detached-window.md) の「Database tab を移す」）。
 
@@ -203,22 +204,22 @@ apps/db-client ──▶ TextFieldProps ◀── registry/ ──▶ apps/edito
 
 別の Tab の Pane を、見せずに描いたまま残すときは、その Tab を `PaneGrid` の `behind` に渡す。作り直すと、シェルの履歴（scrollback 5000 行）や App の画面を `kisui serve` から取り直すので、切り替えるたびに待つ。
 
-- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recentTabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。今いるワークスペースで最後に使ったターミナルのタブだけは、ほかの種類のタブを出している間、動画などの Pane も外さずに残す（見えない間、動画は止め、再生のボタンも出さない）。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
+- Main Window は、最近出したターミナルのタブ 8 つまでを残す（`features/workspaces/recent_tabs.ts`。ワークスペースをまたぐ）。残すのは `drawsLater` の Pane（ターミナルと App）だけで、動画などは、別の Tab へ移ったら外す。今いるワークスペースで最後に使ったターミナルのタブだけは、ほかの種類のタブを出している間、動画などの Pane も外さずに残す（見えない間、動画は止め、再生のボタンも出さない）。つながっていないマシンのタブと、Detached Window に出しているタブは残さない。
 - 残した Pane は、`visibility: hidden` で、出しているときと同じ場所に置く。見えなくても出力を受けるので、ターミナルの通知や問い合わせへの返事は、出しているときと同じに働く。ターミナルは、残している間に大きさが変わったら、また見えるときに合わせる（長い履歴を折り返し直すのは重いので）。
 - Pane の要素の順は変えない（`place.ts` の `keepOrder`）。並べ替えると、WebView が要素を入れ直し、スクロールの位置が消える。
-- 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`createHold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`CoverablePane.tsx`）。
+- 初めて出す Tab（と、残す数を超えて外れた Tab）は、中身が描けるまで、前の Tab を見せておく（`create_hold.ts`）。App は、最初の画面を描けたら `onDrawn` を呼ぶ。App の後ろに隠れているターミナルは待たず、見えるものが全部描けてから作る（`program_pane.tsx` の `CoverablePane`）。
 
-例：`desktop/src/views/modules/apps/servePanes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/views/BrowserApp.tsx`（ブラウザのページ）。
+例：`desktop/src/views/modules/apps/serve_panes.tsx`（ターミナルと、動画などのペイン）、`apps/browser/ui/views/browser_app.tsx`（ブラウザのページ）。
 
 ## 空のタブ
 
-新しいタブは、Pane の無い**空のタブ**として作る。Pane の種類とマシンは、Pane ごとに決まるので、タブを作るときには聞かず、中に Pane を作るときに選ぶ。記録と操作は `desktop/src/features/workspaces/`（`refs.ts` の `EmptyRef`・`emptyTabs.ts`）、画面は `desktop/src/views/main-window/content/EmptyTab.tsx` にある。
+新しいタブは、Pane の無い**空のタブ**として作る。Pane の種類とマシンは、Pane ごとに決まるので、タブを作るときには聞かず、中に Pane を作るときに選ぶ。記録と操作は `desktop/src/features/workspaces/`（`refs.ts` の `EmptyRef`・`empty_tabs.ts`）、画面は `desktop/src/views/main_window/content/empty.tsx` にある。
 
 - 記録は、ワークスペースの記録（`Gws.tabs`）の 1 つ。持つのは id と、選んだマシン・付けた名前（どちらも無ければ省く）。手元だけに保存し、`kisui serve` は知らない。空のタブを知らない版の kisui は、記録を読むときに捨てる。
 - 種類を選ぶと、その種類の Pane を作り、作れたら、空のタブを同じ場所でその種類のタブに替える（`fillEmpty`）。作れなかった・選ぶ Dialog をやめたときは、空のタブのまま残る。
 - 最後の Pane を閉じたタブは、空のタブには戻らず、閉じる。
 - Pane が無い間は、Pane の操作・ペインの Dialog・App の Dialog・Detached Window へ移すことはできない（理由を出す）。ほかのタブの隣に並べる候補にも出ない。
-- タブの行の先頭に出すアイコンは、Pane がいくつあっても 1 つ（`tabMark.ts`）。2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）は分割のアイコン、Pane が 1 つなら種類のアイコンか favicon。
+- タブの行の先頭に出すアイコンは、Pane がいくつあっても 1 つ（`tab_mark.ts`）。2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）は分割のアイコン、Pane が 1 つなら種類のアイコンか favicon。
 - タブの行には、マシンの名前を書かない。ターミナルと DB のタブは、アイコンの色がマシンの色で、つながっていない間は丸が付く。違うマシンの Pane を並べた Tab のアイコンは灰色で、つながっていないマシンがいくつあっても、丸は 1 つ。マシンの名前は、ツールチップと、ペインの Dialog に出る。
 
 ## 1 つの Tab に並べる
@@ -235,14 +236,14 @@ apps/db-client ──▶ TextFieldProps ◀── registry/ ──▶ apps/edito
 
 ### 木の持ち主
 
-- 並べていないターミナルのタブの木は、`desktop/src/features/serve-panes/layouts.ts` の `MachineLayouts` が持つ。
-- `kisui serve` が持つペインの並び（`features/serve-panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`desktop/src/registry/views.tsx`）の `PROGRAM_APP` から受け取り、描く部品（`TerminalView.tsx`）が自分のものに戻す。
+- 並べていないターミナルのタブの木は、`desktop/src/features/serve_panes/layouts.ts` の `MachineLayouts` が持つ。
+- `kisui serve` が持つペインの並び（`features/serve_panes/`）は、ペインのプログラムを `PaneProgram`（`program.ts`）としてだけ扱う。本物（ターミナルの `TermLink`）を作る関数は、App の登録表（`desktop/src/registry/views.tsx`）の `PROGRAM_APP` から受け取り、描く部品（`terminal_view.tsx`）が自分のものに戻す。
 - 並べたターミナルのタブの木は、組の木の一部になる。`MachineLayouts` は、増えた・消えた Pane を組の木に合わせ（`SharedTrees`）、`Workspace.layout` にはそのタブの Pane だけの木を入れる。
 - 並べるのをやめたら、そのときの Pane の並びを、`MachineLayouts` が引き継ぐ。
 
-### 画面とコマンド（`tabPanes.ts`）
+### 画面とコマンド（`tab_panes.ts`）
 
-`createTabPanes` が、今出している Tab の Pane を、種類によらない 1 つの形にする。画面（`ContentArea.tsx`）・Pane のコマンド・リサイズモード・`kisui pane` は、これだけを使う。
+`createTabPanes` が、今出している Tab の Pane を、種類によらない 1 つの形にする。画面（`content_area.tsx`）・Pane のコマンド・リサイズモード・`kisui pane` は、これだけを使う。
 
 - キーを向けている Pane は、今までの記録から決まる。ページのタブを出していればそのページ、そうでなければ、最後に使ったターミナルのタブの Pane。
 - Sidebar では 1 行になる。名前は、付けていなければ先頭の中身の名前（全部の名前は、ツールチップに出す）。✕ と `tab.close` は中身を全部閉じ、`pane.close` は今の Pane だけを閉じる。
@@ -251,7 +252,7 @@ apps/db-client ──▶ TextFieldProps ◀── registry/ ──▶ apps/edito
 
 ### 並べる・外す（`beside.ts`）
 
-ペインの Dialog（`PanesDialog.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `desktop/src/registry/views.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
+ペインの Dialog（`panes_dialog.tsx`。リーダーの `p`）が使う。どの App にキーがあっても、同じ Dialog を開く。App だけの操作の Dialog（リーダーの `a`）は、App が自分で持ち、どの App に、どの Dialog があるかは `desktop/src/registry/views.tsx` の表に書く。App の Dialog には、Pane の並びの操作を置かない。
 
 - 足せるのは、新しいターミナル・ブラウザのページ・DB と、同じワークスペースの別のタブ。
 - ターミナルの隣にターミナルを足すと、そのターミナルのタブを分ける。ページや DB の隣に足すと、同じマシンに新しいターミナルのタブを作って並べる。
@@ -268,7 +269,7 @@ apps/db-client ──▶ TextFieldProps ◀── registry/ ──▶ apps/edito
 
 ## Pane を 1 つ浮かせる（Floating Pane。#1013）
 
-- 浮くのは Window の中でいつも 1 つ。状態（どの Pane・場所・隠しているか）は `features/workspaces/tabPanes.ts` が持ち、分割の木は書き換えない。画面に出す木は、記録の木からその Pane を外して作る（`ShownTab.tree`。外す前の木は `whole`）ので、戻すと元の場所に戻る。
+- 浮くのは Window の中でいつも 1 つ。状態（どの Pane・場所・隠しているか）は `features/workspaces/tab_panes.ts` が持ち、分割の木は書き換えない。画面に出す木は、記録の木からその Pane を外して作る（`ShownTab.tree`。外す前の木は `whole`）ので、戻すと元の場所に戻る。
 - 覚えておくのは Window が開いている間だけ。kisui を起動し直すと、元の並びに戻っている。
 - 出るのは、その Pane のある Tab を出している間だけ。1 つの Pane だけを出している間は、浮かせない。
 - 外した木の Pane border は、B 側の左上の Pane が変わると key も変わるので、動かすときに元の木の key に直す（`panes/float.ts` の `wholeBorder`）。

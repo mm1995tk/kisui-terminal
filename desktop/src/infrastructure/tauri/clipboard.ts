@@ -11,7 +11,7 @@ import {
   READ_TEXT,
   type WritePlan,
 } from "../../features/clipboard/clipboard.ts";
-import type { ClipboardOs } from "../../features/clipboard/clipboardBridge.ts";
+import type { ClipboardOs } from "../../features/clipboard/clipboard_bridge.ts";
 
 /** OS のクリップボードに書く。画像は WebView で RGBA にしてから渡す（Rust 側に画像の復号を足さないため）。 */
 async function writeOs(plan: WritePlan): Promise<void> {
@@ -100,7 +100,7 @@ async function readFirstOs(
   return undefined;
 }
 
-/** ClipboardOs（features/clipboard/clipboardBridge.ts）の本物。公式の clipboard-manager プラグインで読み書きする。 */
+/** ClipboardOs（features/clipboard/clipboard_bridge.ts）の本物。公式の clipboard-manager プラグインで読み書きする。 */
 export const tauriClipboard: ClipboardOs = {
   write: writeOs,
   available: availableOs,

@@ -1,20 +1,21 @@
-package theme
+package theme_test
 
 import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/theme"
 )
 
 func TestApplyThemeChangesColors(t *testing.T) {
-	defer Apply(core.DefaultTheme())
-	Apply(core.DefaultTheme())
-	dark := CEditorBg
+	defer theme.Apply(core.DefaultTheme())
+	theme.Apply(core.DefaultTheme())
+	dark := theme.CEditorBg
 	light := *core.DefaultTheme()
 	light.EditorBg, light.DiagError = "#ffffff", "#e51400"
-	Apply(&light)
-	if CEditorBg == dark || CEditorBg != light.EditorBg {
-		t.Fatalf("CEditorBg = %s", CEditorBg)
+	theme.Apply(&light)
+	if theme.CEditorBg == dark || theme.CEditorBg != light.EditorBg {
+		t.Fatalf("CEditorBg = %s", theme.CEditorBg)
 	}
 	if core.StyleColor(core.DiagStyle(core.SeverityError)) != light.DiagError {
 		t.Fatal("diagnostic colors not themed")

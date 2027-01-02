@@ -1,4 +1,4 @@
-package finding
+package finding_test
 
 import (
 	"testing"
@@ -8,23 +8,26 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/finding"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // found is the find box in the files of a folder.
 type found struct {
 	opstest.Folder
-	FindBox
+	finding.FindBox
+	box *find.Box
 }
 
 func open(t *testing.T, files map[string]string) found {
 	t.Helper()
 	f, box := opstest.Open(t, files), find.New()
 	link := agentlink.New(f.Root, true, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	return found{Folder: f, FindBox: NewFindBox(
+	return found{Folder: f, box: &box, FindBox: finding.NewFindBox(
 		&box, f.Desk, f.Keys, f.Stage, f.Status, scene.NewTexts(f.Desk, &link, f.Regions.Sizes()),
 	)}
 }
@@ -97,13 +100,10 @@ func TestPressOnTheBox(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "one\ntwo\ntwo\n"})
 	x.FindBox.Open(x.Show(t, "a.txt"), false)
 	x.Take(keys.Paste{Content: "two"})
-	for i, it := range x.Shown().Moves {
-		if it.Key == "down" {
-			x.Press(movesAt, i)
-		}
-	}
+	moves, down := opstest.ItemAt(t, shape.Find(x.Shown()), shape.KeyName("down"))
+	x.Press(moves, down)
 	x.at(t, 2, 3)
-	x.Press(movesAt, 9) // below the last one
+	x.Press(moves, 9) // below the last one
 	x.Press(9, 0)
 	if x.at(t, 2, 3); !x.box.Open() {
 		t.Error("a press on nothing closed the box")

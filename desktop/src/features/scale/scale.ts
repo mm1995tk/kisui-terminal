@@ -3,7 +3,7 @@
 // サイドバー・ツリー・ターミナルが同じ割合で変わり、ターミナルは欄の大きさの変化（ResizeObserver）で合わせ直す。
 // DOM にも Tauri にも触らない（テストできるように）。
 
-import type { KeyValueStore } from "../keyValueStore.ts";
+import type { KeyValueStore } from "../key_value_store.ts";
 
 /** Window の中の画面全体の大きさを変える（1 が元の大きさ）。本物は infrastructure/tauri/scale.ts。 */
 export type ApplyScale = (v: number) => Promise<void>;
@@ -14,7 +14,7 @@ export const SCALES: readonly number[] = [
 ];
 
 /** 初めて開いたときの大きさ。Cmd 0 で戻る先。覚えた大きさが無い・壊れているときもこれ。 */
-export const DEFAULT_SCALE = 1;
+const DEFAULT_SCALE = 1;
 
 /** 大きさを変える動き。 */
 export type ScaleAction = "in" | "out" | "reset";
@@ -51,4 +51,32 @@ export function saveScale(store: KeyValueStore | undefined, v: number): void {
   } catch {
     // 覚えられなくても、今の画面は変わらない
   }
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  describe("表示の大きさ（#594）", () => {
+    it("大きさは選べる値の隣へ動き、端で止まり、0 で戻る", () => {
+      expect(nextScale(1, "in")).toBe(1.1);
+      expect(nextScale(1, "out")).toBe(0.9);
+      expect(nextScale(2, "in")).toBe(2);
+      expect(nextScale(0.7, "out")).toBe(0.7);
+      expect(nextScale(1.5, "reset")).toBe(1);
+    });
+    it("覚えた大きさを読み、壊れた値は元に戻す", () => {
+      const mem = (v: string | null) => ({
+        getItem: () => v,
+        setItem: () => {},
+      });
+      expect(loadScale(mem("1.25"))).toBe(1.25);
+      expect(loadScale(mem("9"))).toBe(1);
+      expect(loadScale(mem("x"))).toBe(1);
+      expect(loadScale(mem(null))).toBe(1);
+      expect(loadScale(undefined)).toBe(1);
+      let saved = "";
+      saveScale({ getItem: () => null, setItem: (_k, v) => (saved = v) }, 1.5);
+      expect(saved).toBe("1.5");
+    });
+  });
 }

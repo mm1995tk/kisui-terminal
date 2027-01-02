@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"path/filepath"
@@ -10,14 +10,14 @@ import (
 func TestCopyPathActiveTab(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.CurPath().CopyRel()
-	if a.editKeys.Register() != "a.txt" || a.status.Bad() {
-		t.Fatalf("relative: clipboard=%q msg=%q", a.editKeys.Register(), a.status.Msg())
+	if inside(a).EditKeys.Register() != "a.txt" || inside(a).Status.Bad() {
+		t.Fatalf("relative: clipboard=%q msg=%q", inside(a).EditKeys.Register(), inside(a).Status.Msg())
 	}
 	a.CurPath().CopyAbs()
-	if want := filepath.Join(a.root, "a.txt"); a.editKeys.Register() != want {
-		t.Fatalf("absolute: clipboard=%q want %q", a.editKeys.Register(), want)
+	if want := filepath.Join(a.Facts().Root, "a.txt"); inside(a).EditKeys.Register() != want {
+		t.Fatalf("absolute: clipboard=%q want %q", inside(a).EditKeys.Register(), want)
 	}
-	if a.status.Msg().IsZero() {
+	if inside(a).Status.Msg().IsZero() {
 		t.Fatal("copied path is not shown")
 	}
 }
@@ -25,33 +25,33 @@ func TestCopyPathActiveTab(t *testing.T) {
 func TestCopyPathNoFile(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.Copies().Path("", false)
-	if !a.status.Bad() {
-		t.Fatalf("expected error message, got %q", a.status.Msg())
+	if !inside(a).Status.Bad() {
+		t.Fatalf("expected error message, got %q", inside(a).Status.Msg())
 	}
 }
 
 func TestCopyPathExplorerKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.explorer.Reveal(filepath.Join(a.root, "a.txt"))
-	a.regions.SetFocus(regions.FocusExplorer)
+	inside(a).Explorer.Reveal(filepath.Join(a.Facts().Root, "a.txt"))
+	inside(a).Regions.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "y")
-	if a.editKeys.Register() != "a.txt" {
-		t.Fatalf("y -> %q", a.editKeys.Register())
+	if inside(a).EditKeys.Register() != "a.txt" {
+		t.Fatalf("y -> %q", inside(a).EditKeys.Register())
 	}
 	pressKeys(a, "Y")
-	if want := filepath.Join(a.root, "a.txt"); a.editKeys.Register() != want {
-		t.Fatalf("Y -> %q want %q", a.editKeys.Register(), want)
+	if want := filepath.Join(a.Facts().Root, "a.txt"); inside(a).EditKeys.Register() != want {
+		t.Fatalf("Y -> %q want %q", inside(a).EditKeys.Register(), want)
 	}
 }
 
 func TestCopyPathColonCommands(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.ExecCommand("copy-rel")
-	if a.editKeys.Register() != "a.txt" {
-		t.Fatalf(":copy-rel -> %q", a.editKeys.Register())
+	if inside(a).EditKeys.Register() != "a.txt" {
+		t.Fatalf(":copy-rel -> %q", inside(a).EditKeys.Register())
 	}
 	a.ExecCommand("copy-abs")
-	if want := filepath.Join(a.root, "a.txt"); a.editKeys.Register() != want {
-		t.Fatalf(":copy-abs -> %q want %q", a.editKeys.Register(), want)
+	if want := filepath.Join(a.Facts().Root, "a.txt"); inside(a).EditKeys.Register() != want {
+		t.Fatalf(":copy-abs -> %q want %q", inside(a).EditKeys.Register(), want)
 	}
 }

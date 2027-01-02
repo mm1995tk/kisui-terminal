@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"fmt"
@@ -27,7 +27,7 @@ func guideRows(t *testing.T, src string, on bool) []string {
 	tb := core.NewTab(b)
 	a := appWithTabs(t, nil, tb)
 	inside(a).Cfg.Editor.IndentGuides = on
-	rows := a.drawLines(tb, 40, len(b.Lines))
+	rows := a.drawLines(40, len(b.Lines))
 	gw := core.GutterWidth(b)
 	out := make([]string, len(rows))
 	for i, r := range rows {
@@ -86,7 +86,7 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	inside(a).Cfg.Editor.IndentGuides = true
 
 	inside(a).Desk.Diff().Command("split")
-	panes := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())
 	if len(panes) != 2 {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
@@ -105,14 +105,14 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	}
 
 	inside(a).Desk.Diff().Command("unified")
-	panes = diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())
 	if got := panes[0].Lines[2].Guides; !slices.Equal(got, want) { // the deleted "    b()"
 		t.Errorf("unified deleted line guides = %v, want %v", got, want)
 	}
 
 	inside(a).Cfg.Editor.IndentGuides = false
 	inside(a).Desk.Diff().Command("split")
-	panes = diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))
+	panes = diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
 	}
@@ -147,7 +147,7 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
 	dv := a.core.DiffSides().DiffFor(tb)
 	inside(a).Cfg.Editor.IndentGuides = true
-	panes := diffPanes(a.core, tb, dv, a.dvGeom(a.layout()))
+	panes := diffPanes(a.core, tb, dv, a.dvGeom())
 	p := panes[len(panes)-1]
 	var added core.PaneLine
 	for _, ln := range p.Lines {
@@ -177,7 +177,7 @@ func TestBlockGuideColor(t *testing.T) {
 	b.Cur.Row, b.Cur.Col = 1, 6 // on the inner {
 	a := appWithTabs(t, nil, tb)
 	inside(a).Cfg.Editor.IndentGuides = true
-	rows := a.drawLines(tb, 40, len(b.Lines))
+	rows := a.drawLines(40, len(b.Lines))
 	fg := func(hex string) string {
 		c := theme.HexRGB(hex)
 		return fmt.Sprintf("38;2;%d;%d;%d;", c[0], c[1], c[2])
@@ -223,7 +223,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	tb := a.core.Facts().Cur.Text()
 	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
 	inside(a).Cfg.Editor.IndentGuides = true
-	lines := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom(a.layout()))[0].Lines
+	lines := diffPanes(a.core, tb, a.core.DiffSides().DiffFor(tb), a.dvGeom())[0].Lines
 	want := map[string]bool{"    a()": true, "    b()": true, "    c()": true, "    d()": false}
 	for _, ln := range lines {
 		text := ""
@@ -242,7 +242,7 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 
 	// scrolled so that the deleted line is the first one shown
 	dv := a.core.DiffSides().DiffFor(tb)
-	g := a.dvGeom(a.layout())
+	g := a.dvGeom()
 	g.H = 1
 	dv.SetTop(tb.Buf, dv.NewRow(1)+1, g.H) // one row below "    a()"
 	ln := diffPanes(a.core, tb, dv, g)[0].Lines[0]

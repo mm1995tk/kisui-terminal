@@ -3,24 +3,24 @@
 
 import { mapArray, type Accessor } from "solid-js";
 
-import type { DetachedPageOs } from "#apps/browser/ui/features/detachedPage.ts";
-import { PagePane } from "#apps/browser/ui/views/detached/PagePane.tsx";
+import type { DetachedPageOs } from "#apps/browser/ui/features/detached_page.ts";
+import { PagePane } from "#apps/browser/ui/views/detached/page_pane.tsx";
 import { createDetachedPages } from "#apps/browser/ui/views/detached/pages.ts";
-import { pageTookKeys } from "#apps/browser/ui/views/pageKeys.ts";
-import type { DetachedDbOs } from "#apps/db-client/ui/features/detachedRelay.ts";
-import { DetachedDbApp } from "#apps/db-client/ui/views/DetachedDbApp.tsx";
-import { EditorField } from "#apps/editor/gui/frontend/views/EditorField.tsx";
+import { pageTookKeys } from "#apps/browser/ui/views/page-keys.ts";
+import type { DetachedDbOs } from "#apps/db-client/ui/features/detached_relay-client.ts";
+import { DetachedDbApp } from "#apps/db-client/ui/views/detached_db_app.tsx";
+import { EditorField } from "#apps/editor/gui/frontend/views/editor_field.tsx";
 import type { AppContext } from "../features/apps/context.ts";
 import type { AppStates } from "../features/apps/states.ts";
-import type { KeyLike } from "../features/commands/guiKeys.ts";
-import type { PaneMachine } from "../features/sessions/paneMachine.ts";
+import type { KeyLike } from "../features/commands/gui_keys.ts";
+import type { PaneMachine } from "../features/sessions/pane_machine.ts";
 import {
   browserKey,
   dbKey,
   type TabRef,
 } from "../features/workspaces/model.ts";
 import type { PaneContent } from "../panes/app.ts";
-import { TabAppPane } from "../views/modules/apps/TabAppPane.tsx";
+import { TabAppPane } from "../views/modules/apps/app_pane.tsx";
 
 /** Tab に置く App が、Detached Window で、外（Tauri の native 側）に頼むこと。 */
 export interface DetachedTabAppsOs {

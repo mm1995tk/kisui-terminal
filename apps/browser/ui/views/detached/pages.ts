@@ -1,6 +1,6 @@
 // Detached Window に置いた、内蔵ブラウザのタブのページ（#608）の置き場所の世話。ページは、native 側がこの Window に移した子の webview で、
 // 画面（DOM）の上に重なる。Pane の四角を測って native 側に渡し、隠す間（1 つの Pane だけを出している間・Dialog の間）は隠す。
-// 上に重なるものは、Main Window（pageViews.ts）と同じく、画面から探す（../overlay.ts の決まり）。出す側は、ページのことを気にしなくてよい。
+// 上に重なるものは、Main Window（page_views.ts）と同じく、画面から探す（../overlay.ts の決まり）。出す側は、ページのことを気にしなくてよい。
 // - Dialog（<dialog> が開いている）：どれでも、出ている間はページを隠す。
 // - 浮かべるもの（data-overlay。リーダーの案内・右クリックのメニュー・知らせ）：macOS ではページを縮めずに、画面をページより前に
 //   出して重ねる。重ねられない OS では、ページの下の端を上げて避ける（リーダーとリサイズモードの案内は、置く側（page.tsx）が、
@@ -13,9 +13,9 @@ import {
   type Accessor,
 } from "solid-js";
 
-import type { DetachedPageOs } from "../../features/detachedPage.ts";
+import type { DetachedPageOs } from "../../features/detached_page.ts";
 import type { Placement } from "../../features/os.ts";
-import type { PageAnswer, PageAsk } from "../../features/pageAsk.ts";
+import type { PageAnswer, PageAsk } from "../../features/page_ask.ts";
 import { samePlace } from "../../features/placement.ts";
 import {
   createLinger,
@@ -24,9 +24,10 @@ import {
   OVERLAY_SELECTORS,
   pageBounds,
   placeIn,
+  rectOf,
   type Bounds,
 } from "../overlay.ts";
-import { nothingFocused, releaseScreenKeys } from "../pageKeys.ts";
+import { nothingFocused, releaseScreenKeys } from "../page-keys.ts";
 
 /** 置けなかったページ（まだこの Window に移っていない）を、置き直してみるまでの時間（ミリ秒）。 */
 const RETRY_MS = 200;
@@ -74,7 +75,7 @@ export function createDetachedPages(deps: {
   );
   /** ページの問い（タブの id → 答えを待っている問い） */
   const [asks, setAsks] = createSignal<ReadonlyMap<string, PageAsk>>(new Map());
-  /** 問いの帯にキーを向ける関数（タブの id →。PagePane.tsx が渡す） */
+  /** 問いの帯にキーを向ける関数（タブの id →。page_pane.tsx が渡す） */
   const askFocus = new Map<string, () => void>();
   function setAsk(id: string, ask: PageAsk | null): void {
     setAsks((was) => {
@@ -141,7 +142,7 @@ export function createDetachedPages(deps: {
   }
 
   // Pane の四角が変わるのは、Window の大きさのほかに、入れ替え・Pane border・案内などもある。ページがある間は毎フレーム見て、
-  // 変わったときだけ native 側に送る（Main Window の pageViews.ts と同じ）
+  // 変わったときだけ native 側に送る（Main Window の page_views.ts と同じ）
   createEffect(() => {
     if (count() === 0) return;
     let raf = requestAnimationFrame(function tick(now) {
@@ -149,10 +150,7 @@ export function createDetachedPages(deps: {
       setCovered(modalLingers(document.querySelector("dialog[open]") !== null));
       const floats = [
         ...document.querySelectorAll(OVERLAY_SELECTORS.float),
-      ].map((e): Bounds => {
-        const r = e.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height };
-      });
+      ].map(rectOf);
       let hit = false;
       const rects = [...areas].flatMap(([id, a]) => {
         const area = a.rect();
@@ -170,13 +168,7 @@ export function createDetachedPages(deps: {
         return;
       }
       const radius = Math.max(0, ...[...areas.values()].map((a) => a.radius()));
-      const r = el.getBoundingClientRect();
-      const path = groundPath(
-        { x: r.left, y: r.top, w: r.width, h: r.height },
-        rects,
-        radius,
-        radius,
-      );
+      const path = groundPath(rectOf(el), rects, radius, radius);
       if (el.style.clipPath !== path) el.style.clipPath = path;
     });
     onCleanup(() => cancelAnimationFrame(raf));
@@ -296,4 +288,138 @@ export function createDetachedPages(deps: {
       if (wantFocus === id) wantFocus = undefined;
     },
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { createRoot } = await import("solid-js");
+  const { fakeScreen } = await import("../../tests/support/screen.ts");
+  const { OVERLAY_GAP, PAINT_FRAMES } = await import("../overlay.ts");
+
+  const screen = fakeScreen(PAINT_FRAMES);
+
+  /** 左半分のページ b1 を出したところまで進める。native は、画面をページより前に出せる OS（macOS）か */
+  async function setup({ native = true } = {}) {
+    /** native 側に頼んだこと（ページの高さ・隠す・前に出す層） */
+    const calls: (number | "hide" | "ui" | "pages")[] = [];
+    const focused: string[] = [];
+    let backs = 0;
+    const [hint, setHint] = createSignal(false);
+    const off = () => Promise.resolve(() => {});
+    const os: DetachedPageOs = {
+      placePage: async (_id, b) => void calls.push(b.h),
+      hidePage: async () => void calls.push("hide"),
+      layerPages: async (overlay) => {
+        calls.push(overlay ? "ui" : "pages");
+        return native;
+      },
+      focusPage: async (id) => void focused.push(id),
+      answerPage: async () => {},
+      onPageAsk: off,
+      onPageHeld: off,
+      onPageGround: off,
+      onPageFocus: off,
+      onPageKey: off,
+    };
+    const { pages, dispose } = createRoot((dispose) => ({
+      dispose,
+      pages: createDetachedPages({
+        os,
+        floating: hint,
+        ground: () => undefined,
+        onBack: () => backs++,
+      }),
+    }));
+    pages.add(
+      "b1",
+      () => ({ x: 0, y: 0, w: 400, h: 400 }),
+      () => 0,
+    );
+    await screen.tick();
+    expect(calls.splice(0)).toStrictEqual([400]);
+    return { pages, calls, focused, backs: () => backs, setHint, dispose };
+  }
+
+  /** ページの下のほうに重なる、浮かべるもの */
+  const onPage = { left: 300, top: 340, width: 200, height: 40 };
+
+  describe("Detached Window のページの上に重なるもの", () => {
+    it("どの Dialog でも、出ている間はページを隠し、消えた画面が描かれてから見せる。その間に頼まれたキーは、見せてから向ける", async () => {
+      const s = await setup();
+      screen.dialog = true;
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["hide"]);
+      expect(s.pages.covered()).toBe(true);
+      s.pages.focus("b1");
+      screen.dialog = false;
+      await screen.ticks(PAINT_FRAMES);
+      expect(s.calls).toStrictEqual(["hide"]);
+      expect(s.focused).toStrictEqual([]);
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["hide", 400]);
+      expect(s.pages.covered()).toBe(false);
+      expect(s.focused).toStrictEqual(["b1"]);
+      s.dispose();
+    });
+
+    it("macOS では、浮かべるものがページに重なったら画面を前に出し、消えた画面が描かれたらページを前に戻す", async () => {
+      const s = await setup();
+      screen.floats = [{ ...onPage, left: 450 }]; // ページに重ならない
+      await screen.painted();
+      expect(s.calls).toStrictEqual([]);
+      screen.floats = [onPage];
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["ui"]);
+      expect(screen.dataset).toHaveProperty("pageOverlay");
+      screen.floats = [];
+      await screen.ticks(PAINT_FRAMES);
+      expect(s.calls).toStrictEqual(["ui"]);
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["ui", "pages"]);
+      expect(screen.dataset).not.toHaveProperty("pageOverlay");
+      s.dispose();
+    });
+
+    it("ほかの OS では、浮かべるものの上まで、ページを縮める", async () => {
+      const s = await setup({ native: false });
+      screen.floats = [onPage];
+      await screen.painted();
+      expect(s.calls.at(-1)).toBe(onPage.top - OVERLAY_GAP);
+      screen.floats = [];
+      await screen.painted();
+      expect(s.calls.at(-1)).toBe(400);
+      expect(s.calls).not.toContain("pages");
+      s.dispose();
+    });
+
+    it("浮かべるものが消えたら、キーをページに返す。画面の中で使っている所があれば、取らない", async () => {
+      for (const using of [true, false]) {
+        const s = await setup();
+        screen.floats = [onPage];
+        await screen.tick();
+        screen.activeElement = screen.body;
+        if (using) screen.focusSomething();
+        screen.floats = [];
+        await screen.painted();
+        expect(s.calls.at(-1)).toBe("pages");
+        expect(s.backs()).toBe(using ? 0 : 1);
+        s.dispose();
+      }
+    });
+
+    it("リーダーの案内が消えたら、待たずにページを前に戻し、使っている所があってもキーを返す", async () => {
+      const s = await setup();
+      screen.floats = [onPage];
+      s.setHint(true);
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["ui"]);
+      screen.focusSomething();
+      screen.floats = [];
+      s.setHint(false);
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["ui", "pages"]);
+      expect(s.backs()).toBe(1);
+      s.dispose();
+    });
+  });
 }

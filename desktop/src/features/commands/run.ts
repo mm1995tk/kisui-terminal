@@ -6,25 +6,25 @@ import { T } from "../../i18n/index.ts";
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
 import type { AppCommand, AppCommandRunners } from "../apps/commands.ts";
 import type { DownloadNotices } from "../apps/downloads.ts";
-import type { Failure, MascotStore } from "../mascot/mascotStore.ts";
+import type { Failure, MascotStore } from "../mascot/mascot-store.ts";
 import type { Proxy } from "../proxy/controller.ts";
 import type { Scale } from "../scale/controller.ts";
 import type { ScaleAction } from "../scale/scale.ts";
-import type { Terminals } from "../serve-panes/controller.ts";
+import type { Terminals } from "../serve_panes/controller.ts";
 import type { Direction } from "../../panes/tree.ts";
-import { focusLastNotified } from "../serve-panes/lastNotified.ts";
+import { focusLastNotified } from "../serve_panes/last_notified.ts";
 import type { Updates } from "../updates/store.ts";
-import type { WorkspaceContext } from "../workspace-context/store.ts";
+import type { WorkspaceContext } from "../workspace_context/store.ts";
 import type { Workspaces } from "../workspaces/controller.ts";
-import type { Step } from "../workspaces/rows.ts";
+import type { Step } from "../workspaces/row_position.ts";
 import type { Detach } from "../workspaces/detach.ts";
 import type { TermRef } from "../workspaces/model.ts";
-import type { Beside } from "../serve-panes/paneMap.ts";
-import type { TabPanes } from "../workspaces/tabPanes.ts";
-import type { EmptyTabs } from "../workspaces/emptyTabs.ts";
+import type { Beside } from "../serve_panes/pane_map.ts";
+import type { TabPanes } from "../workspaces/tab_panes.ts";
+import type { EmptyTabs } from "../workspaces/empty_tabs.ts";
 import type { Tabs } from "../workspaces/tabs/controller.ts";
 import type { Command } from "./commands.ts";
-import { tabKindOf, type TabKind } from "./tabWindow.ts";
+import { tabKindOf, type TabKind } from "./tab_window.ts";
 
 /**
  * Workspace switcher を開いたときの初めの状態。ws は左のワークスペースの列にキーを置く（リーダーの w）。tab は右のタブの列（t）。
@@ -421,4 +421,129 @@ export function createCommandRunner(deps: {
   }
 
   return { runCommand, chooseMascot, shownTabKind: shownKind };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  /** どの名前を引いても、何もしない関数を返す偽物（over は、その名前だけ差し替える）。 */
+  function stub(over: Record<string, unknown> = {}): never {
+    return new Proxy(over, {
+      get: (t, k) => (k in t ? t[k as string] : () => undefined),
+    }) as never;
+  }
+
+  describe("tab.panes（ペインの Dialog。リーダーの p）と app.window（App の Dialog。リーダーの a）", () => {
+    /** 出しているタブ（shown）を決めて、コマンドを動かす道具を作る。Dialog があるのは windows の種類だけ。 */
+    function setupWindows(shown: {
+      browser?: boolean;
+      db?: boolean;
+      terminal?: boolean;
+      detached?: boolean;
+    }) {
+      const seen: string[] = [];
+      const windows = ["browser", "db"];
+      const run = createCommandRunner({
+        workspaces: stub({
+          currentGws: () => ({ id: "g1" }),
+          focus: () => (shown.terminal ? { target: "local", id: "w1" } : null),
+          shownContent: () =>
+            shown.browser
+              ? { kind: "browser", id: "b1" }
+              : shown.db
+                ? { kind: "db", id: "d1" }
+                : shown.terminal
+                  ? { kind: "term", target: "local", ws: "w1" }
+                  : undefined,
+          cannot: (title: string, text: string) =>
+            void seen.push(`cannot ${title} / ${text}`),
+        }),
+        tabs: stub(),
+        emptyTabs: stub(),
+        tabPanes: stub(),
+        beside: stub(),
+        detach: stub({
+          shown: () =>
+            shown.browser || shown.db || shown.terminal ? "tab" : undefined,
+          reveal: () => {
+            if (shown.detached) seen.push("reveal");
+            return !!shown.detached;
+          },
+        }),
+        terminals: stub(),
+        apps: stub(),
+        workspaceContext: stub(),
+        downloads: stub(),
+        updates: stub(),
+        mascot: stub(),
+        scale: stub(),
+        proxy: stub(),
+        showToast: () => undefined,
+        focusTerminal: () => undefined,
+        ui: stub({
+          openPanes: () => void seen.push("open panes"),
+          openAppWindow: (kind: string) => {
+            if (!windows.includes(kind)) return false;
+            seen.push(`open ${kind}`);
+            return true;
+          },
+        }),
+      });
+      return { seen, runCommand: run.runCommand };
+    }
+
+    it("p は、どの種類のペインにキーがあっても、ペインの Dialog を 1 回で開く", () => {
+      for (const shown of [
+        { terminal: true },
+        { browser: true, terminal: true },
+        { browser: true },
+        { db: true },
+      ]) {
+        const { seen, runCommand } = setupWindows(shown);
+        runCommand({ id: "tab.panes" });
+        expect(seen).toStrictEqual(["open panes"]);
+      }
+    });
+
+    it("p は、Detached Window に出しているタブなら、その Window を前に出す。タブを出していなければ、その旨を伝える", () => {
+      const out = setupWindows({ browser: true, detached: true });
+      out.runCommand({ id: "tab.panes" });
+      expect(out.seen).toStrictEqual(["reveal"]);
+      const none = setupWindows({});
+      none.runCommand({ id: "tab.panes" });
+      expect(none.seen).toStrictEqual([
+        "cannot No panes here / " +
+          "No tab is shown. Press n after the leader to create one.",
+      ]);
+    });
+
+    it("a は、裏にほかの種類のタブがあっても、キーを向けている App の Dialog を開く（#458・#459）", () => {
+      for (const [shown, kind] of [
+        [{ db: true, terminal: true }, "db"],
+        [{ db: true }, "db"],
+        [{ browser: true, terminal: true }, "browser"],
+        [{ browser: true, db: true }, "browser"],
+      ] as const) {
+        const { seen, runCommand } = setupWindows(shown);
+        runCommand({ id: "app.window" });
+        expect(seen).toStrictEqual([`open ${kind}`]);
+      }
+    });
+
+    it("a は、Detached Window に出している、並べていないタブなら、状態を持つ Main Window で開く", () => {
+      const { seen, runCommand } = setupWindows({ db: true, detached: true });
+      runCommand({ id: "app.window" });
+      expect(seen).toStrictEqual(["open db"]);
+    });
+
+    it("a は、Dialog の無い App（ターミナル）と、タブの無い所では、開かずに p を案内する", () => {
+      for (const shown of [{ terminal: true }, {}]) {
+        const { seen, runCommand } = setupWindows(shown);
+        runCommand({ id: "app.window" });
+        expect(seen).toStrictEqual([
+          "cannot This app has no dialog / Press p after the leader for the panes.",
+        ]);
+      }
+    });
+  });
 }

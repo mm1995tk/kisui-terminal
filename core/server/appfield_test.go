@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
-	"github.com/mm1995tk/kisui-terminal/core/internal/unixsock"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/apps"
 )
 
@@ -21,7 +20,7 @@ func (w *appWindow) openField(name string) (r apps.OpenResult, err error) {
 
 // 欄の App は、ペイン無しで動き、見るのをやめるか、接続が切れると終わる。
 func TestAppField(t *testing.T) {
-	srv, sock, first, _ := appServer(t)
+	_, sock, _, _ := appServer(t)
 	w := newAppWindow(t, sock, "", "field-1")
 	if w.trySend(echo(1)) == nil {
 		t.Error("sent to a field that is not open")
@@ -43,15 +42,15 @@ func TestAppField(t *testing.T) {
 	if got[0].Echo != 5 || got[0].Cwd != string(filepath.Separator) || got[1].Env != apphost.EnvAppWorkspace+"=" {
 		t.Errorf("replies: %+v", got)
 	}
-	if x, err := srv.apps.Collect(new(unixsock.FDList), []string{apps.AcceptsApps}); err != nil || len(x.Apps) != 0 {
-		t.Errorf("a field is one of the %d apps that are handed over (%v)", len(x.Apps), err)
-	}
 	if again, err := w.openField("query.sql"); err != nil || again.PID != r.PID {
 		t.Errorf("opened again: %+v %v, want pid %d", again, err, r.PID)
 	} else if err := w.c.Notify("app.leave", map[string]any{"workspaceId": "", "id": w.id, "view": again.View}); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "the end of the field that was left", func() bool { return processGone(r.PID) && srv.apps.Get(w.id) == nil })
+	waitFor(t, "the end of the field that was left", func() bool { return processGone(r.PID) })
+	if err := w.trySend(echo(1)); !isCode(err, rpc.CodeNotFound) {
+		t.Errorf("sent to the field that was left: %v", err)
+	}
 
 	w.id, w.seq = "field-2", 0
 	if r, err = w.openField("query.sql"); err != nil {
@@ -59,7 +58,6 @@ func TestAppField(t *testing.T) {
 	}
 	w.c.Close()
 	waitFor(t, "the end of the field whose window is gone", func() bool { return processGone(r.PID) })
-	_ = first
 }
 
 // 自分で落ちた欄の App は、Window に知らせる。

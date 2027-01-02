@@ -1,4 +1,4 @@
-package driver
+package driver_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
 )
 
@@ -27,16 +28,13 @@ func TestSchema(t *testing.T) {
 			// root (with no password) makes the other database and lets it in.
 			admin.User = "root"
 		}
-		s, err := Open(context.Background(), admin, adminPassword(c))
+		s, err := driver.Open(context.Background(), admin, adminPassword(c))
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer s.Close()
 		q := func(sql string) { t.Helper(); query(t, s, sql) }
-		quote := pgQuoteIdent
-		if c.Kind == connection.DBMySQL {
-			quote = myQuoteIdent
-		}
+		quote := func(name string) string { return ident(c, name) }
 		if c.Kind == connection.DBPostgres {
 			q("DROP SCHEMA IF EXISTS " + quote(other) + " CASCADE")
 			q("CREATE SCHEMA " + quote(other))
@@ -55,7 +53,7 @@ func TestSchema(t *testing.T) {
 			c := c
 			c.ReadOnly = ro
 			// A login of its own for each statement, as kisui serve does.
-			run := func(o QueryOptions) [][]string {
+			run := func(o driver.QueryOptions) [][]string {
 				t.Helper()
 				res, err := open(t, c).Query(context.Background(), "SELECT v FROM sch_t", o)
 				if err != nil {
@@ -63,35 +61,32 @@ func TestSchema(t *testing.T) {
 				}
 				return cells(res)
 			}
-			if got := run(QueryOptions{
-				Schema:   other,
-				MaxRows:  0,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				rowLimit: 0,
+			if got := run(driver.QueryOptions{
+				Schema:  other,
+				MaxRows: 0,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
 			}); !reflect.DeepEqual(got, [][]string{{other}}) {
 				t.Errorf("read-only %v, with the schema: %v", ro, got)
 			}
 			// With no schema, it is the default of the database.
-			if got := run(QueryOptions{
-				MaxRows:  0,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				Schema:   "",
-				rowLimit: 0,
+			if got := run(driver.QueryOptions{
+				MaxRows: 0,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
+				Schema:  "",
 			}); !reflect.DeepEqual(got, [][]string{{home}}) {
 				t.Errorf("read-only %v, without the schema: %v", ro, got)
 			}
 			// A wrapped statement (a sorting, a page) reads the same schema.
-			if got := run(QueryOptions{
-				Schema:   other,
-				OrderBy:  1,
-				MaxRows:  0,
-				Offset:   0,
-				Desc:     false,
-				rowLimit: 0,
+			if got := run(driver.QueryOptions{
+				Schema:  other,
+				OrderBy: 1,
+				MaxRows: 0,
+				Offset:  0,
+				Desc:    false,
 			}); !reflect.DeepEqual(got, [][]string{{other}}) {
 				t.Errorf("read-only %v, sorted: %v", ro, got)
 			}
@@ -101,18 +96,17 @@ func TestSchema(t *testing.T) {
 			// The search_path of the login stays after the schema, so that
 			// what is found through it is still found.
 			s := open(t, c)
-			res, err := s.Query(context.Background(), "SHOW search_path", QueryOptions{
-				Schema:   other,
-				MaxRows:  0,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				rowLimit: 0,
+			res, err := s.Query(context.Background(), "SHOW search_path", driver.QueryOptions{
+				Schema:  other,
+				MaxRows: 0,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := cells(res); len(got) != 1 || got[0][0] != pgQuoteIdent(other)+`, "$user", public` {
+			if got := cells(res); len(got) != 1 || got[0][0] != ident(c, other)+`, "$user", public` {
 				t.Errorf("search_path: %v", got)
 			}
 		}
@@ -125,13 +119,12 @@ func TestSchema(t *testing.T) {
 func TestSchemaMissing(t *testing.T) {
 	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
-		_, err := s.Query(context.Background(), "SELECT 1", QueryOptions{
-			Schema:   "no_such_schema_here",
-			MaxRows:  0,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			rowLimit: 0,
+		_, err := s.Query(context.Background(), "SELECT 1", driver.QueryOptions{
+			Schema:  "no_such_schema_here",
+			MaxRows: 0,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
 		})
 		if c.Kind == connection.DBPostgres {
 			if err != nil {
@@ -139,8 +132,8 @@ func TestSchemaMissing(t *testing.T) {
 			}
 			return
 		}
-		e, ok := errors.AsType[*Error](err)
-		if !ok || e.Kind != KindQuery || !strings.Contains(e.Message, "no_such_schema_here") {
+		e, ok := errors.AsType[*driver.Error](err)
+		if !ok || e.Kind != driver.KindQuery || !strings.Contains(e.Message, "no_such_schema_here") {
 			t.Errorf("mysql: %v (%+v)", err, e)
 		}
 		// The session still works.

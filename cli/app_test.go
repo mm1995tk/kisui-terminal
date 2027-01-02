@@ -1,115 +1,78 @@
-package cli
+package cli_test
 
 import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/cli"
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-// "kisui app" gives the app the standard streams. The output has only what the
-// app writes to out, and its exit code at the end.
-func TestRunApp(t *testing.T) {
-	stdin, stdout, stderr, apps := os.Stdin, os.Stdout, os.Stderr, installed
-	t.Cleanup(func() { os.Stdin, os.Stdout, os.Stderr, installed = stdin, stdout, stderr, apps })
-	dir := t.TempDir()
-	open := func(name, text string) *os.File {
-		p := filepath.Join(dir, name)
-		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		f, err := os.OpenFile(p, os.O_RDWR, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { f.Close() })
-		return f
+// say is a command that prints name and its arguments, and ends with code.
+func say(name string, code int) func([]string) int {
+	return func(args []string) int {
+		fmt.Printf("%s %q\n", name, args)
+		return code
 	}
-	read := func(name string) string {
-		b, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(b)
-	}
-	os.Stdin, os.Stdout, os.Stderr = open("in", "{}\n"), open("out", ""), open("err", "")
-	installed = Apps{"noprogram": {Run: nil, Backend: nil, Terminal: nil, Commands: nil}, "cat": {Backend: nil, Terminal: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+}
+
+// apps are the Apps of the kisui of these tests.
+var apps = cli.Apps{
+	"noprogram": {Run: nil, Backend: nil, Terminal: nil, Commands: nil},
+	// cat gives back the messages, and its exit code is the number of its arguments.
+	"cat": {Backend: nil, Terminal: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		fmt.Println("a stray line")
 		if b, err := io.ReadAll(os.Stdin); err != nil || len(b) > 0 {
-			t.Errorf("os.Stdin has the messages: %q %v", b, err)
+			fmt.Printf("os.Stdin has the messages: %q %v\n", b, err)
 		}
 		_, _ = out.Write(left)
 		_, _ = io.Copy(out, in)
 		return len(args)
-	}}}
-	if code := runApp([]string{"cat", "a", "b", "c"}); code != 3 {
-		t.Errorf("exit code %d", code)
-	}
-	if got, want := read("out"), "{}\n"+apphost.AppExitLine(3); got != want {
-		t.Errorf("stdout %q, want %q", got, want)
-	}
-	if got := read("err"); got != "a stray line\n" {
-		t.Errorf("stderr %q", got)
-	}
-	if code := runApp([]string{"noprogram"}); code != 1 {
-		t.Errorf("an app without a program: %d", code)
-	}
-	// one that takes the place of another gets what that one left before the messages
-	installed["again"] = App{Backend: nil, Terminal: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
+	}},
+	// again is one that takes the place of another.
+	"again": {Backend: nil, Terminal: nil, Commands: nil, Run: func(args []string, left []byte, in io.Reader, out io.Writer) int {
 		rest, _ := io.ReadAll(in)
 		fmt.Fprintf(out, "%q then %q, %q\n", left, rest, args)
 		return 0
-	}}
-	os.Stdin, os.Stdout = open("in", "{\"was\":1}\n{}\n"), open("out", "")
-	if code := runApp([]string{apphost.AppResumeFlag, "again", "a"}); code != 0 {
-		t.Errorf("exit code %d", code)
-	}
-	if got, want := read("out"), `"{\"was\":1}\n" then "{}\n", ["a"]`+"\n"+apphost.AppExitLine(0); got != want {
-		t.Errorf("an app that takes the place of another wrote %q, want %q", got, want)
-	}
-	if code := runApp([]string{"nope"}); code != 1 || !strings.Contains(read("err"), dict.Current().AppUnknown("nope")) {
-		t.Errorf("an unknown app: %d, stderr %q", code, read("err"))
-	}
-}
-
-// What an App has reaches kisui: its commands are in the help after those of
-// kisui on the tabs, and only the ones with a program or a backend are listed.
-func TestAppsParts(t *testing.T) {
-	run := func([]string, []byte, io.Reader, io.Writer) int { return 0 }
-	apps := Apps{
-		"b": {Run: run, Backend: nil, Terminal: nil, Commands: nil},
-		"a": {Run: nil, Backend: &apphost.Spec{Name: "a", Capabilities: nil, Files: nil, New: nil}, Terminal: nil, Commands: []subcommand.Command{
-			{Name: "mine", Args: "", Help: dict.Dict.HelpServe, Run: func([]string) int { return 7 }, Sub: nil},
+	}},
+	"mine": {Run: nil, Backend: nil, Terminal: nil, Commands: []subcommand.Command{
+		{Name: "both", Args: "[-v]", Help: dict.Dict.HelpProxy, Run: say("both", 7), Sub: []subcommand.Command{
+			{Name: "stop", Args: "<tab>", Help: dict.Dict.HelpProxyStop, Run: say("stop", 0), Sub: nil},
 		}},
-	}
-	if got := apps.programs(); !slices.Equal(got, []string{"b"}) {
-		t.Errorf("programs: %v", got)
-	}
-	if got := apps.backends(); len(got) != 1 || got[0].Name != "a" {
-		t.Errorf("backends: %v", got)
-	}
-	all := withApps(apps)
-	at := slices.IndexFunc(all, func(c subcommand.Command) bool { return c.Name == "mine" })
-	if len(all) != len(commands)+1 || at < 0 || all[at+1].Name != afterApps {
-		t.Errorf("the command of an app is not before %q", afterApps)
-	}
-	if code := dispatch(all, "kisui", []string{"mine"}, io.Discard, io.Discard); code != 7 {
-		t.Errorf("exit code %d", code)
-	}
+		{Name: "group", Args: "", Help: nil, Run: nil, Sub: []subcommand.Command{
+			{Name: "inner", Args: "", Help: dict.Dict.HelpOpen, Run: say("inner", 3), Sub: nil},
+		}},
+	}},
 }
 
-// The commands for the apps are not in the help.
-func TestAppIsNotInHelp(t *testing.T) {
-	var out strings.Builder
-	usage(&out, commands, "kisui")
-	if strings.Contains(out.String(), "kisui app") || strings.Contains(out.String()+dict.Current().OpenUsage(), "--app") {
-		t.Errorf("the help shows the apps:\n%s", out.String())
+// "kisui app" gives the app the standard streams. The output has only what the
+// app writes to out, and its exit code at the end.
+func TestApp(t *testing.T) {
+	t.Parallel()
+	sh := clitest.Outside(t)
+	for _, c := range []struct {
+		args []string
+		in   string
+		want clitest.Result
+	}{
+		{[]string{"cat", "a", "b", "c"}, "{}\n", clitest.Result{Code: 3, Out: "{}\n" + apphost.AppExitLine(3), Err: "a stray line\n"}},
+		// one that takes the place of another gets what that one left before the messages
+		{[]string{apphost.AppResumeFlag, "again", "a"}, "{\"was\":1}\n{}\n", clitest.Result{
+			Code: 0, Out: `"{\"was\":1}\n" then "{}\n", ["a"]` + "\n" + apphost.AppExitLine(0), Err: "",
+		}},
+		{[]string{"noprogram"}, "", clitest.Result{Code: 1, Out: "", Err: dict.Current().AppUnknown("noprogram") + "\n"}},
+		{[]string{"nope"}, "", clitest.Result{Code: 1, Out: "", Err: dict.Current().AppUnknown("nope") + "\n"}},
+	} {
+		cmd := sh.Command(append([]string{"app"}, c.args...)...)
+		cmd.Stdin = strings.NewReader(c.in)
+		if got := sh.Run(cmd); got != c.want {
+			t.Errorf("kisui app %q: %+v, want %+v", c.args, got, c.want)
+		}
 	}
 }

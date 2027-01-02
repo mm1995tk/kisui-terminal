@@ -1,4 +1,4 @@
-package editkeys
+package editkeys_test
 
 import (
 	"fmt"
@@ -6,8 +6,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -19,7 +21,7 @@ import (
 // editing is a State with the default keys and the text it edits, on a screen
 // 20 rows high.
 type editing struct {
-	State
+	editkeys.State
 	b        *buffer.Buffer
 	releases bool
 }
@@ -28,20 +30,13 @@ func edit(text string) *editing {
 	b := buffer.New()
 	b.Insert(text)
 	b.SetCursor(0, 0, false)
-	e := editing{
-		keymap: keymap{normal: nil, sel: nil, insert: nil}, mode: Normal, pending: "", count: 0,
-		register: "", search: nil, searchBackward: false,
-		picked: picked{from: buffer.Pos{Row: 0, Col: 0}, to: buffer.Pos{Row: 0, Col: 0}}, lit: lit{doc: nil, ver: 0},
-		dot:  dotRepeat{last: nil, rec: nil, play: nil},
-		hold: hold{buf: nil, dir: 0, ext: false, code: 0, keep: false, seq: 0},
-		b:    b, releases: false,
-	}
+	e := editing{State: editkeys.State{}, b: b, releases: false}
 	e.Bind(settings.Keys{Normal: nil, Select: nil, Insert: nil}, func(string) bool { return false })
 	return &e
 }
 
-func (e *editing) shown() Shown {
-	return Shown{
+func (e *editing) shown() editkeys.Shown {
+	return editkeys.Shown{
 		Buf: e.b, Rows: 20, Page: 18, Releases: e.releases,
 		LineAt: func(row int) int { return e.b.ScrollRow + row },
 	}
@@ -62,7 +57,8 @@ func key(name string) keys.Key {
 	code, named := map[string]rune{
 		"esc": keys.KeyEscape, "space": keys.KeySpace, "tab": keys.KeyTab, "backspace": keys.KeyBackspace,
 		"left": keys.KeyLeft, "right": keys.KeyRight, "up": keys.KeyUp, "down": keys.KeyDown, "delete": keys.KeyDelete,
-		"enter": keys.KeyEnter, "pgdown": keys.KeyPgDown, "f2": keys.KeyF2, "f12": keys.KeyF12,
+		"enter": keys.KeyEnter, "home": keys.KeyHome, "end": keys.KeyEnd, "pgup": keys.KeyPgUp, "pgdown": keys.KeyPgDown,
+		"f2": keys.KeyF2, "f5": keys.KeyF5, "f12": keys.KeyF12,
 	}[name]
 	text := ""
 	if !named {
@@ -76,35 +72,35 @@ func key(name string) keys.Key {
 
 // press presses the keys and does what editor does of the outcomes that have an
 // answer; the others of the last key are what it gives back.
-func (e *editing) press(names ...string) []Outcome {
-	var left []Outcome
+func (e *editing) press(names ...string) []editkeys.Outcome {
+	var left []editkeys.Outcome
 	for _, n := range names {
 		left = e.settle(e.Key(key(n), e.shown()))
 	}
 	return left
 }
 
-func (e *editing) settle(outs []Outcome) []Outcome {
-	var left []Outcome
+func (e *editing) settle(outs []editkeys.Outcome) []editkeys.Outcome {
+	var left []editkeys.Outcome
 	for len(outs) > 0 {
 		o := outs[0]
 		outs = outs[1:]
 		switch o := o.(type) {
-		case Record:
+		case editkeys.Record:
 			e.Record(o)
-		case PlayOn:
+		case editkeys.PlayOn:
 			outs = append(e.PlayOn(e.shown()), outs...)
-		case Copied:
-			e.register = o.Text
+		case editkeys.Copied:
+			e.Keep(o.Text)
 			left = append(left, o)
-		case Follow, Notice, Counted, Leap, Yanked, Do, Leaf, Ex, SpaceKey, Prompt, Typed, Erased, EndCompletion, HalfPage, ScrollLine, NextLine:
+		case editkeys.Follow, editkeys.Notice, editkeys.Counted, editkeys.Leap, editkeys.Yanked, editkeys.Do, editkeys.Leaf, editkeys.Ex, editkeys.SpaceKey, editkeys.Prompt, editkeys.Typed, editkeys.Erased, editkeys.EndCompletion, editkeys.HalfPage, editkeys.ScrollLine, editkeys.NextLine:
 			left = append(left, o)
 		}
 	}
 	return left
 }
 
-func same(t *testing.T, what string, got []Outcome, want ...Outcome) {
+func same(t *testing.T, what string, got []editkeys.Outcome, want ...editkeys.Outcome) {
 	t.Helper()
 	if len(got) != len(want) || len(want) > 0 && !reflect.DeepEqual(asText(got), asText(want)) {
 		t.Errorf("%s: outcomes = %#v, want %#v", what, got, want)
@@ -112,14 +108,14 @@ func same(t *testing.T, what string, got []Outcome, want ...Outcome) {
 }
 
 // asText is outs with the text of what is said in place of it, which can be compared.
-func asText(outs []Outcome) []any {
+func asText(outs []editkeys.Outcome) []any {
 	var out []any
 	for _, o := range outs {
-		if n, ok := o.(Notice); ok {
+		if n, ok := o.(editkeys.Notice); ok {
 			out = append(out, fmt.Sprintf("%+v", n))
 			continue
 		}
-		if n, ok := o.(Counted); ok {
+		if n, ok := o.(editkeys.Counted); ok {
 			out = append(out, fmt.Sprintf("counted: %+v", n))
 			continue
 		}
@@ -128,81 +124,84 @@ func asText(outs []Outcome) []any {
 	return out
 }
 
-var follow = Follow{Cursor: true}
+var follow = editkeys.Follow{Cursor: true}
 
-// said1 is the one Notice of m.
-func said1(m msg.Msg) Outcome { return said(m)[0] }
+// said is the Notice of m.
+func said(m msg.Msg) editkeys.Outcome { return editkeys.Notice{Msg: m, Bad: false} }
+
+// do is what a key gives back that asks for c.
+func do(c editkeys.Command) []editkeys.Outcome { return []editkeys.Outcome{editkeys.Do{What: c}} }
 
 func TestKeysAskForWhatIsNotInTheBuffer(t *testing.T) {
 	for _, c := range []struct {
 		keys string // the ones pressed before the last only begin it
-		want []Outcome
+		want []editkeys.Outcome
 	}{
-		{keys: "K", want: do(Hover)},
-		{keys: "g d", want: do(Definition)},
-		{keys: "g r", want: do(References)},
-		{keys: "g a", want: do(LastFile)},
-		{keys: "] d", want: do(NextDiagnostic)},
-		{keys: "[ d", want: do(PrevDiagnostic)},
-		{keys: "] m", want: do(NextMark)},
-		{keys: "[ m", want: do(PrevMark)},
-		{keys: "ctrl+o", want: do(JumpBackward)},
-		{keys: "tab", want: do(JumpForward)},
-		{keys: "ctrl+c", want: do(ToggleComment)},
-		{keys: "z h", want: do(ScrollLeft)},
-		{keys: "alt+pgdown", want: do(ScrollRight)},
-		{keys: "/", want: do(Find)},
-		{keys: "?", want: do(FindBackward)},
-		{keys: "space f", want: []Outcome{SpaceKey{Key: "f"}}},
-		{keys: "i ctrl+x", want: []Outcome{Do{What: Complete}}},
-		{keys: "i f2", want: do(Rename)},
-		{keys: "i super+f", want: do(Find)},
-		{keys: "i ctrl+v", want: do(PasteClipboard)},
-		{keys: "i super+v", want: do(PasteClipboard)},
+		{keys: "K", want: do(editkeys.Hover)},
+		{keys: "g d", want: do(editkeys.Definition)},
+		{keys: "g r", want: do(editkeys.References)},
+		{keys: "g a", want: do(editkeys.LastFile)},
+		{keys: "] d", want: do(editkeys.NextDiagnostic)},
+		{keys: "[ d", want: do(editkeys.PrevDiagnostic)},
+		{keys: "] m", want: do(editkeys.NextMark)},
+		{keys: "[ m", want: do(editkeys.PrevMark)},
+		{keys: "ctrl+o", want: do(editkeys.JumpBackward)},
+		{keys: "tab", want: do(editkeys.JumpForward)},
+		{keys: "ctrl+c", want: do(editkeys.ToggleComment)},
+		{keys: "z h", want: do(editkeys.ScrollLeft)},
+		{keys: "alt+pgdown", want: do(editkeys.ScrollRight)},
+		{keys: "/", want: do(editkeys.Find)},
+		{keys: "?", want: do(editkeys.FindBackward)},
+		{keys: "space f", want: []editkeys.Outcome{editkeys.SpaceKey{Key: "f"}}},
+		{keys: "i ctrl+x", want: []editkeys.Outcome{editkeys.Do{What: editkeys.Complete}}},
+		{keys: "i f2", want: do(editkeys.Rename)},
+		{keys: "i super+f", want: do(editkeys.Find)},
+		{keys: "i ctrl+v", want: do(editkeys.PasteClipboard)},
+		{keys: "i super+v", want: do(editkeys.PasteClipboard)},
 	} {
 		e := edit("one two\n")
 		got := e.press(strings.Fields(c.keys)...)
 		want := c.want
 		if c.keys != "i ctrl+x" { // asking for the list does not move the view
-			want = append([]Outcome{follow}, want...)
+			want = append([]editkeys.Outcome{follow}, want...)
 		}
 		if c.keys == "space f" {
 			e.Forget() // the Space tree is not here to take the key
 		}
 		same(t, c.keys, got, want...)
 		if e.Begun() || e.b.Text() != "one two\n" {
-			t.Errorf("%s: pending %q, text %q", c.keys, e.pending, e.b.Text())
+			t.Errorf("%s: pending %q, text %q", c.keys, e.Pending(), e.b.Text())
 		}
 	}
 }
 
 func TestViewStaysForTheKeysOfTheView(t *testing.T) {
 	e := edit("a\nb\n")
-	same(t, "z", e.press("z"), Follow{Cursor: false})
+	same(t, "z", e.press("z"), editkeys.Follow{Cursor: false})
 	same(t, "z z", e.press("z"), follow)
-	same(t, "\\", e.press("\\"), follow, Follow{Cursor: false}, Do{What: FlipLineNumbers})
-	same(t, "esc in insert mode", e.press("i", "esc"), EndCompletion{})
+	same(t, "\\", e.press("\\"), follow, editkeys.Follow{Cursor: false}, editkeys.Do{What: editkeys.FlipLineNumbers})
+	same(t, "esc in insert mode", e.press("i", "esc"), editkeys.EndCompletion{})
 }
 
 func TestFarMovesLeaveAPlaceToComeBackTo(t *testing.T) {
 	e := edit(strings.Repeat("foo\n", 9))
-	from := func(row, col int) Leap { return Leap{From: buffer.Pos{Row: row, Col: col}} }
+	from := func(row, col int) editkeys.Leap { return editkeys.Leap{From: buffer.Pos{Row: row, Col: col}} }
 	same(t, "4g", e.press("4", "g"), follow, from(0, 0))
 	same(t, "G", e.press("l", "G"), follow, from(3, 1))
 	same(t, "2G", e.press("2", "G"), follow, from(9, 0))
 	same(t, "gg", e.press("g", "g"), follow, from(1, 0))
 	same(t, "ge", e.press("g", "e"), follow, from(0, 0))
 	if e.b.Cur != (buffer.Pos{Row: 9, Col: 0}) || e.Begun() {
-		t.Errorf("cursor %v, pending %q", e.b.Cur, e.pending)
+		t.Errorf("cursor %v, pending %q", e.b.Cur, e.Pending())
 	}
 	e.press("g", "g", "w")
 	at := e.b.Cur
-	same(t, "*", e.press("*"), follow, Leap{From: at}, Counted{Msg: msg.T3(dict.Dict.EditingFound, "foo", 1, 9)})
-	same(t, "n", e.press("n"), follow, Leap{From: at}, Counted{Msg: msg.T3(dict.Dict.EditingFound, "foo", 2, 9)}, follow)
+	same(t, "*", e.press("*"), follow, editkeys.Leap{From: at}, editkeys.Counted{Msg: msg.T3(dict.Dict.EditingFound, "foo", 1, 9)})
+	same(t, "n", e.press("n"), follow, editkeys.Leap{From: at}, editkeys.Counted{Msg: msg.T3(dict.Dict.EditingFound, "foo", 2, 9)}, follow)
 	e.SearchFor(looking("bar"), false)
 	at = e.b.Cur
-	same(t, "nothing found", e.press("n"), follow, Leap{From: at},
-		Notice{Msg: msg.T(dict.Dict.NotFound).Add("bar"), Bad: true})
+	same(t, "nothing found", e.press("n"), follow, editkeys.Leap{From: at},
+		editkeys.Notice{Msg: msg.T(dict.Dict.NotFound).Add("bar"), Bad: true})
 }
 
 func TestLineOps(t *testing.T) {
@@ -324,7 +323,7 @@ func TestMatchTextObjects(t *testing.T) {
 		t.Fatalf("v miw = %q", got)
 	}
 	// not found keeps the selection and reports it
-	same(t, "mi[", e.press("m", "i", "["), follow, said1(msg.T1(dict.Dict.EditingNotFoundC, '[')))
+	same(t, "mi[", e.press("m", "i", "["), follow, said(msg.T1(dict.Dict.EditingNotFoundC, '[')))
 	if got := b.SelectedText(); got != "bar" {
 		t.Fatalf("mi[ = %q", got)
 	}
@@ -363,7 +362,7 @@ func TestSearchDirection(t *testing.T) {
 	if e.b.Cur.Row != 1 {
 		t.Errorf("N after ?: row %d", e.b.Cur.Row)
 	}
-	e.mode = Select
+	e.press("v")
 	e.press("N")
 	if got := e.b.SelectedText(); got != "x\nx" {
 		t.Errorf("N in select mode selects %q", got)
@@ -372,48 +371,48 @@ func TestSearchDirection(t *testing.T) {
 
 func TestSelectMatches(t *testing.T) {
 	e := edit("a1 b2\nc3")
-	same(t, "s without a selection", e.press("s"), follow, said1(msg.T(dict.Dict.EditingSelectFirst)))
-	same(t, "s", e.press("%", "s"), follow, Prompt{Kind: "s"})
-	e.mode = Select
+	same(t, "s without a selection", e.press("s"), follow, said(msg.T(dict.Dict.EditingSelectFirst)))
+	same(t, "s", e.press("%", "s"), follow, editkeys.Prompt{Kind: "s"})
+	e.press("v")
 	same(t, "no pattern", e.SelectMatches(e.b, ""))
-	if outs := e.SelectMatches(e.b, "("); len(outs) != 1 || !outs[0].(Notice).Bad || e.mode != Select {
-		t.Errorf("a broken pattern: %#v, mode %v", outs, e.mode)
+	if outs := e.SelectMatches(e.b, "("); len(outs) != 1 || !outs[0].(editkeys.Notice).Bad || e.Mode() != editkeys.Select {
+		t.Errorf("a broken pattern: %#v, mode %v", outs, e.Mode())
 	}
-	if outs := e.SelectMatches(e.b, "z"); len(outs) != 1 || !outs[0].(Notice).Bad {
+	if outs := e.SelectMatches(e.b, "z"); len(outs) != 1 || !outs[0].(editkeys.Notice).Bad {
 		t.Errorf("no match: %#v", outs)
 	}
-	same(t, "matches", e.SelectMatches(e.b, `\d`), follow, said1(msg.T1(dict.Dict.EditingCursors, 3)))
-	if e.mode != Normal || len(e.b.Extra()) != 2 {
-		t.Errorf("mode %v, %d cursors", e.mode, len(e.b.Extra())+1)
+	same(t, "matches", e.SelectMatches(e.b, `\d`), follow, said(msg.T1(dict.Dict.EditingCursors, 3)))
+	if e.Mode() != editkeys.Normal || len(e.b.Extra()) != 2 {
+		t.Errorf("mode %v, %d cursors", e.Mode(), len(e.b.Extra())+1)
 	}
 }
 
 func TestRegister(t *testing.T) {
 	e := edit("one\ntwo\n")
-	same(t, "xd", e.press("x", "d"), follow, Yanked{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}})
-	if e.register != "one\n" || e.b.Text() != "two\n" {
-		t.Errorf("xd: register %q, text %q", e.register, e.b.Text())
+	same(t, "xd", e.press("x", "d"), follow, editkeys.Yanked{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}})
+	if e.Register() != "one\n" || e.b.Text() != "two\n" {
+		t.Errorf("xd: register %q, text %q", e.Register(), e.b.Text())
 	}
 	same(t, "p", e.press("p"), follow, follow)
 	if e.b.Text() != "two\none\n" || e.b.SelectedText() != "one\n" {
 		t.Errorf("p: text %q, selected %q", e.b.Text(), e.b.SelectedText())
 	}
-	same(t, "y", e.press("g", "g", "y"), follow, Yanked{Text: "t", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T1(dict.Dict.EditingYanked, 1)))
+	same(t, "y", e.press("g", "g", "y"), follow, editkeys.Yanked{Text: "t", At: buffer.Pos{Row: 0, Col: 0}}, said(msg.T1(dict.Dict.EditingYanked, 1)))
 	e.press("alt+d")
-	if e.register != "t" || e.b.Text() != "wo\none\n" {
-		t.Errorf("alt+d: register %q, text %q", e.register, e.b.Text())
+	if e.Register() != "t" || e.b.Text() != "wo\none\n" {
+		t.Errorf("alt+d: register %q, text %q", e.Register(), e.b.Text())
 	}
 	e.press("w", "R")
 	if e.b.Text() != "t\none\n" {
 		t.Errorf("R: text %q", e.b.Text())
 	}
-	same(t, "nothing to put", Put(e.b, "", true))
+	same(t, "nothing to put", editkeys.Put(e.b, "", true))
 }
 
 func TestInsertModeCopies(t *testing.T) {
 	e := edit("one\ntwo\n")
-	same(t, "ctrl+c", e.press("i", "ctrl+c"), follow, Copied{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T(dict.Dict.Copied)))
-	same(t, "ctrl+c of a selection", e.press("super+a", "ctrl+c"), follow, Copied{Text: "one\ntwo\n", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T(dict.Dict.Copied)))
+	same(t, "ctrl+c", e.press("i", "ctrl+c"), follow, editkeys.Copied{Text: "one\n", At: buffer.Pos{Row: 0, Col: 0}}, said(msg.T(dict.Dict.Copied)))
+	same(t, "ctrl+c of a selection", e.press("super+a", "ctrl+c"), follow, editkeys.Copied{Text: "one\ntwo\n", At: buffer.Pos{Row: 0, Col: 0}}, said(msg.T(dict.Dict.Copied)))
 }
 
 // The movements of Emacs, and the keys of VS Code on macOS, in insert mode. The cursor
@@ -456,8 +455,8 @@ func TestInsertModeMovesAndDeletes(t *testing.T) {
 		e.press("i")
 		e.b.SetCursor(1, 5, false)
 		e.press(strings.Fields(c.keys)...)
-		if e.b.Text() != c.text || e.b.SelectedText() != c.selected || e.b.Cur != c.cur || e.mode != Insert {
-			t.Errorf("%s: text %q, selected %q, cursor %v, mode %v", c.keys, e.b.Text(), e.b.SelectedText(), e.b.Cur, e.mode)
+		if e.b.Text() != c.text || e.b.SelectedText() != c.selected || e.b.Cur != c.cur || e.Mode() != editkeys.Insert {
+			t.Errorf("%s: text %q, selected %q, cursor %v, mode %v", c.keys, e.b.Text(), e.b.SelectedText(), e.b.Cur, e.Mode())
 		}
 	}
 	e := edit(text)
@@ -472,7 +471,7 @@ func TestInsertModeMovesAndDeletes(t *testing.T) {
 // Every key that the guide of Ctrl lists does something in insert mode, and one that is
 // bound to something else is not listed.
 func TestCtrlGuideKeysWork(t *testing.T) {
-	for _, k := range AllCtrlKeys() {
+	for _, k := range editkeys.AllCtrlKeys() {
 		if k.Name == "S" { // of the whole editor
 			continue
 		}
@@ -487,10 +486,10 @@ func TestCtrlGuideKeysWork(t *testing.T) {
 		}
 		text, cur := e.b.Text(), e.b.Cur
 		outs := e.press("ctrl+" + strings.ToLower(k.Name))
-		does := slices.ContainsFunc(outs, func(o Outcome) bool {
-			_, do := o.(Do)
-			_, copied := o.(Copied)
-			return do || copied
+		does := slices.ContainsFunc(outs, func(o editkeys.Outcome) bool {
+			_, asks := o.(editkeys.Do)
+			_, copied := o.(editkeys.Copied)
+			return asks || copied
 		})
 		if !does && e.b.Text() == text && e.b.Cur == cur {
 			t.Errorf("Ctrl+%s does nothing", k.Name)
@@ -498,7 +497,7 @@ func TestCtrlGuideKeysWork(t *testing.T) {
 	}
 	e := edit("")
 	e.Bind(settings.Keys{Normal: nil, Select: nil, Insert: map[string]string{"C-b": "no_op"}}, func(string) bool { return false })
-	if got := e.CtrlKeys(); len(got) != len(ctrlKeys)-1 || got[0].Name != "F" {
+	if got := e.CtrlKeys(); len(got) != len(editkeys.AllCtrlKeys())-1 || got[0].Name != "F" {
 		t.Errorf("with Ctrl+B bound: %d keys, the first %s", len(got), got[0].Name)
 	}
 }
@@ -507,7 +506,7 @@ func TestCtrlGuideKeysWork(t *testing.T) {
 func TestInsertModeCuts(t *testing.T) {
 	cutKeys := func(e *editing, keys ...string) string {
 		for _, o := range e.press(keys...) {
-			if c, ok := o.(Copied); ok {
+			if c, ok := o.(editkeys.Copied); ok {
 				return c.Text
 			}
 		}
@@ -532,7 +531,7 @@ func TestInsertModeCuts(t *testing.T) {
 	}
 	e = edit("one\n")
 	e.b.ReadOnly = true
-	e.mode = Insert
+	e.StartInsert()
 	if got := cutKeys(e, "super+x"); got != "" || e.b.Text() != "one\n" {
 		t.Errorf("read-only: cut %q, text %q", got, e.b.Text())
 	}
@@ -542,21 +541,21 @@ func TestInsertModeCuts(t *testing.T) {
 // each says it.
 func TestTypingSaysWhatWasTyped(t *testing.T) {
 	e := edit("a\nb\n")
-	same(t, "x", e.press("i", "x"), follow, Typed{Rune: 'x', Many: false})
-	same(t, "backspace", e.press("backspace"), follow, Erased{})
-	same(t, "space", e.press("space"), follow, EndCompletion{})
+	same(t, "x", e.press("i", "x"), follow, editkeys.Typed{Rune: 'x', Many: false})
+	same(t, "backspace", e.press("backspace"), follow, editkeys.Erased{})
+	same(t, "space", e.press("space"), follow, editkeys.EndCompletion{})
 	e.press("backspace", "esc", "C")
-	same(t, "x at two cursors", e.press("i", "x"), follow, EndCompletion{}, Typed{Rune: 'x', Many: true}, Typed{Rune: 'x', Many: true})
+	same(t, "x at two cursors", e.press("i", "x"), follow, editkeys.EndCompletion{}, editkeys.Typed{Rune: 'x', Many: true}, editkeys.Typed{Rune: 'x', Many: true})
 	if e.b.Text() != "xa\nxb\n" {
 		t.Errorf("text %q", e.b.Text())
 	}
-	same(t, "a key of one cursor", e.press("super+f"), follow, Do{What: Find})
+	same(t, "a key of one cursor", e.press("super+f"), follow, editkeys.Do{What: editkeys.Find})
 }
 
 func TestPasteAtEveryCursor(t *testing.T) {
 	e := edit("a\nb\n")
 	e.press("C")
-	same(t, "paste", Paste(e.b, "1\r\n2\r"), EndCompletion{}, follow)
+	same(t, "paste", editkeys.Paste(e.b, "1\r\n2\r"), editkeys.EndCompletion{}, follow)
 	if e.b.Text() != "1\n2\na\n1\n2\nb\n" {
 		t.Errorf("text %q", e.b.Text())
 	}
@@ -593,8 +592,8 @@ func TestDotRepeatsTheLastInsert(t *testing.T) {
 		t.Fatalf("2xc: %q", e.b.Text())
 	}
 	e.press("o", "z", "left", "w", "esc", ".")
-	if e.b.Text() != "y\nwz\nwz" || e.mode != Normal {
-		t.Errorf("o then .: %q, mode %v", e.b.Text(), e.mode)
+	if e.b.Text() != "y\nwz\nwz" || e.Mode() != editkeys.Normal {
+		t.Errorf("o then .: %q, mode %v", e.b.Text(), e.Mode())
 	}
 	// a movement is no insert, and . does not record itself
 	e.press("k", ".")
@@ -622,15 +621,15 @@ func TestDotStopsWhenAStepLeavesInsertMode(t *testing.T) {
 	outs := e.Key(key("."), e.shown())
 	for {
 		last, rest := outs[len(outs)-1], outs[:len(outs)-1]
-		if _, ok := last.(PlayOn); !ok {
+		if _, ok := last.(editkeys.PlayOn); !ok {
 			t.Fatalf("ended before the jump: %#v", outs)
 		}
-		if len(rest) > 0 && rest[len(rest)-1] == (Do{What: Definition}) {
+		if len(rest) > 0 && rest[len(rest)-1] == (editkeys.Do{What: editkeys.Definition}) {
 			break
 		}
 		outs = e.PlayOn(e.shown())
 	}
-	e.mode = Normal // the jump opened another file
+	e.BackToNormal() // the jump opened another file
 	same(t, "the step after the jump", e.PlayOn(e.shown()))
 	if got := e.b.Text(); len(got) != len(before)+1 {
 		t.Errorf("text %q, before %q", got, before)
@@ -641,28 +640,40 @@ func TestDotStopsWhenAStepLeavesInsertMode(t *testing.T) {
 	}
 }
 
-// The commands that enter insert mode are the ones "." repeats.
-func TestInsertCommandsEnterInsertMode(t *testing.T) {
-	for name, cmd := range commands {
-		e := edit("one\n")
-		c := ctx{Shown: e.shown(), ext: false, count: 1, hadCount: false}
-		cmd.run(&e.State, &c)
-		if insert := e.mode == Insert; insert != insertCommands[name] {
-			t.Errorf("%s: insert mode %v, repeated by . %v", name, insert, insertCommands[name])
+// everyKey is the keys that a command may have by default.
+func everyKey() []string {
+	all := []string{"esc", "tab", "backspace", "delete", "enter", "left", "right", "up", "down", "home", "end", "pgup", "pgdown"}
+	for r := '!'; r <= '~'; r++ {
+		all = append(all, string(r), "alt+"+string(r), "ctrl+"+string(r))
+	}
+	return all
+}
+
+// The keys that begin to insert are the ones "." repeats.
+func TestDotRepeatsWhateverBeganToInsert(t *testing.T) {
+	var began []string
+	for _, k := range everyKey() {
+		e := edit("one\ntwo\n")
+		if e.press(k); e.Mode() != editkeys.Insert {
+			continue
+		}
+		began = append(began, k)
+		e.press("x", "esc", ".")
+		if n := strings.Count(e.b.Text(), "x"); n != 2 {
+			t.Errorf("%s x esc .: %q", k, e.b.Text())
 		}
 	}
-	for name := range insertCommands {
-		if !IsCommand(name) {
-			t.Errorf("%s is no command", name)
-		}
+	slices.Sort(began)
+	if want := []string{"A", "I", "O", "a", "alt+c", "c", "i", "o"}; !slices.Equal(began, want) {
+		t.Errorf("the keys that begin to insert are %v, want %v", began, want)
 	}
 }
 
 func TestHalfPageAtOnce(t *testing.T) {
 	e := edit(strings.Repeat("x\n", 50))
-	same(t, "ctrl+d", e.press("ctrl+d"), follow, HalfPage{Dir: 1, Extend: false, Keep: false})
-	same(t, "v ctrl+u", e.press("v", "ctrl+u"), follow, HalfPage{Dir: -1, Extend: true, Keep: false})
-	same(t, "ctrl+alt+d", e.press("v", "ctrl+alt+d"), follow, HalfPage{Dir: 1, Extend: false, Keep: true})
+	same(t, "ctrl+d", e.press("ctrl+d"), follow, editkeys.HalfPage{Dir: 1, Extend: false, Keep: false})
+	same(t, "v ctrl+u", e.press("v", "ctrl+u"), follow, editkeys.HalfPage{Dir: -1, Extend: true, Keep: false})
+	same(t, "ctrl+alt+d", e.press("v", "ctrl+alt+d"), follow, editkeys.HalfPage{Dir: 1, Extend: false, Keep: true})
 	e.press("C")
 	same(t, "ctrl+d with two cursors", e.press("ctrl+d"), follow)
 	if e.b.Cur.Row < 9 {
@@ -673,35 +684,34 @@ func TestHalfPageAtOnce(t *testing.T) {
 func TestScrollWhileHeld(t *testing.T) {
 	e := edit(strings.Repeat("x\n", 50))
 	e.releases = true
-	down := ScrollLine{Buf: e.b, Dir: 1, Extend: false, Keep: false}
-	h := &e.hold
+	down := editkeys.ScrollLine{Buf: e.b, Dir: 1, Extend: false, Keep: false}
 	same(t, "ctrl+d", e.press("ctrl+d"), follow, down)
 	next := e.Scrolled(true)
-	same(t, "moved", next, NextLine{After: holdFrame, Seq: h.seq})
-	same(t, "the next line", e.Tick(h.seq), down)
+	same(t, "moved", next, editkeys.NextLine{After: 16 * time.Millisecond, Seq: e.ScrollSeq()})
+	same(t, "the next line", e.Tick(e.ScrollSeq()), down)
 	same(t, "the same key again", e.press("ctrl+d"), follow)
 	e.Pressed(key("ctrl+d"))
-	if h.buf == nil {
+	if !e.Scrolling() {
 		t.Error("the held key ended its scroll")
 	}
-	stale := h.seq
-	same(t, "ctrl+alt+d", e.press("ctrl+alt+d"), follow, ScrollLine{Buf: e.b, Dir: 1, Extend: false, Keep: true})
+	stale := e.ScrollSeq()
+	same(t, "ctrl+alt+d", e.press("ctrl+alt+d"), follow, editkeys.ScrollLine{Buf: e.b, Dir: 1, Extend: false, Keep: true})
 	same(t, "a stale line", e.Tick(stale))
 	e.Released(key("u"))
-	if h.buf == nil {
+	if !e.Scrolling() {
 		t.Error("another key let go ended the scroll")
 	}
 	e.Released(key("d"))
-	same(t, "after the release", e.Tick(h.seq))
+	same(t, "after the release", e.Tick(e.ScrollSeq()))
 
 	e.press("ctrl+u")
 	same(t, "at the start of the file", e.Scrolled(false))
-	if h.buf != nil {
+	if e.Scrolling() {
 		t.Error("still scrolling")
 	}
 	e.press("ctrl+d")
 	e.Pressed(key("j"))
-	if h.buf != nil {
+	if e.Scrolling() {
 		t.Error("another key did not end the scroll")
 	}
 }
@@ -719,7 +729,7 @@ func TestCursorCell(t *testing.T) {
 	if got := e.CursorCell(e.b, &from, pos(1, 0)); got != pos(0, 2) {
 		t.Errorf("a selection of a whole line: %v", got)
 	}
-	e.mode = Insert
+	e.StartInsert()
 	if got := e.CursorCell(e.b, &from, pos(0, 2)); got != pos(0, 2) {
 		t.Errorf("in insert mode: %v", got)
 	}
@@ -730,7 +740,7 @@ func TestCursorCell(t *testing.T) {
 func TestBackToNormalKeepsTheCommandTyped(t *testing.T) {
 	e := edit("one\n")
 	e.press("v", "m")
-	if e.BackToNormal(); e.Mode() != Normal || e.Pending() != "m" {
+	if e.BackToNormal(); e.Mode() != editkeys.Normal || e.Pending() != "m" {
 		t.Errorf("mode %v, pending %q", e.Mode(), e.Pending())
 	}
 	e.Forget()
@@ -747,7 +757,7 @@ func TestSpaceTree(t *testing.T) {
 		if !e.InSpaceTree() || e.SpaceGroup() != c.group || e.Pending() != c.pending {
 			t.Errorf("group %q: in the tree %v, group %q, pending %q", c.group, e.InSpaceTree(), e.SpaceGroup(), e.Pending())
 		}
-		same(t, "a key in the tree", e.press("x"), Follow{Cursor: true}, SpaceKey{Key: "x"})
+		same(t, "a key in the tree", e.press("x"), editkeys.Follow{Cursor: true}, editkeys.SpaceKey{Key: "x"})
 		if e.LeaveSpace(); e.InSpaceTree() || e.Begun() {
 			t.Errorf("group %q: still pending %q", c.group, e.Pending())
 		}
@@ -758,7 +768,7 @@ func TestStartInsertRecordsNothing(t *testing.T) {
 	e := edit("")
 	e.StartInsert()
 	e.press("a", "esc", ".")
-	if e.b.Text() != "a" || e.Mode() != Normal {
+	if e.b.Text() != "a" || e.Mode() != editkeys.Normal {
 		t.Errorf("text %q, mode %v", e.b.Text(), e.Mode())
 	}
 }

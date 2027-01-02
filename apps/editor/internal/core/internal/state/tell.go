@@ -48,9 +48,9 @@ func (a *State) StatusLine() Notices { return &a.status }
 // itself says so, which a terminal does not report.
 func (a *State) HoldCtrl(on bool) { a.ctrlHeld = on }
 
-// ---- the tests of the UIs ----
+// ---- the tests ----
 
-// Parts is the fields of State, for the tests of the UIs (core/coretest).
+// Parts is the fields of State, for its tests and those of the UIs (core/coretest).
 type Parts struct {
 	Root      *string
 	Cfg       *settings.Config

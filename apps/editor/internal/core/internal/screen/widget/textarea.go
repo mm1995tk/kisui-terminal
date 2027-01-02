@@ -69,7 +69,7 @@ func (t *TextArea) InsertString(s string) {
 		case r == '\n':
 			t.newline()
 		case r == '\t': // a tab has no width of its own in a row: spaces
-			for range buffer.TabWidth {
+			for range buffer.UsualTabWidth {
 				t.insertRune(' ')
 			}
 		case !unicode.IsControl(r):
@@ -280,7 +280,7 @@ func (t *TextArea) segs() []seg {
 	for i, l := range t.lines {
 		from, w := 0, 0
 		for j, r := range l {
-			rw := buffer.RuneWidth(r, 0)
+			rw := buffer.RuneWidth(r, 0, buffer.UsualTabWidth)
 			if w+rw > t.width && j > from {
 				out = append(out, seg{line: i, from: from, to: j})
 				from, w = j, 0
@@ -298,7 +298,7 @@ func (t *TextArea) segs() []seg {
 func (t *TextArea) cellWidth(line, from, to int) int {
 	w := 0
 	for _, r := range t.lines[line][from:to] {
-		w += buffer.RuneWidth(r, 0)
+		w += buffer.RuneWidth(r, 0, buffer.UsualTabWidth)
 	}
 	return w
 }
@@ -332,7 +332,7 @@ func (t *TextArea) moveRows(d int) {
 	t.row, t.col = s.line, s.from
 	w := 0
 	for t.col < s.to {
-		rw := buffer.RuneWidth(t.lines[s.line][t.col], 0)
+		rw := buffer.RuneWidth(t.lines[s.line][t.col], 0, buffer.UsualTabWidth)
 		if w+rw > t.want {
 			break
 		}

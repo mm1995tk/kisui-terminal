@@ -1,4 +1,4 @@
-package editing
+package editing_test
 
 import (
 	"slices"
@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/editing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -22,17 +23,24 @@ import (
 // edited is the modal editing in the files of a folder.
 type edited struct {
 	opstest.Folder
-	Editing
+	editing.Editing
+	cmd *cmdline.State
 }
 
 func open(t *testing.T, files map[string]string) edited {
+	t.Helper()
+	return openIn(t, files, false)
+}
+
+// openIn is open, in a terminal that tells of the release of a key or in one that does not.
+func openIn(t *testing.T, files map[string]string, releases bool) edited {
 	t.Helper()
 	f := opstest.Open(t, files)
 	link := agentlink.New(f.Root, true, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	cmd := cmdline.New()
 	f.Keys.Bind(settings.Keys{Normal: nil, Insert: nil, Select: nil}, func(string) bool { return false })
-	return edited{Folder: f, Editing: NewEditing(
-		f.Keys, f.Desk, scene.NewTexts(f.Desk, &link, f.Regions.Sizes()), f.Status, f.Copies(), &cmd, f.Lang, false,
+	return edited{Folder: f, cmd: &cmd, Editing: editing.NewEditing(
+		f.Keys, f.Desk, scene.NewTexts(f.Desk, &link, f.Regions.Sizes()), f.Status, f.Copies(), &cmd, f.Lang, releases,
 	)}
 }
 
@@ -41,7 +49,7 @@ func open(t *testing.T, files map[string]string) edited {
 func (x edited) types(ks ...keys.Key) (rest []editkeys.Outcome) {
 	for _, k := range ks {
 		tab := x.Desk.Cur()
-		if _, _, rest = x.Did(tab, x.keys.Key(k, x.Shown(tab))); len(rest) > 0 {
+		if _, _, rest = x.Did(tab, x.Keys.Key(k, x.Shown(tab))); len(rest) > 0 {
 			return rest
 		}
 	}
@@ -72,8 +80,8 @@ func TestDotRepeatsAnInsert(t *testing.T) {
 	if got := b.Text(); got != "aabb-\n" && got != "abab-\n" {
 		t.Errorf("the text is %q", got)
 	}
-	if x.keys.Mode() != editkeys.Normal {
-		t.Errorf("the mode is %v", x.keys.Mode())
+	if x.Keys.Mode() != editkeys.Normal {
+		t.Errorf("the mode is %v", x.Keys.Mode())
 	}
 }
 
@@ -86,8 +94,8 @@ func TestYankIsKept(t *testing.T) {
 	if len(all) != 1 || all[0].Text != "two\n" || all[0].Path != x.At("a.txt") || all[0].Line != 2 {
 		t.Errorf("the history is %+v", all)
 	}
-	if x.keys.Register() != "two\n" || x.UI.Told != nil {
-		t.Errorf("the register has %q, the UI is told %q", x.keys.Register(), x.UI.Told)
+	if x.Keys.Register() != "two\n" || x.UI.Told != nil {
+		t.Errorf("the register has %q, the UI is told %q", x.Keys.Register(), x.UI.Told)
 	}
 }
 
@@ -120,14 +128,13 @@ func TestScrollingByHalfAPage(t *testing.T) {
 // While the terminal tells of the release, the scroll goes on by a line for each tick, and ends
 // at the end of the text.
 func TestScrollingWhileAKeyIsHeld(t *testing.T) {
-	x := open(t, map[string]string{"a.txt": "1\n2"})
-	x.releases = true
+	x := openIn(t, map[string]string{"a.txt": "1\n2"}, true)
 	tab := x.Show(t, "a.txt")
-	effs, _, _ := x.Did(tab, x.keys.Key(press('d', keys.ModCtrl), x.Shown(tab)))
+	effs, _, _ := x.Did(tab, x.Keys.Key(press('d', keys.ModCtrl), x.Shown(tab)))
 	tick := opstest.Only[event.StartTimer](t, effs).Fire.(event.HoldScrollTick)
 	x.Shows(t, "a.txt", 1)
-	if effs, _, _ = x.Did(tab, x.keys.Tick(tick.Seq)); effs != nil || x.keys.Scrolling() {
-		t.Errorf("at the end: %#v, scrolling %v", effs, x.keys.Scrolling())
+	if effs, _, _ = x.Did(tab, x.Keys.Tick(tick.Seq)); effs != nil || x.Keys.Scrolling() {
+		t.Errorf("at the end: %#v, scrolling %v", effs, x.Keys.Scrolling())
 	}
 }
 
@@ -143,24 +150,24 @@ func TestSelectingMatchesOpensTheCommandLine(t *testing.T) {
 func TestToggleComment(t *testing.T) {
 	x := open(t, map[string]string{"a.go": "x\n"})
 	tab := x.Show(t, "a.go")
-	NewChange(x.Desk, nil).ToggleComment(tab)
+	editing.NewChange(x.Desk, nil).ToggleComment(tab)
 	if got := tab.Buf.Text(); got != "// x\n" {
 		t.Errorf("a file: %q", got)
 	}
-	NewChange(x.Desk, nil).ToggleComment(tab)
+	editing.NewChange(x.Desk, nil).ToggleComment(tab)
 	f := field.New("a.sql")
-	NewChange(x.Desk, &f).ToggleComment(tab)
+	editing.NewChange(x.Desk, &f).ToggleComment(tab)
 	if got := tab.Buf.Text(); got != "-- x\n" {
 		t.Errorf("a field: %q", got)
 	}
-	NewChange(x.Desk, nil).ToggleComment(nil) // nothing is open
+	editing.NewChange(x.Desk, nil).ToggleComment(nil) // nothing is open
 }
 
 func TestChangeIsForTheTextThatCanBeEdited(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "one\n"})
-	NewChange(x.Desk, nil).Edit(func(*buffer.Buffer) { t.Error("nothing is open") })
+	editing.NewChange(x.Desk, nil).Edit(func(*buffer.Buffer) { t.Error("nothing is open") })
 	tab := x.Show(t, "a.txt")
-	NewChange(x.Desk, nil).Edit(func(b *buffer.Buffer) { b.Insert("x") })
+	editing.NewChange(x.Desk, nil).Edit(func(b *buffer.Buffer) { b.Insert("x") })
 	if got := tab.Buf.Text(); got != "xone\n" {
 		t.Errorf("the text is %q", got)
 	}
@@ -168,15 +175,16 @@ func TestChangeIsForTheTextThatCanBeEdited(t *testing.T) {
 
 // ---- the history of yanks ----
 
-// yanked is the picker of the history of x.
-func (x edited) yanked() YankPicker {
-	return NewYankPicker(x.History, x.Copies(), x.Keys, x.Desk, ops.NewPalette(), x.Status, x.Root)
+// yanked is the picker of the history of x, which lists it in pal.
+func (x edited) yanked() (p editing.YankPicker, pal *ops.Palette) {
+	pal = ops.NewPalette()
+	return editing.NewYankPicker(x.History, x.Copies(), x.Keys, x.Desk, pal, x.Status, x.Root), pal
 }
 
 func TestPickingAYank(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "one\ntwo\n"})
-	p := x.yanked()
-	if p.Pick(); p.pal.Open() {
+	p, pal := x.yanked()
+	if p.Pick(); pal.Open() {
 		t.Error("an empty history is listed")
 	}
 	x.Says(t, dict.Current().YankNone(), false)
@@ -186,11 +194,11 @@ func TestPickingAYank(t *testing.T) {
 	b.SetCursor(1, 0, false)
 	x.types(text("xy")...)
 	p.Pick()
-	if rows := p.pal.Rows(); len(rows) != 2 || rows[0].Label.String() != "two" || rows[1].About.Path != "a.txt" || rows[1].About.Line != 1 {
+	if rows := pal.Rows(); len(rows) != 2 || rows[0].Label.String() != "two" || rows[1].About.Path != "a.txt" || rows[1].About.Line != 1 {
 		t.Fatalf("the rows are %+v", rows)
 	}
 
-	one := p.pal.Yanks().All()[1]
+	one := pal.Yanks().All()[1]
 	for key, want := range map[string]string{"enter": "one\ntwo\none\n", "shift+enter": "one\none\ntwo\n"} {
 		b.SetCursor(1, 0, false)
 		on, _ := p.Picked(one, key)

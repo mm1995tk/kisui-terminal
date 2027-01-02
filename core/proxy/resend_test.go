@@ -1,4 +1,4 @@
-package proxy
+package proxy_test
 
 import (
 	"crypto/tls"
@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 // got は、行き先が受けた要求。
@@ -49,7 +51,7 @@ func (g *got) snapshot() got {
 }
 
 // recordOne は、クライアントの要求を 1 つプロキシに通して記録し、その通信を返す。
-func recordOne(t *testing.T, c *http.Client, store *Store, req *http.Request) Summary {
+func recordOne(t *testing.T, c *http.Client, store *proxy.Store, req *http.Request) proxy.Summary {
 	t.Helper()
 	resp, err := c.Do(req)
 	if err != nil {
@@ -75,7 +77,7 @@ func TestResendSendsTheEditedRequest(t *testing.T) {
 	orig := recordOne(t, c, store, req)
 
 	body := []byte(`{"a":2}`)
-	sum, err := p.Resend(Resend{
+	sum, err := p.Resend(proxy.Resend{
 		From:      orig.ID,
 		Method:    "PUT",
 		URL:       up.URL + "/items/9?y=2#frag",
@@ -94,7 +96,7 @@ func TestResendSendsTheEditedRequest(t *testing.T) {
 		t.Fatalf("flows = %+v", list)
 	}
 	r := list[1]
-	if r.ID != sum.ID || r.Status != 200 || r.State != StateDone || r.ResentFrom != orig.ID {
+	if r.ID != sum.ID || r.Status != 200 || r.State != proxy.StateDone || r.ResentFrom != orig.ID {
 		t.Fatalf("the resent flow: %+v", r)
 	}
 	s := g.snapshot()
@@ -139,7 +141,7 @@ func TestResendKeepsTheBodyAndUsesTheHostHeader(t *testing.T) {
 	req, _ := http.NewRequest("POST", up.URL+"/upload", strings.NewReader(raw))
 	orig := recordOne(t, c, store, req)
 
-	if _, err := p.Resend(Resend{
+	if _, err := p.Resend(proxy.Resend{
 		From:      orig.ID,
 		Method:    "POST",
 		URL:       up.URL + "/upload",
@@ -165,7 +167,7 @@ func TestResendRefusesBadRequests(t *testing.T) {
 	req, _ := http.NewRequest("GET", up.URL+"/", nil)
 	orig := recordOne(t, c, store, req)
 
-	ok := Resend{
+	ok := proxy.Resend{
 		From:      orig.ID,
 		Method:    "GET",
 		URL:       up.URL + "/",
@@ -175,28 +177,28 @@ func TestResendRefusesBadRequests(t *testing.T) {
 	}
 	cases := []struct {
 		name string
-		edit func(r *Resend)
+		edit func(r *proxy.Resend)
 	}{
-		{"method with a space", func(r *Resend) { r.Method = "GE T" }},
-		{"no method", func(r *Resend) { r.Method = "" }},
-		{"relative URL", func(r *Resend) { r.URL = "/path" }},
-		{"other scheme", func(r *Resend) { r.URL = "ftp://example.com/" }},
-		{"bad header name", func(r *Resend) { r.Header = [][2]string{{"Bad Name", "x"}} }},
-		{"header value with a newline", func(r *Resend) { r.Header = [][2]string{{"X", "a\r\nInjected: b"}} }},
-		{"the proxy itself", func(r *Resend) { r.URL = "http://" + addr + "/" }},
-		{"the proxy itself by Host", func(r *Resend) { r.Header = [][2]string{{"Host", addr}} }},
+		{"method with a space", func(r *proxy.Resend) { r.Method = "GE T" }},
+		{"no method", func(r *proxy.Resend) { r.Method = "" }},
+		{"relative URL", func(r *proxy.Resend) { r.URL = "/path" }},
+		{"other scheme", func(r *proxy.Resend) { r.URL = "ftp://example.com/" }},
+		{"bad header name", func(r *proxy.Resend) { r.Header = [][2]string{{"Bad Name", "x"}} }},
+		{"header value with a newline", func(r *proxy.Resend) { r.Header = [][2]string{{"X", "a\r\nInjected: b"}} }},
+		{"the proxy itself", func(r *proxy.Resend) { r.URL = "http://" + addr + "/" }},
+		{"the proxy itself by Host", func(r *proxy.Resend) { r.Header = [][2]string{{"Host", addr}} }},
 	}
 	for _, tc := range cases {
 		r := ok
 		tc.edit(&r)
 		_, err := p.Resend(r)
-		if _, ok := errors.AsType[*InvalidRequestError](err); !ok {
+		if _, ok := errors.AsType[*proxy.InvalidRequestError](err); !ok {
 			t.Errorf("%s: err = %v, want InvalidRequestError", tc.name, err)
 		}
 	}
 	missing := ok
 	missing.From = 999
-	if _, err := p.Resend(missing); !errors.Is(err, ErrNoFlow) {
+	if _, err := p.Resend(missing); !errors.Is(err, proxy.ErrNoFlow) {
 		t.Errorf("a missing flow: %v", err)
 	}
 	if n := len(store.Summaries()); n != 1 {
@@ -211,10 +213,10 @@ func TestResendNeedsTheWholeBody(t *testing.T) {
 	defer up.Close()
 	p, store, ca, addr := startProxy(t, nil)
 	c := clientVia(t, addr, ca.Pool())
-	req, _ := http.NewRequest("POST", up.URL+"/big", strings.NewReader(strings.Repeat("a", MaxBody+10)))
+	req, _ := http.NewRequest("POST", up.URL+"/big", strings.NewReader(strings.Repeat("a", proxy.MaxBody+10)))
 	orig := recordOne(t, c, store, req)
 
-	r := Resend{
+	r := proxy.Resend{
 		From:      orig.ID,
 		Method:    "POST",
 		URL:       up.URL + "/big",
@@ -222,7 +224,7 @@ func TestResendNeedsTheWholeBody(t *testing.T) {
 		ConnectTo: "",
 		Body:      nil,
 	}
-	if _, err := p.Resend(r); !errors.Is(err, ErrBodyCut) {
+	if _, err := p.Resend(r); !errors.Is(err, proxy.ErrBodyCut) {
 		t.Fatalf("resending a cut body: %v", err)
 	}
 	small := []byte("small")
@@ -247,7 +249,7 @@ func TestResendToAnUnreachableHostFails(t *testing.T) {
 	url := up.URL
 	up.Close()
 
-	if _, err := p.Resend(Resend{
+	if _, err := p.Resend(proxy.Resend{
 		From:      orig.ID,
 		Method:    "GET",
 		URL:       url + "/",
@@ -258,31 +260,32 @@ func TestResendToAnUnreachableHostFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := waitDone(t, store, 2)
-	if f := list[1]; f.State != StateFailed || f.Error == "" {
+	if f := list[1]; f.State != proxy.StateFailed || f.Error == "" {
 		t.Errorf("the resent flow: %+v", f)
 	}
 }
 
 func TestResendWithoutAStore(t *testing.T) {
-	ca, err := LoadOrCreateCA(t.TempDir())
+	ca, err := proxy.LoadOrCreateCA(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := New(Options{
+	p := proxy.New(proxy.Options{
 		CA:      ca,
 		Store:   nil,
 		RootCAs: nil,
+		Connect: nil,
 		Log:     nil,
 	})
 	defer p.Close()
-	if _, err := p.Resend(Resend{
+	if _, err := p.Resend(proxy.Resend{
 		From:      1,
 		Method:    "GET",
 		URL:       "http://example.com/",
 		Header:    nil,
 		ConnectTo: "",
 		Body:      nil,
-	}); !errors.Is(err, ErrNoRecord) {
+	}); !errors.Is(err, proxy.ErrNoRecord) {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -312,7 +315,7 @@ func TestResendConnectsWhereTheOriginalConnected(t *testing.T) {
 	}
 
 	gotHost = ""
-	if _, err := p.Resend(Resend{
+	if _, err := p.Resend(proxy.Resend{
 		From:      orig.ID,
 		Method:    "GET",
 		URL:       "https://example.com/pinned",
@@ -324,7 +327,7 @@ func TestResendConnectsWhereTheOriginalConnected(t *testing.T) {
 	}
 	list := waitDone(t, store, 2)
 	r := list[1]
-	if r.Status != 200 || r.State != StateDone || gotHost != "example.com" {
+	if r.Status != 200 || r.State != proxy.StateDone || gotHost != "example.com" {
 		t.Fatalf("the resent flow: %+v, upstream Host %q", r, gotHost)
 	}
 	if rd, _ := store.Detail(r.ID); rd.ConnectTo != target || rd.RespBody.Text == nil || *rd.RespBody.Text != "from the target" {
@@ -332,7 +335,7 @@ func TestResendConnectsWhereTheOriginalConnected(t *testing.T) {
 	}
 
 	for _, bad := range []string{"no-port", "127.0.0.1:", addr} {
-		_, err := p.Resend(Resend{
+		_, err := p.Resend(proxy.Resend{
 			From:      orig.ID,
 			Method:    "GET",
 			URL:       "https://example.com/",
@@ -340,7 +343,7 @@ func TestResendConnectsWhereTheOriginalConnected(t *testing.T) {
 			Header:    nil,
 			Body:      nil,
 		})
-		if _, ok := errors.AsType[*InvalidRequestError](err); !ok {
+		if _, ok := errors.AsType[*proxy.InvalidRequestError](err); !ok {
 			t.Errorf("connectTo %q: %v", bad, err)
 		}
 	}
@@ -364,7 +367,7 @@ func TestResendLimitAndClose(t *testing.T) {
 	req, _ := http.NewRequest("GET", up.URL+"/", nil)
 	orig := recordOne(t, c, store, req)
 
-	endless := Resend{
+	endless := proxy.Resend{
 		From:      orig.ID,
 		Method:    "GET",
 		URL:       up.URL + "/endless",
@@ -372,12 +375,12 @@ func TestResendLimitAndClose(t *testing.T) {
 		ConnectTo: "",
 		Body:      nil,
 	}
-	for i := range MaxResending {
+	for i := range proxy.MaxResending {
 		if _, err := p.Resend(endless); err != nil {
 			t.Fatalf("resend %d: %v", i+1, err)
 		}
 	}
-	if _, err := p.Resend(endless); !errors.Is(err, ErrBusy) {
+	if _, err := p.Resend(endless); !errors.Is(err, proxy.ErrBusy) {
 		t.Fatalf("resend over the limit: %v", err)
 	}
 	// 応答のヘッダーが届く（受けている途中になる）まで待ってから閉じる
@@ -389,7 +392,7 @@ func TestResendLimitAndClose(t *testing.T) {
 				n++
 			}
 		}
-		if n == MaxResending+1 {
+		if n == proxy.MaxResending+1 {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -398,5 +401,5 @@ func TestResendLimitAndClose(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	p.Close()
-	waitDone(t, store, MaxResending+1)
+	waitDone(t, store, proxy.MaxResending+1)
 }

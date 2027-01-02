@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"strings"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
@@ -16,11 +17,10 @@ import (
 const bad = "x\x1b[8mhidden\u009b"
 
 // badPopup is the popup called name as it is drawn after open filled it with bad.
-func badPopup(t *testing.T, name core.PopupName, open func(a *App)) []string {
+func badPopup(t *testing.T, name core.PopupName, open func(a *testApp)) []string {
 	t.Helper()
 	a := newTestApp(t, "foo\n")
 	open(a)
-	a.fit()
 	return boxOf(t, a, name).Rows
 }
 
@@ -55,28 +55,28 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 		Pending:  false,
 	}
 	cases := map[string][]string{
-		"hover": badPopup(t, core.PopupHover, func(a *App) { *coretest.HoverParts(inside(a).LspUI).Text = bad }),
-		"point bubble": badPopup(t, core.PopupPoint, func(a *App) {
+		"hover": badPopup(t, core.PopupHover, func(a *testApp) { *coretest.HoverParts(inside(a).LspUI).Text = bad }),
+		"point bubble": badPopup(t, core.PopupPoint, func(a *testApp) {
 			point(t, a, a.core.Facts().Cur.Text().Path(), "1", bad)
 		}),
-		"completion": badPopup(t, core.PopupCompletion, func(a *App) {
+		"completion": badPopup(t, core.PopupCompletion, func(a *testApp) {
 			inside(a).EditKeys.StartInsert()
 			b := a.core.Facts().Cur.Text().Buf
 			a.core.HandleEvent(coretest.Completed(b, b.Cur, []core.CompletionItem{{
 				Label: bad, Detail: bad, Kind: 0, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 			}}))
 		}),
-		"palette item": badPopup(t, core.PopupPalette, func(a *App) {
+		"palette item": badPopup(t, core.PopupPalette, func(a *testApp) {
 			items := []core.PaletteItem{{Label: core.MsgS(bad), Detail: core.MsgS(bad), About: nil}}
 			inside(a).Pal.Pick(core.MsgS("t"), items, func(int) []core.Effect { return nil })
 		}),
-		"review card": badPopup(t, core.PopupCard, func(a *App) {
+		"review card": badPopup(t, core.PopupCard, func(a *testApp) {
 			inside(a).Review.OpenOnMark(&thread, "a.txt", false)
 		}),
-		"comment title": badPopup(t, core.PopupComposer, func(a *App) {
+		"comment title": badPopup(t, core.PopupComposer, func(a *testApp) {
 			inside(a).Review.Compose(core.MsgS(bad), "", nil, nil)
 		}),
-		"proposal": badPopup(t, core.PopupProposal, func(a *App) {
+		"proposal": badPopup(t, core.PopupProposal, func(a *testApp) {
 			inside(a).Proposals.Add("x", a.core.Facts().Cur.Text().Path(), "foo\n", bad+"\n")
 		}),
 		"compare bar":   {draw.Bar(prDiff(t, pr).Head[0], 300)},
@@ -131,5 +131,6 @@ func prDiff(t *testing.T, pr *core.PrInfo) core.Screen {
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	*coretest.DiffParts(inside(a).Desk.Diff()).On, *coretest.DiffParts(inside(a).Desk.Diff()).Base, *coretest.DiffParts(inside(a).Desk.Diff()).Pr, *coretest.DiffParts(inside(a).Desk.Diff()).Err = true, core.BasePR, pr, core.MsgS(bad)
-	return a.core.Screen(a.room(a.layout()))
+	a.settle()
+	return a.core.Screen(a.room())
 }

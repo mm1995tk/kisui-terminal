@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"flag"
@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -22,14 +23,14 @@ import (
 // testdata/render/<name>.txt. After an intended change of the look, rewrite
 // them with
 //
-//	go test ./ui/tui -run TestRenderGolden -update
+//	go test ./apps/editor/tui -run TestRenderGolden -update
 //
 // and look at the diff.
 var updateGolden = flag.Bool("update", false, "rewrite the golden files of TestRenderGolden")
 
 // goldenFrame is what a.render() draws, as plain text with trailing spaces
 // trimmed and the temporary directory replaced by <root>.
-func goldenFrame(a *App) string {
+func goldenFrame(a *testApp) string {
 	rows := strings.Split(ansi.Strip(a.render()), "\n")
 	for i, r := range rows {
 		rows[i] = strings.TrimRight(r, " ")
@@ -38,7 +39,7 @@ func goldenFrame(a *App) string {
 	return strings.ReplaceAll(s, *inside(a).Root, "<root>")
 }
 
-func checkGolden(t *testing.T, name string, a *App) {
+func checkGolden(t *testing.T, name string, a *testApp) {
 	t.Helper()
 	got := goldenFrame(a)
 	path := filepath.Join("testdata", "render", name+".txt")
@@ -64,7 +65,7 @@ const goldenSrc = "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Printl
 
 // goldenApp is a 100x30 editor on a.txt, a file with no language server, so the status line
 // does not depend on what is installed. The UI language is fixed to Japanese.
-func goldenApp(t *testing.T) *App {
+func goldenApp(t *testing.T) *testApp {
 	t.Helper()
 	dict.SetLang(dict.Ja)
 	t.Cleanup(func() { dict.SetLang(dict.Default) })
@@ -193,7 +194,7 @@ func TestRenderGolden(t *testing.T) {
 
 	t.Run("search", func(t *testing.T) {
 		a := goldenApp(t)
-		drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("fmt", false)))
+		a.run(a.core.SearchWindow().OpenArgs("fmt", false))
 		if !inside(a).Search.Open() || len(inside(a).Search.Res().Hits) == 0 {
 			t.Fatalf("search not showing hits: open=%v", inside(a).Search.Open())
 		}
@@ -237,18 +238,6 @@ func TestRenderGolden(t *testing.T) {
 	})
 }
 
-// render is the frame renderFrame draws, without the cursor.
-func (a *App) render() string {
-	a.fit()
-	return a.renderFrameText()
-}
-
-// renderFrameText is the frame renderFrame draws from the state as it is, without
-// fit first.
-func (a *App) renderFrameText() string {
-	frame, _ := a.renderFrame()
-	return frame
-}
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
@@ -264,11 +253,12 @@ func TestLineStates(t *testing.T) {
 	if s.Mode != "NOR" || s.Msg.String() != "失敗" || !s.MsgErr || s.Position.String() != "1:2" {
 		t.Errorf("status = %+v", s)
 	}
-	if ps := a.core.Popups(a.room(a.layout())); len(ps) != 0 {
+	if ps := a.core.Popups(a.room()); len(ps) != 0 {
 		t.Errorf("lines are open: %+v", ps)
 	}
 	keys(a, "%", "s", "w", "q")
-	if f := boxOf(t, a, core.PopupCmdline).Of.Fields[0]; f.Label != "s" || f.Text != "wq" || f.Cursor != 2 {
+	line, _ := popupOf(a, core.PopupCmdline)
+	if f := line.Fields[0]; f.Label != "s" || f.Text != "wq" || f.Cursor != 2 {
 		t.Errorf("command line = %+v", f)
 	}
 }

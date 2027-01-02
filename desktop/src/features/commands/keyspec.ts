@@ -1,10 +1,10 @@
 // キーの書き方（"Cmd+Shift+D" のような文字列）と、KeyboardEvent がそれに当たるかの判定。
 // コマンドの表（commands.ts）が、Shortcut を文字列で持ち、案内の表示と実際の判定の両方にこれを使う。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
-import { isComposingKey } from "#ui-kit/ime.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
 import { T } from "../../i18n/index.ts";
-import type { KeyLike } from "./guiKeys.ts";
+import type { KeyLike } from "./gui_keys.ts";
 
 /** Shortcut 1 つを分けたもの。key は小文字の字か、Enter・Tab・Space・Escape・Backspace・=・-・数字。 */
 export interface KeySpec {
@@ -87,4 +87,43 @@ export function isModifierOnly(e: { key: string }): boolean {
     "CapsLock",
     "OS",
   ].includes(e.key);
+}
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+  const { composing, press } = await import("../../../tests/support/keys.ts");
+
+  it.each<[string, string, boolean]>([
+    ["Cmd+Shift+D", "Cmd+Shift+D", true],
+    // 修飾キーが多くても少なくても当たらない
+    ["Cmd+Shift+D", "Cmd+d", false],
+    ["Cmd+Shift+D", "Cmd+Alt+Shift+D", false],
+    ["Cmd+Shift+D", "Ctrl+Cmd+Shift+D", false],
+    ["Cmd+-", "Cmd+Shift+_", false],
+    // + と = は、Shift の有る無しを見ない（US 配列の + は Shift を伴う）
+    ["Ctrl+=", "Ctrl+=", true],
+    ["Ctrl+=", "Ctrl+Shift++", true],
+    ["Ctrl++", "Ctrl+=", true],
+    ["Ctrl+Space", "Ctrl+Space", true],
+    ["Ctrl+Alt+ArrowLeft", "Ctrl+Alt+ArrowLeft", true],
+  ])("%s に、%s を押すと当たるか：%s", (spec, keys, want) => {
+    expect(matchSpec(press(keys), parseSpec(spec))).toBe(want);
+  });
+
+  it("字が変わる配列・入力方式では、物理キーでも当たる。かな漢字変換の間は当たらない", () => {
+    for (const [spec, code] of [
+      ["Alt+N", "KeyN"],
+      ["Alt+1", "Numpad1"],
+      ["Alt+-", "Minus"],
+    ])
+      expect(matchSpec(press("Alt+˜", { code }), parseSpec(spec)), spec).toBe(
+        true,
+      );
+    for (const e of composing("Cmd+d"))
+      expect(matchSpec(e, parseSpec("Cmd+D"))).toBe(false);
+  });
+
+  it("知らない修飾キーは投げる", () => {
+    expect(() => parseSpec("Super+K")).toThrow();
+  });
 }

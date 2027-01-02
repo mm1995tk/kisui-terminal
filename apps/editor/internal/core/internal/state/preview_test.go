@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"image"
@@ -23,7 +23,7 @@ func (f *previewFront) ImageClosed(id uint32) { f.closed = append(f.closed, id) 
 
 // coreWithPreview is a State with a Markdown file that says text open and its
 // preview beside it, and dir, the folder it is in, with the image a.png.
-func coreWithPreview(t *testing.T, text string) (a *State, f *previewFront, dir string) {
+func coreWithPreview(t *testing.T, text string) (a *editor, f *previewFront, dir string) {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	dir = t.TempDir()
@@ -43,7 +43,7 @@ func coreWithPreview(t *testing.T, text string) (a *State, f *previewFront, dir 
 	previewFront2 := previewFront{testFront: front, closed: nil}
 	f = &previewFront2
 	a.SetPort(f)
-	a.settings.Config.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
+	inside(a).Cfg.Editor.MermaidCommand = "cp " + markdown.ShellQuote(filepath.Join(dir, "a.png")) + " {out}"
 	a.Preview().Toggle()
 	return a, f, dir
 }
@@ -71,7 +71,7 @@ func TestPreviewDrawsADiagram(t *testing.T) {
 	if effs := a.HandleEvent(onlyEffect[event.Run](t, a.HandleEvent(wait.Fire)).Run()); effs != nil {
 		t.Fatalf("got %#v", effs)
 	}
-	images := a.previews().Pane(a.desk.CurText(), 40, 20).Preview.Images
+	images := a.Panes().Previews.Pane(a.Facts().Cur.Text(), 40, 20).Preview.Images
 	if len(images) != 1 || a.Images().Named(images[0].Image.Blob) == nil {
 		t.Fatalf("the diagram is not in the preview: %+v", images)
 	}
@@ -88,7 +88,7 @@ func TestPreviewLoadsAndClosesAnImage(t *testing.T) {
 	if shown == nil || len(f.closed) != 0 {
 		t.Fatalf("shown %v, closed %v", shown, f.closed)
 	}
-	a.desk.CurText().Buf.Insert("text ") // it has no line of its own any more
+	a.Facts().Cur.Text().Buf.Insert("text ") // it has no line of its own any more
 	if effs := a.PreviewMedia().Sync(); effs != nil || !slices.Equal(f.closed, []uint32{shown.Id}) {
 		t.Fatalf("got %#v, closed %v, want %d", effs, f.closed, shown.Id)
 	}

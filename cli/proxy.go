@@ -62,14 +62,16 @@ func runProxy(args []string) int {
 		CA:      ca,
 		Store:   store,
 		RootCAs: nil,
+		Connect: nil,
 		Log:     nil,
 	})
+	// Before the introduction: who reads it may stop the proxy at once.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
 		fmt.Fprintln(os.Stderr, "# "+dict.Current().ProxyOpen(ln.Addr().String()))
 	}
 	fmt.Fprint(os.Stderr, proxyIntro(ln.Addr().String(), ca))
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		<-ctx.Done()
 		p.Close()

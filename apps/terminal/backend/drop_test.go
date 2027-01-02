@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"encoding/base64"
@@ -110,46 +110,60 @@ func TestPutFileRefusesSharedFolder(t *testing.T) {
 	}
 }
 
-// 次に置くとき、古いものだけを消す。
+// 次に置くとき、7 日より前に置いたものだけを消す。
 func TestPutFileRemovesOldFiles(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
-	now := time.Now()
-	old, err := newDropPath("a", now)
-	if err != nil {
-		t.Fatal(err)
+	h := newHost(t)
+	h.start(t, "t1")
+	put := func() string {
+		t.Helper()
+		file, err := putFile(t, h, map[string]any{"termId": "t1", "name": "a"}, "a")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return file
 	}
-	recent, err := newDropPath("a", now)
-	if err != nil {
-		t.Fatal(err)
+	const week = 7 * 24 * time.Hour
+	old, recent := put(), put()
+	for file, age := range map[string]time.Duration{old: week + time.Hour, recent: week - time.Hour} {
+		at := time.Now().Add(-age)
+		if err := os.Chtimes(filepath.Dir(file), at, at); err != nil {
+			t.Fatal(err)
+		}
 	}
-	at := now.Add(-dropKeep - time.Hour)
-	if err := os.Chtimes(filepath.Dir(old), at, at); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := newDropPath("a", now); err != nil {
-		t.Fatal(err)
-	}
+	put()
 	if _, err := os.Stat(filepath.Dir(old)); !os.IsNotExist(err) {
 		t.Errorf("old: %v", err)
 	}
-	if _, err := os.Stat(filepath.Dir(recent)); err != nil {
+	if _, err := os.Stat(recent); err != nil {
 		t.Errorf("recent: %v", err)
 	}
 }
 
-func TestDropName(t *testing.T) {
+// どんな名前を言われても、置き場の中の 1 つのファイルになる。拡張子は残る。
+func TestPutFileName(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	h := newHost(t)
+	h.start(t, "t1")
 	long := strings.Repeat("あ", 100)
 	for in, want := range map[string]string{
 		"shot.png":         "shot.png",
 		"../../etc/passwd": "passwd",
 		"..":               "file",
-		"":                 "file",
+		"a/":               "file",
 		"a\x1b[201~\n.png": "a_[201~_.png",
-		"a\xff.png":        "a_.png",
 		long + ".png":      strings.Repeat("あ", 65) + ".png",
 	} {
-		if got := dropName(in); got != want {
-			t.Errorf("dropName(%q) = %q, want %q", in, got, want)
+		file, err := putFile(t, h, map[string]any{"termId": "t1", "name": in}, "x")
+		if err != nil {
+			t.Errorf("%q: %v", in, err)
+			continue
+		}
+		if got := filepath.Base(file); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+		if b, err := os.ReadFile(file); err != nil || string(b) != "x" {
+			t.Errorf("%q: %q, %v", in, b, err)
 		}
 	}
 }

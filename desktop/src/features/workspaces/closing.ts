@@ -4,7 +4,7 @@
 import { batch, createEffect, createSignal, untrack } from "solid-js";
 
 import { T } from "../../i18n/index.ts";
-import type { PageTabs } from "../apps/pageTabs.ts";
+import type { PageTabs } from "../apps/page_tabs.ts";
 import type { AppStates } from "../apps/states.ts";
 import type { ReportProblem } from "../problem.ts";
 import {
@@ -13,17 +13,16 @@ import {
   type CloseRefusal,
 } from "../sessions/closing.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { type AskPlace, type CloseAsk } from "./closeAsk.ts";
+import { type AskPlace, type CloseAsk } from "./close_ask.ts";
 import {
   createCloseConsents,
   inWorkspace,
   type CloseConsent,
   type Losses,
-} from "./closeConsent.ts";
+} from "./close_consent.ts";
 import { dropTab } from "./membership.ts";
 import {
   browserKey,
-  displayName,
   gwsOfTerm,
   refKey,
   removeGws,
@@ -31,8 +30,10 @@ import {
   termsOf,
   type GwsState,
 } from "./model.ts";
-import { rowNear, type Row } from "./rows.ts";
-import type { ShownPages } from "./shownPages.ts";
+import { displayName } from "./names.ts";
+import { type Row } from "./rows.ts";
+import { rowNear } from "./row_position.ts";
+import type { ShownPages } from "./shown_pages.ts";
 
 /** ワークスペースを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */
 export function createWorkspaceClosing(deps: {

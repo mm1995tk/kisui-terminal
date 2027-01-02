@@ -1,4 +1,4 @@
-package regular
+package regular_test
 
 import (
 	"errors"
@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
 // within fails the test when f does not return soon.
@@ -34,14 +36,14 @@ func TestReadsOnlyRegularFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{device, fifo, dir} {
-		if err := within(t, func() error { _, err := ReadFile(p); return err }); !errors.Is(err, ErrNotRegular) {
+		if err := within(t, func() error { _, err := regular.ReadFile(p); return err }); !errors.Is(err, regular.ErrNotRegular) {
 			t.Errorf("ReadFile(%s): %v", p, err)
 		}
-		if err := within(t, func() error { _, err := Read(p, 10); return err }); !errors.Is(err, ErrNotRegular) {
+		if err := within(t, func() error { _, err := regular.Read(p, 10); return err }); !errors.Is(err, regular.ErrNotRegular) {
 			t.Errorf("Read(%s): %v", p, err)
 		}
 	}
-	if _, err := ReadFile(filepath.Join(dir, "none")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := regular.ReadFile(filepath.Join(dir, "none")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a missing file: %v", err)
 	}
 }
@@ -56,10 +58,10 @@ func TestReadStopsAtTheLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, p := range []string{p, link} {
-		if b, err := Read(p, 5); err != nil || string(b) != "12345" {
+		if b, err := regular.Read(p, 5); err != nil || string(b) != "12345" {
 			t.Errorf("at the limit: %q, %v", b, err)
 		}
-		if _, err := Read(p, 4); !errors.Is(err, ErrTooLarge) {
+		if _, err := regular.Read(p, 4); !errors.Is(err, regular.ErrTooLarge) {
 			t.Errorf("over the limit: %v", err)
 		}
 	}

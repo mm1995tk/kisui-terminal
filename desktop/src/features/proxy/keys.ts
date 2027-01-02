@@ -1,7 +1,7 @@
 // プロキシのパネル（#409）にキーがあるときのキーの判定（場所のキー。docs/key-design.md の 5 章）。
-// `?` の一覧に出す表は features/commands/placeKeys.ts の proxy。DOM には触らない（node --test で確かめられる）。
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { KeyLike } from "../commands/guiKeys.ts";
+// `?` の一覧に出す表は features/commands/place_keys.ts の proxy。DOM には触らない。
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { KeyLike } from "../commands/gui_keys.ts";
 
 /**
  * パネルのキーの動き。next・prev・first・last：一覧で選ぶ通信を動かす。side：中身の「要求」と「応答」を切り替える。
@@ -89,4 +89,49 @@ export function proxyEditKey(e: KeyLike, mac: boolean): ProxyEditKey | null {
   )
     return "cancel";
   return null;
+}
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+  const { composing, press, presses } =
+    await import("../../../tests/support/keys.ts");
+
+  it("パネルのキー：一覧を動かす・中身を切り替える・戻る・閉じるなど", () => {
+    const table: [string, ProxyPanelKey][] = [
+      ["j", "next"],
+      ["ArrowUp", "prev"],
+      ["g", "first"],
+      ["G", "last"],
+      ["Tab Shift+Tab l", "side"],
+      ["Escape", "back"],
+      ["q", "close"],
+      ["e", "edit"],
+      ["i", "hold"],
+      ["f", "forward"],
+      ["d", "drop"],
+      ["t", "http"],
+    ];
+    for (const [keys, want] of table)
+      for (const [k, e] of presses(keys))
+        expect(proxyPanelKey(e), k).toBe(want);
+  });
+
+  it("パネルは、修飾キーつき・ほかのキーを受けない（リーダーや Shortcut に残す）", () => {
+    for (const [k, e] of presses("Ctrl+j Cmd+k x ?"))
+      expect(proxyPanelKey(e), k).toBeNull();
+  });
+
+  it("要求を書き換える欄（#410）では、Cmd+Enter（macOS）・Ctrl+Enter（ほか）で送り、Esc でやめる", () => {
+    expect(proxyEditKey(press("Cmd+Enter"), true)).toBe("send");
+    expect(proxyEditKey(press("Ctrl+Enter"), false)).toBe("send");
+    expect(proxyEditKey(press("Escape"), true)).toBe("cancel");
+  });
+
+  it("Enter だけ・ほかの修飾キー・字・変換の確定は、欄に残す", () => {
+    for (const [k, e] of presses("Enter Ctrl+Enter Cmd+Shift+Enter e q"))
+      expect(proxyEditKey(e, true), k).toBeNull();
+    expect(proxyEditKey(press("Cmd+Enter"), false)).toBeNull();
+    for (const e of composing("Cmd+Enter"))
+      expect(proxyEditKey(e, true)).toBeNull();
+  });
 }

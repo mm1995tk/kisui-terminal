@@ -1,4 +1,4 @@
-package prhost
+package prhost_test
 
 import (
 	"encoding/json"
@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
@@ -24,27 +25,33 @@ import (
 // host the user named "forgejo" or "gitea". A name that only looks like one
 // is GitHub, and GitHub and GitLab stay what they were.
 func TestForgejoHostKind(t *testing.T) {
-	named := map[string]string{"git.example.com": "forgejo", "code.example.com": "gitea", "codeberg.org": "github", "fj-work": "forgejo"}
+	kind := kinds(t)
+	root := glabfake.Repo(t, "https://example.com/o/r.git")
+	on := func(host string) string {
+		glGit(t, root, "remote", "set-url", "origin", "git@"+host+":o/r.git")
+		return kind(root)
+	}
+	prSettingsFor(t, map[string]string{"git.example.com": "forgejo", "code.example.com": "gitea", "codeberg.org": "github", "fj-work": "forgejo"}, "")
 	for host, want := range map[string]string{
-		"codeberg.org":          hostGitHub, // the user says otherwise
-		"gitea.com":             hostGitea,
-		"git.example.com":       prdata.Forgejo,
-		"code.example.com":      hostGitea,
-		"fj-work":               prdata.Forgejo, // an alias, named by the user
-		"forgejo.example.com":   hostGitHub,     // a name that looks like Forgejo is not enough
-		"gitea.example.com":     hostGitHub,
-		"codeberg.org.evil.com": hostGitHub,
-		"codeberg.page":         hostGitHub,
-		"github.com":            hostGitHub,
-		"gitlab.com":            prdata.GitLab,
-		"":                      hostGitHub,
+		"codeberg.org":          onGitHub, // the user says otherwise
+		"gitea.com":             onForgejo,
+		"git.example.com":       onForgejo,
+		"code.example.com":      onForgejo,
+		"fj-work":               onForgejo, // an alias, named by the user
+		"forgejo.example.com":   onGitHub,  // a name that looks like Forgejo is not enough
+		"gitea.example.com":     onGitHub,
+		"codeberg.org.evil.com": onGitHub,
+		"codeberg.page":         onGitHub,
+		"github.com":            onGitHub,
+		"gitlab.com":            onGitLab,
 	} {
-		if got := prHostKind(host, named); got != want {
-			t.Errorf("prHostKind(%q) = %q, want %q", host, got, want)
+		if got := on(host); got != want {
+			t.Errorf("%s is %s, want %s", host, got, want)
 		}
 	}
-	if got := prHostKind("codeberg.org", nil); got != prdata.Forgejo {
-		t.Errorf("codeberg.org = %q", got)
+	prSettingsFor(t, nil, "")
+	if got := on("codeberg.org"); got != onForgejo {
+		t.Errorf("codeberg.org, which nobody named, is %s", got)
 	}
 }
 
@@ -52,39 +59,29 @@ func TestForgejoHostKind(t *testing.T) {
 // the folders that were on GitHub or GitLab still are.
 func TestForgejoHostOfFolder(t *testing.T) {
 	prSettingsFor(t, map[string]string{"git.example.com": "forgejo", "code.example.com": "gitea", "gl.example.com": "gitlab"}, "")
-	kind := func(root string) string {
-		switch prHostOf(root).(type) {
-		case githubHost:
-			return hostGitHub
-		case gitlabHost:
-			return prdata.GitLab
-		case forgejoHost:
-			return prdata.Forgejo
-		}
-		return "?"
-	}
-	if got := kind(t.TempDir()); got != hostGitHub {
+	kind := kinds(t)
+	if got := kind(t.TempDir()); got != onGitHub {
 		t.Errorf("a folder that is not a repository is on %s", got)
 	}
 	for url, want := range map[string]string{
-		"":                           hostGitHub,
-		"https://github.com/o/r.git": hostGitHub,
-		"git@github.com:o/r.git":     hostGitHub,
-		"git@github.example-corp.com:team/app.git": hostGitHub,
-		"work:o/r.git":                          hostGitHub,
-		"/srv/git/r.git":                        hostGitHub,
-		"https://gitlab.com/group/r.git":        prdata.GitLab,
-		"https://gl.example.com/group/r.git":    prdata.GitLab,
-		"https://codeberg.org/o/r.git":          prdata.Forgejo,
-		"git@codeberg.org:o/r.git":              prdata.Forgejo,
-		"ssh://git@codeberg.org/o/r.git":        prdata.Forgejo,
-		"https://gitea.com/o/r.git":             prdata.Forgejo,
-		"ssh://git@git.example.com:2222/o/r":    prdata.Forgejo,
-		"https://code.example.com/o/r.git":      prdata.Forgejo,
-		"https://forgejo.example.com/o/r.git":   hostGitHub, // nobody named it
-		"https://example.com/codeberg.org/o/r":  hostGitHub,
-		"https://codeberg.org.example.com/o/r":  hostGitHub,
-		"https://user@Codeberg.org:443/o/r.git": prdata.Forgejo,
+		"":                           onGitHub,
+		"https://github.com/o/r.git": onGitHub,
+		"git@github.com:o/r.git":     onGitHub,
+		"git@github.example-corp.com:team/app.git": onGitHub,
+		"work:o/r.git":                          onGitHub,
+		"/srv/git/r.git":                        onGitHub,
+		"https://gitlab.com/group/r.git":        onGitLab,
+		"https://gl.example.com/group/r.git":    onGitLab,
+		"https://codeberg.org/o/r.git":          onForgejo,
+		"git@codeberg.org:o/r.git":              onForgejo,
+		"ssh://git@codeberg.org/o/r.git":        onForgejo,
+		"https://gitea.com/o/r.git":             onForgejo,
+		"ssh://git@git.example.com:2222/o/r":    onForgejo,
+		"https://code.example.com/o/r.git":      onForgejo,
+		"https://forgejo.example.com/o/r.git":   onGitHub, // nobody named it
+		"https://example.com/codeberg.org/o/r":  onGitHub,
+		"https://codeberg.org.example.com/o/r":  onGitHub,
+		"https://user@Codeberg.org:443/o/r.git": onForgejo,
 	} {
 		if got := kind(glabfake.Repo(t, url)); got != want {
 			t.Errorf("origin %q is on %s, want %s", url, got, want)
@@ -93,7 +90,7 @@ func TestForgejoHostOfFolder(t *testing.T) {
 	// only origin counts
 	root := glabfake.Repo(t, "https://github.com/o/r.git")
 	glGit(t, root, "remote", "add", "upstream", "https://codeberg.org/o/r.git")
-	if got := kind(root); got != hostGitHub {
+	if got := kind(root); got != onGitHub {
 		t.Errorf("another remote on Codeberg made the folder %s", got)
 	}
 	// a folder that is not trusted is read the same way
@@ -101,24 +98,14 @@ func TestForgejoHostOfFolder(t *testing.T) {
 	root = glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	extcmd.Restrict(root, extcmd.Full)
 	defer extcmd.Restrict(root, extcmd.Off)
-	if got := kind(root); got != prdata.Forgejo {
+	if got := kind(root); got != onForgejo {
 		t.Errorf("a folder that is not trusted is on %s", got)
 	}
 }
 
-// In a folder that is not trusted tea runs only for the API, with the
-// restriction's environment, and the checkout of a pull request (which is
-// git here) does not run.
+// In a folder that is not trusted the pull request is read through the API,
+// and its checkout (which is git here) does not run.
 func TestRestrictedTea(t *testing.T) {
-	args, env, err := extcmd.RestrictedArgs("tea", []string{"api", "--remote", "origin", "--include", "--method", "GET", "version"})
-	if err != nil || !env || strings.Join(args, " ") != "api --remote origin --include --method GET version" {
-		t.Errorf("tea api: %v, %v, %v", args, env, err)
-	}
-	for _, args := range [][]string{{"pr", "checkout", "7"}, {"pulls", "checkout", "7"}, {"clone", "o/r"}, {"login", "add"}, {}} {
-		if _, _, err := extcmd.RestrictedArgs("tea", args); !errors.Is(err, extcmd.ErrRestricted) {
-			t.Errorf("tea %v: err = %v", args, err)
-		}
-	}
 	untrusted(t)
 	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	extcmd.Restrict(root, extcmd.Guard)
@@ -129,7 +116,7 @@ func TestRestrictedTea(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
 	info := prdata.Info{
@@ -147,7 +134,7 @@ func TestRestrictedTea(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	if err := Checkout(root, &info); !errors.Is(err, extcmd.ErrRestricted) {
+	if err := prhost.Checkout(root, &info); !errors.Is(err, extcmd.ErrRestricted) {
 		t.Errorf("the checkout in a folder that is not trusted: err = %v", err)
 	}
 	checkTea(t, "restricted checkout", calls, "GET repos/{owner}/{repo}/pulls/7")
@@ -169,38 +156,36 @@ type teaAnswer struct {
 	total  int
 	body   string
 	stderr string // in place of the status and the headers
-	err    error  // tea itself failed
+	fails  bool   // tea itself failed, and says stderr
 }
 
-// fakeTea replaces tea for the test: answer gives the answer of the server
-// to a request. It checks that tea is run as `tea api --remote origin
+// fakeTea puts a tea in PATH for the test: answer gives the answer of the
+// server to a request. It checks that tea is run as `tea api --remote origin
 // --include --method <method> [--data @-] <endpoint>`, and returns the runs
 // so far, as "<method> <endpoint>[ <<< <body>]".
 func fakeTea(t *testing.T, answer func(method, endpoint, body string) teaAnswer) *[]teaCall {
 	t.Helper()
 	var calls []teaCall
-	old := teaRun
-	teaRun = func(dir string, stdin []byte, args ...string) ([]byte, []byte, error) {
-		line := strings.Join(args, " ")
-		want := "api --remote origin --include --method "
-		ok := len(args) >= 7 && strings.HasPrefix(line, want)
-		if ok && stdin != nil {
-			ok = len(args) == 9 && args[6] == "--data" && args[7] == "@-" && json.Valid(stdin)
+	standIn(t, "tea", func(r run) printed {
+		args := r.Args
+		ok := len(args) >= 7 && strings.HasPrefix(r.line(), "api --remote origin --include --method ")
+		if ok && r.Stdin != "" {
+			ok = len(args) == 9 && args[6] == "--data" && args[7] == "@-" && json.Valid([]byte(r.Stdin))
 		} else if ok {
 			ok = len(args) == 7
 		}
 		if !ok {
-			t.Errorf("ran tea %v (stdin %q)", args, stdin)
-			return nil, nil, errors.New("not tea api")
+			t.Errorf("ran tea %v (stdin %q)", args, r.Stdin)
+			return printed{Out: "", Err: "not tea api", Status: 1}
 		}
 		method, endpoint := args[5], args[len(args)-1]
-		calls = append(calls, teaCall{args: method + " " + endpoint, stdin: string(stdin)})
-		a := answer(method, endpoint, string(stdin))
-		if a.err != nil {
-			return nil, []byte(a.stderr), a.err
+		calls = append(calls, teaCall{args: method + " " + endpoint, stdin: r.Stdin})
+		a := answer(method, endpoint, r.Stdin)
+		if a.fails {
+			return printed{Out: "", Err: a.stderr, Status: 1}
 		}
 		if a.stderr != "" {
-			return []byte(a.body), []byte(a.stderr), nil
+			return printed{Out: a.body, Err: a.stderr, Status: 0}
 		}
 		if a.status == 0 {
 			a.status = 200
@@ -209,9 +194,8 @@ func fakeTea(t *testing.T, answer func(method, endpoint, body string) teaAnswer)
 		if a.total != 0 {
 			head += fmt.Sprintf("X-Total-Count: %d\n", max(a.total, 0))
 		}
-		return []byte(a.body), []byte(head + "\n"), nil
-	}
-	t.Cleanup(func() { teaRun = old })
+		return printed{Out: a.body, Err: head + "\n", Status: 0}
+	})
 	return &calls
 }
 
@@ -225,7 +209,7 @@ func fjList(body string) teaAnswer {
 			total:  -1,
 			status: 0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	}
 	return teaAnswer{
@@ -233,7 +217,7 @@ func fjList(body string) teaAnswer {
 		total:  len(items),
 		status: 0,
 		stderr: "",
-		err:    nil,
+		fails:  false,
 	}
 }
 
@@ -278,7 +262,7 @@ func TestForgejoPullRequests(t *testing.T) {
 				total:  2,
 				status: 0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return teaAnswer{
@@ -286,13 +270,12 @@ func TestForgejoPullRequests(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
 	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
-	h := forgejoHost{root: root}
 
-	prs, err := h.listPRs()
+	prs, err := prhost.List(root)
 	if err != nil || len(prs) != 2 || prs[0].Number != 7 || prs[0].Title != "t" || prs[0].HeadRefName != "feature" || !prs[0].IsDraft || prs[0].Author.Login != "u" || prs[1].Number != 8 || prs[1].Author.Login != "ghost" {
 		t.Errorf("prs = %+v, %v", prs, err)
 	}
@@ -300,13 +283,13 @@ func TestForgejoPullRequests(t *testing.T) {
 
 	// the branch is asked for, and picked here too: a server that does not
 	// know the parameter gives every pull request
-	prs, err = h.branchPRs("feature")
+	prs, err = prhost.OfBranch(root, "feature")
 	if err != nil || len(prs) != 1 || prs[0].Number != 7 {
 		t.Errorf("the pull requests of the branch = %+v, %v", prs, err)
 	}
 	checkTea(t, "branch", calls, "GET "+fjPulls+"?state=open&head=feature&limit=50&page=1")
 	// the name is escaped: it has no placeholder for tea and no parameter
-	if _, err := h.branchPRs("feat/a b&state=all{owner}#x"); err != nil {
+	if _, err := prhost.OfBranch(root, "feat/a b&state=all{owner}#x"); err != nil {
 		t.Fatal(err)
 	}
 	checkTea(t, "branch name", calls, "GET "+fjPulls+"?state=open&head=feat%2Fa+b%26state%3Dall%7Bowner%7D%23x&limit=50&page=1")
@@ -326,7 +309,7 @@ func TestForgejoPullRequests(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: "u"},
 	}
-	pr, err := h.viewPR(7)
+	pr, err := prhost.View(root, 7)
 	if err != nil || *pr != want {
 		t.Errorf("pr = %+v, %v", pr, err)
 	}
@@ -335,12 +318,12 @@ func TestForgejoPullRequests(t *testing.T) {
 	// without a number: the pull request of the branch checked out
 	glGit(t, root, "commit", "-q", "--allow-empty", "-m", "one")
 	glGit(t, root, "checkout", "-q", "-b", "feature")
-	if pr, err = h.viewPR(0); err != nil || *pr != want {
+	if pr, err = prhost.View(root, 0); err != nil || *pr != want {
 		t.Errorf("the pull request of the branch = %+v, %v", pr, err)
 	}
 	checkTea(t, "view by branch", calls, "GET "+fjPulls+"?state=open&head=feature&limit=50&page=1")
 	glGit(t, root, "checkout", "-q", "-b", "none")
-	if _, err = h.viewPR(0); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoPR) {
+	if _, err = prhost.View(root, 0); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoPR) {
 		t.Errorf("a branch without a pull request: err = %v", err)
 	}
 	*calls = nil
@@ -356,10 +339,10 @@ func TestForgejoPullRequests(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		})
-		if pr, err := h.viewPR(7); err != nil || pr.State != state {
+		if pr, err := prhost.View(root, 7); err != nil || pr.State != state {
 			t.Errorf("state = %+v, %v, want %s", pr, err, state)
 		}
 	}
@@ -374,27 +357,17 @@ func TestForgejoPullRequests(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		})
-		if _, err := h.viewPR(7); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
+		if _, err := prhost.View(root, 7); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 			t.Errorf("a pull request that cannot be used (%s): err = %v", body, err)
 		}
 	}
-	// through the functions the rest of the editor calls, by the remote
-	fakeTea(t, func(string, string, string) teaAnswer {
-		return teaAnswer{
-			body:   one,
-			status: 0,
-			total:  0,
-			stderr: "",
-			err:    nil,
-		}
-	})
-	if pr, err := View(root, 7); err != nil || pr.Host != prdata.Forgejo {
-		t.Errorf("viewPR in a folder on Codeberg = %+v, %v", pr, err)
-	}
 }
+
+// mostPages is the most pages that are read of a list.
+const mostPages = 40
 
 // A list is read to its end: by the count the server gives, or, without
 // one, until a page is empty (a server may give fewer than it was asked).
@@ -407,7 +380,7 @@ func TestForgejoPages(t *testing.T) {
 		}
 		return "[" + strings.Join(items, ",") + "]"
 	}
-	h := forgejoHost{root: t.TempDir()}
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	// 70 pull requests, 30 a page (the server's own limit), with the count
 	calls := fakeTea(t, func(_, endpoint, _ string) teaAnswer {
 		switch {
@@ -417,7 +390,7 @@ func TestForgejoPages(t *testing.T) {
 				total:  70,
 				status: 0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		case strings.HasSuffix(endpoint, "page=2"):
 			return teaAnswer{
@@ -425,7 +398,7 @@ func TestForgejoPages(t *testing.T) {
 				total:  70,
 				status: 0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return teaAnswer{
@@ -433,10 +406,10 @@ func TestForgejoPages(t *testing.T) {
 			total:  70,
 			status: 0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	prs, err := h.branchPRs("b")
+	prs, err := prhost.OfBranch(root, "b")
 	if err != nil || len(prs) != 70 || prs[69].Number != 70 {
 		t.Errorf("%d pull requests, %v", len(prs), err)
 	}
@@ -451,7 +424,7 @@ func TestForgejoPages(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return teaAnswer{
@@ -459,10 +432,10 @@ func TestForgejoPages(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	if prs, err = h.branchPRs("b"); err != nil || len(prs) != 30 || len(*calls) != 2 {
+	if prs, err = prhost.OfBranch(root, "b"); err != nil || len(prs) != 30 || len(*calls) != 2 {
 		t.Errorf("without a count: %d pull requests in %d requests, %v", len(prs), len(*calls), err)
 	}
 	// the list the user picks from stops at 100
@@ -473,10 +446,10 @@ func TestForgejoPages(t *testing.T) {
 			total:  400,
 			status: 0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	if prs, err = h.listPRs(); err != nil || len(prs) != 100 || len(*calls) != 2 {
+	if prs, err = prhost.List(root); err != nil || len(prs) != 100 || len(*calls) != 2 {
 		t.Errorf("the list: %d pull requests in %d requests, %v", len(prs), len(*calls), err)
 	}
 	// a list that never ends is given up
@@ -488,10 +461,10 @@ func TestForgejoPages(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	if _, err = h.branchPRs("b"); err != nil || len(*calls) != fjMaxPages {
+	if _, err = prhost.OfBranch(root, "b"); err != nil || len(*calls) != mostPages {
 		t.Errorf("a list without an end: %d requests, %v", len(*calls), err)
 	}
 	// a server that gives the same page whatever page is asked for
@@ -501,10 +474,10 @@ func TestForgejoPages(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	if prs, err = h.branchPRs("b"); err != nil || len(prs) != 3 || len(*calls) != 2 {
+	if prs, err = prhost.OfBranch(root, "b"); err != nil || len(prs) != 3 || len(*calls) != 2 {
 		t.Errorf("a server without pages: %d pull requests in %d requests, %v", len(prs), len(*calls), err)
 	}
 	// a count of 0
@@ -514,10 +487,10 @@ func TestForgejoPages(t *testing.T) {
 			total:  -1,
 			status: 0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	if prs, err = h.listPRs(); err != nil || len(prs) != 0 || len(*calls) != 1 {
+	if prs, err = prhost.List(root); err != nil || len(prs) != 0 || len(*calls) != 1 {
 		t.Errorf("an empty list: %v, %d requests, %v", prs, len(*calls), err)
 	}
 }
@@ -525,7 +498,7 @@ func TestForgejoPages(t *testing.T) {
 // What a request that did not go well becomes: tea prints the body of an
 // error and ends well, so the status is read from what --include writes.
 func TestForgejoErrors(t *testing.T) {
-	h := forgejoHost{root: t.TempDir()}
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	for what, c := range map[string]struct {
 		answer teaAnswer
 		want   any // the string of internal/dict, or the text of the error
@@ -535,67 +508,67 @@ func TestForgejoErrors(t *testing.T) {
 			body:   `{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger"}`,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, want: "Forgejo: The target couldn't be found."},
 		"refused": {answer: teaAnswer{
 			status: 422,
 			body:   `{"message":"approve your own pull is not allowed\nmore","url":"u"}`,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, want: "Forgejo: approve your own pull is not allowed"},
 		"no message": {answer: teaAnswer{
 			status: 500,
 			body:   `<html>`,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, want: "Forgejo: HTTP 500"},
 		"no login, tea 0.13": {answer: teaAnswer{
 			body:   `{"message":"x"}`,
 			stderr: "NOTE: no gitea login detected, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n",
 			status: 0,
 			total:  0,
-			err:    nil,
+			fails:  false,
 		}, want: dict.Dict.ForgejoNoLogin},
 		"no login": {answer: teaAnswer{
 			body:   `{"message":"x"}`,
 			stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 200 OK\n",
 			status: 0,
 			total:  0,
-			err:    nil,
+			fails:  false,
 		}, want: dict.Dict.ForgejoNoLogin},
 		"no login, refused": {answer: teaAnswer{
 			stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n",
 			status: 0,
 			total:  0,
 			body:   "",
-			err:    nil,
+			fails:  false,
 		}, want: dict.Dict.ForgejoNoLogin},
 		"tea failed": {answer: teaAnswer{
-			err:    errors.New("tea: no gitea login configured. To start using tea, first run"),
+			fails:  true,
+			stderr: "no gitea login configured. To start using tea, first run\nmore",
 			status: 0,
 			total:  0,
 			body:   "",
-			stderr: "",
 		}, want: "tea: no gitea login configured. To start using tea, first run"},
 		"no status": {answer: teaAnswer{
 			body:   `{"number":7}`,
 			stderr: "\n",
 			status: 0,
 			total:  0,
-			err:    nil,
+			fails:  false,
 		}, want: dict.Dict.ForgejoOldTea},
 		"not JSON": {answer: teaAnswer{
 			body:   `<html>`,
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, want: "invalid character '<' looking for beginning of value"},
 	} {
 		fakeTea(t, func(string, string, string) teaAnswer { return c.answer })
-		_, err := h.viewPR(7)
+		_, err := prhost.View(root, 7)
 		if err == nil {
 			t.Errorf("%s: no error", what)
 			continue
@@ -604,17 +577,41 @@ func TestForgejoErrors(t *testing.T) {
 			t.Errorf("%s: err = %q", what, err)
 		}
 	}
-	// the status line and the count, as tea writes them
-	for stderr, want := range map[string][2]int{
-		"HTTP/2.0 200 OK\nX-Total-Count: 12\n\n":                     {200, 12},
-		"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n\r\n": {404, -1},
-		"x-total-count: 3\nHTTP/2.0 201 Created\n":                   {201, 3},
-		"warning: something\nHTTP/2.0 204 No Content\n":              {204, -1},
-		"":                                    {0, -1},
-		"HTTP/2.0 abc\nX-Total-Count: many\n": {0, -1},
+}
+
+// The status and the number of items of the whole list are read from what tea
+// writes to its standard error: the list is read for as many pages as its
+// items need, one a page here, and to the page after the last of them (the
+// fifth) where the number is not there.
+func TestForgejoStatusAndCount(t *testing.T) {
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
+	for stderr, want := range map[string]struct {
+		pages int
+		err   any // the string of internal/dict, or the text of the error
+	}{
+		"HTTP/2.0 200 OK\nX-Total-Count: 3\n\n":                      {pages: 3, err: nil},
+		"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\n\r\n": {pages: 1, err: "Forgejo: HTTP 404"},
+		"x-total-count: 2\nHTTP/2.0 201 Created\n":                   {pages: 2, err: nil},
+		"warning: something\nHTTP/2.0 204 No Content\n":              {pages: 5, err: nil},
+		"HTTP/2.0 200 OK\nX-Total-Count: many\n":                     {pages: 5, err: nil},
+		"HTTP/2.0 abc\nX-Total-Count: many\n":                        {pages: 1, err: dict.Dict.ForgejoOldTea},
+		"":                                                           {pages: 1, err: dict.Dict.ForgejoOldTea},
 	} {
-		if status, total := fjHead([]byte(stderr)); status != want[0] || total != want[1] {
-			t.Errorf("fjHead(%q) = %d, %d, want %v", stderr, status, total, want)
+		n := 0
+		standIn(t, "tea", func(run) printed {
+			n++
+			body := "[]"
+			if n < 5 {
+				body = fmt.Sprintf(`[{"number":%d,"head":{"ref":"b"}}]`, n)
+			}
+			return printed{Out: body, Err: stderr, Status: 0}
+		})
+		_, err := prhost.OfBranch(root, "b")
+		if n != want.pages {
+			t.Errorf("%q: %d requests, want %d", stderr, n, want.pages)
+		}
+		if want.err == nil && err != nil || want.err != nil && (err == nil || !dicttest.Is(msg.Of(err), want.err)) {
+			t.Errorf("%q: err = %v", stderr, err)
 		}
 	}
 }
@@ -654,7 +651,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			{"id":6,"state":"COMMENT","commit_id":"` + first + `","comments_count":1}]`,
 			status: 0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		},
 		// written at the first commit: line 1 is as it was, line 2 changed
 		// since, the file gone.txt is not there any more
@@ -666,7 +663,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		},
 		// written at the head: a reply on line 1 (an older comment of the
 		// same line, by its commit), line 2 again (a new thread: the line is
@@ -681,7 +678,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		},
 		// an older comment on line 1, read last: it is first in its thread
 		"GET " + fjPulls + "/7/reviews/6/comments": {
@@ -689,7 +686,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		},
 	}
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
@@ -700,7 +697,7 @@ func TestForgejoLoadReview(t *testing.T) {
 				total:  0,
 				body:   "",
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return a
@@ -721,7 +718,7 @@ func TestForgejoLoadReview(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	d, err := LoadReview(root, pr)
+	d, err := prhost.LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -761,12 +758,12 @@ func TestForgejoLoadReview(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return fjList(`[{"id":7,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`)
 	})
-	d, err = LoadReview(root, pr)
+	d, err = prhost.LoadReview(root, pr)
 	if err != nil || len(d.Threads) != 1 || !d.Threads[0].Resolved || d.Threads[0].Lines != prline.Lines(prline.Head, 2, 3) {
 		t.Errorf("a resolved range: %+v, %v", d.Threads, err)
 	}
@@ -778,10 +775,10 @@ func TestForgejoLoadReview(t *testing.T) {
 			body:   `{"message":"boom"}`,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	if _, err := LoadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
+	if _, err := prhost.LoadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
 		t.Errorf("err = %v", err)
 	}
 	info2 := prdata.Info{
@@ -799,7 +796,7 @@ func TestForgejoLoadReview(t *testing.T) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
-	if _, err := LoadReview(root, &info2); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
+	if _, err := prhost.LoadReview(root, &info2); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 		t.Errorf("a pull request without a number: err = %v", err)
 	}
 }
@@ -849,7 +846,7 @@ func TestForgejoThreadLines(t *testing.T) {
 			{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":5}]`,
 			status: 0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		},
 		// written at the first commit (one two NEW three five; the base has
 		// four after three). commit_id is the commit that last changed the
@@ -870,7 +867,7 @@ func TestForgejoThreadLines(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, // one to two of the base
 		// written at the head (TOP one two NEW three FIVE)
 		"GET " + fjPulls + "/7/reviews/2/comments": {body: `[` +
@@ -882,7 +879,7 @@ func TestForgejoThreadLines(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, // one to two of the base
 	}
 	fakeTea(t, func(method, endpoint, _ string) teaAnswer {
@@ -893,7 +890,7 @@ func TestForgejoThreadLines(t *testing.T) {
 				total:  0,
 				body:   "",
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return a
@@ -933,7 +930,7 @@ func TestForgejoThreadLines(t *testing.T) {
 	}
 	check := func(name string, want []string) {
 		t.Helper()
-		d, err := LoadReview(root, pr)
+		d, err := prhost.LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -962,7 +959,7 @@ func TestForgejoThreadLines(t *testing.T) {
 		{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":5}]`,
 		status: 0,
 		stderr: "",
-		err:    nil,
+		fails:  false,
 	}
 	gone := slices.Clone(want)
 	for i, w := range gone[:10] {
@@ -998,7 +995,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 				{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":1}]`,
 				status: 0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		case "GET " + fjPulls + "/7/reviews/1/comments":
 			return teaAnswer{body: `[` +
@@ -1009,7 +1006,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			} // one, without diff_hunk
 		case "GET " + fjPulls + "/7/reviews/2/comments":
 			// written at the head, after the base moved: line 5 of the base
@@ -1019,7 +1016,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return teaAnswer{
@@ -1027,7 +1024,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 			total:  0,
 			body:   "",
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
 	info := prdata.Info{
@@ -1046,7 +1043,7 @@ func TestForgejoBaseLineAfterTheBaseMoved(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	d, err := LoadReview(root, pr)
+	d, err := prhost.LoadReview(root, pr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1078,19 +1075,13 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 		fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 			switch method + " " + endpoint {
 			case "GET " + fjPulls + "/7/reviews?limit=50&page=1":
-				b, _ := json.Marshal([]fjReview{{
-					ID:            1,
-					State:         "COMMENT",
-					CommitID:      commit,
-					CommentsCount: 2,
-					User:          nil,
-				}})
+				b, _ := json.Marshal([]map[string]any{{"id": 1, "state": "COMMENT", "commit_id": commit, "comments_count": 2}})
 				return teaAnswer{
 					total:  1,
 					body:   string(b),
 					status: 0,
 					stderr: "",
-					err:    nil,
+					fails:  false,
 				}
 			case "GET " + fjPulls + "/7/reviews/1/comments":
 				return teaAnswer{body: `[
@@ -1099,7 +1090,7 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 					status: 0,
 					total:  0,
 					stderr: "",
-					err:    nil,
+					fails:  false,
 				}
 			}
 			return teaAnswer{
@@ -1107,7 +1098,7 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 				total:  0,
 				body:   "",
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		})
 		info := prdata.Info{
@@ -1126,7 +1117,7 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 			}{Login: ""},
 		}
 		pr := &info
-		d, err := LoadReview(root, pr)
+		d, err := prhost.LoadReview(root, pr)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1162,6 +1153,51 @@ func fjRepoWithCommits(t *testing.T, before func(root string, i int), texts ...s
 	return root, commits
 }
 
+// linesNow is where comments on each of lines of a.txt, written at commit
+// from, are in a pull request whose head is commit to: the line, or 0 for one
+// that is outdated.
+func linesNow(t *testing.T, root, from, to string, lines ...int) []int {
+	t.Helper()
+	fakeTea(t, func(_, endpoint, _ string) teaAnswer {
+		if !strings.Contains(endpoint, "/comments") {
+			return fjList(fmt.Sprintf(`[{"id":1,"state":"COMMENT","commit_id":%q,"comments_count":%d}]`, from, len(lines)))
+		}
+		var comments []string
+		for i, line := range lines {
+			comments = append(comments, fmt.Sprintf(`{"id":%d,"body":"c","pull_request_review_id":1,"path":"a.txt","commit_id":%q,"position":%d}`, i+1, from, line))
+		}
+		return fjList("[" + strings.Join(comments, ",") + "]")
+	})
+	info := prdata.Info{
+		ID:          "7",
+		Number:      7,
+		HeadRefOid:  to,
+		URL:         "https://codeberg.org/o/r/pulls/7",
+		Host:        prdata.Forgejo,
+		Title:       "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+	}
+	d, err := prhost.LoadReview(root, &info)
+	if err != nil || len(d.Threads) != len(lines) {
+		t.Fatalf("%d threads, %v", len(d.Threads), err)
+	}
+	var now []int
+	for _, th := range d.Threads {
+		_, _, line := sideLines(th)
+		if th.Outdated != (line == 0) {
+			t.Errorf("thread %s: outdated = %v on line %d", th.ID, th.Outdated, line)
+		}
+		now = append(now, line)
+	}
+	return now
+}
+
 // The settings of git do not change how lines are followed: with
 // diff.interHunkContext, git diff would put the lines between two changes
 // that are near into one hunk, and they would count as changed.
@@ -1169,14 +1205,8 @@ func TestFollowLinesWithInterHunkContext(t *testing.T) {
 	prSettingsFor(t, nil, "")
 	root, c := fjRepoWithCommits(t, nil, "1\n2\n3\n4\n5\n6\n", "1\nB\n3\n4\nE\n6\n")
 	glGit(t, root, "config", "diff.interHunkContext", "3")
-	h := forgejoHost{root: root}
-	for line := 3; line <= 4; line++ {
-		if got, found := h.followLines(c[0], c[1], "a.txt", line, 0); got != line || found != lineSame {
-			t.Errorf("line %d: %d, %v, want %d, %v", line, got, found, line, lineSame)
-		}
-	}
-	if _, found := h.followLines(c[0], c[1], "a.txt", 2, 0); found != lineGone {
-		t.Errorf("line 2: %v, want %v", found, lineGone)
+	if got, want := linesNow(t, root, c[0], c[1], 2, 3, 4), []int{0, 3, 4}; !slices.Equal(got, want) {
+		t.Errorf("lines 2 to 4 are at %v, want %v", got, want)
 	}
 }
 
@@ -1189,38 +1219,8 @@ func TestFollowLinesOfFileNotComparedAsText(t *testing.T) {
 			os.WriteFile(filepath.Join(root, ".gitattributes"), []byte("a.txt -diff\n"), 0o644)
 		}
 	}, "1\n2\n3\n4\n", "1\n2\nC\n4\n")
-	if got, found := (forgejoHost{root: root}).followLines(c[0], c[1], "a.txt", 3, 0); got != 0 || found != lineUnknown {
-		t.Errorf("%d, %v, want 0, %v", got, found, lineUnknown)
-	}
-}
-
-// Lines are followed through a diff without context: the hunks above move
-// them, a hunk that touches them (or adds between them) loses them.
-func TestFollowInDiff(t *testing.T) {
-	head := "diff --git a/a.txt b/a.txt\nindex 1..2 100644\n--- a/a.txt\n+++ b/a.txt\n"
-	for _, c := range []struct {
-		name, diff  string
-		line, extra int
-		want        int
-		found       lineFound
-	}{
-		{name: "added at the top", diff: head + "@@ -0,0 +1,2 @@\n+x\n+y\n", line: 1, extra: 0, want: 3, found: lineSame},
-		{name: "added just above", diff: head + "@@ -2,0 +3 @@\n+x\n", line: 3, extra: 0, want: 4, found: lineSame},
-		{name: "added just below", diff: head + "@@ -3,0 +4 @@\n+x\n", line: 3, extra: 0, want: 3, found: lineSame},
-		{name: "removed above", diff: head + "@@ -1,2 +0,0 @@\n-x\n-y\n", line: 3, extra: 0, want: 1, found: lineSame},
-		{name: "changed above and below", diff: head + "@@ -1 +1,3 @@\n-x\n+a\n+b\n+c\n@@ -9 +11 @@\n-y\n+z\n", line: 5, extra: 1, want: 7, found: lineSame},
-		{name: "the line changed", diff: head + "@@ -3 +3 @@\n-x\n+y\n", line: 3, extra: 0, want: 0, found: lineGone},
-		{name: "the line removed", diff: head + "@@ -2,3 +1,0 @@\n-x\n-y\n-z\n", line: 4, extra: 0, want: 0, found: lineGone},
-		{name: "the last line of a range changed", diff: head + "@@ -4 +4 @@\n-x\n+y\n", line: 3, extra: 1, want: 0, found: lineGone},
-		{name: "added inside a range", diff: head + "@@ -3,0 +4 @@\n+x\n", line: 3, extra: 1, want: 0, found: lineGone},
-		{name: "the file removed", diff: "diff --git a/a.txt b/a.txt\ndeleted file mode 100644\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", line: 1, extra: 0, want: 0, found: lineGone},
-		{name: "the file new", diff: "diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+x\n", line: 1, extra: 0, want: 0, found: lineUnknown},
-		{name: "a header that cannot be read", diff: head + "@@ -x +y @@\n", line: 1, extra: 0, want: 0, found: lineUnknown},
-		{name: "not compared as text", diff: "diff --git a/a.txt b/a.txt\nindex 1..2 100644\nBinary files a/a.txt and b/a.txt differ\n", line: 3, extra: 0, want: 0, found: lineUnknown},
-	} {
-		if got, found := followInDiff(c.diff, c.line, c.extra); got != c.want || found != c.found {
-			t.Errorf("%s: %d, %v, want %d, %v", c.name, got, found, c.want, c.found)
-		}
+	if got := linesNow(t, root, c[0], c[1], 3); got[0] != 0 {
+		t.Errorf("line 3 is at %d, want outdated", got[0])
 	}
 }
 
@@ -1243,7 +1243,7 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	h := forgejoHost{root: t.TempDir()}
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	missing := map[string]int{}
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		for part, status := range missing {
@@ -1253,7 +1253,7 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 					body:   `{"message":"gone"}`,
 					total:  0,
 					stderr: "",
-					err:    nil,
+					fails:  false,
 				}
 			}
 		}
@@ -1262,24 +1262,24 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 			body:   `{"id":99}`,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
 	// Gitea
-	if err := h.replyThread(pr, "61:6:12:dir/a b.txt", "hello\n\"q\""); err != nil {
+	if err := prhost.Reply(root, pr, "61:6:12:dir/a b.txt", "hello\n\"q\""); err != nil {
 		t.Fatal(err)
 	}
 	checkTea(t, "reply on Gitea", calls, `POST `+fjPulls+`/7/comments/61/replies <<< {"body":"hello\n\"q\""}`)
 	// Forgejo: no such request, so a comment on the review, on the line
 	missing["/replies"] = 404
-	if err := h.replyThread(pr, "61:6:12:dir/a:b.txt", "hi"); err != nil {
+	if err := prhost.Reply(root, pr, "61:6:12:dir/a:b.txt", "hi"); err != nil {
 		t.Fatal(err)
 	}
 	checkTea(t, "reply on Forgejo", calls,
 		`POST `+fjPulls+`/7/comments/61/replies <<< {"body":"hi"}`,
 		`POST `+fjPulls+`/7/reviews/6/comments <<< {"body":"hi","new_position":12,"path":"dir/a:b.txt"}`)
 	missing["/replies"] = 405
-	if err := h.replyThread(pr, "61:6:-3:a.txt", "hi"); err != nil {
+	if err := prhost.Reply(root, pr, "61:6:-3:a.txt", "hi"); err != nil {
 		t.Fatal(err)
 	}
 	checkTea(t, "reply on the base side", calls,
@@ -1287,21 +1287,21 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 		`POST `+fjPulls+`/7/reviews/6/comments <<< {"body":"hi","old_position":3,"path":"a.txt"}`)
 	// neither: said, with where to reply
 	missing["/reviews/"] = 405
-	if err := h.replyThread(pr, "61:6:12:a.txt", "hi"); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoReply) || !strings.Contains(msg.Of(err).String(), pr.URL) {
+	if err := prhost.Reply(root, pr, "61:6:12:a.txt", "hi"); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoReply) || !strings.Contains(msg.Of(err).String(), pr.URL) {
 		t.Errorf("a server without replies: err = %v", err)
 	}
 	// another refusal is the server's own words, and nothing more is tried
 	*calls = nil
 	missing["/replies"] = 403
-	if err := h.replyThread(pr, "61:6:12:a.txt", "hi"); err == nil || err.Error() != "Forgejo: gone" || len(*calls) != 1 {
+	if err := prhost.Reply(root, pr, "61:6:12:a.txt", "hi"); err == nil || err.Error() != "Forgejo: gone" || len(*calls) != 1 {
 		t.Errorf("a refused reply: err = %v, %d requests", err, len(*calls))
 	}
 	*calls = nil
 	for _, id := range []string{"", "61", "61:6:12", "x:6:12:a.txt", "61:0:12:a.txt", "-1:6:12:a.txt", "61:6:12:", "../x:6:1:a"} {
-		if err := h.replyThread(pr, id, "hi"); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
+		if err := prhost.Reply(root, pr, id, "hi"); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 			t.Errorf("a reply to thread %q: err = %v", id, err)
 		}
-		if err := h.resolveThread(pr, id, true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
+		if err := prhost.Resolve(root, pr, id, true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoBadPR) {
 			t.Errorf("resolving thread %q: err = %v", id, err)
 		}
 	}
@@ -1310,21 +1310,21 @@ func TestForgejoReplyAndResolve(t *testing.T) {
 	}
 
 	clear(missing)
-	if err := h.resolveThread(pr, "61:6:12:a.txt", true); err != nil {
+	if err := prhost.Resolve(root, pr, "61:6:12:a.txt", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.resolveThread(pr, "61:6:12:a.txt", false); err != nil {
+	if err := prhost.Resolve(root, pr, "61:6:12:a.txt", false); err != nil {
 		t.Fatal(err)
 	}
 	checkTea(t, "resolve", calls, "POST "+fjPulls+"/comments/61/resolve", "POST "+fjPulls+"/comments/61/unresolve")
 	for _, status := range []int{404, 405} {
 		missing["/resolve"] = status
-		if err := h.resolveThread(pr, "61:6:12:a.txt", true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoResolve) || !strings.Contains(msg.Of(err).String(), pr.URL) {
+		if err := prhost.Resolve(root, pr, "61:6:12:a.txt", true); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoResolve) || !strings.Contains(msg.Of(err).String(), pr.URL) {
 			t.Errorf("a server without resolving (%d): err = %v", status, err)
 		}
 	}
 	missing["/resolve"] = 403
-	if err := h.resolveThread(pr, "61:6:12:a.txt", true); err == nil || err.Error() != "Forgejo: gone" {
+	if err := prhost.Resolve(root, pr, "61:6:12:a.txt", true); err == nil || err.Error() != "Forgejo: gone" {
 		t.Errorf("a refused resolve: err = %v", err)
 	}
 }
@@ -1349,7 +1349,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	h := forgejoHost{root: t.TempDir()}
+	root := glabfake.Repo(t, "https://codeberg.org/o/r.git")
 	threads := []*prdata.Thread{
 		{
 			Path:     "a.go",
@@ -1388,7 +1388,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 		status: 0,
 		total:  0,
 		stderr: "",
-		err:    nil,
+		fails:  false,
 	}
 	afterPost := ""
 	var userAfterPost *teaAnswer
@@ -1401,7 +1401,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		case method == "GET" && strings.Contains(endpoint, "/reviews?"):
 			if posted && afterPost != "" {
@@ -1417,7 +1417,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 				status: 0,
 				total:  0,
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		case method == "POST":
 			posted = true
@@ -1428,7 +1428,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 				total:  0,
 				body:   "",
 				stderr: "",
-				err:    nil,
+				fails:  false,
 			}
 		}
 		return teaAnswer{
@@ -1436,12 +1436,12 @@ func TestForgejoSubmitReview(t *testing.T) {
 			total:  0,
 			body:   "",
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
 	getPull, getReviews := "GET "+fjPulls+"/7", "GET "+fjPulls+"/7/reviews?limit=50&page=1"
 
-	if err := h.submitReview(pr, "COMMENT", "", threads); err != nil {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err != nil {
 		t.Fatal(err)
 	}
 	checkTea(t, "comment", calls, getPull, getReviews,
@@ -1454,9 +1454,9 @@ func TestForgejoSubmitReview(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
-		if err := h.submitReview(pr, event, "all in all", nil); err != nil {
+		if err := prhost.Submit(root, pr, event, "all in all", nil); err != nil {
 			t.Fatal(err)
 		}
 		checkTea(t, event, calls, getPull, getReviews,
@@ -1469,16 +1469,16 @@ func TestForgejoSubmitReview(t *testing.T) {
 		status: 0,
 		total:  0,
 		stderr: "",
-		err:    nil,
+		fails:  false,
 	}
-	err := h.submitReview(pr, "REQUEST_CHANGES", "b", nil)
-	if but, ok := errors.AsType[*SentBut](err); !ok || !dicttest.Is(but, dict.Dict.ForgejoSentAs) {
+	err := prhost.Submit(root, pr, "REQUEST_CHANGES", "b", nil)
+	if but, ok := errors.AsType[*prhost.SentBut](err); !ok || !dicttest.Is(but, dict.Dict.ForgejoSentAs) {
 		t.Errorf("a review sent as another: err = %v", err)
 	}
 	*calls = nil
 
 	// what Forgejo does not have is refused before anything is asked
-	if err := h.submitReview(pr, "COMMENT", "", []*prdata.Thread{{
+	if err := prhost.Submit(root, pr, "COMMENT", "", []*prdata.Thread{{
 		Path:     "a.go",
 		File:     true,
 		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
@@ -1490,7 +1490,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 	}}); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoNoFilePending) {
 		t.Errorf("a comment on a file: err = %v", err)
 	}
-	if err := h.submitReview(pr, "COMMENT", "", []*prdata.Thread{threads[0], {
+	if err := prhost.Submit(root, pr, "COMMENT", "", []*prdata.Thread{threads[0], {
 		Path:     "a.go",
 		Lines:    prline.Lines(prline.Head, 2, 4),
 		Comments: []prdata.Comment{{Body: "x", Author: "", Created: time.Time{}}},
@@ -1508,7 +1508,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 
 	// the pull request moved on
 	head = strings.Repeat("3", 40)
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoMoved) {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoMoved) {
 		t.Errorf("a pull request that moved: err = %v", err)
 	}
 	checkTea(t, "moved", calls, getPull)
@@ -1516,7 +1516,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 
 	// a review of the user not sent yet would go out with this one
 	reviews = `[{"id":1,"state":"COMMENT","user":{"login":"me"}},{"id":2,"state":"PENDING","user":{"login":"me"}}]`
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoPendingDraft) || !strings.Contains(msg.Of(err).String(), pr.URL) {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoPendingDraft) || !strings.Contains(msg.Of(err).String(), pr.URL) {
 		t.Errorf("with a review not sent: err = %v", err)
 	}
 	checkTea(t, "pending", calls, getPull, getReviews, "GET user")
@@ -1527,9 +1527,9 @@ func TestForgejoSubmitReview(t *testing.T) {
 		status: 0,
 		total:  0,
 		stderr: "",
-		err:    nil,
+		fails:  false,
 	}
-	if err := h.submitReview(pr, "COMMENT", "", threads); err != nil || !posted {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err != nil || !posted {
 		t.Errorf("with another user's review not sent: err = %v", err)
 	}
 	*calls = nil
@@ -1541,10 +1541,10 @@ func TestForgejoSubmitReview(t *testing.T) {
 		body:   `{"message":"CreateCodeComment"}`,
 		total:  0,
 		stderr: "",
-		err:    nil,
+		fails:  false,
 	}
 	afterPost = `[{"id":2,"state":"PENDING","user":{"login":"other"}},{"id":8,"state":"PENDING","user":{"login":"me"}},{"id":9,"state":"COMMENT","user":{"login":"me"}}]`
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
 		t.Errorf("a failed send: err = %v", err)
 	}
 	got := *calls
@@ -1564,25 +1564,25 @@ func TestForgejoSubmitReview(t *testing.T) {
 			body:   `{"message":"x"}`,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, reviews: afterPost},
 		"a user without a login": {user: teaAnswer{
 			body:   `{}`,
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, reviews: afterPost},
 		"a review without a writer": {user: teaAnswer{
 			body:   `{"login":"me"}`,
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}, reviews: `[{"id":2,"state":"PENDING","user":null},{"id":3,"state":"PENDING","user":{"login":""}},{"id":4,"state":"PENDING"}]`},
 	} {
 		posted, userAfterPost, afterPost = false, &c.user, c.reviews
-		if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
+		if err := prhost.Submit(root, pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
 			t.Errorf("a failed send, %s: err = %v", name, err)
 		}
 		got = *calls
@@ -1594,14 +1594,14 @@ func TestForgejoSubmitReview(t *testing.T) {
 	userAfterPost = nil
 	// before the send, a review whose writer cannot be told stops it
 	posted, afterPost, reviews = false, "", `[{"id":2,"state":"PENDING","user":null}]`
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoPendingDraft) || posted {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.ForgejoPendingDraft) || posted {
 		t.Errorf("with a review of no writer not sent: err = %v, posted = %v", err, posted)
 	}
 	*calls = nil
 	// a failure that left nothing deletes nothing
 	posted, afterPost = false, `[]`
 	reviews = `[]`
-	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil {
+	if err := prhost.Submit(root, pr, "COMMENT", "", threads); err == nil {
 		t.Error("a failed send went well")
 	}
 	got = *calls
@@ -1630,6 +1630,7 @@ func fjOrigin(t *testing.T) (root, work string) {
 	glGit(t, work, "push", "-q", "origin", "main", "feature", "feature:refs/pull/7/head", "fork:refs/pull/8/head", "fork:refs/pull/9/head")
 	root = filepath.Join(t.TempDir(), "clone")
 	glGit(t, work, "clone", "-q", "--branch", "main", bare, root)
+	serve(t, root, "git@codeberg.org:o/r.git", bare)
 	return root, work
 }
 
@@ -1655,10 +1656,9 @@ func TestForgejoCheckout(t *testing.T) {
 			status: 0,
 			total:  0,
 			stderr: "",
-			err:    nil,
+			fails:  false,
 		}
 	})
-	h := forgejoHost{root: root}
 	branch := func() string { return glGit(t, root, "rev-parse", "--abbrev-ref", "HEAD") }
 	checkout := func(n int) error {
 		info := prdata.Info{
@@ -1676,7 +1676,7 @@ func TestForgejoCheckout(t *testing.T) {
 			}{Login: ""},
 			Host: "",
 		}
-		return h.checkoutPR(&info)
+		return prhost.Checkout(root, &info)
 	}
 
 	// the branch of the repository, followed
@@ -1754,7 +1754,7 @@ func TestForgejoCheckout(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	h.fetchPR(&info)
+	prhost.Fetch(root, &info)
 	if got := glGit(t, root, "cat-file", "-t", now); got != "commit" {
 		t.Errorf("the head of the pull request after the fetch: %s", got)
 	}
@@ -1781,16 +1781,16 @@ func TestForgejoViewed(t *testing.T) {
 		}{Login: ""},
 	}
 	pr := &info
-	if err := SetViewed(root, pr, "a.txt", true); err != nil {
+	if err := prhost.SetViewed(root, pr, "a.txt", true); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := LoadReview(root, pr); err != nil || !d.Viewed["a.txt"] {
+	if d, err := prhost.LoadReview(root, pr); err != nil || !d.Viewed["a.txt"] {
 		t.Errorf("viewed = %v, %v", d.Viewed, err)
 	}
-	if err := SetViewed(root, pr, "a.txt", false); err != nil {
+	if err := prhost.SetViewed(root, pr, "a.txt", false); err != nil {
 		t.Fatal(err)
 	}
-	if d, err := LoadReview(root, pr); err != nil || d.Viewed["a.txt"] {
+	if d, err := prhost.LoadReview(root, pr); err != nil || d.Viewed["a.txt"] {
 		t.Errorf("viewed after the mark was taken away = %v, %v", d.Viewed, err)
 	}
 }

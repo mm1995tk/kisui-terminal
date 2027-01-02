@@ -1,200 +1,158 @@
-package tui
+package tui_test
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 )
 
-func TestKeyRoundTripsThroughTea(t *testing.T) {
-	for _, m := range []tea.KeyPressMsg{
-		{Code: 'a', Text: "a"},
-		{Code: 's', Mod: tea.ModCtrl},
-		{Code: tea.KeyEnter},
-		{Code: tea.KeyTab, Mod: tea.ModShift},
-		{Code: 'd', Mod: tea.ModCtrl | tea.ModAlt, IsRepeat: true},
-		{Code: tea.KeyF5},
-		{Code: 'a', ShiftedCode: 'A', Text: "A", Mod: tea.ModShift},
-	} {
-		k := keyFromTea(m)
-		if got := keyToTea(k); got != m {
-			t.Errorf("round trip of %v gave %v", m, got)
-		}
-		if k.String() != m.String() {
-			t.Errorf("Key.String() = %q, want %q", k.String(), m.String())
-		}
-	}
-}
-
-func TestMouseFromTea(t *testing.T) {
-	a := newTestApp(t, "hello\n")
-	l := a.layout()
-	m := a.mouseFromTea(tea.MouseClickMsg{X: l.rightX + 4, Y: l.editY + 2, Button: tea.MouseLeft, Mod: tea.ModShift})
-	if m.Region != mouse.RegionEditor || m.Col != 4 || m.Row != l.editY+2-l.top || m.Button != mouse.Left || m.Action != mouse.Press || !m.Shift {
-		t.Errorf("click in the editor: %+v", m)
-	}
-	m = a.mouseFromTea(tea.MouseWheelMsg{X: 1, Y: l.top + 1, Button: tea.MouseWheelDown})
-	if m.Region != mouse.RegionExplorer || m.Button != mouse.WheelDown {
-		t.Errorf("wheel over the tree: %+v", m)
-	}
-	if m = a.mouseFromTea(tea.MouseReleaseMsg{X: 1, Y: l.top + 1}); m.Action != mouse.Release {
-		t.Errorf("release: %+v", m)
-	}
-}
-
-func TestHitTestRegions(t *testing.T) {
-	a := newTestApp(t, "hello\n")
-	a.areas.showTerm = true
-	a.pushLayout()
-	l := a.layout()
+// A key of the terminal reaches the editor with what is held with it: it runs the command
+// that the settings give to that key, and to no other.
+func TestKeysReachTheEditor(t *testing.T) {
 	for _, c := range []struct {
-		name     string
-		x, y     int
-		region   mouse.Region
-		row, col int
+		press tea.KeyPressMsg
+		bound string
+		runs  bool
 	}{
-		{name: "tree", x: 2, y: l.top + 3, region: mouse.RegionExplorer, row: 3, col: 2},
-		{name: "editor title", x: l.rightX + 1, y: l.top, region: mouse.RegionEditor, row: 0, col: 1},
-		{name: "editor text", x: l.rightX + 5, y: l.editY + 1, region: mouse.RegionEditor, row: l.editY - l.top + 1, col: 5},
-		{name: "terminal body", x: l.fullX + 3, y: l.panelY + 2, region: mouse.RegionTerminal, row: 0, col: 3},
-		{name: "separator", x: l.sideW, y: l.top + 1, region: mouse.RegionNone, row: 0, col: 0},
-		{name: "status line", x: 3, y: l.statusY, region: mouse.RegionNone, row: 0, col: 0},
+		{press: tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl}, bound: "C-o", runs: true},
+		{press: tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}, bound: "S-tab", runs: true},
+		{press: tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl | tea.ModAlt}, bound: "C-A-d", runs: true},
+		{press: tea.KeyPressMsg{Code: tea.KeyPgUp, IsRepeat: true}, bound: "pageup", runs: true},
+		{press: tea.KeyPressMsg{Code: 'x', ShiftedCode: 'X', Text: "X", Mod: tea.ModShift}, bound: "X", runs: true},
+		{press: tea.KeyPressMsg{Code: tea.KeyF5}, bound: "F5", runs: true},
+		{press: tea.KeyPressMsg{Code: tea.KeyF5, Mod: tea.ModSuper}, bound: "F5", runs: false},
+		{press: tea.KeyPressMsg{Code: tea.KeyF5, Mod: tea.ModMeta}, bound: "F5", runs: false},
+		{press: tea.KeyPressMsg{Code: tea.KeyF5, Mod: tea.ModHyper}, bound: "F5", runs: false},
 	} {
-		r, row, col := a.hitTest(l, c.x, c.y)
-		if r != c.region || (r != mouse.RegionNone && (row != c.row || col != c.col)) {
-			t.Errorf("%s: got %v (%d, %d), want %v (%d, %d)", c.name, r, row, col, c.region, c.row, c.col)
+		home := t.TempDir()
+		config := filepath.Join(home, "shijimi-editor", "config.toml")
+		text := "ui-language = \"ja\"\n[keys.normal]\n\"" + c.bound + "\" = \":copy-rel\"\n"
+		if err := errors.Join(os.MkdirAll(filepath.Dir(config), 0o755), os.WriteFile(config, []byte(text), 0o644)); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv("XDG_CONFIG_HOME", home)
+		a := newTestApp(t, "x\n")
+		a.Update(c.press)
+		if ran := inside(a).EditKeys.Register() == "a.txt"; ran != c.runs {
+			t.Errorf("%s with %s bound: the command ran: %v, want %v", c.press, c.bound, ran, c.runs)
 		}
 	}
 }
 
-// A drag keeps the region the press was in, with Row and Col counted from its
-// corner, however far the pointer goes.
-func TestMouseCaptureKeepsRegion(t *testing.T) {
-	a := newTestApp(t, "hello\n")
-	l := a.layout()
-	press := a.locate(l.rightX+2, l.editY, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	})
-	if press.Region != mouse.RegionEditor {
-		t.Fatalf("press: %+v", press)
+func TestTextReachesTheEditor(t *testing.T) {
+	a := newTestApp(t, "")
+	for _, m := range []tea.Msg{
+		tea.KeyPressMsg{Code: 'i', Text: "i"},
+		tea.KeyPressMsg{Code: 'a', Text: "a"},
+		tea.KeyPressMsg{Code: 'a', ShiftedCode: 'A', Text: "A", Mod: tea.ModShift},
+		tea.KeyPressMsg{Code: tea.KeySpace, Text: " "},
+		tea.KeyPressMsg{Code: tea.KeyExtended, Text: "日本"},
+		tea.KeyPressMsg{Code: tea.KeyEnter},
+		tea.PasteMsg{Content: "pasted"},
+	} {
+		a.Update(m)
 	}
-	drag := a.locate(1, l.top+5, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	})
-	if drag.Region != mouse.RegionEditor || drag.Col != 1-l.rightX {
-		t.Errorf("drag over the tree: %+v", drag)
-	}
-	rel := a.locate(1, l.top+5, mouse.Event{
-		Action: mouse.Release,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	})
-	if rel.Region != mouse.RegionEditor || a.ptr.capture != mouse.RegionNone {
-		t.Errorf("release: %+v, capture %v", rel, a.ptr.capture)
-	}
-	if m := a.locate(1, l.top+5, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.None,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}); m.Region != mouse.RegionExplorer {
-		t.Errorf("motion with no button after the release: %+v", m)
+	if got, want := a.core.Facts().Cur.Text().Buf.Text(), "aA 日本\npasted"; strings.TrimSuffix(got, "\n") != want {
+		t.Errorf("text = %q, want %q", got, want)
 	}
 }
 
-func TestHitTestOtherPane(t *testing.T) {
+// A press goes to the part of the screen that is drawn under the pointer, and to the row
+// and the column in it.
+func TestPressGoesToThePartUnderThePointer(t *testing.T) {
+	text := strings.Repeat("0123456789\n", 9)
+	for _, c := range []struct {
+		name  string
+		at    func(l layout) (x, y int)
+		focus core.Focus
+		cur   core.Pos
+		copy  string
+	}{
+		{name: "tree", at: func(l layout) (int, int) { return 2, l.top + 3 }, focus: core.FocusExplorer, cur: core.Pos{Row: 0, Col: 0}, copy: ""},
+		{name: "name in the title row", at: func(l layout) (int, int) { return l.rightX + 4, l.top }, focus: core.FocusChanges, cur: core.Pos{Row: 0, Col: 0}, copy: "a.txt"},
+		{name: "text", at: func(l layout) (int, int) { return l.rightX + 4 + 5, l.editY + 1 }, focus: core.FocusEditor, cur: core.Pos{Row: 1, Col: 5}, copy: ""},
+		{name: "terminal", at: func(l layout) (int, int) { return l.fullX + 3, l.panelY + 2 }, focus: core.FocusTerminal, cur: core.Pos{Row: 0, Col: 0}, copy: ""},
+		{name: "line beside the tree", at: func(l layout) (int, int) { return l.sideW, l.top + 1 }, focus: core.FocusChanges, cur: core.Pos{Row: 0, Col: 0}, copy: ""},
+		{name: "status line", at: func(l layout) (int, int) { return 3, l.statusY }, focus: core.FocusChanges, cur: core.Pos{Row: 0, Col: 0}, copy: ""},
+	} {
+		a := newTestApp(t, text)
+		a.ShowTerm(true)
+		a.settle()
+		inside(a).Regions.SetFocus(core.FocusChanges) // where none of these goes
+		a.click(c.at(a.layout()))
+		f := a.core.Facts()
+		if f.Focus != c.focus || f.Cur.Text().Buf.Cur != c.cur || inside(a).EditKeys.Register() != c.copy {
+			t.Errorf("%s: focus %v, cursor %v, copied %q; want %v, %v, %q",
+				c.name, f.Focus, f.Cur.Text().Buf.Cur, inside(a).EditKeys.Register(), c.focus, c.cur, c.copy)
+		}
+	}
+}
+
+// A drag stays with the part of the screen that the press was in, however far the pointer
+// goes, and the release ends it.
+func TestDragStaysInThePartOfThePress(t *testing.T) {
+	a := newTestApp(t, strings.Repeat("hello\n", 10))
+	a.ShowTerm(true)
+	a.settle()
+	b := a.core.Facts().Cur.Text().Buf
+	x, y := textCell(a, 1, 2)
+	a.press(x, y)
+	a.drag(1, y+3) // over the tree
+	if got, want := b.SelectedText(), "llo\nhello\nhello\nh"; got != want {
+		t.Errorf("dragged over the tree: selected %q, want %q", got, want)
+	}
+	a.drag(x, a.layout().panelY+3) // over the terminal, where the text has gone past its end
+	if got, want := b.SelectedText(), "llo"+strings.Repeat("\nhello", 8)+"\n"; got != want {
+		t.Errorf("dragged over the terminal: selected %q, want %q", got, want)
+	}
+	a.drag(1, y+3)
+	a.release(1, y+3)
+	if inside(a).Regions.Focus() != core.FocusEditor {
+		t.Errorf("the release went to the tree: focus %v", inside(a).Regions.Focus())
+	}
+	want := b.SelectedText()
+	a.move(1, y+6)
+	if got := b.SelectedText(); got != want {
+		t.Errorf("motion after the release: selected %q, want %q", got, want)
+	}
+}
+
+// A press on the tree does not turn into a selection of the text that it is dragged over.
+func TestDragFromTheTreeLeavesTheText(t *testing.T) {
+	a := newTestApp(t, strings.Repeat("hello\n", 20))
+	l, b := a.layout(), a.core.Facts().Cur.Text().Buf
+	a.press(2, l.top+3)
+	x, y := textCell(a, 4, 3)
+	a.drag(x, y)
+	a.release(x, y)
+	if got := b.SelectedText(); got != "" || b.Cur != (core.Pos{Row: 0, Col: 0}) || inside(a).Regions.Focus() != core.FocusExplorer {
+		t.Errorf("selected %q, cursor %v, focus %v", got, b.Cur, inside(a).Regions.Focus())
+	}
+}
+
+// A press on the other pane gives it the focus and puts the cursor under the pointer, and
+// a drag goes on in it.
+func TestPressAndDragInTheOtherPane(t *testing.T) {
 	a, _ := splitApp(t)
 	l := a.layout()
-	r, row, col := a.hitTest(l, l.otherX+3, l.editY+1)
-	if r != mouse.RegionOther || col != 3 || row != l.editY-l.top+1 {
-		t.Errorf("other pane: %v (%d, %d)", r, row, col)
+	if l.otherX >= l.rightX {
+		t.Fatalf("setup: the left pane has the focus: %+v", l)
 	}
-	// A press there focuses the pane; the position inside it is kept.
-	a.Update(a.locate(l.otherX+3, l.editY+1, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	if inside(a).Desk.PaneSide() == 1 || a.ptr.capture != mouse.RegionEditor {
-		t.Errorf("pane %d, capture %v", inside(a).Desk.PaneSide(), a.ptr.capture)
+	x := l.otherX + 3 // after the line numbers of a file of fewer than 10 lines
+	a.press(x+1, l.editY)
+	if inside(a).Desk.PaneSide() != 0 || a.core.Facts().Cur.Text().Buf.Cur != (core.Pos{Row: 0, Col: 1}) {
+		t.Fatalf("pane %d, cursor %v", inside(a).Desk.PaneSide(), a.core.Facts().Cur.Text().Buf.Cur)
 	}
-}
-
-func TestClicksCountedByTheAdapter(t *testing.T) {
-	a := newTestApp(t, "x\n")
-	if n := a.clicks(3, 4); n != 1 {
-		t.Fatalf("first press = %d", n)
-	}
-	if n := a.clicks(3, 4); n != 2 {
-		t.Fatalf("second press = %d", n)
-	}
-	if n := a.clicks(3, 4); n != 1 {
-		t.Fatalf("third press starts over, got %d", n)
-	}
-	if n := a.clicks(5, 4); n != 1 {
-		t.Fatalf("another cell = %d", n)
-	}
-}
-
-// screenCell undoes locate for every cell, in every region, so the core can
-// work without the screen cell in a Mouse.
-func TestScreenCellInvertsLocate(t *testing.T) {
-	a := newTestApp(t, "x\n")
-	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	l := a.layout()
-	for y := range a.h {
-		for x := range a.w {
-			m := a.locate(x, y, mouse.Event{
-				Action: mouse.Motion,
-				Region: 0,
-				Row:    0,
-				Col:    0,
-				Button: 0,
-				Shift:  false,
-				Alt:    false,
-				Ctrl:   false,
-				Clicks: 0,
-			})
-			if gx, gy := a.screenCell(l, m); gx != x || gy != y {
-				t.Fatalf("(%d,%d) -> %+v -> (%d,%d)", x, y, m, gx, gy)
-			}
-		}
+	a.drag(x+2, l.editY)
+	a.release(x+2, l.editY)
+	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != "ne" {
+		t.Errorf("selected %q, want %q of %q", got, "ne", "one")
 	}
 }
 
@@ -270,9 +228,6 @@ func TestMotionWithNoButtonEndsALostDrag(t *testing.T) {
 	want := a.core.Facts().Cur.Text().Buf.SelectedText()
 	// the release is lost
 	a.Update(tea.MouseMotionMsg{X: x + 3, Y: y + 1})
-	if a.ptr.dragging {
-		t.Fatal("motion with no button did not end the drag")
-	}
 	if got := a.core.Facts().Cur.Text().Buf.SelectedText(); got != want {
 		t.Errorf("selected %q after the button was up, want %q", got, want)
 	}

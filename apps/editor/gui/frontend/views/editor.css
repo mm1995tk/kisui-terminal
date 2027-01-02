@@ -1,4 +1,4 @@
-/* エディタの画面（EditorView.tsx）のうち、本文・木・上下の行。重ねて出すものは popups/popups.css。
+/* エディタの画面（editor_view.tsx）のうち、本文・木・上下の行。重ねて出すものは popups/popups.css。
    色は shj のテーマ（--ed-…。colors で届く）。本文の字はターミナルと同じで、幅は ch（半角 1 文字）で決める。
    帯・状態行・最初の画面は、kisui のほかの画面と同じ字（--font-ui）で描く。 */
 .ed-view {
@@ -49,7 +49,7 @@
   -webkit-user-select: none;
 }
 
-/* ほかの App の中の欄（EditorField.tsx）。補完の一覧などは、欄の外まで広げる */
+/* ほかの App の中の欄（editor_field.tsx）。補完の一覧などは、欄の外まで広げる */
 .ed-field-host {
   position: relative;
   display: flex;
@@ -100,7 +100,7 @@
 
 /* == 文字 == */
 
-/* 全角の 1 文字を、半角 2 つ分の幅にする。足す字の間は、代わりに出る字の幅で変わるので、測って渡す（cellSize.ts）。
+/* 全角の 1 文字を、半角 2 つ分の幅にする。足す字の間は、代わりに出る字の幅で変わるので、測って渡す（cell_size.ts）。
    渡されない所（kisui のサイドバー）では、送り幅を 1em とみなす */
 .ed-wide {
   letter-spacing: var(--ed-wide-gap, calc(2 * var(--ed-ch) - 1em));
@@ -111,7 +111,7 @@
 }
 
 /* 等幅の字に無い文字（記号・アイコン・絵文字）。送り幅によらず、後ろの文字の桁をそろえる。
-   アイコンの字は箱より少し広く、右へはみ出す（symbols-nerd-font.css）。その分が、続く文字の地の色に隠れないよう、上に重ねる */
+   アイコンの字は箱より少し広く、右へはみ出す（symbols_nerd_font.css）。その分が、続く文字の地の色に隠れないよう、上に重ねる */
 .ed-box {
   position: relative;
   display: inline-block;
@@ -161,7 +161,7 @@
   height: 16px;
 }
 
-/* キーの印の並び（Keys.tsx）。「または」の間は、続けて押すキーの間より広くする */
+/* キーの印の並び（keys.tsx）。「または」の間は、続けて押すキーの間より広くする */
 .ed-keys,
 .ed-way,
 .ed-hint,
@@ -294,7 +294,7 @@
   background: var(--ed-accent) !important;
 }
 
-/* 本文の上の名前の行（TitleLine.tsx）。上の端の帯（PaneHead）の中か、区画の上に置く */
+/* 本文の上の名前の行（bar.tsx の TitleLine）。上の端の帯（PaneHead）の中か、区画の上に置く */
 .ed-top {
   display: contents;
 }
@@ -365,7 +365,7 @@
   line-height: 18px;
 }
 
-/* 押せるもの。字の外まで当たる。コピーの印とファイル名は、まとめて 1 つ（features/titleParts.ts） */
+/* 押せるもの。字の外まで当たる。コピーの印とファイル名は、まとめて 1 つ（features/title-parts.ts） */
 .ed-title-part > .ed-title-button {
   box-sizing: border-box;
   display: flex;
@@ -466,7 +466,7 @@
   color: var(--tone);
 }
 
-/* == 状態行（StatusBar.tsx） == */
+/* == 状態行（bar.tsx の StatusBar） == */
 
 .ed-foot {
   position: relative;
@@ -623,7 +623,7 @@
   border-color: var(--state-select-line);
 }
 
-/* == 最初の画面（StartPage.tsx） == */
+/* == 最初の画面（start_page.tsx） == */
 
 .ed-text[data-start] > .ed-scroll {
   visibility: hidden;
@@ -1219,7 +1219,7 @@
   transform: translateY(calc(-1 * var(--push, 0px)));
 }
 
-/* == 入力欄（FieldView.tsx） == */
+/* == 入力欄（field.tsx の FieldView） == */
 
 .ed-field {
   position: relative;
@@ -1250,7 +1250,7 @@
   visibility: hidden;
 }
 
-/* 打つ所。変換している間だけ、打ちかけの字を見せる。欄に重ねるときの場所と字の見た目は、typing.ts の cover が決める */
+/* 打つ所。変換している間だけ、打ちかけの字を見せる。欄に重ねるときの場所と字の見た目は、typing-place.ts の cover が決める */
 .ed-typing {
   position: absolute;
   top: 0;

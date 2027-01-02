@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -13,6 +13,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -31,10 +33,10 @@ func fakeShell(t *testing.T, dir, name string) string {
 }
 
 // shellOfTerm は、ターミナル id を始めるように頼んだシェルのパス。
-func shellOfTerm(t *testing.T, srv *Server, id string) string {
+func shellOfTerm(t *testing.T, srv *testServer, id string) string {
 	t.Helper()
-	tm, err := srv.fake(id)
-	if err != nil {
+	tm := srv.fake(id)
+	if tm == nil {
 		t.Fatalf("no terminal %s", id)
 	}
 	return tm.opts.Shell
@@ -57,10 +59,10 @@ func TestHelloHasCreateShell(t *testing.T) {
 	var r struct {
 		Capabilities []string `json:"capabilities"`
 	}
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Capabilities, CapCreateShell) {
+	if !slices.Contains(r.Capabilities, server.CapCreateShell) {
 		t.Errorf("capabilities: %v", r.Capabilities)
 	}
 }
@@ -110,7 +112,7 @@ func TestShellOfWorkspace(t *testing.T) {
 	t.Setenv("HOME", home)
 	bin := filepath.Join(home, "bin")
 	one, two, own := fakeShell(t, bin, "one"), fakeShell(t, bin, "two"), fakeShell(t, bin, "own")
-	srv, sock := startFastWith(t, func(o *Options) { o.Shell = own })
+	srv, sock := startFastWith(t, func(o *server.Options) { o.Shell = own })
 	c, _ := termClient(t, sock)
 	ctx := context.Background()
 	is := func(what, term, want string) {
@@ -146,25 +148,14 @@ func TestShellOfWorkspace(t *testing.T) {
 	}
 	is("workspace.create", first, one)
 	is("split without a shell", split(map[string]any{"workspaceId": id}), one)
-	// kisui pane split と同じ道（Window を通さない）
-	tm, err := srv.ws.StartPane(workspace.PaneStart{
-		ID:          "",
-		Cols:        80,
-		Rows:        24,
-		Dir:         home,
-		WorkspaceID: id,
-		Shell:       "",
-		Env:         nil,
-		Argv:        nil,
-		KeepOnExit:  false,
-		Name:        "",
-		Ancestors:   nil,
-		Proxy:       false,
-	})
-	if err != nil {
-		t.Fatal(err)
+	// kisui pane split（Window を通さない）
+	var rq panecmd.Request
+	rq.Cmd, rq.Dir, rq.Pane, rq.Token = "split", "down", first, termToken(t, srv, first)
+	r := paneCmdDo(t, sock, rq)
+	if !r.OK {
+		t.Fatalf("kisui pane split: %+v", r)
 	}
-	is("started by serve", tm.ID, one)
+	is("kisui pane split", r.ID, one)
 
 	is("split with a shell", split(map[string]any{"workspaceId": id, "shell": two}), two)
 	is("split after that", split(map[string]any{"workspaceId": id}), two)
@@ -228,7 +219,7 @@ func TestShellRestoredAfterShutdown(t *testing.T) {
 	bin := filepath.Join(home, "bin")
 	one, gone := fakeShell(t, bin, "one"), fakeShell(t, bin, "gone")
 	state := filepath.Join(t.TempDir(), "state", "workspaces.json")
-	withState := func(o *Options) { o.StatePath = state }
+	withState := func(o *server.Options) { o.StatePath = state }
 
 	_, sock1 := startFastWith(t, withState)
 	c1, _ := termClient(t, sock1)
@@ -287,7 +278,7 @@ func TestMachineDefaultsAreReadAgain(t *testing.T) {
 		defer mu.Unlock()
 		dir, sh, ok = d, s, readable
 	}
-	srv, sock := startFastWith(t, func(o *Options) {
+	srv, sock := startFastWith(t, func(o *server.Options) {
 		o.StartDir, o.Shell = work, own
 		o.ReadDefaults = func() (string, string, bool) {
 			mu.Lock()
@@ -333,10 +324,10 @@ func TestHelloHasCreateRequireDir(t *testing.T) {
 	var r struct {
 		Capabilities []string `json:"capabilities"`
 	}
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Capabilities, CapCreateRequireDir) {
+	if !slices.Contains(r.Capabilities, server.CapCreateRequireDir) {
 		t.Errorf("capabilities: %v", r.Capabilities)
 	}
 }
@@ -415,10 +406,10 @@ func TestHelloHasTermCreateDirAndPaneCwd(t *testing.T) {
 	var r struct {
 		Capabilities []string `json:"capabilities"`
 	}
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{CapTermCreateDir, CapPaneCwd} {
+	for _, want := range []string{server.CapTermCreateDir, server.CapPaneCwd} {
 		if !slices.Contains(r.Capabilities, want) {
 			t.Errorf("capabilities have no %s: %v", want, r.Capabilities)
 		}
@@ -521,10 +512,10 @@ func TestHelloHasCreateCloseOnExit(t *testing.T) {
 	var r struct {
 		Capabilities []string `json:"capabilities"`
 	}
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Capabilities, CapCreateCloseOnExit) {
+	if !slices.Contains(r.Capabilities, server.CapCreateCloseOnExit) {
 		t.Errorf("capabilities: %v", r.Capabilities)
 	}
 }

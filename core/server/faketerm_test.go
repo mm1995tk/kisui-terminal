@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bytes"
@@ -33,11 +33,13 @@ import (
 // fakeTerminals は、差し込む偽のターミナル。
 func fakeTerminals() *apphost.TerminalSpec {
 	return &apphost.TerminalSpec{
-		New: func(h apphost.TerminalHost) apphost.Terminals {
-			return &fakeTerms{host: h, readers: sync.WaitGroup{}, mu: sync.Mutex{}, list: map[string]*fakeTerm{}}
-		},
+		New:     func(h apphost.TerminalHost) apphost.Terminals { return newFakeTerms(h) },
 		Prepare: func() {},
 	}
+}
+
+func newFakeTerms(h apphost.TerminalHost) *fakeTerms {
+	return &fakeTerms{host: h, readers: sync.WaitGroup{}, mu: sync.Mutex{}, list: map[string]*fakeTerm{}}
 }
 
 type fakeTerms struct {
@@ -69,13 +71,8 @@ func (f *fakeTerms) get(id string) *fakeTerm {
 	return f.list[id]
 }
 
-// fake は、ペイン id の中の偽のターミナル。ペインが無ければ error。
-func (s *Server) fake(id string) (*fakeTerm, error) {
-	if _, err := s.panes.Get(id); err != nil {
-		return nil, err
-	}
-	return s.terms.(*fakeTerms).get(id), nil
-}
+// fake は、ペイン id の中の偽のターミナル。ペインが無い（閉じて、中のものを捨てた）なら nil。
+func (s *testServer) fake(id string) *fakeTerm { return s.terms.get(id) }
 
 type fakeState struct {
 	Alive      bool
@@ -95,6 +92,7 @@ type fakeTerm struct {
 	opts   apphost.TerminalOptions // 始め方（引き継いだものなら空）
 	tty    *os.File                // プログラムの入力と出力につないだソケット
 	busy   bool
+	hidden bool          // 今のフォルダを読めない（hideCwd）
 	keys   []string      // SendKeys で押されたキー
 	screen []byte        // これまでの出力（改行は、端末が書くとおり \r\n）
 	cmd    *exec.Cmd     // この serve が始めたプログラム（引き継いだものなら nil）
@@ -106,7 +104,7 @@ func (f *fakeTerms) Start(id string, o apphost.TerminalOptions) (*apphost.Progra
 	t := &fakeTerm{
 		id: id, of: f, mu: sync.Mutex{},
 		prog: nil, st: fakeState{Alive: false, PID: 0, Cwd: "", Cols: 0, Rows: 0},
-		opts: o, tty: nil, busy: false, keys: nil, screen: nil, cmd: nil, ended: nil, pause: handover.Pauser{},
+		opts: o, tty: nil, busy: false, hidden: false, keys: nil, screen: nil, cmd: nil, ended: nil, pause: handover.Pauser{},
 	}
 	p := f.add(t)
 	if _, err := t.Restart(o); err != nil {
@@ -119,7 +117,7 @@ func (f *fakeTerms) Adopt(id string, h apphost.TerminalHandover) (*apphost.Progr
 	return f.add(&fakeTerm{
 		id: id, of: f, mu: sync.Mutex{}, prog: nil, st: fakeState{Alive: h.Alive, PID: h.PID, Cwd: h.Cwd, Cols: h.Cols, Rows: h.Rows},
 		opts: apphost.TerminalOptions{Shell: "", Argv: nil, Dir: "", Env: nil, Tools: apphost.PaneTools{ShjDir: "", KisuiExe: ""}, Cols: 0, Rows: 0},
-		tty:  h.PTY, busy: false, keys: nil, screen: h.Ring, cmd: nil, ended: nil, pause: handover.Pauser{},
+		tty:  h.PTY, busy: false, hidden: false, keys: nil, screen: h.Ring, cmd: nil, ended: nil, pause: handover.Pauser{},
 	}), nil
 }
 
@@ -201,7 +199,19 @@ func (t *fakeTerm) size() (cols, rows int) {
 	return t.st.Cols, t.st.Rows
 }
 
-func (t *fakeTerm) ReadCwd() (cwd string, now bool) { return t.State().Folder, true }
+func (t *fakeTerm) ReadCwd() (cwd string, now bool) {
+	cwd = t.State().Folder
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return cwd, !t.hidden
+}
+
+// hideCwd は、これから先、今のフォルダを読めないことにする。
+func (t *fakeTerm) hideCwd() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.hidden = true
+}
 
 // ReadScreen は、出力の終わりの、画面の行数に lines を足した行。
 func (t *fakeTerm) ReadScreen(lines int) (string, error) {
@@ -413,5 +423,5 @@ func (t *fakeTerm) Reap() {
 	}
 }
 
-// running は、prog の中で、プログラムが動いているか。
-func running(prog *apphost.Program) bool { return prog.State().Loses == apphost.LosesRunning }
+// running は、t の中で、プログラムが動いているか。
+func running(t *fakeTerm) bool { return t.State().Loses == apphost.LosesRunning }

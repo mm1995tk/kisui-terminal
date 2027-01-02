@@ -1,12 +1,12 @@
-// 内蔵ブラウザのタブ（#202）を、画面のどこに重ねるか。DOM も Tauri も使わない（node --test で確かめられる）。
+// 内蔵ブラウザのタブ（#202）を、画面のどこに重ねるか。Tauri は使わない。画面（DOM）は、渡された要素の四角を測る（rectOf）だけ。
 //
 // タブのページは子の webview で、kisui-terminal の画面（メインの webview の DOM）より上に重なる。
 // そのまま重ねると、右下の Notice・リーダーの案内・右クリックのメニュー・ダイアログが隠れてしまう。そこで:
 // - ダイアログ（真ん中に出して後ろを触らせないもの）が出ている間は、ページを隠す（答えるまで、ほかの操作は止まるため）。
-// - ほかの重なるものは、自分に印（OVERLAY_SELECTORS の属性）を付けて、避け方を決める。pageViews.ts は印だけを見る
+// - ほかの重なるものは、自分に印（OVERLAY_SELECTORS の属性）を付けて、避け方を決める。page_views.ts は印だけを見る
 //   （物の種類ごとのクラス名では選ばない。避け方の振り分けを 1 か所にそろえるため。#439）。
 //   - 浮かべるもの（data-overlay。右下の Notice・リーダーの案内とキャラクター・右クリックのメニュー・ページ内検索の欄・
-//     トースト）：macOS ではページを縮めず、画面をページより前に出して、ページの上に重ねる（pageViews.ts の floatsOver。
+//     トースト）：macOS ではページを縮めず、画面をページより前に出して、ページの上に重ねる（page_layers.ts。
 //     ページはすりガラス越しに見え、重なっている間は操作できない。Notice は閉じるまで残るので、閉じるまでページを操作できない。#439）。
 //     ほかの OS は、ページの下の端をそれの上の端まで上げて避ける（縦だけ縮める。横に縮めると、ページの組み直しで文の折り返しが
 //     変わり、読んでいた所を見失うため）。縮めると低くなりすぎる（MIN_HEIGHT より低い）ときは隠す。
@@ -22,12 +22,12 @@
 //   すぐに native 側に頼むと、画面が描き直されるより先に済むことがあり、まだ見えているものの上にページが出る。
 
 import { paneRadius } from "#desktop/panes/gap.ts";
-import { IS_MAC } from "#desktop/features/commands/guiKeys.ts";
+import { IS_MAC } from "#desktop/features/commands/gui_keys.ts";
 import type { Bounds, Placement } from "../features/os.ts";
 
 export type { Bounds, Placement };
 
-/** 重なるものが自分に付ける印（属性）。pageViews.ts は、この印でだけ重なるものを探す。 */
+/** 重なるものが自分に付ける印（属性）。page_views.ts は、この印でだけ重なるものを探す。 */
 export const OVERLAY_SELECTORS = {
   /** ページの上に浮かべる（macOS は縮めずに重ねる。ほかの OS は、ページの下の端を上げて避ける） */
   float: "[data-overlay]",
@@ -39,7 +39,7 @@ export const OVERLAY_SELECTORS = {
   pane: "[data-overlay-pane]",
   /** まだ重なっていなくても、画面をページより前に出しておく（macOS だけ） */
   hold: "[data-overlay-hold]",
-} as const;
+} as const satisfies Record<string, `[data-overlay${string}]`>;
 
 /** Floating Pane の枠。中のページを見分けるのに使う */
 export const FLOAT_FRAME = "[data-float]";
@@ -69,7 +69,7 @@ export const insidePane = (pane: Bounds): Bounds => ({
 });
 
 /** 重なるものを避けて縮めると、これより低くなるなら、ページを隠す（Pane がもともと低いだけなら隠さない）。 */
-export const MIN_HEIGHT = 120;
+const MIN_HEIGHT = 120;
 
 /**
  * URL バーの下に残る高さがこれより低ければ、ページを出さない（文字 1 行ほど。出しても帯にしか見えず、出せない理由も読めない）。
@@ -94,6 +94,12 @@ export function createLinger(): (on: boolean) => boolean {
     left -= 1;
     return true;
   };
+}
+
+/** 要素の四角（CSS ピクセル）。 */
+export function rectOf(el: Pick<Element, "getBoundingClientRect">): Bounds {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
 const overlaps = (a: Bounds, b: Bounds) =>
@@ -189,7 +195,7 @@ export function groundPath(
 }
 
 /** CSS ピクセルの四角を、Window の論理ピクセルにする（画面全体の大きさ zoom を掛ける）。端は整数に丸める。 */
-export function toLogical(b: Bounds, zoom: number): Bounds {
+function toLogical(b: Bounds, zoom: number): Bounds {
   const x = Math.round(b.x * zoom);
   const y = Math.round(b.y * zoom);
   return {
@@ -220,7 +226,7 @@ export function placeIn(
 
 /**
  * ページの上に浮かべる（縮めずに、ページの上に重ねる）ものが、ページを出す場所に重なっているか。
- * 重なっていれば、画面（メインの webview）をページより前に出し、ページはすりガラス越しに見せる（pageViews.ts）。
+ * 重なっていれば、画面（メインの webview）をページより前に出し、ページはすりガラス越しに見せる（page_layers.ts）。
  */
 export function floatsOver(area: Bounds, floats: readonly Bounds[]): boolean {
   return floats.some((o) => o.w > 0 && o.h > 0 && overlaps(area, o));
@@ -232,4 +238,195 @@ export function floatsOver(area: Bounds, floats: readonly Bounds[]): boolean {
  */
 export function mayFocusPage(floating: boolean, leaderOpen: boolean): boolean {
   return !floating && !leaderOpen;
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  // 画面の部品と CSS が、ここの決まりに合っているかは、tools/checks/window/page_overlay.ts が確かめる。
+
+  const area = { x: 300, y: 0, w: 900, h: 800 };
+  /** 右下の Notice */
+  const notice = { x: 784, y: 600, w: 400, h: 184 };
+
+  describe("pageBounds（ページを置く四角）", () => {
+    it.each<[string, Bounds[], number, { y: number; h: number } | null]>([
+      ["何も重ならなければ、場所すべて", [], 0, { y: 0, h: 800 }],
+      [
+        "場所に重ならないもの（サイドバーの中のメニュー）は避けない",
+        [{ x: 10, y: 600, w: 200, h: 100 }],
+        0,
+        { y: 0, h: 800 },
+      ],
+      [
+        "上の端の URL バーの分だけ、上の端を下げる（#232）",
+        [],
+        36,
+        { y: 36, h: 764 },
+      ],
+      [
+        "重なるものがあれば、下の端をいちばん上のものの上まで上げる（横は縮めない）",
+        [notice, { x: 824, y: 400, w: 360, h: 384 }],
+        36,
+        { y: 36, h: 400 - OVERLAY_GAP - 36 },
+      ],
+      [
+        "避けて低くなりすぎるなら隠す",
+        [{ ...notice, y: 36 + MIN_HEIGHT, h: 600 }],
+        36,
+        null,
+      ],
+    ])("%s", (_, overlays, top, want) => {
+      expect(pageBounds(area, overlays, false, top)).toStrictEqual(
+        want && { x: 300, w: 900, ...want },
+      );
+      // Dialog が出ている間は、どれも隠す
+      expect(pageBounds(area, overlays, true, top)).toBeNull();
+    });
+
+    it("Pane がもともと低いだけなら、その高さで出す。URL バーの下に文字 1 行ほども入らなければ隠す", () => {
+      const low = { ...area, h: 140 };
+      expect(pageBounds(low, [], false, 36)).toStrictEqual({
+        x: 300,
+        y: 36,
+        w: 900,
+        h: 104,
+      });
+      expect(noRoom(low, 36)).toBe(false);
+      // 低い Pane に Notice が重なったら隠す（ページが、Notice に押されてもっと低くならないように）
+      const over = { ...notice, y: 100, h: 40 };
+      expect(pageBounds(low, [over], false, 36)).toBeNull();
+      for (const h of [44, 30]) {
+        expect(pageBounds({ ...area, h }, [], false, 36)).toBeNull();
+        expect(noRoom({ ...area, h }, 36)).toBe(true);
+      }
+    });
+  });
+
+  describe("placeIn（native 側に渡す場所）", () => {
+    it("四角と viewport の大きさと角の丸みを、論理ピクセルにする（表示の大きさを掛ける。四角の端と viewport は丸める）", () => {
+      const viewport = { w: 960, h: 640 };
+      expect(
+        placeIn({ x: 10.2, y: 0, w: 100.5, h: 50 }, viewport, 1),
+      ).toStrictEqual({ x: 10, y: 0, w: 101, h: 50, vw: 960, vh: 640, r: 0 });
+      expect(
+        placeIn({ x: 100, y: 10, w: 200, h: 100 }, viewport, 1.25, 16),
+      ).toStrictEqual({
+        x: 125,
+        y: 13,
+        w: 250,
+        h: 125,
+        vw: 1200,
+        vh: 800,
+        r: 20,
+      });
+    });
+  });
+
+  describe("Pane の枠とページ", () => {
+    it("左右と下だけを、枠の内側に入れる（上は URL バーが間に入る）。狭くても、幅と高さは負にならない", () => {
+      expect(insidePane({ x: 100, y: 20, w: 400, h: 300 })).toStrictEqual({
+        x: 100 + PAGE_INSET,
+        y: 20,
+        w: 400 - PAGE_INSET * 2,
+        h: 300 - PAGE_INSET,
+      });
+      const b = insidePane({ x: 0, y: 0, w: 5, h: 2 });
+      expect([b.w, b.h]).toStrictEqual([0, 0]);
+    });
+
+    it("ページの角は、Pane の角（18px）と中心がそろう。丸められない OS では、四角い角がはみ出さないように内側に置く", () => {
+      expect(pageRadius(true)).toBe(17);
+      expect(pageRadius(false)).toBe(0);
+      expect(pageInset(false)).toBeGreaterThanOrEqual(18 * (1 - Math.SQRT1_2));
+    });
+  });
+
+  it("floatsOver：浮かべるものが、ページを出す場所に重なっているか（大きさの無いものは数えない）", () => {
+    expect(floatsOver(area, [notice])).toBe(true);
+    expect(floatsOver(area, [])).toBe(false);
+    expect(floatsOver(area, [{ ...notice, x: 10, w: 200 }])).toBe(false);
+    expect(floatsOver(area, [{ ...notice, w: 0 }])).toBe(false);
+  });
+
+  it("mayFocusPage：リーダーに入っている間は、ページに重なっていなくてもキーを向けない（#256）", () => {
+    expect(mayFocusPage(false, false)).toBe(true);
+    expect(mayFocusPage(false, true)).toBe(false);
+    expect(mayFocusPage(true, false)).toBe(false);
+  });
+
+  describe("groundPath（画面をページより前に出している間の、ページのまわりの地）", () => {
+    const page = { x: 310, y: 40, w: 100, h: 60 };
+
+    it.each([
+      ["ページが無ければ、くり抜かない", [], 0, 0, ""],
+      [
+        "並んだページの所を、地の左上から数えた場所で 1 つずつくり抜く",
+        [page, { ...page, x: 454 }],
+        0,
+        0,
+        "M10 40h100v60h-100zM154 40h100v60h-100z",
+      ],
+      [
+        "ページの角が丸ければ、その角に沿ってくり抜く（URL バーの下では、下の 2 つだけ）",
+        [page],
+        10,
+        0,
+        "M10 40h100v50a10 10 0 0 1 -10 10h-80a10 10 0 0 1 -10 -10v-50z",
+      ],
+      [
+        "URL バーの無いページは、4 つの角とも",
+        [page],
+        10,
+        10,
+        "M20 40h80a10 10 0 0 1 10 10v40a10 10 0 0 1 -10 10h-80a10 10 0 0 1 -10 -10v-40a10 10 0 0 1 10 -10z",
+      ],
+    ])("%s", (_, pages, r, top, holes) => {
+      expect(groundPath(area, pages, r, top)).toBe(
+        `path(evenodd, "M0 0h900v800h-900z${holes}")`,
+      );
+    });
+  });
+
+  describe("Floating Pane とページ（#1013）", () => {
+    const pane = { x: 400, y: 200, w: 400, h: 300 };
+    const away = { x: 1300, y: 200, w: 100, h: 100 };
+
+    it.each([
+      ["中のページは避けない", pane, true, true, true, [], false],
+      [
+        "下のページは、浮かべるものとして避ける",
+        pane,
+        false,
+        false,
+        true,
+        [pane],
+        false,
+      ],
+      [
+        "中身がページなら、下に重なるページは隠す",
+        pane,
+        true,
+        false,
+        true,
+        [pane],
+        true,
+      ],
+      ["重ならなければ隠さない", away, true, false, true, [away], false],
+      ["縮めて避ける OS なら隠さない", pane, true, false, false, [pane], false],
+    ])("aroundFloat：%s", (_, at, holdsPage, inside, native, floats, under) => {
+      expect(
+        aroundFloat(area, { pane: at, holdsPage }, inside, native),
+      ).toStrictEqual({ floats, under });
+    });
+
+    it("besideRight：隠した Pane のつまみに重なるページは、右の端を手前まで寄せる", () => {
+      const tab = { x: 1180, y: 200, w: 30, h: 120 };
+      expect(besideRight(area, [tab])).toStrictEqual({
+        ...area,
+        w: 1180 - PAGE_INSET - 300,
+      });
+      expect(besideRight(area, [away])).toStrictEqual(area);
+    });
+  });
 }

@@ -1,4 +1,4 @@
-package embedding
+package embedding_test
 
 import (
 	"testing"
@@ -8,6 +8,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/snippet"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/embedding"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 )
 
@@ -25,10 +26,10 @@ func (h *host) FieldComplete(n int, text string, _ int, explicit bool) {
 func (h *host) FieldEscaped() { h.escaped++ }
 
 // started is a field that begins with text; taken says that something lies over it.
-func started(t *testing.T, text string, taken bool) (Field, *host, opstest.Folder) {
+func started(t *testing.T, text string, taken bool) (embedding.Field, *host, opstest.Folder) {
 	t.Helper()
 	f, h, asked := opstest.Open(t, nil), new(host), field.New("query.sql")
-	x := NewField(&asked, h, f.Desk, f.Files, f.Keys, f.Lang, ops.NewCompletions(f.Desk, f.Keys, new(snippet.State)), taken)
+	x := embedding.NewField(&asked, h, f.Desk, f.Files, f.Keys, f.Lang, ops.NewCompletions(f.Desk, f.Keys, new(snippet.State)), taken)
 	x.Start(text)
 	return x, h, f
 }
@@ -38,11 +39,11 @@ func key(code rune, text string) keys.Key {
 	return keys.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: text, Mod: 0, Repeat: false}
 }
 
-func textOf(x Field) string { text, _, _ := x.Text(); return text }
+func textOf(x embedding.Field) string { text, _, _ := x.Text(); return text }
 
 func TestStartsWithNothingToUndo(t *testing.T) {
 	x, _, f := started(t, "a\r\nb", false)
-	x.buf().Undo()
+	f.Desk.CurText().Buf.Undo()
 	if textOf(x) != "a\nb" || f.Keys.Mode() != editkeys.Normal {
 		t.Errorf("%q in mode %v", textOf(x), f.Keys.Mode())
 	}
@@ -52,38 +53,38 @@ func TestStartsWithNothingToUndo(t *testing.T) {
 }
 
 func TestSetIsOneStepOfUndo(t *testing.T) {
-	x, _, _ := started(t, "one\ntwo", false)
+	x, _, f := started(t, "one\ntwo", false)
 	x.Set("three")
 	if textOf(x) != "three" {
 		t.Fatalf("the text is %q", textOf(x))
 	}
-	if x.buf().Undo(); textOf(x) != "one\ntwo" {
+	if f.Desk.CurText().Buf.Undo(); textOf(x) != "one\ntwo" {
 		t.Errorf("undone to %q", textOf(x))
 	}
 }
 
 // Typing asks the App, and only the answer to the last question is shown.
 func TestTypingAsksTheApp(t *testing.T) {
-	x, h, _ := started(t, "", false)
+	x, h, f := started(t, "", false)
 	_, _, ver := x.Text()
-	x.buf().Insert("s")
+	f.Desk.CurText().Buf.Insert("s")
 	x.Typed(key('s', "s"), ver)
 	if h.text != "s" || h.explicit {
 		t.Fatalf("asked %+v", h)
 	}
-	items := []FieldItem{{Label: "select", Detail: "", Insert: "SELECT"}}
-	if x.Offer(h.asked-1, 0, items); x.servers.Popups().CompletionOpen() {
+	items := []embedding.FieldItem{{Label: "select", Detail: "", Insert: "SELECT"}}
+	if x.Offer(h.asked-1, 0, items); f.Lang.Popups().CompletionOpen() {
 		t.Error("an answer to an older question is shown")
 	}
-	if x.Offer(h.asked, 0, items); !x.servers.Popups().CompletionOpen() {
+	if x.Offer(h.asked, 0, items); !f.Lang.Popups().CompletionOpen() {
 		t.Error("the answer is not shown")
 	}
 }
 
 func TestNoListUnderWhatTakesTheKeys(t *testing.T) {
-	x, h, _ := started(t, "", true)
+	x, h, f := started(t, "", true)
 	x.Ask(true)
-	if x.Offer(h.asked, 0, []FieldItem{{Label: "select", Detail: "", Insert: ""}}); x.servers.Popups().CompletionOpen() {
+	if x.Offer(h.asked, 0, []embedding.FieldItem{{Label: "select", Detail: "", Insert: ""}}); f.Lang.Popups().CompletionOpen() {
 		t.Error("the list opens under something that has the keys")
 	}
 }

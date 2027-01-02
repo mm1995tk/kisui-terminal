@@ -1,108 +1,31 @@
-package prhost
+package prhost_test
 
 import (
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 )
 
-// A command the table does not have does not run in a folder that is not
-// trusted, and every row that says the editor names the server can check it.
-func TestExtCommandsTable(t *testing.T) {
-	for _, name := range []string{"sh", "ssh", "hg", "glab2", "curl", ""} {
-		if _, _, err := extcmd.RestrictedArgs(name, []string{"version"}); !errors.Is(err, extcmd.ErrRestricted) {
-			t.Errorf("%q: err = %v", name, err)
-		}
-	}
-	untrusted(t)
-	root := glabfake.Repo(t, "https://github.com/o/r.git")
-	marker := filepath.Join(t.TempDir(), "ran")
-	for _, mode := range []extcmd.Mode{extcmd.Full, extcmd.Guard} {
-		extcmd.Restrict(root, mode)
-		if _, err := extcmd.Run(root, nil, "sh", "-c", "touch "+marker); !errors.Is(err, extcmd.ErrRestricted) {
-			t.Errorf("mode %d: a command not in the table: err = %v", mode, err)
-		}
-	}
-	extcmd.Restrict(root, extcmd.Off)
-	if _, err := os.Stat(marker); err == nil {
-		t.Error("a command not in the table ran in a folder that is not trusted")
-	}
-	// a trusted folder runs it
-	if _, err := extcmd.Run(root, nil, "sh", "-c", "touch "+marker); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// gh runs in a folder that is not trusted as it did: the list and the lookup
-// of pull requests and the GraphQL API, with the restriction's environment
-// and the arguments as they are; the checkout and every other gh wait.
-func TestRestrictedGh(t *testing.T) {
-	for _, args := range [][]string{
-		{"pr", "list", "--limit", "100", "--json", prListFields},
-		{"pr", "list", "--head", "feature", "--json", prListFields},
-		{"pr", "view", "--json", prFields},
-		{"pr", "view", "7", "--json", prFields},
-		{"api", "graphql", "--input", "-"},
-	} {
-		got, env, err := extcmd.RestrictedArgs("gh", args)
-		if err != nil || !env || strings.Join(got, " ") != strings.Join(args, " ") {
-			t.Errorf("gh %v: %v, %v, %v", args, got, env, err)
-		}
-	}
-	for _, args := range [][]string{{"pr", "checkout", "7"}, {"repo", "clone", "o/r"}, {"auth", "token"}, {"api", "repos/o/r"}, {"pr"}, {}} {
-		if _, _, err := extcmd.RestrictedArgs("gh", args); !errors.Is(err, extcmd.ErrRestricted) {
-			t.Errorf("gh %v: err = %v", args, err)
-		}
-	}
-}
-
-// tea runs in a folder that is not trusted only for the API of the server of
-// origin.
-func TestRestrictedTeaNamesOrigin(t *testing.T) {
-	for _, args := range [][]string{
-		{"api", "--include", "--method", "GET", "version"},
-		{"api", "--remote", "upstream", "--method", "GET", "version"},
-		{"api", "--remote", "origin", "--login", "other", "version"},
-		{"api", "--remote", "origin", "-R", "upstream", "version"},
-		{"api", "--remote", "origin", "--repo=o/r", "version"},
-	} {
-		if _, _, err := extcmd.RestrictedArgs("tea", args); !errors.Is(err, extcmd.ErrRestricted) {
-			t.Errorf("tea %v: err = %v", args, err)
-		}
-	}
-}
-
 // glab does not run at all in a folder that is not trusted, in restricted
 // mode and in a folder that opened without asking: not for the suggestions,
 // the list, the lookup, the review, nor the checkout.
 func TestRestrictedGlab(t *testing.T) {
-	for _, args := range [][]string{
-		{"api", "--hostname", "gitlab.com", "--method", "GET", "version"},
-		{"api", "--method", "GET", "version"},
-		{"mr", "checkout", "7"},
-	} {
-		if _, _, err := extcmd.RestrictedArgs("glab", args); !errors.Is(err, extcmd.ErrRestricted) {
-			t.Errorf("glab %v: err = %v", args, err)
-		}
-	}
 	untrusted(t)
 	prSettingsFor(t, nil, t.TempDir())
 	ran := 0
-	old := glabRun
-	glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) {
+	t.Cleanup(prhost.StubGlab(func(*exec.Cmd, []byte) ([]byte, error) {
 		ran++
 		return []byte(`[]`), nil
-	}
-	t.Cleanup(func() { glabRun = old })
+	}))
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
 	os.WriteFile(filepath.Join(bin, "glab"), []byte("#!/bin/sh\necho \"$@\" >> "+log+"\necho '[]'\n"), 0o755)
@@ -131,19 +54,19 @@ func TestRestrictedGlab(t *testing.T) {
 	pr := &info
 	for _, mode := range []extcmd.Mode{extcmd.Full, extcmd.Guard} {
 		extcmd.Restrict(root, mode)
-		if _, err := prHostOf(root).listPRs(); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.List(root); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("mode %d: list: err = %v", mode, err)
 		}
-		if _, err := OfBranch(root, "feature"); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.OfBranch(root, "feature"); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("mode %d: the branch's: err = %v", mode, err)
 		}
-		if _, err := View(root, 0); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.View(root, 0); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("mode %d: view: err = %v", mode, err)
 		}
-		if _, err := LoadReview(root, pr); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.LoadReview(root, pr); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("mode %d: review: err = %v", mode, err)
 		}
-		if err := Checkout(root, pr); !errors.Is(err, extcmd.ErrRestricted) {
+		if err := prhost.Checkout(root, pr); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("mode %d: checkout: err = %v", mode, err)
 		}
 	}
@@ -151,8 +74,8 @@ func TestRestrictedGlab(t *testing.T) {
 
 	// A GitLab of one's own as origin: the project is read from the folder
 	// the server is installed under, which glab's settings give. That read
-	// is a run of glab too, so it must not happen either (glabSubfolder is
-	// the real one, which runs the fake glab on PATH).
+	// is a run of glab too, so it must not happen either (it would run the
+	// fake glab on PATH).
 	prSettingsFor(t, map[string]string{"git.example.com": "gitlab"}, t.TempDir())
 	own := glabfake.Repo(t, "https://git.example.com/gitlab/g/r.git")
 	os.WriteFile(filepath.Join(own, "a"), nil, 0o644)
@@ -161,16 +84,16 @@ func TestRestrictedGlab(t *testing.T) {
 	glGit(t, own, "checkout", "-qb", "feature")
 	for _, mode := range []extcmd.Mode{extcmd.Full, extcmd.Guard} {
 		extcmd.Restrict(own, mode)
-		if _, err := prHostOf(own).listPRs(); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.List(own); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: list: err = %v", mode, err)
 		}
-		if _, err := OfBranch(own, "feature"); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.OfBranch(own, "feature"); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: the branch's: err = %v", mode, err)
 		}
-		if _, err := LoadReview(own, pr); !errors.Is(err, extcmd.ErrRestricted) {
+		if _, err := prhost.LoadReview(own, pr); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: review: err = %v", mode, err)
 		}
-		if err := Checkout(own, pr); !errors.Is(err, extcmd.ErrRestricted) {
+		if err := prhost.Checkout(own, pr); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Errorf("own GitLab, mode %d: checkout: err = %v", mode, err)
 		}
 	}
@@ -179,7 +102,7 @@ func TestRestrictedGlab(t *testing.T) {
 		t.Errorf("glab ran %d times through the API and as %q in a folder that is not trusted", ran, b)
 	}
 	// trusted, it runs
-	if _, err := OfBranch(root, "feature"); err != nil || ran != 1 {
+	if _, err := prhost.OfBranch(root, "feature"); err != nil || ran != 1 {
 		t.Errorf("trusted: %d runs, err = %v", ran, err)
 	}
 }
@@ -237,20 +160,11 @@ func TestGlabConfigAsksTrust(t *testing.T) {
 func TestGlabNamesOrigin(t *testing.T) {
 	prSettingsFor(t, map[string]string{"git.example.com": "gitlab", "gitlab-work": "gitlab"}, t.TempDir())
 	var got []string
-	old := glabRun
-	glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) {
+	t.Cleanup(prhost.StubGlab(func(cmd *exec.Cmd, _ []byte) ([]byte, error) {
 		got = append(got, strings.Join(cmd.Args[1:], " "))
 		return []byte(`[]`), nil
-	}
-	t.Cleanup(func() { glabRun = old })
-	oldSSH := sshHostName
-	sshHostName = func(host string) string {
-		if host == "gitlab-work" {
-			return "gitlab.com"
-		}
-		return host
-	}
-	t.Cleanup(func() { sshHostName = oldSSH })
+	}))
+	sshTo(t, map[string]string{"gitlab-work": "gitlab.com"})
 	fakeSubfolders(t, nil)
 
 	type glCase struct{ origin, upstream, want string }
@@ -272,7 +186,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 	}
 	for _, c := range cases {
 		root := withOrigin(c)
-		if _, err := OfBranch(root, "feature"); err != nil {
+		if _, err := prhost.OfBranch(root, "feature"); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {
@@ -302,7 +216,7 @@ func TestGlabNamesOrigin(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}
-		if err := Checkout(root, &info); err != nil {
+		if err := prhost.Checkout(root, &info); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {
@@ -312,23 +226,33 @@ func TestGlabNamesOrigin(t *testing.T) {
 	// a project the editor cannot read from origin: glab does not run
 	for _, origin := range []string{"https://gitlab.com/r.git", "https://gitlab.com/g/../r.git", "https://gitlab.com/g/:id/r"} {
 		got = nil
-		if _, err := OfBranch(glabfake.Repo(t, origin), "feature"); err == nil || len(got) != 0 {
+		if _, err := prhost.OfBranch(glabfake.Repo(t, origin), "feature"); err == nil || len(got) != 0 {
 			t.Errorf("origin %s: err = %v, runs %v", origin, err, got)
 		}
 	}
 }
 
-// fakeSubfolders replaces the user's settings of glab: the folder the GitLab
-// of each host is installed under. It returns the hosts asked.
+// fakeSubfolders puts a glab in PATH for the test, whose settings say the
+// folder the GitLab of each host is installed under. It returns the hosts
+// asked.
 func fakeSubfolders(t *testing.T, subs map[string]string) *[]string {
 	t.Helper()
 	var asked []string
-	old := glabSubfolder
-	glabSubfolder = func(host string) string {
+	standIn(t, "glab", func(r run) printed {
+		host, ok := "", false
+		if len(r.Args) == 4 && r.Args[0] == "config" && r.Args[1] == "get" {
+			host, ok = strings.CutPrefix(r.Args[2], "--host=")
+		}
+		if !ok {
+			t.Errorf("ran glab %v", r.Args)
+			return printed{Out: "", Err: "", Status: 1}
+		}
 		asked = append(asked, host)
-		return subs[host]
-	}
-	t.Cleanup(func() { glabSubfolder = old })
+		if r.Args[3] != "subfolder" {
+			return said("")
+		}
+		return said(subs[host] + "\n")
+	})
 	return &asked
 }
 
@@ -338,15 +262,11 @@ func fakeSubfolders(t *testing.T, subs map[string]string) *[]string {
 func TestGlabSubfolder(t *testing.T) {
 	prSettingsFor(t, map[string]string{"git.example.com": "gitlab", "gl.example.com": "gitlab"}, t.TempDir())
 	var got []string
-	old := glabRun
-	glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) {
+	t.Cleanup(prhost.StubGlab(func(cmd *exec.Cmd, _ []byte) ([]byte, error) {
 		got = append(got, strings.Join(cmd.Args[1:], " "))
 		return []byte(`[]`), nil
-	}
-	t.Cleanup(func() { glabRun = old })
-	oldSSH := sshHostName
-	sshHostName = func(host string) string { return host }
-	t.Cleanup(func() { sshHostName = oldSSH })
+	}))
+	sshTo(t, nil)
 	asked := fakeSubfolders(t, map[string]string{
 		"git.example.com":      "gitlab",
 		"git.example.com:8443": "/apps/gitlab/",
@@ -369,7 +289,7 @@ func TestGlabSubfolder(t *testing.T) {
 	} {
 		root := glabfake.Repo(t, c.origin)
 		got = nil
-		if _, err := OfBranch(root, "feature"); err != nil {
+		if _, err := prhost.OfBranch(root, "feature"); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || !strings.Contains(got[0], " "+c.api) {
@@ -391,7 +311,7 @@ func TestGlabSubfolder(t *testing.T) {
 				Login string "json:\"login\""
 			}{Login: ""},
 		}
-		if err := Checkout(root, &info); err != nil {
+		if err := prhost.Checkout(root, &info); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if want := "mr checkout 7 --repo " + c.repo; len(got) != 1 || got[0] != want {
@@ -404,7 +324,7 @@ func TestGlabSubfolder(t *testing.T) {
 
 	// only the folder is before the project: the editor cannot read one
 	got = nil
-	if _, err := OfBranch(glabfake.Repo(t, "https://git.example.com/gitlab/app.git"), "feature"); err == nil || len(got) != 0 {
+	if _, err := prhost.OfBranch(glabfake.Repo(t, "https://git.example.com/gitlab/app.git"), "feature"); err == nil || len(got) != 0 {
 		t.Errorf("err = %v, runs %v", err, got)
 	}
 }
@@ -413,54 +333,41 @@ func TestGlabSubfolder(t *testing.T) {
 // glab, with glab run outside the folder: the settings of the repository do
 // not say it.
 func TestGlabSubfolderFromSettings(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("the stand-in glab is a shell script")
+	prSettingsFor(t, map[string]string{"sub.example.com": "gitlab", "old.example.com": "gitlab", "none.example.com": "gitlab"}, "")
+	var asked []string
+	t.Cleanup(prhost.StubGlab(func(cmd *exec.Cmd, _ []byte) ([]byte, error) {
+		asked = append(asked, cmd.Args[len(cmd.Args)-1])
+		return []byte(`[]`), nil
+	}))
+	outside, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		t.Fatal(err)
 	}
-	bin := t.TempDir()
-	log := filepath.Join(bin, "calls")
-	os.WriteFile(filepath.Join(bin, "glab"), []byte(`#!/bin/sh
-echo "$PWD $*" >> `+log+`
-case "$*" in
-"config get --host=sub.example.com subfolder") echo gitlab ;;
-"config get --host=old.example.com api_host") echo old.example.com/apps/gitlab ;;
-"config get --host=none.example.com api_host") echo none.example.com ;;
-esac
-`), 0o755)
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	for host, want := range map[string]string{"sub.example.com": "gitlab", "old.example.com": "apps/gitlab", "none.example.com": ""} {
-		if got := glabSubfolder(host); got != want {
-			t.Errorf("%s: %q, want %q", host, got, want)
+	standIn(t, "glab", func(r run) printed {
+		if dir, err := filepath.EvalSymlinks(r.Dir); err != nil || dir != outside {
+			t.Errorf("glab ran in %s, not outside the folder", r.Dir)
 		}
-	}
-	b, _ := os.ReadFile(log)
-	for line := range strings.SplitSeq(strings.TrimSpace(string(b)), "\n") {
-		if dir, _, _ := strings.Cut(line, " "); filepath.Clean(dir) != filepath.Clean(os.TempDir()) {
-			t.Errorf("glab ran in %s, not outside the folder", dir)
+		switch r.line() {
+		case "config get --host=sub.example.com subfolder":
+			return said("gitlab\n")
+		case "config get --host=old.example.com api_host":
+			return said("old.example.com/apps/gitlab\n")
+		case "config get --host=none.example.com api_host":
+			return said("none.example.com\n")
 		}
-	}
-}
-
-// The path of the project in the URL of a remote.
-func TestRemoteProject(t *testing.T) {
-	for remote, want := range map[string]string{
-		"https://gitlab.com/g/r.git":            "g/r",
-		"https://user:secret@gitlab.com/g/s/r":  "g/s/r",
-		"https://gitlab.com/g/r/":               "g/r",
-		"ssh://git@gitlab.com:2222/g/r.git":     "g/r",
-		"git@gitlab.com:group/sub/r.git":        "group/sub/r",
-		"gitlab.com:g/r.git":                    "g/r",
-		"https://gitlab.com/r.git":              "",
-		"https://gitlab.com/g/../r":             "",
-		"https://gitlab.com/g/-r":               "",
-		"https://gitlab.com/g/r%3Aid":           "",
-		"https://gitlab.com/g/r?x=1":            "g/r",
-		"/srv/git/r.git":                        "",
-		"":                                      "",
-		"https://gitlab.com/g/a%2Fb/r":          "",
-		"https://gitlab.com/my.group/my-proj_1": "my.group/my-proj_1",
+		return said("")
+	})
+	for origin, want := range map[string]string{
+		"https://sub.example.com/gitlab/g/r.git":      "projects/g%2Fr/",
+		"https://old.example.com/apps/gitlab/g/r.git": "projects/g%2Fr/",
+		"https://none.example.com/gitlab/g/r.git":     "projects/gitlab%2Fg%2Fr/",
 	} {
-		if got := remoteProject(remote); got != want {
-			t.Errorf("remoteProject(%q) = %q, want %q", remote, got, want)
+		asked = nil
+		if _, err := prhost.OfBranch(glabfake.Repo(t, origin), "feature"); err != nil {
+			t.Fatalf("%s: %v", origin, err)
+		}
+		if len(asked) != 1 || !strings.HasPrefix(asked[0], want) {
+			t.Errorf("origin %s: asked for %v, want %s", origin, asked, want)
 		}
 	}
 }

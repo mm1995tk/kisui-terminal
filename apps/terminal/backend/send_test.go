@@ -1,147 +1,30 @@
-package backend
+package backend_test
 
 import (
+	"encoding/base64"
 	"errors"
-	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator"
-	"github.com/mm1995tk/kisui-terminal/core/panecmd"
-	"github.com/mm1995tk/kisui-terminal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/input"
 )
 
-func TestModeScan(t *testing.T) {
-	var s modeScan
-	s.feed([]byte("abc\x1b[?2004h\x1b[?1"))
-	if !s.bracketedPaste || s.appCursor {
-		t.Fatalf("after ?2004h: %+v", s)
-	}
-	s.feed([]byte(";25h")) // 読みの境目で切れた列
-	if !s.appCursor {
-		t.Fatalf("after ?1;25h: %+v", s)
-	}
-	s.feed([]byte("\x1b[>1u\x1b[2004l\x1b[?2004l"))
-	if s.bracketedPaste || !s.appCursor {
-		t.Fatalf("after ?2004l: %+v", s)
-	}
-	s.feed([]byte("\x1b[?2004h\x1bc"))
-	if s.bracketedPaste || s.appCursor {
-		t.Fatalf("after RIS: %+v", s)
-	}
-
-	// 引き継ぎで渡す画面の状態の書き出しから、モードが戻る
-	e, err := emulator.New(24, 80)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer e.Close()
-	if _, err := e.Write([]byte("hello\x1b[?2004h\x1b[?1h")); err != nil {
-		t.Fatal(err)
-	}
-	snap, err := e.Serialize(100)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var s2 modeScan
-	s2.feed(snap)
-	if !s2.bracketedPaste || !s2.appCursor {
-		t.Fatalf("the modes from the screen state %q: %+v", snap, s2)
-	}
-}
-
-func TestKeyBytes(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		app  bool
-		want string
-	}{
-		{"esc", false, "\x1b"},
-		{"Escape", false, "\x1b"},
-		{"ctrl+c", false, "\x03"},
-		{"CTRL+A", false, "\x01"},
-		{"enter", false, "\r"},
-		{"up", false, "\x1b[A"},
-		{"up", true, "\x1bOA"},
-		{"home", true, "\x1bOH"},
-		{"shift+tab", false, "\x1b[Z"},
-		{"f5", false, "\x1b[15~"},
-	} {
-		if b, ok := keyBytes(c.name, c.app); !ok || string(b) != c.want {
-			t.Errorf("keyBytes(%q, %v) = %q %v, want %q", c.name, c.app, b, ok, c.want)
-		}
-	}
-	for _, bad := range []string{"", "ctrl+", "ctrl+1", "ctrl+ab", "alt+x", "f13"} {
-		if _, ok := keyBytes(bad, false); ok {
-			t.Errorf("keyBytes(%q) must be unknown", bad)
-		}
-	}
-}
-
-// 押し終えるまでの時間が kisui の待ち時間に収まるよう、キーの数に上限を置く。
-func TestMaxKeysFitsTimeout(t *testing.T) {
-	if d := time.Duration(maxKeys) * sendGap; d > panecmd.Timeout/2 {
-		t.Fatalf("%d keys take %v, too close to the timeout of kisui (%v)", maxKeys, d, panecmd.Timeout)
-	}
-}
-
-// キーの一覧（knownKeys）は、keyBytes が引けるキーと合っている。kisui pane keys の使い方（en・ja）と SKILL.md にも
-// 同じ一覧を書いている。
-func TestKnownKeysMatchKeyBytes(t *testing.T) {
-	listed := map[string]bool{}
-	for k := range strings.SplitSeq(knownKeys, ", ") {
-		switch k {
-		case "f1-f12":
-			for i := 1; i <= 12; i++ {
-				listed[fmt.Sprintf("f%d", i)] = true
-			}
-		case "ctrl+a-ctrl+z":
-			for c := 'a'; c <= 'z'; c++ {
-				listed["ctrl+"+string(c)] = true
-			}
-		default:
-			listed[k] = true
-		}
-	}
-	for k := range listed {
-		if _, ok := keyBytes(k, false); !ok {
-			t.Errorf("knownKeys has %q, which keyBytes does not know", k)
-		}
-	}
-	for k := range fixedKeys {
-		if !listed[k] {
-			t.Errorf("knownKeys lacks %q", k)
-		}
-	}
-	for k := range cursorKeys {
-		if !listed[k] {
-			t.Errorf("knownKeys lacks %q", k)
-		}
-	}
-	for _, lang := range []dict.Lang{dict.En, dict.Ja} {
-		dict.SetLang(lang)
-		if u := dict.Current().PaneKeysUsage(); !strings.Contains(u, knownKeys) {
-			t.Errorf("the usage (%s) does not list the keys of knownKeys: %s", lang, u)
-		}
-	}
-	dict.SetLang(dict.Default)
-}
-
 // 入力を読まないプログラムで PTY が詰まったら、待ち続けずに理由を付けて断る。GUI の term.input は、その期限で
-// 失敗せず、読まれるまで待つ（TestWriteInputOutlivesDeadline）。終わったペインには送らない。
+// 失敗せず、読まれるまで待つ（TestInputOutlivesSendDeadline）。終わったペインには送らない。
 func TestSendStuckAndEnded(t *testing.T) {
-	old := sendWriteTimeout
-	sendWriteTimeout = 300 * time.Millisecond
-	t.Cleanup(func() { sendWriteTimeout = old })
-	h := newHost(t)
+	h := newHostShortSend(t)
 	tm := h.start(t, "t1", "-c", "stty -icanon -echo; echo READY; exec sleep 300")
 	waitFor(t, "ready", func() bool { return strings.Contains(h.output("t1"), "READY") })
-	big := strings.Repeat("a", maxSendText)
+	big := strings.Repeat("a", input.MaxText)
 	var stuck error
 	for range 16 {
-		if stuck = tm.SendText(big); stuck != nil {
+		if stuck = tm.Input.Text(big); stuck != nil {
 			break
 		}
 	}
@@ -150,8 +33,49 @@ func TestSendStuckAndEnded(t *testing.T) {
 	}
 	tm.End()
 	waitFor(t, "exit", func() bool { return h.exited("t1") })
-	if err := tm.SendKeys([]string{"enter"}); !errors.Is(err, errPaneEnded) {
+	if err := tm.Input.Keys([]string{"enter"}); err == nil || !strings.Contains(err.Error(), "has ended") {
 		t.Fatalf("an ended pane: %v", err)
+	}
+}
+
+// newHostShortSend は、読まれない PTY に書くのを 0.3 秒であきらめる newHost。
+func newHostShortSend(t *testing.T) *host {
+	t.Helper()
+	return serve(t, slog.New(slog.DiscardHandler), backend.SpecWith(backend.Waits{Ack: 3 * time.Second, SendWrite: 300 * time.Millisecond, ReadScreen: 5 * time.Second}))
+}
+
+// kisui pane send が付けた書きの期限に GUI の書き（term.input）が当たっても、失敗せずに読まれるまで待つ。
+func TestInputOutlivesSendDeadline(t *testing.T) {
+	h := newHostShortSend(t)
+	read := filepath.Join(t.TempDir(), "read")
+	tm := h.start(t, "t1", "-c", "stty raw -echo; echo READY; while [ ! -e '"+read+"' ]; do sleep 0.05; done; exec cat")
+	waitFor(t, "ready", func() bool { return strings.Contains(h.output("t1"), "READY") })
+	stuck := func() bool {
+		err := tm.Input.Text(strings.Repeat("a", input.MaxText))
+		return err != nil && strings.Contains(err.Error(), "does not read")
+	}
+	waitFor(t, "the PTY to be full", stuck)
+	gui := strings.Repeat("g", 64<<10) + "END" // PTY に少し空きがあっても、入りきらない長さ
+	done := make(chan error, 1)
+	go func() {
+		_, err := h.request("term.input", map[string]any{"termId": "t1", "data": base64.StdEncoding.EncodeToString([]byte(gui))})
+		done <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // GUI が書き始める
+	if !stuck() {
+		t.Fatal("the PTY is not full")
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("term.input gave up on the deadline of send: %v", err)
+	default:
+	}
+	if err := os.WriteFile(read, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.ackUntil(t, "t1", "gEND")
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -161,7 +85,7 @@ func TestSendRunsCommands(t *testing.T) {
 	tm := h.start(t, "t1")
 	send := func(text string) {
 		t.Helper()
-		if err := tm.SendText(text); err != nil {
+		if err := tm.Input.Text(text); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -171,8 +95,8 @@ func TestSendRunsCommands(t *testing.T) {
 		return strings.Contains(out, "a-2") && strings.Contains(out, "b-4") && strings.Contains(out, "c-10")
 	})
 	send("sleep 30; echo not-stopped")
-	waitFor(t, "sleep in the foreground", tm.Busy)
-	if err := tm.SendKeys([]string{"ctrl+c"}); err != nil {
+	waitFor(t, "sleep in the foreground", func() bool { return busy(tm) })
+	if err := tm.Input.Keys([]string{"ctrl+c"}); err != nil {
 		t.Fatal(err)
 	}
 	send("echo after-$((3+3))")
@@ -184,12 +108,12 @@ func TestSendRefuses(t *testing.T) {
 	h := newHost(t)
 	tm := h.start(t, "t1")
 	for text, want := range map[string]error{
-		"a\x1b[201~b":                      errSendControl,
-		"a\rb":                             errSendControl,
-		"\xff":                             errSendInvalid,
-		strings.Repeat("a", maxSendText+1): errSendTooLong,
+		"a\x1b[201~b":                        input.ErrControl,
+		"a\rb":                               input.ErrControl,
+		"\xff":                               input.ErrInvalid,
+		strings.Repeat("a", input.MaxText+1): input.ErrTooLong,
 	} {
-		if err := tm.SendText(text); !errors.Is(err, want) {
+		if err := tm.Input.Text(text); !errors.Is(err, want) {
 			t.Errorf("SendText(%.20q) = %v, want %v", text, err, want)
 		}
 	}
@@ -197,11 +121,11 @@ func TestSendRefuses(t *testing.T) {
 		keys []string
 		want error
 	}{
-		{keys: nil, want: errNoKeys},
-		{keys: []string{"esc", "hyper+x"}, want: errUnknownKey},
-		{keys: slices.Repeat([]string{"esc"}, maxKeys+1), want: errTooManyKeys},
+		{keys: nil, want: input.ErrNoKeys},
+		{keys: []string{"esc", "hyper+x"}, want: input.ErrUnknownKey},
+		{keys: slices.Repeat([]string{"esc"}, input.MaxKeys+1), want: input.ErrTooManyKeys},
 	} {
-		if err := tm.SendKeys(c.keys); !errors.Is(err, c.want) {
+		if err := tm.Input.Keys(c.keys); !errors.Is(err, c.want) {
 			t.Errorf("SendKeys(%.3q) = %v, want %v", c.keys, err, c.want)
 		}
 	}
@@ -212,10 +136,10 @@ func TestSendBracketedPaste(t *testing.T) {
 	h := newHost(t)
 	tm := h.start(t, "t1", "-c", `stty -echo; printf '\033[?2004hREADY\n'; exec od -c`)
 	waitFor(t, "ready", func() bool { return strings.Contains(h.output("t1"), "READY") })
-	if err := tm.SendText("x"); err != nil {
+	if err := tm.Input.Text("x"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tm.SendKeys([]string{"ctrl+d"}); err != nil {
+	if err := tm.Input.Keys([]string{"ctrl+d"}); err != nil {
 		t.Fatal(err)
 	}
 	// od -c は ESC を 033 と書く。Enter（CR）は端末が改行にする（icrnl）

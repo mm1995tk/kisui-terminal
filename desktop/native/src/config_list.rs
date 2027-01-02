@@ -21,7 +21,7 @@
 //! DB の接続を足す・直す・消す処理（config_db.rs の `edit`。Tauri のコマンド `config_db_connection_edit`）。
 //!
 //! Window のマシンの一覧は、設定ファイルだけが持つ（webview の localStorage には置かない。前の版が置いた記録は、
-//! Window が起動したときに 1 度だけ `config.local.toml` に移す。desktop/src/features/sessions/moveRecords.ts）。
+//! Window が起動したときに 1 度だけ `config.local.toml` に移す。desktop/src/features/sessions/move_records.ts）。
 //! Window が書き換えられるのは `config.local.toml` の項目だけで、`config.toml` にだけあるマシンは変えない（[`EditError::Missing`]）。
 
 use std::fmt;

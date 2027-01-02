@@ -1,4 +1,4 @@
-package desk
+package desk_test
 
 import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
@@ -13,7 +14,7 @@ import (
 )
 
 // longText is a desk whose open file has 100 lines, "word 0" and so on, and its tab.
-func longText(t *testing.T) (*State, *Tab) {
+func longText(t *testing.T) (*desk.State, *desk.Tab) {
 	t.Helper()
 	s, paths := newDesk(t, "first.txt")
 	p := filepath.Join(filepath.Dir(paths[0]), "long.md")
@@ -23,13 +24,13 @@ func longText(t *testing.T) (*State, *Tab) {
 }
 
 // sight is an editor of 40 columns by 20 rows, with the rows of under under the lines.
-func sight(gen int, under hang.Rows) Sight {
-	return Sight{
+func sight(gen int, under hang.Rows) desk.Sight {
+	return desk.Sight{
 		Sizes: frame.Sizes{
 			ScreenW: 40, ScreenH: 22, EditRows: 20, EditorCols: 40, TextCols: 40, DiffBaseCols: 40,
 			PopupPad: 0, PopupPadCols: 0,
 		},
-		Hang: Hang{Rows: under, Gen: gen},
+		Hang: desk.Hang{Rows: under, Gen: gen},
 	}
 }
 
@@ -45,7 +46,7 @@ func notes(lines ...int) hang.Rows {
 func TestMaxScrollRow(t *testing.T) {
 	cases := []struct{ n, h, want int }{{n: 100, h: 20, want: 80}, {n: 5, h: 20, want: 0}, {n: 20, h: 20, want: 0}, {n: 21, h: 20, want: 1}, {n: 10, h: 0, want: 9}, {n: 0, h: 0, want: 0}}
 	for _, c := range cases {
-		if got := MaxScrollRow(c.n, c.h); got != c.want {
+		if got := desk.MaxScrollRow(c.n, c.h); got != c.want {
 			t.Errorf("MaxScrollRow(%d, %d) = %d, want %d", c.n, c.h, got, c.want)
 		}
 	}
@@ -140,7 +141,7 @@ func TestPlaceAt(t *testing.T) {
 			t.Errorf("%+v: scrolled to %d, cursor on %d", c, tb.Buf.ScrollRow, tb.Buf.Cur.Row)
 		}
 	}
-	var none Sight
+	var none desk.Sight
 	if s.PlaceAt(tb, 5, 5, 0, none); !s.Follows() {
 		t.Error("with no size yet, the view follows the cursor later")
 	}
@@ -204,7 +205,7 @@ func TestPointAt(t *testing.T) {
 func TestPressBar(t *testing.T) {
 	s, tb := longText(t)
 	v := sight(0, notes(0, 1, 2))
-	if total, top := BarRows(tb, v.Hang); total != 103 || top != 0 {
+	if total, top := desk.BarRows(tb, v.Hang); total != 103 || top != 0 {
 		t.Errorf("%d rows from %d", total, top)
 	}
 	if s.PressBar(tb, 19, v); tb.Buf.ScrollRow != 80 {

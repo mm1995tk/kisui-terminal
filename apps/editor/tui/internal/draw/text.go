@@ -64,13 +64,14 @@ type LineDrawer struct {
 	diff      core.DiffSide
 	gw, textW int
 	scrollCol int
+	tab       int // the width of a tab
 	hasSel    bool
 }
 
 func NewLineDrawer(v core.Text, w int) LineDrawer {
 	gw := core.GutterWidthFor(v.Edit.Numbers)
 	return LineDrawer{
-		p: *v.Edit, diff: v.Side, gw: gw, textW: max(0, w-gw), scrollCol: v.View.Left,
+		p: *v.Edit, diff: v.Side, gw: gw, textW: max(0, w-gw), scrollCol: v.View.Left, tab: v.Edit.TabWidth,
 		hasSel: len(v.Edit.Selections) > 0 && v.Edit.Selections[0].Start != v.Edit.Selections[0].End,
 	}
 }
@@ -251,7 +252,7 @@ func (ld LineDrawer) Draw(pl core.PaneLine) string {
 		rw := 1
 		if col < len(line) {
 			r = line[col]
-			rw = core.RuneWidth(r, vis)
+			rw = core.RuneWidth(r, vis, ld.tab)
 		} else if !cursorHere && !inSel(col) {
 			break
 		}

@@ -1,4 +1,4 @@
-package stage
+package stage_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // asked is a UI that keeps what it is asked.
@@ -28,10 +29,10 @@ func laid(side, term, inPane bool) frame.Layout {
 }
 
 // on is a stage whose keys are in f, laid out as l.
-func on(f regions.Focus, l frame.Layout, single bool) (Stage, *asked) {
+func on(f regions.Focus, l frame.Layout, single bool) (stage.Stage, *asked) {
 	r, ui := regions.Start(f), new(asked)
 	r.LaidOut(l)
-	return Stage{Regions: &r, UI: ui, Single: single}, ui
+	return stage.Stage{Regions: &r, UI: ui, Single: single}, ui
 }
 
 func TestSingleFileModeHasOnlyTheEditor(t *testing.T) {
@@ -69,18 +70,18 @@ func TestTerminalTakesTheKeysWhenItIsShown(t *testing.T) {
 		name  string
 		from  regions.Focus
 		at    frame.Layout
-		do    func(s Stage)
+		do    func(s stage.Stage)
 		focus regions.Focus
 		want  []string
 	}{
-		{name: "shown", from: regions.FocusEditor, at: panel, do: Stage.ToggleTerm, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true"}},
-		{name: "shown already", from: regions.FocusEditor, at: shown, do: Stage.ToggleTerm, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true"}},
-		{name: "hidden", from: regions.FocusTerminal, at: shown, do: Stage.ToggleTerm, focus: regions.FocusEditor, want: []string{"term false", "keys to term false"}},
-		{name: "a pane of its own", from: regions.FocusEditor, at: pane, do: Stage.ToggleTerm, focus: regions.FocusEditor, want: []string{"toggle term"}},
-		{name: "run", from: regions.FocusEditor, at: panel, do: func(s Stage) { s.Run("ls") }, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true", "run ls"}},
-		{name: "run in a pane of its own", from: regions.FocusEditor, at: pane, do: func(s Stage) { s.Run("ls") }, focus: regions.FocusEditor, want: []string{"run ls"}},
-		{name: "hide a pane of its own", from: regions.FocusEditor, at: pane, do: func(s Stage) { s.Run("hide") }, focus: regions.FocusEditor, want: []string{"term false"}},
-		{name: "paste", from: regions.FocusExplorer, at: panel, do: func(s Stage) { s.Paste("a.txt") }, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true", "paste a.txt"}},
+		{name: "shown", from: regions.FocusEditor, at: panel, do: stage.Stage.ToggleTerm, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true"}},
+		{name: "shown already", from: regions.FocusEditor, at: shown, do: stage.Stage.ToggleTerm, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true"}},
+		{name: "hidden", from: regions.FocusTerminal, at: shown, do: stage.Stage.ToggleTerm, focus: regions.FocusEditor, want: []string{"term false", "keys to term false"}},
+		{name: "a pane of its own", from: regions.FocusEditor, at: pane, do: stage.Stage.ToggleTerm, focus: regions.FocusEditor, want: []string{"toggle term"}},
+		{name: "run", from: regions.FocusEditor, at: panel, do: func(s stage.Stage) { s.Run("ls") }, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true", "run ls"}},
+		{name: "run in a pane of its own", from: regions.FocusEditor, at: pane, do: func(s stage.Stage) { s.Run("ls") }, focus: regions.FocusEditor, want: []string{"run ls"}},
+		{name: "hide a pane of its own", from: regions.FocusEditor, at: pane, do: func(s stage.Stage) { s.Run("hide") }, focus: regions.FocusEditor, want: []string{"term false"}},
+		{name: "paste", from: regions.FocusExplorer, at: panel, do: func(s stage.Stage) { s.Paste("a.txt") }, focus: regions.FocusTerminal, want: []string{"term true", "keys to term true", "paste a.txt"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, ui := on(c.from, c.at, false)

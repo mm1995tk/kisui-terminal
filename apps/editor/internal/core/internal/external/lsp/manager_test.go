@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -91,7 +93,12 @@ func TestServersForKnownAtOnce(t *testing.T) {
 func TestFillWaitingSlot(t *testing.T) {
 	for _, c := range []struct{ version, want string }{
 		{version: "Version 7.0.2\n", want: "tsgo"},
+		{version: "Version 7.0.0-dev.20250101\n", want: "tsgo"},
+		{version: "Version 10.1.0", want: "tsgo"},
 		{version: "Version 6.0.2\n", want: "typescript-language-server"},
+		{version: "Version 5.9.3", want: "typescript-language-server"},
+		{version: "", want: "typescript-language-server"},
+		{version: "tsc: command not found", want: "typescript-language-server"},
 	} {
 		m, l := typescript(t, c.version, "tsc")
 		var command string
@@ -120,6 +127,31 @@ func TestFillWaitingSlot(t *testing.T) {
 		if cs, _ := m.Clients(m.RootOf(l, "a.ts"), []lsp.Slot{s}); len(cs) != 1 || cs[0] != client {
 			t.Errorf("%q: clients %v, want the one started", c.version, cs)
 		}
+	}
+}
+
+// A tsc that does not say its version in time is not taken for the Go port, even if a child
+// of a wrapper keeps the output open.
+func TestVersionThatDoesNotCome(t *testing.T) {
+	m, l := typescript(t, "", "tsc")
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tsc"), []byte("#!"+sh+"\necho Version 7.0.2\nsleep 30 &\nsleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	look := m.Env.LookPath
+	m.Env = lsp.NewManager(m.Cfg, dir).Env
+	m.Env.LookPath = func(name string) (string, error) {
+		_, err := look(name)
+		return filepath.Join(dir, name), err
+	}
+	m.Env.Timeout = 100 * time.Millisecond
+	m.ServersFor(l)
+	if got := found(t, m); got.Path != "" {
+		t.Errorf("found %q", got.Path)
 	}
 }
 

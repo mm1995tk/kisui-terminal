@@ -1,11 +1,11 @@
 // 内蔵ブラウザのブックマーク（#205）。すべてのワークスペースで共有し、native 側がデータのフォルダの `browser-bookmarks.json` に覚える
 // （apps/browser/native/src/bookmarks.rs。形は Bookmark と同じ）。並びは新しく足したものが先。同じ URL は 1 つだけ持つ。
-// ブラウザのタブの Dialog（リーダーの `a`）の `b` で今のページを足し、`B` で一覧のダイアログ（BookmarkDialog.tsx）を開く。
-// DOM も Tauri も使わない（node --test で確かめられる）。
+// ブラウザのタブの Dialog（リーダーの `a`）の `b` で今のページを足し、`B` で一覧のダイアログ（bookmark_dialog.tsx）を開く。
+// DOM も Tauri も使わない。
 
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
-import { listStep } from "#desktop/features/commands/placeKeys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
+import { listStep } from "#desktop/features/commands/place_keys.ts";
 
 /** ブックマーク 1 つ。 */
 export interface Bookmark {
@@ -17,7 +17,7 @@ export interface Bookmark {
 }
 
 /** 覚えるブックマークの数の上限（bookmarks.rs の MAX_BOOKMARKS と同じ）。 */
-export const MAX_BOOKMARKS = 5000;
+const MAX_BOOKMARKS = 5000;
 /** 題の長さの上限（bookmarks.rs と同じ。バイトではなく字で数え、短めに切る）。 */
 const MAX_TITLE = 300;
 
@@ -107,26 +107,100 @@ export function bookmarkKey(
   return null;
 }
 
-/** Firefox のブックマークを読めなかった理由（#265）。native 側の `FirefoxProblem`。 */
-export type FirefoxProblem = {
-  path: string;
-  reason: string;
-  needsPermission: boolean;
-};
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { placeKeys } =
+    await import("#desktop/features/commands/place_keys.ts");
+  const { keyEvent } = await import("../tests/support/key_event.ts");
 
-/** native 側が返した Firefox のブックマークの読み込みから、読めなかった理由を取り出す。無い・形が違うときは undefined。 */
-export function firefoxProblemFromLoaded(
-  v: unknown,
-): FirefoxProblem | undefined {
-  if (typeof v !== "object" || v === null || !("problem" in v)) return;
-  const p = (v as { problem: unknown }).problem;
-  if (typeof p !== "object" || p === null) return;
-  const { path, reason, needsPermission } = p as Record<string, unknown>;
-  if (typeof path !== "string" || typeof reason !== "string") return;
-  return { path, reason, needsPermission: needsPermission === true };
-}
+  const A: Bookmark = { url: "https://a.example/", title: "Alpha" };
+  const B: Bookmark = { url: "https://b.example/docs", title: "Beta docs" };
 
-/** 同じ理由を何度も知らせないための印（読もうとしたファイルと理由が同じなら同じ）。 */
-export function firefoxProblemKey(p: FirefoxProblem): string {
-  return `${p.path}\n${p.reason}\n${p.needsPermission}`;
+  describe("ブックマーク（#205）", () => {
+    it("足したものは先頭に入る。同じ URL は 1 つにし、題を新しくして先頭へ", () => {
+      const l = addBookmark([A], B);
+      expect(l).toStrictEqual([B, A]);
+      expect(addBookmark(l, { url: A.url, title: "  Alpha 2 " })).toStrictEqual(
+        [{ url: A.url, title: "Alpha 2" }, B],
+      );
+    });
+
+    it("上限を超えたら古いものから捨てる", () => {
+      const many = Array.from({ length: MAX_BOOKMARKS }, (_, i) => ({
+        url: `https://e.example/${i}`,
+        title: "",
+      }));
+      expect(addBookmark(many, A)).toStrictEqual([A, ...many.slice(0, -1)]);
+    });
+
+    it("消すのは URL の同じもの", () => {
+      expect(removeBookmark([A, B], A.url)).toStrictEqual([B]);
+      expect(removeBookmark([A, B], "https://c.example/")).toStrictEqual([
+        A,
+        B,
+      ]);
+    });
+
+    it("絞り込みは、空白で区切った語がすべて題か URL に含まれるもの（大文字小文字を問わない）", () => {
+      expect(filterBookmarks([A, B], "")).toStrictEqual([A, B]);
+      expect(filterBookmarks([A, B], "B.EXAMPLE docs")).toStrictEqual([B]);
+      expect(filterBookmarks([A, B], "alpha docs")).toStrictEqual([]);
+    });
+
+    it("native 側が読んだものは、形の違うもの・同じ URL の 2 つ目を捨てる", () => {
+      expect(fromLoaded(null)).toStrictEqual([]);
+      expect(
+        fromLoaded([
+          A,
+          { url: 1 },
+          "x",
+          { ...A, title: "dup" },
+          { url: B.url },
+        ]),
+      ).toStrictEqual([A, { url: B.url, title: "" }]);
+    });
+  });
+
+  describe("bookmarkKey（ブックマークの一覧のキー）", () => {
+    it.each<[string, BookmarkKey | null]>([
+      ["ArrowDown", { kind: "step", step: 1 }],
+      ["ArrowUp", { kind: "step", step: -1 }],
+      ["Ctrl+j", { kind: "step", step: 1 }],
+      ["Ctrl+k", { kind: "step", step: -1 }],
+      ["Enter", { kind: "open" }],
+      ["Ctrl+d", { kind: "delete" }],
+      ["Ctrl+D", { kind: "delete" }], // CapsLock
+      // 修飾キーの違うものは受けない（Ctrl+Shift+D は右に分ける Shortcut）
+      ["Ctrl+Shift+D", null],
+      ["Cmd+d", null],
+      ["Cmd+Enter", null],
+      // 字は入力欄に渡す
+      ...["a", "j", "d", "/"].map((k): [string, null] => [k, null]),
+    ])("%s は %j", (keys, want) => {
+      expect(bookmarkKey(keyEvent(keys), true)).toStrictEqual(want);
+      expect(bookmarkKey(keyEvent(keys), false)).toStrictEqual(want);
+    });
+
+    it("? は絞り込みが空のときだけキーの一覧。打っている途中の ? は入力欄の字", () => {
+      expect(bookmarkKey(keyEvent("Shift+?"), true)).toStrictEqual({
+        kind: "help",
+      });
+      expect(bookmarkKey(keyEvent("Shift+?"), false)).toBeNull();
+    });
+
+    it("変換中のキーは入力欄に渡す", () => {
+      expect(
+        bookmarkKey(keyEvent("Enter", { isComposing: true }), false),
+      ).toBeNull();
+    });
+
+    it("`?` の一覧の表のキーは、どれも判定が受ける", () => {
+      for (const r of placeKeys().bookmarks.rows)
+        for (const p of r.probes)
+          expect(
+            bookmarkKey(keyEvent(p), true),
+            `${r.keys}: ${p}`,
+          ).not.toBeNull();
+    });
+  });
 }

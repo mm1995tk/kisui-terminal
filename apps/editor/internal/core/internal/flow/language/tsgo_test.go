@@ -1,4 +1,4 @@
-package language
+package language_test
 
 import (
 	"bufio"
@@ -20,6 +20,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -77,9 +78,10 @@ func newFakeLSP(path map[string]string) *fakeLSP {
 }
 
 // install makes s use f.
-func (f *fakeLSP) install(t *testing.T, s *State) {
-	s.servers.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
-	s.servers.Launch = f.start
+func (f *fakeLSP) install(t *testing.T, s *language.State) {
+	servers := language.ServersForTest(s)
+	servers.Env = lsp.TSGoEnv{LookPath: f.lookPath, Version: f.version, Timeout: f.timeout}
+	servers.Launch = f.start
 	t.Cleanup(s.Stop)
 }
 
@@ -269,7 +271,7 @@ func count(ns []note, method string) int {
 // project is a folder with the files of the tests, and the files of it that are open on the
 // servers of State.
 type project struct {
-	State
+	language.State
 	dir  string
 	tabs []*desk.Tab
 	errs []error // what went wrong when a file was opened
@@ -290,7 +292,7 @@ func tsgoProject(t *testing.T, f *fakeLSP, home, own string) *project {
 	for _, name := range []string{"a.ts", "b.tsx", "c.ts", "d.go"} {
 		write(t, filepath.Join(dir, name), "let x = 1\n")
 	}
-	p := project{State: New(config(t, dir), dir), dir: dir, tabs: nil, errs: nil}
+	p := project{State: language.New(config(t, dir), dir), dir: dir, tabs: nil, errs: nil}
 	f.install(t, &p.State)
 	return &p
 }
@@ -377,9 +379,9 @@ func resolve(t *testing.T, p *project) {
 }
 
 // ready waits until the servers of tab have started.
-func ready(t *testing.T, s *State, tab *desk.Tab) {
+func ready(t *testing.T, s *language.State, tab *desk.Tab) {
 	t.Helper()
-	cs, _ := s.clientsFor(tab)
+	cs, _ := language.ServersForTest(s).Clients(tab.Root(), tab.Servers())
 	for _, c := range cs {
 		select {
 		case <-c.Ready():

@@ -1,55 +1,30 @@
-package cli
+package cli_test
 
 import (
-	"bytes"
-	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-func TestPrintUpdate(t *testing.T) {
-	tests := []struct {
-		name         string
-		u            *panecmd.UpdateResult
-		code         int
-		out, errText string
+func TestUpdate(t *testing.T) {
+	t.Parallel()
+	d := dict.Current()
+	for _, c := range []struct {
+		answer string
+		want   clitest.Result
 	}{
-		{"available", &panecmd.UpdateResult{
-			Status:  panecmd.UpdateAvailable,
-			Current: "0.1.0",
-			Version: "0.2.0",
-			Error:   "",
-		}, 0, "0.2.0", ""},
-		{"latest", &panecmd.UpdateResult{
-			Status:  panecmd.UpdateLatest,
-			Current: "0.1.0",
-			Version: "",
-			Error:   "",
-		}, 0, "up to date", ""},
-		{"manual", &panecmd.UpdateResult{
-			Status:  panecmd.UpdateManual,
-			Current: "",
-			Version: "",
-			Error:   "",
-		}, 0, "nix flake update", ""},
-		{"failed", &panecmd.UpdateResult{
-			Status:  panecmd.UpdateFailed,
-			Error:   "offline",
-			Current: "",
-			Version: "",
-		}, 1, "", "offline"},
-		{"no answer", nil, 1, "", "no answer"},
+		{`{"status":"available","current":"0.1.0","version":"0.2.0"}`, clitest.Result{Code: 0, Out: d.UpdateAvailable("0.2.0", "0.1.0") + "\n", Err: ""}},
+		{`{"status":"latest","current":"0.1.0"}`, clitest.Result{Code: 0, Out: d.UpdateLatest("0.1.0") + "\n", Err: ""}},
+		{`{"status":"manual"}`, clitest.Result{Code: 0, Out: d.UpdateManual() + "\n", Err: ""}},
+		{`{"status":"failed","error":"offline"}`, clitest.Result{Code: 1, Out: "", Err: d.UpdateCheckFailed("offline") + "\n"}},
+		{`null`, clitest.Result{Code: 1, Out: "", Err: "kisui update: no answer\n"}},
+	} {
+		sh := clitest.InPane(t, `{"ok":true,"update":`+c.answer+`}`)
+		if got := sh.Kisui("update"); got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.answer, got, c.want)
+		}
+		sh.CheckAsked([]string{"update"}, `{"cmd":"update"}`)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var out, errOut bytes.Buffer
-			if code := printUpdate(&out, &errOut, tt.u); code != tt.code {
-				t.Errorf("code = %d, want %d", code, tt.code)
-			}
-			if !strings.Contains(out.String(), tt.out) || !strings.Contains(errOut.String(), tt.errText) {
-				t.Errorf("out = %q, err = %q", out.String(), errOut.String())
-			}
-		})
-	}
+	clitest.CheckUsage(t, "update", d.UpdateUsage(), []string{"now"})
 }

@@ -7,7 +7,7 @@
 //! Linux は WebKitGTK の `load-failed`（と、理由が詳しい `load-failed-with-tls-errors`）、macOS は WKNavigationDelegate の
 //! `webView:didFailProvisionalNavigation:withError:`（wry の delegate のクラスに足す。browser_capture.rs と同じ手）。
 //! 受けたら、タブごとに `browser-load-failed` を画面に送る。画面は、そのタブのページを隠して、開こうとした URL と理由を出す
-//! （pageViews.ts）。
+//! （page_views.ts）。
 //!
 //! - **失敗の表示を片付ける**のは、次の読み込みを頼んだとき（`browser_go`・`browser_nav` の reload）と、ページが替わったとき
 //!   （`browser-page` の `loading`）。どちらも `clear_failure` を通り、いつも `browser-load-cleared` を送る（native 側は失敗を
@@ -51,7 +51,7 @@ pub const PROXY_FAILURE_DETAIL_HEADER: &str = "X-Kisui-Proxy-Error-Detail";
 /// （切ると別の URL を開く）。長い URL で画面が埋まらないようにするのは、画面の側（browser.css）。
 const MAX_DETAIL: usize = 300;
 
-/// 失敗の理由の分類。画面は、これで言葉を選ぶ（apps/browser/ui/features/loadError.ts と同じ名前）。
+/// 失敗の理由の分類。画面は、これで言葉を選ぶ（apps/browser/ui/features/load_error.ts と同じ名前）。
 /// プロキシ（core/proxy/failure.go の failureReason）も、同じ名前を使う。
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]

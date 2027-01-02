@@ -3,7 +3,7 @@
 
 import { apart, runsOf, type Run } from "../features/cells.ts";
 import type { Span } from "../../schema/wire.ts";
-import { inCols, isOddWidth } from "./cellSize.ts";
+import { inCols, isOddWidth } from "./cell_size.ts";
 
 /** 色の名前から色を引く。"#" で始まるものは色そのもの。無ければ undefined。 */
 export function colorOf(

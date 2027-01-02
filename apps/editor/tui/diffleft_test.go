@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -11,12 +11,11 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 )
 
 // leftDiffApp is gitDiffApp with a.txt (HEAD "a b c d e", working tree
 // "a c d x e") shown side by side in Helix mode.
-func leftDiffApp(t *testing.T) *App {
+func leftDiffApp(t *testing.T) *testApp {
 	t.Helper()
 	a, _ := gitDiffApp(t)
 	inside(a).Desk.Diff().Command("split")
@@ -67,7 +66,7 @@ func TestLeftSideCannotBeEdited(t *testing.T) {
 	}
 }
 
-func fileText(a *App) []byte {
+func fileText(a *testApp) []byte {
 	b, _ := os.ReadFile(a.core.Facts().Cur.Text().Buf.Path)
 	return b
 }
@@ -108,24 +107,11 @@ func TestLeftSideNeedsSplit(t *testing.T) {
 func TestLeftSideMouse(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
-	g := a.dvGeom(l)
+	g := a.dvGeom()
 	dv := a.core.DiffSides().DiffFor(a.core.Facts().Cur.Text())
 	// the display row of the base line "b" (index 1)
 	y := g.Top + dv.OldRow(1) - dv.Start(a.core.Facts().Cur.Text().Buf.ScrollRow)
-	press := func(x, y int) {
-		a.HandleMouse(a.locate(x, y, mouse.Event{
-			Action: mouse.Press,
-			Button: mouse.Left,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-			Clicks: 0,
-		}))
-	}
-	press(l.rightX+core.GutterWidthFor(len(dv.Old())), y)
+	a.press(l.rightX+core.GutterWidthFor(len(dv.Old())), y)
 	lt := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	if lt == nil {
 		t.Fatal("clicking the left side did not put the cursor there")
@@ -134,33 +120,13 @@ func TestLeftSideMouse(t *testing.T) {
 		t.Errorf("the left cursor is on row %d, want 1", got)
 	}
 	// drag to the next line selects across the two
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old()))+1, y+1, mouse.Event{
-		Action: mouse.Motion,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
-	a.HandleMouse(a.locate(l.rightX+core.GutterWidthFor(len(dv.Old()))+1, y+1, mouse.Event{
-		Action: mouse.Release,
-		Button: mouse.Left,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.drag(l.rightX+core.GutterWidthFor(len(dv.Old()))+1, y+1)
+	a.release(l.rightX+core.GutterWidthFor(len(dv.Old()))+1, y+1)
 	if got := lt.Buf.SelectedText(); got == "" {
 		t.Errorf("dragging on the left selected nothing (cursor %v)", lt.Buf.Cur)
 	}
 	// clicking the right side moves the cursor back
-	press(g.RightX+g.RightW/2, y)
+	a.press(g.RightX+g.RightW/2, y)
 	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil {
 		t.Error("clicking the right side kept the cursor on the left")
 	}
@@ -228,37 +194,13 @@ func TestLeftSideSpaceYAndP(t *testing.T) {
 func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
-	g := a.dvGeom(l)
+	g := a.dvGeom()
 	dv := a.core.DiffSides().DiffFor(a.core.Facts().Cur.Text())
 	right := a.core.Facts().Cur.Text()
-	press := func(x, y, clicks int) {
-		a.HandleMouse(a.locate(x, y, mouse.Event{
-			Action: mouse.Press,
-			Button: mouse.Left,
-			Clicks: clicks,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-		}))
-		a.HandleMouse(a.locate(x, y, mouse.Event{
-			Action: mouse.Release,
-			Button: mouse.Left,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-			Clicks: 0,
-		}))
-	}
 	// the base line "b", which the working tree deleted
 	y := g.Top + dv.OldRow(1) - dv.Start(right.Buf.ScrollRow)
 	x := l.rightX + core.GutterWidthFor(len(dv.Old()))
-	press(x, y, 1)
+	a.click(x, y)
 	lt := a.core.Facts().Of(a.core.Facts().Cur.Text()).Left
 	if lt == nil {
 		t.Fatal("clicking the left side did not put the cursor there")
@@ -266,7 +208,7 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	if got := lt.Buf.SelectedText(); got != "" {
 		t.Fatalf("a single click selected %q", got)
 	}
-	press(x, y, 2)
+	a.click(x, y)
 	if got := lt.Buf.SelectedText(); got != "b" {
 		t.Errorf("a double click on the left selected %q, want %q", got, "b")
 	}
@@ -275,8 +217,8 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 	}
 	// the right side: the line "c"
 	y = g.Top + dv.NewRow(1) - dv.Start(right.Buf.ScrollRow)
-	press(g.RightX+core.GutterWidth(right.Buf), y, 1)
-	press(g.RightX+core.GutterWidth(right.Buf), y, 2)
+	a.click(g.RightX+core.GutterWidth(right.Buf), y)
+	a.click(g.RightX+core.GutterWidth(right.Buf), y)
 	if a.core.Facts().Of(a.core.Facts().Cur.Text()).Left != nil {
 		t.Fatal("clicking the right side left the cursor on the left")
 	}
@@ -291,35 +233,13 @@ func TestDoubleClickSelectsWordOnBothSides(t *testing.T) {
 func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	a := leftDiffApp(t)
 	l := a.layout()
-	g := a.dvGeom(l)
+	g := a.dvGeom()
 	right := a.core.Facts().Cur.Text()
 	dv := a.core.DiffSides().DiffFor(right)
 	row := func(i int) int { return g.Top + i - dv.Start(right.Buf.ScrollRow) }
 	double := func(x, y int) {
-		for _, c := range []int{1, 2} {
-			a.HandleMouse(a.locate(x, y, mouse.Event{
-				Action: mouse.Press,
-				Button: mouse.Left,
-				Clicks: c,
-				Region: 0,
-				Row:    0,
-				Col:    0,
-				Shift:  false,
-				Alt:    false,
-				Ctrl:   false,
-			}))
-			a.HandleMouse(a.locate(x, y, mouse.Event{
-				Action: mouse.Release,
-				Button: mouse.Left,
-				Region: 0,
-				Row:    0,
-				Col:    0,
-				Shift:  false,
-				Alt:    false,
-				Ctrl:   false,
-				Clicks: 0,
-			}))
-		}
+		a.click(x, y)
+		a.click(x, y)
 	}
 	selected := func() string {
 		s := right.Buf.SelectedText()
@@ -361,7 +281,7 @@ func TestDoubleClickOnNoTextSelectsNothing(t *testing.T) {
 	// unified: a deleted line is not on the right side
 	inside(a).Desk.Diff().Command("unified")
 	dv = a.core.DiffSides().DiffFor(right)
-	g = a.dvGeom(l)
+	g = a.dvGeom()
 	noNew = -1
 	for i, r := range dv.Rows() {
 		if r.New < 0 {

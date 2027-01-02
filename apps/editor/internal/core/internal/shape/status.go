@@ -137,11 +137,11 @@ func CountProblems(ds []lspdata.Diagnostic) (errs, warns int) {
 // CursorStatus is what the status line says of the text b: where its cursors are and
 // how much is selected, and how it is indented.
 func CursorStatus(b *buffer.Buffer) (position, indent msg.Msg) {
-	indent = msg.T1(dict.Dict.IndentSpaces, len(b.IndentUnit()))
+	indent = msg.T1(dict.Dict.IndentSpaces, b.IndentWidth())
 	if b.IndentUnit() == "\t" {
 		indent = msg.T(dict.Dict.IndentTab)
 	}
-	position = msg.S(fmt.Sprintf("%d:%d", b.Cur.Row+1, buffer.VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)+1))
+	position = msg.S(fmt.Sprintf("%d:%d", b.Cur.Row+1, b.VisualCol(b.Cur)+1))
 	if b.HasExtra() {
 		position = msg.T1(dict.Dict.Cursors, len(b.Extra())+1).Add(position)
 	}

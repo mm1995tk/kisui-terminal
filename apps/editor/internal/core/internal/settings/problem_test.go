@@ -1,13 +1,15 @@
-package settings
+package settings_test
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -31,13 +33,13 @@ func setup(t *testing.T) (root, userDir string, write func(name, content string)
 	return
 }
 
-func problems(t *testing.T, root string) []Problem {
+func problems(t *testing.T, root string) []settings.Problem {
 	t.Helper()
-	_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	_, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err == nil {
 		t.Fatal("Load returned no error")
 	}
-	var ce *Error
+	var ce *settings.Error
 	if !errors.As(err, &ce) {
 		t.Fatalf("error is %T, want *Error", err)
 	}
@@ -63,7 +65,7 @@ func TestUnknownKey(t *testing.T) {
 	root, _, write := setup(t)
 	path := write("config.toml", "theme = \"x\"\n\n[editor]\nwatch-files = true\nline-numbers = \"relative\"\n\n[editr]\na = 1\n")
 	// an unknown key is a warning: Load goes on, and the known keys are read
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,8 +85,8 @@ func TestUnknownKey(t *testing.T) {
 func TestUnknownKeyBesideMistake(t *testing.T) {
 	root, _, write := setup(t)
 	write("config.toml", "theme = 1\nbogus = 2\n")
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
-	var ce *Error
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	var ce *settings.Error
 	if !errors.As(err, &ce) || len(ce.Problems) != 1 || ce.Problems[0].Key != "theme" {
 		t.Fatalf("err = %v", err)
 	}
@@ -139,8 +141,20 @@ func TestWrongValues(t *testing.T) {
 		"keys not string": "[keys.normal.g]\na = \"no_op\"\n",
 	} {
 		write("config.toml", c)
-		if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
+		if _, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+// A tab is from 1 to 16 columns wide.
+func TestWrongTabWidth(t *testing.T) {
+	root, _, write := setup(t)
+	for width, wrong := range map[int]bool{-1: true, 0: true, 1: false, 16: false, 17: true} {
+		write("languages.toml", fmt.Sprintf("[[language]]\nname = \"go\"\nindent = { tab-width = %d }\n", width))
+		_, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+		if (err != nil) != wrong {
+			t.Errorf("a width of %d: %v", width, err)
 		}
 	}
 }
@@ -211,7 +225,7 @@ func TestProjectFileIsChecked(t *testing.T) {
 
 func TestValidConfigHasNoError(t *testing.T) {
 	root, _, _ := setup(t)
-	if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil {
+	if _, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -221,8 +235,8 @@ func TestValidConfigHasNoError(t *testing.T) {
 func TestReasonIsAMsg(t *testing.T) {
 	root, _, write := setup(t)
 	write("config.toml", "[editor]\nwatch-files = \"yes\"\n")
-	_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
-	ce, ok := err.(*Error)
+	_, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	ce, ok := err.(*settings.Error)
 	if !ok || len(ce.Problems) != 1 {
 		t.Fatalf("err = %v", err)
 	}
@@ -236,7 +250,7 @@ func TestLanguageNameIsRequired(t *testing.T) {
 	root, _, write := setup(t)
 	for _, c := range []string{"[[language]]\nfile-types = [\"x\"]\n", "[[language]]\nname = \"\"\n"} {
 		write("languages.toml", c)
-		if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
+		if _, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 			t.Errorf("no error for %q", c)
 		}
 	}
@@ -248,7 +262,7 @@ func TestLanguageNameIsRequired(t *testing.T) {
 func TestKisuiTerminalKeysAreUnknownKeys(t *testing.T) {
 	root, _, write := setup(t)
 	path := write("config.toml", "theme = \"x\"\n\n[server]\nidle_stop_days = 3\n\n[[gui.machines]]\nssh = \"dev\"\n")
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +286,7 @@ func TestKisuiTerminalKeysAreUnknownKeys(t *testing.T) {
 func TestRemovedKeymapIsAWarning(t *testing.T) {
 	root, _, write := setup(t)
 	path := write("config.toml", "keymap = \"vscode\"\n\n[editor]\nkeymap = \"vscode\"\nwatch-files = false\n")
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +310,7 @@ func TestRemovedKeymapIsAWarning(t *testing.T) {
 func TestRemovedBrowserTableIsAWarning(t *testing.T) {
 	root, _, write := setup(t)
 	write("config.toml", "[browser]\nlisten-host = \"0.0.0.0\"\n")
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}

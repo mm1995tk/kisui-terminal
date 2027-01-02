@@ -6,11 +6,11 @@ package prhost
 
 import (
 	"maps"
-	"net/url"
 	"slices"
 	"strings"
 	"sync"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/remote"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -128,7 +128,7 @@ func prHostKindOf(root string) string {
 	prSettings.Lock()
 	hosts := prSettings.hosts
 	prSettings.Unlock()
-	return prHostKind(remoteHost(originURL(root)), hosts)
+	return prHostKind(remote.Host(originURL(root)), hosts)
 }
 
 // prHostKind is the kind of the server at host, with named the hosts the
@@ -162,30 +162,6 @@ func originURL(root string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
-}
-
-// remoteHost is the host of the URL of a remote, in lower case and without
-// the port, or "" when the URL has none (a path) or cannot be read.
-func remoteHost(remote string) string {
-	host := ""
-	if strings.Contains(remote, "://") {
-		u, err := url.Parse(remote)
-		if err != nil || u.Scheme == "file" {
-			return ""
-		}
-		host = u.Hostname()
-	} else if at, _, ok := strings.Cut(remote, ":"); ok && !strings.ContainsAny(at, `/\`) {
-		// the scp form, user@host:path. A path with a colon after a slash is
-		// a path, as git reads it.
-		host = at[strings.LastIndex(at, "@")+1:]
-	}
-	host = strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
-	for _, c := range host {
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || strings.ContainsRune(".-_:", c)) {
-			return ""
-		}
-	}
-	return host
 }
 
 // View returns pull request num, or the current branch's when num is 0.

@@ -3,12 +3,12 @@
 // （Tauri の無い所でも、偽物を渡せば部品を出せる）。
 import { createContext, useContext } from "solid-js";
 
-import type { TabAppsOs } from "../registry/tabApps.ts";
+import type { TabAppsOs } from "../registry/tab_apps.ts";
 import type { FeaturePorts } from "../features/compose.ts";
-import type { ClipboardOs } from "../features/clipboard/clipboardBridge.ts";
-import type { TransferOs } from "../features/file-transfer/transfer.ts";
-import type { WindowGround } from "./modules/window-ground/ground.ts";
-import type { ShowOsNotification } from "../features/osNotify.ts";
+import type { ClipboardOs } from "../features/clipboard/clipboard_bridge.ts";
+import type { TransferOs } from "../features/file_transfer/transfer.ts";
+import type { WindowGround } from "./modules/window_ground/ground.ts";
+import type { ShowOsNotification } from "../features/os_notify.ts";
 
 /** メインウィンドウが外に頼むこと。機能が使うもの（FeaturePorts）に、画面の部品が直に使うものを足す。 */
 export interface Ports extends FeaturePorts {
@@ -24,7 +24,7 @@ export interface Ports extends FeaturePorts {
   ground: WindowGround;
 }
 
-/** メインウィンドウの部品に Ports を配る（views/main-window/page.tsx が置く）。 */
+/** メインウィンドウの部品に Ports を配る（views/main_window/page.tsx が置く）。 */
 export const PortsContext = createContext<Ports>();
 
 /** 今の画面の Ports。PortsContext.Provider の外で呼ぶと投げる。 */

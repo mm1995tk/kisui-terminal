@@ -1,4 +1,4 @@
-// 画面のコード（desktop/src・ui-kit・apps）の、依存の向きなどの決まり。`npm run lint` と CI（checks.web-test）が確かめる。
+// 画面のコード（desktop/src・ui_kit・apps）の、依存の向きなどの決まり。`npm run lint` と CI（checks.web-test）が確かめる。
 // 決まりの理由は docs/design/frontend-structure.md と docs/design/panes.md。
 // 書き方の好みを見る規則は使わない（分類は全部 off にし、下に挙げた規則だけを使う）。
 //
@@ -52,8 +52,8 @@ const appOutside: Ban = {
   message: "App の外への頼みの本物を読むのは registry/os.ts だけ",
 };
 const kit: Ban = {
-  group: ["#ui-kit/**", "!#ui-kit/ime.ts"],
-  message: "画面の部品（ui-kit/）を読まない（キーの見分け方 ime.ts だけ）",
+  group: ["#ui_kit/**", "!#ui_kit/ime.ts"],
+  message: "画面の部品（ui_kit/）を読まない（キーの見分け方 ime.ts だけ）",
 };
 const paneParts: Ban = {
   regex: gui("panes/(.+/)?([^/]+\\.(tsx|css)|app\\.ts)$"),
@@ -62,11 +62,11 @@ const paneParts: Ban = {
 };
 
 /** views/ の中の画面（Window の種類）。互いを読まない */
-const WINDOWS = ["main-window", "detached-window", "clipboard-window"];
+const WINDOWS = ["main_window", "detached_window", "clipboard_window"];
 const windows = (names: readonly string[]): Ban => ({
   regex: `^(#desktop/views/|(\\.\\./)+(views/)?)(${names.join("|")})(/|$)`,
   message:
-    "ほかの画面を読まない。共に使う部品は views/modules か、根の ui-kit/ に置く",
+    "ほかの画面を読まない。共に使う部品は views/modules か、根の ui_kit/ に置く",
 });
 
 const importsOnly = (packages: readonly string[], message: string): Ban => ({
@@ -102,7 +102,7 @@ type Property = { property: string; message: string };
 /** 日本語入力の変換のキーの見分け。macOS では、変換を確定する Enter が isComposing: false で来ることがある（#172・#298） */
 const composing: Property[] = ["isComposing", "keyCode"].map((property) => ({
   property,
-  message: "変換のキーは、ui-kit/ime.ts の isComposingKey で見分ける",
+  message: "変換のキーは、ui_kit/ime.ts の isComposingKey で見分ける",
 }));
 /** 画面の位置と大きさ。サイドバーは CSS の zoom の中にあり、画面の値と CSS の値が違う（#711・#721） */
 const measured: Property[] = [
@@ -116,7 +116,7 @@ const measured: Property[] = [
 ].map((property) => ({
   property,
   message:
-    "zoom の中では、画面の値を cssZoom.ts の screenBox・screenPoint で読み、CSS に書く前に screenToCss を通す",
+    "zoom の中では、画面の値を css_zoom.ts の screenBox・screenPoint で読み、CSS に書く前に screenToCss を通す",
 }));
 
 /** oxlint は、group の「!」に当たった import を、後ろの決まりで見ない。そのため regex を先に並べる */
@@ -223,19 +223,19 @@ export default defineConfig({
   categories: { correctness: "off" },
   plugins: [],
   // テストは、アプリに入らない。確かめるために何を読んでもよい
-  ignorePatterns: ["**/*.test.ts", "**/*.test.tsx"],
+  ignorePatterns: ["**/tests/**"],
   overrides: [
     {
-      files: ["{desktop/src,ui-kit,apps}/**/*.{ts,tsx}"],
+      files: ["{desktop/src,ui_kit,apps}/**/*.{ts,tsx}"],
       rules: properties(...composing),
     },
     {
-      files: ["ui-kit/ime.ts"],
+      files: ["ui_kit/ime.ts"],
       rules: { "no-restricted-properties": "off" },
     },
     {
       files: [
-        "desktop/src/views/main-window/sidebar/**/*.{ts,tsx}",
+        "desktop/src/views/main_window/sidebar/**/*.{ts,tsx}",
         "apps/db-client/ui/views/tree/**/*.{ts,tsx}",
       ],
       rules: properties(...composing, ...measured),
@@ -317,17 +317,17 @@ export default defineConfig({
       ),
     },
 
-    // ui-kit。App と Window の両方が使うので、どちらの状態も文も知らない
+    // ui_kit。App と Window の両方が使うので、どちらの状態も文も知らない
     {
-      files: ["ui-kit/**/*.{ts,tsx}"],
+      files: ["ui_kit/**/*.{ts,tsx}"],
       rules: imports(
         importsOnly(
           ["solid-js", "solid-js/web", "@fontsource/**"],
-          "ui-kit/ は、ui-kit/ の中と solid-js と字のパッケージだけを読む",
+          "ui_kit/ は、ui_kit/ の中と solid-js と字のパッケージだけを読む",
         ),
         {
           regex: "^(\\.\\./)+(apps|desktop|cli|core|tools)/",
-          message: "ui-kit/ は、ui-kit/ の外を読まない",
+          message: "ui_kit/ は、ui_kit/ の外を読まない",
         },
       ),
     },
@@ -345,7 +345,7 @@ export default defineConfig({
       rules: { ...imports(tauri, entry, outside), ...properties(...composing) },
     },
     {
-      files: ["{ui-kit,apps}/**/*.stories.tsx"],
+      files: ["{ui_kit,apps}/**/*.stories.tsx"],
       rules: { "no-restricted-imports": "off" },
     },
   ],

@@ -1,4 +1,4 @@
-package gitdiff
+package gitdiff_test
 
 import (
 	"fmt"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -15,9 +16,8 @@ import (
 
 // comparing is the diff view of a file whose base has the lines old, not built
 // yet.
-func comparing(old ...string) *View {
-	dv := NewView(file("f", "added"), "", "") // "added": NewView runs no git
-	dv.single, dv.old = false, old
+func comparing(old ...string) *gitdiff.View {
+	dv := gitdiff.ViewForTest("f", old)
 	return &dv
 }
 
@@ -29,62 +29,62 @@ func holding(ls ...string) *buffer.Buffer {
 }
 
 // build makes the rows of dv against b, with nothing hanging under its lines.
-func build(dv *View, b *buffer.Buffer, split bool) {
+func build(dv *gitdiff.View, b *buffer.Buffer, split bool) {
 	dv.Build(b, split, hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}}, 0)
 }
 
-func row(o, n int, k HunkKind) Row {
-	return Row{Old: o, New: n, Changed: k != HunkNone, Hunk: k, Note: false, NoteOf: 0, Bubble: false}
+func row(o, n int, k gitdiff.HunkKind) gitdiff.Row {
+	return gitdiff.Row{Old: o, New: n, Changed: k != gitdiff.HunkNone, Hunk: k, Note: false, NoteOf: 0, Bubble: false}
 }
 
 func TestRowsOfAView(t *testing.T) {
 	dv, b := comparing("a", "b", "c", "d", "e", ""), holding("a", "c", "d", "x", "e", "")
 	build(dv, b, true)
 	// split: a | (b -> -) | c d | (- -> x) | e
-	want := []Row{
-		row(0, 0, HunkNone), row(1, -1, HunkDel), row(2, 1, HunkNone), row(3, 2, HunkNone),
-		row(-1, 3, HunkAdd), row(4, 4, HunkNone), row(5, 5, HunkNone),
+	want := []gitdiff.Row{
+		row(0, 0, gitdiff.HunkNone), row(1, -1, gitdiff.HunkDel), row(2, 1, gitdiff.HunkNone), row(3, 2, gitdiff.HunkNone),
+		row(-1, 3, gitdiff.HunkAdd), row(4, 4, gitdiff.HunkNone), row(5, 5, gitdiff.HunkNone),
 	}
-	if !slices.Equal(dv.rows, want) {
-		t.Errorf("split rows = %v, want %v", dv.rows, want)
+	if !slices.Equal(dv.Rows(), want) {
+		t.Errorf("split rows = %v, want %v", dv.Rows(), want)
 	}
 	build(dv, b, false)
-	if !slices.Equal(dv.rows, want) { // no line is on both sides of a change, so unified is the same
-		t.Errorf("unified rows = %v, want %v", dv.rows, want)
+	if !slices.Equal(dv.Rows(), want) { // no line is on both sides of a change, so unified is the same
+		t.Errorf("unified rows = %v, want %v", dv.Rows(), want)
 	}
-	if !dv.changed[3] || dv.changed[0] {
-		t.Errorf("changed = %v", dv.changed)
+	if !dv.Changed()[3] || dv.Changed()[0] {
+		t.Errorf("changed = %v", dv.Changed())
 	}
 
 	build(dv, holding("a", "B", "c", "d", "x", "e", ""), true) // b rewritten, x added
-	if dv.rows[1].Hunk != HunkMod || dv.rows[dv.NewRow(4)].Hunk != HunkAdd {
-		t.Errorf("a line rewritten and one added: rows = %v", dv.rows)
+	if dv.Rows()[1].Hunk != gitdiff.HunkMod || dv.Rows()[dv.NewRow(4)].Hunk != gitdiff.HunkAdd {
+		t.Errorf("a line rewritten and one added: rows = %v", dv.Rows())
 	}
 }
 
 func TestInlineSpansFollowEdits(t *testing.T) {
 	dv, b := comparing("alpha beta", "c", ""), holding("alpha gamma", "c")
 	build(dv, b, true)
-	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
+	if got := dv.NewSpans()[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 10}) {
 		t.Errorf("new spans = %v", got)
 	}
-	if got := dv.oldSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 9}) {
+	if got := dv.OldSpans()[0]; len(got) != 1 || got[0] != (diff.Span{Start: 6, End: 9}) {
 		t.Errorf("old spans = %v", got)
 	}
 	// an edit recomputes the spans
 	b.Lines[0] = []rune("alpha betaX")
 	build(dv, b, true)
-	if got := dv.newSpans[0]; len(got) != 1 || got[0] != (diff.Span{Start: 10, End: 11}) {
+	if got := dv.NewSpans()[0]; len(got) != 1 || got[0] != (diff.Span{Start: 10, End: 11}) {
 		t.Errorf("after edit: new spans = %v", got)
 	}
-	if _, ok := dv.oldSpans[0]; ok {
-		t.Errorf("after edit: old spans = %v (insertion only)", dv.oldSpans[0])
+	if _, ok := dv.OldSpans()[0]; ok {
+		t.Errorf("after edit: old spans = %v (insertion only)", dv.OldSpans()[0])
 	}
 	// an unrelated line is marked as a whole
 	b.Lines[0] = []rune("zzzzzzzzzzzzzz")
 	build(dv, b, true)
-	if len(dv.newSpans) != 0 || len(dv.oldSpans) != 0 {
-		t.Errorf("unrelated: %v %v", dv.oldSpans, dv.newSpans)
+	if len(dv.NewSpans()) != 0 || len(dv.OldSpans()) != 0 {
+		t.Errorf("unrelated: %v %v", dv.OldSpans(), dv.NewSpans())
 	}
 }
 
@@ -96,29 +96,29 @@ func TestInlineBudgetBoundsOneBuild(t *testing.T) {
 	}
 	dv, b := comparing(was...), holding(now...)
 	build(dv, b, true)
-	first := len(dv.newSpans)
+	first := len(dv.NewSpans())
 	if first == 0 || first >= 5000 {
 		t.Errorf("first build compared %d of 5000 pairs", first)
 	}
 	// later builds go on from the pairs already compared
 	build(dv, b, true)
-	if n := len(dv.newSpans); n <= first {
+	if n := len(dv.NewSpans()); n <= first {
 		t.Errorf("second build: %d after %d", n, first)
 	}
 }
 
 func TestBarRange(t *testing.T) {
 	// rows that fit: one per cell
-	if lo, hi := BarRange(2, 10, 5); lo != 2 || hi != 3 {
+	if lo, hi := gitdiff.BarRange(2, 10, 5); lo != 2 || hi != 3 {
 		t.Errorf("fit: %d %d", lo, hi)
 	}
-	if lo, hi := BarRange(7, 10, 5); lo != 5 || hi != 5 {
+	if lo, hi := gitdiff.BarRange(7, 10, 5); lo != 5 || hi != 5 {
 		t.Errorf("past the end: %d %d", lo, hi)
 	}
 	// 100 rows on 10 cells: 10 each, covering every row once
 	next := 0
 	for i := range 10 {
-		lo, hi := BarRange(i, 10, 100)
+		lo, hi := gitdiff.BarRange(i, 10, 100)
 		if lo != next || hi-lo != 10 {
 			t.Errorf("cell %d: %d %d", i, lo, hi)
 		}
@@ -127,15 +127,15 @@ func TestBarRange(t *testing.T) {
 }
 
 func TestChangeBarKinds(t *testing.T) {
-	var rows []Row
-	for _, k := range []HunkKind{HunkNone, HunkAdd, HunkNone, HunkDel, HunkMod, HunkNone, HunkAdd, HunkDel} {
+	var rows []gitdiff.Row
+	for _, k := range []gitdiff.HunkKind{gitdiff.HunkNone, gitdiff.HunkAdd, gitdiff.HunkNone, gitdiff.HunkDel, gitdiff.HunkMod, gitdiff.HunkNone, gitdiff.HunkAdd, gitdiff.HunkDel} {
 		rows = append(rows, row(0, 0, k))
 	}
-	if got := BarKinds(len(rows), 8, HunksOf(rows)); got[1] != style.MarkAdded || got[3] != style.MarkDeleted || got[4] != style.MarkModified || got[0] != "" {
+	if got := gitdiff.BarKinds(len(rows), 8, gitdiff.HunksOf(rows)); got[1] != style.MarkAdded || got[3] != style.MarkDeleted || got[4] != style.MarkModified || got[0] != "" {
 		t.Errorf("1:1 = %v", got)
 	}
 	// 2 rows per cell: an add and a delete together count as a rewrite
-	if got := BarKinds(len(rows), 4, HunksOf(rows)); got[0] != style.MarkAdded || got[1] != style.MarkDeleted || got[2] != style.MarkModified || got[3] != style.MarkModified {
+	if got := gitdiff.BarKinds(len(rows), 4, gitdiff.HunksOf(rows)); got[0] != style.MarkAdded || got[1] != style.MarkDeleted || got[2] != style.MarkModified || got[3] != style.MarkModified {
 		t.Errorf("2:1 = %v", got)
 	}
 }
@@ -154,7 +154,7 @@ func twenty() []string {
 // and the head has two lines more after line 4 and line 10 of the base
 // changed, so that the lines after line 4 have another number on each side:
 // base line 10 is head line 12.
-func changedPull(split bool) *View {
+func changedPull(split bool) *gitdiff.View {
 	was, now := twenty(), twenty()
 	now[9] = "changed"
 	dv := comparing(was...)
@@ -179,7 +179,7 @@ func TestRowLines(t *testing.T) {
 		{row: dv.NewRow(4), left: false, lines: []prline.Range{head(5)}}, // new1: the base has no line there
 		{row: dv.NewRow(4), left: true, lines: nil},
 		{row: -1, left: false, lines: nil},
-		{row: len(dv.rows), left: true, lines: nil},
+		{row: len(dv.Rows()), left: true, lines: nil},
 	} {
 		if got := dv.RowLines(c.row, c.left); !slices.Equal(got, c.lines) {
 			t.Errorf("side by side, row %d, left=%v: %v, want %v", c.row, c.left, got, c.lines)

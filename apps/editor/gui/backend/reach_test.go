@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"bufio"
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/cli/ctlclient"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
@@ -37,11 +38,11 @@ func runAfter(t *testing.T, left []byte, dir string) *running {
 	started := running{t: t, in: window, lines: make(chan string, 10000), code: make(chan int, 1)}
 	r := &started
 	go func() {
-		lines := Lines{
+		lines := backend.Lines{
 			Unsaved: func(on bool) []byte { return fmt.Appendf(nil, "unsaved %v\n", on) },
 			Again:   func(left []byte) []byte { return fmt.Appendf(nil, "again %s\n", left) },
 		}
-		r.code <- Run([]string{dir}, left, in, out, os.Stderr, lines)
+		r.code <- backend.Run([]string{dir}, left, in, out, os.Stderr, lines)
 		in.Close()
 		out.Close()
 	}()
@@ -102,7 +103,7 @@ func TestReach(t *testing.T) {
 	}
 	t.Cleanup(func() { os.RemoveAll(runtime) })
 	t.Setenv("XDG_RUNTIME_DIR", runtime)
-	t.Setenv(EnvWorkspace, "w1")
+	t.Setenv(backend.EnvWorkspace, "w1")
 	for _, k := range append(core.IDEEnvKeys(), core.EnvSocket) {
 		t.Setenv(k, "")
 	}
@@ -140,7 +141,7 @@ func TestReach(t *testing.T) {
 		}
 	}
 	taken()
-	time.Sleep(linkCheck + linkCheck/2)
+	time.Sleep(time.Second + time.Second/2)
 	if to() == socket {
 		t.Fatal("the link of an editor that runs was taken without the keys")
 	}
@@ -162,7 +163,7 @@ func TestReach(t *testing.T) {
 		t.Helper()
 		var out []string
 		say := func(s string) { out = append(out, s) }
-		if code := ctlclient.Run(args, say, say); code != 0 {
+		if code := ctlclient.Run(args, nil, say, say); code != 0 {
 			t.Fatalf("shj %v: %d %q", args, code, out)
 		}
 	}

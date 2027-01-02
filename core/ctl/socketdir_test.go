@@ -1,4 +1,4 @@
-package ctl
+package ctl_test
 
 import (
 	"errors"
@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
@@ -30,7 +31,7 @@ func socketDirIn(t *testing.T, base string, xdg bool) string {
 // wantProblem fails unless err is a *SocketDirError of dir with that problem.
 func wantProblem(t *testing.T, err error, dir, problem string) {
 	t.Helper()
-	var de *SocketDirError
+	var de *ctl.SocketDirError
 	if !errors.As(err, &de) {
 		t.Fatalf("err = %v, want a *SocketDirError (%s)", err, problem)
 	}
@@ -53,7 +54,7 @@ func TestSocketDirMakesAndReuses(t *testing.T) {
 	for _, xdg := range []bool{true, false} {
 		want := socketDirIn(t, t.TempDir(), xdg)
 		for i := range 2 {
-			dir, err := SocketDir("", true)
+			dir, err := ctl.SocketDir("", true)
 			if err != nil {
 				t.Fatalf("xdg=%v, call %d: %v", xdg, i, err)
 			}
@@ -64,7 +65,7 @@ func TestSocketDirMakesAndReuses(t *testing.T) {
 				t.Fatalf("permission = %04o", p)
 			}
 		}
-		if sock, err := ServeSocketPath(""); err != nil || sock != filepath.Join(want, "serve.rpc") {
+		if sock, err := ctl.ServeSocketPath(""); err != nil || sock != filepath.Join(want, "serve.rpc") {
 			t.Fatalf("ServeSocketPath = %s, %v", sock, err)
 		}
 	}
@@ -73,7 +74,7 @@ func TestSocketDirMakesAndReuses(t *testing.T) {
 // A directory that XDG_RUNTIME_DIR names but that is not there is made too.
 func TestSocketDirMakesTheDirectoryAbove(t *testing.T) {
 	want := socketDirIn(t, filepath.Join(t.TempDir(), "run", "user"), true)
-	dir, err := SocketDir("", true)
+	dir, err := ctl.SocketDir("", true)
 	if err != nil || dir != want {
 		t.Fatalf("SocketDir = %s, %v", dir, err)
 	}
@@ -82,7 +83,7 @@ func TestSocketDirMakesTheDirectoryAbove(t *testing.T) {
 // Without create nothing is made and nothing is checked.
 func TestSocketDirWithoutCreate(t *testing.T) {
 	want := socketDirIn(t, t.TempDir(), true)
-	dir, err := SocketDir("", false)
+	dir, err := ctl.SocketDir("", false)
 	if err != nil || dir != want {
 		t.Fatalf("SocketDir = %s, %v", dir, err)
 	}
@@ -106,9 +107,9 @@ func TestSocketDirRefusesSymlink(t *testing.T) {
 			if err := os.Symlink(target, dir); err != nil {
 				t.Fatal(err)
 			}
-			_, err := SocketDir("", true)
-			wantProblem(t, err, dir, SocketDirSymlink)
-			if _, err := ServeSocketPath(""); err == nil {
+			_, err := ctl.SocketDir("", true)
+			wantProblem(t, err, dir, ctl.SocketDirSymlink)
+			if _, err := ctl.ServeSocketPath(""); err == nil {
 				t.Fatal("ServeSocketPath used the symbolic link")
 			}
 			if _, err := os.Lstat(target); dangling != errors.Is(err, fs.ErrNotExist) {
@@ -129,8 +130,8 @@ func TestSocketDirRefusesOtherPermission(t *testing.T) {
 		if err := os.Chmod(dir, mode); err != nil { // Mkdir's mode goes through the umask
 			t.Fatal(err)
 		}
-		_, err := SocketDir("", true)
-		wantProblem(t, err, dir, SocketDirMode)
+		_, err := ctl.SocketDir("", true)
+		wantProblem(t, err, dir, ctl.SocketDirMode)
 		if p := perm(t, dir); p != mode {
 			t.Fatalf("permission changed from %04o to %04o", mode, p)
 		}
@@ -142,8 +143,8 @@ func TestSocketDirRefusesFile(t *testing.T) {
 	if err := os.WriteFile(dir, nil, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err := SocketDir("", true)
-	wantProblem(t, err, dir, SocketDirNotDir)
+	_, err := ctl.SocketDir("", true)
+	wantProblem(t, err, dir, ctl.SocketDirNotDir)
 }
 
 // A directory of another user is refused. "/" belongs to root wherever the
@@ -157,11 +158,11 @@ func TestCheckSocketDirRefusesOtherOwner(t *testing.T) {
 	if !ok || st.Uid == uint32(os.Getuid()) {
 		t.Skip("/ belongs to the user of the test")
 	}
-	wantProblem(t, CheckSocketDir("/"), "/", SocketDirOwner)
+	wantProblem(t, ctl.CheckSocketDir("/"), "/", ctl.SocketDirOwner)
 }
 
 func TestCheckSocketDirMissing(t *testing.T) {
-	if err := CheckSocketDir(filepath.Join(t.TempDir(), "none")); !errors.Is(err, fs.ErrNotExist) {
+	if err := ctl.CheckSocketDir(filepath.Join(t.TempDir(), "none")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -171,28 +172,28 @@ func TestSocketDirErrorText(t *testing.T) {
 	t.Cleanup(func() { dict.SetLang(dict.Default) })
 	for _, lang := range []dict.Lang{dict.En, dict.Ja} {
 		dict.SetLang(lang)
-		for _, e := range []*SocketDirError{
+		for _, e := range []*ctl.SocketDirError{
 			{
 				Dir:     "/tmp/shijimi-1",
-				Problem: SocketDirSymlink,
+				Problem: ctl.SocketDirSymlink,
 				Owner:   0,
 				Mode:    0,
 			},
 			{
 				Dir:     "/tmp/shijimi-1",
-				Problem: SocketDirNotDir,
+				Problem: ctl.SocketDirNotDir,
 				Owner:   0,
 				Mode:    0,
 			},
 			{
 				Dir:     "/tmp/shijimi-1",
-				Problem: SocketDirOwner,
+				Problem: ctl.SocketDirOwner,
 				Owner:   4242,
 				Mode:    0,
 			},
 			{
 				Dir:     "/tmp/shijimi-1",
-				Problem: SocketDirMode,
+				Problem: ctl.SocketDirMode,
 				Mode:    0o755,
 				Owner:   0,
 			},
@@ -201,10 +202,10 @@ func TestSocketDirErrorText(t *testing.T) {
 			if !strings.Contains(text, e.Dir) || strings.Contains(text, "%!") || strings.Contains(text, "socketdir.") {
 				t.Errorf("%s, %s: %q", lang, e.Problem, text)
 			}
-			if e.Problem == SocketDirOwner && !strings.Contains(text, "4242") {
+			if e.Problem == ctl.SocketDirOwner && !strings.Contains(text, "4242") {
 				t.Errorf("%s: the owner is not in %q", lang, text)
 			}
-			if e.Problem == SocketDirMode && !strings.Contains(text, "0755") {
+			if e.Problem == ctl.SocketDirMode && !strings.Contains(text, "0755") {
 				t.Errorf("%s: the permission is not in %q", lang, text)
 			}
 		}

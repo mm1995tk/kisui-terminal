@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"strings"
@@ -10,8 +10,8 @@ import (
 
 // firstLineNumber is the number in the gutter of the first line: 1 when
 // absolute, the cursor row when relative.
-func firstLineNumber(a *App) string {
-	rows := a.drawLines(a.core.Facts().Cur.Text(), 40, 5)
+func firstLineNumber(a *testApp) string {
+	rows := a.drawLines(40, 5)
 	return strings.Fields(ansi.Strip(rows[0]))[0]
 }
 

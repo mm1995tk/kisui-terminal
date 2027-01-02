@@ -1,10 +1,11 @@
-package theme
+package theme_test
 
 import (
 	"regexp"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 )
 
 func TestLookup(t *testing.T) {
@@ -18,12 +19,12 @@ func TestLookup(t *testing.T) {
 		"light-plus":                 "light-plus",
 	}
 	for in, want := range cases {
-		th, ok := Lookup(in)
+		th, ok := theme.Lookup(in)
 		if !ok || th.Name != want {
 			t.Errorf("Lookup(%q) = %v, %v; want %s", in, th, ok, want)
 		}
 	}
-	if _, ok := Lookup("nope"); ok {
+	if _, ok := theme.Lookup("nope"); ok {
 		t.Error("unknown theme should not resolve")
 	}
 }
@@ -31,7 +32,7 @@ func TestLookup(t *testing.T) {
 var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 
 func TestPaletteResolvesNames(t *testing.T) {
-	for _, th := range All {
+	for _, th := range theme.All {
 		p := th.Palette()
 		for _, s := range p.Styles() {
 			if !hexColor.MatchString(p[s]) {
@@ -39,7 +40,7 @@ func TestPaletteResolvesNames(t *testing.T) {
 			}
 		}
 	}
-	d := DarkPlus.Palette()
+	d := theme.DarkPlus.Palette()
 	for s, want := range map[style.Style]string{
 		style.StyleSyntaxKeyword: "#569cd6",
 		style.StyleDiagError:     "#f14c4c",
@@ -51,8 +52,8 @@ func TestPaletteResolvesNames(t *testing.T) {
 		}
 	}
 	// fallbacks: Control -> Keyword, IndentGuide -> LineNo
-	g := GithubDark.Palette()
-	if g[style.StyleSyntaxControl] != GithubDark.Syntax.Keyword {
+	g := theme.GithubDark.Palette()
+	if g[style.StyleSyntaxControl] != theme.GithubDark.Syntax.Keyword {
 		t.Errorf("control fallback = %q", g[style.StyleSyntaxControl])
 	}
 	if g[style.StyleIndent] != "#30363d" {
@@ -61,9 +62,9 @@ func TestPaletteResolvesNames(t *testing.T) {
 }
 
 func TestPaletteFallbacks(t *testing.T) {
-	theme := Theme{
+	sparse := theme.Theme{
 		LineNo: "#abcdef",
-		Syntax: SyntaxColors{
+		Syntax: theme.SyntaxColors{
 			Keyword:   "#123456",
 			Text:      "",
 			Comment:   "",
@@ -142,7 +143,7 @@ func TestPaletteFallbacks(t *testing.T) {
 		MarkBg:         "",
 		Icons:          nil,
 	}
-	p := theme.Palette()
+	p := sparse.Palette()
 	if p[style.StyleIndent] != "#abcdef" {
 		t.Errorf("indent fallback = %q, want LineNo", p[style.StyleIndent])
 	}

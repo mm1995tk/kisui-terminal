@@ -3,12 +3,8 @@
 // 画面にも Tauri にも触らない。
 import { createSignal, untrack } from "solid-js";
 
-import {
-  autoName,
-  gwsNameErrorText,
-  rename as renameGws,
-  type GwsState,
-} from "./model.ts";
+import { rename as renameGws, type GwsState } from "./model.ts";
+import { autoName, gwsNameErrorText } from "./names.ts";
 
 /** ワークスペースの名前を変える操作を作る。 */
 export function createWorkspaceRenaming(deps: {

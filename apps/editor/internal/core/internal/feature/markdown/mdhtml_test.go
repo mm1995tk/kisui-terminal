@@ -1,27 +1,18 @@
-package markdown
+package markdown_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 )
 
 // mdPlain is the text of a rendered document, a row per line.
 func mdPlain(src string, w int) string {
-	doc := render(src, w, Opts{
-		Mermaid:     nil,
-		Image:       nil,
-		Wrapped:     nil,
-		Exact:       nil,
-		FrontMatter: false,
-		DetailsOpen: nil,
-		DetailsHint: nil,
-		DetailsName: "",
-		seq:         nil,
-		lex:         nil,
-	}, uncolored)
+	doc := markdown.Render(src, w, bare)
 	var rows []string
 	for _, l := range doc.Lines {
-		rows = append(rows, strings.TrimRight(linePlain(l), " "))
+		rows = append(rows, strings.TrimRight(lineText(l), " "))
 	}
 	return strings.Join(rows, "\n")
 }
@@ -83,18 +74,7 @@ func TestMarkdownBrInCodeSpanIsKept(t *testing.T) {
 }
 
 func TestMarkdownBrKeepsInlineStyles(t *testing.T) {
-	doc := render("**first<br>second** and [one<br>two](https://example.com)", 60, Opts{
-		Mermaid:     nil,
-		Image:       nil,
-		Wrapped:     nil,
-		Exact:       nil,
-		FrontMatter: false,
-		DetailsOpen: nil,
-		DetailsHint: nil,
-		DetailsName: "",
-		seq:         nil,
-		lex:         nil,
-	}, uncolored)
+	doc := markdown.Render("**first<br>second** and [one<br>two](https://example.com)", 60, bare)
 	got := mdPlain("**first<br>second** and [one<br>two](https://example.com)", 60)
 	if strings.Contains(got, "**") || strings.Contains(got, "https") || !strings.Contains(got, "first\nsecond and one\ntwo") {
 		t.Fatalf("got:\n%s", got)

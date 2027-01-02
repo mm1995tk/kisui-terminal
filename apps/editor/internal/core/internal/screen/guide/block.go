@@ -51,7 +51,7 @@ func Around(b *buffer.Buffer, colors [][]string, at buffer.Pos) *Block {
 			return nil
 		}
 		if end.Row > open.Row {
-			col, _ := leadingWidth(b.Lines[open.Row])
+			col, _ := leadingWidth(b.Lines[open.Row], b.TabWidth())
 			block := Block{Open: open.Row, Close: end.Row, Col: col}
 			return &block
 		}

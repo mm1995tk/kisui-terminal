@@ -1,4 +1,4 @@
-package ide
+package ide_test
 
 import (
 	"context"
@@ -6,17 +6,20 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 )
 
-func testServer(t *testing.T, h Handler) *Server {
+func testServer(t *testing.T, h ide.Handler) *ide.Server {
 	t.Helper()
-	dir := t.TempDir()
-	tools := []Tool{{Name: "echo", Description: "d", InputSchema: map[string]any{"type": "object"}}}
-	s, err := start(dir, "/work", tools, h)
+	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
+	tools := []ide.Tool{{Name: "echo", Description: "d", InputSchema: map[string]any{"type": "object"}}}
+	s, err := ide.Start("/work", tools, h)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,12 +27,12 @@ func testServer(t *testing.T, h Handler) *Server {
 	return s
 }
 
-func dial(_ *testing.T, s *Server, hdr http.Header) (*websocket.Conn, *http.Response, error) {
+func dial(_ *testing.T, s *ide.Server, hdr http.Header) (*websocket.Conn, *http.Response, error) {
 	d := websocket.Dialer{Subprotocols: []string{"mcp"}}
 	return d.Dial(fmt.Sprintf("ws://127.0.0.1:%d", s.Port()), hdr)
 }
 
-func authed(s *Server) http.Header { return http.Header{AuthHeader: {s.Token()}} }
+func authed(s *ide.Server) http.Header { return http.Header{ide.AuthHeader: {s.Token()}} }
 
 func rpc(t *testing.T, c *websocket.Conn, id int, method string, params any) map[string]any {
 	t.Helper()
@@ -54,7 +57,7 @@ func TestLockFile(t *testing.T) {
 	if err := json.Unmarshal(b, &l); err != nil {
 		t.Fatal(err)
 	}
-	if l["ideName"] != Name || l["transport"] != "ws" || l["authToken"] != s.Token() ||
+	if l["ideName"] != ide.Name || l["transport"] != "ws" || l["authToken"] != s.Token() ||
 		l["pid"] != float64(os.Getpid()) || l["workspaceFolders"].([]any)[0] != "/work" {
 		t.Errorf("lock = %v", l)
 	}
@@ -67,15 +70,25 @@ func TestLockFile(t *testing.T) {
 	}
 }
 
+// The lock files that a shijimi-editor left behind go when another one starts.
 func TestRemoveStale(t *testing.T) {
-	dir := t.TempDir()
+	config := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", config)
+	dir := filepath.Join(config, "ide")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	stale := dir + "/1.lock"
 	other := dir + "/2.lock"
 	live := dir + "/3.lock"
 	os.WriteFile(stale, []byte(`{"pid":2147483646,"ideName":"shijimi"}`), 0o600)
 	os.WriteFile(other, []byte(`{"pid":2147483646,"ideName":"Neovim"}`), 0o600)
 	os.WriteFile(live, fmt.Appendf(nil, `{"pid":%d,"ideName":"shijimi"}`, os.Getpid()), 0o600)
-	removeStale(dir)
+	s, err := ide.Start("/work", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
 	if _, err := os.Stat(stale); !os.IsNotExist(err) {
 		t.Error("stale lock kept")
 	}
@@ -92,7 +105,7 @@ func TestAuthRequired(t *testing.T) {
 	if _, resp, err := dial(t, s, nil); err == nil || resp == nil || resp.StatusCode != 401 {
 		t.Errorf("no token: err=%v resp=%v", err, resp)
 	}
-	if _, _, err := dial(t, s, http.Header{AuthHeader: {"wrong"}}); err == nil {
+	if _, _, err := dial(t, s, http.Header{ide.AuthHeader: {"wrong"}}); err == nil {
 		t.Error("wrong token accepted")
 	}
 	h := authed(s)
@@ -108,11 +121,11 @@ func TestAuthRequired(t *testing.T) {
 }
 
 func TestProtocol(t *testing.T) {
-	s := testServer(t, func(ctx context.Context, tool string, args json.RawMessage) ([]Content, error) {
+	s := testServer(t, func(ctx context.Context, tool string, args json.RawMessage) ([]ide.Content, error) {
 		if tool == "boom" {
 			return nil, fmt.Errorf("failed")
 		}
-		return []Content{Text(tool + string(args))}, nil
+		return []ide.Content{ide.Text(tool + string(args))}, nil
 	})
 	c, _, err := dial(t, s, authed(s))
 	if err != nil {
@@ -124,7 +137,7 @@ func TestProtocol(t *testing.T) {
 	}
 	r := rpc(t, c, 1, "initialize", map[string]any{"protocolVersion": "2025-03-26"})
 	if res := r["result"].(map[string]any); res["protocolVersion"] != "2025-03-26" ||
-		res["serverInfo"].(map[string]any)["name"] != Name {
+		res["serverInfo"].(map[string]any)["name"] != ide.Name {
 		t.Errorf("initialize = %v", r)
 	}
 	c.WriteJSON(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -178,7 +191,7 @@ func TestNotifyAndConnected(t *testing.T) {
 func TestCancelOnDisconnect(t *testing.T) {
 	started := make(chan struct{})
 	done := make(chan struct{})
-	s := testServer(t, func(ctx context.Context, tool string, args json.RawMessage) ([]Content, error) {
+	s := testServer(t, func(ctx context.Context, tool string, args json.RawMessage) ([]ide.Content, error) {
 		close(started)
 		<-ctx.Done()
 		close(done)

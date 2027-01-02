@@ -1,6 +1,6 @@
 // Package dict checks how the code of shijimi-editor uses its strings
 // (apps/editor/internal/dict).
-package dict
+package dict_test
 
 import (
 	"go/ast"

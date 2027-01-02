@@ -1,11 +1,11 @@
-package state
+package state_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/lsp"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 )
 
 // The core answers an Event with Effects and never touches bubbletea.
@@ -18,7 +18,7 @@ func TestWatchTickEffects(t *testing.T) {
 			timer = &st
 		}
 	}
-	if timer == nil || timer.After != watchInterval {
+	if timer == nil || timer.After != time.Second {
 		t.Fatalf("WatchTick must schedule the next one: %#v", effs)
 	}
 	if _, ok := timer.Fire.(event.WatchTick); !ok {
@@ -26,9 +26,20 @@ func TestWatchTickEffects(t *testing.T) {
 	}
 }
 
+// onlyOf is the effects of effs that are a T.
+func onlyOf[T event.Effect](effs []event.Effect) []T {
+	var out []T
+	for _, e := range effs {
+		if e, ok := e.(T); ok {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 func TestStaleHoldScrollTickIsDropped(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	if effs := a.HandleEvent(event.HoldScrollTick{Seq: a.editKeys.ScrollSeq() + 1}); len(effs) != 0 {
+	if effs := a.HandleEvent(event.HoldScrollTick{Seq: inside(a).EditKeys.ScrollSeq() + 1}); len(effs) != 0 {
 		t.Fatalf("stale tick produced %#v", effs)
 	}
 }
@@ -48,8 +59,9 @@ func TestLSPServerEventAsksForTheNext(t *testing.T) {
 		Resolved:    nil,
 	}))
 	var waits int
+	first := onlyOf[event.WaitLSP](a.Begin())
 	for _, e := range effs {
-		if w, ok := e.(event.WaitLSP); ok && w.From == language.ServersForTest(&a.lang).Events() {
+		if w, ok := e.(event.WaitLSP); ok && len(first) == 1 && w.From == first[0].From {
 			waits++
 		}
 	}

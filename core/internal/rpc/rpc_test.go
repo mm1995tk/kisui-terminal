@@ -1,4 +1,4 @@
-package rpc
+package rpc_test
 
 import (
 	"bytes"
@@ -11,12 +11,14 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 )
 
-func decodeAll(t *testing.T, s string) []*Message {
+func decodeAll(t *testing.T, s string) []*rpc.Message {
 	t.Helper()
-	c := JSON{MaxLine: 0}.NewCodec(strings.NewReader(s), io.Discard)
-	var out []*Message
+	c := rpc.JSON{MaxLine: 0}.NewCodec(strings.NewReader(s), io.Discard)
+	var out []*rpc.Message
 	for {
 		m, err := c.Read()
 		if errors.Is(err, io.EOF) {
@@ -51,7 +53,7 @@ func TestMessageKinds(t *testing.T) {
 	if !ms[3].IsResponse() || ms[3].Error != nil {
 		t.Errorf("null result: %+v", ms[3])
 	}
-	if ms[4].Error == nil || ms[4].Error.Code != CodeNotFound {
+	if ms[4].Error == nil || ms[4].Error.Code != rpc.CodeNotFound {
 		t.Errorf("error: %+v", ms[4])
 	}
 }
@@ -67,16 +69,16 @@ func TestInvalidMessages(t *testing.T) {
 		"both":         `{"jsonrpc":"2.0","id":1,"result":1,"error":{"code":1,"message":"x"}}`,
 		"req w/ error": `{"jsonrpc":"2.0","id":1,"method":"a","error":{"code":1,"message":"x"}}`,
 	} {
-		c := JSON{MaxLine: 0}.NewCodec(strings.NewReader(line+"\n"), io.Discard)
+		c := rpc.JSON{MaxLine: 0}.NewCodec(strings.NewReader(line+"\n"), io.Discard)
 		_, err := c.Read()
-		if _, ok := errors.AsType[*Error](err); !ok {
+		if _, ok := errors.AsType[*rpc.Error](err); !ok {
 			t.Errorf("%s: want *Error, got %v", name, err)
 		}
 	}
 }
 
 func TestCodecContinuesAfterBadLine(t *testing.T) {
-	c := JSON{MaxLine: 0}.NewCodec(strings.NewReader("garbage\n\n{\"jsonrpc\":\"2.0\",\"method\":\"ok\"}"), io.Discard)
+	c := rpc.JSON{MaxLine: 0}.NewCodec(strings.NewReader("garbage\n\n{\"jsonrpc\":\"2.0\",\"method\":\"ok\"}"), io.Discard)
 	if _, err := c.Read(); err == nil {
 		t.Fatal("want error")
 	}
@@ -92,9 +94,9 @@ func TestCodecContinuesAfterBadLine(t *testing.T) {
 func TestLongLine(t *testing.T) {
 	big := strings.Repeat("あ", 1<<20) // 3 MiB。bufio.Scanner の既定を超える
 	var buf bytes.Buffer
-	w := JSON{MaxLine: 0}.NewCodec(strings.NewReader(""), &buf)
+	w := rpc.JSON{MaxLine: 0}.NewCodec(strings.NewReader(""), &buf)
 	p, _ := json.Marshal(map[string]string{"s": big})
-	if err := w.Write(&Message{
+	if err := w.Write(&rpc.Message{
 		Method: "m",
 		Params: p,
 		ID:     nil,
@@ -103,7 +105,7 @@ func TestLongLine(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	m, err := JSON{MaxLine: 0}.NewCodec(&buf, io.Discard).Read()
+	m, err := rpc.JSON{MaxLine: 0}.NewCodec(&buf, io.Discard).Read()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,25 +114,25 @@ func TestLongLine(t *testing.T) {
 		t.Fatalf("round trip failed: %v", err)
 	}
 
-	small := JSON{MaxLine: 16}.NewCodec(strings.NewReader(strings.Repeat("x", 100)+"\n"), io.Discard)
-	if _, err := small.Read(); !errors.Is(err, ErrLineTooLong) {
+	small := rpc.JSON{MaxLine: 16}.NewCodec(strings.NewReader(strings.Repeat("x", 100)+"\n"), io.Discard)
+	if _, err := small.Read(); !errors.Is(err, rpc.ErrLineTooLong) {
 		t.Fatalf("want ErrLineTooLong, got %v", err)
 	}
 }
 
 func TestWriteIsOneLine(t *testing.T) {
 	var buf bytes.Buffer
-	c := JSON{MaxLine: 0}.NewCodec(strings.NewReader(""), &buf)
+	c := rpc.JSON{MaxLine: 0}.NewCodec(strings.NewReader(""), &buf)
 	p, _ := json.Marshal("a\nb")
-	_ = c.Write(&Message{
-		ID:     IntID(1),
+	_ = c.Write(&rpc.Message{
+		ID:     rpc.IntID(1),
 		Method: "m",
 		Params: p,
 		Result: nil,
 		Error:  nil,
 	})
-	_ = c.Write(&Message{
-		ID:     IntID(1),
+	_ = c.Write(&rpc.Message{
+		ID:     rpc.IntID(1),
 		Method: "",
 		Params: nil,
 		Result: nil,
@@ -142,29 +144,29 @@ func TestWriteIsOneLine(t *testing.T) {
 	}
 }
 
-func pair(t *testing.T, ha, hb Handler) (*Conn, *Conn) {
+func pair(t *testing.T, ha, hb rpc.Handler) (*rpc.Conn, *rpc.Conn) {
 	t.Helper()
-	a, b := Pipe()
-	ca, cb := NewConn(a, JSON{MaxLine: 0}, ha), NewConn(b, JSON{MaxLine: 0}, hb)
+	a, b := rpc.Pipe()
+	ca, cb := rpc.NewConn(a, rpc.JSON{MaxLine: 0}, ha), rpc.NewConn(b, rpc.JSON{MaxLine: 0}, hb)
 	t.Cleanup(func() { ca.Close(); cb.Close() })
 	return ca, cb
 }
 
 func TestCallRoundTrip(t *testing.T) {
-	ca, _ := pair(t, nil, func(_ context.Context, r *Message) (any, error) {
+	ca, _ := pair(t, nil, func(_ context.Context, r *rpc.Message) (any, error) {
 		switch r.Method {
 		case "echo":
 			var p struct{ N int }
 			if err := json.Unmarshal(r.Params, &p); err != nil {
-				return nil, Errorf(CodeInvalidParams, "%v", err)
+				return nil, rpc.Errorf(rpc.CodeInvalidParams, "%v", err)
 			}
 			return map[string]int{"n": p.N * 2}, nil
 		case "missing":
-			return nil, Errorf(CodeNotFound, "no such thing")
+			return nil, rpc.Errorf(rpc.CodeNotFound, "no such thing")
 		case "boom":
 			return nil, errors.New("boom")
 		}
-		return nil, Errorf(CodeMethodNotFound, "method not found: %s", r.Method)
+		return nil, rpc.Errorf(rpc.CodeMethodNotFound, "method not found: %s", r.Method)
 	})
 	ctx := context.Background()
 
@@ -172,31 +174,31 @@ func TestCallRoundTrip(t *testing.T) {
 	if err := ca.Call(ctx, "echo", map[string]int{"N": 21}, &res); err != nil || res.N != 42 {
 		t.Fatalf("echo: %+v, %v", res, err)
 	}
-	var re *Error
-	if err := ca.Call(ctx, "missing", nil, nil); !errors.As(err, &re) || re.Code != CodeNotFound {
+	var re *rpc.Error
+	if err := ca.Call(ctx, "missing", nil, nil); !errors.As(err, &re) || re.Code != rpc.CodeNotFound {
 		t.Fatalf("missing: %v", err)
 	}
-	if err := ca.Call(ctx, "boom", nil, nil); !errors.As(err, &re) || re.Code != CodeInternalError {
+	if err := ca.Call(ctx, "boom", nil, nil); !errors.As(err, &re) || re.Code != rpc.CodeInternalError {
 		t.Fatalf("boom: %v", err)
 	}
-	if err := ca.Call(ctx, "nope", nil, nil); !errors.As(err, &re) || re.Code != CodeMethodNotFound {
+	if err := ca.Call(ctx, "nope", nil, nil); !errors.As(err, &re) || re.Code != rpc.CodeMethodNotFound {
 		t.Fatalf("nope: %v", err)
 	}
 }
 
 func TestNoHandlerAnswersMethodNotFound(t *testing.T) {
 	ca, _ := pair(t, nil, nil)
-	var re *Error
-	if err := ca.Call(context.Background(), "x", nil, nil); !errors.As(err, &re) || re.Code != CodeMethodNotFound {
+	var re *rpc.Error
+	if err := ca.Call(context.Background(), "x", nil, nil); !errors.As(err, &re) || re.Code != rpc.CodeMethodNotFound {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestConcurrentCallsAndNestedCall(t *testing.T) {
-	var ca, cb *Conn
+	var ca, cb *rpc.Conn
 	ca, cb = pair(t,
-		func(ctx context.Context, r *Message) (any, error) { return "pong", nil },
-		func(ctx context.Context, r *Message) (any, error) {
+		func(ctx context.Context, r *rpc.Message) (any, error) { return "pong", nil },
+		func(ctx context.Context, r *rpc.Message) (any, error) {
 			// 要求の処理の中から相手へ呼び返しても詰まらない
 			var s string
 			if err := cb.Call(ctx, "ping", nil, &s); err != nil {
@@ -220,7 +222,7 @@ func TestNotificationsKeepOrder(t *testing.T) {
 	var mu sync.Mutex
 	var got []int
 	done := make(chan struct{})
-	ca, _ := pair(t, nil, func(_ context.Context, r *Message) (any, error) {
+	ca, _ := pair(t, nil, func(_ context.Context, r *rpc.Message) (any, error) {
 		var n int
 		_ = json.Unmarshal(r.Params, &n)
 		mu.Lock()
@@ -255,7 +257,7 @@ func TestOrderedRequests(t *testing.T) {
 	var mu sync.Mutex
 	var got []int
 	release := make(chan struct{})
-	h := func(_ context.Context, r *Message) (any, error) {
+	h := func(_ context.Context, r *rpc.Message) (any, error) {
 		if r.Method != "in" {
 			return "free", nil
 		}
@@ -269,13 +271,13 @@ func TestOrderedRequests(t *testing.T) {
 		mu.Unlock()
 		return n, nil
 	}
-	a, b := Pipe()
-	cb := NewConnWith(b, JSON{MaxLine: 0}, h, Options{Ordered: func(r *Message) string { return map[string]string{"in": "a", "other": "b"}[r.Method] }})
+	a, b := rpc.Pipe()
+	cb := rpc.NewConnWith(b, rpc.JSON{MaxLine: 0}, h, rpc.Options{Ordered: func(r *rpc.Message) string { return map[string]string{"in": "a", "other": "b"}[r.Method] }})
 	t.Cleanup(func() { a.Close(); cb.Close() })
-	raw := JSON{MaxLine: 0}.NewCodec(a, a)
+	raw := rpc.JSON{MaxLine: 0}.NewCodec(a, a)
 	for i := range 20 {
-		if err := raw.Write(&Message{
-			ID:     IntID(int64(i + 1)),
+		if err := raw.Write(&rpc.Message{
+			ID:     rpc.IntID(int64(i + 1)),
 			Method: "in",
 			Params: json.RawMessage(fmt.Sprint(i)),
 			Result: nil,
@@ -285,8 +287,8 @@ func TestOrderedRequests(t *testing.T) {
 		}
 	}
 	for i, method := range []string{"free", "other"} {
-		id := IntID(int64(100 + i))
-		if err := raw.Write(&Message{ID: id, Method: method, Params: nil, Result: nil, Error: nil}); err != nil {
+		id := rpc.IntID(int64(100 + i))
+		if err := raw.Write(&rpc.Message{ID: id, Method: method, Params: nil, Result: nil, Error: nil}); err != nil {
 			t.Fatal(err)
 		}
 		if m, err := raw.Read(); err != nil || m.ID.String() != id.String() {
@@ -314,7 +316,7 @@ func TestOrderedRequests(t *testing.T) {
 func TestCallContextAndClose(t *testing.T) {
 	block := make(chan struct{})
 	entered := make(chan struct{}, 2)
-	ca, cb := pair(t, nil, func(ctx context.Context, r *Message) (any, error) {
+	ca, cb := pair(t, nil, func(ctx context.Context, r *rpc.Message) (any, error) {
 		entered <- struct{}{}
 		select {
 		case <-block:
@@ -336,14 +338,14 @@ func TestCallContextAndClose(t *testing.T) {
 	cb.Close()
 	select {
 	case err := <-errc:
-		if !errors.Is(err, ErrClosed) {
+		if !errors.Is(err, rpc.ErrClosed) {
 			t.Fatalf("got %v", err)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("timeout")
 	}
 	<-ca.Done()
-	if err := ca.Notify("x", nil); !errors.Is(err, ErrClosed) {
+	if err := ca.Notify("x", nil); !errors.Is(err, rpc.ErrClosed) {
 		t.Fatalf("notify after close: %v", err)
 	}
 	close(block)
@@ -363,16 +365,16 @@ func (h closeHook) Close() error {
 // Close cancels the ctx of the Handlers only after the connection is closed, so
 // that what a Handler returns because of the cancel never reaches the peer.
 func TestCloseBeforeCancel(t *testing.T) {
-	a, b := Pipe()
+	a, b := rpc.Pipe()
 	handlerCtx := make(chan context.Context, 1)
 	var atClose error
-	cb := NewConn(closeHook{ReadWriteCloser: b, before: func() { atClose = (<-handlerCtx).Err() }}, JSON{MaxLine: 0},
-		func(ctx context.Context, _ *Message) (any, error) {
+	cb := rpc.NewConn(closeHook{ReadWriteCloser: b, before: func() { atClose = (<-handlerCtx).Err() }}, rpc.JSON{MaxLine: 0},
+		func(ctx context.Context, _ *rpc.Message) (any, error) {
 			handlerCtx <- ctx
 			<-ctx.Done()
 			return nil, nil
 		})
-	ca := NewConn(a, JSON{MaxLine: 0}, nil)
+	ca := rpc.NewConn(a, rpc.JSON{MaxLine: 0}, nil)
 	defer ca.Close()
 	errc := make(chan error, 1)
 	go func() { errc <- ca.Call(context.Background(), "slow", nil, nil) }()
@@ -383,19 +385,19 @@ func TestCloseBeforeCancel(t *testing.T) {
 	if atClose != nil {
 		t.Errorf("the ctx of the Handler was canceled before the connection was closed: %v", atClose)
 	}
-	if err := <-errc; !errors.Is(err, ErrClosed) {
+	if err := <-errc; !errors.Is(err, rpc.ErrClosed) {
 		t.Errorf("call: got %v, want ErrClosed", err)
 	}
 }
 
 func TestBadLineGetsParseErrorReply(t *testing.T) {
-	a, b := Pipe()
-	c := NewConn(b, JSON{MaxLine: 0}, nil)
+	a, b := rpc.Pipe()
+	c := rpc.NewConn(b, rpc.JSON{MaxLine: 0}, nil)
 	defer c.Close()
 	defer a.Close()
 	go a.Write([]byte("garbage\n"))
-	m, err := JSON{MaxLine: 0}.NewCodec(a, io.Discard).Read()
-	if err != nil || m.Error == nil || m.Error.Code != CodeParseError || !m.ID.IsZero() { // null の id は読むと「無し」になる
+	m, err := rpc.JSON{MaxLine: 0}.NewCodec(a, io.Discard).Read()
+	if err != nil || m.Error == nil || m.Error.Code != rpc.CodeParseError || !m.ID.IsZero() { // null の id は読むと「無し」になる
 		t.Fatalf("got %+v, %v", m, err)
 	}
 }
@@ -406,11 +408,11 @@ func TestErrorNames(t *testing.T) {
 		-32004: "denied", -32005: "busy",
 	}
 	for code, name := range want {
-		if CodeName(code) != name {
-			t.Errorf("%d: %q", code, CodeName(code))
+		if rpc.CodeName(code) != name {
+			t.Errorf("%d: %q", code, rpc.CodeName(code))
 		}
 	}
-	if !strings.Contains(Errorf(CodeBusy, "x").Error(), "busy") {
+	if !strings.Contains(rpc.Errorf(rpc.CodeBusy, "x").Error(), "busy") {
 		t.Error("Error() should include the name")
 	}
 }

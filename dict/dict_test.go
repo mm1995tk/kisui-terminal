@@ -1,4 +1,4 @@
-package dict
+package dict_test
 
 import (
 	"errors"
@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 // sample is a value of the type t of an argument, and the ways it may be
@@ -28,10 +30,9 @@ func sample(t *testing.T, typ reflect.Type, n int) (reflect.Value, []string) {
 
 // Every sentence says something in both languages, with every argument in it.
 func TestSentences(t *testing.T) {
-	dict := reflect.TypeFor[Dict]()
-	for m := range dict.Methods() {
-		for _, lang := range []Lang{En, Ja} {
-			in := []reflect.Value{reflect.ValueOf(New(lang))}
+	for m := range reflect.TypeFor[dict.Dict]().Methods() {
+		for _, lang := range []dict.Lang{dict.En, dict.Ja} {
+			in := []reflect.Value{reflect.ValueOf(dict.New(lang))}
 			var written [][]string
 			for n := 1; n < m.Type.NumIn(); n++ {
 				v, ways := sample(t, m.Type.In(n), n)
@@ -58,16 +59,16 @@ func TestSentences(t *testing.T) {
 }
 
 func TestSetLang(t *testing.T) {
-	defer SetLang(Default)
-	SetLang(Ja)
-	if got, want := Current().PaneOutside(), New(Ja).PaneOutside(); got != want || got == New(En).PaneOutside() {
+	defer dict.SetLang(dict.Default)
+	dict.SetLang(dict.Ja)
+	if got, want := dict.Current().PaneOutside(), dict.New(dict.Ja).PaneOutside(); got != want || got == dict.New(dict.En).PaneOutside() {
 		t.Errorf("Japanese is not selected: %q", got)
 	}
 }
 
 func TestParseLang(t *testing.T) {
 	for code, want := range map[string]bool{"en": true, "ja": true, "": false, "fr": false, "EN": false} {
-		if lang, ok := ParseLang(code); ok != want || ok && string(lang) != code {
+		if lang, ok := dict.ParseLang(code); ok != want || ok && string(lang) != code {
 			t.Errorf("ParseLang(%q) = %q, %v", code, lang, ok)
 		}
 	}

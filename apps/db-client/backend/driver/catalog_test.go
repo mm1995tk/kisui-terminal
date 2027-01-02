@@ -1,4 +1,4 @@
-package driver
+package driver_test
 
 import (
 	"context"
@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
 )
 
 // findSchema is the schema named name in cat, or nil.
-func findSchema(cat *Catalog, name string) *CatalogSchema {
+func findSchema(cat *driver.Catalog, name string) *driver.CatalogSchema {
 	for i := range cat.Schemas {
 		if cat.Schemas[i].Name == name {
 			return &cat.Schemas[i]
@@ -22,7 +23,7 @@ func findSchema(cat *Catalog, name string) *CatalogSchema {
 }
 
 // findTable is the table named name in sc, or nil.
-func findTable(sc *CatalogSchema, name string) *CatalogTable {
+func findTable(sc *driver.CatalogSchema, name string) *driver.CatalogTable {
 	for i := range sc.Tables {
 		if sc.Tables[i].Name == name {
 			return &sc.Tables[i]
@@ -54,7 +55,7 @@ func TestCatalog(t *testing.T) {
 		} {
 			query(t, s, sql)
 		}
-		cat, err := ReadCatalog(context.Background(), s, c.Kind)
+		cat, err := driver.ReadCatalog(context.Background(), s, c.Kind)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,11 +84,11 @@ func TestCatalog(t *testing.T) {
 		if tb == nil {
 			t.Fatalf("no table: %+v", sc)
 		}
-		want := []CatalogColumn{{"id", "integer"}, {"name", "character varying(20)"}, {"note", "text"}}
+		want := []driver.CatalogColumn{{"id", "integer"}, {"name", "character varying(20)"}, {"note", "text"}}
 		if c.Kind == connection.DBMySQL {
-			want = []CatalogColumn{{"id", "int"}, {"name", "varchar(20)"}, {"note", "text"}}
+			want = []driver.CatalogColumn{{"id", "int"}, {"name", "varchar(20)"}, {"note", "text"}}
 		}
-		if tb.Kind != TableKindTable || !reflect.DeepEqual(tb.Columns, want) {
+		if tb.Kind != driver.TableKindTable || !reflect.DeepEqual(tb.Columns, want) {
 			t.Errorf("table: %+v", tb)
 		}
 		// A name in another case is a table of its own (PostgreSQL folds the
@@ -100,7 +101,7 @@ func TestCatalog(t *testing.T) {
 			t.Errorf("the second table: %+v", sc.Tables)
 		}
 		v := findTable(sc, "cat_v")
-		if v == nil || v.Kind != TableKindView || len(v.Columns) != 2 || v.Columns[0].Name != "name" {
+		if v == nil || v.Kind != driver.TableKindView || len(v.Columns) != 2 || v.Columns[0].Name != "name" {
 			t.Errorf("view: %+v", v)
 		}
 		// The type is as the database writes it: the values of an enum and a
@@ -114,11 +115,11 @@ func TestCatalog(t *testing.T) {
 			query(t, s, "DROP TABLE IF EXISTS "+enumTable)
 			query(t, s, "CREATE TABLE "+enumTable+" (m ENUM('Active','INACTIVE'))")
 		}
-		cat, err = ReadCatalog(context.Background(), s, c.Kind)
+		cat, err = driver.ReadCatalog(context.Background(), s, c.Kind)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tb := findTable(findSchema(cat, schema), "cat_e"); tb == nil || !reflect.DeepEqual(tb.Columns, []CatalogColumn{{"m", enumType}}) {
+		if tb := findTable(findSchema(cat, schema), "cat_e"); tb == nil || !reflect.DeepEqual(tb.Columns, []driver.CatalogColumn{{"m", enumType}}) {
 			t.Errorf("enum: %+v", tb)
 		}
 		if empty != "" {
@@ -137,7 +138,7 @@ func TestCatalogNoDefaultSchema(t *testing.T) {
 	c := dbtest.Login(dbtest.Postgres(t))
 	s := open(t, c)
 	query(t, s, "SET search_path = kisui_no_such_schema")
-	cat, err := ReadCatalog(context.Background(), s, c.Kind)
+	cat, err := driver.ReadCatalog(context.Background(), s, c.Kind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,45 +155,47 @@ func TestCatalogNoDefaultSchema(t *testing.T) {
 func TestCatalogReadOnly(t *testing.T) {
 	both(t, func(t *testing.T, c connection.DBLogin) {
 		c.ReadOnly = true
-		cat, err := ReadCatalog(context.Background(), open(t, c), c.Kind)
+		cat, err := driver.ReadCatalog(context.Background(), open(t, c), c.Kind)
 		if err != nil || len(cat.Schemas) == 0 {
 			t.Errorf("%+v, %v", cat, err)
 		}
 	})
 }
 
-// catalogOf keeps the groups apart even when their rows are not together.
-func TestCatalogOf(t *testing.T) {
+// rowsSession is a login whose first statement gives res, and the others no rows.
+type rowsSession struct {
+	driver.Session
+	res *driver.Result
+}
+
+func (s *rowsSession) Query(context.Context, string, driver.QueryOptions) (*driver.Result, error) {
+	res := s.res
+	s.res = new(driver.Result)
+	return res, nil
+}
+
+// The groups of the list stay apart even when the database does not give their
+// rows together.
+func TestCatalogGroups(t *testing.T) {
 	p := func(s string) *string { return &s }
-	res := &Result{
-		Rows: [][]*string{
-			{p("a"), p("t"), p("r"), p("x"), p("integer")},
-			{p("b"), nil, nil, nil, nil},
-			{p("a"), p("v"), p("v"), nil, nil},
-			{p("a"), p("t"), p("r"), p("y"), p("text")},
-		},
-		Truncated:      true,
-		Columns:        nil,
-		RowCount:       0,
-		Wrappable:      false,
-		Offset:         0,
-		TruncatedCells: false,
-		RowsAffected:   nil,
-		ElapsedMs:      0,
-		LoginKept:      false,
+	res := new(driver.Result)
+	res.Truncated = true
+	res.Rows = [][]*string{
+		{p("a"), p("t"), p("r"), p("x"), p("integer")},
+		{p("b"), nil, nil, nil, nil},
+		{p("a"), p("v"), p("v"), nil, nil},
+		{p("a"), p("t"), p("r"), p("y"), p("text")},
 	}
-	cat := catalogOf(res, func(k string) TableKind {
-		if k == "v" {
-			return TableKindView
-		}
-		return TableKindTable
-	})
-	want := &Catalog{Truncated: true, Schemas: []CatalogSchema{
-		{Name: "a", Tables: []CatalogTable{
-			{Name: "t", Kind: TableKindTable, Columns: []CatalogColumn{{"x", "integer"}, {"y", "text"}}},
-			{Name: "v", Kind: TableKindView, Columns: []CatalogColumn{}},
+	cat, err := driver.ReadCatalog(context.Background(), &rowsSession{Session: nil, res: res}, connection.DBPostgres)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &driver.Catalog{Truncated: true, Schemas: []driver.CatalogSchema{
+		{Name: "a", Tables: []driver.CatalogTable{
+			{Name: "t", Kind: driver.TableKindTable, Columns: []driver.CatalogColumn{{Name: "x", Type: "integer"}, {Name: "y", Type: "text"}}},
+			{Name: "v", Kind: driver.TableKindView, Columns: []driver.CatalogColumn{}},
 		}},
-		{Name: "b", Tables: []CatalogTable{}},
+		{Name: "b", Tables: []driver.CatalogTable{}},
 	}, DefaultSchema: nil}
 	if !reflect.DeepEqual(cat, want) {
 		t.Errorf("got  %+v\nwant %+v", cat, want)
