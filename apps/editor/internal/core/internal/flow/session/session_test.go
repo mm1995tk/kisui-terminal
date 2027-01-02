@@ -1,4 +1,4 @@
-package session
+package session_test
 
 import (
 	"os"
@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/session"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -46,7 +47,7 @@ func TestFilesGoOver(t *testing.T) {
 	}
 	d.CurText().Buf.Cur = buffer.Pos{Row: 1, Col: 2}
 	r := regions.Start(regions.FocusEditor)
-	left, err := Of(d, explorer.New(root), &r).Encode()
+	left, err := session.Of(d, explorer.New(root), &r).Encode()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestFilesGoOver(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, ok := Decode(left)
+	s, ok := session.Decode(left)
 	if !ok {
 		t.Fatalf("not read again: %s", left)
 	}
@@ -73,8 +74,8 @@ func TestFilesGoOver(t *testing.T) {
 
 // The focus goes to the file tree when what had it is not there.
 func TestFocused(t *testing.T) {
-	for _, focus := range []string{focusFiles, focusChanges, focusText, "of another version"} {
-		s, _ := Decode([]byte(`{"focus":"` + focus + `"}`))
+	for _, focus := range []string{"files", "changes", "text", "of another version"} {
+		s, _ := session.Decode([]byte(`{"focus":"` + focus + `"}`))
 		if got := s.Focused(deskAt(t.TempDir())); got != regions.FocusExplorer {
 			t.Errorf("%s: focus %d, want the file tree", focus, got)
 		}
@@ -85,12 +86,12 @@ func TestFocused(t *testing.T) {
 func TestEncodedNames(t *testing.T) {
 	root := t.TempDir()
 	r := regions.Start(regions.FocusEditor)
-	left, err := Of(deskAt(root), explorer.New(root), &r).Encode()
+	left, err := session.Of(deskAt(root), explorer.New(root), &r).Encode()
 	want := `{"tabs":[],"recent":[],"beside":-1,"split":false,"side":0,"focus":"text","sideBar":` + map[bool]string{true: "true", false: "false"}[r.Layout().SideShown] + `,"folders":null,"selected":""}`
 	if err != nil || string(left) != want {
 		t.Errorf("%s, %v\nwant %s", left, err, want)
 	}
-	if _, ok := Decode([]byte("{")); ok {
+	if _, ok := session.Decode([]byte("{")); ok {
 		t.Error("half of a session is read")
 	}
 }

@@ -1,4 +1,4 @@
-package scene
+package scene_test
 
 import (
 	"os"
@@ -15,6 +15,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -29,8 +30,15 @@ func sizes() frame.Sizes {
 	return frame.Sizes{ScreenW: 100, ScreenH: 30, EditRows: 20, EditorCols: 70, TextCols: 60, DiffBaseCols: 0, PopupPad: 0, PopupPadCols: 0}
 }
 
-// shown is the texts of an editor with only f.txt open, which holds text, and its tab.
-func shown(t *testing.T, text string) (Texts, *desk.Tab) {
+// editor is the texts of an editor, and what they are shown from.
+type editor struct {
+	scene.Texts
+	desk *desk.State
+	link *agentlink.State
+}
+
+// shown is an editor with only f.txt open, which holds text, and its tab.
+func shown(t *testing.T, text string) (editor, *desk.Tab) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir()) // the marks
 	root := t.TempDir()
@@ -43,11 +51,11 @@ func shown(t *testing.T, text string) (Texts, *desk.Tab) {
 		t.Fatalf("not opened: %v", outs)
 	}
 	link := agentlink.New(root, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: true})
-	return NewTexts(&d, &link, sizes()), d.CurText()
+	return editor{Texts: scene.NewTexts(&d, &link, sizes()), desk: &d, link: &link}, d.CurText()
 }
 
 // compared puts x into diff mode, side by side, against a base of f.txt that holds old.
-func compared(t *testing.T, x Texts, old string) {
+func compared(t *testing.T, x editor, old string) {
 	t.Helper()
 	root := x.desk.Top()
 	path := filepath.Join(root, "f.txt")
@@ -123,34 +131,39 @@ func TestCursorOnEitherSideOfADiff(t *testing.T) {
 	}
 }
 
-// panesOf is the panes of the editor whose texts are x, in normal mode.
-func panesOf(x Texts) Panes {
+// partsOf is what the panes of x are drawn from, in normal mode.
+func partsOf(x editor) scene.PaneParts {
 	var cfg settings.Config
 	root := x.desk.Top()
 	lang, pulls, box := language.New(&cfg, root), pullreq.New(root, worktree.Repo{Top: root, Branch: ""}), find.New()
-	return NewPanes(x, NewPreviews(x.desk.Previews(), ""), PaneParts{
+	return scene.PaneParts{
 		Keys: new(editkeys.State), Lang: &lang, Pulls: &pulls, Find: &box, Set: &cfg.Editor,
 		Root: root, Single: false, Copied: "", Relative: false, Typing: false,
-	})
+	}
+}
+
+// panesOf is the panes of x as they are drawn from from.
+func panesOf(x editor, from scene.PaneParts) scene.Panes {
+	return scene.NewPanes(x.Texts, scene.NewPreviews(x.desk.Previews(), ""), from)
 }
 
 func TestTitleOfAPane(t *testing.T) {
 	x, tab := shown(t, "one\n")
-	p := panesOf(x)
-	p.from.Root = filepath.Dir(x.desk.Top())
+	from := partsOf(x)
+	from.Root = filepath.Dir(x.desk.Top())
 	within := filepath.Join(filepath.Base(x.desk.Top()), "f.txt")
-	if got := p.Title(tab); got.Text != within || got.Copied || !got.Copy {
+	if got := panesOf(x, from).Title(tab); got.Text != within || got.Copied || !got.Copy {
 		t.Errorf("title = %+v, want the path from the root", got)
 	}
-	p.from.Copied = tab.Path()
-	if !p.Title(tab).Copied {
+	from.Copied = tab.Path()
+	if !panesOf(x, from).Title(tab).Copied {
 		t.Error("the title does not show that its path was copied")
 	}
-	p.from.Single = true
-	if got := p.Title(tab).Text; got != "f.txt" {
+	from.Single = true
+	if got := panesOf(x, from).Title(tab).Text; got != "f.txt" {
 		t.Errorf("in single-file mode: %q", got)
 	}
-	if p.Title(nil) != nil {
+	if panesOf(x, from).Title(nil) != nil {
 		t.Error("a title with no file open")
 	}
 }
@@ -158,17 +171,22 @@ func TestTitleOfAPane(t *testing.T) {
 // The cursor is drawn as that of the focused pane only while the keys go to the text.
 func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
 	x, tab := shown(t, "one\n")
-	p := panesOf(x)
-	if !p.look(true).Focused || p.look(false).Focused {
+	from := partsOf(x)
+	drawn := func(focused bool) bool {
+		var room frame.PaneRoom // no preview and no diff
+		room.Width, room.Cols, room.Rows = 70, 60, 20
+		return panesOf(x, from).Pane(tab, room, true, focused).(view.Text).Edit.Focused
+	}
+	if !drawn(true) || drawn(false) {
 		t.Error("the pane does not say whether it is focused")
 	}
-	p.from.Typing = true
-	if p.look(true).Focused {
+	from.Typing = true
+	if drawn(true) {
 		t.Error("focused while the command line is typed in")
 	}
-	p.from.Typing = false
-	p.from.Find.Show(tab.Buf, "", false, nil)
-	if p.look(true).Focused {
+	from.Typing = false
+	from.Find.Show(tab.Buf, "", false, nil)
+	if drawn(true) {
 		t.Error("focused while the find box is typed in")
 	}
 }
@@ -178,7 +196,7 @@ func TestPaneIsFocusedWhileTheKeysGoToIt(t *testing.T) {
 func TestCompletionHangsFromTheTextTheCursorIsIn(t *testing.T) {
 	x, tab := shown(t, "one\nsel\n")
 	tab.Buf.SetCursor(1, 3, false)
-	lang := panesOf(x).from.Lang
+	lang := partsOf(x).Lang
 	items := make([]lspdata.CompletionItem, 1)
 	items[0].Label = "select"
 	var room frame.PaneRoom
@@ -187,7 +205,7 @@ func TestCompletionHangsFromTheTextTheCursorIsIn(t *testing.T) {
 		field bool
 		col   int
 	}{{field: false, col: 3}, {field: true, col: 0}} {
-		p, ok := Language{Texts: x, Lang: lang, Field: c.field, Icons: false}.Completion(room)
+		p, ok := scene.Language{Texts: x.Texts, Lang: lang, Field: c.field, Icons: false}.Completion(room)
 		if !ok {
 			t.Fatal("no candidates are shown")
 		}
@@ -196,7 +214,7 @@ func TestCompletionHangsFromTheTextTheCursorIsIn(t *testing.T) {
 		}
 	}
 	tab.Buf.SetCursor(0, 0, false)
-	if _, ok := (Language{Texts: x, Lang: lang, Field: false, Icons: false}).Completion(room); ok {
+	if _, ok := (scene.Language{Texts: x.Texts, Lang: lang, Field: false, Icons: false}).Completion(room); ok {
 		t.Error("shown though the cursor left the word")
 	}
 }

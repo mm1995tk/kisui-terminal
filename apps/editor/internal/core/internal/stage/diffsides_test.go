@@ -1,4 +1,4 @@
-package stage
+package stage_test
 
 import (
 	"os"
@@ -9,6 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // compared turns diff mode on in f, side by side: HEAD has the files as they are, and a.txt is
@@ -41,7 +42,7 @@ func compared(t *testing.T, f shelf) {
 func TestDiffSidesMoveTheCursorAcross(t *testing.T) {
 	f := filesIn(t, regions.FocusExplorer, false)
 	compared(t, f)
-	x := NewDiffSides(f.Files, func(*desk.Tab) (none desk.Hang) { return none })
+	x := stage.NewDiffSides(f.Files, func(*desk.Tab) (none desk.Hang) { return none })
 
 	f.Open(f.at("b.txt"))
 	if x.DiffFor(f.Desk.CurText()) != nil || x.SetDiffSide(true) {
@@ -55,7 +56,7 @@ func TestDiffSidesMoveTheCursorAcross(t *testing.T) {
 	if side := f.Desk.Side(); side == tab || string(side.Buf.Lines[1]) != "two" {
 		t.Error("the cursor is not in the text that HEAD has")
 	}
-	if m, k := f.keys.Mode(), f.stage.Regions.Focus(); m != editkeys.Normal || k != regions.FocusEditor {
+	if m, k := f.keys.Mode(), f.on.Regions.Focus(); m != editkeys.Normal || k != regions.FocusEditor {
 		t.Errorf("mode %v, the keys are in %v", m, k)
 	}
 	x.FocusDiffSide(false)

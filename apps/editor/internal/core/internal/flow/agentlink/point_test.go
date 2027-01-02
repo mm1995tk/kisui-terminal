@@ -1,4 +1,4 @@
-package agentlink
+package agentlink_test
 
 import (
 	"os"
@@ -7,18 +7,19 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-func point(s *State, d *desk.State, path, lines string) ctl.Response {
+func point(s *agentlink.State, d *desk.State, path, lines string) ctl.Response {
 	r, _ := s.Point(d, screen(), ctl.Request{Cmd: "point", Op: "", Path: path, Line: lines, Text: "look", Stops: nil})
 	return r.Wire()
 }
 
 func TestPointRefusesWhatIsNotThere(t *testing.T) {
 	s, d, f, _ := linked(t)
-	big := filepath.Join(s.root, "big.log")
+	big := filepath.Join(filepath.Dir(f), "big.log")
 	if err := os.WriteFile(big, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -26,8 +27,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []struct{ path, lines, want string }{
-		{path: filepath.Join(s.root, "nosuch.txt"), lines: "1", want: dict.Current().ControlPointNoFile("nosuch.txt")},
-		{path: s.root, lines: "1", want: dict.Current().ControlPointNoFile(".")},
+		{path: filepath.Join(filepath.Dir(f), "nosuch.txt"), lines: "1", want: dict.Current().ControlPointNoFile("nosuch.txt")},
+		{path: filepath.Dir(f), lines: "1", want: dict.Current().ControlPointNoFile(".")},
 		{path: f, lines: "22", want: dict.Current().ControlPointOutside(22, "a.txt", 21)},
 		{path: f, lines: "2-29", want: dict.Current().ControlPointOutside(29, "a.txt", 21)},
 		{path: f, lines: "x", want: dict.Current().ControlPointBadLine("x")},
@@ -43,10 +44,27 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 	}
 }
 
+// An image, a video and a PDF have no lines to point at, which their extension says.
+func TestPointRefusesWhatHasNoLines(t *testing.T) {
+	s, d, f, _ := linked(t)
+	for name, has := range map[string]bool{
+		"a.mp4": false, "A.MOV": false, "a.avif": false, "A.PDF": false, "a.png": false,
+		"b.txt": true, "a": true, "a.mp4.txt": true, "a.pdf.bak": true,
+	} {
+		path := filepath.Join(filepath.Dir(f), name)
+		if err := os.WriteFile(path, []byte("1\n2\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if r := point(s, d, path, "1"); r.OK != has {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}
+
 // The lines are in the source, which a full preview does not show.
 func TestPointShowsTheSourceBesideAFullPreview(t *testing.T) {
-	s, d, _, _ := linked(t)
-	f := filepath.Join(s.root, "a.md")
+	s, d, text, _ := linked(t)
+	f := filepath.Join(filepath.Dir(text), "a.md")
 	if err := os.WriteFile(f, []byte("# a\n\nb\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +83,7 @@ func TestPointShowsTheSourceBesideAFullPreview(t *testing.T) {
 // A file open through a symbolic link is pointed at in the tab that it has.
 func TestPointThroughASymbolicLink(t *testing.T) {
 	s, d, f, _ := linked(t)
-	link := filepath.Join(s.root, "link.txt")
+	link := filepath.Join(filepath.Dir(f), "link.txt")
 	if err := os.Symlink(f, link); err != nil {
 		t.Skip("no symbolic links here")
 	}

@@ -1,4 +1,4 @@
-package pointing
+package pointing_test
 
 import (
 	"slices"
@@ -10,6 +10,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/lspui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
@@ -17,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pointing"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
@@ -30,32 +32,45 @@ import (
 // pointed is what the pointer does in the files of a folder.
 type pointed struct {
 	opstest.Folder
-	TextPointer
-	PopupPointer
-	SidePointer
+	pointing.TextPointer
+	pointing.PopupPointer
+	pointing.SidePointer
+	bar    pointing.SideBar
+	review *review.State
+	pal    *ops.Palette
+	search *search.Panel
+	trust  *trust.State
 	left   int      // how many times the find box was left
 	peeked []string // the files that a press on the tree shows
 }
 
 func open(t *testing.T, files map[string]string) *pointed {
 	t.Helper()
+	return openIn(t, files, true, false)
+}
+
+// openIn is open, with a hover that follows the pointer (the setting mouse-hover) or not, and
+// covered by something that owns the keys or not.
+func openIn(t *testing.T, files map[string]string, follows, covered bool) *pointed {
+	t.Helper()
 	f := opstest.Open(t, files)
 	link := agentlink.New(f.Root, true, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	texts, pulls := scene.NewTexts(f.Desk, &link, f.Regions.Sizes()), pullreq.New(f.Root, worktree.Repo{Top: "", Branch: ""})
+	bar, pal, trusted := pointing.NewSideBar(f.Regions, f.Desk.Diff(), f.Tree), ops.NewPalette(), new(trust.State)
+	panel := search.NewPanel(settings.Search{Include: nil, Exclude: nil})
 	x := new(pointed)
 	*x = pointed{
 		Folder:      f,
-		TextPointer: NewTextPointer(f.Desk, texts, f.Keys, f.Stage, stage.NewDiffSides(f.Files, texts.Hang), &pulls, f.Lang, true, false),
-		PopupPointer: NewPopupPointer(
-			f.Lang.Popups(), pulls.Review(), func() { x.left++ }, ops.NewPalette(),
-			search.NewPanel(settings.Search{Include: nil, Exclude: nil}), new(trust.State),
+		TextPointer: pointing.NewTextPointer(f.Desk, texts, f.Keys, f.Stage, stage.NewDiffSides(f.Files, texts.Hang), &pulls, f.Lang, follows, covered),
+		PopupPointer: pointing.NewPopupPointer(
+			f.Lang.Popups(), pulls.Review(), func() { x.left++ }, pal, panel, trusted,
 		),
-		SidePointer: NewSidePointer(
-			NewSideBar(f.Regions, f.Desk.Diff(), f.Tree),
+		SidePointer: pointing.NewSidePointer(
+			bar,
 			func(outs []explorer.Outcome) []event.Effect { x.peek(outs); return nil },
 			func([]gitdiff.Outcome) []event.Effect { return nil }, f.Stage,
 		),
-		left: 0, peeked: nil,
+		bar: bar, review: pulls.Review(), pal: pal, search: panel, trust: trusted, left: 0, peeked: nil,
 	}
 	return x
 }
@@ -97,17 +112,18 @@ func TestPressNeedsAText(t *testing.T) {
 // A hover opens for a pointer that rests on a word, only where a popup may open.
 func TestHoverOfARestingPointer(t *testing.T) {
 	for what, c := range map[string]struct {
-		change func(x *pointed)
-		waits  bool
+		follows, covered bool
+		keys             regions.Focus
+		waits            bool
 	}{
-		"on a word":         {change: func(*pointed) {}, waits: true},
-		"the setting":       {change: func(x *pointed) { x.follows = false }, waits: false},
-		"under a popup":     {change: func(x *pointed) { x.covered = true }, waits: false},
-		"keys in the panel": {change: func(x *pointed) { x.Regions.SetFocus(regions.FocusTerminal) }, waits: false},
+		"on a word":         {follows: true, covered: false, keys: regions.FocusEditor, waits: true},
+		"the setting":       {follows: false, covered: false, keys: regions.FocusEditor, waits: false},
+		"under a popup":     {follows: true, covered: true, keys: regions.FocusEditor, waits: false},
+		"keys in the panel": {follows: true, covered: false, keys: regions.FocusTerminal, waits: false},
 	} {
-		x := open(t, map[string]string{"a.txt": "one\n"})
+		x := openIn(t, map[string]string{"a.txt": "one\n"}, c.follows, c.covered)
 		x.Show(t, "a.txt")
-		c.change(x)
+		x.Regions.SetFocus(c.keys)
 		if effs := x.RestOnText(false, 0, 1); (len(effs) == 1) != c.waits {
 			t.Errorf("%s: %#v", what, effs)
 		}
@@ -115,10 +131,9 @@ func TestHoverOfARestingPointer(t *testing.T) {
 }
 
 func TestPointerThatLeavesTheCardClosesIt(t *testing.T) {
-	x := open(t, map[string]string{"a.txt": "one\n"})
+	x := openIn(t, map[string]string{"a.txt": "one\n"}, true, true)
 	x.Show(t, "a.txt")
-	x.covered = true
-	rest := Resting{Cell: lspui.ScreenPt{X: 0, Y: 0}, OnText: false, Base: false, Row: 0, Col: 0, OnHover: false, OnCard: true}
+	rest := pointing.Resting{Cell: lspui.ScreenPt{X: 0, Y: 0}, OnText: false, Base: false, Row: 0, Col: 0, OnHover: false, OnCard: true}
 	x.review.OpenOnMark(new(prdata.Thread), "a.txt", true)
 	if x.Rest(rest); x.review.Card() == nil {
 		t.Error("the card closes under the pointer")
@@ -213,7 +228,7 @@ func TestWheelStopsAtTheLastRow(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": strings.Repeat("line\n", 100)})
 	tab := x.Show(t, "a.txt")
 	link := agentlink.New(x.Root, true, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	s := NewScroll(x.Desk, scene.NewTexts(x.Desk, &link, x.Regions.Sizes()))
+	s := pointing.NewScroll(x.Desk, scene.NewTexts(x.Desk, &link, x.Regions.Sizes()))
 	s.Wheel(1000)
 	if got, want := s.Top(tab), len(tab.Buf.Lines)-x.Regions.Sizes().EditRows; got != want {
 		t.Errorf("the top row is %d, want %d", got, want)

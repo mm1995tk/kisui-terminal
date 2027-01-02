@@ -1,4 +1,4 @@
-package agents
+package agents_test
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/agents"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
@@ -22,7 +23,10 @@ import (
 // linked is the coding agents of a folder.
 type linked struct {
 	opstest.Folder
-	Agents
+	agents.Agents
+	link    *agentlink.State
+	snippet *snippet.State
+	palette *ops.Palette
 }
 
 func open(t *testing.T, files map[string]string) linked {
@@ -30,8 +34,9 @@ func open(t *testing.T, files map[string]string) linked {
 	t.Setenv("XDG_STATE_HOME", t.TempDir()) // the marks are kept there
 	f := opstest.Open(t, files)
 	link := agentlink.New(f.Root, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	return linked{Folder: f, Agents: NewAgents(
-		&link, f.Desk, f.Files, f.Disk, f.Tree, f.Stage, f.Lang, new(snippet.State), ops.NewPalette(), f.Status, f.Root,
+	snip, pal := new(snippet.State), ops.NewPalette()
+	return linked{Folder: f, link: &link, snippet: snip, palette: pal, Agents: agents.NewAgents(
+		&link, f.Desk, f.Files, f.Disk, f.Tree, f.Stage, f.Lang, snip, pal, f.Status, f.Root,
 	)}
 }
 
@@ -69,11 +74,11 @@ func TestPointingLeavesTheKeys(t *testing.T) {
 	}
 	x.Shows(t, "a.txt", 2)
 	fade := opstest.Only[event.StartTimer](t, effs).Fire.(event.AgentReply)
-	if _, _, lit := x.link.Lit(x.desk.CurText()); !lit {
+	if _, _, lit := x.link.Lit(x.Desk.CurText()); !lit {
 		t.Error("the lines are not lit")
 	}
 	x.Did(x.link.Take(fade.Reply))
-	if _, _, lit := x.link.Lit(x.desk.CurText()); lit {
+	if _, _, lit := x.link.Lit(x.Desk.CurText()); lit {
 		t.Error("the lines stay lit")
 	}
 }
@@ -99,7 +104,7 @@ func TestPickingAMark(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": lines, "sub/b.txt": lines})
 	x.ask("mark", "add", "a.txt", "2", "one")
 	x.ask("mark", "add", "sub/b.txt", "4", "two")
-	x.Did(x.link.PickMark(x.desk))
+	x.Did(x.link.PickMark(x.Desk))
 	rows := x.palette.Rows()
 	if len(rows) != 2 || rows[0].Label.String() != "a.txt:2 one" || rows[1].Label.String() != "sub/b.txt:4 two" {
 		t.Fatalf("the rows are %+v", rows)
@@ -118,7 +123,7 @@ func TestPickingAMark(t *testing.T) {
 		t.Error("the keys of the marks are shown while the file tree has the keys")
 	}
 
-	x.StepMark(x.desk.Cur(), 1)
+	x.StepMark(x.Desk.Cur(), 1)
 	x.Shows(t, "a.txt", 1)
 	if got := x.Regions.Focus(); got != regions.FocusEditor {
 		t.Errorf("after the next mark the keys are in %v", got)
