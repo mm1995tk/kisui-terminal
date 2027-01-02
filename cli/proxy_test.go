@@ -139,18 +139,21 @@ func TestProxyPrintsExchanges(t *testing.T) {
 	t.Parallel()
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, 1536)) }))
 	intro, end := startProxy(t, clitest.Outside(t), "--listen", "127.0.0.1:0")
+	t.Cleanup(site.Close)
+	// Another address: the proxy may still hold a connection to site.
+	gone := httptest.NewServer(nil)
+	gone.Close()
 	get(t, intro, site.URL+"/a?b=1", nil)
-	site.Close()
-	get(t, intro, site.URL+"/", nil)
+	get(t, intro, gone.URL+"/", nil)
 	got := strings.Split(strings.TrimSuffix(end(), "\n"), "\n")
 	if len(got) != 2 {
 		t.Fatalf("lines = %q", got)
 	}
-	at := `^\d\d:\d\d:\d\d GET ` + regexp.QuoteMeta(site.URL)
-	if !regexp.MustCompile(at + `/a\?b=1 -> 200 1\.5kB \d+ms$`).MatchString(got[0]) {
+	at := `^\d\d:\d\d:\d\d GET `
+	if !regexp.MustCompile(at + regexp.QuoteMeta(site.URL) + `/a\?b=1 -> 200 1\.5kB \d+ms$`).MatchString(got[0]) {
 		t.Errorf("line of a finished exchange: %q", got[0])
 	}
-	if !regexp.MustCompile(at + `/ -> ` + dict.Current().ProxyFlowFailed() + `: .*refused`).MatchString(got[1]) {
+	if !regexp.MustCompile(at + regexp.QuoteMeta(gone.URL) + `/ -> ` + dict.Current().ProxyFlowFailed() + `: .*refused`).MatchString(got[1]) {
 		t.Errorf("line of a failed exchange: %q", got[1])
 	}
 }
