@@ -25,18 +25,19 @@ Tab の中に、種類の違うもの（ターミナル・動画・ブラウザ�
 
 ## `desktop/src/panes/` の中
 
-| ファイル                        | 受け持つこと                                                               |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `app.ts`                        | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`）   |
-| `tree.ts`                       | 分割の木。分ける・入れ替える・隣を探す・Pane border の割合。DOM を使わない |
-| `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                      |
-| `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）               |
-| `createBorderDrag.ts`           | Pane border のドラッグ                                                     |
-| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す   |
-| `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか。見出しが要るか     |
-| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク）  |
-| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                       |
-| `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す      |
+| ファイル                        | 受け持つこと                                                              |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| `app.ts`                        | Pane の中身を渡す形（`PaneContent`）と、中身が受け取るもの（`PaneView`）  |
+| `tree.ts`                       | 分割の木。分ける・入れ替える・隣を探す。DOM を使わない                    |
+| `border.ts`                     | Pane border の場所と、動かせる割合。DOM を使わない                        |
+| `PaneGrid.tsx`・`pane-grid.css` | Pane を木のとおりに並べる。1 つの Pane だけを出す表示                     |
+| `place.ts`                      | Pane と Pane border の場所の計算（すき間とつまみの幅を含む）              |
+| `createBorderDrag.ts`           | Pane border のドラッグ                                                    |
+| `createPaneFocus.ts`            | キーを向ける先。Pane が消えたら・Dialog が閉じたら、今の Pane に向け直す  |
+| `createPaneSides.ts`            | Pane の App がサイドバーに出すもののうち、どれを出すか。見出しが要るか    |
+| `pane.css`                      | どの Pane も同じ枠（角の丸み・影・縁の光・Focus frame。地はいつもダーク） |
+| `gap.ts`                        | すき間の広さ（設定の `[gui.panes] gap`）と、角の丸み                      |
+| `createHold.ts`・`hold.ts`      | Tab を切り替えた直後、新しい Pane が描けるまで前の Tab の Pane を残す     |
 
 ## App を Pane に入れる
 

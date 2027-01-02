@@ -6,7 +6,7 @@
 //
 // 新しく入力欄やキーの判定を足すときも、e.isComposing や e.keyCode を直に読まず、isComposingKey を使う。
 // ime.ts の外で isComposing・keyCode を読むと oxlint が止め（oxlint.config.ts）、Enter・Esc を見るファイルが isComposingKey を
-// 呼ぶことは tools/checks/window/composingKey.test.ts が確かめる。DOM には触らない。
+// 呼ぶことは tools/checks/window/composingKey.ts が確かめる。DOM には触らない。
 
 /** KeyboardEvent のうち、変換のキーかを見分けるのに使う項目。 */
 export interface ComposingKeyLike {
@@ -27,31 +27,37 @@ if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
   describe("isComposingKey", () => {
-    it("変換中のキー（isComposing）は変換のキー", () => {
-      expect(isComposingKey({ key: "Enter", isComposing: true })).toBe(true);
-      expect(isComposingKey({ key: "Escape", isComposing: true })).toBe(true);
-      expect(isComposingKey({ key: "a", isComposing: true })).toBe(true);
+    it.each<{ why: string; keys: ComposingKeyLike[] }>([
+      {
+        why: "変換中のキー（isComposing）",
+        keys: ["Enter", "Escape", "a"].map((key) => ({
+          key,
+          isComposing: true,
+        })),
+      },
+      {
+        why: "compositionend の後に keyCode 229 で来る、変換を確定する Enter（macOS の WKWebView）",
+        keys: [
+          { key: "Enter", isComposing: false, keyCode: 229 },
+          { key: "Enter", keyCode: 229 },
+        ],
+      },
+      {
+        why: "key が Process のキー",
+        keys: [{ key: "Process", keyCode: 13 }, { key: "Process" }],
+      },
+    ])("$why は、変換のキー", ({ keys }) => {
+      for (const e of keys) expect(isComposingKey(e), e.key).toBe(true);
     });
 
-    it("compositionend の後に keyCode 229 で来る、変換を確定する Enter も変換のキー（macOS の WKWebView）", () => {
-      expect(
-        isComposingKey({ key: "Enter", isComposing: false, keyCode: 229 }),
-      ).toBe(true);
-      expect(isComposingKey({ key: "Enter", keyCode: 229 })).toBe(true);
-    });
-
-    it("key が Process のキーも変換のキー", () => {
-      expect(isComposingKey({ key: "Process", keyCode: 13 })).toBe(true);
-      expect(isComposingKey({ key: "Process" })).toBe(true);
-    });
-
-    it("変換をしていない Enter・Esc・字は変換のキーではない", () => {
-      expect(isComposingKey({ key: "Enter" })).toBe(false);
-      expect(isComposingKey({ key: "Enter", keyCode: 13 })).toBe(false);
-      expect(
-        isComposingKey({ key: "Escape", isComposing: false, keyCode: 27 }),
-      ).toBe(false);
-      expect(isComposingKey({ key: "a", keyCode: 65 })).toBe(false);
+    it("変換をしていない Enter・Esc・字は、変換のキーではない", () => {
+      for (const e of [
+        { key: "Enter" },
+        { key: "Enter", keyCode: 13 },
+        { key: "Escape", isComposing: false, keyCode: 27 },
+        { key: "a", keyCode: 65 },
+      ])
+        expect(isComposingKey(e), e.key).toBe(false);
     });
   });
 }

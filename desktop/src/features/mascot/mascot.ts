@@ -1,9 +1,8 @@
 // リーダーの案内を運んでくるキャラクター（実験的）。形式は docs/mascot.md。
 // キャラクターは設定のフォルダの `mascot/<名前>/` に置き、設定ファイルの `[gui] mascot` で選ぶ。
 // `mascot.toml` と画像を読むのは Rust 側（mascot.rs）。画面からはパスを渡さない（画像は `mascot:` のスキームの番号で受け取る）。
-// Rust 側への頼みは MascotOs にまとめる（本物は infrastructure/tauri/mascot.ts）。
+// 画像を読み込んで使える形にするのは load.ts。Rust 側への頼みは MascotOs にまとめる（本物は infrastructure/tauri/mascot.ts）。
 // 選んでいない・使えないときは null で、案内だけが出る。
-import { T } from "../../i18n/index.ts";
 
 /** キャラクターについて、外（Tauri の native 側。mascot.rs）に頼むこと。 */
 export interface MascotOs {
@@ -71,7 +70,7 @@ export function playOnceDuration(scene: MascotScene): number {
 }
 
 /** 押していく速さの既定（px/秒。Rust 側 mascot.rs の `DEFAULT_SPEED` と同じ） */
-export const DEFAULT_PUSH_SPEED = 90;
+const DEFAULT_PUSH_SPEED = 90;
 
 /** 押していくときの場面。`[push]` が無ければ、運ぶ場面のコマ・コマの時間・くり返しを使い、速さは既定（運ぶ場面の速さは借りない） */
 export function pushScene(m: Pick<Mascot, "carry" | "push">): MascotScene {
@@ -106,130 +105,6 @@ export function reducedMotion(): boolean {
     typeof matchMedia === "function" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches
   );
-}
-
-/**
- * 読み込みとデコードを済ませたキャラクター。`aspect` は運ぶ場面の 1 コマ目の幅 / 高さで、キャラクターの幅（画面の外に隠れる距離）を決めるのに使う。
- * `images` は、デコード済みのデータをブラウザが捨てないように、参照を持っておくためのもの。
- */
-export type LoadedMascot = Mascot & {
-  aspect: number;
-  images: HTMLImageElement[];
-};
-
-/** 画像 1 枚を読み込んでデコードまで済ませる（コマの切り替えで、一瞬消えないように）。壊れていれば null */
-async function decode(src: string): Promise<HTMLImageElement | null> {
-  try {
-    const img = new Image();
-    img.src = src;
-    await img.decode();
-    return img;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * デコードできない画像が 1 枚でもある場面を外す（その場面が無いのと同じ）。運ぶ場面が使えなければ null。
- * `usable` は画像（URL）が使えるか。
- */
-export function usableMascot(
-  m: Mascot,
-  usable: (frame: string) => boolean,
-): Mascot | null {
-  const ok = (s: MascotScene | null): MascotScene | null =>
-    s && s.frames.length > 0 && s.frames.every(usable) ? s : null;
-  const carry = ok(m.carry);
-  if (!carry) return null;
-  const many = (list: MascotScene[]) => list.filter((s) => ok(s) !== null);
-  return {
-    peek: ok(m.peek),
-    carry,
-    sigh: ok(m.sigh),
-    rest: many(m.rest),
-    restAfterMs: m.restAfterMs,
-    bye: many(m.bye),
-    push: ok(m.push),
-  };
-}
-
-/** 全部の場面の画像を `f` で置き換える */
-export function mapFrames(m: Mascot, f: (frame: string) => string): Mascot {
-  const scene = (s: MascotScene): MascotScene => ({
-    ...s,
-    frames: s.frames.map(f),
-  });
-  return {
-    peek: m.peek && scene(m.peek),
-    carry: scene(m.carry),
-    sigh: m.sigh && scene(m.sigh),
-    rest: m.rest.map(scene),
-    restAfterMs: m.restAfterMs,
-    bye: m.bye.map(scene),
-    push: m.push && scene(m.push),
-  };
-}
-
-/** Rust 側から受け取ったキャラクターの画像を全部デコードして、使える形にする。使えなければ null */
-async function decodeMascot(
-  os: MascotOs,
-  raw: Mascot,
-): Promise<LoadedMascot | null> {
-  const m = mapFrames(raw, (id) => os.frameUrl(id));
-  const urls = new Set<string>();
-  for (const s of [m.peek, m.carry, m.sigh, m.push, ...m.rest, ...m.bye]) {
-    for (const f of s?.frames ?? []) urls.add(f);
-  }
-  const decoded = new Map(
-    await Promise.all(
-      [...urls].map(async (u) => [u, await decode(u)] as const),
-    ),
-  );
-  const usable = usableMascot(m, (u) => !!decoded.get(u));
-  if (!usable) return null;
-  const first = decoded.get(usable.carry.frames[0]);
-  const aspect = first ? first.naturalWidth / first.naturalHeight : NaN;
-  if (!Number.isFinite(aspect) || aspect <= 0) return null;
-  const images = [...decoded.values()].filter(
-    (i): i is HTMLImageElement => i !== null,
-  );
-  return { ...usable, aspect, images };
-}
-
-/** 設定で選んだキャラクターを読む（全部デコードしてから返す）。使えなければ null */
-export async function loadMascot(os: MascotOs): Promise<LoadedMascot | null> {
-  try {
-    const raw = await os.load();
-    return raw ? await decodeMascot(os, raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Rust 側が付けた画像の番号（`<世代>-<番号>`）の世代 */
-export function generationOf(m: Pick<Mascot, "carry">): number {
-  return Number.parseInt(m.carry.frames[0], 10);
-}
-
-/** 読み直した結果（リーダーの `c r`）。`none` は、キャラクターを選んでいない */
-export type Reloaded =
-  | { kind: "loaded"; mascot: LoadedMascot }
-  | { kind: "none" }
-  | { kind: "error"; error: string };
-
-/** 今選んでいるキャラクターを、`mascot.toml` と画像から読み直す。使えなければ理由を返す（前のキャラクターは、呼んだ側がそのまま使う） */
-export async function reloadMascot(os: MascotOs): Promise<Reloaded> {
-  try {
-    const raw = await os.reload();
-    if (!raw) return { kind: "none" };
-    const mascot = await decodeMascot(os, raw);
-    if (!mascot) return { kind: "error", error: T("mascot.err.image") };
-    // デコードできたので、読み直した画像を使うものにする（できなければ、前のキャラクターの画像の URL が使えるまま残る）
-    await os.commit(generationOf(raw));
-    return { kind: "loaded", mascot };
-  } catch (e) {
-    return { kind: "error", error: String(e) };
-  }
 }
 
 /** 一覧の 1 行（Rust 側の mascot.rs の `Entry`） */
@@ -275,4 +150,139 @@ export function nextAction(s: {
   if (!s.wasOpen || !s.shown || s.reduced) return "clear";
   if (s.closedBy === "escape") return s.carrying ? "clear" : "push";
   return "bye";
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { mascot, scene } = await import("../../../tests/support/mascots.ts");
+
+  describe("場面の長さとコマ", () => {
+    it("コマの時間ごとに 1 つ進む。くり返す場面は最初に戻り、くり返さない場面は最後のコマで止まる", () => {
+      const at = [-5, 0, 99, 100, 200, 300, 10_000];
+      const played = (loop: boolean) =>
+        at.map((ms) => sceneFrame(scene(["a", "b", "c"], { loop }), ms));
+      expect(played(true)).toStrictEqual([0, 0, 0, 1, 2, 0, 1]);
+      expect(played(false)).toStrictEqual([0, 0, 0, 1, 2, 2, 2]);
+      expect(sceneFrame(scene(["a"]), 1234), "1 枚なら静止画").toBe(0);
+    });
+
+    it("動く時間は距離 ÷ 速さ。負の距離・使えない速さは 0", () => {
+      expect(travelDuration(90, 90)).toBe(1000);
+      expect(travelDuration(180, 90)).toBe(2000);
+      expect(travelDuration(180, 180)).toBe(1000);
+      expect(travelDuration(-10, 90)).toBe(0);
+      expect(travelDuration(10, 0)).toBe(0);
+    });
+
+    it("1 回再生する長さは、コマの数だけ", () => {
+      expect(playOnceDuration(scene(["a", "b", "c"]))).toBe(300);
+    });
+  });
+
+  describe("場面が無いとき", () => {
+    const sigh = scene(["sigh"]);
+
+    it("止まっている姿は一息つく場面、無ければ運ぶ場面の 1 コマ目", () => {
+      expect(restingScene(mascot({ sigh }))).toBe(sigh);
+      expect(restingScene(mascot())).toMatchObject({
+        frames: ["w1"],
+        loop: false,
+      });
+    });
+
+    it("顔を出す姿は `[peek]`、無ければ止まっている姿", () => {
+      const peek = scene(["peek"]);
+      expect(peekScene(mascot({ peek, sigh }))).toBe(peek);
+      expect(peekScene(mascot({ sigh }))).toBe(sigh);
+    });
+
+    it("押していく場面は `[push]`、無ければ運ぶ場面のコマを、運ぶ場面のものでない既定の速さで使う", () => {
+      const push = scene(["p1", "p2"], { speed: 240 });
+      expect(pushScene(mascot({ push }))).toBe(push);
+      const carry = scene(["w1", "w2"], { speed: 240, frameMs: 50 });
+      expect(pushScene(mascot({ carry }))).toStrictEqual({
+        ...carry,
+        speed: 90,
+      });
+    });
+
+    it("さようならと休憩は、具体から 1 つを選ぶ。具体が無ければ null（運ぶ場面のコマは使わない）", () => {
+      const [a, b] = [scene(["wave"]), scene(["door"])];
+      const picked = [0, 0.49, 0.5, 0.9999, 1].map((r) =>
+        pickVariant([a, b], r),
+      );
+      expect(picked).toStrictEqual([a, a, b, b, b]);
+      expect(pickVariant([], 0.5)).toBeNull();
+    });
+  });
+
+  describe("案内の開閉に応じて、キャラクターがすること", () => {
+    const open = {
+      isOpen: true,
+      wasOpen: false,
+      hasMascot: true,
+      reduced: false,
+      shown: true,
+      closedBy: "other" as const,
+      carrying: false,
+    };
+    const closed = { ...open, isOpen: false, wasOpen: true };
+    const escape = { ...closed, closedBy: "escape" as const };
+
+    it.each<
+      [string, Parameters<typeof nextAction>[0], ReturnType<typeof nextAction>]
+    >([
+      ["開いたら運ぶ", open, "carry"],
+      [
+        "前に Esc で閉じていても、開いたら運ぶ",
+        { ...open, closedBy: "escape" },
+        "carry",
+      ],
+      [
+        "キャラクターが無ければ出さない",
+        { ...open, hasMascot: false },
+        "clear",
+      ],
+      [
+        "視差効果を減らすなら、動かさずに出す",
+        { ...open, reduced: true },
+        "still",
+      ],
+      ["Esc のほかで閉じたら、さようなら", closed, "bye"],
+      ["出ていなければ、すぐ消える", { ...closed, shown: false }, "clear"],
+      [
+        "視差効果を減らすなら、すぐ消える",
+        { ...closed, reduced: true },
+        "clear",
+      ],
+      [
+        "運んでいる途中に閉じても、さようなら",
+        { ...closed, carrying: true },
+        "bye",
+      ],
+      ["Esc で閉じたら、押していく", escape, "push"],
+      [
+        "Esc で閉じても、出ていなければ、すぐ消える",
+        { ...escape, shown: false },
+        "clear",
+      ],
+      [
+        "Esc で閉じても、視差効果を減らすなら、すぐ消える",
+        { ...escape, reduced: true },
+        "clear",
+      ],
+      [
+        "運んでいる途中に Esc で閉じたら、押していかず、すぐ消える",
+        { ...escape, carrying: true },
+        "clear",
+      ],
+      [
+        "最初から閉じていれば、何もしない",
+        { ...closed, wasOpen: undefined },
+        "clear",
+      ],
+    ])("%s", (_, s, action) => {
+      expect(nextAction(s)).toBe(action);
+    });
+  });
 }

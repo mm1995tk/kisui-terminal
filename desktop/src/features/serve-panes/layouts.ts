@@ -23,19 +23,17 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { TermMethod } from "./program.ts";
+import { layoutBars, limitedRatio, withRatio } from "../../panes/border.ts";
 import {
   besidePanes,
   graftPane,
   keepPanes,
-  layoutBars,
   layoutPanes,
-  limitedRatio,
   readLayout,
   reconcileLayout,
   replacePane,
   splitPanes,
   swapPanes,
-  withRatio,
 } from "../../panes/tree.ts";
 import type { ExtraPane } from "../../infrastructure/rpc/protocol.ts";
 

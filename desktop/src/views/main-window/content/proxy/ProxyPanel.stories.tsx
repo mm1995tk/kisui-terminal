@@ -3,7 +3,7 @@ import type { JSX } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 
 import type { ProxyPanelState } from "../../../../features/proxy/controller.ts";
-import { draftFrom } from "../../../../features/proxy/model.ts";
+import { draftFrom } from "../../../../features/proxy/draft.ts";
 import { T } from "../../../../i18n/index.ts";
 import type {
   ProxyFlow,

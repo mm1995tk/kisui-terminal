@@ -51,71 +51,48 @@ export function heldFrameOf<F>(
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  const map = (...xs: string[]) => new Map(xs.map((x) => [x, `at-${x}`]));
-  const drawnOf =
-    (...xs: string[]) =>
-    (l: string) =>
-      xs.includes(l);
+  /** "a b" のペインの並びと、それぞれの見た目 */
+  const panes = (ids: string) =>
+    new Map(
+      ids
+        .split(" ")
+        .filter(Boolean)
+        .map((id) => [id, `at-${id}`]),
+    );
+  /** held を残しているときに、並びが prev から next に変わった後の、残すペイン。drawn は、描けたペイン */
+  const held = (
+    was: Held<string, string>[],
+    prev: string,
+    next: string,
+    drawn: string,
+  ) => heldCells(was, panes(prev), panes(next), (l) => panes(drawn).has(l));
+  const at = (ids: string) =>
+    [...panes(ids)].map(([link, view]) => ({ link, view }));
 
   describe("heldCells", () => {
-    it("切り替え先のペインがまだ描けていなければ、前のタブのペインを前の位置のまま残す", () => {
-      expect(
-        heldCells([], map("a1", "a2"), map("b1"), drawnOf("a1", "a2")),
-      ).toStrictEqual([
-        { link: "a1", view: "at-a1" },
-        { link: "a2", view: "at-a2" },
-      ]);
+    it("切り替え先が全部描けるまで、前のタブの描けていたペインを、前の位置のまま残す", () => {
+      expect(held([], "a1 a2", "b1", "a1 a2")).toStrictEqual(at("a1 a2"));
+      expect(held(at("a1"), "b1", "b1", "a1 b1")).toStrictEqual([]);
+      // 同じタブでペインを足したときは、外れたペインが無い
+      expect(held([], "a1", "a1 a2", "a1")).toStrictEqual([]);
     });
 
-    it("切り替え先のペインが全部描けたら、残していたペインを外す", () => {
-      const held = [{ link: "a1", view: "at-a1" }];
-      expect(
-        heldCells(held, map("b1"), map("b1"), drawnOf("a1", "b1")),
-      ).toStrictEqual([]);
+    it("続けて切り替えたら、最初に残したペインを残し続ける。間のタブのペイン（まだ見せていない）は、描けていても足さない", () => {
+      const first = held([], "a1", "b1 b2", "a1");
+      expect(held(first, "b1 b2", "c1", "a1")).toStrictEqual(at("a1"));
+      expect(held(first, "b1 b2", "c1", "a1 b1")).toStrictEqual(at("a1"));
     });
 
-    it("描けていなかったペインは残さない。続けて切り替えたら、描けていた最初のペインを残し続ける", () => {
-      const held = heldCells([], map("a1"), map("b1"), drawnOf("a1"));
-      expect(
-        heldCells(held, map("b1"), map("c1"), drawnOf("a1")),
-      ).toStrictEqual([{ link: "a1", view: "at-a1" }]);
-    });
-
-    it("途中まで描けた分割のタブを挟んで続けて切り替えても、その描けたペイン（まだ見せていない）は足さない", () => {
-      // A（a1）→ B（b1・b2。b1 だけ描けた）→ C
-      const held = heldCells([], map("a1"), map("b1", "b2"), drawnOf("a1"));
-      expect(
-        heldCells(held, map("b1", "b2"), map("c1"), drawnOf("a1", "b1")),
-      ).toStrictEqual([{ link: "a1", view: "at-a1" }]);
-    });
-
-    it("残していたペインのタブに戻ったら、そのペインは残すのをやめる（そのまま今のペインになる）", () => {
-      const held = [{ link: "a1", view: "at-a1" }];
-      expect(
-        heldCells(held, map("b1"), map("a1"), drawnOf("a1")),
-      ).toStrictEqual([]);
-      expect(
-        heldCells(held, map("b1"), map("a1", "c1"), drawnOf("a1")),
-      ).toStrictEqual([]);
-    });
-
-    it("同じタブでペインを足した（外れたペインが無い）ときは、何も残さない", () => {
-      expect(
-        heldCells([], map("a1"), map("a1", "a2"), drawnOf("a1")),
-      ).toStrictEqual([]);
+    it("残していたペインのタブに戻ったら、そのまま今のペインになる", () => {
+      expect(held(at("a1"), "b1", "a1", "a1")).toStrictEqual([]);
+      expect(held(at("a1"), "b1", "a1 c1", "a1")).toStrictEqual([]);
     });
   });
 
-  describe("heldFrameOf", () => {
-    it("残し始めたら前のタブのまわりを固め、残している間は使い続け、やめたら今のものに戻す", () => {
-      // 残し始めた
-      expect(heldFrameOf([], ["a1"], "frame-A", undefined)).toBe("frame-A");
-      // 残している間（前のまわりが別のタブのものに変わっても、固めたものを使う）
-      expect(heldFrameOf(["a1"], ["a1"], "frame-C", "frame-A")).toBe("frame-A");
-      // 残すのをやめた
-      expect(heldFrameOf(["a1"], [], "frame-C", "frame-A")).toBeUndefined();
-      // 何も残していない
-      expect(heldFrameOf([], [], "frame-A", undefined)).toBeUndefined();
-    });
+  it("heldFrameOf は、残し始めたときの前のタブのまわりを使い続け、残すのをやめたら今のものに戻す", () => {
+    expect(heldFrameOf([], ["a1"], "A", undefined)).toBe("A");
+    // 残している間に、前のまわりが別のタブのものに変わっても、固めたものを使う
+    expect(heldFrameOf(["a1"], ["a1"], "C", "A")).toBe("A");
+    expect(heldFrameOf(["a1"], [], "C", "A")).toBeUndefined();
   });
 }

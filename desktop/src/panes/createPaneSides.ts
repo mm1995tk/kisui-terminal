@@ -99,132 +99,102 @@ if (import.meta.vitest) {
   const { expect, test } = import.meta.vitest;
   const { createRoot } = await import("solid-js");
 
+  /** サイドバーの、描く場所の要素 */
   const el = {} as HTMLElement;
+  const side = (): PaneSide => ({ name: () => "", focus() {} });
 
-  const side = (name = ""): PaneSide => ({ name: () => name, focus() {} });
-  const NOWHERE = () => new Map<string, Rect>();
-
-  test("サイドバーに出すのは 1 つの Pane のもの。キーを向けている Pane に無ければ、最後に出していたもの", () => {
-    const { dispose, setActive, setIds, seen, drawnIn, a, c } = createRoot(
-      (dispose) => {
-        const [active, setActive] = createSignal<string | undefined>("a");
-        const [ids, setIds] = createSignal(["a", "b", "c"]);
-        const seen: (PaneSide | undefined)[] = [];
-        const sides = createPaneSides(
-          {
-            place: () => el,
-            closed: () => false,
-            open() {},
-            leave() {},
-            onSide: (s) => void seen.push(s?.side),
-          },
-          active,
-          ids,
-          NOWHERE,
-        );
-        const drawnIn: Record<string, unknown> = {};
-        const [a, b, c] = [sides.of("a"), sides.of("b"), sides.of("c")];
-        createEffect(() => (drawnIn.a = a.place()));
-        createEffect(() => (drawnIn.b = b.place()));
-        createEffect(() => (drawnIn.c = c.place()));
-        return { dispose, setActive, setIds, seen, drawnIn, a, c };
-      },
+  /** 左から a・b・c の Pane を並べた Tab。キーは a に向いている */
+  function setup() {
+    const all = ["a", "b", "c"];
+    const rects = new Map(
+      all.map((id, i) => [id, { x: i / 3, y: 0, w: 1 / 3, h: 1 }]),
     );
-    const sideA = side();
-    const sideC = side();
-    const shows = (side: PaneSide | undefined, id: string | undefined) => {
-      expect(seen.at(-1)).toBe(side);
-      for (const x of ["a", "b", "c"])
-        expect(drawnIn[x], x).toBe(x === id ? el : undefined);
-    };
-
-    shows(undefined, undefined);
-    a.offer(sideA);
-    c.offer(sideC);
-    shows(sideA, "a");
-    setActive("b"); // ターミナルのように、出すものの無い Pane
-    shows(sideA, "a");
-    setActive("c");
-    shows(sideC, "c");
-    setActive("b");
-    shows(sideC, "c");
-    c.offer(undefined); // 閉じた
-    shows(sideA, "a");
-    setIds(["b"]); // 別の Tab
-    shows(undefined, undefined);
-    setIds(["a", "b", "c"]);
-    shows(sideA, "a");
-    a.offer(undefined);
-    shows(undefined, undefined);
-    dispose();
-  });
-
-  test("サイドバーを閉じたことと、別の Pane のものが出たことは、描く場所が無くなっても見分けられる", () => {
-    createRoot((dispose) => {
-      const [active, setActive] = createSignal<string | undefined>("a");
-      const [closed, setClosed] = createSignal(false);
-      const sides = createPaneSides(
+    const [active, setActive] = createSignal<string | undefined>("a");
+    const [ids, setIds] = createSignal(all);
+    const [closed, setClosed] = createSignal(false);
+    let shown: ShownSide | undefined;
+    const sides = createRoot(() =>
+      createPaneSides(
         {
           place: () => (closed() ? undefined : el),
           closed,
           open: () => void setClosed(false),
-          leave() {},
-          onSide() {},
-        },
-        active,
-        () => ["a", "b"],
-        NOWHERE,
-      );
-      const [a, b] = [sides.of("a"), sides.of("b")];
-      a.offer(side());
-      b.offer(side());
-
-      setActive("b");
-      expect(a.place()).toBeUndefined();
-      expect(a.closed()).toBe(false);
-      setClosed(true);
-      expect(b.place()).toBeUndefined();
-      expect([a.closed(), b.closed()]).toStrictEqual([true, true]);
-      b.open();
-      expect([a.closed(), b.place()]).toStrictEqual([false, el]);
-      dispose();
-    });
-  });
-
-  test("並びの場所は、出すものを持つ Pane が、同じ Tab に 2 つ以上あるときだけ渡す", () => {
-    const rects = new Map(
-      ["a", "b", "c"].map((id, i) => [id, { x: i / 3, y: 0, w: 1 / 3, h: 1 }]),
-    );
-    let shown: ShownSide | undefined;
-    const { dispose, setActive, setIds, sides } = createRoot((dispose) => {
-      const [active, setActive] = createSignal<string | undefined>("a");
-      const [ids, setIds] = createSignal([...rects.keys()]);
-      const sides = createPaneSides(
-        {
-          place: () => el,
-          closed: () => false,
-          open() {},
           leave() {},
           onSide: (s) => (shown = s),
         },
         active,
         ids,
         () => rects,
-      );
-      return { dispose, setActive, setIds, sides };
-    });
-    const at = () => [shown?.pane, shown?.among];
+      ),
+    );
+    return {
+      ...{ rects, setActive, setIds, setClosed },
+      shown: () => shown,
+      of: Object.fromEntries(all.map((id) => [id, sides.of(id)])),
+      /** 描く場所をもらっている Pane */
+      drawn: () => all.filter((id) => sides.of(id).place()),
+    };
+  }
 
-    sides.of("a").offer(side());
+  test("サイドバーに出すのは 1 つの Pane のもの。キーを向けている Pane に無ければ、最後に出していたもの", () => {
+    const s = setup();
+    const [sideA, sideC] = [side(), side()];
+    const shows = (side: PaneSide | undefined, id?: string) => {
+      expect(s.shown()?.side).toBe(side);
+      expect(s.drawn()).toStrictEqual(id ? [id] : []);
+    };
+
+    shows(undefined);
+    s.of.a!.offer(sideA);
+    s.of.c!.offer(sideC);
+    shows(sideA, "a");
+    s.setActive("b"); // ターミナルのように、出すものの無い Pane
+    shows(sideA, "a");
+    s.setActive("c");
+    shows(sideC, "c");
+    s.setActive("b");
+    shows(sideC, "c");
+    s.of.c!.offer(undefined); // 閉じた
+    shows(sideA, "a");
+    s.setIds(["b"]); // 別の Tab
+    shows(undefined);
+    s.setIds(["a", "b", "c"]);
+    shows(sideA, "a");
+    s.of.a!.offer(undefined);
+    shows(undefined);
+  });
+
+  test("サイドバーを閉じたことと、別の Pane のものが出たことは、描く場所が無くなっても見分けられる", () => {
+    const s = setup();
+    const [a, b] = [s.of.a!, s.of.b!];
+    a.offer(side());
+    b.offer(side());
+
+    s.setActive("b");
+    expect([a.place(), a.closed()]).toStrictEqual([undefined, false]);
+    s.setClosed(true);
+    expect([b.place(), b.closed(), a.closed()]).toStrictEqual([
+      undefined,
+      true,
+      true,
+    ]);
+    b.open();
+    expect([b.place(), a.closed()]).toStrictEqual([el, false]);
+  });
+
+  test("並びの場所は、出すものを持つ Pane が、同じ Tab に 2 つ以上あるときだけ渡す", () => {
+    const s = setup();
+    const at = () => [s.shown()?.pane, s.shown()?.among];
+
+    s.of.a!.offer(side());
     expect(at()).toStrictEqual(["a", undefined]); // ほかは、ターミナルなど
-    sides.of("c").offer(side());
-    expect(at()).toStrictEqual(["a", rects]);
-    setActive("c");
-    expect(at()).toStrictEqual(["c", rects]);
-    setActive("b"); // 出すものの無い Pane へ移っても、出しているものの Pane のまま
-    expect(at()).toStrictEqual(["c", rects]);
-    setIds(["b", "c"]); // a は、別の Tab のもの
+    s.of.c!.offer(side());
+    expect(at()).toStrictEqual(["a", s.rects]);
+    s.setActive("c");
+    expect(at()).toStrictEqual(["c", s.rects]);
+    s.setActive("b"); // 出すものの無い Pane へ移っても、出しているものの Pane のまま
+    expect(at()).toStrictEqual(["c", s.rects]);
+    s.setIds(["b", "c"]); // a は、別の Tab のもの
     expect(at()).toStrictEqual(["c", undefined]);
-    dispose();
   });
 }

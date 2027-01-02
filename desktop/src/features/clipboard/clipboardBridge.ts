@@ -87,7 +87,7 @@ export function connectClipboard(
 }
 
 if (import.meta.vitest) {
-  const { afterEach, beforeAll, describe, expect, it } = import.meta.vitest;
+  const { beforeAll, expect, it } = import.meta.vitest;
   const { readFileSync } = await import("node:fs");
   const { createRequire } = await import("node:module");
   const { createTerminal, init } = await import("coneko-term");
@@ -99,100 +99,79 @@ if (import.meta.vitest) {
     await init(readFileSync(wasm));
   });
 
-  const enc = (s: string) => new TextEncoder().encode(s);
-  const dec = new TextDecoder();
   const b64 = (s: string) => Buffer.from(s).toString("base64");
-  const tick = () => new Promise((r) => setTimeout(r, 5));
 
-  // setup で作った端末の片付け。assert が落ちたケースでも、afterEach で必ず片付ける
-  const cleanups: (() => void)[] = [];
-  afterEach(() => {
-    for (const c of cleanups.splice(0)) c();
-  });
-
-  function setup(opts: { allow?: boolean; clipboard?: string } = {}) {
+  /** プログラムが send を出したときの、OS に書いたもの・読み取りを聞いた種類・プログラムへの返事。中身は、OS のクリップボードの文字 */
+  async function run(send: string, allow: boolean, clipboard = "secret") {
     const term = createTerminal();
-    const out: string[] = [];
-    term.onData((d) => out.push(dec.decode(d)));
+    const replies: string[] = [];
     const writes: WritePlan[] = [];
     const asked: string[][] = [];
-    const os: ClipboardOs = {
-      write: async (plan) => void writes.push(plan),
-      available: async () => ["text/plain"],
-      readFirst: async (mimes) =>
-        opts.clipboard !== undefined && mimes.includes("text/plain")
-          ? { mime: "text/plain", data: enc(opts.clipboard) }
-          : undefined,
-    };
-    const ask: AskClipboardRead = (mimes) => {
-      asked.push(mimes);
-      return {
-        allowed: Promise.resolve(opts.allow ?? false),
-        cancel: () => {},
-      };
-    };
-    const dispose = connectClipboard(term, os, ask);
-    cleanups.push(() => {
-      dispose();
-      term.dispose();
-    });
-    const write = async (s: string) => {
-      await new Promise<void>((r) => term.write(s, r));
-      await tick();
-    };
-    return { out, writes, asked, write };
+    term.onData((d) => replies.push(new TextDecoder().decode(d)));
+    const dispose = connectClipboard(
+      term,
+      {
+        write: async (plan) => void writes.push(plan),
+        available: async () => ["text/plain"],
+        readFirst: async (mimes) =>
+          mimes.includes("text/plain")
+            ? { mime: "text/plain", data: new TextEncoder().encode(clipboard) }
+            : undefined,
+      },
+      (mimes) => {
+        asked.push(mimes);
+        return { allowed: Promise.resolve(allow), cancel: () => {} };
+      },
+    );
+    await new Promise<void>((r) => term.write(send, r));
+    await new Promise((r) => setTimeout(r, 5));
+    dispose();
+    term.dispose();
+    return { writes, asked, replies };
   }
 
-  describe("connectClipboard と OSC 52", () => {
-    it("OSC 52 の書き込みは、テキストとして OS のクリップボードに書く", async () => {
-      const s = setup();
-      await s.write(`\x1b]52;c;${b64("選んだ文字")}\x07`);
-      expect(s.writes).toStrictEqual([{ kind: "text", text: "選んだ文字" }]);
-      // OSC 52 には書き込みの返事が無い
-      expect(s.out).toStrictEqual([]);
-    });
-
-    it("primary selection（p）への OSC 52 の書き込みは、OS に書かない", async () => {
-      const s = setup();
-      await s.write(`\x1b]52;p;${b64("x")}\x1b\\`);
-      expect(s.writes).toStrictEqual([]);
-      expect(s.out).toStrictEqual([]);
-    });
-
-    it("OSC 52 の読み取りは、許すかを聞き、許されたら OSC 52 の形で中身を返す", async () => {
-      const s = setup({ allow: true, clipboard: "hi" });
-      await s.write("\x1b]52;c;?\x07");
-      expect(s.asked).toStrictEqual([["text/plain"]]);
-      expect(s.out).toStrictEqual([`\x1b]52;c;${b64("hi")}\x07`]);
-    });
-
-    it("OSC 52 の読み取りを断ったら、中身の無い返事にする", async () => {
-      const s = setup({ allow: false, clipboard: "secret" });
-      await s.write("\x1b]52;c;?\x1b\\");
-      expect(s.asked).toStrictEqual([["text/plain"]]);
-      expect(s.out).toStrictEqual(["\x1b]52;c;\x1b\\"]);
-    });
-
-    it("primary selection の OSC 52 の読み取りは、聞かずに中身の無い返事にする", async () => {
-      const s = setup({ allow: true, clipboard: "secret" });
-      await s.write("\x1b]52;p;?\x07");
-      expect(s.asked).toStrictEqual([]);
-      expect(s.out).toStrictEqual(["\x1b]52;p;\x07"]);
-    });
-  });
-
-  describe("connectClipboard と OSC 5522", () => {
-    it("OSC 5522 の書き込みも、今までどおり OS に書いて DONE と答える", async () => {
-      const s = setup();
-      await s.write(
+  it.each([
+    {
+      rule: "OSC 52 の書き込みは、テキストとして OS に書く（返事は無い）",
+      send: `\x1b]52;c;${b64("選んだ文字")}\x07`,
+      writes: [{ kind: "text", text: "選んだ文字" }],
+    },
+    {
+      rule: "primary selection（p）への書き込みは、OS に書かない",
+      send: `\x1b]52;p;${b64("x")}\x1b\\`,
+    },
+    {
+      rule: "読み取りは、許すかを聞き、許されたら中身を返す",
+      send: "\x1b]52;c;?\x07",
+      allow: true,
+      asked: [["text/plain"]],
+      replies: [`\x1b]52;c;${b64("secret")}\x07`],
+    },
+    {
+      rule: "読み取りを断ったら、中身の無い返事にする",
+      send: "\x1b]52;c;?\x1b\\",
+      asked: [["text/plain"]],
+      replies: ["\x1b]52;c;\x1b\\"],
+    },
+    {
+      rule: "primary selection の読み取りは、聞かずに中身の無い返事にする",
+      send: "\x1b]52;p;?\x07",
+      allow: true,
+      replies: ["\x1b]52;p;\x07"],
+    },
+    {
+      rule: "OSC 5522 の書き込みは、OS に書いて DONE と答える",
+      send:
         `\x1b]5522;type=write:id=w\x1b\\` +
-          `\x1b]5522;type=wdata:mime=${b64("text/plain")};${b64("abc")}\x1b\\` +
-          `\x1b]5522;type=wdata\x1b\\`,
-      );
-      expect(s.writes).toStrictEqual([{ kind: "text", text: "abc" }]);
-      expect(s.out).toStrictEqual([
-        "\x1b]5522;type=write:status=DONE:id=w\x1b\\",
-      ]);
-    });
-  });
+        `\x1b]5522;type=wdata:mime=${b64("text/plain")};${b64("abc")}\x1b\\` +
+        `\x1b]5522;type=wdata\x1b\\`,
+      writes: [{ kind: "text", text: "abc" }],
+      replies: ["\x1b]5522;type=write:status=DONE:id=w\x1b\\"],
+    },
+  ])(
+    "$rule",
+    async ({ send, allow = false, writes = [], asked = [], replies = [] }) => {
+      expect(await run(send, allow)).toStrictEqual({ writes, asked, replies });
+    },
+  );
 }

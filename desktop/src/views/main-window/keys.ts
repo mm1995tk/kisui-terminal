@@ -22,7 +22,10 @@ import type { TermGroup } from "../../features/serve-panes/group.ts";
 import { setLeaderPath } from "./commands/LeaderMenu.tsx";
 import type { WindowEls } from "./els.ts";
 import type { FocusUi } from "./focus.ts";
-import { resizeAction, resizeKeyName } from "./panes.ts";
+import {
+  resizeAction,
+  resizeKeyName,
+} from "../../features/serve-panes/resizeKeys.ts";
 
 /** createGuiKeys が返すもの。 */
 export type GuiKeys = ReturnType<typeof createGuiKeys>;
@@ -34,7 +37,7 @@ export function createGuiKeys(deps: {
   /** ページにキーがあるときに押されたキーの知らせ（内蔵ブラウザを使わないなら undefined） */
   onTabKey: TabAppFeatures["onPageKey"];
   resizeMode: Accessor<boolean>;
-  /** リサイズモードで key（TUI と同じ名前。panes.ts）を押した */
+  /** リサイズモードで key（resizeKeyName の名前）を押した */
   resizeKey: (key: string) => void;
   /** 今のワークスペースで出しているブラウザのタブ（ターミナルのタブを出していれば undefined） */
   shownBrowserTab: Accessor<unknown>;

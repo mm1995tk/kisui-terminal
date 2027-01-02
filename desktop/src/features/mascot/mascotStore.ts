@@ -4,13 +4,8 @@
 import { T } from "../../i18n/index.ts";
 import { createSignal, type Accessor } from "solid-js";
 
-import {
-  loadMascot,
-  reloadMascot,
-  type LoadedMascot,
-  type MascotListing,
-  type MascotOs,
-} from "./mascot.ts";
+import { loadMascot, reloadMascot, type LoadedMascot } from "./load.ts";
+import type { MascotListing, MascotOs } from "./mascot.ts";
 
 /** Notice に出すこと（できなかった理由）。無ければ undefined（うまくいった） */
 export type Failure = { title: string; error: string } | undefined;

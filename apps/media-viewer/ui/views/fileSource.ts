@@ -2,7 +2,7 @@ import { T } from "../i18n/index.ts";
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 
 import type { ExtraPane } from "#desktop/infrastructure/rpc/protocol.ts";
-import { formatBytes } from "#desktop/features/file-transfer/transfer.ts";
+import { formatBytes } from "#desktop/features/format_bytes.ts";
 import {
   fileLabel,
   fileMime,

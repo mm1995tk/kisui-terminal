@@ -67,7 +67,7 @@ const MODIFIERS: ReadonlySet<string> = new Set([
 ]);
 
 /** プログラムの頼みで出た Dialog が、実行する答えのキーを受けるまでに、打つ手が止まっている間（ミリ秒）。 */
-export const TYPING_PAUSE_MS = 500;
+const TYPING_PAUSE_MS = 500;
 
 /**
  * プログラムの頼みで（人の操作と関係なく）出た Dialog の見張り。ターミナルに打っていた続きの y や a で許さないように、

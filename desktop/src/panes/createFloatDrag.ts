@@ -6,7 +6,7 @@ import type { Rect } from "./tree.ts";
 const START = 3;
 
 /** ボタンを離した後の動きが先に届いたとき、離したことが届くのを待つ時間（ms） */
-export const RELEASE_MS = 100;
+const RELEASE_MS = 100;
 
 /** window で受けるときの付け方。途中の要素が止めても受ける */
 const CAPTURE = { capture: true };

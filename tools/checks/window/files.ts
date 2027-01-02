@@ -17,6 +17,9 @@ export function files(ext: string): string[] {
     .sort();
 }
 
-/** file（根からの相対）の中身。 */
+/** file（根からの相対）の中身。コードの末尾の単体テスト（製品に入らない）は除く。 */
 export const read = (file: string): string =>
-  readFileSync(new URL(file, root), "utf8");
+  readFileSync(new URL(file, root), "utf8").replace(
+    /^if \(import\.meta\.vitest\) \{[\s\S]*/m,
+    "",
+  );

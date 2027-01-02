@@ -9,7 +9,7 @@
 // $EDITOR が shj でもなければ、中身を Markdown として描かずに文字のまま一覧の中に出し、設定でプレビューのコマンドを指定できることも出す
 // （中身は文字として出す。HTML として読ませない。制御文字を落とし、長さを切るのは memoShownText）。
 // 行には、題だけでなく、実際の URL・マシンとパスを出す（開く前に、何が開くかが見える）。
-// キーの判定は features/workspace-context/items.ts の contextKey、`?` の一覧の表は placeKeys.ts の workspaceContext、
+// キーの判定は features/workspace-context/keys.ts の contextKey、`?` の一覧の表は placeKeys.ts の workspaceContext、
 // Key footer に出す今効く操作は contextFooter.ts。開く・覚えるのは呼んだ側（features/workspace-context/store.ts）。
 import { createScrollSelected } from "#ui-kit/behaviors/scrollSelected.ts";
 import { T } from "../../../../i18n/index.ts";
@@ -26,31 +26,35 @@ import {
 
 import { takeConfirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
 import { moveRow } from "../../../../features/sessions/machineList.ts";
+import type {
+  ContextAction,
+  ContextMachine,
+  ContextOpen,
+} from "../../../../features/workspace-context/actions.ts";
 import {
-  contextEntryKey,
-  contextKey,
   itemFromEntry,
   itemText,
   keepTitleFrom,
   kindOfEntry,
-  MAX_MEMO_SHOWN,
-  memoViewKey,
   sameItem,
-  type ContextAction,
   type ContextItem,
-  type ContextMachine,
-  type ContextOpen,
   type ContextScope,
 } from "../../../../features/workspace-context/items.ts";
+import {
+  contextEntryKey,
+  contextKey,
+  memoViewKey,
+} from "../../../../features/workspace-context/keys.ts";
 import {
   contextLines,
   type ContextLine,
   type ContextRow as Row,
 } from "../../../../features/workspace-context/lines.ts";
+import { MAX_MEMO_SHOWN } from "../../../../features/workspace-context/memo.ts";
+import type { Saved } from "../../../../features/workspace-context/saved.ts";
 import type {
   ContextMachineChoice,
   MemoShown,
-  Saved,
 } from "../../../../features/workspace-context/store.ts";
 import {
   ModalCard,

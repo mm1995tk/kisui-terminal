@@ -32,13 +32,15 @@ import type { TermEvent } from "../sessions/session.ts";
 import {
   borderToward,
   layoutBars,
-  layoutRects,
   limitedRatio,
-  neighbor,
-  reconcileLayout,
   SPLIT_KEY_STEP,
   withRatio,
   type Bar,
+} from "../../panes/border.ts";
+import {
+  layoutRects,
+  neighbor,
+  reconcileLayout,
   type Direction,
 } from "../../panes/tree.ts";
 import {
@@ -583,7 +585,7 @@ export class TermGroup {
   }
 
   /**
-   * key の Pane border（desktop/src/panes/tree.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
+   * key の Pane border（desktop/src/panes/border.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
    * 両側が最小の大きさを下回らないように収め、すぐ画面に出して、layout.resize を頼む
    * （送るのは 1 Pane border につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。木（layouts.ts）が追いつくまでの間は、
    * 動かした割合を木に重ねて描く。動かせなければ（Pane border が無い・すでに小さすぎる）false。

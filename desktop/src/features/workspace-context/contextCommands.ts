@@ -25,9 +25,8 @@
 //     ワークスペースに入っていれば読める。足すのは、ほかと同じく毎回人に聞く。
 //   - 足すパスの Machine は、頼んだ Machine に決める（引数では選ばせない。リーダーの `R` と同じく、付け間違いと偽装を防ぐ）。
 //
-// 出すもの：題・URL・Machine（CLI の名前）とパス。保存したファイルは手で書き換えられるので、出すときにもう一度確かめる
-// （正しい形でないものは出さない。決まりは items.ts。許す字と 1 つずつの空白だけ、など）。全体の大きさにも上限を付ける。
-// 足すものは、native 側に正しい形に直してもらってから（store.ts の fix）、もう登録してあるかを比べ、人に見せ、それを覚える
+// 出すもの：題・URL・Machine（CLI の名前）とパス（info.ts）。
+// 足すものは、native 側に正しい形に直してもらってから（saved.ts の fix）、もう登録してあるかを比べ、人に見せ、それを覚える
 // （人が見る値・覚える値・あとで出す値を、同じ文字列にする）。
 // 出したものは資料で、エージェントへの指示ではない（cli/skill/SKILL.md に書く）。
 import { untrack, type Accessor } from "solid-js";
@@ -41,48 +40,24 @@ import {
   type WindowCommandTable,
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { machineCliName } from "../sessions/machines.ts";
-import { LOCAL } from "../sessions/native.ts";
 import { displayName, gwsOfTerm, type GwsState } from "../workspaces/model.ts";
 import type { AskContextAdd } from "./addPrompt.ts";
-import { saveError, type AddResult } from "./store.ts";
+import {
+  cliNameOf,
+  contextInfo,
+  contextInfos,
+  type ContextInfo,
+} from "./info.ts";
 import {
   addItem,
   contextName,
   GLOBAL,
-  isShownName,
-  pathProblem,
   sameItem,
-  titleProblem,
-  urlProblem,
   type ContextItem,
   type ContextScope,
 } from "./items.ts";
-
-/**
- * `kisui workspace context --json` の項目 1 つ（cli/workspace_context.go の contextInfo と同じ形）。
- * 種類を足すとき（メモ。#612）は、kind と、その種類の欄を足す。
- */
-export type ContextInfo =
-  | {
-      kind: "url";
-      title: string;
-      /** 題がページから取ったもの（利用者が付けた題ではない）なら "page"（items.ts の ContextItem の titleFrom） */
-      titleFrom?: "page";
-      url: string;
-    }
-  | {
-      kind: "path";
-      title: string;
-      /**
-       * そのパスがある Machine の、CLI での名前（`--machine` で選ぶ名前。手元の PC は local）。
-       * unlisted のときは、登録したときの ssh の行き先（`--machine` では選べない）
-       */
-      machine: string;
-      path: string;
-      /** その Machine が、今の Machine の一覧に無い（登録したあとで外した）。Window でも、このパスは開けない */
-      unlisted?: true;
-    };
+import { saveError, type AddResult } from "./saved.ts";
+import { isShownName } from "./shape.ts";
 
 /** 項目が属するワークスペース。Global context の答えには無い */
 interface InWorkspace {
@@ -99,77 +74,6 @@ export interface ContextOutput extends InWorkspace {
   omitted: number;
 }
 
-/** 出す項目の全体の大きさの上限（JSON にしたときのバイト）。超える分は出さず、omitted に数える。 */
-export const MAX_OUTPUT_BYTES = 256 << 10;
-
-/**
- * 項目 1 つを、出す形にする。出せなければ undefined：題・URL・パス・Machine の名前が正しい形（items.ts。http・https の URL、
- * 絶対パスか ~・~/…、許す字と 1 つずつの空白だけ、長さ）でないもの。
- * machineName は、Machine（ssh の行き先）の CLI での名前（今の Machine の一覧に無ければ undefined）。一覧に無い Machine のパスは、
- * ssh の行き先を machine に入れ、unlisted の印を付けて出す（その値を `--machine` に使えないことが、読む側に分かるように）。
- */
-export function contextInfo(
-  item: ContextItem,
-  machineName: (target: string) => string | undefined,
-): ContextInfo | undefined {
-  if (titleProblem(item.title) !== undefined) return undefined;
-  if (item.kind === "url") {
-    if (urlProblem(item.url) !== undefined) return undefined;
-    return {
-      kind: "url",
-      title: item.title,
-      ...(item.titleFrom === "page" && item.title !== ""
-        ? { titleFrom: "page" as const }
-        : {}),
-      url: item.url,
-    };
-  }
-  // メモ（#612）は、まだ出さない（中身を出す形は別に決める。出さなかった数として omitted に数える）
-  if (item.kind === "memo") return undefined;
-  const listed = machineName(item.machine);
-  const machine = listed ?? item.machine;
-  if (
-    pathProblem(item.path) !== undefined ||
-    machine === "" ||
-    !isShownName(machine)
-  )
-    return undefined;
-  return {
-    kind: "path",
-    title: item.title,
-    machine,
-    path: item.path,
-    ...(listed === undefined ? { unlisted: true as const } : {}),
-  };
-}
-
-/** 項目を、出す形にして並べる（足した順）。出せないものと、全体の上限 max（バイト）を超える分は、出さずに数える。 */
-export function contextInfos(
-  items: readonly ContextItem[],
-  machineName: (target: string) => string | undefined,
-  max = MAX_OUTPUT_BYTES,
-): { items: ContextInfo[]; omitted: number } {
-  const out: ContextInfo[] = [];
-  const enc = new TextEncoder();
-  let size = 0;
-  let omitted = 0;
-  let full = false;
-  for (const item of items) {
-    const info = contextInfo(item, machineName);
-    if (info && !full) {
-      size += enc.encode(JSON.stringify(info)).length;
-      // 上限を超えたら、後ろの小さいものも出さない（途中が抜けた一覧にしない）
-      if (size > max) full = true;
-    }
-    if (!info || full) {
-      omitted++;
-      continue;
-    }
-    out.push(info);
-  }
-  return { items: out, omitted };
-}
-
 /** `kisui workspace context add`・`kisui global-context add` の答え（cli/workspace_context.go の contextAddOutput と同じ形）。 */
 export interface ContextAddOutput extends InWorkspace {
   /** added は足した、had はもう登録してあった（何も変えない。題も） */
@@ -179,10 +83,10 @@ export interface ContextAddOutput extends InWorkspace {
 
 /**
  * `workspace.context.add` の引数（kind・value・title）から、足す項目を作る（値は引数のまま）。正しい形かを確かめ、直すのは native 側
- * （store.ts の fix。一覧の Dialog の入力欄から足すときと同じ：URL は読んで書き戻した形に、題は空白をそろえる。パスは直さず、
+ * （saved.ts の fix。一覧の Dialog の入力欄から足すときと同じ：URL は読んで書き戻した形に、題は空白をそろえる。パスは直さず、
  * 正しい形でなければ断る）。パスの Machine は、頼んだ Machine from に決める（引数では選ばせない）。
  */
-export function contextAddItem(
+function contextAddItem(
   args: Record<string, unknown>,
   from: string,
 ): { item: ContextItem } | { error: string } {
@@ -205,24 +109,15 @@ export function contextAddItem(
  */
 export const MAX_ASKING_PER_MACHINE = 3;
 
-/** Machine target の CLI での名前（Machine の一覧 machines に無ければ undefined）。 */
-export const cliNameOf = (
-  machines: Parameters<typeof machineCliName>[0],
-  target: string,
-): string | undefined =>
-  target === LOCAL || machines.some((m) => m.target === target)
-    ? machineCliName(machines, target)
-    : undefined;
-
 /** `kisui workspace context` と `kisui global-context` の受け持ちの表を作る。 */
 export function createContextCommands(deps: {
   sessions: Pick<Sessions, "machines">;
   gws: Accessor<GwsState>;
-  /** ワークスペース gid（Global context は GLOBAL）の項目を、覚えているファイルから読み直す（store.ts の itemsOf）。読めなければ断る */
+  /** ワークスペース gid（Global context は GLOBAL）の項目を、覚えているファイルから読み直す（saved.ts の itemsOf）。読めなければ断る */
   itemsOf: (gid: string) => Promise<readonly ContextItem[]>;
-  /** ワークスペース gid（Global context は GLOBAL）に項目を足して覚える（store.ts の addTo）。もう登録してあれば had と登録してある項目。覚えられなければ投げる */
+  /** ワークスペース gid（Global context は GLOBAL）に項目を足して覚える（saved.ts の addTo）。もう登録してあれば had と登録してある項目。覚えられなければ投げる */
   addTo: (gid: string, item: ContextItem) => Promise<AddResult>;
-  /** 項目を、native 側に正しい形に直してもらう（store.ts の fix）。直せなければ理由 */
+  /** 項目を、native 側に正しい形に直してもらう（saved.ts の fix）。直せなければ理由 */
   fix: (
     item: ContextItem,
   ) => Promise<{ item: ContextItem } | { error: string }>;

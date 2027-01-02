@@ -107,7 +107,7 @@ if (import.meta.vitest) {
     it("書けたら OS のクリップボードに入り、読むとそれが返る", async () => {
       const f = fakeClipboard("old");
       const c = new OsClipboard(() => f.cb);
-      await c.write("new");
+      expect(await c.write("new")).toBe(true);
       expect(f.text).toBe("new");
       expect(c.unwritten).toBeUndefined();
       expect(await c.read()).toBe("new");
@@ -121,7 +121,7 @@ if (import.meta.vitest) {
         (e) => errors.push(e),
       );
       f.allow = false;
-      await c.write("copied");
+      expect(await c.write("copied")).toBe(false);
       expect(f.text).toBe("old");
       expect(c.unwritten).toBe("copied");
       expect(errors.length).toBe(1);
@@ -151,16 +151,6 @@ if (import.meta.vitest) {
     it("クリップボードが無ければ、読むと空", async () => {
       const c = new OsClipboard(() => undefined);
       expect(await c.read()).toBe("");
-    });
-  });
-
-  describe("OsClipboard.write の戻り値", () => {
-    it("書けたら true、断られたら false", async () => {
-      const f = fakeClipboard();
-      const c = new OsClipboard(() => f.cb);
-      expect(await c.write("a")).toBe(true);
-      f.allow = false;
-      expect(await c.write("b")).toBe(false);
     });
   });
 }

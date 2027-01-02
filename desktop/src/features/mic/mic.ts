@@ -27,7 +27,7 @@ export interface MicCapture {
 }
 
 /** いつも許すマシンを覚える記録の名前。 */
-export const MIC_ALWAYS_KEY = "kisui.mic.always";
+const MIC_ALWAYS_KEY = "kisui.mic.always";
 
 /** 録っている 1 本。 */
 interface Recording {
@@ -40,7 +40,7 @@ interface Recording {
 }
 
 /** バイト列を base64 にする。 */
-export function toBase64(b: Uint8Array): string {
+function toBase64(b: Uint8Array): string {
   let s = "";
   for (let i = 0; i < b.length; i += 0x8000)
     s += String.fromCharCode(...b.subarray(i, i + 0x8000));
@@ -185,17 +185,12 @@ export type Mic = ReturnType<typeof createMic>;
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
+  const { memoryStore } =
+    await import("../../../tests/support/memory_store.ts");
 
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  function memStore(): KeyValueStore {
-    const m = new Map<string, string>();
-    return {
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-    };
-  }
-
+  /** 頼みを受けた接続。log は、serve に送ったもの */
   function fakeLink() {
     const log: string[] = [];
     let alive = true;
@@ -210,213 +205,138 @@ if (import.meta.vitest) {
         return () => gone.delete(h);
       },
     };
-    return {
-      link,
-      log,
-      kill: () => {
-        alive = false;
-        for (const h of [...gone]) h();
-      },
+    const kill = () => {
+      alive = false;
+      for (const h of [...gone]) h();
     };
+    return { link, log, kill };
   }
 
-  function fakeCapture() {
-    const st = { opened: 0, closed: 0 } as {
-      opened: number;
-      closed: number;
-      chunk?: (b: Uint8Array) => void;
-      end?: () => void;
-    };
-    const capture: MicCapture = {
-      open: (onChunk, onEnd) => {
-        st.opened++;
-        st.chunk = onChunk;
-        st.end = onEnd;
-        return Promise.resolve(() => void st.closed++);
-      },
-    };
-    return { capture, st };
-  }
-
-  /** 人の答えを、決めた順に返す */
-  function answers(list: MicAnswer[]) {
+  /** list は、人の答え（頼みの順）。無くなったら、答えずに待つ */
+  function setup(list: MicAnswer[] = [], noMic = false) {
+    const store = memoryStore();
     const asked: string[] = [];
-    const cancelled: string[] = [];
-    return {
-      asked,
-      cancelled,
-      ask: (info: { machine: string; tab: string; program: string }) => {
-        asked.push(`${info.machine}/${info.tab}/${info.program}`);
-        const a = list.shift() ?? "deny";
-        return {
-          answer: Promise.resolve(a),
-          cancel: () => cancelled.push(info.machine),
-        };
-      },
-    };
-  }
-
-  const ev = (id: string) => ({
-    id,
-    pane: "t1",
-    workspaceId: "w1",
-    program: "claude",
-  });
-
-  function make(list: MicAnswer[], store = memStore()) {
-    const cap = fakeCapture();
-    const q = answers(list);
+    const seen = { opened: 0, closed: 0, cancelled: 0 };
+    let heard!: (pcm: Uint8Array) => void;
+    let unplug!: () => void;
     const mic = createMic({
-      capture: cap.capture,
+      capture: noMic
+        ? undefined
+        : {
+            open: async (onChunk, onEnd) => {
+              seen.opened++;
+              heard = onChunk;
+              unplug = onEnd;
+              return () => void seen.closed++;
+            },
+          },
       store,
       labelOf: (t) => `label-${t}`,
       tabTitle: () => "tab",
-      ask: q.ask,
+      ask: (info) => {
+        asked.push(`${info.machine}/${info.tab}/${info.program}`);
+        let resolve!: (a: MicAnswer) => void;
+        const answer = new Promise<MicAnswer>((r) => (resolve = r));
+        const next = list.shift();
+        if (next) resolve(next);
+        const cancel = () => {
+          seen.cancelled++;
+          resolve("deny");
+        };
+        return { answer, cancel };
+      },
     });
-    return { mic, cap, q, store };
+    /** マシン target の `kisui arecord` が、録り始めたいと頼む */
+    const start = async (target: string, id: string) => {
+      const l = fakeLink();
+      const ev = { id, pane: "t1", workspaceId: "w1", program: "claude" };
+      mic.start(target, ev, l.link);
+      await flush();
+      return l;
+    };
+    return {
+      mic,
+      start,
+      asked,
+      seen,
+      saved: () => JSON.parse(store.getItem(MIC_ALWAYS_KEY)!),
+      heard: (pcm: number[]) => heard(new Uint8Array(pcm)),
+      unplug: () => unplug(),
+    };
   }
 
   describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     it("Allow once なら録って送り、次はまた聞く", async () => {
-      const { mic, cap, q } = make(["once", "once"]);
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      expect(q.asked).toStrictEqual(["label-dev/tab/claude"]);
-      expect(l.log).toStrictEqual(["started"]);
-      expect(mic.recording("dev", "w1")).toBe(true);
-      cap.st.chunk!(new Uint8Array([1, 2, 3]));
-      expect(l.log).toStrictEqual([
-        "started",
-        `data:${toBase64(new Uint8Array([1, 2, 3]))}`,
-      ]);
-      mic.stop("dev", "a1");
-      expect(cap.st.closed).toBe(1);
-      expect(mic.recording("dev", "w1")).toBe(false);
-      expect(mic.alwaysAllowed("dev")).toBe(false);
-      mic.start("dev", ev("a2"), fakeLink().link);
-      await flush();
-      expect(q.asked.length).toBe(2);
+      const s = setup(["once", "once"]);
+      const l = await s.start("dev", "a1");
+      expect(s.asked).toStrictEqual(["label-dev/tab/claude"]);
+      expect(s.mic.recording("dev", "w1")).toBe(true);
+      s.heard([1, 2, 3]);
+      expect(l.log).toStrictEqual(["started", `data:${btoa("\x01\x02\x03")}`]);
+      s.mic.stop("dev", "a1");
+      expect(s.seen.closed).toBe(1);
+      expect(s.mic.recording("dev", "w1")).toBe(false);
+      expect(s.mic.alwaysAllowed("dev")).toBe(false);
+      await s.start("dev", "a2");
+      expect(s.asked.length).toBe(2);
+    });
+
+    it("Always allow なら、そのマシンだけを覚えて次は聞かず、forget で取り消す", async () => {
+      const s = setup(["always"]);
+      await s.start("dev", "a1");
+      expect(s.mic.alwaysAllowed("dev")).toBe(true);
+      expect(s.saved()).toStrictEqual(["dev"]);
+      expect((await s.start("dev", "a2")).log).toStrictEqual(["started"]);
+      expect(s.asked.length).toBe(1);
+      await s.start("other", "b1");
+      expect(s.asked.length).toBe(2);
+      s.mic.forget("dev");
+      expect(s.mic.alwaysAllowed("dev")).toBe(false);
+      expect(s.saved()).toStrictEqual([]);
     });
 
     it("Do not allow なら断り、マイクを開かない", async () => {
-      const { mic, cap } = make(["deny"]);
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      expect(cap.st.opened).toBe(0);
-      expect(l.log.length).toBe(1);
-      expect(l.log[0]!).toMatch(/^error:/);
-      expect(mic.recording("dev", "w1")).toBe(false);
-    });
-
-    it("Always allow なら覚えて次は聞かず、forget で取り消す", async () => {
-      const { mic, q, store } = make(["always"]);
-      mic.start("dev", ev("a1"), fakeLink().link);
-      await flush();
-      expect(mic.alwaysAllowed("dev")).toBe(true);
-      expect(JSON.parse(store.getItem(MIC_ALWAYS_KEY)!)).toStrictEqual(["dev"]);
-      const l = fakeLink();
-      mic.start("dev", ev("a2"), l.link);
-      await flush();
-      expect(q.asked.length).toBe(1);
-      expect(l.log).toStrictEqual(["started"]);
-      // ほかのマシンは聞く
-      mic.start("other", ev("b1"), fakeLink().link);
-      await flush();
-      expect(q.asked.length).toBe(2);
-      mic.forget("dev");
-      expect(mic.alwaysAllowed("dev")).toBe(false);
-      expect(JSON.parse(store.getItem(MIC_ALWAYS_KEY)!)).toStrictEqual([]);
-    });
-
-    it("聞いている間に止まったら、聞くのをやめてマイクを開かない", async () => {
-      const cap = fakeCapture();
-      let cancelled = 0;
-      let answer!: (a: MicAnswer) => void;
-      const mic = createMic({
-        capture: cap.capture,
-        store: undefined,
-        labelOf: (t) => t,
-        tabTitle: () => "",
-        ask: () => ({
-          answer: new Promise<MicAnswer>((r) => (answer = r)),
-          cancel: () => {
-            cancelled++;
-            answer("deny");
-          },
-        }),
-      });
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      mic.stop("dev", "a1");
-      await flush();
-      expect(cancelled).toBe(1);
-      expect(cap.st.opened).toBe(0);
-      expect(l.log).toStrictEqual([]);
-    });
-
-    it("聞いている間に接続が切れたら、聞くのをやめる（切れた serve からは mic.stop が来ない）", async () => {
-      const cap = fakeCapture();
-      let cancelled = 0;
-      let answer!: (a: MicAnswer) => void;
-      const mic = createMic({
-        capture: cap.capture,
-        store: undefined,
-        labelOf: (t) => t,
-        tabTitle: () => "",
-        ask: () => ({
-          answer: new Promise<MicAnswer>((r) => (answer = r)),
-          cancel: () => {
-            cancelled++;
-            answer("deny");
-          },
-        }),
-      });
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      l.kill();
-      await flush();
-      expect(cancelled).toBe(1);
-      expect(cap.st.opened).toBe(0);
-    });
-
-    it("接続が切れたら、マイクを閉じる", async () => {
-      const { mic, cap } = make(["once"]);
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      l.kill();
-      expect(cap.st.closed).toBe(1);
-      expect(mic.recording("dev", "w1")).toBe(false);
-    });
-
-    it("マイクが使えなくなったら mic.stopped を送る", async () => {
-      const { mic, cap } = make(["once"]);
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      cap.st.end!();
-      expect(l.log).toStrictEqual(["started", "stopped"]);
-      expect(mic.recording("dev", "w1")).toBe(false);
+      const s = setup(["deny"]);
+      const l = await s.start("dev", "a1");
+      expect(l.log).toStrictEqual([expect.stringMatching(/^error:/)]);
+      expect(s.seen.opened).toBe(0);
+      expect(s.mic.recording("dev", "w1")).toBe(false);
     });
 
     it("マイクの無い Window は、聞かずに断る", async () => {
-      const q = answers(["once"]);
-      const mic = createMic({
-        capture: undefined,
-        store: undefined,
-        labelOf: (t) => t,
-        tabTitle: () => "",
-        ask: q.ask,
-      });
-      const l = fakeLink();
-      mic.start("dev", ev("a1"), l.link);
-      await flush();
-      expect(q.asked.length).toBe(0);
-      expect(l.log[0]!).toMatch(/^error:/);
+      const s = setup(["once"], true);
+      const l = await s.start("dev", "a1");
+      expect(l.log).toStrictEqual([expect.stringMatching(/^error:/)]);
+      expect(s.asked).toStrictEqual([]);
+    });
+
+    // 切れた serve からは mic.stop が来ない
+    it.each(["頼みが止まった", "接続が切れた"])(
+      "聞いている間に%sら、聞くのをやめて、マイクを開かない",
+      async (why) => {
+        const s = setup();
+        const l = await s.start("dev", "a1");
+        if (why === "接続が切れた") l.kill();
+        else s.mic.stop("dev", "a1");
+        await flush();
+        expect(s.seen).toStrictEqual({ opened: 0, closed: 0, cancelled: 1 });
+        expect(l.log).toStrictEqual([]);
+      },
+    );
+
+    it("録っている間に接続が切れたら、マイクを閉じる", async () => {
+      const s = setup(["once"]);
+      (await s.start("dev", "a1")).kill();
+      expect(s.seen.closed).toBe(1);
+      expect(s.mic.recording("dev", "w1")).toBe(false);
+    });
+
+    it("マイクが使えなくなったら、serve に知らせて終わる", async () => {
+      const s = setup(["once"]);
+      const l = await s.start("dev", "a1");
+      s.unplug();
+      expect(l.log).toStrictEqual(["started", "stopped"]);
+      expect(s.mic.recording("dev", "w1")).toBe(false);
     });
   });
 }

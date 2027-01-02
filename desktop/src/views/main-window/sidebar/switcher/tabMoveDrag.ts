@@ -80,7 +80,7 @@ const inside = (r: Box, x: number, y: number) =>
  * ポインタ（x, y）の下にある、左の一覧のワークスペースの行の id。無ければ undefined。
  * 左の一覧（list）はスクロールする。一覧からはみ出して見えていない行の矩形は一覧の箱の外にあるので、ポインタが一覧の中に無ければ当てない。
  */
-export function workspaceAt(
+function workspaceAt(
   x: number,
   y: number,
   list: Box,

@@ -1,16 +1,12 @@
-// プロキシのパネル（#409）の、通信の一覧の決まり。DOM も Tauri も Solid も使わない。
+// プロキシのパネル（#409）の、通信の一覧の決まり（書き換えて送り直すときは draft.ts）。DOM も Tauri も Solid も使わない。
 //
 // Pane（ターミナルか、内蔵ブラウザのページ）の HTTP・HTTPS の通信を、そのマシンの kisui serve のプロキシに通して記録する。
 // 通す単位（scope）は kisui serve との取り決め（infrastructure/rpc/protocol.ts の proxy.*）：ターミナルは
 // "pane:<ターミナルの id>"、ブラウザのページは Window が決める "browser:<タブの id>"。
-import type {
-  ProxyFlow,
-  ProxyFlowDetail,
-  TermId,
-} from "../../infrastructure/rpc/protocol.ts";
+import type { ProxyFlow, TermId } from "../../infrastructure/rpc/protocol.ts";
 
 /** 画面が持つ通信の数の上限（kisui serve が覚える数と同じ）。超えたら古いものから捨てる。 */
-export const MAX_FLOWS = 1000;
+const MAX_FLOWS = 1000;
 
 /** ターミナル term の scope。kisui serve が決める形と同じ。 */
 export const paneScope = (term: TermId): string => `pane:${term}`;
@@ -123,96 +119,6 @@ export function oldestHeld(
   return flows.find((f) => f.state === "held" && f.id !== except)?.id;
 }
 
-// ---- 書き換えて送り直す（#410）----
-
-/**
- * 書き換える要求の本文。text が字の本文（書き換えて送る）。text が undefined なら、元の本文をそのまま送る（kisui serve が
- * 覚えたもの）。note は、字で書き換えられない理由：binary（字でない）・encoded（要求が圧縮してある）は元の本文をそのまま送る、
- * cut（記録の上限で切れている）は、そのままでは送れないので、書いた本文（空で始まる）を送る。
- * unread は、止めている要求（#411）の本文を kisui serve が読んでいない（大きさが分からない・大きい）。元の本文をそのまま送る。
- */
-export interface ProxyDraftBody {
-  text: string | undefined;
-  note?: "binary" | "encoded" | "cut" | "unread";
-  /** 元の本文の大きさ */
-  size: number;
-}
-
-/** 書き換えている要求。headers は 1 行に 1 つ（`名前: 値`）。 */
-export interface ProxyDraft {
-  /** 元の通信の id */
-  from: number;
-  method: string;
-  url: string;
-  headers: string;
-  body: ProxyDraftBody;
-  /**
-   * URL のホストと違う所につなぐときの、つなぐ先（host:port）。元の通信が Host と違う所につないでいた（curl --connect-to など）
-   * ときだけ持つ（空にすると URL のホストにつなぐ）。無ければ undefined
-   */
-  connectTo?: string;
-}
-
-/** 書き換える欄に出さないヘッダー（本文から決まる・URL から決まる）。 */
-const DERIVED_HEADERS = new Set(["content-length", "transfer-encoding"]);
-
-/**
- * 記録した通信の中身 d から、書き換える要求の下書きを作る。Host は、URL のホストと同じなら出さない（URL から決まる。違うのは、
- * プロキシに絶対 URL で送った要求の Host が、URL と違うとき）。Host と違う所につないだ通信は、つないだ先を connectTo に持つ。
- * Content-Length・Transfer-Encoding は出さない（本文から決まる）。
- */
-export function draftFrom(d: ProxyFlowDetail): ProxyDraft {
-  const headers = d.reqHeaders.filter(([name, value]) => {
-    const n = name.toLowerCase();
-    if (DERIVED_HEADERS.has(n)) return false;
-    return !(n === "host" && value === d.host);
-  });
-  const enc = d.reqHeaders.find(
-    ([n]) => n.toLowerCase() === "content-encoding",
-  );
-  const encoded =
-    enc !== undefined &&
-    enc[1].trim() !== "" &&
-    enc[1].trim().toLowerCase() !== "identity";
-  const b = d.reqBody;
-  let body: ProxyDraftBody;
-  if (d.state === "held" && d.reqBodyUnread)
-    body = { text: undefined, note: "unread", size: 0 };
-  else if (b.truncated) body = { text: "", note: "cut", size: b.size };
-  else if (b.size === 0) body = { text: "", size: 0 };
-  else if (encoded) body = { text: undefined, note: "encoded", size: b.size };
-  else if (b.text === undefined)
-    body = { text: undefined, note: "binary", size: b.size };
-  else body = { text: b.text, size: b.size };
-  return {
-    from: d.id,
-    method: d.method,
-    url: flowUrl(d),
-    headers: headers.map(([n, v]) => `${n}: ${v}`).join("\n"),
-    body,
-    ...(d.connectTo ? { connectTo: d.connectTo } : {}),
-  };
-}
-
-/**
- * 欄に書いたヘッダー text を、名前と値の並びにする。空の行は飛ばす。`名前: 値` の形でない行があれば、その行の番号（1 から）。
- */
-export function parseHeaders(
-  text: string,
-): { headers: [string, string][] } | { badLine: number } {
-  const headers: [string, string][] = [];
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (line.trim() === "") continue;
-    const at = line.indexOf(":");
-    const name = at < 0 ? "" : line.slice(0, at).trim();
-    if (name === "" || /\s/.test(name)) return { badLine: i + 1 };
-    headers.push([name, line.slice(at + 1).trim()]);
-  }
-  return { headers };
-}
-
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
@@ -270,40 +176,30 @@ if (import.meta.vitest) {
       expect(flowUrl(flow(1, { path: "/a?b=1" }))).toBe(
         "https://example.com/a?b=1",
       );
-      expect(formatSize(999)).toBe("999 B");
-      expect(formatSize(1536)).toBe("1.5 kB");
-      expect(formatSize(2_000_000)).toBe("2.0 MB");
-      expect(formatDuration(42)).toBe("42 ms");
-      expect(formatDuration(1234)).toBe("1.2 s");
-      expect(statusText(flow(1))).toBe("200");
-      expect(statusText(flow(1, { status: 0, state: "pending" }))).toBe("…");
-      expect(statusText(flow(1, { status: 0, state: "failed" }))).toBe("!");
-      expect(statusKind(flow(1, { status: 302 }))).toBe("ok");
-      expect(statusKind(flow(1, { status: 404 }))).toBe("warn");
-      expect(statusKind(flow(1, { status: 502 }))).toBe("error");
-      expect(statusKind(flow(1, { status: 200, state: "failed" }))).toBe(
-        "error",
-      );
-      expect(statusKind(flow(1, { status: 0, state: "pending" }))).toBe(
-        "pending",
-      );
+      expect([999, 1536, 2_000_000].map(formatSize)).toStrictEqual([
+        "999 B",
+        "1.5 kB",
+        "2.0 MB",
+      ]);
+      expect([42, 1234].map(formatDuration)).toStrictEqual(["42 ms", "1.2 s"]);
     });
 
-    it("止めている要求（#411）は、状態の欄に || と出て、進み具合はいちばん手前", () => {
-      const held = flow(1, { status: 0, state: "held" });
-      expect(statusText(held)).toBe("||");
-      expect(statusKind(held)).toBe("held");
-      const pending = flow(1, { status: 0, state: "pending" });
-      expect(flowProgress(held) < flowProgress(pending)).toBeTruthy();
-      expect(
-        flowProgress(pending) < flowProgress(flow(1, { state: "pending" })),
-      ).toBeTruthy();
-      expect(
-        flowProgress(flow(1, { state: "pending" })) < flowProgress(flow(1)),
-      ).toBeTruthy();
-      expect(flowProgress(flow(1, { status: 0, state: "failed" }))).toBe(
-        flowProgress(flow(1)),
-      );
+    it.each<[Pick<ProxyFlow, "status" | "state">, string, string, number]>([
+      // 止めている要求（#411）
+      [{ status: 0, state: "held" }, "||", "held", 0],
+      [{ status: 0, state: "pending" }, "…", "pending", 1],
+      [{ status: 200, state: "pending" }, "200", "ok", 2],
+      [{ status: 302, state: "done" }, "302", "ok", 3],
+      [{ status: 404, state: "done" }, "404", "warn", 3],
+      [{ status: 502, state: "done" }, "502", "error", 3],
+      [{ status: 200, state: "failed" }, "200", "error", 3],
+      [{ status: 0, state: "failed" }, "!", "error", 3],
+    ])("状態の欄の字と色と、進み具合：%o", (f, text, kind, progress) => {
+      expect([statusText(f), statusKind(f), flowProgress(f)]).toStrictEqual([
+        text,
+        kind,
+        progress,
+      ]);
     });
 
     it("oldestHeld：止めている要求のうち、いちばん古いもの（除くものは数えない）", () => {
@@ -324,102 +220,6 @@ if (import.meta.vitest) {
       expect(scopeKey("@local", "pane:t1")).not.toBe(
         scopeKey("host", "pane:t1"),
       );
-    });
-  });
-
-  describe("書き換えて送り直す（#410）", () => {
-    const detail = (over: Partial<ProxyFlowDetail> = {}): ProxyFlowDetail => ({
-      ...flow(3, {
-        method: "POST",
-        host: "api.example.com:8443",
-        path: "/v1?x=1",
-      }),
-      protocol: "HTTP/1.1",
-      reqHeaders: [
-        ["Accept", "*/*"],
-        ["Content-Length", "7"],
-        ["Content-Type", "application/json"],
-        ["Host", "api.example.com:8443"],
-      ],
-      respHeaders: [],
-      reqBody: { size: 7, text: '{"a":1}' },
-      respBody: { size: 0 },
-      ...over,
-    });
-
-    it("draftFrom：URL とヘッダーと字の本文を下書きにする。URL と同じ Host と Content-Length は出さない", () => {
-      expect(draftFrom(detail())).toStrictEqual({
-        from: 3,
-        method: "POST",
-        url: "https://api.example.com:8443/v1?x=1",
-        headers: "Accept: */*\nContent-Type: application/json",
-        body: { text: '{"a":1}', size: 7 },
-      });
-    });
-
-    it("draftFrom：止めている要求の、読んでいない本文は、元のまま送る（#411）", () => {
-      expect(
-        draftFrom(
-          detail({ state: "held", reqBodyUnread: true, reqBody: { size: 0 } }),
-        ).body,
-      ).toStrictEqual({ text: undefined, note: "unread", size: 0 });
-      // 読んである本文は、ふつうに書き換えられる
-      expect(draftFrom(detail({ state: "held" })).body.text).toBe('{"a":1}');
-    });
-
-    it("draftFrom：Host と違う所につないだ通信は、つないだ先を持つ（curl --connect-to）", () => {
-      expect(draftFrom(detail({ connectTo: "127.0.0.1:8443" })).connectTo).toBe(
-        "127.0.0.1:8443",
-      );
-      expect(draftFrom(detail()).connectTo).toBeUndefined();
-    });
-
-    it("draftFrom：URL と違う Host は残す", () => {
-      const d = draftFrom(detail({ reqHeaders: [["Host", "other.example"]] }));
-      expect(d.headers).toBe("Host: other.example");
-    });
-
-    it("draftFrom：字でない・圧縮した本文は元のまま送り、切れた本文は書いたものを送る", () => {
-      expect(
-        draftFrom(detail({ reqBody: { size: 9, binary: true } })).body,
-      ).toStrictEqual({ text: undefined, note: "binary", size: 9 });
-      expect(
-        draftFrom(
-          detail({
-            reqHeaders: [["Content-Encoding", "gzip"]],
-            reqBody: { size: 30, text: "decoded" },
-          }),
-        ).body,
-      ).toStrictEqual({ text: undefined, note: "encoded", size: 30 });
-      expect(
-        draftFrom(
-          detail({ reqBody: { size: 300000, text: "abc", truncated: true } }),
-        ).body,
-      ).toStrictEqual({ text: "", note: "cut", size: 300000 });
-      expect(draftFrom(detail({ reqBody: { size: 0 } })).body).toStrictEqual({
-        text: "",
-        size: 0,
-      });
-    });
-
-    it("parseHeaders：1 行に 1 つ。空の行は飛ばし、値の中の : は残す", () => {
-      expect(
-        parseHeaders("Accept: */*\n\n  X-Url :  http://a:1/  \r\nEmpty:"),
-      ).toStrictEqual({
-        headers: [
-          ["Accept", "*/*"],
-          ["X-Url", "http://a:1/"],
-          ["Empty", ""],
-        ],
-      });
-    });
-
-    it("parseHeaders：名前の無い・空白を含む行は、その行の番号", () => {
-      expect(parseHeaders("Accept: */*\nno colon")).toStrictEqual({
-        badLine: 2,
-      });
-      expect(parseHeaders(": v")).toStrictEqual({ badLine: 1 });
-      expect(parseHeaders("Bad Name: v")).toStrictEqual({ badLine: 1 });
     });
   });
 }

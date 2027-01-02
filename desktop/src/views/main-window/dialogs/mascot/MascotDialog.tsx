@@ -30,7 +30,7 @@ import type { MascotListing } from "../../../../features/mascot/mascot.ts";
 const rowId = (i: number) => `mascot-dialog-row-${i}`;
 
 /** 開いたときに選んでおく行（今のキャラクター。無ければ最初の使えるもの、それも無ければ最初） */
-export function initialIndex(l: MascotListing): number {
+function initialIndex(l: MascotListing): number {
   const cur = l.entries.findIndex((e) => e.name === l.current);
   if (cur >= 0) return cur;
   return Math.max(

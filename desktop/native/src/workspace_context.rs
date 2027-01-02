@@ -1672,7 +1672,7 @@ mod tests {
 
     #[test]
     fn a_run_answer_tells_the_window_whether_to_close_the_tab() {
-        // 画面（items.ts の memoOpenFrom）が読む形
+        // 画面（memo.ts の memoOpenFrom）が読む形
         assert_eq!(
             serde_json::to_value(MemoOpen::Run {
                 argv: vec!["/bin/sh".into()],

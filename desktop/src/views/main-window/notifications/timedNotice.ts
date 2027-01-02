@@ -1,7 +1,7 @@
 // 少しの間だけ出て、自分で消える表示。「コピーしました」（CopiedToast.tsx）と表示の大きさ（ScaleToast.tsx）が使う。
 
 /** 表示が出ている時間（ミリ秒） */
-export const NOTICE_VISIBLE_MS = 1500;
+const NOTICE_VISIBLE_MS = 1500;
 
 /**
  * 出して、しばらくしたら自分で消す（押して閉じる必要は無い）。

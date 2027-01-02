@@ -50,3 +50,90 @@ export function createClipboardCommands(deps: {
     },
   };
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { createWindowRun } = await import("../commands/windowRun.ts");
+  const { LOCAL } = await import("../sessions/native.ts");
+
+  describe("kisui clipboard history（#517）", () => {
+    const entries = [
+      { text: "new", copiedAt: 2 },
+      { text: "old", copiedAt: 1 },
+    ];
+
+    /** Window と、答えをテストが決める聞き手。 */
+    function setup() {
+      const asked: {
+        tab: string;
+        answer: (ok: boolean) => void;
+        cancelled: boolean;
+      }[] = [];
+      let listed = 0;
+      const w = createWindowRun([
+        createClipboardCommands({
+          list: async () => {
+            listed++;
+            return entries;
+          },
+          ask: (tab) => {
+            let answer!: (ok: boolean) => void;
+            const allowed = new Promise<boolean>((r) => (answer = r));
+            const q = { tab, answer, cancelled: false };
+            asked.push(q);
+            const cancel = () => {
+              q.cancelled = true;
+              answer(false);
+            };
+            return { allowed, cancel };
+          },
+          tabName: (c) => (c.tab === "w1" ? "repo" : undefined),
+        }),
+      ]);
+      const run = (target: string, id: string, tab = "w1") =>
+        w.run(target, {
+          id,
+          pane: "t1",
+          tab,
+          command: "clipboard.history",
+          args: {},
+        });
+      return { asked, run, cancel: w.cancel, listed: () => listed };
+    }
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const denied = { error: expect.stringMatching(/./) };
+
+    it("読むたびに人に聞き、許したときだけ履歴を返す（答えは覚えない）", async () => {
+      const s = setup();
+      const first = s.run(LOCAL, "a");
+      await tick();
+      expect(s.asked.length).toBe(1);
+      expect(s.asked[0]!.tab, "頼んだ Pane の Tab の名前を見せる").toBe("repo");
+      expect(s.listed()).toBe(0);
+      s.asked[0]!.answer(true);
+      expect(await first).toStrictEqual({ result: { entries } });
+      const second = s.run(LOCAL, "b", "w2");
+      await tick();
+      expect(s.asked.length, "2 回目も聞く").toBe(2);
+      expect(s.asked[1]!.tab, "名前が分からなければ id を見せる").toBe("w2");
+      s.asked[1]!.answer(false);
+      expect(await second).toMatchObject(denied);
+      expect(s.listed()).toBe(1);
+    });
+
+    it("serve が待つのをやめたら、聞くのをやめる", async () => {
+      const s = setup();
+      const p = s.run(LOCAL, "a");
+      await tick();
+      s.cancel(LOCAL, "a");
+      expect(await p).toMatchObject(denied);
+      expect(s.asked[0]!.cancelled).toBe(true);
+    });
+
+    it("リモートの Machine の Pane の頼みは、聞かずに断る", async () => {
+      const s = setup();
+      expect(await s.run("dev-vm", "x1")).toMatchObject(denied);
+      expect(s.asked.length).toBe(0);
+    });
+  });
+}

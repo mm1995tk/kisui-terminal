@@ -18,8 +18,8 @@ import {
   OTHERS_HEIGHT,
   panePlace,
 } from "./place.ts";
+import { layoutBars } from "./border.ts";
 import {
-  layoutBars,
   layoutPanes,
   layoutRects,
   reconcileLayout,
@@ -61,7 +61,7 @@ export function PaneGrid(props: {
   othersText: (hidden: number) => string;
   /** Pane を押した・Pane がフォーカスを受けた */
   onActivate: (id: string) => void;
-  /** Pane border（key は tree.ts の Bar）を割合 ratio に動かす。割合の範囲は呼ぶ側が収める。渡さなければ動かせない */
+  /** Pane border（key は border.ts の Bar）を割合 ratio に動かす。割合の範囲は呼ぶ側が収める。渡さなければ動かせない */
   onBorder?: (key: string, ratio: number) => void;
   /** 浮かせた Pane の場所を変える。渡さなければ動かせない */
   onFloat?: (rect: Rect) => void;

@@ -34,6 +34,7 @@ let
       ../../.storybook
       ../../desktop/index.html
       ../../desktop/src
+      ../../desktop/tests
       # 画面のソースを読む検査（npm run lint と npm test）
       ../../oxlint.config.ts
       ../../tools/checks/window
@@ -51,9 +52,9 @@ let
       # npm test が拡張機能の JavaScript の型とテストも回す（テストは、受け口の許す Firefox の拡張機能の id を passkey.rs から読む）
       ../../apps/browser/extension
       ../../apps/browser/native/src/passkey.rs
-      # startupBackground.test.ts が窓の背景色を読む
+      # tools/checks/window/startup_background.ts が窓の背景色を読む
       ../../desktop/src-tauri/tauri.conf.json
-      # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
+      # tools/checks/window/pane_gap.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
       ../../desktop/native/src/clipboard_popup.rs
       # apps/browser/ui/infrastructure/favicon.test.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
       ../../apps/browser/native/src/browser_favicon.js
@@ -65,7 +66,7 @@ let
       ../../apps/media-viewer/backend/kinds.go
       # apps/browser/ui/features/loopback.ts のテストが、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../core/proxy/testdata/loopback.json
-      # features/workspace-context の allowedChars.test.tsと items.ts のテストが、許す字の表の写しがもとの表と同じことと、
+      # features/workspace-context/shape.ts のテストが、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・native 側と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json

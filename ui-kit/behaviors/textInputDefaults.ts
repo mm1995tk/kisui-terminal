@@ -16,7 +16,7 @@ const DEFAULTS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 /** 欄に、まだ無い属性だけを付ける */
-export function applyTextInputDefaults(el: AttrTarget): void {
+function applyTextInputDefaults(el: AttrTarget): void {
   for (const [name, value] of DEFAULTS) {
     if (!el.hasAttribute(name)) el.setAttribute(name, value);
   }

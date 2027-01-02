@@ -1,4 +1,4 @@
-// tokens.css の読み取り。Storybook の styles/Tokens（値と説明を並べる）と、tools/checks/window/colors.test.ts（色の検査）が使う。
+// tokens.css の読み取り。Storybook の styles/Tokens（値と説明を並べる）と、tools/checks/window/colors.ts（色の検査）が使う。
 // DOM を使わない。
 
 /** tokens.css の 1 つの値。 */

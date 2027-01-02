@@ -43,33 +43,26 @@ export class Batcher<M> {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-
-  /** 待っている処理（native 側への頼み・返事）が済むまで待つ。 */
-  async function settle(): Promise<void> {
-    for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
-  }
+  const settle = () => new Promise((r) => setTimeout(r, 0));
 
   describe("Batcher", () => {
     it("送っている間に頼まれた分は溜めて、済んだら次の 1 回でまとめて送る。順は変えない", async () => {
       const batches: number[][] = [];
-      let release: (() => void) | undefined;
-      const b = new Batcher<number>(async (batch) => {
+      let release!: () => void;
+      const b = new Batcher<number>((batch) => {
         batches.push(batch);
-        await new Promise<void>((r) => (release = r));
+        return new Promise((r) => (release = r));
       });
-      b.push(1);
-      b.push(2);
-      b.push(3);
+      for (const n of [1, 2, 3]) b.push(n);
       await settle();
       // 最初の 1 つはすぐ送る。残りは、済むまで送らない（native 側への頼みは 1 つずつ）
       expect(batches).toStrictEqual([[1]]);
-      release!();
+      release();
       await settle();
       expect(batches).toStrictEqual([[1], [2, 3]]);
-      release!();
+      release();
       await settle();
       b.push(4);
-      await settle();
       expect(batches).toStrictEqual([[1], [2, 3], [4]]);
     });
 

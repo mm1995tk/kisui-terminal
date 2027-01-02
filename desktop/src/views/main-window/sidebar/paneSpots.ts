@@ -1,6 +1,5 @@
 // サイドバーの見出し（SideHead.tsx）の、Pane の並びの小さな図の計算。画面と同じ割合で、Pane 1 つを四角 1 つにする。
 import type { Rect } from "../../../panes/tree.ts";
-import type { PaneLayout } from "../../../panes/tree.ts";
 
 /** 図の大きさ（px）。 */
 export const SPOTS = { width: 24, height: 16 } as const;
@@ -37,6 +36,7 @@ if (import.meta.vitest) {
   const { expect, test } = import.meta.vitest;
   const { layoutRects } = await import("../../../panes/tree.ts");
 
+  type PaneLayout = import("../../../panes/tree.ts").PaneLayout;
   const spots = (tree: PaneLayout) => paneSpots(layoutRects(tree));
 
   test("左右に分けた Pane は、間を空けた 2 つの四角になる", () => {

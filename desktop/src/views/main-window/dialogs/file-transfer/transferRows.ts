@@ -2,7 +2,7 @@
 // 許すと、ここに並んだファイルが全部読まれる。だから行は項目 1 つに 1 行で、数が多くても省かない
 // （「ほか N 件」とまとめると、見えていないファイルまで許すことになる）。
 import { T } from "../../../../i18n/index.ts";
-import { formatBytes } from "../../../../features/file-transfer/transfer.ts";
+import { formatBytes } from "../../../../features/format_bytes.ts";
 import type { ReadItem } from "../../../../features/file-transfer/transferPrompt.ts";
 
 /** 一覧の行の文（項目と同じ数、同じ順）。どの行にも、その項目の手元の絶対パスが入る。 */

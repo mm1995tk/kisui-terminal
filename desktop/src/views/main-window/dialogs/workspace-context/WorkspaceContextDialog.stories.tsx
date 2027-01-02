@@ -7,7 +7,7 @@ import { fn, userEvent } from "storybook/test";
 import {
   cannotDo,
   type ContextMachine,
-} from "../../../../features/workspace-context/items.ts";
+} from "../../../../features/workspace-context/actions.ts";
 import { WorkspaceContextDialog } from "./WorkspaceContextDialog.tsx";
 
 const machines: Record<string, ContextMachine> = {

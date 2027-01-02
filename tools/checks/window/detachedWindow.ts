@@ -10,8 +10,8 @@ import { files, read } from "./files.ts";
 const STATE = "desktop/src/features/workspaces/detachedWindow.ts";
 
 describe("features/ は、Detached Window を作る口を持たない", () => {
-  const features = [...files("ts"), ...files("tsx")].filter(
-    (f) => /\/features\//.test(f) && !/\.test\.tsx?$/.test(f),
+  const features = [...files("ts"), ...files("tsx")].filter((f) =>
+    /\/features\//.test(f),
   );
 
   it("状態を持つファイルのほかに、Detached Window の口が出てこない", () => {
