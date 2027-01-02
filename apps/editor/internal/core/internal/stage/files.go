@@ -185,7 +185,7 @@ func (f Files) PutAt(t *desk.Tab, line, col int) {
 	b.GotoLine(line)
 	if col > 0 {
 		row := b.Cur.Row
-		b.SetCursor(row, buffer.VisualCol(b.Lines[row], min(col-1, len(b.Lines[row]))), false)
+		b.SetCursor(row, b.VisualCol(buffer.Pos{Row: row, Col: min(col-1, len(b.Lines[row]))}), false)
 	}
 	f.desk.Follow()
 }

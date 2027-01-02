@@ -15,7 +15,7 @@ export interface Sticky {
 const ALIGNED_PX = 1;
 
 /** 位置 top に近い、行の境目。 */
-export const nearestRow = (top: number, rowPx: number): number =>
+const nearestRow = (top: number, rowPx: number): number =>
   Math.round(top / rowPx) * rowPx;
 
 /** 上に固定するもの。top は見えている先頭の位置（px）、rowPx は行の高さ。 */
@@ -48,4 +48,58 @@ export function stickyRows(
       rows.push(at);
     } else return { rows, push: 0 };
   }
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  describe("上に固定する親フォルダ", () => {
+    // a > b > (c, d), e > f, g
+    const nodes = [0, 1, 2, 2, 0, 1, 0].map((depth) => ({ depth }));
+    const at = (row: number) => stickyRows(nodes, row * 20, 20);
+
+    it("中身が先頭に来たら外側から順に固定し、その中身が終わったら内側から外す", () => {
+      expect([0, 1, 2, 3, 4, 5, 9].map(at)).toStrictEqual(
+        [[], [0, 1], [0, 1], [0], [], [4], []].map((rows) => ({
+          rows,
+          push: 0,
+        })),
+      );
+    });
+
+    it("行の境目にそろえた位置が、読み返すとわずかにずれても、固定する行は同じ", () => {
+      for (let row = 0; row <= nodes.length; row++)
+        for (const off of [-0.9, -0.3, 0.3, 0.9])
+          expect(
+            stickyRows(nodes, row * 20 + off, 20),
+            `${row} ${off}`,
+          ).toStrictEqual(at(row));
+    });
+
+    it("開いているフォルダは、上に隠れ始めたらすぐに固定する（スクロールの途中で、どこにも見えなくならない）", () => {
+      expect(at(0.5)).toStrictEqual({ rows: [0, 1], push: 0 });
+    });
+
+    it("フォルダの中身が終わるところでは、次の項目が、いちばん内側のフォルダを押し上げる", () => {
+      expect(at(2.25)).toStrictEqual({ rows: [0, 1], push: 5 });
+      expect(at(2.75)).toStrictEqual({ rows: [0, 1], push: 15 });
+      // 1 つ外側のフォルダも、同じところで終わる
+      expect(at(3.25)).toStrictEqual({ rows: [0], push: 5 });
+    });
+
+    it("どの位置でも、見えている先頭の項目の親は、全部、固定しているか、そのまま見えている", () => {
+      for (let top = 0; top < nodes.length * 20; top += 1) {
+        const { rows, push } = stickyRows(nodes, top, 20);
+        const shown = rows.length * 20 - push;
+        // 固定した行のすぐ下に、少しでも見えている項目
+        const first = Math.floor((top + shown + 1) / 20);
+        let depth = nodes[first]?.depth ?? 0;
+        for (let i = first - 1; i >= 0 && depth > 0; i--)
+          if (nodes[i]!.depth < depth) {
+            depth = nodes[i]!.depth;
+            expect(rows, `top ${top}`).toContain(i);
+          }
+      }
+    });
+  });
 }

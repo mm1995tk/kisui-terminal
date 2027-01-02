@@ -1,51 +1,35 @@
-package cli
+package cli_test
 
 import (
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-// The usage is printed for wrong arguments (exit code 2), before anything is asked.
-func TestPaneWindowUsage(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		run  func([]string) int
-		args []string
-	}{
-		{"focus none", runPaneFocus, []string{}},
-		{"focus two", runPaneFocus, []string{"a", "b"}},
-		{"focus empty", runPaneFocus, []string{""}},
-		{"focus last is gone", runPaneFocus, []string{"--last"}},
-		{"focus unknown flag", runPaneFocus, []string{"--bogus", "a"}},
-		{"swap no direction", runPaneSwap, []string{"a"}},
-		{"swap two directions", runPaneSwap, []string{"a", "--left", "--up"}},
-		{"swap no pane", runPaneSwap, []string{"--left"}},
-		{"zoom none", runPaneZoom, []string{}},
-		{"zoom direction", runPaneZoom, []string{"a", "--left"}},
-		{"resize no number", runPaneResize, []string{"a", "--right"}},
-		{"resize zero", runPaneResize, []string{"a", "--right", "0"}},
-		{"resize too many", runPaneResize, []string{"a", "--right", "51"}},
-		{"resize not a number", runPaneResize, []string{"a", "--right", "x"}},
-		{"resize padded number", runPaneResize, []string{"a", "--right", "05"}},
-		{"resize no direction", runPaneResize, []string{"a", "3"}},
-	} {
-		if code := tc.run(tc.args); code != 2 {
-			t.Errorf("%s: exit code %d, want 2", tc.name, code)
-		}
+func TestPaneWindow(t *testing.T) {
+	t.Parallel()
+	sh := clitest.Window(t, `{"moved":true}`)
+	sh.CheckAsks(`{"cmd":"window","command":"pane.focus","args":{"pane":"a"}}`, "pane", "focus", "a")
+	sh.CheckAsks(`{"cmd":"window","command":"pane.focus","args":{"pane":"a","machine":"dev"}}`, "pane", "focus", "--machine", "dev", "a")
+	sh.CheckAsks(`{"cmd":"window","command":"pane.zoom","args":{"pane":"a"}}`, "pane", "zoom", "a")
+	sh.CheckAsks(`{"cmd":"window","command":"pane.swap","args":{"pane":"worker","machine":"dev","dir":"left"}}`, "pane", "swap", "--machine", "dev", "worker", "--left")
+	sh.CheckAsks(`{"cmd":"window","command":"pane.resize","args":{"pane":"a","dir":"right","steps":50}}`, "pane", "resize", "a", "--right", "50")
+	still := clitest.Window(t, `{"moved":false}`)
+	if r := still.Kisui("pane", "swap", "a", "--up"); r != (clitest.Result{Code: 0, Out: "", Err: dict.Current().PaneSwapEdge() + "\n"}) {
+		t.Errorf("swap at the edge: %+v", r)
 	}
-}
-
-func TestPaneArgs(t *testing.T) {
-	f, ok := subcommand.ParseFlags([]string{"--machine", "dev", "worker", "--left"}, []string{"--machine"}, paneDirs)
-	if !ok {
-		t.Fatal("parse")
+	if r := still.Kisui("pane", "resize", "a", "--down", "1"); r != (clitest.Result{Code: 0, Out: "", Err: dict.Current().PaneResizeEdge() + "\n"}) {
+		t.Errorf("resize at the edge: %+v", r)
 	}
-	if dir, ok := paneDirOf(f); !ok || dir != "left" {
-		t.Errorf("direction: %q %v", dir, ok)
-	}
-	a := paneArgs(f, map[string]any{"dir": "left"})
-	if a["pane"] != "worker" || a["machine"] != "dev" || a["dir"] != "left" || len(a) != 3 {
-		t.Errorf("args: %v", a)
-	}
+	clitest.CheckUsage(
+		t, "pane focus", dict.Current().PaneFocusUsage(),
+		nil, []string{"a", "b"}, []string{""}, []string{"--last"}, []string{"--bogus", "a"},
+	)
+	clitest.CheckUsage(t, "pane swap", dict.Current().PaneSwapUsage(), []string{"a"}, []string{"a", "--left", "--up"}, []string{"--left"})
+	clitest.CheckUsage(t, "pane zoom", dict.Current().PaneZoomUsage(), nil, []string{"a", "--left"})
+	clitest.CheckUsage(
+		t, "pane resize", dict.Current().PaneResizeUsage(),
+		[]string{"a", "--right"}, []string{"a", "--right", "0"}, []string{"a", "--right", "51"}, []string{"a", "--right", "x"}, []string{"a", "--right", "05"}, []string{"a", "3"},
+	)
 }

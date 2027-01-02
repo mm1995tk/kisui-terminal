@@ -1,12 +1,14 @@
-package prhost
+package prhost_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -15,392 +17,56 @@ import (
 
 // A pull request whose base branch or head commit git would misread is not
 // used.
-func TestUsablePR(t *testing.T) {
+func TestPullRequestGitWouldMisread(t *testing.T) {
 	oid := strings.Repeat("a", 40)
-	for _, base := range []string{"main", "release/1.2", "feature/x-y_z", "v1.0"} {
-		info := prdata.Info{
-			BaseRefName: base,
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		}
-		if !usablePR(&info) {
-			t.Errorf("a pull request onto %q is refused", base)
+	var base, head string
+	standIn(t, "gh", func(run) printed {
+		one, _ := json.Marshal(map[string]any{"number": 7, "baseRefName": base, "headRefOid": head})
+		return said(string(one))
+	})
+	root := t.TempDir()
+	for _, c := range []struct{ base, head string }{
+		{base: "main", head: oid},
+		{base: "release/1.2", head: oid},
+		{base: "feature/x-y_z", head: oid},
+		{base: "v1.0", head: oid},
+		{base: "main", head: strings.Repeat("0123456789abcdef", 4)},
+	} {
+		base, head = c.base, c.head
+		if pr, err := prhost.View(root, 7); err != nil || pr.BaseRefName != base || pr.HeadRefOid != head {
+			t.Errorf("a pull request of %s onto %q is refused: %v", head, base, err)
 		}
 	}
-	for _, bad := range []*prdata.Info{
-		{
-			BaseRefName: "--upload-pack=x",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "+refs/heads/main:refs/heads/keep",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main:keep",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main^",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main~1",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main@{1}",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "a..b",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "ma*n",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "ma?n",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "ma[n",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "ma\\n",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "ma n",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "ma\nn",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "/main",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main/",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "a//b",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: ".main",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "a/.b",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main.lock",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main.",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "@",
-			HeadRefOid:  oid,
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main",
-			HeadRefOid:  "--output=x",
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
-		{
-			BaseRefName: "main",
-			HeadRefOid:  strings.Repeat("g", 40),
-			ID:          "",
-			Number:      0,
-			Title:       "",
-			URL:         "",
-			HeadRefName: "",
-			State:       "",
-			IsDraft:     false,
-			Author: struct {
-				Login string "json:\"login\""
-			}{Login: ""},
-			Host: "",
-		},
+	for _, c := range []struct{ base, head string }{
+		{base: "--upload-pack=x", head: oid},
+		{base: "", head: oid},
+		{base: "+refs/heads/main:refs/heads/keep", head: oid},
+		{base: "main:keep", head: oid},
+		{base: "main^", head: oid},
+		{base: "main~1", head: oid},
+		{base: "main@{1}", head: oid},
+		{base: "a..b", head: oid},
+		{base: "ma*n", head: oid},
+		{base: "ma?n", head: oid},
+		{base: "ma[n", head: oid},
+		{base: "ma\\n", head: oid},
+		{base: "ma n", head: oid},
+		{base: "ma\nn", head: oid},
+		{base: "/main", head: oid},
+		{base: "main/", head: oid},
+		{base: "a//b", head: oid},
+		{base: ".main", head: oid},
+		{base: "a/.b", head: oid},
+		{base: "main.lock", head: oid},
+		{base: "main.", head: oid},
+		{base: "@", head: oid},
+		{base: "main", head: "--output=x"},
+		{base: "main", head: strings.Repeat("g", 40)},
+		{base: "main", head: oid[:39]},
 	} {
-		if usablePR(bad) {
-			t.Errorf("%+v is used", *bad)
+		base, head = c.base, c.head
+		if _, err := prhost.View(root, 7); err == nil || !dicttest.Is(msg.Of(err), dict.Dict.DiffBadPR) {
+			t.Errorf("a pull request of %q onto %q is used: err = %v", head, base, err)
 		}
 	}
 }
@@ -440,7 +106,7 @@ func TestGitHubPRCommands(t *testing.T) {
 	one := `{"id":"PR_1","number":7,"title":"t","url":"https://example/pr/7","headRefOid":"` + oid + `","headRefName":"feature","baseRefName":"main","state":"OPEN","isDraft":true,"author":{"login":"u"}}`
 	root, calls := fakeGH(t, one)
 
-	pr, err := View(root, 7)
+	pr, err := prhost.View(root, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -465,14 +131,14 @@ func TestGitHubPRCommands(t *testing.T) {
 	if got, want := calls(), "pr\nview\n7\n--json\nid,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author\n--\n"; got != want {
 		t.Errorf("view 7 ran gh with %q", got)
 	}
-	if _, err := View(root, 0); err != nil {
+	if _, err := prhost.View(root, 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := calls(), "pr\nview\n--json\nid,number,title,url,headRefOid,headRefName,baseRefName,state,isDraft,author\n--\n"; got != want {
 		t.Errorf("view of the branch ran gh with %q", got)
 	}
 
-	if err := Checkout(root, pr); err != nil {
+	if err := prhost.Checkout(root, pr); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := calls(), "pr\ncheckout\n7\n--\n"; got != want {
@@ -480,14 +146,14 @@ func TestGitHubPRCommands(t *testing.T) {
 	}
 
 	root, calls = fakeGH(t, `[{"number":7,"title":"t","headRefName":"feature","isDraft":true,"author":{"login":"u"}},{"number":8}]`)
-	prs, err := OfBranch(root, "feature")
+	prs, err := prhost.OfBranch(root, "feature")
 	if err != nil || len(prs) != 2 || prs[0].Number != 7 || prs[0].Title != "t" || prs[0].HeadRefName != "feature" || !prs[0].IsDraft || prs[0].Author.Login != "u" || prs[1].Number != 8 {
 		t.Errorf("prs = %+v, %v", prs, err)
 	}
 	if got, want := calls(), "pr\nlist\n--head\nfeature\n--json\nnumber,title,headRefName,isDraft,author\n--\n"; got != want {
 		t.Errorf("the pull requests of a branch ran gh with %q", got)
 	}
-	if prs, err := List(root); err != nil || len(prs) != 2 || prs[1].Number != 8 {
+	if prs, err := prhost.List(root); err != nil || len(prs) != 2 || prs[1].Number != 8 {
 		t.Errorf("list = %+v, %v", prs, err)
 	}
 	if got, want := calls(), "pr\nlist\n--limit\n100\n--json\nnumber,title,headRefName,isDraft,author\n--\n"; got != want {
@@ -516,17 +182,17 @@ func TestGitHubPRErrors(t *testing.T) {
 		Host: "",
 	}
 	pr := &info
-	_, viewErr := View(root, 7)
-	_, branchErr := OfBranch(root, "feature")
-	_, listErr := List(root)
-	for what, err := range map[string]error{"view": viewErr, "branch": branchErr, "list": listErr, "checkout": Checkout(root, pr)} {
+	_, viewErr := prhost.View(root, 7)
+	_, branchErr := prhost.OfBranch(root, "feature")
+	_, listErr := prhost.List(root)
+	for what, err := range map[string]error{"view": viewErr, "branch": branchErr, "list": listErr, "checkout": prhost.Checkout(root, pr)} {
 		if err == nil || err.Error() != "gh: no pull requests found" {
 			t.Errorf("%s: err = %v", what, err)
 		}
 	}
 
 	root, _ = fakeGH(t, `{"id":"PR_1","number":7,"baseRefName":"--upload-pack=x","headRefOid":"`+strings.Repeat("a", 40)+`"}`)
-	if _, err := View(root, 7); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.DiffBadPR) {
+	if _, err := prhost.View(root, 7); err == nil || !dicttest.In(msg.Of(err).String(), dict.Dict.DiffBadPR) {
 		t.Errorf("err = %v", err)
 	}
 }

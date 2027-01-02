@@ -213,8 +213,8 @@ func (b *Buffer) shiftRows(r Range, dir int) (Range, bool) {
 		if row < 0 || row >= len(b.Lines) {
 			return p, false
 		}
-		vis := VisualCol(b.Lines[p.Row], p.Col)
-		return Pos{Row: row, Col: ColFromVisual(b.Lines[row], vis)}, true
+		vis := b.VisualCol(p)
+		return Pos{Row: row, Col: ColFromVisual(b.Lines[row], vis, b.TabWidth())}, true
 	}
 	cur, ok := move(r.Cur)
 	if !ok {

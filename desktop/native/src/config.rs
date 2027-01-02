@@ -31,9 +31,9 @@
 //! 手元のマシンの分は `[server] start_dir` と `[server] shell`（kisui と同じ項目。`[server]` はキーごとに重ね、`config.local.toml` が勝つ）。
 //! `[[gui.machines]]` の項目の `allow_pane_to`（そのマシンのペインが `kisui pane --machine` で指してよいマシンの名前。`local` は手元の PC）は、
 //! 名前の一覧で、省くと空（そのマシンからは、ほかのどのマシンにも届かない）。ここでは空の名前だけを断り、その名前のマシンがあるかは画面が見る
-//! （desktop/src/features/sessions/machines.ts の `paneRelayAllowed`・`unknownAllowPaneTo`）。項目は丸ごと代わるので、`config.toml` にだけ書いた
+//! （desktop/src/features/sessions/machine_reach.ts の `paneRelayAllowed`・`unknownAllowPaneTo`）。項目は丸ごと代わるので、`config.toml` にだけ書いた
 //! `allow_pane_to` は、`config.local.toml` に同じ ssh の行き先の項目があれば引き継がない（`name` と同じ）。Window はこのキーを書かない。
-//! Window は、新しいターミナルを作るたびに設定を読み直し、そのマシンの `kisui serve` に渡す（desktop/src/features/sessions/termDefaults.ts）。
+//! Window は、新しいターミナルを作るたびに設定を読み直し、そのマシンの `kisui serve` に渡す（desktop/src/features/sessions/term_defaults.ts）。
 //! `[server]` を確かめるのは kisui（`core/settings/settings.go`。間違いがあれば `kisui serve` が起動せず、理由を出す）なので、ここでは
 //! 文字列でない値・形の違う値を、書いていないのと同じに扱う（間違いにしない）。
 //! GUI が読むのはこの節と `[gui] mascot`（リーダーの案内を運ぶキャラクターの名前。mascot.rs）、`[gui.notification] sound`（通知の音。notify.rs）、`[server]` の上の 2 つだけ。ほかの節と `[server]` のほかの項目は kisui が読む。
@@ -152,7 +152,7 @@ struct Sidebar {
     tabs_height: Option<Spanned<i64>>,
 }
 
-/// `[gui.sidebar] tabs-height` に書ける範囲（%）。desktop/src/views/main-window/panes.ts の LIMITS.tabs と同じ。
+/// `[gui.sidebar] tabs-height` に書ける範囲（%）。desktop/src/views/main_window/panes.ts の LIMITS.tabs と同じ。
 const TABS_HEIGHT_RANGE: std::ops::RangeInclusive<i64> = 10..=90;
 
 /// `[gui.panes]`。

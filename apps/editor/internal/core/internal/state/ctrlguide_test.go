@@ -1,11 +1,16 @@
-package state
+package state_test
 
-import "testing"
+import (
+	"slices"
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+)
 
 // The guide of Ctrl is there while Ctrl is held in insert mode, with nothing over the text.
 func TestCtrlGuide(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	shown := func() bool { _, _, ok := a.textKeys().CtrlGuide(); return ok }
+	shown := func() bool { return slices.Contains(popupNames(a), view.PopupMenu) }
 	a.HoldCtrl(true)
 	if shown() {
 		t.Error("shown in normal mode")

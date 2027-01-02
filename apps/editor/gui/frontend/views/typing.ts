@@ -1,24 +1,21 @@
 // 打ったものを受ける、隠れた入力欄。エディタの画面のどこに打っても、ここに入る。
 //
 // - キーは、そのまま shj に送る（意味は shj が決める）。画面が受けるキー（リーダーと Shortcut）は、その前に window の capture で取られる。
-// - かな漢字変換の間だけ、入力欄を見せて、打ちかけの字を出す。確定した字は text で送る。
-//   - 本文では、カーソルの位置に出す（moveTo）。
-//   - 画面の欄（FieldView.tsx）では、欄の上に、欄と同じ幅・行の高さ・字で重ねる（cover）。欄は、打ちかけの字の分を空けておく。
-//     どの欄でも、確定した後と同じ所に、同じ見た目で出る。
+// - かな漢字変換の間だけ、入力欄を見せて、打ちかけの字を出す（出す所は typing-place.ts）。確定した字は text で送る。
 // - 変換している間に画面を押すか、フォーカスがよそへ移ると、見えている字で確定する（WebView の入力欄と同じ）。
 
-import { widthOf } from "../features/cells.ts";
-import type { FieldSpot } from "../features/geometry.ts";
 import { sendsCmd, toPress } from "../features/keys.ts";
 import type { KeyPress, ToEditor } from "../../schema/wire.ts";
-import { evenGap, inCols } from "./cellSize.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import type { Compose } from "./createComposing.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import type { Compose } from "./create_composing.ts";
+import { TypingPlace } from "./typing-place.ts";
 
 /** Ctrl をこれだけ押したままにしたら、案内を出してもらう（ms）。Ctrl+F などを続けて打つ間は出さない長さ */
-export const CTRL_HOLD_MS = 500;
+const CTRL_HOLD_MS = 500;
 
 export class Typing {
+  /** 打ちかけの字を出す所 */
+  readonly place: TypingPlace;
   private readonly el: HTMLTextAreaElement;
   private readonly mac: boolean;
   private readonly send: (m: ToEditor) => void;
@@ -37,12 +34,6 @@ export class Typing {
    * over は、変換が終わった知らせが来たか。来るまでに入力欄に入るものは、どれもこの変換のもの
    */
   private taken: { text: string; over: boolean } | undefined;
-  /** 今の場所と見た目 */
-  private was = "";
-  /** 画面の欄に重ねているか */
-  private covering = false;
-  /** 出す所が、字を桁にそろえて描くか。本文と、桁で折り返す欄 */
-  private grid = true;
 
   constructor(
     el: HTMLTextAreaElement,
@@ -50,6 +41,7 @@ export class Typing {
     send: (m: ToEditor) => void,
     onCompose: (at: Compose, text: string) => void,
   ) {
+    this.place = new TypingPlace(el, mac, () => this.composing);
     this.el = el;
     this.mac = mac;
     this.send = send;
@@ -65,7 +57,7 @@ export class Typing {
       this.ended = undefined;
       this.taken = undefined;
       el.dataset.composing = "";
-      this.fit();
+      this.place.fit();
       onCompose("on", "");
     });
     el.addEventListener("compositionend", (e) => {
@@ -84,7 +76,7 @@ export class Typing {
     });
     el.addEventListener("input", () => {
       if (this.composing) {
-        this.fit();
+        this.place.fit();
         onCompose("on", el.value);
       } else this.flush();
     });
@@ -141,78 +133,6 @@ export class Typing {
     if (text) this.send({ t: "paste", text: text.replaceAll("\r\n", "\n") });
   }
 
-  /** 打ちかけの字と IME の窓を、本文の (x, y)（画面の左上から。px）に出す。ground は、その行の地の色（無ければ本文の地）。 */
-  moveTo(x: number, y: number, ground: string): void {
-    // 変換の途中で本文が動いても、打ちかけの字は動かさない
-    if (this.composing && !this.covering) return;
-    this.covering = false;
-    this.grid = true;
-    this.place({
-      transform: `translate(${Math.round(x)}px, ${Math.round(y)}px)`,
-      "background-color": ground,
-    });
-    this.fit();
-  }
-
-  /**
-   * 打ちかけの字と IME の窓を、画面の欄の at に出す。grid は、欄が字を桁にそろえて描くか、look は、欄の字の見た目（CSS）。
-   * 変換の途中でも、欄に合わせて動かす。
-   */
-  cover(
-    at: FieldSpot,
-    grid: boolean,
-    look: Readonly<Record<string, string>>,
-  ): void {
-    this.covering = true;
-    this.grid = grid;
-    this.place({
-      ...look,
-      left: `${at.x}px`,
-      top: `${at.y}px`,
-      // 折り返す欄では、半角の半分だけ広くする。ならした字の間（evenGap）は、行の途中で桁と少しずれ、欄にちょうど入る字が次の行へ落ちる
-      width: grid ? `calc(${at.width}px + ${inCols(0.5)})` : `${at.width}px`,
-      height: `${at.height}px`,
-      "text-indent": `${at.indent}px`,
-      "background-color": "transparent",
-      // 打つ所は欄の外にあるので、欄がスクロールして隠した行は、ここで切る
-      "clip-path": `inset(${at.above}px 0 0)`,
-    });
-    this.fit();
-    // 欄に入りきらない字を打つと、WebView が中身を動かす。欄と同じ所を見せる
-    this.el.scrollTo(0, 0);
-  }
-
-  private place(css: Readonly<Record<string, string>>): void {
-    const now = Object.entries(css)
-      .map(([name, value]) => `${name}: ${value}`)
-      .join("; ");
-    if (now === this.was) return;
-    this.was = now;
-    this.el.style.cssText = now;
-    this.nudge();
-  }
-
-  /**
-   * 入力欄が動いたことを、macOS の IME に伝える。WebKit は、選んだ範囲が変わったときにしか場所を伝え直さないので、
-   * 字を 1 つ足して範囲を動かし、すぐ元に戻す（コードから変えても input は来ない）。
-   */
-  private nudge(): void {
-    const { el } = this;
-    if (!this.mac || !this.focused || this.composing || el.value) return;
-    el.value = " ";
-    el.setSelectionRange(1, 1);
-    el.value = "";
-    el.setSelectionRange(0, 0);
-  }
-
-  /** 字の間を、打ちかけの字に合わせる。本文では、入力欄の幅も合わせる。 */
-  private fit(): void {
-    const { style, value } = this.el;
-    style.letterSpacing = this.grid ? evenGap(value) : "normal";
-    if (this.covering) return;
-    style.width = inCols(Math.max(2, widthOf(value) + 1));
-  }
-
   /** 入力欄に入った字（確定した字・絵文字の入力など）を送り、空に戻す。送った字を返す。 */
   private flush(): string {
     if (this.composing) return "";
@@ -235,7 +155,7 @@ export class Typing {
     const cmd = this.mac && e.metaKey;
     if (cmd && !sendsCmd(press)) return;
     e.preventDefault();
-    // ポップアップの中で選んだ字のコピー。打っている間はメニューの Copy が動かない（ui-kit/behaviors/editKeys.ts）ので、ここでする
+    // ポップアップの中で選んだ字のコピー。打っている間はメニューの Copy が動かない（ui_kit/behaviors/edit_keys.ts）ので、ここでする
     if (cmd && press.code === "c" && picked()) {
       document.execCommand("copy");
       return;
@@ -289,4 +209,306 @@ function picked(): boolean {
 function isPasteKey(e: KeyboardEvent): boolean {
   if (e.shiftKey && !e.ctrlKey && !e.altKey && e.key === "Insert") return true;
   return e.ctrlKey && e.shiftKey && !e.altKey && e.code === "KeyV";
+}
+
+if (import.meta.vitest) {
+  const { afterEach, beforeEach, describe, expect, it, vi } = import.meta
+    .vitest;
+
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function field(mac = false) {
+    const el = Object.assign(new EventTarget(), {
+      value: "",
+      dataset: {} as Record<string, string>,
+      style: {},
+      focus: () => {
+        page.activeElement = el;
+      },
+      /** フォーカスが外れる前に、WebView がすること */
+      beforeBlur: () => {},
+      blur: () => {
+        page.activeElement = null;
+        el.beforeBlur();
+        el.dispatchEvent(new Event("blur"));
+      },
+    });
+    const page = {
+      activeElement: el as unknown,
+      /** 画面で選んでいる字 */
+      picked: "",
+      getSelection: () => page.picked,
+      /** 画面で選んでいる字を写した回数 */
+      copies: 0,
+      execCommand: () => ++page.copies,
+      // 字の幅を測る canvas は無い。全角の字は、どれも同じ幅とみなす
+      createElement: () => ({ getContext: () => null }),
+    };
+    vi.stubGlobal("document", page);
+    const sent: string[] = [];
+    const composed: string[] = [];
+    const typing = new Typing(
+      el as unknown as HTMLTextAreaElement,
+      mac,
+      (m: ToEditor) =>
+        sent.push(
+          m.t === "key"
+            ? `key ${m.press.code}`
+            : "text" in m
+              ? `${m.t} ${m.text}`
+              : m.t === "ctrlHeld"
+                ? `ctrlHeld ${m.on}`
+                : m.t,
+        ),
+      (at, text) => composed.push(`${at} ${text}`.trimEnd()),
+    );
+    const on = (type: string, more: object = {}) =>
+      el.dispatchEvent(Object.assign(new Event(type), more));
+    const input = (text: string) => {
+      el.value = text;
+      on("input");
+    };
+    const begin = (text: string) => {
+      on("compositionstart");
+      input(text);
+    };
+    return {
+      el,
+      sent,
+      composed,
+      page,
+      typing,
+      on,
+      /** 入力欄の中身が text になる。 */
+      input,
+      key: (key: string, more: object = {}) =>
+        on("keydown", {
+          key,
+          code: key,
+          shiftKey: false,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+          ...more,
+        }),
+      /** 変換して、確定せずに text を出しておく。 */
+      begin,
+      /** 変換して、text に確定する。 */
+      convert: (text: string) => {
+        begin(text);
+        on("compositionend");
+      },
+    };
+  }
+  /** 確定した字が入力欄に入るのを待つ。 */
+  const settle = () => vi.advanceTimersByTime(0);
+
+  describe("キー", () => {
+    it("macOS では、insert モードの操作の Cmd のキーだけを送る", () => {
+      const f = field(true);
+      const cmd = (key: string, code = key, more = {}) => {
+        f.key(key, { code, metaKey: true, ...more });
+        return f.sent.splice(0);
+      };
+      expect(cmd("a", "KeyA")).toStrictEqual(["key a"]);
+      expect(cmd("Backspace")).toStrictEqual(["key backspace"]);
+      expect(cmd("ArrowLeft", "ArrowLeft", { shiftKey: true })).toStrictEqual([
+        "key left",
+      ]);
+      expect(cmd("v", "KeyV")).toStrictEqual([]);
+      expect(cmd("h", "KeyH")).toStrictEqual([]);
+      expect(cmd("f", "KeyF", { ctrlKey: true })).toStrictEqual([]);
+      expect(cmd("S", "KeyS", { shiftKey: true })).toStrictEqual([]);
+      f.page.picked = "説明";
+      expect(cmd("c", "KeyC")).toStrictEqual([]);
+      expect(f.page.copies, "選んだ字のコピーは画面がする").toBe(1);
+      f.page.picked = "";
+      expect(cmd("c", "KeyC")).toStrictEqual(["key c"]);
+      f.on("blur");
+      expect(f.sent, "離したことは送らない").toStrictEqual([]);
+    });
+
+    it("Ctrl だけを押したままにすると伝え、離すか、フォーカスを失うと取り消す", () => {
+      const f = field();
+      const hold = (ms: number) => {
+        f.key("Control", { ctrlKey: true });
+        vi.advanceTimersByTime(ms);
+      };
+      const press = () => {
+        f.key("f", { ctrlKey: true });
+        f.on("keyup", { key: "f", code: "f" });
+      };
+      const up = () => f.on("keyup", { key: "Control", code: "ControlLeft" });
+      hold(CTRL_HOLD_MS - 1);
+      press();
+      vi.advanceTimersByTime(CTRL_HOLD_MS);
+      up();
+      expect(f.sent.splice(0), "すぐ打てば出さない").toStrictEqual([
+        "key f",
+        "keyup",
+      ]);
+      hold(CTRL_HOLD_MS);
+      press();
+      up();
+      up();
+      expect(f.sent.splice(0)).toStrictEqual([
+        "ctrlHeld true",
+        "key f",
+        "keyup",
+        "ctrlHeld false",
+      ]);
+      hold(CTRL_HOLD_MS);
+      f.on("blur");
+      expect(f.sent).toStrictEqual(["ctrlHeld true", "ctrlHeld false"]);
+    });
+  });
+
+  describe("かな漢字変換", () => {
+    it("始まりと、打ちかけの字と、確定した字を送ったか・やめたかを知らせる", () => {
+      const f = field();
+      f.convert("日本");
+      settle();
+      expect(f.composed.splice(0)).toStrictEqual([
+        "on",
+        "on 日本",
+        "sent 日本",
+      ]);
+      f.convert("");
+      settle();
+      expect(f.composed.splice(0)).toStrictEqual(["on", "on", "off"]);
+      // 確定してすぐ次の変換を始めたら、切れ目を入れない
+      f.convert("日");
+      f.on("compositionstart");
+      settle();
+      expect(f.composed).toStrictEqual(["on", "on 日", "on"]);
+    });
+
+    it("確定した字は、すぐ後の操作より先に、1 度だけ送る", () => {
+      const f = field();
+      const then = (next: () => void) => {
+        f.convert("日本");
+        next();
+        settle();
+        return f.sent.splice(0);
+      };
+      expect(then(() => f.key("Enter"))).toStrictEqual([
+        "text 日本",
+        "key enter",
+      ]);
+      expect(then(() => f.typing.paste("a\r\nb"))).toStrictEqual([
+        "text 日本",
+        "paste a\nb",
+      ]);
+      const clipboardData = { getData: () => "c" };
+      expect(then(() => f.on("paste", { clipboardData }))).toStrictEqual([
+        "text 日本",
+        "paste c",
+      ]);
+      expect(
+        then(() => {
+          f.typing.settle();
+          f.sent.push("press");
+        }),
+      ).toStrictEqual(["text 日本", "press"]);
+      expect(
+        then(() => f.key("Enter", { keyCode: 229 })),
+        "変換を確定する Enter は送らない",
+      ).toStrictEqual(["text 日本"]);
+    });
+
+    // 変換が終わった知らせ（compositionend）と、字が入り直すこと（input）と、押した知らせの順は、OS と IME による
+    describe("変換している間に画面を押すと、字は押したことの前に 1 度だけ送る", () => {
+      /** 変換の途中から steps の順に起きる。inBlur は、フォーカスを外す間に起きること。 */
+      const happen = (steps: string, inBlur = "") => {
+        const f = field();
+        const did: Record<string, () => void> = {
+          終わる: () => f.on("compositionend", { data: "日本" }),
+          入る: () => {
+            // 打ちかけの字を消してから、確定した字を入れる
+            f.input("");
+            f.input("日本");
+          },
+          押す: () => {
+            f.typing.settle();
+            f.sent.push("press");
+          },
+          間を置く: settle,
+        };
+        const run = (list: string) => {
+          for (const step of list ? list.split(" → ") : []) did[step]!();
+        };
+        f.el.beforeBlur = () => run(inBlur);
+        f.begin("日本");
+        run(steps);
+        settle();
+        f.key("j");
+        expect(f.sent).toStrictEqual(["text 日本", "press", "key j"]);
+        expect(f.typing.focused).toBe(true);
+        expect(f.el.dataset).not.toHaveProperty("composing");
+        // 同じ字を続けて変換しても、また送る
+        f.convert("日本");
+        settle();
+        expect(f.sent.slice(3)).toStrictEqual(["text 日本"]);
+        return f.composed;
+      };
+
+      it.each([
+        "終わる → 入る → 押す",
+        "終わる → 押す → 入る",
+        "入る → 終わる → 押す",
+        "入る → 押す → 終わる",
+        "押す → 終わる → 入る",
+        "押す → 入る → 終わる",
+        "押す → 終わる → 間を置く → 入る",
+        "押す → 間を置く → 入る → 終わる",
+        // 終わった知らせも、字が入り直すことも無い
+        "押す",
+      ])("%s", (steps) => void happen(steps));
+
+      // macOS：フォーカスを外すと、外れた知らせより先に、変換が終わった知らせが来る
+      it.each([
+        ["押す", "終わる → 入る"],
+        ["押す", "入る → 終わる"],
+        ["押す → 入る", "終わる"],
+      ])(
+        "%s（フォーカスを外す間に、%s）",
+        (steps, inBlur) => void happen(steps, inBlur),
+      );
+
+      it("確定したことも、押したときに 1 度だけ知らせる", () => {
+        const once = ["on", "on 日本", "sent 日本"];
+        expect(happen("押す → 入る → 終わる")).toStrictEqual([
+          ...once,
+          ...once,
+        ]);
+      });
+    });
+
+    it("やめたすぐ後に押しても、やめた字は送らない", () => {
+      const f = field();
+      f.begin("日本");
+      f.input("");
+      f.on("compositionend", { data: "" });
+      f.typing.settle();
+      settle();
+      expect(f.sent).toStrictEqual([]);
+      expect(f.composed).toStrictEqual(["on", "on 日本", "on", "off"]);
+    });
+
+    it("フォーカスがよそへ移ると送り、ほかのアプリに切り替えただけなら続ける", () => {
+      const f = field();
+      f.begin("日本");
+      f.on("blur"); // 窓がフォーカスを失っても、窓の中では入力欄にフォーカスが残る
+      expect(f.sent).toStrictEqual([]);
+      f.el.blur();
+      expect(f.sent).toStrictEqual(["text 日本"]);
+      expect(f.typing.focused).toBe(false);
+    });
+  });
 }

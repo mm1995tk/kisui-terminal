@@ -1,4 +1,4 @@
-package commands
+package commands_test
 
 // kisui serve なしで確かめられること。本物の serve・ターミナル・Window とつないだ動きは core/server のテストが確かめる。
 
@@ -20,6 +20,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -105,12 +106,28 @@ func fakePane(id, name string, from ...workspace.Origin) *workspace.Pane {
 		ReadFolder: func() (string, bool) { return "/", true },
 		End:        func() {},
 		Discard:    func() {},
-		Screen:     nil, Input: nil, Restart: nil, Handover: nil,
+		Screen: &apphost.Screen{
+			Read: func(int) (string, error) { return "the screen of " + id, nil },
+			Size: func() (int, int) { return 80, 24 },
+		},
+		Input: nil, Restart: nil, Handover: nil,
 	})
 }
 
+// served は、頼みを受けている Manager と、その口。
+type served struct {
+	*commands.Manager
+	sock string
+}
+
 // start は、panes のある Manager で、頼みを受け始める。
-func start(t *testing.T, h *fakeHost, panes ...*workspace.Pane) *Manager {
+func start(t *testing.T, h *fakeHost, panes ...*workspace.Pane) served {
+	t.Helper()
+	return startWith(t, h, nil, panes...)
+}
+
+// startWith は start に、Deps を変える関数を足したもの。
+func startWith(t *testing.T, h *fakeHost, mod func(*commands.Deps), panes ...*workspace.Pane) served {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "kcmd") // Unix ソケットのパスは短くないと作れない
 	if err != nil {
@@ -120,25 +137,30 @@ func start(t *testing.T, h *fakeHost, panes ...*workspace.Pane) *Manager {
 	table := workspace.NewPanes()
 	table.Adopt(len(panes), panes)
 	log := slog.New(slog.DiscardHandler)
-	m := New(Deps{
-		Log: log, SocketPath: filepath.Join(dir, "p.rpc"), ServerID: func() string { return "here" }, ReachAll: nil, Panes: table,
+	sock := filepath.Join(dir, "p.rpc")
+	d := commands.Deps{
+		Log: log, SocketPath: sock, ServerID: func() string { return "here" }, ReachAll: nil, Panes: table,
 		Workspaces: workspace.New(workspace.Deps{
 			Log: log, Panes: table, Shells: nil, Contents: nil, Window: nil, Serving: nil,
 			DefaultDir: func() string { return "/" }, StatePath: "", CwdInterval: 0,
 		}),
 		Apps: nil, AppNames: nil, ProgramOf: nil, Targets: h,
 		AppCommand: func(panecmd.Request) func(context.Context) (panecmd.Reply, error) { return nil },
-		Window:     h, Serving: h,
-	})
+		Window:     h, PersonWait: time.Minute, Serving: h,
+	}
+	if mod != nil {
+		mod(&d)
+	}
+	m := commands.New(d)
 	m.Start()
 	t.Cleanup(m.Stop)
-	return m
+	return served{Manager: m, sock: sock}
 }
 
 // ask は、1 行を頼んで、返事の 1 行と、そのあとの接続を返す。
-func ask(t *testing.T, m *Manager, line string) (map[string]any, net.Conn) {
+func ask(t *testing.T, m served, line string) (map[string]any, net.Conn) {
 	t.Helper()
-	c, err := net.Dial("unix", m.deps.SocketPath)
+	c, err := net.Dial("unix", m.sock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +192,9 @@ func command(t *testing.T, pane, cmd string, more map[string]any) string {
 func newHost(caps ...string) *fakeHost {
 	return &fakeHost{mu: sync.Mutex{}, caps: caps, gone: false, handed: nil, told: nil, heard: nil}
 }
+
+// maxPrimaryLine は、頼みの 1 行の長さの上限（listen.go と同じ値）。
+const maxPrimaryLine = 4 << 20
 
 // 名乗り・知らない op・読めない行は、理由を付けて断る。版の違いとは言わない（code を付けない）ので、名乗った shj は、
 // kisui の外と同じに動く。
@@ -212,21 +237,37 @@ func TestRefusesOutsidersAndAfterHandover(t *testing.T) {
 
 // 名前か id で 1 つに決まるペインだけを指せる。引き継ぎで受け取った名前は重なっていることがあり、そのときは決めない。
 func TestFindPane(t *testing.T) {
-	m := start(t, newHost(), fakePane("t1", ""), fakePane("t2", "foo"), fakePane("t3", "bar"))
+	nobody := workspace.Origin{Server: "", Pane: ""}
+	all := func(d *commands.Deps) { d.ReachAll = func() bool { return true } }
+	m := startWith(t, newHost(), all, fakePane("t1", ""), fakePane("t2", "foo"), fakePane("t3", "bar"))
 	for target, want := range map[string]string{"foo": "t2", "bar": "t3", "t1": "t1"} {
-		if got, err := m.findPane(target); err != nil || got.id != want {
-			t.Errorf("find(%q) = %v %v, want %s", target, got, err, want)
+		if got := readPane(t, m, nobody, target); !got.OK || got.ID != want || got.Text != "the screen of "+want {
+			t.Errorf("read %q = %+v, want %s", target, got, want)
 		}
 	}
-	if _, err := m.findPane("nope"); !errors.Is(err, errNoSuchPane) {
-		t.Errorf("find of no pane: %v", err)
+	if got := readPane(t, m, nobody, "nope"); got.OK || !strings.Contains(got.Error, "no pane has this name or id") {
+		t.Errorf("read of no pane: %+v", got)
 	}
 	for _, name := range []string{"bar", "t3"} { // t3 は、古い版が付けた、別のペインの id の形の名前
-		m := start(t, newHost(), fakePane("t1", name), fakePane("t3", "bar"))
-		if _, err := m.findPane(name); !errors.Is(err, errPaneAmbiguous) {
-			t.Errorf("find of %q, which two panes have: %v", name, err)
+		m := startWith(t, newHost(), all, fakePane("t1", name), fakePane("t3", "bar"))
+		if got := readPane(t, m, nobody, name); got.OK || !strings.Contains(got.Error, "more than one pane has this name") {
+			t.Errorf("read of %q, which two panes have: %+v", name, got)
 		}
 	}
+}
+
+// readPane は、ペイン from から中継された kisui pane read <target> の答え。
+func readPane(t *testing.T, m served, from workspace.Origin, target string) panecmd.Reply {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{"cmd": "read", "to": target, "from": from})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := m.RunRelayed(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }
 
 // 届くのは、自分と、自分が作ったペインの先だけ。別の serve の同じ id のペインとは見分ける。
@@ -246,8 +287,8 @@ func TestReach(t *testing.T) {
 		{workspace.Origin{Server: "there", Pane: "t1"}, "t2", false},
 		{workspace.Origin{Server: "", Pane: ""}, "t2", false},
 	} {
-		if _, err := m.reachable(tc.from, tc.target); (err == nil) != tc.ok {
-			t.Errorf("from %+v to %s: %v", tc.from, tc.target, err)
+		if got := readPane(t, m, tc.from, tc.target); got.OK != tc.ok {
+			t.Errorf("from %+v to %s: %+v", tc.from, tc.target, got)
 		}
 	}
 }
@@ -255,20 +296,16 @@ func TestReach(t *testing.T) {
 // Window が答えなければ、時間切れを理由と一緒に返し、取り下げを知らせる。
 func TestWithdrawsWithoutAnswer(t *testing.T) {
 	for _, tc := range []struct {
-		wait           *time.Duration
 		line           string
 		asked, dropped string
 	}{
-		{&windowRunLongWait, command(t, "t1", "window", map[string]any{"command": "clipboard.history", "long": true}), "window.run", "window.runCancel"},
-		{&paneRelayWait, command(t, "t1", "open-tab", map[string]any{"machine": "local", "workspace": "w", "name": "x"}), "pane.relay", "pane.relayCancel"},
+		{command(t, "t1", "window", map[string]any{"command": "clipboard.history", "long": true}), "window.run", "window.runCancel"},
+		{command(t, "t1", "open-tab", map[string]any{"machine": "local", "workspace": "w", "name": "x"}), "pane.relay", "pane.relayCancel"},
 	} {
-		old := *tc.wait
-		*tc.wait = 300 * time.Millisecond
-		h := newHost(CapWindowRun)
-		m := start(t, h, fakePane("t1", ""))
+		h := newHost(commands.CapWindowRun)
+		m := startWith(t, h, func(d *commands.Deps) { d.PersonWait = 300 * time.Millisecond }, fakePane("t1", ""))
 		began := time.Now()
 		got, _ := ask(t, m, tc.line)
-		*tc.wait = old
 		if e, _ := got["error"].(string); got["ok"] != false || !strings.Contains(e, "did not answer in time") {
 			t.Fatalf("%s: no answer: %v", tc.asked, got)
 		}
@@ -289,7 +326,7 @@ func TestWithdrawsWithoutAnswer(t *testing.T) {
 
 // Window の答えは、頼んだコマンドにだけ届く。知らない通知は受けない。
 func TestAnswer(t *testing.T) {
-	h := newHost(CapWindowRun)
+	h := newHost(commands.CapWindowRun)
 	m := start(t, h, fakePane("t1", ""))
 	h.heard = func(_ string, params map[string]any) {
 		m.Answer("window.ran", json.RawMessage(`{"id":"x99","result":{"n":0}}`))

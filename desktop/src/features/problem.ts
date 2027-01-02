@@ -1,4 +1,4 @@
-// 画面の右下に出す「できなかったこと」の知らせ（見出しと理由）。機能はこれを書くだけで、どう出すかは画面（views/main-window/notifications/）が決める。
+// 画面の右下に出す「できなかったこと」の知らせ（見出しと理由）。機能はこれを書くだけで、どう出すかは画面（views/main_window/notifications/）が決める。
 
 /** できなかったこと 1 つ。 */
 export interface Problem {

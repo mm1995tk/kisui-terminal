@@ -18,7 +18,14 @@ linters:
     - exhaustruct_v5
     # 読むファイルの開き方（下の settings）。
     - forbidigo
+    # テストのパッケージ名が ???_test か（テストは、テストするパッケージを外から使う。下の settings）
+    - testpackage
   settings:
+    # 例外は無い。既定では export_test.go・internal_test.go と package main を見逃すので、どちらも外す
+    # （allow-packages は、空の一覧を書いても既定の main が残るので、どのパッケージの名前でもない "" だけにする）
+    testpackage:
+      skip-regexp: ^$
+      allow-packages: [""]
     # ファイルは support/regular で読む（デバイスや FIFO を読んで止まらないため）。
     # シェルの `<(...)` のように、利用者がパイプを渡してよい所だけ、その行に //nolint:forbidigo と理由を書く
     forbidigo:
@@ -65,6 +72,17 @@ linters:
               desc: App はほかの App を import しない
           allow:
             - github.com/mm1995tk/kisui-terminal/apps/db-client/
+        # SQL の文を見分けて包むだけの部分は、DB にもつながず、kisui の機能も使わない
+        app-db-statement:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/db-client/backend/statement/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/
+              desc: apps/db-client/backend/statement は、SQL の文だけを扱う
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection$
         app-media:
           list-mode: lax
           files:
@@ -99,11 +117,34 @@ linters:
           list-mode: lax
           files:
             - "${base-path}/apps/terminal/backend/pty/**"
+            - "${base-path}/apps/terminal/backend/internal/**"
           deny:
             - pkg: charm.land/
               desc: term は画面を知らない
             - pkg: github.com/charmbracelet/
               desc: term は画面を知らない
+        # PTY の出力を読むもの・打つものを作るもの・ロケールを決めるものは、値だけを扱う
+        terminal-parts:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/terminal/backend/internal/input/*.go"
+            - "${base-path}/apps/terminal/backend/internal/locale/*.go"
+            - "${base-path}/apps/terminal/backend/internal/outscan/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: このリポジトリのほかのパッケージを import しない
+        # 画面の状態は、ターミナルの App の決まり（流量・引き継ぎ）も kisui も知らない
+        terminal-screen:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/terminal/backend/internal/screen/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal
+              desc: screen が使うのは emulator だけ
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator$
         # 記録するプロキシは、kisui も App も知らない
         proxy:
           list-mode: lax
@@ -160,6 +201,17 @@ linters:
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal
               desc: dict は、このリポジトリのほかのパッケージを import しない
+        # kisui のコマンドを打つテストの補助（cli/clitest）を import するのは、テストだけ
+        cli-test-helpers:
+          list-mode: lax
+          files:
+            - "${base-path}/cli/**"
+            - "${base-path}/cmd/**"
+            - "${base-path}/apps/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/cli/clitest
+              desc: テストの補助は、テストだけが import する
         # テストの補助を import するのは、テストだけ。補助を足したら、ここにも足す
         editor-test-helpers:
           list-mode: lax
@@ -223,6 +275,33 @@ linters:
               desc: gui は端末の UI を import しない
             - pkg: github.com/charmbracelet/
               desc: gui は端末の UI を import しない
+        # Pane の App の部品は、shapes → held → session の順に、自分より前に並ぶものだけを使う
+        editor-gui-shapes:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/gui/backend/internal/shapes/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend
+              desc: shapes は、core の形をメッセージに写すだけ
+        editor-gui-held:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/gui/backend/internal/held/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend
+              desc: held が使うのは shapes だけ
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes$
+        editor-gui-session:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/gui/backend/internal/session/*.go"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend$
+              desc: session は、読み書き（gui/backend）を知らない
         # core の層（apps/editor/AGENTS.md の「Layers of core」）。部品のフォルダは、自分より前に並ぶものだけを使う
         layer-msg:
           list-mode: lax
@@ -378,6 +457,20 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/
+        # prhost の中だけで使う、文字列を読む部品。git もサーバーも呼ばない
+        prhost-parts:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/external/prhost/internal/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: prhost の部品は、行の範囲の値（protocol/prline）だけを使う
+            - pkg: os/exec
+              desc: prhost の部品は、コマンドを動かさない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline$
         layer-external-test:
           list-mode: lax
           files:
@@ -585,6 +678,7 @@ linters:
           list-mode: lax
           files:
             - "${base-path}/apps/editor/internal/core/internal/ops/*/**"
+            - "!$test"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
               desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
@@ -608,6 +702,32 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops$
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest
+        layer-ops-each-test:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/ops/*/*_test.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops
         # どの層にも無いフォルダは、何も import できない
         layer-new:
           list-mode: lax

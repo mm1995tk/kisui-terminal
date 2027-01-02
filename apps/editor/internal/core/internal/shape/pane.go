@@ -134,7 +134,7 @@ func (s Source) InView(h int) frame.RowRange {
 func (s Source) lines() textline.View {
 	unit := 0
 	if s.IndentGuides {
-		unit = guide.UnitWidth(s.Buf)
+		unit = s.Buf.IndentWidth()
 	}
 	return textline.View{Unit: unit, Diags: s.Diags, Point: s.Point, Under: s.Under}
 }
@@ -170,8 +170,8 @@ func (s Source) head(w, h int) Pane {
 }
 
 // editOf is what p, a pane of a text, and l say of the cursors, the selections and the
-// line numbers. found is the matches that are lit in it.
-func editOf(p Pane, l Look, lit bool, found []view.Found) *view.Edit {
+// line numbers. tab is the width of a tab, and found is the matches that are lit in it.
+func editOf(p Pane, l Look, lit bool, tab int, found []view.Found) *view.Edit {
 	edit := view.Edit{
 		CurLine:    p.CurLine,
 		Lit:        lit,
@@ -181,6 +181,7 @@ func editOf(p Pane, l Look, lit bool, found []view.Found) *view.Edit {
 		Focused:    l.Focused,
 		Relative:   l.Relative,
 		Numbers:    p.Viewport.Total,
+		TabWidth:   tab,
 		Found:      found,
 	}
 	return &edit
@@ -211,7 +212,7 @@ func Text(s Source, l Look, r frame.PaneRoom, head view.Bar) view.Text {
 		View:   vw,
 		From:   hold.From,
 		Lines:  p.Lines,
-		Edit:   editOf(p, l, true, s.Found(p.Lines)),
+		Edit:   editOf(p, l, true, s.Buf.TabWidth(), s.Found(p.Lines)),
 		Side:   view.SideNone,
 		Dim:    false,
 		Images: nil,

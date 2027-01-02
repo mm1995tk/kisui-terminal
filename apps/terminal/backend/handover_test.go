@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"os"
@@ -9,34 +9,28 @@ import (
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
-// 引き継いだシェル（子でない）が終わったら、もう合図を送らない（pid が使い回されても別のプロセスに届かない）。
-func TestAdoptedShellExitForgetsProcess(t *testing.T) {
+// 引き継いだシェル（子でない）が終わると、終了コードの無い term.exit を出して、終わったターミナルになる。
+func TestAdoptedShellExits(t *testing.T) {
 	h := newHost(t)
 	sess, err := pty.Start(pty.Options{Shell: "/bin/sh", Args: []string{"-c", "read x"}, Dir: "", Env: nil, Cols: 80, Rows: 24})
 	if err != nil {
 		t.Fatal(err)
 	}
 	go sess.Cmd().Wait() // 刈り取るのは前の serve（ここではテスト）
-	x, err := h.mgr.Adopt("t99", handedOver(sess.File(), sess.Pid()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.mu.Lock()
-	h.terms["t99"] = x
-	x.Handover.Resume()
-	h.mu.Unlock()
-	tm, err := h.mgr.get("t99")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, p := tm.proc(); p == nil {
-		t.Fatal("the adopted shell has no process")
+	x := h.adopt(t, "t99", handedOver(sess.File(), sess.Pid()))
+	if st := x.State(); !st.Alive || st.PID != sess.Pid() {
+		t.Fatalf("the adopted shell: %+v", st)
 	}
 	h.typeIn(t, "t99", "\n")
-	waitFor(t, "exit", func() bool {
-		_, proc := tm.proc()
-		return !tm.isAlive() && proc == nil && h.exited("t99")
-	})
+	waitFor(t, "exit", func() bool { return h.exited("t99") })
+	if x.State().Alive {
+		t.Error("the ended shell is alive")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if code, ok := h.exits["t99"]["code"]; ok {
+		t.Errorf("exit code %v of a shell that is not a child", code)
+	}
 }
 
 func handedOver(ptmx *os.File, pid int) apphost.TerminalHandover {

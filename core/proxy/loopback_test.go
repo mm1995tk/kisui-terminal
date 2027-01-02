@@ -1,9 +1,10 @@
-package proxy
+package proxy_test
 
 import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -14,8 +15,11 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 // 別名の付け方は、画面（apps/browser/ui/features/loopback.ts）と同じ例で確かめる。
@@ -32,33 +36,62 @@ func TestLoopbackAliasesMatchTheWindow(t *testing.T) {
 	if err := json.Unmarshal(data, &c); err != nil {
 		t.Fatal(err)
 	}
-	l := newLoopback(c.Base)
-	for _, a := range c.Aliases {
-		if got := l.aliasURLs(a[0]); got != a[1] {
-			t.Errorf("alias of %s = %s, want %s", a[0], got, a[1])
-		}
-		if got := l.original(a[1]); got != a[0] {
-			t.Errorf("original of %s = %s, want %s", a[1], got, a[0])
-		}
-	}
+	// 行き先は、受け取った X-Alias を X-Original にし、links を Link にして返す
+	var links []string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header()["X-Original"] = r.Header["X-Alias"]
+		w.Header()["X-Query"] = []string{r.URL.RawQuery}
+		w.Header()["Link"] = links
+	}))
+	defer up.Close()
+	p, _, ca, addr := startProxy(t, nil)
+	base := p.EnableLoopback(false)
+	here := func(s string) string { return strings.ReplaceAll(s, c.Base, base) }
+	header := http.Header{}
 	for _, u := range c.Others {
-		if got := l.aliasURLs(u); got != u {
-			t.Errorf("%s was changed to %s", u, got)
-		}
+		links = append(links, here(u))
 	}
+	for _, a := range c.Aliases {
+		header.Add("X-Alias", here(a[1]))
+		links = append(links, a[0])
+	}
+	header.Add("X-Alias", here("ip4--192-0-2-1.k0123.localhost")) // ループバックでないアドレスには戻さない
 	// クエリの中（百分率で書かれた URL）の別名も戻す
-	if got := l.original("to=http%3A%2F%2Fapp.k0123.localhost%3A8000%2F&n=ip4--127-0-0-1.k0123.localhost"); got != "to=http%3A%2F%2Fapp.localhost%3A8000%2F&n=127.0.0.1" {
+	resp := get(t, clientVia(t, addr, ca.Pool()), up.URL+"/?"+here("to=http%3A%2F%2Fapp.k0123.localhost%3A8000%2F&n=ip4--127-0-0-1.k0123.localhost"), header)
+	if got := resp.Header.Get("X-Query"); got != "to=http%3A%2F%2Fapp.localhost%3A8000%2F&n=127.0.0.1" {
 		t.Errorf("query = %s", got)
 	}
-	// ループバックでないアドレスには戻さない
-	if got := l.original("ip4--192-0-2-1.k0123.localhost"); got != "ip4--192-0-2-1.localhost" {
+	originals, aliased := resp.Header["X-Original"], resp.Header["Link"]
+	if len(originals) != len(c.Aliases)+1 || len(aliased) != len(links) {
+		t.Fatalf("%d originals, %d links", len(originals), len(aliased))
+	}
+	for i, u := range c.Others {
+		if aliased[i] != here(u) {
+			t.Errorf("%s was changed to %s", u, aliased[i])
+		}
+	}
+	for i, a := range c.Aliases {
+		if got := aliased[len(c.Others)+i]; got != here(a[1]) {
+			t.Errorf("alias of %s = %s, want %s", a[0], got, here(a[1]))
+		}
+		if originals[i] != a[0] {
+			t.Errorf("original of %s = %s, want %s", a[1], originals[i], a[0])
+		}
+	}
+	if got := originals[len(c.Aliases)]; got != "ip4--192-0-2-1.localhost" {
 		t.Errorf("not a loopback = %s", got)
 	}
 }
 
+// 応答のヘッダーの、ループバックを指す名前は、別名に替えてページに返す。
 func TestLoopbackRenamesResponseHeaders(t *testing.T) {
-	l := newLoopback("k0123.localhost")
-	h := http.Header{
+	sent := http.Header{}
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { maps.Copy(w.Header(), sent) }))
+	defer up.Close()
+	p, _, ca, addr := startProxyWith(t, nil, hostsOnly(nil))
+	base := p.EnableLoopback(false)
+	c := clientVia(t, addr, ca.Pool())
+	sent = http.Header{
 		"Location":                    {"http://localhost:8000/next?u=http://localhost:9"},
 		"Access-Control-Allow-Origin": {"http://localhost:8000"},
 		"Content-Security-Policy":     {"default-src 'self'; connect-src ws://localhost:* https://example.com"},
@@ -69,21 +102,23 @@ func TestLoopbackRenamesResponseHeaders(t *testing.T) {
 			"c=1; Domain=example.com",
 		},
 	}
-	l.rename(h, "localhost", true)
 	want := http.Header{
-		"Location":                    {"http://k0123.localhost:8000/next?u=http://localhost:9"},
-		"Access-Control-Allow-Origin": {"http://k0123.localhost:8000"},
-		"Content-Security-Policy":     {"default-src 'self'; connect-src ws://localhost:* ws://k0123.localhost:* https://example.com"},
-		"Link":                        {"<http://k0123.localhost:8000/a.css>; rel=preload, <http://ip4--127-0-0-1.k0123.localhost:9/b.js>; rel=preload"},
+		"Location":                    {"http://" + base + ":8000/next?u=http://localhost:9"},
+		"Access-Control-Allow-Origin": {"http://" + base + ":8000"},
+		"Content-Security-Policy":     {"default-src 'self'; connect-src ws://localhost:* ws://" + base + ":* https://example.com"},
+		"Link":                        {"<http://" + base + ":8000/a.css>; rel=preload, <http://ip4--127-0-0-1." + base + ":9/b.js>; rel=preload"},
 		"Set-Cookie":                  {"a=1; Path=/; HttpOnly", "b=domain=localhost; Path=/", "c=1; Domain=example.com"},
 	}
+	got := get(t, c, aliasOf(t, up.URL, base).String(), nil).Header
 	for name, vs := range want {
-		if !slices.Equal(h[name], vs) {
-			t.Errorf("%s = %q, want %q", name, h[name], vs)
+		if !slices.Equal(got[name], vs) {
+			t.Errorf("%s = %q, want %q", name, got[name], vs)
 		}
 	}
-	if got := l.renameCookie("a=1; Domain=.app.localhost", "x.app.localhost"); got != "a=1; Domain=app.k0123.localhost" {
-		t.Errorf("cookie of a parent = %q", got)
+	sent = http.Header{"Set-Cookie": {"a=1; Domain=.app.localhost"}}
+	got = get(t, c, aliasOf(t, up.URL, "x.app."+base).String(), nil).Header
+	if want := []string{"a=1; Domain=app." + base}; !slices.Equal(got["Set-Cookie"], want) {
+		t.Errorf("cookie of a parent = %q, want %q", got["Set-Cookie"], want)
 	}
 }
 
@@ -230,7 +265,7 @@ func TestRemoteLoopbackGoesThroughTheRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadGateway || resp.Header.Get(FailureHeader) == "" {
+	if resp.StatusCode != http.StatusBadGateway || resp.Header.Get(proxy.FailureHeader) == "" {
 		t.Errorf("a port without a relay: %d %v", resp.StatusCode, resp.Header)
 	}
 	// localhost の中継には、localhost のほかの書き方だけを通す（127.0.0.2 の同じポートは、リモートの別のサービス）
@@ -256,12 +291,12 @@ func TestRemoteLoopbackGoesThroughTheRelay(t *testing.T) {
 		}
 	}
 	list := waitDone(t, store, 11)
-	if list[0].Host != "localhost:3000" || list[1].State != StateFailed {
+	if list[0].Host != "localhost:3000" || list[1].State != proxy.StateFailed {
 		t.Errorf("flows = %+v", list)
 	}
 	// 送り直しも、同じ
 	send := func(u string) error {
-		_, err := p.Resend(Resend{From: list[0].ID, Method: "GET", URL: u, Header: nil, ConnectTo: "", Body: nil})
+		_, err := p.Resend(proxy.Resend{From: list[0].ID, Method: "GET", URL: u, Header: nil, ConnectTo: "", Body: nil})
 		return err
 	}
 	if err := send("http://localhost:3000/again"); err != nil {
@@ -351,7 +386,7 @@ func TestSubdomainOfLocalhostIsDialedAsResolved(t *testing.T) {
 	other := listenOn(t, "127.0.0.2", 0, "other")
 	port := portOf(t, other.URL)
 	listenOn(t, "127.0.0.1", port, "localhost")
-	p, _, ca, addr := startProxyWithHosts(t, nil, map[string]string{"app.localhost": "127.0.0.2"})
+	p, _, ca, addr := startProxyWith(t, nil, hostsOnly(map[string]string{"app.localhost": "127.0.0.2"}))
 	c := clientVia(t, addr, ca.Pool())
 	check := func(host, want string) {
 		t.Helper()
@@ -380,7 +415,7 @@ func TestSiteAllowingLocalhostIsFramedByTheAlias(t *testing.T) {
 		w.Header().Set("Set-Cookie", "a=1; Domain=example.test")
 	}))
 	defer site.Close()
-	p, _, ca, addr := startProxyWithHosts(t, nil, map[string]string{"example.test": "127.0.0.1"})
+	p, _, ca, addr := startProxyWith(t, nil, hostsOnly(map[string]string{"example.test": "127.0.0.1"}))
 	base := p.EnableLoopback(false)
 	c := clientVia(t, addr, ca.Pool())
 	for referer, want := range map[string]string{
@@ -432,7 +467,7 @@ func TestRemotePageCannotReachThisMachine(t *testing.T) {
 	}))
 	defer page.Close()
 
-	p, store, ca, addr := startProxyWithHosts(t, nil, map[string]string{
+	connect := hostsOnly(map[string]string{
 		"api.test":       "127.0.0.1",
 		"app.localhost":  "127.0.0.1",
 		"2130706433":     "127.0.0.1", // OS の名前の引き方は、10 進・16 進の書き方も IP アドレスとして読む
@@ -440,6 +475,13 @@ func TestRemotePageCannotReachThisMachine(t *testing.T) {
 		"mapped.test":    "::ffff:127.0.0.1",
 		"any.test":       "0.0.0.0",
 		"other.loopback": "127.0.0.2",
+	})
+	var guard func(ctx context.Context, network, address string, c syscall.RawConn) error // つなぐ直前の確かめ
+	p, store, ca, addr := startProxyWith(t, nil, func(ctx context.Context, d *net.Dialer, network, addr string) (net.Conn, error) {
+		if addr == "guard.test:80" {
+			guard = d.ControlContext
+		}
+		return connect(ctx, d, network, addr)
 	})
 	base := p.EnableLoopback(true)
 	p.RelayLoopback(3000, portOf(t, page.URL))
@@ -509,7 +551,7 @@ func TestRemotePageCannotReachThisMachine(t *testing.T) {
 	p.SetIntercept(true)
 	// パネルからの送り直しも、同じ
 	from := waitDone(t, store, 1)[0].ID
-	if _, err := p.Resend(Resend{From: from, Method: "GET", URL: "http://api.test:" + port + "/resent", Header: nil, ConnectTo: "", Body: nil}); err != nil {
+	if _, err := p.Resend(proxy.Resend{From: from, Method: "GET", URL: "http://api.test:" + port + "/resent", Header: nil, ConnectTo: "", Body: nil}); err != nil {
 		t.Fatal(err)
 	}
 	waitDone(t, store, len(store.Summaries()))
@@ -518,9 +560,9 @@ func TestRemotePageCannotReachThisMachine(t *testing.T) {
 	}
 
 	// 中継の待ち受け口と、ほかのマシンには、つなげる
-	l := p.loop.Load()
+	get(t, c, "http://guard.test/", nil)
 	for _, to := range []string{strings.TrimPrefix(page.URL, "http://"), "192.0.2.1:443", "[2001:db8::1]:443"} {
-		if err := l.guard(t.Context(), "tcp", to, nil); err != nil {
+		if err := guard(t.Context(), "tcp", to, nil); err != nil {
 			t.Errorf("%s was refused: %v", to, err)
 		}
 	}
@@ -547,12 +589,11 @@ func TestRemotePageDoesNotPoseAsLocalhost(t *testing.T) {
 		w.Header().Set("Content-Security-Policy", policy)
 	}))
 	defer container.Close()
-	p, _, ca, addr := startProxy(t, nil)
-	// 172.17.0.2 は、自分のアドレスを持つコンテナー（guard は、このマシンのアドレスでないので通す）
-	p.connectTo = func(ctx context.Context, _ *net.Dialer, network, _ string) (net.Conn, error) {
+	// 172.17.0.2 は、自分のアドレスを持つコンテナー（このマシンのアドレスでないので、つなぐ直前の確かめは通る）
+	p, _, ca, addr := startProxyWith(t, nil, func(ctx context.Context, _ *net.Dialer, network, _ string) (net.Conn, error) {
 		var d net.Dialer
 		return d.DialContext(ctx, network, strings.TrimPrefix(container.URL, "http://"))
-	}
+	})
 	c := clientVia(t, addr, ca.Pool())
 	for remote, want := range map[bool]string{true: "", false: "http://localhost:3000"} {
 		base := p.EnableLoopback(remote)

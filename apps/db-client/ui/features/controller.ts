@@ -6,9 +6,9 @@
 // - タブそのもの（どのワークスペースの、どのマシンの、どの接続か・並び・名前）は、GUI のワークスペースの記録（features/workspaces/model.ts の DbRef）。
 //   ターミナルのタブ・ブラウザのタブと同じ所に並ぶので、並べ替え・別のワークスペースへの移動・閉じるは、タブ全体の操作（tabs/controller.ts）がそのまま扱う。
 // - どのワークスペースが DB のタブを出しているかは、ブラウザのタブと同じ views（apps/browser/ui/features/tabs.ts）。
-// - 入力欄の書きかけの SQL は、ここが KeyValueStore（webview の localStorage）に覚える（model.ts の loadDrafts・saveDrafts）。
+// - 入力欄の書きかけの SQL は、ここが KeyValueStore（webview の localStorage）に覚える（drafts.ts）。
 //   タブが閉じたら捨てる。アプリを開き直したら戻る。
-// - 選んだ既定のスキーマは、接続ごとに同じ KeyValueStore に覚える（#398。treeController.ts）。
+// - 選んだ既定のスキーマは、接続ごとに同じ KeyValueStore に覚える（#398。tree-controller.ts）。
 // - 結果のタブ（#404。結果・実行中の印・間違い）は、メモリだけに持つ（アプリを開き直したら残らない。もう一度実行する）。
 // - パスワードは、kisui serve が password_required を返したら画面で聞き、その要求に付けて送る。ログインが通ったものは、
 //   kisui serve が覚え（Window がつながっている間だけ）、Window も、閉じるまでメモリにだけ覚える（passwords.ts。localStorage などには
@@ -24,12 +24,12 @@ import {
   type Requests,
 } from "#desktop/infrastructure/rpc/protocol.ts";
 import type { FromApp } from "#desktop/features/apps/states.ts";
-import type { KeyValueStore } from "#desktop/features/keyValueStore.ts";
+import type { KeyValueStore } from "#desktop/features/key_value_store.ts";
 import type { Sessions } from "#desktop/features/sessions/controller.ts";
 import type { Session } from "#desktop/features/sessions/session.ts";
-import type { DbMethod } from "./dbMethod.ts";
+import { newQueryId, type DbMethod } from "./db_method.ts";
 import type { Workspaces } from "#desktop/features/workspaces/controller.ts";
-import type { PlaceTab } from "#desktop/features/apps/tabPicker.ts";
+import type { PlaceTab } from "#desktop/features/apps/tab_picker.ts";
 import { addPage } from "#desktop/features/workspaces/membership.ts";
 import {
   dbRefLabel,
@@ -61,17 +61,12 @@ import { MACHINE_COLORS } from "#desktop/features/sessions/colors.ts";
 import {
   collectConnections,
   connectionOf,
-  loadDrafts,
-  newQueryId,
-  PasswordCancelled,
-  PasswordNeeded,
-  withPassword,
-  queryFailure,
-  saveDrafts,
   type DbChoice,
-  type Drafts,
   type MachineConnections,
-} from "./model.ts";
+} from "./connections.ts";
+import { loadDrafts, saveDrafts, type Drafts } from "./drafts.ts";
+import { PasswordCancelled, PasswordNeeded, queryFailure } from "./failure.ts";
+import { withPassword } from "./password_request.ts";
 import {
   pageable,
   firstPage,
@@ -86,12 +81,12 @@ import {
   sortable,
   type PageStep,
 } from "./paging.ts";
-import { createDbConnections } from "./connectionController.ts";
-import type { DbConfigFiles } from "./connectionForm.ts";
-import { createDbElevate } from "./elevateController.ts";
-import { createDbExport } from "./exportController.ts";
+import { createDbConnections } from "./connection-controller.ts";
+import type { DbConfigFiles } from "./connection_form.ts";
+import { createDbElevate } from "./elevate-controller.ts";
+import { createDbExport } from "./export-controller.ts";
 import type { SaveTextFile } from "./export.ts";
-import { createDbHistory } from "./historyController.ts";
+import { createDbHistory } from "./history-controller.ts";
 import {
   DB_REMEMBER_CAPABILITY,
   handBackAll,
@@ -102,15 +97,15 @@ import {
   type PasswordKeeper,
   type SendRemember,
 } from "./passwords.ts";
-import { createDbPropose } from "./proposeController.ts";
-import { createDbStructure } from "./structureController.ts";
+import { createDbPropose } from "./propose-controller.ts";
+import { createDbStructure } from "./structure-controller.ts";
 import type {
   DbResultView,
   DbStructureState,
   DbTableRef,
 } from "./structure.ts";
-import { TabLogins } from "./tabLogins.ts";
-import { createDbTree } from "./treeController.ts";
+import { TabLogins } from "./tab_logins.ts";
+import { createDbTree } from "./tree-controller.ts";
 
 /** createDbTabs が返す持ち物。 */
 export type DbTabs = ReturnType<typeof createDbTabs>;
@@ -238,7 +233,7 @@ export function createDbTabs(deps: {
   const runOf = (id: string): DbRun => runs()[id] ?? EMPTY_RUN;
   /** タブ id の結果の場所に出している結果のタブ（まだ実行していなければ undefined） */
   const shownOf = (id: string) => activeTab(untrack(runs)[id] ?? EMPTY_RUN);
-  /** 結果のタブの名前（Dialog の中で重ならない。テーブルの構造（structureController.ts）も、この名前ごとに持つ） */
+  /** 結果のタブの名前（Dialog の中で重ならない。テーブルの構造（structure-controller.ts）も、この名前ごとに持つ） */
   let resultTabs = 0;
   const newResultTabId = () => `r${++resultTabs}`;
   /** 結果のタブ tab を持つ DB のタブの id（無ければ undefined）。 */
@@ -378,7 +373,7 @@ export function createDbTabs(deps: {
   /**
    * タブ ref の接続に、DB の要求を送る。kisui serve が password_required を返したら、パスワードを聞いて、
    * それを付けて送り直す（DB が断ったら、また聞く）。聞く Dialog をやめたら PasswordCancelled を投げる。
-   * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（model.ts の withPassword）。
+   * 前に打って通ったパスワードを覚えていれば、聞かずに 1 度だけ、kisui serve に渡し直して送り直す（password_request.ts）。
    * SQL の実行（run）が使う。スキーマの一覧（#348）のような、ほかの db.* の要求も、これで送れば同じ流れになる。
    * ask が false なら、人に聞く代わりに PasswordNeeded を投げる（人の操作と関係なく送る要求）。
    */
@@ -774,7 +769,7 @@ export function createDbTabs(deps: {
   }
 
   // ---- サイドバーの木（#348・#374） ----
-  // 木は、テーブルを選ぶと chooseTable・runPreview を続けて呼ぶ（treeController.ts の previewTable）。選んだテーブルは、
+  // 木は、テーブルを選ぶと chooseTable・runPreview を続けて呼ぶ（tree-controller.ts の previewTable）。選んだテーブルは、
   // その実行が出す結果のタブ（仮のタブ。#405）に結び付ける（実行しなかったら、結び付けない）。入力欄は変えない
   let chosen: { id: string; table: DbTableRef } | undefined;
   const tree = createDbTree({
@@ -883,7 +878,7 @@ export function createDbTabs(deps: {
   /**
    * 接続を選ぶ Dialog を出す（空のタブ（リーダーの n）の「DB」）。選んだ接続のタブを、ワークスペース gid
    * （省くと今のワークスペース）に足す。Window がつないでいる全部のマシンの kisui serve に一覧を聞き、答えた順に足していく。
-   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）か、空のタブと替える（workspaces/emptyTabs.ts）。
+   * place があれば、足した記録とそのタブの key を渡して、出している Tab に並べる（workspaces/beside.ts。#753）か、空のタブと替える（workspaces/empty_tabs.ts）。
    */
   function openPicker(gid?: string, place?: PlaceTab) {
     const g = gid ?? untrack(currentGws)?.id;
@@ -939,7 +934,7 @@ export function createDbTabs(deps: {
     show();
   }
 
-  // 接続を選ぶ Dialog から、手元の PC の接続を足す・直す・消す（#486。connectionController.ts）。書けたら一覧を聞き直す
+  // 接続を選ぶ Dialog から、手元の PC の接続を足す・直す・消す（#486。connection-controller.ts）。書けたら一覧を聞き直す
   const connections = createDbConnections({
     config: deps.configDb,
     refresh: () => {
@@ -1084,21 +1079,21 @@ export function createDbTabs(deps: {
     closeResult,
     cancel,
     request,
-    // サイドバーの木（#348・#374。treeController.ts）
+    // サイドバーの木（#348・#374。tree-controller.ts）
     ...tree,
-    // テーブルの構造と、結果の場所の切り替え（#379。structureController.ts）。出している結果のタブのもの
+    // テーブルの構造と、結果の場所の切り替え（#379。structure-controller.ts）。出している結果のタブのもの
     structureOf,
     /** 結果のタブ tab の構造（テーブルに結び付いていなければ undefined）。出していない結果のタブのものも読める（DB のタブの Dialog。#458） */
     resultStructureOf: (tab: string): DbStructureState | undefined =>
       structures.structureOf(tab),
     showView,
     reloadStructure,
-    // 結果の書き出し（#349。exportController.ts）と、クエリの履歴（historyController.ts）
+    // 結果の書き出し（#349。export-controller.ts）と、クエリの履歴（history-controller.ts）
     ...exporter,
     ...history,
-    // 権限を、時間を決めて強める（#383。elevateController.ts）
+    // 権限を、時間を決めて強める（#383。elevate-controller.ts）
     ...elevator,
-    // コーディングエージェントが入力欄に SQL を書く頼み（#382。proposeController.ts）
+    // コーディングエージェントが入力欄に SQL を書く頼み（#382。propose-controller.ts）
     ...proposer,
     /** 結果の表で選んだセルの文字をクリップボードに入れる（#372） */
     copyCells: (text: string) => void deps.copyToClipboard(text),

@@ -22,8 +22,8 @@ schema = 3
     hash = 'sha256-nL8pyVmx45wouhzd1WSYqRu2IuuyiiBqC9f+aScgZXA='
 
   [mod.'github.com/bits-and-blooms/bitset']
-    version = 'v1.24.6'
-    hash = 'sha256-vPU+jwiJvT7b+bmuZ3r9+Mfx0cMUXIVvsDq2ugFIWEg='
+    version = 'v1.30.1'
+    hash = 'sha256-ZOw6oUhCYyMv7gv+wBf5IZb5MXB3iSeun9l3eW9vy2U='
 
   [mod.'github.com/charmbracelet/colorprofile']
     version = 'v0.4.3'
@@ -34,8 +34,8 @@ schema = 3
     hash = 'sha256-bYWWJ/4+Gg4+w3oVGWJiV25ZBFtFtWpvNvWLipheInU='
 
   [mod.'github.com/charmbracelet/x/ansi']
-    version = 'v0.12.1'
-    hash = 'sha256-9eRwnkkJlE9NOREoS7UBkkzdtpwq7B4rLvqndHc9zXs='
+    version = 'v0.12.2'
+    hash = 'sha256-QNb1mr8p4i+zcqR3LrfsDxhG+ys5sEBZMiU+zuNPOSU='
 
   [mod.'github.com/charmbracelet/x/term']
     version = 'v0.2.2'
@@ -58,8 +58,8 @@ schema = 3
     hash = 'sha256-GO3az7WiGcwU0OvmocwdfR5ohGRL8NbjscIaMyhAdxE='
 
   [mod.'github.com/creack/pty']
-    version = 'v1.1.24'
-    hash = 'sha256-6oSurN/ZYr/KHxKKU6Qbw9w8CDKmPa8yL00pZ24H0AM='
+    version = 'v1.1.25'
+    hash = 'sha256-ptE9AuukvSWM5mox76Fiup2QndBxJKDV2GSJFEzwetc='
 
   [mod.'github.com/dlclark/regexp2/v2']
     version = 'v2.2.1'
@@ -82,16 +82,16 @@ schema = 3
     hash = 'sha256-ETpGsLAA2wcm5xJBayr/mZrCE1YsWbnkbSSX3ptrFn0='
 
   [mod.'github.com/jackc/pgx/v5']
-    version = 'v5.13.0'
-    hash = 'sha256-+D8TzwWNqLYbysR1hB1uPYp5K8dewn0OfZKr0CNiU8k='
+    version = 'v5.14.0'
+    hash = 'sha256-LOa1+p8XZLZgskLZC6V3Ni3wMZHbRfqhU/O9CUKgvvQ='
 
   [mod.'github.com/lucasb-eyer/go-colorful']
-    version = 'v1.4.1'
-    hash = 'sha256-nY4QB5g4wsf/BNjtNBxzAbgE40kHDhYYYQMAQUHic60='
+    version = 'v1.5.0'
+    hash = 'sha256-WWJKewkwjNwgsyUwRTVftRA1pQlmwGONb4ZE5shGbTc='
 
   [mod.'github.com/mattn/go-runewidth']
-    version = 'v0.0.33'
-    hash = 'sha256-aY9geSlXzkLIEaF0jI+DGOjnQJQHv/2lXtoJxP7xyec='
+    version = 'v0.0.34'
+    hash = 'sha256-A1b6o49VivdDx0lWRfhwngzihPj36Sn1Wa8lbkgb9c0='
 
   [mod.'github.com/muesli/cancelreader']
     version = 'v0.2.2'

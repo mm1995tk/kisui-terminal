@@ -1,4 +1,4 @@
-package extcmd
+package extcmd_test
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/paths"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 )
 
 // needGit skips the test where there is no git, and keeps the settings of the
@@ -40,17 +40,25 @@ func gitInit(t *testing.T, dir string, args ...string) {
 	gitIn(t, dir, "config", "user.name", "t")
 }
 
-// The top of a repository whose folder's name ends in a space is the folder
-// itself.
-func TestRepoTopKeepsTrailingSpaces(t *testing.T) {
+// When the folder opened is in a repository whose folder's name ends in a
+// space, it is that folder that is restricted with it, not the one without
+// the space.
+func TestTopOfARepositoryKeepsTrailingSpaces(t *testing.T) {
 	needGit(t)
-	root := filepath.Join(t.TempDir(), "project ")
-	os.Mkdir(root, 0o755)
-	gitIn(t, root, "init", "-q")
+	parent := t.TempDir()
+	root := filepath.Join(parent, "project ")
 	sub := filepath.Join(root, "sub")
-	os.Mkdir(sub, 0o755)
-	if got, want := repoTop(sub), paths.Canonical(root); got != want {
-		t.Fatalf("repoTop = %q, want %q", got, want)
+	other := filepath.Join(parent, "project")
+	os.MkdirAll(sub, 0o755)
+	os.Mkdir(other, 0o755)
+	gitIn(t, root, "init", "-q")
+	extcmd.Restrict(sub, extcmd.Full)
+	defer extcmd.Restrict(sub, extcmd.Off)
+	if got := extcmd.ModeAt(root); got != extcmd.Full {
+		t.Errorf("the top of the repository: mode %d, want %d", got, extcmd.Full)
+	}
+	if got := extcmd.ModeAt(other); got != extcmd.Off {
+		t.Errorf("the folder without the space: mode %d, want %d", got, extcmd.Off)
 	}
 }
 
@@ -78,11 +86,11 @@ func gitRepo(t *testing.T) (root, marker string) {
 // repository's config, and the git that changes the repository does not run.
 func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 	root, marker := gitRepo(t)
-	if !NeedTrust(root) {
+	if !extcmd.NeedTrust(root) {
 		t.Fatal("a repository with a filter needs no trust")
 	}
-	Restrict(root, Full)
-	defer Restrict(root, Off)
+	extcmd.Restrict(root, extcmd.Full)
+	defer extcmd.Restrict(root, extcmd.Off)
 	for _, args := range [][]string{
 		{"status", "--porcelain"},
 		{"diff"},
@@ -91,7 +99,7 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 		{"log", "-p", "-1"},
 		{"ls-files", "-z", "--cached", "--others", "--exclude-standard"},
 	} {
-		if _, err := Run(root, nil, "git", args...); err != nil {
+		if _, err := extcmd.Run(root, nil, "git", args...); err != nil {
 			t.Fatalf("git %v: %v", args, err)
 		}
 	}
@@ -99,18 +107,18 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 		t.Fatal("a command in the repository's config ran")
 	}
 	for _, c := range [][]string{{"git", "checkout", "-q", "HEAD"}, {"git", "stash"}, {"git", "pull"}, {"git", "add", "."}, {"git", "-c", "x=y", "status"}, {"gh", "pr", "checkout", "1"}} {
-		if _, err := Run(root, nil, c[0], c[1:]...); !errors.Is(err, ErrRestricted) {
+		if _, err := extcmd.Run(root, nil, c[0], c[1:]...); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Fatalf("%v: err = %v", c, err)
 		}
 	}
 	// a subfolder of the folder is restricted too
 	sub := filepath.Join(root, "sub")
 	os.Mkdir(sub, 0o755)
-	if _, err := Run(sub, nil, "git", "stash"); !errors.Is(err, ErrRestricted) {
+	if _, err := extcmd.Run(sub, nil, "git", "stash"); !errors.Is(err, extcmd.ErrRestricted) {
 		t.Fatalf("subfolder: err = %v", err)
 	}
-	Restrict(root, Off)
-	if _, err := Run(root, nil, "git", "status", "--porcelain"); err != nil {
+	extcmd.Restrict(root, extcmd.Off)
+	if _, err := extcmd.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {
@@ -124,25 +132,25 @@ func TestRestrictedSubfolderRestrictsTheRepository(t *testing.T) {
 	root, marker := gitRepo(t)
 	sub := filepath.Join(root, "sub")
 	os.Mkdir(sub, 0o755)
-	Restrict(sub, Full)
-	defer Restrict(sub, Off)
-	if ModeAt(root) != Full {
+	extcmd.Restrict(sub, extcmd.Full)
+	defer extcmd.Restrict(sub, extcmd.Off)
+	if extcmd.ModeAt(root) != extcmd.Full {
 		t.Fatal("the top of the repository is not restricted")
 	}
-	if _, err := Run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
+	if _, err := extcmd.Run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Run(root, nil, "git", "diff", "HEAD"); err != nil {
+	if _, err := extcmd.Run(root, nil, "git", "diff", "HEAD"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("a command in the repository's config ran at the top")
 	}
-	if _, err := Run(root, nil, "git", "stash"); !errors.Is(err, ErrRestricted) {
+	if _, err := extcmd.Run(root, nil, "git", "stash"); !errors.Is(err, extcmd.ErrRestricted) {
 		t.Fatalf("top: err = %v", err)
 	}
 	// a folder outside the repository is not restricted
-	if ModeAt(t.TempDir()) != Off {
+	if extcmd.ModeAt(t.TempDir()) != extcmd.Off {
 		t.Fatal("a folder outside the repository is restricted")
 	}
 }
@@ -155,13 +163,13 @@ func TestUserGitConfigNeedsNoTrust(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", global)
 	root := t.TempDir()
 	gitIn(t, root, "init", "-q")
-	if NeedTrust(root) {
+	if extcmd.NeedTrust(root) {
 		t.Fatal("the user's own filter needs trust")
 	}
 	// what the repository's config includes counts as its own
 	os.WriteFile(filepath.Join(root, ".git", "more"), []byte("[diff]\n\texternal = x\n"), 0o644)
 	gitIn(t, root, "config", "include.path", "more")
-	if !NeedTrust(root) {
+	if !extcmd.NeedTrust(root) {
 		t.Fatal("an included diff.external needs no trust")
 	}
 }
@@ -209,15 +217,15 @@ func TestRestrictedGitRunsNoHook(t *testing.T) {
 				root = wt
 				os.Remove(marker) // adding it ran the hook
 			}
-			if !NeedTrust(root) {
+			if !extcmd.NeedTrust(root) {
 				t.Fatal("needs no trust")
 			}
-			Restrict(root, Full)
-			defer Restrict(root, Off)
+			extcmd.Restrict(root, extcmd.Full)
+			defer extcmd.Restrict(root, extcmd.Off)
 			// a newer modification time makes status refresh the index
 			later := time.Now().Add(time.Hour)
 			os.Chtimes(filepath.Join(root, "a.txt"), later, later)
-			if _, err := Run(root, nil, "git", "status", "--porcelain"); err != nil {
+			if _, err := extcmd.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := os.Stat(marker); err == nil {
@@ -241,20 +249,20 @@ func TestRestrictedGitFetchesNothing(t *testing.T) {
 	gitIn(t, parent, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+server, "c")
 	root := filepath.Join(parent, "c")
 	marker := filepath.Join(t.TempDir(), "ran")
-	if !NeedTrust(root) {
+	if !extcmd.NeedTrust(root) {
 		t.Fatal("a partial clone does not ask")
 	}
 	gitIn(t, root, "config", "remote.origin.uploadpack", "touch "+marker+"; git-upload-pack")
 	gitIn(t, root, "config", "protocol.file.allow", "always")
-	Restrict(root, Full)
-	defer Restrict(root, Off)
-	Run(root, nil, "git", "show", "HEAD:a.txt")
-	Run(root, nil, "git", "diff", "HEAD", "--", "a.txt")
+	extcmd.Restrict(root, extcmd.Full)
+	defer extcmd.Restrict(root, extcmd.Off)
+	extcmd.Run(root, nil, "git", "show", "HEAD:a.txt")
+	extcmd.Run(root, nil, "git", "diff", "HEAD", "--", "a.txt")
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the remote was asked for the objects")
 	}
-	Restrict(root, Off)
-	if _, err := Run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
+	extcmd.Restrict(root, extcmd.Off)
+	if _, err := extcmd.Run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {
@@ -270,10 +278,10 @@ func TestRestrictedGitTurnsOffANewFilter(t *testing.T) {
 	gitIn(t, root, "config", "--unset", "filter.Mark.clean")
 	gitIn(t, root, "config", "--unset", "filter.Mark.smudge")
 	os.WriteFile(filepath.Join(root, ".gitattributes"), []byte("*.txt filter=New\n"), 0o644)
-	Restrict(root, Guard)
-	defer Restrict(root, Off)
+	extcmd.Restrict(root, extcmd.Guard)
+	defer extcmd.Restrict(root, extcmd.Off)
 	gitIn(t, root, "config", "filter.New.clean", "touch "+marker+"; cat")
-	if _, err := Run(root, nil, "git", "status", "--porcelain"); err != nil {
+	if _, err := extcmd.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err == nil {
@@ -295,18 +303,18 @@ func TestRestrictedGitSkipsSubmodules(t *testing.T) {
 	gitIn(t, filepath.Join(root, "sub"), "config", "filter.Mark.clean", "touch "+marker+"; cat")
 	gitIn(t, filepath.Join(root, "sub"), "config", "diff.mark.textconv", "touch "+marker+"; cat")
 	os.WriteFile(filepath.Join(root, "sub", "a.txt"), []byte("b\n"), 0o644)
-	Restrict(root, Guard)
-	defer Restrict(root, Off)
+	extcmd.Restrict(root, extcmd.Guard)
+	defer extcmd.Restrict(root, extcmd.Off)
 	for _, args := range [][]string{{"status", "--porcelain"}, {"diff", "--submodule=diff"}, {"diff", "--stat"}} {
-		if _, err := Run(root, nil, "git", args...); err != nil {
+		if _, err := extcmd.Run(root, nil, "git", args...); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(marker); err == nil {
 			t.Fatalf("git %v ran the submodule's settings", args)
 		}
 	}
-	Restrict(root, Off)
-	if _, err := Run(root, nil, "git", "status", "--porcelain"); err != nil {
+	extcmd.Restrict(root, extcmd.Off)
+	if _, err := extcmd.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {
@@ -334,17 +342,17 @@ func TestRemoteCommandsAndHooksNeedTrust(t *testing.T) {
 		for _, a := range [][]string{{"init", "-q"}, {"config", kv[0], kv[1]}} {
 			gitIn(t, root, a...)
 		}
-		if !NeedTrust(root) {
+		if !extcmd.NeedTrust(root) {
 			t.Errorf("%s does not ask", kv[0])
 		}
 	}
 	root := t.TempDir()
 	gitIn(t, root, "init", "-q")
-	if NeedTrust(root) {
+	if extcmd.NeedTrust(root) {
 		t.Fatal("the sample hooks ask")
 	}
 	os.WriteFile(filepath.Join(root, ".git", "hooks", "reference-transaction"), []byte("#!/bin/sh\n"), 0o755)
-	if !NeedTrust(root) {
+	if !extcmd.NeedTrust(root) {
 		t.Fatal("a hook does not ask")
 	}
 }
@@ -365,20 +373,20 @@ func TestUntrustedFolderDoesNotFetch(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran")
 	hook := filepath.Join(root, ".git", "hooks", "reference-transaction")
 	os.WriteFile(hook, []byte("#!/bin/sh\ntouch '"+marker+"'\n"), 0o755)
-	for _, mode := range []Mode{Guard, Full} {
-		Restrict(root, mode)
-		if _, err := Run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/y"); !errors.Is(err, ErrRestricted) {
+	for _, mode := range []extcmd.Mode{extcmd.Guard, extcmd.Full} {
+		extcmd.Restrict(root, mode)
+		if _, err := extcmd.Run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/y"); !errors.Is(err, extcmd.ErrRestricted) {
 			t.Fatalf("mode %d: err = %v", mode, err)
 		}
 		if _, err := os.Stat(marker); err == nil {
 			t.Fatalf("mode %d: the repository's hook ran", mode)
 		}
-		if _, err := Run(root, nil, "git", "rev-parse", "--verify", "-q", "refs/remotes/origin/y"); err == nil {
+		if _, err := extcmd.Run(root, nil, "git", "rev-parse", "--verify", "-q", "refs/remotes/origin/y"); err == nil {
 			t.Fatalf("mode %d: fetched", mode)
 		}
 	}
-	Restrict(root, Off)
-	if _, err := Run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/x"); err != nil {
+	extcmd.Restrict(root, extcmd.Off)
+	if _, err := extcmd.Run(root, nil, "git", "fetch", "--quiet", "origin", "refs/heads/main:refs/remotes/origin/x"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {

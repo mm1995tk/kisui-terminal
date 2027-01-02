@@ -1,0 +1,475 @@
+/* プロキシのパネル（#409。proxy_panel.tsx）。グリッドの場所の右側に出し、タブの画面（ターミナル・ページ）は左に縮む
+   （縮める規則は layout.css と browser.css の .main[data-proxy-panel]）。上に通信の一覧、下に選んだ通信の中身。
+   見た目（#425）は、Dialog のカード（card.css）とボタン（button.css）の決まりに寄せる。パネルは Pane と同じ枠にし、
+   見出しはカードの見出しの大きさ、一覧と中身は角の丸い枠に入れる。値は ui_kit/styles/tokens.css の役割だけを使う。 */
+.root {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: var(--proxy-panel-w);
+  /* ターミナルのグリッドより上、Pane border のつまみ（layout.css の .resizer、z-index 5）より下 */
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  /* 一覧の列を狭いときにやめる（下の @container）ための、パネルの幅の測り元 */
+  container-type: inline-size;
+  overflow: hidden;
+  /* 角・影と、いつもダークの色は、Pane の枠（desktop/src/panes/pane.css の .pane）と同じ。すき間を空けて並ぶ */
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  line-height: var(--leading-text);
+}
+.root:focus-visible {
+  outline: none;
+}
+/* キーがパネルにある間は、縁の線で示す */
+.root:focus-within {
+  border-color: var(--state-focus-ring);
+}
+
+/* 左に見出しや説明、右に状態とボタンを寄せた並び（panel_bar.tsx。#422）。パネルの頭・止めている要求の帯・書き換える欄の頭が使う。
+   狭い幅・字の長い言語でどう折り返し、どこを縮め、どこを折らないかは、この段だけで決める。並びの場所ごとの規則（.head・.heldBar・.editHead）は、
+   間・線・地だけを書き、並べ方（display・flex・wrap・white-space）を書かない。
+   - 左（.barLead）は縮む。字は折り返す（省く字は、その字の規則で ellipsis にし、title で全体を読めるようにする）。
+     ただし 16em より狭くなるなら、右を次の行に移して左に幅を回す（説明が細かく折り返さないように）。
+   - 右（.barActions）は右に寄せる。中の 1 つずつ（状態・ボタン）は縮めず字も折らず、入りきらなければ 1 つずつ次の行に移る。
+     1 つずつは、パネルのいちばん狭い幅（layout.css の --proxy-panel-w の 280px）に収まる長さの字にする。 */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6) var(--space-8);
+  min-width: 0;
+}
+.barLead {
+  flex: 1 1 16em;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  overflow-wrap: anywhere;
+}
+.barLead > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.barActions {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-6);
+}
+.barActions > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* 頭：カードの見出し（.card-header）と同じ間と字。並べ方は .bar */
+.head {
+  flex: none;
+  padding: var(--space-12) var(--space-16);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  color: var(--color-text-strong);
+}
+
+.where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-12);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 通信の一覧と選んだ通信の中身は、角の丸い枠（入力欄の地）に入れる。はみ出したら、一覧の中だけがスクロールする */
+.list,
+.detail {
+  margin: 0 var(--space-12);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-8);
+  background: var(--color-bg);
+}
+.list {
+  flex: 2;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 一覧：画面の字で、行を高くする */
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+}
+
+/* 列の幅（flow.tsx の FlowList の colgroup）。大きさと時間は、狭いとき（パネルが 420px 以下）にやめる */
+.colMethod {
+  width: 10ch;
+}
+.colStatus {
+  width: 8ch;
+}
+.colSize {
+  width: 9ch;
+}
+.colTime {
+  width: 8ch;
+}
+
+.th {
+  position: sticky;
+  top: 0;
+  padding: var(--space-6) var(--space-10);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.row {
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--state-hover-bg);
+}
+/* 選んだ行は、Dialog の一覧（.card-row）と同じ印 */
+.row[aria-selected="true"] {
+  background: var(--state-selected-bg);
+  outline: 1px solid var(--state-selected-outline);
+  outline-offset: -1px;
+  font-weight: var(--weight-strong);
+}
+
+.cell {
+  padding: var(--space-6) var(--space-10);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cell[data-kind="number"],
+.th[data-kind="number"] {
+  text-align: right;
+}
+
+.status {
+  font-weight: var(--weight-strong);
+}
+.status[data-kind="ok"] {
+  color: var(--state-success);
+}
+.status[data-kind="warn"] {
+  color: var(--state-warning);
+}
+.status[data-kind="error"] {
+  color: var(--state-danger);
+}
+.status[data-kind="pending"] {
+  color: var(--color-text-dim);
+}
+/* 行き先に送る前に止めている要求（#411） */
+.status[data-kind="held"] {
+  color: var(--state-warning);
+}
+
+.host {
+  color: var(--color-text-strong);
+}
+.path {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+
+/* 選んだ通信の中身 */
+.detail {
+  flex: 3;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 要求・応答の切り替え：ボタンが 2 つ並んだ切り替え（選んだ方を押し込んだ形） */
+.tabs {
+  flex: none;
+  display: flex;
+  padding: var(--space-8) var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.tab {
+  height: 28px;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: 0;
+  background: var(--button-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--button-weight);
+  cursor: pointer;
+}
+.tab:first-child {
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+.tab:last-child {
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+.tab[aria-selected="true"] {
+  background: var(--state-select-face);
+  color: var(--state-select-text);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-12) var(--space-16);
+  user-select: text;
+}
+
+.line {
+  margin: 0 0 var(--space-8);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 0 0 var(--space-8);
+  color: var(--state-danger);
+  overflow-wrap: anywhere;
+}
+
+/* 段の見出し：Dialog の一覧の見出し（.card-section）と同じ */
+.section {
+  display: block;
+  margin: var(--space-12) 0 var(--space-6);
+  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* ヘッダー：名前を画面の字で、値は等幅。行ごとに区切る */
+.headers {
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+}
+.header {
+  display: flex;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-8);
+}
+.header + .header {
+  border-top: 1px solid var(--color-border);
+}
+.name {
+  flex: none;
+  width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+}
+.value {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 本文：長いエラーと同じ、入力欄の地の角の丸い枠 */
+.body {
+  margin: 0;
+  padding: var(--space-8) var(--space-10);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-6);
+  background: var(--color-field);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 足もと：カードの Key footer（.card-footer）と同じ */
+.foot {
+  flex: none;
+  padding: var(--space-10) var(--space-16);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* 要求を止める切り替え（#411。パネルの頭の右）と、止めている数。並べ方は .bar */
+.holding {
+  font-size: var(--text-caption);
+  color: var(--state-warning);
+}
+/* ボタン（.button）と同じ形を小さく */
+.holdButton,
+.layerButton {
+  height: 28px;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--button-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--button-weight);
+  cursor: pointer;
+}
+.holdButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.holdButton:hover:not(:disabled),
+.layerButton:hover {
+  background: var(--button-bg-hover);
+}
+.holdButton[aria-pressed="true"],
+.layerButton[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--state-warning);
+  color: var(--state-warning);
+}
+
+/* 止めている要求を選んだときの、流す・書き換える・捨てるの並び（#411。中身の上）。注意の色の帯（左に太い線）。並べ方は .bar */
+.heldBar {
+  flex: none;
+  padding: var(--space-10) var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+  border-left: 3px solid var(--state-warning);
+  background: color-mix(in srgb, var(--state-warning) 10%, transparent);
+}
+.heldNote {
+  color: var(--state-warning);
+  font-weight: var(--weight-strong);
+}
+
+/* 送り直した通信（#410）・書き換えて流した通信（#411）の印（一覧のメソッドの欄と、中身の要求の行） */
+.resent {
+  color: var(--color-text-dim);
+}
+
+/* 要求を書き換える欄（#410。request_editor.tsx）。中身の代わりに、下の部分に出す */
+.editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 書き換える欄の頭。並べ方は .bar */
+.editHead {
+  flex: none;
+  padding: var(--space-10) var(--space-12);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.editHead .section {
+  margin: 0;
+  color: var(--color-text-strong);
+  font-size: var(--text-body);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.requestLine {
+  display: flex;
+  gap: var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+/* 入力欄は Dialog の入力欄（.card-input）の地と縁 */
+.input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-6);
+  background: var(--color-field);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--state-focus-ring);
+}
+
+.method {
+  flex: none;
+  width: 9ch;
+}
+
+.url {
+  flex: 1;
+}
+
+.area {
+  display: block;
+  width: 100%;
+  resize: vertical;
+}
+
+.editNote {
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* 狭いとき（パネルが 420px 以下）：大きさと時間の列をやめ、ホストとパスに幅を回す */
+@container (max-width: 420px) {
+  .colSize,
+  .colTime {
+    width: 0;
+  }
+  .colMethod {
+    width: 11ch;
+  }
+  .colStatus {
+    width: 7ch;
+  }
+  .optional {
+    padding: 0;
+    font-size: 0;
+  }
+}

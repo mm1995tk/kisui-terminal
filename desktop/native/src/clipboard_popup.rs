@@ -5,7 +5,7 @@
 //! ここからは貼る操作を送らない（macOS のアクセシビリティの許可を要らないようにするため）。Esc は何もせずに隠す。
 //!
 //! - Window はメイン Window とは別の Window（ラベル `LABEL`）。中身はメイン Window と同じ画面（index.html）で、画面側は Window のラベルを見て
-//!   履歴だけを出す（desktop/src/views/clipboard-window/page.tsx）。閉じても隠すだけで、次はそれを出し直す。
+//!   履歴だけを出す（desktop/src/views/clipboard_window/page.tsx）。閉じても隠すだけで、次はそれを出し直す。
 //! - macOS では、Window を起動時に隠したまま作っておき（`prepare`）、全体のキーでは出すだけにする（#693）。wry は webview を
 //!   作るたびに、条件なしにアプリを前に出す（`NSApplication::activate`）。全体のキーで初めて出すときに作ると、その時
 //!   kisui-terminal が前に出て、出している間メイン Window がほかのアプリの上に出る。起動時なら kisui-terminal はもともと前にいる。
@@ -41,7 +41,7 @@ const EVENT_SHOWN: &str = "clipboard-history-shown";
 /// カードの大きさ（論理ピクセル）。
 const WIDTH: f64 = 560.0;
 const HEIGHT: f64 = 440.0;
-/// カードのまわりの、透けた余白（論理ピクセル。tokens.css の `--popup-margin` と同じ。paneGap.test.ts が確かめる）。画面が、
+/// カードのまわりの、透けた余白（論理ピクセル。tokens.css の `--popup-margin` と同じ。tools/checks/window/pane_gap.ts が確かめる）。画面が、
 /// ここにカードの影を描く。Window の影（OS のもの）は使わない：Window の四角い端で切れた影が、カードの丸い角の外に四角く残るため。
 #[cfg(target_os = "macos")]
 const MARGIN: f64 = 48.0;
@@ -179,7 +179,7 @@ fn show(app: &AppHandle) {
     platform::focus(&w);
 }
 
-/// カードの角の丸み（tokens.css の `--radius-plate` の元の値と同じ。paneGap.test.ts が確かめる）。
+/// カードの角の丸み（tokens.css の `--radius-plate` の元の値と同じ。tools/checks/window/pane_gap.ts が確かめる）。
 #[cfg(target_os = "macos")]
 const CARD_RADIUS: f64 = 24.0;
 

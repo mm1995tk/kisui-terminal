@@ -1,4 +1,4 @@
-package settings
+package settings_test
 
 import (
 	"errors"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 	"github.com/mm1995tk/kisui-terminal/support/config"
@@ -68,6 +69,40 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 
 // A crate of a Cargo workspace is served from the root of the workspace, which
 // has the Cargo.lock: a rust-analyzer for each crate would load all of it again.
+// The width and a unit of spaces are one setting: the one of the later file wins.
+func TestLaterIndentWins(t *testing.T) {
+	root, home := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Setenv("HOME", t.TempDir())
+	user, project := filepath.Join(home, "shijimi-editor"), filepath.Join(root, ".shijimi-editor")
+	for _, dir := range []string{user, project} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		user, project, unit string
+		width               int
+	}{
+		{user: `unit = "    "`, project: "tab-width = 3", unit: "", width: 3},
+		{user: "tab-width = 3", project: `unit = "    "`, unit: "    ", width: 4},
+		{user: `unit = "\t"`, project: "tab-width = 3", unit: "\t", width: 3},
+		{user: "tab-width = 3", project: `unit = "\t"`, unit: "\t", width: 3},
+		{user: "tab-width = 3", project: `tab-width = 8, unit = "  "`, unit: "  ", width: 8},
+	} {
+		for dir, indent := range map[string]string{user: c.user, project: c.project} {
+			text := "[[language]]\nname = \"rust\"\nindent = { " + indent + " }\n"
+			if err := os.WriteFile(filepath.Join(dir, "languages.toml"), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		l := load(root).Languages["rust"]
+		if l.IndentUnit != c.unit || l.TabWidth != c.width {
+			t.Errorf("%s, and then %s: unit %q and width %d, want %q and %d", c.user, c.project, l.IndentUnit, l.TabWidth, c.unit, c.width)
+		}
+	}
+}
+
 func TestFindRoot(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
@@ -88,7 +123,7 @@ func TestFindRoot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c, _ := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, _ := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	for _, tt := range []struct{ lang, file, want string }{
 		{"rust", "ws/crate/src/lib.rs", "ws"},
 		{"rust", "ws/own/src/lib.rs", "ws/own"}, // a workspace of its own inside another
@@ -124,8 +159,8 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 			want := load(root)
 			os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 			os.WriteFile(filepath.Join(root, ".shijimi-editor", tc.file), []byte(tc.text), 0o644)
-			c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
-			var cerr *Error
+			c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+			var cerr *settings.Error
 			if !errors.As(err, &cerr) || len(cerr.Problems) != 1 {
 				t.Fatalf("err = %v", err)
 			}
@@ -138,7 +173,7 @@ func TestProjectCannotChooseCommands(t *testing.T) {
 			for name, s := range c.Servers {
 				w := want.Servers[name]
 				if w == nil {
-					server := Server{
+					server := settings.Server{
 						Name:          name,
 						Command:       "",
 						Args:          nil,
@@ -231,16 +266,16 @@ func TestOnSwitchIsNotRequired(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	path := filepath.Join(root, ".shijimi-editor", "config.toml")
 	os.WriteFile(path, []byte("[editor.auto-save.after-delay]\nenable = false\n"), 0o644)
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil || c.Editor.AutoSave {
 		t.Fatalf("auto-save off: auto-save = %v, err = %v", c.Editor.AutoSave, err)
 	}
 	os.WriteFile(path, []byte("[editor.auto-save]\non-switch = \"save\"\n[editor.auto-save.after-delay]\nenable = false\n"), 0o644)
-	if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil {
+	if _, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil {
 		t.Errorf("on-switch = save: %v", err)
 	}
 	os.WriteFile(path, []byte("[editor.auto-save]\non-switch = \"maybe\"\n"), 0o644)
-	if _, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
+	if _, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err == nil {
 		t.Error("on-switch = maybe was accepted")
 	}
 }
@@ -320,7 +355,7 @@ func TestLocalUserOnlyKeys(t *testing.T) {
 	}
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.local.toml"), []byte("[keys.normal]\nx = \"evil\"\n"), 0o644)
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err == nil || c.Keys.Normal["x"] != "mine" {
 		t.Fatalf("a project's [keys] in config.local.toml: err = %v, keys = %+v", err, c.Keys)
 	}
@@ -337,7 +372,7 @@ func TestNixFilesAreNotRead(t *testing.T) {
 		os.WriteFile(filepath.Join(d, "config.nix"), []byte(`{ theme = "x"; editor = ; }`), 0o644)
 		os.WriteFile(filepath.Join(d, "languages.nix"), []byte(`{ language = [ { name = "mylang"; file-types = [ "ml2" ]; } ]; }`), 0o644)
 	}
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err != nil || len(c.Warnings) != 0 || len(c.Sources) != 0 {
 		t.Fatalf("err = %v, warnings = %v, sources = %v", err, c.Warnings, c.Sources)
 	}
@@ -397,7 +432,7 @@ func TestUserOnlySectionsInProjectAreErrors(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[keys.normal]\nl = \":sh evil\"\n"), 0o644)
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 	if err == nil {
 		t.Fatal("a project's [keys] must be an error")
 	}
@@ -457,20 +492,28 @@ func TestServerConfigMergesByKey(t *testing.T) {
 	}
 }
 
-func TestMergeConfigNested(t *testing.T) {
-	base := map[string]any{"a": map[string]any{"x": 1, "y": 2}, "l": []any{1, 2}}
-	over := map[string]any{"a": map[string]any{"y": 3}, "l": []any{9}}
-	m := mergeConfig(base, over).(map[string]any)
-	a := m["a"].(map[string]any)
-	if a["x"] != 1 || a["y"] != 3 || len(m["l"].([]any)) != 1 {
-		t.Fatalf("merged = %#v", m)
+func TestServerConfigMergesTheTablesInIt(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	dir := filepath.Join(root, ".shijimi-editor")
+	os.MkdirAll(dir, 0o755)
+	for name, config := range map[string]string{"languages.toml": "a = { x = 1, y = 2 }, l = [1, 2]", "languages.local.toml": "a = { y = 3 }, l = [9]"} {
+		os.WriteFile(filepath.Join(dir, name), []byte("[language-server.gopls]\nconfig = { "+config+" }\n"), 0o644)
+	}
+	m := goplsConfig(t, root)
+	if want := map[string]any{"x": int64(1), "y": int64(3)}; !reflect.DeepEqual(m["a"], want) {
+		t.Errorf("a table = %#v, want %#v", m["a"], want)
+	}
+	if want := []any{int64(9)}; !reflect.DeepEqual(m["l"], want) { // an array is replaced
+		t.Errorf("an array = %#v, want %#v", m["l"], want)
 	}
 }
 
-var nightly = Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}
+var nightly = settings.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}
 
 func TestNightlyReadsItsOwnUserDir(t *testing.T) {
-	o := Options{DirSuffix: "", Sections: nil, NoProject: false}
+	o := settings.Options{DirSuffix: "", Sections: nil, NoProject: false}
 	root := t.TempDir()
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
@@ -497,7 +540,7 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 	}
 
 	// The stable build never looks at the nightly directory.
-	o = Options{DirSuffix: "", Sections: nil, NoProject: false}
+	o = settings.Options{DirSuffix: "", Sections: nil, NoProject: false}
 	c = loadWith(root, o)
 	if c.Editor.Theme != "stable" || c.Keys.Normal["x"] != "a" {
 		t.Fatalf("stable must read shijimi-editor: %+v %+v", c.Editor, c.Keys)
@@ -505,12 +548,12 @@ func TestNightlyReadsItsOwnUserDir(t *testing.T) {
 }
 
 // load is Load for a configuration that must be valid, with no Options.
-func load(root string) *Config {
-	return loadWith(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
+func load(root string) *settings.Config {
+	return loadWith(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
 }
 
-func loadWith(root string, o Options) *Config {
-	c, err := Load(root, o)
+func loadWith(root string, o settings.Options) *settings.Config {
+	c, err := settings.Load(root, o)
 	if err != nil {
 		panic(err)
 	}
@@ -532,7 +575,7 @@ func TestSections(t *testing.T) {
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("colour = \"red\"\n[editor]\nwatch-files = false\nsize = 3\n"), 0o644)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("colour = \"blue\"\n"), 0o644)
-	sec := Section{
+	sec := settings.Section{
 		Name: "test",
 		New: func() (any, config.Bound) {
 			v := testValue{colours: nil}
@@ -542,7 +585,7 @@ func TestSections(t *testing.T) {
 			).On(&v)
 		},
 	}
-	c, err := Load(root, Options{Sections: []Section{sec}, DirSuffix: "", NoProject: false})
+	c, err := settings.Load(root, settings.Options{Sections: []settings.Section{sec}, DirSuffix: "", NoProject: false})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,13 +599,13 @@ func TestSections(t *testing.T) {
 		t.Fatal("a section that was not registered has a Value")
 	}
 	// Without the section, its keys are not read: a warning, not an error.
-	if c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil || len(c.Warnings) == 0 {
+	if c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false}); err != nil || len(c.Warnings) == 0 {
 		t.Fatalf("a key no one reads: err = %v", err)
 	}
 }
 
 // loadIn is load for a project whose config.toml says text.
-func loadIn(t *testing.T, text string) *Config {
+func loadIn(t *testing.T, text string) *settings.Config {
 	t.Helper()
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -649,8 +692,8 @@ func TestPRHosts(t *testing.T) {
 		"[pr]\nhosts = \"gitlab\"\n":                        dict.Dict.ConfigErrorType,
 	} {
 		os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte(text), 0o644)
-		_, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
-		var cerr *Error
+		_, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+		var cerr *settings.Error
 		if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || !dicttest.Is(cerr.Problems[0].Reason, why) {
 			t.Errorf("%q: err = %v", text, err)
 		}
@@ -660,8 +703,8 @@ func TestPRHosts(t *testing.T) {
 	// a project does not name hosts
 	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 	os.WriteFile(filepath.Join(root, ".shijimi-editor", "config.toml"), []byte("[pr.hosts]\n\"github.com\" = \"gitlab\"\n"), 0o644)
-	c, err := Load(root, Options{DirSuffix: "", Sections: nil, NoProject: false})
-	var cerr *Error
+	c, err := settings.Load(root, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	var cerr *settings.Error
 	if !errors.As(err, &cerr) || len(cerr.Problems) != 1 || !dicttest.Is(cerr.Problems[0].Reason, dict.Dict.ConfigErrorUserOnly) || cerr.Problems[0].Key != "pr" {
 		t.Errorf("in a project: err = %v", err)
 	}

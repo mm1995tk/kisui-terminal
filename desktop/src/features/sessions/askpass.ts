@@ -1,4 +1,4 @@
-// ssh の質問の Dialog（views/main-window/dialogs/sessions/AskpassDialog.tsx）に出す、質問を出した接続の行き先のマシン。
+// ssh の質問の Dialog（views/main_window/dialogs/sessions/askpass_dialog.tsx）に出す、質問を出した接続の行き先のマシン。
 // 質問の文（prompt）は、つなぎ先のサーバーが決められる。別のマシンの質問と取り違えないよう、Dialog は
 // どのマシンへの接続の質問かを、質問の文とは別の所に出す。その中身（名前・ssh の行き先・色）をここで決める。
 // 行き先は、native 側が ssh を起こすときに決めた値（AskpassRequest の target）で、つなぎ先のサーバーは変えられない。
@@ -32,4 +32,39 @@ export function askpassMachine(
     ...(target !== LOCAL && label !== target ? { target } : {}),
     ...(color !== undefined ? { color } : {}),
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const machines: Machine[] = [
+    { target: "user@web1.example", name: "本番" },
+    { target: "build" },
+  ];
+  const colors = { "user@web1.example": "#8fb4ff", build: "#e5b567" };
+
+  describe("ssh の質問の Dialog に出すマシン（askpass.ts）", () => {
+    it("名前を付けたマシンは、サイドバーに出る名前と ssh の行き先の両方を出す", () => {
+      expect(
+        askpassMachine(machines, colors, "user@web1.example"),
+      ).toStrictEqual({
+        label: "本番",
+        target: "user@web1.example",
+        color: "#8fb4ff",
+      });
+    });
+
+    it("名前を付けていないマシンは、ssh の行き先を名前として 1 回だけ出す", () => {
+      expect(askpassMachine(machines, colors, "build")).toStrictEqual({
+        label: "build",
+        color: "#e5b567",
+      });
+    });
+
+    it("一覧に無い行き先（足すためにつないでいる最中のマシン）は、行き先を名前にし、色は付けない", () => {
+      expect(askpassMachine(machines, colors, "new-host")).toStrictEqual({
+        label: "new-host",
+      });
+    });
+  });
 }

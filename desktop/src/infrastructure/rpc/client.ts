@@ -28,17 +28,11 @@ export interface Transport {
 }
 
 export interface ClientOptions {
-  /**
-   * 始まりの目印 `@@shj-rpc 1@@` を待つか。既定は待つ（ssh 越し）。
-   * 待つ間は、目印の行より前の行を全部捨てる。
-   */
-  waitForMarker?: boolean;
   /** 読めない行や、対応する要求の無い応答など、捨てたものの報告先（ログ用）。 */
   onDiscard?: (reason: string, line: string) => void;
 }
 
 type NotificationHandler<P> = (params: P) => void;
-type AnyNotificationHandler = (method: string, params: unknown) => void;
 
 interface Pending {
   resolve: (v: unknown) => void;
@@ -48,25 +42,19 @@ interface Pending {
 export class Client {
   private readonly transport: Transport;
   private readonly onDiscard?: (reason: string, line: string) => void;
-  private ready: boolean;
+  /** 始まりの目印 `@@shj-rpc 1@@` を受け取ったか。受け取るまでの行は、全部捨てる */
+  private ready = false;
   private buf = "";
   private nextId = 1;
   private closed = false;
   private closeReason?: string;
   private readonly pending = new Map<Id, Pending>();
   private readonly handlers = new Map<string, Set<(params: unknown) => void>>();
-  private readonly anyHandlers = new Set<AnyNotificationHandler>();
   private readonly closeHandlers = new Set<(reason?: string) => void>();
 
   constructor(transport: Transport, opts: ClientOptions = {}) {
     this.transport = transport;
-    this.ready = !(opts.waitForMarker ?? true);
     this.onDiscard = opts.onDiscard;
-  }
-
-  /** 始まりの目印を受け取ったか（目印を待たない設定なら最初から true）。 */
-  get isReady(): boolean {
-    return this.ready;
   }
 
   get isClosed(): boolean {
@@ -121,14 +109,6 @@ export class Client {
     set.add(h);
     return () => {
       set.delete(h);
-    };
-  }
-
-  /** どの通知でも受ける（知らないメソッド名も含む）。ログや手元での確かめ用。 */
-  onAny(handler: AnyNotificationHandler): () => void {
-    this.anyHandlers.add(handler);
-    return () => {
-      this.anyHandlers.delete(handler);
     };
   }
 
@@ -240,9 +220,150 @@ export class Client {
         );
       }
     };
-    for (const h of [...this.anyHandlers]) guard(() => h(method, params));
     const set = this.handlers.get(method);
     if (!set) return;
     for (const h of [...set]) guard(() => h(params));
   }
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  /** 始まりの目印を受けたクライアント。got は、届いた notify の本文。 */
+  function setup(marker = true) {
+    const sent: any[] = [];
+    const discards: string[] = [];
+    let closed = false;
+    const c = new Client(
+      {
+        write: (text) => void sent.push(JSON.parse(text)),
+        close: () => void (closed = true),
+      },
+      { onDiscard: (r) => discards.push(r) },
+    );
+    const got: string[] = [];
+    c.on("notify", (p) => got.push(p.text));
+    if (marker) c.feed(`${MARKER}\n`);
+    return { c, sent, discards, got, closed: () => closed };
+  }
+  const line = (o: object) => JSON.stringify({ jsonrpc: VERSION, ...o }) + "\n";
+  const notify = (text: string) =>
+    line({ method: "notify", params: { level: "info", text } });
+
+  describe("要求と応答", () => {
+    it("要求に id を付けて送り、返事が前後しても取り違えない", async () => {
+      const { c, sent } = setup();
+      const a = c.request("server.info", {});
+      const b = c.request("workspace.rename", { id: "w1", name: "a" });
+      const [ida, idb] = sent.map((m) => m.id);
+      expect(ida).not.toBe(idb);
+      expect(sent[1]).toStrictEqual({
+        jsonrpc: "2.0",
+        id: idb,
+        method: "workspace.rename",
+        params: { id: "w1", name: "a" },
+      });
+      c.feed(line({ id: idb, result: { b: 1 } }));
+      c.feed(line({ id: ida, result: { a: 1 } }));
+      expect([await a, await b]).toStrictEqual([{ a: 1 }, { b: 1 }]);
+    });
+
+    it("エラー応答は、コードを持つ RpcError で失敗する。待っていない応答は捨てる", async () => {
+      const { c, sent, discards } = setup();
+      const p = c.request("term.close", { termId: "t1" });
+      const error = { code: ErrorCode.NotFound, message: "no such terminal" };
+      c.feed(line({ id: sent[0].id, error }));
+      await expect(p).rejects.toThrow(new RpcError(error));
+      c.feed(line({ id: sent[0].id, result: {} }));
+      c.feed(line({ id: null, error }));
+      expect(discards.length).toBe(2);
+    });
+
+    it("接続が閉じたら、待っていた要求も以後の要求も失敗する。目印が来ないまま閉じたときも", async () => {
+      for (const marker of [true, false]) {
+        const { c, closed } = setup(marker);
+        const p = c.request("session.ping", {});
+        let why: string | undefined;
+        c.onClose((r) => (why = r));
+        c.close("eof");
+        for (const asked of [p, c.request("session.ping", {})])
+          await expect(asked).rejects.toThrow(new ConnectionClosedError("eof"));
+        expect(why).toBe("eof");
+        expect(closed()).toBe(true);
+      }
+    });
+
+    it("shj からの要求には method_not_found を返す", () => {
+      const { c, sent } = setup();
+      c.feed(line({ id: 1, method: "future.ask", params: {} }));
+      expect(sent[0]).toMatchObject({
+        id: 1,
+        error: { code: ErrorCode.MethodNotFound },
+      });
+    });
+  });
+
+  describe("通知", () => {
+    it("種類ごとに受け取り、外すと届かない。知らない通知は無視する", () => {
+      const { c, got, discards } = setup();
+      const shown: unknown[] = [];
+      const off = c.on("pane.show", (p) => shown.push(p));
+      const show = line({ method: "pane.show", params: { workspaceId: "w" } });
+      c.feed(show + line({ method: "future.thing", params: { x: 1 } }));
+      off();
+      c.feed(show);
+      expect(shown).toStrictEqual([{ workspaceId: "w" }]);
+      expect([...got, ...discards]).toStrictEqual([]);
+    });
+
+    it("受け取る側が例外を投げても、続きの通知を処理する", () => {
+      const { c, got, discards } = setup();
+      c.on("pane.show", () => {
+        throw new Error("boom");
+      });
+      c.feed(line({ method: "pane.show", params: {} }) + notify("ok"));
+      expect(got).toStrictEqual(["ok"]);
+      expect(discards).toStrictEqual(["handler for pane.show threw: boom"]);
+    });
+
+    it("送る通知には id を付けない", () => {
+      const { c, sent } = setup();
+      c.notify("term.ack", { termId: "t1", seq: 5 });
+      expect(sent).toStrictEqual([
+        {
+          jsonrpc: "2.0",
+          method: "term.ack",
+          params: { termId: "t1", seq: 5 },
+        },
+      ]);
+    });
+  });
+
+  describe("行の切り分け", () => {
+    const text = "日本語\nの中の改行";
+    it.each([
+      ["途中で切れて届く", [...notify(text)], [text]],
+      [
+        "1 回に複数の行・CRLF・空行",
+        [`${notify("a").trim()}\r\n\n${notify("b")}{"jsonrpc"`],
+        ["a", "b"],
+      ],
+      [
+        "読めない行は捨てて、続きを読む",
+        ["not json\n", '{"jsonrpc":"1.0","method":"notify"}\n', notify("ok")],
+        ["ok"],
+      ],
+    ])("%s", (_, chunks, want) => {
+      const { c, got } = setup();
+      for (const chunk of chunks) c.feed(chunk);
+      expect(got).toStrictEqual(want);
+    });
+
+    it("始まりの目印より前の行は、JSON に見えるものも含めて捨てる。目印が途中で切れても、CRLF でも見つけ、同じ塊の続きは読む", () => {
+      const { c, got } = setup(false);
+      c.feed(`Welcome to host (motd)\r\n${notify("before")}@@shj-`);
+      c.feed(`rpc 1@@\r\n${notify("after")}`);
+      expect(got).toStrictEqual(["after"]);
+    });
+  });
 }

@@ -1,7 +1,7 @@
-// 設定の Dialog と、その Shortcut の Dialog の中のキーの判定。入力欄の中のキーは、入力欄が受ける。案内（placeKeys.ts）はこれと合っていること（placeKeys.test.ts）。
-import type { KeyLike } from "../commands/guiKeys.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import { pickerKey, type PickerKey } from "../sessions/machineList.ts";
+// 設定の Dialog と、その Shortcut の Dialog の中のキーの判定。入力欄の中のキーは、入力欄が受ける。案内（place_keys.ts）がこれと合っていることは、desktop/tests/place_keys.ts が確かめる。
+import type { KeyLike } from "../commands/gui_keys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import { pickerKey, type PickerKey } from "../sessions/machine_list.ts";
 
 /** 設定の Dialog の一覧のキーが表す動き。 */
 export type SettingsKey =

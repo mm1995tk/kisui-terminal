@@ -47,7 +47,7 @@ func (s *State) SyncHeads() {
 			continue
 		}
 		h := NewTab(buffer.NewReadOnly(t.Buf.Path, s.headText(f)))
-		h.Buf.UseTabs = t.Buf.UseTabs
+		h.Buf.IndentLike(t.Buf)
 		h.Buf.Cur = h.Buf.ClampPos(buffer.Pos{Row: t.Buf.Cur.Row, Col: 0})
 		h.Buf.ScrollRow = min(t.Buf.ScrollRow, max(0, len(h.Buf.Lines)-1))
 		t.head.tab, t.head.rev = h, s.diff.Head()

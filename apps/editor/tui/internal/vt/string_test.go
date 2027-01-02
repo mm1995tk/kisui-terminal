@@ -1,4 +1,4 @@
-package vt
+package vt_test
 
 import (
 	"testing"

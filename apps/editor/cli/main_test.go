@@ -1,17 +1,19 @@
-package cli
+package cli_test
 
 import (
 	"os"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/cli"
 )
 
+// asShj in the environment makes the test binary the shj command.
+const asShj = "SHJ_TEST_AS_SHJ"
+
 func TestMain(m *testing.M) {
-	if os.Getenv(inPaneEnv) != "" { // the shj of hidden_test.go
-		code, problem, ok := runInPane(os.Args[1:])
-		if !ok {
-			code, problem = notInPane, ""
-		}
-		exitAfterPane(code, problem)
+	if os.Getenv(asShj) != "" {
+		cli.Main()
+		return
 	}
 	// Keep the developer's own config out of the cores.
 	dir, err := os.MkdirTemp("", "shijimi-cli-test")

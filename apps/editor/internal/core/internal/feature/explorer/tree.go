@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Node is a file or directory in the file tree.
@@ -19,6 +20,7 @@ type Node struct {
 	isDir    bool
 	expanded bool
 	loaded   bool
+	modTime  time.Time // of the folder when it was last read (modTime)
 	depth    int
 	parent   *Node
 	children []*Node
@@ -56,6 +58,7 @@ func Unread(root string) *Tree {
 		expanded: true,
 		depth:    -1,
 		loaded:   false,
+		modTime:  time.Time{},
 		parent:   nil,
 		children: nil,
 	}
@@ -74,7 +77,22 @@ func Unread(root string) *Tree {
 
 var hiddenNames = map[string]bool{".git": true}
 
+// modTime is when an entry was last added to, removed from or renamed in the
+// folder at path, or the zero time when it cannot be read.
+func modTime(path string) time.Time {
+	st, err := os.Stat(path)
+	if err != nil {
+		return time.Time{}
+	}
+	return st.ModTime()
+}
+
+// outdated reports whether the folder n has other entries on disk than when it
+// was read, or was never read.
+func (n *Node) outdated() bool { return !n.loaded || !modTime(n.Path).Equal(n.modTime) }
+
 func (t *Tree) load(n *Node) {
+	n.modTime = modTime(n.Path) // before the entries: a change in between is found later
 	entries, err := os.ReadDir(n.Path)
 	n.loaded = true
 	if err != nil {
@@ -103,6 +121,7 @@ func (t *Tree) load(n *Node) {
 				isDir:    isDir,
 				expanded: false,
 				loaded:   false,
+				modTime:  time.Time{},
 				depth:    0,
 				parent:   nil,
 				children: nil,
@@ -143,22 +162,29 @@ func (t *Tree) flatten() {
 	t.sel = clamp(t.sel, 0, max(0, len(t.flat)-1))
 }
 
-// Refresh reloads every expanded directory from disk.
+// loadOpen reads the folder n, and the open folders in it.
+func (t *Tree) loadOpen(n *Node) {
+	t.load(n)
+	for _, c := range n.children {
+		if c.isDir && c.expanded {
+			t.loadOpen(c)
+		}
+	}
+}
+
+// Refresh reloads every expanded directory from disk, and the marks of git.
 func (t *Tree) Refresh() {
+	t.reread()
+	t.LoadGitStatus()
+}
+
+// reread reloads every expanded directory from disk.
+func (t *Tree) reread() {
 	var selPath string
 	if n := t.Selected(); n != nil {
 		selPath = n.Path
 	}
-	var walk func(n *Node)
-	walk = func(n *Node) {
-		if n.isDir && n.expanded {
-			t.load(n)
-			for _, c := range n.children {
-				walk(c)
-			}
-		}
-	}
-	walk(t.root)
+	t.loadOpen(t.root)
 	t.flatten()
 	for i, n := range t.flat { // keep the cursor on the same entry when rows shift
 		if n.Path == selPath {
@@ -166,21 +192,28 @@ func (t *Tree) Refresh() {
 		}
 	}
 	t.sel = clamp(t.sel, 0, max(0, len(t.flat)-1))
-	t.LoadGitStatus()
 }
 
-// RefreshTicks is how many watch ticks pass between reloads of the tree
-// (directory contents and git marks), so changes made outside the editor show
-// up.
+// moved reports whether a folder whose entries show has other ones on disk.
+func (t *Tree) moved() bool {
+	return t.root.outdated() || slices.ContainsFunc(t.flat, func(n *Node) bool { return n.isDir && n.expanded && n.outdated() })
+}
+
+// RefreshTicks is how many watch ticks pass between reloads of the tree with
+// its git marks, so changes made outside the editor show up. Entries that come
+// and go show at the next tick (Tick).
 const RefreshTicks = 3
 
 // Tick is a watch tick: the tree is reloaded when it is due, or when open
-// files changed on disk (changed).
+// files changed on disk (changed). Before that, only the entries are, when they
+// are not those on disk (a git pull): asking git for the marks costs more.
 func (t *Tree) Tick(changed bool) {
 	t.ticks++
 	if changed || t.ticks >= RefreshTicks {
 		t.ticks = 0
 		t.Refresh()
+	} else if t.moved() {
+		t.reread()
 	}
 }
 
@@ -295,14 +328,15 @@ func (t *Tree) NotOpened(o Open) []Outcome {
 	return nil
 }
 
-// Toggle expands or collapses the directory n.
+// Toggle expands or collapses the directory n. A folder that is expanded shows what
+// is on disk now: nothing follows the disk while it is closed.
 func (t *Tree) Toggle(n *Node) {
 	if !n.isDir {
 		return
 	}
 	n.expanded = !n.expanded
-	if n.expanded && !n.loaded {
-		t.load(n)
+	if n.expanded {
+		t.loadOpen(n)
 	}
 	t.flatten()
 }
@@ -335,7 +369,7 @@ func (t *Tree) Reveal(path string) {
 	}
 	cur := t.root
 	for part := range strings.SplitSeq(rel, string(filepath.Separator)) {
-		if !cur.loaded {
+		if cur.outdated() {
 			t.load(cur)
 		}
 		var next *Node
@@ -348,11 +382,9 @@ func (t *Tree) Reveal(path string) {
 		if next == nil {
 			break
 		}
-		if next.isDir {
+		if next.isDir && !next.expanded {
 			next.expanded = true
-			if !next.loaded {
-				t.load(next)
-			}
+			t.loadOpen(next) // as Toggle does
 		}
 		cur = next
 	}
@@ -384,7 +416,7 @@ func (t *Tree) Restore(expanded []string, selected string) {
 	}
 	var walk func(n *Node)
 	walk = func(n *Node) {
-		if !n.loaded {
+		if n.outdated() {
 			t.load(n)
 		}
 		for _, c := range n.children {

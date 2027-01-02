@@ -124,13 +124,13 @@ func Rule(no int) Line {
 
 // Source is line row of the n lines that line gives, colored by lc (the
 // per-rune colors of syntax.Colors, may be nil), with indent guides unit
-// columns apart (0 for none). Every line of source in an editor pane is made by
+// columns apart (0 for none) and tabs tab columns wide. Every line of source in an editor pane is made by
 // it: a line of a tab, and either side of a diff.
-func Source(n int, line func(int) []rune, lc []string, row, unit int) Line {
+func Source(n int, line func(int) []rune, lc []string, row, unit, tab int) Line {
 	indent := 0
 	var guides []int
 	if unit > 0 {
-		indent = guide.Width(n, line, row)
+		indent = guide.Width(n, line, row, tab)
 		guides = guide.Cols(indent, unit)
 	}
 	return Line{

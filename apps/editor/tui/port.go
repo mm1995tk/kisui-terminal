@@ -20,9 +20,7 @@ import (
 // over SSH.
 func (a *App) WriteClipboard(s string) {
 	core.WriteSystemClipboard(s)
-	if a.caret != nil {
-		_ = a.caret.Send([]byte(ansi.SetSystemClipboard(s)))
-	}
+	_ = a.out.Send([]byte(ansi.SetSystemClipboard(s)))
 }
 
 // ReadClipboard is answered by readClipboard as soon as the core is done with the message
@@ -45,22 +43,15 @@ func (a *App) readClipboard() []core.Effect {
 	return effs
 }
 
-// openExternal opens a URL in the browser of this machine, and isRemoteSession
-// says whether that would be seen. The tests replace them.
-var (
-	openExternal    = core.OpenExternal
-	isRemoteSession = core.IsRemoteSession
-)
-
 // OpenURL opens u with the opener of this machine and tells the core how it went
 // (core.OpenURLResult). Over SSH a browser opened here would not appear on the
 // user's screen, so it does not try.
 func (a *App) OpenURL(u core.URLToOpen) {
 	a.later = append(a.later, func() tea.Msg {
-		if isRemoteSession() {
+		if core.IsRemoteSession() {
 			return core.OpenURLResult{Asked: u, Err: core.RemoteSessionError{}}
 		}
-		return core.OpenURLResult{Asked: u, Err: openExternal(u.URL)}
+		return core.OpenURLResult{Asked: u, Err: core.OpenExternal(u.URL)}
 	})
 }
 

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -12,9 +12,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-func ctlCall(a *State, r ctl.Request) ctl.Response {
+func ctlCall(a *editor, r ctl.Request) ctl.Response {
 	ch := make(chan agentlink.Answer, 1)
-	for _, e := range a.handleCtl(event.CtlCall{Req: r, Reply: ch}) {
+	for _, e := range a.HandleEvent(event.CtlCall{Req: r, Reply: ch}) {
 		if rc, ok := e.(event.ReplyCtl); ok {
 			rc.To <- rc.Resp
 		}
@@ -37,8 +37,8 @@ func TestCtlDiffTurnsOnGitDiffMode(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("diff: %+v", r)
 	}
-	if !a.desk.Diff().On() || a.desk.CurText() == nil || a.desk.CurText().Buf.Path != f {
-		t.Errorf("on=%v cur=%v", a.desk.Diff().On(), a.desk.CurText())
+	if !a.Facts().DiffOn || a.Facts().Cur.Text() == nil || a.Facts().Cur.Text().Buf.Path != f {
+		t.Errorf("on=%v cur=%v", a.Facts().DiffOn, a.Facts().Cur.Text())
 	}
 }
 
@@ -79,8 +79,8 @@ func TestCtlExec(t *testing.T) {
 			Path:  "",
 			Text:  "",
 			Stops: nil,
-		}); r.OK || a.pal.Open() {
-			t.Errorf("%s should need a human: %+v open=%v", line, r, a.pal.Open())
+		}); r.OK || inside(a).Pal.Open() {
+			t.Errorf("%s should need a human: %+v open=%v", line, r, inside(a).Pal.Open())
 		}
 	}
 	if r := ctlCall(a, ctl.Request{
@@ -93,7 +93,7 @@ func TestCtlExec(t *testing.T) {
 	}); r.OK {
 		t.Errorf("empty: %+v", r)
 	}
-	a.desk.CurText().Buf.Dirty = true
+	a.Facts().Cur.Text().Buf.Dirty = true
 	for range 2 {
 		if r := ctlCall(a, ctl.Request{
 			Cmd:   "exec",
@@ -106,8 +106,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.desk.All()) != 1 || a.ask.Current() != nil {
-		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(a.desk.All()), a.ask.Current())
+	if len(inside(a).Desk.All()) != 1 || inside(a).Ask.Current() != nil {
+		t.Errorf("tab lost or a question left open: tabs=%d asked=%v", len(inside(a).Desk.All()), inside(a).Ask.Current())
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "exec",
@@ -126,7 +126,7 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	f := filepath.Join(dir, "b.txt")
 	os.WriteFile(f, []byte("1\n"), 0o644)
 	a := newCoreAt(dir, "")
-	a.regions.SetFocus(regions.FocusExplorer)
+	inside(a).Regions.SetFocus(regions.FocusExplorer)
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
 		Path:  f,
@@ -137,8 +137,8 @@ func TestCtlOpenOpensTheFileAndFocusesTheEditor(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("open: %+v", r)
 	}
-	if a.desk.CurText() == nil || a.desk.CurText().Buf.Path != f || a.regions.Focus() != regions.FocusEditor {
-		t.Errorf("cur=%v focus=%v", a.desk.CurText(), a.regions.Focus())
+	if a.Facts().Cur.Text() == nil || a.Facts().Cur.Text().Buf.Path != f || a.Facts().Focus != regions.FocusEditor {
+		t.Errorf("cur=%v focus=%v", a.Facts().Cur.Text(), a.Facts().Focus)
 	}
 	if r := ctlCall(a, ctl.Request{
 		Cmd:   "open",
@@ -162,10 +162,10 @@ func TestCtlExecLeavesNoQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	a.desk.CurText().Buf.Insert("x")
-	a.files().Open(files[1])
+	a.Facts().Cur.Text().Buf.Insert("x")
+	inside(a).Files.Open(files[1])
 	r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":bc", Op: "", Path: "", Text: "", Stops: nil})
-	if r.OK || a.ask.Current() != nil || a.out.ui.(*testFront).exited {
-		t.Errorf("answer %+v, asked %v", r, a.ask.Current())
+	if r.OK || inside(a).Ask.Current() != nil || a.front.exited {
+		t.Errorf("answer %+v, asked %v", r, inside(a).Ask.Current())
 	}
 }

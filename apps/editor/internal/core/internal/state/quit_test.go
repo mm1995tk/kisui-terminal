@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"slices"
@@ -15,21 +15,21 @@ import (
 // was open is there again after n.
 func TestAskQuitTakesTheKeys(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.desk.CurText().Buf.Insert("y")
-	a.pal.Show(a.root, ">")
-	a.ask.Open(ops.Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
+	a.Facts().Cur.Text().Buf.Insert("y")
+	inside(a).Pal.Show(a.Facts().Root, ">")
+	inside(a).Ask.Open(ops.Question{Prompt: msg.S("really?"), Yes: msg.S("Do"), No: msg.S("Keep"), OnYes: nil, OnNo: nil, Discards: false})
 	a.Leaving().AskQuit()
 	a.Leaving().AskQuit()
 	if p := popupNamed(t, a, view.PopupConfirm); p.Title != dict.Current().CloseAsk(1) {
 		t.Fatalf("asked %q", p.Title)
 	}
 	pressKeys(a, "q", "ctrl+q", "enter")
-	if !a.ask.Leaving() || a.pal.Input().Value() != ">" {
-		t.Fatalf("asked %v, the palette has %q", a.ask.Current(), a.pal.Input().Value())
+	if !inside(a).Ask.Leaving() || inside(a).Pal.Input().Value() != ">" {
+		t.Fatalf("asked %v, the palette has %q", inside(a).Ask.Current(), inside(a).Pal.Input().Value())
 	}
 	pressKeys(a, "n")
-	if a.ask.Leaving() || !a.ask.Asking() || !a.pal.Open() {
-		t.Errorf("after n: asked %v, palette %v", a.ask.Current(), a.pal.Open())
+	if inside(a).Ask.Leaving() || !inside(a).Ask.Asking() || !inside(a).Pal.Open() {
+		t.Errorf("after n: asked %v, palette %v", inside(a).Ask.Current(), inside(a).Pal.Open())
 	}
 }
 
@@ -38,20 +38,20 @@ func TestAskQuitTakesTheKeys(t *testing.T) {
 func TestQuitAsks(t *testing.T) {
 	for _, focus := range []regions.Focus{regions.FocusEditor, regions.FocusTerminal} {
 		a := newCoreWithText(t, "x\n")
-		a.desk.CurText().Buf.Insert("y")
-		a.regions.SetFocus(focus)
-		f := a.out.ui.(*testFront)
+		a.Facts().Cur.Text().Buf.Insert("y")
+		inside(a).Regions.SetFocus(focus)
+		f := a.front
 		for _, no := range []string{"n", "esc", "ctrl+c"} {
 			pressKeys(a, "ctrl+q")
 			p := popupNamed(t, a, view.PopupConfirm)
 			if got := answers(p); p.Title != dict.Current().QuitUnsaved(1) || !slices.Equal(got, []string{"y " + dict.Current().ConfirmQuit(), "n " + dict.Current().ConfirmEdit()}) {
 				t.Fatalf("asked %q, answers %q", p.Title, got)
 			}
-			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || a.ask.Current() == nil {
+			if pressKeys(a, "ctrl+q", "enter", "q"); f.exited || inside(a).Ask.Current() == nil {
 				t.Fatal("answered by a key that is not an answer")
 			}
-			if pressKeys(a, no); f.exited || a.ask.Current() != nil || a.regions.Focus() != focus {
-				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, a.ask.Current(), a.regions.Focus())
+			if pressKeys(a, no); f.exited || inside(a).Ask.Current() != nil || a.Facts().Focus != focus {
+				t.Fatalf("%s: quit %v, asked %v, focus %v", no, f.exited, inside(a).Ask.Current(), a.Facts().Focus)
 			}
 		}
 		if pressKeys(a, "ctrl+q", "y"); !f.exited {
@@ -72,8 +72,8 @@ func answers(p view.Popup) []string {
 // Asking with Ctrl+Q and then closing the pane does not lose the changes.
 func TestAskQuitAfterQuit(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
-	a.desk.CurText().Buf.Insert("y")
-	f := a.out.ui.(*testFront)
+	a.Facts().Cur.Text().Buf.Insert("y")
+	f := a.front
 	a.Leaving().Quit()
 	a.Leaving().AskQuit()
 	if f.exited {
@@ -91,7 +91,7 @@ func TestQuitFromFirstScreen(t *testing.T) {
 		a := newCoreAt(t.TempDir(), "")
 		a.SetFocus(focus)
 		pressKeys(a, "space", "q", "q")
-		if !a.out.ui.(*testFront).exited {
+		if !a.front.exited {
 			t.Errorf("with the focus on %v, Space q q does not quit", focus)
 		}
 	}

@@ -4,14 +4,15 @@
 import { createSignal, untrack } from "solid-js";
 
 import { T } from "../../../i18n/index.ts";
-import type { PageTabs } from "../../apps/pageTabs.ts";
+import type { PageTabs } from "../../apps/page_tabs.ts";
 import type { AppStates } from "../../apps/states.ts";
 import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import type { Workspaces } from "../controller.ts";
 import { displayTabOf, mixedOf, renameMixed } from "../mixed.ts";
-import { nameErrorText, refKey, renamePage } from "../model.ts";
-import { band } from "../rows.ts";
+import { refKey, renamePage } from "../model.ts";
+import { nameErrorText } from "../names.ts";
+import { band } from "../machine_bands.ts";
 
 /** タブの名前を変える操作を作る。 */
 export function createTabRenaming(deps: {

@@ -1,25 +1,28 @@
-package syntax
+package syntax_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/syntax"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
 )
 
 // Until an edit is lexed, unchanged lines keep their colors and edited ones
 // have none, even when lines were inserted above.
-func TestAlignColors(t *testing.T) {
-	lexed := []string{"a", "b", "c"}
-	colors := [][]string{{"1"}, {"2"}, {"3"}}
-	got := alignColors(lexed, colors, [][]rune{[]rune("a"), []rune("x"), []rune("y"), []rune("c")})
-	want := [][]string{{"1"}, nil, nil, {"3"}}
-	for i := range want {
-		if len(got[i]) != len(want[i]) || len(got[i]) > 0 && got[i][0] != want[i][0] {
-			t.Fatalf("line %d = %v, want %v", i, got[i], want[i])
-		}
+func TestColorsOfUnchangedLines(t *testing.T) {
+	b := bufferOf("package a", "var x int", "func f() {}")
+	h := syntax.NewHighlighter("a.go")
+	h.Apply(h.Lex(b)())
+	lexed := slices.Clone(h.Colors(b))
+	b.Lines = bufferOf("package a", "type T int", "type U int", "func f() {}").Lines
+	b.Version++
+	got, want := h.Colors(b), [][]string{lexed[0], nil, nil, lexed[2]}
+	if !slices.EqualFunc(got, want, slices.Equal) || got[0][0] == "" || got[3][0] == "" {
+		t.Fatalf("colors = %q, want %q", got, want)
 	}
 }
 
@@ -38,7 +41,7 @@ func TestColorsGoComment(t *testing.T) {
 		"//nolint", "//nolint // why", "//nolintx",
 	}
 	want := []string{com, com, pre, pre, pre, pre, com, pre, pre, com}
-	got := Colors(lexers.Get("go"), style, lines)
+	got := syntax.Colors(lexers.Get("go"), style, lines)
 	for i := range lines {
 		if got[i][0] != want[i] {
 			t.Errorf("%q: color %q, want %q", lines[i], got[i][0], want[i])
@@ -50,9 +53,8 @@ func TestColorsGoComment(t *testing.T) {
 // the tests below tell apart.
 func commentStyles(t *testing.T) (com, pre style.Style) {
 	t.Helper()
-	sc := newSyntaxColors(lexers.Get("go"), theme.Chroma())
-	com = theme.SyntaxStyle(sc.of(chroma.Token{Type: chroma.CommentSingle, Value: "// x"}))
-	pre = theme.SyntaxStyle(sc.of(chroma.Token{Type: chroma.CommentPreproc, Value: "//go:build x"}))
+	com = theme.SyntaxStyle(theme.Chroma().Get(chroma.CommentSingle).Colour.String())
+	pre = theme.SyntaxStyle(theme.Chroma().Get(chroma.CommentPreproc).Colour.String())
 	if com == "" || com == pre {
 		t.Fatalf("the theme does not tell a comment (%q) from a directive (%q)", com, pre)
 	}
@@ -74,11 +76,11 @@ func TestGoDirectiveColorIsTheSameInSpansAndColors(t *testing.T) {
 		{line: "//nolint", want: pre},
 	}
 	for _, c := range cases {
-		spans := Spans(c.line, lex)
+		spans := syntax.Spans(c.line, lex)
 		if len(spans) != 1 || spans[0].Style != c.want {
 			t.Errorf("Spans(%q) = %+v, want one span of %q", c.line, spans, c.want)
 		}
-		col := Colors(lex, theme.Chroma(), []string{c.line})[0][0]
+		col := syntax.Colors(lex, theme.Chroma(), []string{c.line})[0][0]
 		if got := theme.SyntaxStyle(col); got != c.want {
 			t.Errorf("Colors(%q) = %q (%q), want %q", c.line, col, got, c.want)
 		}

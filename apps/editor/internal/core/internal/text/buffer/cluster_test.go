@@ -1,4 +1,4 @@
-package buffer
+package buffer_test
 
 import (
 	"fmt"
@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 const family = "👨\u200d👩\u200d👧"
@@ -42,10 +44,10 @@ func TestColsAreThoseOfTheWholeLine(t *testing.T) {
 			if on {
 				next = all[min(at+1, len(all)-1)]
 			}
-			if got := PrevCol(line, col); got != prev {
+			if got := buffer.PrevCol(line, col); got != prev {
 				t.Fatalf("PrevCol(%q, %d) = %d, want %d", sb.String(), col, got, prev)
 			}
-			if got := NextCol(line, col); got != next {
+			if got := buffer.NextCol(line, col); got != next {
 				t.Fatalf("NextCol(%q, %d) = %d, want %d", sb.String(), col, got, next)
 			}
 		}
@@ -57,15 +59,21 @@ func TestColsAreThoseOfTheWholeLine(t *testing.T) {
 func TestCharactersOfOneRuneGoByRunes(t *testing.T) {
 	line := []rune("ab 漢字かなガ、🍣🍣é한 (x)\tz")
 	for col := range len(line) + 1 {
-		if got := PrevCol(line, col); got != max(0, col-1) {
+		if got := buffer.PrevCol(line, col); got != max(0, col-1) {
 			t.Errorf("PrevCol(%d) = %d", col, got)
 		}
-		if got := NextCol(line, col); got != min(len(line), col+1) {
+		if got := buffer.NextCol(line, col); got != min(len(line), col+1) {
 			t.Errorf("NextCol(%d) = %d", col, got)
 		}
 	}
-	for vis := range VisualCol(line, len(line)) + 2 {
-		if got, want := ColFromVisual(line, vis), runeFromVisual(line, vis); got != want {
+	for vis := range buffer.VisualCol(line, len(line), buffer.UsualTabWidth) + 2 {
+		want := 0 // the nearest place between two runes, the first of two that are as near
+		for col := range len(line) + 1 {
+			if max(buffer.VisualCol(line, col, buffer.UsualTabWidth)-vis, vis-buffer.VisualCol(line, col, buffer.UsualTabWidth)) < max(buffer.VisualCol(line, want, buffer.UsualTabWidth)-vis, vis-buffer.VisualCol(line, want, buffer.UsualTabWidth)) {
+				want = col
+			}
+		}
+		if got := buffer.ColFromVisual(line, vis, buffer.UsualTabWidth); got != want {
 			t.Errorf("ColFromVisual(%d) = %d, want %d", vis, got, want)
 		}
 	}
@@ -74,12 +82,12 @@ func TestCharactersOfOneRuneGoByRunes(t *testing.T) {
 func TestJoinedCharacterIsOne(t *testing.T) {
 	for _, ch := range joined {
 		n := len([]rune(ch))
-		at := func(col int) *Buffer {
+		at := func(col int) *buffer.Buffer {
 			b := fromText("x" + ch + "y")
-			b.Cur = Pos{Row: 0, Col: col}
+			b.Cur = buffer.Pos{Row: 0, Col: col}
 			return b
 		}
-		check := func(what string, b *Buffer, text string, col int) {
+		check := func(what string, b *buffer.Buffer, text string, col int) {
 			t.Helper()
 			if b.Text() != text || b.Cur.Col != col {
 				t.Errorf("%q: %s: %q with the cursor at %d, want %q at %d", ch, what, b.Text(), b.Cur.Col, text, col)
@@ -88,12 +96,12 @@ func TestJoinedCharacterIsOne(t *testing.T) {
 		same := "x" + ch + "y"
 
 		b := at(1 + n)
-		b.MoveCursor(Left, false)
+		b.MoveCursor(buffer.Left, false)
 		check("left", b, same, 1)
-		b.MoveCursor(Right, false)
+		b.MoveCursor(buffer.Right, false)
 		check("right", b, same, 1+n)
 
-		b.MoveCursor(Left, true)
+		b.MoveCursor(buffer.Left, true)
 		if got := b.SelectedText(); got != ch {
 			t.Errorf("%q: shift+left selects %q", ch, got)
 		}
@@ -116,7 +124,7 @@ func TestJoinedCharacterIsOne(t *testing.T) {
 		b.ReplaceChars('z')
 		check("replace", b, "xzy", 1)
 
-		for vis := range VisualCol([]rune(same), 1+n) {
+		for vis := range buffer.VisualCol([]rune(same), 1+n, buffer.UsualTabWidth) {
 			b = at(0)
 			b.StartDrag(0, vis)
 			if c := b.Cur.Col; c > 1 && c < 1+n {
@@ -132,18 +140,18 @@ func TestJoinedCharacterIsOne(t *testing.T) {
 // Something else than the keys, such as a language server, may leave the cursor
 // inside a character.
 func TestCursorInsideACharacter(t *testing.T) {
-	edits := map[string]func(b *Buffer){
-		"backspace":  (*Buffer).Backspace,
-		"delete":     (*Buffer).Delete,
-		"type":       func(b *Buffer) { b.TypeRune('(') },
-		"newline":    func(b *Buffer) { b.Insert("\n") },
-		"word end":   func(b *Buffer) { b.WordEnd(true) },
-		"replace":    func(b *Buffer) { b.ReplaceChars('z') },
-		"word":       func(b *Buffer) { b.SelectTextObject('w', false) },
-		"apply edit": func(b *Buffer) { b.ApplyEdits([]Edit{{Start: b.Cur, End: b.Cur, Text: "n"}}) },
+	edits := map[string]func(b *buffer.Buffer){
+		"backspace":  (*buffer.Buffer).Backspace,
+		"delete":     (*buffer.Buffer).Delete,
+		"type":       func(b *buffer.Buffer) { b.TypeRune('(') },
+		"newline":    func(b *buffer.Buffer) { b.Insert("\n") },
+		"word end":   func(b *buffer.Buffer) { b.WordEnd(true) },
+		"replace":    func(b *buffer.Buffer) { b.ReplaceChars('z') },
+		"word":       func(b *buffer.Buffer) { b.SelectTextObject('w', false) },
+		"apply edit": func(b *buffer.Buffer) { b.ApplyEdits([]buffer.Edit{{Start: b.Cur, End: b.Cur, Text: "n"}}) },
 	}
-	for m := Left; m <= DocEnd; m++ {
-		edits["move "+string(rune('0'+m))] = func(b *Buffer) { b.MoveCursor(m, false); b.MoveCursor(m, true) }
+	for m := buffer.Left; m <= buffer.DocEnd; m++ {
+		edits["move "+string(rune('0'+m))] = func(b *buffer.Buffer) { b.MoveCursor(m, false); b.MoveCursor(m, true) }
 	}
 	for _, ch := range joined {
 		text := "x" + ch + "\n" + ch + ch + "\n" + ch
@@ -151,7 +159,7 @@ func TestCursorInsideACharacter(t *testing.T) {
 			for row := range 3 {
 				for col := range len(fromText(text).Lines[row]) + 1 {
 					b := fromText(text)
-					b.Cur = Pos{Row: row, Col: col}
+					b.Cur = buffer.Pos{Row: row, Col: col}
 					edit(b)
 					if b.Cur != b.ClampPos(b.Cur) {
 						t.Errorf("%q: %s at %d:%d leaves the cursor at %+v", ch, name, row, col, b.Cur)
@@ -171,10 +179,10 @@ func BenchmarkMoveInLongLine(b *testing.B) {
 	for name, s := range map[string]string{"latin": "a", "japanese": "漢", "emoji": "🍣", "family": family} {
 		buf := fromText(strings.Repeat(s, 10000/len([]rune(s))))
 		b.Run(name, func(b *testing.B) {
-			buf.MoveCursor(End, false)
+			buf.MoveCursor(buffer.End, false)
 			for b.Loop() {
-				buf.MoveCursor(Left, false)
-				buf.MoveCursor(Right, false)
+				buf.MoveCursor(buffer.Left, false)
+				buf.MoveCursor(buffer.Right, false)
 			}
 		})
 	}
@@ -206,7 +214,7 @@ func TestFindCharSelectsWholeCharacters(t *testing.T) {
 		{from: 2, r: 'e', forward: false, till: true, want: ""},
 	} {
 		b := fromText(text)
-		b.Cur = Pos{Row: 0, Col: c.from}
+		b.Cur = buffer.Pos{Row: 0, Col: c.from}
 		if !b.FindChar(c.r, c.forward, c.till, true) {
 			t.Errorf("%+q from %d is not found", c.r, c.from)
 		}
@@ -232,7 +240,7 @@ func TestWordObjectTakesTheMarks(t *testing.T) {
 func TestReplaceCharsKeepsLines(t *testing.T) {
 	text := family + "か\u3099a\n\n🇯🇵🇯🇵漢\t"
 	b := fromText(text)
-	b.SelectRange(Pos{Row: 0, Col: 0}, Pos{Row: 2, Col: len(b.Lines[2])})
+	b.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 2, Col: len(b.Lines[2])})
 	b.ReplaceChars('z')
 	if got := b.Text(); got != "zzz\n\nzzzz" {
 		t.Errorf("replaced: %q", got)
@@ -250,7 +258,7 @@ func BenchmarkReplaceChars(b *testing.B) {
 				line := strings.Repeat(s, n)
 				for b.Loop() {
 					buf := fromText(line)
-					buf.SelectRange(Pos{Row: 0, Col: 0}, Pos{Row: 0, Col: len(buf.Lines[0])})
+					buf.SelectRange(buffer.Pos{Row: 0, Col: 0}, buffer.Pos{Row: 0, Col: len(buf.Lines[0])})
 					buf.ReplaceChars('z')
 				}
 			})

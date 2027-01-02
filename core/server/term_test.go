@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bytes"
@@ -17,6 +17,7 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 )
 
 // notes は届いた通知を溜める。
@@ -84,7 +85,7 @@ func termClient(t *testing.T, sock string) (*rpc.Conn, *notes) {
 	}
 	cn := rpc.NewConn(c, rpc.JSON{MaxLine: 0}, nt.handle)
 	t.Cleanup(func() { cn.Close() })
-	if err := cn.Call(context.Background(), "session.hello", hello(Protocol.Major), nil); err != nil {
+	if err := cn.Call(context.Background(), "session.hello", hello(server.Protocol.Major), nil); err != nil {
 		t.Fatal(err)
 	}
 	return cn, nt
@@ -153,7 +154,7 @@ func createTerm(t *testing.T, c *rpc.Conn, extra map[string]any) string {
 
 // プログラムが終わると、終了コードを Window に送り、ペインを閉じる。
 func TestTermInputOutputExit(t *testing.T) {
-	srv, sock := start(t)
+	_, sock := start(t)
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	id := createTerm(t, c, nil)
@@ -185,9 +186,6 @@ func TestTermInputOutputExit(t *testing.T) {
 	// シェルが終わったペインは serve が閉じる（ほかのペインがあるので、ワークスペースは残る）
 	if len(l.Terms) != 1 || l.Terms[0].TermID == id || !l.Terms[0].Alive || l.Terms[0].Cols != 80 {
 		t.Errorf("list: %+v", l)
-	}
-	if srv.panes.Count() != 1 {
-		t.Errorf("count")
 	}
 	err := c.Call(ctx, "term.input", map[string]any{"termId": id, "data": b64("x")}, nil)
 	if e, ok := err.(*rpc.Error); !ok || e.Code != rpc.CodeNotFound {
@@ -223,10 +221,7 @@ func TestTermShutdownHangsUpShells(t *testing.T) {
 	srv, sock := start(t)
 	c, _ := termClient(t, sock)
 	id := createTerm(t, c, nil)
-	tm, err := srv.prog(id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tm := srv.fake(id)
 	srv.Close()
 	waitFor(t, "shell gone", func() bool { return !tm.State().Alive })
 }
@@ -330,7 +325,7 @@ func TestTermKeptPaneRestart(t *testing.T) {
 	if err := c.Call(ctx, "term.restart", map[string]any{"termId": first}, &r); err != nil || r.PID == 0 {
 		t.Fatalf("restart: %+v %v", r, err)
 	}
-	want := "again-ok <" + srv.primarySocketPath() + "," + first + "," + termToken(t, srv, first) + ">"
+	want := "again-ok <" + primaryOf(sock) + "," + first + "," + termToken(t, srv, first) + ">"
 	// 始め直したシェルにも、kisui のコマンド（kisui pane list など）が serve に話しかけるための環境変数を渡す
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64(
 		"printf 'again-ok <%s,%s,%s>' \"$" + panecmd.EnvSocket + "\" \"$" + panecmd.EnvPane + "\" \"$" + panecmd.EnvToken + "\"; exit 4\n")}, nil)
@@ -363,7 +358,7 @@ func TestTermCloseKeepRunning(t *testing.T) {
 	id, first := createWS(t, c)
 	idle := createTerm(t, c, map[string]any{"workspaceId": id})
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.prog(first)
+	tm := srv.fake(first)
 	waitFor(t, "program running", func() bool { return running(tm) })
 	err := c.Call(ctx, "term.close", map[string]any{"termId": first, "keepRunning": true}, nil)
 	if !isCode(err, rpc.CodeBusy) {
@@ -374,7 +369,7 @@ func TestTermCloseKeepRunning(t *testing.T) {
 	if d.Reason != "running" || !running(tm) {
 		t.Errorf("reason %q, busy %v", d.Reason, running(tm))
 	}
-	other, _ := srv.prog(idle)
+	other := srv.fake(idle)
 	waitFor(t, "the other shell is idle", func() bool { return !running(other) })
 	if err := c.Call(ctx, "term.close", map[string]any{"termId": idle, "keepRunning": true}, nil); err != nil {
 		t.Errorf("close an idle pane: %v", err)
@@ -541,7 +536,7 @@ func newRawClient(t *testing.T, sock string) *rawClient {
 	t.Cleanup(func() { conn.Close() })
 	client := rawClient{t: t, codec: rpc.JSON{MaxLine: 0}.NewCodec(conn, conn), id: 0}
 	w := &client
-	w.request("session.hello", hello(Protocol.Major))
+	w.request("session.hello", hello(server.Protocol.Major))
 	w.wait()
 	return w
 }

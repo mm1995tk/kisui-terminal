@@ -1,4 +1,4 @@
-package shellinit
+package shellinit_test
 
 import (
 	"os/exec"

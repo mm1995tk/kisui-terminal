@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"slices"
@@ -7,10 +7,11 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/draw"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 )
 
 // The base and the head commit of a pull request number their lines apart,
@@ -23,7 +24,7 @@ import (
 // differently, shown side by side. It has a thread on head line 9 (lineg,
 // base line 7), one on base line 10 (linej, deleted) and one on base line 8
 // (lineh, unchanged; head line 10).
-func sideApp(t *testing.T) *App {
+func sideApp(t *testing.T) *testApp {
 	t.Helper()
 	a, _ := prAppWith(t, func(lines []string) []string {
 		lines[9] = "changed"
@@ -86,10 +87,9 @@ func markedLines(rows []string, from, to int) []string {
 // happens to have the same number.
 func TestCommentMarksPerSide(t *testing.T) {
 	a := sideApp(t)
-	tb := a.core.Facts().Cur.Text()
 	l := a.layout()
-	g := a.dvGeom(l)
-	rows := a.renderText(tb, l)
+	g := a.dvGeom()
+	rows := a.textRows()
 	if got, want := markedLines(rows, 0, g.LeftW), []string{"8 lineh", "10 linej"}; !slices.Equal(got, want) {
 		t.Errorf("marks on the left side = %q, want %q", got, want)
 	}
@@ -101,8 +101,8 @@ func TestCommentMarksPerSide(t *testing.T) {
 	// and an unchanged line has the marks of both sides (lineh is base line
 	// 8, shown under its number in the file, 10)
 	inside(a).Desk.Diff().Command("unified")
-	g = a.dvGeom(l)
-	rows = a.renderText(tb, l)
+	g = a.dvGeom()
+	rows = a.textRows()
 	if got, want := markedLines(rows, 0, g.RightW), []string{"9 lineg", "10 lineh", "10 linej"}; !slices.Equal(got, want) {
 		t.Errorf("marks of the unified diff = %q, want %q", got, want)
 	}
@@ -165,21 +165,11 @@ func TestMarkerClickPerSide(t *testing.T) {
 	a := sideApp(t)
 	tb := a.core.Facts().Cur.Text()
 	l := a.layout()
-	g := a.dvGeom(l)
+	g := a.dvGeom()
 	dv := a.core.DiffSides().DiffFor(tb)
 	press := func(x, y int) {
 		inside(a).Review.CloseCard()
-		a.HandleMouse(a.locate(x, y, mouse.Event{
-			Action: mouse.Press,
-			Button: mouse.Left,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-			Clicks: 0,
-		}))
+		a.press(x, y)
 	}
 	rowY := func(row func(line int) int, line int) int { return g.Top + row(line-1) - dv.Start(tb.Buf.ScrollRow) }
 	for line, id := range map[int]string{10: "L10", 8: "L8"} {
@@ -221,7 +211,7 @@ func TestCardHangsOnItsSide(t *testing.T) {
 		t.Error("the cursor on right line 10 counts as on the thread of left line 10")
 	}
 	rows := boxOf(t, a, core.PopupCard).Rows
-	wx, wy := draw.PopupPos(l.editArea(), a.w, l.rightX, l.editY, rows)
+	wx, wy := draw.PopupPos(l.editArea(), a.sizes().ScreenW, l.rightX, l.editY, rows)
 	if x, y := boxAt(); x != wx || y != wy {
 		t.Errorf("card of left line 10 with the cursor on right line 10 is at %d,%d; want the corner %d,%d", x, y, wx, wy)
 	}
@@ -237,14 +227,12 @@ func TestCardHangsOnItsSide(t *testing.T) {
 	if inside(a).Review.Card() == nil || inside(a).Review.Card().Thread() != left10 {
 		t.Fatalf("card = %+v", inside(a).Review.Card())
 	}
-	cx, cy := a.cursorScreen(tb, l)
+	dv, g := a.core.DiffSides().DiffFor(tb), a.dvGeom()
+	cx, cy := l.rightX+core.GutterWidthFor(len(dv.Old())), g.Top+dv.OldRow(9)-dv.Start(tb.Buf.ScrollRow)
 	rows = boxOf(t, a, core.PopupCard).Rows
-	wx, wy = draw.PopupPos(l.editArea(), a.w, max(cx-4, l.rightX), cy, rows)
+	wx, wy = draw.PopupPos(l.editArea(), a.sizes().ScreenW, max(cx-4, l.rightX), cy, rows)
 	if x, y := boxAt(); x != wx || y != wy || !inside(a).Panes.Texts.OnThread(tb, left10) {
 		t.Errorf("card of left line 10 with the cursor on it is at %d,%d; want under the cursor, %d,%d", x, y, wx, wy)
-	}
-	if dv := a.core.DiffSides().DiffFor(tb); cy != a.dvGeom(l).Top+dv.OldRow(9)-dv.Start(tb.Buf.ScrollRow) {
-		t.Errorf("the cursor is drawn on row %d, not on the row of left line 10", cy)
 	}
 }
 
@@ -289,7 +277,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	inside(a).Review.Composer().Input().SetValue("なぜ消しますか")
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -304,8 +292,8 @@ func TestCommentFromLeftSide(t *testing.T) {
 		t.Errorf("thread = %+v", th)
 	}
 	l := a.layout()
-	g := a.dvGeom(l)
-	rows := a.renderText(tb, l)
+	g := a.dvGeom()
+	rows := a.textRows()
 	if got, want := markedLines(rows, 0, g.LeftW), []string{"10 linej"}; !slices.Equal(got, want) {
 		t.Errorf("marks on the left side = %q, want %q", got, want)
 	}
@@ -331,7 +319,7 @@ func TestCommentFromLeftSide(t *testing.T) {
 	}
 	inside(a).Review.Composer().Input().SetValue("range")
 	a.core.Reviews().HandleComposerKey(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,

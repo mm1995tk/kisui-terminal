@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"image"
@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -71,7 +72,11 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	if got := a.testMedia(inside(a).Panes.Previews.Diagram(code, 30), 30); !strings.Contains(ansi.Strip(strings.Join(got, "\n")), "描画中") {
 		t.Fatalf("pending placeholder expected: %q", got)
 	}
-	msg := cmdOf(a, a.core.PreviewMedia().StartDiagram(start))()
+	effs := a.core.PreviewMedia().StartDiagram(start)
+	if len(effs) != 1 {
+		t.Fatalf("expected the command to run, got %#v", effs)
+	}
+	msg := effs[0].(core.Run).Run()
 	done, ok := msg.(core.MermaidDoneMsg)
 	if !ok || done.Err != nil {
 		t.Fatalf("msg = %#v", msg)
@@ -161,24 +166,9 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 		Warnings:  nil,
 	}
 	a := appWithTabs(t, &config2, core.NewTab(b))
-	l := layout{
-		rightW:  81,
-		editH:   5,
-		top:     0,
-		bodyH:   0,
-		sideW:   0,
-		rightX:  0,
-		fullX:   0,
-		fullW:   0,
-		split:   false,
-		otherX:  0,
-		otherW:  0,
-		editY:   0,
-		panelY:  0,
-		panelH:  0,
-		statusY: 0,
-	}
-	tb := inside(a).Desk.All()[0]
+	a.ShowSide(false)
+	a.Update(tea.WindowSizeMsg{Width: 81, Height: 8})
+	l, tb := a.layout(), inside(a).Desk.All()[0]
 
 	want := []struct {
 		mode  core.PreviewMode
@@ -186,13 +176,14 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	}{{mode: core.PreviewSplit, editW: 39}, {mode: core.PreviewFull, editW: 0}, {mode: core.PreviewOff, editW: 80}}
 	for _, w := range want {
 		a.core.Preview().Toggle()
-		if tb.Preview().Mode() != w.mode || a.editW(tb, l) != w.editW {
-			t.Fatalf("mode %v editW %d, want %v %d", tb.Preview().Mode(), a.editW(tb, l), w.mode, w.editW)
+		a.settle()
+		if tb.Preview().Mode() != w.mode || a.textW() != w.editW {
+			t.Fatalf("mode %v editW %d, want %v %d", tb.Preview().Mode(), a.textW(), w.mode, w.editW)
 		}
 	}
 
 	tb.Preview().Restore(core.PreviewFull)
-	lines := a.renderText(tb, l)
+	lines := a.textRows()
 	if len(lines) != l.editH || !strings.Contains(ansi.Strip(lines[0]), "見出し") {
 		t.Fatalf("full preview: %q", lines)
 	}
@@ -351,7 +342,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	inside(a).Desk.All()[0].Preview().Restore(core.PreviewSplit)
 	const w = 30
 
-	plain := func() string { return ansi.Strip(strings.Join(a.renderPreview(inside(a).Desk.All()[0], w, 40), "\n")) }
+	plain := func() string { return ansi.Strip(strings.Join(a.drawPreview(w, 40), "\n")) }
 	if got := plain(); !strings.Contains(got, "読み込み中") || !strings.Contains(got, "🖼 図") {
 		t.Fatalf("pending placeholder expected:\n%s", got)
 	}
@@ -362,8 +353,8 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	if len(coretest.PreviewParts(inside(a).Previews).Images) != 2 {
 		t.Fatalf("only local images should load: %v", coretest.PreviewParts(inside(a).Previews).Images)
 	}
-	loadImages(a, cmd)
-	lines := a.renderPreview(inside(a).Desk.All()[0], w, 40)
+	a.run(cmd)
+	lines := a.drawPreview(w, 40)
 	for _, l := range lines {
 		if ansi.StringWidth(l) != w {
 			t.Fatalf("width %d: %q", ansi.StringWidth(l), ansi.Strip(l))
@@ -479,7 +470,7 @@ func testMd(src string, w int, o core.MdOpts) []string {
 }
 
 // testMedia draws the rows of m as lines of w cells.
-func (a *App) testMedia(m *core.MdMedia, w int) []string {
+func (a *testApp) testMedia(m *core.MdMedia, w int) []string {
 	var images []core.PreviewImage
 	if m.Image != nil {
 		images = []core.PreviewImage{{

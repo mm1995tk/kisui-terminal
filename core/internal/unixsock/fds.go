@@ -17,7 +17,7 @@ import (
 const (
 	// fdBatch は SCM_RIGHTS 1 回で送る fd の数。
 	fdBatch = 64
-	// fdRoomTimeout・fdRoomPoll は、fd を送る場所がバッファに空くのを待つ時間と、送り直す間隔（sendFDsBy）。
+	// fdRoomTimeout・fdRoomPoll は、fd を送る場所がバッファに空くのを待つ時間と、送り直す間隔（SendFDs）。
 	fdRoomTimeout = 10 * time.Second
 	fdRoomPoll    = 5 * time.Millisecond
 )
@@ -40,24 +40,21 @@ func (l *FDList) Add(sc syscall.Conn) (int, error) {
 	return len(*l) - 1, nil
 }
 
-// SendFDs は fds を fdBatch ずつ送る。1 回は 1 バイト（その回の数）に SCM_RIGHTS を付けたもの。
-func SendFDs(c *net.UnixConn, fds []int) error {
-	return sendFDsBy(func(b, oob []byte) error {
-		_, _, err := c.WriteMsgUnix(b, oob, nil)
-		return err
-	}, fds, time.Now().Add(fdRoomTimeout))
+// MsgWriter は、fd を付けて書ける接続（*net.UnixConn）。
+type MsgWriter interface {
+	WriteMsgUnix(b, oob []byte, addr *net.UnixAddr) (n, oobn int, err error)
 }
 
-// sendFDsBy は、write で fds を送る。
+// SendFDs は fds を fdBatch ずつ送る。1 回は 1 バイト（その回の数）に SCM_RIGHTS を付けたもの。
 //
 // macOS の Unix ドメインソケットは、相手がまだ読んでいない分だけ、送る側のバッファの上限を下げる。上限が付けた SCM_RIGHTS より
 // 小さくなると、空くのを待たずに EMSGSIZE（message too long）を返す。直前に送った state がバッファに残っている間に起きるので、
-// until まで、相手が読むのを待って送り直す。待つたびに 1 回の数も減らす（受ける側は、1 回にいくつ来ても受け取れる）。
-func sendFDsBy(write func(b, oob []byte) error, fds []int, until time.Time) error {
-	batch := fdBatch
+// fdRoomTimeout まで、相手が読むのを待って送り直す。待つたびに 1 回の数も減らす（受ける側は、1 回にいくつ来ても受け取れる）。
+func SendFDs(c MsgWriter, fds []int) error {
+	until, batch := time.Now().Add(fdRoomTimeout), fdBatch
 	for len(fds) > 0 {
 		n := min(len(fds), batch)
-		err := write([]byte{byte(n)}, syscall.UnixRights(fds[:n]...))
+		_, _, err := c.WriteMsgUnix([]byte{byte(n)}, syscall.UnixRights(fds[:n]...), nil)
 		if errors.Is(err, syscall.EMSGSIZE) && time.Now().Before(until) {
 			batch = max(n/2, 1)
 			time.Sleep(fdRoomPoll)

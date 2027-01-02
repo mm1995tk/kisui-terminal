@@ -1,4 +1,4 @@
-package workspace
+package workspace_test
 
 import (
 	"os"
@@ -19,31 +19,35 @@ func write(t *testing.T, p, s string) {
 	}
 }
 
-type headResult struct {
-	branch, sha string
-	ok          bool
-}
+type headResult struct{ branch, sha string }
 
-// headSoon は gitHead の結果。すぐに戻らなければテストを止める（戻らない読みは、メモリを使い続けることがあるため）。
+// gitFileMax・packedRefsFileMax は、読む大きさの上限（cwd.go と同じ値）。
+const (
+	gitFileMax        = 8 << 10
+	packedRefsFileMax = 64 << 20
+)
+
+// headSoon は、フォルダ root のブランチと HEAD のコミット。すぐに戻らなければテストを止める（戻らない読みは、メモリを使い続けることが
+// あるため）。
 func headSoon(t *testing.T, root string) headResult {
 	t.Helper()
 	done := make(chan headResult, 1)
 	go func() {
-		b, s, ok := gitHead(root)
-		done <- headResult{b, s, ok}
+		x := folderInfo(root)
+		done <- headResult{x.Branch, x.Sha}
 	}()
 	select {
 	case r := <-done:
 		return r
 	case <-time.After(5 * time.Second):
-		panic("gitHead does not return")
+		panic("the branch of the folder is never known")
 	}
 }
 
-// .git の中のどのファイルが普通のファイルでなくても、大きすぎても、gitHead はすぐに戻り、そのファイルは無いものとして扱う。
+// .git の中のどのファイルが普通のファイルでなくても、大きすぎても、ブランチはすぐに分かり、そのファイルは無いものとして扱う。
 func TestGitHeadReadsOnlySmallRegularFiles(t *testing.T) {
-	none := headResult{"", "", false}
-	noSHA := headResult{"main", "", true}
+	none := headResult{"", ""}
+	noSHA := headResult{"main", ""}
 	// worktree の形: root/.git（ファイル）→ gitdir、ref と packed-refs は common
 	files := []struct {
 		name string
@@ -79,6 +83,7 @@ func TestGitHeadReadsOnlySmallRegularFiles(t *testing.T) {
 	}{
 		{"device", func(t *testing.T, p string, _ int64) { link(t, "/dev/zero", p) }},
 		{"FIFO", func(t *testing.T, p string, _ int64) { fifo(t, p) }},
+		{"link to nothing", func(t *testing.T, p string, _ int64) { link(t, p+".to", p) }},
 		{"link to a FIFO", func(t *testing.T, p string, _ int64) { fifo(t, p+".to"); link(t, p+".to", p) }},
 		{"large", large},
 		{"link to a large file", func(t *testing.T, p string, limit int64) { large(t, p+".to", limit); link(t, p+".to", p) }},
@@ -100,7 +105,7 @@ func TestGitHeadReadsOnlySmallRegularFiles(t *testing.T) {
 				}
 				k.put(t, p, f.max)
 				if got := headSoon(t, root); got != f.want {
-					t.Errorf("gitHead = %+v, want %+v", got, f.want)
+					t.Errorf("head = %+v, want %+v", got, f.want)
 				}
 			})
 		}
@@ -122,8 +127,8 @@ func TestGitHeadIgnoresInvalidRef(t *testing.T) {
 			write(t, filepath.Join(root, ".git", "config"), testSHA+"\n")
 			mkdir(t, root, ".git", "refs", "heads")
 			write(t, filepath.Join(root, ".git", "HEAD"), "ref: "+c.ref+"\n")
-			if got := headSoon(t, root); got != (headResult{"", "", false}) {
-				t.Errorf("gitHead = %+v, want nothing", got)
+			if got := headSoon(t, root); got != (headResult{"", ""}) {
+				t.Errorf("head = %+v, want nothing", got)
 			}
 		})
 	}
@@ -132,11 +137,13 @@ func TestGitHeadIgnoresInvalidRef(t *testing.T) {
 // packed-refs は、変わるまで読み直さず、変われば読み直す。1 つのファイルから探す ref は 1 つとは限らない（worktree）。
 func TestPackedRefFollowsTheFile(t *testing.T) {
 	const other = "bbbbbbbcccccccccccccccccccccccccccccccc"
-	p := filepath.Join(t.TempDir(), "packed-refs")
+	root := t.TempDir()
+	p := filepath.Join(root, ".git", "packed-refs")
 	want := func(ref, sha string) {
 		t.Helper()
-		if got := packedRef(p, ref); got != sha {
-			t.Errorf("packedRef(%q) = %q, want %q", ref, got, sha)
+		write(t, filepath.Join(root, ".git", "HEAD"), "ref: "+ref+"\n")
+		if got := headSoon(t, root).sha; got != sha[:min(len(sha), 7)] {
+			t.Errorf("the commit of %q = %q, want %q", ref, got, sha)
 		}
 	}
 	write(t, p, testSHA+" refs/heads/a\n"+other+" refs/heads/b\n")

@@ -1,4 +1,4 @@
-package markdown
+package markdown_test
 
 import (
 	"runtime"
@@ -7,13 +7,18 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 )
 
+// maxNesting is how deep quotes and <details> nest; inside that many they are text.
+const maxNesting = 8
+
 // nestingDepth is how deep the blocks nest.
-func nestingDepth(blocks []Block) int {
+func nestingDepth(blocks []markdown.Block) int {
 	d := 0
 	for _, b := range blocks {
-		if b.Kind == Quote || b.Kind == Details {
+		if b.Kind == markdown.Quote || b.Kind == markdown.Details {
 			d = max(d, 1+nestingDepth(b.Inner))
 		}
 	}
@@ -36,15 +41,15 @@ func cpuTime(t *testing.T) time.Duration {
 
 // renderTime is the least CPU time of a few renders of src. The garbage
 // collector stays off during a render: its work depends on more than the text.
-func renderTime(t *testing.T, src string, chooser func(int, bool) bool) (time.Duration, Doc) {
+func renderTime(t *testing.T, src string, chooser func(int, bool) bool) (time.Duration, markdown.Doc) {
 	t.Helper()
 	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	best := time.Duration(0)
-	var doc Doc
+	var doc markdown.Doc
 	for i := range 3 {
 		runtime.GC()
 		start := cpuTime(t)
-		doc = render(src, 80, Opts{
+		doc = markdown.Render(src, 80, markdown.Opts{
 			DetailsOpen: chooser,
 			Mermaid:     nil,
 			Image:       nil,
@@ -53,9 +58,7 @@ func renderTime(t *testing.T, src string, chooser func(int, bool) bool) (time.Du
 			FrontMatter: false,
 			DetailsHint: nil,
 			DetailsName: "",
-			seq:         nil,
-			lex:         nil,
-		}, uncolored)
+		})
 		if took := cpuTime(t) - start; i == 0 || took < best {
 			best = took
 		}
@@ -102,40 +105,29 @@ func TestManyDetailsAreQuick(t *testing.T) {
 				t.Errorf("%s, %s: took %v, and %v for a quarter of the text", name, how, took, small)
 			}
 		}
-		if d := nestingDepth(Parse(src, false)); d > mdMaxNesting {
-			t.Errorf("%s: nests %d deep, more than %d", name, d, mdMaxNesting)
+		if d := nestingDepth(markdown.Parse(src, false)); d > maxNesting {
+			t.Errorf("%s: nests %d deep, more than %d", name, d, maxNesting)
 		}
 	}
 }
 
 func TestNestingUpToTheLimit(t *testing.T) {
-	src := strings.Repeat("<details><summary>S</summary>\n", mdMaxNesting) + "body\n" + strings.Repeat("</details>\n", mdMaxNesting)
-	blocks := Parse(src, false)
-	if d := nestingDepth(blocks); d != mdMaxNesting {
-		t.Fatalf("nests %d deep, want %d", d, mdMaxNesting)
+	src := strings.Repeat("<details><summary>S</summary>\n", maxNesting) + "body\n" + strings.Repeat("</details>\n", maxNesting)
+	blocks := markdown.Parse(src, false)
+	if d := nestingDepth(blocks); d != maxNesting {
+		t.Fatalf("nests %d deep, want %d", d, maxNesting)
 	}
-	doc := render(src, 80, Opts{
-		Mermaid:     nil,
-		Image:       nil,
-		Wrapped:     nil,
-		Exact:       nil,
-		FrontMatter: false,
-		DetailsOpen: nil,
-		DetailsHint: nil,
-		DetailsName: "",
-		seq:         nil,
-		lex:         nil,
-	}, uncolored)
-	if len(doc.Details) != mdMaxNesting {
-		t.Errorf("%d rows open and close a <details>, want %d", len(doc.Details), mdMaxNesting)
+	doc := markdown.Render(src, 80, bare)
+	if len(doc.Details) != maxNesting {
+		t.Errorf("%d rows open and close a <details>, want %d", len(doc.Details), maxNesting)
 	}
 	rows := strings.Split(strings.TrimRight(detailsText(doc), "\n"), "\n")
-	if got := rows[len(rows)-1]; !strings.HasSuffix(got, "body") || strings.Count(got, "│") != mdMaxNesting {
-		t.Errorf("innermost row = %q, want body after %d bars", got, mdMaxNesting)
+	if got := rows[len(rows)-1]; !strings.HasSuffix(got, "body") || strings.Count(got, "│") != maxNesting {
+		t.Errorf("innermost row = %q, want body after %d bars", got, maxNesting)
 	}
 
-	quotes := Parse(strings.Repeat("> ", mdMaxNesting+3)+"text", false)
-	if d := nestingDepth(quotes); d != mdMaxNesting {
-		t.Errorf("quotes nest %d deep, want %d", d, mdMaxNesting)
+	quotes := markdown.Parse(strings.Repeat("> ", maxNesting+3)+"text", false)
+	if d := nestingDepth(quotes); d != maxNesting {
+		t.Errorf("quotes nest %d deep, want %d", d, maxNesting)
 	}
 }

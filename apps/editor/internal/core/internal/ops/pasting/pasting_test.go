@@ -1,4 +1,4 @@
-package pasting
+package pasting_test
 
 import (
 	"errors"
@@ -18,6 +18,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/pasting"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -34,14 +35,15 @@ func (c *clipboard) ReadClipboard(n int) { c.reads = append(c.reads, n) }
 // pasted is what pastes in the files of a folder.
 type pasted struct {
 	opstest.Folder
-	Pasting
+	pasting.Pasting
 	clip *clipboard
+	wait *pasting.Wait
 }
 
 func open(t *testing.T, files map[string]string) pasted {
 	t.Helper()
-	f, clip := opstest.Open(t, files), &clipboard{Port: event.PortOrNop(nil), reads: nil}
-	return pasted{Folder: f, clip: clip, Pasting: NewPasting(f.Desk, f.Keys, f.Status, clip, new(Wait))}
+	f, clip, wait := opstest.Open(t, files), &clipboard{Port: event.PortOrNop(nil), reads: nil}, new(pasting.Wait)
+	return pasted{Folder: f, clip: clip, wait: wait, Pasting: pasting.NewPasting(f.Desk, f.Keys, f.Status, clip, wait)}
 }
 
 // ends answers the last read with text.
@@ -72,8 +74,8 @@ func (x pasted) aim() route.Aim {
 
 func TestPasteGoesWhereItWasAskedFor(t *testing.T) {
 	for want, asks := range map[string]func(x pasted) []event.Effect{
-		"aXYb\n": func(x pasted) []event.Effect { return x.Beside(After) },
-		"XYab\n": func(x pasted) []event.Effect { return x.Beside(Before) },
+		"aXYb\n": func(x pasted) []event.Effect { return x.Beside(pasting.After) },
+		"XYab\n": func(x pasted) []event.Effect { return x.Beside(pasting.Before) },
 		"abXY\n": func(x pasted) []event.Effect {
 			x.Desk.CurText().Buf.SetCursor(0, 2, false)
 			return x.AtCursor(x.Desk.CurText())
@@ -93,28 +95,31 @@ func TestPasteGoesWhereItWasAskedFor(t *testing.T) {
 
 func TestPasteNeedsATextToEdit(t *testing.T) {
 	x := open(t, nil)
-	if effs := x.Beside(After); effs != nil || x.clip.reads != nil || x.wait.On() {
+	if effs := x.Beside(pasting.After); effs != nil || x.clip.reads != nil || x.wait.On() {
 		t.Errorf("%#v, read %v", effs, x.clip.reads)
 	}
 }
 
 func TestTextThatIsPasted(t *testing.T) {
 	x := open(t, nil)
+	x.AtCursor(nil)
+	asked, _ := x.wait.End(1, x.aim())
+	atCursor := asked.To // the place has no name outside: only Ctrl+V asks for it
 	x.Keys.Keep("register")
 	refused := errors.New("refused")
 	for _, c := range []struct {
 		text string
 		err  error
-		to   Target
+		to   pasting.Target
 		want string
 		says string
 		bad  bool
 	}{
-		{text: "a", err: nil, to: After, want: "a", says: "", bad: false},
-		{text: "", err: nil, to: cursor, want: "", says: dict.Current().ClipboardEmpty(), bad: false},
-		{text: "", err: refused, to: After, want: "", says: "refused", bad: true},
-		{text: "", err: refused, to: cursor, want: "register", says: "refused", bad: true},
-		{text: "", err: event.NoClipboardError{}, to: Field, want: "register", says: dict.Current().ClipboardUnreadable(), bad: true},
+		{text: "a", err: nil, to: pasting.After, want: "a", says: "", bad: false},
+		{text: "", err: nil, to: atCursor, want: "", says: dict.Current().ClipboardEmpty(), bad: false},
+		{text: "", err: refused, to: pasting.After, want: "", says: "refused", bad: true},
+		{text: "", err: refused, to: atCursor, want: "register", says: "refused", bad: true},
+		{text: "", err: event.NoClipboardError{}, to: pasting.Field, want: "register", says: dict.Current().ClipboardUnreadable(), bad: true},
 	} {
 		x.Status.Clear()
 		if got := x.Text(event.ClipboardRead{N: 1, Text: c.text, Err: c.err}, c.to); got != c.want {
@@ -153,7 +158,7 @@ func TestOnlyTheLastReadIsWaitedFor(t *testing.T) {
 	}
 	x.wait.Then([]editkeys.Outcome{editkeys.Erased{}})
 	w, ok := x.wait.End(1, x.aim())
-	if !ok || w.To != Field || w.At != route.TakerFind || len(w.Rest) != 1 || !slices.Equal(w.Held, []any{"a", "b"}) {
+	if !ok || w.To != pasting.Field || w.At != route.TakerFind || len(w.Rest) != 1 || !slices.Equal(w.Held, []any{"a", "b"}) {
 		t.Errorf("%v, %+v", ok, w)
 	}
 	if _, ok = x.wait.End(1, x.aim()); ok || x.wait.On() {
@@ -169,7 +174,7 @@ func TestOnlyTheLastReadIsWaitedFor(t *testing.T) {
 func TestPasteIsDroppedWhenTheKeyboardMoved(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "\n", "b.txt": "\n"})
 	x.Show(t, "a.txt")
-	x.Beside(After)
+	x.Beside(pasting.After)
 	x.wait.Aim(x.aim())
 	released := event.KeyReleased{Key: keys.Key{Code: 'd', ShiftedCode: 0, BaseCode: 0, Text: "", Mod: keys.ModCtrl, Repeat: false}}
 	x.wait.Hold("key")
@@ -188,7 +193,7 @@ func TestPlaceIsKnownOnceTheRoundIsOver(t *testing.T) {
 	x := open(t, map[string]string{"a.txt": "\n"})
 	x.Show(t, "a.txt")
 	x.Regions.SetFocus(regions.FocusExplorer)
-	x.Beside(After)
+	x.Beside(pasting.After)
 	x.Regions.SetFocus(regions.FocusEditor)
 	x.wait.Aim(x.aim())
 	if w, _ := x.wait.End(1, x.aim()); w.Dropped {

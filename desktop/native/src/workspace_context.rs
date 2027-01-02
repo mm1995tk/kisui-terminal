@@ -1,7 +1,7 @@
 //! Workspace context（#607）。ワークスペースごとに覚える、作業に使う URL と、ほかのフォルダへのパス。
 //! Window のある PC のデータのフォルダの `workspace-context.json` に覚える（ブックマークの `browser-bookmarks.json` と同じ場所。
 //! フォルダは 0700、ファイルは 0600）。
-//! 並び・足す・消すは画面（`desktop/src/features/workspace-context/`）が決め、ここは確かめて読む・書くだけ。
+//! 並び・足す・消すは画面（`desktop/src/features/workspace_context/`）が決め、ここは確かめて読む・書くだけ。
 //!
 //! 覚える値（URL・パス・題・Machine の名前）は、どれも「正しい形」の文字列（決まりは `context_rule.rs`。URL は読んで書き戻した
 //! 形、パスと題は許す字と 1 つずつの空白だけ）。画面が人に見せる値・覚える値・`kisui workspace context` が出す値を、同じ文字列にする。
@@ -1672,7 +1672,7 @@ mod tests {
 
     #[test]
     fn a_run_answer_tells_the_window_whether_to_close_the_tab() {
-        // 画面（items.ts の memoOpenFrom）が読む形
+        // 画面（memo.ts の memoOpenFrom）が読む形
         assert_eq!(
             serde_json::to_value(MemoOpen::Run {
                 argv: vec!["/bin/sh".into()],

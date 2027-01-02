@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"io"
@@ -7,10 +7,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend"
 )
 
 // noLines are the lines of a terminal's server that takes none.
-var noLines = Lines{Unsaved: nil, Again: nil}
+var noLines = backend.Lines{Unsaved: nil, Again: nil}
 
 // shown is the output of a session, and the end of its input: the window goes
 // once it is shown until.
@@ -65,7 +67,7 @@ func TestRun(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			out := shown{sb: strings.Builder{}, until: c.out, seen: make(chan struct{})}
 			var problems strings.Builder
-			code := Run(c.args, nil, io.MultiReader(strings.NewReader(c.in), &out), &out, &problems, noLines)
+			code := backend.Run(c.args, nil, io.MultiReader(strings.NewReader(c.in), &out), &out, &problems, noLines)
 			if code != c.code {
 				t.Errorf("exit code %d, want %d: %s", code, c.code, problems.String())
 			}
@@ -86,7 +88,7 @@ func TestRun(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Remove(config) })
 	var out, problems strings.Builder
-	if code := Run([]string{filepath.Join(dir, "ok")}, nil, strings.NewReader(attach), &out, &problems, noLines); code != 1 || out.Len() > 0 || !strings.Contains(problems.String(), "config.toml") {
+	if code := backend.Run([]string{filepath.Join(dir, "ok")}, nil, strings.NewReader(attach), &out, &problems, noLines); code != 1 || out.Len() > 0 || !strings.Contains(problems.String(), "config.toml") {
 		t.Errorf("with a mistake in the settings: %d, %q, %q", code, out.String(), problems.String())
 	}
 }

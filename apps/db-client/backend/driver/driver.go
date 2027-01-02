@@ -9,7 +9,7 @@
 //   - Open logs in and gives a Session; Session.Query runs one statement and
 //     gives a Result (postgres.go, mysql.go). To read the rows of a SELECT
 //     after its first page, Query runs it wrapped in another SELECT
-//     (wrap.go).
+//     (package statement).
 //   - ReadCatalog lists the schemas, tables and columns over a Session
 //     (catalog.go), and ReadStructure the columns, indexes and foreign
 //     keys of one table (structure.go).
@@ -21,7 +21,7 @@
 // transaction, a temporary table) must never reach the next statement of
 // another tab, and a login nobody uses must not stay open on a production
 // database. The one exception is a tab that ran a statement whose only use is
-// what it leaves behind (KeepsState): package backend (tab.go) keeps the Session
+// what it leaves behind (statement.KeepsState): package backend (tab.go) keeps the Session
 // for the next statements of that same tab, for a limited time.
 package driver
 
@@ -31,6 +31,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/statement"
 )
 
 // Session is one login to a database. It is not safe for concurrent use.
@@ -62,14 +63,14 @@ type QueryOptions struct {
 	// more than MaxMaxRows means MaxMaxRows.
 	MaxRows int
 	// Offset, when above 0, asks for the rows of a SELECT after the first
-	// Offset: the statement is run wrapped (wrap.go), and Query fails with
+	// Offset: the statement is run wrapped (package statement), and Query fails with
 	// an *Error of kind KindQuery when it cannot be wrapped (Result.Wrappable
 	// of the first run tells). A page holds as many rows as the limits here
 	// let in.
 	Offset int
 	// OrderBy, when above 0, sorts the rows of a SELECT by the column at that
 	// position (1 is the first column of the result), in descending order when
-	// Desc (#377). The statement is run wrapped with an ORDER BY (wrap.go), so
+	// Desc (#377). The statement is run wrapped with an ORDER BY (package statement), so
 	// the database sorts all its rows and the pages of Offset follow that
 	// order. It fails like Offset when the statement cannot be wrapped.
 	OrderBy int
@@ -226,13 +227,21 @@ func prepare(kind, sql string, o QueryOptions) (string, error) {
 	if o.Offset <= 0 && o.OrderBy <= 0 {
 		return sql, nil
 	}
-	return wrapSQL(kind, sql, max(o.Offset, 0), o.maxRows()+1, o.OrderBy, o.Desc)
+	wrapped, ok := statement.Wrap(kind, sql, max(o.Offset, 0), o.maxRows()+1, o.OrderBy, o.Desc)
+	if !ok {
+		return "", &Error{Kind: KindQuery, Message: "only a SELECT can be paged", SQLState: ""}
+	}
+	return wrapped, nil
 }
 
 // finish fills in what Query adds to the result of sql (the statement as
 // it was given, not wrapped).
 func finish(kind, sql string, o QueryOptions, res *Result) *Result {
-	res.Wrappable = wrappable(kind, sql, res.Columns)
+	names := make([]string, len(res.Columns))
+	for i, c := range res.Columns {
+		names[i] = c.Name
+	}
+	res.Wrappable = statement.Wrappable(kind, sql, names)
 	res.Offset = max(o.Offset, 0)
 	return res
 }

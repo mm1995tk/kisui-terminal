@@ -9,9 +9,9 @@ import {
 } from "./tree.ts";
 
 /** 浮かせた Pane の、いちばん小さい幅と高さ */
-export const FLOAT_MIN = 0.2;
+const FLOAT_MIN = 0.2;
 /** リサイズモードで、1 回のキーで動かす大きさ */
-export const FLOAT_KEY_STEP = 0.02;
+const FLOAT_KEY_STEP = 0.02;
 /** 初めて浮かせるときの場所 */
 export const FLOAT_RECT: Rect = { x: 0.51, y: 0.44, w: 0.46, h: 0.52 };
 
@@ -98,3 +98,100 @@ export const floatOps = (
         },
       }
     : undefined;
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { layoutBars } = await import("./border.ts");
+  const { keepPanes, layoutRects } = await import("./tree.ts");
+
+  const p = (pane: string): PaneLayout => ({ pane });
+  const split = (
+    dir: "right" | "down",
+    a: PaneLayout,
+    b: PaneLayout,
+  ): PaneLayout => ({ dir, ratio: 0.5, a, b });
+
+  describe("浮かせた Pane の場所", () => {
+    it("はみ出したら、大きさを変えずに内側へ戻す", () => {
+      expect(fitFloat({ x: 0.9, y: -0.2, w: 0.5, h: 0.5 })).toStrictEqual({
+        x: 0.5,
+        y: 0,
+        w: 0.5,
+        h: 0.5,
+      });
+    });
+
+    it("小さすぎる・大きすぎる大きさは、範囲に収める", () => {
+      expect(fitFloat({ x: 0, y: 0, w: 0.01, h: 2 })).toStrictEqual({
+        x: 0,
+        y: 0,
+        w: FLOAT_MIN,
+        h: 1,
+      });
+    });
+
+    it("キーで大きさを変えても、左上は動かず、並びの端で止まる", () => {
+      const at = { x: 0.5, y: 0.5, w: 0.4, h: 0.4 };
+      expect(nudgeFloat(at, "left", 1).w < at.w).toBeTruthy();
+      expect(nudgeFloat(at, "up", 1).h < at.h).toBeTruthy();
+      expect(nudgeFloat(at, "right", 100)).toStrictEqual({ ...at, w: 0.5 });
+      expect(nudgeFloat(at, "down", 100)).toStrictEqual({ ...at, h: 0.5 });
+    });
+
+    it("向きの側にある、いちばん近い Pane を選ぶ", () => {
+      const rects = layoutRects(
+        split("right", p("a"), split("down", p("b"), p("c"))),
+      );
+      const at = { x: 0.5, y: 0.45, w: 0.4, h: 0.5 };
+      expect(fromFloat(rects, at, "left")).toBe("a");
+      expect(fromFloat(rects, at, "up")).toBe("b");
+      expect(fromFloat(rects, { ...at, x: 0.6 }, "right")).toBeUndefined();
+    });
+  });
+
+  it("浮かせた Pane の帯（掴む・隠す）は、触れない間（Tab を切り替えて残している・見せずに描いている）も消えず、押しても何もしない", () => {
+    let usable = true;
+    let done = 0;
+    const ops = (floating: boolean) =>
+      floatOps({
+        floating,
+        usable: () => usable,
+        grab: () => void done++,
+        hide: () => void done++,
+      });
+    expect(ops(false)).toBeUndefined();
+    const bar = ops(true)!;
+    const touch = () => {
+      bar.hide();
+      bar.grab({} as Parameters<typeof bar.grab>[0]);
+    };
+    touch();
+    expect(done).toBe(2);
+    usable = false;
+    touch();
+    expect(done).toBe(2);
+  });
+
+  describe("外した木の Pane border を、元の木で指す", () => {
+    // a | (f / b) / c
+    const whole = split(
+      "right",
+      p("a"),
+      split("down", split("down", p("f"), p("b")), p("c")),
+    );
+
+    it("B 側の左上が外した Pane なら、その Pane が key になる", () => {
+      const bars = layoutBars(keepPanes(whole, (id) => id !== "f"));
+      expect(
+        bars.map((b) => [b.key, wholeBorder(whole, "f", b.key)]),
+      ).toStrictEqual([
+        ["b", "f"],
+        ["c", "c"],
+      ]);
+    });
+
+    it("無い key は undefined", () => {
+      expect(wholeBorder(whole, "f", "a")).toBeUndefined();
+    });
+  });
+}

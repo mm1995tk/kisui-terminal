@@ -1,4 +1,4 @@
-package desk
+package desk_test
 
 import (
 	"bytes"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/hang"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -19,7 +20,7 @@ import (
 
 // newDesk is a desk on a new folder with files in it, each holding its name, the first
 // of them open.
-func newDesk(t *testing.T, names ...string) (s *State, paths []string) {
+func newDesk(t *testing.T, names ...string) (s *desk.State, paths []string) {
 	t.Helper()
 	dir := t.TempDir()
 	for _, n := range names {
@@ -27,7 +28,7 @@ func newDesk(t *testing.T, names ...string) (s *State, paths []string) {
 		write(t, p, n+"\n")
 		paths = append(paths, p)
 	}
-	d := New(Place{Root: dir, Top: "", Single: false}, nil)
+	d := desk.New(desk.Place{Root: dir, Top: "", Single: false}, nil)
 	open(t, &d, paths[0])
 	return &d, paths
 }
@@ -40,7 +41,7 @@ func write(t *testing.T, path, text string) {
 }
 
 // open is Open of a file that opens, and the end of the message that did it.
-func open(t *testing.T, s *State, path string) []Outcome {
+func open(t *testing.T, s *desk.State, path string) []desk.Outcome {
 	t.Helper()
 	outs, ok := s.Open(path)
 	if !ok {
@@ -50,7 +51,7 @@ func open(t *testing.T, s *State, path string) []Outcome {
 	return outs
 }
 
-func lend(t *testing.T, s *State, path string) {
+func lend(t *testing.T, s *desk.State, path string) {
 	t.Helper()
 	if outs, ok := s.OpenTransient(path); !ok {
 		t.Fatalf("%s is not opened: %v", path, outs)
@@ -60,7 +61,7 @@ func lend(t *testing.T, s *State, path string) {
 
 // names is the names of the open files, the current one in brackets and a transient
 // one with a question mark.
-func names(s *State) string {
+func names(s *desk.State) string {
 	out := ""
 	for i, t := range s.All() {
 		if i > 0 {
@@ -78,7 +79,7 @@ func names(s *State) string {
 	return out
 }
 
-func want(t *testing.T, s *State, open string) {
+func want(t *testing.T, s *desk.State, open string) {
 	t.Helper()
 	if got := names(s); got != open {
 		t.Fatalf("open: %s, want %s", got, open)
@@ -86,9 +87,9 @@ func want(t *testing.T, s *State, open string) {
 }
 
 // says reports whether outs has a line for the person with the sentence d.
-func says(outs []Outcome, d any) bool {
+func says(outs []desk.Outcome, d any) bool {
 	for _, o := range outs {
-		if n, ok := o.(Notice); ok && dicttest.Is(n.Msg, d) {
+		if n, ok := o.(desk.Notice); ok && dicttest.Is(n.Msg, d) {
 			return true
 		}
 	}
@@ -98,10 +99,10 @@ func says(outs []Outcome, d any) bool {
 func TestOpen(t *testing.T) {
 	s, ps := newDesk(t, "a", "b")
 	outs := open(t, s, ps[1])
-	if len(outs) != 2 || outs[0] != (Opened{Tab: s.CurTab()}) || outs[1] != (Reveal{Path: ps[1]}) {
+	if len(outs) != 2 || outs[0] != (desk.Opened{Tab: s.CurTab()}) || outs[1] != (desk.Reveal{Path: ps[1]}) {
 		t.Errorf("opening gave %v", outs)
 	}
-	if outs = open(t, s, ps[0]); len(outs) != 1 || outs[0] != (Reveal{Path: ps[0]}) {
+	if outs = open(t, s, ps[0]); len(outs) != 1 || outs[0] != (desk.Reveal{Path: ps[0]}) {
 		t.Errorf("showing an open file gave %v", outs)
 	}
 	want(t, s, "[a] b")
@@ -110,7 +111,7 @@ func TestOpen(t *testing.T) {
 	}
 	big := filepath.Join(filepath.Dir(ps[0]), "big")
 	write(t, big, "")
-	if err := os.Truncate(big, MaxOpenSize+1); err != nil {
+	if err := os.Truncate(big, desk.MaxOpenSize+1); err != nil {
 		t.Fatal(err)
 	}
 	if outs, ok := s.Open(big); ok || len(outs) != 1 {
@@ -168,7 +169,7 @@ func TestFollowDisk(t *testing.T) {
 
 	s.CurText().Buf.Insert("mine ")
 	touch(t, ps[1], "again\n")
-	if outs, reloaded = s.FollowDisk(); reloaded || len(outs) != 1 || !outs[0].(Notice).Bad {
+	if outs, reloaded = s.FollowDisk(); reloaded || len(outs) != 1 || !outs[0].(desk.Notice).Bad {
 		t.Errorf("over unsaved edits: reloaded %v, said %v", reloaded, outs)
 	}
 	if outs, _ = s.FollowDisk(); len(outs) != 0 {
@@ -177,7 +178,7 @@ func TestFollowDisk(t *testing.T) {
 	if got := s.CurText().Buf.Text(); got != "mine outside\n" {
 		t.Errorf("the edits are lost: %q", got)
 	}
-	if s.TakeDue(Due(s.CurText())) != nil {
+	if s.TakeDue(desk.Due(s.CurText())) != nil {
 		t.Error("a save by itself would overwrite the other process")
 	}
 }
@@ -190,7 +191,7 @@ func TestTimeSaves(t *testing.T) {
 	tab := s.CurText()
 	tab.Buf.Insert("x")
 	due := s.TimeSaves()
-	if len(due) != 1 || due[0] != Due(tab) || len(s.TimeSaves()) != 0 {
+	if len(due) != 1 || due[0] != desk.Due(tab) || len(s.TimeSaves()) != 0 {
 		t.Fatalf("one timer for one edit: %v", due)
 	}
 	s.PutOff(due[0])
@@ -224,7 +225,7 @@ func TestCloseAllBut(t *testing.T) {
 	}
 	want(t, s, "[c]")
 	gone := s.CurTab()
-	if outs := s.Close(gone); len(outs) != 1 || outs[0] != (Closed{Tab: gone}) {
+	if outs := s.Close(gone); len(outs) != 1 || outs[0] != (desk.Closed{Tab: gone}) {
 		t.Errorf("closed: %v", outs)
 	}
 	if outs := s.Close(gone); outs != nil || s.Cur() != nil {
@@ -234,18 +235,18 @@ func TestCloseAllBut(t *testing.T) {
 
 func TestSplit(t *testing.T) {
 	s, ps := newDesk(t, "a", "b", "c")
-	if outs, ok := s.Split(MinSplitW - 1); ok || !says(outs, dict.Dict.WindowNarrow) {
+	if outs, ok := s.Split(desk.MinSplitW - 1); ok || !says(outs, dict.Dict.WindowNarrow) {
 		t.Errorf("too narrow: %v %v", outs, ok)
 	}
 	open(t, s, ps[1])
-	if outs, ok := s.Split(MinSplitW); !ok || len(outs) != 1 || outs[0] != (Turned{}) {
+	if outs, ok := s.Split(desk.MinSplitW); !ok || len(outs) != 1 || outs[0] != (desk.Turned{}) {
 		t.Fatalf("split: %v %v", outs, ok)
 	}
 	s.Settle()
 	if s.PaneSide() != 1 || s.CurTab().Path() != ps[0] || s.OtherTab().Path() != ps[1] {
 		t.Fatalf("on side %d %s, beside it %v", s.PaneSide(), names(s), s.OtherTab().Path())
 	}
-	if outs, ok := s.Split(MinSplitW); ok || !says(outs, dict.Dict.WindowAlready) {
+	if outs, ok := s.Split(desk.MinSplitW); ok || !says(outs, dict.Dict.WindowAlready) {
 		t.Errorf("split twice: %v %v", outs, ok)
 	}
 	*gitdiff.PartsForTest(s.Diff()).On = true
@@ -268,8 +269,8 @@ func TestSplit(t *testing.T) {
 	}
 }
 
-func bare(*Tab) Hang {
-	return Hang{Rows: hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}}, Gen: 0}
+func bare(*desk.Tab) desk.Hang {
+	return desk.Hang{Rows: hang.Rows{Notes: nil, Bubble: hang.Bubble{After: 0, Rows: 0}}, Gen: 0}
 }
 
 func TestJumpSkipsFilesThatAreGone(t *testing.T) {
@@ -320,7 +321,7 @@ func TestTransientImage(t *testing.T) {
 	pic := filepath.Join(filepath.Dir(ps[0]), "p.png")
 	write(t, pic, buf.String())
 	lend(t, s, pic)
-	if s.CurTab().Kind() != TabImage || s.CurText() != nil {
+	if s.CurTab().Kind() != desk.TabImage || s.CurText() != nil {
 		t.Fatalf("no image tab: %v", s.CurTab().Kind())
 	}
 	want(t, s, "a [p.png?]")
@@ -333,10 +334,10 @@ func TestTransientImage(t *testing.T) {
 }
 
 func TestRestart(t *testing.T) {
-	s := New(Place{Root: t.TempDir(), Top: "", Single: true}, nil)
+	s := desk.New(desk.Place{Root: t.TempDir(), Top: "", Single: true}, nil)
 	s.Restart(buffer.New(), "a.go")
 	first := s.Cur()
-	if outs := s.Restart(buffer.New(), "a.go"); len(outs) != 2 || outs[0] != (Closed{Tab: first}) || s.Cur() == first || len(s.All()) != 1 {
+	if outs := s.Restart(buffer.New(), "a.go"); len(outs) != 2 || outs[0] != (desk.Closed{Tab: first}) || s.Cur() == first || len(s.All()) != 1 {
 		t.Errorf("began again: %v", outs)
 	}
 }
@@ -368,7 +369,7 @@ func TestTakeWritten(t *testing.T) {
 	if s.Save(a) != nil || s.Save(a) != nil || s.Save(b) == nil {
 		t.Fatal("setup: a is written, b is not")
 	}
-	if ts := s.TakeWritten(); !slices.Equal(ts, []*Tab{a}) {
+	if ts := s.TakeWritten(); !slices.Equal(ts, []*desk.Tab{a}) {
 		t.Errorf("written: %v, want a", ts)
 	}
 	if ts := s.TakeWritten(); len(ts) != 0 {
@@ -383,14 +384,14 @@ func TestSaveAll(t *testing.T) {
 	for _, p := range paths[1:] {
 		open(t, s, p)
 	}
-	unnamed := NewTab(buffer.New())
+	unnamed := desk.NewTab(buffer.New())
 	s.Add(unnamed)
 	all := s.All()
 	for _, i := range []int{0, 2, 4} { // b.txt and d.txt are as they are on disk
 		all[i].Buf.Insert("x")
 	}
 	saved, err := s.SaveAll()
-	if err != nil || !slices.Equal(saved, []*Tab{all[0], all[2]}) {
+	if err != nil || !slices.Equal(saved, []*desk.Tab{all[0], all[2]}) {
 		t.Fatalf("saved %v, %v", saved, err)
 	}
 	if !slices.Equal(s.TakeWritten(), saved) || !unnamed.Dirty() || s.Unsaved(nil) != 1 {
@@ -407,7 +408,7 @@ func TestSaveAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err = s.SaveAll()
-	if err == nil || !slices.Equal(saved, []*Tab{all[0]}) || !all[1].Dirty() || !all[2].Dirty() {
+	if err == nil || !slices.Equal(saved, []*desk.Tab{all[0]}) || !all[1].Dirty() || !all[2].Dirty() {
 		t.Errorf("saved %v, %v", saved, err)
 	}
 }

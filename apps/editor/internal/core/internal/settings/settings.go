@@ -47,7 +47,12 @@ type Language struct {
 	// set language-servers. Only the built-in choice of servers switches to
 	// tsgo by itself (internal/core/internal/external/lsp/tsgo.go).
 	ServersChosen bool
-	IndentUnit    string
+	// TabWidth is how many columns a tab takes, and how many spaces one level of
+	// indentation is where IndentUnit says nothing; 0 when it is not set.
+	TabWidth int
+	// IndentUnit is one level of indentation, "" when it is not set. The built-in
+	// languages.toml sets none, so that a file written with tabs keeps them.
+	IndentUnit string
 	// Formatter, when set, is what :fmt runs instead of the language server.
 	Formatter *Formatter
 }
@@ -332,6 +337,7 @@ func (c *Config) mergeLanguages(f languagesFile, builtin bool) {
 				Roots:         nil,
 				Servers:       nil,
 				ServersChosen: false,
+				TabWidth:      0,
 				IndentUnit:    "",
 				Formatter:     nil,
 			}
@@ -367,8 +373,23 @@ func (c *Config) mergeLanguages(f languagesFile, builtin bool) {
 		if t.formatter != nil && t.formatter.Command != "" {
 			l.Formatter = t.formatter
 		}
-		if t.indentUnit != nil {
-			l.IndentUnit = *t.indentUnit
+		l.indentAs(t)
+	}
+}
+
+// indentAs takes the indent of l from t. A width and a unit of spaces are one setting: the
+// one that t says replaces the other one of an earlier file.
+func (l *Language) indentAs(t languageTable) {
+	if t.tabWidth != nil {
+		l.TabWidth = *t.tabWidth
+		if l.IndentUnit != "\t" {
+			l.IndentUnit = ""
+		}
+	}
+	if t.indentUnit != nil {
+		l.IndentUnit = *t.indentUnit
+		if n := strings.Count(l.IndentUnit, " "); t.tabWidth == nil && n > 0 && n == len(l.IndentUnit) {
+			l.TabWidth = n
 		}
 	}
 }
@@ -504,6 +525,7 @@ language-servers = ["rust-analyzer"]
 [[language]]
 name = "typescript"
 file-types = ["ts", "mts", "cts"]
+indent = { tab-width = 2 }
 roots = ["package.json", "tsconfig.json"]
 language-servers = ["typescript-language-server"]
 
@@ -511,12 +533,14 @@ language-servers = ["typescript-language-server"]
 name = "tsx"
 language-id = "typescriptreact"
 file-types = ["tsx"]
+indent = { tab-width = 2 }
 roots = ["package.json", "tsconfig.json"]
 language-servers = ["typescript-language-server"]
 
 [[language]]
 name = "javascript"
 file-types = ["js", "mjs", "cjs"]
+indent = { tab-width = 2 }
 roots = ["package.json"]
 language-servers = ["typescript-language-server"]
 
@@ -524,6 +548,7 @@ language-servers = ["typescript-language-server"]
 name = "jsx"
 language-id = "javascriptreact"
 file-types = ["jsx"]
+indent = { tab-width = 2 }
 roots = ["package.json"]
 language-servers = ["typescript-language-server"]
 
@@ -545,9 +570,16 @@ file-types = ["cpp", "cc", "cxx", "hpp", "hh", "hxx"]
 roots = ["compile_commands.json", ".clangd"]
 language-servers = ["clangd"]
 
+# no language server: it is here for its indent
+[[language]]
+name = "css"
+file-types = ["css"]
+indent = { tab-width = 2 }
+
 [[language]]
 name = "nix"
 file-types = ["nix"]
+indent = { tab-width = 2 }
 language-servers = ["nil"]
 
 [[language]]
@@ -565,6 +597,7 @@ language-servers = ["lua-language-server"]
 [[language]]
 name = "bash"
 file-types = ["sh", "bash", "zsh"]
+indent = { tab-width = 2 }
 language-servers = ["bash-language-server"]
 
 [[language]]
@@ -576,15 +609,18 @@ language-servers = ["zls"]
 [[language]]
 name = "toml"
 file-types = ["toml"]
+indent = { tab-width = 2 }
 language-servers = ["taplo"]
 
 [[language]]
 name = "yaml"
 file-types = ["yaml", "yml"]
+indent = { tab-width = 2 }
 language-servers = ["yaml-language-server"]
 
 [[language]]
 name = "json"
 file-types = ["json", "jsonc"]
+indent = { tab-width = 2 }
 language-servers = ["vscode-json-language-server"]
 `

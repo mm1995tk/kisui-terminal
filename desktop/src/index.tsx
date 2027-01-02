@@ -3,22 +3,22 @@
 // 本物（infrastructure/）を選んで渡すのは、ここだけ。配置と依存の向きの決まりは docs/design/frontend-structure.md。
 import { init } from "coneko-term";
 import { render } from "solid-js/web";
-import "#ui-kit/styles/theme.css";
-import "#ui-kit/styles/tokens.css";
-import "#ui-kit/styles/base.css";
-import "#ui-kit/styles/focus.css";
-import "#ui-kit/styles/fonts.ts";
+import "#ui_kit/styles/theme.css";
+import "#ui_kit/styles/tokens.css";
+import "#ui_kit/styles/base.css";
+import "#ui_kit/styles/focus.css";
+import "#ui_kit/styles/fonts.ts";
 import { POPUP_LABEL } from "./features/clipboard/history.ts";
-import { IS_MAC } from "./features/commands/guiKeys.ts";
-import { isDetachedWindowLabel } from "./features/workspaces/detachedWindow.ts";
+import { IS_MAC } from "./features/commands/gui_keys.ts";
+import { isDetachedWindowLabel } from "./features/workspaces/detached_window.ts";
 import { lang, setLang, T } from "./i18n/index.ts";
-import { browserStore } from "./infrastructure/storage/localStorage.ts";
+import { browserStore } from "./infrastructure/storage/local_storage.ts";
 import { tauriClipboard } from "./infrastructure/tauri/clipboard.ts";
 import {
   tauriDetachedTab,
   tauriTabRelay,
-} from "./infrastructure/tauri/detachedTab.ts";
-import { tauriRestoreDetached } from "./infrastructure/tauri/restoreDetached.ts";
+} from "./infrastructure/tauri/detached_tab.ts";
+import { tauriRestoreDetached } from "./infrastructure/tauri/restore_detached.ts";
 import {
   tauriDetach,
   tauriDetachedReady,
@@ -27,16 +27,16 @@ import {
 import {
   tauriDetachedTerm,
   tauriTermRelay,
-} from "./infrastructure/tauri/detachedTerm.ts";
-import type { DetachedWindowOs } from "./views/detached-window/page.tsx";
+} from "./infrastructure/tauri/detached_term.ts";
+import type { DetachedWindowOs } from "./views/detached_window/page.tsx";
 import {
   listClipboardHistory,
   tauriClipboardPopup,
-} from "./infrastructure/tauri/clipboardHistory.ts";
+} from "./infrastructure/tauri/clipboard_history.ts";
 import { tauriMascot } from "./infrastructure/tauri/mascot.ts";
 import { showOsNotification } from "./infrastructure/tauri/notify.ts";
-import { openUrlExternally } from "./infrastructure/tauri/openUrl.ts";
-import { tauriWorkspaceContext } from "./infrastructure/tauri/workspaceContext.ts";
+import { openUrlExternally } from "./infrastructure/tauri/open_url.ts";
+import { tauriWorkspaceContext } from "./infrastructure/tauri/workspace_context.ts";
 import { applyScale } from "./infrastructure/tauri/scale.ts";
 import { tauriNative } from "./infrastructure/tauri/native.ts";
 import { tauriTransferOs } from "./infrastructure/tauri/transfer.ts";
@@ -53,20 +53,20 @@ import {
   tauriTabApps,
 } from "./registry/os.ts";
 import type { Ports } from "./views/ports.ts";
-import { holdKeys } from "./panes/createPaneFocus.ts";
+import { holdKeys } from "./panes/create_pane_focus.ts";
 import { DEFAULT_PANE_GAP, setPaneGap } from "./panes/gap.ts";
-import { setDialogKeys } from "#ui-kit/behaviors/dialogKeys.ts";
-import { tauriWindowGround } from "./infrastructure/tauri/windowGround.ts";
-import { startWindowGround } from "./views/modules/window-ground/ground.ts";
+import { setDialogKeys } from "#ui_kit/behaviors/dialog_keys.ts";
+import { tauriWindowGround } from "./infrastructure/tauri/window_ground.ts";
+import { startWindowGround } from "./views/modules/window_ground/ground.ts";
 import {
   onSettingWritten,
   tauriSettings,
 } from "./infrastructure/tauri/settings.ts";
 import { microphone } from "./infrastructure/audio/microphone.ts";
-import { watchEditKeys } from "#ui-kit/behaviors/editKeys.ts";
-import { watchCtrlAltKeys } from "#ui-kit/behaviors/ctrlAltKeys.ts";
-import { watchTextInputs } from "#ui-kit/behaviors/textInputDefaults.ts";
-import { watchWebMenu } from "#ui-kit/behaviors/webMenu.ts";
+import { watchEditKeys } from "#ui_kit/behaviors/edit_keys.ts";
+import { watchCtrlAltKeys } from "#ui_kit/behaviors/ctrl_alt_keys.ts";
+import { watchTextInputs } from "#ui_kit/behaviors/text_input_defaults.ts";
+import { watchWebMenu } from "#ui_kit/behaviors/web_menu.ts";
 
 // 日本語入力がオンの間も、Ctrl+Alt のキーをふつうのキーとして受ける（#983）。ほかの所がキーを受け始める前に付ける
 if (IS_MAC) watchCtrlAltKeys(window);
@@ -152,7 +152,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
     console.error("detached window: cannot load the terminal", e);
   }
   const { DetachedWindowPage } =
-    await import("./views/detached-window/page.tsx");
+    await import("./views/detached_window/page.tsx");
   // App を描く部品の登録は 1 か所だけなので、Main Window のものを渡す
   const { APP_VIEWS, PROGRAM_APP } = await import("./registry/views.tsx");
   render(
@@ -165,10 +165,10 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   // kisui-terminal の外から開くクリップボードの履歴の Window（clipboard_popup.rs）。
   // 履歴の一覧だけを出す（ターミナルは使わない）。Window は透明で、カードの丸い角の外は地を塗らない
   document.documentElement.style.background = "transparent";
-  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui-kit/components/glass/glass.css）
+  // 後ろにリキッドグラスを敷けない OS では、透けない面にする（ui_kit/components/glass/glass.css）
   if (!ground.desktop()) document.documentElement.dataset.ground = "none";
   const { ClipboardWindowPage } =
-    await import("./views/clipboard-window/page.tsx");
+    await import("./views/clipboard_window/page.tsx");
   render(
     () => (
       <ClipboardWindowPage
@@ -205,7 +205,7 @@ if (label !== undefined && isDetachedWindowLabel(label)) {
   // ターミナル（coneko-term）は wasm を読み終えてから作る。読み込めないと Dialog が真っ白になるので、理由を出す
   try {
     await init();
-    const { MainWindowPage } = await import("./views/main-window/page.tsx");
+    const { MainWindowPage } = await import("./views/main_window/page.tsx");
     render(() => <MainWindowPage ports={ports} />, root);
   } catch (e) {
     console.error("failed to load coneko-term", e);

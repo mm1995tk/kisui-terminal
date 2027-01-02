@@ -1,7 +1,7 @@
-// DB のタブの結果のページ送り（#373）の、画面にも Solid にも依存しない部分（node --test で確かめられる）。
+// DB のタブの結果のページ送り（#373）の、画面にも Solid にも依存しない部分。
 // 続きを読むカーソルは持たない（kisui serve は、ふつう SQL の 1 つごとにログインし直す）。ページを切り替えるたびに、
 // 結果を出した SQL を、db.query の offset を付けてもう一度送る。kisui serve がその SQL を
-// `SELECT * FROM (SQL) AS q LIMIT 1001 OFFSET n` と包んで実行する（apps/db-client/backend/driver の wrap.go）。
+// `SELECT * FROM (SQL) AS q LIMIT 1001 OFFSET n` と包んで実行する（apps/db-client/backend/statement）。
 // 包めるか（SELECT か。MySQL では列の名前が重ならないか）は kisui serve が決め、結果の wrappable で返す。
 
 import type { DbQueryResult } from "#desktop/infrastructure/rpc/protocol.ts";
@@ -16,7 +16,7 @@ export interface DbPage {
   sort?: DbSort;
   /** 実行したときのタブの既定のスキーマ（#378。db.query の schema）。ページを切り替えても、あとで選び直しても、この結果の続きは同じスキーマで読む */
   schema?: string;
-  /** タブに残したログイン（tabLogins.ts）を使わない：木でテーブルを選んだときの、入力欄の SET と関わりのない文 */
+  /** タブに残したログイン（tab_logins.ts）を使わない：木でテーブルを選んだときの、入力欄の SET と関わりのない文 */
   apart?: true;
 }
 
@@ -72,7 +72,7 @@ export function rowRange(
 // 読み込みの速さによらず、押した数だけ進むように。
 
 /** 覚えておく向きの数の上限（押し続けても、要らない読み込みが長く続かないように）。 */
-export const MAX_QUEUED_STEPS = 10;
+const MAX_QUEUED_STEPS = 10;
 
 /** 覚えている向き queued の後ろに step を足した列。上限に達していれば足さない。 */
 export function queueStep(
@@ -166,4 +166,174 @@ export function pageParams(page: DbPage, offset: number, rerun: boolean) {
     ...(page.schema ? { schema: page.schema } : {}),
     ...(rerun ? { rerun: true as const } : {}),
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  /** 行 offset から 1000 行を読んだ結果。包める文（wrappable）のもの。 */
+  const result = (over: Partial<DbQueryResult> = {}): DbQueryResult => ({
+    columns: [{ name: "n", type: "integer", kind: "number" }],
+    rows: [],
+    rowCount: 1000,
+    truncated: false,
+    wrappable: true,
+    elapsedMs: 1,
+    ...over,
+  });
+
+  describe("pageable（ページ送りを出すか）", () => {
+    it.each<[string, Partial<DbQueryResult>, boolean]>([
+      ["後ろに行が残っている", { truncated: true }, true],
+      ["先頭のページでない", { offset: 1000, rowCount: 5 }, true],
+      ["1 ページに収まる", {}, false],
+      ["包めない文", { wrappable: false, truncated: true }, false],
+      ["古い kisui serve", { wrappable: undefined, truncated: true }, false],
+    ])("%s", (_, over, want) => {
+      expect(pageable(result(over))).toBe(want);
+    });
+  });
+
+  describe("pageTarget（次・前のページの offset）", () => {
+    const first = { truncated: true };
+    it.each<
+      [string, Partial<DbQueryResult>, number[], PageStep, PageTarget | null]
+    >([
+      [
+        "次は、今のページの行数だけ先。今の offset を戻り先に積む",
+        first,
+        [],
+        "next",
+        { offset: 1000, back: [0] },
+      ],
+      [
+        "8 MiB の上限で 1 ページが 1000 行より少ないときも、読んだ行の続きから",
+        { truncated: true, offset: 1000, rowCount: 600 },
+        [0],
+        "next",
+        { offset: 1600, back: [0, 1000] },
+      ],
+      [
+        "前は、積んだ戻り先の最後",
+        { offset: 1600, rowCount: 3 },
+        [0, 1000],
+        "prev",
+        { offset: 1000, back: [0] },
+      ],
+      ["先頭のページの前は無い", first, [], "prev", null],
+      ["最後のページの次は無い", { offset: 1000 }, [0], "next", null],
+      [
+        "ページ送りの無い結果",
+        { ...first, wrappable: false },
+        [],
+        "next",
+        null,
+      ],
+    ])("%s", (_, over, back, step, want) => {
+      const page = { sql: "SELECT * FROM t", back };
+      expect(pageTarget(result(over), page, step)).toStrictEqual(want);
+      expect(canStep(result(over), page, step)).toBe(want !== null);
+    });
+  });
+
+  describe("rowRange（何行目から何行目か）", () => {
+    it("1 から数える。行が無ければ null", () => {
+      expect(rowRange(result())).toStrictEqual({ from: 1, to: 1000 });
+      expect(rowRange(result({ offset: 1000, rowCount: 5 }))).toStrictEqual({
+        from: 1001,
+        to: 1005,
+      });
+      expect(rowRange(result({ rowCount: 0 }))).toBeNull();
+    });
+  });
+
+  describe("読み込み中に押したページ送り", () => {
+    it("queueStep は、押した順に後ろへ足す。上限に達したら足さない", () => {
+      expect(queueStep(queueStep([], "next"), "prev")).toStrictEqual([
+        "next",
+        "prev",
+      ]);
+      const full: PageStep[] = Array(MAX_QUEUED_STEPS).fill("next");
+      expect(queueStep(full, "prev")).toStrictEqual(full);
+    });
+
+    it("sendQueued は、先頭だけを送り、残りを返す。送れなければ（端のページなど）残りも捨てる", () => {
+      const sent: PageStep[] = [];
+      const send = (ok: boolean) => (s: PageStep) => {
+        sent.push(s);
+        return ok;
+      };
+      expect(sendQueued(["prev", "next"], send(true))).toStrictEqual(["next"]);
+      expect(sent).toStrictEqual(["prev"]);
+      expect(sendQueued(["next", "next"], send(false))).toStrictEqual([]);
+      sent.length = 0;
+      expect(sendQueued([], send(true))).toStrictEqual([]);
+      expect(sent).toStrictEqual([]);
+    });
+  });
+
+  describe("並べ替え（#377）", () => {
+    const asc = { column: 1, desc: false };
+    const desc = { column: 1, desc: true };
+
+    it("見出しを押すと、昇順 → 降順 → なし。ほかの列を押すと、その列の昇順", () => {
+      expect(nextSort(undefined, 1)).toStrictEqual(asc);
+      expect(nextSort(asc, 1)).toStrictEqual(desc);
+      expect(nextSort(desc, 1)).toBeNull();
+      expect(nextSort(desc, 0)).toStrictEqual({ column: 0, desc: false });
+    });
+
+    it("包める文で列があるときだけ並べ替えられる", () => {
+      expect(sortable(result())).toBe(true);
+      expect(sortable(result({ wrappable: undefined }))).toBe(false);
+      expect(sortable(result({ columns: [] }))).toBe(false);
+    });
+
+    it("aria-sort は、並べている列だけに付く", () => {
+      expect(ariaSort(asc, 1)).toBe("ascending");
+      expect(ariaSort(desc, 1)).toBe("descending");
+      expect(ariaSort(desc, 0)).toBeUndefined();
+      expect(ariaSort(undefined, 0)).toBeUndefined();
+    });
+  });
+
+  describe("送る引数と、ページ・並べ替えの続き（#378 の既定のスキーマ）", () => {
+    const sql = "SELECT * FROM t";
+
+    it("入力欄からの実行は、そのときの既定のスキーマを付けて送る（無ければ付けない）", () => {
+      expect(pageParams(firstPage(sql, "app"), 0, false)).toStrictEqual({
+        sql,
+        schema: "app",
+      });
+      for (const none of [undefined, ""])
+        expect(pageParams(firstPage(sql, none), 0, false)).toStrictEqual({
+          sql,
+        });
+    });
+
+    it("並べ替えは先頭のページから、ページ送りは並べ替えを残して。どちらもスキーマを引き継ぐ", () => {
+      const second = steppedPage(firstPage(sql, "app"), [0]);
+      const sorted = sortedPage(second, { column: 1, desc: true });
+      expect(sorted.back).toStrictEqual([]);
+      expect(pageParams(steppedPage(sorted, [0]), 1000, true)).toStrictEqual({
+        sql,
+        offset: 1000,
+        orderBy: 2,
+        desc: true,
+        schema: "app",
+        rerun: true,
+      });
+      const asc = sortedPage(second, { column: 0, desc: false });
+      expect(pageParams(asc, 0, true)).toStrictEqual({
+        sql,
+        orderBy: 1,
+        schema: "app",
+        rerun: true,
+      });
+      // 並べ替えをやめると、元の順に戻る
+      expect(sortedPage(sorted, undefined)).toStrictEqual(
+        firstPage(sql, "app"),
+      );
+    });
+  });
 }

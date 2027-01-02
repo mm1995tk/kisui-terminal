@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bufio"
@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
@@ -32,13 +33,27 @@ func paneCmdDo(t *testing.T, sock string, rq panecmd.Request) panecmd.Reply {
 	return r
 }
 
-func termToken(t *testing.T, srv *Server, id string) string {
+func termToken(t *testing.T, srv *testServer, id string) string {
 	t.Helper()
-	p, err := srv.panes.Get(id)
-	if err != nil {
+	return srv.PaneTokenForTest(t, id)
+}
+
+// namePane は、ペイン id の中で kisui pane title <name> を打つ。
+func namePane(t *testing.T, srv *testServer, sock, id, name string) panecmd.Reply {
+	t.Helper()
+	var rq panecmd.Request
+	rq.Cmd, rq.Pane, rq.Token, rq.Title = "title", id, termToken(t, srv, id), name
+	return paneCmdDo(t, sock, rq)
+}
+
+// runPanes は、Window が中継した、ペイン from の kisui pane list の答え。
+func runPanes(t *testing.T, c *rpc.Conn, from string) []panecmd.PaneInfo {
+	t.Helper()
+	var r panecmd.Reply
+	if err := c.Call(context.Background(), "pane.run", map[string]any{"cmd": "list", "from": map[string]any{"pane": from}}, &r); err != nil {
 		t.Fatal(err)
 	}
-	return p.Token
+	return r.Panes
 }
 
 // どのターミナルにも、ソケット・id・秘密が渡る。秘密はターミナルごとに違う。
@@ -959,12 +974,7 @@ func TestPaneCmdUpdate(t *testing.T) {
 		t.Fatalf("a wrong secret: %+v", r)
 	}
 	// GUI がつながっていなければ断る
-	c.Close()
-	waitFor(t, "owner gone", func() bool {
-		srv.mu.Lock()
-		defer srv.mu.Unlock()
-		return srv.owner == nil
-	})
+	srv.closeWindow(t, c)
 	if r := paneCmdDo(t, sock, panecmd.Request{
 		Cmd:        "update",
 		Pane:       first,
@@ -1136,7 +1146,7 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 	}); r.OK || !strings.Contains(r.Error, "id") {
 		t.Fatalf("a name like an id: %+v", r)
 	}
-	before := len(srv.panes.All())
+	before := len(listTerms(t, c))
 	for _, name := range []string{"foo", "t1", "a\nb"} {
 		if r := do2(panecmd.Request{
 			Cmd:        "split",
@@ -1169,7 +1179,7 @@ func TestPaneCmdNamesAndList(t *testing.T) {
 			t.Fatalf("split --name %q must be refused: %+v", name, r)
 		}
 	}
-	if n := len(srv.panes.All()); n != before {
+	if n := len(listTerms(t, c)); n != before {
 		t.Fatalf("a refused split must not make a pane: %d -> %d", before, n)
 	}
 	r := do2(panecmd.Request{

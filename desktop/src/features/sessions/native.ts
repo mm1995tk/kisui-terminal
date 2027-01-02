@@ -1,7 +1,7 @@
 // Tauri の native 側（desktop/native/）とのやりとり。テストで差し替えられるよう、受け口は NativeApi にまとめる。
 
 import type { ConfigMachine } from "./machines.ts";
-import type { TermDefaults } from "./termDefaults.ts";
+import type { TermDefaults } from "./term_defaults.ts";
 
 /** ssh の質問 1 つ（native 側の askpass.rs の AskEvent）。 */
 export interface AskpassRequest {
@@ -55,13 +55,13 @@ export interface GuiConfig {
   machines: ConfigMachine[];
   /** 内蔵ブラウザのタブを使うか（[gui.browser] enabled。初めは使わない） */
   browser: boolean;
-  /** 設定で足した Shortcut（[gui.shortcuts]。キーの順。書き方と使えるコマンドかは commands.ts の setUserShortcuts が確かめる） */
+  /** 設定で足した Shortcut（[gui.shortcuts]。キーの順。書き方と使えるコマンドかは shortcuts.ts の setUserShortcuts が確かめる） */
   shortcuts: { key: string; command: string; source: number }[];
   /** [gui.browser] passkey_sites に書いたが、公開サフィックス（.com・.github.io）なので使わない項目（書いた形のまま。Notice に出す） */
   passkeyRejected: string[];
   /** タブの段の高さの上限の元の値（[gui.sidebar] tabs-height。サイドバーの高さに対する %）。書いていなければ無い */
   sidebarTabsHeight?: number | null;
-  /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（[server] start_dir・shell。termDefaults.ts） */
+  /** 手元のマシンの、新しいターミナルが始まるフォルダとシェル（[server] start_dir・shell。term_defaults.ts） */
   localTerminal?: TermDefaults | null;
 }
 
@@ -73,7 +73,7 @@ export type MachineEdit =
   | { kind: "add"; ssh: string; name: string | null }
   | { kind: "rename"; ssh: string; name: string | null }
   | { kind: "remove"; ssh: string }
-  /** 新しいターミナルが始まるフォルダとシェルを変える（termDefaults.ts）。null・空の項目は消す */
+  /** 新しいターミナルが始まるフォルダとシェルを変える（term_defaults.ts）。null・空の項目は消す */
   | {
       kind: "terminal";
       ssh: string;

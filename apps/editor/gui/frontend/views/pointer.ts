@@ -2,7 +2,7 @@
 
 import type { Place } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
-import type { TextSurface } from "./textSurface.ts";
+import type { TextSurface } from "./text_surface.ts";
 
 /** 文章の外を指したまま引いている間、同じ drag を送り直す間隔（ms）。shj が、その向きへスクロールさせる。 */
 const DRAG_AGAIN_MS = 50;
@@ -132,4 +132,148 @@ export function trackPointer(
     el.removeEventListener("pointermove", onRest);
     el.removeEventListener("pointerleave", onLeave);
   };
+}
+
+if (import.meta.vitest) {
+  const { afterEach, beforeEach, expect, it, vi } = import.meta.vitest;
+  type ToEditor = import("../../schema/wire.ts").ToEditor;
+
+  beforeEach(() =>
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    }),
+  );
+  afterEach(() => vi.useRealTimers());
+
+  /** 高さ 100px の文章。1 行 10px、1 桁 10px。link は、押す所にあるリンク。 */
+  function text(link?: string) {
+    const el = Object.assign(new EventTarget(), {
+      getBoundingClientRect: () => ({ left: 0, top: 0, height: 100 }),
+      setPointerCapture: () => {},
+      closest: (q: string) =>
+        link && q === "[data-url]" ? { dataset: { url: link } } : null,
+    });
+    /** まだ知らせていない位置 */
+    let unsaid: number | undefined;
+    const sent: string[] = [];
+    const opened: string[] = [];
+    const surface = {
+      key: "0.text",
+      at: (x, y) => ({ row: Math.floor(y / 10), col: Math.floor(x / 10) }),
+      onRightHalf: (x) => x % 10 >= 5,
+      reportNow: () => {
+        if (unsaid !== undefined) sent.push(`view ${unsaid}`);
+        unsaid = undefined;
+      },
+    } satisfies Partial<TextSurface>;
+    const ui = {
+      send: (m: ToEditor) => {
+        const right = "right" in m && m.right ? " right" : "";
+        sent.push("col" in m ? `${m.t} ${m.row}:${m.col}${right}` : m.t);
+      },
+      openUrl: (url: string) => opened.push(url),
+    };
+    const off = trackPointer(
+      el as unknown as HTMLElement,
+      surface as unknown as TextSurface,
+      ui as unknown as EditorUi,
+    );
+    const on = (type: string, buttons: number) => (x: number, y: number) =>
+      el.dispatchEvent(
+        Object.assign(new Event(type), {
+          button: 0,
+          buttons,
+          detail: 1,
+          pointerId: 1,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    return {
+      sent,
+      opened,
+      off,
+      scrolled: (top: number) => (unsaid = top),
+      down: on("pointerdown", 1),
+      /** 押したまま動かす。 */
+      drag: on("pointermove", 1),
+      up: on("pointerup", 0),
+      cancel: on("pointercancel", 0),
+    };
+  }
+
+  it("押す・引く・離すを、行と桁で送る。文章の外では、同じ drag を送り直す", () => {
+    const t = text();
+    t.down(10, 10);
+    t.drag(12, 12);
+    t.drag(20, 30);
+    t.drag(20, 120);
+    vi.advanceTimersByTime(2 * DRAG_AGAIN_MS);
+    t.up(20, 120);
+    vi.advanceTimersByTime(1000);
+    expect(t.sent).toStrictEqual([
+      "press 1:1",
+      "drag 3:2",
+      "drag 12:2",
+      "drag 12:2",
+      "drag 12:2",
+      "release 12:2",
+    ]);
+  });
+
+  it("桁の右半分を押したら、そう送る", () => {
+    const t = text();
+    for (const x of [14, 15]) {
+      t.down(x, 10);
+      t.up(x, 10);
+    }
+    expect(t.sent).toStrictEqual([
+      "press 1:1",
+      "release 1:1",
+      "press 1:1 right",
+      "release 1:1",
+    ]);
+  });
+
+  it("まだ知らせていない位置があれば、drag の前に知らせる", () => {
+    const t = text();
+    t.scrolled(100);
+    t.down(10, 10);
+    t.drag(20, 30);
+    t.drag(20, 40);
+    t.scrolled(103);
+    t.drag(20, 50);
+    expect(t.sent).toStrictEqual([
+      "press 1:1",
+      "view 100",
+      "drag 3:2",
+      "drag 4:2",
+      "view 103",
+      "drag 5:2",
+    ]);
+  });
+
+  it("引いている途中に外れたら、離したことにして、送り直すのをやめる", () => {
+    const t = text("https://example.com/");
+    t.down(10, 10);
+    t.drag(20, 120);
+    t.off();
+    t.up(20, 120);
+    vi.advanceTimersByTime(1000);
+    expect(t.sent).toStrictEqual(["press 1:1", "drag 12:2", "release 12:2"]);
+    expect(t.opened).toStrictEqual([]);
+  });
+
+  it("リンクは、引かずに離したときだけ開く", () => {
+    const t = text("https://example.com/");
+    t.down(10, 10);
+    t.drag(40, 10);
+    t.up(40, 10);
+    t.down(10, 10);
+    t.cancel(10, 10);
+    expect(t.opened).toStrictEqual([]);
+    t.down(10, 10);
+    t.up(10, 10);
+    expect(t.opened).toStrictEqual(["https://example.com/"]);
+  });
 }

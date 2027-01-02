@@ -26,7 +26,7 @@ function dropWoffFallback(): Plugin {
 }
 
 /**
- * CSS を合わせる WebView。light-dark()（ui-kit/styles/theme.css）を、そのまま残せる版にする。
+ * CSS を合わせる WebView。light-dark()（ui_kit/styles/theme.css）を、そのまま残せる版にする。
  * これより古い相手に合わせると、ビルドが light-dark() を別の書き方に替え、color-scheme を変数で決めている所で色が消える。
  */
 export const CSS_TARGET = ["safari17.5"];
@@ -35,6 +35,8 @@ export const CSS_TARGET = ["safari17.5"];
 // Tauri は dev のとき devUrl（tauri.conf.json）の固定ポートに繋ぎに来るので、strictPort にする。
 export default defineConfig({
   root: "desktop",
+  // コードと同じファイルに書いた単体テスト（if (import.meta.vitest) { … }）を、ビルドで取り除く
+  define: { "import.meta.vitest": "undefined" },
   plugins: [dropWoffFallback(), solid()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },

@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -11,38 +11,21 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
-
-// drive feeds the messages produced by cmd back into the app until it settles.
-func drive(a *App, cmd tea.Cmd) {
-	for cmd != nil {
-		msg := cmd()
-		if b, ok := msg.(tea.BatchMsg); ok {
-			for _, c := range b {
-				drive(a, c)
-			}
-			return
-		}
-		if msg == nil {
-			return
-		}
-		_, cmd = a.Update(msg)
-	}
-}
 
 func TestSearchPanelLayout(t *testing.T) {
 	a := newTestApp(t, "foo\n")
 	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	drive(a, cmdOf(a, a.core.SearchWindow().Open(core.FQuery)))
-	a.fit()
+	a.run(a.core.SearchWindow().Open(core.FQuery))
 	b := boxOf(t, a, core.PopupSearch)
 	x, y, box := b.X, b.Y, b.Rows
-	if x != 1 || y != 1 || len(box) != a.h-2 {
-		t.Fatalf("window must leave a 1-cell margin: x=%d y=%d rows=%d (h=%d)", x, y, len(box), a.h)
+	if x != 1 || y != 1 || len(box) != a.sizes().ScreenH-2 {
+		t.Fatalf("window must leave a 1-cell margin: x=%d y=%d rows=%d (h=%d)", x, y, len(box), a.sizes().ScreenH)
 	}
 	for _, r := range box {
-		if w := ansi.StringWidth(r); w != a.w-2 {
-			t.Fatalf("row width = %d, want %d: %q", w, a.w-2, ansi.Strip(r))
+		if w := ansi.StringWidth(r); w != a.sizes().ScreenW-2 {
+			t.Fatalf("row width = %d, want %d: %q", w, a.sizes().ScreenW-2, ansi.Strip(r))
 		}
 	}
 	got := ansi.Strip(strings.Join(box, "\n"))
@@ -56,12 +39,11 @@ func TestSearchPanelLayout(t *testing.T) {
 func TestSearchFieldKeepsCursorCell(t *testing.T) {
 	a := newTestApp(t, "foo\n")
 	a.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
-	drive(a, cmdOf(a, a.core.SearchWindow().Open(core.FQuery)))
+	a.run(a.core.SearchWindow().Open(core.FQuery))
 	// field box width is 26, so the text area is 22 cells wide.
 	for _, n := range []int{20, 21, 22, 23, 30} {
 		inside(a).Search.In(core.FQuery).SetValue(strings.Repeat("a", n))
 		inside(a).Search.In(core.FQuery).CursorEnd()
-		a.fit()
 		box := boxOf(t, a, core.PopupSearch).Rows
 		got := ansi.Strip(box[2])
 		// text, then the cursor cell, then the padding column before the border
@@ -73,7 +55,7 @@ func TestSearchFieldKeepsCursorCell(t *testing.T) {
 		}
 	}
 	inside(a).Search.In(core.FQuery).SetValue("")
-	a.fit()
+	a.render()
 	if strings.Contains(strings.Join(boxOf(t, a, core.PopupSearch).Rows, ""), "\x00") {
 		t.Fatal("NUL in output")
 	}
@@ -84,14 +66,13 @@ func TestSearchPanelFlow(t *testing.T) {
 	other := filepath.Join(*inside(a).Root, "b.txt")
 	os.WriteFile(other, []byte("foo three\n"), 0o644)
 
-	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => X", true)))
+	a.run(a.core.SearchWindow().OpenArgs("foo => X", true))
 	if !inside(a).Search.Open() {
 		t.Fatal("panel must open")
 	}
 	if got := len(inside(a).Search.Res().Hits); got != 3 {
 		t.Fatalf("hits = %d", got)
 	}
-	a.fit()
 	if got := ansi.Strip(strings.Join(boxOf(t, a, core.PopupSearch).Rows, "\n")); !strings.Contains(got, "3 件") || !strings.Contains(got, "置換対象 3 件") {
 		t.Fatalf("panel = \n%s", got)
 	}
@@ -108,14 +89,14 @@ func TestSearchPanelFlow(t *testing.T) {
 	if !inside(a).Search.Res().Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.SearchWindow().Take(core.Key{
-		Code:        KeyEnter,
+	a.run(a.core.SearchWindow().Take(core.Key{
+		Code:        tui.KeyEnter,
 		Mod:         core.ModAlt,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
-	})))
+	}))
 	if inside(a).Search.Open() {
 		t.Fatal("panel must close after replacing")
 	}
@@ -137,14 +118,26 @@ func TestSearchPanelFlow(t *testing.T) {
 	}
 }
 
+// The search runs beside the screen while one types, and what it finds comes back to it.
+func TestSearchAsOneTypes(t *testing.T) {
+	a := newTestApp(t, "one\ntwo\nthree needle\n")
+	drive(a, keys(a, "space", "/", "n", "e", "e", "d"))
+	if hits := inside(a).Search.Res().Hits; len(hits) != 1 || hits[0].Row != 2 {
+		t.Fatalf("hits = %+v", hits)
+	}
+	if s := ansi.Strip(a.render()); !strings.Contains(s, "three needle") {
+		t.Errorf("the line found is not on the screen:\n%s", s)
+	}
+}
+
 func TestSearchPanelOpenHit(t *testing.T) {
 	a := newTestApp(t, "one\ntwo\nthree needle\n")
-	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("needle", false)))
+	a.run(a.core.SearchWindow().OpenArgs("needle", false))
 	if len(inside(a).Search.Res().Hits) != 1 {
 		t.Fatalf("hits = %+v", inside(a).Search.Res().Hits)
 	}
 	a.core.SearchWindow().Take(core.Key{
-		Code:        KeyEnter,
+		Code:        tui.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -159,19 +152,19 @@ func TestSearchPanelOpenHit(t *testing.T) {
 
 func TestSearchReplaceOne(t *testing.T) {
 	a := newTestApp(t, "foo one\nbar\nfoo two\nfoo three\n")
-	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => X", true)))
+	a.run(a.core.SearchWindow().OpenArgs("foo => X", true))
 	if len(inside(a).Search.Res().Hits) != 3 {
 		t.Fatalf("hits = %d", len(inside(a).Search.Res().Hits))
 	}
 	a.core.SearchWindow().Take(core.Key{
-		Code:        KeyDown,
+		Code:        tui.KeyDown,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Mod:         0,
 		Repeat:      false,
 	})
-	drive(a, cmdOf(a, a.core.SearchWindow().Take(altKey(string('1')))))
+	a.run(a.core.SearchWindow().Take(altKey(string('1'))))
 	if !inside(a).Search.Open() {
 		t.Fatal("panel must stay open")
 	}
@@ -188,7 +181,7 @@ func TestSearchReplaceOne(t *testing.T) {
 
 func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	a := newTestApp(t, "foo one\nfoo two\n")
-	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => X", true)))
+	a.run(a.core.SearchWindow().OpenArgs("foo => X", true))
 	a.core.SearchWindow().Take(core.Key{
 		Code:        'x',
 		Mod:         core.ModCtrl,
@@ -200,7 +193,7 @@ func TestSearchReplaceOneExcludedLine(t *testing.T) {
 	if !inside(a).Search.Res().Hits[0].Skip {
 		t.Fatal("ctrl+x must exclude the line")
 	}
-	drive(a, cmdOf(a, a.core.SearchWindow().Take(altKey(string('1')))))
+	a.run(a.core.SearchWindow().Take(altKey(string('1'))))
 	if got := a.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "X one\nfoo two") {
 		t.Fatalf("text = %q", got)
 	}
@@ -211,8 +204,8 @@ func TestSearchReplaceOneExcludedLine(t *testing.T) {
 
 func TestSearchReplaceOneStillMatching(t *testing.T) {
 	a := newTestApp(t, "foo\nfoo\n")
-	drive(a, cmdOf(a, a.core.SearchWindow().OpenArgs("foo => foobar", true)))
-	drive(a, cmdOf(a, a.core.SearchWindow().Take(altKey(string('1')))))
+	a.run(a.core.SearchWindow().OpenArgs("foo => foobar", true))
+	a.run(a.core.SearchWindow().Take(altKey(string('1'))))
 	if h := inside(a).Search.Cur(); h == nil || h.Row != 1 {
 		t.Fatalf("cursor must move past the replaced line: %+v", h)
 	}
@@ -227,8 +220,7 @@ func TestSearchKeysLine(t *testing.T) {
 	for w, all := range map[int]bool{240: true, 70: false} {
 		a := newTestApp(t, "foo\n")
 		a.Update(tea.WindowSizeMsg{Width: w, Height: 30})
-		drive(a, cmdOf(a, a.core.SearchWindow().Open(core.FQuery)))
-		a.fit()
+		a.run(a.core.SearchWindow().Open(core.FQuery))
 		box := boxOf(t, a, core.PopupSearch).Rows
 		foot := strings.TrimRight(strings.Trim(ansi.Strip(box[len(box)-2]), "│"), " ")
 		var line string
@@ -252,7 +244,7 @@ func TestSearchKeysLine(t *testing.T) {
 func TestPressesOnTheFindRow(t *testing.T) {
 	a := newTestApp(t, "ab AB\nab\n")
 	inside(a).Regions.SetFocus(core.FocusEditor)
-	a.w = 140
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 30})
 	keys(a, "/", "a", "b")
 	row := func() (string, int) {
 		y := a.layout().editY - 1
@@ -269,16 +261,16 @@ func TestPressesOnTheFindRow(t *testing.T) {
 		if at < 0 {
 			t.Fatalf("no %s on %q", c.press, s)
 		}
-		pressAt(a, ansi.StringWidth(s[:at]), y)
+		a.press(ansi.StringWidth(s[:at]), y)
 		if s, _ = row(); !strings.Contains(s, c.says) {
 			t.Errorf("after a press on %s: %q, want %s", c.press, s, c.says)
 		}
 	}
 	_, y := row()
-	if pressAt(a, a.layout().rightX+2, y); !inside(a).Find.Open() {
+	if a.press(a.layout().rightX+2, y); !inside(a).Find.Open() {
 		t.Error("a press on the input closed the box")
 	}
-	if pressAt(a, a.layout().rightX+8, y+2); inside(a).Find.Open() {
+	if a.press(a.layout().rightX+8, y+2); inside(a).Find.Open() {
 		t.Error("a press on the text left the box open")
 	}
 }

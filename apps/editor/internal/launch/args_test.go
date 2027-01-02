@@ -1,9 +1,11 @@
-package launch
+package launch_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 )
 
 func TestParse(t *testing.T) {
@@ -15,71 +17,71 @@ func TestParse(t *testing.T) {
 	cases := []struct {
 		name    string
 		args    []string
-		want    Args
+		want    launch.Args
 		wantErr bool
 	}{
-		{name: "file", args: []string{file}, want: Args{
+		{name: "file", args: []string{file}, want: launch.Args{
 			Dir:     ".",
 			File:    file,
 			Single:  true,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: false},
-		{name: "directory", args: []string{dir}, want: Args{
+		{name: "directory", args: []string{dir}, want: launch.Args{
 			Dir:     dir,
 			File:    "",
 			Single:  false,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: false},
-		{name: "preview file", args: []string{"--preview", file}, want: Args{Dir: ".", File: file, Single: true, Preview: true, TUI: false}, wantErr: false},
-		{name: "preview then --", args: []string{"--preview", "--", "-x.md"}, want: Args{Dir: ".", File: "-x.md", Single: true, Preview: true, TUI: false}, wantErr: false},
-		{name: "-- then a dash name", args: []string{"--", "-x.md"}, want: Args{
+		{name: "preview file", args: []string{"--preview", file}, want: launch.Args{Dir: ".", File: file, Single: true, Preview: true, TUI: false}, wantErr: false},
+		{name: "preview then --", args: []string{"--preview", "--", "-x.md"}, want: launch.Args{Dir: ".", File: "-x.md", Single: true, Preview: true, TUI: false}, wantErr: false},
+		{name: "-- then a dash name", args: []string{"--", "-x.md"}, want: launch.Args{
 			Dir:     ".",
 			File:    "-x.md",
 			Single:  true,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: false},
-		{name: "after -- an option is a file", args: []string{"--", "--preview"}, want: Args{
+		{name: "after -- an option is a file", args: []string{"--", "--preview"}, want: launch.Args{
 			Dir:     ".",
 			File:    "--preview",
 			Single:  true,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: false},
-		{name: "preview a missing file", args: []string{"--preview", filepath.Join(dir, "new.md")}, want: Args{Dir: ".", File: filepath.Join(dir, "new.md"), Single: true, Preview: true, TUI: false}, wantErr: false},
-		{name: "tui alone", args: []string{"--tui"}, want: Args{Dir: ".", File: "", Single: false, Preview: false, TUI: true}, wantErr: false},
-		{name: "tui and preview", args: []string{"--tui", "--preview", file}, want: Args{Dir: ".", File: file, Single: true, Preview: true, TUI: true}, wantErr: false},
-		{name: "unknown option", args: []string{"-x"}, want: Args{
+		{name: "preview a missing file", args: []string{"--preview", filepath.Join(dir, "new.md")}, want: launch.Args{Dir: ".", File: filepath.Join(dir, "new.md"), Single: true, Preview: true, TUI: false}, wantErr: false},
+		{name: "tui alone", args: []string{"--tui"}, want: launch.Args{Dir: ".", File: "", Single: false, Preview: false, TUI: true}, wantErr: false},
+		{name: "tui and preview", args: []string{"--tui", "--preview", file}, want: launch.Args{Dir: ".", File: file, Single: true, Preview: true, TUI: true}, wantErr: false},
+		{name: "unknown option", args: []string{"-x"}, want: launch.Args{
 			Dir:     "",
 			File:    "",
 			Single:  false,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: true},
-		{name: "unknown option before file", args: []string{"--nope", file}, want: Args{
+		{name: "unknown option before file", args: []string{"--nope", file}, want: launch.Args{
 			Dir:     "",
 			File:    "",
 			Single:  false,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: true},
-		{name: "preview alone", args: []string{"--preview"}, want: Args{
+		{name: "preview alone", args: []string{"--preview"}, want: launch.Args{
 			Dir:     "",
 			File:    "",
 			Single:  false,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: true},
-		{name: "preview and --", args: []string{"--preview", "--"}, want: Args{
+		{name: "preview and --", args: []string{"--preview", "--"}, want: launch.Args{
 			Dir:     "",
 			File:    "",
 			Single:  false,
 			Preview: false,
 			TUI:     false,
 		}, wantErr: true},
-		{name: "preview a directory", args: []string{"--preview", dir}, want: Args{
+		{name: "preview a directory", args: []string{"--preview", dir}, want: launch.Args{
 			Dir:     "",
 			File:    "",
 			Single:  false,
@@ -88,7 +90,7 @@ func TestParse(t *testing.T) {
 		}, wantErr: true},
 	}
 	for _, c := range cases {
-		got, err := Parse(c.args)
+		got, err := launch.Parse(c.args)
 		if (err != nil) != c.wantErr {
 			t.Errorf("%s: err = %v, want error %v", c.name, err, c.wantErr)
 			continue

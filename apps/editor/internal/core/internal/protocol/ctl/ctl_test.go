@@ -1,18 +1,20 @@
-package ctl
+package ctl_test
 
 import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 )
 
 func TestSocketPathIsSeparatePerChannel(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
-	stable, err := SocketPath("")
+	stable, err := ctl.SocketPath("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	nightly, err := SocketPath("-nightly")
+	nightly, err := ctl.SocketPath("-nightly")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -8,7 +8,7 @@ import (
 
 func TestLayoutInput(t *testing.T) {
 	a, f := newTestCore(t, t.TempDir(), "", 100, 30)
-	if !a.regions.Layout().SideShown {
+	if !a.Facts().Layout.SideShown {
 		t.Fatal("the test front starts with the sidebar, and the core was told")
 	}
 	a.Update(frame.Layout{
@@ -18,11 +18,11 @@ func TestLayoutInput(t *testing.T) {
 		SideShown:     false,
 		TermInPane:    false,
 	})
-	if a.regions.Layout().SideShown || !a.regions.Layout().TermShown || a.regions.Layout().ExplorerShare != 40 || !a.regions.Layout().ResizeMode {
-		t.Fatalf("layout = %+v", a.regions.Layout())
+	if a.Facts().Layout.SideShown || !a.Facts().Layout.TermShown || a.Facts().Layout.ExplorerShare != 40 || !a.Facts().Layout.ResizeMode {
+		t.Fatalf("layout = %+v", a.Facts().Layout)
 	}
-	a.stage().ShowSide(true)
-	if !a.regions.Layout().SideShown || !f.side {
-		t.Fatalf("SetSide: core %v, port %v", a.regions.Layout().SideShown, f.side)
+	inside(a).Stage.ShowSide(true)
+	if !a.Facts().Layout.SideShown || !f.side {
+		t.Fatalf("SetSide: core %v, port %v", a.Facts().Layout.SideShown, f.side)
 	}
 }

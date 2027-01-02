@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
@@ -50,24 +51,26 @@ func newElevateEnv(t *testing.T, conns ...connection.DBConnection) *elevateEnv {
 		mu:    sync.Mutex{},
 	}
 	pw := &driver.Passwords{
-		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		Keychain: noKeychain,
 		File:     func(connection.DBLogin) (string, bool) { return "", false },
 	}
-	srv, sock := startDBAt(t, options{
+	srv, sock := servertest.Start(t, backend.SpecWith(backend.Options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) {
 			e.mu.Lock()
 			defer e.mu.Unlock()
 			return e.conns, nil
 		},
-		Passwords:  pw,
-		HistoryDir: t.TempDir(),
-	}, func() time.Time {
+		Passwords:   pw,
+		HistoryDir:  t.TempDir(),
+		TabIdle:     0,
+		ProposeWait: 0,
+	}), func() time.Time {
 		e.mu.Lock()
 		defer e.mu.Unlock()
 		return e.now
 	})
 	c, _ := servertest.Connect(t, sock)
-	pane := servertest.OpenPane(t, srv.Server, sock, c)
+	pane := servertest.OpenPane(t, srv, sock, c)
 	e.c = c
 	e.do = func(rq panecmd.Request) panecmd.Reply { return pane.Do(t, rq) }
 	return e
@@ -128,15 +131,15 @@ func (e *elevateEnv) agentMay(variant string) bool {
 	return false
 }
 
-func (e *elevateEnv) elevate(method string, params map[string]any) (DBConnectionInfo, error) {
-	var res DBElevateResult
+func (e *elevateEnv) elevate(method string, params map[string]any) (backend.DBConnectionInfo, error) {
+	var res backend.DBElevateResult
 	err := e.c.Call(context.Background(), method, params, &res)
 	return res.Connection, err
 }
 
-func (e *elevateEnv) info(variant string) DBConnectionInfo {
+func (e *elevateEnv) info(variant string) backend.DBConnectionInfo {
 	e.t.Helper()
-	var list DBConnectionsResult
+	var list backend.DBConnectionsResult
 	if err := e.c.Call(context.Background(), "db.connections", struct{}{}, &list); err != nil {
 		e.t.Fatal(err)
 	}
@@ -146,7 +149,7 @@ func (e *elevateEnv) info(variant string) DBConnectionInfo {
 		}
 	}
 	e.t.Fatalf("no variant %s", variant)
-	return DBConnectionInfo{
+	return backend.DBConnectionInfo{
 		Name:     "",
 		Variant:  "",
 		Kind:     "",
@@ -155,13 +158,13 @@ func (e *elevateEnv) info(variant string) DBConnectionInfo {
 		User:     "",
 		Database: "",
 		ReadOnly: false,
-		Human: DBHumanAccess{
+		Human: backend.DBHumanAccess{
 			Permission: "",
 			Run:        "",
 			Elevate:    nil,
 			Elevated:   nil,
 		},
-		Agent: DBAgentAccess{
+		Agent: backend.DBAgentAccess{
 			Permission: "",
 			Run:        "",
 			Propose:    false,
@@ -227,7 +230,7 @@ func TestDBElevate(t *testing.T) {
 	if e.humanMay("prod") || e.agentMay("prod") {
 		t.Fatal("allowed before elevating")
 	}
-	if i := e.info("prod"); i.Human.Elevate == nil || *i.Human.Elevate != (DBElevate{To: "reader", Run: connection.DBRunRead, MaxSeconds: 1800}) || i.Human.Elevated != nil || i.Agent.Elevate == nil || i.Agent.Elevated != nil {
+	if i := e.info("prod"); i.Human.Elevate == nil || *i.Human.Elevate != (backend.DBElevate{To: "reader", Run: connection.DBRunRead, MaxSeconds: 1800}) || i.Human.Elevated != nil || i.Agent.Elevate == nil || i.Agent.Elevated != nil {
 		t.Errorf("before: %+v", i)
 	}
 	// 人の権限を 10 分強める。

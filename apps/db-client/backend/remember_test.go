@@ -1,11 +1,18 @@
-package backend
+package backend_test
 
 import (
 	"context"
+	"encoding/binary"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
@@ -63,29 +70,39 @@ var rememberConn = connection.DBConnection{
 	Local: false,
 }
 
-// rememberServer は、conns を設定に書いたことにした serve。キーチェーンとパスワードのファイルは空。
-// remembered は、serve が c の（人のログインの）パスワードを覚えているか。
-func rememberServer(t *testing.T, conns ...connection.DBConnection) (srv *dbHarness, sock string, remembered func(c connection.DBConnection) bool) {
+// rememberOptions は、conns を設定に書いたことにした Options。キーチェーンとパスワードのファイルは空。
+// remembered は、c の（人のログインの）パスワードを覚えているか。
+func rememberOptions(t *testing.T, conns ...connection.DBConnection) (opts backend.Options, remembered func(c connection.DBConnection) bool) {
 	t.Helper()
 	pw := &driver.Passwords{
-		Keychain: func(context.Context, connection.DBLogin) (string, bool) { return "", false },
+		Keychain: noKeychain,
 		File:     func(connection.DBLogin) (string, bool) { return "", false },
 	}
-	srv, sock = startDB(t, options{
+	opts = backend.Options{
 		Connections: func() ([]connection.DBConnection, []settings.Problem) { return conns, nil },
 		Passwords:   pw,
 		HistoryDir:  t.TempDir(),
-	})
-	return srv, sock, func(c connection.DBConnection) bool {
+		TabIdle:     0,
+		ProposeWait: 0,
+	}
+	return opts, func(c connection.DBConnection) bool {
 		_, src, err := pw.Find(context.Background(), dbtest.Login(c), nil)
 		return err == nil && src == driver.SourceMemory
 	}
 }
 
+// rememberServer は、rememberOptions の serve。
+func rememberServer(t *testing.T, conns ...connection.DBConnection) (srv *server.Server, sock string, remembered func(c connection.DBConnection) bool) {
+	t.Helper()
+	opts, remembered := rememberOptions(t, conns...)
+	srv, sock = startDB(t, opts)
+	return srv, sock, remembered
+}
+
 // dbRemember は db.remember を送る：c の行き先で打ったパスワード password を渡し直す。
 func dbRemember(t *testing.T, conn *servertest.Conn, c connection.DBConnection, password string) (bool, error) {
 	t.Helper()
-	var r DBRememberResult
+	var r backend.DBRememberResult
 	err := conn.Call(context.Background(), "db.remember", map[string]any{
 		"connection": c.Name, "variant": c.Variant, "kind": c.Kind, "host": c.Host, "port": c.Port, "user": c.User, "password": password,
 	}, &r)
@@ -101,12 +118,12 @@ func mustRemember(t *testing.T, conn *servertest.Conn, c connection.DBConnection
 }
 
 func TestDBRememberCapability(t *testing.T) {
-	_, sock := startDB(t, options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir()})
+	_, sock := startDB(t, backend.Options{Connections: nil, Passwords: nil, HistoryDir: t.TempDir(), TabIdle: 0, ProposeWait: 0})
 	var h server.HelloResult
 	if err := servertest.Dial(t, sock).Call(context.Background(), "session.hello", servertest.Hello(), &h); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(h.Capabilities, CapDBRemember) {
+	if !slices.Contains(h.Capabilities, backend.CapDBRemember) {
 		t.Errorf("capabilities: %v", h.Capabilities)
 	}
 }
@@ -164,24 +181,101 @@ func TestDBPasswordsKeptOnHelloAgain(t *testing.T) {
 	}
 }
 
-// 持ち主でない接続（切れた・入れ替わった）の、返事を待っていた要求が後から通っても、覚え直さない。
-func TestDBPasswordNotRememberedForAFormerOwner(t *testing.T) {
-	srv, sock, remembered := rememberServer(t, rememberConn)
-	if err := helloed(t, sock).Call(context.Background(), "db.connections", struct{}{}, nil); err != nil {
+// slowPostgres は、ログインを、let を呼ぶまで待たせてから通す PostgreSQL の役。文は受け付けない。asked は、ログインが来ると閉じる。
+func slowPostgres(t *testing.T) (port int, asked <-chan struct{}, let func()) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
 		t.Fatal(err)
 	}
-	first := srv.lastClient()
-	login := dbtest.Login(rememberConn)
-	if !srv.m.rememberDBPassword(first, login, "typed") || !remembered(rememberConn) {
-		t.Fatal("the owner's password was not remembered")
+	t.Cleanup(func() { ln.Close() })
+	came, may := make(chan struct{}), make(chan struct{})
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer c.Close()
+		var size [4]byte // StartupMessage の長さ（自分を含む）
+		if _, err := io.ReadFull(c, size[:]); err != nil {
+			t.Error(err)
+			return
+		}
+		if _, err := io.CopyN(io.Discard, c, int64(binary.BigEndian.Uint32(size[:]))-4); err != nil {
+			t.Error(err)
+			return
+		}
+		close(came)
+		<-may
+		// AuthenticationOk と ReadyForQuery
+		_, _ = c.Write([]byte{'R', 0, 0, 0, 8, 0, 0, 0, 0, 'Z', 0, 0, 0, 5, 'I'})
+	}()
+	return ln.Addr().(*net.TCPAddr).Port, came, sync.OnceFunc(func() { close(may) })
+}
+
+// Window で打ったパスワードは、ログインが通ったら覚える。ログインを待つ間に別の接続が持ち主になったら、後から通っても覚えない。
+func TestDBPasswordNotRememberedForAFormerOwner(t *testing.T) {
+	for _, takenOver := range []bool{false, true} {
+		port, asked, let := slowPostgres(t)
+		t.Cleanup(let)
+		conn := rememberConn
+		conn.Host, conn.Port, conn.TLS = "127.0.0.1", port, connection.DBTLSDisable
+		_, sock, remembered := rememberServer(t, conn)
+		first := helloed(t, sock)
+		done := make(chan error, 1)
+		go func() {
+			done <- first.Call(context.Background(), "db.query", map[string]any{"connection": conn.Name, "sql": "SELECT 1", "password": "typed"}, nil)
+		}()
+		<-asked
+		if takenOver {
+			helloed(t, sock)
+		}
+		let()
+		if err := <-done; err == nil {
+			t.Error("the statement ran on a server that is not one")
+		}
+		if got := remembered(conn); got == takenOver {
+			t.Errorf("another connection took over: %v, remembered: %v", takenOver, got)
+		}
 	}
-	helloed(t, sock)
-	if srv.m.rememberDBPassword(first, login, "typed") || remembered(rememberConn) {
-		t.Error("remembered for a connection that is no longer the owner")
+}
+
+// ownerHost は、どの要求も持ち主からのもの（owner）か、どれも持ち主でない接続からのものかの、apphost.Host。
+type ownerHost struct {
+	apphost.Host
+	owner bool
+}
+
+func (ownerHost) Log() *slog.Logger { return slog.New(slog.DiscardHandler) }
+func (ownerHost) Now() time.Time    { return time.Now() }
+func (h ownerHost) WhileOwner(_ apphost.Client, f func()) bool {
+	if h.owner {
+		f()
 	}
-	// ペインの中のコマンド（kisui db）の頼みは、Window の接続を持たない。
-	if srv.m.rememberDBPassword(nil, login, "typed") || remembered(rememberConn) {
-		t.Error("remembered without a window")
+	return h.owner
+}
+
+// 要求が取り消されずに最後まで通っても、送った接続がもう持ち主でなければ、パスワードを覚えない。
+func TestDBPasswordRememberedOnlyWhileOwner(t *testing.T) {
+	for _, method := range []string{"db.query", "db.remember"} {
+		for _, owner := range []bool{true, false} {
+			port, _, let := slowPostgres(t)
+			let()
+			conn := rememberConn
+			conn.Host, conn.Port, conn.TLS = "127.0.0.1", port, connection.DBTLSDisable
+			params, err := json.Marshal(map[string]any{
+				"connection": conn.Name, "sql": "SELECT 1", "password": "typed",
+				"kind": conn.Kind, "host": conn.Host, "port": conn.Port, "user": conn.User,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			opts, remembered := rememberOptions(t, conn)
+			_, err = backend.SpecWith(opts).New(ownerHost{Host: nil, owner: owner}).Request(context.Background(), nil, method, params)
+			if got := remembered(conn); got != owner {
+				t.Errorf("%s, from the owner: %v, remembered: %v (%v)", method, owner, got, err)
+			}
+		}
 	}
 }
 

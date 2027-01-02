@@ -1,4 +1,4 @@
-// DB のタブの結果の表の書き出し（#349）：CSV・TSV・JSON の文字を作る。画面にも Tauri にも触らない（node --test で確かめられる）。
+// DB のタブの結果の表の書き出し（#349）：CSV・TSV・JSON の文字を作る。画面にも Tauri にも触らない。
 //
 // 値の書き方（Issue で「作業役が決めてよい」とされた細部）：
 // - 値は DB が書く文字のまま（数も文字。db.query の結果がそうなので、桁を落とさない）。日時も DB の書き方のまま。
@@ -93,7 +93,7 @@ export function field(v: string | null, sep: string): string {
 const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 
 /** 列の名前を、重ならないキーにする（重なったら後の列に `_2` `_3` … を付ける）。 */
-export function uniqueKeys(columns: readonly DbColumn[]): string[] {
+function uniqueKeys(columns: readonly DbColumn[]): string[] {
   const used = new Set<string>();
   return columns.map((c) => {
     let key = c.name;
@@ -138,4 +138,154 @@ export function exportNoteKeys(o: {
     ...(o.truncated ? (["db.export.truncated"] as const) : []),
     ...(o.truncatedCells ? (["db.export.truncatedCells"] as const) : []),
   ];
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const col = (name: string, kind: DbColumn["kind"] = "text"): DbColumn => ({
+    name,
+    type: "x",
+    kind,
+  });
+  const result = (
+    columns: DbColumn[],
+    rows: (string | null)[][] = [],
+  ): DbQueryResult => ({
+    columns,
+    rows,
+    rowCount: rows.length,
+    truncated: false,
+    elapsedMs: 1,
+  });
+
+  describe("CSV・TSV", () => {
+    it.each([
+      [
+        "見出しの行と値の行を、CSV は CRLF、TSV は LF で終える",
+        result([col("id"), col("名前")], [["1", "日本語"]]),
+        "id,名前\r\n1,日本語\r\n",
+        "id\t名前\n1\t日本語\n",
+      ],
+      [
+        "行が 0 でも見出しは出す。見出しの名前にも、値と同じ囲みを使う",
+        result([col("a,b"), col('c"d')]),
+        '"a,b","c""d"\r\n',
+        'a,b\t"c""d"\n',
+      ],
+      [
+        'NULL は空のセル、空の文字列は ""（見分けられる）',
+        result([col("a"), col("b"), col("c")], [[null, "", "x"]]),
+        'a,b,c\r\n,"",x\r\n',
+        'a\tb\tc\n\t""\tx\n',
+      ],
+    ])("%s", (_, r, csv, tsv) => {
+      expect(exportText(r, "csv")).toBe(csv);
+      expect(exportText(r, "tsv")).toBe(tsv);
+    });
+
+    it.each([
+      // [値, CSV のセル, TSV のセル]
+      ["a,b", '"a,b"', "a,b"],
+      ["a\tb", "a\tb", '"a\tb"'],
+      ['say "hi"', '"say ""hi"""', '"say ""hi"""'],
+      ["a\nb", '"a\nb"', '"a\nb"'],
+      ["a\rb", '"a\rb"', '"a\rb"'],
+      ["a\r\nb", '"a\r\nb"', '"a\r\nb"'],
+    ])(
+      '区切りの字・`"`・改行を含む値は囲み、中の `"` は 2 つにする：%j',
+      (value, csv, tsv) => {
+        expect(field(value, ",")).toBe(csv);
+        expect(field(value, "\t")).toBe(tsv);
+      },
+    );
+  });
+
+  describe("JSON", () => {
+    const json = (columns: DbColumn[], rows: (string | null)[][]) =>
+      exportText(result(columns, rows), "json");
+
+    it("列の名前をキーにしたオブジェクトの配列。数・真偽・NULL は型を付ける", () => {
+      const text = json(
+        [col("id", "number"), col("ok", "boolean"), col("name"), col("note")],
+        [
+          ["1", "true", "a", null],
+          ["2.50", "false", 'q"\n\u0001', ""],
+        ],
+      );
+      expect(JSON.parse(text)).toStrictEqual([
+        { id: 1, ok: true, name: "a", note: null },
+        { id: 2.5, ok: false, name: 'q"\n\u0001', note: "" },
+      ]);
+      expect(text.endsWith("]\n")).toBe(true);
+    });
+
+    it("行が 0 なら空の配列", () => {
+      expect(json([col("a")], [])).toBe("[]\n");
+    });
+
+    it.each([
+      // 桁の多い数は、桁を落とさず数のまま
+      ["number", "12345678901234567890", "12345678901234567890"],
+      ["number", "-0.000001", "-0.000001"],
+      ["number", "1e+30", "1e+30"],
+      // JSON の数の書き方に合わない値は、文字のまま
+      ["number", "NaN", '"NaN"'],
+      ["number", "Infinity", '"Infinity"'],
+      ["number", "007", '"007"'],
+      ["number", "+1", '"+1"'],
+      ["number", ".5", '".5"'],
+      // 真偽の列でも、true・false 以外は文字のまま
+      ["boolean", "t", '"t"'],
+      ["binary", "0x00ff", '"0x00ff"'],
+    ] as const)("%s の %s は %s と書く", (kind, value, want) => {
+      expect(json([col("v", kind)], [[value]])).toMatch(`"v": ${want}\n`);
+    });
+
+    it("列の名前が重なったら、後の列に番号を付けて値が消えないようにする", () => {
+      const columns = [col("a"), col("a"), col("a_2")];
+      expect(JSON.parse(json(columns, [["1", "2", "x"]]))).toStrictEqual([
+        { a: "1", a_2: "2", a_2_2: "x" },
+      ]);
+    });
+
+    it("`__proto__` という名前も壊さない", () => {
+      const [row] = JSON.parse(json([col("__proto__")], [["x"]]));
+      expect(Object.entries(row)).toStrictEqual([["__proto__", "x"]]);
+    });
+  });
+
+  it("形ごとに、クリップボードとファイルの 2 つを選べる（6 通り）", () => {
+    expect(EXPORT_CHOICES.map((c) => `${c.format}:${c.target}`)).toStrictEqual([
+      "csv:clipboard",
+      "csv:file",
+      "tsv:clipboard",
+      "tsv:file",
+      "json:clipboard",
+      "json:file",
+    ]);
+  });
+
+  it("ファイル名は、接続の名前・この端末の日時・拡張子", () => {
+    expect(exportFileName("shop", "csv", new Date(2026, 0, 2, 3, 4, 5))).toBe(
+      "shop-20260102-030405.csv",
+    );
+  });
+
+  it("列が無い結果（UPDATE など）と結果が無いときは書き出せない。行が 0 でも列があれば書き出せる", () => {
+    expect(isExportable(undefined)).toBe(false);
+    expect(isExportable(result([]))).toBe(false);
+    expect(isExportable(result([col("a")]))).toBe(true);
+  });
+
+  it("切れている結果なら、切れているものごとに知らせを出す", () => {
+    const keys = (truncated: boolean, truncatedCells: boolean) =>
+      exportNoteKeys({ truncated, truncatedCells });
+    expect(keys(false, false)).toStrictEqual([]);
+    expect(keys(false, true)).toStrictEqual(["db.export.truncatedCells"]);
+    expect(keys(true, true)).toStrictEqual([
+      "db.export.truncated",
+      "db.export.truncatedCells",
+    ]);
+  });
 }

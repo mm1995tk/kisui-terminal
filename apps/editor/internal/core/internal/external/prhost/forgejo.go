@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/hunks"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -44,8 +45,8 @@ import (
 type forgejoHost struct{ root string }
 
 // teaRun runs tea in dir and gives what it printed and what it wrote to its
-// standard error; tests replace it.
-var teaRun = func(dir string, stdin []byte, args ...string) ([]byte, []byte, error) {
+// standard error.
+func teaRun(dir string, stdin []byte, args ...string) ([]byte, []byte, error) {
 	cmd, err := extcmd.Command(dir, "tea", args...)
 	if err != nil {
 		return nil, nil, err
@@ -642,9 +643,9 @@ func (h forgejoHost) thread(pr *prdata.Info, first fjComment) *prdata.Thread {
 	case line < 0:
 		line, side, found = h.baseLine(pr, first)
 	case first.reviewCommit != pr.HeadRefOid:
-		var where lineFound
+		var where hunks.Found
 		line, where = h.followLines(first.reviewCommit, pr.HeadRefOid, first.Path, line, extra)
-		found = where == lineSame
+		found = where == hunks.Same
 	}
 	t.Outdated, t.Lines = !found, prline.None(side)
 	if found {
@@ -677,7 +678,7 @@ func (h forgejoHost) baseLine(pr *prdata.Info, c fjComment) (line int, side prli
 	if at != head {
 		now = h.mergeBase(pr, head)
 	}
-	n, where := 0, lineUnknown
+	n, where := 0, hunks.Unknown
 	switch base {
 	case "":
 	case now:
@@ -686,22 +687,22 @@ func (h forgejoHost) baseLine(pr *prdata.Info, c fjComment) (line int, side prli
 		// the base was another when the comment was written: a line that is
 		// in the head is found through the commit of the review, a removed
 		// one is not looked for in the base of now
-		if n, where = h.followLines(base, at, c.Path, line, extra); where == lineSame {
+		if n, where = h.followLines(base, at, c.Path, line, extra); where == hunks.Same {
 			n, where = h.followLines(at, head, c.Path, n, extra)
 		}
-		if where != lineSame {
+		if where != hunks.Same {
 			return line, prline.Base, false
 		}
 	}
 	switch where {
-	case lineSame:
+	case hunks.Same:
 		if h.sameLine(c, head, n+extra, at == head) {
 			return n, prline.Head, true
 		}
 		return line, prline.Base, false
-	case lineGone:
+	case hunks.Gone:
 		return line, prline.Base, h.sameLine(c, base, line+extra, at == head)
-	case lineUnknown:
+	case hunks.Unknown:
 		// handled after the switch
 	}
 	// git cannot tell: as the server has it, while the head is the one the
@@ -758,100 +759,28 @@ func (h forgejoHost) mergeBase(pr *prdata.Info, commit string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// lineFound is what became of lines of a file from one commit to another.
-type lineFound int
-
-const (
-	lineUnknown lineFound = iota // git cannot tell
-	lineSame                     // the lines are there, not changed
-	lineGone                     // a line was changed or removed, or lines came between them
-)
-
 // followLines finds the lines line to line+extra (1-based) of path in commit
 // from again in commit to: where the first of them is in to, when none of
 // them changed between the two. A file that was renamed is not followed.
 // The diff is asked for without lines between its hunks, whatever the
-// settings of git say (diff.interHunkContext): followInDiff takes every line
+// settings of git say (diff.interHunkContext): hunks.Follow takes every line
 // of a hunk as changed.
-func (h forgejoHost) followLines(from, to, path string, line, extra int) (int, lineFound) {
+func (h forgejoHost) followLines(from, to, path string, line, extra int) (int, hunks.Found) {
 	if from == "" || to == "" {
-		return 0, lineUnknown
+		return 0, hunks.Unknown
 	}
 	out, err := extcmd.Run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--inter-hunk-context=0", "--end-of-options", from, to, "--", ":(top,literal)"+path)
 	if err != nil {
-		return 0, lineUnknown
+		return 0, hunks.Unknown
 	}
 	if len(out) == 0 {
 		// no difference: also when the file is in neither commit
 		if _, err := extcmd.Run(h.root, nil, "git", "cat-file", "-e", to+":"+path); err != nil {
-			return 0, lineUnknown
+			return 0, hunks.Unknown
 		}
-		return line, lineSame
+		return line, hunks.Same
 	}
-	return followInDiff(string(out), line, extra)
-}
-
-// followInDiff does the work of followLines on text, the diff of the file
-// between the two commits without lines of context.
-func followInDiff(text string, line, extra int) (int, lineFound) {
-	first, last := line, line+extra
-	moved := 0  // how far the hunks above the lines move them
-	in := false // past the first hunk header: before it are the headers of the file
-	for l := range strings.SplitSeq(text, "\n") {
-		if !strings.HasPrefix(l, "@@") {
-			switch {
-			case in:
-			case strings.HasPrefix(l, "new file mode"):
-				// the file was not there: the lines are not of this file
-				return 0, lineUnknown
-			case strings.HasPrefix(l, "deleted file mode"):
-				return 0, lineGone
-			case strings.HasPrefix(l, "Binary files "):
-				// git does not compare the file as text (the attribute
-				// -diff, or a NUL in it): no hunks tell what changed
-				return 0, lineUnknown
-			}
-			continue
-		}
-		oldNo, oldCount, newCount, ok := hunkRange(l)
-		if !ok {
-			return 0, lineUnknown
-		}
-		in = true
-		switch {
-		case oldCount == 0 && oldNo < first, oldCount > 0 && oldNo+oldCount-1 < first:
-			// above the lines (a hunk that only adds, adds after oldNo)
-			moved += newCount - oldCount
-		case oldCount == 0 && oldNo >= last, oldNo > last:
-			// below the lines, and so is every hunk after it
-			return first + moved, lineSame
-		default:
-			return 0, lineGone
-		}
-	}
-	return first + moved, lineSame
-}
-
-// hunkRange reads a hunk header, "@@ -old[,count] +new[,count] @@": the
-// first line and the number of lines of the old side, and the number of
-// lines of the new side. A count left out is 1.
-func hunkRange(header string) (oldNo, oldCount, newCount int, ok bool) {
-	fields := strings.Fields(header)
-	if len(fields) < 3 || !strings.HasPrefix(fields[1], "-") || !strings.HasPrefix(fields[2], "+") {
-		return 0, 0, 0, false
-	}
-	side := func(f string) (no, count int, ok bool) {
-		n, c, counted := strings.Cut(f[1:], ",")
-		no, err := strconv.Atoi(n)
-		count = 1
-		if counted && err == nil {
-			count, err = strconv.Atoi(c)
-		}
-		return no, count, err == nil
-	}
-	oldNo, oldCount, ok1 := side(fields[1])
-	_, newCount, ok2 := side(fields[2])
-	return oldNo, oldCount, newCount, ok1 && ok2
+	return hunks.Follow(string(out), line, extra)
 }
 
 // replyThread adds a reply to the thread. Gitea has a request for a reply

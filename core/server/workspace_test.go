@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bytes"
@@ -12,17 +12,18 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
-func startFast(t *testing.T) (*Server, string) {
+func startFast(t *testing.T) (*testServer, string) {
 	t.Helper()
 	return startFastWith(t, nil)
 }
 
-func startFastWith(t *testing.T, mod func(*Options)) (*Server, string) {
+func startFastWith(t *testing.T, mod func(*server.Options)) (*testServer, string) {
 	t.Helper()
-	return startWith(t, func(o *Options) {
+	return startWith(t, func(o *server.Options) {
 		o.CwdInterval = 20 * time.Millisecond
 		if mod != nil {
 			mod(o)
@@ -156,7 +157,7 @@ func TestWorkspaceCreateStartsInStartDir(t *testing.T) {
 // 2 つ以上作れて、id はフォルダから作らない。
 func TestWorkspaceStartDirInProjectAndSameFolder(t *testing.T) {
 	root, sub := project(t)
-	_, sock := startFastWith(t, func(o *Options) { o.StartDir = sub })
+	_, sock := startFastWith(t, func(o *server.Options) { o.StartDir = sub })
 	c, _ := termClient(t, sock)
 	a, _ := createWS(t, c)
 	b, _ := createWS(t, c)
@@ -216,8 +217,7 @@ func TestWorkspaceFollowsFocusedCd(t *testing.T) {
 	for _, d := range []string{home, "/"} {
 		cd(t, c, first, d)
 		waitFor(t, "cwd "+d, func() bool {
-			tm, _ := srv.prog(first)
-			return tm.State().Folder == workspace.NormalizePath(d)
+			return srv.fake(first).State().Folder == workspace.NormalizePath(d)
 		})
 		want := workspace.NormalizePath(d)
 		waitFor(t, "folder "+d, func() bool { return folderOfWS(t, c, id) == want })
@@ -269,7 +269,7 @@ func TestWorkspaceCdDoesNotMerge(t *testing.T) {
 // workspace.close は、ターミナルを全部終わらせてワークスペースを消す。
 func TestWorkspaceClose(t *testing.T) {
 	root, _ := project(t)
-	srv, sock := startFastWith(t, func(o *Options) { o.StartDir = root })
+	srv, sock := startFastWith(t, func(o *server.Options) { o.StartDir = root })
 	c, nt := termClient(t, sock)
 	ctx := context.Background()
 	id, first := createWS(t, c)
@@ -287,7 +287,7 @@ func TestWorkspaceClose(t *testing.T) {
 		t.Errorf("list: %+v", l)
 	}
 	for _, tm := range []string{first, split} {
-		if _, err := srv.prog(tm); err == nil {
+		if srv.fake(tm) != nil {
 			t.Errorf("terminal %s is still there", tm)
 		}
 	}
@@ -309,7 +309,7 @@ func TestWorkspaceCloseBusyWhenProgramRuns(t *testing.T) {
 	ctx := context.Background()
 	id, first := createWS(t, c)
 	c.Call(ctx, "term.input", map[string]any{"termId": first, "data": b64("sleep 60\n")}, nil)
-	tm, _ := srv.prog(first)
+	tm := srv.fake(first)
 	waitFor(t, "program running", func() bool { return running(tm) })
 	// 閉じる前に聞くと、同じ理由が返り、何も閉じない
 	if got := closeCheck(t, c, id); got != "running" {
@@ -365,7 +365,7 @@ func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 			state := filepath.Join(t.TempDir(), "workspaces.json")
-			srv, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
+			srv, sock := startFastWith(t, func(o *server.Options) { o.StatePath = state })
 			c, nt := termClient(t, sock)
 			ctx := context.Background()
 			id, first := createWS(t, c)
@@ -394,7 +394,7 @@ func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 			if l.find(id) != nil || l.find(other) == nil {
 				t.Errorf("list: %+v", l)
 			}
-			if _, err := srv.prog(first); err == nil {
+			if srv.fake(first) != nil {
 				t.Error("the terminal of the closed workspace is still there")
 			}
 			// 終わったターミナルは開き直せない（タブはもう無い）
@@ -412,19 +412,23 @@ func TestWorkspaceClosesWhenLastShellExits(t *testing.T) {
 // つながっている GUI が無い間にシェルが終わっても、serve がワークスペースを閉じる。あとからつないだ GUI の一覧に、
 // 終わったタブは出ない。
 func TestWorkspaceClosesWhileNoClient(t *testing.T) {
-	srv, sock := startFast(t)
+	state := filepath.Join(t.TempDir(), "workspaces.json")
+	srv, sock := startFastWith(t, func(o *server.Options) { o.StatePath = state })
 	c, _ := termClient(t, sock)
 	id, first := createWS(t, c)
 	other, _ := createWS(t, c)
-	tm, err := srv.prog(first)
-	if err != nil {
+	saved := func(n int) func() bool {
+		return func() bool {
+			l, err := workspace.LoadState(state)
+			return err == nil && len(l) == n
+		}
+	}
+	waitFor(t, "two saved", saved(2))
+	srv.closeWindow(t, c)
+	if err := syscall.Kill(srv.fake(first).State().PID, syscall.SIGHUP); err != nil {
 		t.Fatal(err)
 	}
-	c.Close()
-	if err := syscall.Kill(tm.State().PID, syscall.SIGHUP); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "closed without a client", func() bool { return srv.ws.Count() == 1 })
+	waitFor(t, "closed without a client", saved(1))
 	c2, _ := termClient(t, sock)
 	if l := listWS(t, c2); l.find(id) != nil || l.find(other) == nil {
 		t.Errorf("list after reconnecting: %+v", l)
@@ -456,7 +460,7 @@ func TestWorkspaceCreateWithDir(t *testing.T) {
 
 // startFastAll は、ペインの中のコマンドが全部のペインに届く設定（[server] pane_reach = "all"）の startFast。
 // 届く範囲によらない動き（送る・読む・名前）を、別のワークスペースのペインどうしで確かめるテストが使う。
-func startFastAll(t *testing.T) (*Server, string) {
+func startFastAll(t *testing.T) (*testServer, string) {
 	t.Helper()
-	return startFastWith(t, func(o *Options) { o.PaneReachAll = func() bool { return true } })
+	return startFastWith(t, func(o *server.Options) { o.PaneReachAll = func() bool { return true } })
 }

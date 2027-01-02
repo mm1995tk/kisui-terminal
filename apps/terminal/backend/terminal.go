@@ -11,7 +11,7 @@ package backend
 // リングバッファは、この送り出し（ack の範囲）のためだけに持つ。
 //
 // GUI が取り直す（つなぎ直し・溢れて欠けた）ときは、過去のバイト列は流さず、欄ごとの画面の状態
-// （screen.go の coneko-term）の書き出しを term.attach で返す。過去の出力に入っている端末への問い合わせ
+// （internal/screen の coneko-term）の書き出しを term.attach で返す。過去の出力に入っている端末への問い合わせ
 // （DECRQM など）を GUI の coneko-term がもう一度受けて、シェルへ返事を打ち込むことが無いように。
 //
 // command-end（OSC 133;D）の印はサーバーでは取り出さない。理由は docs/design/gui-protocol.md の「ターミナル」を見る。
@@ -25,16 +25,17 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
-	"unicode/utf8"
 	"unsafe"
 
 	creackpty "github.com/creack/pty"
 
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/input"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/outscan"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/screen"
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/pty"
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/shellinit"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
@@ -45,12 +46,9 @@ const (
 	ringSize  = 1 << 20   // 1 ターミナルにつき溜めておく出力
 	ackWindow = 256 << 10 // ack 済みの seq から先へ送ってよい量
 	chunkSize = 32 << 10  // term.output 1 通の最大
-	maxTitle  = 256
 
 	// maxUnsent は、画像を GUI の速さに合わせて読む間に、送らずに溜めてよい量。多いほど、Ctrl+C で止めたあとに流れる残りが増える。
 	maxUnsent = 128 << 10
-	// ackWait は、ack がこの間進まなければ、GUI は受け取っていない（ペインを外した・止まった）とみなす時間。
-	ackWait = 3 * time.Second
 
 	// snapshotScrollback は term.attach の書き出しに入れる scrollback の行数（GUI の coneko-term の scrollback と同じ）。
 	snapshotScrollback = 5000
@@ -59,13 +57,13 @@ const (
 // manager はサーバー全体のターミナル。ペインの表は本体（core/server）が持つ。
 // command-end（OSC 133;D）をサーバーで取り出さない理由は docs/design/gui-protocol.md の「ターミナル」を見る。
 type manager struct {
-	host apphost.TerminalHost
-	log  *slog.Logger
-	wg   sync.WaitGroup // 動いている pump
+	host  apphost.TerminalHost
+	log   *slog.Logger
+	waits Waits
+	wg    sync.WaitGroup // 動いている pump
 
-	mu      sync.Mutex
-	terms   map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
-	ackWait time.Duration        // ackWait（テストで短くする）
+	mu    sync.Mutex
+	terms map[string]*terminal // 捨てていない（Discard の前の）ターミナル。ペインの id で持つ
 	// warnedShell は、実行できないと警告した [server] shell（shell.go）
 	warnedShell string
 
@@ -73,10 +71,25 @@ type manager struct {
 	uploads map[string]upload // 続きを待っている、落とされたファイル（drop.go）。置いたパスで持つ
 }
 
+// Waits は、相手が応えないときに待つ時間。
+type Waits struct {
+	// Ack は、term.ack がこの間進まなければ、GUI は受け取っていない（ペインを外した・止まった）とみなす時間。
+	Ack time.Duration
+	// SendWrite は、相手のプログラムが入力を読まずに PTY が詰まっているとき、kisui pane send・keys が書くのをあきらめるまでの時間。
+	SendWrite time.Duration
+	// ReadScreen は、kisui pane read が、画面の状態が届いた出力に追いつくのを待つ時間。kisui の待ち時間（panecmd.Timeout）より短くする。
+	ReadScreen time.Duration
+}
+
 // Spec は、kisui serve に差し込むもの。
 func Spec() apphost.TerminalSpec {
+	return SpecWith(Waits{Ack: 3 * time.Second, SendWrite: 5 * time.Second, ReadScreen: 5 * time.Second})
+}
+
+// SpecWith は、待つ時間を決めて作る Spec。
+func SpecWith(waits Waits) apphost.TerminalSpec {
 	return apphost.TerminalSpec{
-		New: func(h apphost.TerminalHost) apphost.Terminals { return newManager(h) },
+		New: func(h apphost.TerminalHost) apphost.Terminals { return newManager(h, waits) },
 		Prepare: func() { // wasm のコンパイルを済ませる
 			if em, err := emulator.New(1, 1); err == nil {
 				em.Close()
@@ -85,8 +98,8 @@ func Spec() apphost.TerminalSpec {
 	}
 }
 
-func newManager(host apphost.TerminalHost) *manager {
-	return &manager{host: host, log: host.Log(), wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, ackWait: ackWait, warnedShell: "", dropMu: sync.Mutex{}, uploads: map[string]upload{}}
+func newManager(host apphost.TerminalHost, waits Waits) *manager {
+	return &manager{host: host, log: host.Log(), waits: waits, wg: sync.WaitGroup{}, mu: sync.Mutex{}, terms: map[string]*terminal{}, warnedShell: "", dropMu: sync.Mutex{}, uploads: map[string]upload{}}
 }
 
 // add は、作ったターミナル t を覚えて、本体に見せる形にする。
@@ -142,11 +155,11 @@ type terminal struct {
 	acked      int64     // GUI が処理したと言ったところ
 	following  bool      // GUI が受け取り続けている（ack か attach が来た）
 	progress   time.Time // 最後に ack か attach が来たとき
-	osc        oscScan
-	partial    partialSeq  // 途中まで届いたシーケンス。画面の状態の書き出しに足す
-	modes      modeScan    // 送り方に関わるモード（send.go）
-	feed       *screenFeed // 画面の状態を持つ coneko-term（screen.go）。term.attach はこの書き出しを返す
-	base       int64       // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
+	osc        outscan.Title
+	partial    outscan.Partial // 途中まで届いたシーケンス。画面の状態の書き出しに足す
+	modes      outscan.Modes   // 送り方に関わるモード（send.go）
+	feed       *screen.Feed    // 画面の状態を持つ coneko-term。term.attach はこの書き出しを返す
+	base       int64           // リングに入っている一番古い seq の下限（引き継いだときは、受け取ったリングの先頭）
 
 	room     chan struct{}   // 送り残しの様子が変わったことを、待っている pump（waitForWindow）に知らせる（容量 1）
 	pumpDone chan struct{}   // 今の pump が終わると閉じる。pump が無ければ nil（mu で守る）
@@ -234,7 +247,7 @@ func (t *terminal) proc() (*os.File, *os.Process) {
 // Discard は、閉じるターミナルのプロセスを終わらせる。以後の出力は、画面の状態に入れない。
 func (t *terminal) Discard() {
 	t.mgr.remove(t)
-	t.feed.close()
+	t.feed.Close()
 	t.End()
 	t.mu.Lock()
 	t.alive = false
@@ -303,26 +316,19 @@ func (m *manager) Start(id string, o apphost.TerminalOptions) (*apphost.Program,
 	t := &terminal{
 		mgr: m, id: id, pid: sess.Pid(), prog: nil,
 		ptmx: ptmx, cmd: cmd, process: cmd.Process, cols: o.Cols, rows: o.Rows, alive: true,
-		ring:    make([]byte, ringSize),
-		feed:    newScreenFeed(m.log, o.Rows, o.Cols),
-		sendMu:  sync.Mutex{},
-		inputMu: sync.Mutex{},
-		mu:      sync.Mutex{},
-		cwd:     "",
-		title:   "",
-		total:   0,
-		sent:    0,
-		acked:   0,
-		osc:     oscScan{state: 0, buf: nil},
-		modes: modeScan{
-			state:          0,
-			priv:           false,
-			bad:            false,
-			params:         nil,
-			bracketedPaste: false,
-			appCursor:      false,
-		},
-		partial:   partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil},
+		ring:      make([]byte, ringSize),
+		feed:      screen.New(m.log, o.Rows, o.Cols),
+		sendMu:    sync.Mutex{},
+		inputMu:   sync.Mutex{},
+		mu:        sync.Mutex{},
+		cwd:       "",
+		title:     "",
+		total:     0,
+		sent:      0,
+		acked:     0,
+		osc:       outscan.Title{},
+		modes:     outscan.Modes{},
+		partial:   outscan.Partial{},
 		following: false,
 		progress:  time.Time{},
 		room:      make(chan struct{}, 1),
@@ -346,8 +352,8 @@ func (t *terminal) Restart(o apphost.TerminalOptions) (apphost.State, error) {
 	t.mu.Lock()
 	t.ptmx, t.cmd, t.process, t.pid, t.alive = ptmx, cmd, cmd.Process, sess.Pid(), true
 	t.cwd = normalizePath(o.Dir)
-	t.osc = oscScan{state: 0, buf: nil}
-	t.partial = partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil} // 前のプログラムが書きかけたものに、続きは来ない
+	t.osc = outscan.Title{}
+	t.partial = outscan.Partial{} // 前のプログラムが書きかけたものに、続きは来ない
 	t.mu.Unlock()
 	st := t.State() // 始めたときの様子（すぐに終わっても、始めたものの pid を返す）
 	t.startPump()
@@ -377,13 +383,13 @@ func (t *terminal) startPump() {
 	})
 }
 
-// waitForWindow は、画像のデータの途中で、GUI が受け取り続けているのに送り残しが溜まっている間、待つ。ack が ackWait の間進まなければ、
+// waitForWindow は、画像のデータの途中で、GUI が受け取り続けているのに送り残しが溜まっている間、待つ。ack が Waits.Ack の間進まなければ、
 // 次に ack か attach が来るまで待たないことにする。引き継ぎ（Freeze）が止めに来たら戻る。
 func (t *terminal) waitForWindow() {
 	start := time.Now()
 	for {
 		t.mu.Lock()
-		if !t.partial.image() || !t.following || t.total-t.sent < maxUnsent || t.pause.Pausing() {
+		if !t.partial.Image() || !t.following || t.total-t.sent < maxUnsent || t.pause.Pausing() {
 			t.mu.Unlock()
 			return
 		}
@@ -391,7 +397,7 @@ func (t *terminal) waitForWindow() {
 		if start.After(since) {
 			since = start
 		}
-		left := t.mgr.ackWait - time.Since(since)
+		left := t.mgr.waits.Ack - time.Since(since)
 		if left <= 0 {
 			t.following = false
 			t.mu.Unlock()
@@ -431,12 +437,12 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 		if n > 0 {
 			t.mu.Lock()
 			t.ringAppend(buf[:n])
-			t.partial.feed(buf[:n])
-			if !t.feed.write(buf[:n]) { // ring の seq と画面の状態の位置を合わせるため、同じロックの中で渡す（待たない）
-				t.feed.write(t.partial.bytes()) // 始めの状態に戻ったので、シーケンスの途中なら、続きが字にならないようにする
+			t.partial.Feed(buf[:n])
+			if !t.feed.Write(buf[:n]) { // ring の seq と画面の状態の位置を合わせるため、同じロックの中で渡す（待たない）
+				t.feed.Write(t.partial.Bytes()) // 始めの状態に戻ったので、シーケンスの途中なら、続きが字にならないようにする
 			}
-			t.modes.feed(buf[:n])
-			title, changed := t.osc.feed(buf[:n])
+			t.modes.Feed(buf[:n])
+			title, changed := t.osc.Feed(buf[:n])
 			if changed {
 				t.title = title
 			}
@@ -481,7 +487,8 @@ func (t *terminal) pump(ptmx *os.File, cmd *exec.Cmd, p *os.Process) {
 	t.mgr.host.Exited(t.id, t.prog, exit)
 }
 
-// setWinsize は PTY の大きさを変える。pty.Setsize は Fd() で master を blocking にするので使わない。
+// setWinsize は PTY の大きさを変える。Fd() は master を blocking にして読みを止められなくするので、SyscallConn で ioctl する
+// （creack/pty の Setsize も、1.1.25 からは同じ）。
 func setWinsize(f *os.File, cols, rows int) error {
 	if f == nil {
 		return os.ErrInvalid
@@ -504,8 +511,9 @@ func setWinsize(f *os.File, cols, rows int) error {
 }
 
 // pollable は PTY の master を、読みの期限（SetReadDeadline）で読みを止められるものにして返す。引き継ぎで pump を
-// 止めるのに使う。creack/pty は ioctl のたびに Fd() を呼んで master を blocking にする（macOS では初めから blocking の
-// fd を包む）ので、dup して O_NONBLOCK にしたものを包み直す。以後この master には Fd() を呼ばない（setWinsize を使う）。
+// 止めるのに使う。creack/pty が返す master は、macOS では blocking の fd を包んだもので、期限が効かない（Linux では、
+// 1.1.25 からは初めから効く）。どの OS でも同じに扱えるように、dup して O_NONBLOCK にしたものを包み直す。
+// 以後この master には Fd() を呼ばない（setWinsize を使う）。
 // 包み直せなければ元のまま返す（読みは止められないので、そのターミナルがあると引き継ぎは断る）。
 func pollable(f *os.File, log *slog.Logger) *os.File {
 	rc, err := f.SyscallConn()
@@ -598,23 +606,23 @@ func (t *terminal) ack(seq int64) {
 func (t *terminal) attach() (any, error) {
 	t.sendMu.Lock()
 	t.mu.Lock()
-	res := t.feed.snapshot(snapshotScrollback)
+	res := t.feed.Snapshot(snapshotScrollback)
 	seq, cols, rows := t.total, t.cols, t.rows
 	// seq までは書き出しに入っているので、GUI が受け取ったことになる。ここから先を流す。
 	t.sent, t.acked, t.following, t.progress = seq, seq, true, time.Now()
 	var partial []byte
 	if t.alive { // 終わったプログラムの書きかけに続きは来ない。足すと、GUI が次に書く知らせが読み捨てられる
-		partial = bytes.Clone(t.partial.bytes())
+		partial = bytes.Clone(t.partial.Bytes())
 	}
 	t.mu.Unlock()
 	t.sendMu.Unlock()
 	t.signalRoom()
 	r := <-res
-	if r.err != nil {
-		return nil, apphost.Errorf(apphost.CodeInternalError, "screen snapshot: %v", r.err)
+	if r.Err != nil {
+		return nil, apphost.Errorf(apphost.CodeInternalError, "screen snapshot: %v", r.Err)
 	}
 	return map[string]any{
-		"seq": seq, "snapshot": base64.StdEncoding.EncodeToString(append(r.data, partial...)), "cols": cols, "rows": rows,
+		"seq": seq, "snapshot": base64.StdEncoding.EncodeToString(append(r.Data, partial...)), "cols": cols, "rows": rows,
 	}, nil
 }
 
@@ -653,7 +661,7 @@ func (m *manager) Request(method string, params json.RawMessage) (any, error) {
 		}
 		t.mu.Lock()
 		t.cols, t.rows = p.Cols, p.Rows
-		t.feed.resize(p.Rows, p.Cols) // attach が返す cols・rows と書き出しの大きさをそろえるため、同じロックの中で渡す
+		t.feed.Resize(p.Rows, p.Cols) // attach が返す cols・rows と書き出しの大きさをそろえるため、同じロックの中で渡す
 		t.mu.Unlock()
 		return struct{}{}, nil
 	case "term.cd":
@@ -661,7 +669,7 @@ func (m *manager) Request(method string, params json.RawMessage) (any, error) {
 			return nil, apphost.Errorf(apphost.CodeInvalidParams, "path is required")
 		}
 		// 制御文字（行の編集や端末の行の規律が解釈する）を含むパスは、引用しても守れないので何も打たない
-		if hasControlChar(*p.Path) {
+		if input.HasControlChar(*p.Path) {
 			return nil, apphost.Errorf(apphost.CodeInvalidParams, "path contains control characters")
 		}
 		// シェルでないプログラム（vim・REPL・確認待ちなど）が前面にいるときは、打った文字がそのプログラムへの入力になる
@@ -671,7 +679,7 @@ func (m *manager) Request(method string, params json.RawMessage) (any, error) {
 			return nil, e
 		}
 		ptmx, _ := t.proc()
-		if err := writeInput(ptmx, cdInput(*p.Path)); err != nil {
+		if err := writeInput(ptmx, input.Cd(*p.Path)); err != nil {
 			return nil, apphost.Errorf(apphost.CodeNotFound, "terminal has exited: %s", t.id)
 		}
 		return struct{}{}, nil
@@ -701,93 +709,6 @@ func (m *manager) Ack(params json.RawMessage) {
 	if t, err := m.get(p.TermID); err == nil {
 		t.ack(p.Seq)
 	}
-}
-
-// oscScan は出力の流れから OSC 0 / 2（タイトル）だけを拾う。画面は作らない。
-type oscScan struct {
-	state int // 0 通常, 1 ESC の次, 2 OSC の中, 3 OSC の中で ESC
-	buf   []byte
-}
-
-// feed は b を読み、タイトルが決まったら (title, true) を返す（1 度の呼びで最後のもの）。
-func (o *oscScan) feed(b []byte) (title string, changed bool) {
-	for _, c := range b {
-		switch o.state {
-		case 0:
-			if c == 0x1b {
-				o.state = 1
-			}
-		case 1:
-			if c == ']' {
-				o.state, o.buf = 2, o.buf[:0]
-			} else if c != 0x1b {
-				o.state = 0
-			}
-		case 2:
-			switch c {
-			case 0x07:
-				title, changed = o.end(title, changed)
-			case 0x1b:
-				o.state = 3
-			default:
-				if len(o.buf) < 4*maxTitle {
-					o.buf = append(o.buf, c)
-				}
-			}
-		case 3:
-			if c == '\\' {
-				title, changed = o.end(title, changed)
-			} else {
-				o.state = 0
-			}
-		}
-	}
-	return
-}
-
-func (o *oscScan) end(title string, changed bool) (string, bool) {
-	o.state = 0
-	s := string(o.buf)
-	if rest, ok := strings.CutPrefix(s, "0;"); ok {
-		s = rest
-	} else if rest, ok := strings.CutPrefix(s, "2;"); ok {
-		s = rest
-	} else {
-		return title, changed
-	}
-	s = strings.ToValidUTF8(s, "")
-	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		return r
-	}, s)
-	for len(s) > maxTitle {
-		_, size := utf8.DecodeLastRuneInString(s)
-		s = s[:len(s)-size]
-	}
-	return s, true
-}
-
-// hasControlChar は、s に制御文字（C0・DEL・C1）が入っているか。
-func hasControlChar(s string) bool {
-	for _, r := range s {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
-			return true
-		}
-	}
-	return false
-}
-
-// cdInput は term.cd がシェルに打つ文字。打ちかけの行に続けて実行されないよう、行末へ行って行頭まで消してから打つ（Ctrl+E・Ctrl+U）。
-func cdInput(path string) []byte {
-	return []byte("\x05\x15cd -- " + quoteWord(path) + "\r")
-}
-
-// quoteWord は s を、bash・zsh・fish のどれでも元の s の 1 語になる形に引用する。単引用符で囲み、' と \ は、二重引用符で書いて
-// 外に出す（fish は、単引用符の中の \' と \\ をエスケープとして読む）。
-func quoteWord(s string) string {
-	return "'" + strings.NewReplacer("'", `'"'"'`, `\`, `'"\\"'`).Replace(s) + "'"
 }
 
 func (t *terminal) isAlive() bool {

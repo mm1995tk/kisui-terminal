@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -11,8 +11,8 @@ import (
 
 // readChanges reads the changes of base (or of the pull request pr) against right into the
 // diff mode of a, as the Run that diff mode asks for does.
-func readChanges(a *State, base, right string, pr *prdata.Info) {
-	a.HandleEvent(event.PullReply{Reply: pullreq.Changes(gitdiff.Load(a.desk.Diff().Gen(), a.root, base, right, pr))})
+func readChanges(a *editor, base, right string, pr *prdata.Info) {
+	a.HandleEvent(event.PullReply{Reply: pullreq.Changes(gitdiff.Load(inside(a).Desk.Diff().Gen(), a.Facts().Root, base, right, pr))})
 }
 
 // pullReply is the reply of a pull request that effs run for.

@@ -1,15 +1,16 @@
-package widget
+package widget_test
 
 import (
 	"strings"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestTextAreaEdits(t *testing.T) {
-	ta := NewTextArea("あいう")
+	ta := widget.NewTextArea("あいう")
 	ta.Update(keys.Key{
 		Code:        'x',
 		Text:        "x",
@@ -77,7 +78,7 @@ func TestTextAreaEdits(t *testing.T) {
 }
 
 // shownRows is the text of the rows in view.
-func shownRows(ta *TextArea) []string {
+func shownRows(ta *widget.TextArea) []string {
 	text := []rune(ta.Value())
 	var out []string
 	for _, c := range ta.Shown() {
@@ -87,7 +88,7 @@ func shownRows(ta *TextArea) []string {
 }
 
 func TestTextAreaWrapsAndScrolls(t *testing.T) {
-	ta := NewTextArea(strings.Repeat("a", 25))
+	ta := widget.NewTextArea(strings.Repeat("a", 25))
 	ta.SetWidth(10)
 	if rows := shownRows(ta); rows[0] != strings.Repeat("a", 10) || rows[2] != strings.Repeat("a", 5) {
 		t.Fatalf("rows %q", rows)
@@ -96,10 +97,10 @@ func TestTextAreaWrapsAndScrolls(t *testing.T) {
 		t.Fatalf("cursor %d,%d,%v", x, y, ok)
 	}
 	ta.SetValue(strings.Repeat("l\n", 10) + "end")
-	if x, y, ok := ta.CursorCell(); !ok || x != 3 || y != textAreaRows-1 {
+	if x, y, ok := ta.CursorCell(); !ok || x != 3 || y != ta.Rows()-1 {
 		t.Fatalf("cursor %d,%d,%v", x, y, ok)
 	}
-	if rows := shownRows(ta); len(rows) != ta.Rows() || rows[textAreaRows-1] != "end" {
+	if rows := shownRows(ta); len(rows) != ta.Rows() || rows[ta.Rows()-1] != "end" {
 		t.Fatalf("rows %q", rows)
 	}
 	if ta.Cursor() != len(ta.Value()) {
@@ -108,12 +109,12 @@ func TestTextAreaWrapsAndScrolls(t *testing.T) {
 }
 
 func TestTextAreaTabsBecomeSpaces(t *testing.T) {
-	ta := NewTextArea("")
+	ta := widget.NewTextArea("")
 	ta.Update(keys.Paste{Content: "\tfoo()"})
-	if got := shownRows(ta)[0]; got != strings.Repeat(" ", buffer.TabWidth)+"foo()" {
+	if got := shownRows(ta)[0]; got != strings.Repeat(" ", buffer.UsualTabWidth)+"foo()" {
 		t.Fatalf("row %q", got)
 	}
-	if x, _, _ := ta.CursorCell(); x != buffer.TabWidth+5 {
+	if x, _, _ := ta.CursorCell(); x != buffer.UsualTabWidth+5 {
 		t.Fatalf("x %d", x)
 	}
 }

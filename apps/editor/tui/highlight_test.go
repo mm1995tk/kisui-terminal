@@ -1,9 +1,7 @@
-package tui
+package tui_test
 
 import (
 	"testing"
-
-	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
@@ -25,21 +23,24 @@ func TestHighlightLexesOutsideRender(t *testing.T) {
 	}
 }
 
-// lexing returns the command lexing the tab. Update starts one whenever the
+// lexing returns the lexing of the tab. Update starts one whenever the
 // colors fall behind, but tests drop the commands Update returns.
-func lexing(a *App, tb *core.Tab) tea.Cmd {
+func lexing(t *testing.T, a *testApp, tb *core.Tab) func() core.Event {
+	t.Helper()
 	tb.Syntax().Running = false
-	return cmdOf(a, coretest.LexTabs(a.core))
+	for _, e := range coretest.LexTabs(a.core) {
+		if r, ok := e.(core.Run); ok {
+			return r.Run
+		}
+	}
+	t.Fatal("no lexing to run")
+	return nil
 }
 
 // lex runs the tab's lexing, as bubbletea would.
-func lex(t *testing.T, a *App, tb *core.Tab) {
+func lex(t *testing.T, a *testApp, tb *core.Tab) {
 	t.Helper()
-	cmd := lexing(a, tb)
-	if cmd == nil {
-		t.Fatal("no lexing to run")
-	}
-	a.Update(cmd())
+	a.Update(lexing(t, a, tb)())
 }
 
 // IME text arrives one rune per message. Edits during a lexing wait for it,
@@ -48,7 +49,7 @@ func TestHighlightCatchesUpAfterBurst(t *testing.T) {
 	a, tb := newGoApp(t, "package main\n")
 	lex(t, a, tb)
 	keys(a, "o")
-	running := lexing(a, tb)
+	running := lexing(t, a, tb)
 	for _, r := range "あいう" {
 		a.Update(textKey(string(r)))
 		if coretest.LexTabs(a.core) != nil {

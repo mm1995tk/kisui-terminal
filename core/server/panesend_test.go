@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"slices"
@@ -185,8 +185,7 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	}); !r.OK {
 		t.Fatalf("keys: %+v", r)
 	}
-	fooTerm, _ := srv.fake(foo)
-	if got := fooTerm.pressed(); !slices.Equal(got, []string{"esc", "ctrl+c"}) {
+	if got := srv.fake(foo).pressed(); !slices.Equal(got, []string{"esc", "ctrl+c"}) {
 		t.Fatalf("pressed %q", got)
 	}
 	if n := len(nt.all("pane.show")); n != focusBefore {
@@ -373,13 +372,13 @@ func TestPaneCmdSendKeysClose(t *testing.T) {
 	}); !r.OK || r.ID != foo {
 		t.Fatalf("close: %+v", r)
 	}
-	if _, err := srv.prog(foo); err == nil {
+	if listTerms(t, c)[foo] != nil || srv.fake(foo) != nil {
 		t.Fatal("the pane is still there")
 	}
 	if l := listWS(t, c).find(ws2).Terms; !slices.Equal(l, []string{p2}) {
 		t.Fatalf("panes after close: %+v", l)
 	}
-	if slices.ContainsFunc(srv.panes.All(), func(p *workspace.Pane) bool { return p.Name() == "foo" }) {
+	if slices.ContainsFunc(runPanes(t, c, p2), func(p panecmd.PaneInfo) bool { return p.Name == "foo" }) {
 		t.Fatal("the name of a closed pane is still there")
 	}
 	// どのペインも閉じられる。タブの最後のペインを閉じると、タブ（ワークスペース）も閉じる

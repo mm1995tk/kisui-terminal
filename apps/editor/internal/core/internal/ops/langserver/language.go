@@ -15,7 +15,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
@@ -112,7 +111,7 @@ func (x Language) answered(from language.Server, outcomes []lspui.Outcome) []eve
 		case lspui.MoveCursor:
 			b := o.In
 			b.Anchor = nil
-			b.SetCursor(o.To.Row, buffer.VisualCol(b.Lines[o.To.Row], o.To.Col), false)
+			b.SetCursor(o.To.Row, b.VisualCol(o.To), false)
 			x.desk.Follow()
 		case lspui.Pick:
 			effs = append(effs, x.palette.Pick(o.Title, rowItems(o.Rows), func(i int) []event.Effect {
@@ -162,7 +161,7 @@ func rowItems(rows []lspui.Row) []palette.Item {
 func (x Language) jumpTo(l lspdata.Location) {
 	x.files.GoTo(lspdata.Path(l.URI), func(t *desk.Tab) {
 		p := lspdata.PosIn(t.Buf, l.Range.Start)
-		t.Buf.SetCursor(p.Row, buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), false)
+		t.Buf.SetCursor(p.Row, t.Buf.VisualCol(p), false)
 		x.desk.Follow()
 	})
 }

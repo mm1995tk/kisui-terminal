@@ -1,23 +1,25 @@
-package proposal
+package proposal_test
 
 import (
 	"fmt"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 )
 
 // waiting is the state with a proposal for each name, of the change of /name
 // to "name's". Their IDs are 1, 2 and so on.
-func waiting(names ...string) *State {
-	s := State{waiting: nil, last: 0}
+func waiting(names ...string) *proposal.State {
+	var s proposal.State
 	for _, n := range names {
 		s.Add(n, "/"+n, "x\n", n+"'s")
 	}
 	return &s
 }
 
-func check(t *testing.T, got []Outcome, want ...Outcome) {
+func check(t *testing.T, got []proposal.Outcome, want ...proposal.Outcome) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %#v, want %#v", got, want)
@@ -27,12 +29,12 @@ func check(t *testing.T, got []Outcome, want ...Outcome) {
 // The user decides on the first; the next one follows.
 func TestDecide(t *testing.T) {
 	s := waiting("one", "two", "three")
-	if s.First().id != 1 || s.Len() != 3 {
+	if s.First().Path != "/one" || s.Len() != 3 {
 		t.Fatalf("first = %+v of %d", s.First(), s.Len())
 	}
-	check(t, s.Accept(), Accepted{ID: 1, Path: "/one", Text: "one's"})
-	check(t, s.Reject(), Rejected{ID: 2, Path: "/two", Name: "two"})
-	if s.First().id != 3 {
+	check(t, s.Accept(), proposal.Accepted{ID: 1, Path: "/one", Text: "one's"})
+	check(t, s.Reject(), proposal.Rejected{ID: 2, Path: "/two", Name: "two"})
+	if s.First().Path != "/three" {
 		t.Errorf("first = %+v", s.First())
 	}
 	s.Withdraw(3)
@@ -45,12 +47,12 @@ func TestDecide(t *testing.T) {
 
 func TestClose(t *testing.T) {
 	s := waiting("one", "same", "same", "two")
-	check(t, s.CloseNamed("same"), Closed{ID: 2, Path: "/same", Name: "same"})
+	check(t, s.CloseNamed("same"), proposal.Closed{ID: 2, Path: "/same", Name: "same"})
 	check(t, s.CloseNamed("none"))
 	check(t, s.CloseAll(),
-		Closed{ID: 1, Path: "/one", Name: "one"},
-		Closed{ID: 3, Path: "/same", Name: "same"},
-		Closed{ID: 4, Path: "/two", Name: "two"})
+		proposal.Closed{ID: 1, Path: "/one", Name: "one"},
+		proposal.Closed{ID: 3, Path: "/same", Name: "same"},
+		proposal.Closed{ID: 4, Path: "/two", Name: "two"})
 	check(t, s.CloseAll())
 	if s.Len() != 0 {
 		t.Errorf("%d left", s.Len())
@@ -93,12 +95,12 @@ func TestScroll(t *testing.T) {
 
 func TestBox(t *testing.T) {
 	for h, want := range map[int]int{3: 4, 30: 26} {
-		if got := Height(h); got != want {
+		if got := proposal.Height(h); got != want {
 			t.Errorf("Height(%d) = %d, want %d", h, got, want)
 		}
 	}
 	for h, want := range map[int]int{3: 1, 4: 1, 26: 23} {
-		if got := BodyRows(h); got != want {
+		if got := proposal.BodyRows(h); got != want {
 			t.Errorf("BodyRows(%d) = %d, want %d", h, got, want)
 		}
 	}

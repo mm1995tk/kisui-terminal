@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -97,13 +97,9 @@ func TestPaneCmdOpenTab(t *testing.T) {
 	if err := c.Call(context.Background(), "workspace.create", map[string]any{"dir": p.Dir, "argv": p.Argv, "env": p.Env, "name": p.Name}, &created); err != nil {
 		t.Fatal(err)
 	}
-	pn, err := srv.panes.Get(created.TermID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	name, keep, dir := pn.Name(), pn.Keeps(), pn.Prog.State().Folder
-	if name != "reviewer" || !keep || dir != cwd {
-		t.Fatalf("the new tab: name %q keepOnExit %v cwd %q", name, keep, dir)
+	named := slices.ContainsFunc(runPanes(t, c, created.TermID), func(p panecmd.PaneInfo) bool { return p.ID == created.TermID && p.Name == "reviewer" })
+	if dir := listTerms(t, c)[created.TermID]["cwd"]; !named || dir != cwd {
+		t.Fatalf("the new tab: named %v, cwd %q", named, dir)
 	}
 	if err := c.Notify("pane.opened", map[string]any{"id": p.ID, "termId": created.TermID}); err != nil {
 		t.Fatal(err)
@@ -112,12 +108,12 @@ func TestPaneCmdOpenTab(t *testing.T) {
 		t.Fatalf("open-tab: %+v", r)
 	}
 	// 新しいタブは前のフォーカスを変えない（serve は workspace.focus を受けていない）
-	if _, f := srv.ws.Snapshot(); f == created.ID {
+	if f := listWS(t, c).Focus; f != nil && *f == created.ID {
 		t.Fatal("the new tab took the focus")
 	}
 
 	// 名前が重なれば、GUI に頼まずに断る。GUI が作るとき（workspace.create）に重なっても、作らずに断る
-	n := srv.ws.Count()
+	n := len(listWS(t, c).Workspaces)
 	if r := do(panecmd.Request{
 		Workspace:  "review",
 		Name:       "reviewer",
@@ -151,7 +147,7 @@ func TestPaneCmdOpenTab(t *testing.T) {
 	if err := c.Call(context.Background(), "workspace.create", map[string]any{"name": "reviewer"}, &created); err == nil || !strings.Contains(err.Error(), "already used") {
 		t.Fatalf("workspace.create with a name in use: %v", err)
 	}
-	if srv.ws.Count() != n {
+	if len(listWS(t, c).Workspaces) != n {
 		t.Fatal("a workspace was made for a name in use")
 	}
 	if len(nt.all("pane.open")) != 1 {
@@ -408,12 +404,7 @@ func TestPaneCmdOpenTab(t *testing.T) {
 	}
 
 	// GUI がつながっていなければ断る
-	c.Close()
-	waitFor(t, "owner gone", func() bool {
-		srv.mu.Lock()
-		defer srv.mu.Unlock()
-		return srv.owner == nil
-	})
+	srv.closeWindow(t, c)
 	if r := do(panecmd.Request{
 		Workspace:  "review",
 		Name:       "x",

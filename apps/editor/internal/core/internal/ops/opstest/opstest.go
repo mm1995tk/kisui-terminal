@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
@@ -21,6 +22,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
@@ -158,5 +160,28 @@ func Only[T event.Effect](t *testing.T, effs []event.Effect) T {
 		}
 	}
 	t.Fatalf("the effects are %#v", effs)
+	panic("unreachable")
+}
+
+// ItemAt is where the item of the key is in the popup p, as a UI says what was pressed: its list
+// among the lists of the body, from the top, and its row in that list.
+func ItemAt(t *testing.T, p view.Popup, key string) (list, row int) {
+	t.Helper()
+	for _, v := range p.Body {
+		switch v := v.(type) {
+		case view.List:
+			if row = slices.IndexFunc(v.Items, func(it view.Item) bool { return it.Key == key }); row >= 0 {
+				return list, row
+			}
+			list++
+		case view.Split:
+			if _, ok := v.First.(view.List); ok {
+				list++
+			}
+		case view.Text, view.Tree:
+			// has no items to press
+		}
+	}
+	t.Fatalf("no item of the popup has the key %q", key)
 	panic("unreachable")
 }

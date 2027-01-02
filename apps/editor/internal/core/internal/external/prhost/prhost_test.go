@@ -1,27 +1,92 @@
-package prhost
+package prhost_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 )
 
-// ghRequests replaces gh for the test: it answers every request with answer
-// and returns what gh was run with, one line per run (the arguments, then
-// the request).
+// ghRequests puts a gh in PATH for the test: it answers every request with
+// answer. It returns what gh was run with, one line per run (the arguments,
+// then the request).
 func ghRequests(t *testing.T, answer string) *[]string {
 	t.Helper()
 	var reqs []string
-	old := ghRun
-	ghRun = func(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
-		reqs = append(reqs, name+" "+strings.Join(args, " ")+" "+string(stdin))
-		return []byte(answer), nil
-	}
-	t.Cleanup(func() { ghRun = old })
+	standIn(t, "gh", func(r run) printed {
+		reqs = append(reqs, "gh "+r.line()+" "+r.Stdin)
+		return said(answer)
+	})
 	return &reqs
+}
+
+// The kinds of server a folder is on, as kinds tells them.
+const (
+	onGitHub  = "GitHub"
+	onGitLab  = "GitLab"
+	onForgejo = "Forgejo"
+)
+
+// kinds returns what tells the kind of server the pull requests of a folder
+// are on: the one whose command is run to list them.
+func kinds(t *testing.T) func(root string) string {
+	t.Helper()
+	ran := ""
+	standIn(t, "gh", func(run) printed {
+		ran += onGitHub
+		return said("[]")
+	})
+	standIn(t, "glab", func(r run) printed {
+		if r.Args[0] == "config" { // the user's settings of glab, which say nothing
+			return said("")
+		}
+		ran += onGitLab
+		return said("[]")
+	})
+	standIn(t, "tea", func(run) printed {
+		ran += onForgejo
+		return printed{Out: "[]", Err: "HTTP/2.0 200 OK\n", Status: 0}
+	})
+	sshTo(t, nil)
+	return func(root string) string {
+		t.Helper()
+		ran = ""
+		if _, err := prhost.List(root); err != nil {
+			t.Errorf("the pull requests of %s: %v", root, err)
+		}
+		return ran
+	}
+}
+
+// sshTo puts an ssh in PATH for the test, whose settings say which host each
+// of aliases is. Any other host is itself.
+func sshTo(t *testing.T, aliases map[string]string) {
+	t.Helper()
+	standIn(t, "ssh", func(r run) printed {
+		if len(r.Args) != 3 || r.Args[0] != "-G" || r.Args[1] != "--" {
+			t.Errorf("ran ssh %v", r.Args)
+			return printed{Out: "", Err: "", Status: 1}
+		}
+		name, ok := aliases[r.Args[2]]
+		if !ok {
+			name = r.Args[2]
+		}
+		return said("user git\nhostname " + name + "\nport 22\n")
+	})
+}
+
+// serve makes url (of ssh) the remote origin of the repository root, with
+// the repository in dir behind it.
+func serve(t *testing.T, root, url, dir string) {
+	t.Helper()
+	glGit(t, root, "remote", "set-url", "origin", url)
+	// what git adds (the host, and what to run there) is after the #
+	glGit(t, root, "config", "core.sshCommand", "git upload-pack '"+filepath.ToSlash(dir)+"' #")
+	glGit(t, root, "config", "ssh.variant", "ssh")
 }
 
 // What is sent to GitHub for a reply, resolving, the viewed mark, reading the
@@ -58,37 +123,37 @@ func TestGitHubReviewRequests(t *testing.T) {
 			}
 		}
 	}
-	if err := Reply("", pr, "T1", "hello"); err != nil {
+	if err := prhost.Reply("", pr, "T1", "hello"); err != nil {
 		t.Fatal(err)
 	}
 	check("reply",
 		`{"query":"mutation($id: ID!, $body: String!) {\n  addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } }\n}","variables":{"body":"hello","id":"T1"}}`,
 	)
-	if err := Resolve("", pr, "T1", true); err != nil {
+	if err := prhost.Resolve("", pr, "T1", true); err != nil {
 		t.Fatal(err)
 	}
 	check("resolve",
 		`{"query":"mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }","variables":{"id":"T1"}}`,
 	)
-	if err := Resolve("", pr, "T1", false); err != nil {
+	if err := prhost.Resolve("", pr, "T1", false); err != nil {
 		t.Fatal(err)
 	}
 	check("reopen",
 		`{"query":"mutation($id: ID!) { unresolveReviewThread(input: {threadId: $id}) { thread { id } } }","variables":{"id":"T1"}}`,
 	)
-	if err := SetViewed("", pr, "a.go", true); err != nil {
+	if err := prhost.SetViewed("", pr, "a.go", true); err != nil {
 		t.Fatal(err)
 	}
 	check("viewed",
 		`{"query":"mutation($id: ID!, $path: String!) { markFileAsViewed(input: {pullRequestId: $id, path: $path}) { clientMutationId } }","variables":{"id":"PR","path":"a.go"}}`,
 	)
-	if err := SetViewed("", pr, "a.go", false); err != nil {
+	if err := prhost.SetViewed("", pr, "a.go", false); err != nil {
 		t.Fatal(err)
 	}
 	check("not viewed",
 		`{"query":"mutation($id: ID!, $path: String!) { unmarkFileAsViewed(input: {pullRequestId: $id, path: $path}) { clientMutationId } }","variables":{"id":"PR","path":"a.go"}}`,
 	)
-	if _, err := LoadReview("", pr); err != nil {
+	if _, err := prhost.LoadReview("", pr); err != nil {
 		t.Fatal(err)
 	}
 	check("load",
@@ -127,7 +192,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 			Pending:  false,
 		},
 	}
-	if err := Submit("", pr, "REQUEST_CHANGES", "body", threads); err != nil {
+	if err := prhost.Submit("", pr, "REQUEST_CHANGES", "body", threads); err != nil {
 		t.Fatal(err)
 	}
 	check("submit",
@@ -138,7 +203,7 @@ func TestGitHubReviewRequests(t *testing.T) {
 		`{"query":"mutation($id: ID!, $path: String!, $body: String!) { addPullRequestReviewThread(input: {pullRequestReviewId: $id, path: $path, body: $body, subjectType: FILE}) { thread { id } } }","variables":{"body":"file","id":"R1","path":"b.go"}}`,
 		`{"query":"mutation($id: ID!, $event: PullRequestReviewEvent!, $body: String) { submitPullRequestReview(input: {pullRequestReviewId: $id, event: $event, body: $body}) { pullRequestReview { id } } }","variables":{"body":"body","event":"REQUEST_CHANGES","id":"R1"}}`,
 	)
-	if err := Submit("", pr, "APPROVE", "", nil); err != nil {
+	if err := prhost.Submit("", pr, "APPROVE", "", nil); err != nil {
 		t.Fatal(err)
 	}
 	check("approve",
@@ -167,26 +232,24 @@ func TestGitHubReviewErrors(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	if err := Reply("", &info, "T1", "hello"); err == nil || err.Error() != "GitHub: Could not resolve to a node" {
+	if err := prhost.Reply("", &info, "T1", "hello"); err == nil || err.Error() != "GitHub: Could not resolve to a node" {
 		t.Errorf("err = %v", err)
 	}
 	*reqs = nil
-	old := ghRun
-	defer func() { ghRun = old }()
 	n := 0
-	ghRun = func(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
+	standIn(t, "gh", func(r run) printed {
 		n++
-		*reqs = append(*reqs, string(stdin))
+		*reqs = append(*reqs, r.Stdin)
 		switch n {
 		case 1:
-			return []byte(`{"data":{"node":{"reviews":{"nodes":[]}}}}`), nil
+			return said(`{"data":{"node":{"reviews":{"nodes":[]}}}}`)
 		case 2:
-			return []byte(`{"data":{"addPullRequestReview":{"pullRequestReview":{"id":"R1"}}}}`), nil
+			return said(`{"data":{"addPullRequestReview":{"pullRequestReview":{"id":"R1"}}}}`)
 		case 3:
-			return []byte(`{"errors":[{"message":"no"}]}`), nil
+			return said(`{"errors":[{"message":"no"}]}`)
 		}
-		return []byte(`{"data":{}}`), nil
-	}
+		return said(`{"data":{}}`)
+	})
 	info2 := prdata.Info{
 		ID:          "PR",
 		HeadRefOid:  "abc",
@@ -202,7 +265,7 @@ func TestGitHubReviewErrors(t *testing.T) {
 		}{Login: ""},
 		Host: "",
 	}
-	err := Submit("", &info2, "COMMENT", "body", nil)
+	err := prhost.Submit("", &info2, "COMMENT", "body", nil)
 	if err == nil || err.Error() != "GitHub: no" {
 		t.Errorf("err = %v", err)
 	}
@@ -222,7 +285,10 @@ func untrusted(t *testing.T) {
 // GitHub names it, the first line of a range of lines (0 for one line) and
 // the last line (0 for a thread on no line).
 func sideLines(th *prdata.Thread) (side string, start, line int) {
-	side = ghSide(th.Lines.Side())
+	side = "RIGHT"
+	if th.Lines.Side() == prline.Base {
+		side = "LEFT"
+	}
 	first, last, _ := th.Lines.On(th.Lines.Side())
 	if !th.Lines.Single() {
 		start = first

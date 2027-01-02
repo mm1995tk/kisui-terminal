@@ -1,10 +1,12 @@
-package clipboard
+package clipboard_test
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/clipboard"
 )
 
 // installed makes PATH a folder that has only the tools named, each a script.
@@ -24,10 +26,10 @@ func installed(t *testing.T, scripts map[string]string) (dir string) {
 
 func TestWithoutAToolThereIsNoClipboard(t *testing.T) {
 	installed(t, nil)
-	if Write("x") {
+	if clipboard.Write("x") {
 		t.Error("Write found a tool")
 	}
-	if s, ok := Read(); ok || s != "" {
+	if s, ok := clipboard.Read(); ok || s != "" {
 		t.Errorf("Read = %q, %v", s, ok)
 	}
 }
@@ -35,18 +37,18 @@ func TestWithoutAToolThereIsNoClipboard(t *testing.T) {
 // A tool of a display is not used without that display.
 func TestToolNeedsItsDisplay(t *testing.T) {
 	installed(t, map[string]string{"xclip": "echo x"})
-	if _, ok := Read(); ok {
+	if _, ok := clipboard.Read(); ok {
 		t.Error("xclip was used without DISPLAY")
 	}
 	t.Setenv("DISPLAY", ":0")
-	if s, ok := Read(); !ok || s != "x\n" {
+	if s, ok := clipboard.Read(); !ok || s != "x\n" {
 		t.Errorf("Read = %q, %v", s, ok)
 	}
 }
 
 func TestToolThatFails(t *testing.T) {
 	installed(t, map[string]string{"pbcopy": "exit 1", "pbpaste": "exit 1"})
-	if s, ok := Read(); ok || s != "" {
+	if s, ok := clipboard.Read(); ok || s != "" {
 		t.Errorf("Read = %q, %v", s, ok)
 	}
 }
@@ -55,7 +57,7 @@ func TestWriteGivesTheTextToTheTool(t *testing.T) {
 	dir := installed(t, map[string]string{"pbcopy": `while IFS= read -r l; do echo "$l"; done > "$OUT.part"; : > "$OUT"`})
 	out := filepath.Join(dir, "out")
 	t.Setenv("OUT", out)
-	if !Write("a\nb\n") {
+	if !clipboard.Write("a\nb\n") {
 		t.Fatal("no tool")
 	}
 	// The tool runs on after Write.

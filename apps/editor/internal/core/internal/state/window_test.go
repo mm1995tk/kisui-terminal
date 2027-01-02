@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -7,10 +7,10 @@ import (
 )
 
 // splitApp is an app with a.txt open on the left and b.txt on the right.
-func splitApp(t *testing.T) (*State, []string) {
+func splitApp(t *testing.T) (*editor, []string) {
 	t.Helper()
 	a := newCoreWithText(t, "one\n")
-	ps := writeFiles(t, a.root, "b.txt", "c.txt")
+	ps := writeFiles(t, a.Facts().Root, "b.txt", "c.txt")
 	a.Update(keys.Key{
 		Code:        keys.KeyEscape,
 		ShiftedCode: 0,
@@ -19,10 +19,10 @@ func splitApp(t *testing.T) (*State, []string) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	a.files().Open(ps[0])
-	a.desk.Settle()
-	a.files().Open(a.desk.All()[0].Path())
-	a.desk.Settle()
+	inside(a).Files.Open(ps[0])
+	inside(a).Desk.Settle()
+	inside(a).Files.Open(inside(a).Desk.All()[0].Path())
+	inside(a).Desk.Settle()
 	pressKeys(a, "space", "w", "v")
 	return a, ps
 }
@@ -38,7 +38,7 @@ func TestSplitCloseFileCollapses(t *testing.T) {
 		Mod:         0,
 		Repeat:      false,
 	})
-	if a.desk.IsSplit() || a.desk.Cur() == nil || a.desk.Cur().Path() != a.desk.All()[0].Path() || ps == nil {
-		t.Fatalf("split=%v cur=%v", a.desk.IsSplit(), a.desk.Cur())
+	if inside(a).Desk.IsSplit() || a.Facts().Cur.Tab == nil || a.Facts().Cur.Tab.Path() != inside(a).Desk.All()[0].Path() || ps == nil {
+		t.Fatalf("split=%v cur=%v", inside(a).Desk.IsSplit(), a.Facts().Cur.Tab)
 	}
 }

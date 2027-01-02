@@ -1,8 +1,10 @@
-package proposal
+package proposal_test
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/proposal"
 )
 
 func TestUnifiedDiff(t *testing.T) {
@@ -12,7 +14,7 @@ func TestUnifiedDiff(t *testing.T) {
 	}
 	cur = append(cur, old...)
 	cur[10] = "CHANGED"
-	got := UnifiedDiff(strings.Join(old, "\n")+"\n", strings.Join(cur, "\n")+"\n")
+	got := proposal.UnifiedDiff(strings.Join(old, "\n")+"\n", strings.Join(cur, "\n")+"\n")
 	var sb strings.Builder
 	for _, l := range got {
 		if l.Kind == '@' {
@@ -28,10 +30,10 @@ func TestUnifiedDiff(t *testing.T) {
 	if sb.String() != want {
 		t.Errorf("diff =\n%s\nwant\n%s", sb.String(), want)
 	}
-	if d := UnifiedDiff("a\n", "a\n"); len(d) != 1 {
+	if d := proposal.UnifiedDiff("a\n", "a\n"); len(d) != 1 {
 		t.Errorf("no-change diff = %v", d)
 	}
-	if d := UnifiedDiff("", "x\ny\n"); d[0].Text.String() != "@@ -1,0 +1,2 @@" || len(d) != 3 {
+	if d := proposal.UnifiedDiff("", "x\ny\n"); d[0].Text.String() != "@@ -1,0 +1,2 @@" || len(d) != 3 {
 		t.Errorf("new file diff = %v", d)
 	}
 }

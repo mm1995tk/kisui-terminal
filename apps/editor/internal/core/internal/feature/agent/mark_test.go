@@ -1,4 +1,4 @@
-package agent
+package agent_test
 
 import (
 	"fmt"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/agent"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
@@ -22,15 +23,15 @@ func text(ls ...string) [][]rune {
 
 // marksIn is the marks of a folder that has none yet, kept in a state
 // directory of the test's own.
-func marksIn(t *testing.T, root string) *Marks {
+func marksIn(t *testing.T, root string) *agent.Marks {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	return readIn(root)
 }
 
 // readIn is the marks of the folder root as another editor reads them now.
-func readIn(root string) *Marks {
-	var am Marks
+func readIn(root string) *agent.Marks {
+	var am agent.Marks
 	am.Read(root, false, stateOptions)
 	return &am
 }
@@ -42,11 +43,11 @@ func stateOptions() settings.Options {
 // kept is the marks file of the folder root and the marks in it, "line: note"
 // (1-based) of each.
 func kept(root string) (file, marks string) {
-	file, _ = MarksFile(stateOptions(), root)
-	return file, notes(ReadMarksFile(file))
+	file, _ = agent.MarksFile(stateOptions(), root)
+	return file, notes(agent.ReadMarksFile(file))
 }
 
-func notes(list []LineMark) string {
+func notes(list []agent.LineMark) string {
 	var out []string
 	for _, m := range list {
 		out = append(out, fmt.Sprintf("%s:%d: %s", m.Path, m.Line+1, m.Note))
@@ -55,9 +56,9 @@ func notes(list []LineMark) string {
 }
 
 // put puts a mark on line (0-based) of the file at path, which must do.
-func put(t *testing.T, am *Marks, path string, line int, lines [][]rune, note string) []Outcome {
+func put(t *testing.T, am *agent.Marks, path string, line int, lines [][]rune, note string) []agent.Outcome {
 	t.Helper()
-	why, outs := am.Put(PointerTo(path, line, line), "f", lines, note)
+	why, outs := am.Put(agent.PointerTo(path, line, line), "f", lines, note)
 	if !why.IsZero() {
 		t.Fatalf("put: %v", why)
 	}
@@ -65,10 +66,10 @@ func put(t *testing.T, am *Marks, path string, line int, lines [][]rune, note st
 }
 
 // notice is the line for the person that outs begins with.
-func notice(t *testing.T, outs []Outcome) Notice {
+func notice(t *testing.T, outs []agent.Outcome) agent.Notice {
 	t.Helper()
 	if len(outs) > 0 {
-		if n, ok := outs[0].(Notice); ok {
+		if n, ok := outs[0].(agent.Notice); ok {
 			return n
 		}
 	}
@@ -77,10 +78,10 @@ func notice(t *testing.T, outs []Outcome) Notice {
 }
 
 // save runs the write that outs ends with, and gives its end to am.
-func save(t *testing.T, am *Marks, outs []Outcome) {
+func save(t *testing.T, am *agent.Marks, outs []agent.Outcome) {
 	t.Helper()
 	if len(outs) > 0 {
-		if s, ok := outs[len(outs)-1].(Save); ok {
+		if s, ok := outs[len(outs)-1].(agent.Save); ok {
 			if outs := am.Saved(s.Write()); outs != nil {
 				t.Fatalf("save: %#v", outs)
 			}
@@ -94,7 +95,7 @@ func save(t *testing.T, am *Marks, outs []Outcome) {
 // mark is made from refuses the mark.
 func TestPutOnAFileThatGotShorter(t *testing.T) {
 	am := marksIn(t, "/r")
-	if why, outs := am.Put(PointerTo("/r/f", 5, 5), "f", text("a", "b"), "x"); !dicttest.Is(why, dict.Dict.ControlPointOutside) || outs != nil || len(am.List()) != 0 {
+	if why, outs := am.Put(agent.PointerTo("/r/f", 5, 5), "f", text("a", "b"), "x"); !dicttest.Is(why, dict.Dict.ControlPointOutside) || outs != nil || len(am.List()) != 0 {
 		t.Errorf("answer = %v %#v, marks %v", why, outs, am.List())
 	}
 }
@@ -111,7 +112,7 @@ func TestMarkOfReadsWhatTheAgentWrote(t *testing.T) {
 		{name: "not an absolute path", path: "f", line: "3", text: "a", why: dict.Dict.ControlCantOpen},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p, note, why := MarkOf(c.path, c.line, c.text)
+			p, note, why := agent.MarkOf(c.path, c.line, c.text)
 			if c.why != "" {
 				if !dicttest.In(why.String(), c.why) {
 					t.Fatalf("why = %v", why)
@@ -169,7 +170,7 @@ func TestSettleWritesTheLinesThatMoved(t *testing.T) {
 func TestStepGoesRoundTheMarks(t *testing.T) {
 	am := marksIn(t, "/r")
 	lines := text("a", "b", "c")
-	if outs := Step(am.Placed(nil), "/r/f", 0, 1); len(outs) != 1 || !dicttest.Is(notice(t, outs).Msg, dict.Dict.MarkNone) {
+	if outs := agent.Step(am.Placed(nil), "/r/f", 0, 1); len(outs) != 1 || !dicttest.Is(notice(t, outs).Msg, dict.Dict.MarkNone) {
 		t.Errorf("no marks: %#v", outs)
 	}
 	put(t, am, "/r/f", 0, lines, "f0")
@@ -189,11 +190,11 @@ func TestStepGoesRoundTheMarks(t *testing.T) {
 		{name: "round to the last", path: "/r/f", row: 0, d: -1, want: "g1"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			outs := Step(ms, c.path, c.row, c.d)
+			outs := agent.Step(ms, c.path, c.row, c.d)
 			if len(outs) != 1 {
 				t.Fatalf("got %#v", outs)
 			}
-			if g, ok := outs[0].(Goto); !ok || g.Mark.Note != c.want {
+			if g, ok := outs[0].(agent.Goto); !ok || g.Mark.Note != c.want {
 				t.Fatalf("got %#v, want %s", outs, c.want)
 			}
 		})
@@ -201,7 +202,7 @@ func TestStepGoesRoundTheMarks(t *testing.T) {
 }
 
 func TestPlaceMarkFollowsTheText(t *testing.T) {
-	m := LineMark{
+	m := agent.LineMark{
 		Line: 2,
 		Text: "c",
 		ID:   "",
@@ -219,7 +220,7 @@ func TestPlaceMarkFollowsTheText(t *testing.T) {
 		{lines: text("a", "b", "z", "d"), want: 2},           // gone: its own line
 		{lines: text("a"), want: 0},                          // gone and past the end
 	} {
-		if got := PlaceMark(m, c.lines); got != c.want {
+		if got := agent.PlaceMark(m, c.lines); got != c.want {
 			t.Errorf("%q: %d, want %d", c.lines, got, c.want)
 		}
 	}
@@ -250,13 +251,13 @@ func TestMarksChangedByAnotherEditor(t *testing.T) {
 	lines := text("1", "2", "3", "4")
 	for _, c := range []struct {
 		name string
-		do   func(b *Marks) []Outcome
+		do   func(b *agent.Marks) []agent.Outcome
 		want string
 	}{
-		{name: "a new mark on its line takes its place", do: func(b *Marks) []Outcome {
+		{name: "a new mark on its line takes its place", do: func(b *agent.Marks) []agent.Outcome {
 			return put(t, b, "/r/f", 2, lines, "from b")
 		}, want: "/r/f:3: from b"},
-		{name: "clear takes it away", do: func(b *Marks) []Outcome {
+		{name: "clear takes it away", do: func(b *agent.Marks) []agent.Outcome {
 			_, outs := b.Clear("")
 			return outs
 		}, want: ""},
@@ -285,10 +286,10 @@ func TestMarksChangedByAnotherEditor(t *testing.T) {
 }
 
 // writeOf is the write that outs ends with, not made yet.
-func writeOf(t *testing.T, outs []Outcome) Save {
+func writeOf(t *testing.T, outs []agent.Outcome) agent.Save {
 	t.Helper()
 	if len(outs) > 0 {
-		if s, ok := outs[len(outs)-1].(Save); ok {
+		if s, ok := outs[len(outs)-1].(agent.Save); ok {
 			return s
 		}
 	}

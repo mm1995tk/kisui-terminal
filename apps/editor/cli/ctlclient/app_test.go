@@ -1,4 +1,4 @@
-package ctlclient
+package ctlclient_test
 
 import (
 	"bufio"
@@ -7,16 +7,24 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/cli/ctlclient"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
-// serveApps answers one AppRequest on a socket of its own: it sends lines, and
-// closes. got is what was asked.
-func serveApps(t *testing.T, lines ...string) (path string, got <-chan core.AppRequest) {
+// serveApps makes this process run in the terminal t1 of a "kisui serve" that
+// answers one AppRequest: it sends lines, and closes. got is what was asked.
+func serveApps(t *testing.T, lines ...string) (got <-chan core.AppRequest) {
 	t.Helper()
-	path = filepath.Join(t.TempDir(), core.ServePrimaryName)
+	isolate(t)
+	t.Setenv(core.EnvGUIPrimary, "t1")
+	path, err := core.ServePrimarySocketPath(buildinfo.Suffix())
+	if err != nil {
+		t.Fatal(err)
+	}
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		t.Fatal(err)
@@ -37,28 +45,39 @@ func serveApps(t *testing.T, lines ...string) (path string, got <-chan core.AppR
 			_, _ = c.Write([]byte(l + "\n"))
 		}
 	}()
-	return path, asked
+	return asked
 }
 
-func request(args ...string) core.AppRequest {
-	return core.AppRequest{Op: core.OpApp, TermID: "t1", App: "editor", Args: args, Cwd: "/x", Env: []string{"A=b"}}
+func openEditor(args ...string) (*ctlclient.AppPane, bool) {
+	return ctlclient.OpenApp(buildinfo.Suffix(), "editor", args)
 }
 
 func TestOpenApp(t *testing.T) {
-	path, got := serveApps(t, `{"ok":true}`, `{"exit":3,"error":"why"}`)
-	p, ok := openApp(path, request("--preview", "a.md"))
+	got := serveApps(t, `{"ok":true}`, `{"exit":3,"error":"why"}`)
+	t.Setenv("A", "b")
+	t.Chdir(t.TempDir())
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := openEditor("--preview", "a.md")
 	if !ok {
 		t.Fatal("refused")
 	}
-	if rq := <-got; rq.Op != "app" || rq.TermID != "t1" || rq.App != "editor" || !slices.Equal(rq.Args, []string{"--preview", "a.md"}) || rq.Cwd != "/x" {
+	rq := <-got
+	if rq.Op != "app" || rq.TermID != "t1" || rq.App != "editor" || !slices.Equal(rq.Args, []string{"--preview", "a.md"}) || rq.Cwd != cwd {
 		t.Errorf("the request: %+v", rq)
+	}
+	// the App is not a program of this terminal
+	if !slices.Contains(rq.Env, "A=b") || slices.ContainsFunc(rq.Env, func(kv string) bool { return strings.HasPrefix(kv, core.EnvGUIPrimary+"=") }) {
+		t.Errorf("the environment: %q", rq.Env)
 	}
 	if end, ok := p.Wait(); !ok || end.Exit != 3 || end.Error != "why" {
 		t.Errorf("the end: %+v, %v", end, ok)
 	}
 
-	path, _ = serveApps(t, `{"ok":true}`)
-	if p, ok = openApp(path, request()); !ok {
+	serveApps(t, `{"ok":true}`)
+	if p, ok = openEditor(); !ok {
 		t.Fatal("refused")
 	}
 	if _, ok := p.Wait(); ok {
@@ -70,16 +89,18 @@ func TestOpenApp(t *testing.T) {
 // (it answers with the reply of a pane request), or is not there.
 func TestOpenAppRefused(t *testing.T) {
 	for _, line := range []string{`{"ok":false,"error":"no window"}`, `{"ok":false,"error":"unknown op: \"app\""}`, `not json`, ``} {
-		path, _ := serveApps(t, line)
-		if _, ok := openApp(path, request()); ok {
+		serveApps(t, line)
+		if _, ok := openEditor(); ok {
 			t.Errorf("%q was taken for a yes", line)
 		}
 	}
-	if _, ok := openApp(filepath.Join(t.TempDir(), "none"), request()); ok {
+	isolate(t)
+	if _, ok := openEditor(); ok {
 		t.Error("no socket was taken for a yes")
 	}
-	os.Unsetenv(core.EnvGUIPrimary)
-	if _, ok := OpenApp("", "editor", nil); ok {
+	serveApps(t, `{"ok":true}`)
+	t.Setenv(core.EnvGUIPrimary, "")
+	if _, ok := openEditor(); ok {
 		t.Error("outside of kisui-terminal")
 	}
 }
@@ -88,16 +109,24 @@ func TestOpenAppRefused(t *testing.T) {
 // text, so the editor stays in the terminal, which takes the bytes as they are.
 func TestOpenAppNotUTF8(t *testing.T) {
 	const eucJP = "\xa4\xa2"
-	for what, change := range map[string]func(*core.AppRequest){
-		"an argument": func(rq *core.AppRequest) { rq.Args = []string{"--preview", eucJP + ".md"} },
-		"the folder":  func(rq *core.AppRequest) { rq.Cwd = "/" + eucJP },
-		"a variable":  func(rq *core.AppRequest) { rq.Env = append(rq.Env, "NAME="+eucJP) },
-	} {
-		path, got := serveApps(t, `{"ok":true}`)
-		rq := request("あ.txt")
-		change(&rq)
-		if _, ok := openApp(path, rq); ok {
-			t.Errorf("%s: asked for %+v", what, <-got)
+	refused := func(t *testing.T, args ...string) {
+		t.Helper()
+		got := serveApps(t, `{"ok":true}`)
+		if _, ok := openEditor(args...); ok {
+			t.Errorf("asked for %+v", <-got)
 		}
 	}
+	t.Run("an argument", func(t *testing.T) { refused(t, "--preview", eucJP+".md") })
+	t.Run("the folder", func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), eucJP)
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Skip("this file system has no such name:", err)
+		}
+		t.Chdir(dir)
+		refused(t, "あ.txt")
+	})
+	t.Run("a variable", func(t *testing.T) {
+		t.Setenv("NAME", eucJP)
+		refused(t, "あ.txt")
+	})
 }

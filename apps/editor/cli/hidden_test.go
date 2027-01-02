@@ -1,10 +1,11 @@
-package cli
+package cli_test
 
 import (
 	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
+	"flag"
 	"net"
 	"os"
 	"os/exec"
@@ -23,13 +24,8 @@ import (
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
-// The tests of the terminal behind the App run this test binary on a PTY: with
-// inPaneEnv set it does what shj does in a pane (runInPane), and ends with
-// notInPane when that leaves the editor to the terminal.
-const (
-	inPaneEnv = "SHJ_TEST_IN_PANE"
-	notInPane = 99
-)
+// These tests run shj on a PTY that is a pane of kisui-terminal: the terminal is
+// hidden behind the App while shj waits for it.
 
 // asked is a shj that waits for the App: what it asked for, and the connection.
 type asked struct {
@@ -59,7 +55,7 @@ type hidden struct {
 	out bytes.Buffer
 }
 
-// startHidden runs argv in the folder dir on a terminal of its own.
+// startHidden runs argv in the folder dir, with env too, on a terminal of its own.
 func startHidden(t *testing.T, dir string, env []string, argv ...string) *hidden {
 	t.Helper()
 	run, err := os.MkdirTemp("/tmp", "shj") // the path of a socket has to be short
@@ -84,7 +80,10 @@ func startHidden(t *testing.T, dir string, env []string, argv ...string) *hidden
 	t.Cleanup(func() { ptmx.Close(); tty.Close() })
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), inPaneEnv+"=1", core.EnvGUIPrimary+"=t1", "TMUX=", "STY=", "ZELLIJ=", "HERDR_ENV=")
+	cmd.Env = append(os.Environ(), asShj+"=1", core.EnvGUIPrimary+"=t1", "TMUX=", "STY=", "ZELLIJ=", "HERDR_ENV=")
+	if dir := flag.Lookup("test.gocoverdir"); dir != nil {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir.Value.String()) // where go test -cover collects what ran
+	}
 	cmd.Env = append(cmd.Env, env...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
 	attr := syscall.SysProcAttr{Setsid: true, Setctty: true}

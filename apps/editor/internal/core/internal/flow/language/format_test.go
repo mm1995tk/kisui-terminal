@@ -1,4 +1,4 @@
-package language
+package language_test
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/language"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
@@ -13,14 +14,14 @@ import (
 
 // formattedBy is a text whose language has the formatter f, and the servers it is formatted
 // through.
-func formattedBy(t *testing.T, f *settings.Formatter, text string) (*State, *desk.State, *desk.Tab) {
+func formattedBy(t *testing.T, f *settings.Formatter, text string) (*language.State, *desk.State, *desk.Tab) {
 	t.Helper()
 	dir := t.TempDir()
 	s, d := served(t, dir, func(string, json.RawMessage) any { return nil })
 	tab := tabOf(t, dir, "a.txt", text)
 	d.Add(tab)
 	lang := settings.Language{
-		Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: f, IndentUnit: "",
+		Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: f, TabWidth: 0, IndentUnit: "",
 	}
 	tab.Speak(&lang)
 	return s, d, tab
@@ -35,7 +36,7 @@ func TestFormatterCommand(t *testing.T) {
 	b := tab.Buf
 	b.Cur = buffer.Pos{Row: 2, Col: 2}
 	outs := s.Take(answer(t, s.Format(d, tab, true)), d, false)
-	if len(outs) != 1 || outs[0] != (Formatted{Tab: tab, Save: true}) {
+	if len(outs) != 1 || outs[0] != (language.Formatted{Tab: tab, Save: true}) {
 		t.Errorf("outcomes = %#v", outs)
 	}
 	if got, want := b.Text(), "a.txt\nONE\nTWO\nTHREE\n"; got != want {
@@ -66,7 +67,7 @@ func TestFormatterFailureKeepsText(t *testing.T) {
 		if len(outs) != 1 {
 			t.Fatalf("%s: outcomes = %#v", c.said, outs)
 		}
-		if f, ok := outs[0].(Failed); !ok || !strings.Contains(f.Err.Error(), c.said) {
+		if f, ok := outs[0].(language.Failed); !ok || !strings.Contains(f.Err.Error(), c.said) {
 			t.Errorf("%s: outcomes = %#v", c.said, outs)
 		}
 	}
@@ -85,7 +86,7 @@ func TestFormatterLeavesATextEditedMeanwhile(t *testing.T) {
 	if len(outs) != 1 {
 		t.Fatalf("outcomes = %#v", outs)
 	}
-	if f, ok := outs[0].(Failed); !ok || f.Err.Error() != dict.Current().FormatterStale() {
+	if f, ok := outs[0].(language.Failed); !ok || f.Err.Error() != dict.Current().FormatterStale() {
 		t.Errorf("outcomes = %#v", outs)
 	}
 }

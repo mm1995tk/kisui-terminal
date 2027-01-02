@@ -1,10 +1,10 @@
 // DB のタブ（#347）の場所のキー（docs/key-design.md の 5 章）。SQL の入力欄にキーがあるときだけ効く。
-// `?` の一覧の表は features/commands/placeKeys.ts の db。DOM には触らない（node --test で確かめられる）。
+// `?` の一覧の表は features/commands/place_keys.ts の db。DOM には触らない。
 // ターミナルにキーが無い場所なので、シェルや shj のキーとはぶつからない。
 
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
-import { isComposingKey } from "#ui-kit/ime.ts";
-import { listStep } from "#desktop/features/commands/placeKeys.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
+import { isComposingKey } from "#ui_kit/ime.ts";
+import { listStep } from "#desktop/features/commands/place_keys.ts";
 import type { DbTreeAction } from "./tree.ts";
 
 /**
@@ -18,7 +18,7 @@ export type DbEditorAction = "run" | "runNew";
  * - Cmd+Enter（macOS）・Ctrl+Enter（ほか）：実行する（ほかのクライアントと同じ。Enter だけは改行）
  * - Cmd+Option+Enter（macOS）・Ctrl+Shift+Enter（ほか）：実行して、新しい結果のタブに出す（#404）。macOS で Shift でないのは、
  *   Cmd+Shift+Enter が、フォーカスしているペインだけを出す Shortcut で、入力欄に届く前に Dialog が受けるため
- * ほかのキーはエディタ（shj）が受ける。Esc は、エディタに閉じるものもやめるものも無ければ、実行の取り消しになる（DbTabView.tsx）。
+ * ほかのキーはエディタ（shj）が受ける。Esc は、エディタに閉じるものもやめるものも無ければ、実行の取り消しになる（db_tab_view.tsx）。
  * かな漢字変換の確定・取り消しのキーは受けない。
  */
 export function dbEditorKey(e: KeyLike, mac: boolean): DbEditorAction | null {
@@ -168,4 +168,156 @@ export function dbElevateKey(
 ): Exclude<DbHistoryKey, { kind: "help" }> | null {
   const k = dbHistoryKey(e, false);
   return k?.kind === "help" ? null : k;
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { keyEvent } = await import("../tests/support/key_event.ts");
+
+  describe("dbEditorKey（DB のタブの SQL の入力欄のキー）", () => {
+    it.each([
+      // 実行する
+      ["Cmd+Enter", "run", null],
+      ["Ctrl+Enter", null, "run"],
+      // 新しい結果のタブに実行する（#404）
+      ["Cmd+Alt+Enter", "runNew", null],
+      ["Ctrl+Shift+Enter", null, "runNew"],
+      // macOS の Cmd+Shift+Enter は、ペインを隠す Shortcut（Window が先に受ける）
+      ["Cmd+Shift+Enter", null, null],
+      // 改行のまま
+      ["Enter", null, null],
+      ["Shift+Enter", null, null],
+      ["Alt+Enter", null, null],
+      ["Ctrl+Alt+Enter", null, null],
+      ["Cmd+Alt+Shift+Enter", null, null],
+      ["Ctrl+Cmd+Shift+Enter", null, null],
+      // エディタに渡す
+      ["Escape", null, null],
+    ])("%s は、macOS で %s、ほかで %s", (keys, mac, other) => {
+      expect(dbEditorKey(keyEvent(keys), true)).toBe(mac);
+      expect(dbEditorKey(keyEvent(keys), false)).toBe(other);
+    });
+  });
+
+  describe("dbTreeKey（サイドバーの木のキー）", () => {
+    it.each([
+      ["j", "next"],
+      ["ArrowDown", "next"],
+      ["k", "prev"],
+      ["l", "expand"],
+      ["ArrowLeft", "collapse"],
+      ["g", "first"],
+      ["Shift+G", "last"],
+      ["Enter", "enter"],
+      ["Escape", "back"],
+      ["/", "filter"],
+      ["s", "schema"], // #398
+      ["Shift+S", null],
+      ["a", null],
+    ])("%s は %s", (keys, want) => {
+      expect(dbTreeKey(keyEvent(keys))).toBe(want);
+    });
+
+    it("Ctrl・Cmd・Alt を重ねたものは受けない（リーダーなどに残す）", () => {
+      for (const key of ["j", "Enter", "Escape"])
+        for (const mod of ["Ctrl", "Cmd", "Alt"])
+          expect(dbTreeKey(keyEvent(`${mod}+${key}`)), key).toBeNull();
+    });
+  });
+
+  describe("dbTreeFilterKey（木の絞り込みの入力欄のキー）", () => {
+    it("Enter・Esc・↓ で木に戻る。字と、修飾キーを重ねたものは入力欄に入る", () => {
+      for (const key of ["Enter", "Escape", "ArrowDown"])
+        expect(dbTreeFilterKey(keyEvent(key)), key).toBe("tree");
+      for (const key of ["a", "/", "j", " ", "ArrowUp"])
+        expect(dbTreeFilterKey(keyEvent(key)), key).toBeNull();
+      for (const mod of ["Ctrl", "Cmd", "Alt", "Shift"])
+        expect(dbTreeFilterKey(keyEvent(`${mod}+Enter`)), mod).toBeNull();
+    });
+  });
+
+  describe("dbHistoryKey・dbElevateKey（履歴の Dialog・権限を強める Dialog のキー）", () => {
+    const next = { kind: "step", step: 1 };
+    const prev = { kind: "step", step: -1 };
+
+    it.each([
+      ["ArrowDown", next],
+      ["ArrowUp", prev],
+      ["Ctrl+j", next],
+      ["Ctrl+k", prev],
+      ["Enter", { kind: "choose" }],
+      ["Shift+Enter", null],
+      // 字は入力欄に入る
+      ["j", null],
+      ["k", null],
+      ["a", null],
+    ])("%s は %j", (keys, want) => {
+      expect(dbHistoryKey(keyEvent(keys), true)).toStrictEqual(want);
+      expect(dbElevateKey(keyEvent(keys))).toStrictEqual(want);
+    });
+
+    it("`?` は、履歴の絞り込みが空のときだけキーの一覧。強める Dialog では入力欄に入る", () => {
+      const help = keyEvent("Shift+?");
+      expect(dbHistoryKey(help, true)).toStrictEqual({ kind: "help" });
+      expect(dbHistoryKey(help, false)).toBeNull();
+      expect(dbElevateKey(help)).toBeNull();
+    });
+  });
+
+  describe("dbResultKey（DB のタブの結果の表のキー）", () => {
+    it.each([
+      ["Cmd+c", "copy", null],
+      ["Ctrl+c", null, "copy"],
+      ["c", null, null],
+      ["Ctrl+Shift+C", null, null],
+      ["Cmd+Alt+c", null, null],
+      // 並べ替え（#377）
+      ["s", "sort", "sort"],
+      ["Cmd+s", null, null],
+      ["Ctrl+s", null, null],
+      ["Alt+s", null, null],
+      ["Shift+S", null, null],
+    ])("%s は、macOS で %s、ほかで %s", (keys, mac, other) => {
+      expect(dbResultKey(keyEvent(keys), true)).toBe(mac);
+      expect(dbResultKey(keyEvent(keys), false)).toBe(other);
+    });
+  });
+
+  describe("dbResultTabKey（文ごとの結果のタブを切り替えるキー）", () => {
+    it.each([
+      ["]", 1, 1],
+      ["[", -1, -1],
+      // [ ] を Shift・Option・AltGr（Ctrl と Alt が両方）で打つ配列もある
+      ["Shift+]", 1, 1],
+      ["Alt+[", -1, -1],
+      ["Ctrl+Alt+]", 1, 1],
+      ["Ctrl+]", 0, 0],
+      ["Cmd+[", 0, 0],
+      // → ← はタブの列にキーがあるときだけ
+      ["ArrowRight", 1, 0],
+      ["ArrowLeft", -1, 0],
+      ["Shift+ArrowLeft", 0, 0],
+      ["Alt+ArrowLeft", 0, 0],
+      ["s", 0, 0],
+    ])("%s は、タブの列で %d、表で %d", (keys, onTabs, inTable) => {
+      expect(dbResultTabKey(keyEvent(keys), true)).toBe(onTabs);
+      expect(dbResultTabKey(keyEvent(keys), false)).toBe(inTable);
+    });
+  });
+
+  it("かな漢字変換の確定・取り消しのキーは、どこでも受けない", () => {
+    for (const over of [{ isComposing: true }, { keyCode: 229 }]) {
+      const ev = (keys: string) => keyEvent(keys, over);
+      expect(dbEditorKey(ev("Cmd+Enter"), true)).toBeNull();
+      expect(dbTreeKey(ev("Enter"))).toBeNull();
+      expect(dbTreeKey(ev("Escape"))).toBeNull();
+      expect(dbTreeFilterKey(ev("Enter"))).toBeNull();
+      expect(dbTreeFilterKey(ev("Escape"))).toBeNull();
+      expect(dbHistoryKey(ev("Enter"), true)).toBeNull();
+      expect(dbHistoryKey(ev("ArrowDown"), true)).toBeNull();
+      expect(dbElevateKey(ev("Enter"))).toBeNull();
+      expect(dbResultKey(ev("s"), true)).toBeNull();
+      expect(dbResultTabKey(ev("]"), true)).toBe(0);
+    }
+  });
 }

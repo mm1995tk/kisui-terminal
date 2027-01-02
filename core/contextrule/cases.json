@@ -1,7 +1,7 @@
 {
   "about": [
     "The table the three implementations of the rule of the Workspace context are tested with:",
-    "core/contextrule (kisui), desktop/src/features/workspace-context/items.ts (the window) and",
+    "core/contextrule (kisui), desktop/src/features/workspace_context/shape.ts (the window) and",
     "desktop/native/src/context_rule.rs (the native side).",
     "kind: url, path, title or name. in: the value. ok: whether it has the form, as all three judge it",
     "(for a url, by its characters only). fixed (url and title): what the native side fixes it into, null when",

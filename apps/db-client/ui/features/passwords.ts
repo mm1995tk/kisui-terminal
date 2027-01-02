@@ -1,5 +1,5 @@
 // DB のタブで打って通ったパスワードを、Window を閉じるまで覚える（メモリだけ。localStorage などには書かない）。
-// 画面にも Solid にも Tauri にも依存しない（node --test で確かめられる）。
+// 画面にも Solid にも Tauri にも依存しない。
 //
 // なぜ Window が覚えるか：kisui serve は、Window で打って覚えたパスワードを、その Window の接続が切れたとき・別の Window が持ち主になったときに
 // 全部忘れる（apps/db-client/backend/backend.go）。Window が覚えていれば、つなぎ直したあとに db.remember で渡し直せるので、人が打ち直さなくても、
@@ -105,7 +105,7 @@ export type SendRemember = (
 ) => Promise<Requests["db.remember"]["result"]>;
 
 /** e を渡し直す db.remember の引数：パスワードと、それを打ったときの行き先。 */
-export function rememberParams(
+function rememberParams(
   e: RememberedPassword,
 ): Requests["db.remember"]["params"] {
   const o = e.owner;
@@ -125,7 +125,7 @@ export function rememberParams(
  * kisui serve が覚えなかった（接続が設定から消えた・行き先が変わった）ら、e を捨てて false：そのパスワードは、もう使わない。
  * 送れなかった（切れた など）ら、捨てずに false（次につなぎ直したときに、また渡す）。
  */
-export async function handBack(
+async function handBack(
   memory: PasswordMemory,
   e: RememberedPassword,
   send: SendRemember,
@@ -169,7 +169,7 @@ export function newlyConnected(
 }
 
 /**
- * 1 つの接続の要求（model.ts の withPassword）に渡す、覚えたパスワードの扱い。
+ * 1 つの接続の要求（password_request.ts の withPassword）に渡す、覚えたパスワードの扱い。
  * 覚えない相手（印 db-remember の無い古い kisui serve）の要求には渡さない。
  */
 export interface PasswordKeeper {
@@ -216,4 +216,113 @@ export function passwordKeeper(
       };
     },
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { dbConnection } = await import("../tests/support/connection.ts");
+
+  // 覚えたパスワードで、聞かずに要求を続ける流れは、apps/db-client/ui/tests/password_reuse.ts。
+
+  const owner = (target = "@local", over: Partial<DbConnection> = {}) =>
+    passwordOwner(target, dbConnection(over));
+  const shop = { target: "@local", connection: "shop" };
+
+  /** パスワード one・two・three を、手元の shop・その変種 prod・別のマシンの shop に覚えた置き場。 */
+  function remembered() {
+    const m = new PasswordMemory();
+    m.remember(owner(), "one");
+    m.remember(owner("@local", { variant: "prod" }), "two");
+    m.remember(owner("ssh-host"), "three");
+    return m;
+  }
+
+  describe("PasswordMemory（打って通ったパスワードを、メモリにだけ覚える）", () => {
+    it("マシン・接続の名前・変種ごとに覚え、同じ接続の前のものは置き換える", () => {
+      const m = remembered();
+      expect(m.find(shop)?.password).toBe("one");
+      expect(m.find({ ...shop, variant: "prod" })?.password).toBe("two");
+      expect(m.find({ ...shop, target: "ssh-host" })?.password).toBe("three");
+      expect(m.find({ ...shop, connection: "logs" })).toBeUndefined();
+      const moved = owner("@local", { host: "other.example.com" });
+      m.remember(moved, "four");
+      expect(m.find(shop)).toStrictEqual({ owner: moved, password: "four" });
+      m.forget(shop);
+      expect(m.find(shop)).toBeUndefined();
+    });
+
+    it("drop は、その接続にもう別のものを覚えていれば、捨てない", () => {
+      const m = remembered();
+      const old = m.find(shop)!;
+      m.remember(owner(), "new");
+      m.drop(old);
+      expect(m.find(shop)?.password).toBe("new");
+    });
+  });
+
+  describe("handBackAll（覚えているパスワードを kisui serve に渡し直す）", () => {
+    it("そのマシンに覚えているものだけを、打ったときの行き先と一緒に全部送る。変種の無い接続では variant を付けない", async () => {
+      const sent: unknown[] = [];
+      await handBackAll(remembered(), "@local", async (p) => {
+        sent.push(p);
+        return { remembered: true };
+      });
+      const where = {
+        connection: "shop",
+        kind: "postgres",
+        host: "db.example",
+        port: 5432,
+        user: "app",
+      };
+      expect(sent).toStrictEqual([
+        { ...where, password: "one" },
+        { ...where, variant: "prod", password: "two" },
+      ]);
+    });
+
+    it("kisui serve が覚えなかったら（行き先が変わった）、Window も捨てる。送れなかったら（切れた）、残す", async () => {
+      const m = remembered();
+      await handBackAll(m, "@local", async () => {
+        throw new Error("not connected");
+      });
+      expect(m.find(shop)?.password).toBe("one");
+      await handBackAll(m, "@local", async () => ({ remembered: false }));
+      expect(m.find(shop)).toBeUndefined();
+    });
+  });
+
+  describe("passwordKeeper", () => {
+    it("行き先を聞けないまま通ったパスワードは覚えず、前に覚えたものも捨てる", async () => {
+      const m = remembered();
+      const keeper = passwordKeeper(m, shop, {
+        owner: async () => {
+          throw new Error("not connected");
+        },
+        send: async () => ({ remembered: false }),
+      });
+      (await keeper.typed("new"))();
+      expect(m.find(shop)).toBeUndefined();
+    });
+  });
+
+  describe("newlyConnected（session.hello が通ったマシンを見つける）", () => {
+    it("つながったとき・つなぎ直したときに 1 度ずつ。印 db-remember の無い kisui serve は入れない", () => {
+      const up = (...capabilities: string[]) => ({
+        kind: "connected",
+        hello: { capabilities } as HelloResult,
+      });
+      const seen = new Map<string, HelloResult>();
+      const old = up("db");
+      const first = up("db", "db-remember");
+      const steps: [{ kind: string; hello?: HelloResult }, string[]][] = [
+        [{ kind: "connecting" }, []],
+        [first, ["a"]],
+        [first, []], // 同じ接続のまま、ほかのマシンの様子だけが変わった
+        [{ kind: "reconnecting" }, []],
+        [up("db", "db-remember"), ["a"]],
+      ];
+      for (const [a, want] of steps)
+        expect(newlyConnected(seen, { a, b: old })).toStrictEqual(want);
+    });
+  });
 }

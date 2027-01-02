@@ -48,7 +48,7 @@ func (ld LineDrawer) oldLine(pl core.PaneLine) string {
 		sc, sign = mark, "●"
 	}
 	gutter := theme.BgFg(bg, sc).Render(sign) + theme.BgFg(bg, theme.CLineNo).Render(fmt.Sprintf("%*d ", gw-2, pl.No+1))
-	return gutter + drawSpans(spans, bg, words, wordBg, ld.textW, ld.scrollCol)
+	return gutter + drawSpans(spans, bg, words, wordBg, ld.textW, ld.scrollCol, ld.tab)
 }
 
 // ChangedLine reports whether pl is a line of a change on the current side of
@@ -66,8 +66,8 @@ func IsDeletedLine(pl core.PaneLine) bool { return pl.HasMark(core.MarkDeleted) 
 
 // drawSpans draws spans on bg, w cells wide. The runes inside words get
 // wordBg instead. The first skip cells of the line are left out (a sideways
-// scroll).
-func drawSpans(spans []core.Span, bg string, words []core.Cols, wordBg string, w, skip int) string {
+// scroll). A tab is tab cells.
+func drawSpans(spans []core.Span, bg string, words []core.Cols, wordBg string, w, skip, tab int) string {
 	if w <= 0 {
 		return ""
 	}
@@ -95,7 +95,7 @@ func drawSpans(spans []core.Span, bg string, words []core.Cols, wordBg string, w
 			idx += len(g.Runes())
 			ch := g.Str()
 			if ch == "\t" {
-				ch = "    "
+				ch = strings.Repeat(" ", tab)
 			} else {
 				ch = core.VisibleText(ch) // the base comes from git: its control characters are drawn as text
 			}
@@ -152,5 +152,5 @@ func drawSpans(spans []core.Span, bg string, words []core.Cols, wordBg string, w
 // HighlightText draws text with syntax colors on bg, w cells wide (LexSpans
 // drawn by drawSpans). The runes inside spans get markBg instead.
 func HighlightText(text string, lex chroma.Lexer, bg string, spans []core.DiffSpan, markBg string, w, skip int) string {
-	return drawSpans(core.LexSpans(text, lex), bg, core.ColsOf(spans), markBg, w, skip)
+	return drawSpans(core.LexSpans(text, lex), bg, core.ColsOf(spans), markBg, w, skip, core.UsualTabWidth)
 }

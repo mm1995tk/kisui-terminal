@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"bytes"
@@ -11,6 +11,12 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
+)
+
+// 流量の決まり（docs/design/gui-protocol.md の「ターミナル」）。
+const (
+	ackWindow = 256 << 10 // ack 済みの seq から先へ送る量
+	chunkSize = 32 << 10  // term.output 1 通の最大
 )
 
 // 本物のシェルを PTY で動かし、入力・出力・流量・term.attach を確かめる。Window とペインの表の役は host_test.go。
@@ -114,8 +120,7 @@ func TestAckResumes(t *testing.T) {
 
 // リングが溢れたあとも、ack すれば続きが流れる（捨てられた分は seq が飛ぶ）。
 func TestResumesAfterOverflow(t *testing.T) {
-	h := newHost(t)
-	h.mgr.ackWait = time.Millisecond // ack を待たずに溢れさせる
+	h := newHostAck(t, time.Millisecond) // ack を待たずに溢れさせる
 	h.start(t, "t1")
 	h.typeIn(t, "t1", "head -c 2097152 /dev/zero | tr '\\0' 'a'; printf END\n")
 	waitFor(t, "first window", func() bool { _, last := h.sent("t1"); return last > ackWindow-chunkSize })
@@ -172,7 +177,7 @@ func checkSnapshotAsksNothing(t *testing.T, a snapshot) {
 	if dropped != 0 {
 		t.Errorf("writing the snapshot made the terminal reply (%d bytes): it contains a query", dropped)
 	}
-	again, err := em.Serialize(snapshotScrollback)
+	again, err := em.Serialize(5000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,19 +256,12 @@ func TestHandoverKeepsScreen(t *testing.T) {
 
 	next := newHost(t)
 	// 止めたままだと、終わったシェルを刈り取れない。終わりに読みを戻す
-	if err := tm.Freeze(func(release func()) { t.Cleanup(release) }); err != nil {
+	if err := tm.Handover.Freeze(func(release func()) { t.Cleanup(release) }); err != nil {
 		t.Fatal(err)
 	}
-	st := tm.Collect()
+	st := tm.Handover.Collect()
 	st.PTY = dup(t, st.PTY) // 次の serve は、受け取った PTY を自分のものとして持つ
-	x, err := next.mgr.Adopt("t1", st)
-	if err != nil {
-		t.Fatal(err)
-	}
-	next.mu.Lock()
-	next.terms["t1"] = x
-	x.Handover.Resume()
-	next.mu.Unlock()
+	x := next.adopt(t, "t1", st)
 
 	b := next.attach(t, "t1")
 	if a.seq != b.seq || a.cols != b.cols || a.rows != b.rows {

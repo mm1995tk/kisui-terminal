@@ -58,7 +58,7 @@ func (s *State) Jump(t *Tab, dir int, hang func(*Tab) Hang) (outs []Outcome, ok 
 			b := to.Buf
 			b.Anchor = nil
 			row := min(max(o.To.Row, 0), len(b.Lines)-1)
-			b.SetCursor(row, buffer.VisualCol(b.Lines[row], o.To.Col), false)
+			b.SetCursor(row, b.VisualCol(buffer.Pos{Row: row, Col: o.To.Col}), false)
 			s.jumps.Shown(o)
 			s.follow, ok = true, true
 		case jumplist.Notice:

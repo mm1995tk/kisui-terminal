@@ -1,22 +1,20 @@
-// 手元の GUI が持つワークスペース（#231）。DOM も Tauri も Solid も使わない（node --test で確かめられる）。
+// 手元の GUI が持つワークスペース（#231）。DOM も Tauri も Solid も使わない。
 //
 // 各マシンの kisui serve が持つ「ワークスペース」（ターミナルのペイン・フォルダ・名前を持つもの）は、
 // ここでは「ターミナルのタブ」1 つになる。GUI のワークスペースは、マシンをまたいで、ターミナルのタブと内蔵ブラウザのタブと
 // DB のタブ（#347）と、まだ Pane の無い空のタブを束ねる。ターミナルのタブでないもの（ブラウザ・DB・空のタブ）を、ここでは「ページのタブ」と呼ぶ：
 // 選ぶと、グリッドの場所すべてがそのタブの画面になる。ワークスペースごとにどのページのタブを出しているかは、
-// shownPages.ts の Views が、タブの id で持つ（ページのタブの id は、種類をまたいで重ならない。newDbTabId・newEmptyTabId）。
+// shown_pages.ts の Views が、タブの id で持つ（ページのタブの id は、種類をまたいで重ならない。newDbTabId・newEmptyTabId）。
 // ターミナルのタブは 1 つも無くてよい（ブラウザのタブだけのワークスペース。#257）。タブが 1 つも無くてもよい（空のワークスペース。#307）。
 // 最後のタブを閉じても、ワークスペースは残す（名前・id・並び順を保つ）。並びから外すのは、ワークスペースを閉じる操作（removeGws）だけ。
-// 覚えるもの：名前、サイドバーでの並び順（list の順）、中のタブとその並び順。再起動しても残す（置き場は webview の localStorage）。
+// 覚えるもの：名前、サイドバーでの並び順（list の順）、中のタブとその並び順。再起動しても残す（saved_workspaces.ts）。
 //
-// 名前を付けていないワークスペースは「ws1」「ws2」の番号の名前で出す。番号は作ったときに空いている一番小さい番号で、閉じるまで変えない。
+// 名前を付けていないワークスペースは「ws1」「ws2」の番号の名前で出す（names.ts）。番号は作ったときに空いている一番小さい番号で、閉じるまで変えない。
 // どのワークスペースにも入っていないターミナルのタブ（記録が消えた・別の PC の GUI から作った・GUI のワークスペースの記録が無かった版から開いていた）は、
-// 1 つにつき新しいワークスペースを 1 つ作って入れる（membership.ts の reconcile）。
+// 1 つにつき新しいワークスペースを 1 つ作って入れる（reconcile.ts）。
 
-import { T } from "../../i18n/index.ts";
-import type { GwsTab, WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
-import type { KeyValueStore } from "../keyValueStore.ts";
-import { parseMixed, type MixedTab } from "./mixed.ts";
+import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
+import { type MixedTab } from "./mixed.ts";
 import {
   browserKey,
   emptyKey,
@@ -24,7 +22,6 @@ import {
   refKey,
   type DbRef,
   type EmptyRef,
-  type PageRef,
   type TabRef,
   type TermRef,
 } from "./refs.ts";
@@ -53,16 +50,6 @@ export interface GwsState {
 
 /** ワークスペースが 1 つも無い、初めの状態。 */
 export const EMPTY_GWS: GwsState = { list: [] };
-
-/** localStorage のキー。 */
-export const GWS_KEY = "kisui-terminal.guiWorkspaces";
-
-/** 画面に出す名前。付けていなければ「ws1」。 */
-export const displayName = (g: Pick<Gws, "name" | "num">): string =>
-  g.name || autoName(g.num);
-
-/** 名前を付けていないときの名前。 */
-export const autoName = (num: number): string => `ws${num}`;
 
 /** 新しい DB のタブの id（ブラウザのタブの id（newTabId。"t" で始まる）と重ならないよう、"db" で始める）。 */
 export function newDbTabId(random: () => number = Math.random): string {
@@ -111,40 +98,6 @@ export function gwsOfTerm(
   return s.list.find((g) => g.tabs.some((r) => sameTerm(r, target, ws)));
 }
 
-/** 画面に出す名前（displayName）が name（前後の空白は落とす）のワークスペース（並びの順。`kisui pane open --workspace`）。 */
-export function gwsByName(s: GwsState, name: string): Gws[] {
-  const n = name.trim();
-  return n === "" ? [] : s.list.filter((g) => displayName(g) === n);
-}
-
-/**
- * `kisui pane open --workspace` の値 ref（前後の空白は落とす）が指すワークスペース（並びの順）。id の形（isGwsIdLike）で、
- * その id のワークスペースがあれば、それ 1 つ。そうでなければ、画面に出す名前が ref のもの（gwsByName）：id の形の名前を
- * 付けられなくする前（#502）に付けた名前のワークスペースも、今までどおり名前で指せる。
- */
-export function gwsByRef(s: GwsState, ref: string): Gws[] {
-  const r = ref.trim();
-  const byId = isGwsIdLike(r) ? s.list.find((g) => g.id === r) : undefined;
-  return byId ? [byId] : gwsByName(s, r);
-}
-
-/**
- * マシン target のターミナルのタブ ids（そのマシンの kisui serve のワークスペース）それぞれが入っているワークスペースの
- * id と画面に出す名前（gws.set でそのマシンに知らせる中身。ids の順）。どのワークスペースにも入っていないタブは載せない。
- */
-export function gwsTabsOf(
-  s: GwsState,
-  target: string,
-  ids: readonly WorkspaceId[],
-): GwsTab[] {
-  const out: GwsTab[] = [];
-  for (const ws of ids) {
-    const g = gwsOfTerm(s, target, ws);
-    if (g) out.push({ workspaceId: ws, id: g.id, name: displayName(g) });
-  }
-  return out;
-}
-
 /** ブラウザのタブが入っているワークスペース。 */
 export function gwsOfBrowser(s: GwsState, id: string): Gws | undefined {
   return s.list.find((g) =>
@@ -152,37 +105,9 @@ export function gwsOfBrowser(s: GwsState, id: string): Gws | undefined {
   );
 }
 
-/** DB のタブが入っているワークスペース。 */
-export function gwsOfDb(s: GwsState, id: string): Gws | undefined {
-  return s.list.find((g) => g.tabs.some((r) => r.kind === "db" && r.id === id));
-}
-
 /** ワークスペースの、ターミナルのタブ。 */
 export function termsOf(g: Gws): TermRef[] {
   return g.tabs.filter(isTerm);
-}
-
-/**
- * ワークスペースが今出すターミナルのタブ。focus（GUI のフォーカス）がこのワークスペースのタブならそれ、
- * そうでなければ最後に使っていたもの、無ければ最初のもの。ターミナルのタブが 1 つも無いワークスペースは undefined。
- * up を渡すと、フォーカスのタブでないとき、そのマシンがつながっていなければ（up が false）、つながっているマシンの最初のタブを選び直す
- * （つながっているタブも持つワークスペースに、移れなくなるのを避ける）。つながっているタブが無ければ、そのまま。
- */
-export function repTerm(
-  g: Gws,
-  focus?: { target: string; id: WorkspaceId } | null,
-  up?: (target: string) => boolean,
-): TermRef | undefined {
-  const terms = termsOf(g);
-  if (terms.length === 0) return undefined;
-  const find = (target: string, ws: WorkspaceId) =>
-    terms.find((r) => r.target === target && r.ws === ws);
-  const focused = focus ? find(focus.target, focus.id) : undefined;
-  if (focused) return focused;
-  const last =
-    (g.term ? find(g.term.target, g.term.ws) : undefined) ?? terms[0];
-  if (!up || up(last.target)) return last;
-  return terms.find((r) => up(r.target)) ?? last;
 }
 
 /**
@@ -276,41 +201,6 @@ export function gwsOfTab(s: GwsState, key: string): Gws | undefined {
   return s.list.find((g) => g.tabs.some((r) => refKey(r) === key));
 }
 
-/**
- * ワークスペース g が今出している中身。ページのタブを出していればそれ（shownPage）、そうでなければ最後に使ったターミナルのタブ（repTerm）。
- * タブが無ければ undefined。引数は shownPage と同じ。種類の違う Pane を並べた Tab では、キーを向けている Pane の中身。
- */
-export const shownContent = (
-  g: Gws,
-  view: string | undefined,
-  hasBrowser: (id: string) => boolean,
-): TabRef | undefined => shownPage(g, view, hasBrowser) ?? repTerm(g);
-
-/**
- * サイドバーに出ているタブ（タブの操作のコマンドが数える並び。tab.nth・tab.move）。ブラウザのタブのほかは全部。
- * ブラウザのタブは、タブがまだあるもの（hasBrowser）だけ（内蔵ブラウザを無効にしたあとも記録は残るが、サイドバーには出ない）。
- */
-export function visibleTabs(
-  g: Gws,
-  hasBrowser: (id: string) => boolean,
-): TabRef[] {
-  return g.tabs.filter((r) => r.kind !== "browser" || hasBrowser(r.id));
-}
-
-/**
- * tab.step で移れるタブ。visibleTabs のうち、つながっていないマシンのターミナルのタブ（移れず、止まってしまう）を除く。
- * 今のタブ cur は、つながっていなくても残す（そこから数えるため）。
- */
-export function steppableTabs(
-  visible: readonly TabRef[],
-  up: (target: string) => boolean,
-  cur: string,
-): TabRef[] {
-  return visible.filter(
-    (r) => r.kind !== "term" || up(r.target) || refKey(r) === cur,
-  );
-}
-
 /** 最後に使っていたターミナルのタブを覚える。 */
 export function setActiveTerm(
   s: GwsState,
@@ -321,29 +211,6 @@ export function setActiveTerm(
   if (!g) return s;
   if (g.term?.target === target && g.term.ws === ws) return s;
   return update(s, g.id, (x) => ({ ...x, term: { target, ws } }));
-}
-
-/**
- * ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）。view は、ワークスペースが出すと覚えているページのタブの id
- * （shownPages.ts の Views）。ターミナルのタブを出していれば undefined。ターミナルのタブが無いワークスペースは、いつもページのタブを出す
- * （view のタブが無ければ、並びで最初のページのタブ）。hasBrowser は、そのブラウザのタブがまだあるか（ほかのページのタブは、記録にあればある）。
- * 画面に出すページ（apps/browser/ui/features/pages.ts・apps/db-client/ui/features/controller.ts）とサイドバーで強調する行（features/workspaces/rows.ts）は、どれもこれで決める。
- */
-export function shownPage(
-  g: Gws,
-  view: string | undefined,
-  hasBrowser: (id: string) => boolean,
-): PageRef | undefined {
-  const pages = g.tabs.filter(
-    (r): r is PageRef =>
-      r.kind === "db" ||
-      r.kind === "empty" ||
-      (r.kind === "browser" && hasBrowser(r.id)),
-  );
-  const v = view === undefined ? undefined : pages.find((r) => r.id === view);
-  if (v) return v;
-  if (termsOf(g).length > 0) return undefined;
-  return pages[0];
 }
 
 /**
@@ -417,130 +284,6 @@ export function removeGws(s: GwsState, id: string): GwsState {
   return list.length === s.list.length ? s : { list };
 }
 
-/** 記録を読む。無い・壊れている・読めないときは空。形の違うものと重なりは捨てる。 */
-export function loadGws(store: KeyValueStore | undefined): GwsState | null {
-  try {
-    const raw = store?.getItem(GWS_KEY);
-    if (!raw) return null;
-    return parseGws(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-/** 記録を書く。書けなくても、今回の分は変わる。 */
-export function saveGws(store: KeyValueStore | undefined, s: GwsState): void {
-  try {
-    store?.setItem(GWS_KEY, JSON.stringify(s));
-  } catch {
-    // 保存できなくても、今回は使える
-  }
-}
-
-/** 記録の形を確かめる。形の違うもの・重なったものは捨てる。タブが 1 つも無いワークスペースは残す（空のワークスペース。#307）。 */
-export function parseGws(v: unknown): GwsState {
-  if (typeof v !== "object" || v === null) return EMPTY_GWS;
-  const raw = (v as { list?: unknown }).list;
-  if (!Array.isArray(raw)) return EMPTY_GWS;
-  const ids = new Set<string>();
-  const nums = new Set<number>();
-  const seen = new Set<string>();
-  const list: Gws[] = [];
-  for (const e of raw) {
-    if (typeof e !== "object" || e === null) continue;
-    const g = e as Partial<Gws>;
-    if (typeof g.id !== "string" || ids.has(g.id)) continue;
-    const tabs: TabRef[] = [];
-    for (const t of Array.isArray(g.tabs) ? (g.tabs as unknown[]) : []) {
-      if (typeof t !== "object" || t === null) continue;
-      const r = t as Record<string, unknown>;
-      let ref: TabRef | undefined;
-      if (
-        r.kind === "term" &&
-        typeof r.target === "string" &&
-        typeof r.ws === "string"
-      )
-        ref = {
-          kind: "term",
-          target: r.target,
-          ws: r.ws,
-          title: typeof r.title === "string" ? r.title : "",
-        };
-      else if (r.kind === "browser" && typeof r.id === "string")
-        ref = {
-          kind: "browser",
-          id: r.id,
-          ...(typeof r.name === "string" && r.name ? { name: r.name } : {}),
-        };
-      else if (
-        r.kind === "db" &&
-        typeof r.id === "string" &&
-        typeof r.target === "string" &&
-        typeof r.connection === "string"
-      )
-        ref = {
-          kind: "db",
-          id: r.id,
-          target: r.target,
-          connection: r.connection,
-          ...(typeof r.variant === "string" && r.variant
-            ? { variant: r.variant }
-            : {}),
-          ...(typeof r.name === "string" && r.name ? { name: r.name } : {}),
-        };
-      else if (r.kind === "empty" && typeof r.id === "string")
-        ref = {
-          kind: "empty",
-          id: r.id,
-          ...(typeof r.target === "string" && r.target
-            ? { target: r.target }
-            : {}),
-          ...(typeof r.name === "string" && r.name ? { name: r.name } : {}),
-        };
-      if (!ref || seen.has(refKey(ref))) continue;
-      seen.add(refKey(ref));
-      tabs.push(ref);
-    }
-    // 番号が壊れている・重なっているときは、空いている番号を振り直す
-    const num =
-      typeof g.num === "number" &&
-      Number.isInteger(g.num) &&
-      g.num >= 1 &&
-      !nums.has(g.num)
-        ? g.num
-        : freeNum([...nums].map((n) => ({ num: n })));
-    ids.add(g.id);
-    nums.add(num);
-    const out: Gws = {
-      id: g.id,
-      name: typeof g.name === "string" ? g.name : "",
-      num,
-      tabs,
-    };
-    const t = g.term;
-    if (
-      t &&
-      typeof t.target === "string" &&
-      typeof t.ws === "string" &&
-      tabs.some((r) => sameTerm(r, t.target, t.ws))
-    )
-      out.term = { target: t.target, ws: t.ws };
-    const mixed = parseMixed(g.mixed, tabs);
-    if (mixed) out.mixed = mixed;
-    list.push(out);
-  }
-  return { list };
-}
-
-/** ブラウザのタブに名前を付ける。空にすると、ページの題に戻る。 */
-export function renameBrowser(
-  s: GwsState,
-  tab: string,
-  name: string,
-): GwsState {
-  return renamePage(s, browserKey(tab), name);
-}
-
 /** ページのタブ（ブラウザ・DB・空のタブ。key は refKey）に名前を付ける。空にすると、自動の名前（ページの題・接続の名前など）に戻る。 */
 export function renamePage(s: GwsState, key: string, name: string): GwsState {
   const g = gwsOfTab(s, key);
@@ -557,69 +300,154 @@ export function renamePage(s: GwsState, key: string, name: string): GwsState {
   }));
 }
 
-/** 名前の長さの上限（文字数。kisui serve のペインの名前と同じ）。 */
-export const MAX_NAME = 100;
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { dbKey } = await import("./refs.ts");
+  const { gwsOf, key, order, tab, workspaces } =
+    await import("../../../tests/support/workspaces.ts");
 
-/** 名前を付けられない理由。付けられるなら undefined。 */
-export function nameError(name: string): "too_long" | "control" | undefined {
-  const n = name.trim();
-  if ([...n].length > MAX_NAME) return "too_long";
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(n)) return "control";
-  return undefined;
-}
+  /** g1 は a の w1 と b の w2、g2 は a の w3。 */
+  const two = () => workspaces({ g1: ["a:w1", "b:w2"], g2: ["a:w3"] });
+  const nums = (s: GwsState) => s.list.map((g) => g.num);
 
-/** nameError の理由を、名前の入力欄に出す文にする。付けられる名前なら undefined。 */
-export function nameErrorText(name: string): string | undefined {
-  switch (nameError(name)) {
-    case "too_long":
-      return T("rename.err.tooLongMax", { max: MAX_NAME });
-    case "control":
-      return T("rename.err.control");
-    default:
-      return undefined;
-  }
-}
+  describe("ワークスペースを作る・外す", () => {
+    it("並びの一番下に足す。中のタブがもうどこかにあれば、足さない", () => {
+      const a = addWorkspace(two(), "b", "w9", "新", "g3");
+      expect(order(a)).toStrictEqual(["g1 a:w1 b:w2", "g2 a:w3", "g3 b:w9"]);
+      expect(gwsOf(a, "g3")).toMatchObject({
+        tabs: [{ title: "新" }],
+        term: { target: "b", ws: "w9" },
+      });
+      expect(addWorkspace(a, "b", "w2")).toBe(a);
 
-/**
- * ワークスペースの名前を付けられない理由を、名前の入力欄に出す文にする。付けられる名前なら undefined。
- * タブの名前の決まり（nameErrorText）に加えて、ワークスペースの id の形（isGwsIdLike）を断る：`kisui pane open --workspace` が
- * id として探す形なので、名前に使うと、名前で指せなくなる（kisui serve がペインの名前に id の形を断るのと同じ）。
- */
-export function gwsNameErrorText(name: string): string | undefined {
-  const n = name.trim();
-  return (
-    nameErrorText(n) ??
-    (isGwsIdLike(n) ? T("rename.err.likeWorkspaceId", { name: n }) : undefined)
-  );
-}
+      const b = addBrowserWorkspace(two(), "t1", "g3");
+      expect(order(b)[2]).toBe("g3 page:t1");
+      expect(addBrowserWorkspace(b, "t1")).toBe(b);
 
-/**
- * ワークスペース g に足すブラウザのタブの「開いたところ」（タブが覚えるマシンとワークスペース。リモートの localhost の中継に使う）。
- * ターミナルのタブがあれば、最後に使ったそのタブ（今いるワークスペースなら、出しているもの）。
- * 無ければ（ブラウザのタブだけ #257・空 #307）、中のブラウザのタブ（browserTabs のうち g のもの）と同じマシンか fallback のマシンと、空のワークスペース。
- * ほかのワークスペースのタブを元にすることは無い（そうすると、整理がタブをそのワークスペースへ入れてしまう）。
- */
-export function browserOriginOf(
-  g: Gws,
-  browserTabs: readonly { id: string; target: string }[],
-  fallback: string,
-): { target: string; ws: WorkspaceId } {
-  const rep = repTerm(g);
-  if (rep) return { target: rep.target, ws: rep.ws };
-  const own = browserTabs.find((t) =>
-    g.tabs.some((r) => r.kind === "browser" && r.id === t.id),
-  );
-  return { target: own?.target ?? fallback, ws: "" };
-}
+      const c = addEmptyWorkspace(two(), "  docs ", "g3");
+      expect(order(c)[2]).toBe("g3");
+      expect(gwsOf(c, "g3").name).toBe("docs");
+    });
 
-/**
- * サイドバーの行に出ないワークスペースか。内蔵ブラウザを使わない（browser が false）ときの、ターミナルのタブも DB のタブも無く、
- * ブラウザのタブの記録を持つもの（記録は残し、有効に戻せばまた出る）。タブが 1 つも無い空のワークスペースは出る（#307）。
- * そこへは移らず、居る間にそうなったら（最後のターミナルのタブを閉じた）隣のワークスペースへ移る。
- */
-export function hiddenGws(g: Gws, browser: boolean): boolean {
-  return (
-    !browser && g.tabs.length > 0 && g.tabs.every((r) => r.kind === "browser")
-  );
+    it("番号は、作ったときに空いている一番小さい番号。閉じるまで変えない", () => {
+      const s = removeGws(addEmptyWorkspace(two(), "", "g3"), "g1");
+      expect(nums(s)).toStrictEqual([2, 3]);
+      expect(nums(addEmptyWorkspace(s))).toStrictEqual([2, 3, 1]);
+      expect(nums(addWorkspace(s, "a", "w4"))).toStrictEqual([2, 3, 1]);
+      expect(nums(rename(s, "g2", "x"))).toStrictEqual([2, 3]);
+    });
+
+    it("外すのは、その id のワークスペースだけ。無い id なら、そのまま", () => {
+      const s = workspaces({ g1: ["a:w1"], g2: [] });
+      expect(order(removeGws(s, "g2"))).toStrictEqual(["g1 a:w1"]);
+      expect(order(removeGws(s, "g1"))).toStrictEqual(["g2"]);
+      expect(removeGws(s, "nope")).toBe(s);
+    });
+
+    it("タブの id は、種類をまたいで重ならない（始まりの字が違う。ブラウザのタブは t）", () => {
+      expect(newDbTabId(() => 0.5)).toMatch(/^db[0-9a-z]{12}$/);
+      expect(newEmptyTabId(() => 0.5)).toMatch(/^e[0-9a-z]{12}$/);
+      expect(dbKey("x")).not.toBe(browserKey("x"));
+    });
+
+    it("isGwsIdLike は、newGwsId の id の形だけ", () => {
+      expect(isGwsIdLike(newGwsId())).toBe(true);
+      for (const s of ["ws1", "g123", "gABCDEFGHIJ"])
+        expect(isGwsIdLike(s), s).toBe(false);
+    });
+  });
+
+  describe("並びと名前", () => {
+    const three = () => workspaces({ g1: [], g2: [], g3: [] });
+
+    it("1 つ上・下へ動かす。端と、無い id では null", () => {
+      expect(order(move(three(), "g1", "down")!)).toStrictEqual([
+        "g2",
+        "g1",
+        "g3",
+      ]);
+      expect(order(move(three(), "g3", "up")!)).toStrictEqual([
+        "g1",
+        "g3",
+        "g2",
+      ]);
+      expect(move(three(), "g1", "up")).toBeNull();
+      expect(move(three(), "g3", "down")).toBeNull();
+      expect(move(three(), "nope", "up")).toBeNull();
+    });
+
+    it.each([
+      ["g3", "g1", "g3 g1 g2"],
+      ["g1", "g3", "g2 g1 g3"],
+      ["g1", null, "g2 g3 g1"],
+      // 今の場所・自分の前・無い id
+      ["g1", "g2", undefined],
+      ["g3", null, undefined],
+      ["g2", "g2", undefined],
+      ["nope", "g1", undefined],
+    ])(
+      "%s を %s の前へ落とす（null は一番後ろ）：%s（動かなければ null）",
+      (id, before, want) => {
+        const s = moveBefore(three(), id, before);
+        expect(s ? order(s).join(" ") : undefined).toBe(want);
+      },
+    );
+
+    it("ワークスペースの名前は、前後の空白を落として付ける。変わらなければ同じ記録", () => {
+      const s = rename(two(), "g1", "  調査 ");
+      expect(gwsOf(s, "g1").name).toBe("調査");
+      expect(rename(s, "g1", "調査")).toBe(s);
+      expect(rename(s, "nope", "x")).toBe(s);
+      expect(gwsOf(rename(s, "g1", " "), "g1").name).toBe("");
+    });
+
+    it("ページのタブは、どの種類にも名前を付けられる。空にすると、名前を外す", () => {
+      const shorts = ["page:t1", "db:d1", "empty:e1"];
+      for (const short of shorts) {
+        const s = renamePage(workspaces({ g1: shorts }), key(short), " メモ ");
+        expect(gwsOf(s, "g1").tabs).toStrictEqual(
+          shorts.map((x) =>
+            x === short ? { ...tab(x), name: "メモ" } : tab(x),
+          ),
+        );
+        expect(renamePage(s, key(short), "  ")).toStrictEqual(
+          workspaces({ g1: shorts }),
+        );
+      }
+      const s = two();
+      expect(renamePage(s, key("page:none"), "x")).toBe(s);
+    });
+  });
+
+  describe("中のタブを探す・覚える", () => {
+    it("タブの入っているワークスペースを探す", () => {
+      const s = workspaces({ g1: ["a:w1", "db:d1"], g2: ["page:t1", "db:d2"] });
+      expect(gwsOfTerm(s, "a", "w1")?.id).toBe("g1");
+      expect(gwsOfTerm(s, "b", "w1")).toBeUndefined();
+      expect(gwsOfBrowser(s, "t1")?.id).toBe("g2");
+      expect(gwsOfBrowser(s, "d1")).toBeUndefined();
+      expect(gwsOfTab(s, key("db:d1"))?.id).toBe("g1");
+      expect(dbTabsOf(s).map((r) => r.id)).toStrictEqual(["d1", "d2"]);
+    });
+
+    it("最後に使っていたターミナルのタブを覚える。変わらない・無いタブなら、同じ記録", () => {
+      const s = setActiveTerm(two(), "b", "w2");
+      expect(gwsOf(s, "g1").term).toStrictEqual({ target: "b", ws: "w2" });
+      expect(setActiveTerm(s, "b", "w2")).toBe(s);
+      expect(setActiveTerm(s, "zz", "w2")).toBe(s);
+    });
+
+    it("空のタブに、Pane を作るマシンを覚える", () => {
+      const s = setEmptyTarget(
+        workspaces({ g1: ["empty:e1", "empty:e2"] }),
+        "e1",
+        "dev",
+      );
+      expect(emptyTabOf(s, "e1")?.target).toBe("dev");
+      expect(emptyTabOf(s, "e2")).toStrictEqual(tab("empty:e2"));
+      expect(emptyTabOf(s, "e9")).toBeUndefined();
+      expect(setEmptyTarget(s, "e1", "dev")).toBe(s);
+      expect(setEmptyTarget(s, "e9", "dev")).toBe(s);
+    });
+  });
 }

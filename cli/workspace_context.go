@@ -23,7 +23,7 @@ import (
 // and allowed gets in (as when they add it with the keys); there is no command
 // that changes or removes an item. The window picks the workspace from the
 // machine that asked and the terminal tab of the pane; no argument chooses one
-// (desktop/src/features/workspace-context/contextCommands.ts has the rule).
+// (desktop/src/features/workspace_context/context-commands.ts has the rule).
 //
 // "kisui global-context" (global_context.go) does the same with the Global
 // context, which belongs to no workspace; the checks, the table and the

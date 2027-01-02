@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -68,7 +68,7 @@ func TestScreenOfTwoPanes(t *testing.T) {
 	a := newCoreAt(dir, file)
 	a.TwoPanes().Split()
 	s, ok := a.Screen(testRoom(true)).Main.(view.Split)
-	if !ok || s.Border != view.BorderPanes || s.Active != a.desk.PaneSide() {
+	if !ok || s.Border != view.BorderPanes || s.Active != a.Facts().Side {
 		t.Errorf("main = %+v", a.Screen(testRoom(true)).Main)
 	}
 }
@@ -103,8 +103,8 @@ func TestPressTheNameInTheOtherPane(t *testing.T) {
 		}
 	}
 	a.Press(shape.PressCopyOther)
-	if a.editKeys.Register() != "a.txt" || a.CurPath().Path() != filepath.Join(dir, "a.txt") {
-		t.Errorf("copied %q, in %q", a.editKeys.Register(), a.CurPath().Path())
+	if inside(a).EditKeys.Register() != "a.txt" || a.CurPath().Path() != filepath.Join(dir, "a.txt") {
+		t.Errorf("copied %q, in %q", inside(a).EditKeys.Register(), a.CurPath().Path())
 	}
 }
 
@@ -116,7 +116,7 @@ func TestScreenOfAPreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := newCoreAt(dir, file)
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	tb.Preview().Restore(markdown.PreviewSplit)
 	a.PreviewText().Fit(tb, 30)
 	s, ok := a.Screen(testRoom(false)).Main.(view.Split)
@@ -135,8 +135,8 @@ func TestScreenOfAPreview(t *testing.T) {
 // changes is under the file tree.
 func TestScreenOfDiffMode(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	*gitdiff.PartsForTest(a.desk.Diff()).On, *gitdiff.PartsForTest(a.desk.Diff()).Base = true, gitdiff.BaseHead
-	*gitdiff.PartsForTest(a.desk.Diff()).Files, *gitdiff.PartsForTest(a.desk.Diff()).Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).On, *gitdiff.PartsForTest(inside(a).Desk.Diff()).Base = true, gitdiff.BaseHead
+	*gitdiff.PartsForTest(inside(a).Desk.Diff()).Files, *gitdiff.PartsForTest(inside(a).Desk.Diff()).Rows = gitdiff.ChangeTree([]*diff.File{{NewPath: "a.txt", OldPath: "a.txt", Status: "added", Hunks: nil, Added: 3, Deleted: 1}})
 	s := a.Screen(testRoom(false))
 	if len(s.Head) != 1 || len(s.Foot) != 2 {
 		t.Errorf("bars = %+v %+v", s.Head, s.Foot)

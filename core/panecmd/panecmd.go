@@ -319,7 +319,7 @@ const Timeout = 10 * time.Second
 // RelayTimeout is how long Do waits for a request for another machine
 // (Request.Machine). The window may ask the person in front of it whether to
 // let the request through, so "kisui serve" waits for the window much longer
-// than for a request of its own machine (server.paneRelayWait); this is a
+// than for a request of its own machine (server.personWait); this is a
 // little longer than that, so that the reason of "kisui serve" arrives.
 const RelayTimeout = 100 * time.Second
 

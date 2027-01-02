@@ -1,6 +1,6 @@
 // KeyboardEvent を、shj に送るキー（KeyPress）にする。キーの意味は shj が決めるので、ここは形を直すだけ。
 
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
 import type { KeyPress, Mod } from "../../schema/wire.ts";
 
 /** KeyboardEvent のうち、ここで使う項目。 */
@@ -130,4 +130,87 @@ export function toPress(e: KeyEventLike, mac: boolean): KeyPress | undefined {
     text: plain ? typed : "",
     ...rest,
   };
+}
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+
+  /** 押したキー。mods は、S（Shift）・C（Ctrl）・A（Alt）・M（Cmd）の並び */
+  const ev = (key: string, code = "", mods = "", more = {}): KeyEventLike => ({
+    key,
+    code,
+    shiftKey: mods.includes("S"),
+    ctrlKey: mods.includes("C"),
+    altKey: mods.includes("A"),
+    metaKey: mods.includes("M"),
+    ...more,
+  });
+  /** code・打つ字・US 配列の字・Shift の字・修飾キーの順に並べる。 */
+  const press = (e: KeyEventLike, mac = false) => {
+    const p = toPress(e, mac);
+    return p && [p.code, p.text, p.base, p.shifted, p.mods.join("+")];
+  };
+
+  it.each([
+    ["a", "KeyA", "", ["a", "a", "a", "A", ""]],
+    ["A", "KeyA", "S", ["a", "A", "a", "A", "shift"]],
+    ["%", "Digit5", "S", ["5", "%", "5", "%", "shift"]],
+    ["あ", "", "", ["あ", "あ", "", "", ""]],
+    // JIS 配列の記号には、US 配列の字を添える
+    [":", "Quote", "", [":", ":", "'", "", ""]],
+    // 修飾キーと一緒なら、打つ字は空
+    ["d", "KeyD", "C", ["d", "", "d", "D", "ctrl"]],
+    ["x", "KeyX", "A", ["x", "", "x", "X", "alt"]],
+    ["s", "KeyS", "M", ["s", "", "s", "S", "super"]],
+  ])("字のキー %s（%s %s）", (key, code, mods, want) => {
+    expect(press(ev(key, code, mods))).toStrictEqual(want);
+  });
+
+  it.each([
+    ["å", "KeyA", "A", ["a", "", "a", "A", "alt"]],
+    ["Dead", "KeyN", "A", ["n", "", "n", "N", "alt"]],
+    ["Í", "KeyS", "AS", ["s", "", "s", "S", "shift+alt"]],
+    ["\u00a0", "Space", "A", ["space", "", "", "", "alt"]],
+  ])(
+    "macOS の Option で変わった字（%s）は使わず、押したキーの字にする",
+    (key, code, mods, want) => {
+      expect(press(ev(key, code, mods), true)).toStrictEqual(want);
+    },
+  );
+
+  it("AltGr で打った字は、打つ字として渡す", () => {
+    const getModifierState = (k: string) => k === "AltGraph";
+    expect(press(ev("@", "KeyQ", "CA", { getModifierState }))).toStrictEqual([
+      "@",
+      "@",
+      "q",
+      "",
+      "",
+    ]);
+  });
+
+  it("名前のあるキーは、shj の名前にする。打つ字があるのは空白だけ", () => {
+    const names = ["Escape", "PageDown", "ArrowUp", "F1", "F24", " ", "Enter"];
+    expect(
+      names.map((key) => press(ev(key))?.slice(0, 2).join(":")),
+    ).toStrictEqual([
+      "esc:",
+      "pgdown:",
+      "up:",
+      "f1:",
+      "f24:",
+      "space: ",
+      "enter:",
+    ]);
+  });
+
+  it("修飾キーだけ・デッドキー・分からないキーは送らない", () => {
+    for (const key of ["Shift", "Meta", "Dead", "CapsLock", "Unidentified"])
+      expect(toPress(ev(key), false), key).toBeUndefined();
+  });
+
+  it("押し続けたことを渡す", () => {
+    const e = ev("j", "KeyJ", "", { repeat: true });
+    expect(toPress(e, false)?.repeat).toBe(true);
+  });
 }

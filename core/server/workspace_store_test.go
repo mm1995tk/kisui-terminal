@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -53,10 +54,10 @@ func termAlive(t *testing.T, c *rpc.Conn, id string) bool {
 	return false
 }
 
-func termCwd(t *testing.T, srv *Server, id string) string {
+func termCwd(t *testing.T, srv *testServer, id string) string {
 	t.Helper()
-	tm, err := srv.prog(id)
-	if err != nil {
+	tm := srv.fake(id)
+	if tm == nil {
 		t.Fatalf("no terminal %s", id)
 	}
 	return tm.State().Folder
@@ -72,7 +73,7 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	state := filepath.Join(t.TempDir(), "state", "workspaces.json")
 	repo, sub := project(t)
 	repo2, sub2 := project(t)
-	withState := func(o *Options) { o.StatePath = state }
+	withState := func(o *server.Options) { o.StatePath = state }
 
 	srv1, sock1 := startFastWith(t, withState)
 	c1, _ := termClient(t, sock1)
@@ -144,8 +145,8 @@ func TestWorkspacesRestoredAfterShutdown(t *testing.T) {
 	if xb.Focused != xb.Terms[1] {
 		t.Errorf("focused: %q, want the split pane %q", xb.Focused, xb.Terms[1])
 	}
-	if srv2.panes.Count() != 3 {
-		t.Errorf("terminals: %d", srv2.panes.Count())
+	if n := len(listTerms(t, c2)); n != 3 {
+		t.Errorf("terminals: %d", n)
 	}
 }
 
@@ -160,7 +161,7 @@ func TestRestoredPaneIDs(t *testing.T) {
 	if err := os.WriteFile(state, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
+	_, sock := startFastWith(t, func(o *server.Options) { o.StatePath = state })
 	c, _ := termClient(t, sock)
 	l := listWS(t, c)
 	for id, want := range map[string][]string{"w1": {"t8"}, "w2": {"t2", "t7"}, "w3": {"t9", "t10"}} {
@@ -196,7 +197,7 @@ func TestWorkspaceRestoredWithoutMissingFolder(t *testing.T) {
 	if err := os.WriteFile(state, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	srv, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
+	srv, sock := startFastWith(t, func(o *server.Options) { o.StatePath = state })
 	c, _ := termClient(t, sock)
 	x := listWS(t, c).find("wkeep")
 	if x == nil || x.Folder == nil || *x.Folder != home {
@@ -229,7 +230,7 @@ func TestWorkspacesFileBroken(t *testing.T) {
 				t.Fatal(err)
 			}
 			var logs lockedBuf
-			_, sock := startFastWith(t, func(o *Options) {
+			_, sock := startFastWith(t, func(o *server.Options) {
 				o.StatePath = state
 				o.Logger = slog.New(slog.NewTextHandler(&logs, nil))
 			})
@@ -254,7 +255,7 @@ func TestWorkspacesFileBroken(t *testing.T) {
 func TestWorkspacesSavedOnChange(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
-	_, sock := startFastWith(t, func(o *Options) { o.StatePath = state })
+	_, sock := startFastWith(t, func(o *server.Options) { o.StatePath = state })
 	c, _ := termClient(t, sock)
 	a, _ := createWS(t, c)
 	b, _ := createWS(t, c)
@@ -279,7 +280,7 @@ func TestWorkspacesSavedOnChange(t *testing.T) {
 func TestWorkspaceRenameSavedAndRestored(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	state := filepath.Join(t.TempDir(), "workspaces.json")
-	withState := func(o *Options) { o.StatePath = state }
+	withState := func(o *server.Options) { o.StatePath = state }
 	_, sock1 := startFastWith(t, withState)
 	c1, _ := termClient(t, sock1)
 	ctx := context.Background()

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/outscan"
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/internal/screen"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/handover"
 )
@@ -50,13 +52,13 @@ func (t *terminal) Collect() apphost.TerminalHandover {
 	if h.Alive {
 		h.PTY = t.ptmx
 	}
-	res := t.feed.snapshot(snapshotScrollback)
-	partial := bytes.Clone(t.partial.bytes())
+	res := t.feed.Snapshot(snapshotScrollback)
+	partial := bytes.Clone(t.partial.Bytes())
 	t.mu.Unlock()
-	if r := <-res; r.err == nil {
-		h.Screen = append(r.data, partial...)
+	if r := <-res; r.Err == nil {
+		h.Screen = append(r.Data, partial...)
 	} else {
-		t.mgr.log.Warn("handover: no screen state", "termId", t.id, "err", r.err)
+		t.mgr.log.Warn("handover: no screen state", "termId", t.id, "err", r.Err)
 	}
 	return h
 }
@@ -74,25 +76,18 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program
 		mgr: m, id: id, pid: h.PID, prog: nil, cwd: h.Cwd,
 		cols: h.Cols, rows: h.Rows, title: h.Title, alive: h.Alive,
 		ring: make([]byte, ringSize), base: h.RingStart, total: h.RingStart,
-		feed:    newScreenFeed(m.log, h.Rows, h.Cols),
-		ptmx:    nil,
-		cmd:     nil,
-		process: nil,
-		sendMu:  sync.Mutex{},
-		inputMu: sync.Mutex{},
-		mu:      sync.Mutex{},
-		sent:    0,
-		acked:   0,
-		osc:     oscScan{state: 0, buf: nil},
-		modes: modeScan{
-			state:          0,
-			priv:           false,
-			bad:            false,
-			params:         nil,
-			bracketedPaste: false,
-			appCursor:      false,
-		},
-		partial:   partialSeq{state: partialNone, osc: false, uploading: false, plain: 0, buf: nil},
+		feed:      screen.New(m.log, h.Rows, h.Cols),
+		ptmx:      nil,
+		cmd:       nil,
+		process:   nil,
+		sendMu:    sync.Mutex{},
+		inputMu:   sync.Mutex{},
+		mu:        sync.Mutex{},
+		sent:      0,
+		acked:     0,
+		osc:       outscan.Title{},
+		modes:     outscan.Modes{},
+		partial:   outscan.Partial{},
 		following: false,
 		progress:  time.Time{},
 		room:      make(chan struct{}, 1),
@@ -103,9 +98,9 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program
 	t.sent = min(max(h.Sent, t.base), t.total)
 	t.acked = min(max(h.Acked, t.base), t.total)
 	if len(h.Screen) > 0 {
-		t.feed.write(h.Screen)
-		t.modes.feed(h.Screen) // 書き出しはモードを立てる列を含むので、送り方のモードも戻る
-		t.partial.feed(h.Screen)
+		t.feed.Write(h.Screen)
+		t.modes.Feed(h.Screen) // 書き出しはモードを立てる列を含むので、送り方のモードも戻る
+		t.partial.Feed(h.Screen)
 	}
 	if !h.Alive {
 		return m.add(t), nil
@@ -122,7 +117,7 @@ func (m *manager) Adopt(id string, h apphost.TerminalHandover) (*apphost.Program
 func (t *terminal) Resume() { t.startPump() }
 
 func (t *terminal) Release() {
-	t.feed.close()
+	t.feed.Close()
 	if ptmx, _ := t.proc(); ptmx != nil {
 		ptmx.Close()
 	}

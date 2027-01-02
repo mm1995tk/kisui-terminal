@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"os"
@@ -24,7 +24,7 @@ func TestTrustQuestionAndRestrictedStatus(t *testing.T) {
 	if !strings.Contains(frame, "Don't trust") || !strings.Contains(frame, "Trust parent folder") {
 		t.Fatalf("the question is not shown:\n%s", frame)
 	}
-	press(a, "esc")
+	keys(a, "esc")
 	frame = a.render()
 	if strings.Contains(frame, "Don't trust") {
 		t.Fatalf("the question is still shown:\n%s", frame)

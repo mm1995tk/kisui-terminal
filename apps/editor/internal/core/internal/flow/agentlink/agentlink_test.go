@@ -1,4 +1,4 @@
-package agentlink
+package agentlink_test
 
 import (
 	"encoding/json"
@@ -11,6 +11,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/excmd"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/agentlink"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
@@ -21,7 +22,7 @@ import (
 
 // linked is the agents of a new folder with a.txt and b.txt, 20 lines each, of which none is
 // open.
-func linked(t *testing.T) (s *State, d *desk.State, fa, fb string) {
+func linked(t *testing.T) (s *agentlink.State, d *desk.State, fa, fb string) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir()) // the marks file
 	dir := t.TempDir()
@@ -32,8 +33,13 @@ func linked(t *testing.T) (s *State, d *desk.State, fa, fb string) {
 		}
 	}
 	files := desk.New(desk.Place{Root: dir, Top: "", Single: false}, nil)
-	link := New(dir, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
+	link := agentlink.New(dir, false, build())
 	return &link, &files, fa, fb
+}
+
+// build is the options of an editor as it is released.
+func build() settings.Options {
+	return settings.Options{DirSuffix: "", Sections: nil, NoProject: false}
 }
 
 func screen() frame.Sizes {
@@ -51,28 +57,28 @@ func (noDiags) Diagnostics(string) []lspdata.Diagnostic { return nil }
 
 // call calls tool with args, and gives what is asked of the editor and where the answer of
 // a proposal comes.
-func call(t *testing.T, s *State, d *desk.State, tool string, args map[string]string) ([]Outcome, chan ide.Reply) {
+func call(t *testing.T, s *agentlink.State, d *desk.State, tool string, args map[string]string) ([]agentlink.Outcome, chan ide.Reply) {
 	t.Helper()
 	b, err := json.Marshal(args)
 	if err != nil {
 		t.Fatal(err)
 	}
 	to := make(chan ide.Reply, 2) // room for a second answer, which must not come
-	return s.TakeCall(d, noDiags{}, Call{Tool: tool, Args: b, Reply: to}), to
+	return s.TakeCall(d, noDiags{}, agentlink.Call{Tool: tool, Args: b, Reply: to}), to
 }
 
 // told is the answers among outs.
-func told(outs []Outcome) []ide.Reply {
+func told(outs []agentlink.Outcome) []ide.Reply {
 	var rs []ide.Reply
 	for _, o := range outs {
-		if o, ok := o.(Tell); ok {
+		if o, ok := o.(agentlink.Tell); ok {
 			rs = append(rs, o.Reply)
 		}
 	}
 	return rs
 }
 
-func proposed(t *testing.T, s *State, d *desk.State, f, name string) chan ide.Reply {
+func proposed(t *testing.T, s *agentlink.State, d *desk.State, f, name string) chan ide.Reply {
 	t.Helper()
 	outs, to := call(t, s, d, "openDiff", map[string]string{
 		"old_file_path": f, "new_file_path": f, "new_file_contents": "new\n", "tab_name": name,
@@ -88,13 +94,15 @@ func proposed(t *testing.T, s *State, d *desk.State, f, name string) chan ide.Re
 func TestProposalIsAnsweredOnce(t *testing.T) {
 	for _, c := range []struct {
 		name string
-		end  func(s *State, d *desk.State)
+		end  func(s *agentlink.State, d *desk.State)
 		want string
 	}{
-		{name: "accepted", end: func(s *State, _ *desk.State) { s.Decided(s.Proposals().Accept()) }, want: "FILE_SAVED"},
-		{name: "rejected", end: func(s *State, _ *desk.State) { s.Decided(s.Proposals().Reject()) }, want: "DIFF_REJECTED"},
-		{name: "closed by name", end: func(s *State, d *desk.State) { call(t, s, d, "close_tab", map[string]string{"tab_name": "x"}) }, want: "DIFF_REJECTED"},
-		{name: "closed with all", end: func(s *State, d *desk.State) { call(t, s, d, "closeAllDiffTabs", nil) }, want: "DIFF_REJECTED"},
+		{name: "accepted", end: func(s *agentlink.State, _ *desk.State) { s.Decided(s.Proposals().Accept()) }, want: "FILE_SAVED"},
+		{name: "rejected", end: func(s *agentlink.State, _ *desk.State) { s.Decided(s.Proposals().Reject()) }, want: "DIFF_REJECTED"},
+		{name: "closed by name", end: func(s *agentlink.State, d *desk.State) {
+			call(t, s, d, "close_tab", map[string]string{"tab_name": "x"})
+		}, want: "DIFF_REJECTED"},
+		{name: "closed with all", end: func(s *agentlink.State, d *desk.State) { call(t, s, d, "closeAllDiffTabs", nil) }, want: "DIFF_REJECTED"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, d, fa, _ := linked(t)
@@ -139,7 +147,7 @@ func TestSaveDocumentAnswersHowItWent(t *testing.T) {
 	if len(outs) != 1 {
 		t.Fatalf("outcomes %v", outs)
 	}
-	save, ok := outs[0].(Save)
+	save, ok := outs[0].(agentlink.Save)
 	if !ok || save.Tab != d.CurText() {
 		t.Fatalf("outcome %#v", outs[0])
 	}
@@ -153,7 +161,7 @@ func TestSaveDocumentAnswersHowItWent(t *testing.T) {
 
 func stop(path, line string) ctl.TourStop { return ctl.TourStop{Path: path, Line: line, Text: "look"} }
 
-func tour(s *State, d *desk.State, stops ...ctl.TourStop) Answer {
+func tour(s *agentlink.State, d *desk.State, stops ...ctl.TourStop) agentlink.Answer {
 	r, _ := s.BeginTour(d, screen(), ctl.Request{Cmd: "tour", Op: "", Path: "", Line: "", Text: "", Stops: stops})
 	return r
 }
@@ -166,7 +174,7 @@ func TestTourWithABadStopLeavesTheOneRunning(t *testing.T) {
 		t.Fatalf("refused: %v", r.Error)
 	}
 	running, say := s.Agent().Tour(), dict.Current()
-	in := func(name string) string { return filepath.Join(s.root, name) }
+	in := func(name string) string { return filepath.Join(filepath.Dir(fa), name) }
 	for _, name := range []string{"pic.png", "clip.mp4", "doc.pdf"} {
 		if err := os.WriteFile(in(name), []byte("1\n2\n3\n"), 0o644); err != nil { // lines enough to count
 			t.Fatal(err)
@@ -208,7 +216,7 @@ func TestTourStaysWhenTheNextStopIsGone(t *testing.T) {
 	if len(outs) != 1 || s.Agent().Tour().At != 0 || d.CurText().Path() != fa {
 		t.Fatalf("outcomes %v, at %d on %s", outs, s.Agent().Tour().At, d.CurText().Path())
 	}
-	if n, ok := outs[0].(Notice); !ok || !n.Bad || !dicttest.In(n.Msg.String(), dict.Dict.ControlPointNoFile) {
+	if n, ok := outs[0].(agentlink.Notice); !ok || !n.Bad || !dicttest.In(n.Msg.String(), dict.Dict.ControlPointNoFile) {
 		t.Errorf("told %#v", outs[0])
 	}
 }
@@ -237,7 +245,7 @@ func TestCommandsOfAnAgent(t *testing.T) {
 		{line: ":symbol x", unsaved: false, command: "symbol x", may: false},
 		{line: " : ", unsaved: false, command: "", may: false},
 	} {
-		command, why := Command(c.line, c.unsaved)
+		command, why := agentlink.Command(c.line, c.unsaved)
 		if command != excmd.Parse(c.command) || why.IsZero() != c.may {
 			t.Errorf("%q (unsaved %v) = %+v, refused with %q", c.line, c.unsaved, command, why)
 		}
