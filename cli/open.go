@@ -7,15 +7,22 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/cli/internal/tty"
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
+
+// maxInlineBytes is the largest image "kisui open" sends to the terminal itself
+// (the file, and the PNG made from it): the bytes go through the pty (and, in a
+// remote pane, ssh) in base64. A bigger one opens in a pane, which has the limit
+// of the pane.
+const maxInlineBytes = 16 << 20
 
 // runOpen is "kisui open [--pane] <file|url>". An image is shown in the pane it
 // runs in, at the cursor, by the escape sequences of kitty's graphics protocol
 // written to stdout (so it works in a remote pane too, and kisui serve takes no
 // part in it). Everything else, and an image with --pane (or one that cannot be
-// shown that way: see inlineImage), is for the "kisui serve" of the pane: it
+// shown that way: see tty.InlineImage), is for the "kisui serve" of the pane: it
 // shows the file (a video, an image or a PDF, by its kind) or the http or https
 // page in a pane of the workspace. It returns the process exit code.
 func runOpen(args []string) int {
@@ -55,7 +62,7 @@ func runOpen(args []string) int {
 			return 1
 		}
 		if !inPane && cmd == "open" {
-			if seq, ok := inlineImage(int(os.Stdout.Fd()), target); ok {
+			if seq, ok := tty.InlineImage(int(os.Stdout.Fd()), target, maxInlineBytes); ok {
 				if _, err := os.Stdout.Write(seq); err != nil {
 					fmt.Fprintln(os.Stderr, dict.Current().OpenFailed(err))
 					return 1

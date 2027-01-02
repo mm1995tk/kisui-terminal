@@ -30,7 +30,7 @@ func Main() {
 		}
 		if ctlclient.IsSubcommand(arg) {
 			setLangFromConfig(dir)
-			os.Exit(ctlclient.Run(os.Args[1:],
+			os.Exit(ctlclient.Run(os.Args[1:], os.Stdin,
 				func(s string) { fmt.Println(s) },
 				func(s string) { fmt.Fprintln(os.Stderr, s) }))
 		}

@@ -1,162 +1,176 @@
-package cli
+package cli_test
 
 import (
+	"bufio"
 	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
-	"sync"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/proxy"
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
+	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-func TestParseProxy(t *testing.T) {
-	for _, c := range []struct {
-		args    []string
-		listen  string
-		verbose bool
-		ok      bool
-	}{
-		{nil, "127.0.0.1:0", false, true},
-		{[]string{"-v"}, "127.0.0.1:0", true, true},
-		{[]string{"--listen", "127.0.0.1:8080", "--verbose"}, "127.0.0.1:8080", true, true},
-		{[]string{"--listen=[::1]:9000"}, "[::1]:9000", false, true},
-		{[]string{"--listen"}, "", false, false},
-		{[]string{"--listen", "8080"}, "", false, false},
-		{[]string{"--listen", "a:1", "--listen", "b:2"}, "", false, false},
-		{[]string{"extra"}, "", false, false},
-	} {
-		o, ok := parseProxy(c.args)
-		if ok != c.ok || (ok && (o.listen != c.listen || o.verbose != c.verbose)) {
-			t.Errorf("parseProxy(%v) = %+v, %v", c.args, o, ok)
-		}
-	}
+func TestProxyWindow(t *testing.T) {
+	t.Parallel()
+	sh := clitest.Window(t, `{}`)
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.panel","args":{"tab":"t"}}`, "proxy", "panel", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.close","args":{"tab":"t"}}`, "proxy", "close", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.stop","args":{"tab":"t"}}`, "proxy", "stop", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.hold","args":{"tab":"t"}}`, "proxy", "hold", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.hold","args":{"tab":"t","off":true}}`, "proxy", "hold", "--off", "t")
+	d := dict.Current()
+	clitest.CheckUsage(t, "proxy panel", d.ProxyPanelUsage(), nil, []string{"a", "b"})
+	clitest.CheckUsage(t, "proxy close", d.ProxyCloseUsage(), []string{"--off", "a"})
+	clitest.CheckUsage(t, "proxy stop", d.ProxyStopUsage(), []string{""})
+	clitest.CheckUsage(t, "proxy hold", d.ProxyHoldUsage(), []string{"--off"}, []string{"--on", "a"})
 }
 
-func TestProxyIntroExportsTheProxyAndTheCA(t *testing.T) {
-	ca, err := proxy.LoadOrCreateCA(t.TempDir())
+func TestProxyUsage(t *testing.T) {
+	t.Parallel()
+	clitest.CheckUsage(
+		t, "proxy", dict.Current().ProxyUsage(),
+		[]string{"--listen"}, []string{"--listen", "8080"}, []string{"--listen", "127.0.0.1:0", "--listen", "127.0.0.1:0"}, []string{"extra"},
+	)
+}
+
+// startProxy runs "kisui proxy <args>" and waits until it has written its
+// introduction. end stops it with Ctrl+C and gives what it printed.
+func startProxy(t *testing.T, sh *clitest.Shell, args ...string) (intro string, end func() string) {
+	t.Helper()
+	cmd := sh.Command(append([]string{"proxy"}, args...)...)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := proxyIntro("127.0.0.1:4321", ca)
-	for _, want := range []string{
-		"export HTTPS_PROXY='http://127.0.0.1:4321'\n",
-		"export SSL_CERT_FILE='" + ca.BundlePath() + "'\n",
-		"export NODE_EXTRA_CA_CERTS='" + ca.CertPath() + "'\n",
-	} {
-		if !strings.Contains(s, want) {
-			t.Errorf("the intro lacks %q:\n%s", want, s)
-		}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
 	}
-	for l := range strings.SplitSeq(strings.TrimSpace(s), "\n") {
-		if !strings.HasPrefix(l, "# ") && !strings.HasPrefix(l, "export ") {
-			t.Errorf("a line that a shell cannot run: %q", l)
+	t.Cleanup(func() { _ = cmd.Process.Kill() })
+	r := bufio.NewReader(stderr)
+	for !strings.Contains(intro, "\n# ") || !strings.HasSuffix(intro, "\n") { // the last line is a comment too
+		l, err := r.ReadString('\n')
+		if err != nil {
+			t.Fatalf("the introduction: %q %v", intro, err)
 		}
+		intro += l
 	}
-	if got := shellQuote("a'b"); got != `'a'\''b'` {
-		t.Errorf("shellQuote = %s", got)
+	return intro, func() string {
+		t.Helper()
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			t.Fatal(err)
+		}
+		if rest, _ := io.ReadAll(r); len(rest) > 0 {
+			t.Errorf("after the introduction: %q", rest)
+		}
+		if err := cmd.Wait(); err != nil {
+			t.Error(err)
+		}
+		return out.String()
 	}
 }
 
-func TestFlowPrinterPrintsEachExchangeOnce(t *testing.T) {
-	var out bytes.Buffer
-	pr := &flowPrinter{
-		out:     &out,
-		printed: map[int64]bool{},
-		verbose: false,
-		store:   nil,
-		mu:      sync.Mutex{},
+// The introduction is lines that a shell runs: they send its HTTP and HTTPS
+// through the proxy. The path of the certificate authority may have any character.
+func TestProxyIntroduction(t *testing.T) {
+	t.Parallel()
+	sh := clitest.Outside(t)
+	state := filepath.Join(sh.Home, "it's a $HOME")
+	sh.Env = append(sh.Env, "XDG_STATE_HOME="+state)
+	intro, end := startProxy(t, sh)
+	defer end()
+	vars, err := exec.Command("/bin/sh", "-c", intro+`printf '%s\n' "$HTTPS_PROXY" "$SSL_CERT_FILE" "$NODE_EXTRA_CA_CERTS"`).CombinedOutput()
+	got := strings.Split(strings.TrimSuffix(string(vars), "\n"), "\n")
+	if err != nil || len(got) != 3 {
+		t.Fatalf("%v %q\n%s", err, vars, intro)
 	}
-	done := proxy.Summary{
-		ID:         1,
-		Time:       0,
-		Method:     "GET",
-		Scheme:     "https",
-		Host:       "example.com",
-		Path:       "/a?b=1",
-		Status:     200,
-		State:      proxy.StateDone,
-		RespSize:   1536,
-		DurationMs: 42,
-		Error:      "",
-		ReqSize:    0,
-		MIME:       "",
-		ResentFrom: 0,
-		Edited:     false,
+	if !strings.HasPrefix(got[0], "http://127.0.0.1:") || !strings.HasPrefix(intro, "# "+dict.Current().ProxyListening(strings.TrimPrefix(got[0], "http://"))+"\n") {
+		t.Errorf("the proxy is %q:\n%s", got[0], intro)
 	}
-	pending := done
-	pending.State = proxy.StatePending
-	pr.changed(pending)
-	pr.changed(done)
-	pr.changed(done)
-	pr.changed(proxy.Summary{
-		ID:         2,
-		Method:     "GET",
-		Scheme:     "https",
-		Host:       "bad.example",
-		Path:       "/",
-		State:      proxy.StateFailed,
-		Error:      "no such host",
-		Time:       0,
-		Status:     0,
-		ReqSize:    0,
-		RespSize:   0,
-		DurationMs: 0,
-		MIME:       "",
-		ResentFrom: 0,
-		Edited:     false,
-	})
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 2 {
-		t.Fatalf("lines = %q", lines)
+	for _, file := range got[1:] {
+		if _, err := os.Stat(file); err != nil || !strings.HasPrefix(file, state) {
+			t.Errorf("the certificates: %q %v", file, err)
+		}
 	}
-	if !strings.HasSuffix(lines[0], " GET https://example.com/a?b=1 -> 200 1.5kB 42ms") {
-		t.Errorf("line of a finished exchange: %q", lines[0])
-	}
-	if !strings.HasSuffix(lines[1], " GET https://bad.example/ -> failed: no such host") {
-		t.Errorf("line of a failed exchange: %q", lines[1])
+	if !strings.HasSuffix(intro, "# "+dict.Current().ProxyCA(got[2])+"\n") {
+		t.Errorf("the certificate authority is not named:\n%s", intro)
 	}
 }
 
-func TestFlowDetailMarksTheSides(t *testing.T) {
-	text := "{\"ok\":true}\n"
-	d := proxy.Detail{
-		ReqHeaders:  [][2]string{{"Accept", "*/*"}},
-		RespHeaders: [][2]string{{"Content-Type", "application/json"}},
-		RespBody: proxy.BodyView{
-			Size:      12,
-			Text:      &text,
-			Truncated: false,
-			Binary:    false,
-			Encoding:  "",
-		},
-		ReqBody: proxy.BodyView{
-			Size:      2048,
-			Binary:    true,
-			Truncated: false,
-			Text:      nil,
-			Encoding:  "",
-		},
-		ID:            0,
-		Time:          0,
-		Method:        "",
-		Scheme:        "",
-		Host:          "",
-		Path:          "",
-		Status:        0,
-		State:         "",
-		Error:         "",
-		ReqSize:       0,
-		RespSize:      0,
-		DurationMs:    0,
-		MIME:          "",
-		ResentFrom:    0,
-		Edited:        false,
-		Protocol:      "",
-		ConnectTo:     "",
-		ReqBodyUnread: false,
+// get sends a request with body through the proxy of intro.
+func get(t *testing.T, intro, target string, body []byte) {
+	t.Helper()
+	m := regexp.MustCompile(`HTTP_PROXY='(.*)'`).FindStringSubmatch(intro)
+	if m == nil {
+		t.Fatalf("no proxy:\n%s", intro)
 	}
-	want := "> Accept: */*\n> (a body that is not text: 2.0kB)\n>\n< Content-Type: application/json\n< {\"ok\":true}\n<\n"
-	if got := flowDetail(d); got != want {
-		t.Errorf("flowDetail =\n%s\nwant\n%s", got, want)
+	proxy, err := url.Parse(m[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	rq, err := http.NewRequest(http.MethodGet, target, bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rq.Header.Set("Accept", "*/*")
+	tr := new(http.Transport)
+	tr.Proxy, tr.DisableKeepAlives = http.ProxyURL(proxy), true
+	resp, err := tr.RoundTrip(rq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if _, err := io.Copy(io.Discard, resp.Body); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A line is printed for each exchange when it ends, also for one that failed.
+func TestProxyPrintsExchanges(t *testing.T) {
+	t.Parallel()
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, 1536)) }))
+	intro, end := startProxy(t, clitest.Outside(t), "--listen", "127.0.0.1:0")
+	get(t, intro, site.URL+"/a?b=1", nil)
+	site.Close()
+	get(t, intro, site.URL+"/", nil)
+	got := strings.Split(strings.TrimSuffix(end(), "\n"), "\n")
+	if len(got) != 2 {
+		t.Fatalf("lines = %q", got)
+	}
+	at := `^\d\d:\d\d:\d\d GET ` + regexp.QuoteMeta(site.URL)
+	if !regexp.MustCompile(at + `/a\?b=1 -> 200 1\.5kB \d+ms$`).MatchString(got[0]) {
+		t.Errorf("line of a finished exchange: %q", got[0])
+	}
+	if !regexp.MustCompile(at + `/ -> ` + dict.Current().ProxyFlowFailed() + `: .*refused`).MatchString(got[1]) {
+		t.Errorf("line of a failed exchange: %q", got[1])
+	}
+}
+
+// -v prints the headers and the bodies too: "> " for the request, "< " for the
+// response, and the size of a body that is not text.
+func TestProxyVerbose(t *testing.T) {
+	t.Parallel()
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header()["Date"] = nil
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, "{\"ok\":true}\n")
+	}))
+	t.Cleanup(site.Close)
+	intro, end := startProxy(t, clitest.Outside(t), "--verbose")
+	get(t, intro, site.URL+"/", bytes.Repeat([]byte{0, 255}, 1024))
+	got := end()
+	for _, want := range []string{"\n> Accept: */*\n", "\n> " + dict.Current().ProxyBodyBinary("2.0kB") + "\n>\n< ", "\n< Content-Type: application/json\n", "\n< {\"ok\":true}\n<\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
 	}
 }

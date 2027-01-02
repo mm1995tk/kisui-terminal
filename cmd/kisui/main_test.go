@@ -1,18 +1,21 @@
-package main
+package main_test
 
 import (
 	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 
+	db "github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
@@ -22,13 +25,21 @@ import (
 // package that may know both sides: core/server tests itself with a fake
 // terminal, and apps/terminal tests itself without the server.
 
-// TestMain makes the test binary the kisui command when it is started as one.
+// kisui is the kisui command, built from this package.
+var kisui string
+
 func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-test.") {
-		main()
-		return
+	dir, err := os.MkdirTemp("", "kisui-build")
+	if err != nil {
+		panic(err)
 	}
-	os.Exit(m.Run())
+	kisui = filepath.Join(dir, "kisui")
+	if out, err := exec.Command("go", "build", "-buildvcs=false", "-o", kisui, ".").CombinedOutput(); err != nil {
+		panic(fmt.Sprintf("go build: %v\n%s", err, out))
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
 }
 
 // startServe runs "kisui serve" in folders of its own and returns its socket.
@@ -53,7 +64,7 @@ func startServe(t *testing.T) (sock string, serve *exec.Cmd) {
 	if sock, err = ctl.ServeSocketPath(buildinfo.Suffix()); err != nil {
 		t.Fatal(err)
 	}
-	serve = exec.Command(executable(t), "serve")
+	serve = exec.Command(kisui, "serve")
 	serve.Stderr = os.Stderr
 	if err := serve.Start(); err != nil {
 		t.Fatal(err)
@@ -70,15 +81,6 @@ func startServe(t *testing.T) (sock string, serve *exec.Cmd) {
 		return err == nil
 	})
 	return sock, serve
-}
-
-func executable(t *testing.T) string {
-	t.Helper()
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return exe
 }
 
 // window is the Window: a connection and the terminal it looks at.
@@ -178,7 +180,7 @@ func TestHandoverKeepsRealTerminal(t *testing.T) {
 	var next struct {
 		PID int `json:"pid"`
 	}
-	w.call(t, "server.handover", map[string]any{"executable": executable(t)}, &next)
+	w.call(t, "server.handover", map[string]any{"executable": kisui}, &next)
 	t.Cleanup(func() {
 		_ = syscall.Kill(next.PID, syscall.SIGTERM)
 		// Not by its PID: it is a child of nobody here, and stays a zombie
@@ -200,4 +202,29 @@ func TestHandoverKeepsRealTerminal(t *testing.T) {
 	}
 	w2.typeIn(t, "two\n")
 	w2.waitOutput(t, "got:two")
+}
+
+// What the Apps have reaches the serve: what it says it can do, and the programs
+// it runs in a pane.
+func TestServeHasTheApps(t *testing.T) {
+	sock, _ := startServe(t)
+	var hello struct {
+		Capabilities []string `json:"capabilities"`
+	}
+	if err := servertest.Dial(t, sock).Call(context.Background(), "session.hello", servertest.Hello(), &hello); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range db.Spec().Capabilities {
+		if !slices.Contains(hello.Capabilities, want) {
+			t.Errorf("the serve does not say %q: %q", want, hello.Capabilities)
+		}
+	}
+	w := open(t, sock)
+	w.typeIn(t, kisui+` open --app editor .; echo "co""de $?"`+"\n")
+	w.waitOutput(t, "code 0")
+	w.typeIn(t, kisui+` open --app nope .; echo "co""de $?"`+"\n")
+	w.waitOutput(t, "code 1")
+	if !strings.Contains(w.output(t), `no such app: "nope"`) {
+		t.Errorf("the terminal has %q", w.output(t))
+	}
 }

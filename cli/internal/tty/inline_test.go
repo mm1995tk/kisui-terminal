@@ -1,4 +1,4 @@
-package cli
+package tty_test
 
 import (
 	"bytes"
@@ -14,6 +14,8 @@ import (
 
 	"github.com/creack/pty"
 	"golang.org/x/image/bmp"
+
+	"github.com/mm1995tk/kisui-terminal/cli/internal/tty"
 )
 
 func writeImage(t *testing.T, name string, enc func(*os.File, image.Image) error) string {
@@ -53,7 +55,7 @@ func TestInlineImage(t *testing.T) {
 		"a.bmp": func(f *os.File, i image.Image) error { return bmp.Encode(f, i) },
 		"noext": func(f *os.File, i image.Image) error { return png.Encode(f, i) },
 	} {
-		seq, ok := inlineImage(fd, writeImage(t, name, enc))
+		seq, ok := tty.InlineImage(fd, writeImage(t, name, enc), 16<<20)
 		if !ok {
 			t.Errorf("%s: not inline", name)
 			continue
@@ -66,19 +68,22 @@ func TestInlineImage(t *testing.T) {
 
 	svg := filepath.Join(t.TempDir(), "a.svg")
 	os.WriteFile(svg, []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), 0o644)
-	if _, ok := inlineImage(fd, svg); ok {
+	if _, ok := tty.InlineImage(fd, svg, 16<<20); ok {
 		t.Error("svg is inline")
 	}
-	if _, ok := inlineImage(fd, filepath.Join(t.TempDir(), "none.png")); ok {
+	if _, ok := tty.InlineImage(fd, filepath.Join(t.TempDir(), "none.png"), 16<<20); ok {
 		t.Error("a missing file is inline")
 	}
 	p := writeImage(t, "a.png", func(f *os.File, i image.Image) error { return png.Encode(f, i) })
-	if _, ok := inlineImage(fd, "/dev/null"); ok {
+	if _, ok := tty.InlineImage(fd, "/dev/null", 16<<20); ok {
 		t.Error("not an image is inline")
+	}
+	if _, ok := tty.InlineImage(fd, p, 100); ok {
+		t.Error("a PNG over the limit is inline")
 	}
 	f, _ := os.Create(filepath.Join(t.TempDir(), "x"))
 	defer f.Close()
-	if _, ok := inlineImage(int(f.Fd()), p); ok {
+	if _, ok := tty.InlineImage(int(f.Fd()), p, 16<<20); ok {
 		t.Error("a file as stdout is inline")
 	}
 }
@@ -106,14 +111,11 @@ func TestInlineImageTooBigAfterConversion(t *testing.T) {
 	if jst.Size() >= pst.Size() {
 		t.Fatalf("the test image: jpeg %d, png %d", jst.Size(), pst.Size())
 	}
-	defer func(old int) { maxInlineBytes = old }(maxInlineBytes)
-	maxInlineBytes = int(jst.Size()+pst.Size()) / 2
 	fd := int(slave.Fd())
-	if _, ok := inlineImage(fd, jp); ok {
+	if _, ok := tty.InlineImage(fd, jp, int(jst.Size()+pst.Size())/2); ok {
 		t.Error("a PNG over the limit is inline")
 	}
-	maxInlineBytes = int(pst.Size()) + 1000
-	if _, ok := inlineImage(fd, jp); !ok {
+	if _, ok := tty.InlineImage(fd, jp, int(pst.Size())+1000); !ok {
 		t.Error("under the limit is not inline")
 	}
 }

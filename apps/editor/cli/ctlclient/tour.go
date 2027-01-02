@@ -12,9 +12,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-// stdin is where "shj tour -" reads the tour.
-var stdin io.Reader = os.Stdin
-
 // tourStop is a stop as the agent writes it: line is "35", "35-37" or the
 // number 35.
 type tourStop struct {
@@ -23,10 +20,10 @@ type tourStop struct {
 	Text string          `json:"text"`
 }
 
-// readTour reads the tour in the file name ("-" is standard input): a JSON
+// readTour reads the tour in the file name ("-" is stdin): a JSON
 // array of {"path", "line", "text"}. A relative path is from the current
 // directory, as in "shj point".
-func readTour(name string) ([]core.TourStop, error) {
+func readTour(name string, stdin io.Reader) ([]core.TourStop, error) {
 	var data []byte
 	var err error
 	if name == "-" {
