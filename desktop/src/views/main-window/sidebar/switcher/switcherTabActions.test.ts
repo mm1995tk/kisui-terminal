@@ -1,5 +1,4 @@
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 
 import { nextTabAfterClose } from "./switcherTabActions.ts";
 
@@ -7,13 +6,13 @@ const items = [{ key: "a" }, { key: "b" }, { key: "c" }];
 
 describe("タブを閉じたあとに選ぶタブ", () => {
   it("隣（下）のタブを選び、一番下なら前のタブを選ぶ", () => {
-    assert.equal(nextTabAfterClose(items, "a"), "b");
-    assert.equal(nextTabAfterClose(items, "b"), "c");
-    assert.equal(nextTabAfterClose(items, "c"), "b");
+    expect(nextTabAfterClose(items, "a")).toBe("b");
+    expect(nextTabAfterClose(items, "b")).toBe("c");
+    expect(nextTabAfterClose(items, "c")).toBe("b");
   });
 
   it("ほかにタブが無いか、閉じるタブが無ければ選ばない", () => {
-    assert.equal(nextTabAfterClose([{ key: "a" }], "a"), undefined);
-    assert.equal(nextTabAfterClose(items, "z"), undefined);
+    expect(nextTabAfterClose([{ key: "a" }], "a")).toBeUndefined();
+    expect(nextTabAfterClose(items, "z")).toBeUndefined();
   });
 });

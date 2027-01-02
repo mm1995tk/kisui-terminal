@@ -1,5 +1,5 @@
 // ペインの Dialog（リーダーの `p`。PanesDialog.tsx。#457）の中のキー。Main Window と Detached Window（#614）の両方が使う。
-// 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
+// 画面の仕組み（Solid）に依らない。決まりは docs/key-design.md。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";

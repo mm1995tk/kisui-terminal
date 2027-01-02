@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { KeyLike } from "../../../../features/commands/guiKeys.ts";
 import { confirmKey } from "#ui-kit/components/confirm/confirmKey.ts";
@@ -65,11 +64,11 @@ const footer = (
 
 describe("contextDialogFooter（Workspace context の一覧の Key footer の今効く操作。#607）", () => {
   it("URL には Enter o w e y d を、このワークスペースの行に a m を出す。Global context の行を選んでいれば、足す先は Global context", () => {
-    assert.deepEqual(shown(footer(url)), [
+    expect(shown(footer(url))).toStrictEqual([
       ["Selected item", ["Enter", "o", "w", "e", "y", "d"]],
       ["This workspace", ["a", "m"]],
     ]);
-    assert.deepEqual(
+    expect(
       shown(
         contextDialogFooter({
           mode: "list",
@@ -78,19 +77,18 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
           cannotDo: can,
         }),
       )[1],
-      ["Global context", ["a", "m"]],
-    );
+    ).toStrictEqual(["Global context", ["a", "m"]]);
   });
 
   it("パスには o（OS のブラウザで開く）を出さない。今出している Terminal tab と同じマシンのパスには p（ペインで開く）を出す", () => {
-    assert.deepEqual(shown(footer(dir("dev")))[0], [
+    expect(shown(footer(dir("dev")))[0]).toStrictEqual([
       "Selected item",
       ["Enter", "p", "e", "y", "d"],
     ]);
   });
 
   it("違うマシンのパスには、p（ペインで開く）を出さない（#610）。Enter（新しいタブ）は出す", () => {
-    assert.deepEqual(shown(footer(dir("other")))[0], [
+    expect(shown(footer(dir("other")))[0]).toStrictEqual([
       "Selected item",
       ["Enter", "e", "y", "d"],
     ]);
@@ -99,13 +97,13 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
   it("Terminal tab を出していない間・ペインを足せない古い kisui serve のマシンのパスには、p を出さない", () => {
     const noTab = (item: ContextItem, action: Action) =>
       cannotDo(item, action, (t) => machines[t], undefined);
-    assert.deepEqual(shown(footer(dir("dev"), noTab))[0], [
+    expect(shown(footer(dir("dev"), noTab))[0]).toStrictEqual([
       "Selected item",
       ["Enter", "e", "y", "d"],
     ]);
     const onNoPane = (item: ContextItem, action: Action) =>
       cannotDo(item, action, (t) => machines[t], "noPane");
-    assert.deepEqual(shown(footer(dir("noPane"), onNoPane))[0], [
+    expect(shown(footer(dir("noPane"), onNoPane))[0]).toStrictEqual([
       "Selected item",
       ["Enter", "e", "y", "d"],
     ]);
@@ -113,33 +111,32 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
 
   it("古い kisui serve のマシン・一覧に無いマシンのパスには、開く操作（Enter）を出さない。直す（e）は出す", () => {
     for (const m of ["old", "gone"])
-      assert.deepEqual(shown(footer(dir(m)))[0], [
+      expect(shown(footer(dir(m)))[0]).toStrictEqual([
         "Selected item",
         ["e", "y", "d"],
       ]);
   });
 
   it("項目が無ければ、選んでいる項目の行は見出しだけ。a と m は出す", () => {
-    assert.deepEqual(shown(footer(undefined)), [
+    expect(shown(footer(undefined))).toStrictEqual([
       ["Selected item", []],
       ["This workspace", ["a", "m"]],
     ]);
   });
 
   it("メモには Enter（プレビュー）e（書く）d を出す（#612）", () => {
-    assert.deepEqual(shown(footer(memo))[0], [
+    expect(shown(footer(memo))[0]).toStrictEqual([
       "Selected item",
       ["Enter", "e", "d"],
     ]);
   });
 
   it("メモの中身を出している間は e だけ（#612）", () => {
-    assert.deepEqual(
+    expect(
       shown(
         contextDialogFooter({ mode: "viewing", selected: memo, cannotDo: can }),
       ),
-      [["Text of the memo", ["e"]]],
-    );
+    ).toStrictEqual([["Text of the memo", ["e"]]]);
   });
 
   it("消すかを聞いている間は y と n だけで、どちらも問いの判定（confirmKey）が受ける", () => {
@@ -148,10 +145,10 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
       selected: memo,
       cannotDo: can,
     });
-    assert.deepEqual(shown(rows), [["Asking", ["y", "n"]]]);
+    expect(shown(rows)).toStrictEqual([["Asking", ["y", "n"]]]);
     for (const i of rows[0]!.items)
       for (const p of i.probes)
-        assert.notEqual(confirmKey(key(p)), null, `${i.label}: ${p}`);
+        expect(confirmKey(key(p)), `${i.label}: ${p}`).not.toBeNull();
   });
 
   it("足す・直す入力欄に打っている間は、見出しだけ", () => {
@@ -162,27 +159,26 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
       "addingMemo",
     ] as const) {
       const rows = contextDialogFooter({ mode, selected: url, cannotDo: can });
-      assert.equal(rows.length, 1);
-      assert.deepEqual(rows[0]!.items, []);
+      expect(rows.length).toBe(1);
+      expect(rows[0]!.items).toStrictEqual([]);
     }
     // Global context に足すときは、見出しで分かる
     for (const mode of ["adding", "addingMemo"] as const)
-      assert.match(
+      expect(
         contextDialogFooter({
           mode,
           selected: url,
           scope: "global",
           cannotDo: can,
         })[0]!.title,
-        /Global context/,
-      );
+      ).toMatch(/Global context/);
   });
 
   it("出す操作は、どれも一覧の判定（contextKey）が受ける", () => {
     for (const r of [...footer(url), ...footer(dir("dev")), ...footer(memo)])
       for (const i of r.items)
         for (const p of i.probes)
-          assert.notEqual(contextKey(key(p)), null, `${i.label}: ${p}`);
+          expect(contextKey(key(p)), `${i.label}: ${p}`).not.toBeNull();
   });
 
   it("`?` の一覧の表の操作は、どの Dialog でも同じキーを除き、どれも Key footer に出る", () => {
@@ -194,7 +190,8 @@ describe("contextDialogFooter（Workspace context の一覧の Key footer の今
     );
     for (const r of placeKeys().workspaceContext.rows)
       for (const p of r.probes)
-        if (!COMMON_KEYS.has(p)) assert.ok(inFooter.has(p), `${r.keys}: ${p}`);
-    assert.equal(out.size, 9);
+        if (!COMMON_KEYS.has(p))
+          expect(inFooter.has(p), `${r.keys}: ${p}`).toBeTruthy();
+    expect(out.size).toBe(9);
   });
 });

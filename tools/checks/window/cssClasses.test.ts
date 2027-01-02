@@ -2,8 +2,7 @@
 // CSS は、ビルドすると、部品を import した順に 1 つに並ぶ。同じ強さの規則は後のものが勝つので、同じクラス名を 2 つのファイルが飾ると、
 // 読む順で見た目が変わる。#339 では、Workspace switcher の .newtab が、内蔵ブラウザの新しいタブのページの .newtab（position: absolute）と
 // 重なり、タブを作る行がつぶれた。CSS Modules（*.module.css）は、クラス名がファイルごとに分かれるので見ない。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { files, read } from "./files.ts";
 
@@ -54,31 +53,27 @@ describe("CSS のクラス名", () => {
   );
 
   it("同じクラス名を、2 つ以上の CSS ファイルが規則の相手にしていない", () => {
-    assert.ok(css.includes("apps/browser/ui/views/browser.css"));
-    assert.ok(
+    expect(css.includes("apps/browser/ui/views/browser.css")).toBeTruthy();
+    expect(
       css.includes("desktop/src/views/main-window/sidebar/sidebar.css"),
-    );
-    assert.deepEqual(
-      [...sharedClasses(Object.fromEntries(css.map((f) => [f, read(f)])))],
-      [],
-    );
+    ).toBeTruthy();
+    expect([
+      ...sharedClasses(Object.fromEntries(css.map((f) => [f, read(f)]))),
+    ]).toStrictEqual([]);
   });
 
   it("2 つのファイルが同じクラス名を飾っていると見つける", () => {
-    assert.deepEqual(
-      [
-        ...sharedClasses({
-          "a.css": ".newtab { position: relative; }\n.x .y { color: red; }",
-          "b.css":
-            "/* .y */\n.newtab,\n.z:hover { inset: 0; }\n@media (a) { .w { top: 0 } }",
-        }),
-      ],
-      [["newtab", ["a.css", "b.css"]]],
-    );
+    expect([
+      ...sharedClasses({
+        "a.css": ".newtab { position: relative; }\n.x .y { color: red; }",
+        "b.css":
+          "/* .y */\n.newtab,\n.z:hover { inset: 0; }\n@media (a) { .w { top: 0 } }",
+      }),
+    ]).toStrictEqual([["newtab", ["a.css", "b.css"]]]);
   });
 
   it("属性つき・:hover つきは数え、:has() の中や子孫の規則は数えない", () => {
-    assert.deepEqual(
+    expect(
       baseClasses(
         [
           '.c[data-x="1"] { top: 0 }',
@@ -87,7 +82,6 @@ describe("CSS のクラス名", () => {
           ".p .q { top: 0 }",
         ].join("\n"),
       ),
-      ["c", "h"],
-    );
+    ).toStrictEqual(["c", "h"]);
   });
 });

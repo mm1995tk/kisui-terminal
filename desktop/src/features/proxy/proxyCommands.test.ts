@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { WindowRunReport } from "../../infrastructure/rpc/protocol.ts";
 
@@ -124,18 +123,18 @@ function setup(opts: { fail?: string; held?: number } = {}) {
 describe("kisui proxy panel・close・stop・hold（#517）", () => {
   it("id か名前で指した Tab に、キー操作と同じ操作をし、今の状態を返す", async () => {
     const { calls, run } = setup();
-    assert.deepEqual(await run("proxy.panel", { tab: "w2" }), {
+    expect(await run("proxy.panel", { tab: "w2" })).toStrictEqual({
       result: { id: "w2", on: true, holding: false },
     });
-    assert.deepEqual(await run("proxy.hold", { tab: "Docs" }), {
+    expect(await run("proxy.hold", { tab: "Docs" })).toStrictEqual({
       result: { id: "tpage", on: false, holding: false },
     });
     await run("proxy.hold", { tab: "w2", off: true });
     await run("proxy.close", { tab: "w2" });
-    assert.deepEqual(await run("proxy.stop", { tab: "w2" }), {
+    expect(await run("proxy.stop", { tab: "w2" })).toStrictEqual({
       result: { id: "w2", on: false, holding: false },
     });
-    assert.deepEqual(calls, [
+    expect(calls).toStrictEqual([
       ["panel", "pane:t-w2"],
       ["hold", "b:tpage", true],
       ["hold", "pane:t-w2", false],
@@ -146,23 +145,20 @@ describe("kisui proxy panel・close・stop・hold（#517）", () => {
 
   it("無い・2 つ以上に当たる・Database tab は、何もせずに断る", async () => {
     const { calls, run } = setup();
-    assert.match(
-      errorOf(await run("proxy.panel", { tab: "nope" })) ?? "",
+    expect(errorOf(await run("proxy.panel", { tab: "nope" })) ?? "").toMatch(
       /nope/,
     );
-    assert.match(
-      errorOf(await run("proxy.panel", { tab: "repo" })) ?? "",
+    expect(errorOf(await run("proxy.panel", { tab: "repo" })) ?? "").toMatch(
       /w1, w2/,
     );
-    assert.ok(errorOf(await run("proxy.panel", { tab: "main" })));
-    assert.ok(errorOf(await run("proxy.panel", {})));
-    assert.deepEqual(calls, []);
+    expect(errorOf(await run("proxy.panel", { tab: "main" }))).toBeTruthy();
+    expect(errorOf(await run("proxy.panel", {}))).toBeTruthy();
+    expect(calls).toStrictEqual([]);
   });
 
   it("できなかった理由を、そのまま返す", async () => {
     const { run } = setup({ fail: "This tab is not sent through the proxy." });
-    assert.equal(
-      errorOf(await run("proxy.stop", { tab: "w1" })),
+    expect(errorOf(await run("proxy.stop", { tab: "w1" }))).toBe(
       "This tab is not sent through the proxy.",
     );
   });
@@ -170,10 +166,12 @@ describe("kisui proxy panel・close・stop・hold（#517）", () => {
   it("止めた要求が残っている間の close と hold --off は、流さずに断る（hold を入れるのは通す）", async () => {
     const { calls, run } = setup({ held: 2 });
     await run("proxy.panel", { tab: "w1" });
-    assert.match(errorOf(await run("proxy.close", { tab: "w1" })) ?? "", /2/);
-    assert.ok(errorOf(await run("proxy.hold", { tab: "w1", off: true })));
-    assert.equal(errorOf(await run("proxy.hold", { tab: "w1" })), undefined);
-    assert.deepEqual(calls, [
+    expect(errorOf(await run("proxy.close", { tab: "w1" })) ?? "").toMatch(/2/);
+    expect(
+      errorOf(await run("proxy.hold", { tab: "w1", off: true })),
+    ).toBeTruthy();
+    expect(errorOf(await run("proxy.hold", { tab: "w1" }))).toBeUndefined();
+    expect(calls).toStrictEqual([
       ["panel", "pane:t-w1"],
       ["hold", "pane:t-w1", true],
     ]);
@@ -182,7 +180,7 @@ describe("kisui proxy panel・close・stop・hold（#517）", () => {
   it("リモートの Machine の Pane の頼みは断る", async () => {
     const { calls, run } = setup();
     for (const c of ["proxy.panel", "proxy.close", "proxy.stop", "proxy.hold"])
-      assert.ok(errorOf(await run(c, { tab: "w1" }, "dev-vm")));
-    assert.deepEqual(calls, []);
+      expect(errorOf(await run(c, { tab: "w1" }, "dev-vm"))).toBeTruthy();
+    expect(calls).toStrictEqual([]);
   });
 });

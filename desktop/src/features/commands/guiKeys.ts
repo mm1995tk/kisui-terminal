@@ -2,7 +2,7 @@
 // Mac は Cmd を含むキー、Linux と Windows は Ctrl+Shift+字だけを受ける（shj のキーを奪わないため）。
 // Option は字を打つキーのまま使うので、アプリの外のキー Option+Space（native 側が OS から取る。clipboard_popup.rs）以外では使わない。
 // Cmd+` は macOS が使うので使わない。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
 import type { ComposingKeyLike } from "#ui-kit/ime.ts";
 

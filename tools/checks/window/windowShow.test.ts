@@ -12,8 +12,7 @@
 // 画面で別の名前に付け替えると見つけられないので、付け替えない。
 // 出している間に値が変わる表示（リーダーのメニューの道筋、マスコットの絵など）は、閉じる操作を
 // 持たないので当たらない。そうした表示は keyed にすると変わるたびに作り直すので、keyed にしない。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { files, read } from "./files.ts";
 
@@ -90,7 +89,7 @@ describe("Dialog の <Show>", () => {
     const tags = functionChildShows(
       `<Show when={a() > 0} keyed>{(v) => v}</Show><Show when={b()}><p /></Show>`,
     );
-    assert.deepEqual(tags, ["<Show when={a() > 0} keyed>"]);
+    expect(tags).toStrictEqual(["<Show when={a() > 0} keyed>"]);
   });
 
   it("setX(null) で閉じる <Show when={x()}> を、keyed でなければ見つける", () => {
@@ -99,7 +98,7 @@ describe("Dialog の <Show>", () => {
       `<Show when={done()} keyed>{(d) => <Card onNo={() => setDone(null)} />}</Show>`,
       `<Show when={frame()}>{(f) => <img src={f()} />}</Show>`,
     ].join("\n");
-    assert.deepEqual(unkeyedWindows(src), ["<Show when={menu()}>"]);
+    expect(unkeyedWindows(src)).toStrictEqual(["<Show when={menu()}>"]);
   });
 
   it("閉じる操作が機能の持ち物にある <Show when={x()}> も、keyed でなければ見つける", () => {
@@ -109,7 +108,7 @@ describe("Dialog の <Show>", () => {
       `<Show when={renaming()} keyed>{(t) => <Rename />}</Show>`,
       `<Show when={frame()}>{(f) => <img src={f()} />}</Show>`,
     ].join("\n");
-    assert.deepEqual(unkeyedWindows(src, {}, controller), [
+    expect(unkeyedWindows(src, {}, controller)).toStrictEqual([
       "<Show when={confirmClose()}>",
     ]);
   });
@@ -128,18 +127,17 @@ describe("Dialog の <Show>", () => {
       "apps/db-client/ui/views/DbDialogs.tsx",
       ...Object.keys(NOT_WINDOWS),
     ])
-      assert.ok(screens.includes(f), f);
-    assert.ok(
+      expect(screens.includes(f), f).toBeTruthy();
+    expect(
       features.includes("desktop/src/features/workspaces/controller.ts"),
-    );
-    assert.match(closers, /setConfirmClose\(null\)/);
+    ).toBeTruthy();
+    expect(closers).toMatch(/setConfirmClose\(null\)/);
   });
 
   for (const file of screens)
     it(`${file} の、Dialog の <Show> は keyed`, () => {
-      assert.deepEqual(
+      expect(
         unkeyedWindows(read(file), NOT_WINDOWS[file], closers),
-        [],
-      );
+      ).toStrictEqual([]);
     });
 });

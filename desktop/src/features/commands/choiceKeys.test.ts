@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { choiceKeyValue, type ChoiceOption } from "./choiceKeys.ts";
 
@@ -16,16 +15,16 @@ const TLS: ChoiceOption[] = [
 
 describe("choiceKeyValue", () => {
   it("選択肢の字で、その選択肢を選ぶ", () => {
-    assert.equal(choiceKeyValue({ key: "m" }, KIND, "postgres"), "mysql");
-    assert.equal(choiceKeyValue({ key: "v" }, TLS, "prefer"), "verify");
-    assert.equal(choiceKeyValue({ key: "p" }, TLS, "verify"), "prefer");
+    expect(choiceKeyValue({ key: "m" }, KIND, "postgres")).toBe("mysql");
+    expect(choiceKeyValue({ key: "v" }, TLS, "prefer")).toBe("verify");
+    expect(choiceKeyValue({ key: "p" }, TLS, "verify")).toBe("prefer");
   });
 
   it("h は左、l は右へ移り、端で止まる", () => {
-    assert.equal(choiceKeyValue({ key: "l" }, TLS, "disable"), "require");
-    assert.equal(choiceKeyValue({ key: "h" }, TLS, "disable"), "prefer");
-    assert.equal(choiceKeyValue({ key: "h" }, TLS, "prefer"), "prefer");
-    assert.equal(choiceKeyValue({ key: "l" }, TLS, "verify"), "verify");
+    expect(choiceKeyValue({ key: "l" }, TLS, "disable")).toBe("require");
+    expect(choiceKeyValue({ key: "h" }, TLS, "disable")).toBe("prefer");
+    expect(choiceKeyValue({ key: "h" }, TLS, "prefer")).toBe("prefer");
+    expect(choiceKeyValue({ key: "l" }, TLS, "verify")).toBe("verify");
   });
 
   it("選択肢の字が h・l なら、その選択肢が先", () => {
@@ -33,36 +32,31 @@ describe("choiceKeyValue", () => {
       { value: "a", key: "l" },
       { value: "b", key: "b" },
     ];
-    assert.equal(choiceKeyValue({ key: "l" }, o, "b"), "a");
+    expect(choiceKeyValue({ key: "l" }, o, "b")).toBe("a");
   });
 
   it("ほかの字・修飾キー・変換中のキーは受けない", () => {
-    assert.equal(choiceKeyValue({ key: "x" }, KIND, "postgres"), null);
-    assert.equal(choiceKeyValue({ key: "Enter" }, KIND, "postgres"), null);
-    assert.equal(
+    expect(choiceKeyValue({ key: "x" }, KIND, "postgres")).toBeNull();
+    expect(choiceKeyValue({ key: "Enter" }, KIND, "postgres")).toBeNull();
+    expect(
       choiceKeyValue({ key: "m", ctrlKey: true }, KIND, "postgres"),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       choiceKeyValue({ key: "m", metaKey: true }, KIND, "postgres"),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       choiceKeyValue({ key: "M", shiftKey: true }, KIND, "postgres"),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       choiceKeyValue({ key: "m", isComposing: true }, KIND, "postgres"),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       choiceKeyValue({ key: "m", keyCode: 229 }, KIND, "postgres"),
-      null,
-    );
+    ).toBeNull();
   });
 
   it("今の値が選択肢に無いとき、l は先頭・h は先頭へ", () => {
-    assert.equal(choiceKeyValue({ key: "l" }, KIND, "?"), "postgres");
-    assert.equal(choiceKeyValue({ key: "h" }, KIND, "?"), "postgres");
+    expect(choiceKeyValue({ key: "l" }, KIND, "?")).toBe("postgres");
+    expect(choiceKeyValue({ key: "h" }, KIND, "?")).toBe("postgres");
   });
 });

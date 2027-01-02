@@ -18,7 +18,7 @@
 // メモ（#612）は Markdown のファイルで、項目は id（`m` と 16 進の 16 字。newMemoId）で指し、パスを持たない。ファイルは native 側が
 // Window のある PC のデータのフォルダに置き、開くときに確かめる（workspace_context.rs）。メモの中身を一覧の中に出すときの
 // 整え方（memoShownText）もここ。
-// DOM も Tauri も使わない（node --test で確かめられる）。
+// DOM も Tauri も使わない。
 
 import { T } from "../../i18n/index.ts";
 import { ALLOWED, LIMITS } from "./allowedChars.ts";

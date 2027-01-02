@@ -1,5 +1,5 @@
 // DB のタブ（#347）の場所のキー（docs/key-design.md の 5 章）。SQL の入力欄にキーがあるときだけ効く。
-// `?` の一覧の表は features/commands/placeKeys.ts の db。DOM には触らない（node --test で確かめられる）。
+// `?` の一覧の表は features/commands/placeKeys.ts の db。DOM には触らない。
 // ターミナルにキーが無い場所なので、シェルや shj のキーとはぶつからない。
 
 import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";

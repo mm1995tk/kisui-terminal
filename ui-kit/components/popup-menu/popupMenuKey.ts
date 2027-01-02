@@ -1,4 +1,4 @@
-// PopupMenu（PopupMenu.tsx）が開いている間のキーが表す動き。画面の仕組み（Solid）に依らないので、node --test で確かめる。
+// PopupMenu（PopupMenu.tsx）が開いている間のキーが表す動き。画面の仕組み（Solid）に依らない。
 import { isComposingKey } from "../../ime.ts";
 import type { ConfirmKeyLike } from "../confirm/confirmKey.ts";
 

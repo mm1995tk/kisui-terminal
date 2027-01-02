@@ -1,4 +1,4 @@
-// DB のタブの結果のページ送り（#373）の、画面にも Solid にも依存しない部分（node --test で確かめられる）。
+// DB のタブの結果のページ送り（#373）の、画面にも Solid にも依存しない部分。
 // 続きを読むカーソルは持たない（kisui serve は、ふつう SQL の 1 つごとにログインし直す）。ページを切り替えるたびに、
 // 結果を出した SQL を、db.query の offset を付けてもう一度送る。kisui serve がその SQL を
 // `SELECT * FROM (SQL) AS q LIMIT 1001 OFFSET n` と包んで実行する（apps/db-client/backend/driver の wrap.go）。

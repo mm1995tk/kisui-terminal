@@ -1,4 +1,4 @@
-// 空のタブの画面（EmptyTab.tsx）のキー。画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
+// 空のタブの画面（EmptyTab.tsx）のキー。画面の仕組み（Solid）に依らない。決まりは docs/key-design.md。
 import { WHAT_KEYS } from "../../../features/serve-panes/paneMap.ts";
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";

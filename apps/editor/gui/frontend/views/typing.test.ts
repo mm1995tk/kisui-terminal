@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ToEditor } from "../../schema/wire.ts";
 import { CTRL_HOLD_MS, Typing } from "./typing.ts";
@@ -86,8 +85,10 @@ function field(mac = false) {
 }
 
 describe("Typing", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
-  afterEach(() => mock.timers.reset());
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }),
+  );
+  afterEach(() => vi.useRealTimers());
 
   it("macOS では、insert モードの操作の Cmd のキーだけを送る", () => {
     const f = field(true);
@@ -95,22 +96,22 @@ describe("Typing", () => {
       f.key(key, { code, metaKey: true, ...more });
       return f.sent.splice(0);
     };
-    assert.deepEqual(cmd("a", "KeyA"), ["key a"]);
-    assert.deepEqual(cmd("Backspace"), ["key backspace"]);
-    assert.deepEqual(cmd("ArrowLeft", "ArrowLeft", { shiftKey: true }), [
+    expect(cmd("a", "KeyA")).toStrictEqual(["key a"]);
+    expect(cmd("Backspace")).toStrictEqual(["key backspace"]);
+    expect(cmd("ArrowLeft", "ArrowLeft", { shiftKey: true })).toStrictEqual([
       "key left",
     ]);
-    assert.deepEqual(cmd("v", "KeyV"), []);
-    assert.deepEqual(cmd("h", "KeyH"), []);
-    assert.deepEqual(cmd("f", "KeyF", { ctrlKey: true }), []);
-    assert.deepEqual(cmd("S", "KeyS", { shiftKey: true }), []);
+    expect(cmd("v", "KeyV")).toStrictEqual([]);
+    expect(cmd("h", "KeyH")).toStrictEqual([]);
+    expect(cmd("f", "KeyF", { ctrlKey: true })).toStrictEqual([]);
+    expect(cmd("S", "KeyS", { shiftKey: true })).toStrictEqual([]);
     f.page.picked = "説明";
-    assert.deepEqual(cmd("c", "KeyC"), []);
-    assert.equal(f.page.copies, 1, "選んだ字のコピーは画面がする");
+    expect(cmd("c", "KeyC")).toStrictEqual([]);
+    expect(f.page.copies, "選んだ字のコピーは画面がする").toBe(1);
     f.page.picked = "";
-    assert.deepEqual(cmd("c", "KeyC"), ["key c"]);
+    expect(cmd("c", "KeyC")).toStrictEqual(["key c"]);
     f.on("blur");
-    assert.deepEqual(f.sent, [], "離したことは送らない");
+    expect(f.sent, "離したことは送らない").toStrictEqual([]);
   });
 
   it("Ctrl だけを押したままにすると伝え、離すか、フォーカスを失うと取り消す", () => {
@@ -118,44 +119,43 @@ describe("Typing", () => {
     const ctrl = () => f.key("Control", { ctrlKey: true });
     const up = () => f.on("keyup", { key: "Control", code: "ControlLeft" });
     ctrl();
-    mock.timers.tick(CTRL_HOLD_MS - 1);
+    vi.advanceTimersByTime(CTRL_HOLD_MS - 1);
     f.key("f", { ctrlKey: true });
     f.on("keyup", { key: "f", code: "f" });
-    mock.timers.tick(CTRL_HOLD_MS);
+    vi.advanceTimersByTime(CTRL_HOLD_MS);
     up();
-    assert.deepEqual(
-      f.sent.splice(0),
-      ["key f", "keyup"],
-      "すぐ打てば出さない",
-    );
+    expect(f.sent.splice(0), "すぐ打てば出さない").toStrictEqual([
+      "key f",
+      "keyup",
+    ]);
     ctrl();
-    mock.timers.tick(CTRL_HOLD_MS);
+    vi.advanceTimersByTime(CTRL_HOLD_MS);
     f.key("f", { ctrlKey: true });
     f.on("keyup", { key: "f", code: "f" });
-    assert.deepEqual(f.sent.splice(0), ["ctrlHeld true", "key f", "keyup"]);
+    expect(f.sent.splice(0)).toStrictEqual(["ctrlHeld true", "key f", "keyup"]);
     up();
     up();
-    assert.deepEqual(f.sent.splice(0), ["ctrlHeld false"]);
+    expect(f.sent.splice(0)).toStrictEqual(["ctrlHeld false"]);
     ctrl();
-    mock.timers.tick(CTRL_HOLD_MS);
+    vi.advanceTimersByTime(CTRL_HOLD_MS);
     f.on("blur");
-    assert.deepEqual(f.sent, ["ctrlHeld true", "ctrlHeld false"]);
+    expect(f.sent).toStrictEqual(["ctrlHeld true", "ctrlHeld false"]);
   });
 
   it("変換の始まりと、確定した字を送ったか・やめたかを知らせる", () => {
     const f = field();
     f.convert("日本");
-    assert.deepEqual(f.composed, ["on", "on 日本"]);
-    mock.timers.tick(0);
-    assert.deepEqual(f.composed.splice(0), ["on", "on 日本", "sent 日本"]);
+    expect(f.composed).toStrictEqual(["on", "on 日本"]);
+    vi.advanceTimersByTime(0);
+    expect(f.composed.splice(0)).toStrictEqual(["on", "on 日本", "sent 日本"]);
     f.convert("");
-    mock.timers.tick(0);
-    assert.deepEqual(f.composed.splice(0), ["on", "on", "off"]);
+    vi.advanceTimersByTime(0);
+    expect(f.composed.splice(0)).toStrictEqual(["on", "on", "off"]);
     // 確定してすぐ次の変換を始めたら、切れ目を入れない
     f.convert("日");
     f.on("compositionstart");
-    mock.timers.tick(0);
-    assert.deepEqual(f.composed, ["on", "on 日", "on"]);
+    vi.advanceTimersByTime(0);
+    expect(f.composed).toStrictEqual(["on", "on 日", "on"]);
   });
 
   it("欄に重ねると、欄の場所と字の見た目で、地を透かして出す", () => {
@@ -164,11 +164,10 @@ describe("Typing", () => {
     f.typing.cover(at, false, { "line-height": "20px" });
     const wide = f.el.style.width;
     f.begin("世界");
-    assert.equal(
-      f.el.style.cssText,
+    expect(f.el.style.cssText).toBe(
       "line-height: 20px; left: 570px; top: 62px; width: 336px; height: 20px; text-indent: 14px; background-color: transparent; clip-path: inset(0px 0 0)",
     );
-    assert.equal(f.el.style.width, wide, "幅を、打ちかけの字に合わせない");
+    expect(f.el.style.width, "幅を、打ちかけの字に合わせない").toBe(wide);
   });
 
   it("字の間は、本文と桁で折り返す欄では桁にそろえ、1 行の欄では足さない", () => {
@@ -177,22 +176,21 @@ describe("Typing", () => {
     const gap = () => f.el.style.letterSpacing;
     f.typing.moveTo(0, 0, "");
     f.begin("世界");
-    assert.match(gap()!, /--ed-wide-gap/);
+    expect(gap()!).toMatch(/--ed-wide-gap/);
     f.typing.cover(at, false, {});
-    assert.equal(gap(), "normal");
+    expect(gap()).toBe("normal");
     f.typing.cover(at, true, {});
-    assert.match(gap()!, /--ed-wide-gap/);
+    expect(gap()!).toMatch(/--ed-wide-gap/);
     f.el.value = "sekai";
     f.on("input");
-    assert.equal(gap(), "normal");
+    expect(gap()).toBe("normal");
   });
 
   it("桁で折り返す欄では、欄にちょうど入る字が次の行へ落ちないように、半角の半分だけ広くする", () => {
     const f = field();
     const at = { x: 570, y: 62, width: 336, height: 20, indent: 14, above: 0 };
     f.typing.cover(at, true, {});
-    assert.match(
-      f.el.style.cssText!,
+    expect(f.el.style.cssText!).toMatch(
       /; width: calc\(336px \+ calc\(0\.5 \* var\(--ed-ch\)\)\);/,
     );
   });
@@ -203,33 +201,33 @@ describe("Typing", () => {
     f.typing.cover(at, false, {});
     f.begin("世界");
     f.typing.cover({ ...at, indent: 7 }, false, {});
-    assert.match(f.el.style.cssText!, /text-indent: 7px/);
+    expect(f.el.style.cssText!).toMatch(/text-indent: 7px/);
     f.typing.settle();
     f.on("compositionend");
     f.el.value = "";
     f.typing.moveTo(100.4, 34, "var(--ed-curline)");
     const text =
       "transform: translate(100px, 34px); background-color: var(--ed-curline)";
-    assert.equal(f.el.style.cssText, text);
+    expect(f.el.style.cssText).toBe(text);
     f.begin("世界");
     f.typing.moveTo(100, 51, "");
-    assert.equal(f.el.style.cssText, text);
+    expect(f.el.style.cssText).toBe(text);
   });
 
   it("変換で確定した字を送る", () => {
     const f = field();
     f.convert("日本");
-    assert.deepEqual(f.sent, []);
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, ["text 日本"]);
+    expect(f.sent).toStrictEqual([]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual(["text 日本"]);
   });
 
   it("確定した字は、すぐ後に押したキーより先に送り、2 度は送らない", () => {
     const f = field();
     f.convert("日本");
     f.key("Enter");
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, ["text 日本", "key enter"]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual(["text 日本", "key enter"]);
   });
 
   it("確定した字は、すぐ後に貼ったものより先に送る", () => {
@@ -238,38 +236,43 @@ describe("Typing", () => {
     f.typing.paste("a\r\nb");
     f.convert("語");
     f.on("paste", { clipboardData: { getData: () => "c" } });
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, ["text 日本", "paste a\nb", "text 語", "paste c"]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual([
+      "text 日本",
+      "paste a\nb",
+      "text 語",
+      "paste c",
+    ]);
   });
 
   it("変換を確定する Enter は送らず、字だけを送る", () => {
     const f = field();
     f.convert("日本");
     f.key("Enter", { keyCode: 229 });
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, ["text 日本"]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual(["text 日本"]);
   });
 
   it("変換している間に画面を押すと、見えている字を送り、すぐ次のキーを受ける", () => {
     const f = field();
     f.begin("日本");
     f.typing.settle();
-    assert.deepEqual(f.sent, ["text 日本"]);
-    assert.deepEqual(f.composed, ["on", "on 日本", "sent 日本"]);
-    assert.ok(f.typing.focused);
+    expect(f.sent).toStrictEqual(["text 日本"]);
+    expect(f.composed).toStrictEqual(["on", "on 日本", "sent 日本"]);
+    expect(f.typing.focused).toBeTruthy();
     // WebView は、後から変換を終わらせ、字を入れ直す
     f.el.value = "";
     f.on("input");
     f.el.value = "日本";
     f.on("input");
     f.on("compositionend");
-    mock.timers.tick(0);
+    vi.advanceTimersByTime(0);
     f.key("j");
     f.convert("日本");
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, ["text 日本", "key j", "text 日本"]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual(["text 日本", "key j", "text 日本"]);
     const once = ["on", "on 日本", "sent 日本"];
-    assert.deepEqual(f.composed, [...once, ...once]);
+    expect(f.composed).toStrictEqual([...once, ...once]);
   });
 
   // 変換が終わった知らせ（compositionend）と、字が入り直すこと（input）と、押した知らせの順は、OS と IME による
@@ -323,7 +326,7 @@ describe("Typing", () => {
             f.typing.settle();
             f.sent.push("press");
           },
-          later: () => mock.timers.tick(0),
+          later: () => vi.advanceTimersByTime(0),
         };
         const run = (list: Step[]) => {
           for (const step of list) did[step]();
@@ -331,15 +334,15 @@ describe("Typing", () => {
         f.el.beforeBlur = () => run(inBlur);
         f.begin("日本");
         run(steps);
-        mock.timers.tick(0);
+        vi.advanceTimersByTime(0);
         f.key("j");
-        assert.deepEqual(f.sent, ["text 日本", "press", "key j"]);
-        assert.ok(f.typing.focused);
-        assert.ok(!("composing" in f.el.dataset));
+        expect(f.sent).toStrictEqual(["text 日本", "press", "key j"]);
+        expect(f.typing.focused).toBeTruthy();
+        expect(!("composing" in f.el.dataset)).toBeTruthy();
         // 同じ字を続けて変換しても、また送る
         f.convert("日本");
-        mock.timers.tick(0);
-        assert.deepEqual(f.sent.slice(3), ["text 日本"]);
+        vi.advanceTimersByTime(0);
+        expect(f.sent.slice(3)).toStrictEqual(["text 日本"]);
       });
   });
 
@@ -350,9 +353,9 @@ describe("Typing", () => {
     f.on("input");
     f.on("compositionend", { data: "" });
     f.typing.settle();
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, []);
-    assert.deepEqual(f.composed, ["on", "on 日本", "on", "off"]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual([]);
+    expect(f.composed).toStrictEqual(["on", "on 日本", "on", "off"]);
   });
 
   it("変換の終わりの知らせが来なくても、送った字を 2 度は送らない", () => {
@@ -361,25 +364,25 @@ describe("Typing", () => {
     f.typing.settle();
     f.key("j");
     f.key("k");
-    assert.deepEqual(f.sent, ["text 日本", "key j", "key k"]);
+    expect(f.sent).toStrictEqual(["text 日本", "key j", "key k"]);
   });
 
   it("確定したばかりの字は、画面を押したことより先に送る", () => {
     const f = field();
     f.convert("日本");
     f.typing.settle();
-    assert.deepEqual(f.sent, ["text 日本"]);
-    mock.timers.tick(0);
-    assert.deepEqual(f.sent, ["text 日本"]);
+    expect(f.sent).toStrictEqual(["text 日本"]);
+    vi.advanceTimersByTime(0);
+    expect(f.sent).toStrictEqual(["text 日本"]);
   });
 
   it("変換している間に、フォーカスがよそへ移ると送り、ほかのアプリに切り替えただけなら続ける", () => {
     const f = field();
     f.begin("日本");
     f.on("blur"); // 窓がフォーカスを失っても、窓の中では入力欄にフォーカスが残る
-    assert.deepEqual(f.sent, []);
+    expect(f.sent).toStrictEqual([]);
     f.el.blur();
-    assert.deepEqual(f.sent, ["text 日本"]);
-    assert.ok(!f.typing.focused);
+    expect(f.sent).toStrictEqual(["text 日本"]);
+    expect(!f.typing.focused).toBeTruthy();
   });
 });

@@ -6,7 +6,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
-    "types": ["vite/client", "node"],
+    "types": ["vite/client", "vitest/importMeta", "node"],
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "strict": true,
@@ -23,6 +23,7 @@
     "desktop/src",
     "oxlint.config.ts",
     "vite.config.ts",
+    "vitest.config.ts",
     ".storybook"
   ]
 }

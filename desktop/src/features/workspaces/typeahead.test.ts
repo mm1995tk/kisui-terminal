@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { createTypeahead } from "./typeahead.ts";
 
@@ -26,23 +25,23 @@ function start() {
 describe("移っている間に打ったキー", () => {
   it("移っていなければ取らない", () => {
     const { t, typed } = start();
-    assert.equal(t.take("x"), false);
+    expect(t.take("x")).toBe(false);
     t.focusing();
-    assert.equal(t.take("y"), false);
+    expect(t.take("y")).toBe(false);
     t.focused(true);
-    assert.deepEqual(typed, []);
+    expect(typed).toStrictEqual([]);
   });
 
   it("返事を待つ間と、キーが届くまでの間に打ったものを、打った順に、移った先に打つ", () => {
     const { at, t, typed, arrive } = start();
     at.movingTo = "b";
-    assert.equal(t.take("1"), true);
+    expect(t.take("1")).toBe(true);
     arrive("b");
-    assert.equal(t.take("2"), true);
-    assert.deepEqual(typed, []);
+    expect(t.take("2")).toBe(true);
+    expect(typed).toStrictEqual([]);
     t.focused(true);
-    assert.deepEqual(typed, ["b:1", "b:2"]);
-    assert.equal(t.take("3"), false);
+    expect(typed).toStrictEqual(["b:1", "b:2"]);
+    expect(t.take("3")).toBe(false);
   });
 
   it("続けて移ったら、最後の行き先のために打ったものだけを、そこに打つ", () => {
@@ -50,12 +49,12 @@ describe("移っている間に打ったキー", () => {
     at.movingTo = "b";
     arrive("b");
     at.movingTo = "c"; // b にキーが届く前に、もう 1 つ先へ
-    assert.equal(t.take("x"), true);
+    expect(t.take("x")).toBe(true);
     t.focused(true);
-    assert.deepEqual(typed, []);
+    expect(typed).toStrictEqual([]);
     arrive("c");
     t.focused(true);
-    assert.deepEqual(typed, ["c:x"]);
+    expect(typed).toStrictEqual(["c:x"]);
   });
 
   it("移れなかったら捨てる。あとで同じ所へ移っても打たない", () => {
@@ -63,11 +62,11 @@ describe("移っている間に打ったキー", () => {
     at.movingTo = "b";
     t.take("x");
     at.movingTo = undefined; // 断られた
-    assert.equal(t.take("y"), false);
+    expect(t.take("y")).toBe(false);
     at.movingTo = "b";
     arrive("b");
     t.focused(true);
-    assert.deepEqual(typed, []);
+    expect(typed).toStrictEqual([]);
   });
 
   it("移らないまま終わったら、続けて何も打たなくても捨てる", () => {
@@ -79,7 +78,7 @@ describe("移っている間に打ったキー", () => {
     t.take("y");
     arrive("b");
     t.focused(true);
-    assert.deepEqual(typed, ["b:y"]);
+    expect(typed).toStrictEqual(["b:y"]);
   });
 
   it("着いた先にキーが届くのを待つ間に、次の移動が終わっても、着いた先のために打ったものは残す", () => {
@@ -89,7 +88,7 @@ describe("移っている間に打ったキー", () => {
     arrive("b");
     t.gaveUp();
     t.focused(true);
-    assert.deepEqual(typed, ["b:x"]);
+    expect(typed).toStrictEqual(["b:x"]);
   });
 
   it("待つ間にほかの所へ移ったら捨てる", () => {
@@ -98,7 +97,7 @@ describe("移っている間に打ったキー", () => {
     t.take("x");
     arrive("c");
     t.focused(true);
-    assert.deepEqual(typed, []);
+    expect(typed).toStrictEqual([]);
   });
 
   it("キーが届かなかったら、打たずに捨てる", () => {
@@ -107,19 +106,19 @@ describe("移っている間に打ったキー", () => {
     t.take("x");
     arrive("b");
     t.focused(false);
-    assert.deepEqual(typed, []);
-    assert.equal(t.take("y"), false);
+    expect(typed).toStrictEqual([]);
+    expect(t.take("y")).toBe(false);
   });
 
   it("出しているターミナルのために取ったキーがある間は、待っている", () => {
     const { at, t, arrive } = start();
-    assert.equal(t.waiting(), false);
+    expect(t.waiting()).toBe(false);
     at.movingTo = "b";
     t.take("x");
-    assert.equal(t.waiting(), false);
+    expect(t.waiting()).toBe(false);
     arrive("b");
-    assert.equal(t.waiting(), true);
+    expect(t.waiting()).toBe(true);
     t.focused(true);
-    assert.equal(t.waiting(), false);
+    expect(t.waiting()).toBe(false);
   });
 });

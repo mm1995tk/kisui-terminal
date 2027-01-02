@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { TerminalNotification } from "coneko-term";
 
@@ -13,23 +12,20 @@ const base = { cellFocused: true, cellVisible: true, pageVisible: true };
 
 describe("shouldNotify", () => {
   it("always は常に出す", () => {
-    assert.equal(shouldNotify("always", base), true);
+    expect(shouldNotify("always", base)).toBe(true);
   });
   it("unfocused は欄にキーが向いていないときだけ", () => {
-    assert.equal(shouldNotify("unfocused", base), false);
-    assert.equal(
-      shouldNotify("unfocused", { ...base, cellFocused: false }),
+    expect(shouldNotify("unfocused", base)).toBe(false);
+    expect(shouldNotify("unfocused", { ...base, cellFocused: false })).toBe(
       true,
     );
   });
   it("invisible は欄か Dialog が見えていないときだけ", () => {
-    assert.equal(shouldNotify("invisible", base), false);
-    assert.equal(
-      shouldNotify("invisible", { ...base, cellVisible: false }),
+    expect(shouldNotify("invisible", base)).toBe(false);
+    expect(shouldNotify("invisible", { ...base, cellVisible: false })).toBe(
       true,
     );
-    assert.equal(
-      shouldNotify("invisible", { ...base, pageVisible: false }),
+    expect(shouldNotify("invisible", { ...base, pageVisible: false })).toBe(
       true,
     );
   });
@@ -39,23 +35,23 @@ describe("toOsNotification", () => {
   const n = (title: string, body: string, sound?: string) =>
     ({ title, body, sound }) as TerminalNotification;
   it("題名と本文を渡す", () => {
-    assert.deepEqual(toOsNotification(n("a", "b")), {
+    expect(toOsNotification(n("a", "b"))).toStrictEqual({
       title: "a",
       body: "b",
       silent: false,
     });
   });
   it("本文だけなら題名にする", () => {
-    assert.deepEqual(toOsNotification(n("", "Hello")), {
+    expect(toOsNotification(n("", "Hello"))).toStrictEqual({
       title: "Hello",
       body: undefined,
       silent: false,
     });
   });
   it("s=silent のときだけ音を鳴らさない", () => {
-    assert.equal(toOsNotification(n("a", "", "silent")).silent, true);
-    assert.equal(toOsNotification(n("a", "", "system")).silent, false);
-    assert.equal(toOsNotification(n("a", "", "error")).silent, false);
+    expect(toOsNotification(n("a", "", "silent")).silent).toBe(true);
+    expect(toOsNotification(n("a", "", "system")).silent).toBe(false);
+    expect(toOsNotification(n("a", "", "error")).silent).toBe(false);
   });
 });
 
@@ -66,17 +62,17 @@ describe("notificationSupportFor", () => {
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
     ]) {
       const s = notificationSupportFor(ua);
-      assert.deepEqual(s.actions, ["focus", "report"]);
-      assert.equal(s.closeReport, true);
+      expect(s.actions).toStrictEqual(["focus", "report"]);
+      expect(s.closeReport).toBe(true);
     }
   });
   it("macOS は閉じられたを返せない", () => {
     const s = notificationSupportFor("Mozilla/5.0 (Macintosh; Intel Mac OS X)");
-    assert.deepEqual(s.actions, ["focus", "report"]);
-    assert.equal(s.closeReport, false);
+    expect(s.actions).toStrictEqual(["focus", "report"]);
+    expect(s.closeReport).toBe(false);
   });
   it("音は既定と鳴らさないだけに対応する", () => {
     const s = notificationSupportFor("Mozilla/5.0 (Macintosh; Intel Mac OS X)");
-    assert.deepEqual(s.sounds, ["system", "silent"]);
+    expect(s.sounds).toStrictEqual(["system", "silent"]);
   });
 });

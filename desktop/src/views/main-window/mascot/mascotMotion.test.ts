@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Mascot, MascotScene } from "../../../features/mascot/mascot.ts";
 import { startRest } from "./mascotMotion.ts";
@@ -21,8 +20,12 @@ const mascot = (o: Partial<Mascot> = {}): Mascot => ({
 });
 
 describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つくに戻る）", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "setInterval"] }));
-  afterEach(() => mock.timers.reset());
+  beforeEach(() =>
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    }),
+  );
+  afterEach(() => vi.useRealTimers());
 
   it("待ち時間が経つまでは一息つく姿のまま", () => {
     const seen: string[] = [];
@@ -31,8 +34,8 @@ describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つ�
       (f) => seen.push(f),
       () => 0,
     );
-    mock.timers.tick(2999);
-    assert.deepEqual([...new Set(seen)], ["sigh"]);
+    vi.advanceTimersByTime(2999);
+    expect([...new Set(seen)]).toStrictEqual(["sigh"]);
     stop();
   });
 
@@ -53,15 +56,15 @@ describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つ�
         return r;
       },
     );
-    mock.timers.tick(3000);
-    assert.equal(seen.at(-1), "a1");
-    mock.timers.tick(200); // a1, a2 を再生し終える
-    assert.equal(seen.at(-1), "sigh");
-    mock.timers.tick(2900);
-    assert.equal(picks.length, 1); // まだ待っている
-    mock.timers.tick(100);
-    assert.equal(picks.length, 2);
-    assert.equal(seen.at(-1), "b1");
+    vi.advanceTimersByTime(3000);
+    expect(seen.at(-1)).toBe("a1");
+    vi.advanceTimersByTime(200); // a1, a2 を再生し終える
+    expect(seen.at(-1)).toBe("sigh");
+    vi.advanceTimersByTime(2900);
+    expect(picks.length).toBe(1); // まだ待っている
+    vi.advanceTimersByTime(100);
+    expect(picks.length).toBe(2);
+    expect(seen.at(-1)).toBe("b1");
     stop();
   });
 
@@ -72,8 +75,8 @@ describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つ�
       (f) => seen.push(f),
       () => 0,
     );
-    mock.timers.tick(3000 + 10_000);
-    assert.ok(["c1", "c2"].includes(seen.at(-1) ?? ""));
+    vi.advanceTimersByTime(3000 + 10_000);
+    expect(["c1", "c2"].includes(seen.at(-1) ?? "")).toBeTruthy();
     stop();
   });
 
@@ -84,8 +87,8 @@ describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つ�
       (f) => seen.push(f),
       () => 0,
     );
-    mock.timers.tick(60_000);
-    assert.deepEqual([...new Set(seen)], ["sigh"]);
+    vi.advanceTimersByTime(60_000);
+    expect([...new Set(seen)]).toStrictEqual(["sigh"]);
     stop();
   });
 
@@ -97,8 +100,8 @@ describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つ�
       () => 0,
     );
     stop();
-    mock.timers.tick(10_000);
-    assert.deepEqual([...new Set(seen)], ["sigh"]);
+    vi.advanceTimersByTime(10_000);
+    expect([...new Set(seen)]).toStrictEqual(["sigh"]);
   });
 
   it("待ち時間は restAfterMs", () => {
@@ -108,8 +111,8 @@ describe("startRest（一息つく → 待つ → 休憩の具体 → 一息つ�
       (f) => seen.push(f),
       () => 0,
     );
-    mock.timers.tick(500);
-    assert.equal(seen.at(-1), "coffee");
+    vi.advanceTimersByTime(500);
+    expect(seen.at(-1)).toBe("coffee");
     stop();
   });
 });

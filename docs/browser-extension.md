@@ -72,7 +72,7 @@ Firefox は、入れるときに host の権限を断れる。断ったときは
 ## 作る・試す
 
 ```sh
-npm run test:extension     # テスト（nix flake check の checks.extension も同じもの）
+npm run test:extension     # テスト（npm test にも入っている。web-test の check が回す）
 npm run typecheck:extension # JSDoc の型の検査（tsc -p apps/browser/extension。npm test にも入っている。web-test の check が回す）
 npm run build:extension    # apps/browser/extension/dist/ に firefox/ と、addons.mozilla.org に上げる zip を作る
 nix build .#kisui-terminal-extension   # 同じものを Nix で作る（result/ に出る）

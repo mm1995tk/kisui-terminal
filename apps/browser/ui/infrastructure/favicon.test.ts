@@ -1,8 +1,7 @@
 // native 側がページの中で動かす favicon のスクリプト（apps/browser/native/src/browser_favicon.js。#237）の、候補の順。
 // スクリプトは native 側が関数の本体として動かす（モジュールではない）ので、同じように関数の本体にして candidates を取り出す。
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 interface Link {
   rel: string;
@@ -42,7 +41,7 @@ describe("favicon の候補（#237）", () => {
       ],
       BASE,
     );
-    assert.deepEqual(got, [
+    expect(got).toStrictEqual([
       "https://a.example/32.png",
       "https://a.example/i.svg",
       "https://a.example/old.ico",
@@ -63,7 +62,7 @@ describe("favicon の候補（#237）", () => {
       ],
       BASE,
     );
-    assert.deepEqual(got, [
+    expect(got).toStrictEqual([
       "https://a.example/favicon.ico",
       "data:image/png;base64,AAAA",
       "https://a.example/dir/img/a.png",
@@ -71,6 +70,8 @@ describe("favicon の候補（#237）", () => {
   });
 
   it("<link> が無ければ /favicon.ico だけ", () => {
-    assert.deepEqual(candidates([], BASE), ["https://a.example/favicon.ico"]);
+    expect(candidates([], BASE)).toStrictEqual([
+      "https://a.example/favicon.ico",
+    ]);
   });
 });

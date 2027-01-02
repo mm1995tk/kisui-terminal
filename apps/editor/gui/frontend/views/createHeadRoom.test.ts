@@ -1,17 +1,7 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import type { PlacedText } from "./context.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createHeadRoom } = await import("./createHeadRoom.ts");
 
@@ -40,22 +30,22 @@ it("箱を重ねた区画の先頭が見えたら上に空け、箱を閉じる�
     dispose,
   }));
   a.scroll(0);
-  assert.equal(headRoom(), 0, "箱が無い");
+  expect(headRoom(), "箱が無い").toBe(0);
   a.scroll(280);
   setHeadBox(60);
-  assert.equal(headRoom(), 0, "途中を見ている");
+  expect(headRoom(), "途中を見ている").toBe(0);
   a.scroll(0);
-  assert.equal(headRoom(), 60);
+  expect(headRoom()).toBe(60);
   a.scroll(700);
-  assert.equal(headRoom(), 60, "一致を渡り歩いても、揺らさない");
+  expect(headRoom(), "一致を渡り歩いても、揺らさない").toBe(60);
   setHeadBox(74);
-  assert.equal(headRoom(), 74, "箱が高くなった");
+  expect(headRoom(), "箱が高くなった").toBe(74);
   setText(b.text);
-  assert.equal(headRoom(), 74, "替わった文章も、先頭が見えている");
+  expect(headRoom(), "替わった文章も、先頭が見えている").toBe(74);
   setText(a.text);
-  assert.equal(headRoom(), 0, "替わった文章は、途中を見ている");
+  expect(headRoom(), "替わった文章は、途中を見ている").toBe(0);
   setHeadBox(0);
   a.scroll(0);
-  assert.equal(headRoom(), 0, "閉じた");
+  expect(headRoom(), "閉じた").toBe(0);
   dispose();
 });

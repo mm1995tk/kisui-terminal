@@ -22,7 +22,7 @@
 //   保存していないもののある App の横に、代わりのシェルを始められないとき（serve がペインごとの印で残す）。このときだけ知らせを出して、Enter で term.restart する（そのペインの最後の cwd、
 //   分からなければ start_dir でシェルが始まる。termId はそのまま）。
 //
-// DOM を使わないので node --test で確かめられる。画面は TermSink、shj は TermPort で差し替える。
+// DOM を使わない。画面は TermSink、shj は TermPort で差し替える。
 
 import { T } from "../i18n/index.ts";
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";

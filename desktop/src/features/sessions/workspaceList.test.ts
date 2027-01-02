@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   applyWorkspaceChange,
@@ -21,10 +20,10 @@ describe("ワークスペースの一覧の更新（workspaceList.ts）", () => 
       removed: ["a"],
     });
     const next = listed(s, { workspaces: ws("a", "b"), focus: "a" });
-    assert.deepEqual(ids(next), ["b"]);
-    assert.equal(next.focus, null);
-    assert.equal(next.focusKnown, true);
-    assert.deepEqual(next.removed, ["a"]);
+    expect(ids(next)).toStrictEqual(["b"]);
+    expect(next.focus).toBeNull();
+    expect(next.focusKnown).toBe(true);
+    expect(next.removed).toStrictEqual(["a"]);
   });
 
   it("待つ間に何も起きなければ、返事のとおりにする。前の接続のことは当て直さない", () => {
@@ -36,16 +35,16 @@ describe("ワークスペースの一覧の更新（workspaceList.ts）", () => 
       workspaces: ws("a"),
       focus: "a",
     });
-    assert.deepEqual(ids(next), ["a"]);
-    assert.equal(next.focus, "a");
+    expect(ids(next)).toStrictEqual(["a"]);
+    expect(next.focus).toBe("a");
   });
 
   it("尋ねるのに失敗しても、一覧とフォーカスは変えず、尋ね終えたことにする", () => {
     const s = focused(connected(NO_WORKSPACES, ws("a")), "a");
     const next = listFailed(s);
-    assert.deepEqual(ids(next), ["a"]);
-    assert.equal(next.focus, "a");
-    assert.equal(next.focusKnown, true);
+    expect(ids(next)).toStrictEqual(["a"]);
+    expect(next.focus).toBe("a");
+    expect(next.focusKnown).toBe(true);
   });
 });
 
@@ -57,6 +56,6 @@ describe("applyWorkspaceChange", () => {
       updated: [w("a", "A")],
       removed: ["b"],
     });
-    assert.deepEqual(r, [w("a", "A"), w("c")]);
+    expect(r).toStrictEqual([w("a", "A"), w("c")]);
   });
 });

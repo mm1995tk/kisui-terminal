@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { assert, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 // 起動時の背景色は、描画の前から効かせるため複数の場所に同じ値がある。ずれたらここで落とす。
 const read = (rel: string) =>
@@ -11,12 +10,12 @@ describe("起動時の背景色", () => {
     const css = read("../../ui-kit/styles/theme.css").match(
       /--gh-bg:\s*light-dark\(\s*(#[0-9a-fA-F]{6}),\s*(#[0-9a-fA-F]{6})\s*\)/,
     );
-    assert.ok(css, "theme.css に --gh-bg が無い");
+    assert(css, "theme.css に --gh-bg が無い");
     const light = css[1]!.toLowerCase();
     const want = css[2]!.toLowerCase();
 
     const conf = JSON.parse(read("../src-tauri/tauri.conf.json"));
-    assert.equal(conf.app.windows[0].backgroundColor.toLowerCase(), want);
+    expect(conf.app.windows[0].backgroundColor.toLowerCase()).toBe(want);
 
     const html = read("../index.html");
     const inline = [
@@ -24,20 +23,18 @@ describe("起動時の背景色", () => {
         /<(?:html|body)[^>]*style="[^"]*background:\s*light-dark\((#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\)/g,
       ),
     ];
-    assert.equal(
-      inline.length,
+    expect(inline.length, "html と body の両方にインラインの背景が要る").toBe(
       2,
-      "html と body の両方にインラインの背景が要る",
     );
     for (const m of inline) {
-      assert.equal(m[1]!.toLowerCase(), light);
-      assert.equal(m[2]!.toLowerCase(), want);
+      expect(m[1]!.toLowerCase()).toBe(light);
+      expect(m[2]!.toLowerCase()).toBe(want);
     }
 
     const term = read("../../apps/terminal/ui/views/theme.ts").match(
       /background:\s*"(#[0-9a-fA-F]{6})"/,
     )?.[1];
-    assert.equal(term?.toLowerCase(), want);
+    expect(term?.toLowerCase()).toBe(want);
   });
 });
 
@@ -47,7 +44,7 @@ describe("ページの上に重ねる間（data-page-overlay。#255）", () => {
     const rule = css.match(
       /html\[data-page-overlay\],\s*html\[data-page-overlay\] body\s*\{([^}]*)\}/,
     );
-    assert.ok(rule, "html と body の両方を透かす規則が無い");
-    assert.match(rule[1], /background:\s*transparent\s*!important/);
+    assert(rule, "html と body の両方を透かす規則が無い");
+    expect(rule[1]).toMatch(/background:\s*transparent\s*!important/);
   });
 });

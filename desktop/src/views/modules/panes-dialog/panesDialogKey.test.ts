@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { KeyLike } from "../../../features/commands/guiKeys.ts";
 import {
@@ -35,57 +34,55 @@ describe("ターミナルのタブの Dialog のキー", () => {
   it("h j k l と矢印で、選ぶペインを隣へ移す", () => {
     for (const [letter, arrow, dir] of DIRS)
       for (const k of [letter, arrow])
-        assert.deepEqual(panesDialogKey(key(k)), { kind: "select", dir });
+        expect(panesDialogKey(key(k))).toStrictEqual({ kind: "select", dir });
   });
 
   it("H J K L（Shift）で、選んでいるペインを隣と入れ替える", () => {
     for (const [letter, , dir] of DIRS)
-      assert.deepEqual(
+      expect(
         panesDialogKey(key(letter.toUpperCase(), { shiftKey: true })),
-        { kind: "swap", dir },
-      );
+      ).toStrictEqual({ kind: "swap", dir });
     // Shift+矢印は受けない（入れ替えは字だけ）
-    assert.equal(panesDialogKey(key("ArrowLeft", { shiftKey: true })), null);
+    expect(panesDialogKey(key("ArrowLeft", { shiftKey: true }))).toBeNull();
   });
 
   it("Enter はフォーカスを移して閉じ、s は分け、o は外に出し、x は閉じ、z は隠し、r はリサイズモード、? は一覧", () => {
-    assert.deepEqual(panesDialogKey(key("Enter")), { kind: "focus" });
-    assert.deepEqual(panesDialogKey(key("s")), { kind: "split" });
-    assert.deepEqual(panesDialogKey(key("o")), { kind: "leave" });
-    assert.deepEqual(panesDialogKey(key("x")), { kind: "close" });
-    assert.deepEqual(panesDialogKey(key("z")), { kind: "zoom" });
-    assert.deepEqual(panesDialogKey(key("r")), { kind: "resize" });
-    assert.deepEqual(panesDialogKey(key("d")), { kind: "detach" });
-    assert.deepEqual(panesDialogKey(key("?", { shiftKey: true })), {
+    expect(panesDialogKey(key("Enter"))).toStrictEqual({ kind: "focus" });
+    expect(panesDialogKey(key("s"))).toStrictEqual({ kind: "split" });
+    expect(panesDialogKey(key("o"))).toStrictEqual({ kind: "leave" });
+    expect(panesDialogKey(key("x"))).toStrictEqual({ kind: "close" });
+    expect(panesDialogKey(key("z"))).toStrictEqual({ kind: "zoom" });
+    expect(panesDialogKey(key("r"))).toStrictEqual({ kind: "resize" });
+    expect(panesDialogKey(key("d"))).toStrictEqual({ kind: "detach" });
+    expect(panesDialogKey(key("?", { shiftKey: true }))).toStrictEqual({
       kind: "help",
     });
   });
 
   it("タブを作る・閉じる・名前を変える・移すキーは持たない（Workspace switcher がする）", () => {
     for (const k of ["n", "N", "R", "m", "Tab", "1"])
-      assert.equal(panesDialogKey(key(k)), null, k);
-    assert.equal(panesDialogKey(key("Enter", { shiftKey: true })), null);
+      expect(panesDialogKey(key(k)), k).toBeNull();
+    expect(panesDialogKey(key("Enter", { shiftKey: true }))).toBeNull();
   });
 
   it("Ctrl・Alt・Cmd を重ねたものと、変換中のキーは受けない", () => {
     for (const k of ["h", "s", "x", "Enter", "H"]) {
-      assert.equal(panesDialogKey(key(k, { ctrlKey: true })), null);
-      assert.equal(panesDialogKey(key(k, { altKey: true })), null);
-      assert.equal(panesDialogKey(key(k, { metaKey: true })), null);
-      assert.equal(panesDialogKey(key(k, { isComposing: true })), null);
+      expect(panesDialogKey(key(k, { ctrlKey: true }))).toBeNull();
+      expect(panesDialogKey(key(k, { altKey: true }))).toBeNull();
+      expect(panesDialogKey(key(k, { metaKey: true }))).toBeNull();
+      expect(panesDialogKey(key(k, { isComposing: true }))).toBeNull();
     }
     // macOS：変換を確かめる Enter は isComposing が false で keyCode が 229
-    assert.equal(panesDialogKey(key("Enter", { keyCode: 229 })), null);
+    expect(panesDialogKey(key("Enter", { keyCode: 229 }))).toBeNull();
   });
 
   it("`?` の一覧の表（placeKeys.ts の termWindow）のキーを、判定が受ける", () => {
     for (const r of placeKeys().termWindow.rows)
       for (const p of r.probes)
-        assert.notEqual(
+        expect(
           panesDialogKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
-          null,
           `${r.keys}: ${p}`,
-        );
+        ).not.toBeNull();
   });
 });
 
@@ -93,42 +90,44 @@ describe("分ける向きを待つ間のキー（s のあと）", () => {
   it("h j k l と矢印で、その向きに分ける", () => {
     for (const [letter, arrow, dir] of DIRS)
       for (const k of [letter, arrow])
-        assert.deepEqual(splitDirKey(key(k)), { kind: "dir", dir });
+        expect(splitDirKey(key(k))).toStrictEqual({ kind: "dir", dir });
   });
 
   it("Esc でやめる。変換を取り消す Esc ではやめない", () => {
-    assert.deepEqual(splitDirKey(key("Escape")), { kind: "cancel" });
-    assert.equal(splitDirKey(key("Escape", { isComposing: true })), null);
-    assert.equal(splitDirKey(key("Escape", { keyCode: 229 })), null);
+    expect(splitDirKey(key("Escape"))).toStrictEqual({ kind: "cancel" });
+    expect(splitDirKey(key("Escape", { isComposing: true }))).toBeNull();
+    expect(splitDirKey(key("Escape", { keyCode: 229 }))).toBeNull();
   });
 
   it("足すものを、空のタブと同じ字で決める。足せないものの字は受けない", () => {
     const kinds = ["terminal", "browser", "incognito", "db", "tab"] as const;
     const what = (k: string) =>
       splitDirKey(key(k, { shiftKey: k === "B" }), kinds);
-    assert.deepEqual(
-      ["t", "b", "B", "d", "m"].map(what),
+    expect(["t", "b", "B", "d", "m"].map(what)).toStrictEqual(
       kinds.map((w) => ({ kind: "what", what: w })),
     );
-    assert.equal(splitDirKey(key("b"), ["terminal", "db"]), null);
-    assert.equal(splitDirKey(key("d")), null);
-    assert.equal(splitDirKey(key("d", { ctrlKey: true }), kinds), null);
+    expect(splitDirKey(key("b"), ["terminal", "db"])).toBeNull();
+    expect(splitDirKey(key("d"))).toBeNull();
+    expect(splitDirKey(key("d", { ctrlKey: true }), kinds)).toBeNull();
   });
 
   it("Tab で足す Pane のマシンを次に、Shift+Tab で前に替える", () => {
-    assert.deepEqual(splitDirKey(key("Tab")), { kind: "machine", to: "next" });
-    assert.deepEqual(splitDirKey(key("Tab", { shiftKey: true })), {
+    expect(splitDirKey(key("Tab"))).toStrictEqual({
+      kind: "machine",
+      to: "next",
+    });
+    expect(splitDirKey(key("Tab", { shiftKey: true }))).toStrictEqual({
       kind: "machine",
       to: "prev",
     });
-    assert.equal(splitDirKey(key("Tab", { ctrlKey: true })), null);
+    expect(splitDirKey(key("Tab", { ctrlKey: true }))).toBeNull();
   });
 
   it("ほかのキーと、修飾キーを重ねたものは受けない", () => {
     for (const k of ["s", "x", "Enter", "?", "z"])
-      assert.equal(splitDirKey(key(k)), null, k);
-    assert.equal(splitDirKey(key("H", { shiftKey: true })), null);
-    assert.equal(splitDirKey(key("h", { ctrlKey: true })), null);
+      expect(splitDirKey(key(k)), k).toBeNull();
+    expect(splitDirKey(key("H", { shiftKey: true }))).toBeNull();
+    expect(splitDirKey(key("h", { ctrlKey: true }))).toBeNull();
   });
 });
 
@@ -148,7 +147,7 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
     rows.map((r) => [r.title, r.items.map((i) => i.keys.join(" "))]);
 
   it("全部効くときは、選んでいるペインの行と、このタブの行に、全部の操作を出す", () => {
-    assert.deepEqual(shown(panesDialogFooter(all)), [
+    expect(shown(panesDialogFooter(all))).toStrictEqual([
       ["Selected pane", ["s", "H J K L", "o", "f", "x"]],
       ["This tab", ["z", "r", "d"]],
     ]);
@@ -156,12 +155,14 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
 
   it("Detached Window にあるタブでは、d は戻す操作の名前で出る", () => {
     const items = panesDialogFooter({ ...all, detached: true })[1].items;
-    assert.deepEqual(items.at(-1)?.label, "attach");
-    assert.deepEqual(panesDialogFooter(all)[1].items.at(-1)?.label, "detach");
+    expect(items.at(-1)?.label).toStrictEqual("attach");
+    expect(panesDialogFooter(all)[1].items.at(-1)?.label).toStrictEqual(
+      "detach",
+    );
   });
 
   it("隣が無ければ H J K L を、隠せなければ z を出さない（x は、どのペインでも出す）", () => {
-    assert.deepEqual(
+    expect(
       shown(
         panesDialogFooter({
           ...all,
@@ -169,15 +170,14 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
           canZoom: false,
         }),
       ),
-      [
-        ["Selected pane", ["s", "o", "f", "x"]],
-        ["This tab", ["r", "d"]],
-      ],
-    );
+    ).toStrictEqual([
+      ["Selected pane", ["s", "o", "f", "x"]],
+      ["This tab", ["r", "d"]],
+    ]);
   });
 
   it("動かせる境目が無ければ（ペインが 1 つ）r を出さない（#706）", () => {
-    assert.deepEqual(
+    expect(
       shown(
         panesDialogFooter({
           ...all,
@@ -186,33 +186,30 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
           canResize: false,
         }),
       ),
-      [
-        ["Selected pane", ["s", "o", "f", "x"]],
-        ["This tab", ["d"]],
-      ],
-    );
+    ).toStrictEqual([
+      ["Selected pane", ["s", "o", "f", "x"]],
+      ["This tab", ["d"]],
+    ]);
   });
 
   it("分ける向きを待つ間は、足すものと、向きと、やめる Esc だけ。ターミナルしか足せなければ、向きと Esc だけ", () => {
     const split = { ...all, splitting: true };
-    assert.deepEqual(shown(panesDialogFooter(split)), [
+    expect(shown(panesDialogFooter(split))).toStrictEqual([
       ["What to open", ["t", "b", "B", "d", "m"]],
       ["Split direction", ["h j k l", "Esc"]],
     ]);
-    assert.deepEqual(
+    expect(
       shown(panesDialogFooter({ ...split, kinds: ["terminal", "db"] }))[0],
-      ["What to open", ["t", "d"]],
-    );
-    assert.deepEqual(shown(panesDialogFooter({ ...split, kinds: [] })), [
+    ).toStrictEqual(["What to open", ["t", "d"]]);
+    expect(shown(panesDialogFooter({ ...split, kinds: [] }))).toStrictEqual([
       ["Split direction", ["h j k l", "Esc"]],
     ]);
   });
 
   it("違う種類のペインと並んでいなければ、o を出さない", () => {
-    assert.deepEqual(shown(panesDialogFooter({ ...all, canLeave: false }))[0], [
-      "Selected pane",
-      ["s", "H J K L", "f", "x"],
-    ]);
+    expect(
+      shown(panesDialogFooter({ ...all, canLeave: false }))[0],
+    ).toStrictEqual(["Selected pane", ["s", "H J K L", "f", "x"]]);
   });
 
   it("f は、浮いているペインでは戻す操作の名前になり、浮かせられなければ出さない（#1013）", () => {
@@ -220,39 +217,36 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
       panesDialogFooter({ ...all, float })[0].items.find(
         (i) => i.keys[0] === "f",
       )?.label;
-    assert.equal(f("float"), "float");
-    assert.equal(f("dock"), "dock");
-    assert.equal(f(undefined), undefined);
+    expect(f("float")).toBe("float");
+    expect(f("dock")).toBe("dock");
+    expect(f(undefined)).toBeUndefined();
   });
 
   it("ペインを出せない間は、効く操作が無いので、見出しだけ", () => {
     for (const splitting of [false, true])
-      assert.deepEqual(
+      expect(
         shown(panesDialogFooter({ ...all, empty: true, splitting })),
-        [
-          ["Selected pane", []],
-          ["This tab", []],
-        ],
-      );
+      ).toStrictEqual([
+        ["Selected pane", []],
+        ["This tab", []],
+      ]);
   });
 
   it("Key footer に出す操作は、どれも判定が受ける（案内と受けるキーがずれない）", () => {
     for (const r of panesDialogFooter(all))
       for (const i of r.items)
         for (const p of i.probes)
-          assert.notEqual(
+          expect(
             panesDialogKey(key(p, { shiftKey: /^[A-Z?]$/.test(p) })),
-            null,
             `${i.keys}: ${p}`,
-          );
+          ).not.toBeNull();
     for (const r of panesDialogFooter({ ...all, splitting: true }))
       for (const i of r.items)
         for (const p of i.probes)
-          assert.notEqual(
+          expect(
             splitDirKey(key(p, { shiftKey: p === "B" }), all.kinds),
-            null,
             `${i.keys}: ${p}`,
-          );
+          ).not.toBeNull();
   });
 
   it("`?` の一覧の表の操作は、どこでも同じキー（h j k l・Enter・Esc・`?`）を除き、どれも Key footer に出る。ふだんの Key footer には、どこでも同じキーを出さない", () => {
@@ -262,17 +256,17 @@ describe("panesDialogFooter（Dialog の Key footer の今効く操作。#488）
     for (const r of placeKeys().termWindow.rows)
       for (const p of r.probes)
         if (!COMMON_KEYS.has(p))
-          assert.ok(probes.includes(p), `${r.keys}: ${p}`);
-    for (const p of probes) assert.ok(!COMMON_KEYS.has(p), p);
+          expect(probes.includes(p), `${r.keys}: ${p}`).toBeTruthy();
+    for (const p of probes) expect(!COMMON_KEYS.has(p), p).toBeTruthy();
   });
 });
 
 it("分ける：選んだマシンが切れて、選ぶ欄が消えても、別のマシンに替えない", () => {
-  assert.equal(splitTarget("devbox", false, "local"), "devbox");
-  assert.equal(splitTarget("devbox", true, "local"), "devbox");
+  expect(splitTarget("devbox", false, "local")).toBe("devbox");
+  expect(splitTarget("devbox", true, "local")).toBe("devbox");
 });
 
 it("分ける：マシンを選んでいなければ、分ける Pane のマシンか、ふだんの決め方", () => {
-  assert.equal(splitTarget(undefined, true, "local"), "local");
-  assert.equal(splitTarget(undefined, false, "local"), undefined);
+  expect(splitTarget(undefined, true, "local")).toBe("local");
+  expect(splitTarget(undefined, false, "local")).toBeUndefined();
 });

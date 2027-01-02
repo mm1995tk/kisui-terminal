@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { AHEAD, BEHIND, Holder, NEAR } from "./hold.ts";
 
@@ -10,41 +9,38 @@ describe("Holder", () => {
   it("行が無い所へ動いたら、近くを先に頼み、届いたら広く頼む", () => {
     const h = new Holder();
     const near = h.next(r(5000, 5050), true, r(0, 200), TOTAL);
-    assert.deepEqual(near, r(5000 - NEAR, 5050 + NEAR));
+    expect(near).toStrictEqual(r(5000 - NEAR, 5050 + NEAR));
     // 届くまでは頼み直さない
-    assert.equal(h.next(r(5010, 5060), true, r(0, 200), TOTAL), undefined);
+    expect(h.next(r(5010, 5060), true, r(0, 200), TOTAL)).toBeUndefined();
     const wide = h.next(r(5010, 5060), true, near!, TOTAL);
-    assert.deepEqual(wide, r(5010 - BEHIND, 5060 + AHEAD));
-    assert.equal(h.next(r(5010, 5060), true, wide!, TOTAL), undefined);
+    expect(wide).toStrictEqual(r(5010 - BEHIND, 5060 + AHEAD));
+    expect(h.next(r(5010, 5060), true, wide!, TOTAL)).toBeUndefined();
   });
 
   it("進む先の残りが半分を切ったら、続きを頼む。戻るときは上を広くする", () => {
     const h = new Holder();
     const have = r(4600, 6050);
-    assert.equal(h.next(r(5000, 5050), true, have, TOTAL), undefined);
-    assert.deepEqual(
-      h.next(r(5600, 5650), true, have, TOTAL),
+    expect(h.next(r(5000, 5050), true, have, TOTAL)).toBeUndefined();
+    expect(h.next(r(5600, 5650), true, have, TOTAL)).toStrictEqual(
       r(5600 - BEHIND, 5650 + AHEAD),
     );
     const up = new Holder();
-    assert.deepEqual(
-      up.next(r(5000, 5050), false, have, TOTAL),
+    expect(up.next(r(5000, 5050), false, have, TOTAL)).toStrictEqual(
       r(5000 - AHEAD, 5050 + BEHIND),
     );
   });
 
   it("文章の端まで持っていれば、頼まない", () => {
     const h = new Holder();
-    assert.equal(h.next(r(0, 50), false, r(0, 80), 80), undefined);
-    assert.equal(h.next(r(30, 95), true, r(0, 80), 80), undefined);
-    assert.equal(h.next(r(0, 50), true, r(0, 0), 0), undefined);
+    expect(h.next(r(0, 50), false, r(0, 80), 80)).toBeUndefined();
+    expect(h.next(r(30, 95), true, r(0, 80), 80)).toBeUndefined();
+    expect(h.next(r(0, 50), true, r(0, 0), 0)).toBeUndefined();
   });
 
   it("頼んだ所の外へ動いたら、待たずに頼み直す", () => {
     const h = new Holder();
     h.next(r(5000, 5050), true, r(0, 200), TOTAL);
-    assert.deepEqual(
-      h.next(r(9000, 9050), true, r(0, 200), TOTAL),
+    expect(h.next(r(9000, 9050), true, r(0, 200), TOTAL)).toStrictEqual(
       r(9000 - NEAR, 9050 + NEAR),
     );
   });
@@ -59,13 +55,16 @@ describe("Holder", () => {
       for (const c of coming.filter((c) => c.at <= ms)) have = c.r;
       coming = coming.filter((c) => c.at > ms);
       const seen = r(top, top + 60);
-      assert.ok(have.from <= seen.from && have.to >= seen.to, `${top} 行目`);
+      expect(
+        have.from <= seen.from && have.to >= seen.to,
+        `${top} 行目`,
+      ).toBeTruthy();
       const ask = h.next(seen, true, have, TOTAL);
       if (ask) {
         asks++;
         coming.push({ at: ms + 100, r: ask });
       }
     }
-    assert.ok(asks < 40, `${asks} 回頼んだ`);
+    expect(asks < 40, `${asks} 回頼んだ`).toBeTruthy();
   });
 });

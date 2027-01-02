@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { LOCAL } from "../sessions/native.ts";
 import { createAppClipboard, readForApp, refuseClipboard } from "./appRead.ts";
@@ -16,9 +15,9 @@ describe("App へのクリップボードの受け渡し", () => {
   });
 
   it("この PC の App には、文字だけを渡す", async () => {
-    assert.equal(await readForApp(os("日本\n"), LOCAL), "日本\n");
-    assert.equal(await readForApp(os(), LOCAL), "");
-    assert.deepEqual(reads.splice(0), [["text/plain"], ["text/plain"]]);
+    expect(await readForApp(os("日本\n"), LOCAL)).toBe("日本\n");
+    expect(await readForApp(os(), LOCAL)).toBe("");
+    expect(reads.splice(0)).toStrictEqual([["text/plain"], ["text/plain"]]);
   });
 
   it("コピーのすぐ後の貼り付けは、書き終えてから読む", async () => {
@@ -34,12 +33,14 @@ describe("App へのクリップボードの受け渡し", () => {
       }),
     });
     clipboard.copy("new");
-    assert.equal(await clipboard.read(LOCAL), "new");
+    expect(await clipboard.read(LOCAL)).toBe("new");
   });
 
   it("リモートの Machine の App と、Detached Window では、読まずに断る", async () => {
-    await assert.rejects(readForApp(os("secret"), "dev"), /remote|リモート/);
-    await assert.rejects(refuseClipboard(), /Detached Window/);
-    assert.deepEqual(reads, []);
+    await expect(readForApp(os("secret"), "dev")).rejects.toThrow(
+      /remote|リモート/,
+    );
+    await expect(refuseClipboard()).rejects.toThrow(/Detached Window/);
+    expect(reads).toStrictEqual([]);
   });
 });

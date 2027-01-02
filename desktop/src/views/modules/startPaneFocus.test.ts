@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   START_FOCUS_MAX_FRAMES,
@@ -42,21 +41,21 @@ describe("startPaneFocus", () => {
   it("向けられたら 1 回で終わる", () => {
     const f = fakeEnv(["done"]);
     startPaneFocus(f.env);
-    assert.equal(f.tries(), 1);
-    assert.equal(f.pending(), 0);
-    assert.equal(f.listening(), false);
+    expect(f.tries()).toBe(1);
+    expect(f.pending()).toBe(0);
+    expect(f.listening()).toBe(false);
   });
 
   it("ターミナルが開くまで、1 フレームごとに試す", () => {
     const f = fakeEnv(["retry", "retry", "done"]);
     startPaneFocus(f.env);
-    assert.equal(f.tries(), 1);
+    expect(f.tries()).toBe(1);
     f.frame();
-    assert.equal(f.tries(), 2);
+    expect(f.tries()).toBe(2);
     f.frame();
-    assert.equal(f.tries(), 3);
-    assert.equal(f.pending(), 0);
-    assert.equal(f.listening(), false);
+    expect(f.tries()).toBe(3);
+    expect(f.pending()).toBe(0);
+    expect(f.listening()).toBe(false);
   });
 
   it("待っている間に利用者が押したら、あとから向けない", () => {
@@ -64,17 +63,17 @@ describe("startPaneFocus", () => {
     startPaneFocus(f.env);
     f.press();
     f.frame();
-    assert.equal(f.tries(), 1);
-    assert.equal(f.pending(), 0);
-    assert.equal(f.listening(), false);
+    expect(f.tries()).toBe(1);
+    expect(f.pending()).toBe(0);
+    expect(f.listening()).toBe(false);
   });
 
   it("向けられないまま時間が過ぎたら、やめる", () => {
     const f = fakeEnv(["retry"]);
     startPaneFocus(f.env);
     for (let i = 0; i < START_FOCUS_MAX_FRAMES + 5; i++) f.frame();
-    assert.equal(f.tries(), START_FOCUS_MAX_FRAMES);
-    assert.equal(f.listening(), false);
+    expect(f.tries()).toBe(START_FOCUS_MAX_FRAMES);
+    expect(f.listening()).toBe(false);
   });
 
   it("返した関数で取り消せる", () => {
@@ -82,7 +81,7 @@ describe("startPaneFocus", () => {
     const stop = startPaneFocus(f.env);
     stop();
     f.frame();
-    assert.equal(f.tries(), 1);
-    assert.equal(f.listening(), false);
+    expect(f.tries()).toBe(1);
+    expect(f.listening()).toBe(false);
   });
 });

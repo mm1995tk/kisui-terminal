@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { setLang } from "../../i18n/index.ts";
 import { connectedId, fakeNative, fast, waitFor } from "./fakeNative.ts";
@@ -22,7 +21,7 @@ describe("ServeWorkspaces", () => {
     await waitFor(s, (st) => st.kind === "reconnecting");
     await waitFor(s, (st) => st.kind === "connected");
     await settle();
-    assert.deepEqual(w.workspaces, [{ id: "w-B" }]);
+    expect(w.workspaces).toStrictEqual([{ id: "w-B" }]);
     await s.close();
   });
 
@@ -36,7 +35,7 @@ describe("ServeWorkspaces", () => {
     });
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
-    assert.deepEqual(seen, [["w-A"]]);
+    expect(seen).toStrictEqual([["w-A"]]);
     await s.close();
   });
 
@@ -50,14 +49,14 @@ describe("ServeWorkspaces", () => {
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
     // hello の一覧と、フォーカスを尋ねた workspace.list の一覧
-    assert.deepEqual(seen, [["w-A"], ["w-A"]]);
+    expect(seen).toStrictEqual([["w-A"], ["w-A"]]);
     f.emit(connectedId(f), {
       jsonrpc: "2.0",
       method: "workspace.changed",
       params: { removed: ["w-A"] },
     });
     await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(seen, [["w-A"], ["w-A"], []]);
+    expect(seen).toStrictEqual([["w-A"], ["w-A"], []]);
     await s.close();
   });
 
@@ -70,14 +69,14 @@ describe("ServeWorkspaces", () => {
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(w.focus, "w-A");
+    expect(w.focus).toBe("w-A");
     f.emit(connectedId(f), {
       jsonrpc: "2.0",
       method: "workspace.changed",
       params: { removed: ["w-A"] },
     });
     await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(seen, ["w-A", null]);
+    expect(seen).toStrictEqual(["w-A", null]);
     await s.close();
   });
 
@@ -100,12 +99,9 @@ describe("ServeWorkspaces", () => {
     await w.focusWorkspace("new");
     done();
     await new Promise((r) => setTimeout(r, 10));
-    assert.deepEqual(
-      w.workspaces.map((x) => x.id),
-      ["new"],
-    );
-    assert.equal(w.focus, "new");
-    assert.equal(w.focusKnown, true);
+    expect(w.workspaces.map((x) => x.id)).toStrictEqual(["new"]);
+    expect(w.focus).toBe("new");
+    expect(w.focusKnown).toBe(true);
     await s.close();
   });
 
@@ -118,9 +114,9 @@ describe("ServeWorkspaces", () => {
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(w.focus, null);
-    assert.equal(w.focusKnown, true);
-    assert.deepEqual(seen, [null]);
+    expect(w.focus).toBeNull();
+    expect(w.focusKnown).toBe(true);
+    expect(seen).toStrictEqual([null]);
     await s.close();
   });
 
@@ -133,9 +129,9 @@ describe("ServeWorkspaces", () => {
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(w.focus, null);
-    assert.equal(w.focusKnown, true);
-    assert.deepEqual(seen, [null]);
+    expect(w.focus).toBeNull();
+    expect(w.focusKnown).toBe(true);
+    expect(seen).toStrictEqual([null]);
     await s.close();
   });
 
@@ -146,15 +142,15 @@ describe("ServeWorkspaces", () => {
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(w.focus, null);
+    expect(w.focus).toBeNull();
     await w.focusWorkspace("w-A");
     await new Promise((r) => setTimeout(r, 10));
     const sentFocus = f.sent.filter((x) => x.msg.method === "workspace.focus");
-    assert.deepEqual(sentFocus.at(-1)!.msg.params, { id: "w-A" });
-    assert.equal(w.focus, "w-A");
+    expect(sentFocus.at(-1)!.msg.params).toStrictEqual({ id: "w-A" });
+    expect(w.focus).toBe("w-A");
 
-    await assert.rejects(w.focusWorkspace("nope"), /no such workspace/);
-    assert.equal(w.focus, "w-A", "断られたらフォーカスは変えない");
+    await expect(w.focusWorkspace("nope")).rejects.toThrow(/no such workspace/);
+    expect(w.focus, "断られたらフォーカスは変えない").toBe("w-A");
     await s.close();
   });
 
@@ -162,7 +158,7 @@ describe("ServeWorkspaces", () => {
     const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
     const w = new ServeWorkspaces(s);
-    await assert.rejects(w.focusWorkspace("w-A"), /つながっていません/);
+    await expect(w.focusWorkspace("w-A")).rejects.toThrow(/つながっていません/);
   });
 
   it("syncGws は gws.set で知らせ、同じ接続に同じ中身は送らず、つなぎ直したら送り直す（#502）", async () => {
@@ -177,17 +173,21 @@ describe("ServeWorkspaces", () => {
     w.syncGws(tabs);
     w.syncGws([...tabs]);
     await settle();
-    assert.deepEqual(sets(), [{ tabs }]);
+    expect(sets()).toStrictEqual([{ tabs }]);
     const renamed = [{ ...tabs[0], name: "review" }];
     w.syncGws(renamed);
     await settle();
-    assert.deepEqual(sets(), [{ tabs }, { tabs: renamed }]);
+    expect(sets()).toStrictEqual([{ tabs }, { tabs: renamed }]);
     f.drop(connectedId(f));
     await waitFor(s, (st) => st.kind === "reconnecting");
     await waitFor(s, (st) => st.kind === "connected");
     w.syncGws(renamed);
     await settle();
-    assert.deepEqual(sets(), [{ tabs }, { tabs: renamed }, { tabs: renamed }]);
+    expect(sets()).toStrictEqual([
+      { tabs },
+      { tabs: renamed },
+      { tabs: renamed },
+    ]);
     await s.close();
   });
 
@@ -199,7 +199,7 @@ describe("ServeWorkspaces", () => {
     await waitFor(s, (st) => st.kind === "connected");
     w.syncGws([{ workspaceId: "w-A", id: "gaaaaaaaaaa", name: "ws1" }]);
     await settle();
-    assert.equal(f.sent.filter((x) => x.msg.method === "gws.set").length, 0);
+    expect(f.sent.filter((x) => x.msg.method === "gws.set").length).toBe(0);
     await s.close();
   });
 });
@@ -236,7 +236,7 @@ describe("createWorkspace：マシンのターミナルの始め方（始める�
       shell: "/bin/fish",
     });
     await c.w.createWorkspace();
-    assert.deepEqual(c.params("workspace.create"), [
+    expect(c.params("workspace.create")).toStrictEqual([
       { startDir: "~/work", shell: "/bin/fish" },
     ]);
     await c.s.close();
@@ -249,7 +249,7 @@ describe("createWorkspace：マシンのターミナルの始め方（始める�
     });
     await c.w.createWorkspace("/src");
     await c.w.createWorkspace("/src", { argv: ["/bin/ls"], name: "ls" });
-    assert.deepEqual(c.params("workspace.create"), [
+    expect(c.params("workspace.create")).toStrictEqual([
       { startDir: "~/work", shell: "/bin/fish", dir: "/src" },
       {
         startDir: "~/work",
@@ -265,7 +265,7 @@ describe("createWorkspace：マシンのターミナルの始め方（始める�
   it("書いていない項目は空の文字列で送る（serve が、前に渡したシェルを覚えたままにしない）", async () => {
     const c = await connected([cap], {});
     await c.w.createWorkspace();
-    assert.deepEqual(c.params("workspace.create"), [
+    expect(c.params("workspace.create")).toStrictEqual([
       { startDir: "", shell: "" },
     ]);
     await c.s.close();
@@ -275,7 +275,7 @@ describe("createWorkspace：マシンのターミナルの始め方（始める�
     const c = await connected([cap], { shell: "/bin/fish" });
     await c.w.createWorkspace();
     await c.w.createWorkspace();
-    assert.equal(c.reads(), 2);
+    expect(c.reads()).toBe(2);
     await c.s.close();
   });
 
@@ -286,18 +286,18 @@ describe("createWorkspace：マシンのターミナルの始め方（始める�
     });
     await c.w.createWorkspace();
     await c.w.createWorkspace("/src", { argv: ["/bin/ls"], name: "ls" });
-    assert.deepEqual(c.params("workspace.create"), [
+    expect(c.params("workspace.create")).toStrictEqual([
       {},
       { dir: "/src", argv: ["/bin/ls"], name: "ls" },
     ]);
-    assert.equal(c.reads(), 0);
+    expect(c.reads()).toBe(0);
     await c.s.close();
   });
 
   it("設定を受け取っていない Session は、印があっても何も付けない", async () => {
     const c = await connected([cap], undefined);
     await c.w.createWorkspace();
-    assert.deepEqual(c.params("workspace.create"), [{}]);
+    expect(c.params("workspace.create")).toStrictEqual([{}]);
     await c.s.close();
   });
 
@@ -307,9 +307,8 @@ describe("createWorkspace：マシンのターミナルの始め方（始める�
       { shell: "~/bin/none" },
       "/home/u/bin/none",
     );
-    await assert.rejects(c.w.createWorkspace(), /\/home\/u\/bin\/none/);
-    await assert.rejects(
-      c.w.createWorkspace(),
+    await expect(c.w.createWorkspace()).rejects.toThrow(/\/home\/u\/bin\/none/);
+    await expect(c.w.createWorkspace()).rejects.toSatisfy(
       (e: Error) => !e.message.includes("rpc error"),
     );
     await c.s.close();

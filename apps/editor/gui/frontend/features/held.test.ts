@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import { applyParts } from "./held.ts";
 import { EditorStore } from "./store.ts";
@@ -16,12 +15,14 @@ function random(seed: number) {
 
 it("持っていない行を使い回す部分が来たら、undefined", () => {
   const was = { from: 10, rows: ["a", "b"] };
-  assert.deepEqual(applyParts(was, 0, [{ fresh: ["x"] }, { row: 10, n: 2 }]), {
+  expect(
+    applyParts(was, 0, [{ fresh: ["x"] }, { row: 10, n: 2 }]),
+  ).toStrictEqual({
     from: 0,
     rows: ["x", "a", "b"],
   });
-  assert.equal(applyParts(was, 0, [{ row: 9, n: 1 }]), undefined);
-  assert.equal(applyParts(was, 0, [{ row: 11, n: 2 }]), undefined);
+  expect(applyParts(was, 0, [{ row: 9, n: 1 }])).toBeUndefined();
+  expect(applyParts(was, 0, [{ row: 11, n: 2 }])).toBeUndefined();
 });
 
 it("行を足す・消す・替える・範囲を動かすのを続けても、文章のとおりの行を持つ", () => {
@@ -74,14 +75,13 @@ it("行を足す・消す・替える・範囲を動かすのを続けても、�
         parts,
       },
     ]);
-    assert.equal(ch.lost, false);
+    expect(ch.lost).toBe(false);
     held = { from, rows };
     const got = store.text("k")!;
-    assert.equal(got.from, from);
-    assert.deepEqual(
+    expect(got.from).toBe(from);
+    expect(
       got.rows.map((r) => [r.no, r.line.t![0]!.s]),
-      rows.map((l, i) => [from + i, l.t![0]!.s]),
       `${step} 回目`,
-    );
+    ).toStrictEqual(rows.map((l, i) => [from + i, l.t![0]!.s]));
   }
 });

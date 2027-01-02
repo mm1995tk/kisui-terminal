@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { activePane, activeText, EditorStore, focusedText } from "./store.ts";
 import type { Edit, View } from "../../schema/wire.ts";
@@ -41,8 +40,8 @@ describe("EditorStore", () => {
       { t: "popups", popups: null },
       { t: "いつか足す種類" },
     ]);
-    assert.deepEqual(ch.shapes, { head: [], main: text("k"), popups: [] });
-    assert.equal(ch.fresh, true);
+    expect(ch.shapes).toStrictEqual({ head: [], main: text("k"), popups: [] });
+    expect(ch.fresh).toBe(true);
   });
 
   it("違う版の shj のメッセージは当てない", () => {
@@ -51,8 +50,8 @@ describe("EditorStore", () => {
       { t: "hello", v: 2 },
       { t: "head", bars: null },
     ]);
-    assert.equal(s.ready, false);
-    assert.deepEqual(ch.shapes, {});
+    expect(s.ready).toBe(false);
+    expect(ch.shapes).toStrictEqual({});
   });
 
   it("使い回した行は、番号がずれても中身は同じもの。別の文章に替わったら知らせる", () => {
@@ -63,25 +62,21 @@ describe("EditorStore", () => {
       lines("a", [{ lines: [row(0)] }, { row: 0, n: 3, shift: 1 }]),
     ]);
     const now = s.text("k")!.rows;
-    assert.deepEqual(
-      now.map((r) => r.no),
-      [0, 1, -1, 2],
-    );
-    assert.equal(now[1]!.line, was[0]!.line);
-    assert.equal(now[2], was[1]);
-    assert.deepEqual([...ch.texts], [["k", false]]);
-    assert.deepEqual(
-      [...s.apply([lines("b", [{ lines: [row(0)] }])]).texts],
-      [["k", true]],
-    );
+    expect(now.map((r) => r.no)).toStrictEqual([0, 1, -1, 2]);
+    expect(now[1]!.line).toBe(was[0]!.line);
+    expect(now[2]).toBe(was[1]);
+    expect([...ch.texts]).toStrictEqual([["k", false]]);
+    expect([
+      ...s.apply([lines("b", [{ lines: [row(0)] }])]).texts,
+    ]).toStrictEqual([["k", true]]);
   });
 
   it("持っていない行を使い回すと言われたら、lost。もう一度始まったら、前の行は捨てる", () => {
     const s = new EditorStore();
     s.apply([hello, lines("a", [{ lines: [row(0)] }])]);
-    assert.equal(s.apply([lines("a", [{ row: 5, n: 1 }])]).lost, true);
+    expect(s.apply([lines("a", [{ row: 5, n: 1 }])]).lost).toBe(true);
     s.apply([hello]);
-    assert.equal(s.text("k"), undefined);
+    expect(s.text("k")).toBeUndefined();
   });
 
   it("外への頼みは、届いた順に渡す", () => {
@@ -98,7 +93,7 @@ describe("EditorStore", () => {
       { t: "borders", borders: { side: 0.3, tree: 0 } },
       { t: "image", blob: "b", data: "AA" },
     ]);
-    assert.deepEqual(outside, [
+    expect(outside).toStrictEqual([
       { do: "copy", text: "a" },
       {
         do: "terminal",
@@ -112,9 +107,9 @@ describe("EditorStore", () => {
       { do: "copied" },
       { do: "borders", shares: { side: 0.3, tree: 0 } },
     ]);
-    assert.deepEqual([...scrolls], [["k", { top: 3, left: 0, n: 7 }]]);
-    assert.deepEqual([...images], ["b"]);
-    assert.equal(s.image("b"), "data:image/png;base64,AA");
+    expect([...scrolls]).toStrictEqual([["k", { top: 3, left: 0, n: 7 }]]);
+    expect([...images]).toStrictEqual(["b"]);
+    expect(s.image("b")).toBe("data:image/png;base64,AA");
   });
 
   it("画面から消えた文章は忘れる。残った文章は、持ったまま", () => {
@@ -134,11 +129,11 @@ describe("EditorStore", () => {
         active: 0,
       } as View),
     ]);
-    assert.equal(s.text("k")?.rows.length, 2);
+    expect(s.text("k")?.rows.length).toBe(2);
     s.apply([main(text("n"))]);
-    assert.equal(s.text("k"), undefined);
+    expect(s.text("k")).toBeUndefined();
     // 忘れた行を使い回す頼みは当てられないので、もう一度もらう
-    assert.equal(s.apply([lines("a", [{ row: 0, n: 2 }])]).lost, true);
+    expect(s.apply([lines("a", [{ row: 0, n: 2 }])]).lost).toBe(true);
   });
 
   it("木の項目も、使い回す", () => {
@@ -153,10 +148,7 @@ describe("EditorStore", () => {
         parts: [{ row: 1, n: 1 }, { nodes: [node("c")] }],
       },
     ]);
-    assert.deepEqual(
-      s.nodes("files").map((n) => n.label.s),
-      ["b", "c"],
-    );
+    expect(s.nodes("files").map((n) => n.label.s)).toStrictEqual(["b", "c"]);
   });
 });
 
@@ -175,10 +167,10 @@ it("今いる区画と、カーソルのある文章を引く", () => {
     second: diff,
     active: 1,
   };
-  assert.equal(activePane(main), diff);
-  assert.equal(activePane(diff), diff);
-  assert.equal(focusedText(main)?.key, "new");
-  assert.equal(focusedText(text("p")), undefined);
+  expect(activePane(main)).toBe(diff);
+  expect(activePane(diff)).toBe(diff);
+  expect(focusedText(main)?.key).toBe("new");
+  expect(focusedText(text("p"))).toBeUndefined();
 });
 
 it("今いる文章を引く。差分では、カーソルのある側", () => {
@@ -187,16 +179,14 @@ it("今いる文章を引く。差分では、カーソルのある側", () => {
     ({ kind: "split", border, first: v[0]!, second: v[1]!, active }) as View;
   const diff = (active: number) =>
     split("diff", active, text("0.base"), text("0.text"));
-  assert.equal(activeText(diff(0))?.key, "0.base");
-  assert.equal(activeText(diff(1))?.key, "0.text");
-  assert.equal(
-    activeText(split("panes", 1, diff(0), text("1.text")))?.key,
+  expect(activeText(diff(0))?.key).toBe("0.base");
+  expect(activeText(diff(1))?.key).toBe("0.text");
+  expect(activeText(split("panes", 1, diff(0), text("1.text")))?.key).toBe(
     "1.text",
   );
-  assert.equal(
-    activeText(split("panes", 0, diff(0), text("1.text")))?.key,
+  expect(activeText(split("panes", 0, diff(0), text("1.text")))?.key).toBe(
     "0.base",
   );
-  assert.equal(activeText(text("k"))?.key, "k");
-  assert.equal(activeText(null), undefined);
+  expect(activeText(text("k"))?.key).toBe("k");
+  expect(activeText(null)).toBeUndefined();
 });

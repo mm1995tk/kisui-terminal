@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { detachedTabKey } from "./detachedKeys.ts";
 
@@ -21,84 +20,72 @@ const key = (
 
 describe("detachedTabKey（Detached Window の Terminal tab に効くキー）", () => {
   it("ペインを分ける・閉じる・フォーカスしているペインだけを出すは、Main Window と同じ Shortcut で受ける", () => {
-    assert.deepEqual(
+    expect(
       detachedTabKey(key("d", { metaKey: true }, "KeyD"), true),
-      {
-        kind: "split",
-        dir: "right",
-      },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({
+      kind: "split",
+      dir: "right",
+    });
+    expect(
       detachedTabKey(key("D", { metaKey: true, shiftKey: true }, "KeyD"), true),
-      { kind: "split", dir: "down" },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ kind: "split", dir: "down" });
+    expect(
       detachedTabKey(key("w", { metaKey: true }, "KeyW"), true),
-      {
-        kind: "close",
-      },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({
+      kind: "close",
+    });
+    expect(
       detachedTabKey(
         key("Enter", { metaKey: true, shiftKey: true }, "Enter"),
         true,
       ),
-      { kind: "zoom" },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ kind: "zoom" });
+    expect(
       detachedTabKey(
         key("D", { ctrlKey: true, shiftKey: true }, "KeyD"),
         false,
       ),
-      { kind: "split", dir: "right" },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ kind: "split", dir: "right" });
+    expect(
       detachedTabKey(
         key("M", { ctrlKey: true, shiftKey: true }, "KeyM"),
         false,
       ),
-      { kind: "zoom" },
-    );
+    ).toStrictEqual({ kind: "zoom" });
   });
 
   it("リーダーと、この Window ではできない Shortcut は、何もしないが、ターミナルにも渡さない", () => {
-    assert.equal(
-      detachedTabKey(key("k", { metaKey: true }, "KeyK"), true),
+    expect(detachedTabKey(key("k", { metaKey: true }, "KeyK"), true)).toBe(
       "none",
     );
-    assert.equal(
+    expect(
       detachedTabKey(key("P", { metaKey: true, shiftKey: true }, "KeyP"), true),
-      "none",
-    );
+    ).toBe("none");
   });
 
   it("ほかのキーは、ターミナルに渡す", () => {
-    assert.equal(detachedTabKey(key("a", {}, "KeyA"), true), null);
-    assert.equal(
+    expect(detachedTabKey(key("a", {}, "KeyA"), true)).toBeNull();
+    expect(
       detachedTabKey(key("c", { ctrlKey: true }, "KeyC"), true),
-      null,
-    );
+    ).toBeNull();
     // macOS でない所の Ctrl+W は、シェルのキー（Shortcut ではない）
-    assert.equal(
+    expect(
       detachedTabKey(key("w", { ctrlKey: true }, "KeyW"), false),
-      null,
-    );
+    ).toBeNull();
   });
 
   it("かな漢字変換のキーは、Shortcut に当たる形でも受けない", () => {
-    assert.equal(
+    expect(
       detachedTabKey(
         { ...key("d", { metaKey: true }, "KeyD"), isComposing: true },
         true,
       ),
-      null,
-    );
-    assert.equal(
+    ).toBeNull();
+    expect(
       detachedTabKey(
         { ...key("Process", { metaKey: true }), keyCode: 229 },
         true,
       ),
-      null,
-    );
+    ).toBeNull();
   });
 });

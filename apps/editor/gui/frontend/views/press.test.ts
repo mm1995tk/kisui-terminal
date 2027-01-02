@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import type { Popup, ToEditor } from "../../schema/wire.ts";
 import { pressed } from "./press.ts";
@@ -21,8 +20,8 @@ function press(...selectors: string[]): string[] {
 }
 
 it("変換している字を確定して送ってから、ポップアップを閉じる", () => {
-  assert.deepEqual(press(), ["settle", "focus", "dismiss"]);
-  assert.deepEqual(press(".ed-popup"), ["settle", "focus"]);
+  expect(press()).toStrictEqual(["settle", "focus", "dismiss"]);
+  expect(press(".ed-popup")).toStrictEqual(["settle", "focus"]);
   // 中の文章は、WebView の選択で選べるように、フォーカスを受け直さない
-  assert.deepEqual(press(".ed-popup", ".ed-selectable"), ["settle"]);
+  expect(press(".ed-popup", ".ed-selectable")).toStrictEqual(["settle"]);
 });
