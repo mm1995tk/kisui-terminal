@@ -10,21 +10,6 @@ import (
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-// checkWrong checks that each of commands prints only usage, as a wrong
-// argument, and asks the window for nothing.
-func checkWrong(t *testing.T, usage string, commands ...[]string) {
-	t.Helper()
-	sh := clitest.Window(t, `{}`)
-	for _, args := range commands {
-		if r := sh.Kisui(args...); r != (clitest.Result{Code: 2, Out: "", Err: usage + "\n"}) {
-			t.Errorf("kisui %q: %+v, want the usage", args, r)
-		}
-	}
-	if got := sh.Requests(); len(got) != 0 {
-		t.Errorf("wrong arguments asked for %q", got)
-	}
-}
-
 func TestDBTab(t *testing.T) {
 	t.Parallel()
 	sh := clitest.Window(t, `{"moved":true}`)
@@ -42,7 +27,7 @@ func TestDBTab(t *testing.T) {
 	clitest.CheckUsage(t, "db refresh", d.DBRefreshUsage(), []string{""})
 	clitest.CheckUsage(t, "db page", d.DBPageUsage(), []string{"tab"}, []string{"tab", "--next", "--prev"})
 	clitest.CheckUsage(t, "db view", d.DBViewUsage(), []string{"tab", "both"})
-	checkWrong(t, d.DBResultUsage(), []string{"db", "result", "tab"}, []string{"db", "result", "tab", "--next", "--close"})
+	clitest.CheckUsage(t, "db result", d.DBResultUsage(), []string{"tab"}, []string{"tab", "--next", "--close"})
 }
 
 // The commands that print what the window answers.
@@ -67,7 +52,7 @@ func TestDBOpenAndElevateEnd(t *testing.T) {
 		sh.CheckAsked(c.args, c.request)
 	}
 	clitest.CheckUsage(t, "db open", d.DBOpenUsage(), nil, []string{"a", "b"})
-	checkWrong(t, d.DBElevateEndUsage(), []string{"db", "elevate-end"})
+	clitest.CheckUsage(t, "db elevate-end", d.DBElevateEndUsage(), nil)
 }
 
 // The result goes to stdout, or to a new file: one that exists is not replaced.

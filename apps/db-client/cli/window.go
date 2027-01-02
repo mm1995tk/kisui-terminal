@@ -127,7 +127,7 @@ func runDBResult(args []string) int {
 		rq["to"] = to
 		return true
 	}, &out)
-	if code == 0 && !out.Moved { // the keys do nothing at the end either
+	if code == 0 && !subcommand.IsHelp(args) && !out.Moved { // the keys do nothing at the end either
 		fmt.Fprintln(os.Stderr, dict.Current().DBResultEdge())
 	}
 	return code
@@ -141,7 +141,7 @@ func runDBElevateEnd(args []string) int {
 		Ended string `json:"ended"`
 	}
 	code := dbTabCommand(args, dict.Dict.DBElevateEndUsage, "elevate-end", "db.elevateEnd", nil, 1, func(map[string]any, subcommand.Flags) bool { return true }, &out)
-	if code == 0 {
+	if code == 0 && !subcommand.IsHelp(args) {
 		fmt.Println(dict.Current().DBElevateEndDone(out.Ended))
 	}
 	return code
