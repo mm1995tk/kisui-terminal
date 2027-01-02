@@ -4,7 +4,8 @@
 // （Main Window と食い違わないように、ここに書き写さない）。リーダーは、Detached Window の画面のキーの処理が受ける（#614）。
 // DOM には触らない。
 import type { SplitDir } from "../../infrastructure/rpc/protocol.ts";
-import { isLeaderKey, shortcutCommand } from "../commands/commands.ts";
+import { isLeaderKey } from "../commands/commands.ts";
+import { shortcutCommand } from "../commands/shortcuts.ts";
 import type { KeyLike } from "../commands/guiKeys.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";
 

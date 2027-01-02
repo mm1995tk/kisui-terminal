@@ -1,18 +1,18 @@
-// ツリーのアイコン（D2）。絵は vscode-icons のもの（アイコンの絵は CC BY-SA 4.0、gui/frontend/assets/vscode-icons-LICENSE.txt）。
+// ツリーのアイコン（D2）。絵は vscode-icons のもの（アイコンの絵は CC BY-SA 4.0、desktop/src/assets/vscode-icons-LICENSE.txt）。
 // ここではどのファイル・フォルダにどの絵を出すかだけを決め、絵の名前（vscode-icons の名前、例 "file-type-go"）を返す。
 // 絵そのもの（SVG）は ui 側の apps/editor/gui/frontend/views/vscodeIcons.gen.ts が持ち、TreePane.tsx が描く。
 // shj の TUI（internal/core/internal/feature/explorer/icon.go）は Nerd Font の字で出すので、絵柄は GUI だけのもの。
 
 export interface TreeIcon {
   /** vscode-icons の絵の名前（例 "file-type-go"、"default-folder-opened"） */
-  name: string;
+  name: TreeIconName;
 }
 
 const FILE = "default-file";
 const FOLDER = "default-folder";
 
 /** 名前（小文字）でそのまま決まるファイル。拡張子より先に見る。 */
-const fileByName: Record<string, string> = {
+const fileByName = {
   "go.mod": "go-package",
   "go.sum": "go-package",
   "go.work": "go-work",
@@ -75,10 +75,10 @@ const fileByName: Record<string, string> = {
   ".prettierrc": "prettier",
   "eslint.config.js": "eslint",
   "eslint.config.mjs": "eslint",
-};
+} as const satisfies Record<string, string>;
 
 /** 拡張子（小文字、点なし）で決まるファイル。 */
-const fileByExt: Record<string, string> = {
+const fileByExt = {
   go: "go",
   nix: "nix",
   rs: "rust",
@@ -218,10 +218,10 @@ const fileByExt: Record<string, string> = {
   asc: "gpg",
   diff: "diff",
   patch: "patch",
-};
+} as const satisfies Record<string, string>;
 
 /** 名前（小文字）で絵の決まるフォルダ（vscode-icons の "folder-type-" の後ろ）。無ければ素のフォルダ。 */
-const folderByName: Record<string, string> = {
+const folderByName = {
   ".github": "github",
   ".git": "git",
   ".vscode": "vscode",
@@ -301,13 +301,24 @@ const folderByName: Record<string, string> = {
   wasm: "wasm",
   emulator: "wasm",
   packaging: "package",
-};
+} as const satisfies Record<string, string>;
+
+type ValueOf<T> = T[keyof T];
+type FileType = ValueOf<typeof fileByName> | ValueOf<typeof fileByExt>;
+
+/** iconFor が返しうる絵の名前。絵の表（vscodeIcons.gen.ts）の型がこれを使うので、表に足りない絵・余った絵があれば、型の検査が止める。 */
+export type TreeIconName =
+  | typeof FILE
+  | typeof FOLDER
+  | `${typeof FOLDER}-opened`
+  | `file-type-${FileType}`
+  | `folder-type-${ValueOf<typeof folderByName>}${"" | "-opened"}`;
 
 /** 表が自分で持つキーだけを引く（"constructor" などの Object.prototype の名前を拾わないように）。 */
-function lookup(
-  table: Record<string, string>,
+function lookup<V extends string>(
+  table: Readonly<Record<string, V>>,
   key: string,
-): string | undefined {
+): V | undefined {
   return Object.hasOwn(table, key) ? table[key] : undefined;
 }
 
@@ -326,16 +337,16 @@ export function iconFor(
   const n = name.toLowerCase();
   if (dir) {
     const t = lookup(folderByName, n);
-    const base = t === undefined ? FOLDER : `folder-type-${t}`;
+    const base = t === undefined ? FOLDER : (`folder-type-${t}` as const);
     return { name: expanded ? `${base}-opened` : base };
   }
   const t = lookup(fileByName, n) ?? lookup(fileByExt, ext(n));
   return { name: t === undefined ? FILE : `file-type-${t}` };
 }
 
-/** iconFor が返しうる絵の名前すべて。絵の表（vscodeIcons.gen.ts）を作るときと、表に漏れが無いかのテストに使う。 */
-export function allIconNames(): string[] {
-  const names = new Set<string>([FILE, FOLDER, `${FOLDER}-opened`]);
+/** TreeIconName のすべて。絵の表（vscodeIcons.gen.ts）を作るときに使う。 */
+export function allIconNames(): TreeIconName[] {
+  const names = new Set<TreeIconName>([FILE, FOLDER, `${FOLDER}-opened`]);
   for (const t of [...Object.values(fileByName), ...Object.values(fileByExt)])
     names.add(`file-type-${t}`);
   for (const t of Object.values(folderByName)) {

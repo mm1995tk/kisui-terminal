@@ -5,8 +5,8 @@
 export const CHUNK = 50;
 
 /** 見えている所の外に、進む向きに作っておく高さと、戻る向きに残す高さ（px）。 */
-export const DRAWN_AHEAD_PX = 2100;
-export const DRAWN_BEHIND_PX = 700;
+const DRAWN_AHEAD_PX = 2100;
+const DRAWN_BEHIND_PX = 700;
 
 /** 本文の今の様子。 */
 export interface Viewport {

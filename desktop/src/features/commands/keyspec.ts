@@ -88,3 +88,42 @@ export function isModifierOnly(e: { key: string }): boolean {
     "OS",
   ].includes(e.key);
 }
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+  const { composing, press } = await import("../../../tests/support/keys.ts");
+
+  it.each<[string, string, boolean]>([
+    ["Cmd+Shift+D", "Cmd+Shift+D", true],
+    // 修飾キーが多くても少なくても当たらない
+    ["Cmd+Shift+D", "Cmd+d", false],
+    ["Cmd+Shift+D", "Cmd+Alt+Shift+D", false],
+    ["Cmd+Shift+D", "Ctrl+Cmd+Shift+D", false],
+    ["Cmd+-", "Cmd+Shift+_", false],
+    // + と = は、Shift の有る無しを見ない（US 配列の + は Shift を伴う）
+    ["Ctrl+=", "Ctrl+=", true],
+    ["Ctrl+=", "Ctrl+Shift++", true],
+    ["Ctrl++", "Ctrl+=", true],
+    ["Ctrl+Space", "Ctrl+Space", true],
+    ["Ctrl+Alt+ArrowLeft", "Ctrl+Alt+ArrowLeft", true],
+  ])("%s に、%s を押すと当たるか：%s", (spec, keys, want) => {
+    expect(matchSpec(press(keys), parseSpec(spec))).toBe(want);
+  });
+
+  it("字が変わる配列・入力方式では、物理キーでも当たる。かな漢字変換の間は当たらない", () => {
+    for (const [spec, code] of [
+      ["Alt+N", "KeyN"],
+      ["Alt+1", "Numpad1"],
+      ["Alt+-", "Minus"],
+    ])
+      expect(matchSpec(press("Alt+˜", { code }), parseSpec(spec)), spec).toBe(
+        true,
+      );
+    for (const e of composing("Cmd+d"))
+      expect(matchSpec(e, parseSpec("Cmd+D"))).toBe(false);
+  });
+
+  it("知らない修飾キーは投げる", () => {
+    expect(() => parseSpec("Super+K")).toThrow();
+  });
+}

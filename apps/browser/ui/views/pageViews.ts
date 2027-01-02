@@ -21,7 +21,7 @@ import {
 import { T } from "../i18n/index.ts";
 import { samePlace } from "../features/placement.ts";
 import { nothingFocused, pageTookKeys, releaseScreenKeys } from "./pageKeys.ts";
-import type { InterceptKey } from "#desktop/features/commands/commands.ts";
+import type { InterceptKey } from "#desktop/features/commands/shortcuts.ts";
 import type { BrowserOs } from "../features/os.ts";
 import { isNewTab } from "../features/newTab.ts";
 import type { BrowserTab } from "../features/tabs.ts";

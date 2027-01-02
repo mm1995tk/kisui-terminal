@@ -12,7 +12,7 @@ import {
   listShortcuts,
   setUserShortcuts,
   type UserShortcut,
-} from "../commands/commands.ts";
+} from "../commands/shortcuts.ts";
 import type { ReportProblem } from "../problem.ts";
 import {
   settingSections,
@@ -195,7 +195,7 @@ export function createSettings(deps: {
 
 if (import.meta.vitest) {
   const { afterEach, describe, expect, it } = import.meta.vitest;
-  const { shortcutCommand } = await import("../commands/commands.ts");
+  const { shortcutCommand } = await import("../commands/shortcuts.ts");
 
   afterEach(() => setUserShortcuts([], true));
 

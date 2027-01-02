@@ -133,9 +133,10 @@ export function toPress(e: KeyEventLike, mac: boolean): KeyPress | undefined {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
 
-  const ev = (key: string, code: string, mods = "", more = {}) => ({
+  /** 押したキー。mods は、S（Shift）・C（Ctrl）・A（Alt）・M（Cmd）の並び */
+  const ev = (key: string, code = "", mods = "", more = {}): KeyEventLike => ({
     key,
     code,
     shiftKey: mods.includes("S"),
@@ -144,122 +145,72 @@ if (import.meta.vitest) {
     metaKey: mods.includes("M"),
     ...more,
   });
-  /** 主な項目だけを並べる。 */
-  const press = (e: ReturnType<typeof ev>, mac = false) => {
+  /** code・打つ字・US 配列の字・Shift の字・修飾キーの順に並べる。 */
+  const press = (e: KeyEventLike, mac = false) => {
     const p = toPress(e, mac);
     return p && [p.code, p.text, p.base, p.shifted, p.mods.join("+")];
   };
 
-  describe("toPress", () => {
-    it("字のキーは、Shift を除いた字と、打つ字を渡す", () => {
-      expect(press(ev("a", "KeyA"))).toStrictEqual(["a", "a", "a", "A", ""]);
-      expect(press(ev("A", "KeyA", "S"))).toStrictEqual([
-        "a",
-        "A",
-        "a",
-        "A",
-        "shift",
-      ]);
-      expect(press(ev("%", "Digit5", "S"))).toStrictEqual([
-        "5",
-        "%",
-        "5",
-        "%",
-        "shift",
-      ]);
-      expect(press(ev("あ", ""))).toStrictEqual(["あ", "あ", "", "", ""]);
-    });
+  it.each([
+    ["a", "KeyA", "", ["a", "a", "a", "A", ""]],
+    ["A", "KeyA", "S", ["a", "A", "a", "A", "shift"]],
+    ["%", "Digit5", "S", ["5", "%", "5", "%", "shift"]],
+    ["あ", "", "", ["あ", "あ", "", "", ""]],
+    // JIS 配列の記号には、US 配列の字を添える
+    [":", "Quote", "", [":", ":", "'", "", ""]],
+    // 修飾キーと一緒なら、打つ字は空
+    ["d", "KeyD", "C", ["d", "", "d", "D", "ctrl"]],
+    ["x", "KeyX", "A", ["x", "", "x", "X", "alt"]],
+    ["s", "KeyS", "M", ["s", "", "s", "S", "super"]],
+  ])("字のキー %s（%s %s）", (key, code, mods, want) => {
+    expect(press(ev(key, code, mods))).toStrictEqual(want);
+  });
 
-    it("JIS 配列の記号は、打つ字をそのまま渡し、US 配列の字を添える", () => {
-      expect(press(ev(":", "Quote"))).toStrictEqual([":", ":", "'", "", ""]);
-    });
+  it.each([
+    ["å", "KeyA", "A", ["a", "", "a", "A", "alt"]],
+    ["Dead", "KeyN", "A", ["n", "", "n", "N", "alt"]],
+    ["Í", "KeyS", "AS", ["s", "", "s", "S", "shift+alt"]],
+    ["\u00a0", "Space", "A", ["space", "", "", "", "alt"]],
+  ])(
+    "macOS の Option で変わった字（%s）は使わず、押したキーの字にする",
+    (key, code, mods, want) => {
+      expect(press(ev(key, code, mods), true)).toStrictEqual(want);
+    },
+  );
 
-    it("Ctrl・Alt・Cmd と一緒のときは、打つ字は空", () => {
-      expect(press(ev("d", "KeyD", "C"))).toStrictEqual([
-        "d",
-        "",
-        "d",
-        "D",
-        "ctrl",
-      ]);
-      expect(press(ev("x", "KeyX", "A"))).toStrictEqual([
-        "x",
-        "",
-        "x",
-        "X",
-        "alt",
-      ]);
-      expect(press(ev("s", "KeyS", "M"))).toStrictEqual([
-        "s",
-        "",
-        "s",
-        "S",
-        "super",
-      ]);
-    });
+  it("AltGr で打った字は、打つ字として渡す", () => {
+    const getModifierState = (k: string) => k === "AltGraph";
+    expect(press(ev("@", "KeyQ", "CA", { getModifierState }))).toStrictEqual([
+      "@",
+      "@",
+      "q",
+      "",
+      "",
+    ]);
+  });
 
-    it("macOS の Option で変わった字は使わず、押したキーの字にする", () => {
-      expect(press(ev("å", "KeyA", "A"), true)).toStrictEqual([
-        "a",
-        "",
-        "a",
-        "A",
-        "alt",
-      ]);
-      expect(press(ev("Dead", "KeyN", "A"), true)).toStrictEqual([
-        "n",
-        "",
-        "n",
-        "N",
-        "alt",
-      ]);
-      expect(press(ev("Í", "KeyS", "AS"), true)).toStrictEqual([
-        "s",
-        "",
-        "s",
-        "S",
-        "shift+alt",
-      ]);
-      expect(press(ev("\u00a0", "Space", "A"), true)).toStrictEqual([
-        "space",
-        "",
-        "",
-        "",
-        "alt",
-      ]);
-    });
+  it("名前のあるキーは、shj の名前にする。打つ字があるのは空白だけ", () => {
+    const names = ["Escape", "PageDown", "ArrowUp", "F1", "F24", " ", "Enter"];
+    expect(
+      names.map((key) => press(ev(key))?.slice(0, 2).join(":")),
+    ).toStrictEqual([
+      "esc:",
+      "pgdown:",
+      "up:",
+      "f1:",
+      "f24:",
+      "space: ",
+      "enter:",
+    ]);
+  });
 
-    it("AltGr で打った字は、打つ字として渡す", () => {
-      const e = ev("@", "KeyQ", "CA", {
-        getModifierState: (k: string) => k === "AltGraph",
-      });
-      expect(press(e)).toStrictEqual(["@", "@", "q", "", ""]);
-    });
+  it("修飾キーだけ・デッドキー・分からないキーは送らない", () => {
+    for (const key of ["Shift", "Meta", "Dead", "CapsLock", "Unidentified"])
+      expect(toPress(ev(key), false), key).toBeUndefined();
+  });
 
-    it("名前のあるキーは、shj の名前にする", () => {
-      const named = [
-        ["Escape", "esc"],
-        ["PageDown", "pgdown"],
-        ["ArrowUp", "up"],
-        ["F1", "f1"],
-        ["F24", "f24"],
-        [" ", "space"],
-      ];
-      for (const [key, name] of named)
-        expect(toPress(ev(key!, ""), false)?.code).toBe(name);
-      expect(toPress(ev(" ", "Space"), false)?.text).toBe(" ");
-      expect(toPress(ev("Enter", "NumpadEnter"), false)?.text).toBe("");
-    });
-
-    it("修飾キーだけ・デッドキー・分からないキーは送らない", () => {
-      for (const key of ["Shift", "Meta", "Dead", "CapsLock", "Unidentified"])
-        expect(toPress(ev(key, ""), false)).toBeUndefined();
-    });
-
-    it("押し続けたことを渡す", () => {
-      expect(
-        toPress(ev("j", "KeyJ", "", { repeat: true }), false)?.repeat,
-      ).toBe(true);
-    });
+  it("押し続けたことを渡す", () => {
+    const e = ev("j", "KeyJ", "", { repeat: true });
+    expect(toPress(e, false)?.repeat).toBe(true);
   });
 }

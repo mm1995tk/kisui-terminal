@@ -58,3 +58,75 @@ export function createMascotCommands(deps: {
     },
   };
 }
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+  const { askerOf } = await import("../../../tests/support/window_commands.ts");
+
+  /** failure は、キャラクターを替える・読み直すのに失敗した理由 */
+  function setup(failure?: { title: string; error: string }) {
+    const calls: unknown[] = [];
+    const table = createMascotCommands({
+      mascot: {
+        choose: async (name) => {
+          calls.push(["choose", name]);
+          return failure;
+        },
+        reloadCurrent: async () => {
+          calls.push("reload");
+          return failure;
+        },
+        list: async () => ({
+          root: "/home/u/.config/kisui-terminal/mascot",
+          current: "cat",
+          entries: [
+            { name: "cat", error: null },
+            { name: "dog", error: "no mascot.toml" },
+          ],
+        }),
+      },
+    });
+    return { table, calls, ask: askerOf(table) };
+  }
+
+  it("mascot.list は、名前と使えない理由だけを返す（手元の置き場所は返さない）", async () => {
+    expect(await setup().ask("mascot.list")).toStrictEqual({
+      result: {
+        current: "cat",
+        entries: [
+          { name: "cat", error: null },
+          { name: "dog", error: "no mascot.toml" },
+        ],
+      },
+    });
+  });
+
+  it("mascot.select は、引数の名前（前後の空白は除く）で選ぶ。名前が無ければ断る", async () => {
+    const { calls, ask } = setup();
+    expect(await ask("mascot.select", { name: " cat " })).toStrictEqual({
+      result: { name: "cat" },
+    });
+    for (const args of [{ name: " " }, {}])
+      expect(await ask("mascot.select", args)).toHaveProperty("error");
+    await ask("mascot.reload");
+    expect(calls).toStrictEqual([["choose", "cat"], "reload"]);
+  });
+
+  it("替えられない・読み直せないなら、その理由で断る", async () => {
+    const { ask } = setup({ title: "Cannot", error: "broken" });
+    for (const command of ["mascot.select", "mascot.reload"])
+      expect(await ask(command, { name: "cat" }), command).toStrictEqual({
+        error: "Cannot: broken",
+      });
+  });
+
+  it("どれも、リモートの Machine の Pane の頼みは断る", async () => {
+    const { table, calls, ask } = setup();
+    for (const command of Object.keys(table))
+      expect(
+        await ask(command, { name: "cat" }, "dev-vm"),
+        command,
+      ).toHaveProperty("error");
+    expect(calls).toStrictEqual([]);
+  });
+}

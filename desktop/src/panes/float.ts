@@ -149,6 +149,29 @@ if (import.meta.vitest) {
     });
   });
 
+  it("浮かせた Pane の帯（掴む・隠す）は、触れない間（Tab を切り替えて残している・見せずに描いている）も消えず、押しても何もしない", () => {
+    let usable = true;
+    let done = 0;
+    const ops = (floating: boolean) =>
+      floatOps({
+        floating,
+        usable: () => usable,
+        grab: () => void done++,
+        hide: () => void done++,
+      });
+    expect(ops(false)).toBeUndefined();
+    const bar = ops(true)!;
+    const touch = () => {
+      bar.hide();
+      bar.grab({} as Parameters<typeof bar.grab>[0]);
+    };
+    touch();
+    expect(done).toBe(2);
+    usable = false;
+    touch();
+    expect(done).toBe(2);
+  });
+
   describe("外した木の Pane border を、元の木で指す", () => {
     // a | (f / b) / c
     const whole = split(

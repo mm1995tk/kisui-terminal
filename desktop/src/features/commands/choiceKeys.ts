@@ -40,64 +40,42 @@ export function choiceKeyValue(
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
+  const { composing, press } = await import("../../../tests/support/keys.ts");
 
-  const KIND: ChoiceOption[] = [
-    { value: "postgres", key: "p" },
-    { value: "mysql", key: "m" },
-  ];
-  const TLS: ChoiceOption[] = [
+  const options: ChoiceOption[] = [
     { value: "prefer", key: "p" },
     { value: "disable", key: "d" },
     { value: "require", key: "r" },
-    { value: "verify", key: "v" },
   ];
 
-  describe("choiceKeyValue", () => {
-    it("選択肢の字で、その選択肢を選ぶ", () => {
-      expect(choiceKeyValue({ key: "m" }, KIND, "postgres")).toBe("mysql");
-      expect(choiceKeyValue({ key: "v" }, TLS, "prefer")).toBe("verify");
-      expect(choiceKeyValue({ key: "p" }, TLS, "verify")).toBe("prefer");
-    });
+  it.each([
+    // 選択肢の字
+    ["r", "prefer", "require"],
+    ["p", "require", "prefer"],
+    // h は左、l は右へ移り、端で止まる
+    ["l", "disable", "require"],
+    ["h", "disable", "prefer"],
+    ["h", "prefer", "prefer"],
+    ["l", "require", "require"],
+    // 今の値が選択肢に無ければ、先頭へ
+    ["l", "?", "prefer"],
+    ["h", "?", "prefer"],
+    // ほかの字・修飾キーを重ねた字は受けない
+    ["x", "prefer", null],
+    ["Enter", "prefer", null],
+    ["Ctrl+d", "prefer", null],
+    ["Cmd+d", "prefer", null],
+    ["Alt+d", "prefer", null],
+    ["Shift+d", "prefer", null],
+  ])("%s を押すと、%s から %s", (keys, current, want) => {
+    expect(choiceKeyValue(press(keys), options, current)).toBe(want);
+  });
 
-    it("h は左、l は右へ移り、端で止まる", () => {
-      expect(choiceKeyValue({ key: "l" }, TLS, "disable")).toBe("require");
-      expect(choiceKeyValue({ key: "h" }, TLS, "disable")).toBe("prefer");
-      expect(choiceKeyValue({ key: "h" }, TLS, "prefer")).toBe("prefer");
-      expect(choiceKeyValue({ key: "l" }, TLS, "verify")).toBe("verify");
-    });
-
-    it("選択肢の字が h・l なら、その選択肢が先", () => {
-      const o: ChoiceOption[] = [
-        { value: "a", key: "l" },
-        { value: "b", key: "b" },
-      ];
-      expect(choiceKeyValue({ key: "l" }, o, "b")).toBe("a");
-    });
-
-    it("ほかの字・修飾キー・変換中のキーは受けない", () => {
-      expect(choiceKeyValue({ key: "x" }, KIND, "postgres")).toBeNull();
-      expect(choiceKeyValue({ key: "Enter" }, KIND, "postgres")).toBeNull();
-      expect(
-        choiceKeyValue({ key: "m", ctrlKey: true }, KIND, "postgres"),
-      ).toBeNull();
-      expect(
-        choiceKeyValue({ key: "m", metaKey: true }, KIND, "postgres"),
-      ).toBeNull();
-      expect(
-        choiceKeyValue({ key: "M", shiftKey: true }, KIND, "postgres"),
-      ).toBeNull();
-      expect(
-        choiceKeyValue({ key: "m", isComposing: true }, KIND, "postgres"),
-      ).toBeNull();
-      expect(
-        choiceKeyValue({ key: "m", keyCode: 229 }, KIND, "postgres"),
-      ).toBeNull();
-    });
-
-    it("今の値が選択肢に無いとき、l は先頭・h は先頭へ", () => {
-      expect(choiceKeyValue({ key: "l" }, KIND, "?")).toBe("postgres");
-      expect(choiceKeyValue({ key: "h" }, KIND, "?")).toBe("postgres");
-    });
+  it("選択肢の字が h・l なら、その選択肢が先。変換中のキーは受けない", () => {
+    const l = [...options, { value: "low", key: "l" }];
+    expect(choiceKeyValue(press("l"), l, "prefer")).toBe("low");
+    for (const e of composing("d"))
+      expect(choiceKeyValue(e, options, "prefer")).toBeNull();
   });
 }

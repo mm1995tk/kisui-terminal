@@ -19,39 +19,22 @@ export function dropDoubleClick(target: EventTarget = window): void {
 }
 
 if (import.meta.vitest) {
-  const { expect, test } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
 
-  /** window の代わり。届いたダブルクリックを数える（捨てる側は先に付くので、同じ相手でも先に受ける） */
-  function setup() {
+  it.each([
+    ["続けて押した 2 回目は捨てる", ["mousedown 2", "dblclick 2"], 0],
+    ["捨てるのは 1 回だけ", ["mousedown 2", "dblclick 2", "dblclick 2"], 1],
+    ["押し直したあとは届く", ["mousedown 1", "mousedown 2", "dblclick 2"], 1],
+  ])("ダブルクリックを、%s", (_, events, want) => {
+    // window の代わり。捨てる側は先に付くので、同じ相手でも先に受ける
     const win = new EventTarget();
     let opened = 0;
     dropDoubleClick(win);
     win.addEventListener("dblclick", () => opened++);
-    const fire = (type: string, detail: number) =>
-      win.dispatchEvent(new CustomEvent(type, { detail }));
-    return { fire, opened: () => opened };
-  }
-
-  test("続けて押した 2 回目のダブルクリックは捨てる", () => {
-    const s = setup();
-    s.fire("mousedown", 2);
-    s.fire("dblclick", 2);
-    expect(s.opened()).toBe(0);
-  });
-
-  test("押し直したあとのダブルクリックは届く", () => {
-    const s = setup();
-    s.fire("mousedown", 1);
-    s.fire("mousedown", 2);
-    s.fire("dblclick", 2);
-    expect(s.opened()).toBe(1);
-  });
-
-  test("捨てるのは 1 回だけ", () => {
-    const s = setup();
-    s.fire("mousedown", 2);
-    s.fire("dblclick", 2);
-    s.fire("dblclick", 2);
-    expect(s.opened()).toBe(1);
+    for (const e of events) {
+      const [type, detail] = e.split(" ");
+      win.dispatchEvent(new CustomEvent(type!, { detail: Number(detail) }));
+    }
+    expect(opened).toBe(want);
   });
 }

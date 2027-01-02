@@ -1,7 +1,6 @@
 import { popupToDismiss } from "../features/popups.ts";
 import type { Popup } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
-import type { ToEditor } from "../../schema/wire.ts";
 
 const inside = (e: Event, selector: string) =>
   (e.target as HTMLElement).closest(selector) !== null;
@@ -39,7 +38,7 @@ if (import.meta.vitest) {
     pressed({ target } as unknown as PointerEvent, [FIND], {
       settle: () => did.push("settle"),
       focus: () => did.push("focus"),
-      send: (m: ToEditor) => did.push(m.t),
+      send: (m) => did.push(m.t),
     });
     return did;
   }

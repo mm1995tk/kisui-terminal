@@ -43,7 +43,7 @@ function chevron(node: TreeNode): Element {
 
 function fileIcon(node: TreeNode): Element {
   const { name } = iconFor(node.label.s, !!node.fold, node.fold === "open");
-  const icon = VSCODE_ICONS[name] ?? VSCODE_ICONS["default-file"]!;
+  const icon = VSCODE_ICONS[name];
   return svg("ed-side-icon", icon.viewBox, icon.body);
 }
 

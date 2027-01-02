@@ -1,6 +1,8 @@
 // 生成物。手で直さない（scripts/update-vscode-icons.sh で作り直す）。
 // 絵は vscode-icons（https://github.com/vscode-icons/vscode-icons）のもの。@iconify-json/vscode-icons 1.2.105 から抜き出し、id に前置きを付けた。
-// アイコンの絵のライセンスは CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/）。gui/frontend/assets/vscode-icons-LICENSE.txt を見ること。
+// アイコンの絵のライセンスは CC BY-SA 4.0（https://creativecommons.org/licenses/by-sa/4.0/）。desktop/src/assets/vscode-icons-LICENSE.txt を見ること。
+
+import type { TreeIconName } from "../features/fileIcons.ts";
 
 /** vscode-icons の絵 1 つ。<svg> の viewBox と中身を持つ。 */
 export interface VscodeIcon {
@@ -9,11 +11,8 @@ export interface VscodeIcon {
   body: string;
 }
 
-/**
- * ファイルツリーの絵。キーは apps/editor/gui/frontend/features/fileIcons.ts の iconFor が返す絵の名前で、
- * allIconNames() の絵だけを持つ（vscodeIcons.test.ts が確かめる）。
- */
-export const VSCODE_ICONS: Record<string, VscodeIcon> = {
+/** ファイルツリーの絵。キーは、apps/editor/gui/frontend/features/fileIcons.ts の iconFor が返しうる絵の名前。 */
+export const VSCODE_ICONS: Readonly<Record<TreeIconName, VscodeIcon>> = {
   "default-file": {
     viewBox: "0 0 32 32",
     body: '<path fill="#c5c5c5" d="M20.414 2H5v28h22V8.586ZM7 28V4h12v6h6v18Z"/>',

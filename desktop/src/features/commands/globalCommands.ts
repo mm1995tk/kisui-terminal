@@ -43,3 +43,40 @@ export function createGlobalCommands(deps: {
     },
   };
 }
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+  const { askerOf } = await import("../../../tests/support/window_commands.ts");
+
+  function setup() {
+    const ran: Command[] = [];
+    const ask = askerOf(
+      createGlobalCommands({ runCommand: (c) => void ran.push(c) }),
+    );
+    return { ran, ask };
+  }
+
+  it("キー操作と同じ Command を動かす。scale は、in・out・reset のほかを断る", async () => {
+    const { ran, ask } = setup();
+    for (const action of ["in", "out", "reset"])
+      expect(await ask("scale", { action })).toStrictEqual({ result: {} });
+    await ask("sidebar.toggle");
+    for (const args of [{ action: "huge" }, {}])
+      expect(await ask("scale", args)).toHaveProperty("error");
+    expect(ran).toStrictEqual([
+      { id: "scale", arg: "in" },
+      { id: "scale", arg: "out" },
+      { id: "scale", arg: "reset" },
+      { id: "sidebar.toggle" },
+    ]);
+  });
+
+  it("リモートの Machine の Pane の頼みは断る", async () => {
+    const { ran, ask } = setup();
+    for (const name of ["sidebar.toggle", "scale"])
+      expect(await ask(name, { action: "in" }, "dev-vm"), name).toHaveProperty(
+        "error",
+      );
+    expect(ran).toStrictEqual([]);
+  });
+}

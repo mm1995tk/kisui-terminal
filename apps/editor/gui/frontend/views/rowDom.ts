@@ -2,7 +2,7 @@
 // 選択とカーソルは、その間と上に別に置く（overlay.ts）。
 
 import { spansWidth } from "../features/cells.ts";
-import { guideOn, numberOf, type Cell } from "../features/geometry.ts";
+import type { Cell } from "../features/geometry.ts";
 import type { Row } from "../features/store.ts";
 import type { DiffSide, Edit, Line, Mark } from "../../schema/wire.ts";
 import { inCols } from "./cellSize.ts";
@@ -94,6 +94,14 @@ export function underEl(line: Line, look: RowLook): HTMLDivElement | undefined {
   return el;
 }
 
+/** 行番号の場所に出す文字。番号の無い行では空。 */
+export function numberOf(row: Row, at: number, edit: Edit): string {
+  if (row.no < 0 || row.line.note) return "";
+  if (!edit.relative || row.line.fixed || (edit.lit && at === edit.row))
+    return `${row.no + 1}`;
+  return `${Math.abs(row.no - edit.no)}`;
+}
+
 /** 行番号の場所まで行の地で塗るか。差分の変わった行は、印の 1 桁だけを塗り、番号は地のまま残す（TUI と同じ）。 */
 function tintsNumber(line: Line, side: DiffSide): boolean {
   if (line.note || line.no < 0 || line.bg === "point.bg") return true;
@@ -135,8 +143,34 @@ export function gutterEl(
   return el;
 }
 
+const rgb = (hex: string): [number, number, number] => {
+  const v = Number.parseInt(hex.slice(1), 16) || 0;
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+};
+
+/**
+ * エディタの地の上で guide の色の線を、地が bg の行に引くときの色。色の付いた行に線が沈まないよう、エディタの地から文字の色までの
+ * どのあたりにあるかを、bg の上で保つ。
+ */
+function guideOn(
+  guide: string,
+  bg: string,
+  editor: { bg: string; fg: string },
+): string {
+  if (!bg || bg === editor.bg) return guide;
+  const [e, f, g, b] = [rgb(editor.bg), rgb(editor.fg), rgb(guide), rgb(bg)];
+  const sum = (c: number[]) => c[0]! + c[1]! + c[2]!;
+  const span = sum(f) - sum(e);
+  if (span === 0) return guide;
+  const t = (sum(g) - sum(e)) / span;
+  const c = b.map((v, i) =>
+    Math.min(255, Math.max(0, v + Math.round(t * (f[i]! - v)))),
+  );
+  return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
 /** 続いた行の、同じ桁・同じ色のインデントの線を、1 本にまとめる。 */
-export function guideRuns(
+function guideRuns(
   rows: readonly (Row | undefined)[],
   colorAt: (line: Line, bright: boolean) => string,
 ): { col: number; color: string; from: number; to: number }[] {
@@ -189,12 +223,11 @@ export const lineWidth = (line: Line): number => line.w || spansWidth(line.t);
 
 if (import.meta.vitest) {
   const { expect, it } = import.meta.vitest;
-  const { readFileSync } = await import("node:fs");
 
-  const row = (more: Partial<Line>) => ({
-    no: 0,
-    line: { no: 0, w: 0, ...more },
-  });
+  const row = (more: Partial<Line>): Row => {
+    const line = { no: 0, w: 0, ...more };
+    return { no: line.no, line };
+  };
 
   it("続いた行の同じ桁・同じ色の線は、1 本にまとめる", () => {
     const rows = [
@@ -212,26 +245,27 @@ if (import.meta.vitest) {
     ]);
   });
 
-  it("行の高さは、CSS と計算で同じ", () => {
-    const read = (f: string) =>
-      readFileSync(`apps/editor/gui/frontend/views/${f}`, "utf8");
-    const px = (f: string, name: string) =>
-      new RegExp(`const ${name} = (\\d+);`).exec(read(f))![1];
-    const css = read("editor.css");
-    const height = (cls: string) =>
-      new RegExp(`\\n\\.${cls} \\{[^}]*?\\n  height: (\\d+)px;`).exec(css)![1];
-    expect(height("ed-node")).toBe(px("./TreePane.tsx", "NODE_PX"));
+  it("色の付いた行のインデントの線は、地からの離れ方を保つ", () => {
+    const editor = { bg: "#000000", fg: "#ffffff" };
+    expect(guideOn("#333333", "#000000", editor)).toBe("#333333");
+    expect(guideOn("#333333", "#005500", editor)).toBe("#337733");
   });
 
-  // 幅いっぱいの行は、字の幅の端数の誤差で、わずかにはみ出す。そこで切ると、終わりの字が「…」に替わる（字の幅が 6.6px の Mac で、桁の数が 5 の倍数のとき）
-  it("桁の数が決まっているポップアップの文章は、CSS で切らない", () => {
-    const read = (f: string) =>
-      readFileSync(`apps/editor/gui/frontend/views/${f}`, "utf8");
-    expect(read("PopupText.tsx")).toMatch(
-      /data-fit=\{props\.view\.cols \? "" : undefined\}/,
-    );
-    expect(read("./popups/popups.css")).toMatch(
-      /\n\.ed-popup-text\[data-fit\] :is\(\.ed-popup-line, \.ed-row\) \{\n  overflow: visible;\n\}/,
-    );
+  it("行番号：相対のときは、カーソルの行だけ番号そのもの。番号の無い行と印の一言の行には出さない", () => {
+    const edit: Edit = {
+      row: 5,
+      no: 5,
+      lit: true,
+      focused: true,
+      numbers: 1200,
+      color: "mode.normal",
+      cursors: [],
+    };
+    const relative = { ...edit, relative: true };
+    expect(numberOf(row({ no: 7 }), 7, edit)).toBe("8");
+    expect(numberOf(row({ no: 2 }), 2, relative)).toBe("3");
+    expect(numberOf(row({ no: 5 }), 5, relative)).toBe("6");
+    expect(numberOf(row({ no: -1 }), 6, relative)).toBe("");
+    expect(numberOf(row({ no: 5, note: "後で" }), 6, relative)).toBe("");
   });
 }

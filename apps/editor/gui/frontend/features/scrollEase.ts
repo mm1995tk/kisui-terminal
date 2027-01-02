@@ -2,13 +2,13 @@
 // 速さを途切れさせずに追いかける。動いている途中に近くへ頼まれたとき（Ctrl+D を離してすぐ k など）も、同じに追いかける。頼みは、行の単位で、間隔も届く時刻もばらついて来るので、そのまま動かすとかくつく。
 
 /** 離れた頼みを動かす時間（ms）。 */
-export const EASE_MS = 100;
+const EASE_MS = 100;
 /** この行の数までは、すぐ動かす。 */
-export const SNAP_ROWS = 3;
+const SNAP_ROWS = 3;
 /** 動いている途中なら、この行の数までは、向きが変わっても、間が空いても、今の速さから追いかける。 */
-export const CARRY_ROWS = 10;
+const CARRY_ROWS = 10;
 /** 同じ向きの頼みが、この間隔（ms）までに次々に来れば、続けて頼まれているとみなす。 */
-export const CHAIN_MS = 150;
+const CHAIN_MS = 150;
 /** 追いかける強さ（1/ms）。小さいほど滑らかで、遅れる。同じ速さで続く頼みからは、2 / CHASE ms 遅れて動く。 */
 const CHASE = 0.03;
 /** 追いかけていて、ここまで近づいたら着いたことにする（px）。 */
@@ -185,7 +185,8 @@ if (import.meta.vitest) {
       const e = new ScrollEase();
       expect(e.start(0, p(0), p(700), o)).toStrictEqual(p(0));
       const mid = e.at(EASE_MS / 2)!.top;
-      expect(mid > 350 && mid < 700).toBeTruthy();
+      expect(mid).toBeGreaterThan(350);
+      expect(mid).toBeLessThan(700);
       expect(e.at(EASE_MS)).toStrictEqual(p(700));
       expect(e.active).toBe(false);
       expect(e.at(EASE_MS + 1)).toBeUndefined();
@@ -200,99 +201,82 @@ if (import.meta.vitest) {
       expect(e.at(50 + EASE_MS)).toStrictEqual(p(100));
     });
 
-    /** 頼み asks（時刻と行）が来る間、60Hz で描いたときの、1 コマごとに動いた px。 */
-    const frames = (
-      asks: readonly (readonly [number, number])[],
-      end: number,
-    ) => {
+    /** from ms から、every ms ごとに n 回の頼み（時刻と行）。i 回目（0 から）の行は row(i)。 */
+    const asks = (
+      n: number,
+      every: number,
+      row: (i: number) => number,
+      from = 0,
+    ) =>
+      Array.from({ length: n }, (_, i) => [from + i * every, row(i)] as const);
+
+    /** 頼みが来る間、60Hz で描いたときの、1 コマごとに動いた px。 */
+    const frames = (list: ReturnType<typeof asks>, end: number) => {
       const e = new ScrollEase();
-      const left = [...asks];
+      const left = [...list];
       const moved: number[] = [];
       let at = p(0);
       for (let t = 0; t <= end; t += 1000 / 60) {
         const was = at.top;
         while (left.length > 0 && left[0]![0] <= t) {
           const [time, row] = left.shift()!;
-          at = e.start(time, at, p(row * 14), o);
+          at = e.start(time, at, p(row * o.rowPx), o);
         }
         at = e.at(t) ?? at;
         moved.push(at.top - was);
       }
-      return { moved, at: at.top, active: e.active };
+      return { moved, row: at.top / o.rowPx, active: e.active };
     };
 
     it("1 行ずつの頼みが続く間は、届く間隔がばらついても、速さをそろえて動かす", () => {
       // 17ms ごとの頼みが、50ms ごとにまとまって届く
-      const asks = Array.from(
-        { length: 90 },
-        (_, i) => [Math.ceil((i * 17) / 50) * 50, i + 1] as const,
+      const bunched = asks(90, 17, (i) => i + 1).map(
+        ([time, row]) => [Math.ceil(time / 50) * 50, row] as const,
       );
-      const { moved, at, active } = frames(asks, 2000);
+      const { moved, row, active } = frames(bunched, 2000);
       const steady = moved.slice(20, 80);
       const mean = steady.reduce((a, b) => a + b) / steady.length;
-      expect(
-        Math.abs(mean - (14 * 1000) / 60 / 17) < 0.5,
-        `${mean}`,
-      ).toBeTruthy();
-      for (const d of steady)
-        expect(Math.abs(d - mean) < mean / 3, `${d}`).toBeTruthy();
+      expect(Math.abs(mean - (o.rowPx * 1000) / 60 / 17)).toBeLessThan(0.5);
+      expect(Math.min(...steady)).toBeGreaterThan((mean * 2) / 3);
+      expect(Math.max(...steady)).toBeLessThan((mean * 4) / 3);
       // 行き過ぎも戻りもせず、最後の行にちょうど着く
-      expect(moved.every((d) => d >= 0)).toBeTruthy();
-      expect(at).toBe(90 * 14);
+      expect(Math.min(...moved)).toBeGreaterThanOrEqual(0);
+      expect(row).toBe(90);
       expect(active).toBe(false);
     });
 
     it("半画面ずつの頼みが続いても、止まりかけない", () => {
-      const asks = Array.from(
-        { length: 30 },
-        (_, i) => [i * 33, i * 25] as const,
+      const { moved } = frames(
+        asks(30, 33, (i) => i * 25),
+        950,
       );
-      const steady = frames(asks, 950).moved.slice(20, 50);
-      expect(
-        Math.min(...steady) > Math.max(...steady) * 0.6,
-        `${steady}`,
-      ).toBeTruthy();
+      const steady = moved.slice(20, 50);
+      expect(Math.min(...steady)).toBeGreaterThan(Math.max(...steady) * 0.6);
     });
 
     it("続く頼みの出だしで、止まらない", () => {
-      const asks = Array.from(
-        { length: 12 },
-        (_, i) => [i * 33, i + 1] as const,
+      const { moved } = frames(
+        asks(12, 33, (i) => i + 1),
+        400,
       );
       // 2 行目が届いてからは、毎コマ動く
-      const moving = frames(asks, 400).moved.slice(3, 20);
-      expect(Math.min(...moving) > 2, `${moving}`).toBeTruthy();
+      expect(Math.min(...moved.slice(3, 20))).toBeGreaterThan(2);
     });
 
-    /** Ctrl+D を押したままにした後、gap ms 空けて、k で上へ 1 行ずつ動かす。 */
-    const turn = (gap: number) => {
-      const down = Array.from(
-        { length: 25 },
-        (_, i) => [i * 16, i + 1] as const,
-      );
-      const from = 24 * 16 + gap;
-      const up = Array.from(
-        { length: 9 },
-        (_, i) => [from + i * 33, 24 - i] as const,
-      );
-      return frames([...down, ...up], 1200);
-    };
-
-    it("動いている途中に近くへ頼まれたら、飛ばずに、今の速さから向かい直す", () => {
-      for (const gap of [20, 60, 100, 180]) {
-        const { moved, at, active } = turn(gap);
+    it.each([20, 60, 100, 180])(
+      "動いている途中（Ctrl+D を離して %sms 後）に近くへ頼まれたら、飛ばずに、今の速さから向かい直す",
+      (gap) => {
+        const down = asks(25, 16, (i) => i + 1);
+        const up = asks(9, 33, (i) => 24 - i, 24 * 16 + gap);
+        const { moved, row, active } = frames([...down, ...up], 1200);
         // Ctrl+D の間は、1 コマに 1 行ほど（14px）動く
-        for (const d of moved)
-          expect(Math.abs(d) < 18, `${gap}: ${moved}`).toBeTruthy();
+        expect(Math.max(...moved.map(Math.abs))).toBeLessThan(18);
         const jolts = moved.slice(1).map((d, i) => Math.abs(d - moved[i]!));
-        expect(
-          Math.max(...jolts.slice(20)) < 14,
-          `${gap}: ${moved}`,
-        ).toBeTruthy();
-        expect(at).toBe(16 * 14);
+        expect(Math.max(...jolts.slice(20))).toBeLessThan(14);
+        expect(row).toBe(16);
         expect(active).toBe(false);
-      }
-    });
+      },
+    );
 
     it("間の空いた頼みは、続きとみなさない", () => {
       const e = new ScrollEase();

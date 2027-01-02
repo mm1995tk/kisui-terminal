@@ -2,13 +2,18 @@
 import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
 import type { FooterRow } from "#desktop/features/commands/placeKeys.ts";
 
-/** "Ctrl+Shift+Tab" のように書いたキーを押す。大文字と `?` は、Shift も押している。more は、変換中・押したままなど */
+/** "Ctrl+Shift+Tab"・"Ctrl++"・"Space" のように書いたキーを押す。大文字と `?` は、Shift も押している。more は、変換中・押したままなど */
 export function press(keys: string, more: Partial<KeyLike> = {}): KeyLike {
-  const parts = keys.split("+");
-  const key = parts.pop()!;
+  const parts = keys.replace(/\+\+$/, "+plus").split("+");
+  const name = parts.pop() || "plus";
+  const key = name === "plus" ? "+" : name === "Space" ? " " : name;
   return {
     key,
-    code: /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key,
+    code: /^[a-z]$/i.test(key)
+      ? `Key${key.toUpperCase()}`
+      : /^\d$/.test(key)
+        ? `Digit${key}`
+        : name,
     ctrlKey: parts.includes("Ctrl"),
     shiftKey: parts.includes("Shift") || /^[A-Z?]$/.test(key),
     altKey: parts.includes("Alt"),

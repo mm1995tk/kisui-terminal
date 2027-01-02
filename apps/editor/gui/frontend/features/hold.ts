@@ -1,11 +1,11 @@
 // 手元に持っておく行の範囲を決める。スクロールは手元の行だけで動くので、返事に時間がかかっても足りなくならないうちに、続きを頼む。
 
 /** 進む向きに持っておく行の数。1 秒に 640 行進んでも、頼み直すまでに 0.8 秒ある。 */
-export const AHEAD = 1000;
+const AHEAD = 1000;
 /** 戻る向きに持っておく行の数。 */
-export const BEHIND = 400;
+const BEHIND = 400;
 /** 見えている所の行が無いとき、先に頼む前後の行の数。少ない行だけ先にもらい、早く出す。 */
-export const NEAR = 150;
+const NEAR = 150;
 
 /** 行の範囲 [from, to)。 */
 export interface Range {
@@ -122,24 +122,21 @@ if (import.meta.vitest) {
     it("行の間 100ms で届くまま、1 秒に 640 行進んでも、見えている行が切れない", () => {
       const h = new Holder();
       let have = r(0, 1050);
-      let coming: { at: number; r: { from: number; to: number } }[] = [];
+      let coming: { at: number; r: Range }[] = [];
       let asks = 0;
       for (let ms = 0; ms < 20_000; ms += 16) {
         const top = Math.floor((ms * 640) / 1000);
         for (const c of coming.filter((c) => c.at <= ms)) have = c.r;
         coming = coming.filter((c) => c.at > ms);
         const seen = r(top, top + 60);
-        expect(
-          have.from <= seen.from && have.to >= seen.to,
-          `${top} 行目`,
-        ).toBeTruthy();
+        expect(inside(seen, have), `${top} 行目`).toBe(true);
         const ask = h.next(seen, true, have, TOTAL);
         if (ask) {
           asks++;
           coming.push({ at: ms + 100, r: ask });
         }
       }
-      expect(asks < 40, `${asks} 回頼んだ`).toBeTruthy();
+      expect(asks).toBeLessThan(40);
     });
   });
 }

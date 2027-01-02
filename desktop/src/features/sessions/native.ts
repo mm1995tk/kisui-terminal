@@ -55,7 +55,7 @@ export interface GuiConfig {
   machines: ConfigMachine[];
   /** 内蔵ブラウザのタブを使うか（[gui.browser] enabled。初めは使わない） */
   browser: boolean;
-  /** 設定で足した Shortcut（[gui.shortcuts]。キーの順。書き方と使えるコマンドかは commands.ts の setUserShortcuts が確かめる） */
+  /** 設定で足した Shortcut（[gui.shortcuts]。キーの順。書き方と使えるコマンドかは shortcuts.ts の setUserShortcuts が確かめる） */
   shortcuts: { key: string; command: string; source: number }[];
   /** [gui.browser] passkey_sites に書いたが、公開サフィックス（.com・.github.io）なので使わない項目（書いた形のまま。Notice に出す） */
   passkeyRejected: string[];

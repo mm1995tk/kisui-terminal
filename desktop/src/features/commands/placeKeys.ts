@@ -3,7 +3,7 @@
 // 実際にキーを受ける判定は、場所ごとのファイル（apps/media-viewer/ui/features/media.ts・apps/media-viewer/ui/views/imageView.ts・
 // features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/ui/features/bookmarks.ts・features/workspace-context/keys.ts・features/clipboard/history.ts・views/main-window/sidebar/switcher/switcherKey.ts・
 // views/main-window/dialogs/tab-window/panesDialogKey.ts・apps/db-client/ui/views/dbWindowKey.ts・apps/browser/ui/views/browserWindowKey.ts・apps/db-client/ui/features/keys.ts）にあり、
-// placeKeys.test.ts（Workspace switcher は switcherKey.ts のテスト、ターミナルのタブの Dialog は panesDialogKey.ts のテスト、DB のタブの Dialog は dbWindowKey.ts のテスト、ブラウザのタブの Dialog は browserWindowKey.ts のテスト）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
+// desktop/tests/place_keys.ts（Workspace switcher は switcherKey.ts のテスト、ターミナルのタブの Dialog は panesDialogKey.ts のテスト、DB のタブの Dialog は dbWindowKey.ts のテスト、ブラウザのタブの Dialog は browserWindowKey.ts のテスト）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
 // まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。
 // 場所のキーはリーダーには載せない（その場所の中だけで効く）。キーを足すときは、判定と、ここの表と、docs/key-design.md を直す。
@@ -71,7 +71,7 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /**
  * 場所ごとの、`?` の一覧に出す行の表。キーを実際に受けるのは各場所の判定（apps/media-viewer/ui/features/media.ts など）で、
- * placeKeys.test.ts が、表のキーを判定が受けることを確かめる。
+ * desktop/tests/place_keys.ts が、表のキーを判定が受けることを確かめる。
  */
 const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
   video: {
@@ -752,4 +752,134 @@ export function placeOf(
 ): Place | undefined {
   const p = el?.closest?.("[data-place]")?.dataset.place;
   return p && PLACES.has(p) ? (p as Place) : undefined;
+}
+
+if (import.meta.vitest) {
+  const { afterEach, describe, expect, it } = import.meta.vitest;
+  const { setLang } = await import("../../i18n/index.ts");
+  const { composing, press, presses } =
+    await import("../../../tests/support/keys.ts");
+
+  afterEach(() => setLang("en"));
+
+  it("表は、使うときの言語で出る（読み込みの時点で英語に固めない）。操作の名前は、日本語の Dialog でも英語のまま", () => {
+    expect(placeKeys().machines.lead).toMatch(/^Keys that work only/);
+    setLang("ja");
+    expect(placeKeys().machines.lead).toBe(
+      "リーダーの m で開くマシンのダイアログの中だけで効くキーです。",
+    );
+    expect(placeKeys().machines.title).toBe("Machine dialog");
+  });
+
+  it("Dialog でない場所は、リーダーが効くペインと、その中の場所だけ。Dialog の表には、`?`（キーの一覧）と Esc の行がある", () => {
+    const places = Object.keys(placeKeys()) as Place[];
+    expect(new Set(places.filter((p) => !isWindowPlace(p)))).toStrictEqual(
+      new Set<Place>([
+        "video",
+        "image",
+        "list",
+        "emptyTab",
+        "db",
+        "dbResult",
+        "dbTree",
+        "proxy",
+        "proxyEdit",
+      ]),
+    );
+    for (const p of places.filter(isWindowPlace))
+      expect(
+        placeKeys()[p].rows.map((r) => r.keys),
+        p,
+      ).toStrictEqual(expect.arrayContaining(["?", "Esc"]));
+  });
+
+  it("pickOnlyRows（選ぶだけの小さな Dialog の Key footer。#489）は、見出しだけの 1 行。選ぶ Dialog の表には、どの Dialog でも同じキーと、その別のキーしか無い", () => {
+    expect(pickOnlyRows("Mascot")).toStrictEqual([
+      { title: "Mascot", items: [] },
+    ]);
+    expect(placeKeys().picker.rows.map((r) => r.keys)).toStrictEqual([
+      "j k / ↓ ↑",
+      "g G / Home End",
+      "Ctrl+J / Ctrl+K",
+      "Enter",
+      "?",
+      "Esc",
+    ]);
+  });
+
+  it("placeItem は、表の行からキーと probes を引く。表に無い行は投げる", () => {
+    expect(placeItem("browserWindow", "h / ←", "back", ["h"])).toStrictEqual({
+      keys: ["h"],
+      label: "back",
+      probes: ["h", "ArrowLeft"],
+    });
+    expect(placeItem("browserWindow", "+ =", "zoom").keys).toStrictEqual([
+      "+",
+      "=",
+    ]);
+    expect(() => placeItem("picker", "x", "")).toThrow(/picker/);
+  });
+
+  describe("basicHints（Dialog の Key footer の基本操作）", () => {
+    it.each<[Parameters<typeof basicHints>[0], string[][]]>([
+      // 選ぶ → 移る → 決める → `?` → やめる・閉じる の順。Esc の名前だけが、やめるか閉じるかで変わる
+      [
+        {
+          move: [{ keys: ["l"], label: "tabs" }],
+          decide: "go",
+          end: "close",
+        },
+        [
+          ["j k", "select"],
+          ["l", "tabs"],
+          ["Enter", "go"],
+          ["?", "key list"],
+          ["Esc", "close"],
+        ],
+      ],
+      // 決めるものが無い Dialog は Enter を、`?` が効かない間は `?` を出さない。字を打つ Dialog は ↓ ↑ で選ぶ
+      [
+        { select: ["↓", "↑"], help: false, end: "cancel" },
+        [
+          ["↓ ↑", "select"],
+          ["Esc", "cancel"],
+        ],
+      ],
+    ])("%j", (o, want) => {
+      // 操作の名前は、日本語の Dialog でも英語
+      setLang("ja");
+      expect(
+        basicHints(o).map((h) => [h.keys.join(" "), h.label]),
+      ).toStrictEqual(want);
+    });
+  });
+
+  it("listStep は、Ctrl+J を次（1）、Ctrl+K を前（-1）にする。入力欄に打つ字、ほかの修飾キーを重ねたもの（Ctrl+Shift+K はリーダー）、変換中は受けない", () => {
+    expect(listStep(press("Ctrl+j"))).toBe(1);
+    expect(listStep(press("Ctrl+k"))).toBe(-1);
+    // Caps Lock などで大文字でも同じ
+    expect(listStep(press("Ctrl+J", { shiftKey: false }))).toBe(1);
+    for (const [k, e] of presses(
+      "j k Ctrl+n Ctrl+Shift+K Ctrl+Alt+k Ctrl+Cmd+j",
+    ))
+      expect(listStep(e), k).toBe(0);
+    for (const e of composing("Ctrl+j")) expect(listStep(e)).toBe(0);
+  });
+
+  it("isHelpKey は、`?` の字が出るキー。ほかの修飾キーを重ねたものと、変換中は受けない", () => {
+    expect(isHelpKey(press("?"))).toBe(true);
+    for (const [k, e] of presses("/ Ctrl+? Cmd+? Alt+?"))
+      expect(isHelpKey(e), k).toBe(false);
+    for (const e of composing("?")) expect(isHelpKey(e)).toBe(false);
+  });
+
+  it("placeOf は、フォーカスがある要素か祖先の data-place の場所。無い・知らない・一覧（list）なら undefined", () => {
+    const el = (place?: string) => ({
+      closest: (s: string) =>
+        s === "[data-place]" && place ? { dataset: { place } } : null,
+    });
+    expect(placeOf(el("dbTree"))).toBe("dbTree");
+    for (const e of [el(), el("other"), el("list"), null])
+      expect(placeOf(e)).toBeUndefined();
+  });
 }
