@@ -45,7 +45,7 @@ export function withSchemaPref(
 // ---- 記録 ----
 
 /** localStorage のキー。 */
-export const DB_SCHEMA_PREFS_KEY = "kisui-terminal.dbSchemaPrefs";
+const DB_SCHEMA_PREFS_KEY = "kisui-terminal.dbSchemaPrefs";
 
 /** 記録の形の版。形を変えたら上げる（読めない版の記録は捨てる）。 */
 const FORMAT_VERSION = 1;
@@ -61,7 +61,7 @@ export function loadSchemaPrefs(store: KeyValueStore | undefined): SchemaPrefs {
 }
 
 /** 記録の形を確かめる。形の違うものは捨てる。 */
-export function parseSchemaPrefs(v: unknown): SchemaPrefs {
+function parseSchemaPrefs(v: unknown): SchemaPrefs {
   if (typeof v !== "object" || v === null) return {};
   const o = v as { version?: unknown; connections?: unknown };
   if (o.version !== FORMAT_VERSION) return {};
@@ -160,67 +160,37 @@ export function onlySchema(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-
-  function memStore(): KeyValueStore & { data: Map<string, string> } {
-    const data = new Map<string, string>();
-    return {
-      data,
-      getItem: (k) => data.get(k) ?? null,
-      setItem: (k, v) => void data.set(k, v),
-    };
-  }
-
-  /** スキーマ names（テーブルは無い）の一覧。defaultSchema を渡さなければ、フィールドが無い（古い kisui serve）。 */
-  function catalogOf(
-    names: readonly string[],
-    extra: Partial<DbCatalog> = {},
-  ): DbCatalog {
-    return {
-      truncated: false,
-      schemas: names.map((name) => ({ name, tables: [] })),
-      ...extra,
-    };
-  }
+  const { fullStore, memStore } =
+    await import("../tests/support/key_value_store.ts");
 
   describe("connectionKey（接続を見分ける名前）", () => {
-    it("マシン・接続の名前・変種のどれかが違えば、別の接続", () => {
+    it("マシン・接続の名前・変種のどれかが違えば、別の接続。変種が無いのと空は同じ", () => {
       const base = { target: "@local", connection: "shop" };
-      const keys = [
-        connectionKey(base),
-        connectionKey({ ...base, target: "dev" }),
-        connectionKey({ ...base, connection: "blog" }),
-        connectionKey({ ...base, variant: "prod" }),
+      const others = [
+        { ...base, target: "dev" },
+        { ...base, connection: "blog" },
+        { ...base, variant: "prod" },
+        // 名前の中の区切りの字で、別の接続と重ならない
+        { target: 'a","b', connection: "c" },
+        { target: "a", connection: 'b","c' },
       ];
+      const keys = [base, ...others].map(connectionKey);
       expect(new Set(keys).size).toBe(keys.length);
-    });
-
-    it("タブが違っても、同じ接続なら同じ。変種が無いのと空は同じ", () => {
-      expect(connectionKey({ target: "@local", connection: "shop" })).toBe(
-        connectionKey({ target: "@local", connection: "shop", variant: "" }),
-      );
-    });
-
-    it("名前の中の区切りの字で、別の接続と重ならない", () => {
-      expect(connectionKey({ target: 'a","b', connection: "c" })).not.toBe(
-        connectionKey({ target: "a", connection: 'b","c' }),
-      );
+      expect(connectionKey({ ...base, variant: "" })).toBe(keys[0]);
     });
   });
 
   describe("withSchemaPref（接続 1 つの分を変える）", () => {
-    it("渡したものだけを変え、ほかの接続の分は残す", () => {
+    it("渡したものだけを変え、ほかの接続の分は残す。null なら、その接続を除く", () => {
       const all = { a: { schema: "app" }, b: { schema: "x" } };
       expect(withSchemaPref(all, "b", { schema: "audit" })).toStrictEqual({
         a: { schema: "app" },
         b: { schema: "audit" },
       });
-      expect(all).toStrictEqual({ a: { schema: "app" }, b: { schema: "x" } });
-    });
-
-    it("schema の null は、その接続を除く", () => {
-      expect(
-        withSchemaPref({ a: { schema: "app" } }, "a", { schema: null }),
-      ).toStrictEqual({});
+      expect(withSchemaPref(all, "b", { schema: null })).toStrictEqual({
+        a: { schema: "app" },
+      });
+      expect(all.b).toStrictEqual({ schema: "x" });
       expect(withSchemaPref({}, "a", { schema: null })).toStrictEqual({});
     });
   });
@@ -228,99 +198,80 @@ if (import.meta.vitest) {
   describe("loadSchemaPrefs・saveSchemaPrefs（接続ごとの記録）", () => {
     it("書いたものを読める（アプリを開き直しても残る）", () => {
       const store = memStore();
-      const key = connectionKey({ target: "@local", connection: "shop" });
-      const prefs = withSchemaPref({}, key, { schema: "audit" });
+      const prefs = { a: { schema: "audit" } };
       saveSchemaPrefs(store, prefs);
-      expect(loadSchemaPrefs(store)).toStrictEqual({
-        [key]: { schema: "audit" },
-      });
+      expect(loadSchemaPrefs(store)).toStrictEqual(prefs);
       expect(JSON.parse(store.data.get(DB_SCHEMA_PREFS_KEY)!)).toStrictEqual({
         version: 1,
-        connections: { [key]: { schema: "audit" } },
+        connections: prefs,
       });
     });
 
-    it("無い・壊れている・版が違う・形が違うときは空", () => {
+    it.each([
+      ["無い", undefined, {}],
+      ["壊れている", "{", {}],
+      ["null", "null", {}],
+      ["版が違う", '{"version":2,"connections":{"a":{"schema":"x"}}}', {}],
+      ["接続が無い", '{"version":1,"connections":null}', {}],
+      [
+        "形の違う分だけを捨てる",
+        '{"version":1,"connections":{"a":{"schema":1},"b":{"schema":"x","all":false},"c":"x","d":{"schema":""}}}',
+        { b: { schema: "x" } },
+      ],
+    ])("読めない記録は空：%s", (_, raw, want) => {
       const store = memStore();
-      expect(loadSchemaPrefs(store)).toStrictEqual({});
+      if (raw !== undefined) store.setItem(DB_SCHEMA_PREFS_KEY, raw);
+      expect(loadSchemaPrefs(store)).toStrictEqual(want);
+    });
+
+    it("置き場が無くても・書けなくても投げない", () => {
       expect(loadSchemaPrefs(undefined)).toStrictEqual({});
-      store.setItem(DB_SCHEMA_PREFS_KEY, "{");
-      expect(loadSchemaPrefs(store)).toStrictEqual({});
-      expect(
-        parseSchemaPrefs({ version: 2, connections: { a: { schema: "x" } } }),
-      ).toStrictEqual({});
-      expect(parseSchemaPrefs({ version: 1, connections: null })).toStrictEqual(
-        {},
-      );
-      expect(parseSchemaPrefs(null)).toStrictEqual({});
-    });
-
-    it("形の違う分だけを捨てる", () => {
-      expect(
-        parseSchemaPrefs({
-          version: 1,
-          connections: {
-            a: { schema: 1, all: "yes" },
-            b: { schema: "x", all: false },
-            c: "x",
-            d: { schema: "", all: true },
-          },
-        }),
-      ).toStrictEqual({ b: { schema: "x" } });
-    });
-
-    it("書けなくても投げない", () => {
-      const store: KeyValueStore = {
-        getItem: () => null,
-        setItem: () => {
-          throw new Error("full");
-        },
-      };
-      saveSchemaPrefs(store, { a: { schema: "x" } });
       saveSchemaPrefs(undefined, { a: { schema: "x" } });
+      saveSchemaPrefs(fullStore, { a: { schema: "x" } });
     });
   });
 
+  /**
+   * スキーマ audit・public の一覧。defaultSchema は DB の既定のスキーマ（MySQL で DB を指定せずに接続したら null。
+   * 返さない古い kisui serve は undefined）。
+   */
+  const catalogOf = (defaultSchema?: string | null): DbCatalog => ({
+    truncated: false,
+    schemas: ["audit", "public"].map((name) => ({ name, tables: [] })),
+    ...(defaultSchema === undefined ? {} : { defaultSchema }),
+  });
+  /** 既定のスキーマが一覧に無い・分からない一覧 */
+  const unclear = [catalogOf(null), catalogOf("gone"), catalogOf()];
+
   describe("schemaChoices（ドロップダウンの中身）", () => {
-    it("選んでいなければ、DB の既定のスキーマを示す", () => {
-      const c = catalogOf(["audit", "public"], { defaultSchema: "public" });
-      expect(schemaChoices(c, undefined)).toStrictEqual({
-        options: ["audit", "public"],
+    it("選んでいるスキーマを示す。選んでいなければ、DB の既定のスキーマ", () => {
+      const options = ["audit", "public"];
+      expect(schemaChoices(catalogOf("public"), undefined)).toStrictEqual({
+        options,
         selected: "public",
       });
-    });
-
-    it("選んでいれば、それを示す", () => {
-      const c = catalogOf(["audit", "public"], { defaultSchema: "public" });
-      expect(schemaChoices(c, "audit")).toStrictEqual({
-        options: ["audit", "public"],
+      expect(schemaChoices(catalogOf("public"), "audit")).toStrictEqual({
+        options,
         selected: "audit",
       });
     });
 
-    it("DB の既定のスキーマが一覧に無い（null・一覧の外・返さない古い kisui serve）ときは、先頭に「DB の既定」を置く", () => {
-      for (const extra of [
-        { defaultSchema: null },
-        { defaultSchema: "gone" },
-        {},
-      ] as const) {
-        const c = catalogOf(["audit", "public"], extra);
+    it("DB の既定のスキーマが一覧に無いときは、先頭に「DB の既定」を置く", () => {
+      const options = [null, "audit", "public"];
+      for (const c of unclear) {
         expect(schemaChoices(c, undefined)).toStrictEqual({
-          options: [null, "audit", "public"],
+          options,
           selected: null,
         });
         expect(schemaChoices(c, "audit")).toStrictEqual({
-          options: [null, "audit", "public"],
+          options,
           selected: "audit",
         });
       }
     });
 
     it("選んだスキーマが一覧に無ければ（一覧が途中で切れている）、後ろに足して示す", () => {
-      const c = catalogOf(["audit", "public"], {
-        defaultSchema: "public",
-        truncated: true,
-      });
+      const c = { ...catalogOf("public"), truncated: true };
       expect(schemaChoices(c, "zzz")).toStrictEqual({
         options: ["audit", "public", "zzz"],
         selected: "zzz",
@@ -330,34 +281,25 @@ if (import.meta.vitest) {
 
   describe("chosenFor（ドロップダウンで選んだときに覚えるスキーマ）", () => {
     it("DB の既定のスキーマと「DB の既定」は覚えない。ほかは覚える", () => {
-      const c = catalogOf(["audit", "public"], { defaultSchema: "public" });
-      expect(chosenFor(c, "public")).toBeNull();
-      expect(chosenFor(c, "audit")).toBe("audit");
-      const old = catalogOf(["audit", "public"]);
-      expect(chosenFor(old, null)).toBeNull();
-      expect(chosenFor(old, "public")).toBe("public");
+      expect(chosenFor(catalogOf("public"), "public")).toBeNull();
+      expect(chosenFor(catalogOf("public"), "audit")).toBe("audit");
+      expect(chosenFor(catalogOf(), null)).toBeNull();
+      expect(chosenFor(catalogOf(), "public")).toBe("public");
     });
   });
 
   describe("onlySchema（木に出すスキーマ）", () => {
-    const c = catalogOf(["audit", "public"], { defaultSchema: "public" });
-
     it("木の上の欄が示すスキーマだけ（選んでいなければ DB の既定）", () => {
-      expect(onlySchema(c, undefined)).toBe("public");
-      expect(onlySchema(c, "audit")).toBe("audit");
+      expect(onlySchema(catalogOf("public"), undefined)).toBe("public");
+      expect(onlySchema(catalogOf("public"), "audit")).toBe("audit");
+      expect(onlySchema(catalogOf(), "audit")).toBe("audit");
     });
 
     it("示すスキーマが無い・一覧に無いときは、すべてのスキーマ（木を空にしない）", () => {
-      // DB の既定のスキーマを返さない古い kisui serve
-      expect(onlySchema(catalogOf(["a", "b"]), undefined)).toBeUndefined();
-      // MySQL で DB を指定せずに接続した
-      expect(
-        onlySchema(catalogOf(["a"], { defaultSchema: null }), undefined),
-      ).toBeUndefined();
+      for (const c of unclear) expect(onlySchema(c, undefined)).toBeUndefined();
       // 選んだスキーマが、途中で切れた一覧に無い
-      expect(onlySchema({ ...c, truncated: true }, "zzz")).toBeUndefined();
-      // 古い kisui serve でも、選んだスキーマが一覧にあれば絞る
-      expect(onlySchema(catalogOf(["a", "b"]), "b")).toBe("b");
+      const cut = { ...catalogOf("public"), truncated: true };
+      expect(onlySchema(cut, "zzz")).toBeUndefined();
     });
   });
 }

@@ -30,7 +30,6 @@ import {
   besideRight,
   FLOAT_FRAME,
   floatsOver,
-  groundPath,
   insidePane,
   mayFocusPage,
   OVERLAY_SELECTORS,
@@ -39,9 +38,11 @@ import {
   pageBounds,
   pageRadius,
   placeIn,
+  rectOf,
   type Bounds,
   type Placement,
 } from "./overlay.ts";
+import { createPageLayers } from "./page_layers.ts";
 
 /** 子の webview 1 つの様子。 */
 interface View {
@@ -67,11 +68,6 @@ interface Over {
 const rectsOf = (selector: string): Bounds[] =>
   [...document.querySelectorAll(selector)].map(rectOf);
 
-function rectOf(el: Element): Bounds {
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
-}
-
 /** 四角（rectOf で測ったもの）を、native 側に渡す場所にする。四角を数えた viewport の、今の大きさを添える */
 function placeOf(b: Bounds, zoom: number): Placement {
   return placeIn(
@@ -96,7 +92,7 @@ export interface PageStatus {
 }
 
 /** 画面の並びが変わるのを、ページが先に動くまで待つ長さの上限（ミリ秒）。native 側が答えなくても、画面は変える */
-export const AHEAD_MS = 100;
+const AHEAD_MS = 100;
 
 /** createPageViews が返す持ち物。 */
 export type PageViews = ReturnType<typeof createPageViews>;
@@ -155,9 +151,7 @@ export function createPageViews(props: {
   const {
     closeTabView,
     discardTabView,
-    enableOverlay,
     focusTab,
-    layerTab,
     moveTab,
     openTab,
     showTabView,
@@ -185,20 +179,23 @@ export function createPageViews(props: {
   /** 画面の並びが変わる前に、ページだけを先に動かしているか（moveAhead）。その間、見回りはページを動かさない */
   let ahead = false;
 
-  /** ページの上に浮かべるものを、縮めずに重ねられるか（macOS。native 側が答える）。分かるまでは false（縮めて避ける） */
-  let native = false;
-  /** 今、前に出している層。native 側に頼んでいない・ページを出していなければ null */
-  let front: "ui" | "pages" | null = null;
-  /** 画面より前に出してあるページ */
-  const inFront = new Set<string>();
-  /** 見回り（tick）が最後に見た、浮かべるものがページに重なっているか（重なっている間は、ページにキーを向けない） */
-  let floatingNow = false;
-  let layerBusy = false;
-  // 消えた画面が描かれるまで、ダイアログと浮かべるものを、まだ出ているものとして扱う（overlay.ts の PAINT_FRAMES）
+  // 消えた画面が描かれるまで、ダイアログを、まだ出ているものとして扱う（overlay.ts の PAINT_FRAMES）
   const modalLingers = createLinger();
-  const floatLingers = createLinger();
-  /** releaseLayer のたびに増やす（頼んでいる間に放した古い答えを捨てる） */
-  let layerGen = 0;
+  const layers = createPageLayers({
+    os: props.os,
+    ground: props.ground,
+    placesOf: (ids) =>
+      ids.flatMap((id) => {
+        const area = areaOf(id);
+        // 浮かべるものでは縮めない（重ねられる OS だけが、地をくり抜く）
+        return (area && pageBounds(area, [], false, topOf(id, area))) ?? [];
+      }),
+    onPagesFront: () => {
+      // 画面を前に出した（キーも画面に向いた）あと、ページを前に戻すとき、画面のどこにもキーが無ければ、ページに戻す
+      if (wantFocus === null && nothingFocused())
+        wantFocus = untrack(props.active) ?? null;
+    },
+  });
 
   /** 出しているタブ id のページを置ける四角（枠の中。CSS ピクセル）。枠がまだ無ければ undefined */
   const areaOf = (id: string): Bounds | undefined => {
@@ -228,11 +225,16 @@ export function createPageViews(props: {
     const areaRect = areaOf(id);
     if (!areaRect) return { b: null, floating: false };
     const top = topOf(id, areaRect);
-    const around = aroundFloat(areaRect, over.float, inFloat(id), native);
+    const around = aroundFloat(
+      areaRect,
+      over.float,
+      inFloat(id),
+      layers.native(),
+    );
     const floats = [...over.others, ...around.floats];
     const b = pageBounds(
       areaRect,
-      native ? [] : floats,
+      layers.native() ? [] : floats,
       modal || around.under,
       top,
     );
@@ -243,7 +245,9 @@ export function createPageViews(props: {
     return {
       b: b && placeOf(b, props.zoom()),
       floating:
-        native && b !== null && (holding() || floatsOver(areaRect, floats)),
+        layers.native() &&
+        b !== null &&
+        (holding() || floatsOver(areaRect, floats)),
       hiddenBy: b ? undefined : hiddenBy(),
     };
   }
@@ -273,109 +277,10 @@ export function createPageViews(props: {
     document.querySelectorAll(OVERLAY_SELECTORS.hold).length > 0;
   const modalOpen = () => document.querySelector("dialog[open]") !== null;
 
-  /** 画面を前に出している間だけ、ページの場所を透かして、すりガラスの色をかぶせる（browser.css） */
-  function setFrost(on: boolean) {
-    const root = document.documentElement;
-    if (on) root.dataset.pageOverlay = "";
-    else {
-      delete root.dataset.pageOverlay;
-      // 地に空けた穴を、ふさぐ
-      props.ground()?.style.removeProperty("clip-path");
-    }
-  }
-
-  /**
-   * ページが画面より前にある間、印を付ける。ページの上へ動かすものは、これが消えてから動かし始める
-   * （Workspace switcher。views/main-window/sidebar/switcher/slide.ts）
-   */
-  function setPagesFront(on: boolean) {
-    const root = document.documentElement;
-    if (on) root.dataset.pagesFront = "";
-    else delete root.dataset.pagesFront;
-  }
-
-  const frosted = () =>
-    document.documentElement.dataset.pageOverlay !== undefined;
-
-  /** 透かしている間、ページのまわりの地に、ページ ids の所だけ穴を空ける */
-  function cutGround(ids: readonly string[]) {
-    const el = props.ground();
-    if (!el || !frosted()) return;
-    const path = groundPath(
-      rectOf(el),
-      ids.flatMap((id) => {
-        const area = areaOf(id);
-        // 浮かべるものでは縮めない（重ねられる OS だけが、地をくり抜く）
-        return (area && pageBounds(area, [], false, topOf(id, area))) ?? [];
-      }),
-      pageRadius(),
-    );
-    if (el.style.clipPath !== path) el.style.clipPath = path;
-  }
-
-  /**
-   * 前に出す層を、floating に合わせる。ids は、今見せているページ（1 つ以上）。画面が前にある間は、
-   * いつも透かしておく（透かしていない画面が前にあると、その間、ページの場所が空いて見える）。画面を前に出すときは、透かして
-   * から次のフレームで native 側に頼み、ページを前に戻すときは、native 側の切り替えが済んでから透かしをやめる。
-   */
-  function setLayer(ids: readonly string[], floating: boolean) {
-    if (!native || layerBusy) return;
-    // 画面を前に出すのは 1 回でよい（どのページよりも前に出る）。ページは 1 つずつ前に出す
-    const todo = floating
-      ? front === "ui"
-        ? []
-        : ids.slice(0, 1)
-      : ids.filter((id) => !inFront.has(id));
-    if (todo.length === 0) {
-      // 透かしただけで、画面を前に出す前に、重なるものが無くなった
-      if (!floating) setFrost(false);
-      return;
-    }
-    if (floating && !frosted()) {
-      setFrost(true);
-      cutGround(ids);
-      return;
-    }
-    layerBusy = true;
-    const gen = layerGen;
-    // 前に戻すと頼んだら、済む前から印を付ける（済むまでの間に動かし始めると、途中でページが上に出る）
-    if (!floating) setPagesFront(true);
-    Promise.all(todo.map((id) => layerTab(id, floating)))
-      .then(() => {
-        if (gen !== layerGen) return;
-        if (floating) {
-          front = "ui";
-          inFront.clear();
-        } else {
-          front = "pages";
-          for (const id of todo) inFront.add(id);
-        }
-        setFrost(floating);
-        if (floating) setPagesFront(false);
-        cutGround(ids);
-        // 画面を前に出した（キーも画面に向いた）あと、ページを前に戻すとき、画面のどこにもキーが無ければ、ページに戻す
-        if (!floating && wantFocus === null && nothingFocused())
-          wantFocus = untrack(props.active) ?? null;
-      })
-      .catch(() => {})
-      .finally(() => (layerBusy = false));
-  }
-
-  /** ページを 1 つも出さない間（ターミナルだけの Tab・新しいタブのページ・隠している間）は、透かしをやめる。次に出すとき、層を決め直す */
-  function releaseLayer() {
-    if (!native) return;
-    front = null;
-    inFront.clear();
-    floatingNow = false;
-    layerGen++;
-    setFrost(false);
-    setPagesFront(false);
-  }
-
   function hide(id: string, v: View) {
     if (v.state !== "open" || v.shown === null) return;
     v.shown = null;
-    inFront.delete(id);
+    layers.forget(id);
     void showTabView(id, false).catch(() => {});
   }
 
@@ -442,8 +347,8 @@ export function createPageViews(props: {
     }
     v.state = "open";
     props.onOpened(tab.id);
-    // 作った webview は、画面より前に来る。画面を前に出していたなら、出し直させる
-    if (front === "ui") front = null;
+    // 作った webview は、画面より前に来る
+    layers.raised();
     // 作っている間にタブが Detached Window に移った（戻った）なら、native 側が置いた先と画面の思い込みが違うことがあるが、
     // 移すとき・戻すときの知らせ（browser-detached）と見回りが、置き直す
     const heldElsewhere = untrack(
@@ -533,7 +438,7 @@ export function createPageViews(props: {
       if (v?.state !== "open" || v.proxy === t.proxy?.port) continue;
       untrack(() => {
         const b = isShown(t.id) ? bounds(t.id, overNow(), modalOpen()).b : null;
-        inFront.delete(t.id);
+        layers.forget(t.id);
         void recreate(t, b);
       });
     }
@@ -559,7 +464,7 @@ export function createPageViews(props: {
       const v = views.get(t.id);
       if (v) v.shown = null;
       if (wantFocus === t.id) wantFocus = null;
-      inFront.delete(t.id);
+      layers.forget(t.id);
     }
   });
 
@@ -590,7 +495,7 @@ export function createPageViews(props: {
     if (
       v?.state === "open" &&
       v.shown !== null &&
-      mayFocusPage(floatingNow, untrack(props.leaderOpen))
+      mayFocusPage(layers.floating(), untrack(props.leaderOpen))
     ) {
       wantFocus = null;
       focusNow(id);
@@ -633,8 +538,8 @@ export function createPageViews(props: {
     }
     if (wasHidden) {
       void showTabView(tab.id, true).catch(() => {});
-      // Detached Window から戻ったページは、画面より前に来ている。画面を前に出していたなら、出し直させる
-      if (front === "ui") front = null;
+      // Detached Window から戻ったページは、画面より前に来ている
+      layers.raised();
       // ダイアログを閉じたあと、画面のどこにもキーが無ければ、ページに戻す
       if (
         wantFocus === null &&
@@ -684,15 +589,11 @@ export function createPageViews(props: {
   // native 側（macOS）が自分でページを追従させるので、送り直さない（#442。native/src/page_frame.rs）
   onMount(() => {
     let raf = 0;
-    // 浮かべるものを縮めずに重ねられるか。答えが来るまで、また重ねられない OS では、これまでどおり縮めて避ける
-    void enableOverlay()
-      .then((ok) => (native = ok && !disposed))
-      .catch(() => {});
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const shown = props.shown();
       if (shown.length === 0) {
-        releaseLayer();
+        layers.release();
         return;
       }
       const over = overNow();
@@ -701,8 +602,8 @@ export function createPageViews(props: {
       const pages: string[] = [];
       const hiding = new Map<string, HiddenBy>();
       let floating = false;
-      // 見せ直したページがあると、place が front を忘れるので、先に見ておく
-      const uiInFront = front === "ui";
+      // 見せ直したページがあると、画面を前に出していることを忘れる（raised）ので、先に見ておく
+      const uiInFront = layers.uiInFront();
       for (const tab of shown) {
         const r = place(tab, over, modal);
         if (r.page) pages.push(tab.id);
@@ -711,10 +612,7 @@ export function createPageViews(props: {
           hiding.set(tab.id, r.hiddenBy);
         floating ||= r.floating;
       }
-      // 画面を前に出している間に重なるものが消えたら、消えた画面が描かれるまで待ってから、ページを前に戻す
-      const lingering = floatLingers(floating);
-      if (uiInFront) floating = lingering;
-      floatingNow = floating;
+      floating = layers.linger(floating, uiInFront);
       setHidden((was) =>
         was.size === hiding.size &&
         [...hiding].every(([id, by]) => was.get(id) === by)
@@ -722,11 +620,10 @@ export function createPageViews(props: {
           : hiding,
       );
       if (pages.length === 0) {
-        releaseLayer();
+        layers.release();
         return;
       }
-      cutGround(pages);
-      setLayer(pages, floating);
+      layers.apply(pages, floating);
       if (
         wantFocus !== null &&
         pages.includes(wantFocus) &&
@@ -759,9 +656,6 @@ export function createPageViews(props: {
     onCleanup(() => {
       offs.forEach((off) => off());
       disposed = true;
-      native = false;
-      setFrost(false);
-      setPagesFront(false);
       cancelAnimationFrame(raf);
       for (const [id, v] of views)
         if (v.state === "open") void closeTabView(id).catch(() => {});
@@ -790,132 +684,45 @@ export function createPageViews(props: {
 }
 
 if (import.meta.vitest) {
-  const { afterEach, beforeEach, describe, expect, it } = import.meta.vitest;
+  const { describe, expect, it } = import.meta.vitest;
   const { createRoot } = await import("solid-js");
-  const { PAINT_FRAMES } = await import("./overlay.ts");
+  const { fakeArea, fakeScreen } = await import("../tests/support/screen.ts");
+  const { insidePane, PAINT_FRAMES } = await import("./overlay.ts");
 
-  class El {
-    blur() {
-      page.activeElement = body;
-    }
-  }
-  const body = new El();
-  /** 画面の代わり。dialog は、Dialog が出ているか。hasFocus は、キーが（ページでなく）画面にあるか */
-  const page = {
-    body,
-    activeElement: body,
-    dialog: false,
-    hasFocus: true,
-    /** 浮かべるもの（data-overlay）の四角と、これから重なるもの（data-overlay-hold）があるか */
-    floats: [] as {
-      left: number;
-      top: number;
-      width: number;
-      height: number;
-    }[],
-    hold: false,
-    /** Floating Pane（data-overlay-pane）と、右の端のもの（data-overlay-right）の四角 */
-    pane: [] as { left: number; top: number; width: number; height: number }[],
-    right: [] as { left: number; top: number; width: number; height: number }[],
-  };
-  let dataset: Record<string, string> = {};
-  let frames: (() => void)[] = [];
-
-  beforeEach(() => {
-    frames = [];
-    page.dialog = false;
-    page.floats = [];
-    page.pane = [];
-    page.right = [];
-    page.hold = false;
-    dataset = {};
-    page.hasFocus = true;
-    page.activeElement = body;
-    Object.assign(globalThis, {
-      HTMLElement: El,
-      window: { innerWidth: 1000, innerHeight: 800 },
-      document: {
-        body,
-        get activeElement() {
-          return page.activeElement;
-        },
-        hasFocus: () => page.hasFocus,
-        documentElement: { dataset },
-        querySelector: () => (page.dialog ? new El() : null),
-        querySelectorAll: (sel: string) => {
-          const at = (rs: readonly object[]) =>
-            rs.map((r) => ({ getBoundingClientRect: () => r }));
-          switch (sel) {
-            case "[data-overlay-hold]":
-              return page.hold ? [new El()] : [];
-            case "[data-overlay-pane]":
-              return at(page.pane);
-            case "[data-overlay-right]":
-              return at(page.right);
-            default:
-              return at(page.floats);
-          }
-        },
-      },
-      requestAnimationFrame: (f: () => void) => frames.push(f),
-      cancelAnimationFrame: () => {},
-    });
-  });
-  afterEach(() => {
-    for (const k of [
-      "HTMLElement",
-      "window",
-      "document",
-      "requestAnimationFrame",
-      "cancelAnimationFrame",
-    ])
-      delete (globalThis as Record<string, unknown>)[k];
-  });
+  const screen = fakeScreen(PAINT_FRAMES);
 
   /** ページ b1 を出し、開き終えるまで進める。native は、画面をページより前に出せる OS（macOS）か */
   async function setup({ native = false, b2Url = "http://example.com/" } = {}) {
-    /** native 側に頼んだ層の切り替え（ui は画面を、pages はページを前に） */
-    const layers: string[] = [];
-    /** native 側に頼んだ、ページの見せる・隠す */
-    const shows: boolean[] = [];
+    /** native 側に頼んだこと：キーを向けた、層を替えた（ui は画面を、pages はページを前に）、見せる・隠す、動かした場所 */
     const focused: string[] = [];
+    const layers: string[] = [];
+    const shows: boolean[] = [];
+    const moves: Placement[] = [];
     /** 画面に伝わった、押したページ */
     const pressed: string[] = [];
-    /** native 側に頼んだ、ページの左の端 */
-    const moves: number[] = [];
     /** native 側が、ページを動かし終えるまで待たせるもの */
     const slow = { wait: Promise.resolve() };
-    /** ページの枠の左の端と幅 */
-    const area = { left: 0, width: 400 };
-    /** ページの枠の上の端に置いたもの（URL バー・ページの問いの帯）の四角 */
+    /** b1 のページの枠と、その上の端に置いたもの（URL バー・ページの問いの帯）の高さ */
+    const area = { left: 0, top: 0, width: 400, height: 400 };
     const bars: { left: number; top: number; width: number; height: number }[] =
       [];
-    /** native 側に頼んだ、ページの上の端 */
-    const tops: number[] = [];
-    /** b1 のページが、問いの答えを待っているか */
-    const [asking, setAsking] = createSignal(false);
-    /** native 側から、ページ id にキーが来たと知らせる */
-    let tell: (id: string) => void = () => {};
-    /** native 側から、ページの地の色を知らせる */
+    /** native 側の知らせ：ページ id にキーが来た・ページの地の色 */
+    let tell: (e: { tab: string }) => void = () => {};
     let tellGround: (e: { tab: string; color: string }) => void = () => {};
     const [active, setActive] = createSignal<string | undefined>("b1");
     const [shown, setShown] = createSignal<readonly string[]>(["b1"]);
-    const tab: BrowserTab = {
-      id: "b1",
-      target: "local",
-      workspace: "w1" as BrowserTab["workspace"],
-      url: "http://example.com/",
-      title: "",
-    };
-    const tabs = [tab, { ...tab, id: "b2", url: b2Url }];
-    const ask: BrowserTab["ask"] = {
-      id: 1,
-      kind: "confirm",
-      origin: "http://example.com",
-      message: "消しますか？",
-      text: "",
-      again: false,
-    };
+    /** b1 のページが、問いの答えを待っているか */
+    const [asking, setAsking] = createSignal(false);
+    const ask = { id: 1, kind: "confirm" } as BrowserTab["ask"];
+    const tabs = (): BrowserTab[] =>
+      ["b1", "b2"].map((id) => ({
+        id,
+        target: "local",
+        workspace: "w1",
+        url: id === "b2" ? b2Url : "http://example.com/",
+        title: "",
+        ...(id === "b1" && asking() ? { ask } : {}),
+      }));
     const done = () => Promise.resolve();
     const { views, dispose } = createRoot((dispose) => ({
       dispose,
@@ -923,45 +730,32 @@ if (import.meta.vitest) {
         os: {
           closeTabView: done,
           discardTabView: done,
-          enableOverlay: () => Promise.resolve(native),
-          focusTab: (id) => {
-            focused.push(id);
-            return done();
-          },
-          layerTab: (_id, overlay) => {
-            layers.push(overlay ? "ui" : "pages");
-            return done();
-          },
+          enableOverlay: async () => native,
+          focusTab: async (id) => void focused.push(id),
+          layerTab: async (_id, ui) => void layers.push(ui ? "ui" : "pages"),
           moveTab: (_id, b) => {
-            moves.push(b.x);
-            tops.push(b.y);
+            moves.push(b);
             return slow.wait;
           },
           openTab: done,
-          showTabView: (_id, visible) => {
-            shows.push(visible);
-            return done();
+          showTabView: async (_id, visible) => void shows.push(visible),
+          onTabFocus: async (h) => {
+            tell = h;
+            return () => {};
           },
-          onTabFocus: (h) => {
-            tell = (tab) => h({ tab });
-            return Promise.resolve(() => {});
-          },
-          onTabGround: (h) => {
+          onTabGround: async (h) => {
             tellGround = h;
-            return Promise.resolve(() => {});
+            return () => {};
           },
           zoomTab: done,
         },
-        tabs: () => tabs,
-        shown: () =>
-          tabs
-            .filter((t) => shown().includes(t.id))
-            .map((t) => (t.id === "b1" && asking() ? { ...t, ask } : t)),
+        tabs,
+        shown: () => tabs().filter((t) => shown().includes(t.id)),
         active,
         onPageFocus: (id) => pressed.push(id),
         zoom: () => 1,
         keys: () => [],
-        resolve: (_t, url) => Promise.resolve(url),
+        resolve: async (_t, url) => url,
         onError: () => {},
         onOpened: () => {},
         onFailed: () => {},
@@ -970,195 +764,94 @@ if (import.meta.vitest) {
         ground: () => undefined,
       }),
     }));
-    views.setArea("b1", {
-      getBoundingClientRect: () => ({ ...area, top: 0, height: 400 }),
-      closest: () => null,
-      querySelectorAll: () =>
-        bars.map((el) => ({ getBoundingClientRect: () => el })),
-    } as unknown as HTMLElement);
-    /** 見回りを 1 回進める。 */
-    const tick = async () => {
-      frames.splice(0).forEach((f) => f());
-      await new Promise((r) => setTimeout(r));
-    };
-    /** 消えたものが描かれるまで待ち、その次の見回りまで進める。 */
-    const painted = async () => {
-      for (let i = 0; i <= PAINT_FRAMES; i++) await tick();
-    };
-    await tick();
-    await tick();
-    focused.length = 0;
-    layers.length = 0;
-    shows.length = 0;
-    moves.length = 0;
-    tops.length = 0;
+    views.setArea("b1", fakeArea(area, { bars }));
+    await screen.ticks(2);
+    for (const calls of [focused, layers, shows, moves]) calls.length = 0;
     return {
       views,
+      focused,
+      layers,
+      shows,
       moves,
+      pressed,
       slow,
       area,
       bars,
-      tops,
-      setAsking,
-      layers,
-      focused,
-      pressed,
-      tell: (id: string) => tell(id),
-      tellGround: (tab: string, color: string) => tellGround({ tab, color }),
       setActive,
       setShown,
-      tick,
-      painted,
-      shows,
+      setAsking,
+      /** ページ id が押された */
+      press: (id: string) => tell({ tab: id }),
+      tellGround: (tab: string, color: string) => tellGround({ tab, color }),
+      hiddenBy: (id: string) => views.statusOf(id).hiddenBy,
+      ground: (id: string) => views.statusOf(id).ground,
       dispose,
     };
   }
 
-  describe("ページの地の色", () => {
-    it("ページを見せている間だけ伝える。Dialog で隠している間は伝えない（案内の文の後ろは、いつもの地）", async () => {
-      const s = await setup();
-      expect(s.views.statusOf("b1").ground).toBeUndefined();
-      s.tellGround("b1", "#ffffff");
-      expect(s.views.statusOf("b1").ground).toBe("#ffffff");
-      page.dialog = true;
-      await s.tick();
-      expect(s.views.statusOf("b1").ground).toBeUndefined();
-      page.dialog = false;
-      await s.painted();
-      expect(s.views.statusOf("b1").ground).toBe("#ffffff");
-      s.dispose();
-    });
-
-    it("まだ作っていないページの色は伝えない", async () => {
-      const s = await setup();
-      s.tellGround("b2", "#112233");
-      expect(s.views.statusOf("b2").ground).toBeUndefined();
-      s.dispose();
-    });
-  });
-
-  describe("ページにキーを向ける", () => {
-    it("Dialog の間に頼まれたら、閉じてページが出たときに向ける", async () => {
-      const s = await setup();
-      page.dialog = true;
-      await s.tick();
-      s.views.focusPage("b1");
-      expect(s.focused).toStrictEqual([]);
-      page.dialog = false;
-      await s.painted();
-      expect(s.focused).toStrictEqual(["b1"]);
-      s.dispose();
-    });
-
-    it("待つ間に、キーを向ける Pane がほかへ移ったら、出ても向けない", async () => {
-      const s = await setup();
-      page.dialog = true;
-      await s.tick();
-      s.views.focusPage("b1");
-      s.setActive(undefined);
-      page.dialog = false;
-      await s.tick();
-      await s.tick();
-      expect(s.focused).toStrictEqual([]);
-      s.dispose();
-    });
-  });
-
-  describe("ページを押した知らせ", () => {
-    it("キーを画面の要素から外す（残すと、同じターミナルを押し直しても focusin が来ず、枠がページに残る）", async () => {
-      const s = await setup();
-      page.activeElement = new El(); // ターミナルの入力欄
-      page.hasFocus = false;
-      s.tell("b1");
-      expect(s.pressed).toStrictEqual(["b1"]);
-      expect(page.activeElement).toBe(body);
-      s.dispose();
-    });
-
-    it("ページが問いの答えを待っていれば、キーを向け直す（native 側が、問いのほうへ移す）", async () => {
-      const s = await setup();
-      page.hasFocus = false;
-      s.tell("b1");
-      expect(s.focused).toStrictEqual([]);
-      s.setAsking(true);
-      s.tell("b1");
-      expect(s.focused).toStrictEqual(["b1"]);
-      s.dispose();
-    });
-
-    it("届くまでの間に、キーが画面に戻っていたら捨てる", async () => {
-      const s = await setup();
-      const terminal = new El();
-      page.activeElement = terminal;
-      s.tell("b1");
-      expect(s.pressed).toStrictEqual([]);
-      expect(page.activeElement).toBe(terminal);
-      s.dispose();
-    });
-
-    it("出していないページの知らせでは、キーを外さない", async () => {
-      const s = await setup();
-      const terminal = new El();
-      page.activeElement = terminal;
-      page.hasFocus = false;
-      s.tell("b2");
-      expect(s.pressed).toStrictEqual([]);
-      expect(page.activeElement).toBe(terminal);
-      s.dispose();
-    });
-  });
-
-  describe("ページの上の端", () => {
-    it("上の端に置いたもの（URL バーと、その下のページの問いの帯）の、いちばん下まで下げる", async () => {
+  describe("ページを置く", () => {
+    it("上の端に置いたもの（URL バーと、その下のページの問いの帯）の、いちばん下まで、上の端を下げる", async () => {
       const s = await setup();
       s.bars.push({ left: 0, top: 0, width: 400, height: 30 });
-      await s.tick();
+      await screen.tick();
       s.bars.push({ left: 0, top: 30, width: 400, height: 90 });
-      await s.tick();
+      await screen.tick();
       s.bars.pop();
-      await s.tick();
-      expect(s.tops).toStrictEqual([30, 120, 30]);
+      await screen.tick();
+      expect(s.moves.map((b) => b.y)).toStrictEqual([30, 120, 30]);
+      s.dispose();
+    });
+
+    it("地の色は、ページを見せている間だけ伝える（案内の文の後ろは、いつもの地）", async () => {
+      const s = await setup();
+      expect(s.ground("b1")).toBeUndefined();
+      s.tellGround("b1", "#ffffff");
+      s.tellGround("b2", "#112233"); // まだ作っていないページ
+      expect(s.ground("b1")).toBe("#ffffff");
+      expect(s.ground("b2")).toBeUndefined();
+      screen.dialog = true;
+      await screen.tick();
+      expect(s.ground("b1")).toBeUndefined();
+      screen.dialog = false;
+      await screen.painted();
+      expect(s.ground("b1")).toBe("#ffffff");
       s.dispose();
     });
   });
 
-  describe("画面の並びが変わる前に、ページを先に動かす", () => {
-    /** サイドバーが出て、枠が 300 右へ寄る */
-    const opening = (area: { left: number; width: number }) => {
+  describe("画面の並びが変わる前に、ページを先に動かす（moveAhead）", () => {
+    /** サイドバーが出て、枠が 300 右へ寄る。並びを変え終えるのを待つものを返す */
+    const open = (s: Awaited<ReturnType<typeof setup>>) => {
       const set = (left: number) =>
-        Object.assign(area, { left, width: 400 - left });
-      return {
-        preview: () => (set(300), () => set(0)),
-        change: () => set(300),
-      };
+        Object.assign(s.area, { left, width: 400 - left });
+      return s.views.moveAhead(
+        () => (set(300), () => set(0)),
+        () => set(300),
+      );
     };
 
     it("native 側が動かし終えてから、並びを変える。その間、見回りはページを戻さない", async () => {
       const s = await setup();
-      const inset = insidePane({ x: 0, y: 0, w: 400, h: 400 }).x;
+      const x = insidePane({ x: 300, y: 0, w: 100, h: 400 }).x;
       let moved = () => {};
       s.slow.wait = new Promise((r) => (moved = r));
-      const { preview, change } = opening(s.area);
-      const all = s.views.moveAhead(preview, change);
-      expect(s.moves).toStrictEqual([300 + inset]);
+      const all = open(s);
+      await screen.tick();
       expect(s.area.left).toBe(0);
-      await s.tick();
-      expect(s.moves).toStrictEqual([300 + inset]);
       moved();
       await all;
       expect(s.area.left).toBe(300);
-      await s.tick();
-      expect(s.moves).toStrictEqual([300 + inset]);
+      await screen.tick();
+      expect(s.moves.map((b) => b.x)).toStrictEqual([x]);
       s.dispose();
     });
 
     it("native 側が答えなくても、並びは変える", async () => {
       const s = await setup();
       s.slow.wait = new Promise(() => {});
-      const { preview, change } = opening(s.area);
       const from = performance.now();
-      await s.views.moveAhead(preview, change);
-      expect(performance.now() - from >= AHEAD_MS - 5).toBeTruthy();
+      await open(s);
+      expect(performance.now() - from).toBeGreaterThanOrEqual(AHEAD_MS - 5);
       expect(s.area.left).toBe(300);
       s.dispose();
     });
@@ -1166,149 +859,114 @@ if (import.meta.vitest) {
     it("ページを出していなければ、すぐに変える", async () => {
       const s = await setup();
       s.setShown([]);
-      await s.tick();
-      const { preview, change } = opening(s.area);
-      void s.views.moveAhead(preview, change);
+      await screen.tick();
+      void open(s);
       expect(s.area.left).toBe(300);
       expect(s.moves).toStrictEqual([]);
       s.dispose();
     });
   });
 
-  describe("ページの上に重ねる（画面をページより前に出す OS）", () => {
+  describe("キーの受け渡し", () => {
+    it("Dialog の間にページに向けると頼まれたら、閉じてページが出たときに向ける。その前に、キーを向ける Pane がほかへ移ったら、向けない", async () => {
+      for (const moved of [false, true]) {
+        const s = await setup();
+        screen.dialog = true;
+        await screen.tick();
+        s.views.focusPage("b1");
+        expect(s.focused).toStrictEqual([]);
+        if (moved) s.setActive(undefined);
+        screen.dialog = false;
+        await screen.painted();
+        expect(s.focused).toStrictEqual(moved ? [] : ["b1"]);
+        s.dispose();
+      }
+    });
+
+    it("ページを押したら、キーを画面の要素から外す（残すと、同じターミナルを押し直しても focusin が来ず、枠がページに残る）", async () => {
+      const s = await setup();
+      screen.focusSomething(); // ターミナルの入力欄
+      screen.hasFocus = false;
+      s.press("b1");
+      expect(s.pressed).toStrictEqual(["b1"]);
+      expect(screen.activeElement).toBe(screen.body);
+      expect(s.focused).toStrictEqual([]);
+      // 問いの答えを待っているページなら、キーを向け直す（native 側が、問いのほうへ移す）
+      s.setAsking(true);
+      s.press("b1");
+      expect(s.focused).toStrictEqual(["b1"]);
+      s.dispose();
+    });
+
+    it.each([
+      ["届くまでの間に、キーが画面に戻っていた", "b1", true],
+      ["出していないページ", "b2", false],
+    ])("ページを押した知らせを捨てる：%s", async (_, id, hasFocus) => {
+      const s = await setup();
+      const terminal = screen.focusSomething();
+      screen.hasFocus = hasFocus;
+      s.press(id);
+      expect(s.pressed).toStrictEqual([]);
+      expect(screen.activeElement).toBe(terminal);
+      s.dispose();
+    });
+  });
+
+  describe("上に重なるもの", () => {
     const menu = { left: 100, top: 300, width: 200, height: 80 };
 
-    it("これから重なるものがあれば、重なる前から画面を前に出し、無くなったらページを前に戻す", async () => {
+    it("Dialog の間は隠す。閉じても、消えた画面が描かれるまでは見せないが、隠している理由は出さない", async () => {
+      const s = await setup();
+      screen.dialog = true;
+      await screen.tick();
+      expect(s.shows).toStrictEqual([false]);
+      expect(s.hiddenBy("b1")).toBe("covered");
+      screen.dialog = false;
+      await screen.ticks(PAINT_FRAMES);
+      expect(s.shows).toStrictEqual([false]);
+      expect(s.hiddenBy("b1")).toBeUndefined();
+      await screen.tick();
+      expect(s.shows).toStrictEqual([false, true]);
+      s.dispose();
+    });
+
+    it("macOS では、浮かべるものが重なるか、これから重なるものがあれば、画面を前に出す。続けて出たら、間でページを前に出さない", async () => {
       const s = await setup({ native: true });
-      expect(dataset.pagesFront).toBe("");
-      page.hold = true;
-      // 先に透かす（透かしていない画面が前に出ると、ページの場所が空いて見える）
-      await s.tick();
-      expect(s.layers).toStrictEqual([]);
-      expect(dataset.pageOverlay).toBe("");
-      expect(dataset.pagesFront).toBe("");
-      await s.tick();
+      screen.floats = [menu];
+      await screen.ticks(2);
       expect(s.layers).toStrictEqual(["ui"]);
-      expect(dataset.pagesFront).toBeUndefined();
-      expect(dataset.pageOverlay).toBe("");
-      page.hold = false;
-      await s.painted();
+      screen.floats = [];
+      screen.hold = true;
+      await screen.painted();
+      expect(s.layers).toStrictEqual(["ui"]);
+      screen.hold = false;
+      await screen.painted();
       expect(s.layers).toStrictEqual(["ui", "pages"]);
-      expect(dataset.pagesFront).toBe("");
-      expect(dataset.pageOverlay).toBeUndefined();
-      s.dispose();
-    });
-
-    it("透かしただけで重なるものが無くなったら、画面を前に出さずに透かしをやめる", async () => {
-      const s = await setup({ native: true });
-      page.floats = [menu];
-      await s.tick();
-      page.floats = [];
-      await s.tick();
-      expect(s.layers).toStrictEqual([]);
-      expect(dataset.pageOverlay).toBeUndefined();
-      s.dispose();
-    });
-
-    it("リーダーの案内が消えるのと同時に、これから重なるものが出たら、間でページを前に出さない", async () => {
-      const s = await setup({ native: true });
-      page.floats = [menu];
-      await s.tick();
-      await s.tick();
-      page.floats = [];
-      page.hold = true;
-      await s.tick();
-      await s.tick();
-      expect(s.layers).toStrictEqual(["ui"]);
       s.dispose();
     });
 
     it("ほかの OS では、まだ重なっていないものでページを動かさない", async () => {
       const s = await setup();
-      page.hold = true;
-      await s.tick();
-      expect(s.layers).toStrictEqual([]);
-      expect(s.views.statusOf("b1").hiddenBy).toBeUndefined();
+      screen.hold = true;
+      await screen.tick();
+      expect([s.layers, s.moves, s.shows]).toStrictEqual([[], [], []]);
       s.dispose();
     });
 
-    it("隠している理由を伝える：Dialog の間は covered", async () => {
-      const s = await setup();
-      page.dialog = true;
-      await s.tick();
-      expect(s.views.statusOf("b1").hiddenBy).toBe("covered");
-      s.dispose();
-    });
-
-    it("重なるものが消えても、消えた画面が描かれるまでは、ページを前に戻さない", async () => {
+    it("重なるものが消えるのと同時に、隠れていたページを見せ直しても、消えた画面が描かれるまでは前に出さない", async () => {
       const s = await setup({ native: true });
-      page.floats = [menu];
-      await s.tick();
-      await s.tick();
-      expect(s.layers).toStrictEqual(["ui"]);
-      page.floats = [];
-      for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-      expect(s.layers).toStrictEqual(["ui"]);
-      expect(dataset.pageOverlay).toBe("");
-      await s.tick();
-      expect(s.layers).toStrictEqual(["ui", "pages"]);
-      s.dispose();
-    });
-
-    it("描かれるのを待つ間に、また重なるものが出たら、画面を前に出したままにする", async () => {
-      const s = await setup({ native: true });
-      page.floats = [menu];
-      await s.tick();
-      await s.tick();
-      page.floats = [];
-      await s.tick();
-      page.floats = [menu];
-      await s.painted();
-      expect(s.layers).toStrictEqual(["ui"]);
-      s.dispose();
-    });
-
-    it("Dialog を閉じても、消えた画面が描かれるまでは、ページを見せない。隠している理由も出さない", async () => {
-      const s = await setup({ native: true });
-      page.dialog = true;
-      await s.tick();
-      expect(s.shows).toStrictEqual([false]);
-      page.dialog = false;
-      for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-      expect(s.shows).toStrictEqual([false]);
-      expect(s.views.statusOf("b1").hiddenBy).toBeUndefined();
-      await s.tick();
-      expect(s.shows).toStrictEqual([false, true]);
-      s.dispose();
-    });
-
-    it("重なるものが消えるのと同時に、隠れていたページを見せ直しても、描かれるまでは前に出さない", async () => {
-      const s = await setup({ native: true });
-      page.floats = [menu];
-      await s.tick();
-      await s.tick();
-      // 隠れたページを、画面を前に出したまま、すぐに見せ直す
-      s.views.setArea("b2", {
-        getBoundingClientRect: () => ({
-          left: 0,
-          top: 0,
-          width: 400,
-          height: 400,
-        }),
-        closest: () => null,
-        querySelectorAll: () => [],
-      } as unknown as HTMLElement);
+      s.views.setArea("b2", fakeArea({ ...s.area }));
       s.setShown(["b1", "b2"]);
-      await s.tick();
-      await s.tick();
+      await screen.ticks(2);
       s.setShown(["b1"]);
-      await s.tick();
+      screen.floats = [menu];
+      await screen.ticks(2);
       s.layers.length = 0;
-      page.floats = [];
+      screen.floats = [];
       s.setShown(["b2"]);
-      for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-      expect(s.layers.includes("pages")).toBe(false);
-      await s.painted();
+      await screen.ticks(PAINT_FRAMES);
+      expect(s.layers).not.toContain("pages");
+      await screen.painted();
       expect(s.layers.at(-1)).toBe("pages");
       s.dispose();
     });
@@ -1316,46 +974,37 @@ if (import.meta.vitest) {
 
   describe("Floating Pane と重なるページ（#1013）", () => {
     const pane = { left: 200, top: 100, width: 300, height: 200 };
+    /** b1 を出し、Floating Pane を重ねる。b2Url を渡せば、その中身は Browser tab の b2 */
+    async function float(b2Url?: string) {
+      const s = await setup({ native: true, b2Url });
+      if (b2Url !== undefined) {
+        s.views.setArea("b2", fakeArea(pane, { floating: true }));
+        s.setShown(["b1", "b2"]);
+      }
+      screen.pane = [pane];
+      await screen.painted();
+      await screen.painted();
+      return s;
+    }
 
-    it("ターミナルなどが浮いていれば、画面を前に出して重ねる。ページは隠さない", async () => {
-      const s = await setup({ native: true });
-      page.pane = [pane];
-      await s.tick();
-      await s.tick();
-      expect(s.layers).toStrictEqual(["ui"]);
-      expect(s.shows).toStrictEqual([]);
-      s.dispose();
-    });
-
-    it("浮いているのが新しいタブのページ（画面が描く）なら、下に重なるページを隠さない", async () => {
-      const s = await setup({ native: true, b2Url: "" });
-      s.views.setArea("b2", {
-        getBoundingClientRect: () => pane,
-        closest: () => ({}),
-        querySelectorAll: () => [],
-      } as unknown as HTMLElement);
-      s.setShown(["b1", "b2"]);
-      page.pane = [pane];
-      await s.painted();
-      expect(s.views.statusOf("b1").hiddenBy).toBeUndefined();
-      expect(s.layers.at(-1)).toBe("ui");
-      s.dispose();
-    });
+    it.each([
+      ["ターミナルなど", undefined],
+      ["新しいタブのページ（画面が描く）", ""],
+    ])(
+      "浮いているのが%sなら、画面を前に出して重ね、下のページは隠さない",
+      async (_, b2Url) => {
+        const s = await float(b2Url);
+        expect(s.layers.at(-1)).toBe("ui");
+        expect(s.hiddenBy("b1")).toBeUndefined();
+        s.dispose();
+      },
+    );
 
     it("浮いているのがページなら、下に重なるページを隠し、浮いているページは操作できるままにする", async () => {
-      const s = await setup({ native: true });
-      s.views.setArea("b2", {
-        getBoundingClientRect: () => pane,
-        closest: () => ({}),
-        querySelectorAll: () => [],
-      } as unknown as HTMLElement);
-      s.setShown(["b1", "b2"]);
-      page.pane = [pane];
-      await s.painted();
-      await s.painted();
-      expect(s.views.statusOf("b1").hiddenBy).toBe("under");
-      expect(s.views.statusOf("b2").hiddenBy).toBeUndefined();
-      expect(s.layers.includes("ui")).toBe(false);
+      const s = await float("http://example.com/");
+      expect(s.hiddenBy("b1")).toBe("under");
+      expect(s.hiddenBy("b2")).toBeUndefined();
+      expect(s.layers).not.toContain("ui");
       s.dispose();
     });
   });

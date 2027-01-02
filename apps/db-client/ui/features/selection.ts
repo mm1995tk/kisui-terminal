@@ -23,7 +23,7 @@ export interface CellRange {
 }
 
 /** 範囲の左上と右下（anchor と focus の向きによらない）。 */
-export function bounds(r: CellRange): {
+function bounds(r: CellRange): {
   top: number;
   left: number;
   bottom: number;
@@ -97,36 +97,28 @@ if (import.meta.vitest) {
 
   const at = (row: number, col: number) => ({ row, col });
 
-  describe("rangeText", () => {
-    it("1 つのセルは、値そのまま", () => {
-      expect(rangeText(result, { anchor: at(0, 1), focus: at(0, 1) })).toBe(
-        "alice",
-      );
-      expect(rangeText(result, { anchor: at(1, 2), focus: at(1, 2) })).toBe(
-        "a\tb",
-      );
-    });
-    it("1 つの NULL と空の文字列は、空", () => {
-      expect(rangeText(result, { anchor: at(0, 2), focus: at(0, 2) })).toBe("");
-      expect(rangeText(result, { anchor: at(1, 1), focus: at(1, 1) })).toBe("");
-    });
-    it("範囲は、列を tab で、行を LF で区切る", () => {
-      expect(rangeText(result, { anchor: at(0, 0), focus: at(1, 1) })).toBe(
+  describe("rangeText（コピーする字）", () => {
+    it.each([
+      ["1 つのセルは、値そのまま", at(0, 1), at(0, 1), "alice"],
+      ["1 つのセルの tab は囲まない", at(1, 2), at(1, 2), "a\tb"],
+      ["1 つの NULL は空", at(0, 2), at(0, 2), ""],
+      ["1 つの空の文字列も空", at(1, 1), at(1, 1), ""],
+      [
+        "範囲は、列を tab で、行を LF で区切る",
+        at(0, 0),
+        at(1, 1),
         '1\talice\n2\t""',
-      );
-    });
-    it("向きが逆でも同じ", () => {
-      expect(rangeText(result, { anchor: at(1, 1), focus: at(0, 0) })).toBe(
-        '1\talice\n2\t""',
-      );
-    });
-    it("2 つ以上のとき、NULL は空、tab・引用符・改行は囲む", () => {
-      expect(rangeText(result, { anchor: at(0, 2), focus: at(2, 2) })).toBe(
+      ],
+      ["向きが逆でも同じ", at(1, 1), at(0, 0), '1\talice\n2\t""'],
+      [
+        "範囲の中の NULL は空、tab・改行は囲む",
+        at(0, 2),
+        at(2, 2),
         '\n"a\tb"\n"line1\nline2"',
-      );
-      expect(rangeText(result, { anchor: at(2, 0), focus: at(2, 1) })).toBe(
-        '3\t"say ""hi"""',
-      );
+      ],
+      ["範囲の中の引用符は囲む", at(2, 0), at(2, 1), '3\t"say ""hi"""'],
+    ])("%s", (_, anchor, focus, want) => {
+      expect(rangeText(result, { anchor, focus })).toBe(want);
     });
   });
 

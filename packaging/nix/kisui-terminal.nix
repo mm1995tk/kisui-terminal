@@ -56,9 +56,9 @@ let
       ../../desktop/src-tauri/tauri.conf.json
       # tools/checks/window/pane_gap.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
       ../../desktop/native/src/clipboard_popup.rs
-      # apps/browser/ui/infrastructure/favicon.test.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
+      # apps/browser/ui/tests/page_script-favicon.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
       ../../apps/browser/native/src/browser_favicon.js
-      # apps/browser/ui/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
+      # apps/browser/ui/tests/page_script-keys.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理（#285）とキーが来た知らせ（#753）を確かめる
       ../../apps/browser/native/src/browser_keys.js
       # native 側が通す項目の表（desktop/src/features/serve-panes/detachedRelay.ts のテストが、画面の送る項目と見比べる）
       ../../desktop/native/src/detached_term_methods.json

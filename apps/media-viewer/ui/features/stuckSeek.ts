@@ -23,9 +23,9 @@ export type SeekingVideo = Pick<
 >;
 
 /** 移動が終わるのを待つ時間（ms）。ふつうの移動は、これより早く終わる */
-export const SEEK_WAIT_MS = 300;
+const SEEK_WAIT_MS = 300;
 /** 移動を終わらせるために再生する、いちばん長い時間（ms）。1 秒 2 コマの動画で、移動した先のコマが出るまで 1.5 秒かかることがある */
-export const NUDGE_LIMIT_MS = 2500;
+const NUDGE_LIMIT_MS = 2500;
 /** コマの時刻と currentTime の差がこれ以内なら、移動した先のコマとみなす（秒） */
 const NEAR_SECONDS = 1;
 

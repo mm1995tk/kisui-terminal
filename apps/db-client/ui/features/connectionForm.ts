@@ -5,7 +5,7 @@
 // 画面にも Tauri にも触らない。
 import { T, type Key } from "../i18n/index.ts";
 import { LOCAL } from "#desktop/features/sessions/native.ts";
-import type { DbChoice } from "./model.ts";
+import type { DbChoice } from "./connections.ts";
 
 /** 入力欄の中身（native 側の DbFields）。どれも入れた字のまま（前後の空白は native 側が除く）。空の欄は書かない（kisui の既定になる）。 */
 export interface DbConnectionFields {
@@ -191,7 +191,7 @@ const PROBLEM_KEYS: Record<string, Key> = {
 };
 
 /** 間違い 1 つを、画面に出す 1 文にする（「キー：理由」）。 */
-export function problemText(p: DbProblem): string {
+function problemText(p: DbProblem): string {
   const k = PROBLEM_KEYS[p.code];
   const why = k ? T(k, { arg: p.args[0] ?? "" }) : p.code;
   return T("dbConn.err.problem", { key: p.key, why });
@@ -210,4 +210,82 @@ export function editErrorLines(e: unknown): string[] {
   if (kind === "fixed")
     return [T("dbConn.err.fixed", { name: String(detail) })];
   return [T("dbConn.err.failed", { error: String(detail) })];
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { setLang } = await import("#desktop/i18n/index.ts");
+  const { dbChoice, localDb } = await import("../tests/support/connection.ts");
+
+  describe("rowEditState・rowEditNote（接続を選ぶ Dialog の行を、Dialog から変えられるか。変えられない理由）", () => {
+    it.each([
+      ["この PC の config.local.toml の接続", dbChoice("dev"), "edit"],
+      ["Dialog で入れないキーを書いた接続", dbChoice("hand"), "removeOnly"],
+      ["変種の行", dbChoice("dev", { variant: "prod" }), "removeOnly"],
+      ["config.toml の接続", dbChoice("prod"), "fixed"],
+      ["リモートの接続", dbChoice("dev", { target: "dev-vm" }), "remote"],
+      ["どこにも無い接続", dbChoice("gone"), "unknown"],
+      ["行が無い", undefined, "unknown"],
+    ] as const)("%s", (_, choice, kind) => {
+      const notes = {
+        edit: undefined,
+        removeOnly: T("dbConn.note.fileOnly"),
+        fixed: T("dbConn.note.fixed"),
+        remote: T("dbConn.note.remote"),
+        unknown: T("dbConn.note.unknown"),
+      };
+      const state = rowEditState(choice, localDb);
+      expect(state.kind).toBe(kind);
+      expect(rowEditNote(state)).toBe(notes[kind]);
+    });
+
+    it("手元の設定を読めていなければ unknown", () => {
+      expect(rowEditState(dbChoice("dev"), undefined).kind).toBe("unknown");
+    });
+  });
+
+  describe("localMark（config.local.toml で登録している行の印）", () => {
+    it("手元の config.local.toml の接続（上書きも）に付け、config.toml の接続・リモートの接続には付けない", () => {
+      expect(localMark(dbChoice("dev"), localDb)).toBe(true);
+      expect(localMark(dbChoice("shop"), localDb)).toBe(true);
+      expect(localMark(dbChoice("prod"), localDb)).toBe(false);
+      expect(localMark(dbChoice("dev", { target: "dev-vm" }), localDb)).toBe(
+        false,
+      );
+      expect(localMark(dbChoice("dev"), undefined)).toBe(false);
+    });
+  });
+
+  describe("editErrorLines（native 側が書けなかった理由）", () => {
+    it("項目の間違いは、キーと理由を 1 つずつ 1 行に（kisui と同じ理由。値は入れる）", () => {
+      const e: DbEditError = {
+        kind: "invalid",
+        detail: [
+          { key: "port", code: "config.err.port", args: [] },
+          { key: "name", code: "config.err.toolong", args: ["100"] },
+          { key: "host", code: "gui.db.hosturl", args: [] },
+        ],
+      };
+      expect(editErrorLines(e)).toStrictEqual([
+        "port: must be from 1 to 65535",
+        "name: must be 100 characters or fewer",
+        `host: ${T("dbConn.err.hosturl")}`,
+      ]);
+      setLang("ja");
+      expect(editErrorLines(e)[0]).toMatch(/^port：/);
+      setLang("en");
+    });
+
+    it("config.toml の接続・重なり・そのほか", () => {
+      expect(editErrorLines({ kind: "fixed", detail: "prod" })).toStrictEqual([
+        T("dbConn.err.fixed", { name: "prod" }),
+      ]);
+      expect(editErrorLines({ kind: "exists", detail: "dev" })).toStrictEqual([
+        T("dbConn.err.exists", { name: "dev" }),
+      ]);
+      expect(editErrorLines("boom")).toStrictEqual([
+        T("dbConn.err.failed", { error: "boom" }),
+      ]);
+    });
+  });
 }

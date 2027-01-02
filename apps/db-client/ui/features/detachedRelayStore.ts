@@ -1,4 +1,4 @@
-// Main Window の画面の側の、Detached Window に置いた Database tab の中継（detachedRelay.ts の DbRelay）を、Database tab の
+// Main Window の画面の側の、Detached Window に置いた Database tab の中継（detached_relay-main_window.ts の DbRelay）を、Database tab の
 // 持ち物（controller.ts）につなぐ（#611）。作るのは、App の登録表 registry/tabApps.ts。画面にも Tauri にも触らない。
 import {
   createEffect,
@@ -9,7 +9,11 @@ import {
   untrack,
 } from "solid-js";
 
-import { DbRelay, type DbRelayOs, type DbRelayTabs } from "./detachedRelay.ts";
+import {
+  DbRelay,
+  type DbRelayOs,
+  type DbRelayTabs,
+} from "./detached_relay-main_window.ts";
 
 /** createDbRelay が返す持ち物。 */
 export type DbRelayStore = ReturnType<typeof createDbRelay>;

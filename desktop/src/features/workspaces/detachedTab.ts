@@ -8,7 +8,7 @@
 //   Detached Window の画面（detachedTabScreen.ts）◀──並び── native 側（宛先を確かめる）◀── Main Window の画面（ここ）
 //
 // - 渡すのは、その Window が今持っている中身と、組の木だけ（ほかのタブは渡さない）。ターミナル・DB の中身は、種類ごとの中継
-//   （terminal/detachedRelay.ts・db/detachedRelay.ts）が渡す。
+//   （terminal/detachedRelay.ts・apps/db-client/ui/features/detached_relay-messages.ts）が渡す。
 // - 木を変える操作には、順番（seq）を付ける。Main Window の画面は、受けた最後の seq を付けて並びを返し、Detached Window の画面は、
 //   自分の変えた分がまだ届いていない並びを捨てる（動かしている Pane border が、古い並びで戻らない）。
 //

@@ -1,4 +1,4 @@
-// Detached Window に置いた Database tab の中継（apps/db-client/ui/features/detachedRelay.ts）の、native 側とのやりとりの本物（#611）。
+// Detached Window に置いた Database tab の中継（apps/db-client/ui/features/detached_relay-messages.ts）の、native 側とのやりとりの本物（#611）。
 // Tauri の native 側（apps/db-client/native/src/detached_db.rs）の命令と知らせ。設計は docs/design/detached-window.md の「Database tab を移す」。
 //
 // Detached Window の画面は、自分の Window 宛ての知らせだけを、自分のラベルを宛先に指定して受ける（宛先を指定しない listen は、
@@ -7,14 +7,16 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
+import type { DetachedDbOs } from "../features/detached_relay-client.ts";
 import type {
   DbDetachedEvent,
   DbRelayOs,
-  DetachedDbOs,
+} from "../features/detached_relay-main_window.ts";
+import type {
   FromDetachedDb,
   Refused,
   ToDetachedDb,
-} from "../features/detachedRelay.ts";
+} from "../features/detached_relay-messages.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）にある Database tab `tab` の DetachedDbOs。 */
 export function tauriDetachedDb(label: string, tab: string): DetachedDbOs {

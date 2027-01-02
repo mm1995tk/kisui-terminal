@@ -72,6 +72,30 @@ export function firefoxTreeFromLoaded(v: unknown): FirefoxNode[] {
   return (roots as unknown[]).flatMap((r) => nodeFromLoaded(r, 0) ?? []);
 }
 
+/** Firefox のブックマークを読めなかった理由（#265）。native 側の `FirefoxProblem`。 */
+export type FirefoxProblem = {
+  path: string;
+  reason: string;
+  needsPermission: boolean;
+};
+
+/** native 側が返した Firefox のブックマークの読み込みから、読めなかった理由を取り出す。無い・形が違うときは undefined。 */
+export function firefoxProblemFromLoaded(
+  v: unknown,
+): FirefoxProblem | undefined {
+  if (typeof v !== "object" || v === null || !("problem" in v)) return;
+  const p = (v as { problem: unknown }).problem;
+  if (typeof p !== "object" || p === null) return;
+  const { path, reason, needsPermission } = p as Record<string, unknown>;
+  if (typeof path !== "string" || typeof reason !== "string") return;
+  return { path, reason, needsPermission: needsPermission === true };
+}
+
+/** 同じ理由を何度も知らせないための印（読もうとしたファイルと理由が同じなら同じ）。 */
+export function firefoxProblemKey(p: FirefoxProblem): string {
+  return `${p.path}\n${p.reason}\n${p.needsPermission}`;
+}
+
 /** 木にあるブックマークの数。 */
 export function countFirefox(nodes: readonly FirefoxNode[]): number {
   let n = 0;
@@ -156,183 +180,178 @@ export function toggleFolder(
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  const url = (u: string, t: string) => ({ type: "url", url: u, title: t });
-  const folder = (name: string, children: unknown[]) => ({
+  const url = (title: string) => ({
+    type: "url",
+    url: `https://${title.toLowerCase()}.example/`,
+    title,
+  });
+  const folder = (name: string, ...children: unknown[]) => ({
     type: "folder",
     name,
     children,
   });
-
   // Firefox のファイルと同じ形（フォルダとブックマークが混ざった並び）
-  const loaded = {
-    roots: [
-      folder("Bookmarks bar", [
-        url("https://a.example/", "Alpha"),
-        folder("Dev", [
-          url("https://b.example/", "Beta"),
-          folder("Deep", [url("https://d.example/", "Delta")]),
-        ]),
-        url("https://c.example/", "Gamma"),
-      ]),
-      folder("Other bookmarks", [url("https://e.example/", "Epsilon")]),
-      folder("Mobile bookmarks", []),
-    ],
-  };
+  const roots = [
+    folder(
+      "Bar",
+      url("Alpha"),
+      folder("Dev", url("Beta"), folder("Deep", url("Delta"))),
+      url("Gamma"),
+    ),
+    folder("Other", url("Epsilon")),
+    folder("Mobile"),
+  ];
+  const own = (title: string, site: string): Bookmark => ({
+    url: `https://${site}.example/`,
+    title,
+  });
 
-  const label = (r: BookmarkRow) =>
-    r.kind === "folder"
-      ? `${"-".repeat(r.depth)}${r.open ? "v" : ">"}${r.name}`
-      : `${"-".repeat(r.depth)}${r.bookmark.title}`;
+  /** 見える行を、字下げした名前の並びにする（開いているフォルダは v、閉じているのは >）。 */
   const rows = (
-    own: Bookmark[] | undefined,
-    flipped: string[] = [],
-    query = "",
+    mine?: Bookmark[],
+    { flipped = [] as string[], query = "" } = {},
   ) =>
     bookmarkRows(
-      own,
-      firefoxTreeFromLoaded(loaded),
+      mine,
+      firefoxTreeFromLoaded({ roots }),
       new Set(flipped),
       query,
-    ).map(label);
+    ).map(
+      (r) =>
+        "-".repeat(r.depth) +
+        (r.kind === "folder"
+          ? `${r.open ? "v" : ">"}${r.name}`
+          : r.bookmark.title),
+    );
 
-  describe("Firefox のブックマークの木（#275・#543）", () => {
-    it("native 側が返した木を、入れ子と並びのまま読み、形の違うものは捨てる", () => {
-      const t = firefoxTreeFromLoaded(loaded);
-      expect(t.length).toBe(3);
-      expect(countFirefox(t)).toBe(5);
-      const bar = t[0];
-      expect(bar.kind).toBe("folder");
+  describe("firefoxTreeFromLoaded（native 側が返した Firefox のブックマーク。#275・#543）", () => {
+    it("入れ子と並びのまま読み、形の違うものは捨てる", () => {
       expect(
-        bar.kind === "folder" && bar.children.map((c) => c.kind),
-      ).toStrictEqual(["bookmark", "folder", "bookmark"]);
+        firefoxTreeFromLoaded({
+          roots: [
+            folder("Bar", url("A"), { type: "url" }, folder("Sub")),
+            null,
+            1,
+            { type: "url" },
+          ],
+        }),
+      ).toStrictEqual([
+        {
+          kind: "folder",
+          name: "Bar",
+          children: [
+            {
+              kind: "bookmark",
+              bookmark: {
+                url: "https://a.example/",
+                title: "A",
+                source: "firefox",
+              },
+            },
+            { kind: "folder", name: "Sub", children: [] },
+          ],
+        },
+      ]);
       expect(firefoxTreeFromLoaded("x")).toStrictEqual([]);
-      expect(
-        firefoxTreeFromLoaded({ roots: [null, 1, { type: "url" }] }),
-      ).toStrictEqual([]);
-      const b = firefoxTreeFromLoaded({
-        roots: [url("https://x.example/", "X")],
-      })[0];
-      expect(b.kind === "bookmark" && b.bookmark).toStrictEqual({
-        url: "https://x.example/",
-        title: "X",
-        source: "firefox",
-      });
+      expect(countFirefox(firefoxTreeFromLoaded({ roots }))).toBe(5);
     });
 
-    it("根のフォルダは、native 側が渡す root（Firefox の内部名）から名前を引く（#543）", () => {
-      const names = firefoxTreeFromLoaded({
-        roots: ["toolbar", "menu", "unfiled", "mobile", "tags", "toString"].map(
-          (root) => ({
-            type: "folder",
-            name: root,
-            root,
-            children: [
-              { type: "folder", name: "Sub", root: "menu", children: [] },
-            ],
-          }),
-        ),
-      }).map((n) => [
-        n.kind === "folder" && n.name,
-        n.kind === "folder" &&
-          n.children[0].kind === "folder" &&
-          n.children[0].name,
-      ]);
-      // 分からない root は native 側の名前のまま。根でないフォルダは root を見ない
-      expect(names).toStrictEqual([
-        [T("bookmarks.root.toolbar"), "Sub"],
-        [T("bookmarks.root.menu"), "Sub"],
-        [T("bookmarks.root.unfiled"), "Sub"],
-        [T("bookmarks.root.mobile"), "Sub"],
-        ["tags", "Sub"],
-        ["toString", "Sub"],
-      ]);
-      expect(T("bookmarks.root.toolbar")).toBe("Bookmarks Toolbar");
-    });
+    it.each([
+      ["toolbar", "Bookmarks Toolbar"],
+      ["menu", T("bookmarks.root.menu")],
+      ["unfiled", T("bookmarks.root.unfiled")],
+      ["mobile", T("bookmarks.root.mobile")],
+      // 分からない root は、native 側の名前のまま
+      ["tags", "raw"],
+      ["toString", "raw"],
+    ])(
+      "根のフォルダは、Firefox の内部名 %s から名前を引く（#543）",
+      (root, name) => {
+        const sub = { ...folder("Sub"), root: "menu" }; // 根でないフォルダは root を見ない
+        expect(
+          firefoxTreeFromLoaded({ roots: [{ ...folder("raw", sub), root }] }),
+        ).toMatchObject([{ name, children: [{ name: "Sub" }] }]);
+      },
+    );
+  });
 
+  describe("firefoxProblemFromLoaded（Firefox のブックマークを読めなかった理由。#265）", () => {
+    it("理由があれば取り出す。無い・形が違えば undefined", () => {
+      const problem = {
+        path: "/h/Bookmarks",
+        reason: "Operation not permitted (os error 1)",
+        needsPermission: true,
+      };
+      expect(firefoxProblemFromLoaded({ roots: [], problem })).toStrictEqual(
+        problem,
+      );
+      for (const none of [
+        { roots, problem: null },
+        { problem: { path: 1 } },
+        [],
+      ])
+        expect(firefoxProblemFromLoaded(none)).toBeUndefined();
+      // 同じ理由を何度も知らせないための印は、理由が違えば違う
+      expect(firefoxProblemKey({ ...problem })).toBe(
+        firefoxProblemKey(problem),
+      );
+      expect(firefoxProblemKey({ ...problem, reason: "x" })).not.toBe(
+        firefoxProblemKey(problem),
+      );
+    });
+  });
+
+  describe("bookmarkRows（いま見える行）", () => {
     it("根は開き、その下のフォルダは閉じている。空の根は出さない", () => {
-      expect(rows(undefined)).toStrictEqual([
-        "vBookmarks bar",
+      expect(rows()).toStrictEqual([
+        "vBar",
         "-Alpha",
         "->Dev",
         "-Gamma",
-        "vOther bookmarks",
+        "vOther",
         "-Epsilon",
       ]);
     });
 
     it("開け閉めを逆にする（根も、入れ子の中も）", () => {
-      expect(rows(undefined, ["0/1"])).toStrictEqual([
-        "vBookmarks bar",
+      expect(rows(undefined, { flipped: ["0/1", "1"] })).toStrictEqual([
+        "vBar",
         "-Alpha",
         "-vDev",
         "--Beta",
         "-->Deep",
         "-Gamma",
-        "vOther bookmarks",
-        "-Epsilon",
+        ">Other",
       ]);
-      expect(rows(undefined, ["0", "1"])).toStrictEqual([
-        ">Bookmarks bar",
-        ">Other bookmarks",
-      ]);
-      const s = toggleFolder(new Set(), "0/1");
-      expect([...s]).toStrictEqual(["0/1"]);
-      expect([...toggleFolder(s, "0/1")]).toStrictEqual([]);
+      const once = toggleFolder(new Set(), "0/1");
+      expect([...once]).toStrictEqual(["0/1"]);
+      expect([...toggleFolder(once, "0/1")]).toStrictEqual([]);
     });
 
-    it("自身のブックマークが先に平らに並び、同じ URL の Firefox のものは出さない", () => {
-      const own: Bookmark[] = [
-        { url: "https://a.example/", title: "Mine" },
-        { url: "https://z.example/", title: "Zed" },
-      ];
-      expect(rows(own)).toStrictEqual([
-        "Mine",
-        "Zed",
-        "vBookmarks bar",
-        "->Dev",
-        "-Gamma",
-        "vOther bookmarks",
-        "-Epsilon",
-      ]);
+    it("自身のブックマークが先に平らに並び、同じ URL の Firefox のもの（と、それで空になった根）は出さない", () => {
+      expect(
+        rows([own("Mine", "alpha"), own("Zed", "z"), own("E", "epsilon")]),
+      ).toStrictEqual(["Mine", "Zed", "E", "vBar", "->Dev", "-Gamma"]);
     });
 
     it("絞り込むと、当たったブックマークと、入っているフォルダ（開いた状態）だけを出す", () => {
-      expect(rows(undefined, [], "delta")).toStrictEqual([
-        "vBookmarks bar",
+      expect(rows(undefined, { query: "delta" })).toStrictEqual([
+        "vBar",
         "-vDev",
         "--vDeep",
         "---Delta",
       ]);
-      expect(rows(undefined, [], "example")).toStrictEqual(
-        rows(undefined, ["0/1", "0/1/1"]),
-      );
-      expect(rows(undefined, [], "nothing")).toStrictEqual([]);
-      expect(rows(undefined, [], "  ")).toStrictEqual(rows(undefined));
+      expect(rows(undefined, { query: "nothing" })).toStrictEqual([]);
+      expect(rows(undefined, { query: "  " })).toStrictEqual(rows());
     });
 
-    it("根の中身がすべて自身のブックマークと同じ URL なら、その根の見出しも出さない", () => {
-      const own: Bookmark[] = [{ url: "https://e.example/", title: "Mine" }];
-      expect(rows(own)).toStrictEqual([
-        "Mine",
-        "vBookmarks bar",
-        "-Alpha",
-        "->Dev",
-        "-Gamma",
+    it("読み込み中のものは出ない（自身だけでも出る）", () => {
+      const none = new Set<string>();
+      expect(bookmarkRows(undefined, undefined, none, "")).toStrictEqual([]);
+      const bookmark = own("M", "m");
+      expect(bookmarkRows([bookmark], undefined, none, "")).toStrictEqual([
+        { kind: "bookmark", bookmark, depth: 0 },
       ]);
-    });
-
-    it("読み込み中は何も出ない。木だけ・自身だけでも出る", () => {
-      expect(bookmarkRows(undefined, undefined, new Set(), "")).toStrictEqual(
-        [],
-      );
-      expect(
-        bookmarkRows(
-          [{ url: "https://m.example/", title: "M" }],
-          undefined,
-          new Set(),
-          "",
-        ).map(label),
-      ).toStrictEqual(["M"]);
     });
   });
 }

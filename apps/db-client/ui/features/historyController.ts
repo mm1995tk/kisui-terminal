@@ -10,7 +10,7 @@ import {
   dbRefParams,
   type DbRef,
 } from "#desktop/features/workspaces/model.ts";
-import { catalogError } from "./model.ts";
+import { catalogError } from "./failure.ts";
 
 /** 履歴の Dialog に出すもの。entries は聞き終えるまで無い。 */
 export interface DbHistoryAsk {

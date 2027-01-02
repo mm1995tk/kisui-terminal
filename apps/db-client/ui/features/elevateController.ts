@@ -23,7 +23,7 @@ import {
   type ElevateRow,
   type Elevation,
 } from "./elevate.ts";
-import { connectionOf } from "./model.ts";
+import { connectionOf } from "./connections.ts";
 
 /** 強める Dialog に出すもの。rows は聞き終えるまで無い。 */
 export interface DbElevateAsk {
@@ -329,4 +329,240 @@ export function createDbElevate(deps: {
     endElevation,
     endNow,
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { ErrorCode, RpcError } =
+    await import("#desktop/infrastructure/rpc/message.ts");
+  const { dbConnection } = await import("../tests/support/connection.ts");
+
+  const ref: DbRef = {
+    kind: "db",
+    id: "d1",
+    target: "a",
+    connection: "shop",
+    variant: "prod",
+  };
+  const elevate = { to: "free", run: "free", maxSeconds: 1800 } as const;
+  const reader = dbConnection({
+    variant: "prod",
+    human: { permission: "reader", run: "read", elevate },
+  });
+  /** 人の権限を、あと 10 分、free に強めている接続。 */
+  const elevated = dbConnection({
+    variant: "prod",
+    human: {
+      permission: "free",
+      run: "free",
+      elevate,
+      elevated: {
+        from: "reader",
+        until: "2026-01-02T03:04:05Z",
+        remainingSeconds: 600,
+      },
+    },
+  });
+  /** タブの見出しに出す、残りの時間の字。 */
+  const badge = (time: string) =>
+    T("db.elevate.badge", {
+      who: T("db.elevate.human"),
+      permission: "free",
+      time,
+    });
+
+  /** DB のタブ d1 の、kisui serve（偽物）と、進められる時計。s の中身は、途中で書き換えてよい。 */
+  function setup(
+    over: {
+      current?: DbConnection;
+      supported?: "yes" | "no" | "unknown";
+      refuse?: unknown;
+    } = {},
+  ) {
+    const s = {
+      current: reader,
+      supported: "yes" as "yes" | "no" | "unknown",
+      /** db.elevate を断る理由 */
+      refuse: undefined as unknown,
+      ...over,
+    };
+    let time = 1_000_000;
+    let tick: (() => void) | undefined;
+    /** kisui serve に送ったもの */
+    const sent: [string, unknown][] = [];
+    /** 利用者に見えたこと（Toast・知らせ・キーを戻した） */
+    const seen: string[][] = [];
+    const answers: Record<string, () => unknown> = {
+      "db.connections": () => ({ connections: [s.current], problems: [] }),
+      "db.elevate": () => {
+        if (s.refuse) throw s.refuse;
+        return { connection: (s.current = elevated) };
+      },
+      "db.elevateEnd": () => ({ connection: (s.current = reader) }),
+    };
+    const e = createDbElevate({
+      refOf: (id) => (id === ref.id ? ref : undefined),
+      sessionFor: () =>
+        ({
+          request: async (method: string, params: unknown) => {
+            sent.push([method, params]);
+            return answers[method]!();
+          },
+        }) as unknown as Session,
+      supported: () => s.supported,
+      showToast: (text) => seen.push(["toast", text]),
+      fail: (title, text) => seen.push(["fail", title, text]),
+      focusTerminal: () => seen.push(["focus"]),
+      now: () => time,
+      startClock: (f) => {
+        tick = f;
+        return () => (tick = undefined);
+      },
+    });
+    return {
+      s,
+      e,
+      sent,
+      seen,
+      advance: (ms: number) => {
+        time += ms;
+        tick?.();
+      },
+      clockRunning: () => tick !== undefined,
+    };
+  }
+
+  /** 強めている接続のタブを出した所から。 */
+  async function setupElevated() {
+    const t = setup({ current: elevated });
+    await t.e.refreshElevation(ref);
+    expect(t.e.elevatedOf("d1")).toStrictEqual([badge("10m")]);
+    expect(t.clockRunning()).toBe(true);
+    t.sent.length = 0;
+    return t;
+  }
+
+  /** 強めていない状態に戻り、時計も止まっている。 */
+  function expectOver(t: ReturnType<typeof setup>) {
+    expect(t.e.elevatedOf("d1")).toStrictEqual([]);
+    expect(t.clockRunning()).toBe(false);
+  }
+
+  describe("強める", () => {
+    it("Dialog を出し、打った時間をそのまま送る。強められたら Dialog を閉じて知らせ、残りの時間を出す", async () => {
+      const t = setup();
+      await t.e.openElevate("d1");
+      expect(t.e.elevateAsk()?.rows?.map((r) => r.actor)).toStrictEqual([
+        "human",
+      ]);
+      expectOver(t);
+      await t.e.submitElevate("human", " 10m ");
+      expect(t.sent.at(-1)).toStrictEqual([
+        "db.elevate",
+        {
+          connection: "shop",
+          variant: "prod",
+          actor: "human",
+          duration: "10m",
+        },
+      ]);
+      expect(t.e.elevateAsk()).toBeNull();
+      expect(t.seen).toStrictEqual([
+        [
+          "toast",
+          T("db.elevate.done", {
+            who: T("db.elevate.human"),
+            permission: "free",
+            time: "10m",
+          }),
+        ],
+        ["focus"],
+      ]);
+      expect(t.e.elevatedOf("d1")).toStrictEqual([badge("10m")]);
+      expect(t.clockRunning()).toBe(true);
+    });
+
+    it("断られたら、理由を Dialog に出して開いたままにする", async () => {
+      const t = setup({
+        refuse: new RpcError({
+          code: ErrorCode.Denied,
+          message: "raw",
+          data: { reason: "over_max", maxSeconds: 1800 },
+        }),
+      });
+      await t.e.openElevate("d1");
+      await t.e.submitElevate("human", "2h");
+      expect(t.e.elevateAsk()?.error).toBe(
+        T("db.elevate.err.overMax", { max: "30m" }),
+      );
+      expect(t.e.elevateAsk()?.rows?.length).toBe(1);
+      expect(t.seen).toStrictEqual([]);
+      expectOver(t);
+    });
+
+    it("強められる権限が無ければ、Dialog を出さずに理由を伝える", async () => {
+      const t = setup({ current: dbConnection({ variant: "prod" }) });
+      await t.e.openElevate("d1");
+      expect(t.e.elevateAsk()).toBeNull();
+      expect(t.seen).toStrictEqual([
+        ["fail", T("cannot.dbElevate.title"), T("cannot.dbElevate.none")],
+      ]);
+    });
+  });
+
+  it("残りの時間は時計で減り、過ぎたら外して kisui serve に聞き直す", async () => {
+    const t = await setupElevated();
+    t.advance(9 * 60_000 + 30_000);
+    expect(t.e.elevatedOf("d1")).toStrictEqual([badge("30s")]);
+    t.s.current = reader;
+    t.advance(30_000);
+    expect(t.e.elevatedOf("d1")).toStrictEqual([]);
+    expect(t.sent).toStrictEqual([["db.connections", {}]]);
+    await new Promise((r) => setTimeout(r, 0));
+    expectOver(t);
+  });
+
+  it("元に戻す：強めているものを全部戻して知らせる。無ければ、その旨を伝える", async () => {
+    const t = await setupElevated();
+    await t.e.endElevation("d1");
+    expect(t.sent.at(-1)).toStrictEqual([
+      "db.elevateEnd",
+      { connection: "shop", variant: "prod", actor: "human" },
+    ]);
+    expectOver(t);
+    await t.e.endElevation("d1");
+    expect(t.seen).toStrictEqual([
+      ["toast", T("db.elevate.ended", { who: T("db.elevate.human") })],
+      ["fail", T("cannot.dbElevateEnd.title"), T("cannot.dbElevateEnd.none")],
+    ]);
+  });
+
+  it("古い kisui serve には、強めるのも戻すのも頼まずに、理由を伝える", async () => {
+    const t = setup({ supported: "no" });
+    await t.e.openElevate("d1");
+    await t.e.endElevation("d1");
+    expect(t.sent).toStrictEqual([]);
+    const old = [
+      "fail",
+      T("cannot.dbElevate.title"),
+      T("cannot.dbElevate.old"),
+    ];
+    expect(t.seen).toStrictEqual([old, old]);
+  });
+
+  it("つながっていない間に聞き直すと、kisui serve には聞かず、強めていないことにする", async () => {
+    const t = await setupElevated();
+    t.s.supported = "unknown";
+    await t.e.refreshElevation(ref);
+    expect(t.sent).toStrictEqual([]);
+    expectOver(t);
+  });
+
+  it("DB のタブが残っていない接続の分は忘れる", async () => {
+    const t = await setupElevated();
+    t.e.forgetElevations(() => true);
+    expect(t.e.elevatedOf("d1").length).toBe(1);
+    t.e.forgetElevations(() => false);
+    expectOver(t);
+  });
 }

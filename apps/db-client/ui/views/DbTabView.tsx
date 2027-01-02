@@ -20,12 +20,12 @@ import { Dynamic, Portal } from "solid-js/web";
 
 import type { DbResultTab, DbRun, RunInto } from "../features/controller.ts";
 import { dbEditorKey, dbResultKey, dbResultTabKey } from "../features/keys.ts";
+import { activeRunning, activeTab } from "../features/results.ts";
 import {
-  activeRunning,
-  activeTab,
+  cellText,
+  resultSummary,
   resultTabLabel,
-} from "../features/results.ts";
-import { cellText, resultSummary } from "../features/model.ts";
+} from "../features/result_text.ts";
 import {
   ariaSort,
   canStep,

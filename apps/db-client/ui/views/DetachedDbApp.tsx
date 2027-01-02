@@ -20,7 +20,7 @@ import { T } from "../i18n/index.ts";
 import type { TabAppProps } from "#desktop/views/modules/apps/tabApp.ts";
 import type { TextField } from "#desktop/views/modules/apps/textField.ts";
 import { createDetachedDb } from "../features/detachedDb.ts";
-import type { DetachedDbOs } from "../features/detachedRelay.ts";
+import type { DetachedDbOs } from "../features/detached_relay-client.ts";
 import { DbTabView } from "./DbTabView.tsx";
 
 /** Database tab 1 つ。 */

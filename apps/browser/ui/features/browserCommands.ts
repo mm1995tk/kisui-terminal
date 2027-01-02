@@ -75,7 +75,7 @@ const MAX_URL = 4096;
  * 引数の URL を確かめて、整えた形を返す。http か https の、ホストのある URL だけ（ユーザー名とパスワードを含まない。制御文字を含まない。
  * serve の `kisui open` が通す URL と同じ）。ほかは断る。
  */
-export function checkUrl(raw: string): string {
+function checkUrl(raw: string): string {
   const s = raw.trim();
   if (
     s === "" ||
@@ -362,4 +362,388 @@ export function createBrowserCommands(deps: {
       return undefined;
     }),
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { browserKey, termKey } =
+    await import("#desktop/features/workspaces/model.ts");
+  type PasskeyLogin = import("./os.ts").PasskeyLogin;
+
+  const GWS = "gaaaaaaaaaa";
+  const state: GwsState = {
+    list: [
+      {
+        id: GWS,
+        name: "",
+        num: 1,
+        tabs: [
+          { kind: "term", target: LOCAL, ws: "wlocal", title: "" },
+          { kind: "term", target: "dev-vm", ws: "wdev", title: "" },
+          { kind: "browser", id: "tpage" },
+          { kind: "browser", id: "tnew" },
+        ],
+      },
+    ],
+  };
+  const row = {
+    gws: GWS,
+    band: { focused: true },
+    tabs: {
+      shown: termKey(LOCAL, "wlocal"),
+      focused: true,
+      items: [
+        { key: termKey(LOCAL, "wlocal"), title: "repo" },
+        { key: termKey("dev-vm", "wdev"), title: "dev" },
+        { key: browserKey("tpage"), title: "Docs" },
+        { key: browserKey("tnew"), title: "New" },
+      ],
+    },
+  } as unknown as Row;
+  const page: BrowserTab = {
+    id: "tpage",
+    target: LOCAL,
+    workspace: "",
+    url: "https://example.com/a",
+    title: "Docs",
+    history: { back: true, forward: true },
+    loading: { progress: 50 },
+  };
+  const fresh: BrowserTab = { ...page, id: "tnew", url: "", title: "" };
+
+  /** `kisui browser` を、手元の PC の Pane（local）と、リモートの Machine の Pane（remote）から動かす。calls は、行ったこと。 */
+  function setup(
+    opts: {
+      /** リモートの Machine に、手元の PC の操作を許している */
+      granted?: boolean;
+      /** 「操作のたびに聞く」と決めた Pane がある */
+      askEach?: boolean;
+      /** 内蔵ブラウザを使わない */
+      off?: boolean;
+      /** ページ（webview）がまだ無い */
+      noView?: boolean;
+      login?: PasskeyLogin;
+      tab?: Partial<BrowserTab>;
+    } = {},
+  ) {
+    const calls: unknown[][] = [];
+    const note =
+      <R>(name: string, result: R) =>
+      (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return result;
+      };
+    const done = Promise.resolve();
+    const table = createBrowserCommands({
+      sessions: {
+        machines: () => [{ target: "dev-vm", name: "dev" }],
+        labelOf: (t) => t,
+      },
+      gws: () => state,
+      rows: () => [row],
+      browser: !opts.off,
+      browserTabs: {
+        tabs: () => ({ tabs: [{ ...page, ...opts.tab }, fresh], views: {} }),
+      },
+      tabs: {
+        closeContent: note("close", undefined),
+        setTabName: note("rename", done),
+        newBrowserTab: (g, ...rest) => note("new", "tcreated")(g.id, ...rest),
+        newBrowserTabAt: async (g, ...rest) =>
+          note("newAt", "tcreated2")(g.id, ...rest),
+      },
+      pages: {
+        navPage: note("nav", undefined),
+        stopPage: note("stop", undefined),
+        hasPage: (t) => !opts.noView && t.id === "tpage",
+        isOthers: (from, url) =>
+          from !== LOCAL && url.includes("//other.localhost"),
+        openOutside: note("external", done),
+        goToChecked: note("go", done),
+      },
+      bookmarks: {
+        bookmarkPageChecked: async (t) => note("bookmark", undefined)(t.id),
+        readBookmarks: async () => [{ url: "https://a.example/", title: "A" }],
+      },
+      os: {
+        findInTab: async (_id, text) => text === "yes",
+        openTabDevtools: note("devtools", done),
+        startPasskeyLogin: note(
+          "login",
+          Promise.resolve(opts.login ?? "opened"),
+        ),
+      },
+      granted: () => opts.granted === true,
+      anyAskEach: () => opts.askEach === true,
+    });
+    const from =
+      (target: string, tab: string) =>
+      async (command: string, args: Record<string, unknown>) =>
+        table[command]!.run(args, {
+          from: target,
+          pane: "t1",
+          tab,
+          signal: new AbortController().signal,
+        } satisfies WindowCaller);
+    return {
+      table,
+      calls,
+      local: from(LOCAL, "wlocal"),
+      /** どの Workspace にも無い Terminal tab の Pane */
+      lost: from(LOCAL, "wnone"),
+      remote: from("dev-vm", "wdev"),
+    };
+  }
+
+  /** 頼みが断られ、画面の文が why に合う。 */
+  const refused = async (r: Promise<unknown>, why: RegExp, name?: string) => {
+    const e = await r.catch((e: unknown) => e);
+    expect(e, name).toBeInstanceOf(WindowCommandError);
+    expect((e as Error).message, name).toMatch(why);
+  };
+
+  const tab = { tab: "tpage" };
+  const url = { tab: "tpage", url: "https://b.example" };
+  /** 全部のコマンドと、手元の PC の Pane から頼んだときの答え・行うこと（無ければ、何もしない）。 */
+  const ALL: [string, Record<string, unknown>, unknown, unknown[]?][] = [
+    [
+      "browser.new", // 頼んだ Pane の Workspace に足す
+      { private: true },
+      { id: "tcreated" },
+      ["new", GWS, true, { target: LOCAL, ws: "wlocal" }],
+    ],
+    [
+      "browser.url",
+      url,
+      { id: "tpage" },
+      ["go", "tpage", "https://b.example/"],
+    ],
+    ["browser.back", tab, { id: "tpage" }, ["nav", "tpage", "back"]],
+    ["browser.forward", tab, { id: "tpage" }, ["nav", "tpage", "forward"]],
+    ["browser.reload", tab, { id: "tpage" }, ["nav", "tpage", "reload"]],
+    ["browser.stop", tab, { id: "tpage" }, ["stop", "tpage"]],
+    [
+      "browser.close",
+      tab,
+      { id: "tpage" },
+      ["close", { kind: "browser", id: "tpage" }],
+    ],
+    [
+      "browser.rename",
+      { ...tab, name: "x" },
+      { id: "tpage" },
+      ["rename", GWS, browserKey("tpage"), "x"],
+    ],
+    [
+      "browser.external",
+      tab,
+      { id: "tpage" },
+      ["external", LOCAL, "https://example.com/a"],
+    ],
+    ["browser.copyUrl", tab, { id: "tpage", url: "https://example.com/a" }],
+    ["browser.bookmark", tab, { id: "tpage" }, ["bookmark", "tpage"]],
+    [
+      "browser.bookmarks",
+      {},
+      { bookmarks: [{ url: "https://a.example/", title: "A" }] },
+    ],
+    ["browser.find", { ...tab, text: "yes" }, { id: "tpage", found: true }],
+    ["browser.devtools", tab, { id: "tpage" }, ["devtools", "tpage"]],
+    ["browser.login", tab, { id: "tpage" }, ["login", "tpage"]],
+  ];
+
+  describe("checkUrl", () => {
+    it("http と https の URL だけを通し、整えた形を返す", () => {
+      expect(checkUrl(" https://example.com ")).toBe("https://example.com/");
+      for (const bad of [
+        "",
+        "ftp://x.example/",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "https://u:p@example.com/",
+        "https://example.com/\nx",
+        "https://example.com/" + "a".repeat(5000),
+      ])
+        expect(() => checkUrl(bad), bad).toThrow(WindowCommandError);
+    });
+  });
+
+  it("コマンドは、下の表の全部で、どれもリモートの Machine の Pane の頼みを受ける（remote）", () => {
+    const { table } = setup();
+    expect(Object.keys(table).sort()).toStrictEqual(
+      ALL.map(([name]) => name).sort(),
+    );
+    for (const c of Object.values(table)) expect(c.remote).toBe(true);
+  });
+
+  describe("手元の PC の Pane から", () => {
+    it.each(ALL)(
+      "%s %j は、キーと同じ操作を行う",
+      async (name, args, want, did) => {
+        const { calls, local } = setup();
+        expect(await local(name, args)).toStrictEqual(want);
+        expect(calls).toStrictEqual(did ? [did] : []);
+      },
+    );
+
+    it("Tab は名前でも指せる。Browser tab でない Tab は断る", async () => {
+      const { calls, local } = setup();
+      await local("browser.reload", { tab: "Docs" });
+      expect(calls).toStrictEqual([["nav", "tpage", "reload"]]);
+      await refused(
+        local("browser.reload", { tab: "wlocal" }),
+        /not a browser tab/,
+      );
+    });
+
+    it("new に URL を付ければ、その URL で足す。Pane の Workspace が無ければ断る", async () => {
+      const { calls, local, lost } = setup();
+      expect(
+        await local("browser.new", { url: "https://c.example" }),
+      ).toStrictEqual({ id: "tcreated2" });
+      expect(calls).toStrictEqual([
+        [
+          "newAt",
+          GWS,
+          "https://c.example/",
+          false,
+          { target: LOCAL, ws: "wlocal" },
+        ],
+      ]);
+      await refused(lost("browser.new", {}), /./);
+    });
+
+    it("http と https でない URL は開かない", async () => {
+      const { calls, local } = setup();
+      await refused(local("browser.new", { url: "gopher://x" }), /gopher/);
+      await refused(
+        local("browser.url", { ...tab, url: "file:///etc/passwd" }),
+        /passwd/,
+      );
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("find は、見つからなければ found: false。探す字が空なら断る", async () => {
+      const { local } = setup();
+      expect(await local("browser.find", { ...tab, text: "no" })).toStrictEqual(
+        { id: "tpage", found: false },
+      );
+      await refused(local("browser.find", { ...tab, text: "" }), /text/);
+    });
+
+    it("login は、native 側の断りを理由にする", async () => {
+      await refused(
+        setup({ login: "not-allowed" }).local("browser.login", tab),
+        /example\.com/,
+      );
+    });
+  });
+
+  describe("今できない操作は、理由で断る", () => {
+    it("履歴が無い・読み込んでいない・新しいタブ", async () => {
+      const { calls, local } = setup({
+        tab: { history: undefined, loading: undefined },
+      });
+      for (const name of ["back", "forward", "stop"])
+        await refused(local(`browser.${name}`, tab), /./, name);
+      for (const name of ["reload", "find"])
+        await refused(
+          local(`browser.${name}`, { tab: "tnew", text: "a" }),
+          /./,
+          name,
+        );
+      expect(calls).toStrictEqual([]);
+    });
+
+    it("まだページ（webview）が無い Tab。保存した URL に頼む操作は、ページが無くても行う", async () => {
+      const { calls, local } = setup({ noView: true });
+      for (const name of ["reload", "find", "devtools", "login"])
+        await refused(
+          local(`browser.${name}`, { ...tab, text: "a" }),
+          /has no page yet/,
+          name,
+        );
+      await local("browser.copyUrl", tab);
+      await local("browser.url", url);
+      expect(calls).toStrictEqual([["go", "tpage", "https://b.example/"]]);
+    });
+
+    it("内蔵ブラウザが無効なら、どれも断る", async () => {
+      const { local } = setup({ off: true });
+      for (const [name, args] of ALL)
+        await refused(local(name, args), /built-in browser is off/, name);
+    });
+  });
+
+  describe("リモートの Machine の Pane から", () => {
+    it.each([{ off: false }, { off: true }])(
+      "許されていなければ、どれにも届かない。Tab は無いときと同じ文で断り、内蔵ブラウザが無効か（%j）は教えない",
+      async (opts) => {
+        const { calls, remote } = setup(opts);
+        for (const [name, args] of ALL)
+          await refused(
+            remote(name, args),
+            "tab" in args
+              ? /No tab has the id or the name "tpage"/
+              : /allows dev-vm/,
+            name,
+          );
+        // 自分の Terminal tab を指しても同じ
+        await refused(
+          remote("browser.reload", { tab: "wdev" }),
+          /not a browser tab/,
+        );
+        expect(calls).toStrictEqual([]);
+      },
+    );
+
+    it("許している間は届く。内蔵ブラウザが無効なら、その旨で断る", async () => {
+      const { calls, remote } = setup({ granted: true });
+      await remote("browser.reload", tab);
+      expect(await remote("browser.new", {})).toStrictEqual({ id: "tcreated" });
+      expect(calls).toStrictEqual([
+        ["nav", "tpage", "reload"],
+        ["new", GWS, false, { target: "dev-vm", ws: "wdev" }],
+      ]);
+      await refused(
+        setup({ granted: true, off: true }).remote("browser.reload", tab),
+        /built-in browser is off/,
+      );
+    });
+
+    it("許している間でも、ほかの Machine の localhost は開けない（手元の PC の Pane は開ける）", async () => {
+      const { calls, local, remote } = setup({ granted: true });
+      const url = "http://other.localhost:3000/";
+      await refused(remote("browser.new", { url }), /other\.localhost/);
+      await refused(remote("browser.url", { ...tab, url }), /other\.localhost/);
+      expect(calls).toStrictEqual([]);
+      await local("browser.url", { ...tab, url });
+      expect(calls).toStrictEqual([["go", "tpage", url]]);
+    });
+
+    it("許していても、操作のたびに聞く Pane があるうちは、URL を開く・人の画面を開く・情報を返す頼みを通さない", async () => {
+      const { calls, local, remote } = setup({ granted: true, askEach: true });
+      for (const [name, args] of [
+        ["browser.new", { url: "https://c.example" }],
+        ["browser.url", url],
+        ["browser.external", tab],
+        ["browser.devtools", tab],
+        ["browser.login", tab],
+        ["browser.copyUrl", tab],
+        ["browser.find", { ...tab, text: "a" }],
+        ["browser.bookmarks", {}],
+      ] as const)
+        await refused(remote(name, args), /ask the person every time/, name);
+      expect(calls).toStrictEqual([]);
+      // 手元の PC の Pane は通す。何も出さない・開かない操作も通す
+      await local("browser.devtools", tab);
+      await remote("browser.reload", tab);
+      await remote("browser.bookmark", tab);
+      expect(calls.map(([name]) => name)).toStrictEqual([
+        "devtools",
+        "nav",
+        "bookmark",
+      ]);
+    });
+  });
 }

@@ -5,7 +5,7 @@ import { T } from "../i18n/index.ts";
 import type { DbHistoryEntry } from "#desktop/infrastructure/rpc/protocol.ts";
 
 /** 履歴の 1 行に出す SQL の字数の上限。 */
-export const HISTORY_PREVIEW_MAX = 160;
+const HISTORY_PREVIEW_MAX = 160;
 
 /** 1 行の見出し：空白と改行を 1 つの空白にたたみ、長ければ切って … を付ける。 */
 export function sqlPreview(sql: string, max = HISTORY_PREVIEW_MAX): string {

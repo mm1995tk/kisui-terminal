@@ -3,9 +3,8 @@
 import { T } from "../i18n/index.ts";
 import { onCleanup, onMount } from "solid-js";
 
-import type { ReportProblem } from "#desktop/features/problem.ts";
+import type { ReportProblem, Problem } from "#desktop/features/problem.ts";
 import type { BrowserOs } from "./os.ts";
-import type { Problem } from "#desktop/features/problem.ts";
 
 /** native 側の知らせを聞き、届いたら食い違いの行を並べて知らせる。 */
 export function watchCookieMismatch(deps: {
@@ -34,64 +33,52 @@ export function watchCookieMismatch(deps: {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const assert: typeof import("vitest").assert = import.meta.vitest.assert;
-
   const { createRoot } = await import("solid-js");
 
-  async function settle(): Promise<void> {
-    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  /** 聞き始めた所から。listening は、native 側の知らせを聞いているか。 */
+  async function setup(browser: boolean) {
+    const reported: Problem[] = [];
+    let tell: ((problems: string[]) => void) | undefined;
+    const dispose = createRoot((dispose) => {
+      watchCookieMismatch({
+        os: {
+          onCookieMismatch: async (h) => {
+            tell = h;
+            return () => void (tell = undefined);
+          },
+        },
+        browser,
+        setFocusError: (p) => void (p && reported.push(p)),
+      });
+      return dispose;
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    return {
+      reported,
+      tell: (...problems: string[]) => tell?.(problems),
+      listening: () => tell !== undefined,
+      dispose,
+    };
   }
 
   describe("watchCookieMismatch", () => {
     it("native 側の知らせが届いたら、食い違いを 1 行ずつ並べて知らせ、片付けたら聞くのをやめる", async () => {
-      let handler: ((p: string[]) => void) | undefined;
-      let off = false;
-      const reported: (Problem | null)[] = [];
-      const dispose = createRoot((dispose) => {
-        watchCookieMismatch({
-          os: {
-            onCookieMismatch: async (h) => {
-              handler = h;
-              return () => void (off = true);
-            },
-          },
-          browser: true,
-          setFocusError: (p) => reported.push(p),
-        });
-        return dispose;
-      });
-      await settle();
-      assert(handler);
-      handler([
-        "a (domain .x.com, path /): HttpOnly: want false, got true",
-        "b (domain x.com, path /): not stored",
+      const s = await setup(true);
+      s.tell("a: HttpOnly: want false, got true", "b: not stored");
+      expect(s.reported).toStrictEqual([
+        {
+          title: T("err.browser.cookieMismatch"),
+          error: "a: HttpOnly: want false, got true\nb: not stored",
+        },
       ]);
-      expect(reported.length).toBe(1);
-      expect(reported[0]?.error).toBe(
-        "a (domain .x.com, path /): HttpOnly: want false, got true\nb (domain x.com, path /): not stored",
-      );
-      expect(reported[0]?.title).not.toBe("");
-      dispose();
-      expect(off).toBe(true);
+      s.dispose();
+      expect(s.listening()).toBe(false);
     });
 
     it("内蔵ブラウザを使わないときは聞かない", async () => {
-      let listened = false;
-      createRoot((dispose) => {
-        watchCookieMismatch({
-          os: {
-            onCookieMismatch: async () => {
-              listened = true;
-              return () => {};
-            },
-          },
-          browser: false,
-          setFocusError: () => {},
-        });
-        return dispose;
-      });
-      await settle();
-      expect(listened).toBe(false);
+      const s = await setup(false);
+      expect(s.listening()).toBe(false);
+      s.dispose();
     });
   });
 }

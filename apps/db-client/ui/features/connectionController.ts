@@ -13,7 +13,7 @@ import {
   type DbConnectionFields,
   type LocalDbConnections,
 } from "./connectionForm.ts";
-import type { DbChoice } from "./model.ts";
+import type { DbChoice } from "./connections.ts";
 
 /** 足す・直す Dialog に出すもの。 */
 export interface DbConnForm {
@@ -127,4 +127,98 @@ export function createDbConnections(deps: {
     submitConnForm: (fields: DbConnectionFields) => void submit(fields),
     closeConnForm: close,
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { dbChoice, localDb } = await import("../tests/support/connection.ts");
+
+  /** 手元の設定を読んだ所から。edit は native 側の書き込み（省くと書ける）。 */
+  async function setup(edit: DbConfigFiles["edit"] = async () => localDb) {
+    const sent: unknown[] = [];
+    let refreshed = 0;
+    const c = createDbConnections({
+      config: {
+        list: async () => localDb,
+        edit: (e) => {
+          sent.push(e);
+          return edit(e);
+        },
+      },
+      refresh: () => refreshed++,
+    });
+    await c.loadLocal();
+    return { c, sent, refreshed: () => refreshed };
+  }
+  const refuse = (kind: string, detail: string) => () =>
+    Promise.reject({ kind, detail });
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  describe("足す・直す", () => {
+    it("書けたら Dialog を閉じて一覧を聞き直す。直すときは元の名前を渡す", async () => {
+      const { c, sent, refreshed } = await setup();
+      c.openConnEdit(dbChoice("dev"));
+      expect(c.connForm()?.name).toBe("dev");
+      const fields = { ...c.connForm()!.fields, name: "dev2" };
+      c.submitConnForm(fields);
+      await settle();
+      expect(sent).toStrictEqual([
+        { kind: "update", name: "dev", connection: fields },
+      ]);
+      expect(c.connForm()).toBeNull();
+      expect(refreshed()).toBe(1);
+    });
+
+    it("書いている間に Dialog を閉じても、書けたら一覧を聞き直す", async () => {
+      const { c, refreshed } = await setup();
+      c.openConnAdd();
+      c.submitConnForm({ ...emptyFields(), name: "x" });
+      c.closeConnForm();
+      await settle();
+      expect(c.connForm()).toBeNull();
+      expect(refreshed()).toBe(1);
+    });
+
+    it("書けなければ Dialog を開けたまま、入れた値と理由を残す", async () => {
+      const { c, refreshed } = await setup(refuse("fixed", "prod"));
+      c.openConnAdd();
+      const fields = { ...emptyFields(), name: "prod" };
+      c.submitConnForm(fields);
+      await settle();
+      expect(c.connForm()).toStrictEqual({
+        mode: "add",
+        fields,
+        busy: false,
+        errors: [T("dbConn.err.fixed", { name: "prod" })],
+      });
+      expect(refreshed()).toBe(0);
+    });
+
+    it("変えられない行と、消せるだけの行では、直す Dialog を開かない", async () => {
+      const { c } = await setup();
+      for (const name of ["prod", "hand"]) {
+        c.openConnEdit(dbChoice(name));
+        expect(c.connForm(), name).toBeNull();
+      }
+    });
+  });
+
+  describe("消す", () => {
+    it("消せる行だけを消し、一覧を聞き直す", async () => {
+      const { c, sent, refreshed } = await setup();
+      expect(await c.removeConn(dbChoice("prod"))).toStrictEqual([]);
+      expect(sent).toStrictEqual([]);
+      expect(await c.removeConn(dbChoice("hand"))).toStrictEqual([]);
+      expect(sent).toStrictEqual([{ kind: "remove", name: "hand" }]);
+      expect(refreshed()).toBe(1);
+    });
+
+    it("消せなければ、理由を返す", async () => {
+      const { c, refreshed } = await setup(refuse("missing", "hand"));
+      expect(await c.removeConn(dbChoice("hand"))).toStrictEqual([
+        T("dbConn.err.missing", { name: "hand" }),
+      ]);
+      expect(refreshed()).toBe(0);
+    });
+  });
 }

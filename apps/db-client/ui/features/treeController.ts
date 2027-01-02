@@ -18,14 +18,10 @@ import type {
 } from "#desktop/infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "#desktop/features/keyValueStore.ts";
 import type { Session } from "#desktop/features/sessions/session.ts";
-import type { DbMethod } from "./dbMethod.ts";
+import { newQueryId, type DbMethod } from "./dbMethod.ts";
 import { dbRefParams, type DbRef } from "#desktop/features/workspaces/model.ts";
-import {
-  catalogError,
-  connectionOf,
-  newQueryId,
-  PasswordNeeded,
-} from "./model.ts";
+import { catalogError, PasswordNeeded } from "./failure.ts";
+import { connectionOf } from "./connections.ts";
 import {
   chosenFor,
   connectionKey,
@@ -294,7 +290,7 @@ export function createDbTree(deps: {
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
   const { createRoot } = await import("solid-js");
-  const { PasswordCancelled } = await import("./model.ts");
+  const { PasswordCancelled } = await import("./failure.ts");
 
   type Deps = Parameters<typeof createDbTree>[0];
 

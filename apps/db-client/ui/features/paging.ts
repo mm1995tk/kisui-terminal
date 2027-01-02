@@ -72,7 +72,7 @@ export function rowRange(
 // 読み込みの速さによらず、押した数だけ進むように。
 
 /** 覚えておく向きの数の上限（押し続けても、要らない読み込みが長く続かないように）。 */
-export const MAX_QUEUED_STEPS = 10;
+const MAX_QUEUED_STEPS = 10;
 
 /** 覚えている向き queued の後ろに step を足した列。上限に達していれば足さない。 */
 export function queueStep(
@@ -171,73 +171,74 @@ export function pageParams(page: DbPage, offset: number, rerun: boolean) {
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
 
-  const result = (extra: Partial<DbQueryResult>): DbQueryResult => ({
+  /** 行 offset から 1000 行を読んだ結果。包める文（wrappable）のもの。 */
+  const result = (over: Partial<DbQueryResult> = {}): DbQueryResult => ({
     columns: [{ name: "n", type: "integer", kind: "number" }],
     rows: [],
     rowCount: 1000,
     truncated: false,
+    wrappable: true,
     elapsedMs: 1,
-    ...extra,
+    ...over,
   });
 
   describe("pageable（ページ送りを出すか）", () => {
-    it("包める文で、後ろに行が残っているか、先頭のページでないとき", () => {
-      expect(pageable(result({ wrappable: true, truncated: true }))).toBe(true);
-      expect(
-        pageable(result({ wrappable: true, offset: 1000, rowCount: 5 })),
-      ).toBe(true);
-    });
-    it("1 ページに収まる結果・包めない文・古い kisui serve（wrappable が無い）では出さない", () => {
-      expect(pageable(result({ wrappable: true }))).toBe(false);
-      expect(pageable(result({ truncated: true }))).toBe(false);
-      expect(pageable(result({ wrappable: false, truncated: true }))).toBe(
-        false,
-      );
+    it.each<[string, Partial<DbQueryResult>, boolean]>([
+      ["後ろに行が残っている", { truncated: true }, true],
+      ["先頭のページでない", { offset: 1000, rowCount: 5 }, true],
+      ["1 ページに収まる", {}, false],
+      ["包めない文", { wrappable: false, truncated: true }, false],
+      ["古い kisui serve", { wrappable: undefined, truncated: true }, false],
+    ])("%s", (_, over, want) => {
+      expect(pageable(result(over))).toBe(want);
     });
   });
 
   describe("pageTarget（次・前のページの offset）", () => {
-    const sql = "SELECT * FROM t";
-    it("次は、今のページの行数だけ先。今の offset を戻り先に積む", () => {
-      const r = result({ wrappable: true, truncated: true });
-      expect(pageTarget(r, { sql, back: [] }, "next")).toStrictEqual({
-        offset: 1000,
-        back: [0],
-      });
-      // 8 MiB の上限で 1 ページが 1000 行より少ないときも、読んだ行の続きから
-      const cut = result({
-        wrappable: true,
-        truncated: true,
-        offset: 1000,
-        rowCount: 600,
-      });
-      expect(pageTarget(cut, { sql, back: [0] }, "next")).toStrictEqual({
-        offset: 1600,
-        back: [0, 1000],
-      });
-    });
-    it("前は、積んだ戻り先の最後", () => {
-      const r = result({ wrappable: true, offset: 1600, rowCount: 3 });
-      expect(pageTarget(r, { sql, back: [0, 1000] }, "prev")).toStrictEqual({
-        offset: 1000,
-        back: [0],
-      });
-    });
-    it("端のページ・ページ送りの無い結果では null", () => {
-      const first = result({ wrappable: true, truncated: true });
-      expect(pageTarget(first, { sql, back: [] }, "prev")).toBeNull();
-      expect(canStep(first, { sql, back: [] }, "prev")).toBe(false);
-      const last = result({ wrappable: true, offset: 1000, rowCount: 3 });
-      expect(pageTarget(last, { sql, back: [0] }, "next")).toBeNull();
-      expect(canStep(last, { sql, back: [0] }, "prev")).toBe(true);
-      const notWrappable = result({ truncated: true });
-      expect(pageTarget(notWrappable, { sql, back: [] }, "next")).toBeNull();
+    const first = { truncated: true };
+    it.each<
+      [string, Partial<DbQueryResult>, number[], PageStep, PageTarget | null]
+    >([
+      [
+        "次は、今のページの行数だけ先。今の offset を戻り先に積む",
+        first,
+        [],
+        "next",
+        { offset: 1000, back: [0] },
+      ],
+      [
+        "8 MiB の上限で 1 ページが 1000 行より少ないときも、読んだ行の続きから",
+        { truncated: true, offset: 1000, rowCount: 600 },
+        [0],
+        "next",
+        { offset: 1600, back: [0, 1000] },
+      ],
+      [
+        "前は、積んだ戻り先の最後",
+        { offset: 1600, rowCount: 3 },
+        [0, 1000],
+        "prev",
+        { offset: 1000, back: [0] },
+      ],
+      ["先頭のページの前は無い", first, [], "prev", null],
+      ["最後のページの次は無い", { offset: 1000 }, [0], "next", null],
+      [
+        "ページ送りの無い結果",
+        { ...first, wrappable: false },
+        [],
+        "next",
+        null,
+      ],
+    ])("%s", (_, over, back, step, want) => {
+      const page = { sql: "SELECT * FROM t", back };
+      expect(pageTarget(result(over), page, step)).toStrictEqual(want);
+      expect(canStep(result(over), page, step)).toBe(want !== null);
     });
   });
 
   describe("rowRange（何行目から何行目か）", () => {
     it("1 から数える。行が無ければ null", () => {
-      expect(rowRange(result({}))).toStrictEqual({ from: 1, to: 1000 });
+      expect(rowRange(result())).toStrictEqual({ from: 1, to: 1000 });
       expect(rowRange(result({ offset: 1000, rowCount: 5 }))).toStrictEqual({
         from: 1001,
         to: 1005,
@@ -246,128 +247,93 @@ if (import.meta.vitest) {
     });
   });
 
-  describe("queueStep（読み込み中に押した向きを覚える）", () => {
-    it("押した順に後ろへ足す", () => {
+  describe("読み込み中に押したページ送り", () => {
+    it("queueStep は、押した順に後ろへ足す。上限に達したら足さない", () => {
       expect(queueStep(queueStep([], "next"), "prev")).toStrictEqual([
         "next",
         "prev",
       ]);
-    });
-    it("上限に達したら足さない", () => {
       const full: PageStep[] = Array(MAX_QUEUED_STEPS).fill("next");
-      expect(queueStep(full.slice(1), "prev").length).toBe(MAX_QUEUED_STEPS);
       expect(queueStep(full, "prev")).toStrictEqual(full);
     });
-  });
 
-  describe("sendQueued（結果が来たら 1 つ送る）", () => {
-    it("先頭を送り、残りを返す", () => {
+    it("sendQueued は、先頭だけを送り、残りを返す。送れなければ（端のページなど）残りも捨てる", () => {
       const sent: PageStep[] = [];
-      const rest = sendQueued(["next", "next", "prev"], (s) => {
+      const send = (ok: boolean) => (s: PageStep) => {
         sent.push(s);
-        return true;
-      });
-      expect(sent).toStrictEqual(["next"]);
-      expect(rest).toStrictEqual(["next", "prev"]);
-    });
-    it("送れなければ（端のページなど）残りも捨てる", () => {
-      expect(sendQueued(["next", "next"], () => false)).toStrictEqual([]);
-    });
-    it("覚えていなければ送らない", () => {
-      let called = false;
-      expect(
-        sendQueued([], () => {
-          called = true;
-          return true;
-        }),
-      ).toStrictEqual([]);
-      expect(called).toBe(false);
+        return ok;
+      };
+      expect(sendQueued(["prev", "next"], send(true))).toStrictEqual(["next"]);
+      expect(sent).toStrictEqual(["prev"]);
+      expect(sendQueued(["next", "next"], send(false))).toStrictEqual([]);
+      sent.length = 0;
+      expect(sendQueued([], send(true))).toStrictEqual([]);
+      expect(sent).toStrictEqual([]);
     });
   });
 
-  describe("nextSort（見出しを押したあとの並べ替え）", () => {
-    it("並べ替えていなければ昇順から、同じ列は 昇順 → 降順 → なし", () => {
-      expect(nextSort(undefined, 1)).toStrictEqual({ column: 1, desc: false });
-      expect(nextSort({ column: 1, desc: false }, 1)).toStrictEqual({
-        column: 1,
-        desc: true,
-      });
-      expect(nextSort({ column: 1, desc: true }, 1)).toBeNull();
-    });
-    it("ほかの列を押すと、その列の昇順になる", () => {
-      expect(nextSort({ column: 1, desc: true }, 0)).toStrictEqual({
-        column: 0,
-        desc: false,
-      });
-    });
-  });
+  describe("並べ替え（#377）", () => {
+    const asc = { column: 1, desc: false };
+    const desc = { column: 1, desc: true };
 
-  describe("sortable・ariaSort", () => {
+    it("見出しを押すと、昇順 → 降順 → なし。ほかの列を押すと、その列の昇順", () => {
+      expect(nextSort(undefined, 1)).toStrictEqual(asc);
+      expect(nextSort(asc, 1)).toStrictEqual(desc);
+      expect(nextSort(desc, 1)).toBeNull();
+      expect(nextSort(desc, 0)).toStrictEqual({ column: 0, desc: false });
+    });
+
     it("包める文で列があるときだけ並べ替えられる", () => {
-      expect(sortable(result({ wrappable: true }))).toBe(true);
-      expect(sortable(result({ wrappable: false }))).toBe(false);
-      expect(sortable(result({ wrappable: true, columns: [] }))).toBe(false);
-      expect(sortable(result({}))).toBe(false);
+      expect(sortable(result())).toBe(true);
+      expect(sortable(result({ wrappable: undefined }))).toBe(false);
+      expect(sortable(result({ columns: [] }))).toBe(false);
     });
+
     it("aria-sort は、並べている列だけに付く", () => {
-      const s = { column: 2, desc: true };
-      expect(ariaSort(s, 2)).toBe("descending");
-      expect(ariaSort({ column: 2, desc: false }, 2)).toBe("ascending");
-      expect(ariaSort(s, 1)).toBeUndefined();
+      expect(ariaSort(asc, 1)).toBe("ascending");
+      expect(ariaSort(desc, 1)).toBe("descending");
+      expect(ariaSort(desc, 0)).toBeUndefined();
       expect(ariaSort(undefined, 0)).toBeUndefined();
     });
   });
 
   describe("送る引数と、ページ・並べ替えの続き（#378 の既定のスキーマ）", () => {
+    const sql = "SELECT * FROM t";
+
     it("入力欄からの実行は、そのときの既定のスキーマを付けて送る（無ければ付けない）", () => {
-      expect(pageParams(firstPage("SELECT 1", "app"), 0, false)).toStrictEqual({
-        sql: "SELECT 1",
+      expect(pageParams(firstPage(sql, "app"), 0, false)).toStrictEqual({
+        sql,
         schema: "app",
       });
-      expect(pageParams(firstPage("SELECT 1"), 0, false)).toStrictEqual({
-        sql: "SELECT 1",
-      });
-      expect(firstPage("SELECT 1", "")).toStrictEqual({
-        sql: "SELECT 1",
-        back: [],
-      });
+      for (const none of [undefined, ""])
+        expect(pageParams(firstPage(sql, none), 0, false)).toStrictEqual({
+          sql,
+        });
     });
 
-    it("ページ送りは、最初の実行のスキーマと並べ替えを引き継ぐ", () => {
-      const first = firstPage("SELECT * FROM t", "app");
-      const r = result({ wrappable: true, truncated: true, rowCount: 1000 });
-      const t = pageTarget(r, first, "next")!;
-      const next = steppedPage(first, t.back);
-      expect(next.schema).toBe("app");
-      expect(pageParams(next, t.offset, true)).toStrictEqual({
-        sql: "SELECT * FROM t",
+    it("並べ替えは先頭のページから、ページ送りは並べ替えを残して。どちらもスキーマを引き継ぐ", () => {
+      const second = steppedPage(firstPage(sql, "app"), [0]);
+      const sorted = sortedPage(second, { column: 1, desc: true });
+      expect(sorted.back).toStrictEqual([]);
+      expect(pageParams(steppedPage(sorted, [0]), 1000, true)).toStrictEqual({
+        sql,
         offset: 1000,
+        orderBy: 2,
+        desc: true,
         schema: "app",
         rerun: true,
       });
-      const sorted = sortedPage(next, { column: 1, desc: true });
-      expect(steppedPage(sorted, [0])).toStrictEqual({
-        sql: "SELECT * FROM t",
-        back: [0],
-        sort: { column: 1, desc: true },
-        schema: "app",
-      });
-    });
-
-    it("並べ替えは先頭のページから、スキーマを引き継ぐ。並べ替えをやめると sort が無くなる", () => {
-      const page = steppedPage(firstPage("SELECT * FROM t", "app"), [0]);
-      const sorted = sortedPage(page, { column: 0, desc: false });
-      expect(pageParams(sorted, 0, true)).toStrictEqual({
-        sql: "SELECT * FROM t",
+      const asc = sortedPage(second, { column: 0, desc: false });
+      expect(pageParams(asc, 0, true)).toStrictEqual({
+        sql,
         orderBy: 1,
         schema: "app",
         rerun: true,
       });
-      expect(sortedPage(sorted, undefined)).toStrictEqual({
-        sql: "SELECT * FROM t",
-        back: [],
-        schema: "app",
-      });
+      // 並べ替えをやめると、元の順に戻る
+      expect(sortedPage(sorted, undefined)).toStrictEqual(
+        firstPage(sql, "app"),
+      );
     });
   });
 }

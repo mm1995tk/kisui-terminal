@@ -18,7 +18,7 @@ import type { Switcher } from "./createSwitcher.ts";
 /** 内蔵ブラウザのページが画面の後ろに回るのを待つ、フレームの数の上限（過ぎたら、待たずに動かす） */
 const MAX_WAIT_FRAMES = 10;
 
-/** 内蔵ブラウザのページ（子の webview）が、画面より前にあるか（apps/browser/ui/views/pageViews.ts が付ける印） */
+/** 内蔵ブラウザのページ（子の webview）が、画面より前にあるか（apps/browser/ui/views/page_layers.ts が付ける印） */
 const pagesInFront = () =>
   document.documentElement.dataset.pagesFront !== undefined;
 

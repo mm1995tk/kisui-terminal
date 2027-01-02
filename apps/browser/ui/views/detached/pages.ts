@@ -24,6 +24,7 @@ import {
   OVERLAY_SELECTORS,
   pageBounds,
   placeIn,
+  rectOf,
   type Bounds,
 } from "../overlay.ts";
 import { nothingFocused, releaseScreenKeys } from "../pageKeys.ts";
@@ -149,10 +150,7 @@ export function createDetachedPages(deps: {
       setCovered(modalLingers(document.querySelector("dialog[open]") !== null));
       const floats = [
         ...document.querySelectorAll(OVERLAY_SELECTORS.float),
-      ].map((e): Bounds => {
-        const r = e.getBoundingClientRect();
-        return { x: r.left, y: r.top, w: r.width, h: r.height };
-      });
+      ].map(rectOf);
       let hit = false;
       const rects = [...areas].flatMap(([id, a]) => {
         const area = a.rect();
@@ -170,13 +168,7 @@ export function createDetachedPages(deps: {
         return;
       }
       const radius = Math.max(0, ...[...areas.values()].map((a) => a.radius()));
-      const r = el.getBoundingClientRect();
-      const path = groundPath(
-        { x: r.left, y: r.top, w: r.width, h: r.height },
-        rects,
-        radius,
-        radius,
-      );
+      const path = groundPath(rectOf(el), rects, radius, radius);
       if (el.style.clipPath !== path) el.style.clipPath = path;
     });
     onCleanup(() => cancelAnimationFrame(raf));
@@ -299,59 +291,12 @@ export function createDetachedPages(deps: {
 }
 
 if (import.meta.vitest) {
-  const { afterEach, beforeEach, describe, expect, it } = import.meta.vitest;
+  const { describe, expect, it } = import.meta.vitest;
   const { createRoot } = await import("solid-js");
-
+  const { fakeScreen } = await import("../../tests/support/screen.ts");
   const { OVERLAY_GAP, PAINT_FRAMES } = await import("../overlay.ts");
 
-  class El {
-    blur() {}
-  }
-  const body = new El();
-  /** 画面の代わり。dialog は、Dialog が出ているか。floats は、浮かべるもの（data-overlay）の四角 */
-  const page = {
-    activeElement: body,
-    dialog: false,
-    floats: [] as {
-      left: number;
-      top: number;
-      width: number;
-      height: number;
-    }[],
-  };
-  let dataset: Record<string, string> = {};
-  let frames: ((now: number) => void)[] = [];
-  const FAKES = {
-    HTMLElement: El,
-    window: { innerWidth: 800, innerHeight: 400 },
-    document: {
-      body,
-      get activeElement() {
-        return page.activeElement;
-      },
-      documentElement: {
-        get dataset() {
-          return dataset;
-        },
-      },
-      querySelector: () => (page.dialog ? new El() : null),
-      querySelectorAll: () =>
-        page.floats.map((r) => ({ getBoundingClientRect: () => r })),
-    },
-    requestAnimationFrame: (f: (now: number) => void) => frames.push(f),
-    cancelAnimationFrame: () => {},
-  };
-
-  beforeEach(() => {
-    frames = [];
-    dataset = {};
-    Object.assign(page, { activeElement: body, dialog: false, floats: [] });
-    Object.assign(globalThis, FAKES);
-  });
-  afterEach(() => {
-    for (const k of Object.keys(FAKES))
-      delete (globalThis as Record<string, unknown>)[k];
-  });
+  const screen = fakeScreen(PAINT_FRAMES);
 
   /** 左半分のページ b1 を出したところまで進める。native は、画面をページより前に出せる OS（macOS）か */
   async function setup({ native = true } = {}) {
@@ -385,130 +330,93 @@ if (import.meta.vitest) {
         onBack: () => backs++,
       }),
     }));
-    const area: Bounds = { x: 0, y: 0, w: 400, h: 400 };
     pages.add(
       "b1",
-      () => area,
+      () => ({ x: 0, y: 0, w: 400, h: 400 }),
       () => 0,
     );
-    /** 見回りを 1 回進める。 */
-    const tick = async () => {
-      frames.splice(0).forEach((f) => f(performance.now()));
-      await new Promise((r) => setTimeout(r));
-    };
-    /** 消えたものが描かれるまで待ち、その次の見回りまで進める。 */
-    const painted = async () => {
-      for (let i = 0; i <= PAINT_FRAMES; i++) await tick();
-    };
-    await tick();
+    await screen.tick();
     expect(calls.splice(0)).toStrictEqual([400]);
-    return {
-      pages,
-      calls,
-      focused,
-      backs: () => backs,
-      setHint,
-      tick,
-      painted,
-      dispose,
-    };
+    return { pages, calls, focused, backs: () => backs, setHint, dispose };
   }
 
   /** ページの下のほうに重なる、浮かべるもの */
   const onPage = { left: 300, top: 340, width: 200, height: 40 };
 
   describe("Detached Window のページの上に重なるもの", () => {
-    it("どの Dialog でも、出ている間はページを隠し、消えた画面が描かれてから見せる", async () => {
+    it("どの Dialog でも、出ている間はページを隠し、消えた画面が描かれてから見せる。その間に頼まれたキーは、見せてから向ける", async () => {
       const s = await setup();
-      page.dialog = true;
-      await s.tick();
+      screen.dialog = true;
+      await screen.tick();
       expect(s.calls).toStrictEqual(["hide"]);
       expect(s.pages.covered()).toBe(true);
-      page.dialog = false;
-      for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
+      s.pages.focus("b1");
+      screen.dialog = false;
+      await screen.ticks(PAINT_FRAMES);
       expect(s.calls).toStrictEqual(["hide"]);
-      await s.tick();
+      expect(s.focused).toStrictEqual([]);
+      await screen.tick();
       expect(s.calls).toStrictEqual(["hide", 400]);
       expect(s.pages.covered()).toBe(false);
-      s.dispose();
-    });
-
-    it("Dialog の間に頼まれたキーは、ページを見せてから向ける", async () => {
-      const s = await setup();
-      page.dialog = true;
-      await s.tick();
-      s.pages.focus("b1");
-      await s.tick();
-      expect(s.focused).toStrictEqual([]);
-      page.dialog = false;
-      await s.painted();
       expect(s.focused).toStrictEqual(["b1"]);
       s.dispose();
     });
 
-    it("macOS では、浮かべるものがページに重なったら画面を前に出し、消えたらページを前に戻す", async () => {
+    it("macOS では、浮かべるものがページに重なったら画面を前に出し、消えた画面が描かれたらページを前に戻す", async () => {
       const s = await setup();
-      page.floats = [onPage];
-      await s.tick();
-      expect(s.calls).toStrictEqual(["ui"]);
-      expect(dataset.pageOverlay).toBe("");
-      page.floats = [];
-      for (let i = 0; i < PAINT_FRAMES; i++) await s.tick();
-      expect(s.calls).toStrictEqual(["ui"]);
-      await s.tick();
-      expect(s.calls).toStrictEqual(["ui", "pages"]);
-      expect(dataset.pageOverlay).toBeUndefined();
-      s.dispose();
-    });
-
-    it("ページに重ならない浮かべるものでは、何もしない", async () => {
-      const s = await setup();
-      page.floats = [{ left: 450, top: 340, width: 200, height: 40 }];
-      await s.painted();
+      screen.floats = [{ ...onPage, left: 450 }]; // ページに重ならない
+      await screen.painted();
       expect(s.calls).toStrictEqual([]);
+      screen.floats = [onPage];
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["ui"]);
+      expect(screen.dataset).toHaveProperty("pageOverlay");
+      screen.floats = [];
+      await screen.ticks(PAINT_FRAMES);
+      expect(s.calls).toStrictEqual(["ui"]);
+      await screen.tick();
+      expect(s.calls).toStrictEqual(["ui", "pages"]);
+      expect(screen.dataset).not.toHaveProperty("pageOverlay");
       s.dispose();
     });
 
     it("ほかの OS では、浮かべるものの上まで、ページを縮める", async () => {
       const s = await setup({ native: false });
-      page.floats = [onPage];
-      await s.painted();
+      screen.floats = [onPage];
+      await screen.painted();
       expect(s.calls.at(-1)).toBe(onPage.top - OVERLAY_GAP);
-      page.floats = [];
-      await s.painted();
+      screen.floats = [];
+      await screen.painted();
       expect(s.calls.at(-1)).toBe(400);
-      expect(s.calls.includes("pages")).toBe(false);
+      expect(s.calls).not.toContain("pages");
       s.dispose();
     });
 
-    it("浮かべるものが消えたとき、画面の中で使っている所から、キーを取らない", async () => {
-      const s = await setup();
-      page.floats = [onPage];
-      await s.tick();
-      page.activeElement = new El();
-      page.floats = [];
-      await s.painted();
-      expect(s.calls.at(-1)).toBe("pages");
-      expect(s.backs()).toBe(0);
-      page.activeElement = body;
-      page.floats = [onPage];
-      await s.tick();
-      page.floats = [];
-      await s.painted();
-      expect(s.backs()).toBe(1);
-      s.dispose();
+    it("浮かべるものが消えたら、キーをページに返す。画面の中で使っている所があれば、取らない", async () => {
+      for (const using of [true, false]) {
+        const s = await setup();
+        screen.floats = [onPage];
+        await screen.tick();
+        screen.activeElement = screen.body;
+        if (using) screen.focusSomething();
+        screen.floats = [];
+        await screen.painted();
+        expect(s.calls.at(-1)).toBe("pages");
+        expect(s.backs()).toBe(using ? 0 : 1);
+        s.dispose();
+      }
     });
 
-    it("リーダーの案内が消えたら、待たずにページを前に戻し、キーを返す", async () => {
+    it("リーダーの案内が消えたら、待たずにページを前に戻し、使っている所があってもキーを返す", async () => {
       const s = await setup();
-      page.floats = [onPage];
+      screen.floats = [onPage];
       s.setHint(true);
-      await s.tick();
+      await screen.tick();
       expect(s.calls).toStrictEqual(["ui"]);
-      page.activeElement = new El();
-      page.floats = [];
+      screen.focusSomething();
+      screen.floats = [];
       s.setHint(false);
-      await s.tick();
+      await screen.tick();
       expect(s.calls).toStrictEqual(["ui", "pages"]);
       expect(s.backs()).toBe(1);
       s.dispose();

@@ -63,3 +63,41 @@ export function dbPickerFooter(o: {
     },
   ];
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { keyEvent } = await import("../tests/support/key_event.ts");
+
+  describe("dbPickerKey（接続を選ぶ Dialog のキー）", () => {
+    it.each([
+      ["a", { kind: "add" }],
+      ["e", { kind: "edit" }],
+      ["d", { kind: "remove" }],
+      ["Enter", { kind: "choose" }], // 動かす・決めるは、一覧から選ぶ Dialog と同じ
+      ["Cmd+a", null],
+      ["Shift+D", null],
+    ])("%s は %j", (keys, want) => {
+      expect(dbPickerKey(keyEvent(keys))).toStrictEqual(want);
+    });
+
+    it("変換中の a e d は受けない", () => {
+      for (const key of ["a", "e", "d"]) {
+        expect(dbPickerKey(keyEvent(key, { isComposing: true }))).toBeNull();
+        expect(dbPickerKey(keyEvent(key, { keyCode: 229 }))).toBeNull();
+      }
+    });
+  });
+
+  describe("dbPickerFooter（接続を選ぶ Dialog の Key footer）", () => {
+    it.each([
+      [{ editable: true, removable: true }, [["e", "d"], ["a"]]],
+      [{ editable: false, removable: true }, [["d"], ["a"]]],
+      [{ editable: false, removable: false }, [[], ["a"]]],
+    ])("行に効く操作だけを出す（行の見出しは出す）：%j", (row, want) => {
+      const keys = dbPickerFooter(row).map((r) =>
+        r.items.map((i) => i.keys.join(" ")),
+      );
+      expect(keys).toStrictEqual(want);
+    });
+  });
+}
