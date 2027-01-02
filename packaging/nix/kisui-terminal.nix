@@ -1,6 +1,6 @@
 # kisui-terminal（GUI）のパッケージ。Tauri の native 側（Rust）と、Solid の Web 画面（npm）を 1 つにする。
 #   web … buildNpmPackage で vite build した dist
-#   native 側  … buildRustPackage。dist を desktop/dist に置いてから cargo build する
+#   native 側  … buildRustPackage。dist を app/desktop/dist に置いてから cargo build する
 #          （tauri が generate_context! で dist を実行ファイルに埋め込む）
 # package.json と Cargo.toml（workspace）はリポジトリの根にあるので、src は根から native 側と画面に要るものだけを取る
 #
@@ -32,44 +32,44 @@ let
       ../../vitest.config.ts
       # tsconfig.json の include にあり、tsc --noEmit が Storybook の設定の型も検査する（アプリの成果物には入らない）
       ../../.storybook
-      ../../desktop/index.html
-      ../../desktop/src
-      ../../desktop/tests
+      ../../app/desktop/index.html
+      ../../app/desktop/src
+      ../../app/desktop/tests
       # 画面のソースを読む検査（npm run lint と npm test）
       ../../oxlint.config.ts
       ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
-      ../../ui_kit
-      # Tab に並べる App の画面のコード（apps/editor は、文字の幅の表と、shj とのやりとりの見本（テストが読む）も）
-      ../../apps/browser/ui
-      ../../apps/db-client/ui
-      ../../apps/editor/internal/core/internal/screen/cells/widths.json
-      ../../apps/editor/gui/frontend
-      ../../apps/editor/gui/schema/wire.ts
-      ../../apps/editor/gui/backend/testdata
-      ../../apps/media-viewer/ui
-      ../../apps/terminal/ui
+      ../../support/ui
+      # Tab に並べる App の画面のコード（pane-apps/editor は、文字の幅の表と、shj とのやりとりの見本（テストが読む）も）
+      ../../pane-apps/browser/ui
+      ../../pane-apps/db-client/ui
+      ../../pane-apps/editor/internal/core/internal/screen/cells/widths.json
+      ../../pane-apps/editor/gui/frontend
+      ../../pane-apps/editor/gui/schema/wire.ts
+      ../../pane-apps/editor/gui/backend/testdata
+      ../../pane-apps/media-viewer/ui
+      ../../pane-apps/terminal/ui
       # npm test が拡張機能の JavaScript の型とテストも回す（テストは、受け口の許す Firefox の拡張機能の id を passkey.rs から読む）
-      ../../apps/browser/extension
-      ../../apps/browser/native/src/passkey.rs
+      ../../pane-apps/browser/extension
+      ../../pane-apps/browser/native/src/passkey.rs
       # tools/checks/window/startup_background.ts が窓の背景色を読む
-      ../../desktop/src-tauri/tauri.conf.json
+      ../../app/desktop/src-tauri/tauri.conf.json
       # tools/checks/window/pane_gap.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
-      ../../desktop/native/src/clipboard_popup.rs
-      # apps/browser/ui/tests/page_script-favicon.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
-      ../../apps/browser/native/src/browser_favicon.js
-      # apps/browser/ui/tests/page_script-keys.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理（#285）とキーが来た知らせ（#753）を確かめる
-      ../../apps/browser/native/src/browser_keys.js
-      # native 側が通す項目の表（desktop/src/features/serve_panes/detached_relay.ts のテストが、画面の送る項目と見比べる）
-      ../../desktop/native/src/detached_term_methods.json
-      # apps/media-viewer/ui/features/media.ts のテストが、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
-      ../../apps/media-viewer/backend/kinds.go
-      # apps/browser/ui/features/loopback.ts のテストが、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
-      ../../core/proxy/testdata/loopback.json
+      ../../app/desktop/native/src/clipboard_popup.rs
+      # pane-apps/browser/ui/tests/page_script-favicon.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
+      ../../pane-apps/browser/native/src/browser_favicon.js
+      # pane-apps/browser/ui/tests/page_script-keys.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理（#285）とキーが来た知らせ（#753）を確かめる
+      ../../pane-apps/browser/native/src/browser_keys.js
+      # native 側が通す項目の表（app/desktop/src/features/serve_panes/detached_relay.ts のテストが、画面の送る項目と見比べる）
+      ../../app/desktop/native/src/detached_term_methods.json
+      # pane-apps/media-viewer/ui/features/media.ts のテストが、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
+      ../../pane-apps/media-viewer/backend/kinds.go
+      # pane-apps/browser/ui/features/loopback.ts のテストが、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
+      ../../app/core/proxy/testdata/loopback.json
       # features/workspace_context/shape.ts のテストが、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・native 側と同じ答えになることを確かめる
-      ../../core/contextrule/allowed.json
-      ../../core/contextrule/cases.json
+      ../../app/core/contextrule/allowed.json
+      ../../app/core/contextrule/cases.json
     ];
   };
   shellSrc = fs.toSource {
@@ -77,24 +77,24 @@ let
     fileset = fs.unions [
       ../../Cargo.toml
       ../../Cargo.lock
-      ../../desktop/src-tauri
-      ../../desktop/native
-      ../../apps/browser/native
-      ../../apps/db-client/native
+      ../../app/desktop/src-tauri
+      ../../app/desktop/native
+      ../../pane-apps/browser/native
+      ../../pane-apps/db-client/native
       # workspace の member。native 側の build には使わないが、cargo は member の Cargo.toml を読む
-      ../../apps/terminal/backend/emulator/wasm
+      ../../pane-apps/terminal/backend/emulator/wasm
       # native 側のソースを読む検査。これも workspace の member
       ../../tools/checks/native
       # context_rule.rs のテストが、許す字の表の写しがもとの表と同じことと、正しい形の判定が kisui・画面と同じ答えになることを確かめる
-      ../../core/contextrule/allowed.json
-      ../../core/contextrule/cases.json
+      ../../app/core/contextrule/allowed.json
+      ../../app/core/contextrule/cases.json
     ];
   };
   nightly = channel == "nightly";
   bin = "kisui-terminal" + lib.optionalString nightly "-nightly";
   tauriConfig =
     lib.optionalAttrs nightly (
-      builtins.fromJSON (builtins.readFile ../../desktop/src-tauri/tauri.nightly.conf.json)
+      builtins.fromJSON (builtins.readFile ../../app/desktop/src-tauri/tauri.nightly.conf.json)
     )
     // {
       inherit version;
@@ -121,7 +121,7 @@ let
     ];
     installPhase = ''
       runHook preInstall
-      cp -r desktop/dist $out
+      cp -r app/desktop/dist $out
       runHook postInstall
     '';
   };
@@ -131,8 +131,8 @@ pkgs.rustPlatform.buildRustPackage {
   inherit version;
   src = shellSrc;
   cargoLock.lockFile = ../../Cargo.lock;
-  # workspace の根で cargo を回し、native 側の実行ファイル（desktop/src-tauri）だけを作る。テストは、それが使う native 側の crate の分も回す
-  buildAndTestSubdir = "desktop/src-tauri";
+  # workspace の根で cargo を回し、native 側の実行ファイル（app/desktop/src-tauri）だけを作る。テストは、それが使う native 側の crate の分も回す
+  buildAndTestSubdir = "app/desktop/src-tauri";
   cargoTestFlags = [
     "--package=kisui-terminal"
     "--package=kisui-native"
@@ -147,8 +147,8 @@ pkgs.rustPlatform.buildRustPackage {
   env.TAURI_CONFIG = builtins.toJSON tauriConfig;
 
   postPatch = ''
-    mkdir -p desktop/dist
-    cp -r ${web}/. desktop/dist/
+    mkdir -p app/desktop/dist
+    cp -r ${web}/. app/desktop/dist/
   '';
 
   nativeBuildInputs = [

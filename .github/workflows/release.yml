@@ -8,13 +8,13 @@ name: リリース
 #
 # - ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #
-# - 版は desktop/src-tauri/Cargo.toml の version。ref のコミットの版から入力 bump の桁を上げ、Cargo.toml と
+# - 版は app/desktop/src-tauri/Cargo.toml の version。ref のコミットの版から入力 bump の桁を上げ、Cargo.toml と
 #   Cargo.lock の kisui-terminal の行を書き換えたコミット（v<版>）を作り、タグ v<版> を打つ。
 #   その版のコミットを main に取り込み（ref が main の先頭なら早送り、main が進んでいればマージのコミット）、
 #   main とタグを一緒に push する。次の版は main の Cargo.toml から上げるので、main に入れないと同じ版になる。
 # - タグは v<版>。GitHub の「Latest」の印が付く（自動更新が releases/latest/download/latest.json を見る）。
-# - 同梱する shj は、同じコミットの apps/editor/ から作る。その版は Release の説明に書く。
-# - shj の版は kisui-terminal とは別（apps/editor/VERSION。入力 shj_bump の桁を上げる）。
+# - 同梱する shj は、同じコミットの pane-apps/editor/ から作る。その版は Release の説明に書く。
+# - shj の版は kisui-terminal とは別（pane-apps/editor/VERSION。入力 shj_bump の桁を上げる）。
 #   同じ版のコミットで上げ、タグ shj-v<版> を打ち、ブランチ shj-release（Nix と go install の利用者が追う）をそこへ進める。
 #   shj の中身が前の shj-v<版> から変わっていなければ、shj の版は上げず、npm にも出さない。GitHub の Release は v<版> の 1 つだけ。
 # - .dmg（macOS の Apple シリコンだけ）・kisui・shj・latest.json を上げるのは build.yml。
@@ -98,9 +98,9 @@ jobs:
             exit 1
           fi
           # 後のジョブは、main のワークフローのまま、このコミットのファイルでビルドする。無ければ止める
-          # desktop/ に移す前のコミットでは、native 側は ui/gui/ にある
-          tauri=desktop/src-tauri
-          git cat-file -e "$sha:$tauri/tauri.conf.json" 2>/dev/null || tauri=ui/gui/src-tauri
+          # app/desktop/ に移す前のコミットでは、native 側は desktop/ にある
+          tauri=app/desktop/src-tauri
+          git cat-file -e "$sha:$tauri/tauri.conf.json" 2>/dev/null || tauri=desktop/src-tauri
           echo "CARGO_TOML=$tauri/Cargo.toml" >> "$GITHUB_ENV"
           # packaging/ にまとめる前のコミットでは、shj のものは apps/editor/packaging/ にある
           shj_packaging=packaging
@@ -160,9 +160,9 @@ jobs:
         env:
           BUMP: ${{ inputs.shj_bump }}
         run: |
-          # 版の場所は apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/internal/buildinfo/VERSION）を読む
-          VERSION_FILE=apps/editor/VERSION
-          [ -f "$VERSION_FILE" ] || VERSION_FILE=apps/editor/internal/buildinfo/VERSION
+          # 版の場所は pane-apps/editor/VERSION。移す前のコミットも出せるように、無ければ前の場所（apps/editor/VERSION）を読む
+          VERSION_FILE=pane-apps/editor/VERSION
+          [ -f "$VERSION_FILE" ] || VERSION_FILE=apps/editor/VERSION
           current=$(cat "$VERSION_FILE")
           if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::$VERSION_FILE から X.Y.Z 形式の版を読めませんでした: $current"
@@ -176,7 +176,7 @@ jobs:
             echo "::error::出すコミットは、shj の前のリリース shj-v$current より後のものではありません"
             exit 1
           fi
-          if git diff --quiet "shj-v$current" HEAD -- apps/editor cmd/shj cmd/shijimi support go.mod go.sum; then
+          if git diff --quiet "shj-v$current" HEAD -- pane-apps/editor apps/editor cmd/shj cmd/shijimi support ':!support/ui' go.mod go.sum; then
             echo "shj-v$current から shj の中身が変わっていないので、shj は出さない"
             exit 0
           fi

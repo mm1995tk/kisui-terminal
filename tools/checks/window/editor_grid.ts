@@ -1,10 +1,10 @@
 // エディタの画面は、行と桁の計算（TypeScript）で置く所と、CSS で描く所が、同じ大きさにそろっていること。
 import { expect, it } from "vitest";
 
-import { SIDE_ROW_PX } from "#apps/editor/gui/frontend/views/side_row.ts";
+import { SIDE_ROW_PX } from "#pane-apps/editor/gui/frontend/views/side_row.ts";
 import { files, read } from "./files.ts";
 
-const VIEWS = "apps/editor/gui/frontend/views/";
+const VIEWS = "pane-apps/editor/gui/frontend/views/";
 
 it("木の行の高さは、CSS と計算で同じ", () => {
   const css = read(`${VIEWS}editor.css`);

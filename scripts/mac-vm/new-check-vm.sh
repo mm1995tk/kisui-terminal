@@ -9,7 +9,7 @@
 # - 確認用 VM の MAC アドレスを固定するので、同じホストでは IP アドレスが毎回同じになる（ホストの DHCP が
 #   MAC アドレスごとに貸し出しを覚えているため）。何になるかは最後に出す。
 # - TAG は GitHub の Release のタグ（既定 nightly）。その Release の .dmg を入れる。
-# - 拡張は、指定が無ければ apps/browser/extension/dist の一番新しい zip を入れる（npm run build:extension で作る）。
+# - 拡張は、指定が無ければ pane-apps/browser/extension/dist の一番新しい zip を入れる（npm run build:extension で作る）。
 # - 設定は、指定が無ければ同じフォルダの config.local.toml を、VM の config.local.toml として入れる。
 # - 環境変数 GOLDEN・VM で、元イメージと確認用 VM の名前を変えられる。MAC で MAC アドレスを決められる。
 #   MAC を固定するのは、VM が既定の kisui-vm のときか、MAC を指定したときだけ（同じ MAC アドレスの VM が
@@ -50,7 +50,7 @@ root=$(cd "$here/../.." && pwd)
 cfg=${cfg:-$here/config.local.toml}
 [ -f "$cfg" ] || { echo "設定のファイルがありません: $cfg" >&2; exit 1; }
 if [ "$no_ext" = 0 ] && [ -z "$ext" ]; then
-  ext=$(ls -t "$root"/apps/browser/extension/dist/kisui-terminal-firefox-*.zip 2>/dev/null | head -1 || true)
+  ext=$(ls -t "$root"/pane-apps/browser/extension/dist/kisui-terminal-firefox-*.zip 2>/dev/null | head -1 || true)
   if [ -z "$ext" ]; then
     echo "拡張の zip がありません。npm run build:extension で作るか、--extension か --no-extension を付けてください。" >&2
     exit 1

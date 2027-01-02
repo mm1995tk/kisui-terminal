@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# coneko-term を、出ている最新の版に上げる（npm の coneko-term と apps/terminal/backend/emulator/wasm/ の crate をそろえて。AGENTS.md の「Dependencies」）。
+# coneko-term を、出ている最新の版に上げる（npm の coneko-term と pane-apps/terminal/backend/emulator/wasm/ の crate をそろえて。AGENTS.md の「Dependencies」）。
 # 毎日の .github/workflows/update-flake.yml が動かし、土曜の朝は開発の VM の release-gate が kisui-terminal の安定版を出す前に
 # coneko-term の安定版のあとで動かす（platform の dotfiles/features/dev-vm-timers.nix の after と intake）。
 # 上げたら emulator.wasm を作り直す（scripts/build-emulator.sh）。ここでは作らない。
@@ -15,9 +15,9 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
-current=$(sed -n 's/^coneko-term = "=\([0-9.]*\)"$/\1/p' apps/terminal/backend/emulator/wasm/Cargo.toml)
+current=$(sed -n 's/^coneko-term = "=\([0-9.]*\)"$/\1/p' pane-apps/terminal/backend/emulator/wasm/Cargo.toml)
 if [ -z "$current" ]; then
-  echo "update-coneko-term: apps/terminal/backend/emulator/wasm/Cargo.toml から coneko-term の版を読めませんでした" >&2
+  echo "update-coneko-term: pane-apps/terminal/backend/emulator/wasm/Cargo.toml から coneko-term の版を読めませんでした" >&2
   exit 1
 fi
 
@@ -43,7 +43,7 @@ fi
 tarball=$(npm view "coneko-term@$next" dist.tarball)
 integrity=$(npm view "coneko-term@$next" dist.integrity)
 
-sed -i "s/^coneko-term = \"=$current\"$/coneko-term = \"=$next\"/" apps/terminal/backend/emulator/wasm/Cargo.toml
+sed -i "s/^coneko-term = \"=$current\"$/coneko-term = \"=$next\"/" pane-apps/terminal/backend/emulator/wasm/Cargo.toml
 NEXT=$next TARBALL=$tarball INTEGRITY=$integrity node -e '
   const fs = require("fs");
   const write = (f, j) => fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n");

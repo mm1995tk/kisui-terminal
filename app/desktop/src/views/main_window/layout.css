@@ -1,0 +1,176 @@
+/* 画面全体の割り付け。左に一覧（sidebar.css）、右に残り。
+   右は全部ターミナル（F1。pane-apps/terminal/ui/views/terminal.css）。編集はターミナルの欄の中の shj が受け持つ。
+   接続の Dialog は sessions/、知らせは notifications/（カードの決まりは support/ui/components/card/card.css）。 */
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+/* ページ全体はスクロールさせない。スクロールはターミナル・サイドバー・Dialog など、中の要素だけで起こす。
+   overscroll-behavior は macOS の WebView の弾むスクロール（ラバーバンド）でページ全体が動くのも止める */
+html,
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.app {
+  position: relative;
+  /* Window の地（window-ground。z-index -1）を、この中に閉じる */
+  isolation: isolate;
+  display: flex;
+  height: 100%;
+  /* サイドバーの幅。ドラッグ・リサイズモード（panes.ts）で変えた値は --sidebar-w に入る。
+     上限は、右のターミナルが 20 列残る幅まで（--term-min-w は layout.tsx が字の幅から入れる。panes.ts の sidebarMax と同じ決まり）。
+     Window を小さくしたときは、覚えた幅がその Window の上限に収まる */
+  --right-min-w: var(--term-min-w, 164px);
+  --sidebar-w-eff: clamp(
+    200px,
+    var(--sidebar-w, 300px),
+    calc(100vw - var(--right-min-w, 164px))
+  );
+  /* Workspace switcher（sidebar/switcher/）の動きの長さと、速さの変わり方。ずれる・薄くなる・高さが変わる・後ろの面が伸びる
+     （modules/window_ground/）の全部が、開くときも閉じるときも、これで動く */
+  --switcher-move: 400ms ease-in-out;
+}
+
+/* 動きを減らす設定では、動かさずに切り替える */
+@media (prefers-reduced-motion: reduce) {
+  .app {
+    --switcher-move: 0s;
+  }
+}
+
+/* プロキシのパネルを開いている間は、パネルの分も右の欄に残す（panes.ts の rightMinWidth） */
+.app:has(> .main[data-proxy-panel]) {
+  --right-min-w: var(--right-min-w-proxy, 444px);
+}
+
+.main {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  /* Window の端との間。サイドバーとの間は、サイドバーの側が空ける（sidebar.css）。Pane の影をここに出すので、はみ出しを切らない */
+  border: var(--window-edge) solid transparent;
+  border-left-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app[data-sidebar="closed"] > .main {
+  border-left-width: var(--window-edge);
+}
+
+/* Pane の並び（app/desktop/src/panes/）は右の欄いっぱいに広げる。*/
+.main > .pane-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+/* キーがサイドバーにある間（Workspace switcher）は、キーを向けている Pane も、ほかの Pane と同じ見た目にする */
+.app:has(> .sidebar-column[data-switching]) .pane[data-active] {
+  box-shadow: var(--shadow-pane);
+}
+.app:has(> .sidebar-column[data-switching]) .pane[data-active]::after {
+  box-shadow: none;
+}
+
+/* サイドバーとの境目のつまみ（#526。panes.ts）。当たりは、サイドバーと Pane の間いっぱいで、ふだんは線を引かない。
+   ドラッグ中とリサイズモードで動かすときは、マシンの色（--machine-color。layout.tsx が .app に入れる）で光らせる。
+   サイドバーとの境目は .app の左から数えて置く */
+.resizer {
+  position: absolute;
+  z-index: 5;
+  background: transparent;
+  touch-action: none;
+}
+
+.resizer[data-axis="x"] {
+  top: calc(var(--window-edge) + var(--sidebar-radius));
+  bottom: calc(var(--window-edge) + var(--sidebar-radius));
+  left: calc(var(--window-edge) + var(--sidebar-w-eff));
+  width: var(--sidebar-gap);
+  border-radius: var(--radius-4);
+  cursor: col-resize;
+}
+.resizer[data-axis="x"]:hover:not([data-lit]) {
+  background: var(--glass-line);
+}
+
+/* サイドバーを閉じている間（リーダーの b）は、サイドバーと境目のつまみを出さず、右の欄を左端まで広げる。
+   display: none でも DOM には残るので、ツリーの開閉はそのまま（スクロールの位置は 0 に戻るので、pane_resize.ts が開くときに戻す） */
+.app[data-sidebar="closed"] .sidebar-column,
+.app[data-sidebar="closed"] .resizer[data-border="sidebar"] {
+  display: none;
+}
+
+.resizer[data-lit] {
+  background: var(--machine-color, var(--color-accent-text));
+}
+
+/* プロキシのパネル（#409。content/proxy/proxy_panel.module.css）を開いている間は、右のペインを左右に分ける：
+   パネルが右の --proxy-panel-w を使い、Pane の並びは左に縮む */
+.main[data-proxy-panel] {
+  --proxy-panel-w: clamp(
+    var(--proxy-panel-min-w, 280px),
+    calc(var(--proxy-panel-ratio, 0.45) * 100%),
+    70%
+  );
+}
+
+.main[data-proxy-panel] > .pane-grid {
+  margin-right: calc(var(--proxy-panel-w) + var(--pane-gap));
+}
+
+/* 中身の代わりに 1 行だけ出す Pane（Detached Window に出しているタブ。#609・#611。content_area.tsx の NotePane） */
+.note-pane {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-align: center;
+  background: var(--color-bg);
+  outline: none;
+}
+
+.note-pane[hidden] {
+  display: none;
+}
+.note-pane-head {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+/* Resize bar（resize_bar.tsx。#706）。リサイズモードの間、右の欄の下の真ん中に出す。
+   サイドバーを閉じている間は、Window の真ん中 */
+.resize-bar {
+  position: absolute;
+  bottom: var(--space-12);
+  left: calc(var(--sidebar-w-eff) + (100% - var(--sidebar-w-eff)) / 2);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: max-content;
+  padding: var(--space-8) var(--space-12);
+  outline: 1px solid var(--machine-color, var(--color-accent-text));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.app[data-sidebar="closed"] .resize-bar {
+  left: 50%;
+}
+.resize-bar-head {
+  font-size: var(--text-caption);
+}
+.resize-bar-what {
+  margin-left: var(--space-8);
+  color: var(--color-text-dim);
+}

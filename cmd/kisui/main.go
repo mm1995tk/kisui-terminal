@@ -5,14 +5,14 @@ import (
 	"io"
 	"os"
 
-	db "github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
-	dbcli "github.com/mm1995tk/kisui-terminal/apps/db-client/cli"
-	editor "github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend"
-	media "github.com/mm1995tk/kisui-terminal/apps/media-viewer/backend"
-	terminal "github.com/mm1995tk/kisui-terminal/apps/terminal/backend"
-	"github.com/mm1995tk/kisui-terminal/cli"
-	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
-	"github.com/mm1995tk/kisui-terminal/core/apphost"
+	"github.com/mm1995tk/kisui-terminal/app/cli"
+	"github.com/mm1995tk/kisui-terminal/app/cli/subcommand"
+	"github.com/mm1995tk/kisui-terminal/app/core/apphost"
+	db "github.com/mm1995tk/kisui-terminal/pane-apps/db-client/backend"
+	dbcli "github.com/mm1995tk/kisui-terminal/pane-apps/db-client/cli"
+	editor "github.com/mm1995tk/kisui-terminal/pane-apps/editor/gui/backend"
+	media "github.com/mm1995tk/kisui-terminal/pane-apps/media-viewer/backend"
+	terminal "github.com/mm1995tk/kisui-terminal/pane-apps/terminal/backend"
 )
 
 // apps are the Apps of kisui, by the name in the window. This is the only place

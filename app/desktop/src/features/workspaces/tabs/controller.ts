@@ -1,0 +1,674 @@
+// ワークスペースの中のタブ（ターミナル・ブラウザ・DB・空のタブ）の、追加・並び順・選択。閉じるのは closing.ts、名前の変更は renaming.ts。
+// ターミナルのタブは、マシンの kisui serve のワークスペース 1 つ。ブラウザのタブのページの中身は pane-apps/browser/ui/features/、DB のタブの中身は pane-apps/db-client/ui/features/ が持つ。空のタブに Pane を作る操作は ../empty_tabs.ts。
+// 画面にも Tauri にも触らない。
+import type { AppStates } from "../../apps/states.ts";
+import { T } from "../../../i18n/index.ts";
+import {
+  batch,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  untrack,
+} from "solid-js";
+
+import type { WorkspaceId } from "../../../infrastructure/rpc/protocol.ts";
+import type { PageOpener, PageTabs } from "../../apps/page_tabs.ts";
+import type { ReportProblem } from "../../problem.ts";
+import type { Sessions } from "../../sessions/controller.ts";
+import { LOCAL } from "../../sessions/native.ts";
+import { contentAfter } from "../after_close.ts";
+import type { TermStart, Workspaces } from "../controller.ts";
+import type { ShownPages } from "../shown_pages.ts";
+import { createTabClosing } from "./closing.ts";
+import { createTabRenaming } from "./renaming.ts";
+import { addPage, addTerm, moveTabStep, moveTabTo } from "../membership.ts";
+import {
+  gwsOfTab,
+  refKey,
+  setActiveTerm,
+  termKey,
+  type EmptyRef,
+  type Gws,
+  type GwsState,
+  type TabRef,
+} from "../model.ts";
+import {
+  browserOriginOf,
+  repTerm,
+  steppableTabs,
+  visibleTabs,
+} from "../shown_content.ts";
+import {
+  displayTabOf,
+  displayTabs,
+  mixedOf,
+  stepDisplay,
+  type DisplayTab,
+} from "../mixed.ts";
+import type { Step } from "../row_position.ts";
+
+/** createTabs が返す持ち物。 */
+export type Tabs = ReturnType<typeof createTabs>;
+
+/** タブの操作を作る。タブを選ぶ・足す・順に回る・並べ替えるを受け持ち、閉じる操作（closing.ts）と名前を変える操作（renaming.ts）を合わせて返す。 */
+export function createTabs(deps: {
+  sessions: Sessions;
+  workspaces: Workspaces;
+  pageTabs: Pick<PageTabs, "list" | "add" | "close">;
+  /** ワークスペースごとに出しているページのタブ */
+  shownPages: ShownPages;
+  pages: PageOpener;
+  /** Tab に置いた App の知らせ（名前と、閉じると失うもの） */
+  appStates: Pick<AppStates, "titleOf" | "lossOf">;
+  setFocusError: ReportProblem;
+  /** 今使っているペイン（ブラウザのタブを出していればそのページ）にキーを向ける */
+  focusTerminal: () => void;
+  /** 閉じているサイドバーを開ける（タブの名前の入力欄を出す前） */
+  revealSidebar: () => void;
+  /**
+   * タブが Detached Window（#606）にあれば、その Window を前に出す（#614）。サイドバーでタブを押したときに呼ぶ
+   * （すでに出しているタブをもう一度押したときも、Window を前に出す）。渡さなければ、何もしない
+   */
+  revealDetached?: (ref: TabRef) => void;
+}) {
+  const { setFocusError, focusTerminal } = deps;
+  const { sessions, states, workspaces, labelOf } = deps.sessions;
+  const {
+    focus,
+    gws,
+    setGws,
+    currentGws,
+    enter,
+    rows,
+    showGws,
+    switchWorkspace,
+    switchToTerminal,
+    showChosen,
+    showByRule,
+    createMachineWorkspace,
+    creatable,
+    cannot,
+    currentTarget,
+    shownContent,
+  } = deps.workspaces;
+  const { pageTabs } = deps;
+  const { shownPages } = deps;
+  const { openNewTab } = deps.pages;
+
+  /** 今いるワークスペースで出している空のタブ。ほかのタブを出していれば undefined。 */
+  const shownEmptyTab = createMemo((): EmptyRef | undefined => {
+    const r = shownContent();
+    return r?.kind === "empty" ? r : undefined;
+  });
+  /** ワークスペース g が今出しているページのタブ（ブラウザ・DB・空のタブのどれか）の id（ターミナルのタブを出していれば undefined。shown_content.ts の shownPage）。 */
+  function shownIdOf(g: Gws): string | undefined {
+    return untrack(() => shownPages.pageOf(g))?.id;
+  }
+
+  /**
+   * ワークスペース gid のタブ ref を出す。ブラウザのタブならそのページを、ターミナルのタブならそのターミナルのグリッドを。
+   * ほかのワークスペースにいれば、そこへ移る（移るのは、そのワークスペースの今のターミナルのタブ。キーはそのタブに向く）。
+   * 前に頼んだ移動の返事を待っていれば、それはやめる。人が選んだときに使う。タブが閉じたあとに出すものを決まりで替えるのは showByRule。
+   */
+  function activateTab(gid: string, ref: TabRef) {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    if (!g) return;
+    const f = untrack(focus);
+    const inside = untrack(currentGws)?.id === gid;
+    if (ref.kind === "term") {
+      void switchToTerminal(gid, ref.target, ref.ws);
+      return;
+    }
+    showChosen(gid, ref);
+    if (inside) focusTerminal();
+    else {
+      const t = repTerm(g, f, (m) => states()[m]?.kind === "connected");
+      if (t) void switchWorkspace(t.target, t.ws);
+      else showGws(gid);
+    }
+  }
+
+  /** 種類の違う Pane を並べた Tab（mixed.ts の組）の id → 最後にキーを向けていた中身の key */
+  const lastIn = new Map<string, string>();
+  createEffect(() => {
+    // 移る返事が来るまでは、出していたページを隠した Tab に留まる。そのときのキーの行き先は、入れない
+    if (deps.workspaces.heading()) return;
+    const g = currentGws();
+    const key = currentTabKey();
+    const m = g && key !== undefined ? mixedOf(g, key) : undefined;
+    if (m) lastIn.set(m.id, key!);
+  });
+  /**
+   * Tab d を出すとき、キーを向ける中身：最後にキーを向けていたもの、無ければ最初のもの。つながっていないマシンのターミナルには
+   * 移れないので、並べているページがあれば、そちらにする。
+   */
+  const landIn = (d: DisplayTab): TabRef => {
+    const last = d.mixed && lastIn.get(d.mixed.id);
+    const want = d.refs.find((r) => refKey(r) === last) ?? d.refs[0];
+    const offline = (r: TabRef) =>
+      r.kind === "term" && untrack(states)[r.target]?.kind !== "connected";
+    return offline(want) ? (d.refs.find((r) => !offline(r)) ?? want) : want;
+  };
+
+  /** サイドバーのタブの行を押した。そのワークスペースでそのタブを出し、キーをそのタブに向ける。 */
+  function selectTab(gid: string, key: string) {
+    const g = gws().list.find((x) => x.id === gid);
+    const d = g && displayTabOf(g, key);
+    if (!d) return;
+    const ref = landIn(d);
+    activateTab(gid, ref);
+    deps.revealDetached?.(ref);
+  }
+
+  const closing = createTabClosing({
+    sessions: deps.sessions,
+    workspaces: deps.workspaces,
+    pageTabs,
+    shownPages,
+    appStates: deps.appStates,
+    setFocusError,
+    focusTerminal,
+    currentTabKey,
+  });
+  const renaming = createTabRenaming({
+    sessions: deps.sessions,
+    workspaces: deps.workspaces,
+    pageTabs,
+    appStates: deps.appStates,
+    setFocusError,
+    focusTerminal,
+    revealSidebar: deps.revealSidebar,
+  });
+
+  // タブを足すマシンを選んでいる Dialog（コマンド tab.newPick）。足すワークスペースの id
+  const [pickingFor, setPickingFor] = createSignal<string | null>(null);
+
+  /**
+   * ワークスペース g の今のターミナルのタブと同じマシンに、新しいターミナルのタブを足すときの始め方（ターミナルのタブが無ければ undefined）。
+   * 今のタブのフォーカスしているペインのシェルの cwd で始める（serve が from から求める。#550）。
+   * from を知らない古い kisui serve は、dir（今のタブのフォルダ。未定なら start_dir）で始める。
+   * 入口ごとにこれを書くと漏れるので（#558）、ここに 1 か所だけ置く。
+   */
+  function startFrom(g: Gws): { target: string; start: TermStart } | undefined {
+    const up = (m: string) => states()[m]?.kind === "connected";
+    const rep = repTerm(g, untrack(focus), up);
+    if (!rep) return undefined;
+    const folder = untrack(workspaces)[rep.target]?.find(
+      (w) => w.id === rep.ws,
+    )?.folder;
+    return {
+      target: rep.target,
+      start: { kind: "shell", dir: folder ?? undefined, from: rep.ws },
+    };
+  }
+
+  /**
+   * コマンド tab.new・tab.newPick：今いるワークスペースに、ターミナルのタブをすぐに足す。pick なら、マシンを選ぶ Dialog を出す。
+   * そうでなければ、今のターミナルのタブと同じマシンとフォルダで始める（無ければ、同じマシンにする元のタブが無いので、マシンを選ぶ）。
+   */
+  async function addTerminalTab(pick: boolean): Promise<void> {
+    const g = untrack(currentGws);
+    if (!g) return;
+    const s = pick ? undefined : startFrom(g);
+    if (s) await addTermTab(g.id, s.target, { start: s.start });
+    else if (creatable().length === 0)
+      cannot(T("cannot.workspace.title"), T("cannot.workspace.text"));
+    else setPickingFor(g.id);
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足して出す。画面から足す操作は、どれもここを通る（`kisui pane open` は pane_open.ts）。
+   * つながっていないマシンなら、理由を伝えて作らない。作ったタブの key を返す（作れなければ undefined）。
+   */
+  async function addTermTab(
+    gid: string,
+    target: string,
+    opts: {
+      start?: TermStart;
+      name?: string;
+      /** 足した記録と、そのタブの key を受けて、置く場所を変える（省くと、一番後ろ） */
+      place?: (s: GwsState, key: string) => GwsState;
+      /** 出しているページを隠さない（出している Tab に並べるとき） */
+      keepPage?: boolean;
+      /** 記録に入れる直前に、タブの key を受ける */
+      onAdd?: (key: string) => void;
+    } = {},
+  ): Promise<string | undefined> {
+    if (!canAddTo(target)) return undefined;
+    const { place = (s) => s } = opts;
+    const id = await createMachineWorkspace({
+      target,
+      errKey: "err.tab.add",
+      start: opts.start,
+      name: opts.name,
+      place: (id) => {
+        const key = termKey(target, id);
+        opts.onAdd?.(key);
+        setGws((x) => place(addTerm(x, gid, target, id), key));
+      },
+      hides: opts.keepPage ? undefined : gid,
+    });
+    return id === undefined ? undefined : termKey(target, id);
+  }
+
+  /** ワークスペース gid に、マシン target のターミナルのタブを、マシンの start_dir で足す（マシンを選ぶ Dialog で選んだとき）。 */
+  const newTerminalTab = (gid: string, target: string) =>
+    addTermTab(gid, target);
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、place で、出している Tab に並べて出す（beside.ts。#753）。
+   * from（同じマシンのターミナルのタブ）があれば、そのフォーカスしているペインの cwd で始める。
+   */
+  const newTerminalTabBeside = (
+    gid: string,
+    target: string,
+    place: (s: GwsState, key: string) => GwsState,
+    from?: WorkspaceId,
+  ) =>
+    addTermTab(gid, target, {
+      start: { kind: "shell", from },
+      place,
+      keepPage: true,
+    });
+
+  /** マシン target に、ターミナルのタブを足せるか。つながっていなければ、できないことを伝える。 */
+  function canAddTo(target: string): boolean {
+    if (sessions()[target] && states()[target]?.kind === "connected")
+      return true;
+    cannot(
+      T("err.tab.add", { machine: labelOf(target) }),
+      T("cannot.tab.disconnected", { machine: labelOf(target) }),
+    );
+    return false;
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のフォルダ dir でだけ始めるターミナルのタブを足して出す（Workspace context のパスを開く。#607）。
+   * dir は絶対パスか ~・~/…（そのマシンの kisui serve がホームに直す）。フォルダでなければ、ほかのフォルダでは始めずに、理由を伝える
+   * （今のタブの cwd も、マシンの start_dir も使わない）。つながっていないマシン・古い kisui serve のマシンでも、理由を伝えて作らない。
+   * 作ったタブの key を返す（作れなければ undefined）。
+   */
+  function newTerminalTabAt(
+    gid: string,
+    target: string,
+    dir: string,
+  ): Promise<string | undefined> {
+    return addTermTab(gid, target, { start: { kind: "onlyDir", dir } });
+  }
+
+  /**
+   * ワークスペース gid に、マシン target のターミナルのタブを足し、シェルの代わりに argv（最初の語は絶対パス）を動かして出す
+   * （Workspace context のメモを書く・プレビューする。#612）。コマンドが終わっても、ペインは出力と一緒に残る（kisui pane open と同じ）。
+   * closeOnExit（メモを書くエディタ）なら、コマンドが終わればタブを閉じ、閉じたときにそのタブを出していれば、タブを足す前に
+   * gid で出していたタブへ戻る（returnOnClose）。閉じる印を受けない古い kisui serve では、今までどおり残る。
+   * つながっていないマシン・古い kisui serve のマシンでは、理由を伝えて作らない。作ったタブの key を返す（作れなければ undefined）。
+   */
+  function newCommandTabAt(
+    gid: string,
+    target: string,
+    argv: string[],
+    closeOnExit = false,
+  ): Promise<string | undefined> {
+    const home = untrack(gws).list.find((x) => x.id === gid);
+    const back = closeOnExit && home ? shownKeyOf(home) : undefined;
+    return addTermTab(gid, target, {
+      start: { kind: "command", argv, closeOnExit },
+      // 戻る先は、タブを入れるときに覚える（入れたあと、フォーカスの返事を待つ間にコマンドが終わっても戻れるように）
+      onAdd: (key) => {
+        if (back !== undefined) returnOnClose.set(key, { gid, back });
+      },
+    });
+  }
+
+  /**
+   * 終われば閉じるコマンドのタブ（メモを書くエディタ）の key → タブを足したワークスペースと、足す前にそこで出していたタブの key。
+   * タブが閉じたら外し、閉じたときにそのタブを出していれば、前のタブへ戻る（下の createEffect）。
+   */
+  const returnOnClose = new Map<string, { gid: string; back: string }>();
+  createEffect(
+    on(
+      gws,
+      (now, before) => {
+        if (!before || returnOnClose.size === 0) return;
+        for (const [key, r] of [...returnOnClose]) {
+          // ほかのワークスペースへ移したタブも、まだあるうちは待つ
+          if (gwsOfTab(now, key)) continue;
+          returnOnClose.delete(key);
+          const was = before.list.find((x) => x.id === r.gid);
+          const g = now.list.find((x) => x.id === r.gid);
+          // 閉じる前に、ほかのタブに移っていたら、そのまま（ユーザーが選んだものを替えない）
+          if (!was || !g || shownKeyOf(was) !== key) continue;
+          const back = g.tabs.find((x) => refKey(x) === r.back);
+          if (back) returnTo(g.id, back, key);
+        }
+      },
+      { defer: true },
+    ),
+  );
+  // 種類の違う Pane を並べた Tab で、キーを向けていた中身が、マシンの側で無くなった（シェルが終わった、など）ら、同じ Tab に残っている
+  // 中身を出し続ける（隣の Tab へ移らない）
+  createEffect(
+    on(
+      gws,
+      (now, before) => {
+        if (!before) return;
+        for (const g of now.list) {
+          const was = before.list.find((x) => x.id === g.id);
+          if (!was?.mixed || was === g) continue;
+          const key = shownKeyOf(was);
+          const d = key === undefined ? undefined : displayTabOf(was, key);
+          if (!d?.mixed || gwsOfTab(now, key!)) continue;
+          // 人がこのワークスペースのほかのターミナルのタブを選んで、移る返事を待っている間は、選んだものを替えない
+          const to = deps.workspaces.switchingTo();
+          if (g.tabs.some((r) => refKey(r) === to)) continue;
+          const back = contentAfter(was, g.tabs, key!);
+          if (back && shownKeyOf(g) !== refKey(back)) showByRule(g.id, back);
+          if (back && untrack(currentGws)?.id === g.id) focusTerminal();
+        }
+      },
+      { defer: true },
+    ),
+  );
+  /** ワークスペース g が出しているタブの key（shown_pages.ts の keyOf）。 */
+  function shownKeyOf(g: Gws): string | undefined {
+    return untrack(() => shownPages.keyOf(g));
+  }
+  /**
+   * 閉じたコマンドのタブの前に出していたタブ ref へ戻る。今いるワークスペースなら、そのタブを出してキーを向ける（activateTab）。
+   * ほかのワークスペースなら、移らずに、そのワークスペースで出すものだけ戻す。閉じたタブ closed のほかへ移している途中なら、何もしない。
+   */
+  function returnTo(gid: string, ref: TabRef, closed: string) {
+    // ユーザーが選んだ移動の返事を待っている間は、戻らない（ここで移ると、その移動が捨てられる）。
+    // 閉じたタブそのものへ移る途中（タブを足した直後のフォーカスの返事待ち）なら、その移動は捨ててよいので戻る
+    const to = deps.workspaces.switchingTo();
+    if (to !== undefined && to !== closed) return;
+    // 閉じたタブへの移動は、返事を捨てる（ページのタブへ戻るときは新しく移らないので、閉じたタブへの失敗が知らされてしまう）
+    if (to === closed) deps.workspaces.cancelSwitch();
+    if (untrack(currentGws)?.id === gid) {
+      activateTab(gid, ref);
+      return;
+    }
+    showByRule(gid, ref);
+  }
+
+  /**
+   * ワークスペース gid に、マシン machine のターミナルのタブを足す（空のタブで「ターミナル」を選んだとき）。name は付ける名前、place は
+   * 置く場所（addTermTab と同じ）。今のターミナルのタブと同じマシンなら、フォーカスしているペインの cwd で始める（#558）。別のマシンの
+   * フォルダは使えない。
+   */
+  function newTerminalTabOn(
+    gid: string,
+    machine: string,
+    name?: string,
+    place?: (s: GwsState, key: string) => GwsState,
+  ): Promise<string | undefined> {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    const from = g && startFrom(g);
+    return addTermTab(gid, machine, {
+      start: from?.target === machine ? from.start : undefined,
+      name,
+      place,
+    });
+  }
+
+  /** ワークスペース g にブラウザのタブを足す（新しいタブのページを出す。incognito ならシークレットのタブ。browser.new・browser.incognito と同じ）。 */
+  function newBrowserTab(
+    g: Gws,
+    incognito = false,
+    origin?: { target: string; ws: WorkspaceId },
+  ): string {
+    const o = origin ?? browserOrigin(g);
+    return openNewTab(o.target, o.ws, incognito, g.id);
+  }
+
+  /**
+   * ワークスペース g に、ページ url のブラウザのタブ（incognito ならシークレットのタブ）を足して出す（`kisui browser new <url>`。#515）。
+   * 開いたところ（localhost 系の URL を、どの Machine の中継で開くか）は origin（`kisui browser new` は、頼んだ Pane の Machine と Terminal tab）。
+   * 省けば browserOrigin。作れなければ（リモートのマシンの localhost 系の中継を用意できない）理由で断る。作ったタブの id を返す。
+   */
+  function newBrowserTabAt(
+    g: Gws,
+    url: string,
+    incognito = false,
+    origin?: { target: string; ws: WorkspaceId },
+  ): Promise<string> {
+    const o = origin ?? browserOrigin(g);
+    return deps.pages.openUrlTab(o.target, o.ws, url, incognito, g.id);
+  }
+
+  /** ワークスペース g に足すブラウザのタブの「開いたところ」（shown_content.ts の browserOriginOf）。 */
+  function browserOrigin(g: Gws): { target: string; ws: WorkspaceId } {
+    return browserOriginOf(
+      g,
+      untrack(pageTabs.list),
+      untrack(currentTarget) ?? LOCAL,
+    );
+  }
+
+  /**
+   * 今いるワークスペースに、ページ url のブラウザのタブを足して出す（ブックマークの一覧で開く）。
+   * 開いたところは browserOrigin（ターミナルのタブが無いワークスペースでも、ほかのワークスペースのタブを元にしない）。
+   * 今いるワークスペースが無ければ、開かずに false。
+   */
+  function openBrowserTab(url: string, title: string): boolean {
+    const g = untrack(currentGws);
+    if (!g) return false;
+    const o = browserOrigin(g);
+    batch(() => {
+      const id = pageTabs.add({
+        target: o.target,
+        workspace: o.ws,
+        url,
+        title,
+      });
+      showChosen(g.id, { kind: "browser", id });
+      setGws((x) => addPage(x, g.id, { kind: "browser", id }));
+    });
+    return true;
+  }
+
+  /** ブラウザのタブ id のタブがまだあるか（サイドバーに出るか）。 */
+  const hasBrowserTab = (id: string) =>
+    pageTabs.list().some((t) => t.id === id);
+
+  /** 今出しているタブの key（refKey）。無ければ undefined。 */
+  function currentTabKey(): string | undefined {
+    const r = shownContent();
+    // 移っている途中（返事が返るまで shownContent() が前のターミナルのまま）は、向かっている先から数える（続けて押せるように）
+    const to = r && r.kind !== "term" ? undefined : deps.workspaces.heading();
+    return to ? termKey(to.target, to.id) : r && refKey(r);
+  }
+
+  /** コマンド tab.step。今のワークスペースのタブ（ターミナルのタブもブラウザのタブも、並びの順）を順に回る。端では反対の端へ回る。 */
+  function stepTab(step: Step) {
+    const g = currentGws();
+    const key = currentTabKey();
+    if (!g || !key) return;
+    // サイドバーに出ていないタブと、つながっていないマシンのタブでは止まるので、飛ばす
+    const list = displayTabs(
+      g,
+      steppableTabs(
+        visibleTabs(g, hasBrowserTab),
+        (m) => states()[m]?.kind === "connected",
+        key,
+      ),
+    );
+    const to = stepDisplay(list, key, step);
+    const next = to && landIn(to);
+    if (!next) focusTerminal();
+    else if (next.kind === "term")
+      void switchToTerminal(g.id, next.target, next.ws);
+    else activateTab(g.id, next);
+  }
+
+  /**
+   * タブ key（refKey）を、ワークスペース to の before のタブの前へ移す（before が null なら一番後ろ）。別のワークスペースへも移せる（#308）。
+   * 書き換えるのは、記録の所属と並び（membership.ts の moveTabTo）と、ワークスペースごとに出しているタブだけで、1 回の書き換えにまとめる
+   * （途中の状態を画面に出さない）。タブを閉じたり作り直したりしない：ターミナルのタブはマシンの同じワークスペースのまま、
+   * ブラウザのタブは同じ id のページのまま（開いたときのマシンとワークスペースも書き換えないので、リモートの localhost の中継元も変わらない）。
+   * mode が "go"（キーで移動先を選んだ）なら、移動先のワークスペースへ移って、移したタブを出す。
+   * "stay"（ドラッグ）なら、今いるワークスペースは変えない。移動元で出していたタブを移したときだけ、移動先でもそのタブを出す。
+   * それ以外では、移動先が出しているタブは変えない。
+   * 移動元は、出していたターミナルのタブを移したら、閉じたときと同じに隣のターミナルのタブを出す（membership.ts の settle。無ければブラウザのタブ）。
+   * 出していたブラウザのタブを移したら、ターミナルのタブを出す（無ければ、残りの最初のブラウザのタブ）。閉じたとき（並びの次のタブを出す。
+   * after_close.ts の tabAfter）とは違う：移したあとは移動先を見ることが多いので、移動元は、覚えた表示を外すだけにしている。
+   * 動かせなかった（タブか移動先が無い・もうそこにある）ら false。
+   */
+  function moveTab(
+    key: string,
+    to: string,
+    before: string | null,
+    mode: "go" | "stay",
+  ): boolean {
+    const s = untrack(gws);
+    const from = gwsOfTab(s, key);
+    const dest = s.list.find((g) => g.id === to);
+    const next = moveTabTo(s, key, to, before);
+    const d = from && displayTabOf(from, key);
+    if (!from || !dest || !d || !next) return false;
+    if (from.id === to) {
+      setGws(next);
+      return true;
+    }
+    // 種類の違う Pane を並べた Tab は、中身ごと移す。移動先では、最後にキーを向けていた中身にキーを向ける
+    const was = shownKeyOf(from);
+    const shownIn = d.refs.find((r) => refKey(r) === was);
+    const show = mode === "go" || shownIn !== undefined;
+    const ref = shownIn ?? landIn(d);
+    // 移動先が出していたページのタブ（ターミナルのタブが無くて、覚えずに出していたものも）。移したタブを出さないなら、これを出し続ける
+    const destPage = shownIdOf(dest);
+    batch(() => {
+      setGws(
+        show && ref.kind === "term"
+          ? setActiveTerm(next, ref.target, ref.ws)
+          : next,
+      );
+      shownPages.move({
+        tab: ref.kind === "term" ? null : ref.id,
+        from: from.id,
+        to,
+        show,
+        destShown: destPage,
+      });
+      if (mode === "go")
+        enter(
+          to,
+          ref.kind === "term" ? { target: ref.target, ws: ref.ws } : undefined,
+        );
+    });
+    if (mode === "go") focusTerminal();
+    return true;
+  }
+
+  // 別のワークスペースへ移すタブ（移動先を選ぶ Dialog を出している。コマンド tab.moveTo）。key は refKey、from は今のワークスペースの id
+  const [movingTab, setMovingTab] = createSignal<{
+    key: string;
+    from: string;
+  } | null>(null);
+
+  /** tab.moveTo：今出しているタブを移す先のワークスペースを選ぶ Dialog を出す。タブが無い・ほかのワークスペースが無いときは、できないことを伝える。 */
+  function openTabMove() {
+    const g = currentGws();
+    const key = currentTabKey();
+    if (!g || !key || gwsOfTab(untrack(gws), key)?.id !== g.id) {
+      cannot(T("cannot.tabMove.title"), T("cannot.tabMove.noTab"));
+      return;
+    }
+    if (!untrack(rows).some((r) => r.gws !== g.id)) {
+      cannot(T("cannot.tabMove.title"), T("cannot.tabMove.noWorkspace"));
+      return;
+    }
+    setMovingTab({ key: displayTabOf(g, key)?.key ?? key, from: g.id });
+  }
+
+  /**
+   * ワークスペース gid のタブ key を 1 つ下・上へ動かす（コマンド tab.move・Workspace switcher の J K）。端では動かさない。数えるのはサイドバーに出ているタブだけ。
+   * 動かしたら true。
+   */
+  function moveTabByStep(
+    gid: string,
+    key: string,
+    dir: "up" | "down",
+  ): boolean {
+    const g = untrack(gws).list.find((x) => x.id === gid);
+    if (!g) return false;
+    const next = moveTabStep(
+      untrack(gws),
+      gid,
+      key,
+      dir,
+      visibleTabs(g, hasBrowserTab),
+    );
+    if (next) setGws(next);
+    return next !== null;
+  }
+
+  return {
+    ...closing,
+    ...renaming,
+    /** 今いるワークスペースで出している空のタブ（出していなければ undefined） */
+    shownEmptyTab,
+    activateTab,
+    selectTab,
+    /** タブを足すマシンを選んでいる途中の、足す先のワークスペースの id（無ければ null） */
+    pickingFor,
+    closeTabMachinePicker: () => setPickingFor(null),
+    addTerminalTab,
+    newTerminalTab,
+    newTerminalTabAt,
+    newTerminalTabBeside,
+    newCommandTabAt,
+    newTerminalTabOn,
+    newBrowserTab,
+    newBrowserTabAt,
+    browserOrigin,
+    openBrowserTab,
+    currentTabKey,
+    stepTab,
+    /** タブ key を、ワークスペース gid の before の前へ動かす（ドラッグ。before が null なら最後へ）。今いるワークスペースは変えない */
+    moveTabBefore(gid: string, key: string, before: string | null) {
+      moveTab(key, gid, before, "stay");
+    },
+    /** 別のワークスペースへ移すタブ（移動先を選ぶ Dialog を出している。無ければ null） */
+    movingTab,
+    openTabMove,
+    /** 移動先を選ぶ Dialog をやめる（キーをターミナルに戻す） */
+    cancelTabMove() {
+      setMovingTab(null);
+      focusTerminal();
+    },
+    /**
+     * Tab key を、Workspace gid の一番後ろへ移し、そこへ移って、その Tab を表示する（移動先を選ぶ Dialog で決めたときと同じ。
+     * CLI の `kisui tab move --workspace`。#511）。動かせなかった（Tab か移動先が無い・もうそこにある）ら false
+     */
+    moveTabToWorkspace: (key: string, gid: string) =>
+      moveTab(key, gid, null, "go"),
+    /** 移動先を選ぶ Dialog で決めた。タブ key を、ワークスペース gid の一番後ろへ移し、そこへ移って、そのタブを出す */
+    submitTabMove(key: string, gid: string) {
+      setMovingTab(null);
+      if (!moveTab(key, gid, null, "go")) focusTerminal();
+    },
+    /** tab.move：今出しているタブを 1 つ下・上へ動かす。端では動かさない */
+    moveCurrentTab(dir: "up" | "down") {
+      const g = currentGws();
+      const key = currentTabKey();
+      if (g && key) moveTabByStep(g.id, key, dir);
+    },
+    moveTabByStep,
+    /** tab.nth：サイドバーの上から n 番目（0 始まり。出ているタブだけを数える）のタブを出す */
+    goNthTab(n: number) {
+      const g = currentGws();
+      const d = g
+        ? displayTabs(g, visibleTabs(g, hasBrowserTab))[n]
+        : undefined;
+      if (g && d) activateTab(g.id, landIn(d));
+    },
+    /** tab.rename：今出しているタブの名前を変える */
+    renameCurrentTab() {
+      const g = currentGws();
+      const key = currentTabKey();
+      if (g && key) renaming.renameTabRow(g.id, key);
+    },
+  };
+}
