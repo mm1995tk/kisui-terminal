@@ -51,10 +51,7 @@ type Resolved struct {
 
 type response struct {
 	Result json.RawMessage `json:"result"`
-	Error  *struct {
-		Code    int    `json:"code"`
-		Message string `json:"message"`
-	} `json:"error"`
+	Error  *responseError  `json:"error"`
 }
 
 // Client talks to one language server process.
@@ -86,6 +83,8 @@ type Client struct {
 
 	completionTriggers string
 	signatureTriggers  string
+
+	diags diagnosing // pull.go
 }
 
 // Start launches a server and performs the initialize handshake in the
@@ -156,6 +155,7 @@ func newClient(s *settings.Server, root string, w io.WriteCloser, events chan<- 
 		caps:               nil,
 		completionTriggers: "",
 		signatureTriggers:  "",
+		diags:              newDiagnosing(),
 	}
 	return &client
 }
@@ -179,6 +179,7 @@ func (c *Client) initialize() {
 				"workspaceEdit":    map[string]any{"documentChanges": true},
 				"executeCommand":   map[string]any{},
 				"symbol":           map[string]any{},
+				"diagnostics":      map[string]any{"refreshSupport": true},
 			},
 			"textDocument": map[string]any{
 				"synchronization": map[string]any{"didSave": true},
@@ -212,6 +213,7 @@ func (c *Client) initialize() {
 					"resolveSupport":     map[string]any{"properties": []string{"edit"}},
 				},
 				"publishDiagnostics": map[string]any{},
+				"diagnostic":         map[string]any{},
 				"semanticTokens": map[string]any{
 					"requests":       map[string]any{"full": true},
 					"tokenTypes":     semanticTokenTypes,
@@ -278,6 +280,9 @@ func (c *Client) initialize() {
 	c.opened = true
 	close(c.ready)
 	c.dmu.Unlock()
+	if c.Supports("diagnosticProvider") {
+		go c.pull()
+	}
 }
 
 // document sends a document notification now when the server is initialized,
@@ -409,7 +414,7 @@ func (c *Client) Call(ctx context.Context, method string, params any, out any) e
 	select {
 	case r := <-ch:
 		if r.Error != nil {
-			return errors.New(r.Error.Message)
+			return r.Error
 		}
 		if out != nil && len(r.Result) > 0 {
 			return json.Unmarshal(r.Result, out)
@@ -571,6 +576,9 @@ func (c *Client) handleRequest(id json.RawMessage, method string, params json.Ra
 	if method == "workspace/workspaceFolders" {
 		result = []map[string]any{{"uri": lspdata.URI(c.Root), "name": filepath.Base(c.Root)}}
 	}
+	if method == "workspace/diagnostic/refresh" {
+		c.diags.ask()
+	}
 	_ = c.write(map[string]any{"id": id, "result": result})
 }
 
@@ -597,16 +605,7 @@ func (c *Client) handleNotification(method string, params json.RawMessage) {
 			Diagnostics []lspdata.Diagnostic `json:"diagnostics"`
 		}
 		if json.Unmarshal(params, &p) == nil {
-			c.events <- Event{
-				Server:      c.Name,
-				URI:         p.URI,
-				Diagnostics: p.Diagnostics,
-				Message:     "",
-				Err:         nil,
-				Edit:        nil,
-				Document:    "",
-				Resolved:    nil,
-			}
+			c.report(p.URI, c.diags.pushed, p.Diagnostics)
 		}
 	case "window/showMessage":
 		var p struct {
@@ -635,6 +634,8 @@ func (c *Client) DidOpen(path, languageID, text string, version int) {
 	c.document("textDocument/didOpen", map[string]any{
 		"textDocument": map[string]any{"uri": lspdata.URI(path), "languageId": languageID, "version": version, "text": text},
 	})
+	c.diags.setOpen(path, true)
+	c.diags.ask()
 }
 
 // DidChange sends the full new text of a document.
@@ -643,6 +644,7 @@ func (c *Client) DidChange(path, text string, version int) {
 		"textDocument":   map[string]any{"uri": lspdata.URI(path), "version": version},
 		"contentChanges": []map[string]any{{"text": text}},
 	})
+	c.diags.ask()
 }
 
 // DidSave notifies the server that a document was saved.
@@ -652,7 +654,9 @@ func (c *Client) DidSave(path string) {
 
 // DidClose notifies the server that a document was closed.
 func (c *Client) DidClose(path string) {
+	c.diags.setOpen(path, false)
 	c.document("textDocument/didClose", map[string]any{"textDocument": map[string]any{"uri": lspdata.URI(path)}})
+	c.diags.ask()
 }
 
 // ---- requests ----
