@@ -6,7 +6,7 @@ macOS で kisui-terminal の版を確かめるための VM（[lume](https://gith
 ## 使い方
 
 ```sh
-npm run build:extension               # 拡張の zip を apps/browser/extension/dist に作る
+npm run build:extension               # 拡張の zip を pane-apps/browser/extension/dist に作る
 scripts/mac-vm/new-check-vm.sh        # kisui-vm を作り直し、nightly と拡張と設定を入れる
 lume attach kisui-vm                  # 画面を見る
 ```

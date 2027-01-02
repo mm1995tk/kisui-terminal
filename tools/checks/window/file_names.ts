@@ -15,7 +15,7 @@ it("ファイルとフォルダの名前は小文字で、xxx.test.ts が無い"
     ...files("ts"),
     ...files("tsx"),
     ...files("css"),
-    ...globSync(["desktop/tests/**/*.ts", "tools/checks/window/*.ts"], {
+    ...globSync(["app/desktop/tests/**/*.ts", "tools/checks/window/*.ts"], {
       cwd: root,
     }),
   ];

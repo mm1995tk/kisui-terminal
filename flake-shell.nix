@@ -23,7 +23,7 @@ in
       gopls
       golangci-lint
       pkgs.git
-      # DB に接続するテスト（apps/db-client/backend/driver/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
+      # DB に接続するテスト（pane-apps/db-client/backend/driver/dbtest）が手元に立てるサーバー。無ければ、そのテストは飛ばされる
       pkgs.postgresql
       pkgs.mysql84
       # Web 画面（package.json はリポジトリの根）
@@ -32,7 +32,7 @@ in
       # npm の node_modules/.bin/tsc は、storybook の依存が連れてくる 6 になるので使えない。
       # 型の検査とビルドに使うのは、これでなく npm の版（package.json の scripts）
       pkgs.typescript
-      # native 側（desktop/src-tauri と desktop/native。Cargo.toml の workspace はリポジトリの根）
+      # native 側（app/desktop/src-tauri と app/desktop/native。Cargo.toml の workspace はリポジトリの根）
       pkgs.cargo
       pkgs.rustc
       # エディタ（shj）で Rust を読み書きするときの言語サーバー。標準ライブラリのソースの場所（RUST_SRC_PATH）は、この包みが自分で渡す

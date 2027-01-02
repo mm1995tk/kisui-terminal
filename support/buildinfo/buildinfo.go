@@ -5,7 +5,7 @@
 // configuration directory and the socket directory.
 //
 // The version is not here, because each app has its own: cli
-// (kisui-terminal) and apps/editor/internal/launch (shijimi-editor) say where
+// (kisui-terminal) and pane-apps/editor/internal/launch (shijimi-editor) say where
 // theirs comes from, and show it with Label.
 package buildinfo
 
