@@ -1,4 +1,4 @@
-// Enter と Esc は、かな漢字変換の確定と取り消しにも使うキー。これを見るファイルは、変換のキーを ui_kit/ime.ts の
+// Enter と Esc は、かな漢字変換の確定と取り消しにも使うキー。これを見るファイルは、変換のキーを support/ui/ime.ts の
 // isComposingKey で除く。除き忘れると、変換を確定する Enter で送信やダイアログの決定が動く（#172・#298）。
 // 「このキーを見るなら、この関数も呼ぶ」は oxlint の規則で書けないので、ここで確かめる。
 // isComposing・keyCode を直に読まないことは、oxlint.config.ts が確かめる。
@@ -23,7 +23,7 @@ describe("Enter・Esc を見るファイル", () => {
   it("isComposingKey で変換のキーを除く", () => {
     expect(
       [...files("ts"), ...files("tsx")]
-        .filter((f) => f !== "ui_kit/ime.ts")
+        .filter((f) => f !== "support/ui/ime.ts")
         .filter((f) => forgets(read(f))),
     ).toStrictEqual([]);
   });

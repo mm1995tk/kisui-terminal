@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds kisui, and puts it and the shj it ships with (Tauri's externalBin) into
-# desktop/src-tauri/binaries/{kisui,shj}-<target triple>. kisui puts the shj next to it
+# app/desktop/src-tauri/binaries/{kisui,shj}-<target triple>. kisui puts the shj next to it
 # first on the PATH of the terminals in its panes.
 #
 #   packaging/build-kisui.sh VERSION SHJ_DIR [macos]
@@ -22,7 +22,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$root/packaging/ldflags.sh"
 kisui_ldflags="$(ldflags "$version")"
 
-out="$root/desktop/src-tauri/binaries"
+out="$root/app/desktop/src-tauri/binaries"
 mkdir -p "$out"
 
 build() { # <GOOS> <GOARCH> <target triple>

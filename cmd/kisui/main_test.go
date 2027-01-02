@@ -15,15 +15,15 @@ import (
 	"syscall"
 	"testing"
 
-	db "github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
-	"github.com/mm1995tk/kisui-terminal/core/ctl"
-	"github.com/mm1995tk/kisui-terminal/core/server/servertest"
+	"github.com/mm1995tk/kisui-terminal/app/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/app/core/server/servertest"
+	db "github.com/mm1995tk/kisui-terminal/pane-apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/support/buildinfo"
 )
 
 // These tests run "kisui serve" with the real Apps in it. This is the only
-// package that may know both sides: core/server tests itself with a fake
-// terminal, and apps/terminal tests itself without the server.
+// package that may know both sides: app/core/server tests itself with a fake
+// terminal, and pane-apps/terminal tests itself without the server.
 
 // kisui is the kisui command, built from this package.
 var kisui string

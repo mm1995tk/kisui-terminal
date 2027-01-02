@@ -7,7 +7,7 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # Web 画面（desktop/・ui_kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
+  # Web 画面（app/desktop/・support/ui/ と pane-apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
   programs.oxfmt = {
     enable = true;
     includes = [
@@ -19,24 +19,24 @@ _: {
       "vitest.config.ts"
       ".storybook/*.ts"
       ".storybook/*.tsx"
-      "apps/*/ui/**/*.ts"
-      "apps/*/ui/**/*.tsx"
-      "apps/editor/gui/frontend/**/*.ts"
-      "apps/editor/gui/frontend/**/*.tsx"
-      "apps/editor/gui/schema/**/*.ts"
+      "pane-apps/*/ui/**/*.ts"
+      "pane-apps/*/ui/**/*.tsx"
+      "pane-apps/editor/gui/frontend/**/*.ts"
+      "pane-apps/editor/gui/frontend/**/*.tsx"
+      "pane-apps/editor/gui/schema/**/*.ts"
       "tools/checks/window/*.ts"
-      "ui_kit/**/*.ts"
-      "ui_kit/**/*.tsx"
-      "desktop/**/*.ts"
-      "desktop/**/*.tsx"
-      "desktop/**/*.html"
-      "desktop/**/*.json"
+      "support/ui/**/*.ts"
+      "support/ui/**/*.tsx"
+      "app/desktop/**/*.ts"
+      "app/desktop/**/*.tsx"
+      "app/desktop/**/*.html"
+      "app/desktop/**/*.json"
       # 外のブラウザの拡張機能
-      "apps/browser/extension/*.js"
-      "apps/browser/extension/*.mjs"
-      "apps/browser/extension/**/*.ts"
-      "apps/browser/extension/*.json"
-      "apps/browser/extension/**/*.json"
+      "pane-apps/browser/extension/*.js"
+      "pane-apps/browser/extension/*.mjs"
+      "pane-apps/browser/extension/**/*.ts"
+      "pane-apps/browser/extension/*.json"
+      "pane-apps/browser/extension/**/*.json"
     ];
   };
   # gomod2nix writes this file; reformatting it only makes the next gomod2nix run show a diff.
@@ -44,7 +44,7 @@ _: {
   settings.global.excludes = [
     "gomod2nix.toml"
     "package-lock.json"
-    "desktop/src-tauri/icons/*"
-    "desktop/src-tauri/gen/*"
+    "app/desktop/src-tauri/icons/*"
+    "app/desktop/src-tauri/gen/*"
   ];
 }

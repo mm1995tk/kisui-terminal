@@ -59,7 +59,7 @@ function whenOf(tag: string): string {
  * 出している間に値が変わり続ける表示で、keyed にすると変わるたびに作り直してしまう。
  */
 const NOT_WINDOWS: Record<string, Record<string, string>> = {
-  "desktop/src/views/main_window/mascot/mascot_carrier.tsx": {
+  "app/desktop/src/views/main_window/mascot/mascot_carrier.tsx": {
     "frame()": "マスコットの絵のこま。動いている間、絵が替わるたびに値が変わる",
   },
 };
@@ -113,21 +113,21 @@ describe("Dialog の <Show>", () => {
     ]);
   });
 
-  // Dialog を出しているかを持つ、機能の持ち物（desktop/src/features/ と App の features/ の .ts）
+  // Dialog を出しているかを持つ、機能の持ち物（app/desktop/src/features/ と App の features/ の .ts）
   const features = files("ts").filter((f) => /\/features\//.test(f));
   const closers = features.map(read).join("\n");
   const screens = files("tsx");
 
   it("画面の .tsx と、features/ の持ち物を読んでいる", () => {
     for (const f of [
-      "desktop/src/views/main_window/page.tsx",
-      "desktop/src/views/main_window/dialogs/workspaces/workspace_dialogs.tsx",
-      "apps/db-client/ui/views/dialog/dialogs.tsx",
+      "app/desktop/src/views/main_window/page.tsx",
+      "app/desktop/src/views/main_window/dialogs/workspaces/workspace_dialogs.tsx",
+      "pane-apps/db-client/ui/views/dialog/dialogs.tsx",
       ...Object.keys(NOT_WINDOWS),
     ])
       expect(screens.includes(f), f).toBeTruthy();
     expect(
-      features.includes("desktop/src/features/workspaces/controller.ts"),
+      features.includes("app/desktop/src/features/workspaces/controller.ts"),
     ).toBeTruthy();
     expect(closers).toMatch(/setConfirmClose\(null\)/);
   });

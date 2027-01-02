@@ -1,4 +1,4 @@
-// 画面の文の表が守ること。kisui の表（desktop/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
+// 画面の文の表が守ること。kisui の表（app/desktop/src/i18n/）と、各 App の表（App の画面のコードの i18n/）を確かめる。
 import { describe, expect, it } from "vitest";
 import { globSync } from "node:fs";
 
@@ -7,9 +7,12 @@ import type { Entry } from "#desktop/i18n/entry.ts";
 import { root } from "./files.ts";
 
 /** 話題ごとのファイル（引く側の index.ts と、型の entry.ts は除く） */
-const files = globSync("{desktop/src,apps/*/{ui,gui/frontend}}/i18n/*.ts", {
-  cwd: root,
-})
+const files = globSync(
+  "{app/desktop/src,pane-apps/*/{ui,gui/frontend}}/i18n/*.ts",
+  {
+    cwd: root,
+  },
+)
   .map((f) => f.replaceAll("\\", "/"))
   .filter((f) => !/\/(index|entry)\.ts$/.test(f))
   .sort();
@@ -22,7 +25,7 @@ for (const file of files)
 
 /**
  * キーの名前の決まりで、操作の名前になるもの。操作の名前は、日本語の画面でも英語のままにするので、文字列 1 つで書く
- * （何が操作の名前かは desktop/src/i18n/entry.ts）。
+ * （何が操作の名前かは app/desktop/src/i18n/entry.ts）。
  */
 const OPERATION_NAMES: readonly RegExp[] = [
   // リーダーの案内（`leader.foot.*` の「Esc で抜ける」は案内の説明）
@@ -46,7 +49,11 @@ const inEnglish = (e: Entry) => (typeof e === "string" ? e : e.en);
 
 describe("画面の文の表", () => {
   it("表を見つけている", () => {
-    for (const dir of ["desktop/", "apps/browser/", "apps/editor/"])
+    for (const dir of [
+      "app/desktop/",
+      "pane-apps/browser/",
+      "pane-apps/editor/",
+    ])
       expect(
         sentences.some((s) => s.file.startsWith(dir)),
         dir,
@@ -59,7 +66,7 @@ describe("画面の文の表", () => {
         (s) =>
           s.key === key &&
           (s.file.split("/i18n/")[0] === file.split("/i18n/")[0] ||
-            s.file.startsWith("desktop/")),
+            s.file.startsWith("app/desktop/")),
       );
       expect(
         same.every((s) => s.file === file),

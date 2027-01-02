@@ -6,7 +6,7 @@
 #
 #   packaging/build-shj.sh CHANNEL OUT_DIR
 #
-# CHANNEL is stable or nightly. The version is in apps/editor/VERSION, which the
+# CHANNEL is stable or nightly. The version is in pane-apps/editor/VERSION, which the
 # binary embeds. Needs go. Windows is left out: the build fails there (tui/internal/kittyproto uses
 # unix.IoctlGetWinsize). macOS on Intel is not supported.
 set -euo pipefail

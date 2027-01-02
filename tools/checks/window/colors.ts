@@ -2,11 +2,11 @@
 // 色も大きさも付かない。
 import { describe, expect, it } from "vitest";
 
-import { parseTokens, usedVars } from "#ui_kit/styles/tokens.ts";
+import { parseTokens, usedVars } from "#support/ui/styles/tokens.ts";
 import { files, read } from "./files.ts";
 
 /** 色と値を決める、2 つのファイル。ほかのどの CSS も、ここの名前を使う */
-const DEFINES = ["ui_kit/styles/theme.css", "ui_kit/styles/tokens.css"];
+const DEFINES = ["support/ui/styles/theme.css", "support/ui/styles/tokens.css"];
 const cssFiles = files("css").filter((f) => !DEFINES.includes(f));
 const tsxFiles = files("tsx");
 /** コメントと、url(…) の中（ファイルの場所）を除いた CSS */
@@ -26,9 +26,9 @@ const rawColors = (css: string): string[] =>
 describe("画面の CSS は、色を直に書かず、tokens.css の役割の名前を使う", () => {
   it("CSS を集められる", () => {
     for (const f of [
-      "ui_kit/components/glass/glass.css",
-      "desktop/src/views/main_window/sidebar/sidebar.css",
-      "apps/browser/ui/views/browser.css",
+      "support/ui/components/glass/glass.css",
+      "app/desktop/src/views/main_window/sidebar/sidebar.css",
+      "pane-apps/browser/ui/views/browser.css",
     ])
       expect(cssFiles.includes(f), f).toBeTruthy();
   });
@@ -72,7 +72,7 @@ describe("画面の CSS は、色を直に書かず、tokens.css の役割の名
       for (const m of read(f).matchAll(/["'`](--[\w-]+)/g)) names.add(m[1]!);
     for (const f of [...DEFINES, ...cssFiles])
       for (const v of usedVars(code(read(f))))
-        // editor の色は、shj のテーマから起動のときに入れる（apps/editor/gui/frontend/views）
+        // editor の色は、shj のテーマから起動のときに入れる（pane-apps/editor/gui/frontend/views）
         expect(
           names.has(v) || v.startsWith("--ed-"),
           `${f} の ${v}`,

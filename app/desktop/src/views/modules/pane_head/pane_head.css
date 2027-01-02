@@ -1,0 +1,130 @@
+/* Pane の上の端の帯（pane_head.tsx）。内蔵ブラウザの URL バー（pane-apps/browser/ui/views/bar.tsx）も、この帯の App の部分に部品を並べたもの。
+   Pane の地を塗らずに空けた所に、リキッドグラスの面（glass.css の bar）を描く。ここは、並べ方と大きさだけを決める。
+   値は support/ui/styles/tokens.css の --pane-head-*。 */
+.pane-head {
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  gap: var(--space-10);
+  align-items: center;
+  height: var(--pane-head-h);
+  padding: 0 var(--space-8) 0 14px;
+  box-shadow: var(--shadow-pane-head);
+  font-family: var(--font-ui);
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: none;
+}
+.pane-head[hidden] {
+  display: none;
+}
+
+/* マシンの Pane の帯は、面にマシンの色をうっすら混ぜる。離れて見ても、どのマシンの Pane かを見分けられるようにする */
+.pane-head[style*="--machine-color"] {
+  --glass-bar-tone: color-mix(
+    in srgb,
+    var(--machine-tint) var(--machine-head-mix),
+    var(--pane-head-face)
+  );
+}
+
+/* マシンの名前の札。色の丸と名前を、マシンの色の地に載せる。字は、マシンの色に寄せた、読める色。高さと形は、帯に置くほかの部品と同じで、
+   低い Pane の細い帯では、帯に収まるように低くする */
+.pane-head-machine {
+  flex: none;
+  align-content: center;
+  box-sizing: border-box;
+  max-width: 60%;
+  height: 24px;
+  max-height: calc(100% - var(--space-4));
+  margin-left: calc(-1 * var(--space-6));
+  padding: 0 var(--space-10) 0 var(--space-8);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: color-mix(
+    in srgb,
+    var(--machine-tint) var(--machine-tag-mix),
+    var(--pane-head-tag-face)
+  );
+  box-shadow: inset 0 0 0 0.5px
+    color-mix(in srgb, var(--machine-ink) 60%, transparent);
+  color: var(--machine-text);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+}
+.pane-head-machine::before {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--machine-ink);
+  content: "";
+}
+.pane-head-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+}
+
+/* 帯の、App の部分。kisui の部分（マシンの名前・記録の印）の残りの幅を全部使い、狭ければ先に縮む。
+   App は Solid の Portal で描くので、Portal が作る入れ物は、並べ方に関わらせない */
+.pane-head-app {
+  display: flex;
+  flex: 1;
+  gap: inherit;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+}
+.pane-head-app > div {
+  display: contents;
+}
+
+/* 帯に置くボタン（DB の Run）。帯に収まる高さにする */
+.pane-head .button {
+  flex: none;
+  height: 24px;
+  padding: 0 14px;
+}
+
+/* 浮かせた Pane の帯：つかんで動かす。左の端に、つかめる印（点 6 つ）を出す。
+   後ろに別の Pane があるので、その字が透けないように、半透明の面の下に不透明な色を敷く */
+.pane-head[data-grab] {
+  background: var(--glass-solid);
+  cursor: grab;
+  touch-action: none;
+}
+.pane-head[data-grab]:active {
+  cursor: grabbing;
+}
+.pane-head-grip {
+  flex: none;
+  width: 10px;
+  height: 15px;
+  margin-left: calc(-1 * var(--space-6));
+  background: radial-gradient(
+    circle,
+    var(--color-text-muted) 1.2px,
+    transparent 1.6px
+  );
+  background-size: 5px 5px;
+}
+.pane-head-hide {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-4);
+  align-items: center;
+  padding: 0 var(--space-4);
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.pane-head-hide:hover {
+  color: var(--color-text-strong);
+}

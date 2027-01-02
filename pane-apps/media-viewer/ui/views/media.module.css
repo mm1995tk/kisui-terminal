@@ -1,0 +1,97 @@
+/* 動画・画像・PDF のペインの中（view.tsx の VideoView・FileView）と、帯に出すもの（FileBar）。枠と帯は kisui が描く
+   （app/desktop/src/views/modules/apps/app_pane.tsx）。上の帯は地を透かすので、地はここで塗る */
+.view {
+  box-sizing: border-box;
+  display: flex;
+  height: 100%;
+  padding: 8px 14px 10px;
+  outline: none;
+  background: var(--color-bg);
+}
+
+/* 帯のファイルの名前。狭ければ「…」にする */
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+}
+
+/* 帯の ×。ブラウザの URL バーのボタンと同じ大きさ */
+.close {
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-input);
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover {
+  background: var(--button-bg-hover);
+}
+.close:focus-visible {
+  outline: 1.5px solid var(--pane-focus-line);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.body > video {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-video-bg);
+  object-fit: contain;
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.body > img {
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  transform-origin: center;
+  user-select: none;
+}
+
+/* 拡大中の画像（#93）：欄からはみ出す分は隠し、ドラッグで動かせる */
+.body:has(> img) {
+  overflow: hidden;
+  touch-action: none;
+}
+
+.zoomed {
+  cursor: grab;
+}
+
+.zoomed.dragging {
+  cursor: grabbing;
+}
+
+.body > .pdf {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--color-paper-bg);
+}
