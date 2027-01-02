@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"encoding/base64"
@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
@@ -29,7 +30,7 @@ func TestMain(m *testing.M) {
 
 // host は、本体（core/server）の役。ペインの表と、Window に届いた term.output・term.title、ペインごとの term.exit を持つ。
 type host struct {
-	mgr *manager
+	mgr apphost.Terminals
 
 	mu    sync.Mutex
 	terms map[string]*apphost.Program
@@ -45,12 +46,24 @@ type host struct {
 
 func newHost(t *testing.T) *host {
 	t.Helper()
+	return serve(t, slog.New(slog.DiscardHandler), backend.Spec())
+}
+
+// newHostAck は、Window の ack を ack だけ待つ newHost。
+func newHostAck(t *testing.T, ack time.Duration) *host {
+	t.Helper()
+	return serve(t, slog.New(slog.DiscardHandler), backend.SpecWith(backend.Waits{Ack: ack, SendWrite: 5 * time.Second, ReadScreen: 5 * time.Second}))
+}
+
+// serve は、spec のターミナルを動かす本体の役を作る。
+func serve(t *testing.T, log *slog.Logger, spec apphost.TerminalSpec) *host {
+	t.Helper()
 	h := &host{
 		mgr: nil, mu: sync.Mutex{},
 		terms: map[string]*apphost.Program{}, out: map[string][]byte{}, last: map[string]int64{}, title: map[string]string{}, exits: map[string]map[string]any{},
-		log: slog.New(slog.DiscardHandler), onOutput: nil, configured: "",
+		log: log, onOutput: nil, configured: "",
 	}
-	h.mgr = newManager(h)
+	h.mgr = spec.New(h)
 	t.Cleanup(func() {
 		h.mu.Lock()
 		for _, x := range h.terms {
@@ -104,7 +117,7 @@ func (h *host) Exited(id string, _ *apphost.Program, exit map[string]any) {
 }
 
 // start は、/bin/sh をペイン id で始める（args があれば、その引数の sh のコマンド）。
-func (h *host) start(t *testing.T, id string, args ...string) *terminal {
+func (h *host) start(t *testing.T, id string, args ...string) *apphost.Program {
 	t.Helper()
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -119,12 +132,25 @@ func (h *host) start(t *testing.T, id string, args ...string) *terminal {
 		t.Fatal(err)
 	}
 	h.terms[id] = x
-	tm, err := h.mgr.get(id)
+	return x
+}
+
+// adopt は、前の serve から受け取った st を、ペイン id として動かし始める。
+func (h *host) adopt(t *testing.T, id string, st apphost.TerminalHandover) *apphost.Program {
+	t.Helper()
+	x, err := h.mgr.Adopt(id, st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tm
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.terms[id] = x
+	x.Handover.Resume()
+	return x
 }
+
+// busy は、シェルのほかにプログラムが前面で動いているか。
+func busy(x *apphost.Program) bool { return x.State().Loses == apphost.LosesRunning }
 
 func (h *host) output(id string) string {
 	h.mu.Lock()

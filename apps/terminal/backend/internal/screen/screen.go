@@ -1,29 +1,31 @@
-package backend
+// Package screen は、ペインの画面の状態を、PTY の出力から作って持つ。
+package screen
 
 import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
-	"sync/atomic"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend/emulator"
 )
 
-// maxScreenPending は、エミュレーターが追いつくのを待っている出力をこれ以上は溜めない量。
-const maxScreenPending = 4 << 20
+// maxPending は、エミュレーターが追いつくのを待っている出力をこれ以上は溜めない量。
+const maxPending = 4 << 20
 
-// screenFeed は欄の画面の状態を持つ coneko-term。PTY の出力と欄の大きさの変更を、別のゴルーチンで
-// 順にエミュレーターへ届ける。pump は write で出力を渡すだけで、エミュレーターを待たない。
+// Feed は欄の画面の状態を持つ coneko-term。PTY の出力と欄の大きさの変更を、別のゴルーチンで
+// 順にエミュレーターへ届ける。呼び手は Write で出力を渡すだけで、エミュレーターを待たない。
 //
 // エミュレーターは問い合わせに返事をしない（emulator.Emulator.Write が捨てる）。GUI に画面を取り直させるとき（term.attach）は、
-// snapshot で状態の書き出しを取る。
+// Snapshot で状態の書き出しを取る。
 //
 // 出力が速すぎてエミュレーターが追いつかないとき（yes など）は、PTY の読み取りを遅らせる代わりに、
-// 溜まった分を捨ててエミュレーターを始めの状態に戻す（lost に数える）。リングバッファは別にあり、
+// 溜まった分を捨ててエミュレーターを始めの状態に戻す（Write が false を返す）。リングバッファは別にあり、
 // GUI に送る出力は変わらない。そのあとの書き出しは、始めの状態から届いた出力だけの画面になる（プログラムが
 // 画面を描き直すまで、捨てた分の状態は無い）。
-type screenFeed struct {
+type Feed struct {
 	log *slog.Logger
 
 	mu      sync.Mutex
@@ -32,13 +34,6 @@ type screenFeed struct {
 	pending int // ops の中の出力の合計バイト数
 	reset   bool
 	closed  bool
-	busy    bool // feeder が取り出した ops を処理している
-	em      *emulator.Emulator
-
-	idle sync.Cond // ops が空で busy でなくなったら起こす（テスト用）
-
-	lost    atomic.Int64 // 捨てた出力のバイト数
-	dropped atomic.Int64 // エミュレーターが作って捨てた返事のバイト数
 }
 
 type screenOp struct {
@@ -52,18 +47,24 @@ type screenOp struct {
 type snapReq struct {
 	max  int
 	text bool
-	res  chan snapResult // 容量 1
+	res  chan Result // 容量 1
 }
 
-type snapResult struct {
-	data []byte
-	err  error
+// Result は、Snapshot の答え。
+type Result struct {
+	Data []byte
+	Err  error
 }
 
-var errScreenUnavailable = errors.New("screen state is not available")
+// ErrUnavailable は、画面の状態が無い（エミュレーターを作れなかった・Close したあと）。
+var ErrUnavailable = errors.New("screen state is not available")
 
-func newScreenFeed(log *slog.Logger, rows, cols int) *screenFeed {
-	f := &screenFeed{
+// ErrNotReady は、Text が待つ間に、画面の状態が届いた出力に追いつかなかった。
+var ErrNotReady = errors.New("the screen has not caught up with the output")
+
+// New は、rows 行 cols 列の画面を始める。終わりに Close する。
+func New(log *slog.Logger, rows, cols int) *Feed {
+	f := &Feed{
 		log:     log,
 		wake:    make(chan struct{}, 1),
 		mu:      sync.Mutex{},
@@ -71,26 +72,19 @@ func newScreenFeed(log *slog.Logger, rows, cols int) *screenFeed {
 		pending: 0,
 		reset:   false,
 		closed:  false,
-		busy:    false,
-		em:      nil,
-		idle:    sync.Cond{},
-		lost:    atomic.Int64{},
-		dropped: atomic.Int64{},
 	}
-	f.idle.L = &f.mu
 	go f.run(rows, cols)
 	return f
 }
 
-// write は出力を渡す（コピーする）。待たない。溢れて p まで捨て、始めの状態に戻したときは false。
-func (f *screenFeed) write(p []byte) bool {
+// Write は出力を渡す（コピーする）。待たない。溢れて p まで捨て、始めの状態に戻したときは false。
+func (f *Feed) Write(p []byte) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed || len(p) == 0 {
 		return true
 	}
-	if f.pending+len(p) > maxScreenPending {
-		f.lost.Add(int64(f.pending + len(p)))
+	if f.pending+len(p) > maxPending {
 		// 出力だけを捨てる。大きさの変更は残さないと、エミュレーターの大きさが欄とずれる
 		f.ops = slices.DeleteFunc(f.ops, func(op screenOp) bool { return len(op.data) > 0 })
 		f.pending = 0
@@ -113,24 +107,36 @@ func (f *screenFeed) write(p []byte) bool {
 	return true
 }
 
-// snapshot は、ここまでに渡した出力と大きさの変更を全部届けた時点の、画面の状態の書き出しを頼む。
+// Snapshot は、ここまでに渡した出力と大きさの変更を全部届けた時点の、画面の状態の書き出しを頼む。
 // 待たない。答えは返したチャンネルに 1 つだけ来る（エミュレーターが無い・閉じたあとなら err）。
-// 頼んだ時点と出力の位置（seq）を合わせたい呼び手は、write と同じロックの中で呼ぶ。
-func (f *screenFeed) snapshot(maxScrollback int) <-chan snapResult {
-	return f.request(&snapReq{max: maxScrollback, res: make(chan snapResult, 1), text: false})
+// 頼んだ時点と出力の位置（seq）を合わせたい呼び手は、Write と同じロックの中で呼ぶ。
+func (f *Feed) Snapshot(maxScrollback int) <-chan Result {
+	return f.request(&snapReq{max: maxScrollback, res: make(chan Result, 1), text: false})
 }
 
-// text は、ここまでに渡した出力と大きさの変更を全部届けた時点の、画面の字（kisui pane read）を頼む。見えている画面に、
-// その上の scrollback を新しいほうから scrollback 行まで足したもの。待たない。答えは snapshot と同じく、返したチャンネルに来る。
-func (f *screenFeed) text(scrollback int) <-chan snapResult {
-	return f.request(&snapReq{max: scrollback, text: true, res: make(chan snapResult, 1)})
+// Text は、ここまでに渡した出力と大きさの変更を全部届けた時点の、画面の字を返す。見えている画面に、その上の scrollback を
+// 新しいほうから scrollback 行まで足したもの。色や装飾は入らず、行末の空白と、終わりの空の行（プロンプトより下の、まだ何も
+// 書かれていない行）を落とし、字があれば改行で終える。wait より長くかかるなら ErrNotReady。
+func (f *Feed) Text(scrollback int, wait time.Duration) (string, error) {
+	res := f.request(&snapReq{max: scrollback, text: true, res: make(chan Result, 1)})
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	select {
+	case r := <-res:
+		if r.Err != nil {
+			return "", r.Err
+		}
+		return trimBlank(string(r.Data)), nil
+	case <-timer.C:
+		return "", ErrNotReady
+	}
 }
 
-func (f *screenFeed) request(req *snapReq) <-chan snapResult {
+func (f *Feed) request(req *snapReq) <-chan Result {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {
-		req.res <- snapResult{err: errScreenUnavailable, data: nil}
+		req.res <- Result{Err: ErrUnavailable, Data: nil}
 		return req.res
 	}
 	f.ops = append(f.ops, screenOp{
@@ -147,13 +153,13 @@ func (f *screenFeed) request(req *snapReq) <-chan snapResult {
 func failSnapshots(ops []screenOp) {
 	for _, op := range ops {
 		if op.snap != nil {
-			op.snap.res <- snapResult{err: errScreenUnavailable, data: nil}
+			op.snap.res <- Result{Err: ErrUnavailable, Data: nil}
 		}
 	}
 }
 
-// resize は欄の大きさの変更を、それまでの出力のあとに届ける。
-func (f *screenFeed) resize(rows, cols int) {
+// Resize は欄の大きさの変更を、それまでの出力のあとに届ける。
+func (f *Feed) Resize(rows, cols int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.closed {
@@ -169,34 +175,24 @@ func (f *screenFeed) resize(rows, cols int) {
 }
 
 // signal は mu を持って呼ぶ。
-func (f *screenFeed) signal() {
+func (f *Feed) signal() {
 	select {
 	case f.wake <- struct{}{}:
 	default:
 	}
 }
 
-// close は feeder を止めてエミュレーターを閉じる。何度呼んでもよい。
-func (f *screenFeed) close() {
+// Close は feeder を止めてエミュレーターを閉じる。何度呼んでもよい。
+func (f *Feed) Close() {
 	f.mu.Lock()
 	f.closed = true
 	failSnapshots(f.ops)
 	f.ops, f.pending = nil, 0
 	f.signal()
-	f.idle.Broadcast()
 	f.mu.Unlock()
 }
 
-// wait は、渡した出力と大きさの変更を全部エミュレーターへ届け終えるまで待つ（テスト用）。
-func (f *screenFeed) wait() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	for !f.closed && (len(f.ops) > 0 || f.busy || f.reset) {
-		f.idle.Wait()
-	}
-}
-
-func (f *screenFeed) run(rows, cols int) {
+func (f *Feed) run(rows, cols int) {
 	em, err := emulator.New(rows, cols)
 	if err != nil {
 		// 画面の状態が無くても欄は動く。出力は捨てる
@@ -205,14 +201,10 @@ func (f *screenFeed) run(rows, cols int) {
 		f.closed = true
 		failSnapshots(f.ops)
 		f.ops = nil
-		f.idle.Broadcast()
 		f.mu.Unlock()
 		return
 	}
 	defer em.Close()
-	f.mu.Lock()
-	f.em = em
-	f.mu.Unlock()
 	for range f.wake {
 		for {
 			f.mu.Lock()
@@ -222,9 +214,7 @@ func (f *screenFeed) run(rows, cols int) {
 			}
 			ops, reset := f.ops, f.reset
 			f.ops, f.pending, f.reset = nil, 0, false
-			f.busy = len(ops) > 0 || reset
-			if !f.busy {
-				f.idle.Broadcast()
+			if len(ops) == 0 && !reset {
 				f.mu.Unlock()
 				break
 			}
@@ -235,24 +225,33 @@ func (f *screenFeed) run(rows, cols int) {
 			for _, op := range ops {
 				if op.snap != nil && op.snap.text {
 					s, err := em.Text(op.snap.max)
-					op.snap.res <- snapResult{data: []byte(s), err: err}
+					op.snap.res <- Result{Data: []byte(s), Err: err}
 				} else if op.snap != nil {
 					data, err := em.Serialize(op.snap.max)
-					op.snap.res <- snapResult{data: data, err: err}
+					op.snap.res <- Result{Data: data, Err: err}
 				} else if len(op.data) > 0 {
-					n, err := em.Write(op.data)
-					if err != nil {
+					if _, err := em.Write(op.data); err != nil {
 						f.log.Error("screen emulator write", "err", err)
 					}
-					f.dropped.Add(int64(n))
 				} else if err := em.Resize(op.rows, op.cols); err != nil {
 					f.log.Error("screen emulator resize", "err", err)
 				}
 			}
-			f.mu.Lock()
-			f.busy = false
-			f.idle.Broadcast()
-			f.mu.Unlock()
 		}
 	}
+}
+
+// trimBlank は、行末の空白と、終わりの空の行を落とし、字があれば改行で終える。
+func trimBlank(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " ")
+	}
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n") + "\n"
 }

@@ -1,4 +1,4 @@
-package backend
+package backend_test
 
 import (
 	"bytes"
@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/terminal/backend"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 )
 
@@ -64,8 +65,7 @@ func TestConfiguredShellThatCannotRun(t *testing.T) {
 		}
 	}
 	var logs bytes.Buffer
-	h := newHost(t)
-	h.mgr.log = slog.New(slog.NewTextHandler(&logs, nil))
+	h := serve(t, slog.New(slog.NewTextHandler(&logs, nil)), backend.Spec())
 	asked := func(v, want string) {
 		t.Helper()
 		if got, err := h.mgr.AskedShell(v); err != nil || got != want {

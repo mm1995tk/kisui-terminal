@@ -1,16 +1,16 @@
-package backend
+package outscan
 
 import "bytes"
 
 // maxPartial は、途中のシーケンスとして覚えておく長さ。coneko-term が OSC・DCS・APC の中身として読む長さの上限と同じ。
 const maxPartial = 2 << 20
 
-// partialSeq は出力の流れから、始まったがまだ終わっていないエスケープシーケンスのバイト列を覚える。
+// Partial は出力の流れから、始まったがまだ終わっていないエスケープシーケンスのバイト列を覚える。
 //
 // 画面の状態の書き出し（coneko-term の serialize）に、途中まで届いたシーケンスは入らない。書き出しだけを渡すと、受け取った側は
-// 続きをふつうの字として読み、画像（APC）のデータなどが画面に字で出る。書き出しのあとに bytes を足すと、続きがつながる。
+// 続きをふつうの字として読み、画像（APC）のデータなどが画面に字で出る。書き出しのあとに Bytes を足すと、続きがつながる。
 // シーケンスの区切り方は coneko-term の vt/parser.rs に合わせる。
-type partialSeq struct {
+type Partial struct {
 	state partialState
 	osc   bool // string の中身が OSC（BEL でも終わる）
 	// uploading は、分けて送る画像（kitty graphics の m=1）の途中か。塊と塊の間（シーケンスの外）でも立っている。
@@ -40,7 +40,8 @@ const (
 	skipRestOSC = "\x1b]x"
 )
 
-func (s *partialSeq) feed(b []byte) {
+// Feed は、出力の続き b を読む。
+func (s *Partial) Feed(b []byte) {
 	for len(b) > 0 {
 		if s.state == partialNone {
 			i := bytes.IndexByte(b, 0x1b)
@@ -84,12 +85,12 @@ func (s *partialSeq) feed(b []byte) {
 }
 
 // endsString は、文字列の中身がそこで終わる（かもしれない）文字か。
-func (s *partialSeq) endsString(r rune) bool {
+func (s *Partial) endsString(r rune) bool {
 	return r == 0x1b || r == 0x18 || r == 0x1a || r == 0x07 && s.osc
 }
 
 // step は、シーケンスの中（長い文字列の中身のほか）の 1 バイトを読む。
-func (s *partialSeq) step(c byte) {
+func (s *Partial) step(c byte) {
 	switch {
 	case c == 0x1b:
 		s.begin()
@@ -118,9 +119,9 @@ func (s *partialSeq) step(c byte) {
 	}
 }
 
-func (s *partialSeq) begin() { s.state, s.buf = partialEscape, append(s.buf[:0], 0x1b) }
+func (s *Partial) begin() { s.state, s.buf = partialEscape, append(s.buf[:0], 0x1b) }
 
-func (s *partialSeq) end() {
+func (s *Partial) end() {
 	s.state, s.buf = partialNone, s.buf[:0]
 	if cap(s.buf) > 64<<10 {
 		s.buf = nil
@@ -128,7 +129,7 @@ func (s *partialSeq) end() {
 }
 
 // keep は文字列の中身を覚える。
-func (s *partialSeq) keep(b []byte) {
+func (s *Partial) keep(b []byte) {
 	if s.state == partialTooLong {
 		return
 	}
@@ -142,13 +143,13 @@ func (s *partialSeq) keep(b []byte) {
 	s.buf = append(s.buf, b...)
 }
 
-// bytes は、途中のシーケンスの、ここまでのバイト列。途中でなければ空。次の feed まで使える。
-func (s *partialSeq) bytes() []byte {
+// Bytes は、途中のシーケンスの、ここまでのバイト列。途中でなければ空。次の Feed まで使える。
+func (s *Partial) Bytes() []byte {
 	return s.buf
 }
 
-// image は、画像（kitty graphics）のデータを受け取っている途中か。
-func (s *partialSeq) image() bool {
+// Image は、画像（kitty graphics）のデータを受け取っている途中か。
+func (s *Partial) Image() bool {
 	return s.uploading || s.state == partialString && bytes.HasPrefix(s.buf, []byte(graphicsStart))
 }
 
