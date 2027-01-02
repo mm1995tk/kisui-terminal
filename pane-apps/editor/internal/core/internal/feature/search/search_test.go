@@ -275,7 +275,7 @@ func TestSearchStaysInTheFolder(t *testing.T) {
 		}
 	}
 	open := map[string][]string{}
-	for _, p := range []string{filepath.Join(root, "a", "unsaved"), filepath.Join(filepath.Dir(root), "q"), "/q"} {
+	for _, p := range []string{filepath.Join(root, "..unsaved"), filepath.Join(root, "a", "unsaved"), filepath.Join(filepath.Dir(root), "q"), "/q"} {
 		open[p] = []string{"needle"}
 	}
 	res := search.Project(root, search.Opts{Query: "needle", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, open, never)
@@ -284,7 +284,7 @@ func TestSearchStaysInTheFolder(t *testing.T) {
 		got = append(got, h.Path)
 	}
 	slices.Sort(got)
-	if want := []string{filepath.Join(root, "..notes.txt"), filepath.Join(root, "a", "..b"), filepath.Join(root, "a", "unsaved")}; !slices.Equal(got, want) {
+	if want := []string{filepath.Join(root, "..notes.txt"), filepath.Join(root, "..unsaved"), filepath.Join(root, "a", "..b"), filepath.Join(root, "a", "unsaved")}; !slices.Equal(got, want) {
 		t.Errorf("searched %v, want %v", got, want)
 	}
 }

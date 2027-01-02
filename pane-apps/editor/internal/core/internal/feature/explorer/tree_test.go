@@ -250,3 +250,19 @@ func TestUnread(t *testing.T) {
 		t.Errorf("rows = %v, target = %s", names(tree), tree.TargetDir())
 	}
 }
+
+// A name that starts with two dots is in the folder; what is beside the folder is not.
+func TestRevealStaysInTheFolder(t *testing.T) {
+	tree, root := treeWith(t)
+	dots := filepath.Join(root, "..notes.txt")
+	if err := os.WriteFile(dots, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tree.Refresh()
+	for _, p := range []string{dots, filepath.Join(filepath.Dir(root), "top.txt")} {
+		tree.Reveal(p)
+		if n := tree.Selected(); n == nil || n.Path != dots {
+			t.Errorf("after %s the cursor is on %+v", p, n)
+		}
+	}
+}

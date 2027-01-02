@@ -206,7 +206,7 @@ func Project(root string, o Opts, open map[string][]string, cancelled func() boo
 	}
 	// unsaved buffers may be on disk only partially, or not at all
 	for p := range open {
-		if !seen[p] && inRoot(root, p) {
+		if !seen[p] && paths.Within(p, root) {
 			files = append(files, filepath.ToSlash(paths.RelTo(root, p)))
 		}
 	}
@@ -259,17 +259,7 @@ func Project(root string, o Opts, open map[string][]string, cancelled func() boo
 // the working tree.
 func escapes(realRoot, p string) bool {
 	real, err := filepath.EvalSymlinks(p)
-	return err != nil || !inRoot(realRoot, real)
-}
-
-// inRoot reports whether p is root or inside it. A name that only starts with
-// two dots (such as "..notes") is inside.
-func inRoot(root, p string) bool {
-	r, err := filepath.Rel(root, p)
-	if err != nil {
-		return false
-	}
-	return r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+	return err != nil || !paths.Within(real, realRoot)
 }
 
 // HitEdits builds the buffer edits for hits (all in one file) against the
