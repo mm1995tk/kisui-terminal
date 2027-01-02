@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { MIC_RATE, resample, toLittleEndian } from "./microphone.ts";
 
@@ -7,12 +6,11 @@ describe("マイクの音を 16kHz の 16 bit にする", () => {
   it("48kHz を 3 つおきに間引き、続きの位置を持ち回る", () => {
     const input = Float32Array.from({ length: 12 }, (_, i) => i / 100);
     const a = resample(input, MIC_RATE * 3, { pos: 0, last: 0 });
-    assert.deepEqual(
-      Array.from(a.out),
+    expect(Array.from(a.out)).toStrictEqual(
       [0, 3, 6, 9].map((i) => Math.round((i / 100) * 32767)),
     );
     // 次の塊は、前の続き（12 + 0 → 位置 0 から）
-    assert.equal(a.state.pos, 0);
+    expect(a.state.pos).toBe(0);
   });
 
   it("塊の境目は、前の塊の最後の値とつなぐ", () => {
@@ -21,10 +19,10 @@ describe("マイクの音を 16kHz の 16 bit にする", () => {
       pos: 0,
       last: 0,
     });
-    assert.deepEqual(Array.from(a.out), [0]);
-    assert.equal(a.state.pos, -0.5);
+    expect(Array.from(a.out)).toStrictEqual([0]);
+    expect(a.state.pos).toBe(-0.5);
     const b = resample(Float32Array.from([0.5, 0.5]), MIC_RATE * 1.5, a.state);
-    assert.deepEqual(Array.from(b.out), [Math.round(0.5 * 32767)]);
+    expect(Array.from(b.out)).toStrictEqual([Math.round(0.5 * 32767)]);
   });
 
   it("はみ出す値は 16 bit に収める", () => {
@@ -32,13 +30,12 @@ describe("マイクの音を 16kHz の 16 bit にする", () => {
       pos: 0,
       last: 0,
     });
-    assert.deepEqual(Array.from(r.out), [32767, 32767, -32768]);
+    expect(Array.from(r.out)).toStrictEqual([32767, 32767, -32768]);
   });
 
   it("リトルエンディアンのバイト列にする", () => {
-    assert.deepEqual(
-      Array.from(toLittleEndian(Int16Array.from([1, -2]))),
-      [1, 0, 0xfe, 0xff],
-    );
+    expect(Array.from(toLittleEndian(Int16Array.from([1, -2])))).toStrictEqual([
+      1, 0, 0xfe, 0xff,
+    ]);
   });
 });

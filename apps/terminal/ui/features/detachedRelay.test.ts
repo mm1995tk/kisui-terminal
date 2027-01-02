@@ -1,7 +1,6 @@
 // Detached Window に置いた Terminal tab の中継（detachedRelay.ts。#609）を、偽の native 側と偽の kisui serve で確かめる。
 // native 側が確かめること（ほかのタブのものを断る）は、native 側のテスト（native/src/detached_term.rs）が見る。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { ErrorCode, RpcError } from "#desktop/infrastructure/rpc/message.ts";
 import type {
@@ -233,18 +232,18 @@ describe("TermRelay（Main Window の画面の側）", () => {
       },
     });
     main.relay.moved({ machine: "m1", workspace: "w1", label: "d1" });
-    assert.equal(main.relay.holder("m1", "w1"), "d1");
-    assert.equal(main.relay.holder("m1", "w2"), undefined);
-    assert.equal(main.changes(), 1);
+    expect(main.relay.holder("m1", "w1")).toBe("d1");
+    expect(main.relay.holder("m1", "w2")).toBeUndefined();
+    expect(main.changes()).toBe(1);
     // 画面が動き出す前は、何も渡さない（画面は聞いていない）
     main.relay.listChanged("m1");
     main.relay.termEvent("m1", output("t1", 1, "a"));
     await settle();
-    assert.deepEqual(main.delivered, []);
+    expect(main.delivered).toStrictEqual([]);
 
     main.relay.fromDetached("d1", W1, [{ kind: "hello", client: "c1" }]);
     await settle();
-    assert.deepEqual(main.delivered, [
+    expect(main.delivered).toStrictEqual([
       {
         label: "d1",
         messages: [
@@ -276,19 +275,15 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.relay.termEvent("m1", output("t2", 1, "b"));
     main.relay.termEvent("m1", output("t1", 2, "c"));
     await settle();
-    assert.deepEqual(
+    expect(
       main.sent().map((m) => m.kind === "event" && [m.params.termId, m.params]),
-      [
-        ["t1", output("t1", 1, "a").params],
-        ["t2", output("t2", 1, "b").params],
-        ["t1", output("t1", 2, "c").params],
-      ],
-    );
+    ).toStrictEqual([
+      ["t1", output("t1", 1, "a").params],
+      ["t2", output("t2", 1, "b").params],
+      ["t1", output("t1", 2, "c").params],
+    ]);
     // native 側への頼みは 1 つずつ：最初の 1 つのあとは、溜まった分をまとめて送る
-    assert.deepEqual(
-      main.delivered.map((d) => d.messages.length),
-      [1, 2],
-    );
+    expect(main.delivered.map((d) => d.messages.length)).toStrictEqual([1, 2]);
   });
 
   it("ワークスペースの一覧が変わったら状態を渡し直す。ペインに関わらない変化では渡し直さない", async () => {
@@ -304,14 +299,14 @@ describe("TermRelay（Main Window の画面の側）", () => {
     ];
     main.relay.listChanged("m1");
     await settle();
-    assert.deepEqual(main.delivered, []);
+    expect(main.delivered).toStrictEqual([]);
     // ペインが閉じた。閉じたターミナルの出力は、もう渡さない
     main.list.m1 = [workspace("w1", ["t2"]), workspace("w2", ["t9", "t10"])];
     main.relay.listChanged("m1");
     main.relay.termEvent("m1", output("t1", 1, "a"));
     main.relay.termEvent("m1", output("t2", 1, "b"));
     await settle();
-    assert.deepEqual(main.sent(), [
+    expect(main.sent()).toStrictEqual([
       {
         kind: "state",
         workspace: { id: "w1", terms: ["t2"] },
@@ -343,12 +338,12 @@ describe("TermRelay（Main Window の画面の側）", () => {
       { kind: "ack", termId: "t1", seq: 42 },
     ]);
     await settle();
-    assert.deepEqual(main.serve.calls, [
+    expect(main.serve.calls).toStrictEqual([
       { method: "term.input", params: { termId: "t1", data: "YQ==" } },
       { method: "term.resize", params: { termId: "t1", cols: 80, rows: 24 } },
     ]);
-    assert.deepEqual(main.serve.acks, [{ termId: "t1", seq: 42 }]);
-    assert.deepEqual(main.sent().slice(1), [
+    expect(main.serve.acks).toStrictEqual([{ termId: "t1", seq: 42 }]);
+    expect(main.sent().slice(1)).toStrictEqual([
       { kind: "reply", id: 7, client: "c1", result: {} },
       {
         kind: "reply",
@@ -371,7 +366,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
       { kind: "request", id: 1, method: "term.list", params: {} },
     ]);
     await settle();
-    assert.deepEqual(main.sent().slice(1), [
+    expect(main.sent().slice(1)).toStrictEqual([
       {
         kind: "reply",
         id: 1,
@@ -396,22 +391,21 @@ describe("TermRelay（Main Window の画面の側）", () => {
     await settle();
     main.relay.termEvent("m1", output("t3", 1, "a"));
     await settle();
-    assert.deepEqual(
+    expect(
       main
         .sent()
         .slice(1)
         .map((m) => (m.kind === "event" ? "event" : m)),
-      [
-        { kind: "pane", id: "t3" },
-        {
-          kind: "reply",
-          id: 1,
-          client: "c1",
-          result: { termId: "t3", pid: 3, cwd: "/w" },
-        },
-        "event",
-      ],
-    );
+    ).toStrictEqual([
+      { kind: "pane", id: "t3" },
+      {
+        kind: "reply",
+        id: 1,
+        client: "c1",
+        result: { termId: "t3", pid: 3, cwd: "/w" },
+      },
+      "event",
+    ]);
   });
 
   it("つないでいないマシンへの要求は、失敗として返す。切れている間は、Window を閉じない", async () => {
@@ -432,8 +426,8 @@ describe("TermRelay（Main Window の画面の側）", () => {
       },
     ]);
     await settle();
-    assert.deepEqual(main.released, []);
-    assert.deepEqual(main.sent(), [
+    expect(main.released).toStrictEqual([]);
+    expect(main.sent()).toStrictEqual([
       { kind: "state", workspace: null, connected: false },
       {
         kind: "reply",
@@ -448,7 +442,7 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.serve.session.state = { kind: "connected" };
     main.relay.sessionChanged("m1");
     await settle();
-    assert.deepEqual(main.sent(), [
+    expect(main.sent()).toStrictEqual([
       {
         kind: "state",
         workspace: { id: "w1", terms: ["t1"] },
@@ -467,18 +461,18 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.list.m1 = [workspace("w2", ["t9"])];
     main.relay.listChanged("m1");
     await settle();
-    assert.deepEqual(main.released, ["w1"]);
-    assert.deepEqual(main.sent(), [
+    expect(main.released).toStrictEqual(["w1"]);
+    expect(main.sent()).toStrictEqual([
       { kind: "state", workspace: null, connected: false },
     ]);
     // 閉じたことは native 側の知らせで届き、そこで忘れる
     main.relay.moved({ machine: "m1", workspace: "w1", label: null });
-    assert.equal(main.relay.holder("m1", "w1"), undefined);
-    assert.equal(main.changes(), 2);
+    expect(main.relay.holder("m1", "w1")).toBeUndefined();
+    expect(main.changes()).toBe(2);
     main.relay.fromDetached("d1", W1, [{ kind: "hello", client: "c1" }]);
     main.relay.termEvent("m1", output("t1", 1, "a"));
     await settle();
-    assert.equal(main.delivered.length, 1);
+    expect(main.delivered.length).toBe(1);
   });
 
   it("接続を外したマシンのタブ・無いタブは、持たせた Window から外す", async () => {
@@ -487,10 +481,10 @@ describe("TermRelay（Main Window の画面の側）", () => {
     // 無いワークスペース・つないでいないマシン
     main.relay.moved({ machine: "m1", workspace: "nope", label: "d2" });
     main.relay.moved({ machine: "m9", workspace: "w1", label: "d3" });
-    assert.deepEqual(main.released, ["nope", "w1"]);
+    expect(main.released).toStrictEqual(["nope", "w1"]);
     main.sessions.m1 = undefined;
     main.relay.sessionChanged("m1");
-    assert.deepEqual(main.released, ["nope", "w1", "w1", "nope"]);
+    expect(main.released).toStrictEqual(["nope", "w1", "w1", "nope"]);
   });
 
   it("返事を待つ間にタブが Main Window に戻ったら、返事は渡さない", async () => {
@@ -512,15 +506,15 @@ describe("TermRelay（Main Window の画面の側）", () => {
     main.relay.moved({ machine: "m1", workspace: "w1", label: null });
     answer!({ seq: 0, snapshot: "", cols: 80, rows: 24 });
     await settle();
-    assert.deepEqual(main.delivered, []);
+    expect(main.delivered).toStrictEqual([]);
   });
 });
 
 describe("DetachedTermClient（Detached Window の画面の側）と TermRelay をつないで", () => {
   it("動き出したら状態を頼み、受け取る", async () => {
     const { states, sentBatches } = await fakePair();
-    assert.deepEqual(sentBatches, [[{ kind: "hello", client: "c1" }]]);
-    assert.deepEqual(states, [
+    expect(sentBatches).toStrictEqual([[{ kind: "hello", client: "c1" }]]);
+    expect(states).toStrictEqual([
       { workspace: { id: "w1", terms: ["t1", "t2"] }, connected: true },
     ]);
   });
@@ -533,11 +527,10 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
       client.request("term.input", { termId: "t1", data: b64("c") }),
       client.request("term.list", {}),
     ]);
-    assert.deepEqual(
+    expect(
       main.serve.calls.map((c) => c.params.data ?? c.method),
-      [b64("a"), b64("b"), b64("c"), "term.list"],
-    );
-    assert.deepEqual(results[3], {
+    ).toStrictEqual([b64("a"), b64("b"), b64("c"), "term.list"]);
+    expect(results[3]).toStrictEqual({
       terms: [info("t1", "w1"), info("t2", "w1")],
     });
   });
@@ -546,8 +539,9 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     const { main, client } = await fakePair();
     main.serve.handlers["term.create"] = () =>
       new RpcError({ code: ErrorCode.Busy, message: "too small" });
-    await assert.rejects(
+    await expect(
       client.request("term.create", { workspaceId: "w1", cols: 80, rows: 24 }),
+    ).rejects.toSatisfy(
       (e) => e instanceof RpcError && e.code === ErrorCode.Busy,
     );
   });
@@ -567,15 +561,14 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
       data: b64("x"),
     });
     const last = client.request("term.input", { termId: "t1", data: b64("b") });
-    await assert.rejects(
-      other,
+    await expect(other).rejects.toSatisfy(
       (e) => e instanceof RpcError && e.code === ErrorCode.NotFound,
     );
     await Promise.all([first, last]);
-    assert.deepEqual(
-      main.serve.calls.map((c) => c.params.termId),
-      ["t1", "t1"],
-    );
+    expect(main.serve.calls.map((c) => c.params.termId)).toStrictEqual([
+      "t1",
+      "t1",
+    ]);
   });
 
   it("タブを持たされた知らせ（onHeld）で、タブの状態を頼み直す（最初の hello が、タブを持たされる前で断られていたときのため）", async () => {
@@ -597,13 +590,15 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     const client = new DetachedTermClient(os, "c1");
     await client.start();
     await settle();
-    assert.deepEqual(sent, [], "タブを持つ前の hello は、native 側に断られる");
+    expect(sent, "タブを持つ前の hello は、native 側に断られる").toStrictEqual(
+      [],
+    );
     holding = true;
     held?.();
     await settle();
-    assert.deepEqual(sent, [[{ kind: "hello", client: "c1" }]]);
+    expect(sent).toStrictEqual([[{ kind: "hello", client: "c1" }]]);
     client.dispose();
-    assert.equal(held, undefined, "やめたら、聞くのもやめる");
+    expect(held, "やめたら、聞くのもやめる").toBeUndefined();
   });
 
   it("native 側に渡せなかった要求（この Window がタブを持っていない）は失敗する。やめたあとの要求も失敗する", async () => {
@@ -615,9 +610,11 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     };
     const client = new DetachedTermClient(os, "c1");
     await client.start();
-    await assert.rejects(client.request("term.list", {}), /no terminal tab/);
+    await expect(client.request("term.list", {})).rejects.toThrow(
+      /no terminal tab/,
+    );
     client.dispose();
-    await assert.rejects(client.request("term.list", {}), /closed/);
+    await expect(client.request("term.list", {})).rejects.toThrow(/closed/);
   });
 
   it("流量の調整は端から端まで 1 本：term.ack は、Detached Window の画面が書き終えた分だけ kisui serve に届く", async () => {
@@ -643,23 +640,25 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     main.relay.termEvent("m1", output("t9", 5, "other"));
     await settle();
     // 全部が、欠けも入れ替わりも無く画面に届く（欠けていたら、TermLink が term.attach で取り直す）
-    assert.equal(screen.text(), want);
-    assert.deepEqual(main.serve.calls, []);
+    expect(screen.text()).toBe(want);
+    expect(main.serve.calls).toStrictEqual([]);
     // 画面が書き終えるまで、term.ack は kisui serve に届かない（Main Window の画面は、自分では返さない）。
     // kisui serve は ack から 256 KiB より先を送らないので、画面が遅れている間、中継の途中に溜まる量は増えない
-    assert.equal(screen.waiting(), N);
-    assert.equal(main.serve.acks.length, 0);
+    expect(screen.waiting()).toBe(N);
+    expect(main.serve.acks.length).toBe(0);
     // 書き終えたら、書き終えた分の ack が、順に届く
     screen.flush();
     await settle();
-    assert.equal(main.serve.acks.length, N);
-    assert.deepEqual(main.serve.acks.at(-1), { termId: "t1", seq });
-    assert.deepEqual(
-      main.serve.acks.map((a) => a.seq),
+    expect(main.serve.acks.length).toBe(N);
+    expect(main.serve.acks.at(-1)).toStrictEqual({ termId: "t1", seq });
+    expect(main.serve.acks.map((a) => a.seq)).toStrictEqual(
       [...main.serve.acks.map((a) => a.seq)].sort((a, b) => a - b),
     );
     // native 側への頼みは 1 つずつで、溜まった分はまとめる（出力 1 つごとに native 側を呼ばない）
-    assert.ok(main.delivered.length < N / 10, `${main.delivered.length}`);
+    expect(
+      main.delivered.length < N / 10,
+      `${main.delivered.length}`,
+    ).toBeTruthy();
   });
 
   it("つなぎ直した知らせで、画面の状態を取り直す", async () => {
@@ -672,10 +671,10 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
     main.serve.calls.length = 0;
     main.relay.sessionChanged("m1");
     await settle();
-    assert.deepEqual(
-      main.serve.calls.map((c) => c.method),
-      ["term.attach", "term.list"],
-    );
+    expect(main.serve.calls.map((c) => c.method)).toStrictEqual([
+      "term.attach",
+      "term.list",
+    ]);
   });
 
   it("ターミナルのペインを閉じる：プログラムが動いていれば、閉じずに人に確かめ、閉じると決めたら閉じる", async () => {
@@ -706,21 +705,17 @@ describe("DetachedTermClient（Detached Window の画面の側）と TermRelay �
         .map((c) => c.params);
     g.closePane("t1");
     await settle();
-    assert.deepEqual(closes(), [{ termId: "t1", keepRunning: true }]);
-    assert.equal(asked.length, 1);
-    assert.deepEqual(
+    expect(closes()).toStrictEqual([{ termId: "t1", keepRunning: true }]);
+    expect(asked.length).toBe(1);
+    expect(
       g.list.map((l) => l.id),
-      ["t1", "t2"],
       "聞いている間は残す",
-    );
+    ).toStrictEqual(["t1", "t2"]);
     asked[0].close();
     await settle();
-    assert.deepEqual(closes().at(-1), { termId: "t1" });
-    assert.deepEqual(
-      g.list.map((l) => l.id),
-      ["t2"],
-    );
-    assert.deepEqual(kept, []);
+    expect(closes().at(-1)).toStrictEqual({ termId: "t1" });
+    expect(g.list.map((l) => l.id)).toStrictEqual(["t2"]);
+    expect(kept).toStrictEqual([]);
   });
 });
 
@@ -739,7 +734,7 @@ describe("App のペインの中継", () => {
     });
     port.send(["a"]);
     await settle();
-    assert.deepEqual(log, ["up"]);
+    expect(log).toStrictEqual(["up"]);
     const message = (workspaceId: string, seq: number, m: unknown) =>
       main.relay.appEvent("m1", {
         method: "app.message",
@@ -748,8 +743,8 @@ describe("App のペインの中継", () => {
     message("w1", 5, "one");
     message("w2", 5, "other");
     await settle();
-    assert.deepEqual(log, ["up", "one"]);
-    assert.deepEqual(main.appCalls, [
+    expect(log).toStrictEqual(["up", "one"]);
+    expect(main.appCalls).toStrictEqual([
       { method: "app.open", params: at },
       { method: "app.send", params: { ...at, messages: ["a"] } },
       { method: "app.ack", params: { ...at, seq: 5 } },
@@ -762,12 +757,12 @@ describe("App のペインの中継", () => {
     state.kind = "connected";
     main.relay.sessionChanged("m1");
     await settle();
-    assert.deepEqual(log, ["up", "one", "down", "up"]);
-    assert.equal(main.appCalls.at(-1)?.method, "app.open");
+    expect(log).toStrictEqual(["up", "one", "down", "up"]);
+    expect(main.appCalls.at(-1)?.method).toBe("app.open");
 
     stop();
     await settle();
-    assert.deepEqual(main.appCalls.at(-1), {
+    expect(main.appCalls.at(-1)).toStrictEqual({
       method: "app.leave",
       params: { ...at, view: 1 },
     });
@@ -801,10 +796,10 @@ describe("TermRelay：Detached Window の画面が読み込み直されたとき
     main.delivered.length = 0;
     answers[0]!({ seq: 111, snapshot: "", cols: 80, rows: 24 });
     await settle();
-    assert.deepEqual(main.delivered, []);
+    expect(main.delivered).toStrictEqual([]);
     answers[1]!({ seq: 222, snapshot: "", cols: 80, rows: 24 });
     await settle();
-    assert.deepEqual(main.sent(), [
+    expect(main.sent()).toStrictEqual([
       {
         kind: "reply",
         id: 1,
@@ -840,7 +835,7 @@ describe("DetachedTermClient：画面が読み込み直されたとき", () => {
     let got: unknown;
     void client.request("term.attach", { termId: "t2" }).then((r) => (got = r));
     await settle();
-    assert.deepEqual(native.sent, [
+    expect(native.sent).toStrictEqual([
       { kind: "hello", client: "new" },
       {
         kind: "request",
@@ -854,29 +849,31 @@ describe("DetachedTermClient：画面が読み込み直されたとき", () => {
       { kind: "reply", id: 1, client: "old", result: { seq: 111 } },
     ]);
     await settle();
-    assert.equal(got, undefined);
+    expect(got).toBeUndefined();
     native.deliver([
       { kind: "reply", id: 1, client: "new", result: { seq: 222 } },
     ]);
     await settle();
-    assert.deepEqual(got, { seq: 222 });
+    expect(got).toStrictEqual({ seq: 222 });
   });
 
   it("動き出す（hello を送る）前の要求は失敗する（返事の宛先を、Main Window の画面がまだ知らない）", async () => {
     const native = fakeNative();
     const client = new DetachedTermClient(native.os);
-    await assert.rejects(client.request("term.list", {}), /not started/);
+    await expect(client.request("term.list", {})).rejects.toThrow(
+      /not started/,
+    );
     client.ackTerm("t1", 1);
     await settle();
-    assert.equal(native.sent.length, 0);
+    expect(native.sent.length).toBe(0);
     // 画面ごとに、違う client を名乗る
     await client.start();
     const other = new DetachedTermClient(native.os);
     await other.start();
     await settle();
     const names = native.sent.map((m) => m.kind === "hello" && m.client);
-    assert.equal(names.length, 2);
-    assert.notEqual(names[0], names[1]);
+    expect(names.length).toBe(2);
+    expect(names[0]).not.toBe(names[1]);
   });
 
   it("Main Window の画面は、hello の前に届いた要求には答えない（返す先の画面が分からない）", async () => {
@@ -886,7 +883,7 @@ describe("DetachedTermClient：画面が読み込み直されたとき", () => {
       { kind: "request", id: 1, method: "term.list", params: {} },
     ]);
     await settle();
-    assert.deepEqual(main.serve.calls, []);
-    assert.deepEqual(main.delivered, []);
+    expect(main.serve.calls).toStrictEqual([]);
+    expect(main.delivered).toStrictEqual([]);
   });
 });

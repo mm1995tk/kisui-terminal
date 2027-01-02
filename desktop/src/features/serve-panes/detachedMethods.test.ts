@@ -1,8 +1,7 @@
 // Detached Window の画面が中継してもらう要求の項目と、native 側が通す項目（native/src/detached_term.rs の METHODS）が
 // ずれていないことを確かめる。native 側が知らない項目を付けると、要求ごと断られ、画面は「もう無い」と受け取る（Cmd+W で閉じなくなった）。
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import type { Requests } from "../../infrastructure/rpc/protocol.ts";
 import type { RelayMethod } from "./detachedRelay.ts";
@@ -75,6 +74,6 @@ describe("Detached Window の画面が送る項目と、native 側が通す項�
         Object.entries(keys).flatMap(([k, sent]) => (sent ? [k] : [])),
       ]),
     );
-    assert.deepEqual(sorted(shell), sorted(screen));
+    expect(sorted(shell)).toStrictEqual(sorted(screen));
   });
 });

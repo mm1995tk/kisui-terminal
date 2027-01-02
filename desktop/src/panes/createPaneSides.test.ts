@@ -1,6 +1,4 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
 import type { PaneSide } from "./app.ts";
 import type { ShownSide } from "./createPaneSides.ts";
@@ -8,14 +6,6 @@ import type { Rect } from "./tree.ts";
 
 const el = {} as HTMLElement;
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createEffect, createRoot, createSignal } = await import("solid-js");
 const { createPaneSides } = await import("./createPaneSides.ts");
 
@@ -51,9 +41,9 @@ test("サイドバーに出すのは 1 つの Pane のもの。キーを向け�
   const sideA = side();
   const sideC = side();
   const shows = (side: PaneSide | undefined, id: string | undefined) => {
-    assert.equal(seen.at(-1), side);
+    expect(seen.at(-1)).toBe(side);
     for (const x of ["a", "b", "c"])
-      assert.equal(drawnIn[x], x === id ? el : undefined, x);
+      expect(drawnIn[x], x).toBe(x === id ? el : undefined);
   };
 
   shows(undefined, undefined);
@@ -98,13 +88,13 @@ test("サイドバーを閉じたことと、別の Pane のものが出たこ�
     b.offer(side());
 
     setActive("b");
-    assert.equal(a.place(), undefined);
-    assert.equal(a.closed(), false);
+    expect(a.place()).toBeUndefined();
+    expect(a.closed()).toBe(false);
     setClosed(true);
-    assert.equal(b.place(), undefined);
-    assert.deepEqual([a.closed(), b.closed()], [true, true]);
+    expect(b.place()).toBeUndefined();
+    expect([a.closed(), b.closed()]).toStrictEqual([true, true]);
     b.open();
-    assert.deepEqual([a.closed(), b.place()], [false, el]);
+    expect([a.closed(), b.place()]).toStrictEqual([false, el]);
     dispose();
   });
 });
@@ -134,14 +124,14 @@ test("並びの場所は、出すものを持つ Pane が、同じ Tab に 2 つ
   const at = () => [shown?.pane, shown?.among];
 
   sides.of("a").offer(side());
-  assert.deepEqual(at(), ["a", undefined]); // ほかは、ターミナルなど
+  expect(at()).toStrictEqual(["a", undefined]); // ほかは、ターミナルなど
   sides.of("c").offer(side());
-  assert.deepEqual(at(), ["a", rects]);
+  expect(at()).toStrictEqual(["a", rects]);
   setActive("c");
-  assert.deepEqual(at(), ["c", rects]);
+  expect(at()).toStrictEqual(["c", rects]);
   setActive("b"); // 出すものの無い Pane へ移っても、出しているものの Pane のまま
-  assert.deepEqual(at(), ["c", rects]);
+  expect(at()).toStrictEqual(["c", rects]);
   setIds(["b", "c"]); // a は、別の Tab のもの
-  assert.deepEqual(at(), ["c", undefined]);
+  expect(at()).toStrictEqual(["c", undefined]);
   dispose();
 });

@@ -1,5 +1,5 @@
 // DB のタブで打って通ったパスワードを、Window を閉じるまで覚える（メモリだけ。localStorage などには書かない）。
-// 画面にも Solid にも Tauri にも依存しない（node --test で確かめられる）。
+// 画面にも Solid にも Tauri にも依存しない。
 //
 // なぜ Window が覚えるか：kisui serve は、Window で打って覚えたパスワードを、その Window の接続が切れたとき・別の Window が持ち主になったときに
 // 全部忘れる（apps/db-client/backend/backend.go）。Window が覚えていれば、つなぎ直したあとに db.remember で渡し直せるので、人が打ち直さなくても、

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
 import { setLang } from "../../i18n/index.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
@@ -73,25 +72,28 @@ test("記録のマシンを config.local.toml に移し、サイドバーの並�
   const store = mem({ [MACHINES_KEY]: JSON.stringify(saved) });
   const native = fakeNative(config);
   const r = await moveMachineRecords({ api: native.api, store, config });
-  assert.equal(r.problem, undefined);
-  assert.deepEqual(native.edits, [
+  expect(r.problem).toBeUndefined();
+  expect(native.edits).toStrictEqual([
     { kind: "add", ssh: "a", name: "エー" },
     { kind: "add", ssh: "b", name: null },
   ]);
-  assert.deepEqual(shown(fromConfig(r.machines)), shown(before(config, saved)));
-  assert.deepEqual(shown(fromConfig(r.machines)), [
+  expect(shown(fromConfig(r.machines))).toStrictEqual(
+    shown(before(config, saved)),
+  );
+  expect(shown(fromConfig(r.machines))).toStrictEqual([
     ["dev-vm", "dev"],
     ["a", "エー"],
     ["b", null],
   ]);
   // 移したマシンは Dialog から変えられる（config.local.toml のもの）。config.toml のものは変えられない
-  assert.deepEqual(
-    fromConfig(r.machines).map((m) => m.fixed ?? false),
-    [true, false, false],
-  );
+  expect(fromConfig(r.machines).map((m) => m.fixed ?? false)).toStrictEqual([
+    true,
+    false,
+    false,
+  ]);
   // 印を付け、記録そのものは残す
-  assert.equal(store.m.get(MOVED_KEY), "1");
-  assert.equal(store.m.get(MACHINES_KEY), JSON.stringify(saved));
+  expect(store.m.get(MOVED_KEY)).toBe("1");
+  expect(store.m.get(MACHINES_KEY)).toBe(JSON.stringify(saved));
 
   // 次の起動では読まない（同じ記録があっても、もう移さない）
   const again = fakeNative(native.list());
@@ -100,30 +102,28 @@ test("記録のマシンを config.local.toml に移し、サイドバーの並�
     store,
     config: native.list(),
   });
-  assert.deepEqual(again.edits, []);
-  assert.deepEqual(r2.machines, native.list());
+  expect(again.edits).toStrictEqual([]);
+  expect(r2.machines).toStrictEqual(native.list());
 });
 
 test("もっと前の版の記録（つなぎ先の一覧）も移す", async () => {
   const store = mem({ [LEGACY_KEY]: JSON.stringify(["@local", "dev"]) });
   const native = fakeNative([]);
   const r = await moveMachineRecords({ api: native.api, store, config: [] });
-  assert.deepEqual(r.machines, [{ ssh: "dev", name: null, local: true }]);
+  expect(r.machines).toStrictEqual([{ ssh: "dev", name: null, local: true }]);
 });
 
 test("記録が無い・store が無いときは何もしない", async () => {
   const config: ConfigMachine[] = [{ ssh: "a" }];
   const native = fakeNative(config);
-  assert.deepEqual(
+  expect(
     await moveMachineRecords({ api: native.api, store: undefined, config }),
-    { machines: config },
-  );
+  ).toStrictEqual({ machines: config });
   const store = mem();
-  assert.deepEqual(
+  expect(
     await moveMachineRecords({ api: native.api, store, config }),
-    { machines: config },
-  );
-  assert.deepEqual(native.edits, []);
+  ).toStrictEqual({ machines: config });
+  expect(native.edits).toStrictEqual([]);
 });
 
 test("config.local.toml に書けなければ止めて知らせ、印を付けない（次の起動でまた移す）", async () => {
@@ -136,14 +136,13 @@ test("config.local.toml に書けなければ止めて知らせ、印を付け�
         : undefined,
   });
   const r = await moveMachineRecords({ api: native.api, store, config: [] });
-  assert.deepEqual(shown(fromConfig(r.machines)), [["a", null]]);
-  assert.equal(
-    r.problem?.title,
+  expect(shown(fromConfig(r.machines))).toStrictEqual([["a", null]]);
+  expect(r.problem?.title).toBe(
     "ウィンドウで足したマシンを config.local.toml に移せませんでした",
   );
-  assert.match(r.problem?.error ?? "", /書けません/);
-  assert.match(r.problem?.error ?? "", /今回は出していません：ビー/);
-  assert.equal(store.m.get(MOVED_KEY), undefined);
+  expect(r.problem?.error ?? "").toMatch(/書けません/);
+  expect(r.problem?.error ?? "").toMatch(/今回は出していません：ビー/);
+  expect(store.m.get(MOVED_KEY)).toBeUndefined();
 
   // 次の起動：移したもの（a）は設定ファイルにあるので、残り（b）だけを移す
   const next = fakeNative(native.list());
@@ -152,9 +151,9 @@ test("config.local.toml に書けなければ止めて知らせ、印を付け�
     store,
     config: native.list(),
   });
-  assert.equal(r2.problem, undefined);
-  assert.deepEqual(next.edits, [{ kind: "add", ssh: "b", name: "ビー" }]);
-  assert.equal(store.m.get(MOVED_KEY), "1");
+  expect(r2.problem).toBeUndefined();
+  expect(next.edits).toStrictEqual([{ kind: "add", ssh: "b", name: "ビー" }]);
+  expect(store.m.get(MOVED_KEY)).toBe("1");
 });
 
 test("native 側の確かめで断られた 1 台は飛ばして続け、知らせる", async () => {
@@ -167,11 +166,10 @@ test("native 側の確かめで断られた 1 台は飛ばして続け、知ら�
         : undefined,
   });
   const r = await moveMachineRecords({ api: native.api, store, config: [] });
-  assert.deepEqual(shown(fromConfig(r.machines)), [["b", null]]);
-  assert.equal(
-    r.problem?.title,
+  expect(shown(fromConfig(r.machines))).toStrictEqual([["b", null]]);
+  expect(r.problem?.title).toBe(
     "ウィンドウで足したマシンのうち、config.local.toml に移さなかったものがあります",
   );
-  assert.match(r.problem?.error ?? "", /^Local: .*名前 Local は使えません/);
-  assert.equal(store.m.get(MOVED_KEY), "1");
+  expect(r.problem?.error ?? "").toMatch(/^Local: .*名前 Local は使えません/);
+  expect(store.m.get(MOVED_KEY)).toBe("1");
 });

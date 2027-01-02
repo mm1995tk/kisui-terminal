@@ -1,7 +1,6 @@
 // 箱に入れずに並べる文字（PLAIN と FULL）の送り幅を、同梱の等幅の字で確かめる。違う幅の文字が入ると、その後ろの文字の桁がずれる。
-import assert from "node:assert/strict";
+import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { it } from "node:test";
 import { brotliDecompressSync } from "node:zlib";
 
 import { FULL, PLAIN } from "./cells.ts";
@@ -81,9 +80,9 @@ for (const name of ["Regular", "Bold", "Italic", "BoldItalic"])
   it(`JetBrains Mono ${name}：PLAIN は 1 桁の幅で並び、FULL は無い（代わりの字の 1em で出る）`, () => {
     const has = advances(`JetBrainsMono-${name}`);
     const cell = has.get(0x30);
-    assert.ok(cell);
+    expect(cell).toBeTruthy();
     const plain = chars(PLAIN);
-    assert.ok(plain.length > 600);
-    assert.deepEqual(show(plain.filter((c) => has.get(c) !== cell)), []);
-    assert.deepEqual(show(chars(FULL).filter((c) => has.has(c))), []);
+    expect(plain.length > 600).toBeTruthy();
+    expect(show(plain.filter((c) => has.get(c) !== cell))).toStrictEqual([]);
+    expect(show(chars(FULL).filter((c) => has.has(c)))).toStrictEqual([]);
   });

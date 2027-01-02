@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { T } from "../i18n/index.ts";
 import type { Bookmark } from "./bookmarks.ts";
@@ -50,24 +49,21 @@ const rows = (
 describe("Firefox のブックマークの木（#275・#543）", () => {
   it("native 側が返した木を、入れ子と並びのまま読み、形の違うものは捨てる", () => {
     const t = firefoxTreeFromLoaded(loaded);
-    assert.equal(t.length, 3);
-    assert.equal(countFirefox(t), 5);
+    expect(t.length).toBe(3);
+    expect(countFirefox(t)).toBe(5);
     const bar = t[0];
-    assert.equal(bar.kind, "folder");
-    assert.deepEqual(bar.kind === "folder" && bar.children.map((c) => c.kind), [
-      "bookmark",
-      "folder",
-      "bookmark",
-    ]);
-    assert.deepEqual(firefoxTreeFromLoaded("x"), []);
-    assert.deepEqual(
+    expect(bar.kind).toBe("folder");
+    expect(
+      bar.kind === "folder" && bar.children.map((c) => c.kind),
+    ).toStrictEqual(["bookmark", "folder", "bookmark"]);
+    expect(firefoxTreeFromLoaded("x")).toStrictEqual([]);
+    expect(
       firefoxTreeFromLoaded({ roots: [null, 1, { type: "url" }] }),
-      [],
-    );
+    ).toStrictEqual([]);
     const b = firefoxTreeFromLoaded({
       roots: [url("https://x.example/", "X")],
     })[0];
-    assert.deepEqual(b.kind === "bookmark" && b.bookmark, {
+    expect(b.kind === "bookmark" && b.bookmark).toStrictEqual({
       url: "https://x.example/",
       title: "X",
       source: "firefox",
@@ -93,7 +89,7 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
         n.children[0].name,
     ]);
     // 分からない root は native 側の名前のまま。根でないフォルダは root を見ない
-    assert.deepEqual(names, [
+    expect(names).toStrictEqual([
       [T("bookmarks.root.toolbar"), "Sub"],
       [T("bookmarks.root.menu"), "Sub"],
       [T("bookmarks.root.unfiled"), "Sub"],
@@ -101,11 +97,11 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
       ["tags", "Sub"],
       ["toString", "Sub"],
     ]);
-    assert.equal(T("bookmarks.root.toolbar"), "Bookmarks Toolbar");
+    expect(T("bookmarks.root.toolbar")).toBe("Bookmarks Toolbar");
   });
 
   it("根は開き、その下のフォルダは閉じている。空の根は出さない", () => {
-    assert.deepEqual(rows(undefined), [
+    expect(rows(undefined)).toStrictEqual([
       "vBookmarks bar",
       "-Alpha",
       "->Dev",
@@ -116,7 +112,7 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
   });
 
   it("開け閉めを逆にする（根も、入れ子の中も）", () => {
-    assert.deepEqual(rows(undefined, ["0/1"]), [
+    expect(rows(undefined, ["0/1"])).toStrictEqual([
       "vBookmarks bar",
       "-Alpha",
       "-vDev",
@@ -126,13 +122,13 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
       "vOther bookmarks",
       "-Epsilon",
     ]);
-    assert.deepEqual(rows(undefined, ["0", "1"]), [
+    expect(rows(undefined, ["0", "1"])).toStrictEqual([
       ">Bookmarks bar",
       ">Other bookmarks",
     ]);
     const s = toggleFolder(new Set(), "0/1");
-    assert.deepEqual([...s], ["0/1"]);
-    assert.deepEqual([...toggleFolder(s, "0/1")], []);
+    expect([...s]).toStrictEqual(["0/1"]);
+    expect([...toggleFolder(s, "0/1")]).toStrictEqual([]);
   });
 
   it("自身のブックマークが先に平らに並び、同じ URL の Firefox のものは出さない", () => {
@@ -140,7 +136,7 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
       { url: "https://a.example/", title: "Mine" },
       { url: "https://z.example/", title: "Zed" },
     ];
-    assert.deepEqual(rows(own), [
+    expect(rows(own)).toStrictEqual([
       "Mine",
       "Zed",
       "vBookmarks bar",
@@ -152,23 +148,22 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
   });
 
   it("絞り込むと、当たったブックマークと、入っているフォルダ（開いた状態）だけを出す", () => {
-    assert.deepEqual(rows(undefined, [], "delta"), [
+    expect(rows(undefined, [], "delta")).toStrictEqual([
       "vBookmarks bar",
       "-vDev",
       "--vDeep",
       "---Delta",
     ]);
-    assert.deepEqual(
-      rows(undefined, [], "example"),
+    expect(rows(undefined, [], "example")).toStrictEqual(
       rows(undefined, ["0/1", "0/1/1"]),
     );
-    assert.deepEqual(rows(undefined, [], "nothing"), []);
-    assert.deepEqual(rows(undefined, [], "  "), rows(undefined));
+    expect(rows(undefined, [], "nothing")).toStrictEqual([]);
+    expect(rows(undefined, [], "  ")).toStrictEqual(rows(undefined));
   });
 
   it("根の中身がすべて自身のブックマークと同じ URL なら、その根の見出しも出さない", () => {
     const own: Bookmark[] = [{ url: "https://e.example/", title: "Mine" }];
-    assert.deepEqual(rows(own), [
+    expect(rows(own)).toStrictEqual([
       "Mine",
       "vBookmarks bar",
       "-Alpha",
@@ -178,15 +173,14 @@ describe("Firefox のブックマークの木（#275・#543）", () => {
   });
 
   it("読み込み中は何も出ない。木だけ・自身だけでも出る", () => {
-    assert.deepEqual(bookmarkRows(undefined, undefined, new Set(), ""), []);
-    assert.deepEqual(
+    expect(bookmarkRows(undefined, undefined, new Set(), "")).toStrictEqual([]);
+    expect(
       bookmarkRows(
         [{ url: "https://m.example/", title: "M" }],
         undefined,
         new Set(),
         "",
       ).map(label),
-      ["M"],
-    );
+    ).toStrictEqual(["M"]);
   });
 });

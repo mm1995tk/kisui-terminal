@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import type { Cell } from "../features/geometry.ts";
 import { evenGap, fitCell, inCols, measureCell } from "./cellSize.ts";
@@ -54,7 +53,7 @@ function screen(widths: Widths) {
   };
 }
 const near = (a: number, b: number) =>
-  assert.ok(Math.abs(a - b) < 1e-9, `${a} と ${b}`);
+  expect(Math.abs(a - b) < 1e-9, `${a} と ${b}`).toBeTruthy();
 
 describe("fitCell", () => {
   it("画面の大きさを変えるたびに、全角の 1 文字を、桁の幅のちょうど 2 つ分にする", () => {
@@ -129,15 +128,15 @@ describe("evenGap", () => {
     near(laid("ありがとう", wideGap), 10 * 6.6);
     near(laid("有り難う", wideGap), 8 * 6.6);
     near(laid("ありg", wideGap), 5 * 6.6);
-    assert.equal(evenGap("abc"), "normal");
-    assert.equal(evenGap(""), "normal");
+    expect(evenGap("abc")).toBe("normal");
+    expect(evenGap("")).toBe("normal");
   });
 });
 
 describe("桁の幅", () => {
   // 画面の大きさが等倍でないと、ch に倍率を 2 回掛ける WebKit がある（cellSize.ts）
   it("CSS の単位 ch を使わず、測った幅（--ed-ch）で置く", () => {
-    assert.equal(inCols(3), "calc(3 * var(--ed-ch))");
+    expect(inCols(3)).toBe("calc(3 * var(--ed-ch))");
     const found = readdirSync(here)
       .filter((f) => /\.(css|tsx?)$/.test(f) && !f.endsWith(".test.ts"))
       .flatMap((f) =>
@@ -147,6 +146,6 @@ describe("桁の幅", () => {
           .filter((l) => /[\d}]ch\b/.test(l))
           .map((l) => `${f}: ${l.trim()}`),
       );
-    assert.deepEqual(found, []);
+    expect(found).toStrictEqual([]);
   });
 });

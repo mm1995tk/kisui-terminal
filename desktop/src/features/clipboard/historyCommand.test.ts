@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { WindowRunReport } from "../../infrastructure/rpc/protocol.ts";
 
@@ -64,18 +63,18 @@ describe("kisui clipboard history（#517）", () => {
     ]);
     const first = w.run(LOCAL, rq("a"));
     await tick();
-    assert.equal(asked.length, 1);
-    assert.equal(asked[0]!.tab, "repo", "頼んだ Pane の Tab の名前を見せる");
-    assert.equal(listed, 0);
+    expect(asked.length).toBe(1);
+    expect(asked[0]!.tab, "頼んだ Pane の Tab の名前を見せる").toBe("repo");
+    expect(listed).toBe(0);
     asked[0]!.answer(true);
-    assert.deepEqual(await first, { result: { entries } });
+    expect(await first).toStrictEqual({ result: { entries } });
     const second = w.run(LOCAL, rq("b"));
     await tick();
-    assert.equal(asked.length, 2, "2 回目も聞く");
+    expect(asked.length, "2 回目も聞く").toBe(2);
     asked[1]!.answer(false);
     const r = await second;
-    assert.ok(errorOf(r));
-    assert.equal(listed, 1);
+    expect(errorOf(r)).toBeTruthy();
+    expect(listed).toBe(1);
   });
 
   it("serve が待つのをやめたら、聞くのをやめる", async () => {
@@ -90,8 +89,8 @@ describe("kisui clipboard history（#517）", () => {
     const p = w.run(LOCAL, rq("a"));
     await tick();
     w.cancel(LOCAL, "a");
-    assert.ok(errorOf(await p));
-    assert.equal(asked[0]!.cancelled, true);
+    expect(errorOf(await p)).toBeTruthy();
+    expect(asked[0]!.cancelled).toBe(true);
   });
 
   it("リモートの Machine の Pane の頼みは、聞かずに断る", async () => {
@@ -103,7 +102,7 @@ describe("kisui clipboard history（#517）", () => {
         tabName: () => undefined,
       }),
     ]);
-    assert.ok(errorOf(await w.run("dev-vm", rq())));
-    assert.equal(asked.length, 0);
+    expect(errorOf(await w.run("dev-vm", rq()))).toBeTruthy();
+    expect(asked.length).toBe(0);
   });
 });

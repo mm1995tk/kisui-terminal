@@ -1,7 +1,6 @@
-import assert from "node:assert/strict";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { afterEach, before, describe, it } from "node:test";
 
 import { createTerminal, init } from "coneko-term";
 
@@ -13,7 +12,7 @@ import {
 } from "./clipboardBridge.ts";
 
 // 本物の coneko-term（WASM）にエスケープシーケンスを流し、OS の口まで届くかを見る
-before(async () => {
+beforeAll(async () => {
   const entry = createRequire(import.meta.url).resolve("coneko-term");
   const wasm = new URL("wasm/coneko_term_wasm_bg.wasm", `file://${entry}`);
   await init(readFileSync(wasm));
@@ -64,37 +63,37 @@ describe("connectClipboard と OSC 52", () => {
   it("OSC 52 の書き込みは、テキストとして OS のクリップボードに書く", async () => {
     const s = setup();
     await s.write(`\x1b]52;c;${b64("選んだ文字")}\x07`);
-    assert.deepEqual(s.writes, [{ kind: "text", text: "選んだ文字" }]);
+    expect(s.writes).toStrictEqual([{ kind: "text", text: "選んだ文字" }]);
     // OSC 52 には書き込みの返事が無い
-    assert.deepEqual(s.out, []);
+    expect(s.out).toStrictEqual([]);
   });
 
   it("primary selection（p）への OSC 52 の書き込みは、OS に書かない", async () => {
     const s = setup();
     await s.write(`\x1b]52;p;${b64("x")}\x1b\\`);
-    assert.deepEqual(s.writes, []);
-    assert.deepEqual(s.out, []);
+    expect(s.writes).toStrictEqual([]);
+    expect(s.out).toStrictEqual([]);
   });
 
   it("OSC 52 の読み取りは、許すかを聞き、許されたら OSC 52 の形で中身を返す", async () => {
     const s = setup({ allow: true, clipboard: "hi" });
     await s.write("\x1b]52;c;?\x07");
-    assert.deepEqual(s.asked, [["text/plain"]]);
-    assert.deepEqual(s.out, [`\x1b]52;c;${b64("hi")}\x07`]);
+    expect(s.asked).toStrictEqual([["text/plain"]]);
+    expect(s.out).toStrictEqual([`\x1b]52;c;${b64("hi")}\x07`]);
   });
 
   it("OSC 52 の読み取りを断ったら、中身の無い返事にする", async () => {
     const s = setup({ allow: false, clipboard: "secret" });
     await s.write("\x1b]52;c;?\x1b\\");
-    assert.deepEqual(s.asked, [["text/plain"]]);
-    assert.deepEqual(s.out, ["\x1b]52;c;\x1b\\"]);
+    expect(s.asked).toStrictEqual([["text/plain"]]);
+    expect(s.out).toStrictEqual(["\x1b]52;c;\x1b\\"]);
   });
 
   it("primary selection の OSC 52 の読み取りは、聞かずに中身の無い返事にする", async () => {
     const s = setup({ allow: true, clipboard: "secret" });
     await s.write("\x1b]52;p;?\x07");
-    assert.deepEqual(s.asked, []);
-    assert.deepEqual(s.out, ["\x1b]52;p;\x07"]);
+    expect(s.asked).toStrictEqual([]);
+    expect(s.out).toStrictEqual(["\x1b]52;p;\x07"]);
   });
 });
 
@@ -106,7 +105,9 @@ describe("connectClipboard と OSC 5522", () => {
         `\x1b]5522;type=wdata:mime=${b64("text/plain")};${b64("abc")}\x1b\\` +
         `\x1b]5522;type=wdata\x1b\\`,
     );
-    assert.deepEqual(s.writes, [{ kind: "text", text: "abc" }]);
-    assert.deepEqual(s.out, ["\x1b]5522;type=write:status=DONE:id=w\x1b\\"]);
+    expect(s.writes).toStrictEqual([{ kind: "text", text: "abc" }]);
+    expect(s.out).toStrictEqual([
+      "\x1b]5522;type=write:status=DONE:id=w\x1b\\",
+    ]);
   });
 });

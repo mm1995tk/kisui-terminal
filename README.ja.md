@@ -319,7 +319,7 @@ Workspace switcher（サイドバーの下）と DB のタブの Dialog の下�
 
 ## 開発
 
-Nix の devShell（Go・gopls・gomod2nix・git・Node.js・Rust・rust-analyzer。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui` と `shj`）、`package.json`（Web 画面。ソースは `desktop/`）、`Cargo.toml`（Tauri の native 側 `desktop/src-tauri` を member に持つ workspace）はどれも根にあります。
+Nix の devShell（Go・gopls・gomod2nix・git・Node.js・TypeScript・Rust・rust-analyzer。Linux では WebView のライブラリも）を使います。direnv があれば `.envrc` で自動で入ります。コマンドはどれもリポジトリの根で動かします。`go.mod`（サーバーの `kisui` と `shj`）、`package.json`（Web 画面。ソースは `desktop/`）、`Cargo.toml`（Tauri の native 側 `desktop/src-tauri` を member に持つ workspace）はどれも根にあります。
 
 ```sh
 nix develop

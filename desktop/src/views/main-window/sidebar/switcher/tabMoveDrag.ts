@@ -8,7 +8,7 @@
 // - 左の行の上で離すと、そのワークスペースの一番後ろに入る。
 // - それ以外の所で離す・Esc・Window からフォーカスが外れたら、やめる（onCancel）。
 // 並びそのものは持たない（落とし先を呼ぶ側に返し、features/workspaces/tabs/controller.ts の moveTab が動かして覚える）。
-// 落とし先を決めるのは、DOM を使わない関数（workspaceAt・dropTarget・insertBefore。node --test で確かめられる）。
+// 落とし先を決めるのは、DOM を使わない関数（workspaceAt・dropTarget・insertBefore）。
 // DOM を触るのは、行を測る measure*・結果を画面に出す show*・イベントを受け持つ startTabDrag。
 
 import { isComposingKey } from "#ui-kit/ime.ts";

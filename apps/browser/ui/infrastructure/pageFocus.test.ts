@@ -1,8 +1,7 @@
 // 内蔵ブラウザのページに入れるスクリプト（apps/browser/native/src/browser_keys.js）が、ページにキーが来たことを、キーが来たときと、
 // そのあとの最初の 1 押しでだけ知らせることを確かめる（#753）。ブラウザの代わりに、必要な部分だけを持つ偽物を渡して動かす。
-import assert from "node:assert/strict";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 const src = readFileSync(
   new URL("../../native/src/browser_keys.js", import.meta.url),
@@ -62,13 +61,13 @@ describe("ページにキーが来た知らせ（#753）", () => {
   it("キーが来たときと、そのあとの最初の 1 押しで知らせる。続けて押しても、もう知らせない", () => {
     const { opened, fire } = load();
     fire("focus");
-    assert.deepEqual(opened, [NOTICE]);
+    expect(opened).toStrictEqual([NOTICE]);
     fire("mousedown");
     fire("mousedown");
-    assert.deepEqual(opened, [NOTICE, NOTICE]);
+    expect(opened).toStrictEqual([NOTICE, NOTICE]);
     fire("blur");
     fire("focus");
-    assert.equal(opened.length, 3);
+    expect(opened.length).toBe(3);
   });
 
   it("ページのスクリプトが作った出来事では知らせない", () => {
@@ -76,6 +75,6 @@ describe("ページにキーが来た知らせ（#753）", () => {
     fire("focus", false);
     fire("mousedown", false);
     fire("mousedown");
-    assert.deepEqual(opened, []);
+    expect(opened).toStrictEqual([]);
   });
 });

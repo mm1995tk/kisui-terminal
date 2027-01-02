@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { FrameBatch } from "./frameBatch.ts";
 
@@ -29,17 +28,17 @@ describe("FrameBatch", () => {
   it("すぐに当て、描かれるまでに届いたものは、次の描画でまとめて当てる", () => {
     const { batch, taken, paint } = setup();
     batch.put([1]);
-    assert.deepEqual(taken, [[1]]);
+    expect(taken).toStrictEqual([[1]]);
     batch.put([2, 3]);
     batch.put([4]);
-    assert.deepEqual(taken, [[1]]);
+    expect(taken).toStrictEqual([[1]]);
     paint();
-    assert.deepEqual(taken, [[1], [2, 3, 4]]);
+    expect(taken).toStrictEqual([[1], [2, 3, 4]]);
     // まとめて当てた後も、その描画までは待つ
     batch.put([5]);
-    assert.equal(taken.length, 2);
+    expect(taken.length).toBe(2);
     paint();
-    assert.deepEqual(taken[2], [5]);
+    expect(taken[2]).toStrictEqual([5]);
   });
 
   it("届かないまま描かれたら、次のものはすぐに当てる", () => {
@@ -47,7 +46,7 @@ describe("FrameBatch", () => {
     batch.put([1]);
     paint();
     batch.put([2]);
-    assert.deepEqual(taken, [[1], [2]]);
+    expect(taken).toStrictEqual([[1], [2]]);
   });
 
   it("止めたら、待っていたものを当てない", () => {
@@ -56,6 +55,6 @@ describe("FrameBatch", () => {
     batch.put([2]);
     batch.stop();
     paint();
-    assert.deepEqual(taken, [[1]]);
+    expect(taken).toStrictEqual([[1]]);
   });
 });

@@ -1,6 +1,5 @@
 // ペインの中のコマンドの頼みの読み方（paneRequests.ts）のテスト
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   parseDbPropose,
@@ -11,19 +10,18 @@ import {
 
 describe("pane.relay の中身", () => {
   it("形が合えば、知っている項目だけを取り出す", () => {
-    assert.deepEqual(
+    expect(
       parsePaneRelay({
         id: "r1",
         machine: "dev",
         request: { cmd: "send", to: "foo", text: "hi", other: 1 },
       }),
-      {
-        id: "r1",
-        machine: "dev",
-        request: { cmd: "send", to: "foo", text: "hi" },
-      },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({
+      id: "r1",
+      machine: "dev",
+      request: { cmd: "send", to: "foo", text: "hi" },
+    });
+    expect(
       parsePaneRelay({
         id: "r2",
         machine: "dev",
@@ -35,14 +33,13 @@ describe("pane.relay の中身", () => {
           argv: ["/bin/sh"],
         },
       })?.request,
-      {
-        cmd: "open-tab",
-        workspace: "w",
-        new: true,
-        name: "n",
-        argv: ["/bin/sh"],
-      },
-    );
+    ).toStrictEqual({
+      cmd: "open-tab",
+      workspace: "w",
+      new: true,
+      name: "n",
+      argv: ["/bin/sh"],
+    });
   });
 
   it("形が違えば undefined", () => {
@@ -55,7 +52,7 @@ describe("pane.relay の中身", () => {
       { id: "r", machine: "dev", request: { cmd: "keys", keys: [1] } },
       { id: "r", machine: "dev", request: { cmd: "read", lines: "3" } },
     ])
-      assert.equal(parsePaneRelay(n), undefined, JSON.stringify(n));
+      expect(parsePaneRelay(n), JSON.stringify(n)).toBeUndefined();
   });
 });
 
@@ -74,8 +71,8 @@ describe("pane.relay・pane.open の、頼んだペインと系譜", () => {
       ],
       request: { cmd: "open-tab", workspace: "w", name: "n" },
     });
-    assert.equal(got?.pane, "t4");
-    assert.deepEqual(got?.ancestry, [
+    expect(got?.pane).toBe("t4");
+    expect(got?.ancestry).toStrictEqual([
       { server: "sid", pane: "t1" },
       { pane: "t4" },
       { pane: "t5" },
@@ -85,14 +82,14 @@ describe("pane.relay・pane.open の、頼んだペインと系譜", () => {
       machine: "dev",
       request: { cmd: "list" },
     });
-    assert.equal(old?.pane, undefined);
-    assert.equal(old?.ancestry, undefined);
+    expect(old?.pane).toBeUndefined();
+    expect(old?.ancestry).toBeUndefined();
   });
 });
 
 describe("window.run の中身", () => {
   it("形が合えば、知っている項目だけを取り出す。違えば undefined", () => {
-    assert.deepEqual(
+    expect(
       parseWindowRun({
         id: "x1",
         pane: "t1",
@@ -101,25 +98,23 @@ describe("window.run の中身", () => {
         args: { tab: "a" },
         extra: 1,
       }),
-      {
-        id: "x1",
-        pane: "t1",
-        tab: "w1",
-        command: "tab.rename",
-        args: { tab: "a" },
-      },
-    );
+    ).toStrictEqual({
+      id: "x1",
+      pane: "t1",
+      tab: "w1",
+      command: "tab.rename",
+      args: { tab: "a" },
+    });
     // pane と tab は、無ければ空
-    assert.deepEqual(
+    expect(
       parseWindowRun({ id: "x1", command: "tab.list", args: {} }),
-      {
-        id: "x1",
-        pane: "",
-        tab: "",
-        command: "tab.list",
-        args: {},
-      },
-    );
+    ).toStrictEqual({
+      id: "x1",
+      pane: "",
+      tab: "",
+      command: "tab.list",
+      args: {},
+    });
     for (const bad of [
       null,
       { command: "tab.list", args: {} },
@@ -128,7 +123,7 @@ describe("window.run の中身", () => {
       { id: "x1", command: "tab.list", args: [] },
       { id: "x1", command: "tab.list", args: "a" },
     ])
-      assert.equal(parseWindowRun(bad), undefined);
+      expect(parseWindowRun(bad)).toBeUndefined();
   });
 });
 
@@ -142,23 +137,23 @@ describe("pane.open の中身", () => {
     argv: ["/bin/claude"],
   };
   it("形が合えばそのまま、違えば undefined", () => {
-    assert.deepEqual(parsePaneOpen({ ...p, other: 1 }), p);
+    expect(parsePaneOpen({ ...p, other: 1 })).toStrictEqual(p);
     for (const bad of [null, { ...p, argv: [1] }, { id: "o2" }])
-      assert.equal(parsePaneOpen(bad), undefined);
+      expect(parsePaneOpen(bad)).toBeUndefined();
   });
 });
 
 describe("db.propose の中身", () => {
   const p = { id: "d1", connection: "shop", variant: "prod", sql: "SELECT 1" };
   it("形が合えばそのまま（変種は無くてもよい）、違えば undefined", () => {
-    assert.deepEqual(parseDbPropose(p), p);
+    expect(parseDbPropose(p)).toStrictEqual(p);
     const { variant: _, ...plain } = p;
-    assert.deepEqual(parseDbPropose(plain), plain);
+    expect(parseDbPropose(plain)).toStrictEqual(plain);
     for (const bad of [
       null,
       { id: "d3", connection: "shop" },
       { ...p, variant: 1 },
     ])
-      assert.equal(parseDbPropose(bad), undefined);
+      expect(parseDbPropose(bad)).toBeUndefined();
   });
 });

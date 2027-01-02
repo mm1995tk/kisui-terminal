@@ -1,10 +1,9 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import { holdDialogKeys, setDialogKeys } from "./dialogKeys.ts";
 
 it("差し込む前は、Dialog が自分でフォーカスを戻す（偽を返す）", () => {
-  assert.equal(holdDialogKeys(null)(), false);
+  expect(holdDialogKeys(null)()).toBe(false);
 });
 
 it("差し込んだ後は、開くときと閉じるときに、差し込んだ側を呼ぶ", () => {
@@ -17,7 +16,7 @@ it("差し込んだ後は、開くときと閉じるときに、差し込んだ�
     };
   });
   const close = holdDialogKeys(null);
-  assert.deepEqual(calls, ["open"]);
-  assert.equal(close(), true);
-  assert.deepEqual(calls, ["open", "close"]);
+  expect(calls).toStrictEqual(["open"]);
+  expect(close()).toBe(true);
+  expect(calls).toStrictEqual(["open", "close"]);
 });

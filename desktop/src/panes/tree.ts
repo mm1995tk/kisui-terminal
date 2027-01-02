@@ -7,7 +7,7 @@
 //   無くなった欄は外して隣が埋め、木に無い欄は最後の欄を交互の向き（右・下・右…）に分けて足す。
 // - リーダーの h j k l で隣の欄へ移る。隣は、描かれる位置（layoutRects）で決める。
 //
-// DOM を使わないので node --test で確かめられる。
+// DOM を使わない。
 
 /** 分割の木の節の向き：右（縦の Pane border。a が左、b が右）か下（横の Pane border。a が上、b が下） */
 export type TreeDir = "right" | "down";

@@ -1,5 +1,5 @@
 // tokens.css の読み取り。Storybook の styles/Tokens（値と説明を並べる）と、tools/checks/window/colors.test.ts（色の検査）が使う。
-// DOM を使わないので node --test で確かめられる。
+// DOM を使わない。
 
 /** tokens.css の 1 つの値。 */
 export interface Token {

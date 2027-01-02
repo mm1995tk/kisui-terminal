@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { it } from "node:test";
+import { expect, it } from "vitest";
 
 import {
   byFile,
@@ -16,17 +15,17 @@ import type { ListItem } from "../../schema/wire.ts";
 
 it("並びを、色を残したまま、文字の数で 2 つに分ける", () => {
   const spans = [{ s: "日本/", fg: "a" }, { s: "a.go" }];
-  assert.deepEqual(splitAt(spans, 3), [
+  expect(splitAt(spans, 3)).toStrictEqual([
     [{ s: "日本/", fg: "a" }],
     [{ s: "a.go" }],
   ]);
-  assert.deepEqual(splitAt(spans, 1), [
+  expect(splitAt(spans, 1)).toStrictEqual([
     [{ s: "日", fg: "a" }],
     [{ s: "本/", fg: "a" }, { s: "a.go" }],
   ]);
-  assert.deepEqual(splitAt(spans, 0), [[], spans]);
+  expect(splitAt(spans, 0)).toStrictEqual([[], spans]);
   // 2 つの符号で 1 文字の字も、1 文字に数える
-  assert.deepEqual(splitAt([{ s: "𠮷野/x" }], 3), [
+  expect(splitAt([{ s: "𠮷野/x" }], 3)).toStrictEqual([
     [{ s: "𠮷野/" }],
     [{ s: "x" }],
   ]);
@@ -34,31 +33,31 @@ it("並びを、色を残したまま、文字の数で 2 つに分ける", () =
 
 it("桁から後ろを、全角の字を割らずに出す", () => {
   const spans = [{ s: "日本 a" }, { s: "b", bg: "match" }];
-  assert.equal(textOf(splitAtCol(spans, 5)), "ab");
-  assert.equal(textOf(splitAtCol(spans, 3)), "本 ab");
-  assert.equal(textOf(splitAtCol(spans, 0)), "日本 ab");
+  expect(textOf(splitAtCol(spans, 5))).toBe("ab");
+  expect(textOf(splitAtCol(spans, 3))).toBe("本 ab");
+  expect(textOf(splitAtCol(spans, 0))).toBe("日本 ab");
 });
 
 it("終わりの区切りの字だけを除く", () => {
-  assert.equal(textOf(trimEnd([{ s: "a/" }, { s: "b/ " }])), "a/b");
-  assert.deepEqual(trimEnd([]), []);
+  expect(textOf(trimEnd([{ s: "a/" }, { s: "b/ " }]))).toBe("a/b");
+  expect(trimEnd([])).toStrictEqual([]);
 });
 
 it("パスを、フォルダとファイル名に分ける", () => {
-  assert.deepEqual(pathParts("a/b/c.go"), { dir: "a/b", name: "c.go" });
-  assert.deepEqual(pathParts("c.go"), { dir: "", name: "c.go" });
+  expect(pathParts("a/b/c.go")).toStrictEqual({ dir: "a/b", name: "c.go" });
+  expect(pathParts("c.go")).toStrictEqual({ dir: "", name: "c.go" });
 });
 
 it("種類の印と、型の文", () => {
-  assert.deepEqual(kindMark("method"), { sign: "ƒ", tone: "func" });
-  assert.deepEqual(kindMark("keyword"), { sign: "k", tone: "other" });
+  expect(kindMark("method")).toStrictEqual({ sign: "ƒ", tone: "func" });
+  expect(kindMark("keyword")).toStrictEqual({ sign: "k", tone: "other" });
   const item = (kind: string, s: string): ListItem => ({
     label: [],
     detail: [{ s }],
     kind,
   });
-  assert.equal(typeWords(item("func", "func(a int) error")), "(a int) error");
-  assert.equal(typeWords(item("var", "error")), "error");
+  expect(typeWords(item("func", "func(a int) error"))).toBe("(a int) error");
+  expect(typeWords(item("var", "error"))).toBe("error");
 });
 
 it("検索に合った行を、続いている同じファイルごとにまとめる", () => {
@@ -67,24 +66,23 @@ it("検索に合った行を、続いている同じファイルごとにまと�
     about: { path, line },
   });
   const old: ListItem = { label: [{ s: "z.go:3" }] };
-  assert.deepEqual(
+  expect(
     byFile([hit("a.go", 1), hit("a.go", 4), hit("b.go", 2), old]).map((g) => [
       g.file,
       ...g.hits.map((h) => [h.at, h.line]),
     ]),
-    [
-      ["a.go", [0, 1], [1, 4]],
-      ["b.go", [2, 2]],
-      ["z.go:3", [3, 0]],
-    ],
-  );
+  ).toStrictEqual([
+    ["a.go", [0, 1], [1, 4]],
+    ["b.go", [2, 2]],
+    ["z.go:3", [3, 0]],
+  ]);
 });
 
 it("切り替えの項目を、印と名前に分ける", () => {
-  assert.deepEqual(toggleParts("[Aa] Match case"), {
+  expect(toggleParts("[Aa] Match case")).toStrictEqual({
     sign: "Aa",
     name: "Match case",
   });
-  assert.deepEqual(toggleParts("[.*]"), { sign: ".*", name: "" });
-  assert.deepEqual(toggleParts("Aa"), { sign: "Aa", name: "" });
+  expect(toggleParts("[.*]")).toStrictEqual({ sign: ".*", name: "" });
+  expect(toggleParts("Aa")).toStrictEqual({ sign: "Aa", name: "" });
 });

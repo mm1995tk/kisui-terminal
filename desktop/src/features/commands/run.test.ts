@@ -1,15 +1,4 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
-
-// node では solid-js がサーバー用に解決されるので、ブラウザー用に向け直す（compose.test.ts と同じ。読み込む前に向け直す）
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
+import { describe, expect, it } from "vitest";
 
 const { createCommandRunner } = await import("./run.ts");
 
@@ -88,17 +77,17 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
     ]) {
       const { seen, runCommand } = setupWindows(shown);
       runCommand({ id: "tab.panes" });
-      assert.deepEqual(seen, ["open panes"]);
+      expect(seen).toStrictEqual(["open panes"]);
     }
   });
 
   it("p は、Detached Window に出しているタブなら、その Window を前に出す。タブを出していなければ、その旨を伝える", () => {
     const out = setupWindows({ browser: true, detached: true });
     out.runCommand({ id: "tab.panes" });
-    assert.deepEqual(out.seen, ["reveal"]);
+    expect(out.seen).toStrictEqual(["reveal"]);
     const none = setupWindows({});
     none.runCommand({ id: "tab.panes" });
-    assert.deepEqual(none.seen, [
+    expect(none.seen).toStrictEqual([
       "cannot No panes here / " +
         "No tab is shown. Press n after the leader to create one.",
     ]);
@@ -113,21 +102,21 @@ describe("tab.panes（ペインの Dialog。リーダーの p）と app.window�
     ] as const) {
       const { seen, runCommand } = setupWindows(shown);
       runCommand({ id: "app.window" });
-      assert.deepEqual(seen, [`open ${kind}`]);
+      expect(seen).toStrictEqual([`open ${kind}`]);
     }
   });
 
   it("a は、Detached Window に出している、並べていないタブなら、状態を持つ Main Window で開く", () => {
     const { seen, runCommand } = setupWindows({ db: true, detached: true });
     runCommand({ id: "app.window" });
-    assert.deepEqual(seen, ["open db"]);
+    expect(seen).toStrictEqual(["open db"]);
   });
 
   it("a は、Dialog の無い App（ターミナル）と、タブの無い所では、開かずに p を案内する", () => {
     for (const shown of [{ terminal: true }, {}]) {
       const { seen, runCommand } = setupWindows(shown);
       runCommand({ id: "app.window" });
-      assert.deepEqual(seen, [
+      expect(seen).toStrictEqual([
         "cannot This app has no dialog / Press p after the leader for the panes.",
       ]);
     }

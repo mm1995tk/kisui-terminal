@@ -1,5 +1,5 @@
 // 通信を記録するプロキシ（#409）に通しているタブで、ループバック（localhost・127.0.0.1 など）のページを開くときの、別名（設計は
-// docs/design/browser-and-proxy.md の「localhost のページ」）。DOM も Tauri も使わない（node --test で確かめられる）。
+// docs/design/browser-and-proxy.md の「localhost のページ」）。DOM も Tauri も使わない。
 //
 // macOS の WebView は、ループバック宛ての通信をプロキシに渡さない。そこでページは、プロキシだけが知っている別名のホスト
 // （base。`k<でたらめな字>.localhost`。proxy.start が返す）で開く。プロキシが、別名を元のホストに戻して送る。

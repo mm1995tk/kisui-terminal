@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { PaneLayout } from "../../panes/tree.ts";
 import { contentAfter, tabAfter, termAfter } from "./afterClose.ts";
@@ -38,31 +37,31 @@ describe("tabAfter：出していたページを閉じたあとに出すもの",
   const g = was(tabs);
 
   it("並びの次のもの。無ければ前。種類は問わない", () => {
-    assert.equal(key(tabAfter(g, without(tabs, B("a")), B("a"))), B("b"));
-    assert.equal(key(tabAfter(g, without(tabs, B("c")), B("c"))), B("b"));
+    expect(key(tabAfter(g, without(tabs, B("a")), B("a")))).toBe(B("b"));
+    expect(key(tabAfter(g, without(tabs, B("c")), B("c")))).toBe(B("b"));
     const two = [term("w1"), page("a")];
-    assert.equal(key(tabAfter(was(two), [two[0]], B("a"))), T("w1"));
+    expect(key(tabAfter(was(two), [two[0]], B("a")))).toBe(T("w1"));
   });
 
   it("一緒に無くなったものは飛ばす。何も残っていなければ無い", () => {
     const left = without(tabs, B("a"), B("b"));
-    assert.equal(key(tabAfter(g, left, B("a"))), B("c"));
-    assert.equal(tabAfter(g, [], B("a")), undefined);
+    expect(key(tabAfter(g, left, B("a")))).toBe(B("c"));
+    expect(tabAfter(g, [], B("a"))).toBeUndefined();
   });
 
   it("開いた元が残っていればそれ。無い・自分自身なら、ふつうに閉じたときと同じ", () => {
     const left = without(tabs, B("b"));
-    assert.equal(key(tabAfter(g, left, B("b"), "a")), B("a"));
-    assert.equal(key(tabAfter(g, left, B("b"), "gone")), B("c"));
-    assert.equal(key(tabAfter(g, left, B("b"), "b")), B("c"));
+    expect(key(tabAfter(g, left, B("b"), "a"))).toBe(B("a"));
+    expect(key(tabAfter(g, left, B("b"), "gone"))).toBe(B("c"));
+    expect(key(tabAfter(g, left, B("b"), "b"))).toBe(B("c"));
   });
 
   it("隣の Tab より、同じ Tab に残っているものが先", () => {
     const m = was(tabs, term("w1"), page("a"));
-    assert.equal(key(tabAfter(m, without(tabs, B("a")), B("a"))), T("w1"));
+    expect(key(tabAfter(m, without(tabs, B("a")), B("a")))).toBe(T("w1"));
     // 同じ Tab のものも一緒に閉じたら、隣の Tab
     const left = without(tabs, B("a"), T("w1"));
-    assert.equal(key(tabAfter(m, left, B("a"))), B("b"));
+    expect(key(tabAfter(m, left, B("a")))).toBe(B("b"));
   });
 });
 
@@ -73,15 +72,15 @@ describe("contentAfter：同じ Tab で出し続けるもの", () => {
     const g = was(tabs, term("w1"), page("a"), page("b"));
     const after = (k: string, ...gone: string[]) =>
       key(contentAfter(g, without(tabs, k, ...gone), k));
-    assert.equal(after(B("a")), B("b"));
-    assert.equal(after(B("b")), B("a"));
-    assert.equal(after(T("w1"), B("a")), B("b"));
-    assert.equal(after(T("w1"), B("a"), B("b")), undefined);
+    expect(after(B("a"))).toBe(B("b"));
+    expect(after(B("b"))).toBe(B("a"));
+    expect(after(T("w1"), B("a"))).toBe(B("b"));
+    expect(after(T("w1"), B("a"), B("b"))).toBeUndefined();
   });
 
   it("1 つだけの Tab なら無い", () => {
     const k = T("w2");
-    assert.equal(contentAfter(was(tabs), without(tabs, k), k), undefined);
+    expect(contentAfter(was(tabs), without(tabs, k), k)).toBeUndefined();
   });
 });
 
@@ -90,21 +89,21 @@ describe("termAfter：最後に使ったターミナルのタブの代わり", (
 
   it("ページを飛ばして、次のターミナルのタブ。無ければ前", () => {
     const g = was(tabs);
-    assert.equal(key(termAfter(g, without(tabs, T("w1")), T("w1"))), T("w2"));
-    assert.equal(key(termAfter(g, without(tabs, T("w3")), T("w3"))), T("w2"));
-    assert.equal(termAfter(g, [page("a")], T("w1")), undefined);
+    expect(key(termAfter(g, without(tabs, T("w1")), T("w1")))).toBe(T("w2"));
+    expect(key(termAfter(g, without(tabs, T("w3")), T("w3")))).toBe(T("w2"));
+    expect(termAfter(g, [page("a")], T("w1"))).toBeUndefined();
   });
 
   it("同じ Tab に並んでいるターミナルのタブが先", () => {
     const g = was(tabs, term("w1"), page("a"), term("w3"));
     const left = without(tabs, T("w1"));
-    assert.equal(key(termAfter(g, left, T("w1"))), T("w3"));
+    expect(key(termAfter(g, left, T("w1")))).toBe(T("w3"));
     // 出すもの（同じ Tab のページ）とは、答えが違ってよい
-    assert.equal(key(contentAfter(g, left, T("w1"))), B("a"));
+    expect(key(contentAfter(g, left, T("w1")))).toBe(B("a"));
   });
 
   it("前からあるものが残っていなければ、新しく入ったもの", () => {
     const g = was([term("w1")]);
-    assert.equal(key(termAfter(g, [term("w9")], T("w1"))), T("w9"));
+    expect(key(termAfter(g, [term("w9")], T("w1")))).toBe(T("w9"));
   });
 });

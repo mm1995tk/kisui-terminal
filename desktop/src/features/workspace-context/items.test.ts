@@ -1,7 +1,6 @@
 // Workspace context（#607）の項目の決まりと、一覧の Dialog のキーの判定。
-import assert from "node:assert/strict";
+import { assert, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import type { KeyLike } from "../commands/guiKeys.ts";
 import {
@@ -75,7 +74,7 @@ const CASES = (
 
 describe("正しい形の決まり（kisui・native 側と同じ表で確かめる）", () => {
   it("URL・パス・題・名前のどれも、表のとおりに答える", () => {
-    assert.ok(CASES.length > 100);
+    expect(CASES.length > 100).toBeTruthy();
     for (const c of CASES) {
       const ok =
         c.kind === "url"
@@ -86,14 +85,14 @@ describe("正しい形の決まり（kisui・native 側と同じ表で確かめ�
               ? titleProblem(c.in) === undefined
               : c.kind === "name"
                 ? isShownName(c.in)
-                : assert.fail(`kind ${c.kind}`);
-      assert.equal(ok, c.ok, `${c.kind}: ${c.note}: ${JSON.stringify(c.in)}`);
+                : expect.unreachable(`kind ${c.kind}`);
+      expect(ok, `${c.kind}: ${c.note}: ${JSON.stringify(c.in)}`).toBe(c.ok);
     }
   });
 
   it("URL は、ASCII の見える字だけで、小文字の http:// か https:// で始まる", () => {
     for (const u of ["https://example.com/", "http://localhost:3000/a?b=1#c"])
-      assert.equal(urlProblem(u), undefined, u);
+      expect(urlProblem(u), u).toBeUndefined();
     for (const u of [
       "javascript:alert(1)",
       "file:///etc/passwd",
@@ -107,12 +106,12 @@ describe("正しい形の決まり（kisui・native 側と同じ表で確かめ�
       `https://example.com/${"x".repeat(4096)}`,
       "",
     ])
-      assert.notEqual(urlProblem(u), undefined, u);
+      expect(urlProblem(u), u).toBeDefined();
   });
 
   it("パスは、絶対パスか ~・~/… で、許す字と 1 つずつの空白だけ", () => {
     for (const p of ["/", "/srv/data", "~", "~/work/a b", "/日本語/パス"])
-      assert.equal(pathProblem(p), undefined, p);
+      expect(pathProblem(p), p).toBeUndefined();
     for (const p of [
       "work",
       "./work",
@@ -124,7 +123,7 @@ describe("正しい形の決まり（kisui・native 側と同じ表で確かめ�
       "/a\u200bb",
       `/${"x".repeat(4096)}`,
     ])
-      assert.notEqual(pathProblem(p), undefined, JSON.stringify(p));
+      expect(pathProblem(p), JSON.stringify(p)).toBeDefined();
   });
 
   it("題は、許す字と 1 つずつの空白だけで、長さに上限がある（空の題は正しい形）", () => {
@@ -136,7 +135,7 @@ describe("正しい形の決まり（kisui・native 側と同じ表で確かめ�
       "❤\ufe0f",
       "あ".repeat(MAX_TITLE),
     ])
-      assert.equal(titleProblem(t), undefined, JSON.stringify(t));
+      expect(titleProblem(t), JSON.stringify(t)).toBeUndefined();
     for (const t of [
       "あ".repeat(MAX_TITLE + 1),
       "a\tb",
@@ -150,22 +149,22 @@ describe("正しい形の決まり（kisui・native 側と同じ表で確かめ�
       "a\u3164b",
       "a\u2800b",
     ])
-      assert.notEqual(titleProblem(t), undefined, JSON.stringify(t));
+      expect(titleProblem(t), JSON.stringify(t)).toBeDefined();
   });
 
   it("名前（Machine・Terminal tab・ワークスペース）は、題と同じ字と空白の決まり", () => {
     for (const n of ["", "dev", "my box", "開発機"])
-      assert.ok(isShownName(n), JSON.stringify(n));
+      expect(isShownName(n), JSON.stringify(n)).toBeTruthy();
     for (const n of ["a\u202eb", "a\nb", " a", "a\u200b", "x".repeat(1025)])
-      assert.ok(!isShownName(n), JSON.stringify(n));
+      expect(!isShownName(n), JSON.stringify(n)).toBeTruthy();
   });
 });
 
 describe("native 側が項目を直した答えを読む", () => {
   it("直した項目は、ここの判定にも通ったものだけを受ける", () => {
     const a = url("https://a.example/", "A");
-    assert.deepEqual(fixedFrom({ item: a }), { item: a });
-    assert.deepEqual(fixedFrom({ item: dir("dev", "/srv", "S") }), {
+    expect(fixedFrom({ item: a })).toStrictEqual({ item: a });
+    expect(fixedFrom({ item: dir("dev", "/srv", "S") })).toStrictEqual({
       item: dir("dev", "/srv", "S"),
     });
     for (const bad of [
@@ -175,7 +174,10 @@ describe("native 側が項目を直した答えを読む", () => {
       dir("", "/srv"),
       dir("a\u202eb", "/srv"),
     ])
-      assert.ok("error" in fixedFrom({ item: bad }), JSON.stringify(bad));
+      expect(
+        "error" in fixedFrom({ item: bad }),
+        JSON.stringify(bad),
+      ).toBeTruthy();
   });
 
   it("直せなかった理由と、形の違う答えは、理由にする", () => {
@@ -189,22 +191,26 @@ describe("native 側が項目を直した答えを読む", () => {
       "x",
     ]) {
       const r = fixedFrom(v);
-      assert.ok("error" in r && r.error !== "", JSON.stringify(v));
+      expect("error" in r && r.error !== "", JSON.stringify(v)).toBeTruthy();
     }
     const a = fixedFrom({ field: "url", problem: "userinfo" });
     const b = fixedFrom({ field: "url", problem: "chars" });
-    assert.ok("error" in a && "error" in b && a.error !== b.error);
+    expect("error" in a && "error" in b && a.error !== b.error).toBeTruthy();
   });
 });
 
 describe("native 側が片付けた数を読む", () => {
   it("数と、控えのファイルの場所を読む。形の違うものは 0", () => {
-    assert.deepEqual(
+    expect(
       tidyFrom({ fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" }),
-      { fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" },
-    );
+    ).toStrictEqual({
+      fixed: 1,
+      dropped: 2,
+      untitled: 3,
+      droppedFile: "/d.json",
+    });
     for (const v of [undefined, null, "x", { fixed: -1, dropped: "2" }])
-      assert.deepEqual(tidyFrom(v), {
+      expect(tidyFrom(v)).toStrictEqual({
         fixed: 0,
         dropped: 0,
         untitled: 0,
@@ -215,22 +221,24 @@ describe("native 側が片付けた数を読む", () => {
 
 describe("入力欄に打ったものから項目を作る", () => {
   it("/ か ~ で始まればパス、ほかは URL として確かめる", () => {
-    assert.equal(kindOfEntry(" /srv "), "path");
-    assert.equal(kindOfEntry("~/work"), "path");
-    assert.equal(kindOfEntry("~root"), "path");
-    assert.equal(kindOfEntry("https://example.com/"), "url");
-    assert.equal(kindOfEntry("work"), "url");
+    expect(kindOfEntry(" /srv ")).toBe("path");
+    expect(kindOfEntry("~/work")).toBe("path");
+    expect(kindOfEntry("~root")).toBe("path");
+    expect(kindOfEntry("https://example.com/")).toBe("url");
+    expect(kindOfEntry("work")).toBe("url");
   });
 
   it("URL かパスの前後の空白を除いて、項目にする。題は打ったまま（正しい形に直すのは native 側）", () => {
-    assert.deepEqual(itemFromEntry(" https://example.com/ ", " Docs ", "m"), {
+    expect(
+      itemFromEntry(" https://example.com/ ", " Docs ", "m"),
+    ).toStrictEqual({
       item: url("https://example.com/", " Docs "),
     });
-    assert.deepEqual(itemFromEntry("~/work", "", "dev"), {
+    expect(itemFromEntry("~/work", "", "dev")).toStrictEqual({
       item: dir("dev", "~/work"),
     });
     // 正しい形かは、ここでは確かめない（native 側が確かめ、直せなければ断る）
-    assert.deepEqual(itemFromEntry("javascript:alert(1)", "a\nb", "m"), {
+    expect(itemFromEntry("javascript:alert(1)", "a\nb", "m")).toStrictEqual({
       item: url("javascript:alert(1)", "a\nb"),
     });
   });
@@ -242,7 +250,7 @@ describe("入力欄に打ったものから項目を作る", () => {
       // パスはマシンが要る
       ["/srv", "", undefined],
     ] as const)
-      assert.ok("error" in itemFromEntry(text, title, machine), text);
+      expect("error" in itemFromEntry(text, title, machine), text).toBeTruthy();
   });
 });
 
@@ -253,35 +261,37 @@ describe("足す・消す", () => {
     let list: ContextItem[] = [];
     for (const item of [a, b]) {
       const r = addItem(list, item);
-      assert.ok("list" in r);
+      assert("list" in r);
       list = r.list;
     }
-    assert.deepEqual(list, [a, b]);
+    expect(list).toStrictEqual([a, b]);
     const again = addItem(list, url("https://a.example/", "New"));
-    assert.deepEqual(again, {
+    expect(again).toStrictEqual({
       list: [url("https://a.example/", "New"), b],
     });
     // 同じパスでも、マシンが違えば別のもの
     const other = addItem(list, dir("@local", "/srv"));
-    assert.ok("list" in other && other.list.length === 3);
+    expect("list" in other && other.list.length === 3).toBeTruthy();
   });
 
   it("上限を超えるなら、足さずに理由を返す（古いものを黙って捨てない）", () => {
     const full = Array.from({ length: MAX_ITEMS }, (_, i) =>
       url(`https://a.example/${i}`),
     );
-    assert.ok("error" in addItem(full, url("https://b.example/")));
+    expect("error" in addItem(full, url("https://b.example/"))).toBeTruthy();
     // 同じものの題の書き換えは、上限でもできる
-    assert.ok("list" in addItem(full, url("https://a.example/0", "t")));
+    expect(
+      "list" in addItem(full, url("https://a.example/0", "t")),
+    ).toBeTruthy();
   });
 
   it("消すのは、同じものだけ", () => {
     const a = url("https://a.example/", "A");
     const b = dir("dev", "/srv");
-    assert.deepEqual(removeItem([a, b], url("https://a.example/")), [b]);
-    assert.deepEqual(removeItem([a, b], dir("other", "/srv")), [a, b]);
-    assert.equal(itemText(a), "https://a.example/");
-    assert.equal(itemText(b), "/srv");
+    expect(removeItem([a, b], url("https://a.example/"))).toStrictEqual([b]);
+    expect(removeItem([a, b], dir("other", "/srv"))).toStrictEqual([a, b]);
+    expect(itemText(a)).toBe("https://a.example/");
+    expect(itemText(b)).toBe("/srv");
   });
 });
 
@@ -291,23 +301,25 @@ describe("項目を直す（一覧の e）", () => {
   const c = url("https://c.example/");
 
   it("同じ場所で置き換える（数は変わらない）", () => {
-    assert.deepEqual(replaceItem([a, b, c], b, dir("dev", "/srv2", "S")), {
+    expect(replaceItem([a, b, c], b, dir("dev", "/srv2", "S"))).toStrictEqual({
       list: [a, dir("dev", "/srv2", "S"), c],
     });
     // 題だけを替える（同じものを指す）
-    assert.deepEqual(replaceItem([a, b], a, url("https://a.example/", "B")), {
+    expect(
+      replaceItem([a, b], a, url("https://a.example/", "B")),
+    ).toStrictEqual({
       list: [url("https://a.example/", "B"), b],
     });
   });
 
   it("ほかの項目と同じものになるなら、置き換えない", () => {
     const r = replaceItem([a, b, c], a, url("https://c.example/", "x"));
-    assert.ok("error" in r);
+    expect("error" in r).toBeTruthy();
   });
 
   it("直す項目がもう無ければ、置き換えない（足しもしない）", () => {
     const r = replaceItem([b], a, url("https://z.example/"));
-    assert.ok("error" in r);
+    expect("error" in r).toBeTruthy();
   });
 
   it("メモは、同じメモ（同じ id）にだけ置き換える", () => {
@@ -316,12 +328,14 @@ describe("項目を直す（一覧の e）", () => {
       id: "m0123456789abcdef",
       title: "",
     };
-    assert.ok("list" in replaceItem([a, m], m, { ...m, title: "x" }));
-    assert.ok("error" in replaceItem([a, m], m, url("https://z.example/")));
-    assert.ok("error" in replaceItem([a, m], a, m));
-    assert.ok(
+    expect("list" in replaceItem([a, m], m, { ...m, title: "x" })).toBeTruthy();
+    expect(
+      "error" in replaceItem([a, m], m, url("https://z.example/")),
+    ).toBeTruthy();
+    expect("error" in replaceItem([a, m], a, m)).toBeTruthy();
+    expect(
       "error" in replaceItem([a, m], m, { ...m, id: "mfedcba9876543210" }),
-    );
+    ).toBeTruthy();
   });
 
   it("上限まであっても直せる", () => {
@@ -329,7 +343,7 @@ describe("項目を直す（一覧の e）", () => {
       url(`https://a.example/${i}`),
     );
     const r = replaceItem(full, full[3]!, url("https://b.example/"));
-    assert.ok("list" in r && r.list.length === MAX_ITEMS);
+    expect("list" in r && r.list.length === MAX_ITEMS).toBeTruthy();
   });
 
   it("題を直す（e）。題は打ったまま（正しい形に直すのは native 側）。どの種類も、題のほかは変えない", () => {
@@ -338,11 +352,11 @@ describe("項目を直す（一覧の e）", () => {
       id: "m0123456789abcdef",
       title: "てじゅん",
     };
-    assert.deepEqual(retitled(memo, "  手順 "), {
+    expect(retitled(memo, "  手順 ")).toStrictEqual({
       item: { ...memo, title: "  手順 " },
     });
-    assert.deepEqual(retitled(b, ""), { item: b });
-    assert.deepEqual(retitled(a, "B"), { item: { ...a, title: "B" } });
+    expect(retitled(b, "")).toStrictEqual({ item: b });
+    expect(retitled(a, "B")).toStrictEqual({ item: { ...a, title: "B" } });
   });
 });
 
@@ -350,7 +364,7 @@ describe("native 側が読んだものの形を確かめる", () => {
   const none = { fixed: 0, dropped: 0, untitled: 0, droppedFile: undefined };
 
   it("形の違うもの・同じものの 2 つ目は捨てる", () => {
-    assert.deepEqual(
+    expect(
       workspacesOf({
         g0123456789: [
           { kind: "url", url: "https://a.example/", title: "A" },
@@ -365,13 +379,12 @@ describe("native 側が読んだものの形を確かめる", () => {
         gabcdefghij: "not a list",
         gzzzzzzzzzz: [],
       }),
-      {
-        g0123456789: [url("https://a.example/", "A"), dir("dev", "~/work")],
-      },
-    );
+    ).toStrictEqual({
+      g0123456789: [url("https://a.example/", "A"), dir("dev", "~/work")],
+    });
     for (const v of [undefined, null, "x", 1, []]) {
-      assert.deepEqual(workspacesOf(v), {});
-      assert.deepEqual(fromLoaded(v), {
+      expect(workspacesOf(v)).toStrictEqual({});
+      expect(fromLoaded(v)).toStrictEqual({
         workspaces: {},
         tidy: none,
         pending: false,
@@ -380,7 +393,7 @@ describe("native 側が読んだものの形を確かめる", () => {
   });
 
   it("片付けた数と、片付けたものをまだ書けていないかを読む", () => {
-    assert.deepEqual(
+    expect(
       fromLoaded({
         workspaces: { g0123456789: [url("https://a.example/")] },
         fixed: 1,
@@ -389,13 +402,12 @@ describe("native 側が読んだものの形を確かめる", () => {
         droppedFile: "/d.json",
         pending: true,
       }),
-      {
-        workspaces: { g0123456789: [url("https://a.example/")] },
-        tidy: { fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" },
-        pending: true,
-      },
-    );
-    assert.equal(fromLoaded({ workspaces: {}, pending: "yes" }).pending, false);
+    ).toStrictEqual({
+      workspaces: { g0123456789: [url("https://a.example/")] },
+      tidy: { fixed: 1, dropped: 2, untitled: 3, droppedFile: "/d.json" },
+      pending: true,
+    });
+    expect(fromLoaded({ workspaces: {}, pending: "yes" }).pending).toBe(false);
   });
 });
 
@@ -418,101 +430,109 @@ describe("今できない操作と、その理由", () => {
 
   it("URL は、どの操作もできる", () => {
     for (const a of ["open", "external", "copy", "remove"] as const)
-      assert.equal(cannotDo(url("https://a.example/"), a, of), null, a);
+      expect(cannotDo(url("https://a.example/"), a, of), a).toBeNull();
   });
 
   it("別の Window（window）に開けるのは URL だけ（#617）", () => {
-    assert.equal(cannotDo(url("https://a.example/"), "window", of), null);
+    expect(cannotDo(url("https://a.example/"), "window", of)).toBeNull();
     for (const m of ["dev", "down"])
-      assert.notEqual(cannotDo(dir(m, "/srv"), "window", of), null, m);
+      expect(cannotDo(dir(m, "/srv"), "window", of), m).not.toBeNull();
   });
 
   it("パスは、OS のブラウザでは開けない。コピーと消すのは、いつでもできる", () => {
     for (const m of ["dev", "down", "old", "gone"]) {
-      assert.notEqual(cannotDo(dir(m, "/srv"), "external", of), null, m);
-      assert.equal(cannotDo(dir(m, "/srv"), "copy", of), null, m);
-      assert.equal(cannotDo(dir(m, "/srv"), "remove", of), null, m);
+      expect(cannotDo(dir(m, "/srv"), "external", of), m).not.toBeNull();
+      expect(cannotDo(dir(m, "/srv"), "copy", of), m).toBeNull();
+      expect(cannotDo(dir(m, "/srv"), "remove", of), m).toBeNull();
     }
   });
 
   it("パスを開けるのは、マシンが一覧にあり、つながっていて、kisui serve が古くないときだけ", () => {
-    assert.equal(cannotDo(dir("dev", "/srv"), "open", of), null);
+    expect(cannotDo(dir("dev", "/srv"), "open", of)).toBeNull();
     // 今のマシンの一覧に無い・つながっていない・古い kisui serve（黙って別のフォルダで始めるので、開かない）
     for (const m of ["gone", "down", "old"])
-      assert.notEqual(cannotDo(dir(m, "/srv"), "open", of), null, m);
+      expect(cannotDo(dir(m, "/srv"), "open", of), m).not.toBeNull();
     // フォルダを決めたペインを足せない kisui serve でも、新しいタブでは開ける
-    assert.equal(cannotDo(dir("noPane", "/srv"), "open", of), null);
+    expect(cannotDo(dir("noPane", "/srv"), "open", of)).toBeNull();
   });
 
   it("パスを今のタブのペインで開けるのは、出している Terminal tab と同じマシンのパスで、つながっていて、kisui serve が古くないときだけ（#610）", () => {
-    assert.equal(cannotDo(dir("dev", "/srv"), "pane", of, "dev"), null);
+    expect(cannotDo(dir("dev", "/srv"), "pane", of, "dev")).toBeNull();
     // 違うマシンのパス（1 つのタブに 1 つのマシン）。理由に、両方のマシンの名前を出す
     const why = cannotDo(dir("other", "/srv"), "pane", of, "dev");
-    assert.match(why ?? "", /other/);
-    assert.match(why ?? "", /dev/);
+    expect(why ?? "").toMatch(/other/);
+    expect(why ?? "").toMatch(/dev/);
     // Terminal tab を出していない（Browser tab・Database tab を出している・タブが無い）
-    assert.notEqual(cannotDo(dir("dev", "/srv"), "pane", of, undefined), null);
-    assert.notEqual(cannotDo(dir("dev", "/srv"), "pane", of), null);
+    expect(cannotDo(dir("dev", "/srv"), "pane", of, undefined)).not.toBeNull();
+    expect(cannotDo(dir("dev", "/srv"), "pane", of)).not.toBeNull();
     // 同じマシンでも、一覧に無い・つながっていない・古い kisui serve
     for (const m of ["gone", "down", "old", "noPane"])
-      assert.notEqual(cannotDo(dir(m, "/srv"), "pane", of, m), null, m);
+      expect(cannotDo(dir(m, "/srv"), "pane", of, m), m).not.toBeNull();
     // URL は、ペインでは開けない
-    assert.notEqual(
+    expect(
       cannotDo(url("https://a.example/"), "pane", of, "dev"),
-      null,
-    );
+    ).not.toBeNull();
   });
 });
 
 describe("一覧の Dialog のキー", () => {
   it("選ぶ・開く・OS のブラウザで開く・コピー・足す・消す・キーの一覧", () => {
-    assert.deepEqual(contextKey(key("j")), { kind: "move", to: "next" });
-    assert.deepEqual(contextKey(key("ArrowUp")), { kind: "move", to: "prev" });
-    assert.deepEqual(contextKey(key("G", { shiftKey: true })), {
-      kind: "move",
-      to: "last",
-    });
-    assert.deepEqual(contextKey(key("k", { ctrlKey: true })), {
+    expect(contextKey(key("j"))).toStrictEqual({ kind: "move", to: "next" });
+    expect(contextKey(key("ArrowUp"))).toStrictEqual({
       kind: "move",
       to: "prev",
     });
-    assert.deepEqual(contextKey(key("Enter")), {
+    expect(contextKey(key("G", { shiftKey: true }))).toStrictEqual({
+      kind: "move",
+      to: "last",
+    });
+    expect(contextKey(key("k", { ctrlKey: true }))).toStrictEqual({
+      kind: "move",
+      to: "prev",
+    });
+    expect(contextKey(key("Enter"))).toStrictEqual({
       kind: "action",
       action: "open",
     });
-    assert.deepEqual(contextKey(key("o")), {
+    expect(contextKey(key("o"))).toStrictEqual({
       kind: "action",
       action: "external",
     });
-    assert.deepEqual(contextKey(key("p")), { kind: "action", action: "pane" });
-    assert.deepEqual(contextKey(key("y")), { kind: "action", action: "copy" });
-    assert.deepEqual(contextKey(key("d")), {
+    expect(contextKey(key("p"))).toStrictEqual({
+      kind: "action",
+      action: "pane",
+    });
+    expect(contextKey(key("y"))).toStrictEqual({
+      kind: "action",
+      action: "copy",
+    });
+    expect(contextKey(key("d"))).toStrictEqual({
       kind: "action",
       action: "remove",
     });
-    assert.deepEqual(contextKey(key("a")), { kind: "add" });
-    assert.deepEqual(contextKey(key("A")), null);
-    assert.deepEqual(contextKey(key("?", { shiftKey: true })), {
+    expect(contextKey(key("a"))).toStrictEqual({ kind: "add" });
+    expect(contextKey(key("A"))).toStrictEqual(null);
+    expect(contextKey(key("?", { shiftKey: true }))).toStrictEqual({
       kind: "help",
     });
   });
 
   it("修飾キーを重ねたもの・変換の確定の Enter は受けない", () => {
-    assert.equal(contextKey(key("Enter", { shiftKey: true })), null);
-    assert.equal(contextKey(key("Enter", { metaKey: true })), null);
-    assert.equal(contextKey(key("d", { ctrlKey: true })), null);
-    assert.equal(contextKey(key("y", { altKey: true })), null);
-    assert.equal(contextKey(key("Enter", { isComposing: true })), null);
-    assert.equal(contextKey(key("Enter", { keyCode: 229 })), null);
-    assert.equal(contextKey(key("x")), null);
+    expect(contextKey(key("Enter", { shiftKey: true }))).toBeNull();
+    expect(contextKey(key("Enter", { metaKey: true }))).toBeNull();
+    expect(contextKey(key("d", { ctrlKey: true }))).toBeNull();
+    expect(contextKey(key("y", { altKey: true }))).toBeNull();
+    expect(contextKey(key("Enter", { isComposing: true }))).toBeNull();
+    expect(contextKey(key("Enter", { keyCode: 229 }))).toBeNull();
+    expect(contextKey(key("x"))).toBeNull();
   });
 
   it("足す入力欄は、修飾キーの無い Enter（変換の確定ではないもの）で登録する", () => {
-    assert.equal(contextEntryKey(key("Enter")), "submit");
-    assert.equal(contextEntryKey(key("Enter", { isComposing: true })), null);
-    assert.equal(contextEntryKey(key("Enter", { keyCode: 229 })), null);
-    assert.equal(contextEntryKey(key("Enter", { shiftKey: true })), null);
-    assert.equal(contextEntryKey(key("a")), null);
+    expect(contextEntryKey(key("Enter"))).toBe("submit");
+    expect(contextEntryKey(key("Enter", { isComposing: true }))).toBeNull();
+    expect(contextEntryKey(key("Enter", { keyCode: 229 }))).toBeNull();
+    expect(contextEntryKey(key("Enter", { shiftKey: true }))).toBeNull();
+    expect(contextEntryKey(key("a"))).toBeNull();
   });
 });
 
@@ -523,7 +543,9 @@ describe("今見ているものから作る項目（入力せずに登録する�
     ({ kind: "pane", machine, cwd }) as const;
 
   it("ページの URL と題を、そのまま項目にし、題にはページから取った印を付ける", () => {
-    assert.deepEqual(itemFromSeen(page("https://example.com/a?b=1", "Docs")), {
+    expect(
+      itemFromSeen(page("https://example.com/a?b=1", "Docs")),
+    ).toStrictEqual({
       item: {
         kind: "url",
         url: "https://example.com/a?b=1",
@@ -532,7 +554,7 @@ describe("今見ているものから作る項目（入力せずに登録する�
       },
     });
     // 題の無いページには、印を付けない
-    assert.deepEqual(itemFromSeen(page("https://example.com/", "  ")), {
+    expect(itemFromSeen(page("https://example.com/", "  "))).toStrictEqual({
       item: url("https://example.com/"),
     });
   });
@@ -545,35 +567,31 @@ describe("今見ているものから作る項目（入力せずに登録する�
       titleFrom: "page",
     };
     // 一覧の e（URL かパス・題を入力欄で直す）
-    assert.deepEqual(
+    expect(
       keepTitleFrom(seen, url("https://example.com/b", "Docs")),
-      { ...seen, url: "https://example.com/b" },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({ ...seen, url: "https://example.com/b" });
+    expect(
       keepTitleFrom(seen, url("https://example.com/", "Mine")),
-      url("https://example.com/", "Mine"),
-    );
-    assert.deepEqual(
-      keepTitleFrom(seen, url("https://example.com/")),
+    ).toStrictEqual(url("https://example.com/", "Mine"));
+    expect(keepTitleFrom(seen, url("https://example.com/"))).toStrictEqual(
       url("https://example.com/"),
     );
     // 印の無い項目は、そのまま
-    assert.deepEqual(
+    expect(
       keepTitleFrom(
         url("https://a.example/", "A"),
         url("https://a.example/", "A"),
       ),
-      url("https://a.example/", "A"),
-    );
+    ).toStrictEqual(url("https://a.example/", "A"));
     // 題だけを直す
-    assert.deepEqual(retitled(seen, "Docs"), { item: seen });
-    assert.deepEqual(retitled(seen, "Mine"), {
+    expect(retitled(seen, "Docs")).toStrictEqual({ item: seen });
+    expect(retitled(seen, "Mine")).toStrictEqual({
       item: url("https://example.com/", "Mine"),
     });
   });
 
   it('native 側が読んだ項目の、ページから取った題の印を受ける（題のある "page" だけ。ほかの印の付いた題は捨てる）', () => {
-    assert.deepEqual(
+    expect(
       workspacesOf({
         g0123456789: [
           {
@@ -596,23 +614,22 @@ describe("今見ているものから作る項目（入力せずに登録する�
           },
         ],
       }),
-      {
-        g0123456789: [
-          {
-            kind: "url",
-            url: "https://a.example/",
-            title: "A",
-            titleFrom: "page",
-          },
-          url("https://b.example/"),
-          url("https://c.example/"),
-        ],
-      },
-    );
+    ).toStrictEqual({
+      g0123456789: [
+        {
+          kind: "url",
+          url: "https://a.example/",
+          title: "A",
+          titleFrom: "page",
+        },
+        url("https://b.example/"),
+        url("https://c.example/"),
+      ],
+    });
   });
 
   it("ページの URL と題は見たまま（正しい形かを確かめ、直すのは native 側）", () => {
-    assert.deepEqual(itemFromSeen(page("about:blank", "a\u0007b")), {
+    expect(itemFromSeen(page("about:blank", "a\u0007b"))).toStrictEqual({
       item: {
         kind: "url",
         url: "about:blank",
@@ -623,36 +640,40 @@ describe("今見ているものから作る項目（入力せずに登録する�
   });
 
   it("まだページを開いていないタブ（URL が空）・シークレットのタブは登録しない", () => {
-    assert.ok("error" in itemFromSeen(page("", "New tab")));
-    assert.ok("error" in itemFromSeen(page("https://example.com/", "t", true)));
+    expect("error" in itemFromSeen(page("", "New tab"))).toBeTruthy();
+    expect(
+      "error" in itemFromSeen(page("https://example.com/", "t", true)),
+    ).toBeTruthy();
   });
 
   it("題を外したものは、題の出どころの印も無い", () => {
-    assert.deepEqual(
+    expect(
       untitled({
         kind: "url",
         url: "https://example.com/",
         title: "Docs",
         titleFrom: "page",
       }),
-      url("https://example.com/"),
-    );
-    assert.deepEqual(untitled(dir("dev", "/srv", "S")), dir("dev", "/srv"));
+    ).toStrictEqual(url("https://example.com/"));
+    expect(untitled(dir("dev", "/srv", "S"))).toStrictEqual(dir("dev", "/srv"));
   });
 
   it("ペインの作業ディレクトリは、マシンと一緒に、題なしで項目にする", () => {
-    assert.deepEqual(itemFromSeen(pane("dev", "/srv/app")), {
+    expect(itemFromSeen(pane("dev", "/srv/app"))).toStrictEqual({
       item: dir("dev", "/srv/app"),
     });
   });
 
   it("作業ディレクトリは絶対パスだけ（~ で始まる答え・相対パスは登録しない）", () => {
     for (const p of ["", "srv/app", "~", "~/work"])
-      assert.ok("error" in itemFromSeen(pane("dev", p)), JSON.stringify(p));
+      expect(
+        "error" in itemFromSeen(pane("dev", p)),
+        JSON.stringify(p),
+      ).toBeTruthy();
   });
 
   it("マシンが分からなければ登録しない", () => {
-    assert.ok("error" in itemFromSeen(pane("", "/srv/app")));
+    expect("error" in itemFromSeen(pane("", "/srv/app"))).toBeTruthy();
   });
 });
 
@@ -662,26 +683,23 @@ describe("メモ（#612）", () => {
   const none = () => undefined;
 
   it("id は m と 16 進の 16 字", () => {
-    assert.equal(
-      newMemoId((b) => b.map((_, i) => i * 17)),
-      "m0011223344556677",
-    );
-    assert.match(newMemoId(), /^m[0-9a-f]{16}$/);
-    assert.notEqual(newMemoId(), newMemoId());
+    expect(newMemoId((b) => b.map((_, i) => i * 17))).toBe("m0011223344556677");
+    expect(newMemoId()).toMatch(/^m[0-9a-f]{16}$/);
+    expect(newMemoId()).not.toBe(newMemoId());
   });
 
   it("題から作る。題は打ったまま（正しい形に直すのは native 側）", () => {
-    assert.deepEqual(memoFromEntry("手順", ID), { item: memo });
-    assert.deepEqual(memoFromEntry("  手順 ", ID), {
+    expect(memoFromEntry("手順", ID)).toStrictEqual({ item: memo });
+    expect(memoFromEntry("  手順 ", ID)).toStrictEqual({
       item: { ...memo, title: "  手順 " },
     });
-    assert.deepEqual(memoFromEntry("", ID), {
+    expect(memoFromEntry("", ID)).toStrictEqual({
       item: { kind: "memo", id: ID, title: "" },
     });
   });
 
   it("native 側が読んだもののうち、id の形が違うメモは捨てる。同じ id は 1 つ", () => {
-    assert.deepEqual(
+    expect(
       workspacesOf({
         g0123456789: [
           { kind: "memo", id: ID, title: "手順" },
@@ -691,74 +709,73 @@ describe("メモ（#612）", () => {
           { kind: "memo" },
         ],
       }),
-      { g0123456789: [memo] },
-    );
+    ).toStrictEqual({ g0123456789: [memo] });
   });
 
   it("メモはプレビュー（Enter）・直す（e）・消す（d）だけ。直す（e）はどの種類にも効く", () => {
-    assert.equal(cannotDo(memo, "open", none), null);
-    assert.equal(cannotDo(memo, "edit", none), null);
-    assert.equal(cannotDo(memo, "remove", none), null);
+    expect(cannotDo(memo, "open", none)).toBeNull();
+    expect(cannotDo(memo, "edit", none)).toBeNull();
+    expect(cannotDo(memo, "remove", none)).toBeNull();
     for (const a of ["pane", "external", "copy"] as const)
-      assert.notEqual(cannotDo(memo, a, none), null, a);
+      expect(cannotDo(memo, a, none), a).not.toBeNull();
     for (const a of ["edit", "copy"] as const)
-      assert.equal(cannotDo(url("https://a.example/"), a, none), null, a);
+      expect(cannotDo(url("https://a.example/"), a, none), a).toBeNull();
     // マシンが一覧に無いパスも、直せる（開けないものを、直してから開けるように）
-    assert.equal(
+    expect(
       cannotDo(
         { kind: "path", machine: "gone", path: "/srv", title: "" },
         "edit",
         none,
       ),
-      null,
-    );
+    ).toBeNull();
   });
 
   it("一覧の e は書く、m はメモを足す。中身を出している間は e だけ", () => {
-    assert.deepEqual(contextKey(key("e")), {
+    expect(contextKey(key("e"))).toStrictEqual({
       kind: "action",
       action: "edit",
     });
-    assert.equal(contextKey(key("r")), null);
-    assert.deepEqual(contextKey(key("m")), { kind: "addMemo" });
-    assert.deepEqual(contextKey(key("M")), null);
-    assert.equal(contextKey(key("m", { ctrlKey: true })), null);
-    assert.equal(memoViewKey(key("e")), "edit");
-    assert.equal(memoViewKey(key("e", { metaKey: true })), null);
-    assert.equal(memoViewKey(key("j")), null);
+    expect(contextKey(key("r"))).toBeNull();
+    expect(contextKey(key("m"))).toStrictEqual({ kind: "addMemo" });
+    expect(contextKey(key("M"))).toStrictEqual(null);
+    expect(contextKey(key("m", { ctrlKey: true }))).toBeNull();
+    expect(memoViewKey(key("e"))).toBe("edit");
+    expect(memoViewKey(key("e", { metaKey: true }))).toBeNull();
+    expect(memoViewKey(key("j"))).toBeNull();
   });
 
   it("一覧に出すのは題（無ければ「題の無いメモ」）", () => {
-    assert.equal(itemText(memo), "手順");
-    assert.equal(itemText({ ...memo, title: "" }), "Untitled memo");
+    expect(itemText(memo)).toBe("手順");
+    expect(itemText({ ...memo, title: "" })).toBe("Untitled memo");
   });
 
   it("中身は、改行とタブのほかの制御文字と、文字の向きを変える字を落とし、長さを切る", () => {
-    assert.deepEqual(
+    expect(
       memoShownText("a\r\nb\rc\td\u0000e\u001b[1mf\u202eg\u2066h"),
-      {
-        text: "a\nb\nc\tde[1mfgh",
-        truncated: false,
-      },
-    );
+    ).toStrictEqual({
+      text: "a\nb\nc\tde[1mfgh",
+      truncated: false,
+    });
     const long = memoShownText("あ".repeat(MAX_MEMO_SHOWN + 5));
-    assert.equal(long.truncated, true);
-    assert.equal([...long.text].length, MAX_MEMO_SHOWN);
+    expect(long.truncated).toBe(true);
+    expect([...long.text].length).toBe(MAX_MEMO_SHOWN);
   });
 
   it("native 側の答えは、run（最初の語が絶対パスで、closeOnExit がある）か text だけ", () => {
-    assert.deepEqual(memoOpenFrom({ kind: "text", text: "x" }), {
+    expect(memoOpenFrom({ kind: "text", text: "x" })).toStrictEqual({
       kind: "text",
       text: "x",
     });
-    assert.deepEqual(
+    expect(
       memoOpenFrom({ kind: "run", argv: ["/bin/sh", "-c"], closeOnExit: true }),
-      { kind: "run", argv: ["/bin/sh", "-c"], closeOnExit: true },
-    );
-    assert.deepEqual(
+    ).toStrictEqual({
+      kind: "run",
+      argv: ["/bin/sh", "-c"],
+      closeOnExit: true,
+    });
+    expect(
       memoOpenFrom({ kind: "run", argv: ["/bin/sh"], closeOnExit: false }),
-      { kind: "run", argv: ["/bin/sh"], closeOnExit: false },
-    );
+    ).toStrictEqual({ kind: "run", argv: ["/bin/sh"], closeOnExit: false });
     for (const bad of [
       { kind: "run", argv: ["/bin/sh"] },
       { kind: "run", argv: ["/bin/sh"], closeOnExit: "yes" },
@@ -769,6 +786,6 @@ describe("メモ（#612）", () => {
       "x",
       null,
     ])
-      assert.equal(memoOpenFrom(bad), undefined);
+      expect(memoOpenFrom(bad)).toBeUndefined();
   });
 });

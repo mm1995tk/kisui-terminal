@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { createFieldPort } from "./fieldPort.ts";
 import type { AppSession } from "./link.ts";
@@ -36,7 +35,7 @@ describe("createFieldPort", () => {
     port.start(HANDLERS);
     await settled();
     const at = { workspaceId: "", id: "field-1" };
-    assert.deepEqual(said, [
+    expect(said).toStrictEqual([
       ["app.open", { ...at, field }],
       ["app.send", { ...at, messages: ["a"] }],
       ["app.leave", { ...at, view: 3 }],
