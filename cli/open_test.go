@@ -10,21 +10,19 @@ import (
 
 	"github.com/creack/pty"
 
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestOpen(t *testing.T) {
 	t.Parallel()
-	sh := inPane(t, `{"ok":true}`)
-	sh.checkAsks(
-		"open",
-		asks{[]string{"a.pdf"}, `{"cmd":"open","target":"$PWD/a.pdf"}`},
-		asks{[]string{"https://example.com/a"}, `{"cmd":"open","target":"https://example.com/a"}`},
-		asks{[]string{"--pane", "a.png"}, `{"cmd":"open","target":"$PWD/a.png"}`},
-		asks{[]string{"--app", "editor", "."}, `{"cmd":"open-app","name":"editor","target":"$PWD","env":["PATH=$DIR/bin"]}`},
-		asks{[]string{"a.go", "--text"}, `{"cmd":"open-app","name":"editor","target":"$PWD/a.go","env":["PATH=$DIR/bin"]}`},
-	)
-	checkUsage(t, "open", dict.Current().OpenUsage(), nil, []string{""}, []string{"a", "b"})
+	sh := clitest.InPane(t, `{"ok":true}`)
+	sh.CheckAsks(`{"cmd":"open","target":"$PWD/a.pdf"}`, "open", "a.pdf")
+	sh.CheckAsks(`{"cmd":"open","target":"https://example.com/a"}`, "open", "https://example.com/a")
+	sh.CheckAsks(`{"cmd":"open","target":"$PWD/a.png"}`, "open", "--pane", "a.png")
+	sh.CheckAsks(`{"cmd":"open-app","name":"editor","target":"$PWD","env":["PATH=$DIR/bin"]}`, "open", "--app", "editor", ".")
+	sh.CheckAsks(`{"cmd":"open-app","name":"editor","target":"$PWD/a.go","env":["PATH=$DIR/bin"]}`, "open", "a.go", "--text")
+	clitest.CheckUsage(t, "open", dict.Current().OpenUsage(), nil, []string{""}, []string{"a", "b"})
 }
 
 // An image is shown in the terminal the command writes to, and asks for a pane
@@ -36,8 +34,8 @@ func TestOpenImageInTheTerminal(t *testing.T) {
 		t.Skip("no pty:", err)
 	}
 	t.Cleanup(func() { ptmx.Close(); slave.Close() })
-	sh := inPane(t, `{"ok":true}`)
-	f, err := os.Create(filepath.Join(sh.cwd, "a.png"))
+	sh := clitest.InPane(t, `{"ok":true}`)
+	f, err := os.Create(filepath.Join(sh.Cwd, "a.png"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,9 +43,9 @@ func TestOpenImageInTheTerminal(t *testing.T) {
 	if err := png.Encode(f, image.NewRGBA(image.Rect(0, 0, 4, 2))); err != nil {
 		t.Fatal(err)
 	}
-	cmd := sh.command("open", "a.png")
+	cmd := sh.Command("open", "a.png")
 	cmd.Stdout = slave
-	if r := sh.run(cmd); r.code != 0 || r.err != "" || sh.requests() != nil {
+	if r := sh.Run(cmd); r.Code != 0 || r.Err != "" || sh.Requests() != nil {
 		t.Errorf("%+v", r)
 	}
 	got := make([]byte, 4096)
@@ -55,5 +53,5 @@ func TestOpenImageInTheTerminal(t *testing.T) {
 	if err != nil || !strings.HasPrefix(string(got[:n]), "\x1b_Ga=T,f=100,") {
 		t.Errorf("the terminal got %q %v", got[:n], err)
 	}
-	sh.checkAsks("open", asks{[]string{"a.png"}, `{"cmd":"open","target":"$PWD/a.png"}`})
+	sh.CheckAsks(`{"cmd":"open","target":"$PWD/a.png"}`, "open", "a.png")
 }

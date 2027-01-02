@@ -160,6 +160,17 @@ linters:
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal
               desc: dict は、このリポジトリのほかのパッケージを import しない
+        # kisui のコマンドを打つテストの補助（cli/clitest）を import するのは、テストだけ
+        cli-test-helpers:
+          list-mode: lax
+          files:
+            - "${base-path}/cli/**"
+            - "${base-path}/cmd/**"
+            - "${base-path}/apps/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/cli/clitest
+              desc: テストの補助は、テストだけが import する
         # テストの補助を import するのは、テストだけ。補助を足したら、ここにも足す
         editor-test-helpers:
           list-mode: lax

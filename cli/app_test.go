@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/cli"
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/cli/subcommand"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/dict"
@@ -54,23 +55,23 @@ var apps = cli.Apps{
 // app writes to out, and its exit code at the end.
 func TestApp(t *testing.T) {
 	t.Parallel()
-	sh := outside(t)
+	sh := clitest.Outside(t)
 	for _, c := range []struct {
 		args []string
 		in   string
-		want result
+		want clitest.Result
 	}{
-		{[]string{"cat", "a", "b", "c"}, "{}\n", result{code: 3, out: "{}\n" + apphost.AppExitLine(3), err: "a stray line\n"}},
+		{[]string{"cat", "a", "b", "c"}, "{}\n", clitest.Result{Code: 3, Out: "{}\n" + apphost.AppExitLine(3), Err: "a stray line\n"}},
 		// one that takes the place of another gets what that one left before the messages
-		{[]string{apphost.AppResumeFlag, "again", "a"}, "{\"was\":1}\n{}\n", result{
-			code: 0, out: `"{\"was\":1}\n" then "{}\n", ["a"]` + "\n" + apphost.AppExitLine(0), err: "",
+		{[]string{apphost.AppResumeFlag, "again", "a"}, "{\"was\":1}\n{}\n", clitest.Result{
+			Code: 0, Out: `"{\"was\":1}\n" then "{}\n", ["a"]` + "\n" + apphost.AppExitLine(0), Err: "",
 		}},
-		{[]string{"noprogram"}, "", result{code: 1, out: "", err: dict.Current().AppUnknown("noprogram") + "\n"}},
-		{[]string{"nope"}, "", result{code: 1, out: "", err: dict.Current().AppUnknown("nope") + "\n"}},
+		{[]string{"noprogram"}, "", clitest.Result{Code: 1, Out: "", Err: dict.Current().AppUnknown("noprogram") + "\n"}},
+		{[]string{"nope"}, "", clitest.Result{Code: 1, Out: "", Err: dict.Current().AppUnknown("nope") + "\n"}},
 	} {
-		cmd := sh.command(append([]string{"app"}, c.args...)...)
+		cmd := sh.Command(append([]string{"app"}, c.args...)...)
 		cmd.Stdin = strings.NewReader(c.in)
-		if got := sh.run(cmd); got != c.want {
+		if got := sh.Run(cmd); got != c.want {
 			t.Errorf("kisui app %q: %+v, want %+v", c.args, got, c.want)
 		}
 	}

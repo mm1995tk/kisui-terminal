@@ -14,29 +14,28 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestProxyWindow(t *testing.T) {
 	t.Parallel()
-	window(t, `{}`).checkAsks(
-		"proxy",
-		asks{[]string{"panel", "t"}, `{"cmd":"window","command":"proxy.panel","args":{"tab":"t"}}`},
-		asks{[]string{"close", "t"}, `{"cmd":"window","command":"proxy.close","args":{"tab":"t"}}`},
-		asks{[]string{"stop", "t"}, `{"cmd":"window","command":"proxy.stop","args":{"tab":"t"}}`},
-		asks{[]string{"hold", "t"}, `{"cmd":"window","command":"proxy.hold","args":{"tab":"t"}}`},
-		asks{[]string{"hold", "--off", "t"}, `{"cmd":"window","command":"proxy.hold","args":{"tab":"t","off":true}}`},
-	)
+	sh := clitest.Window(t, `{}`)
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.panel","args":{"tab":"t"}}`, "proxy", "panel", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.close","args":{"tab":"t"}}`, "proxy", "close", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.stop","args":{"tab":"t"}}`, "proxy", "stop", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.hold","args":{"tab":"t"}}`, "proxy", "hold", "t")
+	sh.CheckAsks(`{"cmd":"window","command":"proxy.hold","args":{"tab":"t","off":true}}`, "proxy", "hold", "--off", "t")
 	d := dict.Current()
-	checkUsage(t, "proxy panel", d.ProxyPanelUsage(), nil, []string{"a", "b"})
-	checkUsage(t, "proxy close", d.ProxyCloseUsage(), []string{"--off", "a"})
-	checkUsage(t, "proxy stop", d.ProxyStopUsage(), []string{""})
-	checkUsage(t, "proxy hold", d.ProxyHoldUsage(), []string{"--off"}, []string{"--on", "a"})
+	clitest.CheckUsage(t, "proxy panel", d.ProxyPanelUsage(), nil, []string{"a", "b"})
+	clitest.CheckUsage(t, "proxy close", d.ProxyCloseUsage(), []string{"--off", "a"})
+	clitest.CheckUsage(t, "proxy stop", d.ProxyStopUsage(), []string{""})
+	clitest.CheckUsage(t, "proxy hold", d.ProxyHoldUsage(), []string{"--off"}, []string{"--on", "a"})
 }
 
 func TestProxyUsage(t *testing.T) {
 	t.Parallel()
-	checkUsage(
+	clitest.CheckUsage(
 		t, "proxy", dict.Current().ProxyUsage(),
 		[]string{"--listen"}, []string{"--listen", "8080"}, []string{"--listen", "127.0.0.1:0", "--listen", "127.0.0.1:0"}, []string{"extra"},
 	)
@@ -44,9 +43,9 @@ func TestProxyUsage(t *testing.T) {
 
 // startProxy runs "kisui proxy <args>" and waits until it has written its
 // introduction. end stops it with Ctrl+C and gives what it printed.
-func startProxy(t *testing.T, sh *shell, args ...string) (intro string, end func() string) {
+func startProxy(t *testing.T, sh *clitest.Shell, args ...string) (intro string, end func() string) {
 	t.Helper()
-	cmd := sh.command(append([]string{"proxy"}, args...)...)
+	cmd := sh.Command(append([]string{"proxy"}, args...)...)
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	stderr, err := cmd.StderrPipe()
@@ -84,9 +83,9 @@ func startProxy(t *testing.T, sh *shell, args ...string) (intro string, end func
 // through the proxy. The path of the certificate authority may have any character.
 func TestProxyIntroduction(t *testing.T) {
 	t.Parallel()
-	sh := outside(t)
-	state := filepath.Join(sh.home, "it's a $HOME")
-	sh.env = append(sh.env, "XDG_STATE_HOME="+state)
+	sh := clitest.Outside(t)
+	state := filepath.Join(sh.Home, "it's a $HOME")
+	sh.Env = append(sh.Env, "XDG_STATE_HOME="+state)
 	intro, end := startProxy(t, sh)
 	defer end()
 	vars, err := exec.Command("/bin/sh", "-c", intro+`printf '%s\n' "$HTTPS_PROXY" "$SSL_CERT_FILE" "$NODE_EXTRA_CA_CERTS"`).CombinedOutput()
@@ -139,7 +138,7 @@ func get(t *testing.T, intro, target string, body []byte) {
 func TestProxyPrintsExchanges(t *testing.T) {
 	t.Parallel()
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(make([]byte, 1536)) }))
-	intro, end := startProxy(t, outside(t), "--listen", "127.0.0.1:0")
+	intro, end := startProxy(t, clitest.Outside(t), "--listen", "127.0.0.1:0")
 	get(t, intro, site.URL+"/a?b=1", nil)
 	site.Close()
 	get(t, intro, site.URL+"/", nil)
@@ -166,7 +165,7 @@ func TestProxyVerbose(t *testing.T) {
 		_, _ = io.WriteString(w, "{\"ok\":true}\n")
 	}))
 	t.Cleanup(site.Close)
-	intro, end := startProxy(t, outside(t), "--verbose")
+	intro, end := startProxy(t, clitest.Outside(t), "--verbose")
 	get(t, intro, site.URL+"/", bytes.Repeat([]byte{0, 255}, 1024))
 	got := end()
 	for _, want := range []string{"\n> Accept: */*\n", "\n> " + dict.Current().ProxyBodyBinary("2.0kB") + "\n>\n< ", "\n< Content-Type: application/json\n", "\n< {\"ok\":true}\n<\n"} {

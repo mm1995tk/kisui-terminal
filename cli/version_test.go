@@ -1,6 +1,10 @@
 package cli_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
+)
 
 // The version of a commit after the latest tag (a pseudo-version) is shown as
 // that tag and "+".
@@ -17,10 +21,10 @@ func TestVersion(t *testing.T) {
 		{"v0.2.0", "", "", "v0.2.0"},
 		{"0.2.0", "1dfbcec", "", "v0.2.0 (1dfbcec)"},
 	} {
-		sh := outside(t)
-		sh.env = append(sh.env, kisuiVersion+"="+c.v, kisuiRevision+"="+c.commit+" "+c.ch)
+		sh := clitest.Outside(t)
+		sh.Env = append(sh.Env, kisuiVersion+"="+c.v, kisuiRevision+"="+c.commit+" "+c.ch)
 		for _, flag := range []string{"-v", "--version"} {
-			if r := sh.kisui(flag); r != (result{code: 0, out: "kisui " + c.want + "\n", err: ""}) {
+			if r := sh.Kisui(flag); r != (clitest.Result{Code: 0, Out: "kisui " + c.want + "\n", Err: ""}) {
 				t.Errorf("%+v: %s prints %+v", c, flag, r)
 			}
 		}

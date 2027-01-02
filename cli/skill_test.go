@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
@@ -24,7 +25,7 @@ func TestSkillCoversCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	checked := 0
-	for l := range strings.Lines(outside(t).kisui("--help").out) {
+	for l := range strings.Lines(clitest.Outside(t).Kisui("--help").Out) {
 		l, ok := strings.CutPrefix(l, "  kisui ")
 		if !ok {
 			continue
@@ -49,22 +50,22 @@ func TestSkillInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sh := outside(t)
-	given := filepath.Join(sh.home, "a", "b")
+	sh := clitest.Outside(t)
+	given := filepath.Join(sh.Home, "a", "b")
 	for _, c := range []struct {
 		args []string
 		dir  string
 	}{
-		{nil, filepath.Join(sh.home, ".claude", "skills", "kisui-terminal")},
+		{nil, filepath.Join(sh.Home, ".claude", "skills", "kisui-terminal")},
 		{[]string{given}, given},
 	} {
 		path := filepath.Join(c.dir, "SKILL.md")
-		if r := sh.kisui(append([]string{"skill", "install"}, c.args...)...); r != (result{code: 0, out: dict.Current().SkillInstallWritten(path) + "\n", err: ""}) {
+		if r := sh.Kisui(append([]string{"skill", "install"}, c.args...)...); r != (clitest.Result{Code: 0, Out: dict.Current().SkillInstallWritten(path) + "\n", Err: ""}) {
 			t.Errorf("skill install %q: %+v", c.args, r)
 		}
 		if got, err := os.ReadFile(path); err != nil || string(got) != string(skill) {
 			t.Errorf("skill install %q wrote another text: %v", c.args, err)
 		}
 	}
-	checkUsage(t, "skill install", dict.Current().SkillInstallUsage(), []string{"a", "b"})
+	clitest.CheckUsage(t, "skill install", dict.Current().SkillInstallUsage(), []string{"a", "b"})
 }

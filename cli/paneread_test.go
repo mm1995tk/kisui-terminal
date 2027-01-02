@@ -3,13 +3,17 @@ package cli_test
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
 func TestPaneRead(t *testing.T) {
 	t.Parallel()
-	sh := inPane(t, `{"ok":true,"id":"t3","text":"a\n  b\n"}`)
-	for _, c := range []asks{
+	sh := clitest.InPane(t, `{"ok":true,"id":"t3","text":"a\n  b\n"}`)
+	for _, c := range []struct {
+		args    []string
+		request string
+	}{
 		{[]string{"foo"}, `{"cmd":"read","to":"foo"}`},
 		{[]string{"foo", "--lines", "200"}, `{"cmd":"read","to":"foo","lines":200}`},
 		{[]string{"--lines=5", "t3"}, `{"cmd":"read","to":"t3","lines":5}`},
@@ -18,12 +22,12 @@ func TestPaneRead(t *testing.T) {
 		{[]string{"bar", "--machine=local", "--lines", "3"}, `{"cmd":"read","to":"bar","machine":"local","lines":3}`},
 	} {
 		args := append([]string{"pane", "read"}, c.args...)
-		if r := sh.kisui(args...); r != (result{code: 0, out: "a\n  b\n", err: ""}) {
+		if r := sh.Kisui(args...); r != (clitest.Result{Code: 0, Out: "a\n  b\n", Err: ""}) {
 			t.Errorf("kisui %q: %+v", args, r)
 		}
-		sh.checkAsked(args, c.request)
+		sh.CheckAsked(args, c.request)
 	}
-	checkUsage(
+	clitest.CheckUsage(
 		t, "pane read", dict.Current().PaneReadUsage(),
 		nil, []string{""}, []string{"foo", "bar"}, []string{"--", "a", "b"}, []string{"foo", "--json"},
 		[]string{"foo", "--lines"}, []string{"foo", "--lines", "-1"}, []string{"foo", "--lines", "x"}, []string{"foo", "--lines=1", "--lines=2"},
