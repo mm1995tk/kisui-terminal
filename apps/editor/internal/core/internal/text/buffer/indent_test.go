@@ -42,13 +42,11 @@ func TestIndentOfAText(t *testing.T) {
 		{name: "a unit in a file of tabs", file: "a.x", text: tabs, unit: "  ", width: 0, want: "  ", level: 2},
 		{name: "a unit of a tab and a width", file: "a.x", text: two, unit: "\t", width: 8, want: "\t", level: 8},
 		{name: "one tab in a file of spaces", file: "a.x", text: "a {\n  b\n  c\n\td\n}\n", unit: "", width: 2, want: "  ", level: 2},
+		{name: "blank lines of spaces in a file of tabs", file: "a.x", text: "a {\n\tb\n  \n  \n}\n", unit: "", width: 2, want: "\t", level: 2},
 		{name: "a language of tabs", file: "a.go", text: "var s = `\n  a\n  b`\n", unit: "", width: 0, want: "\t", level: 4},
 	} {
 		b := opened(t, c.file, c.text)
-		b.SetTabWidth(c.width)
-		if c.unit != "" {
-			b.SetIndentUnit(c.unit)
-		}
+		b.SetIndent(c.unit, c.width)
 		if err := b.Reload(); err != nil {
 			t.Fatal(err)
 		}
@@ -65,7 +63,7 @@ func TestIndentOfAText(t *testing.T) {
 // where the mouse is.
 func TestCursorInTabsOfAWidth(t *testing.T) {
 	b := opened(t, "a.go", "\t\tab\n    cd\n")
-	b.SetTabWidth(2)
+	b.SetIndent("", 2)
 	b.Cur = buffer.Pos{Row: 0, Col: 3}
 	if got := b.VisualCol(b.Cur); got != 5 {
 		t.Errorf("the cursor is at column %d, want 5", got)
@@ -83,7 +81,7 @@ func TestCursorInTabsOfAWidth(t *testing.T) {
 func TestIndentAndOutdentAreOneLevel(t *testing.T) {
 	text := "a {\n  b {\n    c\n  }\n}\n"
 	b := opened(t, "a.ts", text)
-	b.SetTabWidth(2)
+	b.SetIndent("", 2)
 	b.Cur = buffer.Pos{Row: 2, Col: 0}
 	b.Outdent()
 	if got, want := b.Text(), strings.Replace(text, "    c", "  c", 1); got != want {

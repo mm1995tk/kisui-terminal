@@ -76,3 +76,38 @@ func TestIndentOfAFile(t *testing.T) {
 		}
 	}
 }
+
+// The settings that are read again replace the ones before in a file that is open: what
+// they no longer say is gone.
+func TestIndentOfAnOpenFileFollowsTheSettings(t *testing.T) {
+	language := func(unit string, width int) *settings.Language {
+		l := settings.Language{
+			Name: "x", LanguageID: "", FileTypes: nil, Globs: nil, Roots: nil, Servers: nil, ServersChosen: false, Formatter: nil, TabWidth: width, IndentUnit: unit,
+		}
+		return &l
+	}
+	for _, c := range []struct {
+		name, text    string
+		before, after *settings.Language
+		unit          string
+		tab           int
+	}{
+		{name: "a width for a unit", text: "a\n    b\n", before: language("    ", 4), after: language("", 2), unit: "  ", tab: 2},
+		{name: "no unit in a file of tabs", text: "a\n\tb\n", before: language("  ", 2), after: language("", 4), unit: "\t", tab: 4},
+		{name: "no unit of a tab in a file of spaces", text: "a\n  b\n", before: language("\t", 8), after: language("", 2), unit: "  ", tab: 2},
+		{name: "no language", text: "a\n", before: language("  ", 2), after: nil, unit: "    ", tab: 4},
+	} {
+		path := filepath.Join(t.TempDir(), "a.x")
+		write(t, path, c.text)
+		b, err := buffer.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tab := desk.NewTab(b)
+		tab.Speak(c.before)
+		tab.Speak(c.after)
+		if unit, width := b.IndentUnit(), b.TabWidth(); unit != c.unit || width != c.tab {
+			t.Errorf("%s: the indent is %q with tabs of %d, want %q with tabs of %d", c.name, unit, width, c.unit, c.tab)
+		}
+	}
+}
