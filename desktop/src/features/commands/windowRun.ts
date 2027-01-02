@@ -10,7 +10,7 @@
 // window.run は頼んだ Machine の serve が作る通知なので、リモートの Machine を自由にできる者は、kisui を通さずにどんな中身でも
 // 送れる。だから受け持ちは、既定では手元の PC の Pane の頼みだけを受ける（ほかは createWindowRun が断る）。リモートの Machine の
 // Pane の頼みも受ける受け持ちは remote: true を書き、caller.from（通知を送ってきた serve の Machine。Window が接続から決める）と
-// 手元の設定だけで、届いてよいかを決める（sessions/machines.ts の windowReachAllowed）。args は、型を確かめてから使う（argString など）。
+// 手元の設定だけで、届いてよいかを決める（sessions/machine_reach.ts の windowReachAllowed）。args は、型を確かめてから使う（argString など）。
 import { T } from "../../i18n/index.ts";
 import { LOCAL } from "../sessions/native.ts";
 import type {

@@ -10,7 +10,7 @@
 //     （強めた権限は、エージェントが自分で上げられない）。db.elevateEnd（強めた権限を今すぐ終える）は、弱める向きなので作る。
 //   - db.tree（キーを Sidebar の schema tree に移す）：フォーカスを動かすだけ。
 //
-// 届く範囲：Database tab は手元の PC の Tab として扱う（`kisui tab` と同じ。sessions/machines.ts の windowReachAllowed）。
+// 届く範囲：Database tab は手元の PC の Tab として扱う（`kisui tab` と同じ。sessions/machine_reach.ts の windowReachAllowed）。
 //   - 手元の PC の Pane からは、いつでも届く。
 //   - リモートの Machine の Pane からは、Window の前の人が時間を決めて許している間（paneGrant.ts。Machine の Dialog の `p`）だけ届く。
 //     許していなければ、一覧にも出さず、指されたら「無い」ときと同じ文で断る。`open` も、同じ許しが要る。
@@ -31,7 +31,7 @@ import {
   type WindowCommandTable,
 } from "#desktop/features/commands/windowRun.ts";
 import type { Sessions } from "#desktop/features/sessions/controller.ts";
-import { windowReachAllowed } from "#desktop/features/sessions/machines.ts";
+import { windowReachAllowed } from "#desktop/features/sessions/machine_reach.ts";
 import { LOCAL } from "#desktop/features/sessions/native.ts";
 import {
   gwsByRef,

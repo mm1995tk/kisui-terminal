@@ -5,7 +5,7 @@
 // 調整も受け手が 1 つである前提）。Detached Window の画面は、native 側（native/src/detached_term.rs）を通して、Main Window の画面に
 // 中継してもらう。画面どうしは直に知らせを送り合わない。
 //
-//   Detached Window の画面（DetachedTermClient）──▶ native 側（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
+//   Detached Window の画面（DetachedTermClient。detached_relay-client.ts）──▶ native 側（確かめる）──▶ Main Window の画面（TermRelay）──▶ kisui serve
 //   Detached Window の画面（DetachedTermClient）◀── native 側（確かめる）◀── Main Window の画面（TermRelay）◀── kisui serve
 //
 // - Detached Window の画面は、ターミナルの持ち物（TermGroup・PaneProgram）をそのまま使う。それらが kisui serve に頼む口（TermPort）を、
@@ -18,8 +18,8 @@
 // - 中継するのは、そのタブのペインのものだけ（1 つの Window が、並べた Terminal tab を 2 つ以上持つことがある。#753）。使える要求と、ペインがそのタブのものかは、native 側が確かめる（画面の言い分は使わない）。
 //   人に聞く Dialog になる知らせ（ssh の質問・ペインへの操作の確認など）は中継しないので、Main Window の画面だけが受ける。
 //
-// DOM も Tauri も使わない。native 側とのやりとりは受け口（DetachedTermOs・TermRelayOs）で受け取り、本物は
-// infrastructure/tauri/detachedTerm.ts にある。
+// ここにあるのは、画面どうしの取り決めと、Main Window の画面の側。DOM も Tauri も使わない。native 側とのやりとりは受け口
+// （DetachedTermOs・TermRelayOs）で受け取り、本物は infrastructure/tauri/detachedTerm.ts にある。
 
 import { Batcher } from "../batcher.ts";
 import {
@@ -36,7 +36,7 @@ import type {
 import type { AppEvent, TermEvent } from "../sessions/session.ts";
 import type { AppMethod, AppSession } from "../apps/link.ts";
 import type { TermLayout } from "./group.ts";
-import type { TermMethod, TermPort } from "./program.ts";
+import type { TermMethod } from "./program.ts";
 
 /** 知らせを聞くのをやめる関数。 */
 type Off = () => void;
@@ -83,14 +83,8 @@ export type ToDetached =
   /** そのマシンにつなぎ直した。画面の状態を取り直す */
   | { kind: "connected" };
 
-/** native 側が断ったもの（native 側の Refused）。index は渡した並びの中の位置。 */
-export interface Refused {
-  index: number;
-  id: number | null;
-  reason: string;
-}
-
-function errorObject(e: unknown): ErrorObject {
+/** 失敗を、返事に載せる形にする。 */
+export function errorObject(e: unknown): ErrorObject {
   if (e instanceof RpcError)
     return { code: e.code, message: e.reason, data: e.data };
   return {
@@ -98,225 +92,6 @@ function errorObject(e: unknown): ErrorObject {
     message: e instanceof Error ? e.message : String(e),
   };
 }
-
-// ---- Detached Window の画面の側 ----
-
-/** Detached Window の画面が、自分の Window にある Terminal tab 1 つについて、外（Tauri の native 側）に頼むこと。 */
-export interface DetachedTermOs {
-  /**
-   * 要求と term.ack を、Main Window の画面に中継してもらう。native 側は、そのタブのペインのものだけを通し、断ったものを返す。
-   * この Window がそのタブを持っていなければ失敗する。
-   */
-  send(messages: FromDetached[]): Promise<Refused[]>;
-  /** Main Window の画面が、この Window に渡したもの（届いた順）。 */
-  onMessages(h: (messages: ToDetached[]) => void): Promise<Off>;
-  /**
-   * この Window に Terminal tab が持たされた（native 側の知らせ）。画面が、タブを持たされる前に動き出していると、最初の hello は
-   * native 側に断られるので、この知らせで頼み直す。渡さなければ聞かない。
-   */
-  onHeld?(h: () => void): Promise<Off>;
-}
-
-/** Detached Window の画面が受け取る、タブの状態。 */
-export interface DetachedTermState {
-  workspace: TermLayout | null;
-  connected: boolean;
-}
-
-/**
- * Detached Window の画面の側の中継。ターミナルの持ち物（TermGroup・PaneProgram）が kisui serve に頼む口（TermPort）を、
- * Main Window の画面への中継で満たす。start() のあと、タブの状態（onState）・ターミナルの通知（onEvent）・
- * つなぎ直し（onConnected）が届く。
- */
-export class DetachedTermClient implements TermPort {
-  private readonly os: DetachedTermOs;
-  private readonly out: Batcher<FromDetached>;
-  private nextId = 1;
-  private readonly pending = new Map<
-    number,
-    { resolve: (v: unknown) => void; reject: (e: unknown) => void }
-  >();
-  private readonly stateHandlers = new Set<(s: DetachedTermState) => void>();
-  private readonly eventHandlers = new Set<(e: TermEvent) => void>();
-  private readonly connectedHandlers = new Set<() => void>();
-  private readonly appHandlers = new Set<(e: AppEvent) => void>();
-  private readonly linkHandlers = new Set<(s: { kind: string }) => void>();
-  /** Main Window の画面が、タブのマシンにつながっているか（最後に届いた状態） */
-  private connected = false;
-  private off?: Off;
-  private disposed = false;
-  /** start() で hello を送ったか。それまでは要求を出せない（返事の宛先を、Main Window の画面がまだ知らない） */
-  private started = false;
-  /** この画面（読み込み 1 回分）を見分ける文字。前の画面の要求への遅れた返事を、自分の要求の返事と取り違えないために使う */
-  private readonly me: string;
-
-  constructor(
-    os: DetachedTermOs,
-    /** この画面を見分ける文字（テストで決めるためのもの。省くと作る） */
-    client: string = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
-  ) {
-    this.os = os;
-    this.me = client;
-    this.out = new Batcher<FromDetached>(
-      async (batch) => {
-        const refused = await os.send(batch);
-        // native 側が断った要求（ほかのタブのもの・もう無いペインのもの）は、「無い」として返す
-        // （PaneProgram は、not_found を「ターミナルがもう無い」と扱う）
-        for (const r of refused)
-          if (r.id !== null)
-            this.settle(r.id, {
-              error: { code: ErrorCode.NotFound, message: r.reason },
-            });
-      },
-      (batch, e) => {
-        // native 側に渡せなかった（この Window がタブを持っていない）。待っている要求を失敗させる
-        for (const m of batch)
-          if (m.kind === "request")
-            this.settle(m.id, { error: errorObject(e) });
-      },
-    );
-  }
-
-  /** 聞き始めて、タブの状態を頼む。聞き始める前に届いた状態は受け取れないので、聞き始めたあとで頼む。 */
-  async start(): Promise<void> {
-    const off = await this.os.onMessages((messages) => {
-      for (const m of messages) this.receive(m);
-    });
-    // タブを持たされた知らせで、頼み直す（最初の hello が、タブを持たされる前で断られていたときのため）
-    const offHeld = await this.os.onHeld?.(() => {
-      if (!this.disposed && this.started)
-        this.out.push({ kind: "hello", client: this.me });
-    });
-    const offAll = () => {
-      off();
-      offHeld?.();
-    };
-    if (this.disposed) {
-      offAll();
-      return;
-    }
-    this.off = offAll;
-    this.started = true;
-    this.out.push({ kind: "hello", client: this.me });
-  }
-
-  /** 聞くのをやめ、待っている要求を失敗させる。 */
-  dispose(): void {
-    this.disposed = true;
-    this.off?.();
-    this.off = undefined;
-    const pending = [...this.pending.values()];
-    this.pending.clear();
-    for (const p of pending) p.reject(new Error("the relay is closed"));
-  }
-
-  /** App のペインの口（features/apps/link.ts）を、この中継の上に作るための接続。 */
-  readonly apps: AppSession = ((relay: DetachedTermClient): AppSession => ({
-    get state() {
-      return { kind: relay.connected ? "connected" : "disconnected" };
-    },
-    onState: (h) => {
-      relay.linkHandlers.add(h);
-      return () => relay.linkHandlers.delete(h);
-    },
-    onApp: (h) => {
-      relay.appHandlers.add(h);
-      return () => relay.appHandlers.delete(h);
-    },
-    request: (method, params) => relay.request(method, params),
-    notifyApp: (method, params) => {
-      if (relay.disposed || !relay.started) return;
-      relay.out.push({ kind: "app", method, params });
-    },
-  }))(this);
-
-  request<M extends TermMethod | "media.read" | AppMethod>(
-    method: M,
-    params: Requests[M]["params"],
-  ): Promise<Requests[M]["result"]> {
-    if (this.disposed) return Promise.reject(new Error("the relay is closed"));
-    if (!this.started)
-      return Promise.reject(new Error("the relay has not started"));
-    const id = this.nextId++;
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, {
-        resolve: resolve as (v: unknown) => void,
-        reject,
-      });
-      this.out.push({
-        kind: "request",
-        id,
-        method: method as RelayMethod,
-        params,
-      });
-    });
-  }
-
-  ackTerm(termId: TermId, seq: number): void {
-    if (this.disposed || !this.started) return;
-    this.out.push({ kind: "ack", termId, seq });
-  }
-
-  onState(h: (s: DetachedTermState) => void): Off {
-    this.stateHandlers.add(h);
-    return () => this.stateHandlers.delete(h);
-  }
-
-  onEvent(h: (e: TermEvent) => void): Off {
-    this.eventHandlers.add(h);
-    return () => this.eventHandlers.delete(h);
-  }
-
-  onConnected(h: () => void): Off {
-    this.connectedHandlers.add(h);
-    return () => this.connectedHandlers.delete(h);
-  }
-
-  private settle(
-    id: number,
-    r: { result: unknown } | { error: ErrorObject },
-  ): void {
-    const p = this.pending.get(id);
-    if (!p) return;
-    this.pending.delete(id);
-    if ("error" in r) p.reject(new RpcError(r.error));
-    else p.resolve(r.result);
-  }
-
-  private receive(m: ToDetached): void {
-    switch (m.kind) {
-      case "state":
-        for (const h of [...this.stateHandlers])
-          h({ workspace: m.workspace, connected: m.connected });
-        if (m.connected !== this.connected) {
-          this.connected = m.connected;
-          for (const h of [...this.linkHandlers]) h(this.apps.state);
-        }
-        return;
-      case "reply":
-        // 前の画面（読み込み直す前）の要求への返事は捨てる
-        if (m.client === this.me) this.settle(m.id, m);
-        return;
-      case "event": {
-        const e = { method: m.method, params: m.params } as TermEvent;
-        for (const h of [...this.eventHandlers]) h(e);
-        return;
-      }
-      case "app": {
-        const e = { method: m.method, params: m.params } as AppEvent;
-        for (const h of [...this.appHandlers]) h(e);
-        return;
-      }
-      case "connected":
-        for (const h of [...this.connectedHandlers]) h();
-        return;
-      case "pane":
-        return; // native 側が覚えるためのもの。画面は、term.create の返事で知る
-    }
-  }
-}
-
-// ---- Main Window の画面の側 ----
 
 /** Terminal tab を持つ Window が替わった知らせ。label は、持っている Detached Window（Main Window に戻った・その Window が閉じたら null）。 */
 export interface TermDetachedEvent extends RelayTab {
@@ -630,4 +405,360 @@ export class TermRelay {
       (e) => reply({ error: errorObject(e) }),
     );
   }
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { readFileSync } = await import("node:fs");
+  const { settle } = await import("../../../tests/support/term_port.ts");
+
+  const workspace = (id: string, terms: string[], more = {}): Workspace => ({
+    id,
+    folder: "/w",
+    kind: "cwd",
+    name: id,
+    terms,
+    ...more,
+  });
+  const output = (termId: string, seq = 1) =>
+    ({
+      method: "term.output",
+      params: { termId, seq, data: "YQ==" },
+    }) as const;
+  /** Window d1 が持つタブ。 */
+  const W1 = { machine: "m1", workspace: "w1" };
+  const hello = (client = "c1"): FromDetached => ({ kind: "hello", client });
+  const ask = (
+    id: number,
+    method: RelayMethod,
+    params: object = {},
+  ): FromDetached => ({ kind: "request", id, method, params });
+  const reply = (id: number, r: object, client = "c1") => ({
+    kind: "reply",
+    id,
+    client,
+    ...r,
+  });
+  const state = (terms: string[], more = {}) => ({
+    kind: "state",
+    workspace: { id: "w1", terms, ...more },
+    connected: true,
+  });
+  const NO_TAB = { kind: "state", workspace: null, connected: false };
+
+  /** マシン m1 のタブ w1（t1・t2）と w2（t9）があり、w1 を Window d1 に移した Main Window の側。 */
+  function setup() {
+    const calls: unknown[][] = [];
+    /** kisui serve の返事。Error を返すと断る */
+    const handlers: Record<string, () => unknown> = {};
+    const answer = async (method: string, params: unknown) => {
+      calls.push([method, params]);
+      const r = await handlers[method]?.();
+      if (r instanceof Error) throw r;
+      return r ?? {};
+    };
+    const session: RelaySession & { state: { kind: string } } = {
+      state: { kind: "connected" },
+      request: answer,
+      ackTerm: (termId, seq) => void calls.push(["ack", termId, seq]),
+    };
+    const sessions: Record<string, RelaySession | undefined> = { m1: session };
+    const list: Record<string, Workspace[]> = {
+      m1: [workspace("w1", ["t1", "t2"]), workspace("w2", ["t9"])],
+    };
+    /** Window に渡したもの */
+    const sent: ToDetached[] = [];
+    const released: string[] = [];
+    let changes = 0;
+    const relay = new TermRelay({
+      os: {
+        async deliver(label, tab, messages) {
+          expect([label, tab]).toStrictEqual(["d1", W1]);
+          sent.push(...messages);
+        },
+        release: async ({ workspace }) => void released.push(workspace),
+      },
+      session: (m) => sessions[m],
+      appSession: () => ({
+        request: answer as never,
+        notifyApp: (method, params) => void calls.push([method, params]),
+      }),
+      workspaces: (m) => list[m],
+      onChange: () => changes++,
+    });
+    const move = (label: string | null, tab = W1) =>
+      relay.moved({ ...tab, label });
+    move("d1");
+    return {
+      relay,
+      calls,
+      handlers,
+      session,
+      sessions,
+      list,
+      released,
+      move,
+      changes: () => changes,
+      /** Window d1 の画面から届いたもの */
+      from: (...m: FromDetached[]) => relay.fromDetached("d1", W1, m),
+      /** 前に見たあとに、Window に渡したもの */
+      async sent() {
+        await settle();
+        return sent.splice(0);
+      },
+    };
+  }
+
+  describe("TermRelay", () => {
+    it("Window の画面が動き出したら、タブの状態を渡す。ペインの並びを決める部分だけで、動き出す前は何も渡さず、要求にも答えない", async () => {
+      const t = setup();
+      expect(t.relay.holder("m1", "w1")).toBe("d1");
+      expect(t.relay.holder("m1", "w2")).toBeUndefined();
+      expect(t.changes()).toBe(1);
+      const more = {
+        titles: { t1: "a" },
+        places: { t2: { target: "t1", dir: "down" } },
+        focused: "t2",
+      };
+      t.list.m1 = [workspace("w1", ["t1", "t2"], { branch: "main", ...more })];
+      t.relay.listChanged("m1");
+      t.relay.termEvent("m1", output("t1"));
+      t.from(ask(1, "term.list"));
+      expect(await t.sent()).toStrictEqual([]);
+      expect(t.calls).toStrictEqual([]);
+      t.from(hello());
+      expect(await t.sent()).toStrictEqual([state(["t1", "t2"], more)]);
+    });
+
+    it("そのタブのターミナルと App の知らせだけを、届いた順に渡す。ほかのタブ・ほかのマシンのものは渡さない", async () => {
+      const t = setup();
+      t.from(hello());
+      await t.sent();
+      const exit = (workspaceId: string) =>
+        ({
+          method: "app.exit",
+          params: { workspaceId, id: "x1", code: 0, error: "" },
+        }) as const;
+      for (const [machine, e] of [
+        ["m1", output("t1")],
+        ["m1", output("t9")],
+        ["m2", output("t1")],
+        ["m1", output("t2")],
+      ] as const)
+        t.relay.termEvent(machine, e);
+      for (const ws of ["w1", "w2"]) t.relay.appEvent("m1", exit(ws));
+      expect(await t.sent()).toStrictEqual([
+        { kind: "event", ...output("t1") },
+        { kind: "event", ...output("t2") },
+        { kind: "app", ...exit("w1") },
+      ]);
+    });
+
+    it("一覧が変わったら状態を渡し直す。ペインに関わらない変化では渡し直さない。閉じたターミナルの出力は、もう渡さない", async () => {
+      const t = setup();
+      t.from(hello());
+      await t.sent();
+      t.list.m1 = [
+        workspace("w1", ["t1", "t2"], { branch: "next" }),
+        workspace("w2", ["t9", "t10"]),
+      ];
+      t.relay.listChanged("m1");
+      expect(await t.sent()).toStrictEqual([]);
+      t.list.m1 = [workspace("w1", ["t2"])];
+      t.relay.listChanged("m1");
+      t.relay.termEvent("m1", output("t1"));
+      expect(await t.sent()).toStrictEqual([state(["t2"])]);
+    });
+
+    it("要求と、書き終えた・受け取った知らせを、届いた順に kisui serve へ送る。返事は同じ id で、失敗は理由のコードごと返す", async () => {
+      const t = setup();
+      const error = { code: ErrorCode.NotFound, message: "no such terminal" };
+      t.handlers["term.resize"] = () => new RpcError(error);
+      const at = { workspaceId: "w1", id: "x1" };
+      const input = { termId: "t1", data: "YQ==" };
+      const send = { ...at, messages: ["a"] };
+      t.from(
+        hello(),
+        ask(7, "term.input", input),
+        { kind: "ack", termId: "t1", seq: 42 },
+        ask(8, "term.resize"),
+        ask(9, "app.send", send),
+        { kind: "app", method: "app.ack", params: { ...at, seq: 5 } },
+      );
+      expect(t.calls).toStrictEqual([
+        ["term.input", input],
+        ["ack", "t1", 42],
+        ["term.resize", {}],
+        ["app.send", send],
+        ["app.ack", { ...at, seq: 5 }],
+      ]);
+      const replies = (await t.sent()).slice(1);
+      expect(replies).toStrictEqual(
+        expect.arrayContaining([
+          reply(7, { result: {} }),
+          reply(8, { error: { ...error, data: undefined } }),
+          reply(9, { result: {} }),
+        ]),
+      );
+      expect(replies.length).toBe(3);
+    });
+
+    it("term.list の返事は、そのタブのターミナルだけにする", async () => {
+      const t = setup();
+      const term = (termId: string, workspaceId: string) => ({
+        termId,
+        workspaceId,
+      });
+      const ours = term("t1", "w1");
+      t.handlers["term.list"] = () => ({ terms: [ours, term("t9", "w2")] });
+      t.from(hello(), ask(1, "term.list"));
+      expect((await t.sent())[1]).toStrictEqual(
+        reply(1, { result: { terms: [ours] } }),
+      );
+    });
+
+    it("term.create で足したターミナルは、返事より先に知らせ、一覧が届く前でも出力を渡す", async () => {
+      const t = setup();
+      const result = { termId: "t3", pid: 3, cwd: "/w" };
+      t.handlers["term.create"] = () => result;
+      t.from(hello(), ask(1, "term.create"));
+      expect((await t.sent()).slice(1)).toStrictEqual([
+        { kind: "pane", id: "t3" },
+        reply(1, { result }),
+      ]);
+      t.relay.termEvent("m1", output("t3"));
+      expect((await t.sent()).length).toBe(1);
+    });
+
+    it("返事を待つ間に、画面が読み込み直された・タブが Main Window に戻ったら、返事は渡さない", async () => {
+      const t = setup();
+      const answers: ((v: unknown) => void)[] = [];
+      t.handlers["term.attach"] = () => new Promise((r) => answers.push(r));
+      // 読み込み直した画面の要求の id は、また 1 から始まる
+      t.from(hello("old"), ask(1, "term.attach"));
+      t.from(hello("new"), ask(1, "term.attach"));
+      t.from(ask(2, "term.attach"));
+      await t.sent();
+      answers[0]!({ seq: 111 });
+      expect(await t.sent()).toStrictEqual([]);
+      answers[1]!({ seq: 222 });
+      expect(await t.sent()).toStrictEqual([
+        reply(1, { result: { seq: 222 } }, "new"),
+      ]);
+      t.move(null);
+      answers[2]!({ seq: 333 });
+      expect(await t.sent()).toStrictEqual([]);
+    });
+  });
+
+  describe("TermRelay：タブを持つ Window を閉じる", () => {
+    it("タブが閉じたら（つながっている kisui serve の一覧から消えた）、Window から外す。外れた知らせで忘れる", async () => {
+      const t = setup();
+      t.from(hello());
+      await t.sent();
+      t.list.m1 = [];
+      t.relay.listChanged("m1");
+      expect(t.released).toStrictEqual(["w1"]);
+      expect(await t.sent()).toStrictEqual([NO_TAB]);
+      t.move(null);
+      expect(t.relay.holder("m1", "w1")).toBeUndefined();
+      expect(t.changes()).toBe(2);
+      t.from(hello());
+      t.relay.termEvent("m1", output("t1"));
+      expect(await t.sent()).toStrictEqual([]);
+    });
+
+    it("切れている間は、一覧に無くても閉じず、要求は失敗として返す。つなぎ直したら、状態を渡し直して、画面の状態を取り直させる", async () => {
+      const t = setup();
+      t.session.state = { kind: "reconnecting" };
+      t.handlers["term.input"] = () => new Error("not connected");
+      const { m1 } = t.list;
+      t.list.m1 = [];
+      t.relay.listChanged("m1");
+      t.from(hello(), ask(1, "term.input"));
+      expect(t.released).toStrictEqual([]);
+      const error = {
+        code: ErrorCode.InternalError,
+        message: "not connected",
+      };
+      expect(await t.sent()).toStrictEqual([NO_TAB, reply(1, { error })]);
+      t.list.m1 = m1!;
+      t.session.state = { kind: "connected" };
+      t.relay.sessionChanged("m1");
+      expect(await t.sent()).toStrictEqual([
+        state(["t1", "t2"]),
+        { kind: "connected" },
+      ]);
+    });
+
+    it("接続を外したマシンのタブ・無いタブは、持たせた Window から外す", () => {
+      const t = setup();
+      t.move("d2", { machine: "m1", workspace: "nope" });
+      t.move("d3", { machine: "m9", workspace: "w5" });
+      expect(t.released).toStrictEqual(["nope", "w5"]);
+      t.sessions.m1 = undefined;
+      t.relay.sessionChanged("m1");
+      expect(t.released).toStrictEqual(["nope", "w5", "w1", "nope"]);
+    });
+  });
+
+  /**
+   * 中継する要求の、項目の全部。true は native 側が通すもの、false は Detached Window の画面から送ってはいけないもの。
+   * 要求か項目を protocol.ts に足すと、ここに書くまで型の検査（tsc）が落ちる。true にしたら、native 側の METHODS と
+   * detached_term_methods.json にも足す。
+   */
+  const FIELDS: {
+    [M in RelayMethod]: Record<keyof Requests[M]["params"], boolean>;
+  } = {
+    "term.attach": { termId: true },
+    "term.close": { termId: true, keepRunning: true },
+    // シェルは、Main Window の画面が設定から付ける
+    "term.restart": { termId: true, shell: false },
+    "term.resize": { termId: true, cols: true, rows: true },
+    "term.input": { termId: true, data: true },
+    "term.cd": { termId: true, path: true },
+    "term.putFile": {
+      termId: true,
+      name: true,
+      path: true,
+      data: true,
+      more: true,
+    },
+    "term.list": {},
+    "term.create": {
+      workspaceId: true,
+      cols: true,
+      rows: true,
+      split: true,
+      // シェルと環境変数は、Main Window の画面だけが付ける
+      shell: false,
+      env: false,
+      // Workspace context のパスを開く・プロキシに通して始めるのは、Main Window だけの操作
+      dir: false,
+      proxy: false,
+    },
+    "pane.focus": { workspaceId: true, pane: true },
+    "layout.resize": { workspaceId: true, pane: true, ratio: true },
+    "layout.swap": { workspaceId: true, pane: true, other: true },
+    "extra.close": { workspaceId: true, id: true, force: true },
+    "media.read": { workspaceId: true, id: true, offset: true, length: true },
+    // App の中の欄は、Main Window の画面だけが始める
+    "app.open": { workspaceId: true, id: true, field: false },
+    "app.send": { workspaceId: true, id: true, messages: true },
+  };
+
+  it("native 側は、画面が送る項目を全部通し、送ってはいけない項目は通さない", () => {
+    // native 側が知らない項目を付けると、要求ごと断られ、画面は「もう無い」と受け取る（Cmd+W で閉じなくなった）
+    const native: Record<string, string[]> = JSON.parse(
+      readFileSync("desktop/native/src/detached_term_methods.json", "utf8"),
+    );
+    const sent = Object.entries(FIELDS).map(([m, keys]) => [
+      m,
+      Object.keys(keys)
+        .filter((k) => (keys as Record<string, boolean>)[k])
+        .sort(),
+    ]);
+    for (const keys of Object.values(native)) keys.sort();
+    expect(native).toStrictEqual(Object.fromEntries(sent));
+  });
 }

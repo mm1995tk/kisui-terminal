@@ -8,14 +8,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 import type {
-  DetachedTermOs,
   FromDetached,
-  Refused,
   RelayTab,
   TermDetachedEvent,
   TermRelayOs,
   ToDetached,
 } from "../../features/serve-panes/detachedRelay.ts";
+import type {
+  DetachedTermOs,
+  Refused,
+} from "../../features/serve-panes/detached_relay-client.ts";
 
 /** Window `label`（この画面の Detached Window のラベル）にある Terminal tab `tab` の DetachedTermOs。 */
 export function tauriDetachedTerm(

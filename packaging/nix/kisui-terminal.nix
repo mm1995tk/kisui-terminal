@@ -60,7 +60,7 @@ let
       ../../apps/browser/native/src/browser_favicon.js
       # apps/browser/ui/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
       ../../apps/browser/native/src/browser_keys.js
-      # native 側が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
+      # native 側が通す項目の表（desktop/src/features/serve-panes/detachedRelay.ts のテストが、画面の送る項目と見比べる）
       ../../desktop/native/src/detached_term_methods.json
       # apps/media-viewer/ui/features/media.ts のテストが、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media-viewer/backend/kinds.go

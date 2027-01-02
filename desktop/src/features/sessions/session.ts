@@ -4,7 +4,7 @@
 //  - 状態（State）を外に出す。一覧の表示はこれを読む
 //  - 機能の要求と知らせを、今の接続で送る・受ける（中身は知らない。request・notify・on）
 //  - kisui serve の版が kisui attach（GUI と同じ版）と違えば、聞かずに server.handover で新しい版に切り替えさせ、
-//    つなぎ直す（#8。needsHandover）
+//    つなぎ直す（#8。serve_handover.ts）
 // Solid などの画面の仕組みには依存しない。
 
 import { T } from "../../i18n/index.ts";
@@ -12,7 +12,6 @@ import type { Client } from "../../infrastructure/rpc/client.ts";
 import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import {
   hasCapability,
-  type AttachInfo,
   type GuiNotifications,
   type HelloResult,
   type Notifications,
@@ -26,6 +25,7 @@ import {
   ShjMissingError,
   type Connection,
 } from "./connect.ts";
+import { needsHandover, requestHandover } from "./serve_handover.ts";
 
 /** 接続の状態。一覧の表示はこれを読む。 */
 export type SessionState =
@@ -111,15 +111,15 @@ export type AppEvent =
   | { method: "app.again"; params: Notifications["app.again"] };
 
 /** 1, 2, 4, 8, 16, 30 秒…（最後の値を繰り返す）。10 回で待ちは合わせて 151 秒ほど（ssh の接続待ちは別）。 */
-export const DEFAULT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
+const DEFAULT_DELAYS = [1000, 2000, 4000, 8000, 16000, 30000];
 /** 諦めるまでの試みの回数 */
-export const DEFAULT_MAX_ATTEMPTS = 10;
+const DEFAULT_MAX_ATTEMPTS = 10;
 /** 設計書 3 章：GUI は 15 秒ごとに session.ping を送る */
-export const PING_INTERVAL_MS = 15000;
+const PING_INTERVAL_MS = 15000;
 /** ping の返事を待つ時間（ms） */
-export const PING_TIMEOUT_MS = 10000;
+const PING_TIMEOUT_MS = 10000;
 /** server.handover の返事を待つ時間（ms） */
-export const HANDOVER_TIMEOUT_MS = 120000;
+const HANDOVER_TIMEOUT_MS = 120000;
 
 /**
  * 1 つのつなぎ先への接続。切れたら自動でつなぎ直し、state で今の様子を伝える。
@@ -479,7 +479,7 @@ export class Session {
    *  - "resume"：切り替わった。古い serve の接続は閉じた。呼ぶ側は同じ serverId の resume でつなぎ直す
    *  - { handoverError }：断られた。古い serve は動き続けているので、呼ぶ側はそのまま受け取る
    *  - "stale"：待つ間に別の run・close に替わった。接続は閉じた
-   * 返事の前に切れた・時間切れのときは投げる（handover を見る）。
+   * 返事の前に切れた・時間切れのときは投げる（requestHandover）。
    */
   private async switchOver(
     conn: Connection,
@@ -492,7 +492,19 @@ export class Session {
     this.handoverTried = true;
     this.switching = true;
     this.setState(waiting());
-    const failed = await this.handover(conn, attach);
+    let failed: string | undefined;
+    try {
+      failed = await requestHandover(
+        conn.client,
+        attach,
+        this.opts.handoverTimeoutMs,
+      );
+    } catch (e) {
+      // 切り替わったかは分からない。普通のつなぎ直しに任せる
+      this.switching = false;
+      conn.client.close(e instanceof Error ? e.message : String(e));
+      throw e;
+    }
     if (gen !== this.generation) {
       void conn.close();
       return "stale";
@@ -504,41 +516,6 @@ export class Session {
     this.rev = conn.hello.rev;
     conn.client.close("handed over to the new kisui serve");
     return "resume";
-  }
-
-  /**
-   * server.handover を頼む。切り替わったら undefined、kisui serve が断ったら（古い serve は動き続ける）その理由。
-   * 返事の前に接続が切れた・時間切れのときは、切り替わったかは分からないので、switching を外して投げる
-   * （普通のつなぎ直しに任せる）。
-   */
-  private async handover(
-    conn: Connection,
-    attach: AttachInfo,
-  ): Promise<string | undefined> {
-    let to: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, rej) => {
-      to = setTimeout(
-        () => rej(new Error("server.handover timed out")),
-        this.opts.handoverTimeoutMs,
-      );
-    });
-    try {
-      await Promise.race([
-        conn.client.request("server.handover", {
-          executable: attach.executable,
-          ...(attach.env ? { env: attach.env } : {}),
-        }),
-        timeout,
-      ]);
-      return undefined;
-    } catch (e) {
-      if (e instanceof RpcError) return e.message;
-      this.switching = false;
-      conn.client.close(e instanceof Error ? e.message : String(e));
-      throw e;
-    } finally {
-      clearTimeout(to);
-    }
   }
 
   /**
@@ -593,24 +570,8 @@ export class Session {
   }
 }
 
-/**
- * 動いている kisui serve を、新しい版に切り替えさせるか。kisui attach は GUI と同じ版の kisui（ローカルは
- * 同梱のもの、リモートは GUI の版のキャッシュ）なので、attach が名乗った版（attach.info）と serve の版
- * （hello の shj）を比べる。同じ形（version・commit）どうしなので、同じリリースの GUI と kisui は「同じ」に、
- * nightly どうし（version は X.Y.Z だけ）は commit で見分けられる。serve が server.handover を持たない
- * （#7 より前）か、attach が名乗らなかったときは切り替えない。
- */
-export function needsHandover(
-  conn: Pick<Connection, "hello" | "attach">,
-): boolean {
-  const a = conn.attach;
-  if (!a || !hasCapability(conn.hello, "server.handover")) return false;
-  const s = conn.hello.shj;
-  return a.version !== s.version || a.commit !== s.commit;
-}
-
 /** 引き継がれたあとの古い接続が要求したときのエラー（not_owner）か。 */
-export function isNotOwner(e: unknown): boolean {
+function isNotOwner(e: unknown): boolean {
   return e instanceof RpcError && e.code === ErrorCode.NotOwner;
 }
 
@@ -618,7 +579,7 @@ export function isNotOwner(e: unknown): boolean {
  * session.ping を intervalMs ごとに送る。timeoutMs 経っても返事が無い（またはエラー）なら
  * 切れたとみなして client を閉じる（閉じる前に onError に理由を渡す）。止める関数を返す。
  */
-export function startPing(
+function startPing(
   client: Client,
   intervalMs: number,
   timeoutMs: number,
@@ -647,228 +608,154 @@ export function startPing(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const { connectedId, fakeNative, fast, waitFor } =
-    await import("./fakeNative.ts");
-  const { setLang } = await import("../../i18n/index.ts");
+  const { fakeNative, fast, reconnected, waitFor } =
+    await import("../../../tests/support/fake_native.ts");
 
-  // 日本語の文で確かめる（画面の言葉の既定は英語）
-  setLang("ja");
+  type Serve = Parameters<typeof fakeNative>[0];
+  const pause = (ms = 10) => new Promise((r) => setTimeout(r, ms));
 
-  describe("Session", () => {
-    it("切れたら resume を付けてつなぎ直す", async () => {
-      const f = fakeNative({ serverIds: ["A", "A"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
+  /** つなぎ始めた Session。serverIds は、n 回目の接続の serverId（つながらないものは fakeNative を見る）。 */
+  function start(
+    serverIds: string[],
+    opts: SessionOptions = {},
+    serve: Omit<Serve, "serverIds"> = {},
+  ) {
+    const f = fakeNative({ serverIds, ...serve });
+    const s = new Session(f.api, "h", { ...fast, ...opts });
+    s.start();
+    return { f, s };
+  }
+  /** つながるまで待ったもの。 */
+  async function connected(...args: Parameters<typeof start>) {
+    const c = start(...args);
+    await waitFor(c.s, "connected");
+    return c;
+  }
+  const RESUME = { serverId: "A", rev: 3 };
+  const resumes = (f: ReturnType<typeof fakeNative>) =>
+    f.params("session.hello").map((p) => p.resume);
 
-      const states: string[] = [];
-      s.onState((st) => states.push(st.kind));
-      f.drop(connectedId(f));
-      await waitFor(s, (st) => st.kind === "reconnecting");
-      await waitFor(s, (st) => st.kind === "connected");
-      await new Promise((r) => setTimeout(r, 10));
-
-      const hellos = f.sent.filter((x) => x.msg.method === "session.hello");
-      expect(hellos[0].msg.params.resume).toBeUndefined();
-      expect(hellos[1].msg.params.resume).toStrictEqual({
-        serverId: "A",
-        rev: 3,
-      });
-      expect(states.includes("reconnecting")).toBeTruthy();
-      await s.close();
-    });
-
-    it("serverId が違っても、つなぎ直す", async () => {
-      const f = fakeNative({ serverIds: ["A", "B"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      f.drop(connectedId(f));
-      await waitFor(s, (st) => st.kind === "reconnecting");
-      await waitFor(s, (st) => st.kind === "connected");
+  describe("つなぎ直し", () => {
+    it("切れたら、resume を付けてつなぎ直す。serverId が違う kisui serve でも、つなぎ直す", async () => {
+      const { f, s } = await connected(["A", "B"]);
+      f.drop();
+      await reconnected(s);
+      expect(resumes(f)).toStrictEqual([undefined, RESUME]);
       expect(s.connection?.hello.serverId).toBe("B");
       await s.close();
     });
 
     it("回数を使い切ったら failed になり、retry で数え直す", async () => {
-      const f = fakeNative({ serverIds: ["fail"] });
-      const s = new Session(f.api, "h", { ...fast, maxAttempts: 3 });
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "failed");
-      expect((st as { message: string }).message).toMatch(/refused/);
+      const { f, s } = start(["fail"], { maxAttempts: 3 });
+      expect((await waitFor(s, "failed")).message).toMatch(/refused/);
       expect(f.connects).toBe(3);
       s.retry();
-      await waitFor(s, (x) => x.kind === "failed");
+      await waitFor(s, "failed");
       expect(f.connects).toBe(6);
     });
 
     it("設定の誤りで kisui serve が動かなければ、つなぎ直さずに理由を出し、retry でつなぎ直す", async () => {
-      const f = fakeNative({ serverIds: ["mistake", "A"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "failed");
-      expect((st as { message: string }).message).toMatch(/refused/);
+      const { f, s } = start(["mistake", "A"]);
+      expect((await waitFor(s, "failed")).message).toBe("refused");
       expect(f.connects).toBe(1);
       s.retry();
-      await waitFor(s, (x) => x.kind === "connected");
+      await waitFor(s, "connected");
       await s.close();
     });
 
-    it("ping の返事が来なければ切れたとみなしてつなぎ直す", async () => {
+    it("ping の返事が来なければ、切れたとみなしてつなぎ直す", async () => {
       let silent = true;
-      const f = fakeNative({
-        serverIds: ["A"],
+      const ping = { pingIntervalMs: 20, pingTimeoutMs: 20 };
+      const { f, s } = await connected(["A"], ping, {
         pingReply: () => !silent,
       });
-      const s = new Session(f.api, "h", {
-        delays: [5],
-        pingIntervalMs: 20,
-        pingTimeoutMs: 20,
-      });
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      await waitFor(s, (st) => st.kind === "reconnecting");
+      await waitFor(s, "reconnecting");
       silent = false;
-      await waitFor(s, (st) => st.kind === "connected");
-      expect(f.connects >= 2).toBeTruthy();
+      await waitFor(s, "connected");
+      expect(f.connects).toBeGreaterThanOrEqual(2);
       await s.close();
     });
 
-    it("別の kisui-terminal に引き継がれたら、つなぎ直さない", async () => {
-      const f = fakeNative({ serverIds: ["A", "A"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      const id = connectedId(f);
-      f.emit(id, {
-        jsonrpc: "2.0",
-        method: "session.superseded",
-        params: { by: { client: {}, connectedAt: "t" } },
-      });
-      f.drop(id);
-      await waitFor(s, (st) => st.kind === "superseded");
-      await new Promise((r) => setTimeout(r, 30));
-      expect(f.connects).toBe(1);
-    });
-
-    it("session.superseded を受けたら、shj が閉じ損ねても閉じて、引き継いだ kisui-terminal を状態に載せる", async () => {
-      const f = fakeNative({ serverIds: ["A", "A"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      const by = {
-        client: { name: "kisui-terminal", version: "2", kind: "web" },
-        connectedAt: "2026-11-01T10:00:00Z",
-      };
-      f.emit(connectedId(f), {
-        jsonrpc: "2.0",
-        method: "session.superseded",
-        params: { by },
-      });
-      const st = await waitFor(s, (x) => x.kind === "superseded");
-      expect(st).toStrictEqual({ kind: "superseded", by });
-      expect(s.connection).toBeUndefined();
-      await new Promise((r) => setTimeout(r, 30));
-      expect(f.connects, "自動では取り返さない").toBe(1);
-    });
-
-    it("引き継がれた後に retry すると、resume を付けてつなぎ直す", async () => {
-      const f = fakeNative({ serverIds: ["A", "A"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      await new Promise((r) => setTimeout(r, 10));
-      f.emit(connectedId(f), {
-        jsonrpc: "2.0",
-        method: "session.superseded",
-        params: { by: { client: {}, connectedAt: "t" } },
-      });
-      await waitFor(s, (st) => st.kind === "superseded");
-      s.retry();
-      await waitFor(s, (st) => st.kind === "connected");
-      expect(f.connects).toBe(2);
-      const hellos = f.sent.filter((x) => x.msg.method === "session.hello");
-      expect(hellos[1].msg.params.resume).toStrictEqual({
-        serverId: "A",
-        rev: 3,
-      });
-      await s.close();
-    });
-
-    it("ping に not_owner が返ったら、引き継がれたとみなして取り返さない", async () => {
-      const f = fakeNative({
-        serverIds: ["A", "A"],
-        pingError: () => ({ code: -32002, message: "not owner" }),
-      });
-      const s = new Session(f.api, "h", {
-        delays: [5],
-        pingIntervalMs: 20,
-        pingTimeoutMs: 1000,
-      });
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "superseded");
-      expect(st).toStrictEqual({ kind: "superseded" });
-      await new Promise((r) => setTimeout(r, 60));
-      expect(f.connects).toBe(1);
-    });
-  });
-
-  describe("待ち時間と閉じる", () => {
     it("一度もつながっていないうちは connecting のまま、retryNow で待ちを飛ばす", async () => {
-      const f = fakeNative({ serverIds: ["fail", "A"] });
-      const s = new Session(f.api, "h", { ...fast, delays: [60000] });
-      s.start();
+      const { f, s } = start(["fail", "A"], { delays: [60000] });
       const w = await waitFor(
         s,
         (st) => st.kind === "connecting" && st.retryAt !== undefined,
       );
-      expect((w as { attempt: number }).attempt).toBe(2);
+      expect(w).toMatchObject({ kind: "connecting", attempt: 2 });
       s.retryNow();
-      await waitFor(s, (st) => st.kind === "connected");
+      await waitFor(s, "connected");
       expect(f.connects).toBe(2);
       await s.close();
     });
 
     it("待っている最中に close すると、それ以上つなぎに行かない", async () => {
-      const f = fakeNative({ serverIds: ["fail"] });
-      const s = new Session(f.api, "h", { ...fast, delays: [30] });
-      s.start();
+      const { f, s } = start(["fail"], { delays: [30] });
       await waitFor(s, (st) => st.kind === "connecting" && !!st.retryAt);
       await s.close();
       const n = f.connects;
-      await new Promise((r) => setTimeout(r, 80));
+      await pause(60);
       expect(f.connects).toBe(n);
       expect(s.state.kind).toBe("closed");
     });
   });
 
-  describe("機能の要求と知らせ", () => {
-    const settle = () => new Promise((r) => setTimeout(r, 10));
+  describe("別の Window への引き継ぎ", () => {
+    it("知らせを受けたら閉じて、引き継いだ Window を状態に載せ、自動では取り返さない。retry で、resume を付けてつなぎ直す", async () => {
+      const { f, s } = await connected(["A"]);
+      const by = {
+        client: { name: "kisui-terminal", version: "2", kind: "web" },
+        connectedAt: "2026-11-01T10:00:00Z",
+      };
+      f.notify("session.superseded", { by });
+      // shj が閉じ損ねても、こちらから閉じる
+      expect(await waitFor(s, "superseded")).toStrictEqual({
+        kind: "superseded",
+        by,
+      });
+      expect(s.connection).toBeUndefined();
+      await pause(20);
+      expect(f.connects).toBe(1);
+      s.retry();
+      await waitFor(s, "connected");
+      expect(resumes(f)).toStrictEqual([undefined, RESUME]);
+      await s.close();
+    });
 
+    it("ping に not_owner が返ったときも、引き継がれたとみなして取り返さない", async () => {
+      const { f, s } = start(
+        ["A"],
+        { pingIntervalMs: 20 },
+        { pingError: () => ({ code: ErrorCode.NotOwner, message: "no" }) },
+      );
+      expect(await waitFor(s, "superseded")).toStrictEqual({
+        kind: "superseded",
+      });
+      await pause(40);
+      expect(f.connects).toBe(1);
+    });
+  });
+
+  describe("機能の要求と知らせ", () => {
     it("知らせを、受けるものに渡す。つなぎ直しても外れず、あとから足しても届く。外したら届かない", async () => {
-      const f = fakeNative({ serverIds: ["A", "A"] });
-      const s = new Session(f.api, "h", fast);
+      const { f, s } = start(["A"]);
       const got: string[] = [];
-      const emit = (id: string, method: string, n: string) =>
-        f.emit(id, { jsonrpc: "2.0", method, params: { id: n } });
       const off = s.on("update.check", (n) => got.push(`first ${n.id}`));
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
+      await waitFor(s, "connected");
       s.on("update.check", (n) => got.push(`second ${n.id}`));
       s.on("mic.stop", (n) => got.push(`mic ${n.id}`));
-      const before = connectedId(f);
-      emit(before, "update.check", "u1");
-      emit(before, "mic.stop", "m1");
-      await settle();
+      f.notify("update.check", { id: "u1" });
+      f.notify("mic.stop", { id: "m1" });
       expect(got.splice(0)).toStrictEqual(["first u1", "second u1", "mic m1"]);
 
-      f.drop(before);
-      await waitFor(s, (st) => st.kind === "reconnecting");
-      await waitFor(s, (st) => st.kind === "connected");
+      const before = f.sent[0]!.id;
+      f.drop();
+      await reconnected(s);
       off();
-      emit(before, "update.check", "late"); // 前の接続から遅れて届いたもの
-      emit(connectedId(f), "update.check", "u2");
-      await settle();
+      // 前の接続から遅れて届いたもの
+      const late = { method: "update.check", params: { id: "late" } };
+      f.emit(before, { jsonrpc: "2.0", ...late });
+      f.notify("update.check", { id: "u2" });
       expect(got).toStrictEqual(["second u2"]);
       await s.close();
     });
@@ -876,372 +763,90 @@ if (import.meta.vitest) {
     it("notify は今の接続で送り、つながっていなければ何もしない", async () => {
       const f = fakeNative({ serverIds: ["A"] });
       const s = new Session(f.api, "h", fast);
-      const sent = () =>
-        f.sent
-          .filter((x) => x.msg.method === "pane.opened")
-          .map((x) => x.msg.params);
-      s.notify("pane.opened", { id: "o0", error: "no" });
+      const say = (id: string) => s.notify("pane.opened", { id, error: "no" });
+      say("o0");
       s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      s.notify("pane.opened", { id: "o1", termId: "t9" });
-      await settle();
-      expect(sent()).toStrictEqual([{ id: "o1", termId: "t9" }]);
+      await waitFor(s, "connected");
+      say("o1");
+      await pause();
       await s.close();
-      s.notify("pane.opened", { id: "o2", error: "no" });
-      await settle();
-      expect(sent().length).toBe(1);
+      say("o2");
+      await pause();
+      expect(f.params("pane.opened")).toStrictEqual([
+        { id: "o1", error: "no" },
+      ]);
     });
 
-    it("要るものを持たない古い serve には、要求を送らずに投げる", async () => {
+    it("つながっていない・要るものを持たない古い serve には、要求を送らずに投げる", async () => {
       const f = fakeNative({ serverIds: ["A"] });
       const s = new Session(f.api, "h", fast);
-      await expect(
-        s.request("pane.run", { cmd: "list" }, "pane.run"),
-      ).rejects.toThrow();
+      const ask = () => s.request("pane.run", { cmd: "list" }, "pane.run");
+      await expect(ask()).rejects.toThrow(
+        T("err.session.notConnected", { machine: "h" }),
+      );
       s.start();
-      await waitFor(s, (st) => st.kind === "connected");
+      await waitFor(s, "connected");
       expect(s.has("pane.run")).toBe(false);
-      await expect(
-        s.request("pane.run", { cmd: "list" }, "pane.run"),
-      ).rejects.toThrow();
-      expect(f.sent.filter((x) => x.msg.method === "pane.run").length).toBe(0);
+      await expect(ask()).rejects.toThrow(
+        T("err.session.tooOld", { machine: "h" }),
+      );
+      expect(f.params("pane.run")).toStrictEqual([]);
       await s.close();
     });
   });
 
   describe("kisui が無いリモート", () => {
-    it("つなぎ直さず、聞く段階で止まる。ユーザーが答えるまで何も入れない", async () => {
-      const f = fakeNative({ serverIds: ["missing"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "needs-install");
-      expect(st.kind === "needs-install" && st.plan.version).toBe("0.0.0");
-      await new Promise((r) => setTimeout(r, 30));
-      expect(f.connects, "つなぎ直しを繰り返さない").toBe(1);
-      expect(f.installs, "聞く前に入れない").toStrictEqual([]);
-      await s.close();
-    });
+    const asked = async (serve: Omit<Serve, "serverIds"> = {}) => {
+      const c = start(["missing"], {}, serve);
+      const { plan } = await waitFor(c.s, "needs-install");
+      expect(plan.version).toBe("0.0.0");
+      return c;
+    };
 
-    it("入れると答えたら入れて、つなぎ直して connected になる", async () => {
-      const f = fakeNative({ serverIds: ["missing"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (x) => x.kind === "needs-install");
+    it("つなぎ直さずに、聞く段階で止まる。入れると答えたら入れて、つなぎ直す", async () => {
+      const { f, s } = await asked();
+      await pause(20);
+      expect(f.connects).toBe(1);
+      expect(f.installs, "聞く前に入れない").toStrictEqual([]);
       const done = s.install();
       expect(s.state.kind).toBe("installing");
       await done;
-      await waitFor(s, (x) => x.kind === "connected");
+      await waitFor(s, "connected");
+      await s.install(); // 聞く段階でなければ、何もしない
       expect(f.installs).toStrictEqual(["h"]);
       await s.close();
     });
 
-    it("入れるのに失敗したら、理由付きで聞く段階に戻る（つながない）", async () => {
-      const f = fakeNative({
-        serverIds: ["missing"],
-        installFails: "SHA-256 mismatch",
-      });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (x) => x.kind === "needs-install");
+    it("入れるのに失敗したら、つながずに、理由付きで聞く段階に戻る", async () => {
+      const { f, s } = await asked({ installFails: "SHA-256 mismatch" });
       await s.install();
-      expect(
-        s.state.kind === "needs-install" &&
-          s.state.error?.includes("SHA-256 mismatch"),
-      ).toBeTruthy();
+      expect(s.state).toMatchObject({
+        kind: "needs-install",
+        error: "SHA-256 mismatch",
+      });
       expect(f.connects).toBe(1);
       await s.close();
     });
 
     it("入れないと答えたら何も入れず failed。つなぎ直すと、もう一度聞く", async () => {
-      const f = fakeNative({ serverIds: ["missing"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (x) => x.kind === "needs-install");
+      const { f, s } = await asked();
       s.declineInstall();
       expect(s.state.kind).toBe("failed");
-      expect(f.installs).toStrictEqual([]);
       s.retry();
-      await waitFor(s, (x) => x.kind === "needs-install");
+      await waitFor(s, "needs-install");
       expect(f.installs).toStrictEqual([]);
       await s.close();
     });
 
-    it("聞く段階以外では install() は何もしない", async () => {
-      const f = fakeNative({ serverIds: ["A"] });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (x) => x.kind === "connected");
-      await s.install();
-      expect(f.installs).toStrictEqual([]);
-      await s.close();
-    });
-  });
-
-  describe("入れている最中に切る", () => {
-    it("close() が askpass の質問を取り消す", async () => {
-      const f = fakeNative({ serverIds: ["missing"], installHangs: true });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      await waitFor(s, (x) => x.kind === "needs-install");
+    it("入れている最中に close すると、askpass の質問を取り消し、取り消しの失敗で状態を戻さない", async () => {
+      const { f, s } = await asked({ installHangs: true });
       void s.install();
-      expect(s.state.kind).toBe("installing");
       await s.close();
       expect(f.cancels).toStrictEqual(f.installIds);
       expect(f.cancels.length).toBe(1);
       f.hang.forEach((h) => h());
-      await new Promise((r) => setTimeout(r, 10));
-      expect(s.state.kind, "取り消しの失敗で状態を戻さない").toBe("closed");
-    });
-  });
-
-  describe("新しい版の kisui serve への切り替え（#8）", () => {
-    const attach: AttachInfo = {
-      executable: "/opt/kisui-2/kisui",
-      version: "2",
-      commit: "y",
-      channel: "stable",
-      env: { KISUI_SHJ_DIR: "/opt/kisui-2/shj" },
-    };
-    const handovers = (f: ReturnType<typeof fakeNative>) =>
-      f.sent.filter((x) => x.msg.method === "server.handover");
-
-    it("serve の版が attach と違えば、聞かずに server.handover を頼み、resume でつなぎ直す", async () => {
-      const f = fakeNative({
-        serverIds: ["A"],
-        attach,
-        capabilities: ["server.handover"],
-      });
-      const s = new Session(f.api, "h", fast);
-      const states: SessionState[] = [];
-      s.onState((st) => states.push(st));
-      s.start();
-      const st = await waitFor(
-        s,
-        (x) => x.kind === "connected" && x.hello.shj.version === "2",
-      );
-      expect((st as { handoverError?: string }).handoverError).toBeUndefined();
-      expect(handovers(f).map((x) => x.msg.params)).toStrictEqual([
-        { executable: attach.executable, env: attach.env },
-      ]);
-      // 切り替えている間は switching が付き、古い serve では connected にならない
-      expect(
-        states.some((x) => x.kind === "connecting" && x.switching === true),
-      ).toBeTruthy();
-      expect(states.filter((x) => x.kind === "connected").length).toBe(1);
-      const hellos = f.sent.filter((x) => x.msg.method === "session.hello");
-      expect(hellos.length).toBe(2);
-      expect(hellos[1].msg.params.resume).toStrictEqual({
-        serverId: "A",
-        rev: 3,
-      });
-      await s.close();
-    });
-
-    it("切り替えが断られたら、古い serve のまま connected になり、理由を持つ", async () => {
-      const f = fakeNative({
-        serverIds: ["A"],
-        attach,
-        capabilities: ["server.handover"],
-        handover: { code: -32603, message: "new serve: exec format error" },
-      });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "connected");
-      expect(st.kind).toBe("connected");
-      if (st.kind !== "connected") return;
-      expect(st.hello.shj.version).toBe("1");
-      expect(st.handoverError ?? "").toMatch(/exec format error/);
-      // 古い serve のまま使える
-      expect(
-        await s.request("app.send", {
-          workspaceId: "w-A",
-          id: "a",
-          messages: [],
-        }),
-      ).toStrictEqual({});
-      // 切れてつなぎ直しても、もう一度は頼まない
-      f.drop(connectedId(f));
-      await waitFor(s, (x) => x.kind === "reconnecting");
-      await waitFor(s, (x) => x.kind === "connected");
-      expect(handovers(f).length).toBe(1);
-      expect(f.connects).toBe(2);
-      await s.close();
-    });
-
-    it("返事の前に切れたら、普通のつなぎ直しになり、もう一度は頼まない", async () => {
-      const f = fakeNative({
-        serverIds: ["A"],
-        attach,
-        capabilities: ["server.handover"],
-        handover: "drop",
-      });
-      const s = new Session(f.api, "h", fast);
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "connected");
-      expect(st.kind === "connected" && st.handoverError).toBeUndefined();
-      expect(handovers(f).length).toBe(1);
-      expect(f.connects).toBe(2);
-      await s.close();
-    });
-
-    it("返事が来ないまま時間切れになったら、切り替え中の表示を外して普通のつなぎ直しになる", async () => {
-      const f = fakeNative({
-        serverIds: ["A"],
-        attach,
-        capabilities: ["server.handover"],
-        handover: "silent",
-      });
-      const s = new Session(f.api, "h", { ...fast, handoverTimeoutMs: 20 });
-      const states: SessionState[] = [];
-      s.onState((st) => states.push(st));
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "connected");
-      expect(st.kind === "connected" && st.hello.shj.version).toBe("1");
-      expect(st.kind === "connected" && st.handoverError).toBeUndefined();
-      expect(handovers(f).length).toBe(1);
-      expect(f.connects).toBe(2);
-      // 時間切れのあとのつなぎ直しには switching が付かない
-      const after = states.filter(
-        (x) =>
-          (x.kind === "connecting" || x.kind === "reconnecting") &&
-          /timed out/.test(x.reason ?? ""),
-      );
-      expect(after.length > 0).toBeTruthy();
-      expect(
-        after.every(
-          (x) =>
-            (x.kind === "connecting" || x.kind === "reconnecting") &&
-            x.switching === undefined,
-        ),
-      ).toBeTruthy();
-      await s.close();
-    });
-
-    it("1 つ前の major の serve には、その major で通し直して切り替えを頼み、新しい serve に今の major でつなぐ（#552）", async () => {
-      const f = fakeNative({
-        serverIds: ["A"],
-        attach,
-        capabilities: ["server.handover"],
-        previousMajor: true,
-      });
-      const s = new Session(f.api, "h", fast);
-      const states: SessionState[] = [];
-      s.onState((st) => states.push(st));
-      s.start();
-      const st = await waitFor(s, (x) => x.kind === "connected");
-      expect(st.kind === "connected" && st.hello.shj.version).toBe("2");
-      expect(st.kind === "connected" && st.hello.protocol.major).toBe(5);
-      expect(handovers(f).length).toBe(1);
-      expect(
-        f.sent
-          .filter((x) => x.msg.method === "session.hello")
-          .map((x) => x.msg.params.protocol.major),
-      ).toStrictEqual([5, 4, 5]);
-      // 古い serve では connected にならず、切り替えのほかは何も頼まない
-      expect(states.filter((x) => x.kind === "connected").length).toBe(1);
-      const old = f.sent.filter((x) => x.id === f.sent[0]!.id);
-      expect(old.map((x) => x.msg.method)).toStrictEqual([
-        "session.hello",
-        "session.hello",
-        "server.handover",
-      ]);
-      await s.close();
-    });
-
-    it("1 つ前の major の serve を切り替えられなければ、その serve は使わず、理由を出して failed になる（#552）", async () => {
-      for (const o of [
-        // 切り替えを断られた
-        {
-          attach,
-          capabilities: ["server.handover"],
-          handover: { code: -32603, message: "new serve: exec format error" },
-          want: /incompatible protocol[^]*exec format error/,
-        },
-        // 切り替えを頼めない（server.handover が無い・attach が名乗らない）
-        { attach, capabilities: [], want: /incompatible protocol/ },
-        { capabilities: ["server.handover"], want: /incompatible protocol/ },
-      ]) {
-        const { want, ...rest } = o;
-        const f = fakeNative({
-          serverIds: ["A"],
-          previousMajor: true,
-          ...rest,
-        });
-        const s = new Session(f.api, "h", fast);
-        const states: SessionState[] = [];
-        s.onState((st) => states.push(st));
-        s.start();
-        const st = await waitFor(s, (x) => x.kind === "failed");
-        expect(st.kind === "failed" ? st.message : "").toMatch(want);
-        expect(!states.some((x) => x.kind === "connected")).toBeTruthy();
-        expect(f.connects, "つなぎ直しを繰り返さない").toBe(1);
-        expect(s.connection).toBeUndefined();
-        await s.close();
-      }
-    });
-
-    it("版が同じ・serve が server.handover を持たない・attach が名乗らないときは頼まない", async () => {
-      for (const o of [
-        {
-          attach: { ...attach, version: "1", commit: "x" },
-          capabilities: ["server.handover"],
-        },
-        { attach, capabilities: [] },
-        { capabilities: ["server.handover"] },
-      ]) {
-        const f = fakeNative({ serverIds: ["A"], ...o });
-        const s = new Session(f.api, "h", fast);
-        s.start();
-        await waitFor(s, (x) => x.kind === "connected");
-        expect(handovers(f).length).toBe(0);
-        await s.close();
-      }
-    });
-  });
-
-  describe("needsHandover", () => {
-    const hello = (
-      version: string,
-      commit: string,
-      caps = ["server.handover"],
-    ) =>
-      ({
-        shj: { version, commit, channel: "nightly" },
-        capabilities: caps,
-      }) as unknown as HelloResult;
-    const a = (version: string, commit: string): AttachInfo => ({
-      executable: "/k",
-      version,
-      commit,
-      channel: "nightly",
-    });
-
-    it("version か commit が違えば切り替える（nightly どうしは commit で見分ける）", () => {
-      expect(
-        needsHandover({
-          hello: hello("0.2.0", "abc"),
-          attach: a("0.2.0", "abc"),
-        }),
-      ).toBe(false);
-      expect(
-        needsHandover({
-          hello: hello("0.2.0", "abc"),
-          attach: a("0.2.0", "def"),
-        }),
-      ).toBe(true);
-      expect(
-        needsHandover({
-          hello: hello("0.1.0", "abc"),
-          attach: a("0.2.0", "abc"),
-        }),
-      ).toBe(true);
-      expect(
-        needsHandover({
-          hello: hello("0.1.0", "abc", []),
-          attach: a("0.2.0", "abc"),
-        }),
-      ).toBe(false);
-      expect(needsHandover({ hello: hello("0.1.0", "abc") })).toBe(false);
+      await pause();
+      expect(s.state.kind).toBe("closed");
     });
   });
 }

@@ -2,7 +2,7 @@
 // 保存したファイルは手で書き換えられるので、渡すときにもう一度確かめる（正しい形でないものは出さない。決まりは shape.ts。許す字と
 // 1 つずつの空白だけ、など）。全体の大きさにも上限を付ける。
 
-import { machineCliName } from "../sessions/machines.ts";
+import { machineCliName } from "../sessions/machine_reach.ts";
 import { LOCAL } from "../sessions/native.ts";
 import type { ContextItem } from "./items.ts";
 import { isShownName, pathProblem, titleProblem, urlProblem } from "./shape.ts";

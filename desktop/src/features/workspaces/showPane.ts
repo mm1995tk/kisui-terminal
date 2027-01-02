@@ -3,7 +3,7 @@
 import { untrack, type Accessor } from "solid-js";
 
 import type { WorkspaceId } from "../../infrastructure/rpc/protocol.ts";
-import type { TermGroups } from "../serve-panes/group.ts";
+import type { TermGroups } from "../serve-panes/term_groups.ts";
 import type { GwsState } from "./model.ts";
 import type { Row } from "./rows.ts";
 import type { Tabs } from "./tabs/controller.ts";

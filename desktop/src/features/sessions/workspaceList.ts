@@ -95,7 +95,7 @@ export function listFailed(s: WorkspaceList): WorkspaceList {
 }
 
 /** workspace.changed を一覧に当てる。 */
-export function applyWorkspaceChange(
+function applyWorkspaceChange(
   workspaces: Workspaces,
   change: Change,
 ): Workspaces {

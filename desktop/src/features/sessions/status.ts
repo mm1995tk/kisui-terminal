@@ -4,7 +4,6 @@
 
 import { T } from "../../i18n/index.ts";
 import type { SessionState } from "./session.ts";
-import type { HelloResult } from "../../infrastructure/rpc/protocol.ts";
 
 /** 見出しのそばのボタン。now は待ち時間を飛ばして今すぐ、again は使い切った・引き継がれたあとにつなぎ直す。 */
 export type RetryKind = "now" | "again";
@@ -130,16 +129,6 @@ export function stateLabel(s: SessionState | undefined): string {
   }
 }
 
-/** もう一度つなぐ意味がある（Dialog の「つなぐ」を押せる）状態か。 */
-export function canConnect(s: SessionState | undefined): boolean {
-  return (
-    s === undefined ||
-    s.kind === "closed" ||
-    s.kind === "failed" ||
-    s.kind === "superseded"
-  );
-}
-
 /** 引き継いだ GUI を短く言う（「名前 版、HH:MM から」）。読めないところは省き、何も無ければ ""。 */
 export function describeClient(
   by: NonNullable<Extract<SessionState, { kind: "superseded" }>["by"]>,
@@ -179,9 +168,15 @@ if (import.meta.vitest) {
   // 日本語の文で確かめる（画面の言葉の既定は英語）
   setLang("ja");
 
-  const hello = { shj: { version: "0.7.0" } } as HelloResult;
+  const hello = {
+    shj: { version: "0.7.0" },
+  } as import("../../infrastructure/rpc/protocol.ts").HelloResult;
 
   describe("statusLine", () => {
+    it("まだつないでいなければ、何も出さない", () => {
+      expect(statusLine(undefined)).toStrictEqual({ text: "", title: "" });
+    });
+
     it("つながっていれば行を出さず、版はツールチップに出す", () => {
       expect(statusLine({ kind: "connected", hello })).toStrictEqual({
         text: "",
@@ -238,24 +233,9 @@ if (import.meta.vitest) {
     });
   });
 
-  describe("stateLabel と canConnect", () => {
-    it("まだつないでいなければ空で、押せる", () => {
-      expect(stateLabel(undefined)).toBe("");
-      expect(canConnect(undefined)).toBe(true);
-    });
-
-    it("つながっている・つないでいる最中は押せない", () => {
-      expect(stateLabel({ kind: "connected", hello })).toBe("接続中");
-      expect(canConnect({ kind: "connected", hello })).toBe(false);
-      expect(
-        canConnect({ kind: "reconnecting", attempt: 1, max: 5, reason: "" }),
-      ).toBe(false);
-    });
-
-    it("使い切った・引き継がれたあとは押せる（つなぎ直す）", () => {
-      expect(canConnect({ kind: "failed", message: "" })).toBe(true);
-      expect(canConnect({ kind: "superseded" })).toBe(true);
-    });
+  it("stateLabel は、まだつないでいなければ空", () => {
+    expect(stateLabel(undefined)).toBe("");
+    expect(stateLabel({ kind: "connected", hello })).toBe("接続中");
   });
 
   describe("describeClient", () => {

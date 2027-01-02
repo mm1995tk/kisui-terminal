@@ -4,7 +4,7 @@
 // 画面にも Tauri にも触らない。
 //
 // 届く範囲：どの Workspace の Tab にも届く（`[server] pane_reach` は関係しない）。どの Machine の Tab に届くかは、頼みを送ってきた
-// serve の Machine で決める（sessions/machines.ts の windowReachAllowed）。Browser tab と Database tab は、手元の PC の Tab として扱う。
+// serve の Machine で決める（sessions/machine_reach.ts の windowReachAllowed）。Browser tab と Database tab は、手元の PC の Tab として扱う。
 // 届かない Tab は、一覧に出さず、指されたら「無い」ときと同じ文で断る（リモートの Machine に、届かない Tab があるかを教えない）。
 import { heldIn } from "../closeAsk.ts";
 import type { AppStates } from "../../apps/states.ts";
@@ -21,11 +21,11 @@ import {
   type WindowCommandTable,
 } from "../../commands/windowRun.ts";
 import type { Sessions } from "../../sessions/controller.ts";
+import type { Machine } from "../../sessions/machines.ts";
 import {
   machineCliName,
   windowReachAllowed,
-  type Machine,
-} from "../../sessions/machines.ts";
+} from "../../sessions/machine_reach.ts";
 import { LOCAL } from "../../sessions/native.ts";
 import {
   displayName,

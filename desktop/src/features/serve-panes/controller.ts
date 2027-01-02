@@ -17,7 +17,8 @@ import { createAppPort } from "../apps/link.ts";
 import type { AppPort, AppTerminalAct } from "../apps/port.ts";
 import type { WorkspaceFocus } from "../workspaces/rows.ts";
 import { createAppTerminal } from "./appTerminal.ts";
-import type { TermGroup, TermGroups } from "./group.ts";
+import type { TermGroup } from "./group.ts";
+import type { TermGroups } from "./term_groups.ts";
 
 /** createTerminals が返す持ち物。 */
 export type Terminals = ReturnType<typeof createTerminals>;
@@ -252,4 +253,116 @@ export function createTerminals(deps: {
     splitPane,
     openPaneIn,
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { createRoot } = await import("solid-js");
+  const { TermGroups } = await import("./term_groups.ts");
+  const { appPane, fakeProgram, fakeTermPort, settle, videoPane } =
+    await import("../../../tests/support/term_port.ts");
+
+  const ws = (over: Partial<Workspace> = {}): Workspace => ({
+    id: "w1",
+    folder: "/repo",
+    kind: "git",
+    name: "repo",
+    terms: ["t1", "t2"],
+    ...over,
+  });
+
+  /** 「ローカル」のタブ w1 にフォーカスしている持ち物を作って、use に渡す。 */
+  async function using(
+    first: Workspace,
+    use: (c: {
+      terminals: Terminals;
+      group: TermGroup;
+      /** タブ w1 の中身を替える */
+      show(w: Workspace): void;
+    }) => void | Promise<void>,
+  ) {
+    const groups = new TermGroups(fakeTermPort().port, fakeProgram, () => {});
+    groups.sync([first]);
+    const [workspaces, setWorkspaces] = createSignal({ local: [first] });
+    await createRoot(async (dispose) => {
+      const terminals = createTerminals({
+        sessions: () => ({ local: {} as Session }),
+        workspaces,
+        termGroups: new Map([["local", groups]]),
+        focus: () => ({ target: "local", id: "w1" }),
+        focusTerminal() {},
+      });
+      await use({
+        terminals,
+        group: groups.get("w1")!,
+        show: (w) => setWorkspaces({ local: [w] }),
+      });
+      dispose();
+    });
+  }
+
+  it("App のペインの隣のターミナルは、下に分けて足し、次からは同じものを使う。隠すと、App のペインだけを出す", () =>
+    using(ws({ terms: ["t1"], extras: [appPane()] }), async (c) => {
+      const at = { target: "local", ws: "w1", pane: "x1" };
+      const ask = (act: AppTerminalAct) => c.terminals.appTerminal(at, act, "");
+      await ask("run");
+      await ask("paste");
+      expect(c.group.paneIds).toStrictEqual(["t1", "t10", "x1"]);
+      expect(c.group.activeId).toBe("t10");
+      await ask("hide");
+      expect([c.terminals.zoomed(), c.group.activeId]).toStrictEqual([
+        true,
+        "x1",
+      ]);
+      await ask("show");
+      expect([c.terminals.zoomed(), c.group.activeId]).toStrictEqual([
+        false,
+        "t10",
+      ]);
+    }));
+
+  describe("フォーカスしているペインだけを出す（#551）", () => {
+    it("ほかのペインを隠しても、キーを向けているペインは変えない", () =>
+      using(ws(), ({ terminals, group }) => {
+        group.activate("t2");
+        for (const on of [true, false]) {
+          expect(terminals.setZoom()).toBe(on);
+          expect(terminals.zoomed()).toBe(on);
+          expect(group.activeId).toBe("t2");
+        }
+      }));
+
+    it("ペインが 1 つなら何もしない。ターミナルでないペインも数える", async () => {
+      await using(ws({ terms: [] }), ({ terminals }) => {
+        expect(terminals.canZoomWs("local", "w1")).toBe(false);
+        expect(terminals.setZoom()).toBe(false);
+        expect(terminals.zoomed()).toBe(false);
+      });
+      await using(ws({ terms: [], extras: [videoPane()] }), ({ terminals }) =>
+        expect(terminals.setZoom()).toBe(true),
+      );
+    });
+
+    it("ペインが 1 つになったら、隠している状態を忘れる（あとから足したペインは出る）", () =>
+      using(ws(), async ({ terminals, show }) => {
+        terminals.setZoom(true);
+        show(ws({ terms: [] }));
+        await settle();
+        show(ws());
+        await settle();
+        expect(terminals.zoomed()).toBe(false);
+      }));
+
+    it("ペインの中のコマンドがペインを出したら、隠していれば戻し、そのペインにキーを向ける", () =>
+      using(ws({ extras: [videoPane()] }), ({ terminals, group }) => {
+        terminals.setZoom(true);
+        terminals.paneShow("local", "w1", "t2");
+        expect(terminals.zoomed()).toBe(false);
+        expect(group.activeId).toBe("t2");
+        terminals.setZoom(true);
+        terminals.paneShowExtra("local", "w1", "x1");
+        expect(terminals.zoomed()).toBe(false);
+        expect(group.activeId).toBe("x1");
+      }));
+  });
 }

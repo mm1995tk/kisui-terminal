@@ -25,7 +25,7 @@ const settled = (s: SessionState): s is Settled =>
   s.kind === "closed";
 
 /** s の状態が決まるまで待つ。signal で取り下げられたら "aborted"（先に取り下げられていても）。 */
-export function waitSettled(
+function waitSettled(
   s: AddSession,
   signal: AbortSignal,
 ): Promise<Settled | "aborted"> {

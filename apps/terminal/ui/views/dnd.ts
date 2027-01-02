@@ -7,7 +7,7 @@ export interface DropItem {
 }
 
 /** ファイルの MIME の種類が分からないとき */
-export const UNKNOWN_FILE_MIME = "application/octet-stream";
+const UNKNOWN_FILE_MIME = "application/octet-stream";
 
 /**
  * ドラッグ中（中身はまだ読めない）に見える情報から、落とされたものの MIME の種類の並びを作る。

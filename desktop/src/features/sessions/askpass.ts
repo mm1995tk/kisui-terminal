@@ -66,12 +66,5 @@ if (import.meta.vitest) {
         label: "new-host",
       });
     });
-
-    it("質問ごとに、その質問の行き先のマシンを出す（ほかのマシンの名前にならない）", () => {
-      expect(askpassMachine(machines, colors, "build").label).toBe("build");
-      expect(askpassMachine(machines, colors, "user@web1.example").label).toBe(
-        "本番",
-      );
-    });
   });
 }

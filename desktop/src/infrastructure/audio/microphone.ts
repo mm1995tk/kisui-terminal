@@ -4,7 +4,7 @@
 import type { MicCapture } from "../../features/mic/mic.ts";
 
 /** 送る音の速さ（Claude Code が arecord に頼む形） */
-export const MIC_RATE = 16000;
+const MIC_RATE = 16000;
 /** 1 回に渡す大きさ（0.1 秒ぶん） */
 const CHUNK_SAMPLES = MIC_RATE / 10;
 
@@ -18,7 +18,7 @@ export interface ResampleState {
  * 速さ from の音 input を、速さ MIC_RATE の 16 bit の整数にする（間を直線でつなぐ）。
  * 塊をまたぐ続きは state で持ち回る（返す state を次に渡す。最初は { pos: 0, last: 0 }）。
  */
-export function resample(
+function resample(
   input: Float32Array,
   from: number,
   state: ResampleState,
@@ -44,7 +44,7 @@ export function resample(
 }
 
 /** Int16Array をリトルエンディアンのバイト列にする。 */
-export function toLittleEndian(samples: Int16Array): Uint8Array {
+function toLittleEndian(samples: Int16Array): Uint8Array {
   const b = new Uint8Array(samples.length * 2);
   const v = new DataView(b.buffer);
   samples.forEach((s, i) => v.setInt16(i * 2, s, true));

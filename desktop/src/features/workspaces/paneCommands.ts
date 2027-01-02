@@ -27,9 +27,10 @@ import {
   type WindowCommandTable,
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { machineCliName, machineTarget } from "../sessions/machines.ts";
+import { machineCliName, machineTarget } from "../sessions/machine_reach.ts";
 import type { Direction } from "../../panes/tree.ts";
-import type { TermGroup, TermGroups } from "../serve-panes/group.ts";
+import type { TermGroup } from "../serve-panes/group.ts";
+import type { TermGroups } from "../serve-panes/term_groups.ts";
 import { paneKey } from "./mixed.ts";
 import type { GwsState } from "./model.ts";
 import type { Row } from "./rows.ts";

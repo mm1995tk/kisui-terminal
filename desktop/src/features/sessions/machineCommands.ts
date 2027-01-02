@@ -18,7 +18,8 @@ import {
   type WindowCommandTable,
 } from "../commands/windowRun.ts";
 import { canDo, type MachineAction, type MachineRow } from "./machineList.ts";
-import { machineCliName, machineTarget, type Machine } from "./machines.ts";
+import type { Machine } from "./machines.ts";
+import { machineCliName, machineTarget } from "./machine_reach.ts";
 import { LOCAL } from "./native.ts";
 import type { TermDefaults } from "./termDefaults.ts";
 
@@ -205,4 +206,218 @@ export function createMachineCommands(deps: {
       },
     },
   };
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { createWindowRun } = await import("../commands/windowRun.ts");
+
+  /** 手元の PC・dev-vm（名前 dev）・build（config.toml にだけある。切れている）。 */
+  function setup() {
+    const machines: Machine[] = [
+      { target: "dev-vm", name: "dev" },
+      { target: "build", fixed: true },
+    ];
+    const row = (
+      target: string,
+      terminalTabs: number,
+      over: Partial<MachineRow> = {},
+    ): MachineRow => ({
+      target,
+      label: target,
+      health: "up",
+      status: "Connected",
+      title: "",
+      terminalTabs,
+      removable: target !== LOCAL,
+      fixed: false,
+      hasSession: true,
+      ...over,
+    });
+    const rows: MachineRow[] = [
+      row(LOCAL, 2),
+      row("dev-vm", 1),
+      row("build", 0, {
+        fixed: true,
+        health: "down",
+        status: "Not connected",
+        hasSession: false,
+        retry: "again",
+      }),
+    ];
+    const calls: unknown[][] = [];
+    const log =
+      (name: string) =>
+      async (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return undefined;
+      };
+    const term: Record<string, TermDefaults> = {
+      [LOCAL]: { shell: "/bin/zsh" },
+      "dev-vm": { startDir: "~/work" },
+    };
+    const table = createMachineCommands({
+      sessions: {
+        machines: () => machines,
+        async addNow(target, name) {
+          calls.push(["add", target, name]);
+          return target === "bad" ? { error: "no" } : { target };
+        },
+        renameNow: log("rename"),
+        removeNow: log("remove"),
+        disconnect: log("disconnect"),
+        retry: log("retry"),
+        readTermDefaults: async (target) => term[target] ?? {},
+        async writeTermDefaults(target, startDir, shell) {
+          calls.push(["terminal", target, startDir, shell]);
+          term[target] = { startDir, shell };
+          return undefined;
+        },
+      },
+      machineList: () => rows,
+    });
+    const wr = createWindowRun([table]);
+    /** マシン from のペインから頼む。断られたら "refused" */
+    const ask = async (
+      command: string,
+      args: Record<string, unknown>,
+      from = LOCAL,
+    ) => {
+      const r = await wr.run(from, {
+        id: "1",
+        pane: "p",
+        tab: "w",
+        command: `machine.${command}`,
+        args,
+      });
+      return "error" in r ? "refused" : r;
+    };
+    /** 手元の PC から頼んだ結果。断られたら投げる */
+    const run = (command: string, args: Record<string, unknown>) =>
+      table[`machine.${command}`]!.run(args, {
+        from: LOCAL,
+        pane: "p",
+        tab: "w",
+        signal: new AbortController().signal,
+      });
+    return { table, calls, ask, run };
+  }
+
+  describe("kisui machine", () => {
+    it("手元の PC のペインの頼みだけを行う。手元の PC の操作を許す p・P は無い", async () => {
+      const { table, calls, ask } = setup();
+      expect(Object.keys(table).sort()).toStrictEqual([
+        "machine.add",
+        "machine.disconnect",
+        "machine.list",
+        "machine.reconnect",
+        "machine.remove",
+        "machine.rename",
+        "machine.terminal",
+      ]);
+      for (const name of Object.keys(table))
+        expect(
+          await ask(name.slice(8), { machine: "dev", ssh: "x" }, "dev-vm"),
+          name,
+        ).toBe("refused");
+      expect(calls).toStrictEqual([]);
+      await ask("remove", { machine: "dev" });
+      expect(calls).toStrictEqual([["remove", "dev-vm"]]);
+    });
+
+    it("一覧は、Dialog の行と同じ状態を、CLI での名前で返す", async () => {
+      expect(await setup().run("list", {})).toStrictEqual({
+        machines: [
+          {
+            name: "local",
+            connected: true,
+            status: "Connected",
+            terminalTabs: 2,
+          },
+          {
+            name: "dev",
+            ssh: "dev-vm",
+            connected: true,
+            status: "Connected",
+            terminalTabs: 1,
+          },
+          {
+            name: "build",
+            ssh: "build",
+            connected: false,
+            status: "Not connected",
+            terminalTabs: 0,
+            fixed: true,
+          },
+        ],
+      });
+    });
+
+    it("マシンは、名前か ssh の行き先で指す", async () => {
+      const { run, calls } = setup();
+      await run("disconnect", { machine: "dev" });
+      await run("disconnect", { machine: "dev-vm" });
+      expect(calls).toStrictEqual([
+        ["disconnect", "dev-vm"],
+        ["disconnect", "dev-vm"],
+      ]);
+      await expect(
+        (async () => run("disconnect", { machine: "nope" }))(),
+      ).rejects.toThrow(WindowCommandError);
+    });
+
+    it("Dialog でできない操作は断る", async () => {
+      const { ask, calls } = setup();
+      for (const [name, machine] of [
+        ["rename", "local"],
+        ["rename", "build"],
+        ["remove", "local"],
+        ["remove", "build"],
+        ["disconnect", "local"],
+        ["disconnect", "build"],
+        ["reconnect", "dev"],
+        ["terminal", "build"],
+      ] as const)
+        expect(
+          await ask(name, { machine, name: "x", shell: "/bin/sh" }),
+          `${name} ${machine}`,
+        ).toBe("refused");
+      expect(calls).toStrictEqual([]);
+      await ask("reconnect", { machine: "build" });
+      await ask("rename", { machine: "dev", name: "d2" });
+      expect(calls).toStrictEqual([
+        ["retry", "build"],
+        ["rename", "dev-vm", "d2"],
+      ]);
+    });
+
+    it("足したら、名前を答える。足せなければ、その理由で断る", async () => {
+      const { run, calls } = setup();
+      expect(await run("add", { ssh: "dev-vm" })).toStrictEqual({
+        name: "dev",
+      });
+      expect(calls).toStrictEqual([["add", "dev-vm", ""]]);
+      await expect(run("add", { ssh: "bad" })).rejects.toThrow(/^no$/);
+    });
+
+    it("ターミナルの始め方は、付けた項目だけを変え、変えたあとの値を答える。付けるのと外すのを一緒には頼めない", async () => {
+      const { run, ask, calls } = setup();
+      const dev = { machine: "dev" };
+      expect(await run("terminal", dev)).toStrictEqual({ startDir: "~/work" });
+      expect(await run("terminal", { machine: "build" })).toStrictEqual({});
+      expect(
+        await run("terminal", { ...dev, shell: "/usr/bin/fish" }),
+      ).toStrictEqual({ startDir: "~/work", shell: "/usr/bin/fish" });
+      expect(
+        await run("terminal", { machine: "local", unsetShell: true }),
+      ).toStrictEqual({});
+      expect(
+        await ask("terminal", { ...dev, shell: "/bin/sh", unsetShell: true }),
+      ).toBe("refused");
+      expect(calls).toStrictEqual([
+        ["terminal", "dev-vm", "~/work", "/usr/bin/fish"],
+        ["terminal", LOCAL, "", ""],
+      ]);
+    });
+  });
 }
