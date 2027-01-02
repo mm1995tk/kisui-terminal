@@ -33,11 +33,11 @@ import { LOCAL } from "#desktop/features/sessions/native.ts";
 import { isOpenableUrl } from "#desktop/features/urlOpen.ts";
 import {
   gwsOfTerm,
-  nameErrorText,
   refKey,
   type GwsState,
   type BrowserRef,
 } from "#desktop/features/workspaces/model.ts";
+import { nameErrorText } from "#desktop/features/workspaces/names.ts";
 import type { Row } from "#desktop/features/workspaces/rows.ts";
 import type { Tabs } from "#desktop/features/workspaces/tabs/controller.ts";
 import {
@@ -46,7 +46,7 @@ import {
   reachableTabs,
   tabEntries,
   type TabEntry,
-} from "#desktop/features/workspaces/tabs/tabCommands.ts";
+} from "#desktop/features/workspaces/tabs/reachable_tabs.ts";
 import type { Bookmarks } from "./bookmarksStore.ts";
 import type { BrowserOs } from "./os.ts";
 import type { Pages } from "./pages.ts";
@@ -170,7 +170,7 @@ export function createBrowserCommands(deps: {
 
   /**
    * Machine from の Pane が、人のキーの行き先を、手元の PC の Browser tab へ変えてよいか確かめる（`new` は、足した Tab を表示する）。
-   * 決まりは tabCommands.ts の keysMayMove：行き先は手元の PC なので、手元の PC の Pane と、許している Machine の Pane だけ通る
+   * 決まりは reachable_tabs.ts の keysMayMove：行き先は手元の PC なので、手元の PC の Pane と、許している Machine の Pane だけ通る
    * （needReach を通ったあとは、どちらかなので、いつも通る。決まりを 1 か所に保つために通す）。
    */
   function needKeysMayMove(c: WindowCaller) {

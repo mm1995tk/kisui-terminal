@@ -48,7 +48,7 @@ const encode = ({ term, page }: Remembered): string =>
   term || page !== undefined ? JSON.stringify({ ...term, page }) : "";
 
 /** localStorage のキー。値は encode の文字。 */
-export const LAST_TAB_KEY = "kisui-terminal.lastTab";
+const LAST_TAB_KEY = "kisui-terminal.lastTab";
 
 /** 記録を読む。無い・壊れている・読めないときは、空。 */
 export function loadLastTab(store: KeyValueStore | undefined): Remembered {
@@ -79,7 +79,7 @@ function saveLastTab(store: KeyValueStore | undefined, value: string): void {
  * ワークスペース g で shown を出しているとき、次の起動で戻るタブ。term は、shown がターミナルならそれ。ページなら、同じ Tab に並んでいる
  * ターミナル（mixed.ts）、無ければ、そのワークスペースで最後に使ったターミナル last。ターミナルが無いワークスペースなら無し。
  */
-export function tabToRemember(
+function tabToRemember(
   g: Pick<Gws, "tabs" | "mixed">,
   shown: TabRef | undefined,
   last: LastTab | undefined,

@@ -3,7 +3,8 @@ import { T } from "../../../../i18n/index.ts";
 import { For, onCleanup, Show, type JSX } from "solid-js";
 
 import { ICON } from "../icons.ts";
-import type { Health, Row } from "../../../../features/workspaces/rows.ts";
+import type { Row } from "../../../../features/workspaces/rows.ts";
+import type { Health } from "../../../../features/workspaces/machine_bands.ts";
 import { InlineInput } from "#ui-kit/components/input/InlineInput.tsx";
 import { askedIn } from "../../../../features/workspaces/closeAsk.ts";
 import { ConfirmInline } from "#ui-kit/components/confirm/ConfirmInline.tsx";

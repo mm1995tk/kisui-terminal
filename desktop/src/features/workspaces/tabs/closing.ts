@@ -281,7 +281,7 @@ export function createTabClosing(deps: {
    * CLI の `kisui tab close`（#511）が使う。force で確かめていないことがあれば、閉じずに、その理由を返す（Dialog を出すかは
    * 呼ぶ側が決める）。ほかの失敗は投げる。Machine につながっていない Tab は、閉じられないので記録から外すだけ。Tab がもう無ければ "gone"。
    * 出している Tab を閉じたら、閉じたあとに出るもの（隣の Terminal tab・Browser tab・空の画面）にキーを向ける。今いる Workspace は
-   * 変わらず、出るものは記録から決まる（membership.ts の settle と、model.ts の shownPage）。
+   * 変わらず、出るものは記録から決まる（membership.ts の settle と、shown_content.ts の shownPage）。
    */
   async function closeTermTabNow(
     target: string,

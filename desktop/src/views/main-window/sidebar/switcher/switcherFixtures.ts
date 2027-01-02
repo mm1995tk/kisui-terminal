@@ -1,9 +1,6 @@
 // サイドバーの中で選ぶ story（SidebarPicker.stories.tsx）の見本の行。アプリでは features/workspaces/rows.ts の gwsRows が作る。
-import type {
-  Health,
-  Row,
-  TabItem,
-} from "../../../../features/workspaces/rows.ts";
+import type { Row, TabItem } from "../../../../features/workspaces/rows.ts";
+import type { Health } from "../../../../features/workspaces/machine_bands.ts";
 
 const LOCAL = { name: "Local", color: "#58a6ff" };
 const DEVBOX = { name: "devbox", color: "#d2a8ff" };

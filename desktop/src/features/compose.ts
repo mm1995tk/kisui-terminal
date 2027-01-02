@@ -13,12 +13,12 @@ import {
 } from "./workspace-context/store.ts";
 import { T } from "../i18n/index.ts";
 import {
-  displayName,
   gwsOfTab,
   gwsOfTerm,
   refKey,
   type TabRef,
 } from "./workspaces/model.ts";
+import { displayName } from "./workspaces/names.ts";
 import { createShownPages } from "./workspaces/shownPages.ts";
 import { createCommandRunner, type CommandUi } from "./commands/run.ts";
 import type { PageTab } from "./apps/pageTabs.ts";
@@ -72,7 +72,7 @@ import {
   type DetachOs,
 } from "./workspaces/detach.ts";
 import { routePaneEvents } from "./workspaces/paneEvents.ts";
-import { band } from "./workspaces/rows.ts";
+import { band } from "./workspaces/machine_bands.ts";
 import { createMic, type MicCapture } from "./mic/mic.ts";
 import {
   createRestoreDetached,
@@ -82,10 +82,8 @@ import { layoutPanes } from "../panes/tree.ts";
 import { createProxy, type Proxy } from "./proxy/controller.ts";
 import { createTabs } from "./workspaces/tabs/controller.ts";
 import { createPaneOpen } from "./workspaces/tabs/paneOpen.ts";
-import {
-  createTabCommands,
-  tabEntries,
-} from "./workspaces/tabs/tabCommands.ts";
+import { createTabCommands } from "./workspaces/tabs/tabCommands.ts";
+import { tabEntries } from "./workspaces/tabs/reachable_tabs.ts";
 import {
   displayTabOf,
   isForeignLeaf,

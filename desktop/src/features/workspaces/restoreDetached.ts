@@ -65,7 +65,7 @@ function savedOf(r: TabRef): SavedTab[] {
 }
 
 /** 覚えていたタブ saved を、今の様子 v で、どうするか決める。並べている中身があれば、全部が開き直せるようになるまで待つ。 */
-export function restoreStep(saved: SavedTab, v: RestoreView): RestoreStep {
+function restoreStep(saved: SavedTab, v: RestoreView): RestoreStep {
   const step = stepOne(saved, v);
   if (step.kind !== "open") return step;
   const rest = v
@@ -139,7 +139,7 @@ export interface RestorerDeps {
 }
 
 /** 覚えていたタブを開き直す手順（Solid に頼らない部分。createRestoreDetached がつなぐ）。 */
-export class DetachedRestorer {
+class DetachedRestorer {
   /** まだ開き直していないタブ（native 側から聞いたもの。開き直した・捨てたら外す） */
   private pending: SavedTab[] = [];
   /** 開き直している途中のタブ（同じタブを 2 度移さない） */

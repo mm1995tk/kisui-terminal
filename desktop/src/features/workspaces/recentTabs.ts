@@ -6,7 +6,7 @@ import type { TermRef } from "./refs.ts";
  * 出している Tab のほかに、描いたまま残す Tab の数の上限。残す Tab は、見えなくても出力を受けて描き続けるので、使うメモリと
  * CPU をここで抑える。
  */
-export const MAX_KEPT_TABS = 8;
+const MAX_KEPT_TABS = 8;
 
 /** 残すターミナルのタブ。最近出した順。 */
 export type RecentTabs = readonly Pick<TermRef, "target" | "ws">[];

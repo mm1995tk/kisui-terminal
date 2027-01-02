@@ -65,68 +65,85 @@ export function choiceIn(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const { browserKey, termKey } = await import("./refs.ts");
+  const { key, tab } = await import("../../../tests/support/workspaces.ts");
 
-  const term = (ws: string): TabRef => ({
-    kind: "term",
-    target: "dev",
-    ws,
-    title: ws,
-  });
-  const page = (id: string): TabRef => ({ kind: "browser", id });
-  const [T1, T2, A, B] = [term("w1"), term("w2"), page("a"), page("b")];
+  const tabs = (list: string) =>
+    list
+      .split(" ")
+      .filter(Boolean)
+      .map((s) => tab(s));
+  const ALL = "dev:w1 page:a page:b dev:w2";
 
-  /** 選ばれたものの key（最後に使ったターミナルのタブ、出すページ、移ってきたもの）。 */
-  function choose(before: Before, tabs: TabRef[], selected?: TabRef) {
-    const c = choiceIn(before, tabs, selected && refKey(selected));
-    const key = (r?: TabRef) => r && refKey(r);
-    return { term: key(c.term), page: key(c.page), came: key(c.came) };
-  }
-
-  describe("choiceIn：Detached Window が並びを受けたあとに出すもの", () => {
-    const before = (over: Partial<Before> = {}): Before => ({
-      tabs: [T1, A, B, T2],
-      term: { target: "dev", ws: "w2" },
-      ...over,
-    });
-
-    it("初めて受けたら、選んでいた中身。無ければ、最初のターミナル", () => {
-      const none: Before = { tabs: [] };
-      expect(choose(none, [A, T1, T2], T2)).toStrictEqual({
-        term: termKey("dev", "w2"),
-        page: undefined,
-        came: termKey("dev", "w2"),
-      });
-      expect(choose(none, [A, T1, T2], A)).toStrictEqual({
-        term: termKey("dev", "w1"),
-        page: browserKey("a"),
-        came: browserKey("a"),
-      });
-      expect(choose(none, [A, T1]).term).toBe(termKey("dev", "w1"));
-      expect(choose(none, [A, B]).page).toBe(browserKey("a"));
-    });
-
-    it("前からある中身は、Main Window で選び直しても替えない", () => {
-      expect(choose(before({ page: "b" }), [T1, A, B, T2], A)).toStrictEqual({
-        term: termKey("dev", "w2"),
-        page: browserKey("b"),
-        came: undefined,
-      });
-    });
-
-    it("出していたページが無くなったら、最後に使ったターミナル。ターミナルが無ければ、残っている最初のページ", () => {
-      const b = before({ page: "a" });
-      expect(choose(b, [T1, B, T2])).toStrictEqual({
-        term: termKey("dev", "w2"),
-        page: undefined,
-        came: undefined,
-      });
-      expect(choose(b, [B]).page).toBe(browserKey("b"));
-    });
-
-    it("最後に使ったターミナルが無くなったら、最初のターミナル", () => {
-      expect(choose(before(), [T1, A]).term).toBe(termKey("dev", "w1"));
-      expect(choose(before(), [A]).term).toBeUndefined();
+  describe("Detached Window が並びを受けたあとに出すもの", () => {
+    it.each<
+      [
+        string,
+        { had: string; page?: string },
+        { got: string; selected?: string },
+        { term?: string; page?: string; came?: string },
+      ]
+    >([
+      // 前に並んでいたもの（最後に使ったのは w2）と出していたページ・受けた並びと Main Window で選んでいる中身・出すもの
+      [
+        "初めて受けたら、選んでいた中身（ターミナル）",
+        { had: "" },
+        { got: "page:a dev:w1 dev:w2", selected: "dev:w2" },
+        { term: "dev:w2", came: "dev:w2" },
+      ],
+      [
+        "初めて受けたら、選んでいた中身（ページ）",
+        { had: "" },
+        { got: "page:a dev:w1 dev:w3", selected: "page:a" },
+        { term: "dev:w1", page: "page:a", came: "page:a" },
+      ],
+      [
+        "選んでいた中身が無ければ、最初のターミナル",
+        { had: "" },
+        { got: "page:a dev:w1" },
+        { term: "dev:w1" },
+      ],
+      [
+        "ターミナルも無ければ、最初のページ",
+        { had: "" },
+        { got: "page:a page:b" },
+        { page: "page:a" },
+      ],
+      [
+        "前からある中身は、Main Window で選び直しても替えない",
+        { had: ALL, page: "b" },
+        { got: ALL, selected: "page:a" },
+        { term: "dev:w2", page: "page:b" },
+      ],
+      [
+        "出していたページが無くなったら、最後に使ったターミナル",
+        { had: ALL, page: "a" },
+        { got: "dev:w1 page:b dev:w2" },
+        { term: "dev:w2" },
+      ],
+      [
+        "出していたページもターミナルも無くなったら、残っている最初のページ",
+        { had: ALL, page: "a" },
+        { got: "page:b" },
+        { page: "page:b" },
+      ],
+      [
+        "最後に使ったターミナルが無くなったら、最初のターミナル",
+        { had: ALL },
+        { got: "dev:w1 page:a" },
+        { term: "dev:w1" },
+      ],
+    ])("%s", (_, { had, page }, { got, selected }, want) => {
+      const c = choiceIn(
+        { tabs: tabs(had), term: { target: "dev", ws: "w2" }, page },
+        tabs(got),
+        selected && key(selected),
+      );
+      const keys = Object.entries(c).flatMap(([k, r]) =>
+        r ? [[k, refKey(r as TabRef)]] : [],
+      );
+      expect(Object.fromEntries(keys)).toStrictEqual(
+        Object.fromEntries(Object.entries(want).map(([k, s]) => [k, key(s)])),
+      );
     });
   });
 }

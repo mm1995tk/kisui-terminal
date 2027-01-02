@@ -34,12 +34,12 @@ import type { Sessions } from "#desktop/features/sessions/controller.ts";
 import { windowReachAllowed } from "#desktop/features/sessions/machine_reach.ts";
 import { LOCAL } from "#desktop/features/sessions/native.ts";
 import {
-  gwsByRef,
   gwsOfTerm,
-  hiddenGws,
   type Gws,
   type GwsState,
 } from "#desktop/features/workspaces/model.ts";
+import { gwsByRef } from "#desktop/features/workspaces/names.ts";
+import { hiddenGws } from "#desktop/features/workspaces/shown_content.ts";
 import type { Row } from "#desktop/features/workspaces/rows.ts";
 import {
   keysMayMove,
@@ -47,7 +47,7 @@ import {
   reachableTabs,
   tabEntries,
   type TabEntry,
-} from "#desktop/features/workspaces/tabs/tabCommands.ts";
+} from "#desktop/features/workspaces/tabs/reachable_tabs.ts";
 import type { DbTabs } from "./controller.ts";
 import type { ExportFormat } from "./export.ts";
 

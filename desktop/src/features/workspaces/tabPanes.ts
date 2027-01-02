@@ -7,7 +7,7 @@
 // - キーを向けている Pane は、今までの記録から決まる：ページのタブを出していれば（shownPages.ts）そのページ、そうでなければ
 //   最後に使ったターミナルのタブ（Gws.term）の、フォーカスしている Pane。
 //
-// 画面にも Tauri にも触らない。
+// 浮かせた Pane は floating_pane.ts、ペインの Dialog に渡す地図は tab_pane-map.ts。画面にも Tauri にも触らない。
 import {
   batch,
   createEffect,
@@ -22,18 +22,8 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { PageTab } from "../apps/pageTabs.ts";
 import type { PaneClosed, TermGroup } from "../serve-panes/group.ts";
-import {
-  paneCells,
-  type PaneCell,
-  type PaneMapPort,
-} from "../serve-panes/paneMap.ts";
-import {
-  fitFloat,
-  FLOAT_RECT,
-  fromFloat,
-  nudgeFloat,
-  wholeBorder,
-} from "../../panes/float.ts";
+import { type PaneCell } from "../serve-panes/paneMap.ts";
+import { fromFloat, nudgeFloat, wholeBorder } from "../../panes/float.ts";
 import {
   borderToward,
   layoutBars,
@@ -43,7 +33,6 @@ import {
   type Bar,
 } from "../../panes/border.ts";
 import {
-  besidePanes,
   keepPanes,
   layoutPanes,
   layoutRects,
@@ -51,11 +40,16 @@ import {
   renamePanes,
   swapPanes,
   type Direction,
-  type Rect,
   type SplitDir,
 } from "../../panes/tree.ts";
 import type { Workspaces } from "./controller.ts";
+import {
+  createFloatingActions,
+  createFloatingPane,
+  type FloatingPane,
+} from "./floating_pane.ts";
 import type { ShownPages } from "./shownPages.ts";
+import { cellsOf } from "./tab_pane-map.ts";
 import {
   displayTabOf,
   leafRef,
@@ -89,15 +83,6 @@ export interface ShownTab extends DisplayTab {
   active: string | undefined;
   /** キーを向けている Pane だけを出しているか */
   zoomed: boolean;
-}
-
-/** 浮かせた Pane（Floating Pane）。Window の中で、いつも 1 つまで。 */
-export interface FloatingPane {
-  leaf: string;
-  /** 並びの大きさに対する割合 */
-  rect: Rect;
-  /** 右端に隠しているか */
-  hidden: boolean;
 }
 
 /** createTabPanes が返す持ち物。 */
@@ -187,28 +172,7 @@ export function createTabPanes(deps: {
       return next;
     });
 
-  // ---- 浮かせた Pane ----
-  // 木は書き換えない（戻すと、元の場所に戻る）。覚えておくのは、この Window が開いている間だけ
-  const [floating, setFloating] = createSignal<FloatingPane>();
-  /** 最後に浮かせていた場所。次に浮かせるとき、ここに出す */
-  let lastRect = FLOAT_RECT;
-  /** 中身 refs の Tab を、Detached Window に出しているか（一部だけでも、Tab 全体を出していると扱う） */
-  const away = (refs: readonly TabRef[]) => refs.some(deps.detached);
-  /** 中身 refs の Tab の木 whole から、浮かせた Pane を外す。Detached Window では並びの元の場所に出るので、外さない */
-  function lift(
-    refs: readonly TabRef[],
-    whole: PaneLayout | undefined,
-    zoomed: boolean,
-  ): Pick<ShownTab, "tree" | "whole" | "float"> {
-    const f = zoomed || away(refs) ? undefined : floating();
-    const tree =
-      f && layoutPanes(whole).includes(f.leaf)
-        ? keepPanes(whole, (l) => l !== f.leaf)
-        : undefined;
-    return tree
-      ? { tree, whole, float: f }
-      : { tree: whole, whole, float: undefined };
-  }
+  const floating = createFloatingPane(deps.detached);
 
   // ---- 今出している Tab ----
   /** ターミナルのタブの、Pane のキーの木。 */
@@ -241,7 +205,7 @@ export function createTabPanes(deps: {
       const zoomed = !!t && deps.termZoom.zoomed(t.target, t.ws);
       return {
         ...d,
-        ...lift(d.refs, whole, zoomed),
+        ...floating.lift(d.refs, whole, zoomed),
         active: activeLeaf(ref, whole),
         zoomed,
       };
@@ -261,7 +225,7 @@ export function createTabPanes(deps: {
     return {
       ...d,
       refs,
-      ...lift(d.refs, whole, zoomed),
+      ...floating.lift(d.refs, whole, zoomed),
       active: activeLeaf(ref, whole),
       zoomed,
     };
@@ -441,7 +405,7 @@ export function createTabPanes(deps: {
       if (hidden) return false;
       const to = nudgeFloat(rect, dir, steps);
       if (to.w === rect.w && to.h === rect.h) return false;
-      setFloatRect(to);
+      floating.setRect(to);
       return true;
     }
     if (!t || (!t.mixed && !t.float)) {
@@ -481,89 +445,16 @@ export function createTabPanes(deps: {
     } else if (ref.kind === "term") deps.termZoom.set(ref.target, ref.ws, want);
   }
 
-  /** 浮かせた Pane を隠したら、キーを戻す Pane（最後にキーを向けていた、浮いていないもの） */
-  let back: string | undefined;
-  createEffect(() => {
-    const t = shown();
-    if (t?.active !== floating()?.leaf) back = t?.active;
+  const { floatPane, toggleFloat } = createFloatingActions({
+    floating,
+    gws,
+    shown,
+    tabOf,
+    groupOf: deps.groupOf,
+    activate,
+    setZoom,
+    focusTerminal: deps.focusTerminal,
   });
-  // 隠した Pane にキーが向いたら（ペインの Dialog で選んだ・ほかの Pane が無くなった）、出す
-  createEffect(() => {
-    const f = shown()?.float;
-    if (f?.hidden && shown()?.active === f.leaf)
-      setFloating({ ...f, hidden: false });
-  });
-  // 浮かせた Pane が閉じた・自分だけの Tab に出たら、忘れる。つながっていない間は、まだ分からないので待つ
-  createEffect(() => {
-    const f = floating();
-    if (!f) return;
-    const key = leafRef(f.leaf);
-    const g = gws().list.find((x) => x.tabs.some((r) => refKey(r) === key));
-    const whole = g && tabOf(g, key)?.whole;
-    const ref = g?.tabs.find((r) => refKey(r) === key);
-    const waiting = ref?.kind === "term" && !deps.groupOf(ref.target, ref.ws);
-    const leaves = layoutPanes(whole);
-    if (!g || (!waiting && !(leaves.includes(f.leaf) && leaves.length > 1)))
-      setFloating(undefined);
-  });
-
-  /** 浮かせた Pane の場所と大きさを変える（並びからはみ出さないように収める）。 */
-  function setFloatRect(rect: Rect) {
-    lastRect = fitFloat(rect);
-    setFloating((f) => f && { ...f, rect: lastRect });
-  }
-
-  /**
-   * Pane leaf を浮かせてキーを向ける。もう浮いていれば、元の場所に戻す。前に浮かせていた Pane は、元の場所に戻る。
-   * Tab に Pane が 1 つしか無いか、Detached Window に出していれば false。
-   */
-  function floatPane(leaf: string): boolean {
-    const t = untrack(shown);
-    const leaves = layoutPanes(t?.whole);
-    if (!t || away(t.refs)) return false;
-    if (!leaves.includes(leaf) || leaves.length < 2) return false;
-    batch(() => {
-      if (t.float?.leaf === leaf) setFloating(undefined);
-      else {
-        setZoom(false);
-        setFloating({ leaf, rect: lastRect, hidden: false });
-      }
-      activate(leaf);
-    });
-    return true;
-  }
-
-  /**
-   * 浮かせた Pane を右端に隠し、その前にキーを向けていた Pane に戻す。隠していれば、出してキーを向ける。
-   * 今出している Tab に、浮かせた Pane が無ければ false。
-   */
-  function toggleFloat(): boolean {
-    const f = untrack(floating);
-    const t = untrack(shown);
-    const leaves = layoutPanes(t?.whole);
-    if (!f || !t || away(t.refs) || !leaves.includes(f.leaf)) return false;
-    if (t.zoomed || f.hidden) {
-      setZoom(false);
-      batch(() => {
-        setFloating({ ...f, hidden: false });
-        activate(f.leaf);
-      });
-    } else {
-      const near = besidePanes(t.whole, f.leaf)?.panes[0];
-      const to =
-        t.active !== f.leaf
-          ? undefined
-          : back !== undefined && back !== f.leaf && leaves.includes(back)
-            ? back
-            : near;
-      batch(() => {
-        if (to !== undefined) activate(to);
-        setFloating({ ...f, hidden: true });
-      });
-    }
-    deps.focusTerminal();
-    return true;
-  }
 
   /**
    * Pane leaf（省くと、キーを向けている Pane）を dir に分けてターミナルを足し、キーを向ける。足せたら、足した Pane のキー。
@@ -598,60 +489,7 @@ export function createTabPanes(deps: {
   }
 
   /** ペインの Dialog に出す、今出している Tab の Pane の地図。 */
-  const cells = (): PaneCell[] => {
-    const t = shown();
-    // 空のタブには、まだ Pane が無い
-    if (!t?.tree || t.refs[0]?.kind === "empty") return [];
-    const rects = layoutRects(t.tree);
-    const f = t.float;
-    if (f) rects.set(f.leaf, f.rect);
-    const known = new Map(
-      t.refs.flatMap(
-        (
-          r,
-        ): [
-          string,
-          Pick<PaneCell, "kind" | "app" | "title" | "file" | "machine">,
-        ][] => {
-          if (r.kind === "empty") return [];
-          if (r.kind === "term")
-            return paneCells(deps.groupOf(r.target, r.ws), false).map((c) => [
-              paneKey(r.target, r.ws, c.id),
-              {
-                kind: c.kind,
-                app: c.app,
-                title: c.title,
-                file: c.file,
-                machine: deps.labelOf(r.target),
-              },
-            ]);
-          const title =
-            r.name ??
-            (r.kind === "db"
-              ? deps.appTitleOf(refKey(r))
-              : deps.pageTabs.list().find((b) => b.id === r.id)?.title);
-          return [
-            [
-              refKey(r),
-              {
-                kind: r.kind,
-                title: title || undefined,
-                ...(r.kind === "db" ? { machine: deps.labelOf(r.target) } : {}),
-              },
-            ],
-          ];
-        },
-      ),
-    );
-    return [...rects].map(([id, rect]) => ({
-      id,
-      ...(known.get(id) ?? { kind: "terminal" as const }),
-      rect,
-      active: id === t.active,
-      hidden: (t.zoomed && id !== t.active) || (id === f?.leaf && f.hidden),
-      ...(id === f?.leaf ? { floating: true } : {}),
-    }));
-  };
+  const cells = (): PaneCell[] => cellsOf(shown(), deps);
 
   return {
     shown,
@@ -672,7 +510,7 @@ export function createTabPanes(deps: {
     close,
     floatPane,
     toggleFloat,
-    setFloatRect,
+    setFloatRect: floating.setRect,
     cells,
     /** ターミナルのタブが組に入っていれば、その組で 1 つの Pane だけを出しているか・出す（`kisui pane zoom` など）。組でなければ undefined */
     mixedZoom: (
@@ -685,18 +523,5 @@ export function createTabPanes(deps: {
         ? { on: zoomedTabs().has(m.id), set: (on) => void zoomMixed(m.id, on) }
         : undefined;
     },
-  };
-}
-
-/** 今出している Tab の Pane の操作を、ペインの Dialog（desktop/src/views/modules/panes-dialog/PanesDialog.tsx）に渡す形にしたもの。 */
-export function paneMapOf(t: TabPanes): Omit<PaneMapPort, "beside"> {
-  return {
-    panes: t.cells,
-    paneNeighbor: t.neighborOf,
-    splitPane: (dir, id) => t.split(dir, id),
-    swapPane: (id, dir) => t.swap(dir, id),
-    closePane: t.close,
-    setZoom: () => t.setZoom(),
-    canZoom: t.canZoom,
   };
 }

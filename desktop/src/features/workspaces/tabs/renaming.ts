@@ -10,8 +10,9 @@ import type { ReportProblem } from "../../problem.ts";
 import type { Sessions } from "../../sessions/controller.ts";
 import type { Workspaces } from "../controller.ts";
 import { displayTabOf, mixedOf, renameMixed } from "../mixed.ts";
-import { nameErrorText, refKey, renamePage } from "../model.ts";
-import { band } from "../rows.ts";
+import { refKey, renamePage } from "../model.ts";
+import { nameErrorText } from "../names.ts";
+import { band } from "../machine_bands.ts";
 
 /** タブの名前を変える操作を作る。 */
 export function createTabRenaming(deps: {

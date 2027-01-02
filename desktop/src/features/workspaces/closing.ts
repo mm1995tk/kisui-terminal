@@ -23,7 +23,6 @@ import {
 import { dropTab } from "./membership.ts";
 import {
   browserKey,
-  displayName,
   gwsOfTerm,
   refKey,
   removeGws,
@@ -31,7 +30,9 @@ import {
   termsOf,
   type GwsState,
 } from "./model.ts";
-import { rowNear, type Row } from "./rows.ts";
+import { displayName } from "./names.ts";
+import { type Row } from "./rows.ts";
+import { rowNear } from "./row_position.ts";
 import type { ShownPages } from "./shownPages.ts";
 
 /** ワークスペースを閉じる操作を作る。Solid の所有者の中で呼ぶ。 */

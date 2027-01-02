@@ -1,5 +1,6 @@
 // タブの行の先頭に出すアイコンと丸を、行（TabItem）から決める。画面の仕組み（Solid）には依存しない。描くのは TabRow.tsx の TabIcon。
-import type { Health, TabItem, TabItemKind } from "./rows.ts";
+import type { TabItem, TabItemKind } from "./rows.ts";
+import type { Health } from "./machine_bands.ts";
 
 type Machine = NonNullable<TabItem["machine"]>;
 

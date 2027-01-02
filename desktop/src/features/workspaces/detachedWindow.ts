@@ -3,7 +3,7 @@
 // 今あるのは、起動した画面がどの Window の画面かの見分けだけ。タブを移す操作は、タブの種類ごとの変更で足す。
 
 /** Detached Window のラベルの始まり（detached_window.rs の LABEL_PREFIX と同じ）。続きは native 側が付ける番号。 */
-export const DETACHED_WINDOW_LABEL_PREFIX = "detached-";
+const DETACHED_WINDOW_LABEL_PREFIX = "detached-";
 
 /**
  * Window のラベルが Detached Window のものか。起動のときに、出す画面を選ぶのに使う。

@@ -7,23 +7,22 @@ import type { KeyValueStore } from "../keyValueStore.ts";
 import {
   refKey,
   setActiveTerm,
-  shownContent,
-  shownPage,
   type Gws,
   type GwsState,
   type PageRef,
   type TabRef,
   type TermRef,
 } from "./model.ts";
+import { shownContent, shownPage } from "./shown_content.ts";
 
 /** ワークスペースの id → 出しているページのタブの id。無ければターミナルのタブを出している。 */
 export type Views = Readonly<Record<string, string>>;
 
 /** localStorage のキー。値は Views の JSON。 */
-export const SHOWN_PAGES_KEY = "kisui-terminal.shownPages";
+const SHOWN_PAGES_KEY = "kisui-terminal.shownPages";
 
 /** 記録を読む。無い・壊れている・読めないときは、空。形の違うものは捨てる。 */
-export function loadViews(store: KeyValueStore | undefined): Views {
+function loadViews(store: KeyValueStore | undefined): Views {
   try {
     const v: unknown = JSON.parse(store?.getItem(SHOWN_PAGES_KEY) || "{}");
     if (typeof v !== "object" || v === null || Array.isArray(v)) return {};
@@ -46,7 +45,7 @@ function saveViews(store: KeyValueStore | undefined, v: Views): void {
 }
 
 /** ワークスペース gid で出すものを、ページのタブ id に替える（null はターミナルのタブ）。 */
-export function showIn(v: Views, gid: string, id: string | null): Views {
+function showIn(v: Views, gid: string, id: string | null): Views {
   if (id !== null) return v[gid] === id ? v : { ...v, [gid]: id };
   if (!(gid in v)) return v;
   const { [gid]: _, ...rest } = v;
@@ -54,7 +53,7 @@ export function showIn(v: Views, gid: string, id: string | null): Views {
 }
 
 /** ページのタブ id を出しているワークスペースを、ターミナルのタブに戻す（そのタブを閉じたとき）。 */
-export const dropIn = (v: Views, id: string): Views =>
+const dropIn = (v: Views, id: string): Views =>
   Object.values(v).includes(id)
     ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== id))
     : v;
@@ -77,7 +76,7 @@ export interface Moved {
  * - show でなければ、to が出しているもの（destShown）を覚えさせて、変えない。覚えさせないと、ページのタブだけのワークスペースは
  *   「最初のページのタブ」か、入ってきたターミナルのタブを出すので、先頭に入れたタブ・移したターミナルのタブに替わってしまう。
  */
-export function moveIn(v: Views, p: Moved): Views {
+function moveIn(v: Views, p: Moved): Views {
   const left =
     p.tab !== null && v[p.from] === p.tab ? showIn(v, p.from, null) : v;
   if (p.show) return showIn(left, p.to, p.tab);
@@ -139,7 +138,7 @@ export function createShownPages(deps: {
     /** ワークスペース g が今出しているページのタブ。ターミナルのタブを出していれば undefined */
     pageOf: (g: Gws): PageRef | undefined =>
       shownPage(g, views()[g.id], hasBrowser),
-    /** ワークスペース g が今出している中身（model.ts の shownContent）。今いるワークスペースのものは、controller.ts の shownContent で読む */
+    /** ワークスペース g が今出している中身（shown_content.ts の shownContent）。今いるワークスペースのものは、controller.ts の shownContent で読む */
     contentOf,
     /** contentOf の key（refKey） */
     keyOf: (g: Gws): string | undefined => {
@@ -169,8 +168,6 @@ export function createShownPages(deps: {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-
-  // node では solid-js が SSR 用の版に解決され、effect が動かないので、ブラウザ用の版に向ける
 
   describe("ワークスペースごとに出しているページのタブ", () => {
     it("出すものを替える。ターミナルのタブ（null）に戻せる。ほかのワークスペースは変えない", () => {

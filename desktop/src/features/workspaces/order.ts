@@ -13,7 +13,7 @@ export interface WsRef {
 }
 
 /** localStorage のキー。値は WsRef の JSON 配列。 */
-export const ORDER_KEY = "kisui-terminal.workspaceOrder";
+const ORDER_KEY = "kisui-terminal.workspaceOrder";
 
 const same = (a: WsRef, b: WsRef): boolean =>
   a.target === b.target && a.id === b.id;
@@ -43,46 +43,29 @@ export function loadOrder(store: KeyValueStore | undefined): WsRef[] {
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
 
-  const r = (target: string, id: string) => ({ target, id });
-  const mem = (init?: string): KeyValueStore => ({
-    getItem: () => init ?? null,
-    setItem() {},
-  });
-
-  describe("loadOrder", () => {
-    it("前の版が書いたものを読める。無い・壊れている・形が違うときは空（重なりと形の違う行は捨てる）", () => {
-      const s = mem(JSON.stringify([r("a", "1"), r("b", "2")]));
-      expect(loadOrder(s)).toStrictEqual([r("a", "1"), r("b", "2")]);
-      expect(loadOrder(mem())).toStrictEqual([]);
-      expect(loadOrder(mem("{"))).toStrictEqual([]);
-      expect(loadOrder(mem('{"a":1}'))).toStrictEqual([]);
-      expect(
-        loadOrder(
-          mem(
-            JSON.stringify([
-              r("a", "1"),
-              r("a", "1"),
-              { target: "a" },
-              3,
-              null,
-            ]),
-          ),
-        ),
-      ).toStrictEqual([r("a", "1")]);
-      expect(loadOrder(undefined)).toStrictEqual([]);
-    });
-
-    it("読めなくても例外にしない", () => {
-      const bad: KeyValueStore = {
+  it("前の版が書いた並びを読む。形の違う行と重なりは捨て、無い・壊れている・読めないときは空", () => {
+    const read = (raw: string | null) =>
+      loadOrder({
+        getItem: (k) => (k === ORDER_KEY ? raw : null),
+        setItem() {},
+      });
+    const a = { target: "a", id: "1" };
+    const b = { target: "b", id: "2" };
+    expect(
+      read(JSON.stringify([a, b, { ...a, x: 1 }, { target: "a" }, 3, null])),
+    ).toStrictEqual([a, b]);
+    for (const raw of [null, "{", '{"a":1}'])
+      expect(read(raw), String(raw)).toStrictEqual([]);
+    expect(loadOrder(undefined)).toStrictEqual([]);
+    expect(
+      loadOrder({
         getItem() {
           throw new Error("x");
         },
         setItem() {},
-      };
-      expect(loadOrder(bad)).toStrictEqual([]);
-      expect(typeof ORDER_KEY).toBe("string");
-    });
+      }),
+    ).toStrictEqual([]);
   });
 }

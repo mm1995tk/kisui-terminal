@@ -2,11 +2,11 @@
 import { T } from "../../../../i18n/index.ts";
 import { createEffect, For, on, Show, type JSX } from "solid-js";
 
+import { type Row } from "../../../../features/workspaces/rows.ts";
 import {
   tabToReveal,
-  type Row,
   type TabsSnapshot,
-} from "../../../../features/workspaces/rows.ts";
+} from "../../../../features/workspaces/tab_scroll.ts";
 import { appSideShown, type Handlers } from "../handlers.ts";
 import { tabId } from "../switcher/createSwitcher.ts";
 import { numberAt } from "../switcher/switcherKey.ts";
@@ -18,7 +18,7 @@ import { BandHeader } from "./BandHeader.tsx";
 import { grabTab, TabRow } from "./TabRow.tsx";
 
 /**
- * タブの段の中で、足したタブ・出しているタブが替わったタブが見える所までスクロールする（見せるタブの決め方は model.ts の tabToReveal）。
+ * タブの段の中で、足したタブ・出しているタブが替わったタブが見える所までスクロールする（見せるタブの決め方は tab_scroll.ts の tabToReveal）。
  */
 function revealTabs(
   rows: () => HTMLElement | undefined,
