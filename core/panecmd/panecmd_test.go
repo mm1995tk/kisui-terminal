@@ -1,4 +1,4 @@
-package panecmd
+package panecmd_test
 
 import (
 	"encoding/json"
@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
+	"github.com/mm1995tk/kisui-terminal/core/panecmd"
 )
 
 func TestHasScheme(t *testing.T) {
@@ -23,21 +24,21 @@ func TestHasScheme(t *testing.T) {
 		"a.b://c":             false,
 		"://x":                false,
 	} {
-		if got := HasScheme(s); got != want {
+		if got := panecmd.HasScheme(s); got != want {
 			t.Errorf("HasScheme(%q) = %v, want %v", s, got, want)
 		}
 	}
 }
 
 func TestFromEnv(t *testing.T) {
-	t.Setenv(EnvSocket, "/s")
-	t.Setenv(EnvPane, "t1")
-	t.Setenv(EnvToken, "")
-	if _, err := FromEnv(); err != ErrNotInPane {
+	t.Setenv(panecmd.EnvSocket, "/s")
+	t.Setenv(panecmd.EnvPane, "t1")
+	t.Setenv(panecmd.EnvToken, "")
+	if _, err := panecmd.FromEnv(); err != panecmd.ErrNotInPane {
 		t.Fatalf("without a secret: %v", err)
 	}
-	t.Setenv(EnvToken, "x")
-	if p, err := FromEnv(); err != nil || p != (Pane{Socket: "/s", ID: "t1", Token: "x"}) {
+	t.Setenv(panecmd.EnvToken, "x")
+	if p, err := panecmd.FromEnv(); err != nil || p != (panecmd.Pane{Socket: "/s", ID: "t1", Token: "x"}) {
 		t.Fatalf("%+v %v", p, err)
 	}
 }
@@ -50,8 +51,8 @@ func TestDoWithoutServer(t *testing.T) {
 		filepath.Join(dir, "none.rpc"),         // no socket in the directory
 		filepath.Join(dir, "gone", "none.rpc"), // no directory
 	} {
-		p := Pane{Socket: sock, ID: "t1", Token: "x"}
-		_, err := p.Do(Request{
+		p := panecmd.Pane{Socket: sock, ID: "t1", Token: "x"}
+		_, err := p.Do(panecmd.Request{
 			Cmd:        "open",
 			Target:     "https://example.com/",
 			Pane:       "",
@@ -79,7 +80,7 @@ func TestDoWithoutServer(t *testing.T) {
 			Probe:      false,
 			Program:    "",
 		})
-		if !errors.Is(err, ErrNoServer) || strings.Contains(err.Error(), ErrNoServer.Error()) {
+		if !errors.Is(err, panecmd.ErrNoServer) || strings.Contains(err.Error(), panecmd.ErrNoServer.Error()) {
 			t.Fatalf("%s: err: %v", sock, err)
 		}
 	}
@@ -99,21 +100,21 @@ func socketDir(t *testing.T) string {
 
 // serveOnce listens on sock and answers every request with reply. The channel
 // gets the requests that came.
-func serveOnce(t *testing.T, sock string, reply Reply) <-chan Request {
+func serveOnce(t *testing.T, sock string, reply panecmd.Reply) <-chan panecmd.Request {
 	t.Helper()
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	got := make(chan Request, 8)
+	got := make(chan panecmd.Request, 8)
 	go func() {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			var rq Request
+			var rq panecmd.Request
 			if json.NewDecoder(c).Decode(&rq) == nil {
 				got <- rq
 				_ = json.NewEncoder(c).Encode(reply)
@@ -128,7 +129,7 @@ func serveOnce(t *testing.T, sock string, reply Reply) <-chan Request {
 // the secret of the pane and returns the reply.
 func TestDoInPrivateDir(t *testing.T) {
 	sock := filepath.Join(socketDir(t), "serve-primary.rpc")
-	got := serveOnce(t, sock, Reply{
+	got := serveOnce(t, sock, panecmd.Reply{
 		OK:     true,
 		ID:     "t7",
 		Error:  "",
@@ -139,7 +140,7 @@ func TestDoInPrivateDir(t *testing.T) {
 		DB:     nil,
 		Result: nil,
 	})
-	r, err := Pane{Socket: sock, ID: "t1", Token: "x"}.Do(Request{
+	r, err := panecmd.Pane{Socket: sock, ID: "t1", Token: "x"}.Do(panecmd.Request{
 		Cmd:        "split",
 		Dir:        "right",
 		Pane:       "",
@@ -182,7 +183,7 @@ func TestDoRefusesOtherSocketDir(t *testing.T) {
 	t.Run("permission", func(t *testing.T) {
 		dir := socketDir(t)
 		sock := filepath.Join(dir, "serve-primary.rpc")
-		got := serveOnce(t, sock, Reply{
+		got := serveOnce(t, sock, panecmd.Reply{
 			OK:     true,
 			Error:  "",
 			Code:   "",
@@ -200,7 +201,7 @@ func TestDoRefusesOtherSocketDir(t *testing.T) {
 	})
 	t.Run("symlink", func(t *testing.T) {
 		dir := socketDir(t)
-		got := serveOnce(t, filepath.Join(dir, "serve-primary.rpc"), Reply{
+		got := serveOnce(t, filepath.Join(dir, "serve-primary.rpc"), panecmd.Reply{
 			OK:     true,
 			Error:  "",
 			Code:   "",
@@ -228,9 +229,9 @@ func TestDoRefusesOtherSocketDir(t *testing.T) {
 
 // wantRefused fails unless Do on sock is refused for problem, is not taken
 // for a server that is not running, and no request reached got.
-func wantRefused(t *testing.T, sock string, got <-chan Request, problem string) {
+func wantRefused(t *testing.T, sock string, got <-chan panecmd.Request, problem string) {
 	t.Helper()
-	_, err := Pane{Socket: sock, ID: "t1", Token: "x"}.Do(Request{
+	_, err := panecmd.Pane{Socket: sock, ID: "t1", Token: "x"}.Do(panecmd.Request{
 		Cmd:        "list",
 		Pane:       "",
 		Token:      "",
@@ -262,7 +263,7 @@ func wantRefused(t *testing.T, sock string, got <-chan Request, problem string) 
 	if !errors.As(err, &de) || de.Problem != problem || de.Dir != filepath.Dir(sock) {
 		t.Fatalf("err = %v, want %s", err, problem)
 	}
-	if errors.Is(err, ErrNoServer) {
+	if errors.Is(err, panecmd.ErrNoServer) {
 		t.Fatalf("taken for a server that is not running: %v", err)
 	}
 	select {

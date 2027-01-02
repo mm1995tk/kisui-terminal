@@ -1,4 +1,4 @@
-package launch
+package launch_test
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 )
 
 // The examples the manual and the README show must keep loading, with the
@@ -72,7 +73,7 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 [language.indent]
 unit = "  "
 `)
-	if _, err := core.LoadConfig(root, ConfigOptions()); err != nil {
+	if _, err := core.LoadConfig(root, launch.ConfigOptions()); err != nil {
 		t.Fatal(err)
 	}
 }

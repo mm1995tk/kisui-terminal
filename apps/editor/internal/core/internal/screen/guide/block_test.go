@@ -1,4 +1,4 @@
-package guide
+package guide_test
 
 import (
 	"slices"
@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/theme"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/guide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
@@ -25,8 +26,8 @@ func TestAroundSkipsQuoted(t *testing.T) {
 	b := textBuffer("f {\n    '}'\n    a\n}")
 	str := theme.Current().Syntax.String
 	colors := [][]string{nil, {"", "", "", "", str, str, str}, nil, nil}
-	got := Around(b, colors, buffer.Pos{Row: 2, Col: 4})
-	if got == nil || *got != (Block{Open: 0, Close: 3, Col: 0}) {
+	got := guide.Around(b, colors, buffer.Pos{Row: 2, Col: 4})
+	if got == nil || *got != (guide.Block{Open: 0, Close: 3, Col: 0}) {
 		t.Errorf("block = %+v", got)
 	}
 }
@@ -38,7 +39,7 @@ func BenchmarkAround(bench *testing.B) {
 	}
 	b := textBuffer(src + "}")
 	for bench.Loop() {
-		Around(b, nil, buffer.Pos{Row: 20000, Col: 4})
+		guide.Around(b, nil, buffer.Pos{Row: 20000, Col: 4})
 	}
 }
 
@@ -51,19 +52,19 @@ func TestAroundDeepOnOneLine(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		src  string
-		want Block // the zero block: none
+		want guide.Block // the zero block: none
 	}{
-		{name: "alone", src: "\n    " + line + "\n", want: Block{Open: 0, Close: 0, Col: 0}},
-		{name: "in a block", src: "f {\n    " + line + "\n}", want: Block{Open: 0, Close: 2, Col: 0}},
+		{name: "alone", src: "\n    " + line + "\n", want: guide.Block{Open: 0, Close: 0, Col: 0}},
+		{name: "in a block", src: "f {\n    " + line + "\n}", want: guide.Block{Open: 0, Close: 2, Col: 0}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			b := textBuffer(c.src)
 			start := time.Now()
-			got := Around(b, nil, at)
+			got := guide.Around(b, nil, at)
 			if d := time.Since(start); d > 50*time.Millisecond {
 				t.Errorf("took %v", d)
 			}
-			if got == nil && c.want != (Block{Open: 0, Close: 0, Col: 0}) || got != nil && *got != c.want {
+			if got == nil && c.want != (guide.Block{Open: 0, Close: 0, Col: 0}) || got != nil && *got != c.want {
 				t.Errorf("block = %+v, want %+v", got, c.want)
 			}
 		})
@@ -76,18 +77,18 @@ func TestWidthAndCols(t *testing.T) {
 	b := textBuffer("a\n    b\n\n        c\n\n")
 	line := func(i int) []rune { return b.Lines[i] }
 	for row, want := range []int{0, 4, 8, 8, 8, 8} {
-		if got := Width(len(b.Lines), line, row); got != want {
+		if got := guide.Width(len(b.Lines), line, row); got != want {
 			t.Errorf("width of row %d = %d, want %d", row, got, want)
 		}
 	}
-	if got := Cols(8, 4); !slices.Equal(got, []int{0, 4}) {
+	if got := guide.Cols(8, 4); !slices.Equal(got, []int{0, 4}) {
 		t.Errorf("columns = %v", got)
 	}
-	if got := Cols(0, 4); got != nil {
+	if got := guide.Cols(0, 4); got != nil {
 		t.Errorf("columns of a line with no indent = %v", got)
 	}
 	b.UseTabs = true
-	if got := UnitWidth(b); got != buffer.TabWidth {
+	if got := guide.UnitWidth(b); got != buffer.TabWidth {
 		t.Errorf("one level of tabs = %d columns, want %d", got, buffer.TabWidth)
 	}
 }

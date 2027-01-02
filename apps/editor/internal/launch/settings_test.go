@@ -1,4 +1,4 @@
-package launch
+package launch_test
 
 import (
 	"errors"
@@ -9,19 +9,20 @@ import (
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/launch"
 )
 
 func opts() core.ConfigOptions {
-	return core.ConfigOptions{Sections: []core.ConfigSection{Section}, DirSuffix: "", NoProject: false}
+	return core.ConfigOptions{Sections: []core.ConfigSection{launch.Section}, DirSuffix: "", NoProject: false}
 }
 
 // load is core.LoadConfig for a configuration that must be valid.
-func load(root string) *Settings {
+func load(root string) *launch.Settings {
 	c, err := core.LoadConfig(root, opts())
 	if err != nil {
 		panic(err)
 	}
-	return Of(c)
+	return launch.Of(c)
 }
 
 func TestUILanguageOption(t *testing.T) {
@@ -40,8 +41,8 @@ func TestUILanguageOption(t *testing.T) {
 		t.Fatalf("ui-language = %q, want ja", got)
 	}
 	write("ui-language = \"fr\"\n")
-	if c, err := core.LoadConfig(root, opts()); err == nil || Of(c).UILanguage != "en" {
-		t.Fatalf("an unsupported language is an error, got %q, %v", Of(c).UILanguage, err)
+	if c, err := core.LoadConfig(root, opts()); err == nil || launch.Of(c).UILanguage != "en" {
+		t.Fatalf("an unsupported language is an error, got %q, %v", launch.Of(c).UILanguage, err)
 	}
 }
 

@@ -1,14 +1,16 @@
-package panes
+package panes_test
 
 import (
 	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/panes"
 )
 
 // opened is a state with the files 1 to n open, each shown in turn. 0 is no
 // file.
-func opened(n int) *State[int] {
-	s := new(State[int])
+func opened(n int) *panes.State[int] {
+	s := new(panes.State[int])
 	for i := range n {
 		s.Add(i + 1)
 		s.Settle()
@@ -18,7 +20,7 @@ func opened(n int) *State[int] {
 
 // want checks what is open, what the panes show (the focused one first) and the
 // side of the focused one.
-func want(t *testing.T, s *State[int], open []int, cur, other, side int) {
+func want(t *testing.T, s *panes.State[int], open []int, cur, other, side int) {
 	t.Helper()
 	if !slices.Equal(s.All(), open) || s.Cur() != cur || s.Other() != other || s.Side() != side {
 		t.Errorf("open %v, shown %d and %d on side %d; want %v, %d and %d on side %d",
@@ -210,24 +212,24 @@ func TestCloseTheFileOfTheOtherPane(t *testing.T) {
 
 // Whatever is done, the panes show open files only, and never the same one.
 func TestPanesShowOpenFiles(t *testing.T) {
-	ops := []func(s *State[int], n int){
-		func(s *State[int], n int) {
+	ops := []func(s *panes.State[int], n int){
+		func(s *panes.State[int], n int) {
 			if !s.Has(n) {
 				s.Add(n)
 			}
 		},
-		func(s *State[int], n int) { s.Show(n) },
-		func(s *State[int], n int) { s.ShowHere(n) },
-		func(s *State[int], _ int) { s.Close(s.Cur()) },
-		func(s *State[int], n int) { s.CloseAllBut(n) },
-		func(s *State[int], _ int) {
+		func(s *panes.State[int], n int) { s.Show(n) },
+		func(s *panes.State[int], n int) { s.ShowHere(n) },
+		func(s *panes.State[int], _ int) { s.Close(s.Cur()) },
+		func(s *panes.State[int], n int) { s.CloseAllBut(n) },
+		func(s *panes.State[int], _ int) {
 			if !s.IsSplit() && s.Cur() != 0 {
 				s.Split()
 			}
 		},
-		func(s *State[int], n int) { s.FocusSide(n % 2) },
-		func(s *State[int], n int) { s.Unsplit(n%2 == 0) },
-		func(s *State[int], n int) {
+		func(s *panes.State[int], n int) { s.FocusSide(n % 2) },
+		func(s *panes.State[int], n int) { s.Unsplit(n%2 == 0) },
+		func(s *panes.State[int], n int) {
 			if c := s.Cur(); c != n && c != 0 && s.Has(n) {
 				s.Replace(n, c)
 			}
@@ -235,7 +237,7 @@ func TestPanesShowOpenFiles(t *testing.T) {
 	}
 	r := uint32(1)
 	next := func(n int) int { r = r*1664525 + 1013904223; return int(r>>16) % n }
-	s := new(State[int])
+	s := new(panes.State[int])
 	for i := range 20000 {
 		op, n := next(len(ops)), 1+next(5)
 		ops[op](s, n)
@@ -260,13 +262,13 @@ func TestPanesShowOpenFiles(t *testing.T) {
 // Recent begins with the file seen before the current one, which is at the end.
 // All stays as the files were opened.
 func TestRecent(t *testing.T) {
-	recent := func(s *State[int], order ...int) {
+	recent := func(s *panes.State[int], order ...int) {
 		t.Helper()
 		if got := s.Recent(); !slices.Equal(got, order) {
 			t.Errorf("recent %v, want %v", got, order)
 		}
 	}
-	show := func(s *State[int], t int) {
+	show := func(s *panes.State[int], t int) {
 		s.Show(t)
 		s.Settle()
 	}

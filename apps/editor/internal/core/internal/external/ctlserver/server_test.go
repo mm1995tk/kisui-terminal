@@ -1,4 +1,4 @@
-package ctlserver
+package ctlserver_test
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ctlserver"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/ctl"
 )
 
@@ -17,7 +18,7 @@ func TestServerRoundTrip(t *testing.T) {
 	}
 	defer os.RemoveAll(dir)
 	sock := filepath.Join(dir, "s.sock")
-	srv, err := Listen(sock, func(r ctl.Request) ctl.Response {
+	srv, err := ctlserver.Listen(sock, func(r ctl.Request) ctl.Response {
 		if r.Cmd == "diff" {
 			return ctl.Response{OK: true, Error: "", Message: ""}
 		}

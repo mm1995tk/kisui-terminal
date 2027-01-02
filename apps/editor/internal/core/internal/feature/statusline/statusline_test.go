@@ -1,16 +1,17 @@
-package statusline
+package statusline_test
 
 import (
 	"errors"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestTheMessageAndItsKindChangeTogether(t *testing.T) {
-	var s State
+	var s statusline.State
 	for _, c := range []struct {
 		name string
 		do   func()
@@ -32,7 +33,7 @@ func TestTheMessageAndItsKindChangeTogether(t *testing.T) {
 // A message about a text goes with it; any other stays, also one that takes its place.
 func TestAMessageAboutATextGoesWithIt(t *testing.T) {
 	a, b := buffer.New().Doc, buffer.New().Doc
-	var s State
+	var s statusline.State
 	s.About(a, msg.S("1 / 2"))
 	if s.Settle(a); s.Msg().String() != "1 / 2" {
 		t.Errorf("in the text it is about: %q", s.Msg())
