@@ -522,7 +522,7 @@ if (import.meta.vitest) {
       await settle();
       t.output(3, "abc");
       t.output(6, "cdef");
-      t.output(10, "zzz", "t9");
+      t.output(9, "zzz", "t9"); // 続きの seq。捨てなければ、書いてしまう
       expect(t.text()).toBe("abcdef");
     });
 

@@ -265,6 +265,17 @@ if (import.meta.vitest) {
       expect(x.calls()).toStrictEqual([]);
     });
 
+    it("移し終えたあとで Window の知らせが届いたタブも、あとで選んだときは、キーがペインになくても前に出す", async () => {
+      const x = setup();
+      x.setInPane(false);
+      x.setShown(OTHER);
+      await x.restoring([TAB], async () => {});
+      x.setLabel("d1");
+      expect(x.calls()).toStrictEqual([]);
+      x.setShown(TAB);
+      expect(x.calls()).toStrictEqual(["focus d1"]);
+    });
+
     it("開き直しで移し終えたあとに、Window が替わった知らせが届いても、キーがペインになければ前に出さない", async () => {
       const x = setup();
       x.setInPane(false);

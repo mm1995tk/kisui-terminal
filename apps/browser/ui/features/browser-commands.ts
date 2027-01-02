@@ -610,7 +610,7 @@ if (import.meta.vitest) {
           { target: LOCAL, ws: "wlocal" },
         ],
       ]);
-      await refused(lost("browser.new", {}), /./);
+      await refused(lost("browser.new", {}), /workspace of this pane/);
     });
 
     it("http と https でない URL は開かない", async () => {
@@ -644,12 +644,16 @@ if (import.meta.vitest) {
       const { calls, local } = setup({
         tab: { history: undefined, loading: undefined },
       });
-      for (const name of ["back", "forward", "stop"])
-        await refused(local(`browser.${name}`, tab), /./, name);
+      for (const [name, why] of [
+        ["back", /go back/],
+        ["forward", /go forward/],
+        ["stop", /not loading/],
+      ] as const)
+        await refused(local(`browser.${name}`, tab), why, name);
       for (const name of ["reload", "find"])
         await refused(
           local(`browser.${name}`, { tab: "tnew", text: "a" }),
-          /./,
+          /No page is open/,
           name,
         );
       expect(calls).toStrictEqual([]);

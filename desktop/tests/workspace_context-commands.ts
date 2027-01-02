@@ -112,7 +112,7 @@ function setup(
     close: (gid: string) => (list = list.filter((g) => g.id !== gid)),
   };
 }
-const refused = (why = /./) => ({ error: expect.stringMatching(why) });
+const refused = (why: RegExp) => ({ error: expect.stringMatching(why) });
 const DENIED = /not allow/;
 
 describe("読む", () => {
@@ -143,9 +143,9 @@ describe("読む", () => {
         expect(
           await s.run("dev-vm", tab, command, { ...NEW, workspace: SHARED }),
           tab,
-        ).toMatchObject(refused());
+        ).toMatchObject(refused(/in no workspace/));
       expect(await s.run("build", "wdev", command, NEW)).toMatchObject(
-        refused(),
+        refused(/in no workspace/),
       );
       expect(
         await s.run("dev-vm", "wdev2", command, {
@@ -213,20 +213,32 @@ describe("足す", () => {
     expect(s.file[LOCAL_ONLY]?.length).toBe(1);
   });
 
-  it.each<[string, Record<string, unknown>]>([
-    ["kind が無い", {}],
-    ["メモ", { kind: "memo", value: "x" }],
-    ["値が字でない", { kind: "url", value: 1 }],
-    ["題が字でない", { ...NEW, title: 1 }],
-    ["空の値", { kind: "url", value: "  " }],
-    ["正しい形でない URL", { kind: "url", value: "javascript:alert(1)" }],
-    ["正しい形でないパス", { kind: "path", value: "src/app" }],
+  it.each<[string, Record<string, unknown>, RegExp]>([
+    ["kind が無い", {}, /argument kind/],
+    ["メモ", { kind: "memo", value: "x" }, /argument kind/],
+    ["値が字でない", { kind: "url", value: 1 }, /argument value/],
+    ["題が字でない", { ...NEW, title: 1 }, /argument title/],
+    ["空の値", { kind: "url", value: "  " }, /Type a URL or a path$/],
+    [
+      "正しい形でない URL",
+      { kind: "url", value: "javascript:alert(1)" },
+      /starts with http/,
+    ],
+    ["正しい形でないパス", { kind: "path", value: "src/app" }, /absolute path/],
     // 空白も、フォルダの名前のうち。削ると別のフォルダになる
-    ["空白で終わるパス", { kind: "path", value: "/tmp/project " }],
-    ["正しい形でない題", { ...NEW, title: "moc.live\u202e" }],
-  ])("人に聞かずに断る：%s", async (_, args) => {
+    [
+      "空白で終わるパス",
+      { kind: "path", value: "/tmp/project " },
+      /cannot end with a space/,
+    ],
+    [
+      "正しい形でない題",
+      { ...NEW, title: "moc.live\u202e" },
+      /invisible character/,
+    ],
+  ])("人に聞かずに断る：%s", async (_, args, why) => {
     const s = setup({ answer: true });
-    expect(await s.add(LOCAL, "wlocal", args)).toMatchObject(refused());
+    expect(await s.add(LOCAL, "wlocal", args)).toMatchObject(refused(why));
     expect(s.asked).toStrictEqual([]);
   });
 
@@ -235,7 +247,9 @@ describe("足す", () => {
     s.file[SHARED] = Array.from({ length: MAX_ITEMS }, (_, i) =>
       url(`https://example.com/${i}`),
     );
-    expect(await s.add(LOCAL, "wlocal", NEW)).toMatchObject(refused());
+    expect(await s.add(LOCAL, "wlocal", NEW)).toMatchObject(
+      refused(/at most 200/),
+    );
     expect(s.asked).toStrictEqual([]);
   });
 
@@ -275,7 +289,7 @@ describe("足す", () => {
     expect(await had).toMatchObject({
       result: { status: "had", item: { title: "先の題" } },
     });
-    expect(await gone).toMatchObject(refused());
+    expect(await gone).toMatchObject(refused(/has been closed/));
     expect(s.file[LOCAL_ONLY]?.length).toBe(1);
   });
 
@@ -332,7 +346,7 @@ describe("待つのをやめた頼みと、待てる数", () => {
     await settle();
     s.cancel(LOCAL, "b");
     load.release();
-    expect(await reading).toMatchObject(refused());
+    expect(await reading).toMatchObject(refused(DENIED));
     expect(s.asked.length).toBe(1);
     expect(s.file[SHARED]?.length).toBe(2);
   });
