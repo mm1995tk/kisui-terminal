@@ -85,7 +85,11 @@ func (s *State) Open(path string) (outs []Outcome, ok bool) {
 	if err != nil {
 		return []Outcome{Failed{Err: err}}, false
 	}
-	return append(s.Add(NewTab(b)), Reveal{Path: abs}), true
+	outs = append(s.Add(NewTab(b)), Reveal{Path: abs})
+	if b.NotUTF8 {
+		outs = append(outs, Notice{Msg: msg.T(dict.Dict.BufferNotUTF8), Bad: true})
+	}
+	return outs, true
 }
 
 // OpenTransient opens path as the transient tab, which takes the place of the

@@ -120,6 +120,26 @@ func TestOpen(t *testing.T) {
 	want(t, s, "[a] b")
 }
 
+// A file that is not UTF-8 is shown, and both opening it and typing in it say that it
+// takes no edits.
+func TestOpenNotUTF8(t *testing.T) {
+	s, ps := newDesk(t, "a")
+	sjis := filepath.Join(filepath.Dir(ps[0]), "sjis")
+	write(t, sjis, "\x93\xfa\x96\x7b\n")
+	outs := open(t, s, sjis)
+	if n, ok := outs[len(outs)-1].(desk.Notice); !ok || !n.Bad || !dicttest.Is(n.Msg.String(), dict.Dict.BufferNotUTF8) {
+		t.Errorf("opening gave %v", outs)
+	}
+	s.CurText().Buf.Insert("x")
+	outs = s.TakeRefused()
+	if len(outs) != 1 || !dicttest.Is(outs[0].(desk.Failed).Err.Error(), dict.Dict.BufferNotUTF8) {
+		t.Errorf("typing gave %v", outs)
+	}
+	if _, found := s.Texts()[sjis]; found {
+		t.Error("the project search is given its text")
+	}
+}
+
 // The next transient tab takes the place of the previous one, which keeps its place
 // among the tabs.
 func TestTransientTabIsReplaced(t *testing.T) {

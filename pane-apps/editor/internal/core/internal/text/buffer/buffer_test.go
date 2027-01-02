@@ -188,6 +188,42 @@ func TestVisualColumns(t *testing.T) {
 	}
 }
 
+// The bytes of a file that is not UTF-8 are not in the text, so nothing writes the text
+// over them. Once the file is UTF-8, it is a file like any other.
+func TestNotUTF8IsNotWritten(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sjis.txt")
+	sjis := "\x93\xfa\x96\x7b\n"
+	if err := os.WriteFile(path, []byte(sjis), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	b, err := buffer.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := b.Text()
+	b.Insert("x")
+	if b.Text() != was || b.Dirty || !b.Refused {
+		t.Errorf("edited: %q dirty=%v refused=%v", b.Text(), b.Dirty, b.Refused)
+	}
+	if err := b.Save(); err == nil {
+		t.Error("saved")
+	}
+	if data, _ := os.ReadFile(path); string(data) != sjis {
+		t.Errorf("the file is now %q", data)
+	}
+
+	if err := os.WriteFile(path, []byte("日本\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	b.Insert("x")
+	if err := b.Save(); err != nil || b.Text() != "x日本\n" {
+		t.Errorf("after it became UTF-8: %q %v", b.Text(), err)
+	}
+}
+
 func TestSaveRoundTripCRLF(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "f.txt")
 	if err := os.WriteFile(path, []byte("a\r\nb\r\n"), 0o644); err != nil {

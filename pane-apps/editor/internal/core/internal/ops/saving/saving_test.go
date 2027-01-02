@@ -76,6 +76,20 @@ func opened(t *testing.T, names ...string) unsaved {
 	}
 }
 
+// A copy of a file that is not UTF-8 would lose its characters too.
+func TestSaveAsOfNotUTF8(t *testing.T) {
+	o := opened(t, "a")
+	sjis, other := filepath.Join(o.Root, "sjis"), filepath.Join(o.Root, "copy")
+	if err := os.WriteFile(sjis, []byte("\x93\xfa\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tab := o.Show(t, "sjis")
+	o.saves.SaveTo(tab, other)
+	if _, err := os.Stat(other); err == nil || tab.Path() != sjis || !o.Status.Bad() {
+		t.Errorf("saved as %s: %v", tab.Path(), o.Status.Msg())
+	}
+}
+
 // unnamed opens a text that has no file, with a change.
 func (o unsaved) unnamed() *desk.Tab {
 	tab := desk.NewTab(buffer.New())

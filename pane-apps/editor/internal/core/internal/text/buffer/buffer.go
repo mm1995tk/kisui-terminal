@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/mattn/go-runewidth"
 
@@ -100,6 +101,11 @@ type Doc struct {
 	// file's text, and is saved, reloaded and renamed as ever.
 	Locked bool
 
+	// NotUTF8 refuses every edit and saving: the file is not UTF-8, so Lines has
+	// U+FFFD where its bytes could not be read, and writing them would lose those
+	// bytes. The file on disk is followed as ever.
+	NotUTF8 bool
+
 	// Version increments on every content change (used by highlight caches).
 	Version int
 
@@ -126,6 +132,7 @@ func New() *Buffer {
 		ReadOnly:   false,
 		Refused:    false,
 		Locked:     false,
+		NotUTF8:    false,
 		Version:    0,
 		UseTabs:    false,
 		indentUnit: "",
@@ -154,6 +161,7 @@ func NewReadOnly(path, text string) *Buffer {
 		Dirty:      false,
 		Refused:    false,
 		Locked:     false,
+		NotUTF8:    false,
 		Version:    0,
 		UseTabs:    false,
 		indentUnit: "",
@@ -171,10 +179,10 @@ func NewReadOnly(path, text string) *Buffer {
 	return d.NewView()
 }
 
-// Refuse reports whether the buffer is read-only or locked, noting the refused edit for
+// Refuse reports whether the buffer takes no edits (ReadOnly, Locked, NotUTF8), noting the refused edit for
 // the editor to tell.
 func (b *Buffer) Refuse() bool {
-	no := b.ReadOnly || b.Locked
+	no := b.ReadOnly || b.Locked || b.NotUTF8
 	if no {
 		b.Refused = true
 	}
@@ -329,6 +337,7 @@ func Open(path string) (*Buffer, error) {
 	if bytes.IndexByte(probe, 0) >= 0 {
 		return nil, msg.Err(dict.Dict.BufferBinary)
 	}
+	b.NotUTF8 = !utf8.Valid(data)
 	text := string(data)
 	if strings.Contains(text, "\r\n") {
 		b.crlf = true
@@ -377,6 +386,9 @@ func (b *Buffer) Encoded() string {
 func (b *Buffer) Save() error {
 	if b.ReadOnly {
 		return msg.Err(dict.Dict.BufferReadOnly)
+	}
+	if b.NotUTF8 {
+		return msg.Err(dict.Dict.BufferNotUTF8)
 	}
 	if b.Path == "" {
 		return msg.Err(dict.Dict.BufferNoName)
@@ -1725,6 +1737,7 @@ func (b *Buffer) Reload() error {
 	b.begin(editOther)
 	b.Lines = nb.Lines
 	b.crlf = nb.crlf
+	b.NotUTF8 = nb.NotUTF8
 	b.UseTabs = nb.UseTabs
 	b.stamp = nb.stamp
 	b.Dirty = false

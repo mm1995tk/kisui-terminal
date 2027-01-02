@@ -163,6 +163,15 @@ func (d Dict) BufferReadOnly() string {
 	})
 }
 
+// BufferNotUTF8 is the status line when a file that is not UTF-8 is opened, and when
+// an edit of it or saving it is refused.
+func (d Dict) BufferNotUTF8() string {
+	return d.pick({
+		ja: "UTF-8 のファイルではないため、表示だけします。編集と保存はできません",
+		en: "This file is not UTF-8, so it is only shown. It cannot be edited or saved",
+	})
+}
+
 func (d Dict) TitleCopy() string   { return d.pick(same(" copy ")) }
 func (d Dict) TitleCopied() string { return d.pick(same(" copied ")) }
 
