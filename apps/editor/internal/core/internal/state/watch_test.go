@@ -112,18 +112,26 @@ func TestWatchRefreshesTreeAfterExternalChange(t *testing.T) {
 		return false
 	}
 
+	// The time of the folder is put back, so that the new file changes it even on a
+	// disk with coarse times.
+	past := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(dir, past, past); err != nil {
+		t.Fatal(err)
+	}
+	inside(a).Explorer.Refresh()
 	os.WriteFile(filepath.Join(dir, "new.txt"), []byte("x"), 0o644)
 	os.WriteFile(path, []byte("changed\n"), 0o644)
-	tick(explorer.RefreshTicks - 1)
-	if inside(a).Explorer.Git()[path] != "" || hasNode("new.txt") {
-		t.Fatal("tree refreshed before it was due")
+	tick(1)
+	if !hasNode("new.txt") {
+		t.Fatal("externally created file not in tree at the next tick")
+	}
+	tick(explorer.RefreshTicks - 2)
+	if inside(a).Explorer.Git()[path] != "" {
+		t.Fatal("marks refreshed before they were due")
 	}
 	tick(1)
 	if inside(a).Explorer.Git()[path] != "M" {
 		t.Fatalf("modified mark missing: %q", inside(a).Explorer.Git()[path])
-	}
-	if !hasNode("new.txt") {
-		t.Fatal("externally created file not in tree")
 	}
 
 	extcmd.Run(dir, nil, "git", "checkout", ".")
