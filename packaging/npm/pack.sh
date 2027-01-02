@@ -67,7 +67,7 @@ done
 
 dir="$work/shijimi-editor"
 cp -R "$root/packaging/npm/shijimi-editor" "$dir"
-cp "$root/LICENSE" "$root/apps/editor/README.md" "$dir/"
+cp "$root/LICENSE" "$root/pane-apps/editor/README.md" "$dir/"
 # optionalDependencies is made from the shj in SHJ_DIR, so the list of platforms is only in build-shj.sh.
 # A nightly renames the package and its commands with "-nightly"; bin/shj.js stays.
 VERSION="$version" CHANNEL="$channel" NAMES="${names[*]}" node -e '

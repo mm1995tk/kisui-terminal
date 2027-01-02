@@ -1,22 +1,22 @@
-// どの story にも効く設定（#314）。アプリと同じ色（theme.css・tokens.css）と字（fonts.ts）を読み、文は翻訳の表（desktop/src/i18n/）で引く。
+// どの story にも効く設定（#314）。アプリと同じ色（theme.css・tokens.css）と字（fonts.ts）を読み、文は翻訳の表（app/desktop/src/i18n/）で引く。
 // 言語は上の道具の「Language」で en と ja を切り替える。
 import { FORCE_REMOUNT } from "storybook/internal/core-events";
 import { addons } from "storybook/preview-api";
 import { createEffect } from "solid-js";
 import { createDecorator, type Preview } from "storybook-solidjs-vite";
 
-import { isLang, lang, setLang } from "../desktop/src/i18n/index.ts";
-import "#ui_kit/styles/theme.css";
-import "#ui_kit/styles/tokens.css";
-import "#ui_kit/styles/base.css";
-import "#ui_kit/styles/focus.css";
-import "#ui_kit/styles/fonts.ts";
-import "../desktop/src/views/modules/window_ground/window_ground.css";
-import { holdKeys } from "../desktop/src/panes/create_pane_focus.ts";
-import { setDialogKeys } from "#ui_kit/behaviors/dialog_keys.ts";
+import { isLang, lang, setLang } from "../app/desktop/src/i18n/index.ts";
+import "#support/ui/styles/theme.css";
+import "#support/ui/styles/tokens.css";
+import "#support/ui/styles/base.css";
+import "#support/ui/styles/focus.css";
+import "#support/ui/styles/fonts.ts";
+import "../app/desktop/src/views/modules/window_ground/window_ground.css";
+import { holdKeys } from "../app/desktop/src/panes/create_pane_focus.ts";
+import { setDialogKeys } from "#support/ui/behaviors/dialog_keys.ts";
 import "./preview.css";
 
-// アプリの起動（desktop/src/index.tsx）と同じ：Dialog を閉じた後のキーの戻し方
+// アプリの起動（app/desktop/src/index.tsx）と同じ：Dialog を閉じた後のキーの戻し方
 setDialogKeys(holdKeys);
 
 // 文（T）は、部品を作ったときの言語で引く（アプリでは起動のあとに言語は変わらない）。

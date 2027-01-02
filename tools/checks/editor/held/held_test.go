@@ -127,7 +127,7 @@ func TestHeld(t *testing.T) {
 
 // The code of the editor keeps the rule.
 func TestEditor(t *testing.T) {
-	found, err := held.Check("../../../../apps/editor")
+	found, err := held.Check("../../../../pane-apps/editor")
 	if err != nil {
 		t.Fatal(err)
 	}

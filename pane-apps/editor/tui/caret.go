@@ -1,0 +1,79 @@
+package tui
+
+import (
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
+)
+
+// caretCursor is where the terminal's cursor goes in the frame View is about
+// to return. View hands it to bubbletea as the cursor, so an IME shows its
+// composition at the typing position. Without one the cursor still goes to
+// restPos: it stays hidden, but macOS shows its input mode mark (A / あ) at the
+// terminal's cursor, and that should be near where the user is looking.
+func (a *App) caretCursor(l layout) *tea.Cursor {
+	if x, y, ok := a.caretPos(l); ok {
+		return tea.NewCursor(x, y)
+	}
+	if x, y, ok := a.restPos(l); ok {
+		return tea.NewCursor(x, y)
+	}
+	return nil
+}
+
+// restPos is where the hidden cursor rests when nothing is being typed: the
+// selected row of the tree or the CHANGES list when it has the focus, and
+// otherwise the middle of the editor area (the first screen without a file, a
+// full-screen preview, the terminal panel without a cursor).
+func (a *App) restPos(l layout) (x, y int, ok bool) {
+	if row, depth, ok := a.core.Caret().OnSide(); ok {
+		return sideRowX(depth, l), l.top + row, true
+	}
+	if l.fullW <= 0 || a.w <= 0 || a.h <= 1 {
+		return 0, 0, false
+	}
+	x = l.fullX + l.fullW/2
+	y = l.editY + l.editH/2
+	return min(x, a.w-1), min(y, a.h-2), true
+}
+
+// caretPos is the screen cell where typed text goes, if any.
+func (a *App) caretPos(l layout) (x, y int, ok bool) {
+	switch at := a.core.Caret().Typing(); at.In {
+	case core.TypingComposer:
+		return a.composerCaret(at, l)
+	case core.TypingCmdline:
+		return min(at.Col, a.w-1), a.h - 1, true
+	case core.TypingSearch:
+		return at.Col, at.Row, at.Shown
+	case core.TypingPalette:
+		return (a.w-at.Width)/2 + at.Col, 2, true
+	case core.TypingFind:
+		return l.rightX + at.Col, l.editY - 1, true
+	case core.TypingTerminal:
+		if !a.areas.showTerm {
+			break
+		}
+		cx, cy, ok := a.term.Cursor()
+		if !ok {
+			return 0, 0, false
+		}
+		// The panel's first two rows are its border and tab bar.
+		x, y = l.fullX+cx, l.panelY+2+cy
+		return x, y, x < a.w && y < l.statusY
+	case core.TypingText:
+		t := a.core.Facts().Cur.Tab
+		x, y = a.cursorScreen(t, l)
+		return x, y, a.cursorShown(t, l, x, y)
+	case core.TypingNowhere:
+		// handled after the switch
+	}
+	return 0, 0, false
+}
+
+// sideRowX is the column of the name in a row of the sidebar that is depth
+// levels down: a blank cell, two cells for each level, and two for the mark
+// (chevron or status) before the name. It is clamped to the sidebar.
+func sideRowX(depth int, l layout) int {
+	return min(2*depth+3, max(0, l.sideW-1))
+}

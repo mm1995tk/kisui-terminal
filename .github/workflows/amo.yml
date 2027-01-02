@@ -1,20 +1,20 @@
 name: Firefox の拡張機能を AMO に出す
 
-# apps/browser/extension/（パスキーのログインを内蔵ブラウザに戻す Firefox の拡張機能）を addons.mozilla.org（AMO）に出す。
+# pane-apps/browser/extension/（パスキーのログインを内蔵ブラウザに戻す Firefox の拡張機能）を addons.mozilla.org（AMO）に出す。
 # 手順と前提は docs/browser-extension.md の「addons.mozilla.org（AMO）」。
 #
 # - きっかけ：workflow_dispatch だけ。ふだんは開発の VM の release-gate（AGENTS.md の「リリース」）が、診断を終えた
 #   main のコミットを入力 ref で渡して毎日起動する（gh workflow run amo.yml -f ref=<コミット>）。
 #   ref は diagnosed ブランチの上のもの（診断を終えたもの）に限る。
 #   main への push では出さない（診断の前のコードを利用者の手元に届けないため）。
-#   apps/browser/extension/manifest.json の version が AMO で公開中の版と違うときだけ出す。同じなら何もしない。
+#   pane-apps/browser/extension/manifest.json の version が AMO で公開中の版と違うときだけ出す。同じなら何もしない。
 #   main 以外のブランチのワークフローでは動かさず、ref も main の上のコミットに限る（レビューを通っていないコードを出さないため）。
 # - 2 つのジョブに分ける。check は秘密を持たず、AMO の公開の API（認証の要らないもの）で今の版を聞く。
 #   publish は版が違うときだけ動き、API キーを 1Password から読む。版が同じ push では API キーに触れないので、
 #   キーがまだ無い間も main の CI は落ちない。
-# - zip の中身は nix build .#kisui-terminal-extension の firefox/（apps/browser/extension/ のファイルそのもの。縮めも難読化もしない）。
+# - zip の中身は nix build .#kisui-terminal-extension の firefox/（pane-apps/browser/extension/ のファイルそのもの。縮めも難読化もしない）。
 #   web-ext sign がそのフォルダを zip にして上げる。web-ext は flake.lock の nixpkgs のもの。
-# - 送るのは版（拡張機能そのもの）とリリースノート（apps/browser/extension/release-notes.json の、その版のもの）だけ。
+# - 送るのは版（拡張機能そのもの）とリリースノート（pane-apps/browser/extension/release-notes.json の、その版のもの）だけ。
 #   AMO の説明文とプライバシーの欄は送らない（AMO の画面で手で直す）。
 # - 審査は待たない（--approval-timeout 0）。結果は AMO からメールで届く。
 #
@@ -85,9 +85,9 @@ jobs:
         id: ver
         run: |
           set -o pipefail
-          # 拡張機能の場所は apps/browser/extension/。移す前のコミットも出せるように、無ければ前の場所（extension/）を読む
-          dir=apps/browser/extension
-          [ -d "$dir" ] || dir=extension
+          # 拡張機能の場所は pane-apps/browser/extension/。移す前のコミットも出せるように、無ければ前の場所（apps/browser/extension/）を読む
+          dir=pane-apps/browser/extension
+          [ -d "$dir" ] || dir=apps/browser/extension
           version=$(jq -er .version "$dir/manifest.json")
           id=$(jq -er .browser_specific_settings.gecko.id "$dir/manifest.json")
           # 公開の API（認証は要らない）。審査待ちの版は current_version に出ない。
@@ -134,8 +134,8 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           # 場所は、版を比べる step と同じく、無ければ前の場所を読む
-          dir=apps/browser/extension
-          [ -d "$dir" ] || dir=extension
+          dir=pane-apps/browser/extension
+          [ -d "$dir" ] || dir=apps/browser/extension
           # 送るのは version の release_notes だけ（説明文などのアドオンの欄は入れない）
           jq -e --arg v "$VERSION" '.[$v] | select(type == "object") | {version: {release_notes: .}}' \
             "$dir/release-notes.json" > "$RUNNER_TEMP/amo-metadata.json" || {

@@ -18,8 +18,8 @@ ldflags() {
   if [ -n "$(git -C "$root" status --porcelain)" ]; then
     commit="$commit-dirty"
   fi
-  # commit と channel は、kisui の中で動く shj の画面（apps/editor）も使う
-  printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/cli.Version=$base_version -X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=$channel"
+  # commit と channel は、kisui の中で動く shj の画面（pane-apps/editor）も使う
+  printf '%s' "-s -w -X github.com/mm1995tk/kisui-terminal/app/cli.Version=$base_version -X github.com/mm1995tk/kisui-terminal/support/buildinfo.Commit=$commit -X github.com/mm1995tk/kisui-terminal/support/buildinfo.Channel=$channel"
 }
 
 # shj_name VERSION OS CPU: the name of the shj that packaging/build-shj.sh

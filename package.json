@@ -4,17 +4,17 @@
   "private": true,
   "type": "module",
   "imports": {
-    "#apps/*": "./apps/*",
-    "#ui_kit/*": "./ui_kit/*",
-    "#desktop/*": "./desktop/src/*"
+    "#pane-apps/*": "./pane-apps/*",
+    "#support/ui/*": "./support/ui/*",
+    "#desktop/*": "./app/desktop/src/*"
   },
   "scripts": {
     "dev": "vite",
-    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && vitest run",
-    "lint": "oxlint --deny-warnings desktop/src ui_kit apps",
-    "typecheck:extension": "node node_modules/typescript/bin/tsc -p apps/browser/extension",
-    "test:extension": "vitest run apps/browser/extension",
-    "build:extension": "node apps/browser/extension/build.mjs",
+    "test": "node node_modules/typescript/bin/tsc -p pane-apps/browser/extension && vitest run",
+    "lint": "oxlint --deny-warnings app/desktop/src support/ui pane-apps",
+    "typecheck:extension": "node node_modules/typescript/bin/tsc -p pane-apps/browser/extension",
+    "test:extension": "vitest run pane-apps/browser/extension",
+    "build:extension": "node pane-apps/browser/extension/build.mjs",
     "build": "node node_modules/typescript/bin/tsc --noEmit && vite build",
     "tauri": "tauri",
     "storybook": "storybook dev --port 6006 --no-open",

@@ -1,0 +1,123 @@
+package tui_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/pane-apps/editor/tui/internal/draw"
+)
+
+// The line number column is a mark cell, the number and one space: the digits
+// of the line count plus 2 (5 cells for a file of 3 digits).
+func TestGutterWidthIsDigitsPlusTwo(t *testing.T) {
+	for _, c := range []struct{ total, want int }{{total: 1, want: 3}, {total: 9, want: 3}, {total: 10, want: 4}, {total: 99, want: 4}, {total: 100, want: 5}, {total: 999, want: 5}, {total: 1000, want: 6}} {
+		if got := core.GutterWidthFor(c.total); got != c.want {
+			t.Errorf("GutterWidthFor(%d) = %d, want %d", c.total, got, c.want)
+		}
+	}
+}
+
+// With 100 lines the text starts at the 5th cell: the mark, "  1", a space.
+// A click on a cell of the text and the drawn text agree.
+func TestGutterWidthDrawAndClick(t *testing.T) {
+	a := newTestApp(t, strings.Repeat("abcdef\n", 99)+"abcdef")
+	tb := a.core.Facts().Cur.Text()
+	if gw := core.GutterWidth(tb.Buf); gw != 5 {
+		t.Fatalf("GutterWidth = %d, want 5", gw)
+	}
+	rows := a.drawLines(30, 2)
+	if got := strings.TrimRight(ansi.Strip(rows[0]), " "); got != "   1 abcdef" {
+		t.Errorf("drawn = %q", got)
+	}
+	l := a.layout()
+	a.click(l.rightX+5+3, l.editY) // on the "d"
+	if got := tb.Buf.Cur; got != (core.Pos{Row: 0, Col: 3}) {
+		t.Errorf("cursor = %+v, want col 3", got)
+	}
+	a.click(l.rightX+4, l.editY) // on the space of the gutter
+	if got := tb.Buf.Cur; got.Col != 0 {
+		t.Errorf("cursor = %+v, want col 0", got)
+	}
+}
+
+// The base side of the diff has the same width as the editor.
+func TestGutterWidthDiffOldLine(t *testing.T) {
+	pl := core.PaneLine{
+		No: 6,
+		Spans: []core.Span{{
+			Text:      "abc",
+			Style:     "",
+			Bg:        "",
+			Bold:      false,
+			Italic:    false,
+			Underline: false,
+			Strike:    false,
+			Link:      "",
+		}},
+		Marks:  nil,
+		Diag:   nil,
+		Guides: nil,
+		Bright: nil,
+		Blank:  false,
+		Words:  nil,
+		Indent: 0,
+		Dim:    false,
+		Point:  false,
+		Right:  nil,
+		Rule:   false,
+		Note:   "",
+	}
+	got := ansi.Strip(draw.Text(textOf(120, core.SideOld, pl), 20, 1, nil)[0])
+	if want := "   7 abc"; strings.TrimRight(got, " ") != want {
+		t.Errorf("drawn = %q, want %q", got, want)
+	}
+	if n := ansi.StringWidth(got); n != 20 {
+		t.Errorf("width = %d, want 20", n)
+	}
+}
+
+// In diff mode a click on the Nth cell of the text of the right side puts the
+// cursor on that character: the text starts after the 3 cells of the line
+// number column of a file of fewer than 10 lines.
+func TestGutterWidthDiffClick(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git がありません")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	file := filepath.Join(dir, "a.txt")
+	os.WriteFile(file, []byte("abcdef\n"), 0o644)
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	os.WriteFile(file, []byte("abcdef!\n"), 0o644)
+	a := mustNew(dir, file)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	inside(a).Desk.Diff().Show(core.BaseHead, core.RightWork, nil)
+	coretest.ReadChanges(a.core, core.BaseHead, core.RightWork, nil)
+	tb := a.core.Facts().Cur.Text()
+	dv := a.core.DiffSides().DiffFor(tb)
+	if dv == nil {
+		t.Fatal("no diff view")
+	}
+	if gw := core.GutterWidth(tb.Buf); gw != 3 {
+		t.Fatalf("GutterWidth = %d, want 3", gw)
+	}
+	a.settle()
+	g := a.dvGeom()
+	a.click(g.RightX+3+3, g.Top) // the 4th cell of the text: "d"
+	if got := tb.Buf.Cur; got != (core.Pos{Row: 0, Col: 3}) {
+		t.Errorf("cursor = %+v, want col 3", got)
+	}
+	a.click(g.RightX+2, g.Top) // the space after the number
+	if got := tb.Buf.Cur; got.Col != 0 {
+		t.Errorf("cursor = %+v, want col 0", got)
+	}
+}

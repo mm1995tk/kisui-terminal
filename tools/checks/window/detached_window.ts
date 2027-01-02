@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { files, read } from "./files.ts";
 
 /** Detached Window の状態を持つファイル。命令は呼ばない */
-const STATE = "desktop/src/features/workspaces/detached_window.ts";
+const STATE = "app/desktop/src/features/workspaces/detached_window.ts";
 
 describe("features/ は、Detached Window を作る口を持たない", () => {
   const features = [...files("ts"), ...files("tsx")].filter((f) =>
