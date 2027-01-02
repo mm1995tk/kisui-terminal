@@ -7,3 +7,27 @@ export async function copyAndNotify(
 ): Promise<void> {
   if (await write()) notify();
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  describe("copyAndNotify", () => {
+    it("書けたら知らせる", async () => {
+      let n = 0;
+      await copyAndNotify(
+        async () => true,
+        () => n++,
+      );
+      expect(n).toBe(1);
+    });
+
+    it("書けなかったら知らせない", async () => {
+      let n = 0;
+      await copyAndNotify(
+        async () => false,
+        () => n++,
+      );
+      expect(n).toBe(0);
+    });
+  });
+}

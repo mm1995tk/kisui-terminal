@@ -3,7 +3,7 @@
 // 実際にキーを受ける判定は、場所ごとのファイル（apps/media-viewer/ui/features/media.ts・apps/media-viewer/ui/views/imageView.ts・
 // features/sessions/machineList.ts・features/settings/keys.ts・apps/browser/ui/features/bookmarks.ts・features/workspace-context/items.ts・features/clipboard/history.ts・views/main-window/sidebar/switcher/switcherKey.ts・
 // views/main-window/dialogs/tab-window/panesDialogKey.ts・apps/db-client/ui/views/dbWindowKey.ts・apps/browser/ui/views/browserWindowKey.ts・apps/db-client/ui/features/keys.ts）にあり、
-// placeKeys.test.ts（Workspace switcher は switcherKey.test.ts、ターミナルのタブの Dialog は panesDialogKey.test.ts、DB のタブの Dialog は dbWindowKey.test.ts、ブラウザのタブの Dialog は browserWindowKey.test.ts）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
+// placeKeys.test.ts（Workspace switcher は switcherKey.ts のテスト、ターミナルのタブの Dialog は panesDialogKey.ts のテスト、DB のタブの Dialog は dbWindowKey.ts のテスト、ブラウザのタブの Dialog は browserWindowKey.ts のテスト）が「表に書いたキーを、その場所の判定が受ける」ことを確かめる。だから案内と受けるキーはずれない。
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
 // まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。
 // 場所のキーはリーダーには載せない（その場所の中だけで効く）。キーを足すときは、判定と、ここの表と、docs/key-design.md を直す。
@@ -178,7 +178,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // 内蔵ブラウザのブックマークの一覧（ブラウザのタブの Dialog の B。#205）。判定は apps/browser/ui/features/bookmarks.ts の bookmarkKey（修飾キー付きのものは probes に書けないので、
-  // bookmarks.test.ts で確かめる）
+  // bookmarks.ts のテストで確かめる）
   bookmarks: {
     title: T("place.bookmarks.title"),
     lead: T("place.bookmarks.lead"),
@@ -264,7 +264,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // Workspace switcher（リーダーの w・t）のワークスペースの列。判定は views/main-window/sidebar/switcher/switcherKey.ts の switcherKey
-  // （表のキーを判定が受けることは、switcherKey.test.ts が確かめる）
+  // （表のキーを判定が受けることは、switcherKey.ts のテストが確かめる）
   switcher: {
     title: T("place.switcher.title"),
     lead: T("place.switcher.lead"),
@@ -323,7 +323,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // 空のタブ（リーダーの n）を出している間。判定は views/main-window/content/emptyTabKey.ts の emptyTabKey
-  // （表のキーを判定が受けることは、emptyTabKey.test.ts が確かめる）
+  // （表のキーを判定が受けることは、emptyTabKey.ts のテストが確かめる）
   emptyTab: {
     title: T("place.emptyTab.title"),
     lead: T("place.emptyTab.lead"),
@@ -351,7 +351,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // ペインの Dialog（リーダーの p。#457）。判定は desktop/src/views/modules/panes-dialog/panesDialogKey.ts の panesDialogKey
-  // （表のキーを判定が受けることは、panesDialogKey.test.ts が確かめる）
+  // （表のキーを判定が受けることは、panesDialogKey.ts のテストが確かめる）
   termWindow: {
     title: T("place.termWindow.title"),
     lead: T("place.termWindow.lead"),
@@ -380,7 +380,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // DB のタブの Dialog（リーダーの a。#458）。判定は apps/db-client/ui/views/dbWindowKey.ts の dbWindowKey
-  // （表のキーを判定が受けることは、dbWindowKey.test.ts が確かめる）
+  // （表のキーを判定が受けることは、dbWindowKey.ts のテストが確かめる）
   dbWindow: {
     title: T("place.dbWindow.title"),
     lead: T("place.dbWindow.lead"),
@@ -413,7 +413,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // ブラウザのタブの Dialog（リーダーの a。#459）。判定は apps/browser/ui/views/browserWindowKey.ts の browserWindowKey
-  // （表のキーを判定が受けることは、browserWindowKey.test.ts が確かめる）。字ごとの操作の名前は、Dialog の行と同じ（apps/browser/ui/features/window.ts）
+  // （表のキーを判定が受けることは、browserWindowKey.ts のテストが確かめる）。字ごとの操作の名前は、Dialog の行と同じ（apps/browser/ui/features/window.ts）
   browserWindow: {
     title: T("place.browserWindow.title"),
     lead: T("place.browserWindow.lead"),
@@ -451,7 +451,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // クリップボードの履歴の Dialog（リーダーの y）。判定は features/clipboard/history.ts の historyKey（修飾キー付きのものは probes に書けないので、
-  // history.test.ts で確かめる）
+  // history.ts のテストで確かめる）
   history: {
     title: T("place.history.title"),
     lead: T("place.history.lead"),
@@ -467,7 +467,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // DB のタブの SQL の入力欄（#347）。判定は apps/db-client/ui/features/keys.ts の dbEditorKey（修飾キー付きのものは probes に書けないので、
-  // keys.test.ts で確かめる）。入力欄では `?` は字なので、この一覧はリーダーの `?` で出す
+  // keys.ts のテストで確かめる）。入力欄では `?` は字なので、この一覧はリーダーの `?` で出す
   db: {
     title: T("place.db.title"),
     lead: T("place.db.lead"),
@@ -479,7 +479,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // DB のタブの結果の表（#372）。判定は apps/db-client/ui/features/keys.ts の dbResultKey（修飾キー付きのものは probes に書けないので、
-  // keys.test.ts で確かめる）。表をクリックするかフォーカスを向けたときだけ効く。`[` `]` は結果のタブの切り替え
+  // keys.ts のテストで確かめる）。表をクリックするかフォーカスを向けたときだけ効く。`[` `]` は結果のタブの切り替え
   // （#404。dbResultTabKey）で、結果のタブの列にキーがあるときも効く
   dbResult: {
     title: T("place.dbResult.title"),
@@ -491,7 +491,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // DB のタブの履歴の Dialog（DB のタブの Dialog の h。#349・#458）。判定は apps/db-client/ui/features/keys.ts の dbHistoryKey（修飾キー付きのものは probes に書けないので、
-  // keys.test.ts で確かめる）
+  // keys.ts のテストで確かめる）
   dbHistory: {
     title: T("place.dbHistory.title"),
     lead: T("place.dbHistory.lead"),
@@ -539,7 +539,7 @@ const buildPlaceKeys = (): Record<Place, PlaceKeys> => ({
     ],
   },
   // プロキシのパネルの、要求を書き換える欄（#410。パネルの e）。判定は features/proxy/keys.ts の proxyEditKey（修飾キー付きのものは
-  // probes に書けないので、keys.test.ts で確かめる）
+  // probes に書けないので、keys.ts のテストで確かめる）
   proxyEdit: {
     title: T("place.proxyEdit.title"),
     lead: T("place.proxyEdit.lead"),

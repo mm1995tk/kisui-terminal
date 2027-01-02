@@ -898,7 +898,6 @@ describe("ソースに、文字の向きを変える文字そのものを書か�
       "contextCommands.ts",
       "contextCommands.test.ts",
       "addPrompt.ts",
-      "addPrompt.test.ts",
     ]) {
       const text = await readFile(new URL(f, import.meta.url), "utf8");
       // 制御文字（改行のほか）・書式の字（文字の向きを変える字・ゼロ幅の字）・行と段落の区切り

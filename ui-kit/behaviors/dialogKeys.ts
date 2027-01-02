@@ -17,3 +17,26 @@ export function setDialogKeys(h: HoldDialogKeys): void {
 
 /** Dialog が開いたことを、差し込んだ側に知らせる（ModalCard が呼ぶ）。 */
 export const holdDialogKeys: HoldDialogKeys = (from) => hold(from);
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+
+  it("差し込む前は、Dialog が自分でフォーカスを戻す（偽を返す）", () => {
+    expect(holdDialogKeys(null)()).toBe(false);
+  });
+
+  it("差し込んだ後は、開くときと閉じるときに、差し込んだ側を呼ぶ", () => {
+    const calls: string[] = [];
+    setDialogKeys(() => {
+      calls.push("open");
+      return () => {
+        calls.push("close");
+        return true;
+      };
+    });
+    const close = holdDialogKeys(null);
+    expect(calls).toStrictEqual(["open"]);
+    expect(close()).toBe(true);
+    expect(calls).toStrictEqual(["open", "close"]);
+  });
+}
