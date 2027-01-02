@@ -13,8 +13,9 @@ import (
 )
 
 // termApp is an App whose terminal panel is open and runs a program that has printed out
-// and waits for more input.
-func termApp(t *testing.T, out string) *testApp {
+// and waits for more input. What is printed is drawn before the App is told of it, so a
+// test of what the App does when it is told waits for that too, with and.
+func termApp(t *testing.T, out string, and ...func(a *testApp) bool) *testApp {
 	t.Helper()
 	const ready = "ready" // the title that the program sets when all is printed
 	dir := t.TempDir()
@@ -30,7 +31,14 @@ func termApp(t *testing.T, out string) *testApp {
 	a.render() // a shell starts with the size of the panel as it was drawn last
 	_, cmd := a.Update(ctrlKey('`'))
 	t.Cleanup(a.TermClose)
-	pump(t, a, cmd, func() bool { return strings.Contains(a.render(), ready) })
+	pump(t, a, cmd, func() bool {
+		for _, ok := range and {
+			if !ok(a) {
+				return false
+			}
+		}
+		return strings.Contains(a.render(), ready)
+	})
 	return a
 }
 
@@ -76,7 +84,7 @@ func panelRow(a *testApp, i int) string {
 }
 
 func TestTerminalOSC52Copies(t *testing.T) {
-	a := termApp(t, "\x1b]52;c;5pel5pys6Kqe\x07")
+	a := termApp(t, "\x1b]52;c;5pel5pys6Kqe\x07", func(a *testApp) bool { return inside(a).EditKeys.Register() != "" })
 	if inside(a).EditKeys.Register() != "日本語" {
 		t.Fatalf("clipboard = %q, want 日本語", inside(a).EditKeys.Register())
 	}
@@ -92,7 +100,7 @@ func TestTerminalOSC52Copies(t *testing.T) {
 }
 
 func TestTerminalOSC52TooLarge(t *testing.T) {
-	a := termApp(t, "\x1b]52;c;a2VlcA==\x07\x1b]52;c;"+strings.Repeat("A", 3<<20)+"\x07")
+	a := termApp(t, "\x1b]52;c;a2VlcA==\x07\x1b]52;c;"+strings.Repeat("A", 3<<20)+"\x07", func(a *testApp) bool { return inside(a).Status.Bad() })
 	if got := inside(a).EditKeys.Register(); got != "" && got != "keep" || !inside(a).Status.Bad() {
 		t.Fatalf("clipboard = %q msg = %q (err=%v); want no large copy and an error", got, inside(a).Status.Msg(), inside(a).Status.Bad())
 	}
