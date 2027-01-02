@@ -1,9 +1,10 @@
-package widget
+package widget_test
 
 import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
 )
 
 // The keys of the fields and of the text area go by characters as a person sees
@@ -26,10 +27,10 @@ func TestKeysGoByCharacters(t *testing.T) {
 			{keys: []keys.Key{backspace}, text: "x", pos: 1},
 			{keys: []keys.Key{left, del}, text: "x", pos: 1},
 		} {
-			f := NewInputField(0)
+			f := widget.NewInputField(0)
 			f.Focus()
 			f.SetValue("x" + ch)
-			area := NewTextArea("x" + ch)
+			area := widget.NewTextArea("x" + ch)
 			for _, k := range c.keys {
 				f.Update(k)
 				area.Update(k)

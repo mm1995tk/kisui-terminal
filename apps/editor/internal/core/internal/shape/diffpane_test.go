@@ -1,4 +1,4 @@
-package shape
+package shape_test
 
 import (
 	"fmt"
@@ -9,20 +9,21 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape"
 )
 
 // diffOf is the diff of the text cur with the base old, side by side or not.
-func diffOf(old, cur string, split bool) Diff {
+func diffOf(old, cur string, split bool) shape.Diff {
 	src := plainSource(cur)
 	dv := gitdiff.ViewForTest("a.go", strings.Split(old, "\n"))
 	dv.Build(src.Buf, split, src.Under, 0)
 	mode := gitdiff.NewState()
-	return Diff{View: &dv, File: src, Base: nil, Mode: &mode, OnBase: false, Marked: nil}
+	return shape.Diff{View: &dv, File: src, Base: nil, Mode: &mode, OnBase: false, Marked: nil}
 }
 
 // paneRows is the lines of p, "number text" each: "-" where the side has no line, and
 // with the kind of the change at the end.
-func paneRows(p Pane) string {
+func paneRows(p shape.Pane) string {
 	var out []string
 	for _, l := range p.Lines {
 		if l.Blank {
@@ -53,7 +54,7 @@ func TestDiffPanes(t *testing.T) {
 	if len(panes) != 2 {
 		t.Fatalf("split: %d panes", len(panes))
 	}
-	if panes[0].ID != BasePaneID("") || !panes[0].Title.ReadOnly || panes[0].Diff.Side != gitdiff.SideOld {
+	if panes[0].ID != shape.BasePaneID("") || !panes[0].Title.ReadOnly || panes[0].Diff.Side != gitdiff.SideOld {
 		t.Errorf("the pane of the base = %+v", panes[0])
 	}
 	if got, want := paneRows(panes[0]), "0a|1b deleted|2c|-"; got != want {
@@ -84,7 +85,7 @@ func TestDiffShownFocus(t *testing.T) {
 		Width: 81, Cols: 80, Rows: 10, PreviewCols: 0, Diff: diffRoom,
 		Hold: frame.RowRange{From: 0, To: 0}, HoldPreview: frame.RowRange{From: 0, To: 0},
 	}
-	shown := d.Shown(Look{Focused: true, Cursor: style.StyleCursor, Relative: false}, room, false).(view.Split)
+	shown := d.Shown(shape.Look{Focused: true, Cursor: style.StyleCursor, Relative: false}, room, false).(view.Split)
 	left, right := shown.First.(view.Text), shown.Second.(view.Text)
 	if shown.Active != 0 || !left.Edit.Focused || right.Edit.Focused {
 		t.Errorf("active %d, focused: left %v right %v", shown.Active, left.Edit.Focused, right.Edit.Focused)

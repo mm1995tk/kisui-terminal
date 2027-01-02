@@ -1,9 +1,11 @@
-package diff
+package diff_test
 
 import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/diff"
 )
 
 const sample = `diff --git a/main.go b/main.go
@@ -27,7 +29,7 @@ new file mode 100644
 `
 
 func TestParse(t *testing.T) {
-	files := Parse(sample)
+	files := diff.Parse(sample)
 	if len(files) != 2 {
 		t.Fatalf("files = %d", len(files))
 	}
@@ -39,10 +41,10 @@ func TestParse(t *testing.T) {
 	if h.Lines[0].OldNo != 1 || h.Lines[0].NewNo != 1 {
 		t.Fatalf("line0 = %+v", h.Lines[0])
 	}
-	if l := h.Lines[3]; l.Kind != Add || l.NewNo != 3 {
+	if l := h.Lines[3]; l.Kind != diff.Add || l.NewNo != 3 {
 		t.Fatalf("line3 = %+v", l)
 	}
-	if l := h.Lines[5]; l.Kind != Context || l.OldNo != 3 || l.NewNo != 5 {
+	if l := h.Lines[5]; l.Kind != diff.Context || l.OldNo != 3 || l.NewNo != 5 {
 		t.Fatalf("line5 = %+v", l)
 	}
 	if files[1].Status != "added" || files[1].Path() != "new.txt" {
@@ -59,18 +61,18 @@ func TestLines(t *testing.T) {
 	}
 	cases := []struct {
 		old, cur string
-		want     []Block
+		want     []diff.Block
 	}{
 		{old: "a,b,c", cur: "a,b,c", want: nil},
-		{old: "", cur: "a,b", want: []Block{{OldStart: 0, OldEnd: 0, NewStart: 0, NewEnd: 2}}},
-		{old: "a,b", cur: "", want: []Block{{OldStart: 0, OldEnd: 2, NewStart: 0, NewEnd: 0}}},
-		{old: "a,b,c", cur: "a,x,c", want: []Block{{OldStart: 1, OldEnd: 2, NewStart: 1, NewEnd: 2}}},
-		{old: "a,b,c,d,e", cur: "a,c,d,x,y,e", want: []Block{{OldStart: 1, OldEnd: 2, NewStart: 1, NewEnd: 1}, {OldStart: 4, OldEnd: 4, NewStart: 3, NewEnd: 5}}},
-		{old: "a,b,c", cur: "x,a,b,c,y", want: []Block{{OldStart: 0, OldEnd: 0, NewStart: 0, NewEnd: 1}, {OldStart: 3, OldEnd: 3, NewStart: 4, NewEnd: 5}}},
-		{old: "a,a,a", cur: "a,a", want: []Block{{OldStart: 2, OldEnd: 3, NewStart: 2, NewEnd: 2}}},
+		{old: "", cur: "a,b", want: []diff.Block{{OldStart: 0, OldEnd: 0, NewStart: 0, NewEnd: 2}}},
+		{old: "a,b", cur: "", want: []diff.Block{{OldStart: 0, OldEnd: 2, NewStart: 0, NewEnd: 0}}},
+		{old: "a,b,c", cur: "a,x,c", want: []diff.Block{{OldStart: 1, OldEnd: 2, NewStart: 1, NewEnd: 2}}},
+		{old: "a,b,c,d,e", cur: "a,c,d,x,y,e", want: []diff.Block{{OldStart: 1, OldEnd: 2, NewStart: 1, NewEnd: 1}, {OldStart: 4, OldEnd: 4, NewStart: 3, NewEnd: 5}}},
+		{old: "a,b,c", cur: "x,a,b,c,y", want: []diff.Block{{OldStart: 0, OldEnd: 0, NewStart: 0, NewEnd: 1}, {OldStart: 3, OldEnd: 3, NewStart: 4, NewEnd: 5}}},
+		{old: "a,a,a", cur: "a,a", want: []diff.Block{{OldStart: 2, OldEnd: 3, NewStart: 2, NewEnd: 2}}},
 	}
 	for _, c := range cases {
-		got := Lines(split(c.old), split(c.cur))
+		got := diff.Lines(split(c.old), split(c.cur))
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("Lines(%q, %q) = %v, want %v", c.old, c.cur, got, c.want)
 		}
@@ -82,7 +84,7 @@ func TestLinesRebuilds(t *testing.T) {
 	cur := strings.Split("a c d x y f g i j k", " ")
 	var out []string
 	pos := 0
-	for _, b := range Lines(old, cur) {
+	for _, b := range diff.Lines(old, cur) {
 		out = append(out, old[pos:b.OldStart]...)
 		out = append(out, cur[b.NewStart:b.NewEnd]...)
 		pos = b.OldEnd

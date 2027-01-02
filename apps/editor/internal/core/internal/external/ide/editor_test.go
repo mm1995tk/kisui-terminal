@@ -1,29 +1,30 @@
-package ide
+package ide_test
 
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/ide"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 func TestSelectText(t *testing.T) {
 	b := buffer.New()
 	b.Insert("héllo wörld\nfoo bar")
-	SelectText(b, "wör", "ld")
+	ide.SelectText(b, "wör", "ld")
 	if got := b.SelectedText(); got != "wörld" {
 		t.Errorf("selected %q", got)
 	}
-	SelectText(b, "bar", "")
+	ide.SelectText(b, "bar", "")
 	if got := b.SelectedText(); got != "bar" {
 		t.Errorf("selected %q", got)
 	}
 }
 
 func TestSelectionTracker(t *testing.T) {
-	var tr SelectionTracker
-	a := Selection{
+	var tr ide.SelectionTracker
+	a := ide.Selection{
 		FilePath:  "/x",
-		Selection: Range{Start: Pos{Line: 1, Character: 0}, End: Pos{Line: 1, Character: 0}, IsEmpty: true},
+		Selection: ide.Range{Start: ide.Pos{Line: 1, Character: 0}, End: ide.Pos{Line: 1, Character: 0}, IsEmpty: true},
 		Text:      "",
 		FileURL:   "",
 	}
@@ -41,10 +42,10 @@ func TestSelectionTracker(t *testing.T) {
 }
 
 func TestAnswersToOpenDiff(t *testing.T) {
-	if got := Saved("y\n").Content; len(got) != 2 || got[0].Text != "FILE_SAVED" || got[1].Text != "y\n" {
+	if got := ide.Saved("y\n").Content; len(got) != 2 || got[0].Text != "FILE_SAVED" || got[1].Text != "y\n" {
 		t.Errorf("accepted = %+v", got)
 	}
-	if got := Rejected("two").Content; len(got) != 2 || got[0].Text != "DIFF_REJECTED" || got[1].Text != "two" {
+	if got := ide.Rejected("two").Content; len(got) != 2 || got[0].Text != "DIFF_REJECTED" || got[1].Text != "two" {
 		t.Errorf("rejected = %+v", got)
 	}
 }
