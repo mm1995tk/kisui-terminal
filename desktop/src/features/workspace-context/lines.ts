@@ -37,3 +37,33 @@ export function contextLines(
     from: { workspace: 0, global: upper.length },
   };
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const url = (n: number): ContextItem => ({
+    kind: "url",
+    url: `https://example.com/${n}`,
+    title: "",
+  });
+
+  describe("contextLines（Workspace context と Global context の選べる行）", () => {
+    it("どちらかが空でも、区画の最初の番号の行は、その区画の最初の行", () => {
+      for (const workspace of [[], [url(1)], [url(1), url(2)]]) {
+        for (const global of [[], [url(3)], [url(3), url(4)]]) {
+          const { all, from } = contextLines(workspace, global);
+          expect(all[from.workspace]).toStrictEqual({
+            scope: "workspace",
+            ...(workspace[0] && { item: workspace[0] }),
+          });
+          expect(all[from.global]).toStrictEqual({
+            scope: "global",
+            ...(global[0] && { item: global[0] }),
+          });
+          expect(from.global).toBe(Math.max(1, workspace.length));
+          expect(all.length).toBe(from.global + Math.max(1, global.length));
+        }
+      }
+    });
+  });
+}

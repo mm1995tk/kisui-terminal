@@ -30,3 +30,53 @@ export function headsOf(bars: readonly Bar[], main: View | null): Heads {
   const top = main && !halvesOf(main) ? headOf(main) : undefined;
   return { top, rest: [], sole: top !== undefined };
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const bar = (s: string): Bar => ({ left: [{ s }], bg: "tab.bg", shrink: -1 });
+  const text = (head: Bar): View => ({
+    kind: "text",
+    key: head.left![0]!.s,
+    id: "a",
+    head,
+  });
+
+  describe("headsOf", () => {
+    const [a, b] = [text(bar("a.go")), text(bar("b.go"))];
+
+    it("区画が 1 つなら、その見出しを帯に出す", () => {
+      const got = headsOf([], a);
+      expect(got.top?.left?.[0]?.s).toBe("a.go");
+      expect(got.sole).toBe(true);
+      // 中を 2 つに分けた区画（差分の左右・プレビュー）も、区画としては 1 つ
+      const diff = { kind: "split", border: "diff", head: bar("d.go") } as View;
+      expect(headsOf([], diff).top?.left?.[0]?.s).toBe("d.go");
+    });
+
+    it("左右に分けているときは、帯には出さず、それぞれの区画に任せる", () => {
+      const two = {
+        kind: "split",
+        border: "panes",
+        first: a,
+        second: b,
+      } as View;
+      expect(headsOf([], two)).toStrictEqual({
+        top: undefined,
+        rest: [],
+        sole: false,
+      });
+    });
+
+    it("差分モードでは、比べているものを帯に出し、注意は下に残す", () => {
+      const got = headsOf([bar("DIFF"), bar("⚠")], a);
+      expect(got.top?.left?.[0]?.s).toBe("DIFF");
+      expect(got.rest).toStrictEqual([bar("⚠")]);
+      expect(got.sole).toBe(false);
+    });
+
+    it("何も開いていなければ、何も出さない", () => {
+      expect(headsOf([], null).top).toBeUndefined();
+    });
+  });
+}

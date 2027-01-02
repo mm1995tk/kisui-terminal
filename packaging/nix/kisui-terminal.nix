@@ -61,11 +61,11 @@ let
       ../../apps/browser/native/src/browser_keys.js
       # native 側が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
       ../../desktop/native/src/detached_term_methods.json
-      # apps/media-viewer/ui/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
+      # apps/media-viewer/ui/features/media.ts のテストが、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media-viewer/backend/kinds.go
-      # apps/browser/ui/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
+      # apps/browser/ui/features/loopback.ts のテストが、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../core/proxy/testdata/loopback.json
-      # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
+      # features/workspace-context の allowedChars.test.tsと items.ts のテストが、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・native 側と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json

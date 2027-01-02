@@ -45,3 +45,69 @@ export function createAppContexts(deps: {
       : NO_CONTEXT;
   };
 }
+
+if (import.meta.vitest) {
+  const { expect, test } = import.meta.vitest;
+  const { addPage } = await import("../workspaces/membership.ts");
+  const { addEmptyWorkspace, dbKey, EMPTY_GWS } =
+    await import("../workspaces/model.ts");
+
+  const URL_ITEM: ContextItem = {
+    kind: "url",
+    url: "https://example.com/spec",
+    title: "Spec",
+  };
+  const PATH_ITEM: ContextItem = {
+    kind: "path",
+    machine: "dev",
+    path: "/work",
+    title: "",
+  };
+  const MEMO: ContextItem = { kind: "memo", id: "m1", title: "secret memo" };
+  const OTHER: ContextItem = {
+    kind: "url",
+    url: "https://example.com/other",
+    title: "",
+  };
+
+  function gws(): GwsState {
+    let s = addEmptyWorkspace(EMPTY_GWS, "main", "g1");
+    s = addEmptyWorkspace(s, "side", "g2");
+    return addPage(s, "g1", {
+      kind: "db",
+      id: "d1",
+      target: "dev",
+      connection: "shop",
+    });
+  }
+
+  test("App は、自分のいるワークスペースのコンテキストと Global context を読める。メモと、ほかのワークスペースのものは入らない", () => {
+    const items: Record<string, ContextItem[]> = {
+      g1: [URL_ITEM, MEMO, PATH_ITEM],
+      g2: [OTHER],
+      [GLOBAL]: [OTHER],
+    };
+    const contextOf = createAppContexts({
+      sessions: { machines: () => [{ target: "dev", label: "Dev VM" }] },
+      gws,
+      itemsNow: (gid) => items[gid] ?? [],
+    });
+    const c = contextOf(dbKey("d1"));
+    expect(c.workspace).toBe("main");
+    expect(
+      c.items.map((i) => (i.kind === "url" ? i.url : i.path)),
+    ).toStrictEqual(["https://example.com/spec", "/work"]);
+    expect(c.global.map((i) => i.kind === "url" && i.url)).toStrictEqual([
+      "https://example.com/other",
+    ]);
+  });
+
+  test("どのワークスペースにも無い中身には、何も渡さない", () => {
+    const contextOf = createAppContexts({
+      sessions: { machines: () => [] },
+      gws,
+      itemsNow: () => [URL_ITEM],
+    });
+    expect(contextOf(dbKey("gone"))).toBe(NO_CONTEXT);
+  });
+}

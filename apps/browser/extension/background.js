@@ -29,7 +29,7 @@
 const api = browser;
 const K = KisuiPasskey;
 
-// 入れるときにもらう権限（manifest.json の host_permissions。extension.test.ts が同じことを確かめる）。
+// 入れるときにもらう権限（manifest.json の host_permissions。tests/extension.ts が同じことを確かめる）。
 // http://*/* は持たない。Firefox では https://*/* だけで、https のサイトの Secure の付かない Cookie（Google の SID など）にも当たる
 // （Firefox の toolkit/components/extensions/parent/ext-cookies.js の query() と MatchPattern.cpp の MatchPatternCore::MatchesCookie。Issue #286）
 const ORIGINS = ["https://*/*"];

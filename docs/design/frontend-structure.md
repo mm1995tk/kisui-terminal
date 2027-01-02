@@ -186,7 +186,7 @@ apps/<名前>/                # その App に要るものだけを、直下に�
 
 ## 部品をどこに置くか
 
-- 部品、専用の CSS、表示用の状態、テスト、Storybook の stories は、使う所の近くに置く（同じフォルダ）。stories の足し方は [storybook.md](storybook.md)。
+- 部品、専用の CSS、表示用の状態、Storybook の stories は、使う所の近くに置く（同じフォルダ）。単体テストは、コードと同じファイルに書く。複数の部品をつないで確かめるテストは、`tests/`（`desktop/tests/`・`apps/<名前>/ui/tests/`・`apps/editor/gui/frontend/tests/`）に置く（根の `AGENTS.md`）。stories の足し方は [storybook.md](storybook.md)。
 - 同じ画面の中で 2 か所が使う部品は、その 2 か所にいちばん近い共通の親のフォルダに置く。例：タブの行（`sidebar/workspaces/TabRow.tsx`）は、サイドバーが、ふだんも Workspace switcher（`sidebar/switcher/`）を開いている間も使う。
 - 画面をまたいで使う部品のうち、機能の知識を持つもの（履歴の一覧など）だけを `views/modules/` に置く。機能の分け方をそのまま `views/modules/` に写さない。
 - 機能の知識を持たないボタン・入力欄・ダイアログの枠・メニューは `ui-kit/components/`、部品ではない画面の動きの処理は `ui-kit/behaviors/`、共通の色・余白・字は `ui-kit/styles/` に置く。値・状態・部品の使い方の決まりは [design-system.md](design-system.md)。

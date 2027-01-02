@@ -5,7 +5,11 @@ export default defineConfig({
   plugins: [solid()],
   test: {
     environment: "node",
-    include: ["**/*.test.ts", "apps/browser/extension/tests/*.ts"],
+    // 全部の字の幅を表と比べるテストは、混んだ機械では、既定の 5 秒を超える
+    testTimeout: 60_000,
+    // 複数の部品をつなぐテスト。単体テストは、コードと同じファイルにある（includeSource）
+    include: ["**/*.test.ts", "{desktop,apps}/**/tests/**/*.ts"],
+    exclude: ["**/node_modules/**", "**/tests/support/**"],
     includeSource: [
       "{desktop/src,ui-kit,apps/*/ui,apps/editor/gui/frontend}/**/*.{ts,tsx}",
     ],
