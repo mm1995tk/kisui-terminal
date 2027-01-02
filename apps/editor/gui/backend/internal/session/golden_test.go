@@ -1,4 +1,4 @@
-package backend
+package session_test
 
 import (
 	"bytes"
@@ -17,13 +17,16 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
+// testdata is the folder of the scenes, where the tests of the window read them too.
+var testdata = filepath.Join("..", "..", "testdata")
+
 var update = flag.Bool("update", false, "write testdata again")
 
 // scene records what a window and a session say to each other, for the tests of
 // the window (gui/frontend/features reads testdata too).
 type scene struct {
 	t   *testing.T
-	s   *Session
+	s   *editor
 	dir string
 	log bytes.Buffer
 }
@@ -78,7 +81,7 @@ func (sc *scene) keys(keys ...string) {
 }
 
 func (sc *scene) frame() {
-	for l := range strings.Lines(string(sc.s.frame())) {
+	for l := range strings.Lines(string(sc.s.Frame())) {
 		if !strings.HasPrefix(l, `{"t":"colors"`) { // of the theme: they only add to the files
 			sc.record("shj", []byte(l))
 		}
@@ -91,7 +94,7 @@ func (sc *scene) wait(ok func() bool) {
 	until(sc.t, sc.s, ok)
 	for quiet := false; !quiet; {
 		select {
-		case do := <-sc.s.events:
+		case do := <-sc.s.Events():
 			do()
 		case <-time.After(300 * time.Millisecond):
 			quiet = true
@@ -124,7 +127,7 @@ func TestScenes(t *testing.T) {
 			sc.say(`{"t":"press","key":"0.text","row":2,"col":3,"clicks":2}`)
 		}},
 		{name: "diff", file: "a.txt", git: true, run: func(sc *scene) {
-			sc.s.apply(sc.s.core.Diffs().Toggle)
+			press(sc.s, "space", "g", "h")
 			sc.wait(func() bool { return !*coretest.DiffParts(inside(sc.s).Desk.Diff()).Loading })
 			sc.say(`{"t":"node","key":"changes","row":0,"clicks":2}`)
 			sc.say(`{"t":"press","key":"0.base","row":2,"col":3,"clicks":1}`)
@@ -145,14 +148,14 @@ func TestScenes(t *testing.T) {
 					Label: label, Detail: detail, Kind: kind, InsertText: "", FilterText: "", SortText: "", TextEdit: nil, InsertTextFormat: 0,
 				}
 			}
-			sc.s.update(coretest.Completed(b, core.Pos{Row: b.Cur.Row, Col: 0}, []core.CompletionItem{
+			sc.s.Update(coretest.Completed(b, core.Pos{Row: b.Cur.Row, Col: 0}, []core.CompletionItem{
 				item("print", "func(args ...Type)", 3), item("println", "func(args ...Type)", 3), item("protocol", "", 6),
 			}))
 			sc.frame()
 			sc.keys("down", "enter")
 		}},
 		{name: "hover", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.update(coretest.Hovered("```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", sc.s.core.Facts().Cur.Text().Buf))
+			sc.s.Update(coretest.Hovered("```go\nfunc main()\n```\n\nThe entry of the program.\n\n[docs](https://example.com)", sc.s.core.Facts().Cur.Text().Buf))
 			sc.frame()
 			sc.say(`{"t":"press","name":"hover","row":1,"col":0,"clicks":1}`, `{"t":"drag","name":"hover","row":1,"col":3}`)
 			sc.say(`{"t":"release","name":"hover","row":1,"col":3}`)
@@ -167,7 +170,7 @@ func TestScenes(t *testing.T) {
 			sc.keys("w", "y", "x", "y", "space", "r", "down", "enter")
 		}},
 		{name: "search", file: "a.txt", git: false, run: func(sc *scene) {
-			sc.s.apply(func() []core.Effect { return sc.s.core.SearchWindow().OpenArgs("println", false) })
+			press(sc.s, "space", "/", "p", "r", "i", "n", "t", "l", "n")
 			sc.wait(func() bool { return len(inside(sc.s).Search.Res().Hits) > 0 })
 			sc.say(`{"t":"popupScroll","name":"search","by":1}`)
 			sc.say(`{"t":"dismiss","name":"search"}`)
@@ -211,9 +214,9 @@ func TestScenes(t *testing.T) {
 			sc := scene{t: t, s: newTestSession(t, dir, file), dir: dir, log: bytes.Buffer{}}
 			sc.frame()
 			c.run(&sc)
-			golden := filepath.Join("testdata", c.name+".jsonl")
+			golden := filepath.Join(testdata, c.name+".jsonl")
 			if *update {
-				if err := os.MkdirAll("testdata", 0o755); err != nil {
+				if err := os.MkdirAll(testdata, 0o755); err != nil {
 					t.Fatal(err)
 				}
 				if err := os.WriteFile(golden, sc.log.Bytes(), 0o644); err != nil {

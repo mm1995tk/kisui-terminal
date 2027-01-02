@@ -1,4 +1,4 @@
-package backend
+package session
 
 import (
 	"context"
@@ -34,7 +34,7 @@ func (s *Session) clipboard(m schema.Request) {
 	if m.Error != "" {
 		err = errors.New(m.Error)
 	}
-	s.update(core.ClipboardRead{N: m.N, Text: m.Text, Err: err})
+	s.Update(core.ClipboardRead{N: m.N, Text: m.Text, Err: err})
 }
 
 // OpenURL has the window open u, which answers with "opened".
@@ -54,7 +54,7 @@ func (s *Session) opened(problem string) {
 	if problem != "" {
 		err = errors.New(problem)
 	}
-	s.update(core.OpenURLResult{Asked: asked, Err: err})
+	s.Update(core.OpenURLResult{Asked: asked, Err: err})
 }
 
 // Exit ends the session once what was said before it is written.
@@ -267,6 +267,6 @@ func (s *Session) run(effs []core.Effect) {
 // nothing.
 func (s *Session) later(ev core.Event) {
 	if ev != nil {
-		s.post(func() { s.update(ev) })
+		s.Post(func() { s.Update(ev) })
 	}
 }

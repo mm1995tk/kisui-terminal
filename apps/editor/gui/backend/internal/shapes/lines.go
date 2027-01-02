@@ -1,4 +1,4 @@
-package backend
+package shapes
 
 import (
 	"cmp"
@@ -13,42 +13,42 @@ import (
 // script) would stop the window.
 const maxRunes = 4000
 
-// lineMaker makes the lines of text as they are sent: the ranges, which the core
+// Liner makes the lines of text as they are sent: the ranges, which the core
 // has in runes of a line, in cells, and the looks of a line as colors.
-type lineMaker struct {
-	text  core.Text
-	popup bool
-	// selected gives the cells of a line that is only read that are selected; nil
+type Liner struct {
+	Text  core.Text
+	Popup bool
+	// Selected gives the cells of a line that is only read that are selected; nil
 	// when nothing is.
-	selected func(core.PaneLine) (from, to int)
+	Selected func(core.PaneLine) (from, to int)
 }
 
-// line is l as it is sent.
-func (lm lineMaker) line(l core.PaneLine) schema.Line {
+// Line is l as it is sent.
+func (lm Liner) Line(l core.PaneLine) schema.Line {
 	switch {
 	case l.Note != "":
 		return between(l.No, core.StyleMarkBg, core.VisibleText(l.Note), false)
-	case l.Blank && lm.text.Side != core.SideNone: // only the other side has a line here
+	case l.Blank && lm.Text.Side != core.SideNone: // only the other side has a line here
 		return between(-1, core.StyleSideBg, "", false)
 	case l.Blank:
 		return between(-1, "", "", false)
 	case l.Rule:
 		return between(l.No, "", "", true)
 	}
-	if e := lm.text.Edit; e != nil {
-		l.Spans = e.SpansOn(l, lm.text.Side)
+	if e := lm.Text.Edit; e != nil {
+		l.Spans = e.SpansOn(l, lm.Text.Side)
 	}
 	spans, runes, cut := lm.spans(l)
 	no := l.No
 	bg, sg, fixed := lm.look(l)
-	if lm.popup && lm.text.Edit != nil && sg != nil {
+	if lm.Popup && lm.Text.Edit != nil && sg != nil {
 		no = -1 // a line that is not in the file as it is
 	}
 	guides, bright := guidesOf(l)
 	under, after := diagnosticsOf(l, runes)
 	return schema.Line{
 		No: no, W: runes.at[len(runes.runes)], Spans: spans, Bg: bg, Sign: sg, Guides: guides, Bright: bright, Marked: lm.marks(l, runes), Under: under, After: after,
-		Right: spansOf(l.Right), Rule: false, Note: "", Cut: cut, Fixed: fixed,
+		Right: SpansOf(l.Right), Rule: false, Note: "", Cut: cut, Fixed: fixed,
 	}
 }
 
@@ -94,7 +94,7 @@ func (r runeCells) add(ms []schema.Mark, from, to int, color core.Style) []schem
 // edited has cells of its own for each rune, so that the cursor can stand on it: a
 // character of more than one rune (か with a combining ゙) may be wider there, and
 // goes as a span with its width.
-func (lm lineMaker) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut bool) {
+func (lm Liner) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut bool) {
 	rs = runeCells{runes: nil, at: []int{0}}
 	cells := 0
 	for _, s := range l.Spans {
@@ -102,14 +102,14 @@ func (lm lineMaker) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut
 			s.Style = core.StyleDim
 		}
 		if s.Text == "" && s.Bg != "" { // a match of no width has a color and no text
-			out = append(out, spanOf(s))
+			out = append(out, SpanOf(s))
 		}
 		var text strings.Builder
 		put := func(w int) {
 			if text.Len() > 0 {
 				part := s
 				part.Text = text.String()
-				sp := spanOf(part)
+				sp := SpanOf(part)
 				sp.W = w
 				out = append(out, sp)
 				text.Reset()
@@ -125,7 +125,7 @@ func (lm lineMaker) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut
 			w := 0
 			for i, r := range chars {
 				switch {
-				case lm.text.Edit != nil || r == '\t':
+				case lm.Text.Edit != nil || r == '\t':
 					w += core.RuneWidth(r, cells+w)
 				case i == 0:
 					w = drawn
@@ -156,15 +156,15 @@ func (lm lineMaker) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut
 
 // look is the background of l, the sign left of its number, and whether its
 // number is of another file than the cursor's.
-func (lm lineMaker) look(l core.PaneLine) (bg core.Style, sg *schema.Sign, fixed bool) {
-	side := lm.text.Side
+func (lm Liner) look(l core.PaneLine) (bg core.Style, sg *schema.Sign, fixed bool) {
+	side := lm.Text.Side
 	deleted := l.HasMark(core.MarkDeleted)
 	changed := l.HasMark(core.MarkAdded) || l.HasMark(core.MarkModified)
 	sayIt := func(text string, color core.Style) *schema.Sign {
 		s := schema.Sign{Text: text, Color: color}
 		return &s
 	}
-	if lm.popup {
+	if lm.Popup {
 		switch {
 		case side == core.SideUnified && l.No < 0: // the heading of a hunk
 		case deleted:
@@ -229,7 +229,7 @@ func guidesOf(l core.PaneLine) (guides, bright []int) {
 
 // marks is what is behind parts of the text: the changed words of a diff, the
 // matches of a search, and the selection of a text that is only read.
-func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []schema.Mark {
+func (lm Liner) marks(l core.PaneLine, rs runeCells) []schema.Mark {
 	var out []schema.Mark
 	if !l.Dim && !l.Point {
 		color := core.StyleDiffAddWordBg
@@ -240,16 +240,16 @@ func (lm lineMaker) marks(l core.PaneLine, rs runeCells) []schema.Mark {
 			out = rs.add(out, w.Start, w.End, color)
 		}
 	}
-	if e := lm.text.Edit; e != nil {
-		for _, f := range e.FoundOn(l, lm.text.Side) {
+	if e := lm.Text.Edit; e != nil {
+		for _, f := range e.FoundOn(l, lm.Text.Side) {
 			if f.Cols.Start >= maxRunes && !f.Now {
 				continue // in the part of a long line that is cut
 			}
 			out = rs.add(out, f.Cols.Start, f.Cols.End, f.Style())
 		}
 	}
-	if lm.selected != nil {
-		if from, to := lm.selected(l); from < to {
+	if lm.Selected != nil {
+		if from, to := lm.Selected(l); from < to {
 			out = append(out, schema.Mark{From: from, To: to, Color: core.StyleSelection})
 		}
 	}
@@ -268,7 +268,7 @@ func diagnosticsOf(l core.PaneLine, rs runeCells) (under []schema.Mark, after *s
 	for _, d := range ds {
 		under = rs.add(under, d.Start, min(d.End, len(rs.runes)), core.DiagStyle(d.Severity))
 	}
-	words := spanOf(core.Span{
+	words := SpanOf(core.Span{
 		Text: "● " + core.FirstLine(head.Message), Style: core.DiagStyle(head.Severity), Bg: "",
 		Bold: false, Italic: false, Underline: false, Strike: false, Link: "",
 	})

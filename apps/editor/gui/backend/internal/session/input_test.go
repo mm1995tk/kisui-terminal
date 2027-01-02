@@ -1,4 +1,4 @@
-package backend
+package session_test
 
 import (
 	"bytes"
@@ -20,19 +20,19 @@ import (
 
 // open starts a session on a.txt of a folder of files, with a window that has
 // its first frame.
-func open(t *testing.T, files map[string]string) (*Session, *window) {
+func open(t *testing.T, files map[string]string) (*editor, *window) {
 	t.Helper()
 	dir := folder(t, files)
 	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
 	w := newWindow()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	return s, w
 }
 
 // next is the last message of kind in the next frame, "" when there is none.
-func next(t *testing.T, s *Session, w *window, kind string) string {
+func next(t *testing.T, s *editor, w *window, kind string) string {
 	t.Helper()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if name, _, _ := strings.Cut(kind, " "); !has(w.kinds, name) {
 		return ""
 	}
@@ -48,22 +48,12 @@ func TestTypedText(t *testing.T) {
 	}
 }
 
-func TestKeyOf(t *testing.T) {
-	k, ok := keyOf(schema.KeyPress{Code: "a", Shifted: "A", Base: "a", Text: "", Mods: []string{"ctrl", "shift"}, Repeat: true})
-	if want := (core.Key{Code: 'a', ShiftedCode: 'A', BaseCode: 'a', Text: "", Mod: core.ModCtrl | core.ModShift, Repeat: true}); !ok || k != want {
-		t.Errorf("%v %v, want %v", k, ok, want)
-	}
-	if _, ok := keyOf(schema.KeyPress{Code: "AudioVolumeUp", Shifted: "", Base: "", Text: "", Mods: nil, Repeat: false}); ok {
-		t.Error("a key with no name is taken")
-	}
-}
-
 // A press in the other pane gives it the keys, and moves its cursor.
 func TestPressInTheOtherPane(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": numbered(9)})
 	s.apply(s.core.TwoPanes().Split)
 	press(s, "esc")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if _, ok := w.lines["1.text"]; !ok {
 		t.Fatalf("no second pane: %v", w.lines)
 	}
@@ -74,7 +64,7 @@ func TestPressInTheOtherPane(t *testing.T) {
 	if at := s.core.Facts().Cur.Text().Buf.Cur; inside(s).Desk.PaneSide() != 0 || at.Row != 4 || at.Col != 2 {
 		t.Errorf("the keys are in pane %d, at %v", inside(s).Desk.PaneSide(), at)
 	}
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	w.same(t, s, "after the press")
 }
 
@@ -106,7 +96,7 @@ func TestPressInAWiderPane(t *testing.T) {
 		{clicks: 2, start: core.Pos{Row: 40, Col: 48}, end: core.Pos{Row: 41, Col: 61}},
 	} {
 		s.apply(func() []core.Effect { s.core.TwoPanes().Focus(1); return nil }) // the narrow one
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		if inside(s).Desk.PaneSide() != 1 {
 			t.Fatal("the narrow pane does not have the keys")
 		}
@@ -131,7 +121,7 @@ func TestPressBeforeTheViewIsTold(t *testing.T) {
 		if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != row || at.Col != 150 {
 			t.Errorf("a press on row %d puts the cursor at %v", row, at)
 		}
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		if has(w.kinds, "scroll") {
 			t.Errorf("a press on row %d scrolls: %s", row, w.last["scroll 0.text"])
 		}
@@ -152,7 +142,7 @@ func TestPressOnTheTextBefore(t *testing.T) {
 	if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != 0 || at.Col != 0 {
 		t.Errorf("the cursor of the other file is at %v", at)
 	}
-	s.frame()
+	s.Frame()
 	send(s, `{"t":"press","key":"0.text","row":4,"col":2,"clicks":1}`)
 	if at := s.core.Facts().Cur.Text().Buf.Cur; at.Row != 4 {
 		t.Errorf("a press on the file that is shown puts the cursor at %v", at)
@@ -168,9 +158,9 @@ func TestWrongSizes(t *testing.T) {
 	for _, n := range []string{"-9", "2000000000000", "9000000000000000000"} {
 		size := strings.ReplaceAll(`{"t":"size","cols":N,"rows":N,"main":{"cols":N,"rows":N},"side":{"cols":N,"rows":N},"borders":{"preview":N,"panes":N},"cellW":N,"cellH":N}`, "N", n)
 		send(s, size)
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		press(s, "j")
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 	}
 	if got := s.core.Facts().Cur.Text().Buf.Text(); !strings.HasPrefix(got, "x# a") {
 		t.Errorf("the text is %q", got)
@@ -247,10 +237,10 @@ func TestImage(t *testing.T) {
 	}
 	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
 	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{},"cellW":8.2,"cellH":17}`)
-	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
+	send(s, `{"t":"node","key":"files","row":1,"clicks":2}`)
 	blob := ""
 	until(t, s, func() bool {
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		var m struct {
 			View struct {
 				Images []struct {
@@ -267,8 +257,8 @@ func TestImage(t *testing.T) {
 	})
 	send(s, `{"t":"blob","blob":"`+blob+`"}`)
 	var got schema.ImageMsg
-	until(t, s, func() bool { return len(s.said) > 0 })
-	if err := json.Unmarshal([]byte(next(t, s, w, "image")), &got); err != nil {
+	until(t, s, func() bool { w.take(t, s.Frame()); return has(w.kinds, "image") })
+	if err := json.Unmarshal(w.last["image"], &got); err != nil {
 		t.Fatal(err)
 	}
 	data, err := base64.StdEncoding.DecodeString(got.Data)
@@ -294,7 +284,7 @@ func TestPointerAndScrollOnAnImage(t *testing.T) {
 	}
 	s, w := open(t, map[string]string{"a.txt": "x\n", "p.png": b.String()})
 	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if s.core.Facts().Cur.Tab.IsText() || w.lines["0.text"] == nil {
 		t.Fatal("the image is not shown")
 	}
@@ -304,7 +294,7 @@ func TestPointerAndScrollOnAnImage(t *testing.T) {
 		`{"t":"rest","key":"0.text","row":2,"col":3}`,
 	} {
 		send(s, m)
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		w.same(t, s, m)
 	}
 }
@@ -314,7 +304,7 @@ func TestDragInThePreview(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n", "b.md": strings.Repeat("words\n\n", 100)})
 	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "b.md")); return nil })
 	s.apply(s.core.Preview().Toggle)
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	send(s, `{"t":"press","key":"0.preview","row":2,"col":0,"clicks":1}`)
 	for range 3 {
 		send(s, `{"t":"drag","key":"0.preview","row":200,"col":3}`)
@@ -331,8 +321,8 @@ func TestDragInThePreview(t *testing.T) {
 // A press on the space around the text of the hover popup selects from its edge.
 func TestPressAroundTheHoverText(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
-	s.update(coretest.Hovered("first words\n\nsecond", s.core.Facts().Cur.Text().Buf))
-	w.take(t, s.frame())
+	s.Update(coretest.Hovered("first words\n\nsecond", s.core.Facts().Cur.Text().Buf))
+	w.take(t, s.Frame())
 	for _, c := range []struct { // row 0 is the heading
 		from, to string
 		want     string
@@ -487,7 +477,7 @@ func TestMenuOfANodeThatMoved(t *testing.T) {
 // The window is asked for the side bar when the keys go into it, also when they are there already.
 func TestShowSide(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": "x\n"})
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if slices.Contains(w.kinds, "showSide") {
 		t.Error("opening asks for the side bar")
 	}
@@ -498,7 +488,7 @@ func TestShowSide(t *testing.T) {
 		}
 	}
 	press(s, "esc", "j")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if slices.Contains(w.kinds, "showSide") {
 		t.Error("a key of the text asks for the side bar")
 	}
@@ -531,7 +521,7 @@ func TestSideClosed(t *testing.T) {
 		t.Error("the closed side bar is not asked for")
 	}
 	press(s, "j")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	send(s, `{"t":"sideOpen","on":true}`)
 	if inside(s).Regions.Focus() != core.FocusExplorer {
 		t.Error("the keys do not stay in the tree while it opens")
@@ -544,12 +534,12 @@ func TestSmallWindow(t *testing.T) {
 	s, w := open(t, map[string]string{"a.txt": numbered(50)})
 	send(s, `{"t":"size","cols":0,"rows":0,"main":{"cols":0,"rows":0},"side":{"cols":0,"rows":0},"borders":{}}`)
 	press(s, "j")
-	if b := s.frame(); len(b) > 0 {
+	if b := s.Frame(); len(b) > 0 {
 		t.Errorf("a window with no room is sent %s", b)
 	}
 	send(s, `{"t":"size","cols":3,"rows":2,"main":{"cols":1,"rows":1},"side":{"cols":1,"rows":1},"borders":{}}`)
 	press(s, "G", "i", "x", "esc")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	w.same(t, s, "in a window of a cell")
 }
 
@@ -573,7 +563,7 @@ func TestReadClipboard(t *testing.T) {
 
 // What the person does while the clipboard is read waits for the paste, in its turn among the keys.
 func TestReadClipboardThenPointer(t *testing.T) {
-	texts := func(s *Session) map[string]string {
+	texts := func(s *editor) map[string]string {
 		got := map[string]string{}
 		for _, tab := range inside(s).Desk.All() {
 			got[filepath.Base(tab.Buf.Path)] = tab.Buf.Text()
@@ -598,7 +588,7 @@ func TestReadClipboardThenPointer(t *testing.T) {
 	})
 	t.Run("the cursor is put elsewhere", func(t *testing.T) {
 		s, w := open(t, files)
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		press(s, "space", "p")
 		send(s, `{"t":"press","key":"0.text","row":0,"col":5,"clicks":1}`, `{"t":"release","key":"0.text","row":0,"col":5}`, answer)
 		if got := texts(s)["a.txt"]; got != "aXYbcdef\n" {
@@ -609,8 +599,8 @@ func TestReadClipboardThenPointer(t *testing.T) {
 		s, _ := open(t, files)
 		press(s, "space", "p", "i", "c")
 		send(s, `{"t":"close"}`)
-		if got := texts(s)["a.txt"]; got != "cabcdef\n" || s.leaving {
-			t.Errorf("%q, leaving %v", got, s.leaving)
+		if got := texts(s)["a.txt"]; got != "cabcdef\n" || s.Leaving() {
+			t.Errorf("%q, leaving %v", got, s.Leaving())
 		}
 		send(s, answer)
 		if got := texts(s)["a.txt"]; got != "cabcdef\n" {
@@ -644,8 +634,8 @@ func TestReadClipboardThenPointer(t *testing.T) {
 			}
 			send(s, `{"t":"close"}`, answer)
 			disk, err := os.ReadFile(path)
-			if got := texts(s)["a.txt"]; got != c.text || s.leaving != c.leaving || string(disk) != files["a.txt"] || err != nil {
-				t.Errorf("%q, leaving %v, on disk %q, %v", got, s.leaving, disk, err)
+			if got := texts(s)["a.txt"]; got != c.text || s.Leaving() != c.leaving || string(disk) != files["a.txt"] || err != nil {
+				t.Errorf("%q, leaving %v, on disk %q, %v", got, s.Leaving(), disk, err)
 			}
 			if c.leaving {
 				return

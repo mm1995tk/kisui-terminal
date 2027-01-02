@@ -1,4 +1,4 @@
-package backend
+package session
 
 import (
 	"bytes"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/schema"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
@@ -39,8 +40,8 @@ func within(m schema.Request) schema.Request {
 	return m
 }
 
-// handle does what the message m of the window asks.
-func (s *Session) handle(m schema.Request) {
+// Handle does what the message m of the window asks.
+func (s *Session) Handle(m schema.Request) {
 	m = within(m)
 	switch m.T {
 	case "attach":
@@ -72,19 +73,19 @@ func (s *Session) handle(m schema.Request) {
 	case "view":
 		s.scrolled(m)
 	case "key":
-		if k, ok := keyOf(m.Press); ok {
-			s.update(k)
+		if k, ok := shapes.KeyOf(m.Press); ok {
+			s.Update(k)
 		}
 	case "keyup":
-		if k, ok := keyOf(m.Press); ok {
-			s.update(core.KeyReleased{Key: k})
+		if k, ok := shapes.KeyOf(m.Press); ok {
+			s.Update(core.KeyReleased{Key: k})
 		}
 	case "ctrlHeld":
 		s.apply(func() []core.Effect { s.core.HoldCtrl(m.On); return nil })
 	case "text":
 		s.typed(m.Text)
 	case "paste":
-		s.update(core.Paste{Content: m.Text})
+		s.Update(core.Paste{Content: m.Text})
 	case "press", "drag", "release", "rest", "leave", "node", "nodeDo", "item", "dismiss", "popupScroll", "do":
 		s.byHand(func() []core.Effect { return s.pointer(m) })
 	case "blob":
@@ -134,7 +135,7 @@ func (s *Session) keepKeysInSight() {
 // letter. Lines are pasted, so that they do not run as keys.
 func (s *Session) typed(text string) {
 	if strings.ContainsAny(text, "\r\n") {
-		s.update(core.Paste{Content: text})
+		s.Update(core.Paste{Content: text})
 		return
 	}
 	code, n := utf8.DecodeRuneInString(text)
@@ -144,33 +145,7 @@ func (s *Session) typed(text string) {
 	if n < len(text) {
 		code = core.KeyExtended
 	}
-	s.update(core.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: text, Mod: 0, Repeat: false})
-}
-
-// mods are the modifier keys by the names of the messages.
-var mods = map[string]core.Mod{
-	"shift": core.ModShift, "alt": core.ModAlt, "ctrl": core.ModCtrl, "meta": core.ModMeta, "hyper": core.ModHyper, "super": core.ModSuper,
-}
-
-// keyOf is p as the core has it; ok is false for a key it has no name for.
-func keyOf(p schema.KeyPress) (k core.Key, ok bool) {
-	one := func(s string) rune {
-		if r, n := utf8.DecodeRuneInString(s); n > 0 && n == len(s) {
-			return r
-		}
-		return 0
-	}
-	code := one(p.Code)
-	if code == 0 {
-		if code, ok = core.KeyNamed(p.Code); !ok {
-			return k, false
-		}
-	}
-	k = core.Key{Code: code, ShiftedCode: one(p.Shifted), BaseCode: one(p.Base), Text: p.Text, Mod: 0, Repeat: p.Repeat}
-	for _, m := range p.Mods {
-		k.Mod |= mods[m]
-	}
-	return k, true
+	s.Update(core.Key{Code: code, ShiftedCode: 0, BaseCode: 0, Text: text, Mod: 0, Repeat: false})
 }
 
 // covered reports whether a popup that owns the pointer is open. A press is outside
@@ -305,6 +280,6 @@ func (s *Session) sendImage(blob string) {
 		if png.Encode(&b, v.Img) == nil {
 			data = base64.StdEncoding.EncodeToString(b.Bytes())
 		}
-		s.post(func() { answer(data) })
+		s.Post(func() { answer(data) })
 	}()
 }

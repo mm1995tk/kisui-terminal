@@ -1,4 +1,4 @@
-// shj の側のテスト（apps/editor/gui/backend/golden_test.go）が書き出した、やりとりの見本を読む。
+// shj の側のテスト（apps/editor/gui/backend/internal/session/golden_test.go）が書き出した、やりとりの見本を読む。
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 

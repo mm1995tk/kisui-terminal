@@ -1,13 +1,11 @@
-package backend
+package shapes_test
 
 import (
-	"bytes"
 	"fmt"
 	"strings"
 	"testing"
 
-	"github.com/mattn/go-runewidth"
-
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
@@ -35,9 +33,9 @@ func TestSpansAreAsWideAsTheLine(t *testing.T) {
 		{text: "👍🏽\tz", edited: "👍🏽:4|    z", read: "👍🏽  z"},
 	} {
 		edited := maker(core.SideNone)
-		edited.text.Edit = new(core.TextEdit)
-		for want, lm := range map[string]lineMaker{c.edited: edited, c.read: maker(core.SideNone)} {
-			l := lm.line(row(0, c.text))
+		edited.Text.Edit = new(core.TextEdit)
+		for want, lm := range map[string]shapes.Liner{c.edited: edited, c.read: maker(core.SideNone)} {
+			l := lm.Line(row(0, c.text))
 			var got []string
 			drawn := 0
 			for _, s := range l.Spans {
@@ -53,22 +51,5 @@ func TestSpansAreAsWideAsTheLine(t *testing.T) {
 				t.Errorf("%q: spans %q of %d cells in a line of %d, want %q", c.text, got, drawn, l.W, want)
 			}
 		}
-	}
-}
-
-// The window draws → … ● in one cell, also where the locale is Japanese, in which
-// a terminal may draw them in two.
-func TestServeCountsAmbiguousCharactersAsOne(t *testing.T) {
-	was := runewidth.DefaultCondition.EastAsianWidth
-	runewidth.DefaultCondition.EastAsianWidth = true
-	defer func() { runewidth.DefaultCondition.EastAsianWidth = was }()
-	dir := folder(t, map[string]string{"a.txt": "→…●─①※\n"})
-	var out bytes.Buffer
-	open := func(p core.Port) (*core.State, error) { return core.New(p, dir, dir+"/a.txt", build()) }
-	if err := Serve(open, strings.NewReader(`{"t":"attach"}`), &out, noHost()); err != nil {
-		t.Fatal(err)
-	}
-	if got := core.VisualCol([]rune("→…●─①※"), 6); got != 6 {
-		t.Errorf("%d cells, want 6", got)
 	}
 }

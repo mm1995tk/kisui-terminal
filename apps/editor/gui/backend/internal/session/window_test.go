@@ -1,4 +1,4 @@
-package backend
+package session_test
 
 import (
 	"bufio"
@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/session"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/schema"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
@@ -39,20 +40,13 @@ func TestMain(m *testing.M) {
 	os.Setenv("XDG_CONFIG_HOME", dir)
 	os.Setenv("HOME", dir)
 	os.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	forgetEditors()
+	for _, k := range append(core.IDEEnvKeys(), core.EnvSocket) { // as if no editor were around
+		os.Unsetenv(k)
+	}
 	dict.SetLang(dict.En)
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
-}
-
-// forgetEditors makes the rest of the tests run as if no editor were around. An
-// App that ran in this process (Run) leaves the variables that tell how to reach
-// it (launch.Listen).
-func forgetEditors() {
-	for _, k := range append(core.IDEEnvKeys(), core.EnvSocket) {
-		os.Unsetenv(k)
-	}
 }
 
 // build is a build of the editor that reads no user settings.
@@ -60,47 +54,57 @@ func build() core.Build {
 	return core.Build{Config: core.ConfigOptions{DirSuffix: "", Sections: nil, NoProject: false}, Version: "test"}
 }
 
-// noHost is a host that nothing is told to.
-func noHost() Host {
-	return Host{
-		Started: func(*core.State, func(any)) func() { return func() {} }, Focused: func() {},
-		Unsaved: func(bool) []byte { return nil }, Again: nil, Left: nil, End: nil,
-	}
+// editor is a session, and its core, which a test looks at and changes.
+type editor struct {
+	*session.Session
+	core *core.State
 }
 
-// newTestSession is a session of the folder dir, with file open unless it is "",
-// in a window of 120 x 40 cells. Nothing runs beside it: its effects are what the
-// tests run.
-func newTestSession(t testing.TB, dir, file string) *Session {
+// begin starts the session of the core that open makes, for a host that nothing is
+// told to. What comes of its effects waits until a test takes it (until).
+func begin(t testing.TB, open func(s *session.Session) (*core.State, error)) *editor {
 	t.Helper()
-	s := newSession(noHost())
-	c, err := core.New(s, dir, file, build())
+	s := session.New(session.Host{Focused: func() {}, Unsaved: func(bool) []byte { return nil }, Again: nil, Left: nil})
+	c, err := open(s)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(c.Close)
+	t.Cleanup(func() {
+		s.End()
+		c.Close()
+	})
 	dict.SetLang(dict.En)
 	coretest.Inside(c).Status.Clear()
-	s.core = c
-	s.pushLayout()
-	s.update(core.ReleasesReported{On: true})
+	s.Start(c)
+	return &editor{Session: s, core: c}
+}
+
+// newTestSession is a session of the folder dir, with file open unless it is "",
+// in a window of 120 x 40 cells.
+func newTestSession(t testing.TB, dir, file string) *editor {
+	t.Helper()
+	s := begin(t, func(s *session.Session) (*core.State, error) { return core.New(s, dir, file, build()) })
 	send(s, `{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36},"borders":{}}`, `{"t":"attach"}`)
 	return s
 }
 
+// apply changes the core with do, as an operation of it does. Its effects are left
+// out: no test that uses it waits for what comes of them.
+func (s *editor) apply(do func() []core.Effect) { s.core.Apply(do) }
+
 // send hands the session the messages of a window.
-func send(s *Session, messages ...string) {
+func send(s *editor, messages ...string) {
 	for _, text := range messages {
 		var m schema.Request
 		if err := json.Unmarshal([]byte(text), &m); err != nil {
 			panic(fmt.Sprint(text, err))
 		}
-		s.handle(m)
+		s.Handle(m)
 	}
 }
 
 // press sends a key for each of keys: a character, or the name of a key.
-func press(s *Session, keys ...string) {
+func press(s *editor, keys ...string) {
 	for _, k := range keys {
 		text := k
 		if _, named := core.KeyNamed(k); named {
@@ -204,6 +208,36 @@ func (w *window) take(t testing.TB, b []byte) {
 	}
 }
 
+// texts is the keys of the texts that the panes show, in order.
+func (w *window) texts(t testing.TB) []string {
+	t.Helper()
+	type view struct {
+		Kind   string `json:"kind"`
+		Key    string `json:"key"`
+		First  *view  `json:"first"`
+		Second *view  `json:"second"`
+	}
+	var m struct {
+		View *view `json:"view"`
+	}
+	w.get(t, "main", &m)
+	var keys []string
+	var walk func(v *view)
+	walk = func(v *view) {
+		if v == nil {
+			return
+		}
+		if v.Kind == "text" {
+			keys = append(keys, v.Key)
+		}
+		walk(v.First)
+		walk(v.Second)
+	}
+	walk(m.View)
+	slices.Sort(keys)
+	return keys
+}
+
 // shifted is the line l with its number by more.
 func shifted(t testing.TB, l json.RawMessage, by int) json.RawMessage {
 	if by == 0 {
@@ -234,30 +268,19 @@ func (w *window) get(t testing.TB, name string, to any) {
 	}
 }
 
-// same checks that w shows what a window that begins now is shown.
-func (w *window) same(t testing.TB, s *Session, what string) {
+// same checks that w shows what a window that opens now is shown. That one asks for
+// the lines that w holds, and is w from then on.
+func (w *window) same(t testing.TB, s *editor, what string) {
 	t.Helper()
-	sent, texts, trees, scrolls := s.sent, s.texts, s.trees, s.scrolls
-	wants := map[string]core.RowRange{}
-	for k, x := range texts {
-		wants[k] = x.want
-	}
-	s.forget()
 	first := newWindow()
-	s.frame() // knows the texts, so that the ranges can be asked for again
-	for k, r := range wants {
-		if x := s.texts[k]; x != nil && x.id == texts[k].id {
-			x.want = r
+	send(s, `{"t":"attach"}`)
+	first.take(t, s.Frame()) // knows the texts, so that the lines can be asked for
+	for k, ls := range w.lines {
+		if first.lines[k] != nil {
+			send(s, fmt.Sprintf(`{"t":"hold","key":%q,"from":%d,"to":%d}`, k, w.from[k], w.from[k]+len(ls)))
 		}
 	}
-	keep := s.texts
-	s.forget()
-	for k, x := range keep {
-		x.held = held{told: false, from: 0, rows: nil, total: 0, wide: 0}
-		s.texts[k] = x
-	}
-	first.take(t, s.frame())
-	s.sent, s.texts, s.trees, s.scrolls = sent, texts, trees, scrolls
+	first.take(t, s.Frame())
 	for _, k := range []string{"title", "head", "side", "main", "foot", "popups", "colors"} {
 		if !bytes.Equal(w.last[k], first.last[k]) {
 			t.Fatalf("%s: %s is\n%s\nwant\n%s", what, k, w.last[k], first.last[k])
@@ -273,6 +296,7 @@ func (w *window) same(t testing.TB, s *Session, what string) {
 			t.Fatalf("%s: %s is\n%s\nwant\n%s", what, k, texted(w.nodes[k]), texted(want))
 		}
 	}
+	*w = *first
 }
 
 func texted(ls []json.RawMessage) []string {
@@ -284,12 +308,12 @@ func texted(ls []json.RawMessage) []string {
 }
 
 // until sends the session what its goroutines post, until ok or a while passes.
-func until(t testing.TB, s *Session, ok func() bool) {
+func until(t testing.TB, s *editor, ok func() bool) {
 	t.Helper()
 	end := time.After(10 * time.Second)
 	for !ok() {
 		select {
-		case do := <-s.events:
+		case do := <-s.Events():
 			do()
 		case <-end:
 			t.Fatal("it did not come")

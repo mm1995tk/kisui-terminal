@@ -1,10 +1,12 @@
-package backend
+package session
 
 import (
 	"fmt"
 	"path/filepath"
 	"strings"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/held"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/schema"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
@@ -25,8 +27,8 @@ type text struct {
 
 	want core.RowRange // the rows the window asked to hold, and those added since (hold); none = around those in view
 	at   spot          // where the core had it when the window last knew where it is
-	held held          // the lines the window has
-	made made          // the lines as they were last made
+	held held.Lines    // the lines the window has
+	made held.Made     // the lines as they were last made
 	// scroll is the last scroll message of the text (schema.ScrollMsg.N).
 	scroll int
 }
@@ -36,12 +38,12 @@ type spot struct{ top, left int }
 
 // forget makes the next frame a whole one.
 func (s *Session) forget() {
-	s.sent, s.texts, s.trees = map[string]string{}, map[string]*text{}, map[string]*tree{}
+	s.sent, s.texts, s.trees = map[string]string{}, map[string]*text{}, map[string]*held.Tree{}
 }
 
-// frame is the messages that bring the window up to date. Until there is a
+// Frame is the messages that bring the window up to date, a line each. Until there is a
 // window nothing is said to it, and what is to be said waits.
-func (s *Session) frame() []byte {
+func (s *Session) Frame() []byte {
 	var out []byte
 	if on := s.core.Facts().Unsaved; on != s.unsaved {
 		s.unsaved = on
@@ -280,14 +282,14 @@ func (f *framer) draw(room core.Room) {
 	f.say("colors", schema.ColorsMsg{T: "colors", Colors: core.CurTheme().Palette()})
 	f.say("title", titleOf(c))
 	screen, popups := c.Screen(room), c.Popups(room)
-	f.say("head", schema.BarsMsg{T: "head", Bars: barsOf(screen.Head)})
+	f.say("head", schema.BarsMsg{T: "head", Bars: shapes.BarsOf(screen.Head)})
 	if screen.Side == nil {
 		f.view("side", nil)
 	} else {
 		f.view("side", f.shape(screen.Side, place{side: 0, tab: nil, focus: false}))
 	}
 	f.view("main", f.panes(screen.Main))
-	f.say("foot", footOf(c, screen.Foot))
+	f.say("foot", shapes.FootOf(c, screen.Foot))
 	f.say("popups", schema.PopupsMsg{T: "popups", Popups: f.popups(popups)})
 	for key := range s.texts { // what the window does not show any more, it does not hold
 		if !f.seen[key] {
@@ -343,11 +345,11 @@ func (f *framer) shape(v core.View, at place) any {
 		return f.tree(v)
 	case core.Split:
 		return schema.SplitView{
-			Kind: "split", Head: barOf(v.Head), Border: v.Border, Down: v.Border.Down(),
+			Kind: "split", Head: shapes.BarOf(v.Head), Border: v.Border, Down: v.Border.Down(),
 			First: f.shape(v.First, at), Second: f.shape(v.Second, at), Active: v.Active,
 		}
 	case core.List:
-		return listOf(v)
+		return shapes.ListOf(v)
 	}
 	return nil
 }
@@ -372,14 +374,14 @@ func (f *framer) text(v core.Text, at place) any {
 	if fresh {
 		none := text{
 			tab: at.tab, id: v.ID, side: 0, base: false, preview: false, cols: 0, rows: 0, want: core.RowRange{From: 0, To: 0}, at: spot{top: 0, left: 0},
-			held: held{told: false, from: 0, rows: nil, total: 0, wide: 0}, made: made{side: "", from: 0, rows: nil}, scroll: 0,
+			held: held.Lines{}, made: held.Made{}, scroll: 0,
 		}
 		t = &none
 		s.texts[key] = t
 	}
 	t.side, t.base, t.preview = at.side, part == partBase, isPreview
 	if v.Edit == nil && t.cols != v.View.Cols {
-		t.held.wide = 0 // its lines are laid out for the width: the widest of the old ones says nothing
+		t.held.Relaid()
 	}
 	t.cols, t.rows = v.View.Cols, v.View.Rows
 
@@ -389,23 +391,23 @@ func (f *framer) text(v core.Text, at place) any {
 			return s.core.Panes().Previews.SelCols(at.tab, t.cols, l.No, core.Line{No: l.No, Spans: l.Spans})
 		}
 	}
-	lc := lineMaker{text: v, popup: false, selected: selected}
+	lc := shapes.Liner{Text: v, Popup: false, Selected: selected}
 	var lines []schema.Line
-	var rows []heldRow
+	var rows []held.Row
 	if v.Edit != nil {
-		lines, rows = t.made.lines(lc, v)
+		lines, rows = t.made.Lines(lc, v)
 	} else {
-		lines, rows = make([]schema.Line, len(v.Lines)), make([]heldRow, len(v.Lines))
+		lines, rows = make([]schema.Line, len(v.Lines)), make([]held.Row, len(v.Lines))
 		for i, l := range v.Lines {
-			lines[i] = lc.line(l)
-			rows[i] = rowOf(lines[i])
+			lines[i] = lc.Line(l)
+			rows[i] = held.RowOf(lines[i])
 		}
 	}
 	total := v.View.Total
 	if v.Edit == nil && !isPreview {
 		total = len(v.Lines) // the first screen, or an image: as high as the pane
 	}
-	if m := t.held.take(key, v.ID, v.From, total, lines, rows); m != nil {
+	if m := t.held.Take(key, v.ID, v.From, total, lines, rows); m != nil {
 		f.after = append(f.after, *m)
 	}
 	if now := (spot{top: v.View.Top, left: v.View.Left}); fresh || now != t.at {
@@ -415,7 +417,7 @@ func (f *framer) text(v core.Text, at place) any {
 		f.after = append(f.after, schema.ScrollMsg{T: "scroll", Key: key, Top: now.top, Left: now.left, N: s.scrolls})
 	}
 	return schema.TextView{
-		Kind: "text", Key: key, ID: v.ID, Head: barOf(v.Head), Edit: s.editOf(v, at.tab, t.base), Side: v.Side, Dim: v.Dim, Bar: scrollOf(v.Bar),
-		Top: 0, Total: 0, Cols: 0, Lines: nil, Images: imagesOf(v.Images), Start: startOf(v.Start),
+		Kind: "text", Key: key, ID: v.ID, Head: shapes.BarOf(v.Head), Edit: s.editOf(v, at.tab, t.base), Side: v.Side, Dim: v.Dim, Bar: shapes.ScrollOf(v.Bar),
+		Top: 0, Total: 0, Cols: 0, Lines: nil, Images: shapes.ImagesOf(v.Images), Start: shapes.StartOf(v.Start),
 	}
 }

@@ -1,4 +1,4 @@
-package backend
+package session_test
 
 import (
 	"os"
@@ -32,12 +32,12 @@ func TestCursorStaysInViewWhenADiffTakesRows(t *testing.T) {
 	size("33")
 	s.core.Facts().Cur.Text().Buf.GotoLine(140)
 	s.core.Scroll().Follow()
-	s.frame()
+	s.Frame()
 	press(s, "space", "g", "h")
 	until(t, s, func() bool { return s.core.Facts().Cur.Diff != nil })
-	s.frame()
+	s.Frame()
 	size("30")
-	s.frame()
+	s.Frame()
 
 	cur := s.core.Facts().Cur
 	top := s.core.Scroll().Top(cur.Text())

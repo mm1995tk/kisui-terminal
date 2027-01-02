@@ -1,15 +1,11 @@
-package backend
+package session_test
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	goimage "image"
 	"image/png"
-	"io"
-	"maps"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -17,7 +13,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,13 +53,13 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		}
 		return dir
 	}
-	diff := func(t *testing.T, s *Session) {
-		s.apply(s.core.Diffs().Toggle)
+	diff := func(t *testing.T, s *editor) {
+		press(s, "space", "g", "h")
 		until(t, s, func() bool { return !*coretest.DiffParts(inside(s).Desk.Diff()).Loading })
 	}
 	for seed, c := range []struct {
 		name, file string
-		begin      func(t *testing.T, s *Session)
+		begin      func(t *testing.T, s *editor)
 		texts      []string // the texts there are after begin
 	}{
 		{name: "code", file: "a.go", begin: nil, texts: []string{"0.text"}},
@@ -72,14 +67,14 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 		{name: "text", file: "d/c.txt", begin: nil, texts: []string{"0.text"}},
 		{name: "code in the diff mode", file: "a.go", begin: diff, texts: []string{"0.text"}},
 		{name: "diff", file: "d/c.txt", begin: diff, texts: []string{"0.base", "0.text"}},
-		{name: "unified diff", file: "d/c.txt", begin: func(t *testing.T, s *Session) {
+		{name: "unified diff", file: "d/c.txt", begin: func(t *testing.T, s *editor) {
 			diff(t, s)
-			s.apply(func() []core.Effect { return s.core.Press(core.PressSplit) })
+			send(s, `{"t":"do","do":"diff-split"}`)
 		}, texts: []string{"0.text"}},
 		{name: "image", file: "p.png", begin: nil, texts: []string{"0.text"}},
-		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.apply(s.core.Preview().Toggle) }, texts: []string{"0.preview", "0.text"}},
-		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *Session) { s.core.Facts().Cur.Text().Preview().Restore(core.PreviewFull) }, texts: []string{"0.preview"}},
-		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *Session) {
+		{name: "preview", file: "b.md", begin: func(_ *testing.T, s *editor) { s.apply(s.core.Preview().Toggle) }, texts: []string{"0.preview", "0.text"}},
+		{name: "full preview", file: "b.md", begin: func(_ *testing.T, s *editor) { s.core.Facts().Cur.Text().Preview().Restore(core.PreviewFull) }, texts: []string{"0.preview"}},
+		{name: "panes", file: "a.go", begin: func(_ *testing.T, s *editor) {
 			s.apply(s.core.TwoPanes().Split)
 			press(s, "esc")
 			s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(*inside(s).Root, "p.png")); return nil })
@@ -90,17 +85,16 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 			dir := made(t)
 			s := newTestSession(t, dir, filepath.Join(dir, c.file))
 			w := newWindow()
-			w.take(t, s.frame())
+			w.take(t, s.Frame())
 			if c.begin != nil {
 				c.begin(t, s)
-				w.take(t, s.frame())
+				w.take(t, s.Frame())
 			}
 			keys := []string{
 				"j", "j", "k", "w", "x", "d", "u", "o", "i", "a", "esc", "enter", "あ", "}", "tab", "down", "up", "pgdown", "pgup", "G", "g", "e", "v", "p", "y", "/", "n", "space",
 				"backspace", "left", "right",
 			}
-			texts := func() []string { return slices.Sorted(maps.Keys(s.texts)) }
-			if got := texts(); !slices.Equal(got, c.texts) {
+			if got := w.texts(t); !slices.Equal(got, c.texts) {
 				t.Fatalf("the texts are %v, want %v", got, c.texts)
 			}
 			// anywhere is a place in the text, near its view or as far out as a number goes.
@@ -112,7 +106,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 				return r.IntN(80) - 10
 			}
 			point := func() (what string) {
-				ts := texts()
+				ts := w.texts(t)
 				if len(ts) == 0 {
 					return ""
 				}
@@ -132,6 +126,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 				}
 				return what
 			}
+			var did []string // since it was looked at last
 			for i := range 400 {
 				what := ""
 				switch n := r.IntN(11); {
@@ -143,7 +138,7 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 					press(s, k)
 				case n == 7:
 					top := r.IntN(300)
-					for _, k := range texts() {
+					for _, k := range w.texts(t) {
 						what = fmt.Sprint("scroll ", k, top)
 						send(s, fmt.Sprintf(`{"t":"hold","key":%q,"from":%d,"to":%d}`, k, max(0, top-50), top+90), fmt.Sprintf(`{"t":"view","key":%q,"top":%d,"left":0}`, k, top))
 					}
@@ -155,11 +150,15 @@ func TestWindowShowsWhatIsThere(t *testing.T) {
 					what = "node"
 					send(s, fmt.Sprintf(`{"t":"node","key":"files","row":%d,"clicks":%d}`, r.IntN(6), 1+r.IntN(2)))
 				}
-				if s.leaving {
+				if s.Leaving() {
 					t.Fatal("the editor closed")
 				}
-				w.take(t, s.frame())
-				w.same(t, s, fmt.Sprintf("after %d, %s", i, what))
+				w.take(t, s.Frame())
+				did = append(did, what)
+				if r.IntN(3) == 0 || i == 399 { // not each time: looking makes the next frame a whole one
+					w.same(t, s, fmt.Sprintf("after %d, %s", i, strings.Join(did, ", ")))
+					did = nil
+				}
 			}
 		})
 	}
@@ -185,34 +184,34 @@ func TestScrollIsTheWindows(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": numbered(500)})
 	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
 	w := newWindow()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if !has(w.kinds, "scroll") {
 		t.Fatalf("the first frame does not say where the text is: %v", w.kinds)
 	}
 	send(s, `{"t":"hold","key":"0.text","from":0,"to":300}`)
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	if len(w.lines["0.text"]) != 300 {
 		t.Fatalf("the window holds %d lines", len(w.lines["0.text"]))
 	}
 	for top := range 200 {
 		send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":%d,"left":%d}`, top, top%7))
-		if w.take(t, s.frame()); len(w.kinds) > 0 {
+		if w.take(t, s.Frame()); len(w.kinds) > 0 {
 			t.Fatalf("scrolling to %d sends %v", top, w.kinds)
 		}
 	}
 	press(s, "j") // the cursor is far above
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	var m schema.ScrollMsg
 	if w.get(t, "scroll 0.text", &m); !has(w.kinds, "scroll") || m.Top != 0 {
 		t.Errorf("a key that moves the cursor scrolls to %+v", m)
 	}
 	// What the window said before it had that scroll is old.
 	send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":150,"left":0,"n":%d}`, m.N-1))
-	if w.take(t, s.frame()); s.core.Facts().Cur.Text().Buf.ScrollRow != 0 {
+	if w.take(t, s.Frame()); s.core.Facts().Cur.Text().Buf.ScrollRow != 0 {
 		t.Error("an old place moved the text")
 	}
 	send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":0,"left":0,"n":%d}`, m.N))
-	if w.take(t, s.frame()); has(w.kinds, "scroll") {
+	if w.take(t, s.Frame()); has(w.kinds, "scroll") {
 		t.Errorf("the place it was scrolled to sends %v", w.kinds)
 	}
 }
@@ -224,11 +223,13 @@ func TestAnEditSendsWhatChanged(t *testing.T) {
 	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
 	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
 	w := newWindow()
-	s.frame()
-	s.forget()
-	s.frame()
+	s.Frame()
+	send(s, `{"t":"attach"}`)
+	s.Frame()
+	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
+	s.Frame()
 	press(s, "O")
-	b := s.frame()
+	b := s.Frame()
 	if len(b) > 2500 {
 		t.Errorf("a new line sends %d bytes:\n%s", len(b), b)
 	}
@@ -252,28 +253,28 @@ func TestHeldRowsStay(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": numbered(500), "b.txt": numbered(500)})
 	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
 	w := newWindow()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	holds := func(what string, from, to int) {
 		t.Helper()
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		if got := w.from["0.text"]; got != from || got+len(w.lines["0.text"]) != to {
 			t.Errorf("%s: the window holds %d to %d, want %d to %d", what, got, got+len(w.lines["0.text"]), from, to)
 		}
 		w.same(t, s, what)
 	}
 	press(s, "G")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
 	holds("at the end", 0, 501)
 	press(s, "o")
-	b := s.frame()
+	b := s.Frame()
 	if len(b) > 2500 {
 		t.Errorf("a new line at the end sends %d bytes", len(b))
 	}
 	w.take(t, b)
 	for range 40 { // a whole view of new lines
 		press(s, "enter")
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 	}
 	holds("after 41 new lines", 0, 542)
 	send(s, `{"t":"hold","key":"0.text","from":100,"to":200}`, `{"t":"view","key":"0.text","top":90,"left":0}`)
@@ -286,16 +287,20 @@ func TestHeldRowsStay(t *testing.T) {
 	holds("nothing asked for", 370, 460)
 	send(s, `{"t":"hold","key":"0.text","from":0,"to":500}`)
 	press(s, "esc")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	s.apply(func() []core.Effect { inside(s).Files.Open(filepath.Join(dir, "b.txt")); return nil })
 	holds("another text", 0, 60)
 }
+
+// maxHold is the most rows of a text that the window may hold.
+const maxHold = 5000
 
 // However far a view goes on, no more than maxHold rows are held.
 func TestHeldRowsAreNotMoreThanMaxHold(t *testing.T) {
 	dir := folder(t, map[string]string{"a.txt": numbered(2 * maxHold)})
 	s := newTestSession(t, dir, filepath.Join(dir, "a.txt"))
-	s.frame()
+	w := newWindow()
+	w.take(t, s.Frame())
 	for _, c := range []struct {
 		top  int
 		want core.RowRange
@@ -307,8 +312,8 @@ func TestHeldRowsAreNotMoreThanMaxHold(t *testing.T) {
 			send(s, `{"t":"hold","key":"0.text","from":0,"to":9000}`)
 		}
 		send(s, fmt.Sprintf(`{"t":"view","key":"0.text","top":%d,"left":0}`, c.top))
-		s.frame()
-		if got := s.texts["0.text"].want; got != c.want {
+		w.take(t, s.Frame())
+		if got := (core.RowRange{From: w.from["0.text"], To: w.from["0.text"] + len(w.lines["0.text"])}); got != c.want {
 			t.Errorf("with the view at %d, %v are held, want %v", c.top, got, c.want)
 		}
 	}
@@ -326,9 +331,9 @@ func TestCloseAsks(t *testing.T) {
 		t.Helper()
 		for i := range 3 {
 			send(s, `{"t":"close"}`)
-			f := s.frame()
-			if s.leaving || !strings.Contains(string(f), `{"t":"asking"}`) {
-				t.Fatalf("close number %d: leaving %v, frame %s", i+1, s.leaving, f)
+			f := s.Frame()
+			if s.Leaving() || !strings.Contains(string(f), `{"t":"asking"}`) {
+				t.Fatalf("close number %d: leaving %v, frame %s", i+1, s.Leaving(), f)
 			}
 			w.take(t, f)
 		}
@@ -336,105 +341,15 @@ func TestCloseAsks(t *testing.T) {
 			t.Fatalf("popups %s", p)
 		}
 	}
-	s.frame()
+	s.Frame()
 	ask()
 	press(s, "n")
-	if s.leaving || s.core.Facts().Cur.Text() == nil {
+	if s.Leaving() || s.core.Facts().Cur.Text() == nil {
 		t.Fatal("n closes it")
 	}
 	ask()
-	if press(s, "y"); !s.leaving {
+	if press(s, "y"); !s.Leaving() {
 		t.Error("y does not close it")
-	}
-}
-
-// Serve talks over a pipe from the first message to the end of the program.
-func TestServe(t *testing.T) {
-	dir := folder(t, map[string]string{"a.txt": "a\n"})
-	in, window := io.Pipe()
-	shown, out := io.Pipe()
-	done := make(chan error, 1)
-	go func() {
-		done <- Serve(func(p core.Port) (*core.State, error) { return core.New(p, dir, filepath.Join(dir, "a.txt"), build()) }, in, out, noHost())
-		out.Close()
-	}()
-	say := func(l string) {
-		if _, err := io.WriteString(window, l+"\n"); err != nil {
-			t.Error(err)
-		}
-	}
-	say(`{"t":"size","cols":120,"rows":40,"main":{"cols":95,"rows":30},"side":{"cols":24,"rows":36}}`)
-	say(`{"t":"attach"}`)
-	say(`not a message`)
-	say(`{"t":"later"}`)
-	say(`{"t":"do","do":"copy-path"}`)
-	r := bufio.NewReader(shown)
-	first, copied := "", false
-	for {
-		l, err := r.ReadString('\n')
-		if err != nil {
-			break
-		}
-		if first == "" {
-			first = l
-		}
-		if strings.HasPrefix(l, `{"t":"copy","text":"a`) && !copied {
-			copied = true
-			go say(`{"t":"close"}`)
-		}
-	}
-	if err := <-done; err != nil || first != "{\"t\":\"hello\",\"v\":1}\n" || !copied {
-		t.Errorf("err %v, first %q, copied %v", err, first, copied)
-	}
-}
-
-// The end of the input ends the session, and what keeps the core from starting is
-// told as it is.
-func TestServeEnds(t *testing.T) {
-	dir := folder(t, map[string]string{"a.txt": "a\n"})
-	err := Serve(func(p core.Port) (*core.State, error) { return core.New(p, dir, "", build()) }, strings.NewReader(`{"t":"attach"}`), io.Discard, noHost())
-	if err != nil {
-		t.Error(err)
-	}
-	bad := errors.New("bad settings")
-	if err := Serve(func(core.Port) (*core.State, error) { return nil, bad }, strings.NewReader(""), io.Discard, noHost()); !errors.Is(err, bad) {
-		t.Errorf("err = %v", err)
-	}
-}
-
-// writing is an out that takes a frame only once the session has ended, and the end
-// of its in: it comes while the frame is being written.
-type writing struct {
-	begun, ended chan struct{}
-	done         atomic.Bool
-}
-
-func (w *writing) Write(b []byte) (int, error) {
-	close(w.begun)
-	<-w.ended
-	time.Sleep(20 * time.Millisecond) // a Serve that does not wait has returned by now
-	w.done.Store(true)
-	return len(b), nil
-}
-
-func (w *writing) Read([]byte) (int, error) {
-	<-w.begun
-	return 0, io.EOF
-}
-
-// Serve is done with out when it returns: the program writes its last line there.
-// What the session holds is given back before that, even if nobody reads out.
-func TestServeWaitsForTheLastFrame(t *testing.T) {
-	dir := folder(t, map[string]string{"a.txt": "a\n"})
-	w := writing{begun: make(chan struct{}), ended: make(chan struct{}), done: atomic.Bool{}}
-	host := noHost()
-	host.Started = func(*core.State, func(any)) func() { return func() { close(w.ended) } }
-	in := io.MultiReader(strings.NewReader(`{"t":"attach"}`+"\n"), &w)
-	if err := Serve(func(p core.Port) (*core.State, error) { return core.New(p, dir, "", build()) }, in, &w, host); err != nil {
-		t.Fatal(err)
-	}
-	if !w.done.Load() {
-		t.Error("Serve returned while a frame was being written")
 	}
 }
 
@@ -449,17 +364,17 @@ func BenchmarkTyping(b *testing.B) {
 	s := newTestSession(b, dir, filepath.Join(dir, "a.go"))
 	until(b, s, func() bool { return s.core.Facts().Cur.Text().Syntax().Colors(s.core.Facts().Cur.Text().Buf) != nil })
 	press(s, "4", "0", "0", "0", "G", "i")
-	s.frame()
+	s.Frame()
 	send(s, `{"t":"hold","key":"0.text","from":3800,"to":4200}`)
-	s.frame()
+	s.Frame()
 	n, frames := 0, time.Duration(0)
 	for i := 0; b.Loop(); i++ {
 		press(s, string(rune('a'+i%26)))
 		start := time.Now()
-		n += len(s.frame())
+		n += len(s.Frame())
 		frames += time.Since(start)
-		for len(s.events) > 0 {
-			(<-s.events)()
+		for len(s.Events()) > 0 {
+			(<-s.Events())()
 		}
 	}
 	b.ReportMetric(float64(n)/float64(b.N), "bytes/key")
@@ -471,9 +386,9 @@ func BenchmarkTyping(b *testing.B) {
 func TestFirstScreenFits(t *testing.T) {
 	s := newTestSession(t, folder(t, map[string]string{"a.txt": "x\n"}), "")
 	w := newWindow()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	send(s, `{"t":"size","cols":60,"rows":40,"main":{"cols":35,"rows":30},"side":{"cols":24,"rows":36},"borders":{}}`)
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	var m schema.LinesMsg
 	w.get(t, "lines 0.text", &m)
 	if m.Wide > 35 {
@@ -493,7 +408,7 @@ func TestDiscardAsked(t *testing.T) {
 			over := time.After(within)
 			for s.core.Facts().Unsaved {
 				select {
-				case do := <-s.events:
+				case do := <-s.Events():
 					do()
 				case <-over:
 					return false
@@ -513,4 +428,4 @@ func TestDiscardAsked(t *testing.T) {
 }
 
 // inside is the parts of the core of s, which a test sets and looks at.
-func inside(s *Session) coretest.Parts { return coretest.Inside(s.core) }
+func inside(s *editor) coretest.Parts { return coretest.Inside(s.core) }

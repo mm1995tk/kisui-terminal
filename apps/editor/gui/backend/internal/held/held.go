@@ -1,33 +1,35 @@
-package backend
+// Package held is what the window has of the texts and the trees of the panes, so
+// that a change sends only what it has not.
+package held
 
 import (
 	"encoding/json"
 	"slices"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/shapes"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/schema"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 )
 
-// held is the lines of a text that the window has, so that a change sends only
-// those it has not.
-type held struct {
+// Lines is the lines of a text that the window has. The zero value has none.
+type Lines struct {
 	told  bool // the window was sent something
 	from  int
-	rows  []heldRow
+	rows  []Row
 	total int
 	wide  int
 }
 
-// heldRow is a line: what it says apart from its number, and the number.
-type heldRow struct {
+// Row is a line: what it says apart from its number, and the number.
+type Row struct {
 	body string
 	no   int
 }
 
-// take makes lines, the rows from from on of the total rows of the text id, what
-// the window holds of the text key; rows is rowOf each of them. It returns the message that does it, nil when
+// Take makes lines, the rows from from on of the total rows of the text id, what
+// the window holds of the text key; rows is RowOf each of them. It returns the message that does it, nil when
 // the window holds just that.
-func (h *held) take(key, id string, from, total int, lines []schema.Line, rows []heldRow) *schema.LinesMsg {
+func (h *Lines) Take(key, id string, from, total int, lines []schema.Line, rows []Row) *schema.LinesMsg {
 	wide := h.wide
 	for _, l := range lines {
 		wide = max(wide, l.W)
@@ -36,7 +38,7 @@ func (h *held) take(key, id string, from, total int, lines []schema.Line, rows [
 		return nil
 	}
 	parts := []schema.LinePart{}
-	for _, r := range runs(rows, h.rows, from-h.from, func(now, was heldRow) alike {
+	for _, r := range runs(rows, h.rows, from-h.from, func(now, was Row) alike {
 		return alike{ok: now.body == was.body && (now.no < 0) == (was.no < 0), numbered: now.no >= 0, shift: now.no - was.no}
 	}) {
 		if r.old < 0 {
@@ -50,14 +52,19 @@ func (h *held) take(key, id string, from, total int, lines []schema.Line, rows [
 	return &m
 }
 
-func rowOf(l schema.Line) heldRow {
+// Relaid says that the lines are laid out for another width: the widest of those
+// before says nothing.
+func (h *Lines) Relaid() { h.wide = 0 }
+
+// RowOf is l as Take compares it.
+func RowOf(l schema.Line) Row {
 	no := l.No
 	l.No = 0
 	b, err := json.Marshal(l)
 	if err != nil {
 		panic(err) // a line is plain data
 	}
-	return heldRow{body: string(b), no: no}
+	return Row{body: string(b), no: no}
 }
 
 // run is n items in a row: new ones from at on, or when old is not -1, the ones
@@ -133,14 +140,14 @@ func matching[T any](now, was []T, j int, same func(now, was T) alike) (n, shift
 
 // ---- trees ----
 
-// tree is the nodes of a tree that the window has.
-type tree struct {
+// Tree is the nodes of a tree that the window has. The zero value has none.
+type Tree struct {
 	told  bool
 	nodes []core.TreeNode
 }
 
-// take is held.take for the nodes of the tree key.
-func (t *tree) take(key string, nodes []core.TreeNode) *schema.NodesMsg {
+// Take is Lines.Take for the nodes of the tree key.
+func (t *Tree) Take(key string, nodes []core.TreeNode) *schema.NodesMsg {
 	// A folder can move the rest of the tree by any number of rows.
 	// Keep the unchanged ends, even when they moved farther than nearby.
 	old := t.nodes
@@ -167,7 +174,7 @@ func (t *tree) take(key string, nodes []core.TreeNode) *schema.NodesMsg {
 		if r.old < 0 {
 			items := make([]schema.TreeNode, r.n)
 			for i := range items {
-				items[i] = nodeOf(mid[r.at+i])
+				items[i] = shapes.NodeOf(mid[r.at+i])
 			}
 			parts = append(parts, schema.NodePart{Nodes: items, Row: 0, N: 0})
 		} else {

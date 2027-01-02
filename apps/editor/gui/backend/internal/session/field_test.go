@@ -1,4 +1,4 @@
-package backend
+package session_test
 
 import (
 	"encoding/json"
@@ -6,32 +6,25 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/gui/backend/internal/session"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
 // newField is the session of a field that holds text, and a window that has read
 // what it said so far.
-func newField(t *testing.T, text string) (*Session, *window) {
+func newField(t *testing.T, text string) (*editor, *window) {
 	t.Helper()
-	s := newSession(noHost())
-	c, err := core.NewField(s, s, "query.sql", build())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(c.Close)
-	dict.SetLang(dict.En)
-	s.start(c)
+	s := begin(t, func(s *session.Session) (*core.State, error) { return core.NewField(s, s, "query.sql", build()) })
 	send(s, `{"t":"size","cols":80,"rows":8,"main":{"cols":80,"rows":7}}`, `{"t":"attach"}`, fmt.Sprintf(`{"t":"fieldStart","n":1,"text":%q}`, text))
 	w := newWindow()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	return s, w
 }
 
 // heard is the last message of the kind, decoded, and whether it came in the last frame.
-func heard(t *testing.T, s *Session, w *window, kind string) (m map[string]any, now bool) {
+func heard(t *testing.T, s *editor, w *window, kind string) (m map[string]any, now bool) {
 	t.Helper()
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	for _, k := range w.kinds {
 		now = now || k == kind
 	}
@@ -43,7 +36,7 @@ func heard(t *testing.T, s *Session, w *window, kind string) (m map[string]any, 
 	return m, now
 }
 
-func picked(t *testing.T, s *Session, w *window) string {
+func picked(t *testing.T, s *editor, w *window) string {
 	t.Helper()
 	send(s, `{"t":"fieldPick","n":7}`)
 	m, now := heard(t, s, w, "fieldPicked")
@@ -131,7 +124,7 @@ func TestFieldPicked(t *testing.T) {
 func TestFieldCompletion(t *testing.T) {
 	s, w := newField(t, "")
 	labels := func() string {
-		w.take(t, s.frame())
+		w.take(t, s.Frame())
 		var m struct {
 			Popups []struct {
 				Name string `json:"name"`
@@ -244,7 +237,7 @@ func TestFieldCompletion(t *testing.T) {
 func TestFieldSpaceTree(t *testing.T) {
 	s, w := newField(t, "select 1")
 	press(s, "space")
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	var m struct {
 		Popups []struct {
 			Body []struct {
@@ -288,7 +281,7 @@ func TestFieldInsertKeys(t *testing.T) {
 		t.Errorf("Cmd+Backspace: the text is %q", text)
 	}
 	send(s, `{"t":"ctrlHeld","on":true}`)
-	w.take(t, s.frame())
+	w.take(t, s.Frame())
 	var m struct {
 		Popups []struct {
 			Name string `json:"name"`
