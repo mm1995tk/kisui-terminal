@@ -1,4 +1,4 @@
-package find
+package find_test
 
 import (
 	"fmt"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/find"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/match"
@@ -67,7 +68,7 @@ func TestVisibleHits(t *testing.T) {
 		{what: "more on a line", text: "ab ab\nab", search: "ab", at: 1, lines: rows(0, 2), want: "0:0-2 0:3-5* 1:0-2"},
 		{what: "Japanese", text: "検索の検索\n語", search: "検索", at: 1, lines: rows(0, 2), want: "0:0-2 0:3-5*"},
 	} {
-		if got := lit(VisibleHits(text(c.text), looking(c.search), c.at, shown(c.lines...))); got != c.want {
+		if got := lit(find.VisibleHits(text(c.text), looking(c.search), c.at, shown(c.lines...))); got != c.want {
 			t.Errorf("%s: %q, want %q", c.what, got, c.want)
 		}
 	}
@@ -75,11 +76,11 @@ func TestVisibleHits(t *testing.T) {
 
 func TestVisibleHitsWithNoSearch(t *testing.T) {
 	b := text("ab")
-	if got := VisibleHits(b, nil, 0, shown(0)); got != nil {
+	if got := find.VisibleHits(b, nil, 0, shown(0)); got != nil {
 		t.Errorf("nothing is looked for: %+v", got)
 	}
 	wrong := match.New(match.Cond{Text: "(", Case: false, Word: false, Regex: true})
-	if got := VisibleHits(b, wrong, 0, shown(0)); len(got) != 0 {
+	if got := find.VisibleHits(b, wrong, 0, shown(0)); len(got) != 0 {
 		t.Errorf("a bad regular expression: %+v", got)
 	}
 }

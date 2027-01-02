@@ -34,6 +34,7 @@ func TestSpansAreAsWideAsTheLine(t *testing.T) {
 	} {
 		edited := maker(core.SideNone)
 		edited.Text.Edit = new(core.TextEdit)
+		edited.Text.Edit.TabWidth = core.UsualTabWidth
 		for want, lm := range map[string]shapes.Liner{c.edited: edited, c.read: maker(core.SideNone)} {
 			l := lm.Line(row(0, c.text))
 			var got []string

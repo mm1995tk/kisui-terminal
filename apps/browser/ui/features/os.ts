@@ -2,10 +2,10 @@
 // 機能と画面はこの形だけを知る。本物は apps/browser/ui/infrastructure/browser.ts にあり、registry/os.ts が渡す。
 
 import type { DownloadDone } from "#desktop/features/apps/downloads.ts";
-import type { InterceptKey } from "#desktop/features/commands/commands.ts";
-import type { KeyLike } from "#desktop/features/commands/guiKeys.ts";
+import type { InterceptKey } from "#desktop/features/commands/shortcuts.ts";
+import type { KeyLike } from "#desktop/features/commands/gui_keys.ts";
 import type { Bookmark } from "./bookmarks.ts";
-import type { PageAnswer, PageAskEvent } from "./pageAsk.ts";
+import type { PageAnswer, PageAskEvent } from "./page_ask.ts";
 import type { StoredTabs } from "./tabs.ts";
 
 /** 画面の中の四角（CSS ピクセル。左上が原点）。タブのページを重ねる場所に使う。 */
@@ -74,7 +74,7 @@ export interface BrowserOs {
    */
   resolveTabUrl(target: string, url: string): Promise<string>;
   /**
-   * ホストに書くマシンの名前（machineHost.ts）と、通信を記録しているタブの別名の土台（loopback.ts）を native 側に渡す。
+   * ホストに書くマシンの名前（machine_host.ts）と、通信を記録しているタブの別名の土台（loopback.ts）を native 側に渡す。
    * ページが自分でほかのマシンの localhost を開こうとしたら、native 側が断る（machine_host.rs）。
    */
   tellMachineHosts(
@@ -141,7 +141,7 @@ export interface BrowserOs {
    * ページの読み込みが、ページが出る前に失敗した（#432。証明書が信頼できない・名前が引けない・つながらないなど）。
    * プロキシ（#409）に通したタブで、プロキシが行き先につながらなかったときも、これが来る。
    * ページは替わらず、前のページが残る。画面は、そのタブのページを隠して、url（開こうとした URL）と理由を出す。
-   * 片付けるのは onTabLoadCleared が来たとき。reason は native 側の分類（loadError.ts の LoadReason）。
+   * 片付けるのは onTabLoadCleared が来たとき。reason は native 側の分類（load_error.ts の LoadReason）。
    */
   onTabLoadFailed(
     h: (e: {

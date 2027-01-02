@@ -1,4 +1,4 @@
-package config
+package config_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/support/config"
 	"github.com/mm1995tk/kisui-terminal/support/regular"
 )
 
@@ -34,23 +35,23 @@ func even(n int64) (int64, error) {
 	return n, nil
 }
 
-var windowKeys = Of(
-	At("title", func(w *window) *string { return &w.title }, Text),
-	At("size", func(w *window) *int64 { return &w.size }, Then(Int, even)),
+var windowKeys = config.Of(
+	config.At("title", func(w *window) *string { return &w.title }, config.Text),
+	config.At("size", func(w *window) *int64 { return &w.size }, config.Then(config.Int, even)),
 )
 
-var keys = Of(
-	At("theme", func(s *settings) *string { return &s.theme }, OneOf("dark", "light")),
-	At("editor.on", func(s *settings) *bool { return &s.on }, Bool),
-	At("editor.net.port", func(s *settings) **int64 { return &s.port }, Maybe(Int)),
-	At("names", func(s *settings) *[]string { return &s.names }, Texts),
-	At("colors", func(s *settings) *map[string]string { return &s.colors }, Map(KindStringMap, Text)),
-	At("window", func(s *settings) *[]window { return &s.windows }, List(KindTables, Table(windowKeys, "title"))),
-	Refused[settings]("secret", errOdd),
+var keys = config.Of(
+	config.At("theme", func(s *settings) *string { return &s.theme }, config.OneOf("dark", "light")),
+	config.At("editor.on", func(s *settings) *bool { return &s.on }, config.Bool),
+	config.At("editor.net.port", func(s *settings) **int64 { return &s.port }, config.Maybe(config.Int)),
+	config.At("names", func(s *settings) *[]string { return &s.names }, config.Texts),
+	config.At("colors", func(s *settings) *map[string]string { return &s.colors }, config.Map(config.KindStringMap, config.Text)),
+	config.At("window", func(s *settings) *[]window { return &s.windows }, config.List(config.KindTables, config.Table(windowKeys, "title"))),
+	config.Refused[settings]("secret", errOdd),
 )
 
 func TestFill(t *testing.T) {
-	f, err := Parse(`theme = "light"
+	f, err := config.Parse(`theme = "light"
 names = ["a", "b"]
 [editor]
 on = true
@@ -78,7 +79,7 @@ size = 2
 // Every mistake is reported, in the order of the file, with its key and its
 // line. A key with a mistake keeps what it had, and the others are put.
 func TestMistakes(t *testing.T) {
-	f, err := Parse(`theme = "blue"
+	f, err := config.Parse(`theme = "blue"
 names = ["a", 1]
 nope = 1
 [editor]
@@ -107,13 +108,13 @@ size = 3
 		got = append(got, mistake{key: p.Key(), line: p.Line, err: p.Err})
 	}
 	want := []mistake{
-		{key: "theme", line: 1, err: NotOneOf{Values: []string{"dark", "light"}}},
-		{key: "names[1]", line: 2, err: WrongType{Want: KindString, Got: int64(1)}},
-		{key: "nope", line: 3, err: UnknownKey{}},
-		{key: "editor.net", line: 6, err: WrongType{Want: KindTable, Got: int64(1)}},
-		{key: "colors.red", line: 8, err: WrongType{Want: KindString, Got: int64(1)}},
+		{key: "theme", line: 1, err: config.NotOneOf{Values: []string{"dark", "light"}}},
+		{key: "names[1]", line: 2, err: config.WrongType{Want: config.KindString, Got: int64(1)}},
+		{key: "nope", line: 3, err: config.UnknownKey{}},
+		{key: "editor.net", line: 6, err: config.WrongType{Want: config.KindTable, Got: int64(1)}},
+		{key: "colors.red", line: 8, err: config.WrongType{Want: config.KindString, Got: int64(1)}},
 		{key: "secret", line: 9, err: errOdd},
-		{key: "window[1]", line: 13, err: Missing{Key: "title"}},
+		{key: "window[1]", line: 13, err: config.Missing{Key: "title"}},
 		{key: "window[1].size", line: 14, err: errOdd},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -131,15 +132,15 @@ func TestSyntaxErrorLine(t *testing.T) {
 		"a = 1\n[t\nc = 1\n":      2,
 		"a = 1\nb = \"x\nc = 1\n": 2,
 	} {
-		_, err := Parse(text)
-		if e, ok := errors.AsType[SyntaxError](err); !ok || e.Line != line || e.Text == "" {
+		_, err := config.Parse(text)
+		if e, ok := errors.AsType[config.SyntaxError](err); !ok || e.Line != line || e.Text == "" {
 			t.Errorf("%q: %#v, want line %d", text, err, line)
 		}
 	}
 }
 
 func TestLoadMissing(t *testing.T) {
-	if _, err := Load(filepath.Join(t.TempDir(), "none.toml")); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := config.Load(filepath.Join(t.TempDir(), "none.toml")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -147,18 +148,18 @@ func TestLoadMissing(t *testing.T) {
 func TestDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", home)
-	if d, _ := Dir("app", "-nightly"); d != filepath.Join(home, "app") {
+	if d, _ := config.Dir("app", "-nightly"); d != filepath.Join(home, "app") {
 		t.Errorf("without the directory of the channel: %q", d)
 	}
 	if err := os.Mkdir(filepath.Join(home, "app-nightly"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if d, _ := Dir("app", "-nightly"); d != filepath.Join(home, "app-nightly") {
+	if d, _ := config.Dir("app", "-nightly"); d != filepath.Join(home, "app-nightly") {
 		t.Errorf("with it: %q", d)
 	}
 	t.Setenv("XDG_CONFIG_HOME", "relative")
 	t.Setenv("HOME", home)
-	if d, _ := Dir("app", ""); d != filepath.Join(home, ".config", "app") {
+	if d, _ := config.Dir("app", ""); d != filepath.Join(home, ".config", "app") {
 		t.Errorf("a relative XDG_CONFIG_HOME: %q", d)
 	}
 }
@@ -166,17 +167,17 @@ func TestDir(t *testing.T) {
 // A settings file that is not a regular file, or is too large, is refused.
 func TestLoadRefusesWhatIsNotASettingsFile(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := Load(dir); !errors.Is(err, regular.ErrNotRegular) {
+	if _, err := config.Load(dir); !errors.Is(err, regular.ErrNotRegular) {
 		t.Errorf("a folder: %v", err)
 	}
 	p := filepath.Join(dir, "large.toml")
 	if err := os.WriteFile(p, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(p, maxSize+1); err != nil {
+	if err := os.Truncate(p, 4<<20+1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(p); !errors.Is(err, regular.ErrTooLarge) {
+	if _, err := config.Load(p); !errors.Is(err, regular.ErrTooLarge) {
 		t.Errorf("a large file: %v", err)
 	}
 }

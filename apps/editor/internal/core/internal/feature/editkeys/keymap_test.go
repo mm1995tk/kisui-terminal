@@ -1,8 +1,9 @@
-package editkeys
+package editkeys_test
 
 import (
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/editkeys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -10,10 +11,13 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict/dicttest"
 )
 
+// A default key whose command the modal editing does not have would ask the editor for it.
 func TestDefaultKeysRunCommands(t *testing.T) {
-	for k, name := range defaultKeys {
-		if !IsCommand(name) {
-			t.Errorf("default key %q -> unknown command %q", k, name)
+	for _, k := range everyKey() {
+		for _, o := range edit("one\ntwo\n").press(k) {
+			if l, ok := o.(editkeys.Leaf); ok {
+				t.Errorf("default key %q -> unknown command %q", k, l.Name)
+			}
 		}
 	}
 }
@@ -30,10 +34,10 @@ func TestBind(t *testing.T) {
 	if len(w) != 3 || !dicttest.Is(w[0], dict.Dict.ConfigUnknownCommand) || !dicttest.Is(w[1], dict.Dict.ConfigBadKey) || !dicttest.Is(w[2], dict.Dict.ConfigUnknownCommand) {
 		t.Errorf("warnings = %v", w)
 	}
-	same(t, "a leaf", e.press("alt+f"), follow, Leaf{Name: "file_picker"})
-	same(t, "a : command", e.press("Z"), follow, Ex{Line: "write a"})
-	same(t, "a leaf in select mode", e.press("v", "alt+f"), follow, Leaf{Name: "file_picker"})
-	same(t, "another command in select mode", e.press("Z"), follow, Yanked{Text: "o", At: buffer.Pos{Row: 0, Col: 0}}, said1(msg.T1(dict.Dict.EditingYanked, 1)))
+	same(t, "a leaf", e.press("alt+f"), follow, editkeys.Leaf{Name: "file_picker"})
+	same(t, "a : command", e.press("Z"), follow, editkeys.Ex{Line: "write a"})
+	same(t, "a leaf in select mode", e.press("v", "alt+f"), follow, editkeys.Leaf{Name: "file_picker"})
+	same(t, "another command in select mode", e.press("Z"), follow, editkeys.Yanked{Text: "o", At: buffer.Pos{Row: 0, Col: 0}}, said(msg.T1(dict.Dict.EditingYanked, 1)))
 	e.press("esc", "l", "h") // the key of the unknown command keeps its default
 	if e.b.Cur.Col != 0 {
 		t.Errorf("h: column %d", e.b.Cur.Col)
@@ -41,6 +45,23 @@ func TestBind(t *testing.T) {
 	e.press("i", "alt+o", "x", "esc")
 	if e.b.Text() != "one\nx\n" {
 		t.Errorf("alt+o in insert mode: %q", e.b.Text())
+	}
+}
+
+// The commands that have no key until the settings give them one. The cursor starts at
+// the space.
+func TestCommandsWithNoKeyByDefault(t *testing.T) {
+	for name, selected := range map[string]string{
+		"extend_char_left": "e", "extend_char_right": " ", "extend_next_word_start": " two",
+		"extend_to_line_start": "one", "extend_to_line_end": " two", "no_op": "",
+	} {
+		e := edit("one two")
+		e.Bind(settings.Keys{Normal: map[string]string{"Z": name}, Select: nil, Insert: nil}, func(string) bool { return false })
+		e.b.SetCursor(0, 3, false)
+		same(t, name, e.press("Z"), follow)
+		if e.b.SelectedText() != selected || e.b.Text() != "one two" || e.Mode() != editkeys.Normal {
+			t.Errorf("%s: selected %q, text %q, mode %v", name, e.b.SelectedText(), e.b.Text(), e.Mode())
+		}
 	}
 }
 
@@ -92,27 +113,35 @@ func TestKeysWhileTheTextIsNotShown(t *testing.T) {
 		}
 	}
 	for pending, want := range map[string]bool{"g": true, "r": false, "m": false} {
-		e.pending = pending
+		e.press(pending)
 		if got := e.WithoutText("j"); got != want {
 			t.Errorf("after %s: %v", pending, got)
 		}
+		e.Forget()
 	}
 }
 
-func TestNormalizeKey(t *testing.T) {
-	for in, want := range map[string]string{
+// The names of keys that the settings take, and the keys they are.
+func TestNamesOfKeys(t *testing.T) {
+	bound := func(name string) (e *editing, warnings []msg.Msg) {
+		e = edit("")
+		return e, e.Bind(settings.Keys{Normal: map[string]string{name: "picker"}, Select: nil, Insert: nil},
+			func(command string) bool { return command == "picker" })
+	}
+	for name, k := range map[string]string{
 		"C-s": "ctrl+s", "A-x": "alt+x", "S-tab": "shift+tab", "ret": "enter",
 		"C-A-x": "ctrl+alt+x", "S-a": "A", "A-S-c": "alt+C", "pageup": "pgup",
 		"F5": "f5", "minus": "-", "h": "h", "G": "G", "space": "space", "C-space": "ctrl+space",
 	} {
-		got, ok := normalizeKey(in)
-		if !ok || got != want {
-			t.Errorf("normalizeKey(%q) = %q, %v; want %q", in, got, ok, want)
+		e, warnings := bound(name)
+		if len(warnings) != 0 {
+			t.Errorf("%q: %v", name, warnings)
 		}
+		same(t, name, e.press(k), follow, editkeys.Leaf{Name: "picker"})
 	}
-	for _, in := range []string{"", "C-", "X-a", "foo", "F13"} {
-		if got, ok := normalizeKey(in); ok {
-			t.Errorf("normalizeKey(%q) = %q, want invalid", in, got)
+	for _, name := range []string{"", "C-", "X-a", "foo", "F13"} {
+		if _, w := bound(name); len(w) != 1 || !dicttest.Is(w[0], dict.Dict.ConfigBadKey) {
+			t.Errorf("%q is taken for a key: %v", name, w)
 		}
 	}
 }

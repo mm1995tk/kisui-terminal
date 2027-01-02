@@ -103,7 +103,7 @@ export interface Workspace {
   /** ペインの中の kisui open が開かせた、ターミナルでない欄（動画。#555）。並びはターミナルの後ろ。無ければ []（古い kisui serve は送らない） */
   extras?: ExtraPane[];
   /**
-   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（desktop/src/features/serve-panes/layouts.ts が差し替える）。
+   * 欄の配置（分割の木）。葉は terms・extras の id。画面が読むのは、Main Window が持つ木（desktop/src/features/serve_panes/layouts.ts が差し替える）。
    * kisui serve から届くのは、並びを kisui serve が持っていた版（#747 より前）の木で、無ければ省かれる
    */
   layout?: PaneLayout;
@@ -444,7 +444,7 @@ export interface Requests {
   };
   /**
    * 欄どうしの Pane border の割合を変える。pane は Pane border の B 側の左上の欄（desktop/src/panes/tree.ts の firstPane）。範囲に収めた割合を返す。
-   * layout.swap と同じく、Main Window の desktop/src/features/serve-panes/layouts.ts が答える（kisui serve には送らない）
+   * layout.swap と同じく、Main Window の desktop/src/features/serve_panes/layouts.ts が答える（kisui serve には送らない）
    */
   "layout.resize": {
     params: { workspaceId: WorkspaceId; pane: string; ratio: number };
@@ -464,7 +464,7 @@ export interface Requests {
       /**
        * 始めるシェル（そのマシンでの、実行できるファイルのパス。~/x も書ける）。serve はワークスペースごとに覚え、無ければ覚えているもの、
        * 空の文字列ならそのマシンの既定で始める。実行できなければ invalid_params（data.reason は "shell"）。
-       * Window は、hello の capabilities に "workspace.create.shell" がある serve にだけ送る（features/sessions/termDefaults.ts）
+       * Window は、hello の capabilities に "workspace.create.shell" がある serve にだけ送る（features/sessions/term_defaults.ts）
        */
       shell?: string;
       env?: Record<string, string>;
@@ -475,7 +475,7 @@ export interface Requests {
        * だけ始める。~ と ~/x は、そのマシンのホームに直す。絶対パスのフォルダでなければ、ペインを足さずに invalid_params
        * （data は {reason: "dir", why: "form" | "missing"}。workspace.create の requireDir と同じ）。
        * capabilities に "term.create.dir" がある serve だけが受ける（古い serve は無視して、分けるペインの cwd で始めるので、
-       * 送る前に確かめる。確かめるのは termPort.ts）
+       * 送る前に確かめる。確かめるのは term_port.ts）
        */
       dir?: string;
       /**
@@ -547,7 +547,7 @@ export interface Requests {
    * ターミナルのタブ（kisui serve のワークスペース）の中で、キーを向けているペインを知らせる（#550）。serve はワークスペースごとに覚え、
    * Workspace.folder（File tree の根・git の印・帯の名前の元）を、そのペインのシェルの cwd から求める。ターミナルでないペインを
    * 知らせた間は、その前のターミナルのペインのまま。ペインかワークスペースが無ければ not_found。
-   * hello の capabilities に "pane.focus" がある serve だけが受ける（古い serve には送らない。確かめるのは termPort.ts）
+   * hello の capabilities に "pane.focus" がある serve だけが受ける（古い serve には送らない。確かめるのは term_port.ts）
    */
   "pane.focus": {
     params: { workspaceId: WorkspaceId; pane: string };
@@ -557,7 +557,7 @@ export interface Requests {
    * ペイン pane（ターミナル）のシェルの今の作業ディレクトリ（#610。serve が OS から読み直す。Workspace.folder はプロジェクトの根、
    * TermInfo.cwd は作ったときの値なので、今の値はこれで聞く）。pane を省くと、フォーカスしているターミナルのペイン。
    * ワークスペースが無い・pane がそのワークスペースのターミナルでない・分からなければ not_found（ほかのペインの値では答えない）。
-   * hello の capabilities に "pane.cwd" がある serve だけが受ける（古い serve には送らない。確かめるのは serveWorkspaces.ts）
+   * hello の capabilities に "pane.cwd" がある serve だけが受ける（古い serve には送らない。確かめるのは serve_workspaces.ts）
    */
   "pane.cwd": {
     params: { workspaceId: WorkspaceId; pane?: string };
@@ -590,7 +590,7 @@ export interface Requests {
      * argv・env・name は `kisui pane open`（#343）：最初のターミナルでシェルの代わりに動かすコマンド（最初の語は絶対パス）、
      * その環境変数（"NAME=value"）、そのペインの名前（ほかのペインと重なれば作らずに断る）。hello の capabilities に
      * "workspace.create.command" がある serve だけが受ける（古い serve は無視してシェルを始めるので、送る前に確かめる）
-     * startDir・shell は、Dialog が手元の設定から渡す、そのマシンの始めのフォルダとシェル（features/sessions/termDefaults.ts）。
+     * startDir・shell は、Dialog が手元の設定から渡す、そのマシンの始めのフォルダとシェル（features/sessions/term_defaults.ts）。
      * startDir は dir が無い・使えないときに使い（~ と ~/x は、そのマシンのホーム）、これも使えなければ start_dir。
      * shell は term.create と同じ。capabilities に "workspace.create.shell" がある serve だけが受ける（古い serve は無視するので、送らない）
      */

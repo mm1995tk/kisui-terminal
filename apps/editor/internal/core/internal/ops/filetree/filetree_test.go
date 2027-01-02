@@ -1,4 +1,4 @@
-package filetree
+package filetree_test
 
 import (
 	"os"
@@ -12,6 +12,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/filetree"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
@@ -19,20 +20,25 @@ import (
 // treed is the file tree of a folder that has a.txt, b.txt and sub/c.txt.
 type treed struct {
 	opstest.Folder
-	FileTree
+	filetree.FileTree
+	ask *ask.State[func() []event.Effect]
+	pal *ops.Palette
 }
 
 func open(t *testing.T) treed {
 	t.Helper()
 	f := opstest.Open(t, map[string]string{"a.txt": "a\n", "b.txt": "b\n", "sub/c.txt": "c\n"})
-	return treed{Folder: f, FileTree: NewFileTree(
-		f.Tree, f.Desk, f.Files, f.Stage, new(ask.State[func() []event.Effect]), ops.NewPalette(), f.UI, f.Copies(),
-		f.Status, f.Root,
-	)}
+	asked, pal := new(ask.State[func() []event.Effect]), ops.NewPalette()
+	return treed{Folder: f, FileTree: treeOf(f, asked, pal), ask: asked, pal: pal}
+}
+
+// treeOf is the file tree of f, which asks in asked and pal.
+func treeOf(f opstest.Folder, asked *ask.State[func() []event.Effect], pal *ops.Palette) filetree.FileTree {
+	return filetree.NewFileTree(f.Tree, f.Desk, f.Files, f.Stage, asked, pal, f.UI, f.Copies(), f.Status, f.Root)
 }
 
 // do does act with the node name, whose row the menu took to be row.
-func (x treed) do(row int, name string, act NodeAct) { x.Do(row, name, act) }
+func (x treed) do(row int, name string, act filetree.NodeAct) { x.Do(row, name, act) }
 
 // row is the row of the node name, -1 when there is none.
 func (x treed) row(name string) int {
@@ -41,8 +47,8 @@ func (x treed) row(name string) int {
 
 func TestCopyingFromANode(t *testing.T) {
 	x := open(t)
-	for act, want := range map[NodeAct]string{
-		NodeCopyName: "c.txt", NodeCopyRel: filepath.Join("sub", "c.txt"), NodeCopyAbs: x.At("sub/c.txt"),
+	for act, want := range map[filetree.NodeAct]string{
+		filetree.NodeCopyName: "c.txt", filetree.NodeCopyRel: filepath.Join("sub", "c.txt"), filetree.NodeCopyAbs: x.At("sub/c.txt"),
 	} {
 		x.Tree.Reveal(x.At("sub/c.txt"))
 		x.UI.Told = nil
@@ -61,12 +67,12 @@ func TestCopyingFromANode(t *testing.T) {
 // there, wherever it is now, and for no other when it is gone.
 func TestActIsForTheNodeOfTheMenu(t *testing.T) {
 	x := open(t)
-	x.do(x.row("a.txt"), "b.txt", NodeCopyName)
+	x.do(x.row("a.txt"), "b.txt", filetree.NodeCopyName)
 	if want := []string{"copy b.txt"}; !slices.Equal(x.UI.Told, want) {
 		t.Errorf("the UI is told %q, want %q", x.UI.Told, want)
 	}
 	x.UI.Told = nil
-	x.do(x.row("a.txt"), "gone.txt", NodeDelete)
+	x.do(x.row("a.txt"), "gone.txt", filetree.NodeDelete)
 	x.Says(t, dict.Current().TreeNodeGone("gone.txt"), true)
 	if x.ask.Current() != nil || x.UI.Told != nil {
 		t.Errorf("asked %+v, told %q", x.ask.Current(), x.UI.Told)
@@ -75,7 +81,7 @@ func TestActIsForTheNodeOfTheMenu(t *testing.T) {
 
 func TestNewFileIsShown(t *testing.T) {
 	x := open(t)
-	x.do(x.row("sub"), "sub", NodeNewFile)
+	x.do(x.row("sub"), "sub", filetree.NodeNewFile)
 	if got, want := x.pal.Input().Value(), x.At("sub")+string(filepath.Separator); !x.pal.Open() || got != want {
 		t.Fatalf("asked %v with %q, want %q", x.pal.Open(), got, want)
 	}
@@ -85,9 +91,9 @@ func TestNewFileIsShown(t *testing.T) {
 		t.Errorf("the keys are in %v", got)
 	}
 
-	x.stage.Single = true
+	x.Stage.Single = true
 	x.pal.Close()
-	if x.NewFile(); x.pal.Open() {
+	if treeOf(x.Folder, x.ask, x.pal).NewFile(); x.pal.Open() {
 		t.Error("single-file mode asks for a name")
 	}
 }
@@ -97,14 +103,14 @@ func TestRenamingMovesTheOpenFile(t *testing.T) {
 	x := open(t)
 	tab := x.Show(t, "a.txt")
 	tab.Buf.Insert("typed ")
-	x.do(x.row("a.txt"), "a.txt", NodeRename)
+	x.do(x.row("a.txt"), "a.txt", filetree.NodeRename)
 	x.pal.Answered("z.txt")
 	if tab.Path() != x.At("z.txt") || tab.Buf.Text() != "typed a\n" || x.Tree.Selected().Path != x.At("z.txt") {
 		t.Errorf("the file is %s with %q, %s is selected", tab.Path(), tab.Buf.Text(), x.Tree.Selected().Path)
 	}
 	x.Holds(t, "z.txt", "a\n")
 
-	x.do(x.row("z.txt"), "z.txt", NodeRename)
+	x.do(x.row("z.txt"), "z.txt", filetree.NodeRename)
 	x.pal.Answered("b.txt")
 	x.Says(t, dict.Current().Exists("b.txt"), true)
 	x.Holds(t, "b.txt", "b\n")
@@ -112,7 +118,7 @@ func TestRenamingMovesTheOpenFile(t *testing.T) {
 
 func TestDeletingIsAskedFirst(t *testing.T) {
 	x := open(t)
-	x.do(x.row("a.txt"), "a.txt", NodeDelete)
+	x.do(x.row("a.txt"), "a.txt", filetree.NodeDelete)
 	if q := x.ask.Current(); q == nil || q.Prompt.String() != dict.Current().DeleteAsk("a.txt") {
 		t.Fatalf("asked %+v", q)
 	}
@@ -121,7 +127,7 @@ func TestDeletingIsAskedFirst(t *testing.T) {
 	}
 	ops.AnswerKey(x.ask, "n")
 	x.Holds(t, "a.txt", "a\n")
-	x.do(x.row("a.txt"), "a.txt", NodeDelete)
+	x.do(x.row("a.txt"), "a.txt", filetree.NodeDelete)
 	ops.AnswerKey(x.ask, "y")
 	if _, err := os.Stat(x.At("a.txt")); err == nil || x.row("a.txt") >= 0 {
 		t.Errorf("the file is there (%v), on row %d", err == nil, x.row("a.txt"))
@@ -131,8 +137,8 @@ func TestDeletingIsAskedFirst(t *testing.T) {
 // The name of a folder is typed into the shell, which a control character would edit.
 func TestTerminalGoesToAFolder(t *testing.T) {
 	x := open(t)
-	x.do(x.row("sub"), "sub", NodeCd)
-	x.do(x.row("a.txt"), "a.txt", NodeCd)
+	x.do(x.row("sub"), "sub", filetree.NodeCd)
+	x.do(x.row("a.txt"), "a.txt", filetree.NodeCd)
 	if want := []string{"cd " + x.At("sub")}; !slices.Equal(x.UI.Told, want) {
 		t.Errorf("the UI is told %q, want %q", x.UI.Told, want)
 	}
@@ -142,7 +148,7 @@ func TestTerminalGoesToAFolder(t *testing.T) {
 		t.Skip(err)
 	}
 	x.Tree.Refresh()
-	x.do(x.row(bad), bad, NodeCd)
+	x.do(x.row(bad), bad, filetree.NodeCd)
 	if x.UI.Told != nil || !x.Status.Bad() {
 		t.Errorf("the UI is told %q, the status line says %q", x.UI.Told, x.Status.Msg())
 	}

@@ -40,7 +40,7 @@ func span(text string) core.Span {
 
 // textOf is a text of a diff that is edited, and has the one line l.
 func textOf(l core.PaneLine) core.Text {
-	edit := core.TextEdit{CurLine: 0, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: 1, Found: nil}
+	edit := core.TextEdit{CurLine: 0, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: 1, TabWidth: core.UsualTabWidth, Found: nil}
 	return core.Text{
 		ID: "", Head: core.Bar{Left: nil, Short: nil, Tail: nil, Right: nil, Bg: "", Shrink: 0, Give: "", Keys: nil, Choice: nil},
 		View: core.Viewport{Rows: 0, Cols: 0, Total: 0, Top: 0, Left: 0}, From: 0, Lines: []core.PaneLine{l}, Edit: &edit, Side: core.SideNew, Dim: false,

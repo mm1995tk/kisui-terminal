@@ -1,8 +1,10 @@
-package caret
+package caret_test
 
 import (
 	"bytes"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/caret"
 )
 
 type fakeFile struct{ bytes.Buffer }
@@ -13,7 +15,7 @@ func (*fakeFile) Fd() uintptr  { return 0 }
 func TestWriteKeepsCursorHidden(t *testing.T) {
 	fakeFile2 := fakeFile{Buffer: bytes.Buffer{}}
 	f := &fakeFile2
-	w := NewWriter(f)
+	w := caret.NewWriter(f)
 	// bubbletea's first frame only shows the cursor; it never hides it.
 	frame := "frame\x1b[3;5H\x1b[?25h"
 	if n, err := w.Write([]byte(frame)); n != len(frame) || err != nil {
@@ -33,7 +35,7 @@ func TestWriteKeepsCursorHidden(t *testing.T) {
 func TestSendWritesAsIs(t *testing.T) {
 	fakeFile2 := fakeFile{Buffer: bytes.Buffer{}}
 	f := &fakeFile2
-	w := NewWriter(f)
+	w := caret.NewWriter(f)
 	if err := w.Send([]byte("\x1b]52;c;eA==\x07")); err != nil {
 		t.Fatal(err)
 	}

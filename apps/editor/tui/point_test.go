@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"fmt"
@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
 )
 
 // point sends "shj point" to a as the control socket does and fails the test
 // when it is refused.
-func point(t *testing.T, a *App, path, lines, text string) {
+func point(t *testing.T, a *testApp, path, lines, text string) {
 	t.Helper()
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{
@@ -27,11 +28,6 @@ func point(t *testing.T, a *App, path, lines, text string) {
 	if r := <-ch; !r.OK {
 		t.Fatalf("point %s %s: %+v", path, lines, r)
 	}
-}
-
-// frameRows is the frame a draws, as plain text rows.
-func frameRows(a *App) []string {
-	return strings.Split(ansi.Strip(a.render()), "\n")
 }
 
 func TestPointDrawsTheBandAndTheBubbleUnderTheLines(t *testing.T) {
@@ -78,7 +74,7 @@ func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 	if at < 0 || at+1 >= len(rows) || !strings.Contains(rows[at], "x") {
 		t.Fatalf("no band:\n%s", strings.Join(rows, "\n"))
 	}
-	g := a.dvGeom(a.layout())
+	g := a.dvGeom()
 	bubble := rows[at+1]
 	if before, _, ok := strings.Cut(bubble, "╭"); !ok || ansi.StringWidth(before) != g.RightX {
 		t.Errorf("the bubble is not on the changed side (x=%d):\n%s", g.RightX, strings.Join(rows, "\n"))
@@ -282,7 +278,7 @@ func TestPointBubbleLeavesTheLinesOfADiff(t *testing.T) {
 				t.Errorf("split %v: row %d under the line = %+v", split, i, r)
 			}
 		}
-		if g := a.dvGeom(a.layout()); at != g.Top+dv.NewRow(1)+1-dv.Start(a.core.Facts().Cur.Text().Buf.ScrollRow) {
+		if g := a.dvGeom(); at != g.Top+dv.NewRow(1)+1-dv.Start(a.core.Facts().Cur.Text().Buf.ScrollRow) {
 			t.Errorf("split %v: the bubble is not in its room:\n%s", split, strings.Join(rows, "\n"))
 		}
 		keys(a, "esc")

@@ -7,7 +7,7 @@ _: {
     enable = true;
     edition = "2021";
   };
-  # Web 画面（desktop/・ui-kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
+  # Web 画面（desktop/・ui_kit/ と apps/ の Tab に並べる App。Solid + TypeScript）と、根に置いたその設定。Markdown などには触れない。設定は .oxfmtrc.json
   programs.oxfmt = {
     enable = true;
     includes = [
@@ -25,8 +25,8 @@ _: {
       "apps/editor/gui/frontend/**/*.tsx"
       "apps/editor/gui/schema/**/*.ts"
       "tools/checks/window/*.ts"
-      "ui-kit/**/*.ts"
-      "ui-kit/**/*.tsx"
+      "ui_kit/**/*.ts"
+      "ui_kit/**/*.tsx"
       "desktop/**/*.ts"
       "desktop/**/*.tsx"
       "desktop/**/*.html"

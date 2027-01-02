@@ -1,4 +1,4 @@
-package palette
+package palette_test
 
 import (
 	"math"
@@ -8,19 +8,20 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
-func newState() *State {
-	s := New()
+func newState() *palette.State {
+	s := palette.New()
 	return &s
 }
 
-func rowsOf(labels ...string) []Item {
-	rows := make([]Item, len(labels))
+func rowsOf(labels ...string) []palette.Item {
+	rows := make([]palette.Item, len(labels))
 	for i, l := range labels {
-		rows[i] = Item{Label: msg.S(l), Detail: msg.S(""), About: nil, matched: nil, index: 0, at: place{line: 0, col: 0}}
+		rows[i] = palette.Item{Label: msg.S(l), Detail: msg.S(""), About: nil}
 	}
 	return rows
 }
@@ -32,7 +33,7 @@ func key(code rune, mod keys.Mod) keys.Key {
 var enter = key(keys.KeyEnter, 0)
 
 // listed is the labels of the rows shown.
-func listed(s *State) []string {
+func listed(s *palette.State) []string {
 	var out []string
 	_, items, _ := s.InView()
 	for _, it := range items {
@@ -42,12 +43,12 @@ func listed(s *State) []string {
 }
 
 // typeIn types v, and answers with what the palette then gives back for Enter.
-func typeIn(s *State, v string, commands []Command) []Outcome {
+func typeIn(s *palette.State, v string, commands []palette.Command) []palette.Outcome {
 	s.Take(keys.Paste{Content: v}, commands)
 	return s.Take(enter, commands)
 }
 
-func wantOutcomes(t *testing.T, got []Outcome, want ...Outcome) {
+func wantOutcomes(t *testing.T, got []palette.Outcome, want ...palette.Outcome) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("outcomes %#v, want %#v", got, want)
@@ -72,8 +73,8 @@ func TestShowOpensAFile(t *testing.T) {
 	if got := listed(s); !slices.Equal(got, []string{"a.go", "b.go"}) {
 		t.Errorf("listed %v", got)
 	}
-	wantOutcomes(t, typeIn(s, "b.go", nil), Open{File: filepath.Join("sub", "b.go"), Line: 0, Col: 0})
-	if s.shown {
+	wantOutcomes(t, typeIn(s, "b.go", nil), palette.Open{File: filepath.Join("sub", "b.go"), Line: 0, Col: 0})
+	if s.Open() {
 		t.Error("still open")
 	}
 
@@ -92,15 +93,15 @@ func TestShowOpensAFileAtALine(t *testing.T) {
 	}
 	for _, c := range []struct {
 		typed string
-		want  Open
+		want  palette.Open
 	}{
-		{typed: "main.go:120", want: Open{File: "main.go", Line: 120, Col: 0}},
-		{typed: "mago:120:8", want: Open{File: "main.go", Line: 120, Col: 8}},
-		{typed: " main.go:7: ", want: Open{File: "main.go", Line: 7, Col: 0}},
-		{typed: "main.go:", want: Open{File: "main.go", Line: 0, Col: 0}},
-		{typed: "main.go:99999999999999999999", want: Open{File: "main.go", Line: math.MaxInt, Col: 0}},
-		{typed: "odd:12", want: Open{File: "odd:12.txt", Line: 0, Col: 0}},
-		{typed: "odd:12.txt:3", want: Open{File: "odd:12.txt", Line: 3, Col: 0}},
+		{typed: "main.go:120", want: palette.Open{File: "main.go", Line: 120, Col: 0}},
+		{typed: "mago:120:8", want: palette.Open{File: "main.go", Line: 120, Col: 8}},
+		{typed: " main.go:7: ", want: palette.Open{File: "main.go", Line: 7, Col: 0}},
+		{typed: "main.go:", want: palette.Open{File: "main.go", Line: 0, Col: 0}},
+		{typed: "main.go:99999999999999999999", want: palette.Open{File: "main.go", Line: math.MaxInt, Col: 0}},
+		{typed: "odd:12", want: palette.Open{File: "odd:12.txt", Line: 0, Col: 0}},
+		{typed: "odd:12.txt:3", want: palette.Open{File: "odd:12.txt", Line: 3, Col: 0}},
 	} {
 		s := newState()
 		s.Show(root, "")
@@ -113,21 +114,21 @@ func TestShowOpensAFileAtALine(t *testing.T) {
 
 // ">" lists the commands and runs the one that matches, by its place among all.
 func TestShowRunsACommand(t *testing.T) {
-	commands := []Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: "w"}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: "q"}}
+	commands := []palette.Command{{Name: msg.S("Save"), Key: msg.S("Ctrl+S"), Cmd: "", Ex: "w"}, {Name: msg.S("Quit"), Key: msg.S("Ctrl+Q"), Cmd: "", Ex: "q"}}
 	s := newState()
 	s.Show(t.TempDir(), ">")
 	s.Fit(commands, 60)
 	if got := listed(s); !slices.Equal(got, []string{"Save", "Quit"}) {
 		t.Errorf("listed %v", got)
 	}
-	wantOutcomes(t, typeIn(s, "qt", commands), Run{Index: 1})
+	wantOutcomes(t, typeIn(s, "qt", commands), palette.Run{Index: 1})
 }
 
 // ":" gives the line after it.
 func TestShowGivesALine(t *testing.T) {
 	s := newState()
 	s.Show(t.TempDir(), "")
-	wantOutcomes(t, typeIn(s, ": 12 ", nil), Line{Text: "12"})
+	wantOutcomes(t, typeIn(s, ": 12 ", nil), palette.Line{Text: "12"})
 }
 
 // A list is filtered by what is typed, and the pick is the index in all of it.
@@ -138,7 +139,7 @@ func TestPick(t *testing.T) {
 	if got := listed(s); !slices.Equal(got, []string{"dark", "light", "solar"}) {
 		t.Errorf("listed %v", got)
 	}
-	wantOutcomes(t, typeIn(s, "sol", nil), Picked{Index: 2, Key: "enter"})
+	wantOutcomes(t, typeIn(s, "sol", nil), palette.Picked{Index: 2, Key: "enter"})
 
 	s.Pick(msg.S("Theme"), rowsOf("dark", "light"))
 	s.Fit(nil, 60)
@@ -146,7 +147,7 @@ func TestPick(t *testing.T) {
 	for range 3 { // stops at the last row
 		s.Take(down, nil)
 	}
-	wantOutcomes(t, s.Take(enter, nil), Picked{Index: 1, Key: "enter"})
+	wantOutcomes(t, s.Take(enter, nil), palette.Picked{Index: 1, Key: "enter"})
 
 	s.Pick(msg.S("Theme"), rowsOf("dark"))
 	wantOutcomes(t, typeIn(s, "zzz", nil))
@@ -156,11 +157,11 @@ func TestPick(t *testing.T) {
 func TestAsk(t *testing.T) {
 	s := newState()
 	s.Ask(msg.S("name"), "a")
-	wantOutcomes(t, typeIn(s, " b ", nil), Answered{Text: "a b "})
+	wantOutcomes(t, typeIn(s, " b ", nil), palette.Answered{Text: "a b "})
 
 	s.Ask(msg.S("name"), "a")
 	wantOutcomes(t, s.Take(key(keys.KeyEscape, 0), nil))
-	if s.shown {
+	if s.Open() {
 		t.Error("still open after Esc")
 	}
 }
@@ -173,7 +174,7 @@ func TestPickLive(t *testing.T) {
 	if !s.Live() {
 		t.Fatal("not live")
 	}
-	wantOutcomes(t, s.Take(keys.Paste{Content: "x"}, nil), Typed{})
+	wantOutcomes(t, s.Take(keys.Paste{Content: "x"}, nil), palette.Typed{})
 	wantOutcomes(t, s.Take(key(keys.KeyLeft, 0), nil)) // the query is the same
 	s.Relist(rowsOf("one", "two"))
 	s.Fit(nil, 60)
@@ -181,7 +182,7 @@ func TestPickLive(t *testing.T) {
 		t.Errorf("listed %v", got)
 	}
 	s.Take(key(keys.KeyDown, 0), nil)
-	wantOutcomes(t, s.Take(enter, nil), Picked{Index: 1, Key: "enter"})
+	wantOutcomes(t, s.Take(enter, nil), palette.Picked{Index: 1, Key: "enter"})
 	if s.Live() {
 		t.Error("live after it closed")
 	}

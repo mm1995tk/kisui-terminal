@@ -65,6 +65,17 @@ linters:
               desc: App はほかの App を import しない
           allow:
             - github.com/mm1995tk/kisui-terminal/apps/db-client/
+        # SQL の文を見分けて包むだけの部分は、DB にもつながず、kisui の機能も使わない
+        app-db-statement:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/db-client/backend/statement/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/
+              desc: apps/db-client/backend/statement は、SQL の文だけを扱う
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection$
         app-media:
           list-mode: lax
           files:
@@ -183,6 +194,17 @@ linters:
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal
               desc: dict は、このリポジトリのほかのパッケージを import しない
+        # kisui のコマンドを打つテストの補助（cli/clitest）を import するのは、テストだけ
+        cli-test-helpers:
+          list-mode: lax
+          files:
+            - "${base-path}/cli/**"
+            - "${base-path}/cmd/**"
+            - "${base-path}/apps/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/cli/clitest
+              desc: テストの補助は、テストだけが import する
         # テストの補助を import するのは、テストだけ。補助を足したら、ここにも足す
         editor-test-helpers:
           list-mode: lax
@@ -428,6 +450,20 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/
+        # prhost の中だけで使う、文字列を読む部品。git もサーバーも呼ばない
+        prhost-parts:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/external/prhost/internal/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: prhost の部品は、行の範囲の値（protocol/prline）だけを使う
+            - pkg: os/exec
+              desc: prhost の部品は、コマンドを動かさない
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline$
         layer-external-test:
           list-mode: lax
           files:
@@ -635,6 +671,7 @@ linters:
           list-mode: lax
           files:
             - "${base-path}/apps/editor/internal/core/internal/ops/*/**"
+            - "!$test"
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
               desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
@@ -658,6 +695,32 @@ linters:
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops$
             - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest
+        layer-ops-each-test:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/editor/internal/core/internal/ops/*/*_test.go"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/
+              desc: この層が import してよいものは apps/editor/AGENTS.md の「Layers of core」
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/desk
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/event
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/route
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/shape
+            - github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops
         # どの層にも無いフォルダは、何も import できない
         layer-new:
           list-mode: lax

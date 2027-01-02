@@ -1,4 +1,4 @@
-package connection
+package connection_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
@@ -31,20 +32,20 @@ user = "reader"
 database = "shop"
 read-only = true
 `), 0o644)
-	got, probs := LoadDB("")
-	want := []DBConnection{
+	got, probs := connection.LoadDB("")
+	want := []connection.DBConnection{
 		{
 			Name:     "dev",
-			Kind:     DBPostgres,
+			Kind:     connection.DBPostgres,
 			Host:     "localhost",
 			Port:     5432,
 			User:     "app",
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			Variant:  "",
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -52,7 +53,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -60,7 +61,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -68,7 +69,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -80,16 +81,16 @@ read-only = true
 		},
 		{
 			Name:     "prod",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "db.example.com",
 			Port:     3307,
 			User:     "reader",
 			Database: "shop",
 			ReadOnly: true,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			Variant:  "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -97,7 +98,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -105,7 +106,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -113,7 +114,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -129,7 +130,7 @@ read-only = true
 	}
 	// The defaults of MySQL.
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("db.connections = [{name = \"m\", kind = \"mysql\", user = \"u\"}]\n"), 0o644)
-	got, probs = LoadDB("")
+	got, probs = connection.LoadDB("")
 	if len(probs) != 0 || len(got) != 1 || got[0].Port != 3306 || got[0].Host != "localhost" {
 		t.Fatalf("got %+v, %v", got, probs)
 	}
@@ -137,18 +138,18 @@ read-only = true
 
 func TestLoadDBNothing(t *testing.T) {
 	dir := userDir(t)
-	if got, probs := LoadDB(""); len(got) != 0 || len(probs) != 0 {
+	if got, probs := connection.LoadDB(""); len(got) != 0 || len(probs) != 0 {
 		t.Fatalf("no file: %+v, %v", got, probs)
 	}
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[db]\nconnections = []\n"), 0o644)
-	if got, probs := LoadDB(""); len(got) != 0 || len(probs) != 0 {
+	if got, probs := connection.LoadDB(""); len(got) != 0 || len(probs) != 0 {
 		t.Fatalf("an empty list: %+v, %v", got, probs)
 	}
 }
 
 // dbNames are the labels of the connections, each with "+" when it is from
 // config.local.toml.
-func dbNames(list []DBConnection) string {
+func dbNames(list []connection.DBConnection) string {
 	var out []string
 	for _, c := range list {
 		l := c.Label()
@@ -172,7 +173,7 @@ func TestLoadDBLocalMergesByName(t *testing.T) {
 	}
 	os.WriteFile(base, []byte(entry("a", "")+entry("b", "port = 1\n")+entry("c", "")), 0o644)
 	os.WriteFile(local, []byte(entry("d", "")+entry("b", "port = 2\n")), 0o644)
-	got, probs := LoadDB("")
+	got, probs := connection.LoadDB("")
 	// The order of config.toml, with b replaced where it was, then d.
 	if len(probs) != 0 || dbNames(got) != "a b+ c d+" || got[1].Port != 2 {
 		t.Fatalf("got %s (%+v), %v", dbNames(got), got, probs)
@@ -180,27 +181,27 @@ func TestLoadDBLocalMergesByName(t *testing.T) {
 	// The whole entry is replaced: a key only the entry of config.toml has
 	// is not taken over.
 	os.WriteFile(local, []byte(entry("b", "")), 0o644)
-	if got, _ := LoadDB(""); dbNames(got) != "a b+ c" || got[1].Port != 5432 {
+	if got, _ := connection.LoadDB(""); dbNames(got) != "a b+ c" || got[1].Port != 5432 {
 		t.Fatalf("got %s (%+v)", dbNames(got), got)
 	}
 	// An entry with variants is replaced with all of them.
 	os.WriteFile(base, []byte(entry("a", "[[db.connections.variants]]\nname = \"dev\"\n[[db.connections.variants]]\nname = \"prod\"\n")+entry("c", "")), 0o644)
 	os.WriteFile(local, []byte(entry("a", "[[db.connections.variants]]\nname = \"local\"\n")), 0o644)
-	if got, probs := LoadDB(""); len(probs) != 0 || dbNames(got) != "a (local)+ c" {
+	if got, probs := connection.LoadDB(""); len(probs) != 0 || dbNames(got) != "a (local)+ c" {
 		t.Fatalf("got %s, %v", dbNames(got), probs)
 	}
 	// A local file without a list, or with an empty one, leaves the list of
 	// config.toml: an empty list takes nothing away.
 	for _, text := range []string{"ui-language = \"ja\"\n", "[db]\nconnections = []\n"} {
 		os.WriteFile(local, []byte(text), 0o644)
-		if got, probs := LoadDB(""); len(probs) != 0 || dbNames(got) != "a (dev) a (prod) c" {
+		if got, probs := connection.LoadDB(""); len(probs) != 0 || dbNames(got) != "a (dev) a (prod) c" {
 			t.Fatalf("%q: got %s, %v", text, dbNames(got), probs)
 		}
 	}
 	// config.local.toml alone.
 	os.Remove(base)
 	os.WriteFile(local, []byte(entry("z", "")), 0o644)
-	if got, probs := LoadDB(""); len(probs) != 0 || dbNames(got) != "z+" {
+	if got, probs := connection.LoadDB(""); len(probs) != 0 || dbNames(got) != "z+" {
 		t.Fatalf("got %s, %v", dbNames(got), probs)
 	}
 }
@@ -226,37 +227,37 @@ func TestLoadDBLocalMergeMistakes(t *testing.T) {
 	// A mistake in an entry of config.toml that is not replaced stays.
 	os.WriteFile(base, []byte(ok("a")+broken("b")), 0o644)
 	os.WriteFile(local, []byte(ok("c")), 0o644)
-	got, probs := LoadDB("")
+	got, probs := connection.LoadDB("")
 	if dbNames(got) != "a c+" || keys(probs) != "config.toml:db.connections[1].kind config.toml:db.connections[1].user" {
 		t.Fatalf("got %s, %s", dbNames(got), keys(probs))
 	}
 	// Replaced, its mistakes are gone.
 	os.WriteFile(local, []byte(ok("b")), 0o644)
-	if got, probs := LoadDB(""); dbNames(got) != "a b+" || len(probs) != 0 {
+	if got, probs := connection.LoadDB(""); dbNames(got) != "a b+" || len(probs) != 0 {
 		t.Fatalf("got %s, %s", dbNames(got), keys(probs))
 	}
 	// A local entry with a mistake hides the entry of config.toml: the
 	// connection is left out, not shown as config.toml has it.
 	os.WriteFile(base, []byte(ok("a")+ok("b")), 0o644)
 	os.WriteFile(local, []byte("[[db.connections]]\nname = \"a\"\nkind = \"postgres\"\nuser = \"u\"\nreadonly = true\n"), 0o644)
-	if got, probs := LoadDB(""); dbNames(got) != "b" || keys(probs) != "config.local.toml:db.connections[0].readonly" {
+	if got, probs := connection.LoadDB(""); dbNames(got) != "b" || keys(probs) != "config.local.toml:db.connections[0].readonly" {
 		t.Fatalf("got %s, %s", dbNames(got), keys(probs))
 	}
 	// The same name twice in config.local.toml is a mistake of the second;
 	// the first replaces the one of config.toml.
 	os.WriteFile(local, []byte(ok("a")+ok("a")), 0o644)
-	if got, probs := LoadDB(""); dbNames(got) != "a+ b" || keys(probs) != "config.local.toml:db.connections[1].name" {
+	if got, probs := connection.LoadDB(""); dbNames(got) != "a+ b" || keys(probs) != "config.local.toml:db.connections[1].name" {
 		t.Fatalf("got %s, %s", dbNames(got), keys(probs))
 	}
 	// A list that is not a list of tables is a mistake of its file; the list
 	// of the other file is used.
 	os.WriteFile(local, []byte("[db]\nconnections = 1\n"), 0o644)
-	if got, probs := LoadDB(""); dbNames(got) != "a b" || keys(probs) != "config.local.toml:db.connections" {
+	if got, probs := connection.LoadDB(""); dbNames(got) != "a b" || keys(probs) != "config.local.toml:db.connections" {
 		t.Fatalf("got %s, %s", dbNames(got), keys(probs))
 	}
 	// An entry without a name replaces nothing.
 	os.WriteFile(local, []byte("[[db.connections]]\nkind = \"postgres\"\nuser = \"u\"\n"), 0o644)
-	if got, probs := LoadDB(""); dbNames(got) != "a b" || keys(probs) != "config.local.toml:db.connections[0].name" {
+	if got, probs := connection.LoadDB(""); dbNames(got) != "a b" || keys(probs) != "config.local.toml:db.connections[0].name" {
 		t.Fatalf("got %s, %s", dbNames(got), keys(probs))
 	}
 }
@@ -266,7 +267,7 @@ func TestLoadDBMistakes(t *testing.T) {
 	dir := userDir(t)
 	entry := func(body string) (int, string) {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[[db.connections]]\nname = \"ok\"\nkind = \"postgres\"\nuser = \"u\"\n[[db.connections]]\n"+body), 0o644)
-		got, probs := LoadDB("")
+		got, probs := connection.LoadDB("")
 		var texts []string
 		for _, p := range probs {
 			texts = append(texts, p.Text())
@@ -295,11 +296,11 @@ func TestLoadDBMistakes(t *testing.T) {
 		}
 	}
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[db]\nconnections = 1\n"), 0o644)
-	if got, probs := LoadDB(""); len(got) != 0 || len(probs) != 1 || probs[0].Key != "db.connections" {
+	if got, probs := connection.LoadDB(""); len(got) != 0 || len(probs) != 1 || probs[0].Key != "db.connections" {
 		t.Errorf("not a list: %+v, %v", got, probs)
 	}
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("db = 1\n"), 0o644)
-	if got, probs := LoadDB(""); len(got) != 0 || len(probs) != 1 || probs[0].Key != "db" {
+	if got, probs := connection.LoadDB(""); len(got) != 0 || len(probs) != 1 || probs[0].Key != "db" {
 		t.Errorf("not a table: %+v, %v", got, probs)
 	}
 	// Load, which runs at startup, does not look at [db]: a mistake here must
@@ -348,20 +349,20 @@ kind = "mysql"
 read-only = true
 variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = false}]
 `), 0o644)
-	got, probs := LoadDB("")
-	want := []DBConnection{
+	got, probs := connection.LoadDB("")
+	want := []connection.DBConnection{
 		{
 			Name:     "shop",
 			Variant:  "local",
-			Kind:     DBPostgres,
+			Kind:     connection.DBPostgres,
 			Host:     "localhost",
 			Port:     5433,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "app",
 			Database: "shop",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -369,7 +370,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -377,7 +378,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -385,7 +386,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -398,15 +399,15 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 		{
 			Name:     "shop",
 			Variant:  "dev",
-			Kind:     DBPostgres,
+			Kind:     connection.DBPostgres,
 			Host:     "dev.example.com",
 			Port:     5432,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "app",
 			Database: "shop",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -414,7 +415,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -422,7 +423,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -430,7 +431,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -443,15 +444,15 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 		{
 			Name:     "shop",
 			Variant:  "prod",
-			Kind:     DBPostgres,
+			Kind:     connection.DBPostgres,
 			Host:     "db.example.com",
 			Port:     5433,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "reader",
 			Database: "shop_prod",
 			ReadOnly: true,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -459,7 +460,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -467,7 +468,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -475,7 +476,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -487,16 +488,16 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 		},
 		{
 			Name:     "plain",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "u",
 			Variant:  "",
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -504,7 +505,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -512,7 +513,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -520,7 +521,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -535,15 +536,15 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 		{
 			Name:     "guarded",
 			Variant:  "a",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "ua",
 			ReadOnly: true,
 			Database: "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -551,7 +552,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -559,7 +560,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -567,7 +568,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -580,15 +581,15 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 		{
 			Name:     "guarded",
 			Variant:  "b",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "ub",
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -596,7 +597,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -604,7 +605,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -612,7 +613,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -627,15 +628,15 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 		t.Fatalf("got %+v, %v", got, probs)
 	}
 	for _, c := range want {
-		if f, ok := FindDB(got, c.Name, c.Variant); !ok || f != c {
+		if f, ok := connection.FindDB(got, c.Name, c.Variant); !ok || f != c {
 			t.Errorf("FindDB(%q, %q) = %+v, %v", c.Name, c.Variant, f, ok)
 		}
 	}
 	// An entry with variants is not a connection by itself.
-	if _, ok := FindDB(got, "shop", ""); ok {
+	if _, ok := connection.FindDB(got, "shop", ""); ok {
 		t.Error("FindDB found a connection with variants without a variant")
 	}
-	if _, ok := FindDB(got, "plain", "prod"); ok {
+	if _, ok := connection.FindDB(got, "plain", "prod"); ok {
 		t.Error("FindDB found a variant of a connection without variants")
 	}
 	if l := got[2].Label(); l != "shop (prod)" {
@@ -646,7 +647,7 @@ variants = [{name = "a", user = "ua"}, {name = "b", user = "ub", read-only = fal
 	}
 	// An empty list of variants is no variants.
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte("db.connections = [{name = \"m\", kind = \"mysql\", user = \"u\", variants = []}]\n"), 0o644)
-	got, probs = LoadDB("")
+	got, probs = connection.LoadDB("")
 	if len(probs) != 0 || len(got) != 1 || got[0].Variant != "" {
 		t.Fatalf("got %+v, %v", got, probs)
 	}
@@ -672,7 +673,7 @@ func TestLoadDBVariantMistakes(t *testing.T) {
 		"entry mistake":   {"user = \"u\"\nport = 0\n[[db.connections.variants]]\nname = \"a\"\n[[db.connections.variants]]\nname = \"b\"\n", "db.connections[1].port"},
 	} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte(head+c.body), 0o644)
-		got, probs := LoadDB("")
+		got, probs := connection.LoadDB("")
 		var texts []string
 		for _, p := range probs {
 			texts = append(texts, p.Text())
@@ -686,7 +687,8 @@ func TestLoadDBVariantMistakes(t *testing.T) {
 		}
 		// A key that a variant cannot have is said to be no key of a variant:
 		// `kind` is a key of a connection.
-		if name == "kind in variant" && (len(probs) != 1 || !says(probs[0], settings.With(dict.Dict.ConfigErrUnknownVariant, strings.Join(dbVariantKeys, ", ")))) {
+		variantKeys := []string{"name", "host", "port", "user", "database", "read-only", "tls", "tls-ca", "human-permission", "agent-permission"}
+		if name == "kind in variant" && (len(probs) != 1 || !says(probs[0], settings.With(dict.Dict.ConfigErrUnknownVariant, strings.Join(variantKeys, ", ")))) {
 			t.Errorf("%s: problems %+v", name, probs)
 		}
 	}
@@ -728,8 +730,8 @@ tls-ca = "/etc/ca.pem"
 `), 0o644)
 	// The variant "socket" writes tls-ca without verify: a mistake, so the
 	// connection b is left out.
-	got, probs := LoadDB("")
-	if len(got) != 1 || got[0].Name != "a" || got[0].TLS != DBTLSPrefer || got[0].TLSCA != "" {
+	got, probs := connection.LoadDB("")
+	if len(got) != 1 || got[0].Name != "a" || got[0].TLS != connection.DBTLSPrefer || got[0].TLSCA != "" {
 		t.Fatalf("got %+v", got)
 	}
 	if len(probs) != 1 || probs[0].Key != "db.connections[1].variants[2].tls-ca" {
@@ -750,7 +752,7 @@ name = "socket"
 host = "/run/mysqld/mysqld.sock"
 tls = "disable"
 `), 0o644)
-	if got, probs := LoadDB(""); len(got) != 0 || len(probs) != 1 || probs[0].Key != "db.connections[0].variants[0].tls-ca" {
+	if got, probs := connection.LoadDB(""); len(got) != 0 || len(probs) != 1 || probs[0].Key != "db.connections[0].variants[0].tls-ca" {
 		t.Fatalf("an inherited tls-ca: %+v, %v", got, probs)
 	}
 	os.WriteFile(filepath.Join(dir, "config.toml"), []byte(`
@@ -777,20 +779,20 @@ name = "local"
 host = "/run/mysqld/mysqld.sock"
 tls = "disable"
 `), 0o644)
-	got, probs = LoadDB("")
-	want := []DBConnection{
+	got, probs = connection.LoadDB("")
+	want := []connection.DBConnection{
 		{
 			Name:     "b",
 			Variant:  "inherits",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
 			User:     "u",
-			TLS:      DBTLSVerify,
+			TLS:      connection.DBTLSVerify,
 			TLSCA:    filepath.Join(home, "ca.pem"),
 			Database: "",
 			ReadOnly: false,
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -798,7 +800,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -806,7 +808,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -814,7 +816,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -827,15 +829,15 @@ tls = "disable"
 		{
 			Name:     "b",
 			Variant:  "own",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
 			User:     "u",
-			TLS:      DBTLSVerify,
+			TLS:      connection.DBTLSVerify,
 			TLSCA:    "/etc/ca.pem",
 			Database: "",
 			ReadOnly: false,
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -843,7 +845,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -851,7 +853,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -859,7 +861,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -872,15 +874,15 @@ tls = "disable"
 		{
 			Name:     "b",
 			Variant:  "os",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "db.example.com",
 			Port:     3306,
 			User:     "u",
-			TLS:      DBTLSVerify,
+			TLS:      connection.DBTLSVerify,
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -888,7 +890,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -896,7 +898,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -904,7 +906,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -917,15 +919,15 @@ tls = "disable"
 		{
 			Name:     "b",
 			Variant:  "local",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "/run/mysqld/mysqld.sock",
 			Port:     3306,
 			User:     "u",
-			TLS:      DBTLSDisable,
+			TLS:      connection.DBTLSDisable,
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -933,7 +935,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -941,7 +943,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -949,7 +951,7 @@ tls = "disable"
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -964,7 +966,7 @@ tls = "disable"
 		t.Fatalf("got %+v, %v", got, probs)
 	}
 	// The login takes them.
-	if l := got[1].Login(got[1].Access(DBHuman)); l.TLS != DBTLSVerify || l.TLSCA != "/etc/ca.pem" {
+	if l := got[1].Login(got[1].Access(connection.DBHuman)); l.TLS != connection.DBTLSVerify || l.TLSCA != "/etc/ca.pem" {
 		t.Errorf("login %+v", l)
 	}
 }
@@ -987,15 +989,15 @@ func TestLoadDBTLSMistakes(t *testing.T) {
 		"variant on a socket":       {"tls = \"verify\"\n[[db.connections.variants]]\nname = \"a\"\nhost = \"/run/postgresql\"\n", "db.connections[0].variants[0].tls"},
 	} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[[db.connections]]\nname = \"x\"\nkind = \"postgres\"\nuser = \"u\"\n"+c.body), 0o644)
-		got, probs := LoadDB("")
+		got, probs := connection.LoadDB("")
 		if len(got) != 0 || len(probs) != 1 || probs[0].Key != c.key {
 			t.Errorf("%s: %+v, %v", name, got, probs)
 		}
 	}
 	// On a socket, prefer and disable are fine.
-	for _, mode := range []string{DBTLSPrefer, DBTLSDisable} {
+	for _, mode := range []string{connection.DBTLSPrefer, connection.DBTLSDisable} {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[[db.connections]]\nname = \"x\"\nkind = \"postgres\"\nuser = \"u\"\nhost = \"/run/postgresql\"\ntls = \""+mode+"\"\n"), 0o644)
-		if got, probs := LoadDB(""); len(got) != 1 || len(probs) != 0 || got[0].TLS != mode {
+		if got, probs := connection.LoadDB(""); len(got) != 1 || len(probs) != 0 || got[0].TLS != mode {
 			t.Errorf("%s on a socket: %+v, %v", mode, got, probs)
 		}
 	}

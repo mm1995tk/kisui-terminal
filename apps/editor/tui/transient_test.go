@@ -1,10 +1,9 @@
-package tui
+package tui_test
 
 import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 )
 
 func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
@@ -14,36 +13,11 @@ func TestExplorerClickTransientDoubleKeeps(t *testing.T) {
 	inside(a).Explorer.Reveal(ps[0])
 	l := a.layout()
 	y := l.top + 1 + inside(a).Explorer.Sel() - inside(a).Explorer.Scroll()
-	click := func() {
-		// the adapter counts the presses (App.clicks), not the core
-		a.HandleMouse(a.locate(2, y, mouse.Event{
-			Action: mouse.Press,
-			Button: mouse.Left,
-			Clicks: a.clicks(2, y),
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-		}))
-		a.HandleMouse(a.locate(2, y, mouse.Event{
-			Action: mouse.Release,
-			Button: mouse.Left,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-			Clicks: 0,
-		}))
-	}
-	click()
+	a.click(2, y)
 	if len(inside(a).Desk.All()) != 2 || !inside(a).Desk.All()[1].Transient() || inside(a).Regions.Focus() != core.FocusExplorer {
 		t.Fatalf("click: tabs = %d focus = %v", len(inside(a).Desk.All()), inside(a).Regions.Focus())
 	}
-	click()
+	a.click(2, y)
 	if len(inside(a).Desk.All()) != 2 || inside(a).Desk.All()[1].Transient() || inside(a).Regions.Focus() != core.FocusEditor {
 		t.Fatalf("double click: tabs = %d focus = %v", len(inside(a).Desk.All()), inside(a).Regions.Focus())
 	}

@@ -1,4 +1,4 @@
-package saving
+package saving_test
 
 import (
 	"errors"
@@ -19,6 +19,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/saving"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
@@ -43,9 +44,13 @@ func (u *endingUI) ended() bool { return slices.Contains(u.told, "exit") }
 // unsaved is files that are open with changes, with what saves them, and what ends the editor.
 type unsaved struct {
 	opstest.Folder
-	saves Saves
-	leave Leaving
-	ui    *endingUI
+	saves  saving.Saves
+	leave  saving.Leaving
+	ui     *endingUI
+	ask    *ask.State[func() []event.Effect]
+	pal    *ops.Palette
+	link   *agentlink.State
+	editor *settings.Editor
 }
 
 // opened is the files names of a new folder, each with "one\n" on the disk and "x" typed
@@ -60,12 +65,15 @@ func opened(t *testing.T, names ...string) unsaved {
 	var editor settings.Editor
 	editor.AutoSave, editor.AutoSaveDelay = true, time.Second
 	link := agentlink.New(f.Root, false, settings.Options{DirSuffix: "", Sections: nil, NoProject: false})
-	asked, ui := new(ask.State[func() []event.Effect]), new(endingUI)
-	saves := NewSaves(f.Disk, ops.NewPalette(), asked, &editor)
+	asked, pal, ui := new(ask.State[func() []event.Effect]), ops.NewPalette(), new(endingUI)
+	saves := saving.NewSaves(f.Disk, pal, asked, &editor)
 	for _, n := range names {
 		f.Show(t, n).Buf.Insert("x")
 	}
-	return unsaved{Folder: f, saves: saves, leave: NewLeaving(f.Desk, saves, asked, &link, f.Status, ui, false), ui: ui}
+	return unsaved{
+		Folder: f, saves: saves, leave: saving.NewLeaving(f.Desk, saves, asked, &link, f.Status, ui, false), ui: ui,
+		ask: asked, pal: pal, link: &link, editor: &editor,
+	}
 }
 
 // unnamed opens a text that has no file, with a change.
@@ -89,31 +97,31 @@ func (o unsaved) cannotWrite(t *testing.T, tab *desk.Tab) {
 
 func TestLeavingAsksAboutUnsavedChanges(t *testing.T) {
 	for name, c := range map[string]struct {
-		quit func(Leaving) []event.Effect
+		quit func(saving.Leaving) []event.Effect
 		asks string
 	}{
-		"quit":     {quit: Leaving.Quit, asks: dict.Current().QuitUnsaved(2)},
-		"the pane": {quit: Leaving.AskQuit, asks: dict.Current().CloseAsk(2)},
+		"quit":     {quit: saving.Leaving.Quit, asks: dict.Current().QuitUnsaved(2)},
+		"the pane": {quit: saving.Leaving.AskQuit, asks: dict.Current().CloseAsk(2)},
 	} {
 		o := opened(t, "a.txt", "b.txt")
 		c.quit(o.leave)
-		q := o.leave.ask.Current()
+		q := o.ask.Current()
 		if q == nil || q.Prompt.String() != c.asks || o.ui.ended() {
 			t.Fatalf("%s: asked %+v, ended %v", name, q, o.ui.ended())
 		}
-		if !o.leave.ask.MayDiscard() {
+		if !o.ask.MayDiscard() {
 			t.Errorf("%s: auto-save does not wait for the answer", name)
 		}
-		ops.AnswerKey(o.leave.ask, "n")
-		if o.ui.ended() || o.leave.ask.Current() != nil || o.leave.Unsaved() != 2 || o.leave.ask.MayDiscard() {
+		ops.AnswerKey(o.ask, "n")
+		if o.ui.ended() || o.ask.Current() != nil || o.leave.Unsaved() != 2 || o.ask.MayDiscard() {
 			t.Errorf("%s: n: ended %v, unsaved %d", name, o.ui.ended(), o.leave.Unsaved())
 		}
 		c.quit(o.leave)
-		ops.AnswerKey(o.leave.ask, "y")
+		ops.AnswerKey(o.ask, "y")
 		if want := []string{"close the terminal", "exit"}; !slices.Equal(o.ui.told, want) {
 			t.Errorf("%s: y: the UI is told %q, want %q", name, o.ui.told, want)
 		}
-		if !o.leave.ask.MayDiscard() {
+		if !o.ask.MayDiscard() {
 			t.Errorf("%s: y: auto-save may still write what is discarded", name)
 		}
 		o.Holds(t, "a.txt", "one\n")
@@ -123,13 +131,13 @@ func TestLeavingAsksAboutUnsavedChanges(t *testing.T) {
 
 func TestLeavingWithNothingUnsaved(t *testing.T) {
 	o := opened(t)
-	if o.leave.Quit(); !o.ui.ended() || o.leave.ask.Current() != nil {
-		t.Errorf("no file: ended %v, asked %+v", o.ui.ended(), o.leave.ask.Current())
+	if o.leave.Quit(); !o.ui.ended() || o.ask.Current() != nil {
+		t.Errorf("no file: ended %v, asked %+v", o.ui.ended(), o.ask.Current())
 	}
 	o = opened(t, "a.txt")
-	o.leave.field = true // the App that the field is in has the text
-	if o.leave.Quit(); !o.ui.ended() || o.leave.ask.Current() != nil {
-		t.Errorf("a field: ended %v, asked %+v", o.ui.ended(), o.leave.ask.Current())
+	field := saving.NewLeaving(o.Desk, o.saves, o.ask, o.link, o.Status, o.ui, true) // the App that it is in has the text
+	if field.Quit(); !o.ui.ended() || o.ask.Current() != nil {
+		t.Errorf("a field: ended %v, asked %+v", o.ui.ended(), o.ask.Current())
 	}
 }
 
@@ -185,7 +193,7 @@ func TestSavingAndLeavingKeepsWhatWasNotSaved(t *testing.T) {
 		}
 		if c.Do == excmd.SaveAllQuit {
 			o.Says(t, dict.Current().ExUnnamedUnsaved(1), true)
-		} else if !o.saves.pal.Open() {
+		} else if !o.pal.Open() {
 			t.Errorf("%s: no name: the name is not asked for", name)
 		}
 	}
@@ -222,14 +230,14 @@ func TestSavingAndLeavingWithNothingToSave(t *testing.T) {
 func TestSaveAsksForTheNameOfAText(t *testing.T) {
 	o := opened(t)
 	tab := o.unnamed()
-	if _, err := o.saves.Save(); err == nil || !tab.Dirty() || !o.saves.pal.Open() {
-		t.Fatalf("saved: %v, dirty %v, asked %v", err, tab.Dirty(), o.saves.pal.Open())
+	if _, err := o.saves.Save(); err == nil || !tab.Dirty() || !o.pal.Open() {
+		t.Fatalf("saved: %v, dirty %v, asked %v", err, tab.Dirty(), o.pal.Open())
 	}
-	o.saves.pal.Answered("  ")
+	o.pal.Answered("  ")
 	if !tab.Dirty() || tab.Path() != "" {
 		t.Errorf("a blank name: dirty %v, path %q", tab.Dirty(), tab.Path())
 	}
-	o.saves.pal.Answered("new.txt")
+	o.pal.Answered("new.txt")
 	if tab.Dirty() || tab.Path() != o.At("new.txt") {
 		t.Errorf("named: dirty %v, path %q", tab.Dirty(), tab.Path())
 	}
@@ -245,8 +253,8 @@ func TestReadOnlyTextGetsNoName(t *testing.T) {
 	o.Status.Clear()
 	o.saves.SaveTo(tab, "b.txt")
 	o.Says(t, dict.Current().BufferReadOnly(), true)
-	if _, err := os.Stat(o.At("b.txt")); err == nil || o.saves.pal.Open() || tab.Path() != o.At("a.txt") {
-		t.Errorf("written: %v, asked %v, path %q", err == nil, o.saves.pal.Open(), tab.Path())
+	if _, err := os.Stat(o.At("b.txt")); err == nil || o.pal.Open() || tab.Path() != o.At("a.txt") {
+		t.Errorf("written: %v, asked %v, path %q", err == nil, o.pal.Open(), tab.Path())
 	}
 }
 
@@ -275,7 +283,7 @@ func TestAutoSaveWaitsForTheAnswer(t *testing.T) {
 	o.leave.Quit()
 	o.saves.Due(first[0])
 	o.Holds(t, "a.txt", "one\n")
-	ops.AnswerKey(o.leave.ask, "n")
+	ops.AnswerKey(o.ask, "n")
 	again := due(t, o.saves.Schedule())
 	if len(again) != 1 {
 		t.Fatalf("%d timers after the answer", len(again))
@@ -307,7 +315,7 @@ func TestAutoSaveWritesOnlyWhatItWasTimedFor(t *testing.T) {
 		t.Errorf("a text with no name was saved to %q", tab.Path())
 	}
 	o = opened(t, "a.txt")
-	o.saves.editor.AutoSave = false
+	o.editor.AutoSave = false
 	if effs := o.saves.Schedule(); len(effs) != 0 {
 		t.Errorf("auto-save is off: %#v", effs)
 	}
@@ -316,26 +324,26 @@ func TestAutoSaveWritesOnlyWhatItWasTimedFor(t *testing.T) {
 // ---- closing ----
 
 // closing is what closes the files of o.
-func (o unsaved) closing(single bool) Closing {
+func (o unsaved) closing(single bool) saving.Closing {
 	s := stage.Stage{Regions: new(regions.State), UI: event.PortOrNop(nil), Single: single}
 	files := stage.NewFiles(s, o.Disk, new(editkeys.State), func(uint32) {})
-	return NewClosing(o.Desk, files, o.leave.ask, o.leave, o.Root, single)
+	return saving.NewClosing(o.Desk, files, o.ask, o.leave, o.Root, single)
 }
 
 func TestClosingAsksAboutUnsavedChanges(t *testing.T) {
 	o := opened(t, "a.txt", "b.txt")
 	c, tabs := o.closing(false), o.Desk.All()
 	c.Close(false)
-	if q := c.ask.Current(); q == nil || q.Prompt.String() != dict.Current().CloseUnsaved("b.txt") || !c.ask.MayDiscard() {
+	if q := o.ask.Current(); q == nil || q.Prompt.String() != dict.Current().CloseUnsaved("b.txt") || !o.ask.MayDiscard() {
 		t.Fatalf("asked %+v", q)
 	}
-	ops.AnswerKey(c.ask, "n")
+	ops.AnswerKey(o.ask, "n")
 	if len(o.Desk.All()) != 2 {
 		t.Error("n closes the file")
 	}
 	c.Close(false)
 	o.Desk.Show(tabs[0]) // the answer is for the file that was asked about
-	ops.AnswerKey(c.ask, "y")
+	ops.AnswerKey(o.ask, "y")
 	if left := o.Desk.All(); len(left) != 1 || left[0] != tabs[0] {
 		t.Errorf("y leaves %d files", len(left))
 	}
@@ -347,8 +355,8 @@ func TestClosingManyIsRefused(t *testing.T) {
 	c := o.closing(false)
 	c.CloseAllBut(nil, false)
 	o.Says(t, dict.Current().CloseUnsavedMany(2), true)
-	if len(o.Desk.All()) != 2 || !c.ask.MayDiscard() {
-		t.Errorf("%d files are open, auto-save waits %v", len(o.Desk.All()), c.ask.MayDiscard())
+	if len(o.Desk.All()) != 2 || !o.ask.MayDiscard() {
+		t.Errorf("%d files are open, auto-save waits %v", len(o.Desk.All()), o.ask.MayDiscard())
 	}
 	if c.CloseAllBut(nil, true); len(o.Desk.All()) != 0 {
 		t.Errorf("forced: %d files are open", len(o.Desk.All()))
@@ -362,7 +370,7 @@ func TestClosingTheFileOfSingleFileMode(t *testing.T) {
 	if c.Close(false); o.ui.ended() {
 		t.Fatal("ended before the answer")
 	}
-	if ops.AnswerKey(c.ask, "y"); !o.ui.ended() {
+	if ops.AnswerKey(o.ask, "y"); !o.ui.ended() {
 		t.Error("y does not end the editor")
 	}
 }
@@ -373,10 +381,10 @@ func TestRestartingLosesNothing(t *testing.T) {
 	o := opened(t, "a.txt")
 	var r review.State
 	*review.PartsForTest(&r).Num = 7
-	x := NewRestarting(
-		o.leave, &r, o.Status, o.ui,
-		o.Desk, o.Tree, new(regions.State),
-	)
+	again := func(r *review.State) saving.Restarting {
+		return saving.NewRestarting(o.leave, r, o.Status, o.ui, o.Desk, o.Tree, new(regions.State))
+	}
+	x := again(&r)
 	x.Restart()
 	o.Says(t, dict.Current().RestartUnsaved(1), true)
 	if _, err := o.saves.Save(); err != nil {
@@ -388,8 +396,7 @@ func TestRestartingLosesNothing(t *testing.T) {
 	if o.ui.ended() || o.ui.left != nil {
 		t.Fatal("started again with something that is in no file")
 	}
-	x.review = new(review.State)
-	if x.Restart(); !o.ui.ended() || len(o.ui.left) == 0 {
+	if again(new(review.State)).Restart(); !o.ui.ended() || len(o.ui.left) == 0 {
 		t.Errorf("ended %v, left %q", o.ui.ended(), o.ui.left)
 	}
 }

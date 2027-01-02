@@ -8,11 +8,12 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/hunks"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/internal/remote"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -42,7 +43,7 @@ import (
 //     changes is the state of the reviewer, set when the drafts are published.
 type gitlabHost struct{ root string }
 
-// glabRun runs glab, made by command; tests replace it.
+// glabRun runs glab, made by extcmd.Command; StubGlab replaces it.
 var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return extcmd.Output(cmd, stdin, "glab") }
 
 // glServer is the server and the project of the remote origin of the
@@ -60,8 +61,8 @@ type glServer struct {
 
 // glTarget is the server and the project of the remote origin of the folder.
 func (h gitlabHost) glTarget() (glServer, error) {
-	remote := originURL(h.root)
-	host, path, ssh := remoteHost(remote), remoteProject(remote), sshRemote(remote)
+	origin := originURL(h.root)
+	host, path, ssh := remote.Host(origin), remote.Project(origin), remote.SSH(origin)
 	if host == "" || path == "" {
 		return glServer{host: "", path: "", ssh: false}, msg.Err(dict.Dict.GitLabNoProject)
 	}
@@ -71,7 +72,7 @@ func (h gitlabHost) glTarget() (glServer, error) {
 			host = sshHostName(host)
 		}
 		// the port of ssh is not the port of the API
-	} else if u, err := url.Parse(remote); err == nil && u.Port() != "" {
+	} else if u, err := url.Parse(origin); err == nil && u.Port() != "" {
 		// glab keeps the login of a server with a port under host:port, and
 		// sends the requests to that port
 		if strings.Contains(host, ":") {
@@ -94,7 +95,7 @@ func (s glServer) subfolder() string {
 		return ""
 	}
 	for p := range strings.SplitSeq(sub, "/") {
-		if p == "." || p == ".." || !glProjectPart.MatchString(p) {
+		if !remote.ProjectPart(p) {
 			return "" // not a path that is in a URL of the server
 		}
 	}
@@ -140,9 +141,8 @@ func (s glServer) repoURL() (string, error) {
 // glabSubfolder is the folder the GitLab at host is installed under, from
 // the user's settings of glab (subfolder, or the path of api_host as glab
 // read it before it had subfolder), or "". glab runs outside the folder, so
-// that the settings of the repository (.git/glab-cli) do not say it; tests
-// replace it.
-var glabSubfolder = func(host string) string {
+// that the settings of the repository (.git/glab-cli) do not say it.
+func glabSubfolder(host string) string {
 	get := func(key string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -173,54 +173,9 @@ func (h gitlabHost) glNamed(args ...string) (glServer, error) {
 	return h.glTarget()
 }
 
-// glProjectPart is a part of the path of a project on GitLab.
-var glProjectPart = regexp.MustCompile(`^[A-Za-z0-9_.][A-Za-z0-9_.-]*$`)
-
-// remoteProject is the path of the project (group/sub/name) in the URL of a
-// remote, without .git, or "" when the URL has none that GitLab could have.
-func remoteProject(remote string) string {
-	var path string
-	if strings.Contains(remote, "://") {
-		u, err := url.Parse(remote)
-		if err != nil {
-			return ""
-		}
-		// as it is in the URL: an escaped character is not one GitLab has
-		path = u.EscapedPath()
-	} else if at, rest, ok := strings.Cut(remote, ":"); ok && !strings.ContainsAny(at, `/\`) {
-		path = rest
-	}
-	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
-	parts := strings.Split(path, "/")
-	if len(parts) < 2 {
-		return ""
-	}
-	for _, p := range parts {
-		if p == "." || p == ".." || !glProjectPart.MatchString(p) {
-			return ""
-		}
-	}
-	return path
-}
-
-// sshRemote reports whether the URL of a remote is reached through ssh (the
-// scp form, or ssh://).
-func sshRemote(remote string) bool {
-	scheme, _, ok := strings.Cut(remote, "://")
-	if !ok {
-		return true
-	}
-	switch strings.ToLower(scheme) {
-	case "ssh", "git+ssh", "ssh+git":
-		return true
-	}
-	return false
-}
-
 // sshHostName is the name of the host that ssh connects to for host, by the
-// user's settings of ssh (ssh -G), or host when they say nothing; tests
-// replace it.
-var sshHostName = func(host string) string {
+// user's settings of ssh (ssh -G), or host when they say nothing.
+func sshHostName(host string) string {
 	if strings.HasPrefix(host, "-") {
 		return host
 	}
@@ -233,7 +188,7 @@ var sshHostName = func(host string) string {
 	for line := range strings.SplitSeq(string(out), "\n") {
 		if name, ok := strings.CutPrefix(line, "hostname "); ok {
 			// read as the host of the scp form, to be checked as one
-			if name = remoteHost(strings.TrimSpace(name) + ":"); name != "" {
+			if name = remote.Host(strings.TrimSpace(name) + ":"); name != "" {
 				return name
 			}
 		}
@@ -876,137 +831,38 @@ func (h gitlabHost) position(refs glDiffRefs, diffs map[string]glFileDiff, t *pr
 	if !ok {
 		return nil, msg.Err(dict.Dict.GitLabNotInDiff)
 	}
-	end := glLineOf(text, side, last)
-	if !end.removed {
-		pos["new_line"] = end.new
+	end := hunks.LineOf(text, side, last)
+	if !end.Removed {
+		pos["new_line"] = end.New
 	}
-	if !end.added {
-		pos["old_line"] = end.old
+	if !end.Added {
+		pos["old_line"] = end.Old
 	}
 	if !t.Lines.Single() {
-		start := glLineOf(text, side, first)
-		pos["line_range"] = map[string]any{"start": start.rangeEnd(f.NewPath), "end": end.rangeEnd(f.NewPath)}
+		start := hunks.LineOf(text, side, first)
+		pos["line_range"] = map[string]any{"start": glRangeEndOf(start, f.NewPath), "end": glRangeEndOf(end, f.NewPath)}
 	}
 	return pos, nil
 }
 
-// glLine is a line of a diff, as GitLab names it: by its number on both
-// sides.
-type glLine struct {
-	// new and old are the numbers of the line on the new and the old side.
-	// An added line has no old number and a removed line no new one: there
-	// it is where that side stands at the line, which the line code of
-	// GitLab has.
-	new, old       int
-	added, removed bool
-}
-
-// rangeEnd is the line as one end of a range of lines of file path: its
+// glRangeEndOf is line l as one end of a range of lines of file path: its
 // line code is <SHA-1 of the path>_<old>_<new>.
-func (l glLine) rangeEnd(path string) map[string]any {
+func glRangeEndOf(l hunks.Line, path string) map[string]any {
 	end := map[string]any{
-		"line_code": fmt.Sprintf("%x_%d_%d", sha1.Sum([]byte(path)), l.old, l.new),
-		"new_line":  l.new,
+		"line_code": fmt.Sprintf("%x_%d_%d", sha1.Sum([]byte(path)), l.Old, l.New),
+		"new_line":  l.New,
 	}
 	switch {
-	case l.added:
+	case l.Added:
 		end["type"] = "new"
-	case l.removed:
+	case l.Removed:
 		end["type"] = "old"
-		end["old_line"] = l.old
+		end["old_line"] = l.Old
 		delete(end, "new_line")
 	default:
-		end["old_line"] = l.old
+		end["old_line"] = l.Old
 	}
 	return end
-}
-
-// glLineOf finds line (1-based) of side in the unified diff of one file. A
-// line outside the hunks is unchanged: its number on the other side follows
-// from the hunks before it. The numbers of a hunk start as its header says, as
-// GitLab counts them (a new file starts at old line 0).
-func glLineOf(text string, side prline.Side, line int) glLine {
-	base := side == prline.Base
-	oldNo, newNo := 1, 1 // the next line of each side
-	in := false          // past the first hunk header: before it are the headers of the file
-	for l := range strings.SplitSeq(text, "\n") {
-		if strings.HasPrefix(l, "@@") {
-			o, n, ok := hunkStart(l)
-			if !ok {
-				continue
-			}
-			if (base && line < o) || (!base && line < n) {
-				break // between the hunks
-			}
-			oldNo, newNo, in = o, n, true
-			continue
-		}
-		if !in || l == "" {
-			continue
-		}
-		switch l[0] {
-		case '+':
-			if !base && newNo == line {
-				return glLine{
-					new:     line,
-					old:     oldNo,
-					added:   true,
-					removed: false,
-				}
-			}
-			newNo++
-		case '-':
-			if base && oldNo == line {
-				return glLine{
-					new:     newNo,
-					old:     line,
-					removed: true,
-					added:   false,
-				}
-			}
-			oldNo++
-		case '\\': // "\ No newline at end of file"
-		default:
-			if (base && oldNo == line) || (!base && newNo == line) {
-				return glLine{
-					new:     newNo,
-					old:     oldNo,
-					added:   false,
-					removed: false,
-				}
-			}
-			oldNo++
-			newNo++
-		}
-	}
-	if base {
-		return glLine{
-			new:     newNo + line - oldNo,
-			old:     line,
-			added:   false,
-			removed: false,
-		}
-	}
-	return glLine{
-		new:     line,
-		old:     oldNo + line - newNo,
-		added:   false,
-		removed: false,
-	}
-}
-
-// hunkStart reads the first line of each side from a hunk header,
-// "@@ -old[,count] +new[,count] @@".
-func hunkStart(header string) (oldNo, newNo int, ok bool) {
-	fields := strings.Fields(header)
-	if len(fields) < 3 || !strings.HasPrefix(fields[1], "-") || !strings.HasPrefix(fields[2], "+") {
-		return 0, 0, false
-	}
-	o, _, _ := strings.Cut(fields[1][1:], ",")
-	n, _, _ := strings.Cut(fields[2][1:], ",")
-	oldNo, err1 := strconv.Atoi(o)
-	newNo, err2 := strconv.Atoi(n)
-	return oldNo, newNo, err1 == nil && err2 == nil
 }
 
 // StubGlab makes glab run as run does, for the tests of prhost and of core.

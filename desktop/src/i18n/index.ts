@@ -53,7 +53,7 @@ export type Key = keyof typeof entries;
 export type Lang = "en" | "ja";
 
 /** `ui-language` が無い・分からない値のときの言語。 */
-export const DEFAULT_LANG: Lang = "en";
+const DEFAULT_LANG: Lang = "en";
 
 let current: Lang = DEFAULT_LANG;
 
@@ -101,4 +101,29 @@ export function textOf<K extends string>(
 /** キーの文を、すべての言語で返す（言語を切り替えても同じものとして扱いたい名前を照らすとき）。 */
 export function inAllLangs(key: Key): string[] {
   return [inLang(entries[key], "en"), inLang(entries[key], "ja")];
+}
+
+if (import.meta.vitest) {
+  const { afterEach, expect, it } = import.meta.vitest;
+  afterEach(() => setLang(undefined));
+
+  it("言語が無い・分からない値は英語、ja で日本語", () => {
+    for (const code of [undefined, "", "fr", "en"]) {
+      setLang("ja");
+      setLang(code);
+      expect(lang(), code).toBe("en");
+    }
+    setLang("ja");
+    expect(lang()).toBe("ja");
+  });
+
+  it("textOf は、App の表のキーを App の表から、ほかのキーをここの表から引く", () => {
+    const t = textOf({
+      "app.hello": { ja: "こんにちは {name}", en: "Hello {name}" },
+    });
+    expect(t("app.hello", { name: "a" })).toBe("Hello a");
+    expect(t("button.cancel")).toBe(T("button.cancel"));
+    setLang("ja");
+    expect(t("app.hello", { name: "a" })).toBe("こんにちは a");
+  });
 }

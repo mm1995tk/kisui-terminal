@@ -1,74 +1,57 @@
-package cli
+package cli_test
 
 import (
-	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
 
-func TestWriteTabList(t *testing.T) {
-	tabs := []tabInfo{
-		{ID: "wabc", Name: "repo", Kind: "terminal", Workspace: "gabcdefghij", WorkspaceName: "作業用", Machine: "local", Shown: true, Self: true},
-		{
-			ID:            "tdef",
-			Name:          "Docs\tpage",
-			Kind:          "browser",
-			Workspace:     "gabcdefghij",
-			WorkspaceName: "作業用",
-			Machine:       "local",
-			Shown:         false,
-			Self:          false,
-		},
+func TestTabList(t *testing.T) {
+	t.Parallel()
+	sh := clitest.Window(t, `{"tabs":[
+		{"id":"wabc","name":"repo","kind":"terminal","workspace":"gabcdefghij","workspaceName":"作業用","machine":"local","shown":true,"self":true},
+		{"id":"tdef","name":"Docs\tpage","kind":"browser","workspace":"gabcdefghij","workspaceName":"作業用","machine":"local"}
+	]}`)
+	r := sh.Kisui("tab", "list")
+	got := strings.Split(strings.TrimRight(r.Out, "\n"), "\n")
+	if r.Code != 0 || len(got) != 3 {
+		t.Fatalf("a header and a line for each tab: %+v", r)
 	}
-	var b strings.Builder
-	if err := writeTabList(&b, tabs); err != nil {
-		t.Fatal(err)
+	if !strings.HasPrefix(got[1], "* wabc  repo") || !strings.Contains(got[1], "terminal  gabcdefghij 作業用  local") || !strings.HasSuffix(got[1], dict.Current().TabListShown()) {
+		t.Errorf("the line of the own tab: %q", got[1])
 	}
-	lines := strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("a header and a line for each tab:\n%s", b.String())
+	if !strings.HasPrefix(got[2], "  tdef  Docs page") || !strings.HasSuffix(got[2], "-") {
+		t.Errorf("the line of the browser tab: %q", got[2])
 	}
-	if !strings.HasPrefix(lines[1], "* wabc  repo") || !strings.Contains(lines[1], "terminal  gabcdefghij 作業用  local") || !strings.HasSuffix(lines[1], dict.Current().TabListShown()) {
-		t.Errorf("the line of the own tab: %q", lines[1])
-	}
-	if !strings.HasPrefix(lines[2], "  tdef  Docs page") || !strings.HasSuffix(lines[2], "-") {
-		t.Errorf("the line of the browser tab: %q", lines[2])
-	}
+	sh.CheckAsked(nil, `{"cmd":"window","command":"tab.list","args":{}}`)
 
-	b.Reset()
-	if err := writeTabListJSON(&b, nil); err != nil {
-		t.Fatal(err)
+	none := clitest.Window(t, `{}`)
+	args := []string{"tab", "list", "--json", "--workspace", "w"}
+	if r := none.Kisui(args...); r.Out != "{\n  \"tabs\": []\n}\n" {
+		t.Errorf("no tabs must be an empty list: %+v", r)
 	}
-	var got struct {
-		Tabs []tabInfo `json:"tabs"`
-	}
-	if err := json.Unmarshal([]byte(b.String()), &got); err != nil || got.Tabs == nil {
-		t.Fatalf("no tabs must be an empty list: %q %v", b.String(), err)
-	}
+	none.CheckAsked(args, `{"cmd":"window","command":"tab.list","args":{"workspace":"w"}}`)
+	clitest.CheckUsage(t, "tab list", dict.Current().TabListUsage(), []string{"extra"}, []string{"--workspace"})
 }
 
-// The usage is printed for wrong arguments (exit code 2), before anything is asked.
-func TestTabUsage(t *testing.T) {
-	for _, tc := range []struct {
-		run  func([]string) int
-		args []string
-	}{
-		{runTabList, []string{"extra"}},
-		{runTabList, []string{"--workspace"}},
-		{runTabRename, []string{"a"}},
-		{runTabRename, []string{"a", "b", "c"}},
-		{runTabClose, []string{}},
-		{runTabClose, []string{"--bogus", "a"}},
-		{runTabShow, []string{""}},
-		{runTabMove, []string{"a"}},
-		{runTabMove, []string{"a", "--up", "--down"}},
-		{runTabMove, []string{"a", "--up", "--workspace", "w"}},
-		{runTabMove, []string{"--up"}},
-	} {
-		if code := tc.run(tc.args); code != 2 {
-			t.Errorf("%q: exit code %d, want 2", tc.args, code)
-		}
+func TestTab(t *testing.T) {
+	t.Parallel()
+	sh := clitest.Window(t, `{"moved":true}`)
+	sh.CheckAsks(`{"cmd":"window","command":"tab.rename","args":{"tab":"a","name":"b c"}}`, "tab", "rename", "a", "b c")
+	sh.CheckAsks(`{"cmd":"window","command":"tab.close","args":{"tab":"a"}}`, "tab", "close", "a")
+	sh.CheckAsks(`{"cmd":"window","command":"tab.close","args":{"tab":"a","force":true}}`, "tab", "close", "--force", "a")
+	sh.CheckAsks(`{"cmd":"window","command":"tab.show","args":{"tab":"a"}}`, "tab", "show", "a")
+	sh.CheckAsks(`{"cmd":"window","command":"tab.move","args":{"tab":"a","dir":"up"}}`, "tab", "move", "a", "--up")
+	sh.CheckAsks(`{"cmd":"window","command":"tab.move","args":{"tab":"a","dir":"down"}}`, "tab", "move", "a", "--down")
+	sh.CheckAsks(`{"cmd":"window","command":"tab.moveTo","args":{"tab":"a","workspace":"w"}}`, "tab", "move", "a", "--workspace", "w")
+	d := dict.Current()
+	if r := clitest.Window(t, `{"moved":false}`).Kisui("tab", "move", "a", "--up"); r != (clitest.Result{Code: 0, Out: "", Err: d.TabMoveEdge() + "\n"}) {
+		t.Errorf("move at the edge: %+v", r)
 	}
+	clitest.CheckUsage(t, "tab rename", d.TabRenameUsage(), []string{"a"}, []string{"a", "b", "c"})
+	clitest.CheckUsage(t, "tab close", d.TabCloseUsage(), nil, []string{"--bogus", "a"})
+	clitest.CheckUsage(t, "tab show", d.TabShowUsage(), []string{""})
+	clitest.CheckUsage(t, "tab move", d.TabMoveUsage(), []string{"a"}, []string{"a", "--up", "--down"}, []string{"a", "--up", "--workspace", "w"}, []string{"--up"})
 }

@@ -92,10 +92,10 @@ func (s *State) WordAt(t *Tab, row, col int, h Hang) (pos buffer.Pos, word textl
 		return pos, word, false
 	}
 	text := t.Buf.Lines[line]
-	if col >= buffer.VisualCol(text, len(text)) {
+	if col >= buffer.VisualCol(text, len(text), t.Buf.TabWidth()) {
 		return pos, word, false
 	}
-	pos = buffer.Pos{Row: line, Col: buffer.ColFromVisual(text, col)}
+	pos = buffer.Pos{Row: line, Col: buffer.ColFromVisual(text, col, t.Buf.TabWidth())}
 	start, end := buffer.WordRange(text, pos.Col)
 	return pos, textline.Cols{Start: start, End: end}, true
 }

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -15,7 +15,7 @@ import (
 
 // explorerApp is a State with the keys in the tree of a folder that has
 // dir/in.txt, a.txt and big.txt, which is too large to open.
-func explorerApp(t *testing.T) (*State, string) {
+func explorerApp(t *testing.T) (*editor, string) {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "dir"), 0o755); err != nil {
@@ -34,19 +34,19 @@ func explorerApp(t *testing.T) (*State, string) {
 		t.Fatal(err)
 	}
 	a, _ := newTestCore(t, dir, "", 100, 30)
-	if a.regions.Focus() != regions.FocusExplorer {
-		t.Fatalf("focus = %v, want the tree", a.regions.Focus())
+	if a.Facts().Focus != regions.FocusExplorer {
+		t.Fatalf("focus = %v, want the tree", a.Facts().Focus)
 	}
 	return a, dir
 }
 
 // answer types v for the question that is open.
-func answer(t *testing.T, a *State, question dict.Sentence, v string) {
+func answer(t *testing.T, a *editor, question dict.Sentence, v string) {
 	t.Helper()
-	if !a.pal.Open() || !dicttest.Is(a.pal.Prompt(), question) {
-		t.Fatalf("question = %+v (open %v), want %s", a.pal.Prompt(), a.pal.Open(), question(dict.Current()))
+	if !inside(a).Pal.Open() || !dicttest.Is(inside(a).Pal.Prompt(), question) {
+		t.Fatalf("question = %+v (open %v), want %s", inside(a).Pal.Prompt(), inside(a).Pal.Open(), question(dict.Current()))
 	}
-	a.pal.Input().SetValue(v)
+	inside(a).Pal.Input().SetValue(v)
 	pressKeys(a, "enter")
 }
 
@@ -54,20 +54,20 @@ func answer(t *testing.T, a *State, question dict.Sentence, v string) {
 // and stays, and neither leaves the tree when the file cannot be shown.
 func TestTreeKeysOpenFiles(t *testing.T) {
 	a, dir := explorerApp(t)
-	a.explorer.Reveal(filepath.Join(dir, "a.txt"))
+	inside(a).Explorer.Reveal(filepath.Join(dir, "a.txt"))
 	pressKeys(a, "l")
-	if len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() || a.regions.Focus() != regions.FocusExplorer {
-		t.Fatalf("l: %d tabs, focus %v", len(a.desk.All()), a.regions.Focus())
+	if len(inside(a).Desk.All()) != 1 || !inside(a).Desk.All()[0].Transient() || a.Facts().Focus != regions.FocusExplorer {
+		t.Fatalf("l: %d tabs, focus %v", len(inside(a).Desk.All()), a.Facts().Focus)
 	}
 	pressKeys(a, "enter")
-	if len(a.desk.All()) != 1 || a.desk.All()[0].Transient() || a.regions.Focus() != regions.FocusEditor {
-		t.Fatalf("enter: %d tabs, focus %v", len(a.desk.All()), a.regions.Focus())
+	if len(inside(a).Desk.All()) != 1 || inside(a).Desk.All()[0].Transient() || a.Facts().Focus != regions.FocusEditor {
+		t.Fatalf("enter: %d tabs, focus %v", len(inside(a).Desk.All()), a.Facts().Focus)
 	}
 	a.SetFocus(regions.FocusExplorer)
-	a.explorer.Reveal(filepath.Join(dir, "big.txt"))
+	inside(a).Explorer.Reveal(filepath.Join(dir, "big.txt"))
 	pressKeys(a, "enter")
-	if len(a.desk.All()) != 1 || a.regions.Focus() != regions.FocusExplorer || !a.status.Bad() {
-		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(a.desk.All()), a.regions.Focus(), a.status)
+	if len(inside(a).Desk.All()) != 1 || a.Facts().Focus != regions.FocusExplorer || !inside(a).Status.Bad() {
+		t.Errorf("a file too large: %d tabs, focus %v, status %+v", len(inside(a).Desk.All()), a.Facts().Focus, inside(a).Status)
 	}
 }
 
@@ -76,27 +76,27 @@ func TestTreeKeysOpenFiles(t *testing.T) {
 func TestClickSideOnTheTree(t *testing.T) {
 	a, dir := explorerApp(t)
 	row := func(name string) int {
-		a.explorer.Reveal(filepath.Join(dir, name))
-		return a.explorer.Sel() - a.explorer.Scroll() + 1 // under the title
+		inside(a).Explorer.Reveal(filepath.Join(dir, name))
+		return inside(a).Explorer.Sel() - inside(a).Explorer.Scroll() + 1 // under the title
 	}
 	y := row("a.txt")
 	a.SetFocus(regions.FocusEditor)
 	a.SidePointer().Click(y, false)
-	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 || !a.desk.All()[0].Transient() {
-		t.Fatalf("a press: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
+	if a.Facts().Focus != regions.FocusExplorer || len(inside(a).Desk.All()) != 1 || !inside(a).Desk.All()[0].Transient() {
+		t.Fatalf("a press: focus %v, %d tabs", a.Facts().Focus, len(inside(a).Desk.All()))
 	}
 	a.SidePointer().Click(y, true)
-	if a.regions.Focus() != regions.FocusEditor || a.desk.All()[0].Transient() {
-		t.Fatalf("a double press: focus %v", a.regions.Focus())
+	if a.Facts().Focus != regions.FocusEditor || inside(a).Desk.All()[0].Transient() {
+		t.Fatalf("a double press: focus %v", a.Facts().Focus)
 	}
 	a.SidePointer().Click(row("big.txt"), true)
-	if a.regions.Focus() != regions.FocusExplorer || len(a.desk.All()) != 1 {
-		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.regions.Focus(), len(a.desk.All()))
+	if a.Facts().Focus != regions.FocusExplorer || len(inside(a).Desk.All()) != 1 {
+		t.Errorf("a double press on a file too large: focus %v, %d tabs", a.Facts().Focus, len(inside(a).Desk.All()))
 	}
 	a.SetFocus(regions.FocusEditor)
 	a.SidePointer().Click(0, false)
-	if a.regions.Focus() != regions.FocusExplorer {
-		t.Errorf("a press on the title: focus %v", a.regions.Focus())
+	if a.Facts().Focus != regions.FocusExplorer {
+		t.Errorf("a press on the title: focus %v", a.Facts().Focus)
 	}
 }
 
@@ -106,27 +106,27 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 	a, dir := explorerApp(t)
 	at := func(name string) string { return filepath.Join(dir, name) }
 
-	a.explorer.Reveal(at("a.txt"))
+	inside(a).Explorer.Reveal(at("a.txt"))
 	pressKeys(a, "a")
 	answer(t, a, dict.Dict.NewFile, "made.txt")
-	if a.CurPath().Path() != at("made.txt") || a.regions.Focus() != regions.FocusEditor {
-		t.Fatalf("a: shows %q, focus %v", a.CurPath().Path(), a.regions.Focus())
+	if a.CurPath().Path() != at("made.txt") || a.Facts().Focus != regions.FocusEditor {
+		t.Fatalf("a: shows %q, focus %v", a.CurPath().Path(), a.Facts().Focus)
 	}
 
 	a.SetFocus(regions.FocusExplorer)
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "renamed.txt")
-	if a.CurPath().Path() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Renamed) || a.status.Bad() {
-		t.Errorf("r: the tab is on %q, status %+v", a.CurPath().Path(), a.status)
+	if a.CurPath().Path() != at("renamed.txt") || !dicttest.Is(inside(a).Status.Msg(), dict.Dict.Renamed) || inside(a).Status.Bad() {
+		t.Errorf("r: the tab is on %q, status %+v", a.CurPath().Path(), inside(a).Status)
 	}
-	if n := a.explorer.Selected(); n == nil || n.Path != at("renamed.txt") {
+	if n := inside(a).Explorer.Selected(); n == nil || n.Path != at("renamed.txt") {
 		t.Errorf("r: the tree is on %+v", n)
 	}
 
 	pressKeys(a, "r")
 	answer(t, a, dict.Dict.NewName, "a.txt")
-	if a.CurPath().Path() != at("renamed.txt") || !dicttest.Is(a.status.Msg(), dict.Dict.Exists) || !a.status.Bad() {
-		t.Errorf("r to a file that exists: %q, status %+v", a.CurPath().Path(), a.status)
+	if a.CurPath().Path() != at("renamed.txt") || !dicttest.Is(inside(a).Status.Msg(), dict.Dict.Exists) || !inside(a).Status.Bad() {
+		t.Errorf("r to a file that exists: %q, status %+v", a.CurPath().Path(), inside(a).Status)
 	}
 
 	// one key answers whether to delete, and Enter and d are not an answer
@@ -136,23 +136,23 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 		if got := answers(p); p.Title != dict.Current().DeleteAsk("renamed.txt") || !slices.Equal(got, []string{"y " + dict.Current().ConfirmDelete(), "n " + dict.Current().ConfirmKeep()}) {
 			t.Fatalf("d asks %q, answers %q", p.Title, got)
 		}
-		if pressKeys(a, "enter", "d"); !a.ask.Asking() {
+		if pressKeys(a, "enter", "d"); !inside(a).Ask.Asking() {
 			t.Fatal("answered by a key that is not an answer")
 		}
 		pressKeys(a, no)
-		if _, err := os.Stat(at("renamed.txt")); err != nil || a.ask.Asking() {
-			t.Fatalf("%s: %v, asked %v", no, err, a.ask.Current())
+		if _, err := os.Stat(at("renamed.txt")); err != nil || inside(a).Ask.Asking() {
+			t.Fatalf("%s: %v, asked %v", no, err, inside(a).Ask.Current())
 		}
 	}
 	pressKeys(a, "d", "y")
-	if _, err := os.Stat(at("renamed.txt")); err == nil || !dicttest.Is(a.status.Msg(), dict.Dict.Deleted) {
-		t.Errorf("d: %v, status %+v", err, a.status)
+	if _, err := os.Stat(at("renamed.txt")); err == nil || !dicttest.Is(inside(a).Status.Msg(), dict.Dict.Deleted) {
+		t.Errorf("d: %v, status %+v", err, inside(a).Status)
 	}
 
 	pressKeys(a, "A")
 	answer(t, a, dict.Dict.NewFolder, "folder")
-	if n := a.explorer.Selected(); n == nil || n.Path != at("folder") || a.regions.Focus() != regions.FocusExplorer {
-		t.Errorf("A: the tree is on %+v, focus %v", n, a.regions.Focus())
+	if n := inside(a).Explorer.Selected(); n == nil || n.Path != at("folder") || a.Facts().Focus != regions.FocusExplorer {
+		t.Errorf("A: the tree is on %+v, focus %v", n, a.Facts().Focus)
 	}
 }
 
@@ -160,11 +160,11 @@ func TestTreeKeysChangeFiles(t *testing.T) {
 func TestNewFileCommand(t *testing.T) {
 	a, dir := explorerApp(t)
 	a.ExecCommand("new dir/x.txt")
-	if a.CurPath().Path() != filepath.Join(dir, "dir", "x.txt") || a.regions.Focus() != regions.FocusEditor {
-		t.Errorf(":new shows %q, focus %v", a.CurPath().Path(), a.regions.Focus())
+	if a.CurPath().Path() != filepath.Join(dir, "dir", "x.txt") || a.Facts().Focus != regions.FocusEditor {
+		t.Errorf(":new shows %q, focus %v", a.CurPath().Path(), a.Facts().Focus)
 	}
 	a.Tree().NewFile()
-	if got := a.pal.Input().Value(); got != dir+"/" {
+	if got := inside(a).Pal.Input().Value(); got != dir+"/" {
 		t.Errorf("Space b n starts at %q", got)
 	}
 }

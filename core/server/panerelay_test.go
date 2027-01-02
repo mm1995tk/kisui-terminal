@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/commands"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
@@ -413,12 +414,7 @@ func TestPaneCmdRelay(t *testing.T) {
 	}
 
 	// GUI がつながっていなければ断る
-	c.Close()
-	waitFor(t, "owner gone", func() bool {
-		srv.mu.Lock()
-		defer srv.mu.Unlock()
-		return srv.owner == nil
-	})
+	srv.closeWindow(t, c)
 	if r := do(panecmd.Request{
 		Cmd:        "list",
 		Machine:    "dev",
@@ -457,12 +453,8 @@ func TestPaneRun(t *testing.T) {
 	srv, sock := startFastAll(t)
 	c, _ := termClient(t, sock)
 	_, first := createWS(t, c)
-	p, err := srv.panes.Get(first)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := srv.panes.SetName(p, "foo"); err != nil {
-		t.Fatal(err)
+	if r := namePane(t, srv, sock, first, "foo"); !r.OK {
+		t.Fatalf("title: %+v", r)
 	}
 	run := func(rq map[string]any) panecmd.Reply {
 		var r panecmd.Reply
@@ -493,8 +485,8 @@ func TestPaneRun(t *testing.T) {
 		}
 	}
 	// 中継の頼みを受けられる印
-	var hello HelloResult
-	if err := c.Call(context.Background(), "session.hello", map[string]any{"protocol": Protocol, "client": map[string]any{"name": "t"}}, &hello); err != nil {
+	var hello server.HelloResult
+	if err := c.Call(context.Background(), "session.hello", map[string]any{"protocol": server.Protocol, "client": map[string]any{"name": "t"}}, &hello); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(hello.Capabilities, commands.CapPaneRun) || !slices.Contains(hello.Capabilities, commands.CapPaneRelayWait) {

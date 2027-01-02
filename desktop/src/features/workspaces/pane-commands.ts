@@ -1,0 +1,260 @@
+// `kisui pane focus|swap|zoom|resize`（#513）：Pane の中のコマンドが Window に頼む、Pane のフォーカス・入れ替え・フォーカスしている Pane だけの表示・大きさ。
+// commands/window_run.ts の受け持ちの表を作る。行うことは、キー操作の Command（pane.focus・pane.swap・pane.zoom・pane.resize）と
+// 同じで、違いは、相手の Pane を引数（id か名前）で指すことと、向きではなく Pane を指すこと。画面にも Tauri にも触らない。
+//
+// 届く範囲：`kisui pane send` などと同じ。Pane を指すときは、頼んだ Pane の serve に Pane の一覧（list）を、`--machine` と同じ中継
+// （sessions/pane_relay.ts）で聞く。一覧は、中継が Machine の決まり（`allow_pane_to`・手元の PC への許可）で、serve が `[server] pane_reach` で
+// 絞る。だから、届かない Pane は、無い Pane と同じ文で断る。
+//
+// キーの行き先：pane.focus は、人のキーをその Pane へ向ける。リモートの Machine の Pane からは、Window の前の人が
+// 時間を決めて許している間（pane_grant.ts）か、キーが今その Machine の Terminal tab に向いていて、行き先の Pane もその Machine の
+// Terminal tab にあるときだけ通す（`kisui workspace show` と同じ。tabs/reachable_tabs.ts の keysOnMachine）。swap・resize・zoom は、キーを動かさない
+// （zoom は、その Terminal tab でキーを向けている Pane だけを出すので、キーの行き先は変わらない）。
+import { untrack, type Accessor } from "solid-js";
+
+import { T } from "../../i18n/index.ts";
+import type {
+  PaneRunReply,
+  PaneRunRequest,
+  PaneOrigin,
+  WorkspaceId,
+} from "../../infrastructure/rpc/protocol.ts";
+import {
+  argOptionalString,
+  argString,
+  WindowCommandError,
+  type WindowCaller,
+  type WindowCommandTable,
+} from "../commands/window_run.ts";
+import type { Sessions } from "../sessions/controller.ts";
+import { machineCliName, machineTarget } from "../sessions/machine_reach.ts";
+import type { Direction } from "../../panes/tree.ts";
+import type { TermGroup } from "../serve_panes/group.ts";
+import type { TermGroups } from "../serve_panes/term_groups.ts";
+import { paneKey } from "./mixed.ts";
+import type { GwsState } from "./model.ts";
+import type { Row } from "./rows.ts";
+import type { ShowPane } from "./show_pane.ts";
+import type { TabPanes } from "./tab_panes.ts";
+import { keysMayMove, tabEntries } from "./tabs/reachable_tabs.ts";
+
+/** 1 回の `kisui pane resize` が動かす回数の上限（1 回分は分割の 2%。50 回で分割の全体） */
+const MAX_RESIZE_STEPS = 50;
+
+/** 指された Pane 1 つ。 */
+interface PaneRef {
+  /** Pane の Machine（ssh の行き先。手元の PC は LOCAL） */
+  target: string;
+  /** Pane の Terminal tab（その Machine の serve のワークスペースの id） */
+  ws: WorkspaceId;
+  /** Pane の id */
+  id: string;
+  /** 指されたとおりの名前（断る文に出す） */
+  name: string;
+}
+
+/** list の答えの 1 行から、Pane の id・名前・Terminal tab の id を読む。形が違えば undefined。 */
+function paneOf(
+  x: unknown,
+): { id: string; name?: string; tab: string } | undefined {
+  if (typeof x !== "object" || x === null) return undefined;
+  const { id, name, tab } = x as Record<string, unknown>;
+  if (typeof id !== "string" || typeof tab !== "string") return undefined;
+  return {
+    id,
+    tab,
+    ...(typeof name === "string" && name !== "" ? { name } : {}),
+  };
+}
+
+const DIRS: readonly Direction[] = ["right", "down", "left", "up"];
+
+/** args の向き dir（right・down・left・up）。ほかは断る。 */
+function argDir(args: Record<string, unknown>): Direction {
+  const dir = argString(args, "dir");
+  const found = DIRS.find((d) => d === dir);
+  if (!found)
+    throw new WindowCommandError(T("windowRun.err.arg", { name: "dir" }));
+  return found;
+}
+
+/** `kisui pane focus|swap|zoom|resize` の受け持ちの表を作る。 */
+export function createPaneCommands(deps: {
+  sessions: Pick<Sessions, "states" | "machines" | "labelOf">;
+  /** Machine ごとの Terminal tab の Pane の並び（sessions/controller.ts の termGroups） */
+  termGroups: ReadonlyMap<string, TermGroups>;
+  gws: Accessor<GwsState>;
+  /** Sidebar の行（workspaces/controller.ts の rows） */
+  rows: Accessor<readonly Row[]>;
+  /** Pane を前に出してキーを向ける（show_pane.ts） */
+  showPane: ShowPane;
+  tabPanes: Pick<TabPanes, "tabWith" | "swap" | "resizeToward">;
+  terminals: {
+    isZoomed(target: string, id: WorkspaceId): boolean;
+    canZoomWs(target: string, id: WorkspaceId): boolean;
+    zoomWs(target: string, id: WorkspaceId, on: boolean | "toggle"): boolean;
+  };
+  /** `kisui pane … --machine` の中継（sessions/pane_relay.ts） */
+  relay(
+    from: string,
+    machine: string,
+    rq: PaneRunRequest,
+    by: { id?: string; pane?: string; ancestry?: PaneOrigin[] },
+  ): Promise<PaneRunReply>;
+  /** Machine from に、手元の PC の Pane の操作を、今、時間を決めて許しているか（pane_grant.ts） */
+  granted(from: string): boolean;
+}): WindowCommandTable {
+  const { states, machines, labelOf } = deps.sessions;
+  const up = (target: string) => untrack(states)[target]?.kind === "connected";
+
+  /**
+   * 引数 pane（id か名前）が指す、届く Pane 1 つ。Machine は引数 machine（無ければ頼んだ Pane の Machine）。
+   * 無い・届かないときは同じ文で断る。Machine に届かない・つながっていないときは、中継の理由で断る。
+   */
+  async function resolve(
+    args: Record<string, unknown>,
+    c: WindowCaller,
+  ): Promise<PaneRef> {
+    const name = argString(args, "pane").trim();
+    const machine =
+      argOptionalString(args, "machine")?.trim() ||
+      machineCliName(untrack(machines), c.from);
+    const r = await deps.relay(
+      c.from,
+      machine,
+      { cmd: "list" },
+      { pane: c.pane },
+    );
+    if (r.error !== undefined) throw new WindowCommandError(r.error);
+    const target = machineTarget(untrack(machines), machine);
+    // 先に id で探し、無ければ名前で探す。2 つ以上に当たれば断る（serve の `kisui pane send` と同じ）
+    const panes = (r.panes ?? []).flatMap((x) => paneOf(x) ?? []);
+    const byId = panes.filter((p) => p.id === name);
+    const found = byId.length > 0 ? byId : panes.filter((p) => p.name === name);
+    if (found.length > 1)
+      throw new WindowCommandError(
+        T("paneCli.err.ambiguous", {
+          pane: name,
+          count: found.length,
+          ids: found.map((p) => p.id).join(", "),
+        }),
+      );
+    if (found.length === 0 || target === undefined)
+      throw new WindowCommandError(T("paneCli.err.noPane", { pane: name }));
+    return { target, ws: found[0].tab, id: found[0].id, name };
+  }
+
+  /** Pane の Terminal tab の Pane の並び。無ければ（Machine が切れた・Tab が閉じた）断る。 */
+  function groupOf(p: {
+    target: string;
+    ws: WorkspaceId;
+    name: string;
+  }): TermGroup {
+    if (!up(p.target))
+      throw new WindowCommandError(
+        T("err.session.notConnected", { machine: labelOf(p.target) }),
+      );
+    const g = deps.termGroups.get(p.target)?.get(p.ws);
+    if (!g)
+      throw new WindowCommandError(T("paneCli.err.noPane", { pane: p.name }));
+    return g;
+  }
+
+  /** 人のキーを、Machine dest の Terminal tab へ向けてよいか。向けてはいけなければ断る。 */
+  function needKeysOn(c: WindowCaller, dest: string) {
+    if (
+      keysMayMove(
+        tabEntries(untrack(deps.gws), untrack(deps.rows)),
+        c.from,
+        deps.granted(c.from),
+        dest,
+      )
+    )
+      return;
+    throw new WindowCommandError(
+      T("paneCli.err.focus", { from: labelOf(c.from) }),
+    );
+  }
+
+  /** Pane の入った Tab（種類の違う Pane を並べた Tab なら、その全部の Pane の並び）で、入れ替え・大きさを変える。 */
+  const inTab = (p: PaneRef) => ({
+    leaf: paneKey(p.target, p.ws, p.id),
+    tab: untrack(() => deps.tabPanes.tabWith(p.target, p.ws)),
+  });
+
+  /** 隠している間は、Pane の入れ替え・大きさを動かさない（隠れた Pane は見えない）。 */
+  function needShown(p: PaneRef) {
+    if (deps.terminals.isZoomed(p.target, p.ws))
+      throw new WindowCommandError(T("paneCli.err.zoomed", { pane: p.name }));
+  }
+
+  return {
+    "pane.focus": {
+      remote: true,
+      run: async (args, c) => {
+        const p = await resolve(args, c);
+        needKeysOn(c, p.target);
+        groupOf(p);
+        if (!deps.showPane(p.target, p.ws, p.id))
+          throw new WindowCommandError(
+            T("paneCli.err.noPane", { pane: p.name }),
+          );
+        return { id: p.id };
+      },
+    },
+
+    "pane.swap": {
+      remote: true,
+      run: async (args, c) => {
+        const p = await resolve(args, c);
+        const dir = argDir(args);
+        groupOf(p);
+        needShown(p);
+        const { leaf, tab } = inTab(p);
+        return { id: p.id, moved: deps.tabPanes.swap(dir, leaf, tab) };
+      },
+    },
+
+    "pane.zoom": {
+      remote: true,
+      run: async (args, c) => {
+        const p = await resolve(args, c);
+        groupOf(p);
+        if (!deps.terminals.canZoomWs(p.target, p.ws))
+          throw new WindowCommandError(
+            T("paneCli.err.noZoom", { pane: p.name }),
+          );
+        // 出すのは、その Terminal tab でキーを向けている Pane。キーの行き先は変えないので、swap・resize と同じく確認は要らない
+        return {
+          id: p.id,
+          zoomed: deps.terminals.zoomWs(p.target, p.ws, "toggle"),
+        };
+      },
+    },
+
+    "pane.resize": {
+      remote: true,
+      run: async (args, c) => {
+        const p = await resolve(args, c);
+        const dir = argDir(args);
+        const steps = args.steps;
+        if (
+          typeof steps !== "number" ||
+          !Number.isInteger(steps) ||
+          steps < 1 ||
+          steps > MAX_RESIZE_STEPS
+        )
+          throw new WindowCommandError(
+            T("windowRun.err.arg", { name: "steps" }),
+          );
+        groupOf(p);
+        needShown(p);
+        const { leaf, tab } = inTab(p);
+        return {
+          id: p.id,
+          moved: deps.tabPanes.resizeToward(leaf, dir, steps, tab),
+        };
+      },
+    },
+  };
+}

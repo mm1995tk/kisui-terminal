@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -9,14 +9,21 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 )
+
+// editor is a State and the front end that draws it.
+type editor struct {
+	*state.State
+	front *testFront
+}
 
 // testFront is the front end a State is tested with: a screen of a given size
 // whose layout is worked out the plain way (a sidebar, the editor, a panel
 // under it), with no terminal behind it. What draws it in the program is
 // tui.App; its layout is tested there.
 type testFront struct {
-	c           *State
+	c           *state.State
 	w, h        int
 	side, term  bool
 	resize      bool
@@ -114,19 +121,19 @@ func (f *testFront) push() {
 }
 
 // resized is a window of w x h cells: the core is told the sizes as an Input.
-func resized(a *State, w, h int) {
-	f := a.out.ui.(*testFront)
+func resized(a *editor, w, h int) {
+	f := a.front
 	f.w, f.h = w, h
 	a.Update(f.sizes())
 }
 
 func (f *testFront) editRows() int {
 	top, editY := 0, 1
-	if f.c.desk.Diff().On() {
+	if f.c.Facts().DiffOn {
 		top = 1
 	}
 	editY += top
-	if f.c.find.Open() {
+	if f.c.Facts().FindOpen {
 		editY++
 	}
 	panelH := 0
@@ -137,7 +144,7 @@ func (f *testFront) editRows() int {
 }
 
 // newTestCore is a State rooted at dir, drawn by a testFront of w x h cells.
-func newTestCore(t testing.TB, dir, file string, w, h int) (*State, *testFront) {
+func newTestCore(t testing.TB, dir, file string, w, h int) (*editor, *testFront) {
 	t.Helper()
 	testFront2 := testFront{
 		left:        nil,
@@ -162,15 +169,15 @@ func newTestCore(t testing.TB, dir, file string, w, h int) (*State, *testFront) 
 		termShows:   "",
 	}
 	f := &testFront2
-	c, _ := New(f, dir, file, testBuild())
+	c, _ := state.New(f, dir, file, testBuild())
 	f.c = c
 	f.push()
-	return c, f
+	return &editor{State: c, front: f}, f
 }
 
 // newCoreAt is a State rooted at dir, as New makes it, on a screen of no size
 // until a test sets one (resized).
-func newCoreAt(dir, file string) *State {
+func newCoreAt(dir, file string) *editor {
 	testFront2 := testFront{
 		left:        nil,
 		side:        true,
@@ -194,14 +201,14 @@ func newCoreAt(dir, file string) *State {
 		termShows:   "",
 	}
 	f := &testFront2
-	c, _ := New(f, dir, file, testBuild())
+	c, _ := state.New(f, dir, file, testBuild())
 	f.c = c
 	f.push()
-	return c
+	return &editor{State: c, front: f}
 }
 
 // newSingleCore is NewSingle's State.
-func newSingleCore(file string) (*State, error) {
+func newSingleCore(file string) (*editor, error) {
 	testFront2 := testFront{
 		left:        nil,
 		c:           nil,
@@ -225,16 +232,17 @@ func newSingleCore(file string) (*State, error) {
 		termShows:   "",
 	}
 	f := &testFront2
-	c, err := NewSingle(f, file, testBuild())
-	if c != nil {
-		f.c = c
+	c, err := state.NewSingle(f, file, testBuild())
+	if err != nil {
+		return nil, err
 	}
-	return c, err
+	f.c = c
+	return &editor{State: c, front: f}, nil
 }
 
 // testBuild is the Build of a UI that reads the settings the TUI and the GUI share.
-func testBuild() Build {
-	return Build{
+func testBuild() state.Build {
+	return state.Build{
 		Config:  settings.Options{DirSuffix: "", Sections: nil, NoProject: false},
 		Version: "",
 	}

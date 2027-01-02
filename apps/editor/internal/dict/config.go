@@ -89,6 +89,13 @@ func (d Dict) ConfigErrorPositive() string {
 	})
 }
 
+func (d Dict) ConfigErrorBetween(least, most int) string {
+	return d.pick({
+		ja: fmt.Sprintf("%d から %d までの数で書いてください", least, most),
+		en: fmt.Sprintf("must be from %d to %d", least, most),
+	})
+}
+
 func (d Dict) ConfigTypeString() string {
 	return d.pick({
 		ja: "文字列",

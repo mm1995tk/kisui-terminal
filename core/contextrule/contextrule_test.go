@@ -1,9 +1,11 @@
-package contextrule
+package contextrule_test
 
 import (
 	_ "embed"
 	"encoding/json"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/core/contextrule"
 )
 
 //go:embed cases.json
@@ -26,7 +28,7 @@ func TestCases(t *testing.T) {
 	if len(f.Cases) == 0 {
 		t.Fatal("cases.json has no cases")
 	}
-	judge := map[string]func(string) bool{"url": ValidURL, "path": ValidPath, "title": ValidTitle, "name": ValidName}
+	judge := map[string]func(string) bool{"url": contextrule.ValidURL, "path": contextrule.ValidPath, "title": contextrule.ValidTitle, "name": contextrule.ValidName}
 	for _, c := range f.Cases {
 		valid, ok := judge[c.Kind]
 		if !ok {
@@ -41,7 +43,7 @@ func TestCases(t *testing.T) {
 
 func TestInvalidUTF8(t *testing.T) {
 	for _, s := range []string{"a\xffb", "/srv/\xc3", "\xed\xa0\x80"} {
-		if ValidTitle(s) || ValidName(s) || ValidPath(s) || ValidURL("https://example.com/"+s) {
+		if contextrule.ValidTitle(s) || contextrule.ValidName(s) || contextrule.ValidPath(s) || contextrule.ValidURL("https://example.com/"+s) {
 			t.Errorf("%q has the form", s)
 		}
 	}

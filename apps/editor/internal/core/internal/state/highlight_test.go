@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"fmt"
@@ -19,12 +19,13 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/textline"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/view"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/state"
 )
 
 // goCommentDiffApp is diff mode, split, on a.go whose base and buffer each
 // have an indented "//x" comment that is not a directive, with the
 // highlighter of its tab up to date.
-func goCommentDiffApp(t *testing.T) (*State, *desk.Tab) {
+func goCommentDiffApp(t *testing.T) (*editor, *desk.Tab) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git がありません")
@@ -38,22 +39,22 @@ func goCommentDiffApp(t *testing.T) (*State, *desk.Tab) {
 	os.WriteFile(file, []byte("package a\n\nfunc f() {\n\t//foo\n\ty := 2\n}\n"), 0o644)
 	a := newCoreAt(dir, file)
 	resized(a, 100, 30)
-	a.desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
-	a.desk.Diff().Command("split")
+	inside(a).Desk.Diff().Show(gitdiff.BaseHead, gitdiff.RightWork, nil)
+	inside(a).Desk.Diff().Command("split")
 	readChanges(a, gitdiff.BaseHead, gitdiff.RightWork, nil)
-	a.files().Open(file)
-	tb := a.desk.CurText()
+	inside(a).Files.Open(file)
+	tb := a.Facts().Cur.Text()
 	lexed(a)
 	return a, tb
 }
 
 // lexed runs the lexings a's tabs are behind with, as the UI does. One that a
 // test dropped with the Effects of an event is started again.
-func lexed(a *State) {
-	for _, t := range a.desk.All() {
+func lexed(a *editor) {
+	for _, t := range inside(a).Desk.All() {
 		t.Syntax().Running = false
 	}
-	for _, e := range LexTabs(&a.desk) {
+	for _, e := range state.LexTabs(inside(a).Desk) {
 		a.HandleEvent(e.(event.Run).Run())
 	}
 }
@@ -66,20 +67,20 @@ func TestLexTabs(t *testing.T) {
 	tb := paneTab("package a")
 	tb.SaveAs("a.go")
 	a := newCoreWithText(t, "no lexer\n")
-	a.desk.Add(tb)
+	inside(a).Desk.Add(tb)
 
-	effs := LexTabs(&a.desk)
+	effs := state.LexTabs(inside(a).Desk)
 	if len(effs) != 1 || tb.Syntax().Colors(tb.Buf) != nil {
 		t.Fatalf("%d lexings, colors %v before one ran", len(effs), tb.Syntax().Colors(tb.Buf))
 	}
-	if again := LexTabs(&a.desk); again != nil {
+	if again := state.LexTabs(inside(a).Desk); again != nil {
 		t.Errorf("a second lexing started while one runs: %v", again)
 	}
 	a.HandleEvent(effs[0].(event.Run).Run())
 	if c := tb.Syntax().Colors(tb.Buf); len(c) != 1 || c[0][0] == "" {
 		t.Fatalf("package has no color: %v", c)
 	}
-	if again := LexTabs(&a.desk); again != nil {
+	if again := state.LexTabs(inside(a).Desk); again != nil {
 		t.Errorf("a text up to date is lexed again: %v", again)
 	}
 	theme.Activate(&theme.LightPlus)
@@ -163,7 +164,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 	}, "//foo")
 
 	var hover []string
-	a.lang.Popups().Hover().Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
+	inside(a).LspUI.Hover().Show("```go\ntype T struct {\n\tX int //foo\n}\n```", nil)
 	for _, l := range popupText(t, popupNamed(t, a, view.PopupHover)).Lines {
 		var text string
 		for _, sp := range l.Spans {
@@ -183,7 +184,7 @@ func TestGoCommentHasTheCommentColorEverywhere(t *testing.T) {
 // the same line maker (#688).
 func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	a, tb := goCommentDiffApp(t)
-	a.settings.Config.Editor.IndentGuides = true
+	inside(a).Cfg.Editor.IndentGuides = true
 	panes := diffPanes(a, tb, a.DiffSides().DiffFor(tb), frame.DiffGeom{
 		Top:    1,
 		H:      20,

@@ -163,7 +163,7 @@ func TestReach(t *testing.T) {
 		t.Helper()
 		var out []string
 		say := func(s string) { out = append(out, s) }
-		if code := ctlclient.Run(args, say, say); code != 0 {
+		if code := ctlclient.Run(args, nil, say, say); code != 0 {
 			t.Fatalf("shj %v: %d %q", args, code, out)
 		}
 	}

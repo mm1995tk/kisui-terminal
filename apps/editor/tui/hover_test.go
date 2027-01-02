@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"strings"
@@ -6,8 +6,10 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/coretest"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui"
 )
 
 // Tab moves the focus over the sections, y copies the current one only, and
@@ -20,7 +22,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatalf("y: clipboard=%q hover=%v copied=%d", inside(a).EditKeys.Register(), inside(a).LspUI.Hover().Open(), inside(a).LspUI.Hover().Copied())
 	}
 	a.Update(core.Key{
-		Code:        KeyTab,
+		Code:        tui.KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -35,7 +37,7 @@ func TestHoverKeysTabCopyZoom(t *testing.T) {
 		t.Fatalf("doc copy: %q", inside(a).EditKeys.Register())
 	}
 	a.Update(core.Key{
-		Code:        KeyTab,
+		Code:        tui.KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -122,7 +124,7 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 				if copied {
 					keys(a, "y")
 				}
-				a.fit()
+				a.render()
 				box := boxOf(t, a, core.PopupHover)
 				view := boxText(t, box).View
 				if view.Total <= view.Rows || len(box.Rows) != view.Rows+4 {
@@ -143,8 +145,8 @@ func TestHoverBoxShapeAndScroll(t *testing.T) {
 func TestHoverLayoutHeadingsRulesAndKeys(t *testing.T) {
 	a := newTestApp(t, "x\n")
 	*coretest.HoverParts(inside(a).LspUI).Text = goplsHover
-	a.core.HandleKey(core.Key{Code: KeyTab, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
-	a.fit()
+	a.core.HandleKey(core.Key{Code: tui.KeyTab, ShiftedCode: 0, BaseCode: 0, Text: "", Mod: 0, Repeat: false})
+	a.render()
 	var plain []string
 	for _, r := range boxOf(t, a, core.PopupHover).Rows {
 		plain = append(plain, ansi.Strip(r))

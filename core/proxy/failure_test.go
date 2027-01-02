@@ -1,4 +1,4 @@
-package proxy
+package proxy_test
 
 import (
 	"context"
@@ -15,6 +15,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/proxy"
 )
 
 func TestFailureReasons(t *testing.T) {
@@ -40,19 +42,30 @@ func TestFailureReasons(t *testing.T) {
 		{io.EOF, "lost"},
 		{errors.New("something"), "other"},
 	}
+	var failure error
+	_, _, ca, addr := startProxyWith(t, nil, func(context.Context, *net.Dialer, string, string) (net.Conn, error) { return nil, failure })
+	client := clientVia(t, addr, ca.Pool())
 	for _, c := range cases {
-		if got := failureReason(c.err); got != c.want {
-			t.Errorf("failureReason(%v) = %q, want %q", c.err, got, c.want)
+		failure = c.err
+		if got := get(t, client, "http://example.test/", nil).Header.Get(proxy.FailureHeader); got != c.want {
+			t.Errorf("the reason of %v = %q, want %q", c.err, got, c.want)
 		}
 	}
 }
 
-func TestHeaderSafe(t *testing.T) {
-	if got := headerSafe("a\r\nb\x00c—d", 100); got != "a  b c   d" {
-		t.Errorf("headerSafe = %q", got)
-	}
-	if got := headerSafe(strings.Repeat("x", 500), 300); len(got) != 300 {
-		t.Errorf("len = %d, want 300", len(got))
+// 理由の文は、ヘッダーに書ける字だけにして、長ければ切る。
+func TestFailureDetailIsSafeInAHeader(t *testing.T) {
+	var failure error
+	_, _, ca, addr := startProxyWith(t, nil, func(context.Context, *net.Dialer, string, string) (net.Conn, error) { return nil, failure })
+	c := clientVia(t, addr, ca.Pool())
+	for _, tc := range []struct{ err, want string }{
+		{"a\r\nb\x00c—d", "a  b c   d"},
+		{strings.Repeat("x", 500), strings.Repeat("x", 300)},
+	} {
+		failure = errors.New(tc.err)
+		if got := get(t, c, "http://example.test/", nil).Header.Get(proxy.FailureDetailHeader); got != tc.want {
+			t.Errorf("the detail of %.20q = %q, want %q", tc.err, got, tc.want)
+		}
 	}
 }
 
@@ -68,11 +81,11 @@ func TestMarksAnUntrustedUpstream(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if got := resp.Header.Get(FailureHeader); resp.StatusCode != http.StatusBadGateway || got != "cert-untrusted" {
-		t.Errorf("response = %d %s=%q, want 502 cert-untrusted", resp.StatusCode, FailureHeader, got)
+	if got := resp.Header.Get(proxy.FailureHeader); resp.StatusCode != http.StatusBadGateway || got != "cert-untrusted" {
+		t.Errorf("response = %d %s=%q, want 502 cert-untrusted", resp.StatusCode, proxy.FailureHeader, got)
 	}
-	if d := resp.Header.Get(FailureDetailHeader); !strings.Contains(d, "x509") {
-		t.Errorf("%s = %q, want the error", FailureDetailHeader, d)
+	if d := resp.Header.Get(proxy.FailureDetailHeader); !strings.Contains(d, "x509") {
+		t.Errorf("%s = %q, want the error", proxy.FailureDetailHeader, d)
 	}
 }
 
@@ -90,16 +103,16 @@ func TestMarksARefusedUpstream(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if got := resp.Header.Get(FailureHeader); resp.StatusCode != http.StatusBadGateway || got != "refused" {
-		t.Errorf("response = %d %s=%q, want 502 refused", resp.StatusCode, FailureHeader, got)
+	if got := resp.Header.Get(proxy.FailureHeader); resp.StatusCode != http.StatusBadGateway || got != "refused" {
+		t.Errorf("response = %d %s=%q, want 502 refused", resp.StatusCode, proxy.FailureHeader, got)
 	}
 }
 
 // 行き先が、プロキシの失敗のヘッダーを名乗っても、クライアントには渡さない。
 func TestUpstreamCannotForgeTheFailure(t *testing.T) {
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set(FailureHeader, "cert-expired")
-		w.Header().Set(FailureDetailHeader, "forged")
+		w.Header().Set(proxy.FailureHeader, "cert-expired")
+		w.Header().Set(proxy.FailureDetailHeader, "forged")
 		w.WriteHeader(http.StatusBadGateway)
 	}))
 	defer up.Close()
@@ -109,7 +122,7 @@ func TestUpstreamCannotForgeTheFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.Header.Get(FailureHeader) != "" || resp.Header.Get(FailureDetailHeader) != "" {
+	if resp.Header.Get(proxy.FailureHeader) != "" || resp.Header.Get(proxy.FailureDetailHeader) != "" {
 		t.Errorf("the upstream's failure headers reached the client: %v", resp.Header)
 	}
 }

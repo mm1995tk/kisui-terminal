@@ -1,107 +1,61 @@
-package explorer
+package explorer_test
 
 import (
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 )
 
-func TestNodeLessDirsFirstDotFirst(t *testing.T) {
-	ns := []*Node{
-		{
-			Name:     ".gitignore",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     ".github",
-			isDir:    true,
-			Path:     "",
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     "README.md",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		},
-		{
-			Name:     "src",
-			isDir:    true,
-			Path:     "",
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     "go.mod",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		}, {
-			Name:     ".env",
-			Path:     "",
-			isDir:    false,
-			expanded: false,
-			loaded:   false,
-			depth:    0,
-			parent:   nil,
-			children: nil,
-		},
-	}
-	sort.SliceStable(ns, func(i, j int) bool { return nodeLess(ns[i], ns[j]) })
-	want := []string{".github", "src", ".env", ".gitignore", "go.mod", "README.md"}
-	for i, n := range ns {
-		if n.Name != want[i] {
-			t.Fatalf("pos %d: got %s want %s", i, n.Name, want[i])
+// Folders come before files, and the names that begin with a dot before the others of
+// their kind; upper and lower case are alike.
+func TestOrderOfTheEntries(t *testing.T) {
+	root := t.TempDir()
+	for _, d := range []string{".github", "src"} {
+		if err := os.Mkdir(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
 		}
+	}
+	for _, f := range []string{".gitignore", "README.md", "go.mod", ".env"} {
+		if err := os.WriteFile(filepath.Join(root, f), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{".github", "src", ".env", ".gitignore", "go.mod", "README.md"}
+	if got := names(explorer.New(root)); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
 func TestOpenAndPeek(t *testing.T) {
 	tree, root := treeWith(t)
 	same(t, tree.OpenSelected())
-	if len(tree.flat) != 3 {
+	if len(tree.Flat()) != 3 {
 		t.Fatalf("Enter did not open the folder: %v", names(tree))
 	}
 	same(t, tree.PeekSelected()) // expands only: an open folder stays open
-	if len(tree.flat) != 3 {
+	if len(tree.Flat()) != 3 {
 		t.Fatalf("l closed the folder: %v", names(tree))
 	}
 	same(t, tree.OpenSelected())
-	if len(tree.flat) != 2 {
+	if len(tree.Flat()) != 2 {
 		t.Fatalf("Enter did not close the folder: %v", names(tree))
 	}
 	same(t, tree.PeekSelected())
-	if len(tree.flat) != 3 {
+	if len(tree.Flat()) != 3 {
 		t.Fatalf("l did not open the folder: %v", names(tree))
 	}
 	tree.Down(1)
 	in := filepath.Join(root, "dir", "in.txt")
-	same(t, tree.PeekSelected(), Peek{Path: in})
+	same(t, tree.PeekSelected(), explorer.Peek{Path: in})
 	outs := tree.OpenSelected()
-	same(t, outs, Open{Path: in, clicked: false})
-	same(t, tree.NotOpened(outs[0].(Open)))
+	same(t, outs, explorer.Open{Path: in})
+	same(t, tree.NotOpened(outs[0].(explorer.Open)))
 	tree.CollapseOrParent()
-	if tree.sel != 0 {
-		t.Errorf("h went to row %d", tree.sel)
+	if tree.Sel() != 0 {
+		t.Errorf("h went to row %d", tree.Sel())
 	}
 }
 
@@ -110,25 +64,28 @@ func TestOpenAndPeek(t *testing.T) {
 func TestClick(t *testing.T) {
 	tree, root := treeWith(t)
 	top := filepath.Join(root, "top.txt")
-	same(t, tree.Click(1, false), Peek{Path: top}, Focus{})
-	if tree.sel != 1 {
-		t.Errorf("the cursor is on row %d", tree.sel)
+	same(t, tree.Click(1, false), explorer.Peek{Path: top}, explorer.Focus{})
+	if tree.Sel() != 1 {
+		t.Errorf("the cursor is on row %d", tree.Sel())
 	}
 	outs := tree.Click(1, true)
-	same(t, outs, Open{Path: top, clicked: true})
-	same(t, tree.NotOpened(outs[0].(Open)), Focus{})
+	open, ok := outs[0].(explorer.Open)
+	if len(outs) != 1 || !ok || open.Path != top {
+		t.Fatalf("a double press gives %#v", outs)
+	}
+	same(t, tree.NotOpened(open), explorer.Focus{})
 	for _, y := range []int{-1, 2} {
-		same(t, tree.Click(y, false), Focus{})
-		if tree.sel != 1 {
+		same(t, tree.Click(y, false), explorer.Focus{})
+		if tree.Sel() != 1 {
 			t.Errorf("a press on row %d moved the cursor", y)
 		}
 	}
-	same(t, tree.Click(0, false), Focus{})
-	if len(tree.flat) != 3 {
+	same(t, tree.Click(0, false), explorer.Focus{})
+	if len(tree.Flat()) != 3 {
 		t.Errorf("the folder did not open: %v", names(tree))
 	}
-	tree.scroll = 1
-	same(t, tree.Click(1, false), Peek{Path: top}, Focus{})
+	tree.Wheel(1, 2)
+	same(t, tree.Click(1, false), explorer.Peek{Path: top}, explorer.Focus{})
 }
 
 func TestCursorAndWheel(t *testing.T) {
@@ -138,7 +95,7 @@ func TestCursorAndWheel(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tree := New(root)
+	tree := explorer.New(root)
 	for i, c := range []struct {
 		do   func()
 		want int
@@ -153,12 +110,12 @@ func TestCursorAndWheel(t *testing.T) {
 		{do: func() { tree.Wheel(9, 2) }, want: 3},  // rows 3 and 4
 		{do: func() { tree.Wheel(-9, 2) }, want: 1}, // rows 0 and 1
 	} {
-		if c.do(); tree.sel != c.want {
-			t.Errorf("step %d: row %d, want %d", i, tree.sel, c.want)
+		if c.do(); tree.Sel() != c.want {
+			t.Errorf("step %d: row %d, want %d", i, tree.Sel(), c.want)
 		}
 	}
-	if tree.scroll != 0 {
-		t.Errorf("scroll = %d", tree.scroll)
+	if tree.Scroll() != 0 {
+		t.Errorf("scroll = %d", tree.Scroll())
 	}
 }
 
@@ -169,7 +126,7 @@ func TestTick(t *testing.T) {
 	reloaded := func() bool {
 		t.Helper()
 		f := filepath.Join(root, "zz.txt")
-		seen := tree.flat[len(tree.flat)-1].Name == "zz.txt"
+		seen := tree.Flat()[len(tree.Flat())-1].Name == "zz.txt"
 		if exists(f) == seen { // what the tree shows is up to date: change it
 			if seen {
 				os.Remove(f)
@@ -189,7 +146,7 @@ func TestTick(t *testing.T) {
 		}
 	}
 	for range 2 {
-		for range RefreshTicks - 1 {
+		for range explorer.RefreshTicks - 1 {
 			step(false, false)
 		}
 		step(false, true)
@@ -204,8 +161,8 @@ func TestTick(t *testing.T) {
 // The tree of single-file mode reads nothing.
 func TestUnread(t *testing.T) {
 	_, root := treeWith(t)
-	tree := Unread(root)
-	if len(tree.flat) != 0 || tree.Selected() != nil || tree.TargetDir() != root || tree.RootName() != filepath.Base(root) {
+	tree := explorer.Unread(root)
+	if len(tree.Flat()) != 0 || tree.Selected() != nil || tree.TargetDir() != root || tree.RootName() != filepath.Base(root) {
 		t.Errorf("rows = %v, target = %s", names(tree), tree.TargetDir())
 	}
 }

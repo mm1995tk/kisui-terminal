@@ -1,7 +1,7 @@
 // 内蔵ブラウザのタブ（#202）の中身。DOM も Tauri も使わない。
 //
 // タブは GUI のワークスペース（features/workspaces/model.ts）に属する。ワークスペースの中の並びは、ターミナルのタブと混ぜて features/workspaces/model.ts が持つ。
-// ここは、タブの中身（URL・題・表示の大きさ）を持つ。どのワークスペースがどのタブを出しているかは features/workspaces/shownPages.ts が持つ。
+// ここは、タブの中身（URL・題・表示の大きさ）を持つ。どのワークスペースがどのタブを出しているかは features/workspaces/shown_pages.ts が持つ。
 // タブを選ぶと、グリッドの画面すべてがそのページになり、ターミナルのタブを選ぶと、ターミナルのグリッドになる。
 // タブは、開いたときのターミナルのタブのマシン（target）とワークスペース（workspace）を覚える（リモートの localhost の中継で使う。#203。
 // 持ち主のワークスペースが分からなくなったタブを、そのターミナルのタブのワークスペースに入れるのにも使う）。
@@ -12,10 +12,10 @@
 import { T } from "../i18n/index.ts";
 import type { WorkspaceId } from "#desktop/infrastructure/rpc/protocol.ts";
 import { SCALES } from "#desktop/features/scale/scale.ts";
-import type { PageProxy } from "#desktop/features/apps/pageTabs.ts";
-import type { LoadError } from "./loadError.ts";
-import { isNewTab } from "./newTab.ts";
-import type { PageAsk } from "./pageAsk.ts";
+import type { PageProxy } from "#desktop/features/apps/page_tabs.ts";
+import type { LoadError } from "./load_error.ts";
+import { isNewTab } from "./new_tab.ts";
+import type { PageAsk } from "./page_ask.ts";
 
 /** タブ 1 つ。 */
 export interface BrowserTab {
@@ -25,7 +25,7 @@ export interface BrowserTab {
   target: string;
   /** 開いたときのターミナルのタブ（マシンの kisui serve のワークスペース） */
   workspace: WorkspaceId;
-  /** 今出しているページの URL（開いた URL から、ページの遷移で変わる）。空は、まだ何も開いていない新しいタブのページ（#238。newTab.ts） */
+  /** 今出しているページの URL（開いた URL から、ページの遷移で変わる）。空は、まだ何も開いていない新しいタブのページ（#238。new_tab.ts） */
   url: string;
   /** ページの題（まだ分からなければ空） */
   title: string;
@@ -56,7 +56,7 @@ export interface BrowserTab {
    */
   favicon?: string;
   /**
-   * ページの読み込みが、ページが出る前に失敗した（#432。loadError.ts）。あれば、画面はそのタブのページを隠して理由を出す。
+   * ページの読み込みが、ページが出る前に失敗した（#432。load_error.ts）。あれば、画面はそのタブのページを隠して理由を出す。
    * 次の読み込みを頼んだ・ページが替わったら消える（native 側の onTabLoadCleared）。覚えない
    */
   loadError?: LoadError;
@@ -77,7 +77,7 @@ export interface BrowserTab {
    */
   detached?: string;
   /**
-   * ページが答えを待っている問い（`alert()`・`confirm()`・`prompt()`。pageAsk.ts）。あれば、画面はそのページの Pane に帯を出し、サイドバーの
+   * ページが答えを待っている問い（`alert()`・`confirm()`・`prompt()`。page_ask.ts）。あれば、画面はそのページの Pane に帯を出し、サイドバーの
    * 行に印を付ける。native 側が、出た・無くなったを知らせる（onTabAsk）。ページが Detached Window にある間は、その Window が受ける。覚えない
    */
   ask?: PageAsk;
@@ -170,7 +170,7 @@ export function tabTitle(
 }
 
 /** URL の host（題がまだ分からないタブの名前と、題の横に小さく出す）。読めなければ URL のまま。 */
-export function hostOf(url: string): string {
+function hostOf(url: string): string {
   try {
     return new URL(url).host || url;
   } catch {
@@ -226,7 +226,7 @@ export function fromStored(v: unknown): TabsState {
 }
 
 /** 子の webview のラベルに使える id か（browser.rs の valid_tab と同じ）。 */
-export function validTabId(id: string): boolean {
+function validTabId(id: string): boolean {
   return /^[A-Za-z0-9_-]{1,32}$/.test(id);
 }
 
@@ -237,83 +237,137 @@ export function newTabId(random: () => number = Math.random): string {
   return s;
 }
 
-/** `://` 付きの scheme で始まる（normalizeUrl と urlOrSearch が同じ判断をする）。 */
-const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
-/** `javascript:` などの、// の無い scheme（`localhost:3000` のようにポートが続くものは除く）。 */
-const BARE_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
-/** scheme の無い入力が、localhost・`*.localhost`・127.0.0.1・[::1] で始まるか（http で開く）。 */
-const isLocalHost = (s: string) =>
-  /^((?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1|\[::1\])(?=$|[:/?#])/i.test(s);
-
-/**
- * URL の入力欄に打ったものを、開く URL にする。開けないもの（http と https 以外・host が無い・ユーザー名とパスワード入り・
- * 空白や制御文字を含む）は null。scheme を省くと https（localhost・`dev-vm.localhost`・127.0.0.1・[::1] は http）にする。
- */
-export function normalizeUrl(input: string): string | null {
-  const s = input.trim();
-  if (s === "" || s.length > 4096 || /[\s\u0000-\u001f\u007f]/.test(s))
-    return null;
-  let full = s;
-  if (!HAS_SCHEME.test(s)) {
-    if (BARE_SCHEME.test(s)) return null; // javascript: などの、// の無い scheme
-    const local = isLocalHost(s);
-    full = `${local ? "http" : "https"}://${s}`;
-  }
-  try {
-    const u = new URL(full);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    if (!u.hostname || u.username || u.password) return null;
-    return u.href;
-  } catch {
-    return null;
-  }
-}
-
-/** URL バーで検索語を Google で探すときの URL の前の部分（#232。検索エンジンは選べない）。 */
-export const SEARCH_URL = "https://www.google.com/search?q=";
-/** 検索語の長さの上限（これを超えた分は切り捨てる）。 */
-const MAX_QUERY = 2048;
-
-/**
- * URL バー（#232）に打ったものを、開く URL にする。URL なら normalizeUrl と同じに直し、URL でなければ Google の検索の URL にする。
- * 開けないもの（http と https 以外の scheme が明らかなもの・ユーザー名とパスワード入りなど）と空は null。
- * scheme を省いたものは、host に「.」がある（`example.com`）か、localhost・127.0.0.1・[::1] のときだけ URL と見なす。
- * 空白を含むもの・「.」の無い一語（`foo`）・`.` で終わるものなどは検索語にする。
- */
-export function urlOrSearch(input: string): string | null {
-  const s = input.trim();
-  if (s === "") return null;
-  // scheme が付いている（`://`）ものは、URL として開けるか開けないかだけ
-  if (HAS_SCHEME.test(s)) return normalizeUrl(s);
-  const oneWord = !/\s/.test(s);
-  if (oneWord && looksLikeHost(s)) {
-    const u = normalizeUrl(s);
-    if (u !== null) return u;
-  }
-  // `javascript:` などの、// の無い scheme は検索語にしない（開けないものとして断る）
-  if (oneWord && BARE_SCHEME.test(s)) return null;
-  // 長すぎる検索語は切り詰めて探す（URL ではないので、URL の長さの上限で断らない）
-  return SEARCH_URL + encodeURIComponent(s.slice(0, MAX_QUERY));
-}
-
-/** scheme の無い入力の host の部分が、URL らしいか（localhost 系か、「.」で区切った名前）。 */
-function looksLikeHost(s: string): boolean {
-  if (isLocalHost(s)) return true;
-  const host = /^[^/?#]*/.exec(s)?.[0] ?? "";
-  if (host.includes("@")) return false;
-  const name = host.replace(/:\d*$/, "");
-  if (!/^[^.\s:]+(\.[^.\s:]+)+$/.test(name)) return false;
-  // 最後の「.」の後ろが、英字 2 字以上（com・dev・日本など）か xn-- で始まる名前か、IPv4 の 4 つ組のときだけ（`1.5` は検索）
-  const last = name.slice(name.lastIndexOf(".") + 1);
-  return (
-    /^(\p{L}{2,}|xn--[a-z0-9-]+)$/iu.test(last) ||
-    /^(\d{1,3}\.){3}\d{1,3}$/.test(name)
-  );
-}
-
 /** 覚えていた表示の大きさ（百分率）を、タブの zoom にする。選べる大きさ（scale.ts の SCALES）でなければ元の大きさ。 */
 function zoomOf(percent: unknown): { zoom?: number } {
   if (typeof percent !== "number") return {};
   const z = percent / 100;
   return SCALES.includes(z) && z !== 1 ? { zoom: z } : {};
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const tab = (id: string, over: Partial<BrowserTab> = {}): BrowserTab => ({
+    id,
+    target: "@local",
+    workspace: "w1",
+    url: `https://${id}.example/`,
+    title: "",
+    ...over,
+  });
+  const state = (...tabs: BrowserTab[]): TabsState =>
+    tabs.reduce(addTab, EMPTY_TABS);
+  /** 覚える形に直し、ファイルに書いて読んだもの。 */
+  const restored = (s: TabsState) =>
+    fromStored(JSON.parse(JSON.stringify(toStored(s))));
+
+  describe("タブを変える", () => {
+    it("閉じると外れる。無いタブなら、同じものを返す", () => {
+      const s = state(tab("a"), tab("b"), tab("c"));
+      expect(closeTab(s, "b")).toStrictEqual(state(tab("a"), tab("c")));
+      expect(closeTab(s, "nope")).toBe(s);
+    });
+
+    it.each<Partial<BrowserTab>>([
+      { url: "https://x.example/", title: "X" },
+      { zoom: 1.25 },
+      { favicon: "data:image/png;base64,AAAA" }, // #237
+      {
+        loadError: { url: "https://bad.example/", reason: "other", detail: "" }, // #432
+      },
+      { detached: "detached-1" }, // #608
+    ])(
+      "%j を書き換え、消す。変わらない・無いタブなら、同じものを返す",
+      (patch) => {
+        const s = state(tab("a"), tab("b"));
+        const t = updateTab(s, "a", patch);
+        expect(t).toStrictEqual(state(tab("a", patch), tab("b")));
+        expect(updateTab(t, "a", patch)).toBe(t);
+        expect(updateTab(t, "nope", patch)).toBe(t);
+        const keys = Object.keys(patch) as (keyof BrowserTab)[];
+        const gone = Object.fromEntries(keys.map((k) => [k, undefined]));
+        const back = updateTab(t, "a", gone).tabs[0]!;
+        for (const k of keys) expect(back[k]).toBeUndefined();
+      },
+    );
+  });
+
+  it("タブの名前は、つけた名前、無ければページの題、それも無ければ host", () => {
+    const t = tab("a", { title: "Page" });
+    expect(tabTitle(t, "Mine")).toBe("Mine");
+    expect(tabTitle(t, "")).toBe("Page");
+    expect(tabTitle(tab("a"))).toBe("a.example");
+  });
+
+  describe("覚える（native 側がファイルに書く）", () => {
+    it("読み直すと、タブが戻る。favicon（#237）・読み込みの失敗（#432）・どの Window にあるか（#608）・開いた元などは書かない", () => {
+      const kept = tab("a", { title: "A", zoom: 1.25 });
+      const s = state(
+        {
+          ...kept,
+          favicon: "data:image/png;base64,AAAA",
+          loadError: { url: "https://a/?token=1", reason: "other", detail: "" },
+          detached: "detached-1",
+          opener: "b",
+          made: true,
+        },
+        tab("b", { workspace: "w2", target: "dev" }),
+      );
+      expect(toStored(s).collapsed).toStrictEqual([]);
+      expect(Object.keys(toStored(s).tabs[0]!).sort()).toStrictEqual([
+        "id",
+        "target",
+        "title",
+        "url",
+        "workspace",
+        "zoom",
+      ]);
+      expect(restored(s)).toStrictEqual(
+        state(kept, tab("b", { workspace: "w2", target: "dev" })),
+      );
+    });
+
+    it("シークレットのタブは覚えない（#204）", () => {
+      expect(
+        restored(state(tab("a"), tab("b", { incognito: true }))),
+      ).toStrictEqual(state(tab("a")));
+    });
+
+    it("表示の大きさ（#205）は百分率で書く。元の大きさと選べない値は書かない・読まない", () => {
+      const [a, b] = toStored(
+        state(tab("a", { zoom: 0.7 }), tab("b", { zoom: 1 })),
+      ).tabs;
+      expect(a!.zoom).toBe(70);
+      expect(b).not.toHaveProperty("zoom");
+      for (const zoom of [133, 100, "2"])
+        expect(
+          fromStored({ tabs: [{ ...tab("a"), zoom }] }),
+          String(zoom),
+        ).toStrictEqual(state(tab("a")));
+    });
+
+    it("形の違うもの・重なり・使えない id は捨てる", () => {
+      const a = tab("a");
+      expect(
+        fromStored({
+          tabs: [
+            { ...a, title: undefined },
+            { ...a, url: "https://b/" },
+            { ...a, id: "bad id" },
+            { ...a, id: "a/b" },
+            { ...a, id: "" },
+            { ...a, id: "n", target: 1 },
+            "x",
+          ],
+        }),
+      ).toStrictEqual(state(a));
+      expect(fromStored(null)).toStrictEqual(EMPTY_TABS);
+      expect(fromStored({ tabs: "x" })).toStrictEqual(EMPTY_TABS);
+    });
+
+    it("新しいタブの id は、native 側のラベルに使える形", () => {
+      expect(newTabId(() => 0)).toBe("t000000000000");
+      for (let i = 0; i < 20; i++) expect(validTabId(newTabId())).toBe(true);
+    });
+  });
 }

@@ -1,4 +1,4 @@
-package markdown
+package markdown_test
 
 import (
 	"slices"
@@ -6,7 +6,31 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 )
+
+// bare is the options of a document that is shown as it is written.
+var bare = markdown.Opts{
+	Mermaid:     nil,
+	Image:       nil,
+	Wrapped:     nil,
+	Exact:       nil,
+	FrontMatter: false,
+	DetailsOpen: nil,
+	DetailsHint: nil,
+	DetailsName: "",
+}
+
+// spansText is what spans say, and lineText what a row does.
+func spansText(spans []style.Span) string {
+	var sb strings.Builder
+	for _, sp := range spans {
+		sb.WriteString(sp.Text)
+	}
+	return sb.String()
+}
+
+func lineText(l style.Line) string { return spansText(l.Spans) }
 
 func TestMdWrapGraphemeWidth(t *testing.T) {
 	for _, tc := range []struct {
@@ -21,27 +45,12 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 		{text: "a ❤️x❤️", width: 4, want: []string{"a ❤️", "x❤️"}},
 		{text: "❤️", width: 1, want: []string{"❤️"}},
 	} {
-		lines := render(tc.text, tc.width, Opts{
-			Mermaid:     nil,
-			Image:       nil,
-			Wrapped:     nil,
-			Exact:       nil,
-			FrontMatter: false,
-			DetailsOpen: nil,
-			DetailsHint: nil,
-			DetailsName: "",
-			seq:         nil,
-			lex:         nil,
-		}, uncolored).Lines
+		lines := markdown.Render(tc.text, tc.width, bare).Lines
 		if len(lines) != len(tc.want) {
 			t.Fatalf("%q at width %d: %d lines, want %d", tc.text, tc.width, len(lines), len(tc.want))
 		}
 		for i, line := range lines {
-			var text strings.Builder
-			for _, sp := range line.Spans {
-				text.WriteString(sp.Text)
-			}
-			if got := text.String(); got != tc.want[i] {
+			if got := lineText(line); got != tc.want[i] {
 				t.Errorf("%q at width %d: line %d = %q, want %q", tc.text, tc.width, i, got, tc.want[i])
 			}
 		}
@@ -49,18 +58,7 @@ func TestMdWrapGraphemeWidth(t *testing.T) {
 }
 
 func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
-	lines := render("xx**❤**️z", 3, Opts{
-		Mermaid:     nil,
-		Image:       nil,
-		Wrapped:     nil,
-		Exact:       nil,
-		FrontMatter: false,
-		DetailsOpen: nil,
-		DetailsHint: nil,
-		DetailsName: "",
-		seq:         nil,
-		lex:         nil,
-	}, uncolored).Lines
+	lines := markdown.Render("xx**❤**️z", 3, bare).Lines
 	want := []style.Span{{
 		Text:      "❤️",
 		Bold:      true,
@@ -88,7 +86,7 @@ func TestMarkdownGraphemeAcrossStyles(t *testing.T) {
 // Markdown measures a control character as the stand-in it is drawn as, so
 // wrapping keeps all the text.
 func TestMarkdownMeasuresControlCharsAsDrawn(t *testing.T) {
-	text := Graphemes([]style.Span{{
+	text := []style.Span{{
 		Text:      "ab\x07cd",
 		Style:     "",
 		Bg:        "",
@@ -97,16 +95,11 @@ func TestMarkdownMeasuresControlCharsAsDrawn(t *testing.T) {
 		Underline: false,
 		Strike:    false,
 		Link:      "",
-	}})
-	if got := text.width(); got != 5 {
-		t.Errorf("width = %d, want 5", got)
-	}
-	var sb strings.Builder
-	for _, sp := range text.Spans() {
-		sb.WriteString(sp.Text)
-	}
-	if got := sb.String(); got != "ab␇cd" {
-		t.Errorf("text = %q", got)
+	}}
+	for w, want := range map[int]string{5: "ab␇cd", 6: "ab␇cd ", 4: "ab␇…"} {
+		if got := spansText(markdown.FitSpans(text, w)); got != want {
+			t.Errorf("%d cells wide: %q, want %q", w, got, want)
+		}
 	}
 }
 
@@ -115,23 +108,8 @@ func TestWrapIsSharedByPreviewAndAgentPanel(t *testing.T) {
 	text := "この関数は設定ファイルを読み込んで Config を返す。"
 	want := "この関数は設定ファイルを読み込んで|Config を返す。"
 	var rows []string
-	for _, l := range render(text, 40, Opts{
-		Mermaid:     nil,
-		Image:       nil,
-		Wrapped:     nil,
-		Exact:       nil,
-		FrontMatter: false,
-		DetailsOpen: nil,
-		DetailsHint: nil,
-		DetailsName: "",
-		seq:         nil,
-		lex:         nil,
-	}, uncolored).Lines {
-		var sb strings.Builder
-		for _, sp := range l.Spans {
-			sb.WriteString(sp.Text)
-		}
-		rows = append(rows, sb.String())
+	for _, l := range markdown.Render(text, 40, bare).Lines {
+		rows = append(rows, lineText(l))
 	}
 	if got := strings.Join(rows, "|"); got != want {
 		t.Errorf("preview = %q, want %q", got, want)

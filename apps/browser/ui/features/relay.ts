@@ -58,3 +58,70 @@ export function unrelay(
     return url;
   }
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const at3000 = {
+    local: "http://127.0.0.1:23456",
+    original: "http://localhost:3000",
+  };
+
+  describe("relayedOf", () => {
+    it("中継した（origin が変わった）ときだけ対応を作る", () => {
+      expect(
+        relayedOf("http://localhost:3000/a", "http://127.0.0.1:23456/a"),
+      ).toStrictEqual(at3000);
+      const url = "https://example.com/";
+      expect(relayedOf(url, url)).toBeNull();
+      expect(relayedOf("not a url", "http://127.0.0.1:1/")).toBeNull();
+    });
+  });
+
+  describe("unrelay", () => {
+    /** 元の URL が既定のポート */
+    const port80 = {
+      local: "http://127.0.0.1:23999",
+      original: "http://app.localhost",
+    };
+    it.each([
+      [
+        "中継の URL は、元の origin に戻す（パス・クエリ・# は残す）",
+        "http://127.0.0.1:23456/x/y?q=1#f",
+        "http://localhost:3000/x/y?q=1#f",
+      ],
+      [
+        "元の URL が既定のポートなら、ポートを付けない",
+        "http://127.0.0.1:23999/",
+        "http://app.localhost/",
+      ],
+      [
+        "ほかの origin は、そのまま",
+        "http://127.0.0.1:23457/",
+        "http://127.0.0.1:23457/",
+      ],
+    ])("%s", (_, url, want) => {
+      // URL バーでほかの URL に替えたあと、前のページに戻ることもあるので、前の中継も覚えている
+      expect(unrelay(url, [at3000, port80])).toBe(want);
+    });
+
+    it("対応の無いタブは、そのまま", () => {
+      const url = `${at3000.local}/`;
+      expect(unrelay(url, undefined)).toBe(url);
+    });
+  });
+
+  describe("addRelayed", () => {
+    it("同じ中継の origin は置き換え、ほかは残す", () => {
+      const other = {
+        local: "http://127.0.0.1:2",
+        original: "http://localhost:4000",
+      };
+      const moved = { ...at3000, original: "http://127.0.0.1:3000" };
+      expect(addRelayed(addRelayed([at3000], other), moved)).toStrictEqual([
+        other,
+        moved,
+      ]);
+    });
+  });
+}

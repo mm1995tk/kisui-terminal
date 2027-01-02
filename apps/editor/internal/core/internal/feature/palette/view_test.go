@@ -1,9 +1,11 @@
-package palette
+package palette_test
 
 import (
 	"slices"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/palette"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 )
 
@@ -17,12 +19,14 @@ func TestInViewKeepsTheSelection(t *testing.T) {
 	}
 	s.Pick(msg.S("t"), rowsOf(labels...))
 	s.Fit(nil, 40)
-	if top, rows, total := s.InView(); top != 0 || len(rows) != MaxItems || total != 30 {
+	if top, rows, total := s.InView(); top != 0 || len(rows) != palette.MaxItems || total != 30 {
 		t.Errorf("at the start: %d rows from %d of %d", len(rows), top, total)
 	}
-	s.sel = 20
+	for range 20 {
+		s.Take(key(keys.KeyDown, 0), nil)
+	}
 	top, rows, _ := s.InView()
-	if top != 21-MaxItems || len(rows) != MaxItems || rows[MaxItems-1].Label.String() != labels[20] {
+	if top != 21-palette.MaxItems || len(rows) != palette.MaxItems || rows[palette.MaxItems-1].Label.String() != labels[20] {
 		t.Errorf("further down: %d rows from %d", len(rows), top)
 	}
 	s.Pick(msg.S("t"), nil)
@@ -50,18 +54,16 @@ func TestLabel(t *testing.T) {
 }
 
 func TestMatchedCountsRunes(t *testing.T) {
-	it := Item{Label: msg.S("保存as"), Detail: msg.S(""), About: nil, matched: []int{3, 6}, index: 0, at: place{line: 0, col: 0}}
-	if got := it.Matched("保存as"); !slices.Equal(got, []int{1, 2}) {
-		t.Errorf("got %v, want [1 2]", got)
-	}
-}
-
-func TestRuneIndexes(t *testing.T) {
-	got := runeIndexes("保存as", []int{3, 6, 7})
-	if len(got) != 3 || got[0] != 1 || got[1] != 2 || got[2] != 3 {
-		t.Errorf("got %v, want [1 2 3]", got)
-	}
-	if runeIndexes("abc", nil) != nil {
-		t.Error("no offsets must give nil")
+	for typed, want := range map[string][]int{"存a": {1, 2}, "存as": {1, 2, 3}, "保": {0}, "": nil} {
+		s := newState()
+		s.Pick(msg.S("t"), rowsOf("保存as"))
+		s.Take(keys.Paste{Content: typed}, nil)
+		_, rows, _ := s.InView()
+		if len(rows) != 1 {
+			t.Fatalf("%q: %d rows", typed, len(rows))
+		}
+		if got := rows[0].Matched("保存as"); !slices.Equal(got, want) {
+			t.Errorf("%q: got %v, want %v", typed, got, want)
+		}
 	}
 }

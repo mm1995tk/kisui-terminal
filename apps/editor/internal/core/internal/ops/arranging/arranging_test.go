@@ -1,4 +1,4 @@
-package arranging
+package arranging_test
 
 import (
 	"testing"
@@ -7,6 +7,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/arranging"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/ops/opstest"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/frame"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
@@ -15,9 +16,9 @@ import (
 // arranged is how the screen on the files of a folder is arranged.
 type arranged struct {
 	opstest.Folder
-	Regions
-	TwoPanes
-	BufferPicker
+	arranging.Regions
+	arranging.TwoPanes
+	arranging.BufferPicker
 	pal *ops.Palette
 }
 
@@ -31,9 +32,9 @@ func open(t *testing.T, names ...string) arranged {
 	sides := stage.NewDiffSides(f.Files, func(*desk.Tab) (none desk.Hang) { return none })
 	return arranged{
 		Folder: f, pal: pal,
-		Regions:      NewRegions(f.Regions, f.Desk, f.Lang.Popups(), f.Status, f.UI),
-		TwoPanes:     NewTwoPanes(f.Desk, f.Files, f.Stage, sides, pal, f.Root, 160),
-		BufferPicker: NewBufferPicker(f.Desk, f.Files, pal, f.Root),
+		Regions:      arranging.NewRegions(f.Regions, f.Desk, f.Lang.Popups(), f.Status, f.UI),
+		TwoPanes:     arranging.NewTwoPanes(f.Desk, f.Files, f.Stage, sides, pal, f.Root, 160),
+		BufferPicker: arranging.NewBufferPicker(f.Desk, f.Files, pal, f.Root),
 	}
 }
 

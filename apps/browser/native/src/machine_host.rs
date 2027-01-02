@@ -5,7 +5,7 @@
 //! 待ち受けのものでない URL（ページの中のリンクの `http://vm-b.localhost:3000/` など）は、OS がこのマシン自身につなぐので、
 //! 開くと URL はほかのマシンなのに、手元のマシンのページが出る。要求を送る前に断り、画面に理由を出させる。
 //!
-//! 名前は画面が決める（apps/browser/ui/features/machineHost.ts）ので、変わるたびに受け取る。
+//! 名前は画面が決める（apps/browser/ui/features/machine_host.ts）ので、変わるたびに受け取る。
 
 use std::collections::HashMap;
 use std::sync::Mutex;

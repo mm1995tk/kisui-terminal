@@ -1,4 +1,4 @@
-package picture
+package picture_test
 
 import (
 	"bytes"
@@ -7,17 +7,19 @@ import (
 	"image"
 	"image/png"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/picture"
 )
 
 func TestFit(t *testing.T) {
-	SetCellSize(10, 20)
+	picture.SetCellSize(10, 20)
 	// a large image shrinks to the box and keeps its aspect ratio
-	pw, ph, cols, rows := Fit(2000, 1000, 50, 40)
+	pw, ph, cols, rows := picture.Fit(2000, 1000, 50, 40)
 	if pw != 500 || ph != 250 || cols != 50 || rows != 13 {
 		t.Errorf("large: %d×%d px on %d×%d cells", pw, ph, cols, rows)
 	}
 	// a small image is never enlarged
-	pw, ph, cols, rows = Fit(32, 16, 50, 40)
+	pw, ph, cols, rows = picture.Fit(32, 16, 50, 40)
 	if pw != 32 || ph != 16 || cols != 4 || rows != 1 {
 		t.Errorf("small: %d×%d px on %d×%d cells", pw, ph, cols, rows)
 	}
@@ -28,7 +30,7 @@ func TestFromData(t *testing.T) {
 	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
 		t.Fatal(err)
 	}
-	v := FromData("page.png", b.Bytes())
+	v := picture.FromData("page.png", b.Bytes())
 	if v.Err != nil || v.Format != "png" || v.Name() != "page.png" || v.Img.Bounds().Dx() != 4 {
 		t.Errorf("view = %+v", v)
 	}
@@ -49,7 +51,7 @@ func TestDecodeChecksTheSize(t *testing.T) {
 		binary.Write(&b, binary.BigEndian, crc32.ChecksumIEEE(chunk))
 		return b.Bytes()
 	}
-	v := FromData("big.png", pngOf(100000, 100000))
+	v := picture.FromData("big.png", pngOf(100000, 100000))
 	if v.Img != nil || v.Err == nil {
 		t.Fatalf("a huge image was decoded: %v", v.Err)
 	}

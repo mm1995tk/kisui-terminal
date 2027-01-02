@@ -34,11 +34,12 @@ let
       ../../.storybook
       ../../desktop/index.html
       ../../desktop/src
+      ../../desktop/tests
       # 画面のソースを読む検査（npm run lint と npm test）
       ../../oxlint.config.ts
       ../../tools/checks/window
       # App と Window の両方が使う、画面の部品と見た目
-      ../../ui-kit
+      ../../ui_kit
       # Tab に並べる App の画面のコード（apps/editor は、文字の幅の表と、shj とのやりとりの見本（テストが読む）も）
       ../../apps/browser/ui
       ../../apps/db-client/ui
@@ -51,21 +52,21 @@ let
       # npm test が拡張機能の JavaScript の型とテストも回す（テストは、受け口の許す Firefox の拡張機能の id を passkey.rs から読む）
       ../../apps/browser/extension
       ../../apps/browser/native/src/passkey.rs
-      # startupBackground.test.ts が窓の背景色を読む
+      # tools/checks/window/startup_background.ts が窓の背景色を読む
       ../../desktop/src-tauri/tauri.conf.json
-      # paneGap.test.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
+      # tools/checks/window/pane_gap.ts が、クリップボードの履歴の Window の角の丸みが画面と同じことを確かめる
       ../../desktop/native/src/clipboard_popup.rs
-      # apps/browser/ui/infrastructure/favicon.test.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
+      # apps/browser/ui/tests/page_script-favicon.ts が、native 側がページで動かす favicon のスクリプトの候補の順を確かめる（#237）
       ../../apps/browser/native/src/browser_favicon.js
-      # apps/browser/ui/infrastructure の arrowTofu.test.ts と pageFocus.test.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理を確かめる（#285）
+      # apps/browser/ui/tests/page_script-keys.ts が、ページに入れるキーのスクリプトの、豆腐を止める処理（#285）とキーが来た知らせ（#753）を確かめる
       ../../apps/browser/native/src/browser_keys.js
-      # native 側が通す項目の表（detachedMethods.test.ts が、画面の送る項目と見比べる）
+      # native 側が通す項目の表（desktop/src/features/serve_panes/detached_relay.ts のテストが、画面の送る項目と見比べる）
       ../../desktop/native/src/detached_term_methods.json
-      # apps/media-viewer/ui/features/media.test.ts が、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
+      # apps/media-viewer/ui/features/media.ts のテストが、ペインに出すファイルの種類の表（FILE_MIME）が kisui の表（fileKinds）と同じことを確かめる
       ../../apps/media-viewer/backend/kinds.go
-      # apps/browser/ui/features/loopback.test.ts が、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
+      # apps/browser/ui/features/loopback.ts のテストが、localhost の別名の付け方がプロキシ（Go）と同じことを確かめる
       ../../core/proxy/testdata/loopback.json
-      # features/workspace-context の allowedChars.test.ts と items.test.ts が、許す字の表の写しがもとの表と同じことと、
+      # features/workspace_context/shape.ts のテストが、許す字の表の写しがもとの表と同じことと、
       # 正しい形の判定が kisui・native 側と同じ答えになることを確かめる
       ../../core/contextrule/allowed.json
       ../../core/contextrule/cases.json

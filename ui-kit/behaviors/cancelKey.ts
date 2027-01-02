@@ -1,8 +1,0 @@
-// Dialog を Esc で閉じるキーの判定。DOM を使わない。
-
-import { type ComposingKeyLike, isComposingKey } from "../ime.ts";
-
-/** Dialog を閉じる Esc：かな漢字変換の Esc（変換の取り消し）は除く。 */
-export function isCancelKey(e: ComposingKeyLike): boolean {
-  return e.key === "Escape" && !isComposingKey(e);
-}

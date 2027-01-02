@@ -4,10 +4,10 @@ import type {
   ListEntry,
   Listing,
   TransferOs,
-} from "../../features/file-transfer/transfer.ts";
+} from "../../features/file_transfer/transfer.ts";
 
 /** Rust 側（transfer.rs）のエラーは `ENOENT:理由` の形。記号名と理由に分ける。 */
-export class TransferError extends Error {
+class TransferError extends Error {
   readonly code: string;
   constructor(code: string, message: string) {
     super(message);

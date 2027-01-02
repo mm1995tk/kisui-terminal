@@ -1,28 +1,18 @@
-// 左の一覧（D1）に出すものを、接続の状態とワークスペースの一覧から組み立てる。
-// 画面の仕組み（Solid）には依存しない。描くのは Sidebar.tsx。
+// サイドバーに出す行（GUI のワークスペース 1 つが 1 行。#231）と、その下のタブの行を、ワークスペースの記録とマシンの一覧から組み立てる。
+// 画面の仕組み（Solid）には依存しない。描くのは sidebar.tsx。
 //
-// 見た目は親 #271 のモックを元に、マシンの見出しをやめて Workspace band だけを 1 列に並べる（#201）。
-// 帯は GUI のワークスペース（features/workspaces/model.ts。#231）1 つが 1 つ。中のターミナルのタブがマシンの kisui serve のワークスペース（Workspace）1 つに当たる。
-// 各帯の隅にマシンの名前と状態を出す。上への固定（D3）は Sidebar.tsx、
-// マシンごとの色（D4）の決め方と保存は colors.ts。
+// 見た目は親 #271 のモックを元に、マシンの見出しをやめて Workspace band だけを 1 列に並べる（#201）。中のターミナルのタブが、
+// マシンの kisui serve のワークスペース（Workspace）1 つに当たる。その名前・色・つながりは machine_bands.ts、並びの中での位置は
+// row_position.ts。
 
 import { T } from "../../i18n/index.ts";
 import type {
   Workspace,
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
-import { LOCAL } from "../sessions/native.ts";
-import { localLabel } from "../sessions/machines.ts";
-import type { SessionState } from "../sessions/session.ts";
-import { MACHINE_COLORS } from "../sessions/colors.ts";
-import type { PageTab } from "../apps/pageTabs.ts";
+import type { PageTab } from "../apps/page_tabs.ts";
 import {
-  autoName,
-  displayName,
   refKey,
-  repTerm,
-  shownPage,
-  gwsOfTerm,
   type BrowserRef,
   type DbRef,
   type EmptyRef,
@@ -31,255 +21,21 @@ import {
   type TabRef,
   type TermRef,
 } from "./model.ts";
+import { autoName, displayName } from "./names.ts";
+import { repTerm, shownPage } from "./shown_content.ts";
+import {
+  band,
+  unsetTitle,
+  type Band,
+  type Health,
+  type MachineGroup,
+} from "./machine_bands.ts";
 import { displayTabs } from "./mixed.ts";
 
 /** GUI がフォーカスしているワークスペース（どのマシンの、どれか）。 */
 export interface WorkspaceFocus {
   target: string;
   id: WorkspaceId;
-}
-
-/** 見出しの横の丸。つながっている・つなぎ直している・それ以外。 */
-export type Health = "up" | "pending" | "down";
-
-/** フォルダが決まっていない Workspace band の名前。 */
-export const unsetTitle = (): string => T("sidebar.noFolder");
-
-/** ワークスペース 1 つ分の帯に出すもの。 */
-export interface Band {
-  id: WorkspaceId;
-  /** 帯の名前。目印（.git / .shijimi-editor/）が無いワークスペースはフォルダのパス。フォルダ未定なら unsetTitle() */
-  title: string;
-  /** ユーザーがつけた名前（無ければ ""。title は、あればこれになる） */
-  label: string;
-  /** 名前をつけていないときの title（名前のその場の入力欄の「空なら」に出す） */
-  autoTitle: string;
-  /** title がパスなら true（等幅で出す） */
-  path: boolean;
-  /** フォルダ未定か */
-  unset: boolean;
-  /** 2 行目の全文（ディレクトリ名 · ブランチ (sha)、「git なし」、同じフォルダの 2 つ目からの番号をつなげたもの）。画面は下の dir / branch / sha / note / num を別々に描くので、これはテストでの確かめ用 */
-  detail: string;
-  /** 2 行目の先頭に出すディレクトリ名。名前を変えた帯だけ（名前を変えていない帯は、1 行目がディレクトリ名）。無ければ "" */
-  dir: string;
-  /** ブランチ名。detached HEAD・git なしなら "" */
-  branch: string;
-  /** HEAD の short sha。読めなければ "" */
-  sha: string;
-  /** 「git なし」（git の無いフォルダ）。それ以外は "" */
-  note: string;
-  /** 同じフォルダの 2 つ目からの番号（「#2」）。無ければ "" */
-  num: string;
-  /** ツールチップに出すフォルダのパス（未定なら ""） */
-  root: string;
-  focused: boolean;
-}
-
-/** マシン 1 台分（見出しと、その下の帯）に出すもの。 */
-export interface MachineGroup {
-  target: string;
-  /** 見出しの文字（ローカル / 付けた名前 / ssh の行き先） */
-  label: string;
-  /** 名前を変えたり外したり切ったりできるか（「ローカル」はできない） */
-  removable: boolean;
-  /** config.toml にだけ書いたマシンか（Dialog は config.toml に書かない）。外せず、名前も変えられない */
-  fixed: boolean;
-  /** マシンの色（D4）。見出しと帯の左端の線などに使う */
-  color: string;
-  health: Health;
-  bands: Band[];
-}
-
-/** つなぎ先の表示名（名前を付けていないとき）。 */
-export const machineLabel = (t: string): string =>
-  t === LOCAL ? localLabel() : t;
-
-/** 見出しの丸の色分け。 */
-export function health(s: SessionState | undefined): Health {
-  switch (s?.kind) {
-    case "connected":
-      return "up";
-    case "connecting":
-    case "reconnecting":
-    case "installing":
-      return "pending";
-    default:
-      return "down";
-  }
-}
-
-/**
- * ワークスペース 1 つを帯にする。nth は、同じマシンで同じフォルダを指す何番目のワークスペースか（1 から）。
- * 同じフォルダのワークスペースは名前が同じになるので、2 つ目からは番号を付けて見分ける。
- * ユーザーがつけた名前（w.label）があれば、帯の名前はそれになる（番号は付けない。ブランチなどはそのまま出す）。
- */
-export function band(w: Workspace, focused: boolean, nth = 1): Band {
-  const label = w.label ?? "";
-  const auto = autoBand(w, focused, label ? 1 : nth);
-  if (!label) return auto;
-  // 名前を変えた帯は、1 行目がディレクトリ名でなくなるので、2 行目の先頭にディレクトリ名を足す
-  const dir = w.folder === null ? "" : w.name || w.folder;
-  return {
-    ...auto,
-    title: label,
-    label,
-    path: false,
-    unset: false,
-    dir,
-    detail: detailText(dir, auto.branch, auto.sha, auto.note, auto.num),
-  };
-}
-
-/** ブランチと short sha を「main (9e11274)」の形にする。ブランチが無ければ「(9e11274)」、sha が無ければブランチだけ。 */
-export function branchText(branch: string, sha: string): string {
-  if (!sha) return branch;
-  return branch ? `${branch} ${shaText(sha)}` : shaText(sha);
-}
-
-/** 名前を変えた帯の 2 行目で、ディレクトリ名とその後ろを分ける字。 */
-export const DIR_SEP = "·";
-
-/** short sha を「(9e11274)」の形にする。 */
-export const shaText = (sha: string): string => `(${sha})`;
-
-/** 2 行目の全文。ディレクトリ名は「 · 」で区切り、残りは空白でつなぐ。 */
-function detailText(
-  dir: string,
-  branch: string,
-  sha: string,
-  note: string,
-  num: string,
-): string {
-  const rest = [branchText(branch, sha), note, num].filter(Boolean).join(" ");
-  return dir && rest ? `${dir} ${DIR_SEP} ${rest}` : dir || rest;
-}
-
-function autoBand(w: Workspace, focused: boolean, nth: number): Band {
-  const num = nth > 1 ? `#${nth}` : "";
-  if (w.folder === null) {
-    return {
-      id: w.id,
-      title: unsetTitle(),
-      label: "",
-      autoTitle: unsetTitle(),
-      path: false,
-      unset: true,
-      detail: "",
-      dir: "",
-      branch: "",
-      sha: "",
-      note: "",
-      num: "",
-      root: "",
-      focused,
-    };
-  }
-  const shown = w.display || w.folder;
-  const title = w.kind === "cwd" ? shown : w.name || shown;
-  const branch = w.kind === "cwd" ? "" : (w.branch ?? "");
-  const sha = w.kind === "cwd" ? "" : (w.sha ?? "");
-  const note = w.kind === "cwd" ? T("sidebar.noGit") : "";
-  return {
-    id: w.id,
-    title,
-    label: "",
-    autoTitle: title,
-    path: w.kind === "cwd" || !w.name,
-    unset: false,
-    detail: detailText("", branch, sha, note, num),
-    dir: "",
-    branch,
-    sha,
-    note,
-    num,
-    root: w.folder,
-    focused,
-  };
-}
-
-/**
- * 一覧を組み立てる。targets はつないだ（つなごうとしている）つなぎ先で、この順に並べる。
- * 帯は kisui serve の workspace.list と同じく作った順。
- * colors はつなぎ先 → 色（colors.ts の machineColors）。無いつなぎ先は候補の最初の色にする。
- * labelOf は見出しの文字（省くと machineLabel）。
- * fixedOf は config.toml にだけ書いたマシンか（省くと全部 false）。
- */
-export function buildSidebar(
-  targets: string[],
-  states: Record<string, SessionState | undefined>,
-  workspaces: Record<string, Workspace[] | undefined>,
-  focus: WorkspaceFocus | null,
-  colors: Record<string, string> = {},
-  labelOf: (target: string) => string = machineLabel,
-  fixedOf: (target: string) => boolean = () => false,
-): MachineGroup[] {
-  return targets.map((target) => {
-    const ws = workspaces[target] ?? [];
-    const seen = new Map<string, number>();
-    const nth = ws.map((w) => {
-      if (w.folder === null || w.label) return 1; // 名前をつけたものは、番号を数えない（帯にも付けない）
-      const n = (seen.get(w.folder) ?? 0) + 1;
-      seen.set(w.folder, n);
-      return n;
-    });
-    return {
-      target,
-      label: labelOf(target),
-      removable: target !== LOCAL,
-      fixed: fixedOf(target),
-      color: colors[target] ?? MACHINE_COLORS[0],
-      health: health(states[target]),
-      bands: ws.map((w, i) =>
-        band(w, focus?.target === target && focus.id === w.id, nth[i]),
-      ),
-    };
-  });
-}
-
-/**
- * 今いるワークスペースが無いとき（起動した直後・今のワークスペースを閉じて移り先も無いとき）に入る GUI のワークスペースと、そこで出すターミナルのタブ。
- * マシンの kisui serve のフォーカス（serveFocus の順）のターミナルのタブを持つワークスペースのうち、最初のもの。無ければ undefined。
- * 今いるワークスペースがあるときは、kisui serve のフォーカスが変わっても移らない（GUI のワークスペースを決めるのは GUI。#307）。
- */
-export function gwsOfServeFocus(
-  state: GwsState,
-  serveFocus: Record<string, WorkspaceId | null | undefined>,
-): { gws: Gws; term: { target: string; ws: WorkspaceId } } | undefined {
-  for (const [target, ws] of Object.entries(serveFocus)) {
-    if (ws == null) continue;
-    const g = gwsOfTerm(state, target, ws);
-    if (g) return { gws: g, term: { target, ws } };
-  }
-  return undefined;
-}
-
-/**
- * どのマシンの kisui serve もフォーカスを持っていないとき（kisui serve が workspaces.json から戻して起動した）に、入る GUI のワークスペースと、そこで出すターミナルのタブ。
- * つながる途中のマシンと、つながったがフォーカスを尋ね終えていないマシンがあるうちは "wait"（そのマシンが覚えているフォーカスに入れるように、待つ）。
- * 失敗・切断したマシンは待たない。待たなくてよくなったら、並びで最初の、つながっている行。無ければ undefined。
- * 行が選んだターミナルのタブ（つながっているマシンのもの）を添える。ターミナルのタブが無い行は term を付けない。
- */
-export function gwsWithoutServeFocus(
-  rows: Row[],
-  machines: { health: Health; focusKnown: boolean }[],
-  /** マシン以外に待つものが済んだか（マシンへのつなぎを始め終えた・内蔵ブラウザのタブを読み終えた）。false なら "wait" */
-  ready: boolean,
-):
-  | { gws: string; term?: { target: string; ws: WorkspaceId } }
-  | "wait"
-  | undefined {
-  if (
-    !ready ||
-    machines.some(
-      (m) => m.health === "pending" || (m.health === "up" && !m.focusKnown),
-    )
-  )
-    return "wait";
-  const r = rows.find((x) => x.health === "up");
-  if (!r) return undefined;
-  return isTermless(r)
-    ? { gws: r.gws }
-    : { gws: r.gws, term: { target: r.target, ws: r.band.id } };
 }
 
 /** サイドバーの 1 行（GUI のワークスペース 1 つ）。帯に、今出しているターミナルのタブのマシンの名前・色・つながりの状態を添える。 */
@@ -331,7 +87,7 @@ export interface TabItem {
   favicon?: string;
   /**
    * ターミナルのタブ・DB のタブのマシン（ブラウザのタブ・空のタブは undefined）。マシンは Pane ごとに決まるので、タブの行には名前を
-   * 書かない。アイコンの色と、つながっていないときの丸に使う（tabMark.ts）。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
+   * 書かない。アイコンの色と、つながっていないときの丸に使う（tab_mark.ts）。種類の違う Pane を並べた Tab では、中身（members）がそれぞれ持つ
    */
   machine?: { name: string; color: string; health: Health };
   /** ターミナルのタブ・DB のタブのマシンとのつながり（ブラウザのタブは undefined）。"down" の行は薄く出す */
@@ -345,7 +101,7 @@ export interface TabItem {
    * 種類の違う Pane を並べた Tab は、中身が 1 つでも Detached Window にあれば true。Main Window にあるタブは省く
    */
   detached?: boolean;
-  /** 2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）。種類のアイコンの代わりに、分割のアイコンを出す（tabMark.ts）。Pane が 1 つなら省く */
+  /** 2 つ以上の Pane を並べた Tab（ターミナルだけを分けた Tab も）。種類のアイコンの代わりに、分割のアイコンを出す（tab_mark.ts）。Pane が 1 つなら省く */
   split?: boolean;
   /** 種類の違う Pane を並べた Tab（mixed.ts）の、中身（並びの順）。1 つだけの Tab では省く */
   members?: TabItem[];
@@ -648,84 +404,318 @@ function dbItem(r: DbRef, ctx: RowContext): TabItem {
   };
 }
 
-/**
- * サイドバーに出す行（フォーカスしているワークスペース）と、その並びの中での位置。
- * フォーカスしている行が無ければ null（ワークスペースが 1 つも無いときなど）。
- */
-export interface FocusedRow {
-  row: Row;
-  /** 並びの何番目か（1 から） */
-  index: number;
-  /** 全部でいくつか */
-  total: number;
-}
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { paneKey } = await import("./mixed.ts");
+  const { key, right, tab, workspaces } =
+    await import("../../../tests/support/workspaces.ts");
 
-/** 一覧から、フォーカスしている行を取り出す。 */
-export function focusedRow(rows: readonly Row[]): FocusedRow | null {
-  const i = rows.findIndex((r) => r.band.focused);
-  if (i < 0) return null;
-  return { row: rows[i], index: i + 1, total: rows.length };
-}
+  /** マシンの一覧にある、ターミナルのタブ */
+  const ws = (id: string, over: Partial<Workspace> = {}): Workspace => ({
+    id,
+    folder: `/src/${id}`,
+    kind: "git",
+    name: id,
+    terms: ["p1"],
+    ...over,
+  });
+  const page = (id: string, over: Partial<PageTab> = {}): [string, PageTab] => [
+    id,
+    {
+      id,
+      target: "a",
+      workspace: "",
+      url: `https://${id}.example/`,
+      title: `題 ${id}`,
+      ...over,
+    },
+  ];
+  const PROXY = { scope: "s", port: 1, machine: "a" };
+  /** マシン a（一覧に w1 と w2）はつながっていて、off は切れている。ブラウザのタブは t1 と t2。 */
+  const rowsOf = (state: GwsState, over: Partial<RowContext> = {}): Row[] =>
+    gwsRows(state, {
+      groups: [],
+      workspaces: { a: [ws("w1"), ws("w2")] },
+      focus: null,
+      browser: new Map([page("t1"), page("t2")]),
+      pageNameOf: (t) => t.title,
+      views: {},
+      labelOf: (t) => `M-${t}`,
+      colorOf: (t) => `#${t}`,
+      healthOf: (t) => (t === "off" ? "down" : "up"),
+      appTitleOf: () => "prod",
+      ...over,
+    });
+  /** タブ 1 つだけのワークスペースの、そのタブの行 */
+  const itemOf1 = (ref: TabRef, over?: Partial<RowContext>): TabItem =>
+    rowsOf(workspaces({ g: [] }, { g: { tabs: [ref] } }), over)[0].tabs
+      .items[0];
 
-/** キーで移る向き。サイドバーで下・次は "next"、上・前は "prev"。 */
-export type Step = "next" | "prev";
+  describe("ワークスペースの行", () => {
+    it("並びの順に 1 列に出し、今出しているターミナルのタブのマシンの名前・色・つながりを添える", () => {
+      const rows = rowsOf(
+        workspaces(
+          { g1: ["a:w1"], g2: ["off:w9", "a:w2"], g3: ["off:w9"] },
+          { g2: { name: "調査" } },
+        ),
+      );
+      expect(
+        rows.map((r) => [r.gws, r.target, r.machine, r.color, r.health]),
+      ).toStrictEqual([
+        ["g1", "a", "M-a", "#a", "up"],
+        // 最後に使ったタブのマシンが切れていれば、つながっているマシンのタブ
+        ["g2", "a", "M-a", "#a", "up"],
+        ["g3", "off", "M-off", "#off", "down"],
+      ]);
+      expect(
+        rows.map(({ band: b }) => [b.id, b.title, b.label, b.autoTitle, b.dir]),
+      ).toStrictEqual([
+        ["w1", "ws1", "", "ws1", "w1"],
+        ["w2", "調査", "調査", "ws2", "w2"],
+        // つながっていなければ、最後に分かった名前
+        ["w9", "ws3", "", "ws3", "w9"],
+      ]);
+    });
 
-/**
- * サイドバーの次・前のワークスペース（1 列の並びで）の id。from（今のワークスペース。キーで続けて移っている途中なら向かっている先）から数える。
- * 端では反対の端へ回る。from が無い（または並びに無い）ときは、次なら先頭、前なら末尾。ワークスペースが 1 つも無ければ null。
- */
-export function stepRow(
-  rows: readonly { gws: string }[],
-  from: string | null,
-  step: Step,
-): string | null {
-  const n = rows.length;
-  if (n === 0) return null;
-  const i = from === null ? -1 : rows.findIndex((r) => r.gws === from);
-  if (i < 0) return (step === "next" ? rows[0] : rows[n - 1]).gws;
-  return rows[(i + (step === "next" ? 1 : n - 1)) % n].gws;
-}
+    it("ターミナルのタブが無いワークスペースは、マシンの名前を出さない（#257）。空のもの（#307）は出し、出せるタブが 1 つも無いもの（内蔵ブラウザを使わない）は出さない", () => {
+      const rows = rowsOf(
+        workspaces({ g1: ["page:t1"], g2: [], g3: ["page:gone"] }),
+      );
+      expect(
+        rows.map((r) => [
+          r.gws,
+          r.target,
+          r.machine,
+          r.band.id,
+          r.band.title,
+          r.tabs.shown,
+        ]),
+      ).toStrictEqual([
+        ["g1", "", "", "g1", "ws1", key("page:t1")],
+        ["g2", "", "", "g2", "ws2", ""],
+      ]);
+      expect(rows.every(isTermless)).toBe(true);
+    });
 
-/** タブの段が、見せるかどうかを決めるときの、ある時点のタブ（#284）。 */
-export interface TabsSnapshot {
-  gws: string;
-  keys: string[];
-  shown: string;
-}
+    it("今いるワークスペースは、current。渡さなければ、フォーカスのターミナルのタブがあるもの", () => {
+      const focused = (over: Partial<RowContext>) =>
+        rowsOf(workspaces({ g1: ["a:w1"], g2: [] }), over).map((r) => [
+          r.band.focused,
+          r.tabs.focused,
+        ]);
+      const focus = { target: "a", id: "w1" };
+      expect(focused({ focus })).toStrictEqual([
+        [true, true],
+        [false, false],
+      ]);
+      expect(focused({ focus, current: "g2" })).toStrictEqual([
+        [false, false],
+        [true, true],
+      ]);
+    });
 
-/**
- * タブの段で、見える所までスクロールするタブのキー（無ければ undefined）。
- * - 初めて描いたとき・別のワークスペースに移ったとき・タブが空から一度に埋まったとき（起動直後に後から届く）：出しているタブ
- * - 出しているタブが替わったとき：出しているタブ（足したタブが出ることが多いので、足したタブより先）
- * - 出しているタブは同じで、タブが増えたとき：増えたうちの最後のタブ
- * - 減った・並べ替えただけのとき：スクロールしない
- */
-export function tabToReveal(
-  prev: TabsSnapshot | undefined,
-  now: TabsSnapshot,
-): string | undefined {
-  const shown = now.keys.includes(now.shown) ? now.shown : undefined;
-  if (!prev || prev.gws !== now.gws || prev.keys.length === 0) return shown;
-  if (prev.shown !== now.shown) return shown;
-  const added = now.keys.filter((k) => !prev.keys.includes(k));
-  return added[added.length - 1];
-}
+    it("出しているタブは、views のページ（ブラウザ・DB）、無ければ最後に使ったターミナルのタブ", () => {
+      const s = workspaces({ g1: ["a:w1", "page:t1", "db:d1"] });
+      const shown = (view?: string) =>
+        rowsOf(s, { views: view ? { g1: view } : {} })[0].tabs.shown;
+      expect(shown()).toBe(key("a:w1"));
+      expect(shown("t1")).toBe(key("page:t1"));
+      expect(shown("d1")).toBe(key("db:d1"));
+    });
+  });
 
-/**
- * 並び list の中のワークスペース gid に一番近い、サイドバーの行（rows。gid そのものは行に無くてよい）。
- * 並びで後ろの行、無ければ前の行。行が 1 つも無ければ undefined。行に出なくなった今いるワークスペースから移る先。
- */
-export function rowNear<R extends { gws: string }>(
-  list: readonly { id: string }[],
-  rows: readonly R[],
-  gid: string,
-): R | undefined {
-  const at = (id: string) => list.findIndex((g) => g.id === id);
-  const i = at(gid);
-  const others = rows.filter((r) => r.gws !== gid);
-  return (
-    others.find((r) => at(r.gws) > i) ??
-    [...others].reverse().find((r) => at(r.gws) < i) ??
-    others[0]
-  );
+  describe("タブの行", () => {
+    it("ターミナル：フォルダの行は出さず（#550）、マシンとフォルダはツールチップで見られる", () => {
+      expect(itemOf1(tab("a:w1"))).toStrictEqual({
+        key: key("a:w1"),
+        kind: "term",
+        title: "w1",
+        path: "",
+        tip: T("termTab.tip", { machine: "M-a", folder: "/src/w1" }),
+        incognito: false,
+        machine: { name: "M-a", color: "#a", health: "up" },
+        health: "up",
+        term: { target: "a", ws: "w1" },
+        closable: true,
+      });
+      expect(
+        itemOf1(tab("a:w1"), { proxiedTerm: () => true, micTerm: () => true }),
+      ).toMatchObject({ proxied: true, mic: true });
+    });
+
+    it("つながっていないマシンのターミナルは、最後に分かった名前で出す。名前が無ければ、フォルダ未定の名前", () => {
+      const off = tab("off:w9");
+      expect(itemOf1({ ...off, title: "前の名前" })).toMatchObject({
+        title: "前の名前",
+        tip: "M-off",
+        health: "down",
+      });
+      expect(itemOf1({ ...off, title: "" }).title).toBe(unsetTitle());
+    });
+
+    it("Pane を 2 つ以上並べたターミナルには、split が付く。ターミナルの場所に出す App は数えない", () => {
+      const extra = (over?: string) => ({
+        id: "x1",
+        kind: "app" as const,
+        path: "",
+        mime: "",
+        size: 0,
+        ...(over ? { over } : {}),
+      });
+      const splitOf = (w: Partial<Workspace>) =>
+        itemOf1(tab("a:w1"), { workspaces: { a: [ws("w1", w)] } }).split;
+      expect(splitOf({})).toBeUndefined();
+      expect(splitOf({ extras: [extra("p1")] })).toBeUndefined();
+      expect(splitOf({ extras: [extra()] })).toBe(true);
+      expect(splitOf({ terms: ["p1", "p2"] })).toBe(true);
+    });
+
+    it("ブラウザ：付けた名前、無ければページの名前。2 行目とツールチップは URL", () => {
+      const plain: TabItem = {
+        key: key("page:t1"),
+        kind: "browser",
+        tab: "t1",
+        title: "題 t1",
+        path: "https://t1.example/",
+        tip: "https://t1.example/",
+        incognito: false,
+        closable: true,
+      };
+      expect(itemOf1(tab("page:t1"))).toStrictEqual(plain);
+      const marks = { incognito: true, proxy: PROXY, favicon: "data:x" };
+      expect(
+        itemOf1(
+          { ...tab("page:t1"), name: "メモ" },
+          { browser: new Map([page("t1", { ...marks, ask: {} as never })]) },
+        ),
+      ).toStrictEqual({
+        ...plain,
+        title: "メモ",
+        incognito: true,
+        proxied: true,
+        pageAsk: true,
+        favicon: "data:x",
+      });
+    });
+
+    it("DB（#347）：App が知らせた名前。名前を付ければそれで、2 行目に App の名前。マシンは、接続を書いたマシン", () => {
+      const plain: TabItem = {
+        key: key("db:d1"),
+        kind: "db",
+        tab: "d1",
+        title: "prod",
+        path: "",
+        tip: T("dbTab.tip", { connection: "prod", machine: "M-dev" }),
+        incognito: false,
+        machine: { name: "M-dev", color: "#dev", health: "up" },
+        health: "up",
+        closable: true,
+      };
+      expect(itemOf1(tab("db:d1"))).toStrictEqual(plain);
+      expect(itemOf1({ ...tab("db:d1"), name: "main" })).toStrictEqual({
+        ...plain,
+        title: "main",
+        path: "prod",
+      });
+    });
+
+    it("空のタブ：付けた名前、無ければ「空のタブ」", () => {
+      expect(itemOf1(tab("empty:e1")).title).toBe(T("emptyTab.name"));
+      expect(itemOf1({ ...tab("empty:e1"), name: "n" }).title).toBe("n");
+    });
+
+    it("種類で分けず、開いた順に出す。もう無いブラウザのタブは出さず、Detached Window にあるタブには印を付ける（#614）", () => {
+      const s = workspaces({ g1: ["page:t1", "a:w1", "page:gone", "db:d1"] });
+      const [r] = rowsOf(s, { detached: (ref) => ref.kind === "term" });
+      expect(r.tabs.items.map((i) => [i.key, i.detached])).toStrictEqual([
+        [key("page:t1"), undefined],
+        [key("a:w1"), true],
+        [key("db:d1"), undefined],
+      ]);
+    });
+  });
+
+  describe("種類の違う Pane を並べた Tab の行（#753）", () => {
+    const at = (
+      over: Partial<RowContext> = {},
+      name?: string,
+      term = "a:w1" as const,
+    ) =>
+      rowsOf(
+        workspaces(
+          { g1: [term, "page:t1"] },
+          {
+            g1: {
+              mixed: [
+                {
+                  id: "m1",
+                  tree: right(paneKey("a", "w1", "p1"), key("page:t1")),
+                  ...(name ? { name } : {}),
+                },
+              ],
+            },
+          },
+        ),
+        over,
+      )[0].tabs;
+
+    it("1 行にまとめ、どの中身を出していても、その行が出しているタブになる", () => {
+      const t = at({ views: { g1: "t1" } });
+      expect(t.items.length).toBe(1);
+      expect(t.items[0]).toMatchObject({
+        key: key("a:w1"),
+        kind: "term",
+        title: "w1",
+        split: true,
+        closable: true,
+      });
+      expect(t.items[0].members?.map((m) => m.key)).toStrictEqual([
+        key("a:w1"),
+        key("page:t1"),
+      ]);
+      expect([t.shown, t.active]).toStrictEqual([key("a:w1"), key("page:t1")]);
+      expect(at().active).toBe(key("a:w1"));
+      expect(at({}, "作業").items[0].title).toBe("作業");
+    });
+
+    it("行に出さない中身の名前も、ツールチップで見られる", () => {
+      const tip = T("termTab.tip", { machine: "M-a", folder: "/src/w1" });
+      expect(at().items[0].tip).toBe(`w1: ${tip}\n題 t1: https://t1.example/`);
+    });
+
+    it("中身のどれか 1 つに印があれば、行にも付く。薄く出すのは、どの中身もつながっていないときだけ", () => {
+      const marked = at({
+        micTerm: () => true,
+        detached: (ref) => ref.kind === "browser",
+        healthOf: () => "down",
+        browser: new Map([
+          page("t1", { incognito: true, proxy: PROXY, ask: {} as never }),
+        ]),
+      }).items[0];
+      expect(marked).toMatchObject({
+        incognito: true,
+        proxied: true,
+        mic: true,
+        pageAsk: true,
+        detached: true,
+      });
+      expect(marked.health).toBeUndefined();
+      const both = workspaces(
+        { g1: ["a:w1", "db:d1"] },
+        {
+          g1: {
+            mixed: [
+              {
+                id: "m1",
+                tree: right(paneKey("a", "w1", "p1"), key("db:d1")),
+              },
+            ],
+          },
+        },
+      );
+      expect(
+        rowsOf(both, { healthOf: () => "down" })[0].tabs.items[0].health,
+      ).toBe("down");
+    });
+  });
 }

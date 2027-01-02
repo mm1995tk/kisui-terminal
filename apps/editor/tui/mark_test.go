@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 
 // mark sends "shj mark add" to a as the control socket does and fails the
 // test when it is refused.
-func mark(t *testing.T, a *App, path, line, text string) {
+func mark(t *testing.T, a *testApp, path, line, text string) {
 	t.Helper()
 	ch := make(chan core.CtlAnswer, 1)
 	a.Update(core.CtlCall{Req: core.CtlRequest{

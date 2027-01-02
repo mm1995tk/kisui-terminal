@@ -2,7 +2,7 @@
 // 描き直す。DOM にも Solid にも触らない。
 
 import { applyParts, type Held } from "./held.ts";
-import { never } from "./never.ts";
+import { keysOf } from "./view_tree.ts";
 import {
   VERSION,
   type Bar,
@@ -14,7 +14,6 @@ import {
   type NodesMsg,
   type Popup,
   type TerminalDo,
-  type TextView,
   type TreeNode,
   type View,
 } from "../../schema/wire.ts";
@@ -220,10 +219,10 @@ export class EditorStore {
       case "fieldComplete":
       case "fieldPicked":
       case "fieldEscaped":
-        // ここには来ない（fieldLink.ts が先に受ける）
+        // ここには来ない（field_link.ts が先に受ける）
         return;
       case "asking":
-        return; // 届いたことだけに意味がある（closeAsk.ts）
+        return; // 届いたことだけに意味がある（close_ask.ts）
       case "image":
         this.images.set(m.blob, m.data && `data:image/png;base64,${m.data}`);
         ch.images.add(m.blob);
@@ -279,54 +278,132 @@ export class EditorStore {
   }
 }
 
-/** v の中の、文章と木の key。 */
-function keysOf(v: View | null): string[] {
-  switch (v?.kind) {
-    case "text":
-    case "tree":
-      return v.key === undefined ? [] : [v.key];
-    case "split":
-      return [...keysOf(v.first), ...keysOf(v.second)];
-    case "list":
-    case undefined:
-      return [];
-    default:
-      return never(v);
-  }
-}
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const hello = { t: "hello", v: 1 };
+  const text = (key: string): View => ({ kind: "text", key, id: key });
+  const main = (view: View) => ({ t: "main", view });
+  const row = (no: number) => ({ no, w: 1, t: [{ s: "x" }] });
+  /** 文章 k の行。id は、どの文章か */
+  const lines = (id: string, ...parts: unknown[]) => ({
+    t: "lines",
+    key: "k",
+    id,
+    total: 9,
+    wide: 3,
+    from: 0,
+    parts,
+  });
+  /** つながって、ms を当てたもの。 */
+  const store = (...ms: unknown[]) => {
+    const s = new EditorStore();
+    return { s, ch: s.apply([hello, ...ms]) };
+  };
 
-/** v の中の、最初の木の key。 */
-export function firstTree(v: View | null): string | undefined {
-  if (v?.kind === "split") return firstTree(v.first) ?? firstTree(v.second);
-  return v?.kind === "tree" ? v.key : undefined;
-}
+  describe("EditorStore", () => {
+    it("形は、変わったものだけを知らせる。空の slice は空の並びにし、知らない種類は読み飛ばす", () => {
+      const { ch } = store(
+        { t: "head", bars: null },
+        main(text("k")),
+        { t: "popups", popups: null },
+        { t: "いつか足す種類" },
+      );
+      expect(ch.shapes).toStrictEqual({
+        head: [],
+        main: text("k"),
+        popups: [],
+      });
+      expect(ch.fresh).toBe(true);
+    });
 
-/** 今いる区画（panes で分けていれば active の側）の形。 */
-export function activePane(main: View | null): View | null {
-  if (main?.kind !== "split" || main.border !== "panes") return main;
-  return main.active === 1 ? main.second : main.first;
-}
+    it("違う版の shj のメッセージは当てない", () => {
+      const s = new EditorStore();
+      const ch = s.apply([
+        { t: "hello", v: 2 },
+        { t: "head", bars: null },
+      ]);
+      expect(s.ready).toBe(false);
+      expect(ch.shapes).toStrictEqual({});
+    });
 
-/** v の中の、今いる文章。差分では、左右のうちカーソルのある側。 */
-export function activeText(v: View | null): TextView | undefined {
-  if (v?.kind !== "split") return v?.kind === "text" ? v : undefined;
-  const [here, other] =
-    v.active === 1 ? [v.second, v.first] : [v.first, v.second];
-  return activeText(here) ?? activeText(other);
-}
+    it("使い回した行は、番号がずれても中身は同じもの。別の文章に替わったら知らせる", () => {
+      const { s } = store(lines("a", { lines: [row(0), row(-1), row(1)] }));
+      const was = s.text("k")!.rows;
+      const ch = s.apply([
+        lines("a", { lines: [row(0)] }, { row: 0, n: 3, shift: 1 }),
+      ]);
+      const now = s.text("k")!.rows;
+      expect(now.map((r) => r.no)).toStrictEqual([0, 1, -1, 2]);
+      expect(now[1]!.line).toBe(was[0]!.line);
+      expect(now[2]).toBe(was[1]);
+      expect([...ch.texts]).toStrictEqual([["k", false]]);
+      expect([
+        ...s.apply([lines("b", { lines: [row(0)] })]).texts,
+      ]).toStrictEqual([["k", true]]);
+    });
 
-/** v の中の、キーを受けている文章（カーソルを描くもの）。 */
-export function focusedText(v: View | null): TextView | undefined {
-  if (!v) return undefined;
-  switch (v.kind) {
-    case "text":
-      return v.edit?.focused ? v : undefined;
-    case "split":
-      return focusedText(v.first) ?? focusedText(v.second);
-    case "tree":
-    case "list":
-      return undefined;
-    default:
-      return never(v);
-  }
+    it("画面から消えた文章は忘れ、残った文章は持ったまま。もう一度始まったら、全部忘れる。忘れた行を使い回せと言われたら lost", () => {
+      const { s } = store(
+        main(text("k")),
+        lines("a", { lines: [row(0), row(1)] }),
+      );
+      const kept = lines("a", { row: 0, n: 2 });
+      s.apply([
+        main({
+          kind: "split",
+          border: "panes",
+          first: text("k"),
+          second: text("n"),
+          active: 0,
+        } as View),
+      ]);
+      expect(s.apply([kept]).lost).toBe(false);
+      for (const forget of [main(text("n")), hello]) {
+        s.apply([main(text("k")), lines("a", { lines: [row(0), row(1)] })]);
+        s.apply([forget]);
+        expect(s.text("k")).toBeUndefined();
+        expect(s.apply([kept]).lost).toBe(true);
+      }
+    });
+
+    it("木の項目も、使い回す", () => {
+      const nodes = (...parts: unknown[]) => ({
+        t: "nodes",
+        key: "files",
+        parts,
+      });
+      const node = (n: string) => ({ depth: 0, label: { s: n } });
+      const { s } = store(
+        nodes({ nodes: [node("a"), node("b")] }),
+        nodes({ row: 1, n: 1 }, { nodes: [node("c")] }),
+      );
+      expect(s.nodes("files").map((n) => n.label.s)).toStrictEqual(["b", "c"]);
+    });
+
+    it("外への頼みは、届いた順に渡す", () => {
+      const { s, ch } = store(
+        { t: "copy", text: "a" },
+        { t: "terminal", do: "toggle", env: ["SOCKET=/a=b"] },
+        { t: "title", path: "x.go", dirty: true, folder: "work" },
+        { t: "title", path: "", dirty: false },
+        { t: "scroll", key: "k", top: 3, left: 0, n: 7 },
+        { t: "readClipboard", n: 2 },
+        { t: "copied" },
+        { t: "borders", borders: { side: 0.3, tree: 0 } },
+        { t: "image", blob: "b", data: "AA" },
+      );
+      expect(ch.outside).toStrictEqual([
+        { do: "copy", text: "a" },
+        { do: "terminal", act: "toggle", text: "", env: { SOCKET: "/a=b" } },
+        { do: "title", path: "x.go", dirty: true, folder: "work" },
+        { do: "title", path: "", dirty: false, folder: "" },
+        { do: "readClipboard", n: 2 },
+        { do: "copied" },
+        { do: "borders", shares: { side: 0.3, tree: 0 } },
+      ]);
+      expect([...ch.scrolls]).toStrictEqual([["k", { top: 3, left: 0, n: 7 }]]);
+      expect([...ch.images]).toStrictEqual(["b"]);
+      expect(s.image("b")).toBe("data:image/png;base64,AA");
+    });
+  });
 }

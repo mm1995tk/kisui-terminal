@@ -24,12 +24,12 @@ import {
   isOpenableUrl,
   urlClickAction,
   type OpenUrlExternally,
-} from "#desktop/features/urlOpen.ts";
+} from "#desktop/features/url_open.ts";
 import type { Workspaces } from "#desktop/features/workspaces/controller.ts";
 import { addPage } from "#desktop/features/workspaces/membership.ts";
 import { gwsOfBrowser, gwsOfTerm } from "#desktop/features/workspaces/model.ts";
 import { fromAlias, isLoopback, portOfUrl, toAlias } from "./loopback.ts";
-import { toLoadError } from "./loadError.ts";
+import { toLoadError } from "./load_error.ts";
 import {
   hostNames,
   openedAt,
@@ -37,14 +37,14 @@ import {
   shownOn,
   type NamedMachine,
   writtenNames,
-} from "./machineHost.ts";
-import { createPageWaiters } from "./pageWaiters.ts";
-import { isNewTab, NEW_TAB_URL } from "./newTab.ts";
+} from "./machine_host.ts";
+import { createPageWaiters } from "./page_waiters.ts";
+import { isNewTab, NEW_TAB_URL } from "./new_tab.ts";
 import type { BrowserOs, RefusedMove, TabPopup } from "./os.ts";
-import { withOrigin, type PageAnswer, type PageAskEvent } from "./pageAsk.ts";
+import { withOrigin, type PageAnswer, type PageAskEvent } from "./page_ask.ts";
 import { addRelayed, relayedOf, unrelay, type Relayed } from "./relay.ts";
 import { addTab, newTabId, updateTab, type BrowserTab } from "./tabs.ts";
-import type { BrowserTabs } from "./tabsStore.ts";
+import type { BrowserTabs } from "./tabs-store.ts";
 
 /** ページを作ってもらうのを待つ時間の上限（#616）。過ぎたら、作れなかったことにする。 */
 const PREPARE_TIMEOUT_MS = 30_000;
@@ -68,7 +68,7 @@ export function createPages(deps: {
   mac: boolean;
   browserTabs: BrowserTabs;
   workspaces: Workspaces;
-  /** 設定に書いたマシン（URL のホストに書く名前を決める。machineHost.ts） */
+  /** 設定に書いたマシン（URL のホストに書く名前を決める。machine_host.ts） */
   machines: () => readonly NamedMachine[];
   /** URL を手元の外部ブラウザで開く */
   openUrlExternally: OpenUrlExternally;
@@ -162,7 +162,7 @@ export function createPages(deps: {
     unprepare(id);
     waiters.failed(id);
   };
-  /** タブ id のページができるのを待つ（できたら true。pageWaiters.ts。作ったばかりのタブを Detached Window へ移す。detachNew） */
+  /** タブ id のページができるのを待つ（できたら true。page_waiters.ts。作ったばかりのタブを Detached Window へ移す。detachNew） */
   const whenPage = (id: string): Promise<boolean> =>
     waiters.wait(
       id,
@@ -200,7 +200,7 @@ export function createPages(deps: {
   });
   /**
    * タブ → これまで使った中継の origin と元の origin（リモートのマシンの localhost 系を `kisui relay` の中継で開いたタブだけ。#203）。
-   * タブはマシンの名前の付いた URL（machineHost.ts）を覚えて入力欄に出し、ページから届く中継の URL はそれに戻してから書く（apps/browser/ui/features/relay.ts）。
+   * タブはマシンの名前の付いた URL（machine_host.ts）を覚えて入力欄に出し、ページから届く中継の URL はそれに戻してから書く（apps/browser/ui/features/relay.ts）。
    * 戻る・進むで前の中継の URL に戻ることもあるので、対応は足すだけにし、捨てるのはタブを閉じたときだけ
    */
   const relays = new Map<string, readonly Relayed[]>();
@@ -342,7 +342,7 @@ export function createPages(deps: {
     return tab.id;
   }
   /**
-   * 新しいタブのページのタブを開く（空のタブ（リーダーの n）の「ブラウザ」「シークレット」。#238）。URL は聞かず、URL が空のタブ（newTab.ts）を
+   * 新しいタブのページのタブを開く（空のタブ（リーダーの n）の「ブラウザ」「シークレット」。#238）。URL は聞かず、URL が空のタブ（new_tab.ts）を
    * 足して出す。検索欄とブックマークの中身は NewTabPage が描く（出たら検索欄にキーがある）。今のタブの URL の書き換えは、ページの上の URL バー（#232）
    */
   function openNewTab(
@@ -433,7 +433,7 @@ export function createPages(deps: {
     if (shown) focusTerminal();
   }
 
-  // ---- ページの問い（alert()・confirm()・prompt()。pageAsk.ts） ----
+  // ---- ページの問い（alert()・confirm()・prompt()。page_ask.ts） ----
   /** 問いの帯にキーを向ける関数（タブの id →。画面（BrowserApp）が渡す） */
   const askFocus = new Map<string, () => void>();
   /** 問いが出た・無くなった。 */
@@ -668,7 +668,7 @@ export function createPages(deps: {
     onCleanup(() => offs.forEach((f) => f()));
     onMount(async () => {
       // 覚えていたタブを読むのは、知らせを全部聞き始めてから。読み終えると、前の起動で Detached Window にあったタブを開き直し始める
-      // （restoreDetached.ts）。聞き始める前にタブが移ると、移ったこと（onTabDetached）が届かず、どちらの Window にもページが出ない
+      // （restore_detached.ts）。聞き始める前にタブが移ると、移ったこと（onTabDetached）が届かず、どちらの Window にもページが出ない
       offs.push(
         ...(await Promise.all([
           onTabPage((e) => {

@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -21,15 +21,15 @@ import (
 
 func TestNewRequiresName(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	n := len(a.desk.All())
+	n := len(inside(a).Desk.All())
 	a.ExecCommand("new")
-	if len(a.desk.All()) != n || !a.status.Bad() {
-		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(a.desk.All()), a.status.Bad())
+	if len(inside(a).Desk.All()) != n || !inside(a).Status.Bad() {
+		t.Fatalf(":new without a name must fail: tabs=%d err=%v", len(inside(a).Desk.All()), inside(a).Status.Bad())
 	}
 	a.ExecCommand("new sub/foo.go")
-	tb := a.desk.CurText()
-	want := filepath.Join(a.root, "sub", "foo.go")
-	if len(a.desk.All()) != n+1 || tb.Buf.Path != want {
+	tb := a.Facts().Cur.Text()
+	want := filepath.Join(a.Facts().Root, "sub", "foo.go")
+	if len(inside(a).Desk.All()) != n+1 || tb.Buf.Path != want {
 		t.Fatalf("path = %q, want %q", tb.Buf.Path, want)
 	}
 	pressKeys(a, "i", "x")
@@ -44,11 +44,11 @@ func TestNewRequiresName(t *testing.T) {
 // was open.
 func TestAutoSaveWaitsForQuestion(t *testing.T) {
 	type question struct {
-		ask           func(a *State)
+		ask           func(a *editor)
 		discard, keep []string // the keys that answer
 	}
-	press := func(ks ...string) func(a *State) {
-		return func(a *State) {
+	press := func(ks ...string) func(a *editor) {
+		return func(a *editor) {
 			for _, k := range ks {
 				if k == "ctrl+q" {
 					a.Update(keys.Key{Code: 'q', Mod: keys.ModCtrl, ShiftedCode: 0, BaseCode: 0, Text: "", Repeat: false})
@@ -59,17 +59,17 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 		}
 	}
 	for name, q := range map[string]question{
-		"closing the pane":           {ask: func(a *State) { a.Apply(a.Leaving().AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
+		"closing the pane":           {ask: func(a *editor) { a.Apply(a.Leaving().AskQuit) }, discard: []string{"y"}, keep: []string{"n"}},
 		"Ctrl+Q":                     {ask: press("ctrl+q"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space b d":                  {ask: press("space", "b", "d"), discard: []string{"y"}, keep: []string{"esc"}},
 		"Space q q, then Space q Q":  {ask: press("space", "q", "q"), discard: []string{"space", "q", "Q"}, keep: []string{"esc"}},
 		"Space b D, then each alone": {ask: press("space", "b", "D"), discard: []string{"space", "b", "d", "y"}, keep: []string{"esc"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			edited := func() (a *State, tb *desk.Tab, onDisk func() string) {
+			edited := func() (a *editor, tb *desk.Tab, onDisk func() string) {
 				a = newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
-				tb = a.desk.CurText()
+				tb = a.Facts().Cur.Text()
 				path := tb.Buf.Path
 				return a, tb, func() string { b, _ := os.ReadFile(path); return string(b) }
 			}
@@ -105,18 +105,18 @@ func TestAutoSaveWaitsForQuestion(t *testing.T) {
 }
 
 // byOtherThanKeys are ways to change the status line without a key.
-var byOtherThanKeys = map[string]func(a *State){
-	"a paste": func(a *State) { a.Update(keys.Paste{Content: "p"}) },
-	"shj exec": func(a *State) {
+var byOtherThanKeys = map[string]func(a *editor){
+	"a paste": func(a *editor) { a.Update(keys.Paste{Content: "p"}) },
+	"shj exec": func(a *editor) {
 		a.Update(event.CtlCall{Req: ctl.Request{Cmd: "exec", Line: "tree", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	},
-	"shj exec that is refused": func(a *State) {
+	"shj exec that is refused": func(a *editor) {
 		a.Update(event.CtlCall{Req: ctl.Request{Cmd: "exec", Line: "nosuch", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
 	},
-	"the menu of the file tree": func(a *State) {
+	"the menu of the file tree": func(a *editor) {
 		a.Apply(func() []event.Effect {
-			i := slices.IndexFunc(a.explorer.Flat(), func(n *explorer.Node) bool { return !n.IsDir() })
-			return a.Tree().Do(i, shape.NodeID(a.root, a.explorer.Flat()[i]), filetree.NodeCopyName)
+			i := slices.IndexFunc(inside(a).Explorer.Flat(), func(n *explorer.Node) bool { return !n.IsDir() })
+			return a.Tree().Do(i, shape.NodeID(a.Facts().Root, inside(a).Explorer.Flat()[i]), filetree.NodeCopyName)
 		})
 	},
 }
@@ -130,7 +130,7 @@ func TestAutoSaveAfterRefusalIsGone(t *testing.T) {
 			t.Run(strings.Join(leaf, " ")+", then "+name, func(t *testing.T) {
 				a := newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
-				tb := a.desk.CurText()
+				tb := a.Facts().Cur.Text()
 				due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 				pressKeys(a, leaf...)
 				if a.Update(due); !tb.Buf.Dirty {
@@ -156,13 +156,13 @@ func TestAutoSaveWaitsUntilAnswered(t *testing.T) {
 			t.Run(strings.Join(ask, " ")+", then "+name, func(t *testing.T) {
 				a := newCoreWithText(t, "one\n")
 				pressKeys(a, "i", "x", "esc")
-				tb := a.desk.CurText()
+				tb := a.Facts().Cur.Text()
 				due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 				pressKeys(a, ask...)
 				act(a)
 				a.Update(due)
-				if a.ask.Current() == nil || !tb.Buf.Dirty {
-					t.Fatalf("asked %v, unsaved %v", a.ask.Current(), tb.Buf.Dirty)
+				if inside(a).Ask.Current() == nil || !tb.Buf.Dirty {
+					t.Fatalf("asked %v, unsaved %v", inside(a).Ask.Current(), tb.Buf.Dirty)
 				}
 				pressKeys(a, "n")
 				if a.Update(due); tb.Buf.Dirty {
@@ -178,10 +178,10 @@ func TestAutoSaveWaitsUntilAnswered(t *testing.T) {
 func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	a.Update(event.CtlCall{Req: ctl.Request{Cmd: "exec", Line: "bca", Op: "", Path: "", Text: "", Stops: nil}, Reply: nil})
-	if !dicttest.Is(a.status.Msg(), dict.Dict.CloseUnsavedMany) {
-		t.Fatalf("the status line says %v", a.status.Msg())
+	if !dicttest.Is(inside(a).Status.Msg(), dict.Dict.CloseUnsavedMany) {
+		t.Fatalf("the status line says %v", inside(a).Status.Msg())
 	}
 	if a.Update(event.AutoSaveDue{SaveDue: desk.Due(tb)}); tb.Buf.Dirty {
 		t.Error("not saved")
@@ -192,7 +192,7 @@ func TestAutoSaveGoesOnAfterAgentIsRefused(t *testing.T) {
 func TestAutoSaveAfterQuickAnswer(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 	a.Apply(a.Leaving().AskQuit)
 	pressKeys(a, "n")
@@ -206,11 +206,11 @@ func TestAutoSaveAfterQuickAnswer(t *testing.T) {
 func TestAutoSaveGoesOnWhileDeleting(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	pressKeys(a, "i", "x", "esc")
-	tb := a.desk.CurText()
+	tb := a.Facts().Cur.Text()
 	due := event.AutoSaveDue{SaveDue: desk.Due(tb)}
 	a.SetFocus(regions.FocusExplorer)
-	a.explorer.Reveal(tb.Buf.Path)
-	if pressKeys(a, "d"); !a.ask.Asking() {
+	inside(a).Explorer.Reveal(tb.Buf.Path)
+	if pressKeys(a, "d"); !inside(a).Ask.Asking() {
 		t.Fatal("deleting is not asked about")
 	}
 	a.Update(due)

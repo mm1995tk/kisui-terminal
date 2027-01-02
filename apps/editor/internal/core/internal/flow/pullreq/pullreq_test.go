@@ -1,4 +1,4 @@
-package pullreq
+package pullreq_test
 
 import (
 	"os"
@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/review"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
@@ -24,25 +25,25 @@ import (
 
 // waits is the pull requests of num on the desk of an editor, with n comments on it that
 // are not sent.
-func waits(t *testing.T, num, n int) (*State, *desk.State) {
+func waits(t *testing.T, num, n int) (*pullreq.State, *desk.State) {
 	t.Helper()
 	root := t.TempDir()
-	s := New(root, worktree.Repo{Top: root, Branch: "feature"})
+	s := pullreq.New(root, worktree.Repo{Top: root, Branch: "feature"})
 	d := desk.New(desk.Place{Root: root, Top: root, Single: false}, nil)
 	pr := pull(num)
 	s.ReviewDid(&d, nil)
 	s.DiffDid(&d, d.Diff().Show(gitdiff.BasePR, gitdiff.RightWork, pr))
 	for range n {
-		s.review.CommentOnFile("a.txt", pr, you)
+		s.Review().CommentOnFile("a.txt", pr, dict.Current().ReviewYou)
 		write(&s, "mine")
 	}
 	return &s, &d
 }
 
 // write writes text in the comment editor and ends it.
-func write(s *State, text string) {
-	s.review.Composer().Input().SetValue(text)
-	s.review.Key(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+func write(s *pullreq.State, text string) {
+	s.Review().Composer().Input().SetValue(text)
+	s.Review().Key(keys.Key{Code: keys.KeyEnter, Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
 }
 
 func pull(num int) *prdata.Info {
@@ -65,16 +66,16 @@ func pull(num int) *prdata.Info {
 }
 
 // comes has pull request num found by the host.
-func comes(s *State, d *desk.State, num int) []Outcome {
+func comes(s *pullreq.State, d *desk.State, num int) []pullreq.Outcome {
 	g := d.Diff()
 	g.Compare(num, gitdiff.RightWork)
-	return s.Take(d, Found{Seq: g.PrSeq(), Num: num, Refresh: false, Right: gitdiff.RightWork, Pr: pull(num)})
+	return s.Take(d, pullreq.Found{Seq: g.PrSeq(), Num: num, Refresh: false, Right: gitdiff.RightWork, Pr: pull(num)})
 }
 
 // asked is the question among outs, nil when there is none.
-func asked(outs []Outcome) *Ask {
+func asked(outs []pullreq.Outcome) *pullreq.Ask {
 	for _, o := range outs {
-		if q, ok := o.(Ask); ok {
+		if q, ok := o.(pullreq.Ask); ok {
 			return &q
 		}
 	}
@@ -97,7 +98,7 @@ func TestCommentsNotSentAreAskedAbout(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s, d := waits(t, 7, c.n)
 			if c.writing {
-				s.review.CommentOnFile("a.txt", pull(7), you)
+				s.Review().CommentOnFile("a.txt", pull(7), dict.Current().ReviewYou)
 			}
 			q := asked(comes(s, d, c.num))
 			got := ""
@@ -118,15 +119,15 @@ func TestAnswerAboutTheCommentsNotSent(t *testing.T) {
 		t.Fatal("not asked")
 	}
 	q.OnNo()
-	if s.OpenWaiting(d); s.review.Num() != 7 || d.Diff().Pr().Number != 7 {
-		t.Errorf("after no: the review of #%d, #%d compared with", s.review.Num(), d.Diff().Pr().Number)
+	if s.OpenWaiting(d); s.Review().Num() != 7 || d.Diff().Pr().Number != 7 {
+		t.Errorf("after no: the review of #%d, #%d compared with", s.Review().Num(), d.Diff().Pr().Number)
 	}
-	if outs := q.OnYes(); len(outs) != 1 || outs[0] != (Trust{}) {
+	if outs := q.OnYes(); len(outs) != 1 || outs[0] != (pullreq.Trust{}) {
 		t.Fatalf("after yes: %#v", outs)
 	}
 	s.OpenWaiting(d)
-	if n, _ := s.review.Discards(0); s.review.Num() != 8 || d.Diff().Pr().Number != 8 || n != 0 {
-		t.Errorf("after yes: the review of #%d with %d comments, #%d compared with", s.review.Num(), n, d.Diff().Pr().Number)
+	if n, _ := s.Review().Discards(0); s.Review().Num() != 8 || d.Diff().Pr().Number != 8 || n != 0 {
+		t.Errorf("after yes: the review of #%d with %d comments, #%d compared with", s.Review().Num(), n, d.Diff().Pr().Number)
 	}
 }
 
@@ -145,6 +146,21 @@ func fakeGlab(t *testing.T, answer func(method, endpoint string) (string, error)
 	var calls []glabfake.Call
 	t.Cleanup(prhost.StubGlab(glabfake.Runner(t, answer, &calls)))
 	return &calls
+}
+
+// sent is what comes of sending o from the folder root.
+func sent(t *testing.T, root string, o review.Send) pullreq.Sent {
+	t.Helper()
+	s, d := pullreq.New(root, worktree.Repo{Top: root, Branch: ""}), desk.New(desk.Place{Root: root, Top: root, Single: false}, nil)
+	outs := s.ReviewDid(&d, []review.Outcome{o})
+	if len(outs) != 1 {
+		t.Fatalf("outcomes %#v", outs)
+	}
+	m, ok := outs[0].(pullreq.Run).Do().(pullreq.Sent)
+	if !ok {
+		t.Fatal("something else than a sending was run")
+	}
+	return m
 }
 
 // A review GitLab took without the request for changes is a sent review here,
@@ -186,20 +202,20 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 		{what: "the user cannot be read", reviewers: "", failOn: "GET user"},
 	} {
 		fakeGlab(t, glabfake.NewWith(c.reviewers, c.failOn).Answer)
-		m := send(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads})
+		m := sent(t, root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads})
 		if m.Err != nil || !dicttest.Is(m.Done, dict.Dict.GitLabNotRequested) || len(m.Threads) != 1 {
 			t.Errorf("%s: the end of sending is %+v", c.what, m)
 		}
 	}
 	// taken: the usual words
 	fakeGlab(t, glabfake.New().Answer)
-	if m := send(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
+	if m := sent(t, root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
 		t.Errorf("a request GitLab took: the end of sending is %+v", m)
 	}
 	// a comment and an approval do not ask who requested changes
 	for _, event := range []review.Verdict{review.CommentOnly, review.Approve} {
 		calls := fakeGlab(t, glabfake.NewWith(`[]`, "").Answer)
-		if m := send(root, review.Send{PR: pr, Verdict: event, Body: "body", Threads: nil}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
+		if m := sent(t, root, review.Send{PR: pr, Verdict: event, Body: "body", Threads: nil}); m.Err != nil || !dicttest.Is(m.Done, dict.Dict.ReviewSubmitted) {
 			t.Errorf("%s: the end of sending is %+v", event, m)
 		}
 		for _, call := range *calls {
@@ -210,7 +226,7 @@ func TestGitLabRequestNotTaken(t *testing.T) {
 	}
 	// a failure stays a failure
 	fakeGlab(t, glabfake.NewWith(`[]`, "POST projects/42/merge_requests/7/draft_notes/bulk_publish").Answer)
-	if m := send(root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err == nil {
+	if m := sent(t, root, review.Send{PR: pr, Verdict: review.RequestChanges, Body: "body", Threads: threads}); m.Err == nil {
 		t.Errorf("a failed send: the end of sending is %+v", m)
 	}
 }
@@ -226,7 +242,7 @@ func TestFailedCheckoutPutsTheChangesBack(t *testing.T) {
 	git := func(args ...string) string {
 		t.Helper()
 		cmd := exec.Command("git", args...)
-		cmd.Dir = s.root
+		cmd.Dir = d.Top()
 		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -238,16 +254,16 @@ func TestFailedCheckoutPutsTheChangesBack(t *testing.T) {
 	git("config", "user.name", "t") // the stash is a commit
 	git("config", "user.email", "t@t")
 	git("commit", "-q", "--allow-empty", "-m", "base")
-	if err := os.WriteFile(filepath.Join(s.root, "new.txt"), []byte("mine\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(d.Top(), "new.txt"), []byte("mine\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	outs := s.Checkout(d, pull(8), true, gitdiff.RightWork)
-	i := slices.IndexFunc(outs, func(o Outcome) bool { _, ok := o.(Run); return ok })
+	i := slices.IndexFunc(outs, func(o pullreq.Outcome) bool { _, ok := o.(pullreq.Run); return ok })
 	if i < 0 {
 		t.Fatalf("outcomes = %#v", outs)
 	}
-	ended, ok := outs[i].(Run).Do().(CheckedOut)
+	ended, ok := outs[i].(pullreq.Run).Do().(pullreq.CheckedOut)
 	if !ok || ended.Err == nil {
 		t.Fatalf("the checkout ended with %+v", ended)
 	}
@@ -266,21 +282,32 @@ func TestFailedCheckoutPutsTheChangesBack(t *testing.T) {
 // the base are not in the file, also when it has lines with the same numbers.
 func TestSuggestionStartsFromTheHead(t *testing.T) {
 	s, d := waits(t, 7, 0)
-	path := filepath.Join(s.root, "a.txt")
+	path := filepath.Join(d.Top(), "a.txt")
 	if err := os.WriteFile(path, []byte("one\ntwo\nthree\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := suggestFrom(d, "a.txt", prline.Line(prline.Head, 2)); got != nil {
+	// suggested is what Ctrl+S puts in the comment on the lines at, which is not sent yet.
+	suggested := func(at prline.Range) string {
+		t.Helper()
+		s.Review().OpenCard(&prdata.Thread{
+			ID: "", Path: "a.txt", Lines: at, File: false, Resolved: false, Outdated: false, Pending: true,
+			Comments: []prdata.Comment{{Author: "", Body: "", Created: time.Time{}}},
+		}, "a.txt")
+		s.ReviewDid(d, []review.Outcome{review.EditAsked{}})
+		s.Review().Key(keys.Key{Code: 's', Mod: keys.ModCtrl, Text: "", ShiftedCode: 0, BaseCode: 0, Repeat: false})
+		return s.Review().Composer().Input().Value()
+	}
+	if got := suggested(prline.Line(prline.Head, 2)); got != "" {
 		t.Errorf("the file is not open: %q", got)
 	}
 	if _, ok := d.Open(path); !ok {
 		t.Fatal("not opened")
 	}
-	if got := suggestFrom(d, "a.txt", prline.Lines(prline.Head, 2, 3)); !slices.Equal(got, []string{"two", "three"}) {
-		t.Errorf("lines 2-3 of the head: %q", got)
+	if got, want := suggested(prline.Lines(prline.Head, 2, 3)), "```suggestion\ntwo\nthree\n```\n"; got != want {
+		t.Errorf("lines 2-3 of the head: %q, want %q", got, want)
 	}
-	if got := suggestFrom(d, "a.txt", prline.Lines(prline.Base, 2, 3)); got != nil {
-		t.Errorf("lines 2-3 of the base gave the lines %q of the file", got)
+	if got := suggested(prline.Lines(prline.Base, 2, 3)); got != "" {
+		t.Errorf("lines 2-3 of the base gave %q", got)
 	}
 }
 
@@ -304,7 +331,7 @@ func TestReload(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			s, d := waits(t, 7, 0)
 			d.Diff().Show(c.base, c.right, c.pr)
-			*review.PartsForTest(&s.review).Sync = c.sync
+			*review.PartsForTest(s.Review()).Sync = c.sync
 			if got := reads(s.Reload(d)); !slices.Equal(got, []string{c.want}) {
 				t.Errorf("read %q, want %q", got, c.want)
 			}
@@ -316,18 +343,18 @@ func TestReload(t *testing.T) {
 }
 
 // reads names what the work among outs reads or runs.
-func reads(outs []Outcome) []string {
+func reads(outs []pullreq.Outcome) []string {
 	var got []string
 	for _, o := range outs {
-		if r, ok := o.(Run); ok {
+		if r, ok := o.(pullreq.Run); ok {
 			switch r.Do().(type) {
-			case Changes:
+			case pullreq.Changes:
 				got = append(got, "list")
-			case Found:
+			case pullreq.Found:
 				got = append(got, "pull request")
-			case Pulled:
+			case pullreq.Pulled:
 				got = append(got, "pull")
-			case OfBranch, List, CheckedOut, Reviewed, Viewed, Sent:
+			case pullreq.OfBranch, pullreq.List, pullreq.CheckedOut, pullreq.Reviewed, pullreq.Viewed, pullreq.Sent:
 				got = append(got, "something else")
 			}
 		}

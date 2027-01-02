@@ -1,4 +1,4 @@
-package vt
+package vt_test
 
 import (
 	"bytes"
@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/vt"
 )
 
-func newT(cols, rows int) (*Term, *bytes.Buffer) {
+func newT(cols, rows int) (*vt.Term, *bytes.Buffer) {
 	var reply bytes.Buffer
-	return New(Options{
+	return vt.New(vt.Options{
 		Cols:       cols,
 		Rows:       rows,
 		Reply:      &reply,
@@ -18,8 +20,8 @@ func newT(cols, rows int) (*Term, *bytes.Buffer) {
 	}), &reply
 }
 
-func snap(t *Term) *Snapshot {
-	snapshot := Snapshot{
+func snap(t *vt.Term) *vt.Snapshot {
+	snapshot := vt.Snapshot{
 		Cols:          0,
 		Rows:          0,
 		Cells:         nil,
@@ -30,7 +32,7 @@ func snap(t *Term) *Snapshot {
 		Scrollback:    0,
 		Top:           0,
 		Title:         "",
-		Modes: Modes{
+		Modes: vt.Modes{
 			AppCursor:   false,
 			AltScreen:   false,
 			Bracketed:   false,
@@ -45,7 +47,7 @@ func snap(t *Term) *Snapshot {
 }
 
 // rowText joins the characters of row y; wide characters count once.
-func rowText(s *Snapshot, y int) string {
+func rowText(s *vt.Snapshot, y int) string {
 	var sb strings.Builder
 	for _, c := range s.Cells[y] {
 		if c.Width == 0 {
@@ -152,7 +154,7 @@ func TestScrollbackKeepsLinesThatScrolledOff(t *testing.T) {
 }
 
 func TestScrollbackLimit(t *testing.T) {
-	term := New(Options{
+	term := vt.New(vt.Options{
 		Cols:       5,
 		Rows:       2,
 		Scrollback: 10,
@@ -164,7 +166,7 @@ func TestScrollbackLimit(t *testing.T) {
 	if n := term.Scrollback(); n < 10 || n > 13 {
 		t.Fatalf("scrollback = %d", n)
 	}
-	off := New(Options{
+	off := vt.New(vt.Options{
 		Cols:       5,
 		Rows:       2,
 		Scrollback: -1,
@@ -196,7 +198,7 @@ func TestSGR(t *testing.T) {
 	term.Write([]byte("\x1b[1;31ma\x1b[38;5;200;48;2;1;2;3mb\x1b[38:2::9:8:7mc\x1b[0md\x1b[7;4me"))
 	s := snap(term)
 	a, b, c, d, e := s.Cells[0][0], s.Cells[0][1], s.Cells[0][2], s.Cells[0][3], s.Cells[0][4]
-	if i, _ := a.FG.Index(); i != 1 || a.Attr != AttrBold {
+	if i, _ := a.FG.Index(); i != 1 || a.Attr != vt.AttrBold {
 		t.Errorf("a: %+v", a)
 	}
 	if i, _ := b.FG.Index(); i != 200 {
@@ -211,7 +213,7 @@ func TestSGR(t *testing.T) {
 	if !d.FG.IsDefault() || d.Attr != 0 {
 		t.Errorf("d: %+v", d)
 	}
-	if e.Attr != AttrReverse|AttrUnderline {
+	if e.Attr != vt.AttrReverse|vt.AttrUnderline {
 		t.Errorf("e: %+v", e)
 	}
 }
@@ -290,12 +292,12 @@ func TestModes(t *testing.T) {
 	term, _ := newT(10, 3)
 	term.Write([]byte("\x1b[?1h\x1b[?2004h\x1b[?1002h\x1b[?1006h"))
 	m := term.Modes()
-	if !m.AppCursor || !m.Bracketed || m.Mouse != MouseDrag || !m.MouseSGR {
+	if !m.AppCursor || !m.Bracketed || m.Mouse != vt.MouseDrag || !m.MouseSGR {
 		t.Fatalf("modes = %+v", m)
 	}
 	term.Write([]byte("\x1b[?2004l\x1b[?1002l"))
 	m = term.Modes()
-	if m.Bracketed || m.Mouse != MouseOff {
+	if m.Bracketed || m.Mouse != vt.MouseOff {
 		t.Fatalf("modes = %+v", m)
 	}
 }
@@ -363,15 +365,18 @@ func TestRepeatAndTabs(t *testing.T) {
 }
 
 func TestEncodeMouse(t *testing.T) {
+	asks := map[vt.MouseMode]string{ // what a program sends to ask for the mouse
+		vt.MouseOff: "", vt.MouseClick: "\x1b[?1000h", vt.MouseDrag: "\x1b[?1002h", vt.MouseAny: "\x1b[?1003h",
+	}
 	cases := []struct {
 		name string
-		mode MouseMode
+		mode vt.MouseMode
 		sgr  bool
-		ev   MouseEvent
+		ev   vt.MouseEvent
 		want string
 	}{
-		{name: "off", mode: MouseOff, sgr: true, ev: MouseEvent{
-			Button: ButtonLeft,
+		{name: "off", mode: vt.MouseOff, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
 			Action: 0,
 			X:      0,
 			Y:      0,
@@ -379,8 +384,8 @@ func TestEncodeMouse(t *testing.T) {
 			Alt:    false,
 			Ctrl:   false,
 		}, want: ""},
-		{name: "sgr press", mode: MouseClick, sgr: true, ev: MouseEvent{
-			Button: ButtonLeft,
+		{name: "sgr press", mode: vt.MouseClick, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
 			X:      4,
 			Y:      9,
 			Action: 0,
@@ -388,17 +393,17 @@ func TestEncodeMouse(t *testing.T) {
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[<0;5;10M"},
-		{name: "sgr release", mode: MouseClick, sgr: true, ev: MouseEvent{
-			Button: ButtonLeft,
-			Action: MouseRelease,
+		{name: "sgr release", mode: vt.MouseClick, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
+			Action: vt.MouseRelease,
 			X:      4,
 			Y:      9,
 			Shift:  false,
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[<0;5;10m"},
-		{name: "sgr wheel", mode: MouseClick, sgr: true, ev: MouseEvent{
-			Button: WheelUp,
+		{name: "sgr wheel", mode: vt.MouseClick, sgr: true, ev: vt.MouseEvent{
+			Button: vt.WheelUp,
 			X:      0,
 			Y:      0,
 			Action: 0,
@@ -406,8 +411,8 @@ func TestEncodeMouse(t *testing.T) {
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[<64;1;1M"},
-		{name: "sgr ctrl right", mode: MouseClick, sgr: true, ev: MouseEvent{
-			Button: ButtonRight,
+		{name: "sgr ctrl right", mode: vt.MouseClick, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonRight,
 			Ctrl:   true,
 			Action: 0,
 			X:      0,
@@ -415,44 +420,44 @@ func TestEncodeMouse(t *testing.T) {
 			Shift:  false,
 			Alt:    false,
 		}, want: "\x1b[<18;1;1M"},
-		{name: "motion ignored in click mode", mode: MouseClick, sgr: true, ev: MouseEvent{
-			Button: ButtonLeft,
-			Action: MouseMotion,
+		{name: "motion ignored in click mode", mode: vt.MouseClick, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
+			Action: vt.MouseMotion,
 			X:      0,
 			Y:      0,
 			Shift:  false,
 			Alt:    false,
 			Ctrl:   false,
 		}, want: ""},
-		{name: "drag motion", mode: MouseDrag, sgr: true, ev: MouseEvent{
-			Button: ButtonLeft,
-			Action: MouseMotion,
+		{name: "drag motion", mode: vt.MouseDrag, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
+			Action: vt.MouseMotion,
 			X:      1,
 			Y:      0,
 			Shift:  false,
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[<32;2;1M"},
-		{name: "bare motion needs any", mode: MouseDrag, sgr: true, ev: MouseEvent{
-			Button: ButtonNone,
-			Action: MouseMotion,
+		{name: "bare motion needs any", mode: vt.MouseDrag, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonNone,
+			Action: vt.MouseMotion,
 			X:      0,
 			Y:      0,
 			Shift:  false,
 			Alt:    false,
 			Ctrl:   false,
 		}, want: ""},
-		{name: "any motion", mode: MouseAny, sgr: true, ev: MouseEvent{
-			Button: ButtonNone,
-			Action: MouseMotion,
+		{name: "any motion", mode: vt.MouseAny, sgr: true, ev: vt.MouseEvent{
+			Button: vt.ButtonNone,
+			Action: vt.MouseMotion,
 			X:      0,
 			Y:      0,
 			Shift:  false,
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[<35;1;1M"},
-		{name: "legacy press", mode: MouseClick, sgr: false, ev: MouseEvent{
-			Button: ButtonLeft,
+		{name: "legacy press", mode: vt.MouseClick, sgr: false, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
 			X:      1,
 			Y:      2,
 			Action: 0,
@@ -460,17 +465,17 @@ func TestEncodeMouse(t *testing.T) {
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[M" + string([]byte{32, 34, 35})},
-		{name: "legacy release", mode: MouseClick, sgr: false, ev: MouseEvent{
-			Button: ButtonLeft,
-			Action: MouseRelease,
+		{name: "legacy release", mode: vt.MouseClick, sgr: false, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
+			Action: vt.MouseRelease,
 			X:      0,
 			Y:      0,
 			Shift:  false,
 			Alt:    false,
 			Ctrl:   false,
 		}, want: "\x1b[M#!!"},
-		{name: "legacy out of range", mode: MouseClick, sgr: false, ev: MouseEvent{
-			Button: ButtonLeft,
+		{name: "legacy out of range", mode: vt.MouseClick, sgr: false, ev: vt.MouseEvent{
+			Button: vt.ButtonLeft,
 			X:      300,
 			Action: 0,
 			Y:      0,
@@ -480,7 +485,12 @@ func TestEncodeMouse(t *testing.T) {
 		}, want: ""},
 	}
 	for _, c := range cases {
-		got := string(encodeMouse(c.mode, c.sgr, c.ev))
+		term, _ := newT(20, 5)
+		term.Write([]byte(asks[c.mode]))
+		if c.sgr {
+			term.Write([]byte("\x1b[?1006h"))
+		}
+		got := string(term.EncodeMouse(c.ev))
 		if got != c.want {
 			t.Errorf("%s: got %q want %q", c.name, got, c.want)
 		}
@@ -564,7 +574,7 @@ func TestOSC52LargeCopy(t *testing.T) {
 
 func TestOSC52TooLargeIsReported(t *testing.T) {
 	term, _ := newT(10, 3)
-	term.Write([]byte("\x1b]52;c;" + strings.Repeat("A", maxOSCData) + "\x07"))
+	term.Write([]byte("\x1b]52;c;" + strings.Repeat("A", 2<<20) + "\x07"))
 	if c, ok := term.TakeClipboard(); !ok || !c.TooLarge || c.Text != "" {
 		t.Fatalf("TakeClipboard = ok=%v TooLarge=%v len=%d; want TooLarge", ok, c.TooLarge, len(c.Text))
 	}

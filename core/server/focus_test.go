@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/kisui-terminal/core/apphost"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
 // waitCwd は、ターミナル id のシェルの cwd が dir になるまで待つ（serve が見回りで読むまで）。
-func waitCwd(t *testing.T, srv *Server, id, dir string) {
+func waitCwd(t *testing.T, srv *testServer, id, dir string) {
 	t.Helper()
 	waitFor(t, "cwd "+dir, func() bool { return termCwd(t, srv, id) == dir })
 }
@@ -33,10 +33,10 @@ func TestHelloHasPaneFocus(t *testing.T) {
 	var r struct {
 		Capabilities []string `json:"capabilities"`
 	}
-	if err := c.Call(context.Background(), "session.hello", hello(Protocol.Major), &r); err != nil {
+	if err := c.Call(context.Background(), "session.hello", hello(server.Protocol.Major), &r); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(r.Capabilities, CapPaneFocus) {
+	if !slices.Contains(r.Capabilities, server.CapPaneFocus) {
 		t.Errorf("capabilities: %v", r.Capabilities)
 	}
 }
@@ -174,7 +174,7 @@ func TestSplitReadsCwdOfAskedPaneAgain(t *testing.T) {
 	t.Setenv("HOME", home)
 	_, sub := project(t)
 	// 見回りを止めておく（起動のときの 1 回のあとは、ほぼ読まない）
-	srv, sock := startWith(t, func(o *Options) { o.CwdInterval = 1 << 40 })
+	srv, sock := startWith(t, func(o *server.Options) { o.CwdInterval = 1 << 40 })
 	c, nt := termClient(t, sock)
 	id, first := createWS(t, c)
 	cd(t, c, first, sub)
@@ -238,10 +238,7 @@ func TestPaneCwd(t *testing.T) {
 		t.Errorf("without workspaceId: %v", err)
 	}
 	// シェルが動いているのに今読めないときは、前に読めた値では答えずに not_found
-	srv.swapProg(t, first, func(p apphost.Program) apphost.Program {
-		p.ReadFolder = func() (string, bool) { return p.State().Folder, false }
-		return p
-	})
+	srv.fake(first).hideCwd()
 	_, err := cwd(map[string]any{"workspaceId": id, "pane": first})
 	if rpcCode(err) != rpc.CodeNotFound {
 		t.Errorf("pane.cwd while the cwd cannot be read: %v", err)

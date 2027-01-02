@@ -1,12 +1,14 @@
-package scene
+package scene_test
 
 import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/statusline"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/flow/pullreq"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/scene"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/worktree"
 )
 
@@ -14,16 +16,16 @@ import (
 // that is before the keys of the marks, which diff mode has in another row.
 func TestMessageOfTheStatusLine(t *testing.T) {
 	x, _ := shown(t, "one\n")
-	pulls := pullreq.New(x.desk.Top(), worktree.Repo{Top: "", Branch: ""})
+	from, pulls := partsOf(x), pullreq.New(x.desk.Top(), worktree.Repo{Top: "", Branch: ""})
 	said := statusline.State{}
-	line := StatusLine{
-		Texts: x, Keys: nil, Lang: nil, Trust: nil, Pulls: &pulls, Line: &said,
+	line := scene.StatusLine{
+		Texts: x.Texts, Keys: from.Keys, Lang: from.Lang, Trust: new(trust.State), Pulls: &pulls, Line: &said,
 		Focus: regions.FocusEditor, Asking: false, Mark: msg.S("m:mark"), Version: "",
 	}
 	check := func(when, want string, wantBad, wantKeys bool) {
 		t.Helper()
-		if m, bad, keys := line.message(); m.String() != want || bad != wantBad || keys != wantKeys {
-			t.Errorf("%s: %q, bad %v, keys %v", when, m.String(), bad, keys)
+		if s := line.Status(); s.Msg.String() != want || s.MsgErr != wantBad || s.Keys != wantKeys {
+			t.Errorf("%s: %q, bad %v, keys %v", when, s.Msg, s.MsgErr, s.Keys)
 		}
 	}
 	check("on a mark", "m:mark", false, true)

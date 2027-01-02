@@ -335,9 +335,6 @@ func (t *Panel) selCols(row int) (s0, s1 int) {
 	return s0, s1
 }
 
-// Selected reports whether text of the shell is selected (and drawn so).
-func (t *Panel) Selected() bool { return t.sel.on }
-
 // Selecting reports whether a drag that selects text is in progress.
 func (t *Panel) Selecting() bool { return t.sel.dragging }
 
@@ -446,14 +443,9 @@ func (t *Panel) Pointer(msg mouse.Event, inBody bool) PointerResult {
 }
 
 // renderVTRow turns one emulator row into an SGR-styled string w cells wide.
-// cursorX is the column of the cursor, or -1.
-func renderVTRow(cells []vt.Cell, w, cursorX int) string {
-	return renderVTRowSel(cells, w, cursorX, 0, 0)
-}
-
-// renderVTRowSel is renderVTRow with the columns [s0, s1) drawn reversed, as
-// selected.
-func renderVTRowSel(cells []vt.Cell, w, cursorX, s0, s1 int) string {
+// cursorX is the column of the cursor, or -1. The columns [s0, s1) are drawn
+// reversed, as selected.
+func renderVTRow(cells []vt.Cell, w, cursorX, s0, s1 int) string {
 	var sb strings.Builder
 	type style struct {
 		fg, bg vt.Color

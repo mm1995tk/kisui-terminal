@@ -44,7 +44,7 @@ func (x Texts) DiffOf(t *desk.Tab) *desk.DiffView {
 func (x Texts) At(t *desk.Tab, p buffer.Pos) view.AtText {
 	return view.AtText{
 		ID: t.Path(), Row: x.desk.RowAt(t, p.Row, x.Hang(t)), Rows: 1,
-		Col: buffer.VisualCol(t.Buf.Lines[p.Row], p.Col), Above: false,
+		Col: t.Buf.VisualCol(p), Above: false,
 	}
 }
 
@@ -62,7 +62,7 @@ func (x Texts) AtBase(t *desk.Tab, p buffer.Pos) view.AtText {
 func atBase(t *desk.Tab, dv *desk.DiffView, base *buffer.Buffer, p buffer.Pos) view.AtText {
 	return view.AtText{
 		ID: shape.BasePaneID(t.Path()), Row: dv.OldRow(p.Row), Rows: 1,
-		Col: buffer.VisualCol(base.Lines[p.Row], p.Col), Above: false,
+		Col: base.VisualCol(p), Above: false,
 	}
 }
 

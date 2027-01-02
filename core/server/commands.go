@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"path/filepath"
+	"time"
 
 	"github.com/mm1995tk/kisui-terminal/core/ctl"
 	"github.com/mm1995tk/kisui-terminal/core/internal/rpc"
@@ -17,6 +18,10 @@ import (
 func (s *Server) primarySocketPath() string {
 	return filepath.Join(filepath.Dir(s.opts.SocketPath), ctl.ServePrimaryName)
 }
+
+// personWait は、Window の前の人が決めることのある、ペインの中のコマンドの頼みの答えを待つ時間。コーディングエージェントがコマンドを待つ時間
+// （2 分のものが多い）より短くして、時間切れを理由と一緒に返せるようにする（kisui db propose の dbProposeWait と同じ考え）。
+const personWait = 90 * time.Second
 
 // commandsDeps は、この serve を、頼みを受ける所に渡す形にする。
 func (s *Server) commandsDeps() commands.Deps {
@@ -34,6 +39,7 @@ func (s *Server) commandsDeps() commands.Deps {
 		Targets:    h,
 		AppCommand: s.appCommand,
 		Window:     h,
+		PersonWait: personWait,
 		Serving:    h,
 	}
 }

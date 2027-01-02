@@ -96,7 +96,10 @@ func (r runeCells) add(ms []schema.Mark, from, to int, color core.Style) []schem
 // goes as a span with its width.
 func (lm Liner) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut bool) {
 	rs = runeCells{runes: nil, at: []int{0}}
-	cells := 0
+	cells, tab := 0, core.UsualTabWidth
+	if e := lm.Text.Edit; e != nil {
+		tab = e.TabWidth
+	}
 	for _, s := range l.Spans {
 		if l.Dim {
 			s.Style = core.StyleDim
@@ -126,7 +129,7 @@ func (lm Liner) spans(l core.PaneLine) (out []schema.Span, rs runeCells, cut boo
 			for i, r := range chars {
 				switch {
 				case lm.Text.Edit != nil || r == '\t':
-					w += core.RuneWidth(r, cells+w)
+					w += core.RuneWidth(r, cells+w, tab)
 				case i == 0:
 					w = drawn
 				}

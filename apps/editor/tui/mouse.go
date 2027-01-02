@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"time"
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
@@ -97,7 +98,7 @@ func (a *App) HandleMouse(msg mouse.Event) []core.Effect {
 		return a.passiveMotion(l, msg)
 	}
 	shiftSideways := msg.Shift && a.inEditorText(l, msg) // Shift turns the vertical wheel sideways, over the text only
-	if !a.ptr.wheelAxis.allow(msg, shiftSideways) {
+	if !a.ptr.wheelAxis.Allow(msg, shiftSideways, time.Now()) {
 		return nil
 	}
 	if effs, taken := a.core.HoverPointer().Point(act, a.overHover(l, x, y)); taken {

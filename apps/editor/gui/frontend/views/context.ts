@@ -2,15 +2,15 @@
 import { createContext, useContext, type Accessor } from "solid-js";
 
 import type { Shares } from "../features/borders.ts";
-import type { Typed } from "../features/fieldParts.ts";
-import type { FieldLink } from "../features/fieldLink.ts";
+import type { Typed } from "../features/field-parts.ts";
+import type { FieldLink } from "../features/field_link.ts";
 import type { Box, Cell } from "../features/geometry.ts";
 import type { EditorStore } from "../features/store.ts";
-import type { SavedScroll } from "../features/textScroll.ts";
+import type { SavedScroll } from "../features/text_scroll.ts";
 import type { Border, Hint, ToEditor } from "../../schema/wire.ts";
-import type { CaretField } from "./createCaret.ts";
+import type { CaretField } from "./create_caret.ts";
 import type { SpanMaker } from "./spans.ts";
-import type { TextSurface } from "./textSurface.ts";
+import type { TextSurface } from "./text_surface.ts";
 
 /** 置いてある文章 1 つ。 */
 export interface PlacedText {
@@ -77,7 +77,7 @@ export interface EditorUi {
   field: FieldMode | undefined;
 }
 
-/** エディタの画面を、ほかの App の中の欄として描くときの違い（EditorField.tsx）。 */
+/** エディタの画面を、ほかの App の中の欄として描くときの違い（editor_field.tsx）。 */
 export interface FieldMode {
   label: string;
   /** 空のときに薄く出す字。出さない間は空 */

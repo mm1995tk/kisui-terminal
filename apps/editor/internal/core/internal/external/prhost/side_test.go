@@ -1,134 +1,82 @@
-package prhost
+package prhost_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/external/prhost/glabfake"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prdata"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/prline"
 )
 
 // The place of a thread as GitHub gives it.
-func TestGhLines(t *testing.T) {
-	n := func(i int) *int { return &i }
-	for _, c := range []struct {
-		side        string
-		start, line *int
-		want        prline.Range
-	}{
-		{side: "RIGHT", start: nil, line: n(7), want: prline.Line(prline.Head, 7)},
-		{side: "LEFT", start: nil, line: n(7), want: prline.Line(prline.Base, 7)},
-		{side: "LEFT", start: n(5), line: n(7), want: prline.Lines(prline.Base, 5, 7)},
-		{side: "RIGHT", start: n(7), line: n(7), want: prline.Line(prline.Head, 7)},
-		{side: "LEFT", start: nil, line: nil, want: prline.None(prline.Base)},
-	} {
-		if got := ghLines(c.side, c.start, c.line); got != c.want {
-			t.Errorf("ghLines(%s) = %+v, want %+v", c.side, got, c.want)
-		}
+func TestGitHubThreadLines(t *testing.T) {
+	type threadCase struct {
+		place string
+		want  prline.Range
 	}
-}
-
-// Where a line of the base is in a diff, as GitLab names lines.
-func TestGlLineOfBase(t *testing.T) {
-	// old: 1 a, 2 b, 3 c, 4 d, 5 e, 6 f, 7 g, 8 h, 9 i, 10 j, 11 k, 12 l
-	// new: a, B1, B2 (for b), c, d, e, f, g, h, i (j removed), k, l, M
-	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n\\ No newline at end of file\n"
-	for line, want := range map[int]glLine{
-		1: {
-			new:     1,
-			old:     1,
-			added:   false,
-			removed: false,
-		},
-		2: {
-			new:     2,
-			old:     2,
-			removed: true,
-			added:   false,
-		}, // the new side stands before B1 there
-		3: {
-			new:     4,
-			old:     3,
-			added:   false,
-			removed: false,
-		},
-		5: {
-			new:     6,
-			old:     5,
-			added:   false,
-			removed: false,
-		}, // between the hunks
-		9: {
-			new:     10,
-			old:     9,
-			added:   false,
-			removed: false,
-		},
-		10: {
-			new:     11,
-			old:     10,
-			removed: true,
-			added:   false,
-		},
-		11: {
-			new:     11,
-			old:     11,
-			added:   false,
-			removed: false,
-		},
-		20: {
-			new:     21,
-			old:     20,
-			added:   false,
-			removed: false,
-		}, // past the diff
-	} {
-		if got := glLineOf(text, prline.Base, line); got != want {
-			t.Errorf("base line %d = %+v, want %+v", line, got, want)
-		}
+	cases := []threadCase{
+		{place: `"diffSide":"RIGHT","startLine":null,"line":7`, want: prline.Line(prline.Head, 7)},
+		{place: `"diffSide":"LEFT","startLine":null,"line":7`, want: prline.Line(prline.Base, 7)},
+		{place: `"diffSide":"LEFT","startLine":5,"line":7`, want: prline.Lines(prline.Base, 5, 7)},
+		{place: `"diffSide":"RIGHT","startLine":7,"line":7`, want: prline.Line(prline.Head, 7)},
+		{place: `"diffSide":"LEFT","startLine":null,"line":null`, want: prline.None(prline.Base)},
 	}
-	if got := glLineOf("", prline.Base, 4); got != (glLine{
-		new:     4,
-		old:     4,
-		added:   false,
-		removed: false,
-	}) {
-		t.Errorf("no diff: %+v", got)
+	var nodes []string
+	for _, c := range cases {
+		nodes = append(nodes, `{"id":"T","path":"a",`+c.place+`,"subjectType":"LINE","comments":{"nodes":[{"body":"x"}]}}`)
+	}
+	stubGH(t, func(req map[string]any) string {
+		if strings.Contains(req["query"].(string), "reviewThreads") {
+			return `{"data":{"node":{"reviewThreads":{"nodes":[` + strings.Join(nodes, ",") + `]}}}}`
+		}
+		return `{"data":{}}`
+	})
+	info := prdata.Info{
+		ID:          "PR",
+		Number:      0,
+		Title:       "",
+		URL:         "",
+		HeadRefOid:  "",
+		HeadRefName: "",
+		BaseRefName: "",
+		State:       "",
+		IsDraft:     false,
+		Author: struct {
+			Login string "json:\"login\""
+		}{Login: ""},
+		Host: "",
+	}
+	d, err := prhost.LoadReview(t.TempDir(), &info)
+	if err != nil || len(d.Threads) != len(cases) {
+		t.Fatalf("%d threads, %v", len(d.Threads), err)
+	}
+	for i, c := range cases {
+		if got := d.Threads[i].Lines; got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.place, got, c.want)
+		}
 	}
 }
 
 // The place GitLab is given for a thread on the base: a removed line by its
 // old number alone, an unchanged line by both, as from the head.
 func TestGitLabPositionOfBaseLines(t *testing.T) {
-	h := gitlabHost{root: t.TempDir()}
-	refs := glDiffRefs{BaseSha: "BASE", StartSha: "START", HeadSha: "HEAD"}
-	text := "@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n"
-	diffs := map[string]glFileDiff{"a.go": {
-		OldPath:   "a.go",
-		NewPath:   "a.go",
-		Diff:      text,
-		Collapsed: false,
-		TooLarge:  false,
-	}}
+	root := glRepo(t)
+	diff, _ := json.Marshal("@@ -1,4 +1,5 @@\n a\n-b\n+B1\n+B2\n c\n d\n@@ -7,6 +8,6 @@\n g\n h\n i\n-j\n k\n l\n+M\n")
+	r := glabfake.New()
+	r.Diffs = `[{"old_path":"a.go","new_path":"a.go","diff":` + string(diff) + `}]`
 	place := func(l prline.Range) string {
-		thread := prdata.Thread{
-			Path:     "a.go",
-			Lines:    l,
-			ID:       "",
-			File:     false,
-			Resolved: false,
-			Outdated: false,
-			Pending:  false,
-			Comments: nil,
-		}
-		pos, err := h.position(refs, diffs, &thread)
+		t.Helper()
+		at, err := placeOn(t, root, r, "a.go", l)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return fmt.Sprintf("new=%v old=%v range=%v", pos["new_line"], pos["old_line"], pos["line_range"])
+		return at
 	}
 	const sha = "1bf4fdcca6c69b16320601b75601e06a8a68d102" // the SHA-1 of "a.go"
 	if got, want := place(prline.Line(prline.Base, 10)), "new=<nil> old=10 range=<nil>"; got != want {
@@ -144,18 +92,8 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 	if got := place(prline.Lines(prline.Base, 9, 10)); got != want {
 		t.Errorf("lines 9-10 of the base:\n%s\nwant\n%s", got, want)
 	}
-	thread := prdata.Thread{
-		Path:     "a.go",
-		ID:       "",
-		Lines:    prline.Range{},
-		File:     false,
-		Resolved: false,
-		Outdated: false,
-		Pending:  false,
-		Comments: nil,
-	}
-	if _, err := h.position(refs, diffs, &thread); err == nil {
-		t.Error("a thread on no line was given a place")
+	if at, err := placeOn(t, root, r, "a.go", prline.Range{}); err == nil || at != "" {
+		t.Errorf("a thread on no line was given the place %s", at)
 	}
 }
 
@@ -223,7 +161,7 @@ func TestGitHubSubmitBaseSide(t *testing.T) {
 		}
 		return `{"data":{}}`
 	})
-	if err := Submit("", pr, "COMMENT", "", threads); err != nil {
+	if err := prhost.Submit("", pr, "COMMENT", "", threads); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{

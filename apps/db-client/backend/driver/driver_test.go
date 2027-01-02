@@ -1,4 +1,4 @@
-package driver
+package driver_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
 )
 
@@ -26,9 +27,9 @@ func both(t *testing.T, f func(t *testing.T, c connection.DBLogin)) {
 	t.Run("mysql", func(t *testing.T) { f(t, dbtest.Login(dbtest.MySQL(t))) })
 }
 
-func open(t *testing.T, c connection.DBLogin) Session {
+func open(t *testing.T, c connection.DBLogin) driver.Session {
 	t.Helper()
-	s, err := Open(context.Background(), c, dbtest.Password)
+	s, err := driver.Open(context.Background(), c, dbtest.Password)
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -36,15 +37,14 @@ func open(t *testing.T, c connection.DBLogin) Session {
 	return s
 }
 
-func query(t *testing.T, s Session, sql string) *Result {
+func query(t *testing.T, s driver.Session, sql string) *driver.Result {
 	t.Helper()
-	res, err := s.Query(context.Background(), sql, QueryOptions{
-		MaxRows:  0,
-		Offset:   0,
-		OrderBy:  0,
-		Desc:     false,
-		Schema:   "",
-		rowLimit: 0,
+	res, err := s.Query(context.Background(), sql, driver.QueryOptions{
+		MaxRows: 0,
+		Offset:  0,
+		OrderBy: 0,
+		Desc:    false,
+		Schema:  "",
 	})
 	if err != nil {
 		t.Fatalf("%s: %v", sql, err)
@@ -52,8 +52,17 @@ func query(t *testing.T, s Session, sql string) *Result {
 	return res
 }
 
+// ident quotes a name for the database of c.
+func ident(c connection.DBLogin, name string) string {
+	q := `"`
+	if c.Kind == connection.DBMySQL {
+		q = "`"
+	}
+	return q + strings.ReplaceAll(name, q, q+q) + q
+}
+
 // cells is the rows with NULL written as "<null>".
-func cells(res *Result) [][]string {
+func cells(res *driver.Result) [][]string {
 	out := make([][]string, len(res.Rows))
 	for i, row := range res.Rows {
 		for _, c := range row {
@@ -95,7 +104,7 @@ func TestSelect(t *testing.T) {
 		if res.RowCount != 1 || res.Truncated || res.RowsAffected != nil || res.ElapsedMs <= 0 {
 			t.Errorf("result: %+v", res)
 		}
-		if res.Columns[0].Kind != KindNumber || res.Columns[1].Kind != KindText || res.Columns[3].Kind != KindNumber {
+		if res.Columns[0].Kind != driver.KindNumber || res.Columns[1].Kind != driver.KindText || res.Columns[3].Kind != driver.KindNumber {
 			t.Errorf("kinds: %+v", res.Columns)
 		}
 	})
@@ -106,10 +115,10 @@ func TestTypes(t *testing.T) {
 		s := open(t, dbtest.Login(dbtest.Postgres(t)))
 		res := query(t, s, `SELECT true AS b, 'a'::varchar(20) AS v, 9223372036854775807::bigint AS i8,
 			'\xdead'::bytea AS raw, ARRAY['x','y'] AS arr, DATE '2024-02-29' AS d, '{"k": 1}'::jsonb AS j, 1.50::numeric(6,2) AS n`)
-		want := []Column{
-			{"b", "boolean", KindBoolean}, {"v", "character varying(20)", KindText}, {"i8", "bigint", KindNumber},
-			{"raw", "bytea", KindBinary}, {"arr", "text[]", KindText}, {"d", "date", KindText}, {"j", "jsonb", KindText},
-			{"n", "numeric(6,2)", KindNumber},
+		want := []driver.Column{
+			{"b", "boolean", driver.KindBoolean}, {"v", "character varying(20)", driver.KindText}, {"i8", "bigint", driver.KindNumber},
+			{"raw", "bytea", driver.KindBinary}, {"arr", "text[]", driver.KindText}, {"d", "date", driver.KindText}, {"j", "jsonb", driver.KindText},
+			{"n", "numeric(6,2)", driver.KindNumber},
 		}
 		if !reflect.DeepEqual(res.Columns, want) {
 			t.Errorf("columns: %+v", res.Columns)
@@ -124,10 +133,10 @@ func TestTypes(t *testing.T) {
 		s := open(t, c)
 		query(t, s, "INSERT INTO "+name+` VALUES (7, 'a', x'DEAD', '2024-02-29 01:02:03', '{"k": 1}', 1.50, 18446744073709551615, 0.1)`)
 		res := query(t, s, "SELECT * FROM "+name)
-		want := []Column{
-			{"i", "int unsigned", KindNumber}, {"v", "varchar", KindText}, {"b", "varbinary", KindBinary},
-			{"d", "datetime", KindText}, {"j", "json", KindText}, {"n", "decimal", KindNumber},
-			{"u", "bigint unsigned", KindNumber}, {"f", "float", KindNumber},
+		want := []driver.Column{
+			{"i", "int unsigned", driver.KindNumber}, {"v", "varchar", driver.KindText}, {"b", "varbinary", driver.KindBinary},
+			{"d", "datetime", driver.KindText}, {"j", "json", driver.KindText}, {"n", "decimal", driver.KindNumber},
+			{"u", "bigint unsigned", driver.KindNumber}, {"f", "float", driver.KindNumber},
 		}
 		if !reflect.DeepEqual(res.Columns, want) {
 			t.Errorf("columns: %+v", res.Columns)
@@ -172,16 +181,15 @@ func TestReadOnly(t *testing.T) {
 			"DELETE FROM " + name,
 			"DROP TABLE " + name,
 		} {
-			_, err := s.Query(context.Background(), sql, QueryOptions{
-				MaxRows:  0,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				Schema:   "",
-				rowLimit: 0,
+			_, err := s.Query(context.Background(), sql, driver.QueryOptions{
+				MaxRows: 0,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
+				Schema:  "",
 			})
-			e, ok := errors.AsType[*Error](err)
-			if !ok || e.Kind != KindQuery || e.SQLState != "25006" {
+			e, ok := errors.AsType[*driver.Error](err)
+			if !ok || e.Kind != driver.KindQuery || e.SQLState != "25006" {
 				t.Errorf("%s: %v (%+v)", sql, err, e)
 			}
 		}
@@ -198,26 +206,24 @@ func TestReadOnly(t *testing.T) {
 func TestQueryError(t *testing.T) {
 	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
-		_, err := s.Query(context.Background(), "SELECT * FROM no_such_table_here", QueryOptions{
-			MaxRows:  0,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			Schema:   "",
-			rowLimit: 0,
+		_, err := s.Query(context.Background(), "SELECT * FROM no_such_table_here", driver.QueryOptions{
+			MaxRows: 0,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
+			Schema:  "",
 		})
-		e, ok := errors.AsType[*Error](err)
-		if !ok || e.Kind != KindQuery || e.SQLState == "" || !strings.Contains(e.Message, "no_such_table_here") {
+		e, ok := errors.AsType[*driver.Error](err)
+		if !ok || e.Kind != driver.KindQuery || e.SQLState == "" || !strings.Contains(e.Message, "no_such_table_here") {
 			t.Fatalf("%v (%+v)", err, e)
 		}
 		// One request is one statement.
-		if _, err := s.Query(context.Background(), "SELECT 1; SELECT 2", QueryOptions{
-			MaxRows:  0,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			Schema:   "",
-			rowLimit: 0,
+		if _, err := s.Query(context.Background(), "SELECT 1; SELECT 2", driver.QueryOptions{
+			MaxRows: 0,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
+			Schema:  "",
 		}); err == nil {
 			t.Error("two statements in one request were run")
 		}
@@ -241,13 +247,12 @@ func TestRowLimit(t *testing.T) {
 		for _, readOnly := range []bool{false, true} {
 			c.ReadOnly = readOnly
 			s := open(t, c)
-			res, err := s.Query(context.Background(), numbers(c, 50), QueryOptions{
-				MaxRows:  20,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				Schema:   "",
-				rowLimit: 0,
+			res, err := s.Query(context.Background(), numbers(c, 50), driver.QueryOptions{
+				MaxRows: 20,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
+				Schema:  "",
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -255,27 +260,25 @@ func TestRowLimit(t *testing.T) {
 			if res.RowCount != 20 || len(res.Rows) != 20 || !res.Truncated || *res.Rows[19][0] != "20" {
 				t.Errorf("read-only %v: %d rows, truncated %v", readOnly, res.RowCount, res.Truncated)
 			}
-			res, err = s.Query(context.Background(), numbers(c, 20), QueryOptions{
-				MaxRows:  20,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				Schema:   "",
-				rowLimit: 0,
+			res, err = s.Query(context.Background(), numbers(c, 20), driver.QueryOptions{
+				MaxRows: 20,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
+				Schema:  "",
 			})
 			if err != nil || res.RowCount != 20 || res.Truncated {
 				t.Errorf("read-only %v: exactly the limit: %+v, %v", readOnly, res, err)
 			}
 			// The default, and the session works after a truncated result.
-			res, err = s.Query(context.Background(), numbers(c, DefaultMaxRows+1), QueryOptions{
-				MaxRows:  0,
-				Offset:   0,
-				OrderBy:  0,
-				Desc:     false,
-				Schema:   "",
-				rowLimit: 0,
+			res, err = s.Query(context.Background(), numbers(c, driver.DefaultMaxRows+1), driver.QueryOptions{
+				MaxRows: 0,
+				Offset:  0,
+				OrderBy: 0,
+				Desc:    false,
+				Schema:  "",
 			})
-			if err != nil || res.RowCount != DefaultMaxRows || !res.Truncated {
+			if err != nil || res.RowCount != driver.DefaultMaxRows || !res.Truncated {
 				t.Errorf("read-only %v: the default limit: %v", readOnly, err)
 			}
 		}
@@ -304,13 +307,12 @@ func TestRowLimitStopsReadOnly(t *testing.T) {
 		c.ReadOnly = true
 		s := open(t, c)
 		start := time.Now()
-		res, err := s.Query(context.Background(), sql, QueryOptions{
-			MaxRows:  5,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			Schema:   "",
-			rowLimit: 0,
+		res, err := s.Query(context.Background(), sql, driver.QueryOptions{
+			MaxRows: 5,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
+			Schema:  "",
 		})
 		if err != nil || res.RowCount != 5 || !res.Truncated {
 			t.Fatalf("%+v, %v", res, err)
@@ -318,7 +320,7 @@ func TestRowLimitStopsReadOnly(t *testing.T) {
 		if d := time.Since(start); d > 4*time.Second {
 			t.Errorf("it took %v: the rest of the result was read", d)
 		}
-		if res.Columns[0].Kind != KindNumber || res.Columns[0].Type == "" {
+		if res.Columns[0].Kind != driver.KindNumber || res.Columns[0].Type == "" {
 			t.Errorf("columns: %+v", res.Columns)
 		}
 		if got := cells(query(t, s, "SELECT 1")); !reflect.DeepEqual(got, [][]string{{"1"}}) {
@@ -331,6 +333,7 @@ func TestRowLimitStopsReadOnly(t *testing.T) {
 func TestCellLimit(t *testing.T) {
 	both(t, func(t *testing.T, c connection.DBLogin) {
 		s := open(t, c)
+		const maxCellBytes = 1 << 20
 		res := query(t, s, fmt.Sprintf("SELECT repeat('é', %d) AS long_one, 'short' AS short_one", maxCellBytes))
 		if !res.TruncatedCells || len(*res.Rows[0][0]) != maxCellBytes || *res.Rows[0][1] != "short" {
 			t.Errorf("truncatedCells %v, %d bytes", res.TruncatedCells, len(*res.Rows[0][0]))
@@ -352,20 +355,19 @@ func TestCancel(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(300*time.Millisecond, cancel)
 		start := time.Now()
-		res, err := s.Query(ctx, sleep, QueryOptions{
-			MaxRows:  0,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			Schema:   "",
-			rowLimit: 0,
+		res, err := s.Query(ctx, sleep, driver.QueryOptions{
+			MaxRows: 0,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
+			Schema:  "",
 		})
 		if c.Kind == connection.DBMySQL && err == nil {
 			// MySQL's sleep() does not fail when it is stopped: it returns 1.
 			if got := cells(res); !reflect.DeepEqual(got, [][]string{{"1"}}) {
 				t.Errorf("rows: %v", got)
 			}
-		} else if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindCancelled {
+		} else if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindCancelled {
 			t.Errorf("%v", err)
 		}
 		if d := time.Since(start); d > 5*time.Second {
@@ -389,15 +391,14 @@ func TestCancelWrite(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		time.AfterFunc(300*time.Millisecond, cancel)
-		_, err := s.Query(ctx, slow, QueryOptions{
-			MaxRows:  0,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			Schema:   "",
-			rowLimit: 0,
+		_, err := s.Query(ctx, slow, driver.QueryOptions{
+			MaxRows: 0,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
+			Schema:  "",
 		})
-		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindCancelled {
+		if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindCancelled {
 			t.Errorf("%v", err)
 		}
 		if got := cells(query(t, open(t, c), "SELECT count(*) FROM "+name)); !reflect.DeepEqual(got, [][]string{{"0"}}) {
@@ -408,18 +409,18 @@ func TestCancelWrite(t *testing.T) {
 
 func TestOpenErrors(t *testing.T) {
 	both(t, func(t *testing.T, c connection.DBLogin) {
-		_, err := Open(context.Background(), c, "wrong")
-		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindAuth {
+		_, err := driver.Open(context.Background(), c, "wrong")
+		if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindAuth {
 			t.Errorf("a wrong password: %v (%+v)", err, e)
 		}
-		_, err = Open(context.Background(), c, "")
-		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindAuth {
+		_, err = driver.Open(context.Background(), c, "")
+		if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindAuth {
 			t.Errorf("no password: %v (%+v)", err, e)
 		}
 		gone := c
 		gone.Host = "/tmp/kisui-db-no-such-socket"
-		_, err = Open(context.Background(), gone, dbtest.Password)
-		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindConnect {
+		_, err = driver.Open(context.Background(), gone, dbtest.Password)
+		if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindConnect {
 			t.Errorf("no server: %v (%+v)", err, e)
 		}
 	})
@@ -470,14 +471,14 @@ func TestStateStaysInTheSession(t *testing.T) {
 			if got := cells(query(t, s, get)); !reflect.DeepEqual(got, [][]string{{"2"}}) {
 				t.Errorf("read-only %v: %v", readOnly, got)
 			}
-			res, err := s.Query(context.Background(), get, QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 1, Desc: false, Schema: "", rowLimit: 0})
+			res, err := s.Query(context.Background(), get, driver.QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 1, Desc: false, Schema: ""})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got := cells(res); !reflect.DeepEqual(got, [][]string{{"2"}}) {
 				t.Errorf("read-only %v, sorted: %v", readOnly, got)
 			}
-			if _, err := s.Query(context.Background(), "CREATE TABLE state_ro (id int)", QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: "", rowLimit: 0}); (err != nil) != readOnly {
+			if _, err := s.Query(context.Background(), "CREATE TABLE state_ro (id int)", driver.QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: ""}); (err != nil) != readOnly {
 				t.Errorf("read-only %v, a write: %v", readOnly, err)
 			}
 		}
@@ -503,7 +504,7 @@ func TestSchemaOnAKeptSession(t *testing.T) {
 	first := cells(query(t, s, "SHOW search_path"))[0][0]
 	path := func(schema string) string {
 		t.Helper()
-		res, err := s.Query(context.Background(), "SHOW search_path", QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema, rowLimit: 0})
+		res, err := s.Query(context.Background(), "SHOW search_path", driver.QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -520,7 +521,7 @@ func TestSchemaOnAKeptSession(t *testing.T) {
 		}
 	}
 	path("a")
-	if _, err := s.Query(context.Background(), "SET search_path TO mine", QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: "a", rowLimit: 0}); err != nil {
+	if _, err := s.Query(context.Background(), "SET search_path TO mine", driver.QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: "a"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := path("a"); got != "mine" {
@@ -532,8 +533,8 @@ func TestSchemaOnAKeptSession(t *testing.T) {
 // when the login has none.
 func TestDatabaseOnAKeptSession(t *testing.T) {
 	c := dbtest.Login(dbtest.MySQL(t))
-	opts := func(schema string) QueryOptions {
-		return QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema, rowLimit: 0}
+	opts := func(schema string) driver.QueryOptions {
+		return driver.QueryOptions{MaxRows: 0, Offset: 0, OrderBy: 0, Desc: false, Schema: schema}
 	}
 	s := open(t, c)
 	for _, x := range []struct{ sql, schema, want string }{
@@ -556,7 +557,7 @@ func TestDatabaseOnAKeptSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := s.Query(context.Background(), "SELECT 1", opts(""))
-	if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindLoginClosed {
+	if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindLoginClosed {
 		t.Errorf("back to no database: %v", err)
 	}
 }
@@ -573,26 +574,20 @@ func TestCopyIsRefused(t *testing.T) {
 		"-- load\n/* a /* nested */ comment */ Copy " + name + " FROM STDIN",
 	} {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		_, err := s.Query(ctx, sql, QueryOptions{
-			MaxRows:  0,
-			Offset:   0,
-			OrderBy:  0,
-			Desc:     false,
-			Schema:   "",
-			rowLimit: 0,
+		_, err := s.Query(ctx, sql, driver.QueryOptions{
+			MaxRows: 0,
+			Offset:  0,
+			OrderBy: 0,
+			Desc:    false,
+			Schema:  "",
 		})
 		cancel()
-		if e, ok := errors.AsType[*Error](err); !ok || e.Kind != KindQuery || !strings.Contains(e.Message, "COPY") {
+		if e, ok := errors.AsType[*driver.Error](err); !ok || e.Kind != driver.KindQuery || !strings.Contains(e.Message, "COPY") {
 			t.Errorf("%q: %v", sql, err)
 		}
 	}
 	// A statement that only looks like one is run.
 	if got := cells(query(t, s, "SELECT 'copy' AS copy /* COPY */")); !reflect.DeepEqual(got, [][]string{{"copy"}}) {
 		t.Errorf("rows: %v", got)
-	}
-	for sql, want := range map[string]string{"": "", "  select 1": "select", "--x": "", "/* open": "", "copy_table": "copy_table"} {
-		if got := firstWord(sql); got != want {
-			t.Errorf("firstWord(%q) = %q, want %q", sql, got, want)
-		}
 	}
 }

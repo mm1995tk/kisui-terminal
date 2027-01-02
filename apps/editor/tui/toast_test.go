@@ -1,22 +1,22 @@
-package tui
+package tui_test
 
 import (
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 )
 
-func selectInHover(t *testing.T, a *App) {
+func selectInHover(t *testing.T, a *testApp) {
 	t.Helper()
 	bx, by := openPointerHover(t, a, "alpha beta\ngamma delta\n")
-	hoverMouse(a, mouse.Press, bx+2, by+2)
-	hoverMouse(a, mouse.Motion, bx+2+4, by+2)
-	hoverMouse(a, mouse.Release, bx+2+4, by+2)
+	a.press(bx+2, by+2)
+	a.drag(bx+2+4, by+2)
+	a.release(bx+2+4, by+2)
 	if inside(a).EditKeys.Register() != "alpha" {
 		t.Fatalf("clipboard = %q", inside(a).EditKeys.Register())
 	}
@@ -26,29 +26,41 @@ func selectInHover(t *testing.T, a *App) {
 // of the screen, above the status line, for a moment.
 func TestSelectionCopyShowsToast(t *testing.T) {
 	a := newTestApp(t, "hello world\nsecond\n")
+	if toastShown(a) {
+		t.Fatal("a notice before any copy")
+	}
 	selectInHover(t, a)
-	if !a.toast.on {
-		t.Fatal("no notice")
-	}
-	rows := strings.Split(a.render(), "\n")
-	mid := ansi.Strip(rows[len(rows)-3])
-	label := "│ " + core.MsgT(dict.Dict.ToastCopied).String() + " │"
-	if i := strings.Index(mid, label); i < 0 || absInt(ansi.StringWidth(mid[:i])+ansi.StringWidth(label)/2-a.w/2) > 1 {
-		t.Fatalf("notice row: %q", mid)
-	}
-	a.toastEvent(copiedToastFade{seq: a.toast.seq - 1}) // the fade of an older copy
-	if !a.toast.on {
-		t.Fatal("an older fade took the notice away")
-	}
-	a.toastEvent(copiedToastFade{seq: a.toast.seq})
-	if rows := strings.Split(a.render(), "\n"); a.toast.on || strings.Contains(ansi.Strip(rows[len(rows)-3]), label) {
-		t.Fatal("the notice did not go away")
+	rows := frameRows(a)
+	notice := rows[len(rows)-3]
+	if i := strings.Index(notice, toastLabel()); i < 0 || abs(ansi.StringWidth(notice[:i])+ansi.StringWidth(toastLabel())/2-a.sizes().ScreenW/2) > 1 {
+		t.Fatalf("notice row: %q", notice)
 	}
 }
 
-func absInt(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
+// The notice goes away a moment after the last copy: the end of an older one leaves it.
+func TestToastEndsAfterTheLastCopy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := newTestApp(t, "x\n")
+		a.SelectionCopied()
+		older := a.settle()
+		time.Sleep(time.Second)
+		a.SelectionCopied()
+		last := a.settle()
+		drive(a, older)
+		if !toastShown(a) {
+			t.Fatal("the end of an older copy took the notice away")
+		}
+		drive(a, last)
+		if toastShown(a) {
+			t.Fatal("the notice did not go away")
+		}
+	})
+}
+
+func toastLabel() string { return "│ " + dict.Current().ToastCopied() + " │" }
+
+// toastShown reports whether the notice of a copy is on the screen.
+func toastShown(a *testApp) bool {
+	rows := frameRows(a)
+	return strings.Contains(rows[len(rows)-3], toastLabel())
 }

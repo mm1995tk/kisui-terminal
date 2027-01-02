@@ -1,4 +1,4 @@
-package server
+package server_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/core/panecmd"
+	"github.com/mm1995tk/kisui-terminal/core/server"
 	"github.com/mm1995tk/kisui-terminal/core/server/internal/workspace"
 )
 
@@ -304,8 +305,8 @@ func TestPaneReachOwn(t *testing.T) {
 		}
 	}
 	// 断った close で、ペインは閉じていない
-	if _, err := srv.prog(worker); err != nil {
-		t.Fatalf("worker was closed: %v", err)
+	if listTerms(t, c)[worker] == nil {
+		t.Fatal("worker was closed")
 	}
 
 	// 一覧は、自分と届くペインだけ
@@ -419,7 +420,7 @@ func TestPaneReachOwn(t *testing.T) {
 func TestPaneReachAll(t *testing.T) {
 	t.Setenv("HOME", workspace.NormalizePath(t.TempDir()))
 	all := false
-	srv, sock := startFastWith(t, func(o *Options) { o.PaneReachAll = func() bool { return all } })
+	srv, sock := startFastWith(t, func(o *server.Options) { o.PaneReachAll = func() bool { return all } })
 	c, _ := termClient(t, sock)
 	_, p1 := createWS(t, c)
 	_, p2 := createWS(t, c)

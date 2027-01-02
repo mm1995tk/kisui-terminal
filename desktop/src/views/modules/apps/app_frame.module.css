@@ -1,0 +1,18 @@
+/* Tab に置く App の Pane の枠（app_pane.tsx の AppFrame）。場所は Pane の土台が決める。帯が地を透かすので、地は App が塗る */
+.pane {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane[hidden] {
+  display: none;
+}
+
+/* 帯の下の、App が描く所 */
+.body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}

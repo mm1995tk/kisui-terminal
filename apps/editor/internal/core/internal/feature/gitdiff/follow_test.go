@@ -1,14 +1,16 @@
-package gitdiff
+package gitdiff_test
 
 import (
 	"fmt"
 	"slices"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/gitdiff"
 )
 
 // longDeletion is the diff, side by side, of a file of 40 lines whose lines
 // 10-29 are deleted.
-func longDeletion() (*View, []string) {
+func longDeletion() (*gitdiff.View, []string) {
 	var old, cur []string
 	for i := range 40 {
 		l := fmt.Sprintf("line%d", i)
@@ -56,7 +58,7 @@ func TestFollowEitherSide(t *testing.T) {
 	dv, cur := longDeletion()
 	b := holding(cur...)
 	build(dv, b, true)
-	last := len(dv.rows) - h
+	last := len(dv.Rows()) - h
 	shown := func(what string, line, row int) {
 		t.Helper()
 		top := dv.Start(b.ScrollRow)
@@ -65,11 +67,11 @@ func TestFollowEitherSide(t *testing.T) {
 		}
 	}
 	b.ScrollRow = 0
-	for i := range dv.old {
+	for i := range dv.Old() {
 		dv.FollowOld(b, i, h)
 		shown("down: base", i, dv.OldRow(i))
 	}
-	for i := range slices.Backward(dv.old) {
+	for i := range slices.Backward(dv.Old()) {
 		dv.FollowOld(b, i, h)
 		shown("up: base", i, dv.OldRow(i))
 	}

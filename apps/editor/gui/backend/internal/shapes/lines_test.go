@@ -111,7 +111,7 @@ func TestMatchesOfALongLine(t *testing.T) {
 		}
 		lm := maker(core.SideNone)
 		edit := core.TextEdit{
-			CurLine: 0, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: 1, Found: found,
+			CurLine: 0, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: 1, TabWidth: core.UsualTabWidth, Found: found,
 		}
 		lm.Text.Edit = &edit
 		return lm.Line(row(0, strings.Repeat("a", n)))
@@ -124,5 +124,18 @@ func TestMatchesOfALongLine(t *testing.T) {
 	got := line(2, n-2).Marked
 	if last := (schema.Mark{From: n - 2, To: n - 1, Color: core.StyleMatchNow}); len(got) != maxRunes/2+1 || got[len(got)-1] != last {
 		t.Errorf("each other one: %d marks, the last %v", len(got), got[len(got)-1])
+	}
+}
+
+// A tab is as wide as the text says, to the next of its stops.
+func TestTabsOfAWidth(t *testing.T) {
+	lm := maker(core.SideNone)
+	edit := core.TextEdit{
+		CurLine: 0, Lit: false, Cursors: nil, Selections: nil, Cursor: "", Focused: false, Relative: false, Numbers: 1, TabWidth: 2, Found: nil,
+	}
+	lm.Text.Edit = &edit
+	got := lm.Line(row(0, "\ta\tb"))
+	if want := "  a b"; got.W != len(want) || len(got.Spans) != 1 || got.Spans[0].Text != want {
+		t.Errorf("drawn as %+v, want %q", got, want)
 	}
 }

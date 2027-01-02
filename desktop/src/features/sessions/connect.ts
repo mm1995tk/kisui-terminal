@@ -16,11 +16,11 @@ import {
   type Unlisten,
 } from "./native.ts";
 
-export const GUI_NAME = "kisui-terminal";
-export const GUI_VERSION = "0.0.0";
+const GUI_NAME = "kisui-terminal";
+const GUI_VERSION = "0.0.0";
 
 /** Window が話すプロトコルの版（docs/design/gui-protocol.md の 3 章）。major が違う kisui serve とは話せない。 */
-export const PROTOCOL = { major: 5, minor: 0 } as const;
+const PROTOCOL = { major: 5, minor: 0 } as const;
 
 /**
  * 1 つ前の major。この major しか話せない kisui serve（Window より古い版が動き続けている）には、この major で session.hello を
@@ -28,7 +28,7 @@ export const PROTOCOL = { major: 5, minor: 0 } as const;
  * 切り替えが済めば、新しい serve に PROTOCOL でつなぎ直す。こうしないと、major を上げた版に更新するたびに、動いている serve を
  * ユーザーが手で終わらせることになる（シェルも消える）。
  */
-export const PREVIOUS_MAJOR = 4;
+const PREVIOUS_MAJOR = 4;
 
 export interface Connection {
   id: string;
@@ -48,7 +48,7 @@ export interface Connection {
   close(): Promise<void>;
 }
 
-export class ConnectError extends Error {
+class ConnectError extends Error {
   /** ssh / attach の標準エラー出力の最後の数行 */
   readonly stderr: string;
   constructor(message: string, stderr = "") {
@@ -220,4 +220,66 @@ export async function connectShj(
     if (exitCode === EXIT_CONFIG) throw new ConfigMistakeError(stderr);
     throw new ConnectError(msg, stderr);
   }
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { fakeNative } = await import("../../../tests/support/fake_native.ts");
+
+  describe("connectShj", () => {
+    it("目印より前（motd）を捨てて session.hello が通る。ほかの接続の行は無視し、閉じたら聞くのをやめる", async () => {
+      const f = fakeNative({ serverIds: ["A"], motd: ["Welcome to host"] });
+      const c = await connectShj(f.api, "myhost", { id: "t1" });
+      expect(f.targets).toStrictEqual(["myhost"]);
+      expect(c.hello.serverId).toBe("A");
+      expect(c.incompatible).toBeUndefined();
+      const hello = f.params("session.hello")[0];
+      expect(hello.protocol).toStrictEqual(PROTOCOL);
+      // 受けられる通知の印を名乗る（serve は、印の無い Window には window.run・mic.start を送らない）
+      expect(hello.capabilities).toStrictEqual([...WINDOW_CAPABILITIES]);
+      f.say("other", "{garbage");
+      await c.close();
+      expect(f.disconnects).toStrictEqual(["t1"]);
+      expect(f.listeners()).toBe(0);
+    });
+
+    it("1 つ前の major の serve には、その major で session.hello を通し直し、切り替え用の接続の印を付ける（#552）", async () => {
+      const f = fakeNative({ serverIds: ["A"], major: PREVIOUS_MAJOR });
+      const c = await connectShj(f.api, "h");
+      expect(
+        f.params("session.hello").map((p) => p.protocol.major),
+      ).toStrictEqual([PROTOCOL.major, PREVIOUS_MAJOR]);
+      expect(c.incompatible).toMatch(/incompatible protocol/);
+      expect(c.hello.protocol.major).toBe(PREVIOUS_MAJOR);
+      await c.close();
+    });
+
+    it.each([PREVIOUS_MAJOR - 1, PROTOCOL.major + 1])(
+      "major %i の serve にはつながらず、通し直しもしない",
+      async (major) => {
+        const f = fakeNative({ serverIds: ["A"], major });
+        const e = await connectShj(f.api, "h").catch((e: unknown) => e);
+        expect(e).toBeInstanceOf(ConnectError);
+        expect((e as Error).message).toMatch(/incompatible protocol/);
+        expect(f.params("session.hello").length).toBe(1);
+      },
+    );
+
+    // ssh 自身の失敗（255）と、リモートのシェルが「kisui が無い」と返した 97 は別。ローカルには入れる先が無いので、97 でも聞かない
+    it.each([
+      ["fail", "host", ConnectError],
+      ["missing", "host", ShjMissingError],
+      ["missing", LOCAL, ConnectError],
+      ["mistake", LOCAL, ConfigMistakeError],
+    ] as const)(
+      "%s で終わった %s への接続は、標準エラーを持つ %o で失敗する",
+      async (exit, target, kind) => {
+        const f = fakeNative({ serverIds: [exit] });
+        const e = await connectShj(f.api, target).catch((e: unknown) => e);
+        expect((e as Error).constructor).toBe(kind);
+        expect((e as ConnectError).stderr).toBe("refused");
+        expect(f.listeners()).toBe(0);
+      },
+    );
+  });
 }

@@ -19,7 +19,9 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/dict"
 )
 
-const TabWidth = 4
+// UsualTabWidth is how many columns a tab takes, and how many spaces one level of
+// indentation is, where the settings say nothing (Buffer.TabWidth).
+const UsualTabWidth = 4
 
 // Pos is a position in the buffer. Col is a rune index, not a screen column.
 type Pos struct{ Row, Col int }
@@ -102,7 +104,8 @@ type Doc struct {
 	Version int
 
 	UseTabs    bool
-	indentUnit string
+	indentUnit string // what the settings say, "" for nothing
+	tabWidth   int    // what the settings say, 0 for nothing
 	crlf       bool
 	stamp      diskStamp // file state at the last Open/Save/Reload
 
@@ -126,6 +129,7 @@ func New() *Buffer {
 		Version:    0,
 		UseTabs:    false,
 		indentUnit: "",
+		tabWidth:   0,
 		crlf:       false,
 		stamp:      diskStamp{mod: time.Time{}, size: 0, exists: false},
 		undo:       nil,
@@ -153,6 +157,7 @@ func NewReadOnly(path, text string) *Buffer {
 		Version:    0,
 		UseTabs:    false,
 		indentUnit: "",
+		tabWidth:   0,
 		crlf:       false,
 		stamp:      diskStamp{mod: time.Time{}, size: 0, exists: false},
 		undo:       nil,
@@ -308,7 +313,7 @@ func (b *Buffer) DiskChanged() bool {
 func Open(path string) (*Buffer, error) {
 	b := New()
 	b.Path = path
-	b.UseTabs = prefersTabs(path)
+	b.readTabs()
 	b.stamp = statStamp(path)
 	data, err := regular.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -330,14 +335,7 @@ func Open(path string) (*Buffer, error) {
 		text = strings.ReplaceAll(text, "\r\n", "\n")
 	}
 	b.Lines = splitLines([]rune(text))
-	if !b.UseTabs {
-		for _, l := range b.Lines {
-			if len(l) > 0 && l[0] == '\t' {
-				b.UseTabs = true
-				break
-			}
-		}
-	}
+	b.readTabs()
 	return b, nil
 }
 
@@ -696,17 +694,6 @@ func (b *Buffer) Newline() {
 	b.Insert("\n" + string(indent) + extra)
 }
 
-// IndentUnit is the string inserted for one level of indentation.
-func (b *Buffer) IndentUnit() string {
-	if b.indentUnit != "" {
-		return b.indentUnit
-	}
-	if b.UseTabs {
-		return "\t"
-	}
-	return strings.Repeat(" ", TabWidth)
-}
-
 // Indent inserts indentation; with a multi-line selection it indents every
 // selected line.
 func (b *Buffer) Indent() {
@@ -720,7 +707,7 @@ func (b *Buffer) Indent() {
 			b.Insert("\t")
 			return
 		}
-		vis := VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)
+		vis := b.VisualCol(b.Cur)
 		b.Insert(strings.Repeat(" ", len(unit)-vis%len(unit)))
 		return
 	}
@@ -746,6 +733,7 @@ func (b *Buffer) Outdent() {
 	if !ok {
 		s, e = b.Cur, b.Cur
 	}
+	width := b.IndentWidth()
 	b.begin(editOther)
 	for r := s.Row; r <= e.Row; r++ {
 		l := b.Lines[r]
@@ -753,7 +741,7 @@ func (b *Buffer) Outdent() {
 		if len(l) > 0 && l[0] == '\t' {
 			n = 1
 		} else {
-			for n < len(l) && n < TabWidth && l[n] == ' ' {
+			for n < len(l) && n < width && l[n] == ' ' {
 				n++
 			}
 		}
@@ -957,7 +945,7 @@ func (b *Buffer) MoveCursor(m Move, extend bool) {
 			b.Cur.Col = 0
 		} else {
 			b.Cur.Row--
-			b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], b.wantVis)
+			b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], b.wantVis, b.TabWidth())
 		}
 		return
 	case Down:
@@ -965,7 +953,7 @@ func (b *Buffer) MoveCursor(m Move, extend bool) {
 			b.Cur.Col = len(b.Lines[b.Cur.Row])
 		} else {
 			b.Cur.Row++
-			b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], b.wantVis)
+			b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], b.wantVis, b.TabWidth())
 		}
 		return
 	case Home:
@@ -996,7 +984,7 @@ func (b *Buffer) MoveLines(n int, extend bool) {
 	b.startSelect(extend)
 	b.lastEdit = editOther
 	b.Cur.Row = clampInt(b.Cur.Row+n, 0, len(b.Lines)-1)
-	b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], b.wantVis)
+	b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], b.wantVis, b.TabWidth())
 }
 
 // SetCursor places the cursor at a row and screen column.
@@ -1007,7 +995,7 @@ func (b *Buffer) SetCursor(row, vis int, extend bool) {
 	b.startSelect(extend)
 	b.lastEdit = editOther
 	b.Cur.Row = clampInt(row, 0, len(b.Lines)-1)
-	b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], vis)
+	b.Cur.Col = ColFromVisual(b.Lines[b.Cur.Row], vis, b.TabWidth())
 	b.syncWant()
 }
 
@@ -1017,7 +1005,7 @@ func (b *Buffer) SetCursor(row, vis int, extend bool) {
 func (b *Buffer) StartDrag(row, vis int) {
 	b.SetCursor(row, vis, false)
 	line := b.Lines[b.Cur.Row]
-	col, ok := charAtVisual(line, vis)
+	col, ok := charAtVisual(line, vis, b.TabWidth())
 	s := Pos{Row: b.Cur.Row, Col: col}
 	e := s
 	if ok {
@@ -1034,14 +1022,15 @@ func (b *Buffer) StartDrag(row, vis int) {
 // the screen column.
 func (b *Buffer) SetCursorBeside(vis int, right bool) {
 	line := b.Lines[b.Cur.Row]
-	col, ok := charAtVisual(line, vis)
+	col, ok := charAtVisual(line, vis, b.TabWidth())
 	if ok {
 		// in quarters of a screen column: the pointer is in the middle of its half
-		at := 4*(vis-VisualCol(line, col)) + 1
+		tab := b.TabWidth()
+		at := 4*(vis-VisualCol(line, col, tab)) + 1
 		if right {
 			at += 2
 		}
-		if next := NextCol(line, col); at > 2*(VisualCol(line, next)-VisualCol(line, col)) {
+		if next := NextCol(line, col); at > 2*(VisualCol(line, next, tab)-VisualCol(line, col, tab)) {
 			col = next
 		}
 	}
@@ -1079,7 +1068,7 @@ func (b *Buffer) SetCursorDrag(row, vis int) {
 	b.SetCursor(row, vis, true)
 	pos := Pos{Row: d.start.Row, Col: d.start.Col}
 	b.Anchor = &pos
-	if col, ok := charAtVisual(b.Lines[b.Cur.Row], vis); ok {
+	if col, ok := charAtVisual(b.Lines[b.Cur.Row], vis, b.TabWidth()); ok {
 		if p := (Pos{Row: b.Cur.Row, Col: col}); !p.Less(d.start) {
 			b.Cur.Col = NextCol(b.Lines[b.Cur.Row], col)
 		} else {
@@ -1100,10 +1089,10 @@ type dragOrigin struct{ start, end Pos }
 
 // charAtVisual returns the start of the character that covers screen column
 // vis; ok is false when vis is at or past the end of the line.
-func charAtVisual(line []rune, vis int) (col int, ok bool) {
+func charAtVisual(line []rune, vis, tab int) (col int, ok bool) {
 	v := 0
 	for i, r := range line {
-		w := RuneWidth(r, v)
+		w := RuneWidth(r, v, tab)
 		if v+w > vis {
 			return startCol(line, i), true
 		}
@@ -1169,7 +1158,7 @@ func (b *Buffer) wordRight() {
 }
 
 func (b *Buffer) syncWant() {
-	b.wantVis = VisualCol(b.Lines[b.Cur.Row], b.Cur.Col)
+	b.wantVis = b.VisualCol(b.Cur)
 }
 
 func (b *Buffer) clamp() {
@@ -1230,10 +1219,11 @@ func (b *Buffer) Place(cur Pos, anchor *Pos, top, left int) {
 // one, which calls it before anything is measured.
 func NarrowAmbiguous() { runewidth.DefaultCondition.EastAsianWidth = false }
 
-// RuneWidth is the screen width of r at screen column vis.
-func RuneWidth(r rune, vis int) int {
+// RuneWidth is the screen width of r at screen column vis, where a tab takes up to tab
+// columns.
+func RuneWidth(r rune, vis, tab int) int {
 	if r == '\t' {
-		return TabWidth - vis%TabWidth
+		return tab - vis%tab
 	}
 	w := runewidth.RuneWidth(r)
 	if w == 0 {
@@ -1242,35 +1232,38 @@ func RuneWidth(r rune, vis int) int {
 	return w
 }
 
-// VisualCol converts a rune index into a screen column.
-func VisualCol(line []rune, col int) int {
+// VisualCol is the screen column of p.
+func (b *Buffer) VisualCol(p Pos) int { return VisualCol(b.Lines[p.Row], p.Col, b.TabWidth()) }
+
+// VisualCol converts a rune index into a screen column. tab is the width of a tab.
+func VisualCol(line []rune, col, tab int) int {
 	vis := 0
 	for i := 0; i < col && i < len(line); i++ {
-		vis += RuneWidth(line[i], vis)
+		vis += RuneWidth(line[i], vis, tab)
 	}
 	return vis
 }
 
 // ColFromVisual converts a screen column into the nearest rune index between two
-// characters.
-func ColFromVisual(line []rune, target int) int {
-	col := runeFromVisual(line, target)
+// characters. tab is the width of a tab.
+func ColFromVisual(line []rune, target, tab int) int {
+	col := runeFromVisual(line, target, tab)
 	start := startCol(line, col)
 	if start == col {
 		return col
 	}
 	end := NextCol(line, col)
-	if from := VisualCol(line, start); target-from <= (VisualCol(line, end)-from)/2 {
+	if from := VisualCol(line, start, tab); target-from <= (VisualCol(line, end, tab)-from)/2 {
 		return start
 	}
 	return end
 }
 
 // runeFromVisual converts a screen column into the nearest rune index.
-func runeFromVisual(line []rune, target int) int {
+func runeFromVisual(line []rune, target, tab int) int {
 	vis := 0
 	for i, r := range line {
-		w := RuneWidth(r, vis)
+		w := RuneWidth(r, vis, tab)
 		if vis+w > target {
 			if target-vis > w/2 {
 				return i + 1
@@ -1720,12 +1713,6 @@ func (b *Buffer) JoinLines() {
 	b.clamp()
 }
 
-// SetIndentUnit overrides the indentation inserted by Tab.
-func (b *Buffer) SetIndentUnit(unit string) {
-	b.indentUnit = unit
-	b.UseTabs = unit == "\t"
-}
-
 // Reload re-reads the file from disk, discarding changes.
 func (b *Buffer) Reload() error {
 	if b.ReadOnly {
@@ -1738,6 +1725,7 @@ func (b *Buffer) Reload() error {
 	b.begin(editOther)
 	b.Lines = nb.Lines
 	b.crlf = nb.crlf
+	b.UseTabs = nb.UseTabs
 	b.stamp = nb.stamp
 	b.Dirty = false
 	b.Anchor = nil

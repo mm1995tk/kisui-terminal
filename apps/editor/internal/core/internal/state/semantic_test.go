@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -18,7 +18,7 @@ func TestSemanticReply(t *testing.T) {
 	tb := paneTab("var x int")
 	tb.SaveAs("a.go")
 	a := newCoreWithText(t, "x\n")
-	a.desk.Add(tb)
+	inside(a).Desk.Add(tb)
 	lexed(a)
 	lines := tb.Syntax().SemanticAsked(tb.Buf)
 	if tb.Syntax().SemanticBehind(tb.Buf) {
@@ -39,8 +39,8 @@ func TestSemanticReply(t *testing.T) {
 // An image tab has no highlighter; asking for semantic tokens must skip it.
 func TestSemanticTabsSkipsImageTab(t *testing.T) {
 	a := newCoreAt(t.TempDir(), "")
-	a.desk.Add(desk.NewImageTab(picture.Load("x.png")))
-	if got := a.lang.Semantic(a.desk.All()); got != nil {
-		t.Errorf("Semantic() = %v, want nil", got)
+	inside(a).Desk.Add(desk.NewImageTab(picture.Load("x.png")))
+	if got := onlyOf[event.RunLSP](a.Apply(func() []event.Effect { return nil })); got != nil {
+		t.Errorf("a server is asked: %v", got)
 	}
 }

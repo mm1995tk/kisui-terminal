@@ -1,114 +1,92 @@
-package search
+package search_test
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/search"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
-func TestSplitReplaceArgs(t *testing.T) {
-	for _, c := range []struct {
-		in, q, r string
-		ok       bool
-	}{
-		{in: "foo => bar", q: "foo", r: "bar", ok: true},
-		{in: "-x *.lock foo bar => baz qux", q: "-x *.lock foo bar", r: "baz qux", ok: true},
-		{in: "foo =>", q: "foo", r: "", ok: true},
-		{in: "foo", q: "foo", r: "", ok: false},
-	} {
-		q, r, ok := splitReplaceArgs(c.in)
-		if q != c.q || r != c.r || ok != c.ok {
-			t.Errorf("splitReplaceArgs(%q) = %q, %q, %v", c.in, q, r, ok)
-		}
+// never is the search that nothing newer stops.
+func never() bool { return false }
+
+// found is what o finds in files (path to content) that are open and not on the disk.
+func found(t *testing.T, o search.Opts, files map[string]string) search.Result {
+	t.Helper()
+	root, open := t.TempDir(), map[string][]string{}
+	for name, text := range files {
+		open[filepath.Join(root, name)] = strings.Split(text, "\n")
 	}
+	res := search.Project(root, o, open, never)
+	for _, h := range res.Hits {
+		h.Path, _ = filepath.Rel(root, h.Path)
+	}
+	return res
 }
 
-func TestGlobMatcher(t *testing.T) {
-	m := globMatcher([]string{"*.go", "dist/**", "vendor"})
-	for p, want := range map[string]bool{
+func TestGlobs(t *testing.T) {
+	files := map[string]bool{ // whether the globs match each
 		"a.go": true, "x/y/a.go": true, "README.md": false,
 		"dist/a/b.txt": true, "vendor/x/y.txt": true, "src/vendor/z": true, "src/a.txt": false,
-	} {
-		if got := m(p); got != want {
-			t.Errorf("match(%q) = %v, want %v", p, got, want)
+	}
+	globs := []string{"*.go", "dist/**", "vendor"}
+	with := func(include, exclude []string) map[string]bool {
+		t.Helper()
+		texts := map[string]string{}
+		for name := range files {
+			texts[name] = "needle"
+		}
+		got := map[string]bool{}
+		for _, h := range found(t, search.Opts{Query: "needle", Repl: "", Include: include, Exclude: exclude, CaseSens: false, Word: false, Regex: false, KeepCase: false}, texts).Hits {
+			got[h.Path] = true
+		}
+		return got
+	}
+	included, excluded, all := with(globs, nil), with(nil, globs), with(nil, nil)
+	for name, match := range files {
+		if included[name] != match || excluded[name] == match || !all[name] {
+			t.Errorf("%s: found %v when included, %v when excluded, %v with no globs", name, included[name], excluded[name], all[name])
 		}
 	}
-	if globMatcher(nil)("a.go") {
-		t.Error("empty matcher must not match")
-	}
 }
 
-func mustPlan(t *testing.T, o Opts, line string) *Hit {
+func mustPlan(t *testing.T, o search.Opts, line string) *search.Hit {
 	t.Helper()
-	re, err := o.cond().Compile()
-	if err != nil {
-		t.Fatal(err)
+	res := found(t, o, map[string]string{"a.txt": line})
+	if res.Err != nil || len(res.Hits) != 1 {
+		t.Fatalf("%q must match %+v: %+v", line, o, res)
 	}
-	h, ok := planHit(re, o, line)
-	if !ok {
-		t.Fatalf("%q must match %+v", line, o)
-	}
-	return h
+	return res.Hits[0]
 }
 
-func noMatch(t *testing.T, o Opts, line string) {
+func noMatch(t *testing.T, o search.Opts, line string) {
 	t.Helper()
-	re, err := o.cond().Compile()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := planHit(re, o, line); ok {
-		t.Fatalf("%q must not match %+v", line, o)
+	if res := found(t, o, map[string]string{"a.txt": line}); res.Err != nil || len(res.Hits) != 0 {
+		t.Fatalf("%q must not match %+v: %+v", line, o, res)
 	}
 }
 
 func TestPlanHitAndApply(t *testing.T) {
-	h := mustPlan(t, Opts{
-		Query:    "foo",
-		Repl:     "X",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, "あ Foo foo.bar")
+	h := mustPlan(t, search.Opts{Query: "foo", Repl: "X", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, "あ Foo foo.bar")
 	if h.New != "あ X X.bar" || len(h.Spans) != 2 {
 		t.Fatalf("plan = %+v", h)
 	}
-	noMatch(t, Opts{
-		Query:    "Foo",
-		CaseSens: true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, "foo")
-	noMatch(t, Opts{
-		Query:    "a.c",
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, "abc")
+	noMatch(t, search.Opts{Query: "Foo", Repl: "", Include: nil, Exclude: nil, CaseSens: true, Word: false, Regex: false, KeepCase: false}, "foo")
+	noMatch(t, search.Opts{Query: "a.c", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, "abc")
 
 	b := buffer.New()
 	b.Insert("あ Foo foo.bar")
 	b.Dirty = false
-	edits, n, stale := HitEdits([]*Hit{h}, b.Lines)
+	edits, n, stale := search.HitEdits([]*search.Hit{h}, b.Lines)
 	if n != 1 || stale != 0 {
 		t.Fatalf("n=%d stale=%d", n, stale)
 	}
@@ -123,109 +101,28 @@ func TestPlanHitAndApply(t *testing.T) {
 }
 
 func TestSearchWordRegexKeepCase(t *testing.T) {
-	noMatch(t, Opts{
-		Query:    "foo",
-		Word:     true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Regex:    false,
-		KeepCase: false,
-	}, "foobar")
-	mustPlan(t, Opts{
-		Query:    "検索",
-		Word:     true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Regex:    false,
-		KeepCase: false,
-	}, "全文 検索 窓")
-	noMatch(t, Opts{
-		Query:    "検索",
-		Word:     true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Regex:    false,
-		KeepCase: false,
-	}, "全文検索")
-	noMatch(t, Opts{
-		Query:    "cafe",
-		Word:     true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Regex:    false,
-		KeepCase: false,
-	}, "cafeé")
-	mustPlan(t, Opts{
-		Query:    "foo",
-		Word:     true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Regex:    false,
-		KeepCase: false,
-	}, "a foo b")
+	noMatch(t, search.Opts{Query: "foo", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: true, Regex: false, KeepCase: false}, "foobar")
+	mustPlan(t, search.Opts{Query: "検索", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: true, Regex: false, KeepCase: false}, "全文 検索 窓")
+	noMatch(t, search.Opts{Query: "検索", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: true, Regex: false, KeepCase: false}, "全文検索")
+	noMatch(t, search.Opts{Query: "cafe", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: true, Regex: false, KeepCase: false}, "cafeé")
+	mustPlan(t, search.Opts{Query: "foo", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: true, Regex: false, KeepCase: false}, "a foo b")
 
-	h := mustPlan(t, Opts{
-		Query:    `(\w+)@(\w+)`,
-		Repl:     "$2:$1",
-		Regex:    true,
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		KeepCase: false,
-	}, "x a@b y")
+	h := mustPlan(t, search.Opts{Query: `(\w+)@(\w+)`, Repl: "$2:$1", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: true, KeepCase: false}, "x a@b y")
 	if h.New != "x b:a y" {
 		t.Fatalf("capture = %q", h.New)
 	}
 	// `$1` is literal when the regex toggle is off
-	h = mustPlan(t, Opts{
-		Query:    "a",
-		Repl:     "$1",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, "a")
+	h = mustPlan(t, search.Opts{Query: "a", Repl: "$1", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, "a")
 	if h.New != "$1" {
 		t.Fatalf("literal = %q", h.New)
 	}
 
-	h = mustPlan(t, Opts{
-		Query:    "hello",
-		Repl:     "world",
-		KeepCase: true,
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-	}, "hello Hello HELLO hElLo")
+	h = mustPlan(t, search.Opts{Query: "hello", Repl: "world", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: true}, "hello Hello HELLO hElLo")
 	if h.New != "world World WORLD world" {
 		t.Fatalf("keep case = %q", h.New)
 	}
 
-	if _, err := (Opts{
-		Query:    "(",
-		Regex:    true,
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		KeepCase: false,
-	}).cond().Compile(); err == nil {
+	if res := found(t, search.Opts{Query: "(", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: true, KeepCase: false}, map[string]string{"a.txt": "("}); res.Err == nil {
 		t.Fatal("invalid regex must fail")
 	}
 }
@@ -242,77 +139,31 @@ func TestRunSearch(t *testing.T) {
 	write("gen/c.go", "func TestC() {}\n")
 	write("d.lock", "TestD\n")
 	write("bin.dat", "Test\x00\x01")
-	cancel := func() bool { return false }
 
-	res := Project(dir, Opts{
-		Query:    "test",
-		Exclude:  []string{"gen/**", "*.lock"},
-		Repl:     "",
-		Include:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, nil, cancel)
+	res := search.Project(dir, search.Opts{Query: "test", Repl: "", Include: nil, Exclude: []string{"gen/**", "*.lock"}, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, never)
 	if res.Err != nil || res.Files != 2 || len(res.Hits) != 2 {
 		t.Fatalf("res = %+v", res)
 	}
-	res = Project(dir, Opts{
-		Query:    "test",
-		Include:  []string{"*.go"},
-		Repl:     "",
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, nil, cancel)
+	res = search.Project(dir, search.Opts{Query: "test", Repl: "", Include: []string{"*.go"}, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, never)
 	if res.Files != 3 {
 		t.Fatalf("include files = %d", res.Files)
 	}
 	// unsaved buffer content wins over the disk
 	open := map[string][]string{filepath.Join(dir, "b.go"): {"nothing here"}}
-	res = Project(dir, Opts{
-		Query:    "TestB",
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, open, cancel)
+	res = search.Project(dir, search.Opts{Query: "TestB", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, open, never)
 	if len(res.Hits) != 0 {
 		t.Fatalf("hits = %+v", res.Hits)
 	}
-	res = Project(dir, Opts{
-		Query:    "(",
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, nil, cancel)
+	res = search.Project(dir, search.Opts{Query: "(", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, never)
 	if len(res.Hits) == 0 {
 		t.Fatal("literal parenthesis must match")
 	}
-	if res := Project(dir, Opts{
-		Query:    "(",
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, nil, func() bool { return true }); len(res.Hits) != 0 {
+	if res := search.Project(dir, search.Opts{Query: "(", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, func() bool { return true }); len(res.Hits) != 0 {
 		t.Fatal("cancelled search must stop")
 	}
 }
 
-func TestPreserveCase(t *testing.T) {
+func TestReplacementKeepsTheCase(t *testing.T) {
 	for _, c := range []struct{ matched, repl, want string }{
 		{matched: "foo", repl: "bar", want: "bar"},
 		{matched: "FOO", repl: "bar", want: "BAR"},
@@ -321,44 +172,40 @@ func TestPreserveCase(t *testing.T) {
 		{matched: "A", repl: "bar", want: "Bar"},
 		{matched: "123", repl: "bar", want: "bar"},
 	} {
-		if got := preserveCase(c.matched, c.repl); got != c.want {
-			t.Errorf("preserveCase(%q, %q) = %q, want %q", c.matched, c.repl, got, c.want)
+		o := search.Opts{Query: c.matched, Repl: c.repl, Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: true}
+		if got := mustPlan(t, o, c.matched).New; got != c.want {
+			t.Errorf("%q replaced with %q is %q, want %q", c.matched, c.repl, got, c.want)
 		}
 	}
 }
 
 // Only regular files are read: a device or a FIFO, also behind a symlink, is
-// refused instead of read without end or waited on.
+// passed over instead of read without end or waited on.
 func TestReadOnlyRegularFiles(t *testing.T) {
-	dir := t.TempDir()
-	zero := filepath.Join(dir, "zero")
-	if err := os.Symlink("/dev/zero", zero); err != nil {
+	root := t.TempDir()
+	if err := os.Symlink("/dev/zero", filepath.Join(root, "zero")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := readTextLines(zero); ok {
-		t.Error("/dev/zero behind a symlink was read")
-	}
-	fifo := filepath.Join(dir, "fifo")
+	fifo := filepath.Join(root, "fifo")
 	if err := syscall.Mkfifo(fifo, 0o600); err == nil {
-		// with no writer, opening it would wait for ever
-		done := make(chan bool)
-		go func() {
-			_, ok := readTextLines(fifo)
-			done <- ok
-		}()
-		select {
-		case ok := <-done:
-			if ok {
-				t.Error("a FIFO was read")
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("reading a FIFO waited for a writer")
+		if err := os.Symlink(fifo, filepath.Join(root, "link")); err != nil {
+			t.Fatal(err)
 		}
 	}
-	text := filepath.Join(dir, "a.txt")
-	os.WriteFile(text, []byte("hello\n"), 0o644)
-	if lines, ok := readTextLines(text); !ok || lines[0] != "hello" {
-		t.Errorf("a regular file: %q, %v", lines, ok)
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan search.Result, 1)
+	go func() {
+		done <- search.Project(root, search.Opts{Query: "hello", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, never)
+	}()
+	select {
+	case res := <-done:
+		if len(res.Hits) != 1 || res.Hits[0].Line != "hello" {
+			t.Errorf("found %+v", res)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a file that never ends, or that nobody writes to, is read") // with no writer, opening a FIFO would wait for ever
 	}
 }
 
@@ -370,16 +217,7 @@ func TestSearchSkipsSymlinksOutOfTheFolder(t *testing.T) {
 	os.WriteFile(filepath.Join(root, "in.txt"), []byte("needle\n"), 0o644)
 	os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(root, "out.txt"))
 	os.Symlink(filepath.Join(root, "in.txt"), filepath.Join(root, "alias.txt"))
-	res := Project(root, Opts{
-		Query:    "needle",
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, nil, func() bool { return false })
+	res := search.Project(root, search.Opts{Query: "needle", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, never)
 	var got []string
 	for _, h := range res.Hits {
 		got = append(got, filepath.Base(h.Path))
@@ -413,16 +251,7 @@ func TestSearchSkipsFoldersLinkedOutOfTheFolder(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "d")); err != nil {
 		t.Fatal(err)
 	}
-	res := Project(root, Opts{
-		Query:    "needle",
-		Repl:     "",
-		Include:  nil,
-		Exclude:  nil,
-		CaseSens: false,
-		Word:     false,
-		Regex:    false,
-		KeepCase: false,
-	}, nil, func() bool { return false })
+	res := search.Project(root, search.Opts{Query: "needle", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, nil, never)
 	var got []string
 	for _, h := range res.Hits {
 		got = append(got, h.Path)
@@ -432,20 +261,31 @@ func TestSearchSkipsFoldersLinkedOutOfTheFolder(t *testing.T) {
 	}
 }
 
-// A name inside the folder that starts with two dots is inside.
-func TestInRootTwoDots(t *testing.T) {
-	root := filepath.Join(string(filepath.Separator), "p")
-	for p, want := range map[string]bool{
-		"/p/..notes.txt": true,
-		"/p/a/..b":       true,
-		"/p":             true,
-		"/q":             false,
-		"/p/../q":        false,
-		"/":              false,
-	} {
-		if got := inRoot(root, filepath.FromSlash(p)); got != want {
-			t.Errorf("inRoot(%s) = %v, want %v", p, got, want)
+// A name inside the folder that starts with two dots is inside; what is open from
+// elsewhere is not searched.
+func TestSearchStaysInTheFolder(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "p")
+	for _, name := range []string{"..notes.txt", "a/..b"} {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
 		}
+		if err := os.WriteFile(p, []byte("needle\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := map[string][]string{}
+	for _, p := range []string{filepath.Join(root, "a", "unsaved"), filepath.Join(filepath.Dir(root), "q"), "/q"} {
+		open[p] = []string{"needle"}
+	}
+	res := search.Project(root, search.Opts{Query: "needle", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: false, KeepCase: false}, open, never)
+	var got []string
+	for _, h := range res.Hits {
+		got = append(got, h.Path)
+	}
+	slices.Sort(got)
+	if want := []string{filepath.Join(root, "..notes.txt"), filepath.Join(root, "a", "..b"), filepath.Join(root, "a", "unsaved")}; !slices.Equal(got, want) {
+		t.Errorf("searched %v, want %v", got, want)
 	}
 }
 
@@ -456,7 +296,7 @@ func TestGitGlobs(t *testing.T) {
 		"/a/b":     {"a/b", "a/b/**"},
 		"internal": {"**/internal", "**/internal/**"},
 	} {
-		if got := GitGlobs(in); !reflect.DeepEqual(got, want) {
+		if got := search.GitGlobs(in); !reflect.DeepEqual(got, want) {
 			t.Errorf("GitGlobs(%q) = %v, want %v", in, got, want)
 		}
 	}
@@ -488,7 +328,7 @@ func TestGitDoesNotRunRepositoryCommands(t *testing.T) {
 	if _, err := extcmd.Run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
-	if files := ProjectFiles(root); len(files) != 1 || files[0] != "a.txt" {
+	if files := search.ProjectFiles(root); len(files) != 1 || files[0] != "a.txt" {
 		t.Fatalf("files = %v", files)
 	}
 	if _, err := os.Stat(marker); err == nil {
@@ -498,7 +338,7 @@ func TestGitDoesNotRunRepositoryCommands(t *testing.T) {
 
 func TestPlanHitInALongLineIsQuick(t *testing.T) {
 	const n = 300_000
-	o := Opts{Query: ".", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: true, KeepCase: false}
+	o := search.Opts{Query: ".", Repl: "", Include: nil, Exclude: nil, CaseSens: false, Word: false, Regex: true, KeepCase: false}
 	start := time.Now()
 	h := mustPlan(t, o, strings.Repeat("あb", n/2))
 	if took := time.Since(start); took > 10*time.Second {

@@ -1,22 +1,25 @@
-package cells
+package cells_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/cells"
 )
 
 func TestVisibleRune(t *testing.T) {
 	for in, want := range map[rune]rune{'a': 'a', '\t': '\t', 0x1b: '␛', 0x00: '␀', 0x7f: '␡', 0x9b: '␦', 'あ': 'あ'} {
-		if got := VisibleRune(in); got != want {
+		if got := cells.VisibleRune(in); got != want {
 			t.Errorf("VisibleRune(%U) = %U, want %U", in, got, want)
 		}
 	}
-	if got := Visible("a\x1b[8mb"); got != "a␛[8mb" {
+	if got := cells.Visible("a\x1b[8mb"); got != "a␛[8mb" {
 		t.Errorf("Visible = %q", got)
 	}
 	// a byte that is not UTF-8 does not reach the terminal as it is
-	if got := Visible("a\x9bb"); got != "a\uFFFDb" {
+	if got := cells.Visible("a\x9bb"); got != "a\uFFFDb" {
 		t.Errorf("Visible(invalid UTF-8) = %q", got)
 	}
 }
@@ -35,7 +38,7 @@ func TestOverlayWideCharAtEdge(t *testing.T) {
 		{base: "あいうえお", x: 1, want: " XX うえお"}, // both edges cut a character
 		{base: "ab", x: 3, want: "ab XX"},      // the line is shorter than x
 	} {
-		got := Overlay([]string{c.base}, []string{"XX"}, c.x, 0)
+		got := cells.Overlay([]string{c.base}, []string{"XX"}, c.x, 0)
 		if p := plain(got[0]); p != c.want {
 			t.Errorf("Overlay(%q, x=%d) = %q, want %q", c.base, c.x, p, c.want)
 		}
@@ -47,12 +50,14 @@ func TestOverlayWideCharAtEdge(t *testing.T) {
 
 // The space in place of a cut wide character keeps that character's colors.
 func TestOverlayWideCharAtEdgeKeepsColors(t *testing.T) {
-	got := Overlay([]string{"a\x1b[44mあいう\x1b[0m"}, []string{"XX"}, 2, 0)[0]
+	got := cells.Overlay([]string{"a\x1b[44mあいう\x1b[0m"}, []string{"XX"}, 2, 0)[0]
 	want := "a\x1b[44m\x1b[0m\x1b[0m\x1b[44m \x1b[0mXX\x1b[0m\x1b[44m \x1b[44mう\x1b[0m"
 	if got != want {
 		t.Errorf("Overlay = %q, want %q", got, want)
 	}
-	if e := leadingEscapes("\x1b[1m\x1b]8;;u\x07あ\x1b[0m"); e != "\x1b[1m\x1b]8;;u\x07" {
-		t.Errorf("leadingEscapes = %q", e)
+	// a link (OSC 8) is among them
+	got = cells.Overlay([]string{"\x1b[1m\x1b]8;;u\x07あ\x1b[0m"}, []string{"X"}, 1, 0)[0]
+	if space := "\x1b[1m\x1b]8;;u\x07 "; !strings.Contains(got, space) {
+		t.Errorf("Overlay on a link = %q, want %q in it", got, space)
 	}
 }

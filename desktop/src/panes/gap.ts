@@ -4,7 +4,7 @@
 
 import { createSignal } from "solid-js";
 
-/** 設定に書いていないときのすき間。tokens.css の --pane-gap と同じ値（paneGap.test.ts が確かめる）。 */
+/** 設定に書いていないときのすき間。tokens.css の --pane-gap と同じ値（tools/checks/window/pane_gap.ts が確かめる）。 */
 export const DEFAULT_PANE_GAP = 6;
 
 const [gap, setGap] = createSignal(DEFAULT_PANE_GAP);

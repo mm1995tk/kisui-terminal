@@ -1,0 +1,126 @@
+/* Pane の並び（pane_grid.tsx。F1・F4）。Pane は分割の木（tree.ts）の通りに、Window の地の上に絶対位置で置く。
+   枠は、どの種類の Pane も同じ（pane.css）。Pane の間はすき間（--pane-gap）で、Pane border のつまみ（.pane-bar）はそこに置き、
+   中身の上には重ねない。タブ（見出しの帯）は作らない。置き場所と外側のすき間は、置く側が決める */
+.pane-grid {
+  position: relative;
+  /* 自分だけの重なりの順をつくる。Pane border のつまみ（.pane-bar、z-index 5）が外の順に混ざると、DB のタブ・ブラウザのページ・
+     空のワークスペースの画面（z-index 4）の上に、分割の線が Dialog の端まで突き出る（#420） */
+  isolation: isolate;
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+/* Pane どうしの Pane border のつまみ（#18）。当たりはすき間いっぱい。ふだんは線を引かず（境目はすき間で分かる）、ポインタを乗せている間・
+   ドラッグ中・リサイズモードで選んだ Pane border は、真ん中の線をマシンの色（--machine-color。views/main_window/layout.tsx が .app に
+   入れる）で光らせる */
+.pane-bar {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+.pane-bar::before {
+  position: absolute;
+  content: "";
+  border-radius: 2px;
+}
+
+.pane-bar[data-dir="right"] {
+  cursor: col-resize;
+}
+
+.pane-bar[data-dir="right"]::before {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 2px);
+  width: 4px;
+}
+
+.pane-bar[data-dir="down"] {
+  cursor: row-resize;
+}
+
+.pane-bar[data-dir="down"]::before {
+  left: 0;
+  right: 0;
+  top: calc(50% - 2px);
+  height: 4px;
+}
+
+.pane-bar:hover::before,
+.pane-bar[data-lit]::before {
+  background: var(--machine-color, var(--color-accent-text));
+}
+
+/* 浮かせた Pane と同じ場所に重ねる、角のつまみの入れ物。角のほかは、下の Pane に押させる。
+   ブラウザのページ（子の webview）は画面より上に描かれるので、つまみは、Pane の外にも少しはみ出させる */
+.pane-float {
+  position: absolute;
+  pointer-events: none;
+}
+.pane-float-corner {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.pane-float-corner::before {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: solid var(--color-text-muted);
+  border-width: 0 2px 2px 0;
+  border-radius: 0 0 var(--radius-8) 0;
+  opacity: 0.7;
+  content: "";
+}
+.pane-float-corner:hover::before {
+  border-color: var(--color-accent-text);
+  opacity: 1;
+}
+
+/* フォーカスしている Pane のほかを隠しているとき、隠している数を、Pane の上に空けた行（place.ts の OTHERS_HEIGHT）の右端に小さく出す。
+   地の上に直接出るので、後ろに何が見えていても読めるように、Pane の上の縁に付けた、透けない小さい札にする */
+.pane-others {
+  position: absolute;
+  top: 0;
+  right: var(--radius-18);
+  max-width: calc(100% - 2 * var(--radius-18));
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-6) var(--radius-6) 0 0;
+  background: var(--glass-solid);
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--glass-text-muted);
+  pointer-events: none;
+}
+
+/* Tab を切り替えた直後、前の Tab の Pane を残している間（create_hold.ts）は、前の Tab の Pane border を見せるだけで、押せない
+   （押すと .pane-grid に当たり、今の Pane にキーを向ける） */
+.pane-bar[data-leaving] {
+  pointer-events: none;
+}
+
+/* その間、まだ描けていない新しい Pane は、枠と地も隠す（形の違う枠が、残した Pane のすき間から見え、名前が、残した Pane の帯に
+   透けて重なるため）。大きさを測れて、キーを向けられるように、visibility ではなく opacity で隠す */
+.pane-grid[data-holding] > .pane[data-later]:not([data-leaving]) {
+  opacity: 0;
+}
+
+/* 残している Pane は、新しい Pane の上に重ねる。キーを向けている Pane（pane.css の z-index 1）よりも上 */
+.pane-grid > .pane[data-leaving] {
+  z-index: 2;
+  pointer-events: none;
+}

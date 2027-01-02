@@ -1,4 +1,4 @@
-package trust
+package trust_test
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/system/extcmd"
@@ -19,14 +20,14 @@ var opts = settings.Options{DirSuffix: "", Sections: nil, NoProject: false}
 
 // opened is the state of a new folder that is not trusted; with project, it has
 // project settings.
-func opened(t *testing.T, project bool) (s *State, root string) {
+func opened(t *testing.T, project bool) (s *trust.State, root string) {
 	t.Helper()
 	untrusted(t)
 	root = t.TempDir()
 	if project {
 		addProject(t, root)
 	}
-	st := Open(opts, root)
+	st := trust.Open(opts, root)
 	t.Cleanup(func() { extcmd.Restrict(root, extcmd.Off) })
 	return &st, root
 }
@@ -42,15 +43,15 @@ func addProject(t *testing.T, root string) {
 	}
 }
 
-func press(s *State, root string, keys ...string) []Outcome {
-	var out []Outcome
+func press(s *trust.State, root string, keys ...string) []trust.Outcome {
+	var out []trust.Outcome
 	for _, k := range keys {
 		out = append(out, s.Key(opts, root, k)...)
 	}
 	return out
 }
 
-func same(t *testing.T, got []Outcome, want ...Outcome) {
+func same(t *testing.T, got []trust.Outcome, want ...trust.Outcome) {
 	t.Helper()
 	// %+v writes the text of the messages, whose values cannot be compared
 	if got, want := fmt.Sprintf("%T %+v", got, got), fmt.Sprintf("%T %+v", want, want); got != want {
@@ -59,10 +60,10 @@ func same(t *testing.T, got []Outcome, want ...Outcome) {
 }
 
 // is checks restricted mode and how the folder's git runs, which go together.
-func is(t *testing.T, s *State, root string, restricted bool, mode extcmd.Mode) {
+func is(t *testing.T, s *trust.State, root string, restricted bool, mode extcmd.Mode) {
 	t.Helper()
-	if s.restricted != restricted || extcmd.ModeAt(root) != mode {
-		t.Errorf("restricted = %v, git mode = %v; want %v, %v", s.restricted, extcmd.ModeAt(root), restricted, mode)
+	if s.Restricted() != restricted || extcmd.ModeAt(root) != mode {
+		t.Errorf("restricted = %v, git mode = %v; want %v, %v", s.Restricted(), extcmd.ModeAt(root), restricted, mode)
 	}
 	if s.StatusMark().IsZero() == restricted {
 		t.Errorf("restricted = %v, mark = %v", restricted, s.StatusMark())
@@ -73,21 +74,21 @@ func TestOpen(t *testing.T) {
 	s, root := opened(t, false)
 	is(t, s, root, false, extcmd.Guard)
 	s.AskIfRestricted()
-	if s.question != nil {
+	if s.Ask() != nil {
 		t.Error("asked with nothing to restrict")
 	}
 
 	s, root = opened(t, true)
 	is(t, s, root, true, extcmd.Full)
 	s.AskIfRestricted()
-	if s.question == nil || s.question.Reason != OnOpen {
-		t.Errorf("question = %+v", s.question)
+	if s.Ask() == nil || s.Ask().Reason != trust.OnOpen {
+		t.Errorf("question = %+v", s.Ask())
 	}
 
-	if err := Add(opts, root); err != nil {
+	if err := trust.Add(opts, root); err != nil {
 		t.Fatal(err)
 	}
-	again := Open(opts, root)
+	again := trust.Open(opts, root)
 	is(t, &again, root, false, extcmd.Off)
 }
 
@@ -98,16 +99,16 @@ func TestKeysMoveTheChoice(t *testing.T) {
 		key  string
 		want int
 	}{
-		{key: "j", want: ChoiceThis},
-		{key: "tab", want: ChoiceParent},
-		{key: "down", want: ChoiceNot},
-		{key: "ctrl+j", want: ChoiceThis},
-		{key: "k", want: ChoiceNot},
-		{key: "x", want: ChoiceNot},
-		{key: "up", want: ChoiceParent},
+		{key: "j", want: trust.ChoiceThis},
+		{key: "tab", want: trust.ChoiceParent},
+		{key: "down", want: trust.ChoiceNot},
+		{key: "ctrl+j", want: trust.ChoiceThis},
+		{key: "k", want: trust.ChoiceNot},
+		{key: "x", want: trust.ChoiceNot},
+		{key: "up", want: trust.ChoiceParent},
 	} {
-		if same(t, press(s, root, c.key)); s.question.Sel != c.want {
-			t.Errorf("%s: row %d, want %d", c.key, s.question.Sel, c.want)
+		if same(t, press(s, root, c.key)); s.Ask().Sel != c.want {
+			t.Errorf("%s: row %d, want %d", c.key, s.Ask().Sel, c.want)
 		}
 	}
 }
@@ -126,10 +127,10 @@ func TestTrustTheFolderOrItsParent(t *testing.T) {
 		if c.parent {
 			dir = filepath.Dir(root)
 		}
-		same(t, press(s, root, c.keys...), Trusted{Dir: dir, Err: nil}, FetchPR{})
+		same(t, press(s, root, c.keys...), trust.Trusted{Dir: dir, Err: nil}, trust.FetchPR{})
 		is(t, s, root, false, extcmd.Off)
-		if s.question != nil || !IsTrusted(opts, dir) || IsTrusted(opts, filepath.Dir(root)) != c.parent {
-			t.Errorf("%v: question = %+v, trusted = %v", c.keys, s.question, trustedFolders(opts))
+		if s.Ask() != nil || !trust.IsTrusted(opts, dir) || trust.IsTrusted(opts, filepath.Dir(root)) != c.parent {
+			t.Errorf("%v: question = %+v, trusted = %v, its parent = %v", c.keys, s.Ask(), trust.IsTrusted(opts, dir), trust.IsTrusted(opts, filepath.Dir(root)))
 		}
 	}
 }
@@ -148,7 +149,7 @@ func TestTrustThatCannotBeKept(t *testing.T) {
 		t.Fatalf("got %#v", outs)
 	}
 	var key *msg.Error
-	if o, ok := outs[0].(Trusted); !ok || !errors.As(o.Err, &key) || !dicttest.Is(key.Msg, dict.Dict.TrustErrorSave) {
+	if o, ok := outs[0].(trust.Trusted); !ok || !errors.As(o.Err, &key) || !dicttest.Is(key.Msg, dict.Dict.TrustErrorSave) {
 		t.Errorf("got %#v", outs[0])
 	}
 	is(t, s, root, false, extcmd.Off)
@@ -165,24 +166,24 @@ func TestDontTrust(t *testing.T) {
 
 		s, root = opened(t, false)
 		same(t, s.Command(opts, root))
-		if s.question == nil || s.question.Reason != OnCommand {
-			t.Fatalf("question = %+v", s.question)
+		if s.Ask() == nil || s.Ask().Reason != trust.OnCommand {
+			t.Fatalf("question = %+v", s.Ask())
 		}
-		same(t, press(s, root, no...), Restricted{})
+		same(t, press(s, root, no...), trust.Restricted{})
 		is(t, s, root, true, extcmd.Full)
-		if s.question != nil || IsTrusted(opts, root) {
-			t.Errorf("%v: question = %+v, trusted = %v", no, s.question, IsTrusted(opts, root))
+		if s.Ask() != nil || trust.IsTrusted(opts, root) {
+			t.Errorf("%v: question = %+v, trusted = %v", no, s.Ask(), trust.IsTrusted(opts, root))
 		}
 	}
 }
 
 func TestCommandInATrustedFolder(t *testing.T) {
 	s, root := opened(t, false)
-	if err := Add(opts, root); err != nil {
+	if err := trust.Add(opts, root); err != nil {
 		t.Fatal(err)
 	}
-	same(t, s.Command(opts, root), Notice{Msg: msg.T1(dict.Dict.TrustAlready, root)})
-	if s.question != nil {
+	same(t, s.Command(opts, root), trust.Notice{Msg: msg.T1(dict.Dict.TrustAlready, root)})
+	if s.Ask() != nil {
 		t.Error("asked")
 	}
 }
@@ -192,7 +193,7 @@ func TestCommandInATrustedFolder(t *testing.T) {
 func TestAskForPR(t *testing.T) {
 	s, root := opened(t, false)
 	s.AskForPR()
-	same(t, press(s, root, "enter"), OpenPR{}) // right away: Don't trust is picked at first
+	same(t, press(s, root, "enter"), trust.OpenPR{}) // right away: Don't trust is picked at first
 	is(t, s, root, false, extcmd.Guard)
 
 	s, root = opened(t, false)
@@ -200,22 +201,22 @@ func TestAskForPR(t *testing.T) {
 		t.Fatal("would fetch without asking")
 	}
 	s.AskForPR()
-	if s.question.Reason != OnPR {
-		t.Errorf("question = %+v", s.question)
+	if s.Ask().Reason != trust.OnPR {
+		t.Errorf("question = %+v", s.Ask())
 	}
-	same(t, press(s, root, "esc"), OpenPR{})
+	same(t, press(s, root, "esc"), trust.OpenPR{})
 	is(t, s, root, false, extcmd.Guard)
-	if s.AsksForPR(root) || !GitRestricted(root) {
-		t.Errorf("asks again = %v, git restricted = %v", s.AsksForPR(root), GitRestricted(root))
+	if s.AsksForPR(root) || !trust.GitRestricted(root) {
+		t.Errorf("asks again = %v, git restricted = %v", s.AsksForPR(root), trust.GitRestricted(root))
 	}
 
 	s.Command(opts, root)
 	s.AskForPR() // one question at a time: the pull request waits for this one
-	if s.question.Reason != OnCommand {
-		t.Errorf("question = %+v", s.question)
+	if s.Ask().Reason != trust.OnCommand {
+		t.Errorf("question = %+v", s.Ask())
 	}
-	same(t, press(s, root, "j", "enter"), Trusted{Dir: root, Err: nil}, OpenPR{})
-	if s.AsksForPR(root) || GitRestricted(root) {
+	same(t, press(s, root, "j", "enter"), trust.Trusted{Dir: root, Err: nil}, trust.OpenPR{})
+	if s.AsksForPR(root) || trust.GitRestricted(root) {
 		t.Error("still restricted after Trust")
 	}
 }
@@ -226,7 +227,7 @@ func TestDontTrustWithAPRWaiting(t *testing.T) {
 	s, root := opened(t, false)
 	s.Command(opts, root)
 	s.AskForPR()
-	same(t, press(s, root, "esc"), Restricted{}, OpenPR{})
+	same(t, press(s, root, "esc"), trust.Restricted{}, trust.OpenPR{})
 	is(t, s, root, true, extcmd.Full)
 }
 
@@ -238,8 +239,8 @@ func TestRestrictIfNeeded(t *testing.T) {
 		addProject(t, root)
 		s.RestrictIfNeeded(root, single)
 		is(t, s, root, true, extcmd.Full)
-		if (s.question == nil) != single {
-			t.Errorf("single = %v: question = %+v", single, s.question)
+		if (s.Ask() == nil) != single {
+			t.Errorf("single = %v: question = %+v", single, s.Ask())
 		}
 
 		// not in a folder that is trusted
@@ -256,13 +257,13 @@ func TestQuestion(t *testing.T) {
 	s, root := opened(t, true)
 	s.AskIfRestricted()
 	q := s.Question(root)
-	if len(q.Choices) != NumChoices || q.Sel != ChoiceNot {
+	if len(q.Choices) != trust.NumChoices || q.Sel != trust.ChoiceNot {
 		t.Fatalf("choices = %d, sel = %d", len(q.Choices), q.Sel)
 	}
 	if got := q.Lines[0]; got.Text.String() != root || !got.Note {
 		t.Fatalf("path = %+v", got)
 	}
-	if got := q.Choices[ChoiceParent].String(); !strings.Contains(got, filepath.Dir(root)) {
+	if got := q.Choices[trust.ChoiceParent].String(); !strings.Contains(got, filepath.Dir(root)) {
 		t.Fatalf("parent = %q", got)
 	}
 }

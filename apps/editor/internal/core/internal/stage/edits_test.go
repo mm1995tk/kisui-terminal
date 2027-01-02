@@ -1,4 +1,4 @@
-package stage
+package stage_test
 
 import (
 	"os"
@@ -8,13 +8,14 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/regions"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/msg"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/protocol/lspdata"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/stage"
 )
 
 // The edits a language server asks for are made in a file that was not open, and are not
 // written: the person can undo them.
 func TestEditsOpenTheFileAndLeaveItUnsaved(t *testing.T) {
 	f := filesIn(t, regions.FocusExplorer, false)
-	x := NewEdits(f.Files, new(agent.State), f.Root)
+	x := stage.NewEdits(f.Files, new(agent.State), f.Root)
 	start := lspdata.Position{Line: 0, Character: 0}
 	x.Apply(lspdata.WorkspaceEdit{
 		lspdata.URI(f.at("b.txt")): {{Range: lspdata.Range{Start: start, End: start}, NewText: "new "}},
@@ -35,7 +36,7 @@ func TestEditsOpenTheFileAndLeaveItUnsaved(t *testing.T) {
 func TestEditsAreRefusedInATour(t *testing.T) {
 	f := filesIn(t, regions.FocusEditor, false)
 	var tours agent.State
-	x := NewEdits(f.Files, &tours, f.Root)
+	x := stage.NewEdits(f.Files, &tours, f.Root)
 	if x.RefusedByTour() || f.Status.Bad() {
 		t.Error("edits are refused without a tour")
 	}

@@ -1,11 +1,11 @@
-// ブラウザの Dialog（リーダーの `a`。#459）に並べる、ページへの操作の行。Dialog の画面は apps/browser/ui/views/BrowserWindow.tsx。
+// ブラウザの Dialog（リーダーの `a`。#459）に並べる、ページへの操作の行。Dialog の画面は apps/browser/ui/views/browser_window.tsx。
 // Dialog は、ブラウザのタブ 1 つ（とそのページ）を対象にし、今の状態（題・URL・読み込み・シークレット・履歴の有無）を見せて、
 // そのページへの操作を 1 行ずつ並べる。今できない操作は、行にその理由を出す（押してから知るのでなく、先に見せる）。
 // 操作そのものは features/commands/run.ts の runBrowserOn が行う（リーダーの Shortcut・設定の Shortcut の browser.* と同じ処理）。
 // 画面にも Solid にも依存しない。
 
 import { T, type Key } from "../i18n/index.ts";
-import { isNewTab } from "./newTab.ts";
+import { isNewTab } from "./new_tab.ts";
 import type { PasskeyLogin } from "./os.ts";
 import type { BrowserTab } from "./tabs.ts";
 
@@ -46,7 +46,7 @@ export const NEEDS_PAGE: ReadonlySet<BrowserOp> = new Set<BrowserOp>([
 /** Dialog の 1 行。 */
 export interface BrowserWindowRow {
   op: BrowserOp;
-  /** 押す字（Dialog の中のキー。apps/browser/ui/views/browserWindowKey.ts と同じ） */
+  /** 押す字（Dialog の中のキー。apps/browser/ui/views/browser_window-key.ts と同じ） */
   key: string;
   label: string;
   /** 今できないなら、その理由。できるなら undefined */
@@ -55,7 +55,7 @@ export interface BrowserWindowRow {
 
 /**
  * Dialog に並べる順と、押す字。字は、#459 までのリーダーの `o` のグループの字を引き継ぐ。
- * Dialog の中のキーの判定（apps/browser/ui/views/browserWindowKey.ts）も、この字から作る（字を書くのはここだけ）。
+ * Dialog の中のキーの判定（apps/browser/ui/views/browser_window-key.ts）も、この字から作る（字を書くのはここだけ）。
  */
 export const BROWSER_WINDOW_ORDER: readonly {
   op: BrowserOp;
@@ -182,4 +182,129 @@ export function loginRefusal(
     "not-allowed": () => T("cannot.browser.login.notAllowed", { host }),
   };
   return reasons[r]();
+}
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const tab = (over: Partial<BrowserTab> = {}): BrowserTab => ({
+    id: "b1",
+    target: "@local",
+    workspace: "w1",
+    url: "https://example.com/",
+    title: "Example",
+    ...over,
+  });
+  const newTab = tab({ url: "", title: "" });
+  const history = { back: true, forward: true };
+
+  describe("browserWindowRows（ブラウザのタブの Dialog の行。#459）", () => {
+    it.each<[string, BrowserTab, Record<string, Parameters<typeof T>[0]>]>([
+      [
+        "ふつうのページ：履歴が無ければ戻る・進むが、読み込み中でなければ止めるができない",
+        tab(),
+        {
+          h: "browserWindow.why.noBack",
+          l: "browserWindow.why.noForward",
+          c: "browserWindow.why.notLoading",
+          0: "browserWindow.why.notZoomed",
+        },
+      ],
+      [
+        "履歴があり、読み込み中で、大きさを変えていれば、全部できる",
+        tab({ history, loading: { progress: 40 }, zoom: 1.5 }),
+        {},
+      ],
+      [
+        "シークレットのタブは、外部ブラウザでログインできない",
+        tab({
+          incognito: true,
+          history,
+          loading: { progress: 40 },
+          zoom: 1.5,
+        }),
+        { s: "cannot.browser.login.incognito" },
+      ],
+      [
+        "新しいタブのページ：URL（検索欄へ）とブックマークの一覧のほかは、まだページが無い",
+        newTab,
+        {
+          ...Object.fromEntries(
+            [..."hlryes/+-0bi"].map((k) => [k, "browserWindow.why.noPage"]),
+          ),
+          c: "browserWindow.why.notLoading",
+        },
+      ],
+    ])("できない行と理由。%s", (_, t, why) => {
+      const blocked = browserWindowRows(t).filter((r) => r.why !== undefined);
+      expect(
+        Object.fromEntries(blocked.map((r) => [r.key, r.why])),
+      ).toStrictEqual(
+        Object.fromEntries(Object.entries(why).map(([k, v]) => [k, T(v)])),
+      );
+    });
+
+    it("行は、上から 戻る・進む・読み込み直す・止める・URL・コピー・外部・ログイン・検索・ページの大きさ・足す・一覧・開発者ツール", () => {
+      expect(
+        browserWindowRows(tab())
+          .map((r) => r.key)
+          .join(""),
+      ).toBe("hlrcuyes/+-0bBi");
+    });
+  });
+
+  describe("選ぶ行", () => {
+    const rows = browserWindowRows(tab());
+
+    it("初めは、上から見て最初のできる行。選んだら、その行を覚える（できない行も、字で選んだなら）", () => {
+      expect(selectedRow(rows, undefined)).toBe("reload");
+      expect(selectedRow(browserWindowRows(tab({ history })), undefined)).toBe(
+        "back",
+      );
+      expect(selectedRow(browserWindowRows(newTab), undefined)).toBe("url");
+      expect(selectedRow(rows, "stop")).toBe("stop");
+    });
+
+    it("j k は、できない行を飛ばし、端で止まる", () => {
+      expect(stepRow(rows, "reload", 1)).toBe("url");
+      expect(stepRow(rows, "url", -1)).toBe("reload");
+      expect(stepRow(rows, "reload", -1)).toBe("reload");
+      expect(stepRow(rows, "devtools", 1)).toBe("devtools");
+    });
+  });
+
+  describe("Dialog の上の印と見出し", () => {
+    it("シークレット・読み込み中・読み込めなかった・通信を記録中・表示の大きさ", () => {
+      expect(browserWindowMarks(tab())).toStrictEqual([]);
+      expect(
+        browserWindowMarks(
+          tab({
+            incognito: true,
+            loading: { progress: 42.4 },
+            loadError: {
+              url: "https://x.example/",
+              reason: "refused",
+              detail: "",
+            },
+            proxy: { scope: "s", port: 1, machine: "local" },
+            zoom: 1.25,
+          }),
+        ),
+      ).toStrictEqual([
+        { text: T("browserWindow.incognito") },
+        { text: T("browserWindow.loading", { percent: 42 }) },
+        { text: T("browserWindow.loadFailed"), alert: true },
+        { text: T("browserWindow.proxy") },
+        { text: T("browserWindow.zoom", { percent: 125 }) },
+      ]);
+    });
+
+    it("見出しはページの題。無ければ URL、新しいタブのページは「新しいタブ」", () => {
+      expect(browserWindowTitle(tab())).toBe("Example");
+      expect(browserWindowTitle(tab({ title: "" }))).toBe(
+        "https://example.com/",
+      );
+      expect(browserWindowTitle(newTab)).toBe(T("browserWindow.newTabTitle"));
+    });
+  });
 }

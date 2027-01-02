@@ -1,4 +1,4 @@
-package attach
+package attach_test
 
 import (
 	"bytes"
@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/attach"
 )
 
 // echoServer は受けたバイトをそのまま返すソケットを作る。
@@ -42,7 +44,7 @@ func TestRunBridgesToRunningServer(t *testing.T) {
 	var out bytes.Buffer
 	done := make(chan error, 1)
 	go func() {
-		done <- Run(Options{
+		done <- attach.Run(attach.Options{
 			SocketPath:  sock,
 			LockPath:    filepath.Join(dir, "l"),
 			Start:       func() error { t.Error("started"); return nil },
@@ -59,7 +61,7 @@ func TestRunBridgesToRunningServer(t *testing.T) {
 	for !strings.HasSuffix(out.String(), "hello") && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	if got := out.String(); got != Marker+"hello" {
+	if got := out.String(); got != attach.Marker+"hello" {
 		t.Fatalf("out = %q", got)
 	}
 	pw.Close()
@@ -75,10 +77,10 @@ func TestRunWritesInfoAfterMarker(t *testing.T) {
 	pr, pw := io.Pipe()
 	var out bytes.Buffer
 	done := make(chan error, 1)
-	info := &Info{Executable: "/opt/kisui", Version: "1.2.3", Commit: "abc", Channel: "stable",
+	info := &attach.Info{Executable: "/opt/kisui", Version: "1.2.3", Commit: "abc", Channel: "stable",
 		Env: map[string]string{"KISUI_SHJ_DIR": "/opt/shj"}}
 	go func() {
-		done <- Run(Options{
+		done <- attach.Run(attach.Options{
 			SocketPath:  sock,
 			LockPath:    filepath.Join(dir, "l"),
 			Info:        info,
@@ -95,7 +97,7 @@ func TestRunWritesInfoAfterMarker(t *testing.T) {
 	for !strings.HasSuffix(out.String(), "hello") && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	want := Marker +
+	want := attach.Marker +
 		`{"jsonrpc":"2.0","method":"attach.info","params":{"executable":"/opt/kisui","version":"1.2.3","commit":"abc","channel":"stable","env":{"KISUI_SHJ_DIR":"/opt/shj"}}}` +
 		"\n" + "hello"
 	if got := out.String(); got != want {
@@ -145,7 +147,7 @@ func TestConcurrentAttachStartsOnce(t *testing.T) {
 	for range 4 {
 		wg.Go(func() {
 			var out bytes.Buffer
-			err := Run(Options{
+			err := attach.Run(attach.Options{
 				SocketPath:  sock,
 				LockPath:    filepath.Join(dir, "l"),
 				Start:       start,
@@ -176,7 +178,7 @@ func TestConcurrentAttachStartsOnce(t *testing.T) {
 
 func TestStartTimeout(t *testing.T) {
 	dir := t.TempDir()
-	err := Run(Options{
+	err := attach.Run(attach.Options{
 		SocketPath:  filepath.Join(dir, "s"),
 		LockPath:    filepath.Join(dir, "l"),
 		Start:       func() error { return nil },
@@ -198,7 +200,7 @@ func TestRunReportsWhyServeExited(t *testing.T) {
 	dir := t.TempDir()
 	var out bytes.Buffer
 	start := time.Now()
-	err := Run(Options{
+	err := attach.Run(attach.Options{
 		SocketPath: filepath.Join(dir, "s"), LockPath: filepath.Join(dir, "l"),
 		Start:       func() error { return nil },
 		Exited:      func() (string, bool) { return "config.toml:3: unknown key", true },
@@ -207,7 +209,7 @@ func TestRunReportsWhyServeExited(t *testing.T) {
 		Info: nil,
 		Poll: 0,
 	})
-	var se *StartError
+	var se *attach.StartError
 	if !errors.As(err, &se) || se.Reason != "config.toml:3: unknown key" {
 		t.Fatalf("err = %v", err)
 	}

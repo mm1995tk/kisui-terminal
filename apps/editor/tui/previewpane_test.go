@@ -1,4 +1,4 @@
-package tui
+package tui_test
 
 import (
 	"encoding/json"
@@ -10,10 +10,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core"
-	"github.com/mm1995tk/kisui-terminal/apps/editor/tui/internal/mouse"
 )
 
-func previewApp(t *testing.T, dir, src string) *App {
+func previewApp(t *testing.T, dir, src string) *testApp {
 	t.Helper()
 	b := core.NewBuffer()
 	b.Insert(src)
@@ -101,7 +100,8 @@ func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	}
 }
 
-// Drawing reads the preview fit cached: it caches nothing itself (#284).
+// What is drawn is asked for without caching the preview, and a frame keeps what it was
+// fitted with (#284).
 func TestDrawingLeavesPreviewCache(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "x.md")
@@ -109,19 +109,19 @@ func TestDrawingLeavesPreviewCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := mustNew(dir, p)
-	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	tb := a.core.Facts().Cur.Text()
 	tb.Preview().Restore(core.PreviewSplit)
-	before := a.renderFrameText()
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.core.Screen(a.room())
 	if tb.Preview().Width() != 0 {
 		t.Fatalf("drawing cached the preview at width %d", tb.Preview().Width())
 	}
-	a.fit()
-	w := a.previewW(tb, a.layout())
+	before := a.render()
+	w := a.previewW()
 	if w <= 0 || tb.Preview().Width() != w {
-		t.Fatalf("fit cached width %d, want %d", tb.Preview().Width(), w)
+		t.Fatalf("cached width %d, want %d", tb.Preview().Width(), w)
 	}
-	if after := a.renderFrameText(); after != before {
+	if after := a.render(); after != before {
 		t.Errorf("the frame changed with the cache:\n%s\n---\n%s", before, after)
 	}
 	if tb.Preview().Width() != w {
@@ -137,7 +137,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	if len(p.Preview.Images) != 0 {
 		t.Fatalf("an image that is not loaded is text: %+v", p.Preview.Images)
 	}
-	loadImages(a, a.core.PreviewMedia().Sync())
+	a.run(a.core.PreviewMedia().Sync())
 	p = a.core.Panes().Previews.Pane(inside(a).Desk.All()[0], 30, 100)
 	ims := p.Preview.Images
 	if len(ims) != 2 {
@@ -212,27 +212,16 @@ func TestWheelOverSplitPreview(t *testing.T) {
 	a := newTestApp(t, strings.Repeat("段落\n\n", 60))
 	tb := a.core.Facts().Cur.Text()
 	tb.Preview().Restore(core.PreviewSplit)
+	a.settle()
 	l := a.layout()
 	a.core.Panes().Previews.Pane(tb, 30, 5) // PrevTop starts at its place
-	wheel := func(x int) {
-		a.HandleMouse(a.locate(x, l.editY+2, mouse.Event{
-			Action: mouse.Press,
-			Button: mouse.WheelDown,
-			Region: 0,
-			Row:    0,
-			Col:    0,
-			Shift:  false,
-			Alt:    false,
-			Ctrl:   false,
-			Clicks: 0,
-		}))
-	}
-	wheel(l.rightX + a.editW(tb, l) + 2)
+	wheel := func(x int) { a.wheel(tea.MouseWheelDown, x, l.editY+2) }
+	wheel(l.rightX + a.textW() + 2)
 	if tb.Preview().Top() == 0 || tb.Buf.ScrollRow != 0 || tb.Buf.Cur.Row != 0 {
 		t.Fatalf("over the preview: top %d scroll %d cursor %d", tb.Preview().Top(), tb.Buf.ScrollRow, tb.Buf.Cur.Row)
 	}
 	top := tb.Preview().Top()
-	wheel(l.rightX + a.editW(tb, l) - 1)
+	wheel(l.rightX + a.textW() - 1)
 	if tb.Preview().Top() != top || tb.Buf.ScrollRow == 0 {
 		t.Fatalf("over the text: top %d scroll %d", tb.Preview().Top(), tb.Buf.ScrollRow)
 	}
@@ -247,9 +236,9 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 	tb.Preview().Restore(core.PreviewSplit)
 	a.Update(tea.WindowSizeMsg{Width: 78, Height: 8})
-	a.fit()
+	a.render()
 	l := a.layout()
-	pw := a.previewW(tb, l)
+	pw := a.previewW()
 	p := a.core.Panes().Previews.Pane(tb, pw, l.editH)
 	if pw != 38 || l.editH != 6 || p.Viewport.Total != 5 || p.Viewport.Rows != 4 || p.Viewport.Top != 0 {
 		t.Fatalf("fixture: width %d, height %d, viewport %+v", pw, l.editH, p.Viewport)
@@ -266,17 +255,7 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Preview.Lines[len(p.Preview.Lines)-1].No != 4 {
 		t.Fatalf("document end: cursor %+v, viewport %+v", tb.Buf.Cur, p.Viewport)
 	}
-	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, mouse.Event{
-		Action: mouse.Press,
-		Button: mouse.WheelUp,
-		Region: 0,
-		Row:    0,
-		Col:    0,
-		Shift:  false,
-		Alt:    false,
-		Ctrl:   false,
-		Clicks: 0,
-	}))
+	a.wheel(tea.MouseWheelUp, l.rightX+l.rightW-1, l.editY)
 	for range 3 {
 		if p = a.core.Panes().Previews.Pane(tb, pw, l.editH); p.Viewport.Top != 0 {
 			t.Fatalf("stationary cursor replaced wheel position: %+v", p.Viewport)

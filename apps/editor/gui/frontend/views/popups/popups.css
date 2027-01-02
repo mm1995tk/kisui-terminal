@@ -1,5 +1,5 @@
-/* エディタの画面に重ねて出すもの（../PopupLayer.tsx）。面・縁・影・字の色と、選んだ行の青い面は、リキッドグラスの部品
-   （#gui の Glass.tsx・glass.css）が決める。ここは、広さと並べ方だけを決める。 */
+/* エディタの画面に重ねて出すもの（../popup_layer.tsx）。面・縁・影・字の色と、選んだ行の青い面は、リキッドグラスの部品
+   （#gui の glass.tsx・glass.css）が決める。ここは、広さと並べ方だけを決める。 */
 
 /* == 場所 == */
 
@@ -33,7 +33,7 @@
   max-width: 100%;
 }
 
-/* 文章の場所に付けるものは、上か下の広い側に入る高さまで（PopupLayer.tsx の Hung） */
+/* 文章の場所に付けるものは、上か下の広い側に入る高さまで（popup_layer.tsx の Hung） */
 .ed-hung-inner > .ed-frame {
   max-height: var(--ed-most);
 }
@@ -287,7 +287,7 @@
   --kind: var(--state-select-text);
 }
 
-/* == 文章（PopupText.tsx） == */
+/* == 文章（parts.tsx の PopupText） == */
 
 /* ポインタで字を選べる所（../press.ts） */
 .ed-selectable {
@@ -775,7 +775,7 @@
   background: color-mix(in srgb, var(--state-select-text) 26%, transparent);
 }
 
-/* == 読むもの（Reading.tsx） == */
+/* == 読むもの（reading.tsx） == */
 
 .ed-frame:is([data-name="context"], [data-name="trust"]) {
   width: 700px;

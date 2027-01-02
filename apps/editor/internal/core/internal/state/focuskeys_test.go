@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"testing"
@@ -12,13 +12,13 @@ func TestTextPopupsLeaveTheKeysToTheFocus(t *testing.T) {
 	t.Run("completion list", func(t *testing.T) {
 		for _, f := range []regions.Focus{regions.FocusTerminal, regions.FocusExplorer, regions.FocusChanges} {
 			a := answered(t, "x = fo", "foobar", 1)
-			front := a.out.ui.(*testFront)
+			front := a.front
 			a.Apply(func() []event.Effect { return a.SetFocus(f) })
-			if a.lang.Completing(&a.desk) {
+			if listed(a) {
 				t.Errorf("focus %d: the list is still open", f)
 			}
 			pressKeys(a, "enter")
-			if got := a.desk.CurText().Buf.Text(); got != "x = fo" {
+			if got := a.Facts().Cur.Text().Buf.Text(); got != "x = fo" {
 				t.Errorf("focus %d: the key went to the text: %q", f, got)
 			}
 			if f == regions.FocusTerminal && len(front.termKeys) != 1 {
@@ -28,8 +28,8 @@ func TestTextPopupsLeaveTheKeysToTheFocus(t *testing.T) {
 	})
 	t.Run("hover popup", func(t *testing.T) {
 		a := newFindCore(t, "one\n")
-		front := a.out.ui.(*testFront)
-		a.lang.Popups().Hover().Show("doc", nil)
+		front := a.front
+		inside(a).LspUI.Hover().Show("doc", nil)
 		a.SetFocus(regions.FocusTerminal)
 		pressKeys(a, "y")
 		if len(front.termKeys) != 1 || front.clip != "" {

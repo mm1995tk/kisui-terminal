@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -9,7 +9,7 @@ import (
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
 )
 
-func ctrlO(a *State) {
+func ctrlO(a *editor) {
 	a.Update(keys.Key{
 		Code:        'o',
 		Mod:         keys.ModCtrl,
@@ -19,7 +19,7 @@ func ctrlO(a *State) {
 		Repeat:      false,
 	})
 }
-func ctrlI(a *State) {
+func ctrlI(a *editor) {
 	a.Update(keys.Key{
 		Code:        keys.KeyTab,
 		ShiftedCode: 0,
@@ -32,7 +32,7 @@ func ctrlI(a *State) {
 
 func TestJumpListBackForward(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n4\n5\n")
-	b := a.desk.CurText().Buf
+	b := a.Facts().Cur.Text().Buf
 	pressKeys(a, "3", "g") // row 2
 	pressKeys(a, "g", "e") // last line
 	end := b.Cur.Row
@@ -60,32 +60,32 @@ func TestJumpListBackForward(t *testing.T) {
 
 func TestJumpListReopensAndSkipsMissing(t *testing.T) {
 	a := newCoreWithText(t, "1\n2\n3\n")
-	dir := filepath.Dir(a.desk.CurText().Buf.Path)
+	dir := filepath.Dir(a.Facts().Cur.Text().Buf.Path)
 	gone := filepath.Join(dir, "gone.txt")
 	other := filepath.Join(dir, "other.txt")
 	os.WriteFile(gone, []byte("x\n"), 0o644)
 	os.WriteFile(other, []byte("a\nb\n"), 0o644)
-	first := a.desk.CurText().Buf.Path
+	first := a.Facts().Cur.Text().Buf.Path
 
-	a.files().Open(gone)
-	a.desk.CurText().Buf.Cur.Row = 0
-	a.desk.MarkJump(a.desk.Cur()) // gone.txt
-	a.files().Open(other)
-	a.desk.MarkJump(a.desk.Cur()) // other.txt
-	a.files().Open(first)
-	for len(a.desk.All()) > 0 {
+	inside(a).Files.Open(gone)
+	a.Facts().Cur.Text().Buf.Cur.Row = 0
+	inside(a).Desk.MarkJump(a.Facts().Cur.Tab) // gone.txt
+	inside(a).Files.Open(other)
+	inside(a).Desk.MarkJump(a.Facts().Cur.Tab) // other.txt
+	inside(a).Files.Open(first)
+	for len(inside(a).Desk.All()) > 0 {
 		a.Closing().Close(true)
 	}
 	os.Remove(gone)
-	a.files().Open(first)
+	inside(a).Files.Open(first)
 	a.SetFocus(regions.FocusEditor)
 
 	ctrlO(a)
-	if got := a.desk.CurText().Buf.Path; got != other {
+	if got := a.Facts().Cur.Text().Buf.Path; got != other {
 		t.Fatalf("back -> %s, want reopened %s", got, other)
 	}
 	ctrlO(a)
-	if got := a.desk.CurText().Buf.Path; got == gone {
+	if got := a.Facts().Cur.Text().Buf.Path; got == gone {
 		t.Fatalf("back opened a deleted file")
 	}
 }

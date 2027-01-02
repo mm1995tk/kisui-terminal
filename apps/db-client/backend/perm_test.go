@@ -1,10 +1,11 @@
-package backend
+package backend_test
 
 import (
 	"context"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver/dbtest"
 	"github.com/mm1995tk/kisui-terminal/core/apphost"
@@ -98,12 +99,12 @@ func TestDBHumanPermission(t *testing.T) {
 			t.Errorf("none: db.structure: %v", err)
 		}
 		// 一覧は、権限を合わせた結果を返す。readOnly は、人の実行が「読むだけ」か。
-		var list DBConnectionsResult
+		var list backend.DBConnectionsResult
 		if err := c.Call(ctx, "db.connections", struct{}{}, &list); err != nil {
 			t.Fatal(err)
 		}
 		for _, info := range list.Connections {
-			want := map[string]DBHumanAccess{
+			want := map[string]backend.DBHumanAccess{
 				"plain": {
 					Run:        connection.DBRunFree,
 					Permission: "",
@@ -245,12 +246,12 @@ func TestDBAgentPermission(t *testing.T) {
 			}
 		}
 		// 一覧は、エージェントにしてよいことも返す。
-		var list DBConnectionsResult
+		var list backend.DBConnectionsResult
 		if err := c.Call(ctx, "db.connections", struct{}{}, &list); err != nil {
 			t.Fatal(err)
 		}
 		for _, info := range list.Connections {
-			want := map[string]DBAgentAccess{
+			want := map[string]backend.DBAgentAccess{
 				"plain": {
 					Run:        connection.DBRunNone,
 					Propose:    true,
@@ -369,7 +370,7 @@ func TestDBAgentUser(t *testing.T) {
 			t.Errorf("db.schema as the agent: %v", err)
 		}
 		// 一覧は、エージェントのユーザーを返す。
-		var list DBConnectionsResult
+		var list backend.DBConnectionsResult
 		if err := c.Call(ctx, "db.connections", struct{}{}, &list); err != nil {
 			t.Fatal(err)
 		}

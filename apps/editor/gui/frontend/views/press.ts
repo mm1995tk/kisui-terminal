@@ -23,3 +23,30 @@ export function pressed(
 export function keepFocus(e: MouseEvent): void {
   if (!inside(e, ".ed-selectable")) e.preventDefault();
 }
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+
+  const FIND: Popup = { name: "find", at: { kind: "place", place: "head" } };
+
+  /** selectors の中の所を押して、したことを順に返す。 */
+  function press(...selectors: string[]): string[] {
+    const did: string[] = [];
+    const target = {
+      closest: (selector: string) => (selectors.includes(selector) ? {} : null),
+    };
+    pressed({ target } as unknown as PointerEvent, [FIND], {
+      settle: () => did.push("settle"),
+      focus: () => did.push("focus"),
+      send: (m) => did.push(m.t),
+    });
+    return did;
+  }
+
+  it("変換している字を確定して送ってから、ポップアップを閉じる", () => {
+    expect(press()).toStrictEqual(["settle", "focus", "dismiss"]);
+    expect(press(".ed-popup")).toStrictEqual(["settle", "focus"]);
+    // 中の文章は、WebView の選択で選べるように、フォーカスを受け直さない
+    expect(press(".ed-popup", ".ed-selectable")).toStrictEqual(["settle"]);
+  });
+}

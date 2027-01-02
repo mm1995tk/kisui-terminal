@@ -1,4 +1,4 @@
-package relay
+package relay_test
 
 import (
 	"bufio"
@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mm1995tk/kisui-terminal/core/relay"
 )
 
 // frame は試験の Window が受け取った枠。
@@ -30,6 +32,17 @@ type client struct {
 	streams map[uint32]chan frame
 }
 
+// readFrame は、relay の標準出力から枠を 1 つ読む。
+func readFrame(br *bufio.Reader) (id uint32, f frame, err error) {
+	h := make([]byte, relay.HeaderSize)
+	if _, err := io.ReadFull(br, h); err != nil {
+		return 0, frame{}, err
+	}
+	f = frame{typ: h[0], payload: make([]byte, binary.BigEndian.Uint32(h[5:9]))}
+	_, err = io.ReadFull(br, f.payload)
+	return binary.BigEndian.Uint32(h[1:5]), f, err
+}
+
 func start(t *testing.T) *client {
 	t.Helper()
 	inR, inW := io.Pipe()
@@ -42,22 +55,22 @@ func start(t *testing.T) *client {
 		mu:      sync.Mutex{},
 	}
 	go func() {
-		err := Run(Options{In: inR, Out: outW, DialTimeout: 2 * time.Second})
+		err := relay.Run(relay.Options{In: inR, Out: outW, DialTimeout: 2 * time.Second})
 		outW.Close()
 		c.done <- err
 	}()
 	br := bufio.NewReader(outR)
 	line, err := br.ReadString('\n')
-	if err != nil || line != Marker {
+	if err != nil || line != relay.Marker {
 		t.Fatalf("marker = %q, %v", line, err)
 	}
 	go func() {
 		for {
-			typ, id, payload, err := readFrame(br)
+			id, f, err := readFrame(br)
 			if err != nil {
 				return
 			}
-			c.ch(id) <- frame{typ, payload}
+			c.ch(id) <- f
 		}
 	}()
 	t.Cleanup(func() {
@@ -84,11 +97,11 @@ func (c *client) ch(id uint32) chan frame {
 
 func (c *client) send(typ byte, id uint32, payload []byte) {
 	c.t.Helper()
-	buf := make([]byte, HeaderSize+len(payload))
+	buf := make([]byte, relay.HeaderSize+len(payload))
 	buf[0] = typ
 	binary.BigEndian.PutUint32(buf[1:5], id)
 	binary.BigEndian.PutUint32(buf[5:9], uint32(len(payload)))
-	copy(buf[HeaderSize:], payload)
+	copy(buf[relay.HeaderSize:], payload)
 	if _, err := c.in.Write(buf); err != nil {
 		c.t.Fatalf("write: %v", err)
 	}
@@ -97,12 +110,12 @@ func (c *client) send(typ byte, id uint32, payload []byte) {
 func (c *client) open(id uint32, host string, port int) {
 	c.t.Helper()
 	p := binary.BigEndian.AppendUint16(nil, uint16(port))
-	c.send(FrameOpen, id, append(p, host...))
+	c.send(relay.FrameOpen, id, append(p, host...))
 }
 
 func (c *client) ack(id uint32, n int) {
 	c.t.Helper()
-	c.send(FrameAck, id, binary.BigEndian.AppendUint32(nil, uint32(n)))
+	c.send(relay.FrameAck, id, binary.BigEndian.AppendUint32(nil, uint32(n)))
 }
 
 // next は接続 id の次の枠。
@@ -135,10 +148,10 @@ func (c *client) readAll(id uint32) []byte {
 	for {
 		f := c.next(id)
 		switch f.typ {
-		case FrameData:
+		case relay.FrameData:
 			b = append(b, f.payload...)
 			c.ack(id, len(f.payload))
-		case FrameEOF:
+		case relay.FrameEOF:
 			return b
 		default:
 			c.t.Fatalf("connection %d: frame %d %q while reading", id, f.typ, f.payload)
@@ -174,8 +187,8 @@ func echoUpper(conn net.Conn) {
 }
 
 func TestMarkerHasVersion(t *testing.T) {
-	if want := "@@kisui-relay " + string(rune('0'+Version)) + "@@\n"; Marker != want {
-		t.Errorf("Marker = %q, want %q", Marker, want)
+	if want := "@@kisui-relay " + string(rune('0'+relay.Version)) + "@@\n"; relay.Marker != want {
+		t.Errorf("Marker = %q, want %q", relay.Marker, want)
 	}
 }
 
@@ -183,16 +196,16 @@ func TestRelay(t *testing.T) {
 	port := listen(t, "127.0.0.1:0", echoUpper)
 	c := start(t)
 	c.open(1, "127.0.0.1", port)
-	c.expect(1, FrameOpened)
-	c.send(FrameData, 1, []byte("hello"))
-	if f := c.expect(1, FrameAck); binary.BigEndian.Uint32(f.payload) != 5 {
+	c.expect(1, relay.FrameOpened)
+	c.send(relay.FrameData, 1, []byte("hello"))
+	if f := c.expect(1, relay.FrameAck); binary.BigEndian.Uint32(f.payload) != 5 {
 		t.Errorf("ack %v, want 5", f.payload)
 	}
-	c.send(FrameEOF, 1, nil)
+	c.send(relay.FrameEOF, 1, nil)
 	if got := string(c.readAll(1)); got != "HELLO" {
 		t.Errorf("got %q", got)
 	}
-	if f := c.expect(1, FrameClose); len(f.payload) != 0 {
+	if f := c.expect(1, relay.FrameClose); len(f.payload) != 0 {
 		t.Errorf("close reason %q, want none", f.payload)
 	}
 }
@@ -202,14 +215,14 @@ func TestDataBeforeOpened(t *testing.T) {
 	port := listen(t, "127.0.0.1:0", echoUpper)
 	c := start(t)
 	c.open(1, "localhost", port)
-	c.send(FrameData, 1, []byte("early"))
-	c.send(FrameEOF, 1, nil)
-	c.expect(1, FrameOpened)
-	c.expect(1, FrameAck)
+	c.send(relay.FrameData, 1, []byte("early"))
+	c.send(relay.FrameEOF, 1, nil)
+	c.expect(1, relay.FrameOpened)
+	c.expect(1, relay.FrameAck)
 	if got := string(c.readAll(1)); got != "EARLY" {
 		t.Errorf("got %q", got)
 	}
-	c.expect(1, FrameClose)
+	c.expect(1, relay.FrameClose)
 }
 
 func TestManyConnections(t *testing.T) {
@@ -220,8 +233,8 @@ func TestManyConnections(t *testing.T) {
 		c.open(id, "127.0.0.1", port)
 	}
 	for id := uint32(1); id <= n; id++ {
-		c.send(FrameData, id, []byte(strings.Repeat(string(rune('a'+id)), int(id))))
-		c.send(FrameEOF, id, nil)
+		c.send(relay.FrameData, id, []byte(strings.Repeat(string(rune('a'+id)), int(id))))
+		c.send(relay.FrameEOF, id, nil)
 	}
 	var wg sync.WaitGroup
 	for id := uint32(1); id <= n; id++ {
@@ -230,11 +243,11 @@ func TestManyConnections(t *testing.T) {
 			var got []byte
 			for {
 				f := c.next(id)
-				if f.typ == FrameData {
+				if f.typ == relay.FrameData {
 					got = append(got, f.payload...)
 					c.ack(id, len(f.payload))
 				}
-				if f.typ == FrameClose {
+				if f.typ == relay.FrameClose {
 					break
 				}
 			}
@@ -251,10 +264,10 @@ func TestLocalhostFallsBackToIPv4(t *testing.T) {
 	port := listen(t, "127.0.0.1:0", echoUpper)
 	c := start(t)
 	c.open(1, "localhost", port)
-	c.expect(1, FrameOpened)
-	c.send(FrameData, 1, []byte("v4"))
-	c.send(FrameEOF, 1, nil)
-	c.expect(1, FrameAck)
+	c.expect(1, relay.FrameOpened)
+	c.send(relay.FrameData, 1, []byte("v4"))
+	c.send(relay.FrameEOF, 1, nil)
+	c.expect(1, relay.FrameAck)
 	if got := string(c.readAll(1)); got != "V4" {
 		t.Errorf("got %q", got)
 	}
@@ -264,9 +277,9 @@ func TestLocalhostIPv6(t *testing.T) {
 	port := listen(t, "[::1]:0", echoUpper)
 	c := start(t)
 	c.open(1, "localhost", port)
-	c.expect(1, FrameOpened)
+	c.expect(1, relay.FrameOpened)
 	c.open(2, "[::1]", port)
-	c.expect(2, FrameOpened)
+	c.expect(2, relay.FrameOpened)
 }
 
 func TestDeniedHosts(t *testing.T) {
@@ -275,12 +288,12 @@ func TestDeniedHosts(t *testing.T) {
 	for i, host := range []string{"example.com", "127.0.0.2", "0.0.0.0", "10.0.0.1", "foo.localhost", "localhost.", ""} {
 		id := uint32(i + 1)
 		c.open(id, host, port)
-		if f := c.expect(id, FrameClose); !strings.HasPrefix(string(f.payload), ReasonDenied) {
-			t.Errorf("%q: close reason %q, want %s", host, f.payload, ReasonDenied)
+		if f := c.expect(id, relay.FrameClose); !strings.HasPrefix(string(f.payload), relay.ReasonDenied) {
+			t.Errorf("%q: close reason %q, want %s", host, f.payload, relay.ReasonDenied)
 		}
 	}
 	c.open(100, "127.0.0.1", 0)
-	if f := c.expect(100, FrameClose); string(f.payload) != ReasonDenied+": port 0" {
+	if f := c.expect(100, relay.FrameClose); string(f.payload) != relay.ReasonDenied+": port 0" {
 		t.Errorf("port 0: close reason %q", f.payload)
 	}
 }
@@ -294,7 +307,7 @@ func TestUnreachable(t *testing.T) {
 	ln.Close()
 	c := start(t)
 	c.open(1, "127.0.0.1", port)
-	if f := c.expect(1, FrameClose); !strings.HasPrefix(string(f.payload), ReasonUnreachable) {
+	if f := c.expect(1, relay.FrameClose); !strings.HasPrefix(string(f.payload), relay.ReasonUnreachable) {
 		t.Errorf("close reason %q", f.payload)
 	}
 }
@@ -302,7 +315,7 @@ func TestUnreachable(t *testing.T) {
 // Window が ack しないと、relay は Window までしか送らない。ack すると続きを送る。
 // そのあいだも、ほかの接続は流れる。
 func TestFlowControlToWindow(t *testing.T) {
-	const total = 4 * Window
+	const total = 4 * relay.Window
 	big := listen(t, "127.0.0.1:0", func(conn net.Conn) {
 		defer conn.Close()
 		conn.Write(bytes.Repeat([]byte("x"), total))
@@ -310,13 +323,13 @@ func TestFlowControlToWindow(t *testing.T) {
 	small := listen(t, "127.0.0.1:0", echoUpper)
 	c := start(t)
 	c.open(1, "127.0.0.1", big)
-	c.expect(1, FrameOpened)
+	c.expect(1, relay.FrameOpened)
 	got := 0
-	for got < Window {
-		got += len(c.expect(1, FrameData).payload)
+	for got < relay.Window {
+		got += len(c.expect(1, relay.FrameData).payload)
 	}
-	if got != Window {
-		t.Fatalf("got %d bytes without an ack, want %d", got, Window)
+	if got != relay.Window {
+		t.Fatalf("got %d bytes without an ack, want %d", got, relay.Window)
 	}
 	select {
 	case f := <-c.ch(1):
@@ -325,10 +338,10 @@ func TestFlowControlToWindow(t *testing.T) {
 	}
 
 	c.open(2, "127.0.0.1", small)
-	c.expect(2, FrameOpened)
-	c.send(FrameData, 2, []byte("ok"))
-	c.send(FrameEOF, 2, nil)
-	c.expect(2, FrameAck)
+	c.expect(2, relay.FrameOpened)
+	c.send(relay.FrameData, 2, []byte("ok"))
+	c.send(relay.FrameEOF, 2, nil)
+	c.expect(2, relay.FrameAck)
 	if s := string(c.readAll(2)); s != "OK" {
 		t.Errorf("other connection: %q", s)
 	}
@@ -340,19 +353,22 @@ func TestFlowControlToWindow(t *testing.T) {
 	}
 }
 
+// sendSize は、Window が 1 つの DATA の枠で送る大きさ。
+const sendSize = 32 << 10
+
 // fillUntilStalled は、ack の分だけ送る Window として接続 id に送り続け、ack が 300 ミリ秒来なくなったら返す。
 // total を送りきっても止まらなければ失敗にする。
 func (c *client) fillUntilStalled(id uint32, total int) (sent, acked int) {
 	c.t.Helper()
 	for sent < total {
-		for sent-acked < Window && sent < total {
-			n := min(chunk, total-sent, Window-(sent-acked))
-			c.send(FrameData, id, make([]byte, n))
+		for sent-acked < relay.Window && sent < total {
+			n := min(sendSize, total-sent, relay.Window-(sent-acked))
+			c.send(relay.FrameData, id, make([]byte, n))
 			sent += n
 		}
 		select {
 		case f := <-c.ch(id):
-			if f.typ != FrameAck {
+			if f.typ != relay.FrameAck {
 				c.t.Fatalf("frame %d %q", f.typ, f.payload)
 			}
 			acked += int(binary.BigEndian.Uint32(f.payload))
@@ -379,13 +395,13 @@ func TestFlowControlFromWindow(t *testing.T) {
 	})
 	c := start(t)
 	c.open(1, "127.0.0.1", port)
-	c.expect(1, FrameOpened)
+	c.expect(1, relay.FrameOpened)
 	sent, acked := c.fillUntilStalled(1, stallTotal)
 	close(release)
 	for acked < sent {
-		acked += int(binary.BigEndian.Uint32(c.expect(1, FrameAck).payload))
+		acked += int(binary.BigEndian.Uint32(c.expect(1, relay.FrameAck).payload))
 	}
-	c.send(FrameEOF, 1, nil)
+	c.send(relay.FrameEOF, 1, nil)
 	select {
 	case n := <-received:
 		if n != sent {
@@ -406,15 +422,15 @@ func TestWindowExceeded(t *testing.T) {
 	})
 	c := start(t)
 	c.open(1, "127.0.0.1", port)
-	c.expect(1, FrameOpened)
+	c.expect(1, relay.FrameOpened)
 	sent, acked := c.fillUntilStalled(1, stallTotal)
-	for over := Window - (sent - acked) + 1; over > 0; over -= chunk {
-		c.send(FrameData, 1, make([]byte, min(over, chunk)))
+	for over := relay.Window - (sent - acked) + 1; over > 0; over -= sendSize {
+		c.send(relay.FrameData, 1, make([]byte, min(over, sendSize)))
 	}
 	for {
 		f := c.next(1)
-		if f.typ == FrameClose {
-			if !strings.HasPrefix(string(f.payload), ReasonProtocol) {
+		if f.typ == relay.FrameClose {
+			if !strings.HasPrefix(string(f.payload), relay.ReasonProtocol) {
 				t.Errorf("close reason %q", f.payload)
 			}
 			return
@@ -435,16 +451,16 @@ func TestConnectionEnds(t *testing.T) {
 	})
 	c := start(t)
 	c.open(1, "127.0.0.1", port)
-	c.expect(1, FrameOpened)
+	c.expect(1, relay.FrameOpened)
 	if got := string(c.readAll(1)); got != "bye" {
 		t.Errorf("got %q", got)
 	}
-	c.send(FrameEOF, 1, nil)
-	c.expect(1, FrameClose)
+	c.send(relay.FrameEOF, 1, nil)
+	c.expect(1, relay.FrameClose)
 
 	c.open(2, "127.0.0.1", hold)
-	c.expect(2, FrameOpened)
-	c.send(FrameClose, 2, nil)
+	c.expect(2, relay.FrameOpened)
+	c.send(relay.FrameClose, 2, nil)
 	select {
 	case <-closed:
 	case <-time.After(5 * time.Second):
@@ -461,7 +477,7 @@ func TestStdinEndsClosesAll(t *testing.T) {
 	})
 	c := start(t)
 	c.open(1, "127.0.0.1", port)
-	c.expect(1, FrameOpened)
+	c.expect(1, relay.FrameOpened)
 	c.in.Close()
 	select {
 	case err := <-c.done:
@@ -487,30 +503,30 @@ func TestLimit(t *testing.T) {
 		<-release
 	})
 	c := start(t)
-	for id := uint32(1); id <= MaxStreams; id++ {
+	for id := uint32(1); id <= relay.MaxStreams; id++ {
 		c.open(id, "127.0.0.1", port)
 	}
-	c.open(MaxStreams+1, "127.0.0.1", port)
-	if f := c.expect(MaxStreams+1, FrameClose); !strings.HasPrefix(string(f.payload), ReasonLimit) {
+	c.open(relay.MaxStreams+1, "127.0.0.1", port)
+	if f := c.expect(relay.MaxStreams+1, relay.FrameClose); !strings.HasPrefix(string(f.payload), relay.ReasonLimit) {
 		t.Errorf("close reason %q", f.payload)
 	}
 	// 1 本閉じれば、また開ける（CLOSE も次の OPEN も readLoop が順に処理するので、待たなくてよい）。
-	c.send(FrameClose, 1, nil)
-	c.open(MaxStreams+2, "127.0.0.1", port)
-	c.expect(MaxStreams+2, FrameOpened)
+	c.send(relay.FrameClose, 1, nil)
+	c.open(relay.MaxStreams+2, "127.0.0.1", port)
+	c.expect(relay.MaxStreams+2, relay.FrameOpened)
 }
 
 func TestProtocolErrors(t *testing.T) {
 	for name, input := range map[string][]byte{
 		"unknown type":  {99, 0, 0, 0, 1, 0, 0, 0, 0},
-		"too long":      {FrameData, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff},
-		"cut":           {FrameData, 0, 0, 0, 1, 0, 0, 0, 5, 'a'},
-		"id decreasing": append([]byte{FrameOpen, 0, 0, 0, 2, 0, 0, 0, 3, 0, 1, 'x'}, FrameOpen, 0, 0, 0, 1, 0, 0, 0, 3, 0, 1, 'x'),
+		"too long":      {relay.FrameData, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff},
+		"cut":           {relay.FrameData, 0, 0, 0, 1, 0, 0, 0, 5, 'a'},
+		"id decreasing": append([]byte{relay.FrameOpen, 0, 0, 0, 2, 0, 0, 0, 3, 0, 1, 'x'}, relay.FrameOpen, 0, 0, 0, 1, 0, 0, 0, 3, 0, 1, 'x'),
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out bytes.Buffer
-			err := Run(Options{In: bytes.NewReader(input), Out: &out, DialTimeout: 0})
-			if _, ok := errors.AsType[*ProtocolError](err); !ok {
+			err := relay.Run(relay.Options{In: bytes.NewReader(input), Out: &out, DialTimeout: 0})
+			if _, ok := errors.AsType[*relay.ProtocolError](err); !ok {
 				t.Errorf("err = %v, want a ProtocolError", err)
 			}
 		})

@@ -47,7 +47,7 @@ The bytes of a wasm depend on the machine that built it (OS and CPU), so it is a
 
 ## Rebuilding the table of characters of the Workspace context
 
-A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the native side and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the native side hold generated copies (`desktop/src/features/workspace-context/allowedChars.ts`, `desktop/native/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
+A value of the Workspace context (a URL, a path, a title, and the names shown with them) is made only of the characters in one table, and kisui, the native side and the window all judge with it. The rule is in `core/contextrule` (`contextrule.go`); the table is `core/contextrule/allowed.json`, and the window and the native side hold generated copies (`desktop/src/features/workspace_context/allowed_chars.ts`, `desktop/native/src/context_rule_table.rs`). `core/contextrule/cases.json` is a list of values with the answer all three must give. Tests fail when a copy differs from the table, when the table differs from what the generator writes, or when one of the three answers a case differently.
 
 ```sh
 scripts/build-contextrule.sh   # runs the generator (core/contextrule/gen) and nix fmt

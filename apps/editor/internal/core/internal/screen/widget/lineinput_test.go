@@ -1,10 +1,11 @@
-package widget
+package widget_test
 
 import (
 	"testing"
 	"unicode/utf8"
 
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/keys"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/screen/widget"
 )
 
 func TestLineInputEditing(t *testing.T) {
@@ -117,7 +118,7 @@ func TestLineInputEditing(t *testing.T) {
 			Repeat:      false,
 		}, keys.Paste{Content: "x\ny\tz"}}, want: "ax y zb", pos: 6},
 	} {
-		l := newLineInput(0)
+		l := widget.NewInputField(0)
 		l.Focus()
 		l.SetValue(c.start)
 		l.CursorEnd()
@@ -131,7 +132,7 @@ func TestLineInputEditing(t *testing.T) {
 }
 
 func TestLineInputLimitAndBlur(t *testing.T) {
-	l := newLineInput(3)
+	l := widget.NewInputField(3)
 	l.Focus()
 	l.Insert("abcdef")
 	if l.Value() != "abc" {

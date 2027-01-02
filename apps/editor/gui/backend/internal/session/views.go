@@ -39,7 +39,7 @@ func (s *Session) editOf(v core.Text, tab *core.Tab, base bool) *schema.Edit {
 		c := at(p)
 		w := 1
 		if text := b.Lines[p.Row]; p.Col < len(text) && text[p.Col] != '\t' {
-			w = core.RuneWidth(text[p.Col], c.Col)
+			w = core.RuneWidth(text[p.Col], c.Col, b.TabWidth())
 		}
 		cells = append(cells, schema.Cell{Row: c.Row, Col: c.Col, W: w})
 		if r := e.Selections[i]; r.Start != r.End {

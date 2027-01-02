@@ -1,4 +1,4 @@
-package state
+package state_test
 
 import (
 	"os"
@@ -20,16 +20,16 @@ import (
 )
 
 // restarted ends a with Space q r and gives the core that takes its place.
-func restarted(t *testing.T, a *State) *State {
+func restarted(t *testing.T, a *editor) *editor {
 	t.Helper()
 	a.Update(event.RestartReported{On: true})
-	f := a.out.ui.(*testFront)
-	a.SetFocus(a.regions.Focus())
+	f := a.front
+	a.SetFocus(a.Facts().Focus)
 	a.Apply(a.Restarting().Restart)
 	if !f.exited || f.left == nil {
-		t.Fatalf("it did not end: %s", a.status.Msg())
+		t.Fatalf("it did not end: %s", inside(a).Status.Msg())
 	}
-	b := newCoreAt(a.root, "")
+	b := newCoreAt(a.Facts().Root, "")
 	resized(b, 100, 30)
 	b.Apply(func() []event.Effect { return b.Resume(f.left) })
 	return b
@@ -47,36 +47,36 @@ func namesOf(ts []*desk.Tab) []string {
 // the scroll come back, and the last files for ga and Space b b.
 func TestRestartKeepsTheFiles(t *testing.T) {
 	a := newCoreWithText(t, strings.Repeat("some words\n", 200))
-	ps := writeFiles(t, a.root, "b.txt", "c.md", "d.txt", "gone.txt")
-	a.desk.Settle()
+	ps := writeFiles(t, a.Facts().Root, "b.txt", "c.md", "d.txt", "gone.txt")
+	inside(a).Desk.Settle()
 	for _, p := range ps {
-		a.files().Open(p)
-		a.desk.Settle()
+		inside(a).Files.Open(p)
+		inside(a).Desk.Settle()
 	}
-	a.desk.CurText().Lend()
-	a.files().Open(ps[1])
-	a.desk.CurText().Preview().Restore(markdown.PreviewSplit)
-	a.desk.Settle()
-	first := a.desk.All()[0]
-	a.desk.Show(first)
-	a.desk.Settle()
+	a.Facts().Cur.Text().Lend()
+	inside(a).Files.Open(ps[1])
+	a.Facts().Cur.Text().Preview().Restore(markdown.PreviewSplit)
+	inside(a).Desk.Settle()
+	first := inside(a).Desk.All()[0]
+	inside(a).Desk.Show(first)
+	inside(a).Desk.Settle()
 	a.TwoPanes().Split() // a.txt on the left, c.md on the right
 	a.TwoPanes().Focus(0)
 	a.Apply(func() []event.Effect { return nil })
 	from := buffer.Pos{Row: 119, Col: 2}
 	first.Buf.Place(buffer.Pos{Row: 120, Col: 4}, &from, 110, 3)
-	recent := namesOf(a.desk.Recent())
+	recent := namesOf(inside(a).Desk.Recent())
 	if err := os.Remove(ps[3]); err != nil {
 		t.Fatal(err)
 	}
 
 	b := restarted(t, a)
-	if got := namesOf(b.desk.All()); !slices.Equal(got, []string{"a.txt", "b.txt", "c.md", "d.txt"}) {
+	if got := namesOf(inside(b).Desk.All()); !slices.Equal(got, []string{"a.txt", "b.txt", "c.md", "d.txt"}) {
 		t.Errorf("open: %v", got)
 	}
-	cur, other := b.desk.CurTab(), b.desk.OtherTab()
-	if !b.desk.IsSplit() || b.desk.PaneSide() != 0 || cur != b.desk.All()[0] || other != b.desk.All()[2] || b.regions.Focus() != regions.FocusEditor {
-		t.Fatalf("shown: %v and %v on side %d, focus %d", cur, other, b.desk.PaneSide(), b.regions.Focus())
+	cur, other := inside(b).Desk.CurTab(), inside(b).Desk.OtherTab()
+	if !inside(b).Desk.IsSplit() || b.Facts().Side != 0 || cur != inside(b).Desk.All()[0] || other != inside(b).Desk.All()[2] || b.Facts().Focus != regions.FocusEditor {
+		t.Fatalf("shown: %v and %v on side %d, focus %d", cur, other, b.Facts().Side, b.Facts().Focus)
 	}
 	if x := cur.Buf; x.Cur != (buffer.Pos{Row: 120, Col: 4}) || x.Anchor == nil || *x.Anchor != from || x.ScrollRow != 110 || x.ScrollCol != 3 {
 		t.Errorf("cursor %v, anchor %v, scroll %d %d", x.Cur, x.Anchor, x.ScrollRow, x.ScrollCol)
@@ -84,7 +84,7 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 	if other.Preview().Mode() != markdown.PreviewSplit {
 		t.Errorf("preview: %v", other.Preview().Mode())
 	}
-	if got, want := namesOf(b.desk.Recent()), slices.DeleteFunc(recent, func(p string) bool { return p == "gone.txt" }); !slices.Equal(got, want) {
+	if got, want := namesOf(inside(b).Desk.Recent()), slices.DeleteFunc(recent, func(p string) bool { return p == "gone.txt" }); !slices.Equal(got, want) {
 		t.Errorf("recent: %v, want %v", got, want)
 	}
 	if b.Leaving().Unsaved() > 0 {
@@ -97,27 +97,27 @@ func TestRestartKeepsTheFiles(t *testing.T) {
 func TestRestartKeepsTheTree(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
 	for _, d := range []string{"x/y", "z"} {
-		if err := os.MkdirAll(filepath.Join(a.root, d), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Join(a.Facts().Root, d), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	ps := writeFiles(t, a.root, "x/y/deep.txt", "z/open.txt")
-	a.explorer.Refresh()
-	a.files().Open(ps[1])
-	a.explorer.Toggle(a.explorer.Selected()) // a file: nothing
-	a.explorer.Reveal(ps[0])
-	a.explorer.Restore([]string{filepath.Join(a.root, "x")}, filepath.Join(a.root, "x/y")) // z closed over the open file
-	a.stage().ShowSide(false)
-	a.regions.SetFocus(regions.FocusExplorer)
+	ps := writeFiles(t, a.Facts().Root, "x/y/deep.txt", "z/open.txt")
+	inside(a).Explorer.Refresh()
+	inside(a).Files.Open(ps[1])
+	inside(a).Explorer.Toggle(inside(a).Explorer.Selected()) // a file: nothing
+	inside(a).Explorer.Reveal(ps[0])
+	inside(a).Explorer.Restore([]string{filepath.Join(a.Facts().Root, "x")}, filepath.Join(a.Facts().Root, "x/y")) // z closed over the open file
+	inside(a).Stage.ShowSide(false)
+	inside(a).Regions.SetFocus(regions.FocusExplorer)
 	b := restarted(t, a)
-	if got := b.explorer.Expanded(); !slices.Equal(got, []string{filepath.Join(a.root, "x")}) {
+	if got := inside(b).Explorer.Expanded(); !slices.Equal(got, []string{filepath.Join(a.Facts().Root, "x")}) {
 		t.Errorf("open folders: %v", got)
 	}
-	if n := b.explorer.Selected(); n == nil || n.Path != filepath.Join(a.root, "x/y") {
+	if n := inside(b).Explorer.Selected(); n == nil || n.Path != filepath.Join(a.Facts().Root, "x/y") {
 		t.Errorf("the cursor of the tree: %+v", n)
 	}
-	if b.regions.Focus() != regions.FocusExplorer || b.regions.Layout().SideShown {
-		t.Errorf("focus %d, sidebar %v", b.regions.Focus(), b.regions.Layout().SideShown)
+	if b.Facts().Focus != regions.FocusExplorer || b.Facts().Layout.SideShown {
+		t.Errorf("focus %d, sidebar %v", b.Facts().Focus, b.Facts().Layout.SideShown)
 	}
 }
 
@@ -127,41 +127,41 @@ func TestRestartKeepsDiffMode(t *testing.T) {
 	a.Diffs().Open(gitdiff.BaseHead)
 	a.SetFocus(regions.FocusChanges)
 	b := restarted(t, a)
-	if !b.desk.Diff().On() || b.desk.Diff().Base() != gitdiff.BaseHead || b.regions.Focus() != regions.FocusChanges {
-		t.Errorf("diff mode %v, base %q, focus %d", b.desk.Diff().On(), b.desk.Diff().Base(), b.regions.Focus())
+	if !b.Facts().DiffOn || inside(b).Desk.Diff().Base() != gitdiff.BaseHead || b.Facts().Focus != regions.FocusChanges {
+		t.Errorf("diff mode %v, base %q, focus %d", b.Facts().DiffOn, inside(b).Desk.Diff().Base(), b.Facts().Focus)
 	}
 }
 
 // What is in no file keeps the editor from ending.
 func TestRestartRefuses(t *testing.T) {
 	a := newCoreWithText(t, "one\n")
-	f := a.out.ui.(*testFront)
+	f := a.front
 	pressKeys(a, "space", "q", "r")
 	if f.exited || f.left != nil {
 		t.Fatal("a UI that cannot start the editor again was asked to")
 	}
 	a.Update(event.RestartReported{On: true})
-	a.desk.CurText().Buf.Insert("x")
+	a.Facts().Cur.Text().Buf.Insert("x")
 	pressKeys(a, "space", "q", "r")
-	if f.exited || f.left != nil || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsaved) {
-		t.Fatalf("with unsaved changes: %s", a.status.Msg())
+	if f.exited || f.left != nil || !dicttest.Is(inside(a).Status.Msg(), dict.Dict.RestartUnsaved) {
+		t.Fatalf("with unsaved changes: %s", inside(a).Status.Msg())
 	}
-	if a.ask.MayDiscard() {
+	if inside(a).Ask.MayDiscard() {
 		t.Error("auto-save waits after the refusal")
 	}
-	if err := a.disk().SaveAll(); err != nil {
-		t.Fatal(err)
+	if a.ExecCommand("wa"); a.Facts().Unsaved {
+		t.Fatal(inside(a).Status.Msg())
 	}
 	var th prdata.Thread
-	*review.PartsForTest(a.pulls.Review()).Num, *review.PartsForTest(a.pulls.Review()).Pending = 7, []*prdata.Thread{&th}
+	*review.PartsForTest(inside(a).Review).Num, *review.PartsForTest(inside(a).Review).Pending = 7, []*prdata.Thread{&th}
 	pressKeys(a, "space", "q", "r")
-	if f.exited || !dicttest.Is(a.status.Msg(), dict.Dict.RestartUnsent) {
-		t.Fatalf("with a comment that is not sent: %s", a.status.Msg())
+	if f.exited || !dicttest.Is(inside(a).Status.Msg(), dict.Dict.RestartUnsent) {
+		t.Fatalf("with a comment that is not sent: %s", inside(a).Status.Msg())
 	}
-	*review.PartsForTest(a.pulls.Review()).Pending = nil
+	*review.PartsForTest(inside(a).Review).Pending = nil
 	pressKeys(a, "space", "q", "r")
 	if !f.exited || f.left == nil {
-		t.Errorf("it did not end: %s", a.status.Msg())
+		t.Errorf("it did not end: %s", inside(a).Status.Msg())
 	}
 }
 

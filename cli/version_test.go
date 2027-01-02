@@ -1,8 +1,15 @@
-package cli
+package cli_test
 
-import "testing"
+import (
+	"testing"
 
-func TestVersionLabel(t *testing.T) {
+	"github.com/mm1995tk/kisui-terminal/cli/clitest"
+)
+
+// The version of a commit after the latest tag (a pseudo-version) is shown as
+// that tag and "+".
+func TestVersion(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ v, commit, ch, want string }{
 		{"0.1", "be64521", "", "v0.1 (be64521)"},
 		{"0.6.1", "be64521", "nightly", "v0.6.1-nightly (be64521)"},
@@ -14,8 +21,12 @@ func TestVersionLabel(t *testing.T) {
 		{"v0.2.0", "", "", "v0.2.0"},
 		{"0.2.0", "1dfbcec", "", "v0.2.0 (1dfbcec)"},
 	} {
-		if got := labelOf(c.v, c.commit, c.ch); got != c.want {
-			t.Errorf("labelOf(%q, %q, %q) = %q, want %q", c.v, c.commit, c.ch, got, c.want)
+		sh := clitest.Outside(t)
+		sh.Env = append(sh.Env, kisuiVersion+"="+c.v, kisuiRevision+"="+c.commit+" "+c.ch)
+		for _, flag := range []string{"-v", "--version"} {
+			if r := sh.Kisui(flag); r != (clitest.Result{Code: 0, Out: "kisui " + c.want + "\n", Err: ""}) {
+				t.Errorf("%+v: %s prints %+v", c, flag, r)
+			}
 		}
 	}
 }

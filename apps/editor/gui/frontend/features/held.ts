@@ -40,3 +40,19 @@ export function applyParts<T, P extends Part<T>>(
 export function rowAt<T>(held: Held<T>, row: number): T | undefined {
   return held.rows[row - held.from];
 }
+
+if (import.meta.vitest) {
+  const { expect, it } = import.meta.vitest;
+
+  it("新しい行と、持っている行の使い回しを並べる。持っていない行を使い回す部分が来たら、undefined", () => {
+    const was = { from: 10, rows: ["a", "b"] };
+    const apply = (...parts: Part<string>[]) => applyParts(was, 0, parts)?.rows;
+    expect(apply({ fresh: ["x"] }, { row: 10, n: 2 })).toStrictEqual([
+      "x",
+      "a",
+      "b",
+    ]);
+    expect(apply({ row: 9, n: 1 })).toBeUndefined();
+    expect(apply({ row: 11, n: 2 })).toBeUndefined();
+  });
+}

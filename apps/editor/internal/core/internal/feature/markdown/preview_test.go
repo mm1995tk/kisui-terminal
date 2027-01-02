@@ -1,30 +1,32 @@
-package markdown
+package markdown_test
 
 import (
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/color/style"
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/markdown"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/text/buffer"
 )
 
 // shownOver is the preview of a buffer with text, w columns wide.
-func shownOver(text string, w int) Shown {
+func shownOver(text string, w int) markdown.Shown {
 	b := buffer.New()
 	b.Insert(text)
 	b.Path = "/doc/x.md"
 	b.Cur = buffer.Pos{Row: 0, Col: 0}
-	preview := NewPreview()
-	preview.Restore(PreviewSplit)
-	return Shown{Preview: &preview, Buf: b, Width: w, Kit: testKit("")}
+	preview := markdown.NewPreview()
+	preview.Restore(markdown.PreviewSplit)
+	return markdown.Shown{Preview: &preview, Buf: b, Width: w, Kit: testKit("")}
 }
 
 // rowsText is what the rows in view of v say, h rows high.
-func rowsText(s *State, v Shown, h int) string {
+func rowsText(s *markdown.State, v markdown.Shown, h int) string {
 	info, _ := s.Window(v, h)
 	var rows []string
 	for _, l := range info.Lines {
-		rows = append(rows, strings.TrimSpace(linePlain(l)))
+		rows = append(rows, strings.TrimSpace(lineText(l)))
 	}
 	return strings.Join(rows, "\n")
 }
@@ -32,17 +34,17 @@ func rowsText(s *State, v Shown, h int) string {
 func TestPreviewModes(t *testing.T) {
 	v := shownOver("text", 20)
 	v.ShowText()
-	if v.mode != PreviewSplit {
-		t.Fatalf("a preview beside the text: mode %v", v.mode)
+	if v.Mode() != markdown.PreviewSplit {
+		t.Fatalf("a preview beside the text: mode %v", v.Mode())
 	}
 	v.Next()
 	v.ShowText()
-	if v.mode != PreviewSplit {
-		t.Fatalf("a full preview gives the text its place: mode %v", v.mode)
+	if v.Mode() != markdown.PreviewSplit {
+		t.Fatalf("a full preview gives the text its place: mode %v", v.Mode())
 	}
-	for _, want := range []PreviewMode{PreviewFull, PreviewOff, PreviewSplit} {
-		if v.Next(); v.mode != want {
-			t.Fatalf("mode %v, want %v", v.mode, want)
+	for _, want := range []markdown.PreviewMode{markdown.PreviewFull, markdown.PreviewOff, markdown.PreviewSplit} {
+		if v.Next(); v.Mode() != want {
+			t.Fatalf("mode %v, want %v", v.Mode(), want)
 		}
 	}
 }
@@ -73,34 +75,49 @@ func TestWindowFollowsTheCursorUntilScrolled(t *testing.T) {
 	}
 }
 
+// readImage has the image of v, whose file is not there, read: what is shown of it
+// changes.
+func readImage(t *testing.T, s *markdown.State, v markdown.Shown) {
+	t.Helper()
+	s.Loaded(only[markdown.Load](t, s.SyncImages(v.Buf.Path, []string{"none.png"})).Run())
+}
+
 func TestFitRendersAgainOnlyWhenSomethingChanged(t *testing.T) {
 	s, v := newState(), shownOver("one", 20)
-	s.Fit(v)
-	doc := v.cache
-	if s.Fit(v); v.cache != doc {
+	// fitted is the first span of the document that Fit keeps, which is another one in
+	// each document that is rendered.
+	fitted := func() *style.Span {
+		s.Fit(v)
+		return &s.Part(v, 0, 1).Lines[0].Spans[0]
+	}
+	doc := fitted()
+	if fitted() != doc {
 		t.Fatal("nothing changed, and it was rendered again")
 	}
 	v.Buf.Insert("two ")
-	if s.Fit(v); v.cache == doc || !strings.Contains(rowsText(s, v, 5), "two one") {
+	if fitted() == doc || !strings.Contains(rowsText(s, v, 5), "two one") {
 		t.Fatalf("the buffer changed: %q", rowsText(s, v, 5))
 	}
-	doc = v.cache
-	s.gen++
-	if s.Fit(v); v.cache == doc {
+	doc = fitted()
+	readImage(t, s, v)
+	if fitted() == doc {
 		t.Fatal("an image changed, and it was not rendered again")
 	}
 }
 
 func TestDragCopiesAndClickTogglesDetails(t *testing.T) {
 	s, v := newState(), shownOver("<details>\n<summary>Title text</summary>\n\nsecret\n</details>\n", 40)
-	title := strings.Index(linePlain(s.doc(v).Lines[0]), "Title")
-	at := func(col int) TextPos {
-		return TextPos{Row: 0, Col: len([]rune(linePlain(s.doc(v).Lines[0])[:title])) + col}
+	title := strings.Index(lineText(s.Part(v, 0, 1).Lines[0]), "Title")
+	at := func(col int) markdown.TextPos {
+		return markdown.TextPos{Row: 0, Col: len([]rune(lineText(s.Part(v, 0, 1).Lines[0])[:title])) + col}
 	}
 
 	s.SelStart(v, at(0))
-	if got := s.SelMove(v, at(4), false); got != "" || !s.sel.on {
-		t.Fatalf("a drag not released: copied %q, sel %+v", got, s.sel)
+	if got := s.SelMove(v, at(4), false); got != "" {
+		t.Fatalf("a drag not released: copied %q", got)
+	}
+	if c0, c1 := s.SelCols(v, 0, s.Part(v, 0, 1).Lines[0]); c1-c0 != 5 {
+		t.Fatalf("a drag not released: selected [%d, %d)", c0, c1)
 	}
 	if got := s.SelMove(v, at(4), true); got != "Title" {
 		t.Fatalf("copied %q", got)
@@ -123,27 +140,27 @@ func TestDragCopiesAndClickTogglesDetails(t *testing.T) {
 func TestSelectionEndsWithItsDocument(t *testing.T) {
 	s, v := newState(), shownOver("hello world", 40)
 	start := func() {
-		s.SelStart(v, TextPos{Row: 0, Col: 0})
-		s.SelMove(v, TextPos{Row: 0, Col: 4}, false)
-		if c0, c1 := s.SelCols(v, 0, s.doc(v).Lines[0]); c0 != 0 || c1 != 5 {
+		s.SelStart(v, markdown.TextPos{Row: 0, Col: 0})
+		s.SelMove(v, markdown.TextPos{Row: 0, Col: 4}, false)
+		if c0, c1 := s.SelCols(v, 0, s.Part(v, 0, 1).Lines[0]); c0 != 0 || c1 != 5 {
 			t.Fatalf("selected [%d, %d)", c0, c1)
 		}
 	}
 	narrow := v
 	narrow.Width = 30
-	for name, change := range map[string]func() Shown{
-		"another preview": func() Shown { return shownOver("hello world", 40) },
-		"another width":   func() Shown { return narrow },
-		"an image":        func() Shown { s.gen++; return v },
-		"an edit":         func() Shown { v.Buf.Insert("x"); return v },
+	for name, change := range map[string]func() markdown.Shown{
+		"another preview": func() markdown.Shown { return shownOver("hello world", 40) },
+		"another width":   func() markdown.Shown { return narrow },
+		"an image":        func() markdown.Shown { readImage(t, s, v); return v },
+		"an edit":         func() markdown.Shown { v.Buf.Insert("x"); return v },
 	} {
 		start()
 		now := change()
-		if c0, c1 := s.SelCols(now, 0, s.doc(now).Lines[0]); c0 != c1 {
+		if c0, c1 := s.SelCols(now, 0, s.Part(now, 0, 1).Lines[0]); c0 != c1 {
 			t.Errorf("%s: still drawn on [%d, %d)", name, c0, c1)
 		}
-		if got := s.SelMove(now, TextPos{Row: 0, Col: 4}, true); got != "" || s.sel.dragging {
-			t.Errorf("%s: copied %q, dragging %v", name, got, s.sel.dragging)
+		if got := s.SelMove(now, markdown.TextPos{Row: 0, Col: 4}, true); got != "" || s.Dragging() {
+			t.Errorf("%s: copied %q, dragging %v", name, got, s.Dragging())
 		}
 	}
 }
@@ -190,7 +207,7 @@ func TestWindowMarginAndScrollLimits(t *testing.T) {
 					t.Fatalf("%v: cursor follow stopped at %d, want %d", size, info.Top, end)
 				}
 				v.Buf.Cur.Row = 0
-				v.top = 0
+				v.ScrollTo(0)
 				s.Window(v, h)
 			}
 		})
@@ -199,9 +216,9 @@ func TestWindowMarginAndScrollLimits(t *testing.T) {
 
 func TestWindowOfOneRowReachesEveryRow(t *testing.T) {
 	s, v := newState(), shownOver("```\none\ntwo\nthree\n```\n", 20)
-	v.mode = PreviewFull
+	v.Restore(markdown.PreviewFull)
 	for _, h := range []int{1, 2, 3} {
-		v.top = 0
+		v.ScrollTo(0)
 		info, _ := s.Window(v, h)
 		for row := range info.Rows {
 			info, _ = s.Window(v, h)

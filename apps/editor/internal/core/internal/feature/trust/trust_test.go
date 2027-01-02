@@ -1,4 +1,4 @@
-package trust
+package trust_test
 
 import (
 	"os"
@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/trust"
 	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/settings"
 )
 
@@ -19,14 +20,15 @@ func untrusted(t *testing.T) {
 // A path that the list cannot hold as one line is not written.
 func TestTrustRefusesALineBreak(t *testing.T) {
 	untrusted(t)
-	dir := filepath.Join(t.TempDir(), "p\n"+t.TempDir())
-	if err := os.Mkdir(dir, 0o755); err != nil {
+	first, second := filepath.Join(t.TempDir(), "p"), t.TempDir() // the two lines of the path
+	dir := first + "\n" + second
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Skip(err)
 	}
-	if err := Add(opts, dir); err == nil {
+	if err := trust.Add(opts, dir); err == nil {
 		t.Fatal("a path with a line break was written")
 	}
-	if len(trustedFolders(opts)) != 0 {
+	if trust.IsTrusted(opts, dir) || trust.IsTrusted(opts, first) || trust.IsTrusted(opts, second) {
 		t.Fatal("something was trusted")
 	}
 }
@@ -36,20 +38,20 @@ func TestTrustCoversTheFolderAndItsSubfolders(t *testing.T) {
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "sub")
 	os.Mkdir(sub, 0o755)
-	if IsTrusted(opts, dir) {
+	if trust.IsTrusted(opts, dir) {
 		t.Fatal("trusted before it was trusted")
 	}
-	if err := Add(opts, dir); err != nil {
+	if err := trust.Add(opts, dir); err != nil {
 		t.Fatal(err)
 	}
-	if !IsTrusted(opts, dir) || !IsTrusted(opts, sub) {
+	if !trust.IsTrusted(opts, dir) || !trust.IsTrusted(opts, sub) {
 		t.Fatal("the folder or its subfolder is not trusted")
 	}
-	if IsTrusted(opts, filepath.Dir(dir)) || IsTrusted(opts, dir+"x") {
+	if trust.IsTrusted(opts, filepath.Dir(dir)) || trust.IsTrusted(opts, dir+"x") {
 		t.Fatal("a folder outside is trusted")
 	}
 	// a nightly build keeps a list of its own
-	if IsTrusted(settings.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}, dir) {
+	if trust.IsTrusted(settings.Options{DirSuffix: "-nightly", Sections: nil, NoProject: false}, dir) {
 		t.Fatal("the nightly build shares the list")
 	}
 }
@@ -62,10 +64,10 @@ func TestTrustKeepsSpacesInThePath(t *testing.T) {
 	dir := filepath.Join(parent, "p ")
 	os.Mkdir(dir, 0o755)
 	os.Mkdir(filepath.Join(parent, "p"), 0o755)
-	if err := Add(opts, dir); err != nil {
+	if err := trust.Add(opts, dir); err != nil {
 		t.Fatal(err)
 	}
-	if !IsTrusted(opts, dir) || IsTrusted(opts, filepath.Join(parent, "p")) {
+	if !trust.IsTrusted(opts, dir) || trust.IsTrusted(opts, filepath.Join(parent, "p")) {
 		t.Fatal("the path did not keep its space")
 	}
 }
@@ -75,11 +77,11 @@ func TestTrustKeepsSpacesInThePath(t *testing.T) {
 func TestNeeded(t *testing.T) {
 	untrusted(t)
 	root := t.TempDir()
-	if Needed(root) {
+	if trust.Needed(root) {
 		t.Error("an empty folder needs trust")
 	}
 	addProject(t, root)
-	if !Needed(root) {
+	if !trust.Needed(root) {
 		t.Error("the project's settings need no trust")
 	}
 	root = t.TempDir()
@@ -90,7 +92,7 @@ func TestNeeded(t *testing.T) {
 			t.Skipf("git %v: %v %s", args, err, out)
 		}
 	}
-	if !Needed(root) {
+	if !trust.Needed(root) {
 		t.Error("a repository with a filter needs no trust")
 	}
 }

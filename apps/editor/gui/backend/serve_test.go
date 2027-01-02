@@ -185,7 +185,7 @@ func TestServeCountsAmbiguousCharactersAsOne(t *testing.T) {
 	if err := backend.Serve(open, strings.NewReader(`{"t":"attach"}`), &out, noHost()); err != nil {
 		t.Fatal(err)
 	}
-	if got := core.VisualCol([]rune("→…●─①※"), 6); got != 6 {
+	if got := core.VisualCol([]rune("→…●─①※"), 6, core.UsualTabWidth); got != 6 {
 		t.Errorf("%d cells, want 6", got)
 	}
 }

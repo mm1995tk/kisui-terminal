@@ -1,10 +1,13 @@
-package explorer
+package explorer_test
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/mm1995tk/kisui-terminal/apps/editor/internal/core/internal/feature/explorer"
 )
 
 // The tree has a letter for each changed file and knows the ignored paths.
@@ -46,20 +49,25 @@ func TestLoadGitStatus(t *testing.T) {
 	}
 	write("out/x", "x\n")
 
-	e := New(root)
+	e := explorer.New(root)
 	for name, want := range map[string]string{"a.txt": "M", "new.txt": "U", ".gitignore": "", "out": ""} {
-		if got := e.git[filepath.Join(root, name)]; got != want {
+		if got := e.Git()[filepath.Join(root, name)]; got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}
-	if !e.ignored[filepath.Join(root, "out")] || len(e.ignored) != 1 {
-		t.Errorf("ignored: %v", e.ignored)
+	e.Reveal(filepath.Join(root, "out", "x"))
+	ignored := map[string]bool{}
+	for _, n := range e.Flat() {
+		ignored[n.Name] = e.IsIgnored(n)
+	}
+	if want := map[string]bool{"out": true, "x": true, ".gitignore": false, "a.txt": false, "new.txt": false}; !maps.Equal(ignored, want) {
+		t.Errorf("ignored: %v, want %v", ignored, want)
 	}
 	if err := os.Remove(filepath.Join(root, "new.txt")); err != nil {
 		t.Fatal(err)
 	}
 	e.LoadGitStatus()
-	if got := e.git[filepath.Join(root, "new.txt")]; got != "" {
+	if got := e.Git()[filepath.Join(root, "new.txt")]; got != "" {
 		t.Errorf("after a change: %q", got)
 	}
 }
