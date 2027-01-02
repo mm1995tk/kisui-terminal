@@ -1,4 +1,4 @@
-package connection
+package connection_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
@@ -54,46 +55,46 @@ kind = "mysql"
 user = "u"
 read-only = true
 `), 0o644)
-	all := DBPermission{
+	all := connection.DBPermission{
 		Name:       "all",
-		Run:        DBRunFree,
+		Run:        connection.DBRunFree,
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	reader := DBPermission{
+	reader := connection.DBPermission{
 		Name:       "reader",
-		Run:        DBRunRead,
+		Run:        connection.DBRunRead,
 		Propose:    true,
 		AgentUser:  "agent_ro",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	off := DBPermission{
+	off := connection.DBPermission{
 		Name:       "off",
-		Run:        DBRunNone,
+		Run:        connection.DBRunNone,
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	got, probs := LoadDB("")
-	want := []DBConnection{
+	got, probs := connection.LoadDB("")
+	want := []connection.DBConnection{
 		{
 			Name:     "shop",
 			Variant:  "local",
-			Kind:     DBPostgres,
+			Kind:     connection.DBPostgres,
 			Host:     "localhost",
 			Port:     5432,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "app",
 			Human:    all,
 			Agent:    reader,
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -101,7 +102,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -114,17 +115,17 @@ read-only = true
 		{
 			Name:     "shop",
 			Variant:  "prod",
-			Kind:     DBPostgres,
+			Kind:     connection.DBPostgres,
 			Host:     "localhost",
 			Port:     5432,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "app",
 			Human:    reader,
 			Agent:    off,
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -132,7 +133,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -144,17 +145,17 @@ read-only = true
 		},
 		{
 			Name:     "plain",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "u",
 			Agent:    all,
 			Variant:  "",
 			Database: "",
 			ReadOnly: false,
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -162,7 +163,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -170,7 +171,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -182,16 +183,16 @@ read-only = true
 		},
 		{
 			Name:     "old",
-			Kind:     DBMySQL,
+			Kind:     connection.DBMySQL,
 			Host:     "localhost",
 			Port:     3306,
-			TLS:      DBTLSPrefer,
+			TLS:      connection.DBTLSPrefer,
 			User:     "u",
 			ReadOnly: true,
 			Variant:  "",
 			Database: "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -199,7 +200,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -207,7 +208,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -215,7 +216,7 @@ read-only = true
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -254,16 +255,16 @@ agent-permission = "b"
 	// No [db.permissions] in the local file: its connections name the
 	// permissions of config.toml.
 	os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte("[[db.connections]]\nname = \"l\"\nkind = \"mysql\"\nuser = \"u\"\nagent-permission = \"a\"\n"), 0o644)
-	got, probs := LoadDB("")
-	if len(probs) != 0 || len(got) != 3 || got[2].Name != "l" || got[2].Agent.Run != DBRunFree {
+	got, probs := connection.LoadDB("")
+	if len(probs) != 0 || len(got) != 3 || got[2].Name != "l" || got[2].Agent.Run != connection.DBRunFree {
 		t.Fatalf("the permissions of config.toml: %+v, %v", got, probs)
 	}
 	// With one, the permissions of config.toml are gone: `a` is the local
 	// one, and the connection that names `b` is a mistake, not a connection
 	// with other rights.
 	os.WriteFile(filepath.Join(dir, "config.local.toml"), []byte("[db.permissions.a]\nrun = \"read\"\n"), 0o644)
-	got, probs = LoadDB("")
-	if len(got) != 1 || got[0].Name != "x" || got[0].Agent.Run != DBRunRead {
+	got, probs = connection.LoadDB("")
+	if len(got) != 1 || got[0].Name != "x" || got[0].Agent.Run != connection.DBRunRead {
 		t.Errorf("the local permissions: %+v", got)
 	}
 	if len(probs) != 1 || probs[0].Key != "db.connections[1].agent-permission" || !says(probs[0], settings.With(dict.Dict.ConfigErrNoPermission, "b")) || !strings.HasSuffix(probs[0].File, "config.toml") {
@@ -276,9 +277,9 @@ agent-permission = "b"
 func TestLoadDBPermissionMistakes(t *testing.T) {
 	dir := userDir(t)
 	const conns = "[[db.connections]]\nname = \"ok\"\nkind = \"postgres\"\nuser = \"u\"\n[[db.connections]]\nname = \"x\"\nkind = \"mysql\"\nuser = \"u\"\n"
-	load := func(body string) ([]DBConnection, []settings.Problem, string) {
+	load := func(body string) ([]connection.DBConnection, []settings.Problem, string) {
 		os.WriteFile(filepath.Join(dir, "config.toml"), []byte(body), 0o644)
-		got, probs := LoadDB("")
+		got, probs := connection.LoadDB("")
 		var texts []string
 		for _, p := range probs {
 			texts = append(texts, p.Text())
@@ -327,46 +328,46 @@ func TestLoadDBPermissionMistakes(t *testing.T) {
 
 // Access is the one place that decides what somebody may do.
 func TestDBAccess(t *testing.T) {
-	free := DBPermission{
+	free := connection.DBPermission{
 		Name:       "free",
-		Run:        DBRunFree,
+		Run:        connection.DBRunFree,
 		Propose:    true,
 		AgentUser:  "bot",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	read := DBPermission{
+	read := connection.DBPermission{
 		Name:       "read",
-		Run:        DBRunRead,
+		Run:        connection.DBRunRead,
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	none := DBPermission{
+	none := connection.DBPermission{
 		Name:       "none",
-		Run:        DBRunNone,
+		Run:        connection.DBRunNone,
 		Propose:    true,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	sameUser := DBPermission{
+	sameUser := connection.DBPermission{
 		Name:       "same",
-		Run:        DBRunRead,
+		Run:        connection.DBRunRead,
 		AgentUser:  "app",
 		Propose:    false,
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
 	for name, c := range map[string]struct {
-		conn  DBConnection
-		actor DBActor
-		want  DBAccess
+		conn  connection.DBConnection
+		actor connection.DBActor
+		want  connection.DBAccess
 	}{
 		// Nothing written: a person does what read-only says, an agent
 		// runs nothing and may write into the input.
-		"human, nothing": {DBConnection{
+		"human, nothing": {connection.DBConnection{
 			User:     "app",
 			Name:     "",
 			Variant:  "",
@@ -377,7 +378,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -385,7 +386,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -393,7 +394,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -401,7 +402,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -410,15 +411,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
-			Run:        DBRunFree,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
+			Run:        connection.DBRunFree,
 			User:       "app",
 			Permission: "",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"human, read-only": {DBConnection{
+		"human, read-only": {connection.DBConnection{
 			User:     "app",
 			ReadOnly: true,
 			Name:     "",
@@ -429,7 +430,7 @@ func TestDBAccess(t *testing.T) {
 			Database: "",
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -437,7 +438,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -445,7 +446,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -453,7 +454,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -462,15 +463,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
-			Run:        DBRunRead,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
+			Run:        connection.DBRunRead,
 			User:       "app",
 			Permission: "",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"agent, nothing": {DBConnection{
+		"agent, nothing": {connection.DBConnection{
 			User:     "app",
 			Name:     "",
 			Variant:  "",
@@ -481,7 +482,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -489,7 +490,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -497,7 +498,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -505,7 +506,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -514,15 +515,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{
-			Actor:      DBAgent,
-			Run:        DBRunNone,
+		}, connection.DBAgent, connection.DBAccess{
+			Actor:      connection.DBAgent,
+			Run:        connection.DBRunNone,
 			Propose:    true,
 			User:       "app",
 			Permission: "",
 			AgentUser:  false,
 		}},
-		"agent, read-only": {DBConnection{
+		"agent, read-only": {connection.DBConnection{
 			User:     "app",
 			ReadOnly: true,
 			Name:     "",
@@ -533,7 +534,7 @@ func TestDBAccess(t *testing.T) {
 			Database: "",
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -541,7 +542,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -549,7 +550,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -557,7 +558,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -566,16 +567,16 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{
-			Actor:      DBAgent,
-			Run:        DBRunNone,
+		}, connection.DBAgent, connection.DBAccess{
+			Actor:      connection.DBAgent,
+			Run:        connection.DBRunNone,
 			Propose:    true,
 			User:       "app",
 			Permission: "",
 			AgentUser:  false,
 		}},
 		// A permission.
-		"human, read": {DBConnection{
+		"human, read": {connection.DBConnection{
 			User:     "app",
 			Human:    read,
 			Name:     "",
@@ -587,7 +588,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -595,7 +596,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -603,7 +604,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -612,15 +613,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
 			Permission: "read",
-			Run:        DBRunRead,
+			Run:        connection.DBRunRead,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"human, none": {DBConnection{
+		"human, none": {connection.DBConnection{
 			User:     "app",
 			Human:    none,
 			Name:     "",
@@ -632,7 +633,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -640,7 +641,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -648,7 +649,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -657,16 +658,16 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
 			Permission: "none",
-			Run:        DBRunNone,
+			Run:        connection.DBRunNone,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
 		// What a permission says for an agent says nothing for a person.
-		"human, free": {DBConnection{
+		"human, free": {connection.DBConnection{
 			User:     "app",
 			Human:    free,
 			Name:     "",
@@ -678,7 +679,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -686,7 +687,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -694,7 +695,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -703,15 +704,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
 			Permission: "free",
-			Run:        DBRunFree,
+			Run:        connection.DBRunFree,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"agent, free": {DBConnection{
+		"agent, free": {connection.DBConnection{
 			User:     "app",
 			Agent:    free,
 			Name:     "",
@@ -723,7 +724,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -731,7 +732,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -739,7 +740,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -748,8 +749,8 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{Actor: DBAgent, Permission: "free", Run: DBRunFree, Propose: true, User: "bot", AgentUser: true}},
-		"agent, read": {DBConnection{
+		}, connection.DBAgent, connection.DBAccess{Actor: connection.DBAgent, Permission: "free", Run: connection.DBRunFree, Propose: true, User: "bot", AgentUser: true}},
+		"agent, read": {connection.DBConnection{
 			User:     "app",
 			Agent:    read,
 			Name:     "",
@@ -761,7 +762,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -769,7 +770,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -777,7 +778,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -786,15 +787,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{
-			Actor:      DBAgent,
+		}, connection.DBAgent, connection.DBAccess{
+			Actor:      connection.DBAgent,
 			Permission: "read",
-			Run:        DBRunRead,
+			Run:        connection.DBRunRead,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"agent, none": {DBConnection{
+		"agent, none": {connection.DBConnection{
 			User:     "app",
 			Agent:    none,
 			Name:     "",
@@ -806,7 +807,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -814,7 +815,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -822,7 +823,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -831,17 +832,17 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{
-			Actor:      DBAgent,
+		}, connection.DBAgent, connection.DBAccess{
+			Actor:      connection.DBAgent,
 			Permission: "none",
-			Run:        DBRunNone,
+			Run:        connection.DBRunNone,
 			Propose:    true,
 			User:       "app",
 			AgentUser:  false,
 		}},
 		// An agent-user that is the user of the connection is not a user
 		// of the agent's own.
-		"agent, same user": {DBConnection{
+		"agent, same user": {connection.DBConnection{
 			User:     "app",
 			Agent:    sameUser,
 			Name:     "",
@@ -853,7 +854,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -861,7 +862,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -869,7 +870,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -878,16 +879,16 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{
-			Actor:      DBAgent,
+		}, connection.DBAgent, connection.DBAccess{
+			Actor:      connection.DBAgent,
 			Permission: "same",
-			Run:        DBRunRead,
+			Run:        connection.DBRunRead,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
 		// The permission of one says nothing for the other.
-		"human beside an agent": {DBConnection{
+		"human beside an agent": {connection.DBConnection{
 			User:     "app",
 			Agent:    free,
 			Name:     "",
@@ -899,7 +900,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -907,7 +908,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -915,7 +916,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -924,15 +925,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
-			Run:        DBRunFree,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
+			Run:        connection.DBRunFree,
 			User:       "app",
 			Permission: "",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"agent beside a human": {DBConnection{
+		"agent beside a human": {connection.DBConnection{
 			User:     "app",
 			Human:    free,
 			Name:     "",
@@ -944,7 +945,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -952,7 +953,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -960,7 +961,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -969,9 +970,9 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{
-			Actor:      DBAgent,
-			Run:        DBRunNone,
+		}, connection.DBAgent, connection.DBAccess{
+			Actor:      connection.DBAgent,
+			Run:        connection.DBRunNone,
 			Propose:    true,
 			User:       "app",
 			Permission: "",
@@ -979,7 +980,7 @@ func TestDBAccess(t *testing.T) {
 		}},
 		// read-only = true holds for everybody: a permission cannot make
 		// the connection writable.
-		"human, free, read-only": {DBConnection{
+		"human, free, read-only": {connection.DBConnection{
 			User:     "app",
 			ReadOnly: true,
 			Human:    free,
@@ -991,7 +992,7 @@ func TestDBAccess(t *testing.T) {
 			Database: "",
 			TLS:      "",
 			TLSCA:    "",
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -999,7 +1000,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1007,7 +1008,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1016,15 +1017,15 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
 			Permission: "free",
-			Run:        DBRunRead,
+			Run:        connection.DBRunRead,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
-		"agent, free, read-only": {DBConnection{
+		"agent, free, read-only": {connection.DBConnection{
 			User:     "app",
 			ReadOnly: true,
 			Agent:    free,
@@ -1036,7 +1037,7 @@ func TestDBAccess(t *testing.T) {
 			Database: "",
 			TLS:      "",
 			TLSCA:    "",
-			Human: DBPermission{
+			Human: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1044,7 +1045,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1052,7 +1053,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1061,8 +1062,8 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBAgent, DBAccess{Actor: DBAgent, Permission: "free", Run: DBRunRead, Propose: true, User: "bot", AgentUser: true}},
-		"human, none, read-only": {DBConnection{
+		}, connection.DBAgent, connection.DBAccess{Actor: connection.DBAgent, Permission: "free", Run: connection.DBRunRead, Propose: true, User: "bot", AgentUser: true}},
+		"human, none, read-only": {connection.DBConnection{
 			User:     "app",
 			ReadOnly: true,
 			Human:    none,
@@ -1074,7 +1075,7 @@ func TestDBAccess(t *testing.T) {
 			Database: "",
 			TLS:      "",
 			TLSCA:    "",
-			Agent: DBPermission{
+			Agent: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1082,7 +1083,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1090,7 +1091,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1099,16 +1100,16 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBHuman, DBAccess{
-			Actor:      DBHuman,
+		}, connection.DBHuman, connection.DBAccess{
+			Actor:      connection.DBHuman,
 			Permission: "none",
-			Run:        DBRunNone,
+			Run:        connection.DBRunNone,
 			User:       "app",
 			Propose:    false,
 			AgentUser:  false,
 		}},
 		// Nobody we know.
-		"unknown actor": {DBConnection{
+		"unknown actor": {connection.DBConnection{
 			User:     "app",
 			Human:    free,
 			Agent:    free,
@@ -1121,7 +1122,7 @@ func TestDBAccess(t *testing.T) {
 			ReadOnly: false,
 			TLS:      "",
 			TLSCA:    "",
-			HumanElevate: DBPermission{
+			HumanElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1129,7 +1130,7 @@ func TestDBAccess(t *testing.T) {
 				ElevateTo:  "",
 				ElevateMax: 0,
 			},
-			AgentElevate: DBPermission{
+			AgentElevate: connection.DBPermission{
 				Name:       "",
 				Run:        "",
 				Propose:    false,
@@ -1138,9 +1139,9 @@ func TestDBAccess(t *testing.T) {
 				ElevateMax: 0,
 			},
 			Local: false,
-		}, DBActor("robot"), DBAccess{
+		}, connection.DBActor("robot"), connection.DBAccess{
 			Actor:      "robot",
-			Run:        DBRunNone,
+			Run:        connection.DBRunNone,
 			User:       "app",
 			Permission: "",
 			Propose:    false,
@@ -1156,17 +1157,17 @@ func TestDBAccess(t *testing.T) {
 // Login is the connection as somebody logs in: their user, and read-only
 // unless they may run freely.
 func TestDBLogin(t *testing.T) {
-	conn := DBConnection{
+	conn := connection.DBConnection{
 		Name:     "shop",
 		Variant:  "prod",
-		Kind:     DBPostgres,
+		Kind:     connection.DBPostgres,
 		Host:     "h",
 		Port:     5432,
 		User:     "app",
 		Database: "d",
-		Agent: DBPermission{
+		Agent: connection.DBPermission{
 			Name:       "p",
-			Run:        DBRunRead,
+			Run:        connection.DBRunRead,
 			AgentUser:  "bot",
 			Propose:    false,
 			ElevateTo:  "",
@@ -1175,7 +1176,7 @@ func TestDBLogin(t *testing.T) {
 		ReadOnly: false,
 		TLS:      "",
 		TLSCA:    "",
-		Human: DBPermission{
+		Human: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -1183,7 +1184,7 @@ func TestDBLogin(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		HumanElevate: DBPermission{
+		HumanElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -1191,7 +1192,7 @@ func TestDBLogin(t *testing.T) {
 			ElevateTo:  "",
 			ElevateMax: 0,
 		},
-		AgentElevate: DBPermission{
+		AgentElevate: connection.DBPermission{
 			Name:       "",
 			Run:        "",
 			Propose:    false,
@@ -1201,10 +1202,10 @@ func TestDBLogin(t *testing.T) {
 		},
 		Local: false,
 	}
-	human := DBLogin{
+	human := connection.DBLogin{
 		Name:      "shop",
 		Variant:   "prod",
-		Kind:      DBPostgres,
+		Kind:      connection.DBPostgres,
 		Host:      "h",
 		Port:      5432,
 		User:      "app",
@@ -1216,35 +1217,35 @@ func TestDBLogin(t *testing.T) {
 	}
 	agent := human
 	agent.User, agent.AgentUser, agent.ReadOnly = "bot", true, true
-	if got := conn.Login(conn.Access(DBAgent)); got != agent {
+	if got := conn.Login(conn.Access(connection.DBAgent)); got != agent {
 		t.Errorf("agent: %+v", got)
 	}
-	if got := conn.Login(conn.Access(DBHuman)); got != human {
+	if got := conn.Login(conn.Access(connection.DBHuman)); got != human {
 		t.Errorf("human: %+v", got)
 	}
 	// read-only = true of the connection makes the login of a person
 	// read-only.
 	guarded := conn
 	guarded.ReadOnly = true
-	if got := guarded.Login(guarded.Access(DBHuman)); !got.ReadOnly {
+	if got := guarded.Login(guarded.Access(connection.DBHuman)); !got.ReadOnly {
 		t.Errorf("human on a read-only connection: %+v", got)
 	}
 	// The agent's own user opens the database of the connection's user:
 	// PostgreSQL would otherwise open the one named like the agent's user.
 	noDB := conn
 	noDB.Database = ""
-	if got := noDB.Login(noDB.Access(DBAgent)); got.Database != "app" || got.User != "bot" {
+	if got := noDB.Login(noDB.Access(connection.DBAgent)); got.Database != "app" || got.User != "bot" {
 		t.Errorf("agent, postgres without a database: %+v", got)
 	}
-	if got := noDB.Login(noDB.Access(DBHuman)); got.Database != "" || got.User != "app" {
+	if got := noDB.Login(noDB.Access(connection.DBHuman)); got.Database != "" || got.User != "app" {
 		t.Errorf("human, postgres without a database: %+v", got)
 	}
-	noDB.Kind = DBMySQL
-	if got := noDB.Login(noDB.Access(DBAgent)); got.Database != "" {
+	noDB.Kind = connection.DBMySQL
+	if got := noDB.Login(noDB.Access(connection.DBAgent)); got.Database != "" {
 		t.Errorf("agent, mysql without a database: %+v", got)
 	}
 	// A level that runs nothing still logs in read-only (to list the schema).
-	conn.Agent = DBPermission{
+	conn.Agent = connection.DBPermission{
 		Name:       "",
 		Run:        "",
 		Propose:    false,
@@ -1252,18 +1253,18 @@ func TestDBLogin(t *testing.T) {
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	if got := conn.Login(conn.Access(DBAgent)); !got.ReadOnly || got.User != "app" || got.AgentUser {
+	if got := conn.Login(conn.Access(connection.DBAgent)); !got.ReadOnly || got.User != "app" || got.AgentUser {
 		t.Errorf("agent with no permission: %+v", got)
 	}
-	conn.Agent = DBPermission{
+	conn.Agent = connection.DBPermission{
 		Name:       "f",
-		Run:        DBRunFree,
+		Run:        connection.DBRunFree,
 		Propose:    false,
 		AgentUser:  "",
 		ElevateTo:  "",
 		ElevateMax: 0,
 	}
-	if got := conn.Login(conn.Access(DBAgent)); got.ReadOnly {
+	if got := conn.Login(conn.Access(connection.DBAgent)); got.ReadOnly {
 		t.Errorf("a free agent logs in read-only: %+v", got)
 	}
 }
