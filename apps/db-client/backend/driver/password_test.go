@@ -1,14 +1,15 @@
-package driver
+package driver_test
 
 import (
 	"context"
 	"errors"
 	"os"
 	"path/filepath"
-	"sync"
+	"slices"
 	"testing"
 
 	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/driver"
 )
 
 // The order of the places a password is looked for: the password the window
@@ -29,42 +30,40 @@ func TestPasswordOrder(t *testing.T) {
 		AgentUser: false,
 	}
 	inKeychain, inFile := true, true
-	p := &Passwords{
-		Keychain: func(_ context.Context, got connection.DBLogin) (string, bool) {
-			if got != c {
-				t.Errorf("keychain asked for %+v", got)
+	p := &driver.Passwords{
+		Keychain: func(_ context.Context, service, account string) (string, bool) {
+			if service != driver.KeychainService || account != "dev" {
+				t.Errorf("keychain asked for %q %q", service, account)
 			}
 			return "from-keychain", inKeychain
 		},
-		File:       func(connection.DBLogin) (string, bool) { return "from-file", inFile },
-		mu:         sync.Mutex{},
-		remembered: nil,
+		File: func(connection.DBLogin) (string, bool) { return "from-file", inFile },
 	}
 	typed := "typed"
 	p.Remember(c, "remembered")
-	find := func(typed *string) (string, Source, error) { return p.Find(context.Background(), c, typed) }
+	find := func(typed *string) (string, driver.Source, error) { return p.Find(context.Background(), c, typed) }
 
-	if pw, src, err := find(&typed); err != nil || pw != "typed" || src != SourceRequest {
+	if pw, src, err := find(&typed); err != nil || pw != "typed" || src != driver.SourceRequest {
 		t.Errorf("with everything: %q, %q, %v", pw, src, err)
 	}
 	// An empty password is a password.
 	empty := ""
-	if pw, src, err := find(&empty); err != nil || pw != "" || src != SourceRequest {
+	if pw, src, err := find(&empty); err != nil || pw != "" || src != driver.SourceRequest {
 		t.Errorf("an empty typed password: %q, %q, %v", pw, src, err)
 	}
-	if pw, src, err := find(nil); err != nil || pw != "remembered" || src != SourceMemory {
+	if pw, src, err := find(nil); err != nil || pw != "remembered" || src != driver.SourceMemory {
 		t.Errorf("without a typed one: %q, %q, %v", pw, src, err)
 	}
 	p.Forget(c)
-	if pw, src, err := find(nil); err != nil || pw != "from-keychain" || src != SourceKeychain {
+	if pw, src, err := find(nil); err != nil || pw != "from-keychain" || src != driver.SourceKeychain {
 		t.Errorf("without a remembered one: %q, %q, %v", pw, src, err)
 	}
 	inKeychain = false
-	if pw, src, err := find(nil); err != nil || pw != "from-file" || src != SourceFile {
+	if pw, src, err := find(nil); err != nil || pw != "from-file" || src != driver.SourceFile {
 		t.Errorf("without the keychain: %q, %q, %v", pw, src, err)
 	}
 	inFile = false
-	if _, _, err := find(nil); !errors.Is(err, ErrPasswordRequired) {
+	if _, _, err := find(nil); !errors.Is(err, driver.ErrPasswordRequired) {
 		t.Errorf("with nothing: %v", err)
 	}
 }
@@ -73,11 +72,9 @@ func TestPasswordOrder(t *testing.T) {
 // alone.
 func TestRememberedPasswordIsPerServer(t *testing.T) {
 	none := func(connection.DBLogin) (string, bool) { return "", false }
-	p := &Passwords{
-		Keychain:   func(context.Context, connection.DBLogin) (string, bool) { return "", false },
-		File:       none,
-		mu:         sync.Mutex{},
-		remembered: nil,
+	p := &driver.Passwords{
+		Keychain: noKeychain,
+		File:     none,
 	}
 	c := connection.DBLogin{
 		Name:      "dev",
@@ -95,7 +92,7 @@ func TestRememberedPasswordIsPerServer(t *testing.T) {
 	p.Remember(c, "pw")
 	moved := c
 	moved.Host = "b"
-	if _, _, err := p.Find(context.Background(), moved, nil); !errors.Is(err, ErrPasswordRequired) {
+	if _, _, err := p.Find(context.Background(), moved, nil); !errors.Is(err, driver.ErrPasswordRequired) {
 		t.Errorf("the password of host a was found for host b: %v", err)
 	}
 	if pw, _, err := p.Find(context.Background(), c, nil); err != nil || pw != "pw" {
@@ -103,8 +100,22 @@ func TestRememberedPasswordIsPerServer(t *testing.T) {
 	}
 }
 
+// noKeychain is a keychain with nothing in it.
+func noKeychain(context.Context, string, string) (string, bool) { return "", false }
+
+// filePassword is the password of c in the files of the home folder.
+func filePassword(t *testing.T, c connection.DBLogin) (string, bool) {
+	t.Helper()
+	pw, src, err := (&driver.Passwords{Keychain: noKeychain, File: nil}).Find(context.Background(), c, nil)
+	if err != nil && !errors.Is(err, driver.ErrPasswordRequired) || err == nil && src != driver.SourceFile {
+		t.Fatalf("%+v: %q %v", c, src, err)
+	}
+	return pw, err == nil
+}
+
 func TestPgpass(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pgpass")
+	t.Setenv("PGPASSFILE", path)
 	os.WriteFile(path, []byte("# comment\ndb.example.com:5432:shop:app:p1\nlocalhost:*:*:local:p2\n*:*:*:any:p\\:3\n"), 0o600)
 	for _, c := range []struct {
 		conn connection.DBLogin
@@ -117,7 +128,7 @@ func TestPgpass(t *testing.T) {
 			Database:  "shop",
 			Name:      "",
 			Variant:   "",
-			Kind:      "",
+			Kind:      connection.DBPostgres,
 			ReadOnly:  false,
 			TLS:       "",
 			TLSCA:     "",
@@ -130,7 +141,7 @@ func TestPgpass(t *testing.T) {
 			Database:  "shop",
 			Name:      "",
 			Variant:   "",
-			Kind:      "",
+			Kind:      connection.DBPostgres,
 			ReadOnly:  false,
 			TLS:       "",
 			TLSCA:     "",
@@ -143,7 +154,7 @@ func TestPgpass(t *testing.T) {
 			User:      "local",
 			Name:      "",
 			Variant:   "",
-			Kind:      "",
+			Kind:      connection.DBPostgres,
 			Database:  "",
 			ReadOnly:  false,
 			TLS:       "",
@@ -157,7 +168,7 @@ func TestPgpass(t *testing.T) {
 			User:      "local",
 			Name:      "",
 			Variant:   "",
-			Kind:      "",
+			Kind:      connection.DBPostgres,
 			Database:  "",
 			ReadOnly:  false,
 			TLS:       "",
@@ -170,7 +181,7 @@ func TestPgpass(t *testing.T) {
 			User:      "any",
 			Name:      "",
 			Variant:   "",
-			Kind:      "",
+			Kind:      connection.DBPostgres,
 			Database:  "",
 			ReadOnly:  false,
 			TLS:       "",
@@ -183,7 +194,7 @@ func TestPgpass(t *testing.T) {
 			User:      "nobody",
 			Name:      "",
 			Variant:   "",
-			Kind:      "",
+			Kind:      connection.DBPostgres,
 			Database:  "",
 			ReadOnly:  false,
 			TLS:       "",
@@ -191,19 +202,20 @@ func TestPgpass(t *testing.T) {
 			AgentUser: false,
 		}, ""},
 	} {
-		got, ok := pgpassPassword(path, c.conn)
+		got, ok := filePassword(t, c.conn)
 		if got != c.want || ok != (c.want != "") {
 			t.Errorf("%+v: %q, %v; want %q", c.conn, got, ok, c.want)
 		}
 	}
-	if _, ok := pgpassPassword(filepath.Join(t.TempDir(), "missing"), connection.DBLogin{
+	t.Setenv("PGPASSFILE", filepath.Join(t.TempDir(), "missing"))
+	if _, ok := filePassword(t, connection.DBLogin{
+		Kind:      connection.DBPostgres,
+		Host:      "db.example.com",
+		Port:      5432,
+		User:      "app",
+		Database:  "shop",
 		Name:      "",
 		Variant:   "",
-		Kind:      "",
-		Host:      "",
-		Port:      0,
-		User:      "",
-		Database:  "",
 		ReadOnly:  false,
 		TLS:       "",
 		TLSCA:     "",
@@ -214,14 +226,16 @@ func TestPgpass(t *testing.T) {
 }
 
 func TestMycnf(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "my.cnf")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".my.cnf")
 	conn := connection.DBLogin{
 		Host:      "db",
 		Port:      3306,
 		User:      "app",
 		Name:      "",
 		Variant:   "",
-		Kind:      "",
+		Kind:      connection.DBMySQL,
 		Database:  "",
 		ReadOnly:  false,
 		TLS:       "",
@@ -248,7 +262,7 @@ func TestMycnf(t *testing.T) {
 		"group name case": {"[ Client ]\npassword = p\n", "p", true},
 	} {
 		os.WriteFile(path, []byte(c.file), 0o600)
-		got, ok := mycnfPassword(path, conn)
+		got, ok := filePassword(t, conn)
 		if got != c.want || ok != c.ok {
 			t.Errorf("%s: %q, %v; want %q, %v", name, got, ok, c.want, c.ok)
 		}
@@ -274,17 +288,23 @@ func TestPasswordOfAgentUser(t *testing.T) {
 	agent := human
 	agent.User, agent.AgentUser = "bot", true
 	// The keychain item has the same account in a service of its own.
-	if s := keychainService(human); s != KeychainService {
-		t.Errorf("service of the connection: %q", s)
+	var asked [][2]string
+	inKeychain := &driver.Passwords{Keychain: func(_ context.Context, service, account string) (string, bool) {
+		asked = append(asked, [2]string{service, account})
+		return "p", true
+	}, File: nil}
+	for _, c := range []connection.DBLogin{human, agent} {
+		if _, src, err := inKeychain.Find(context.Background(), c, nil); err != nil || src != driver.SourceKeychain {
+			t.Errorf("%s: %q %v", c.User, src, err)
+		}
 	}
-	if s := keychainService(agent); s != KeychainAgentService || s == KeychainService {
-		t.Errorf("service of the agent: %q", s)
-	}
-	if KeychainAccount(agent) != KeychainAccount(human) {
-		t.Errorf("account of the agent: %q", KeychainAccount(agent))
+	if want := [][2]string{{"kisui-terminal-db", "shop/prod"}, {"kisui-terminal-db-agent", "shop/prod"}}; !slices.Equal(asked, want) {
+		t.Errorf("the keychain was asked for %q, want %q", asked, want)
 	}
 	// ~/.my.cnf: a password with no user beside it is the connection's.
-	path := filepath.Join(t.TempDir(), "my.cnf")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".my.cnf")
 	for name, c := range map[string]struct {
 		file             string
 		forHuman, forBot bool
@@ -295,10 +315,10 @@ func TestPasswordOfAgentUser(t *testing.T) {
 		"another user": {"[client]\nuser = root\npassword = p\n", false, false},
 	} {
 		os.WriteFile(path, []byte(c.file), 0o600)
-		if _, ok := mycnfPassword(path, human); ok != c.forHuman {
+		if _, ok := filePassword(t, human); ok != c.forHuman {
 			t.Errorf("%s: for the connection's user: %v", name, ok)
 		}
-		if _, ok := mycnfPassword(path, agent); ok != c.forBot {
+		if _, ok := filePassword(t, agent); ok != c.forBot {
 			t.Errorf("%s: for the agent's user: %v", name, ok)
 		}
 	}
@@ -306,23 +326,22 @@ func TestPasswordOfAgentUser(t *testing.T) {
 	pg, pgAgent := human, agent
 	pg.Kind, pgAgent.Kind = connection.DBPostgres, connection.DBPostgres
 	pgpass := filepath.Join(t.TempDir(), "pgpass")
+	t.Setenv("PGPASSFILE", pgpass)
 	os.WriteFile(pgpass, []byte("db:3306:*:app:human-pw\ndb:3306:*:bot:agent-pw\n"), 0o600)
-	if pw, _ := pgpassPassword(pgpass, pg); pw != "human-pw" {
+	if pw, _ := filePassword(t, pg); pw != "human-pw" {
 		t.Errorf("pgpass for the connection's user: %q", pw)
 	}
-	if pw, _ := pgpassPassword(pgpass, pgAgent); pw != "agent-pw" {
+	if pw, _ := filePassword(t, pgAgent); pw != "agent-pw" {
 		t.Errorf("pgpass for the agent's user: %q", pw)
 	}
 	// A typed password that worked is remembered for its user only.
 	none := func(connection.DBLogin) (string, bool) { return "", false }
-	p := &Passwords{
-		Keychain:   func(context.Context, connection.DBLogin) (string, bool) { return "", false },
-		File:       none,
-		mu:         sync.Mutex{},
-		remembered: nil,
+	p := &driver.Passwords{
+		Keychain: noKeychain,
+		File:     none,
 	}
 	p.Remember(human, "human-secret")
-	if _, _, err := p.Find(context.Background(), agent, nil); !errors.Is(err, ErrPasswordRequired) {
+	if _, _, err := p.Find(context.Background(), agent, nil); !errors.Is(err, driver.ErrPasswordRequired) {
 		t.Errorf("the agent got the password of the connection's user: %v", err)
 	}
 	p.Remember(agent, "agent-secret")
@@ -341,7 +360,7 @@ func TestFilePassword(t *testing.T) {
 	t.Setenv("PGPASSFILE", "")
 	os.WriteFile(filepath.Join(home, ".pgpass"), []byte("*:*:*:u:pg-pw\n"), 0o600)
 	os.WriteFile(filepath.Join(home, ".my.cnf"), []byte("[client]\npassword = my-pw\n"), 0o600)
-	if pw, ok := filePassword(connection.DBLogin{
+	if pw, ok := filePassword(t, connection.DBLogin{
 		Kind:      connection.DBPostgres,
 		Host:      "h",
 		Port:      5432,
@@ -356,7 +375,7 @@ func TestFilePassword(t *testing.T) {
 	}); !ok || pw != "pg-pw" {
 		t.Errorf("postgres: %q, %v", pw, ok)
 	}
-	if pw, ok := filePassword(connection.DBLogin{
+	if pw, ok := filePassword(t, connection.DBLogin{
 		Kind:      connection.DBMySQL,
 		Host:      "h",
 		Port:      3306,
@@ -373,7 +392,7 @@ func TestFilePassword(t *testing.T) {
 	}
 	// The zero Passwords uses them (the keychain has nothing outside macOS;
 	// on macOS the test connection is not in it).
-	var p Passwords
+	var p driver.Passwords
 	if pw, src, err := p.Find(context.Background(), connection.DBLogin{
 		Name:      "kisui-test-not-in-keychain",
 		Kind:      connection.DBMySQL,
@@ -386,7 +405,7 @@ func TestFilePassword(t *testing.T) {
 		TLS:       "",
 		TLSCA:     "",
 		AgentUser: false,
-	}, nil); err != nil || pw != "my-pw" || src != SourceFile {
+	}, nil); err != nil || pw != "my-pw" || src != driver.SourceFile {
 		t.Errorf("zero Passwords: %q, %q, %v", pw, src, err)
 	}
 }
@@ -410,24 +429,22 @@ func TestPasswordPerVariant(t *testing.T) {
 	local, prod := plain, plain
 	local.Variant, prod.Variant = "local", "prod"
 	for c, want := range map[connection.DBLogin]string{plain: "shop", local: "shop/local", prod: "shop/prod"} {
-		if got := KeychainAccount(c); got != want {
+		if got := driver.KeychainAccount(c); got != want {
 			t.Errorf("KeychainAccount(%+v) = %q, want %q", c, got, want)
 		}
 	}
 	none := func(connection.DBLogin) (string, bool) { return "", false }
-	p := &Passwords{
-		Keychain:   func(context.Context, connection.DBLogin) (string, bool) { return "", false },
-		File:       none,
-		mu:         sync.Mutex{},
-		remembered: nil,
+	p := &driver.Passwords{
+		Keychain: noKeychain,
+		File:     none,
 	}
 	p.Remember(prod, "prod-secret")
-	if pw, src, err := p.Find(context.Background(), prod, nil); err != nil || pw != "prod-secret" || src != SourceMemory {
+	if pw, src, err := p.Find(context.Background(), prod, nil); err != nil || pw != "prod-secret" || src != driver.SourceMemory {
 		t.Errorf("the variant itself: %q, %q, %v", pw, src, err)
 	}
 	// The same server and user, but another variant (or none): not sent.
 	for _, c := range []connection.DBLogin{local, plain} {
-		if _, _, err := p.Find(context.Background(), c, nil); !errors.Is(err, ErrPasswordRequired) {
+		if _, _, err := p.Find(context.Background(), c, nil); !errors.Is(err, driver.ErrPasswordRequired) {
 			t.Errorf("%q got the password of prod: %v", c.Variant, err)
 		}
 	}

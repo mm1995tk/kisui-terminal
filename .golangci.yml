@@ -65,6 +65,17 @@ linters:
               desc: App はほかの App を import しない
           allow:
             - github.com/mm1995tk/kisui-terminal/apps/db-client/
+        # SQL の文を見分けて包むだけの部分は、DB にもつながず、kisui の機能も使わない
+        app-db-statement:
+          list-mode: lax
+          files:
+            - "${base-path}/apps/db-client/backend/statement/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/
+              desc: apps/db-client/backend/statement は、SQL の文だけを扱う
+          allow:
+            - github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection$
         app-media:
           list-mode: lax
           files:
@@ -160,6 +171,17 @@ linters:
           deny:
             - pkg: github.com/mm1995tk/kisui-terminal
               desc: dict は、このリポジトリのほかのパッケージを import しない
+        # kisui のコマンドを打つテストの補助（cli/clitest）を import するのは、テストだけ
+        cli-test-helpers:
+          list-mode: lax
+          files:
+            - "${base-path}/cli/**"
+            - "${base-path}/cmd/**"
+            - "${base-path}/apps/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/mm1995tk/kisui-terminal/cli/clitest
+              desc: テストの補助は、テストだけが import する
         # テストの補助を import するのは、テストだけ。補助を足したら、ここにも足す
         editor-test-helpers:
           list-mode: lax

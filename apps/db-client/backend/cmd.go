@@ -32,8 +32,7 @@ import (
 
 // dbProposeWait は、kisui db propose が GUI の答え（人が上書きを許すか）を待つ時間。
 // コーディングエージェントがコマンドを待つ時間（2 分のものが多い）より短くして、時間切れを理由と一緒に返せるようにする。
-// 変数なのは、テストで短くするため。
-var dbProposeWait = 90 * time.Second
+const dbProposeWait = 90 * time.Second
 
 // maxProposeSQL は、入力欄に書く SQL の長さの上限（バイト）。履歴に残せる長さと同じ。
 const maxProposeSQL = driver.MaxHistorySQL
@@ -148,7 +147,7 @@ func (m *manager) dbPropose(ctx context.Context, rq panecmd.Request) (panecmd.Re
 	if conf.Variant != "" {
 		params["variant"] = conf.Variant
 	}
-	raw, err := m.host.Ask(ctx, apphost.Question{Method: "db.propose", Params: params, Wait: dbProposeWait, Withdraw: "db.proposeCancel"})
+	raw, err := m.host.Ask(ctx, apphost.Question{Method: "db.propose", Params: params, Wait: m.proposeWait, Withdraw: "db.proposeCancel"})
 	if errors.Is(err, apphost.ErrNoAnswer) {
 		return panecmd.Reply{}, errProposeTimeout
 	}

@@ -1,13 +1,15 @@
-package connection
+package connection_test
 
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
-	"github.com/BurntSushi/toml"
+	"github.com/mm1995tk/kisui-terminal/apps/db-client/backend/connection"
 	"github.com/mm1995tk/kisui-terminal/core/settings"
 	"github.com/mm1995tk/kisui-terminal/dict"
 )
@@ -16,7 +18,7 @@ import (
 // config.local.toml (apps/db-client/native/src/config_db.rs, #486), so that it
 // refuses what LoadDB would leave out, for the same reason. Both tests read
 // the same cases: an entry without variants, and the problems (key, code and
-// the arguments of the message) dbConnection gives for it.
+// the arguments of the message) it has.
 func TestDBConnectionSameAsWindow(t *testing.T) {
 	data, err := os.ReadFile("../../native/src/config_db_cases.json")
 	if err != nil {
@@ -29,16 +31,16 @@ func TestDBConnectionSameAsWindow(t *testing.T) {
 	if err := json.Unmarshal(data, &cases); err != nil {
 		t.Fatal(err)
 	}
+	dir := userDir(t)
 	for _, c := range cases {
-		var e map[string]any
-		if _, err := toml.Decode(c.Entry, &e); err != nil {
-			t.Fatalf("%q: %v", c.Entry, err)
+		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[[db.connections]]\n"+c.Entry), 0o600); err != nil {
+			t.Fatal(err)
 		}
-		_, probs := dbConnection(e, dbPermissions{byName: nil, broken: nil})
+		_, probs := connection.LoadDB("")
 		d := dict.New(dict.En)
 		var got []string
 		for _, p := range probs {
-			got = append(got, p.Key+": "+p.Reason(d))
+			got = append(got, strings.TrimPrefix(p.Key, "db.connections[0].")+": "+p.Reason(d))
 		}
 		var want []string
 		for _, p := range c.Problems {
