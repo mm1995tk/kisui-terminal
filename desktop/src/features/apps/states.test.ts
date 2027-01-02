@@ -1,15 +1,5 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createEffect, createRoot } = await import("solid-js");
 const { createAppStates } = await import("./states.ts");
 
@@ -17,8 +7,8 @@ const SQL = { name: "unexecuted SQL", what: "まだ実行していない SQL" };
 
 test("知らせていない App は、名前も失うものも無い", () => {
   const s = createAppStates();
-  assert.equal(s.titleOf("a"), "");
-  assert.equal(s.lossOf("a"), undefined);
+  expect(s.titleOf("a")).toBe("");
+  expect(s.lossOf("a")).toBeUndefined();
 });
 
 test("App ごとに、最後の知らせを覚える", () => {
@@ -26,13 +16,13 @@ test("App ごとに、最後の知らせを覚える", () => {
   s.tell("a", { type: "title", title: "shop" });
   s.tell("a", { type: "holds", holds: [SQL] });
   s.tell("b", { type: "title", title: "main" });
-  assert.equal(s.titleOf("a"), "shop");
-  assert.deepEqual(s.lossOf("a"), SQL);
-  assert.equal(s.titleOf("b"), "main");
-  assert.equal(s.lossOf("b"), undefined);
+  expect(s.titleOf("a")).toBe("shop");
+  expect(s.lossOf("a")).toStrictEqual(SQL);
+  expect(s.titleOf("b")).toBe("main");
+  expect(s.lossOf("b")).toBeUndefined();
   s.tell("a", { type: "holds", holds: [] });
-  assert.equal(s.lossOf("a"), undefined);
-  assert.equal(s.titleOf("a"), "shop");
+  expect(s.lossOf("a")).toBeUndefined();
+  expect(s.titleOf("a")).toBe("shop");
 });
 
 test("無くなった App の知らせは忘れる", () => {
@@ -40,8 +30,8 @@ test("無くなった App の知らせは忘れる", () => {
   s.tell("a", { type: "holds", holds: [SQL] });
   s.tell("b", { type: "holds", holds: [SQL] });
   s.keep(new Set(["b"]));
-  assert.equal(s.lossOf("a"), undefined);
-  assert.deepEqual(s.lossOf("b"), SQL);
+  expect(s.lossOf("a")).toBeUndefined();
+  expect(s.lossOf("b")).toStrictEqual(SQL);
 });
 
 test("同じ知らせがまた来ても、画面を描き直さない", () => {
@@ -56,7 +46,7 @@ test("同じ知らせがまた来ても、画面を描き直さない", () => {
       s.tell("a", { type: "holds", holds: [SQL] });
       s.tell("a", { type: "holds", holds: [{ ...SQL }] });
       s.keep(new Set(["a"]));
-      assert.equal(runs, 2);
+      expect(runs).toBe(2);
       dispose();
     });
   });

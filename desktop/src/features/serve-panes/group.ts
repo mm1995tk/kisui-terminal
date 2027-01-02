@@ -14,7 +14,7 @@
 //   ままで（id・場所・キーの行き先・割合）、画面がターミナルの代わりに App を描く（coverOf）。閉じる操作は、App を閉じる。
 // - マシンの全ワークスペースの組は TermGroups が持つ。
 //
-// DOM を使わないので node --test で確かめられる。
+// DOM を使わない。
 
 import type {
   ExtraPane,

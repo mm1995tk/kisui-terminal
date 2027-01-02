@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { MicLink } from "./micLink.ts";
@@ -102,21 +101,21 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     const l = fakeLink();
     mic.start("dev", ev("a1"), l.link);
     await flush();
-    assert.deepEqual(q.asked, ["label-dev/tab/claude"]);
-    assert.deepEqual(l.log, ["started"]);
-    assert.equal(mic.recording("dev", "w1"), true);
+    expect(q.asked).toStrictEqual(["label-dev/tab/claude"]);
+    expect(l.log).toStrictEqual(["started"]);
+    expect(mic.recording("dev", "w1")).toBe(true);
     cap.st.chunk!(new Uint8Array([1, 2, 3]));
-    assert.deepEqual(l.log, [
+    expect(l.log).toStrictEqual([
       "started",
       `data:${toBase64(new Uint8Array([1, 2, 3]))}`,
     ]);
     mic.stop("dev", "a1");
-    assert.equal(cap.st.closed, 1);
-    assert.equal(mic.recording("dev", "w1"), false);
-    assert.equal(mic.alwaysAllowed("dev"), false);
+    expect(cap.st.closed).toBe(1);
+    expect(mic.recording("dev", "w1")).toBe(false);
+    expect(mic.alwaysAllowed("dev")).toBe(false);
     mic.start("dev", ev("a2"), fakeLink().link);
     await flush();
-    assert.equal(q.asked.length, 2);
+    expect(q.asked.length).toBe(2);
   });
 
   it("Do not allow なら断り、マイクを開かない", async () => {
@@ -124,30 +123,30 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     const l = fakeLink();
     mic.start("dev", ev("a1"), l.link);
     await flush();
-    assert.equal(cap.st.opened, 0);
-    assert.equal(l.log.length, 1);
-    assert.match(l.log[0]!, /^error:/);
-    assert.equal(mic.recording("dev", "w1"), false);
+    expect(cap.st.opened).toBe(0);
+    expect(l.log.length).toBe(1);
+    expect(l.log[0]!).toMatch(/^error:/);
+    expect(mic.recording("dev", "w1")).toBe(false);
   });
 
   it("Always allow なら覚えて次は聞かず、forget で取り消す", async () => {
     const { mic, q, store } = make(["always"]);
     mic.start("dev", ev("a1"), fakeLink().link);
     await flush();
-    assert.equal(mic.alwaysAllowed("dev"), true);
-    assert.deepEqual(JSON.parse(store.getItem(MIC_ALWAYS_KEY)!), ["dev"]);
+    expect(mic.alwaysAllowed("dev")).toBe(true);
+    expect(JSON.parse(store.getItem(MIC_ALWAYS_KEY)!)).toStrictEqual(["dev"]);
     const l = fakeLink();
     mic.start("dev", ev("a2"), l.link);
     await flush();
-    assert.equal(q.asked.length, 1);
-    assert.deepEqual(l.log, ["started"]);
+    expect(q.asked.length).toBe(1);
+    expect(l.log).toStrictEqual(["started"]);
     // ほかのマシンは聞く
     mic.start("other", ev("b1"), fakeLink().link);
     await flush();
-    assert.equal(q.asked.length, 2);
+    expect(q.asked.length).toBe(2);
     mic.forget("dev");
-    assert.equal(mic.alwaysAllowed("dev"), false);
-    assert.deepEqual(JSON.parse(store.getItem(MIC_ALWAYS_KEY)!), []);
+    expect(mic.alwaysAllowed("dev")).toBe(false);
+    expect(JSON.parse(store.getItem(MIC_ALWAYS_KEY)!)).toStrictEqual([]);
   });
 
   it("聞いている間に止まったら、聞くのをやめてマイクを開かない", async () => {
@@ -172,9 +171,9 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     await flush();
     mic.stop("dev", "a1");
     await flush();
-    assert.equal(cancelled, 1);
-    assert.equal(cap.st.opened, 0);
-    assert.deepEqual(l.log, []);
+    expect(cancelled).toBe(1);
+    expect(cap.st.opened).toBe(0);
+    expect(l.log).toStrictEqual([]);
   });
 
   it("聞いている間に接続が切れたら、聞くのをやめる（切れた serve からは mic.stop が来ない）", async () => {
@@ -199,8 +198,8 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     await flush();
     l.kill();
     await flush();
-    assert.equal(cancelled, 1);
-    assert.equal(cap.st.opened, 0);
+    expect(cancelled).toBe(1);
+    expect(cap.st.opened).toBe(0);
   });
 
   it("接続が切れたら、マイクを閉じる", async () => {
@@ -209,8 +208,8 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     mic.start("dev", ev("a1"), l.link);
     await flush();
     l.kill();
-    assert.equal(cap.st.closed, 1);
-    assert.equal(mic.recording("dev", "w1"), false);
+    expect(cap.st.closed).toBe(1);
+    expect(mic.recording("dev", "w1")).toBe(false);
   });
 
   it("マイクが使えなくなったら mic.stopped を送る", async () => {
@@ -219,8 +218,8 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     mic.start("dev", ev("a1"), l.link);
     await flush();
     cap.st.end!();
-    assert.deepEqual(l.log, ["started", "stopped"]);
-    assert.equal(mic.recording("dev", "w1"), false);
+    expect(l.log).toStrictEqual(["started", "stopped"]);
+    expect(mic.recording("dev", "w1")).toBe(false);
   });
 
   it("マイクの無い Window は、聞かずに断る", async () => {
@@ -235,7 +234,7 @@ describe("ssh 先の kisui arecord にマイクの音を渡す", () => {
     const l = fakeLink();
     mic.start("dev", ev("a1"), l.link);
     await flush();
-    assert.equal(q.asked.length, 0);
-    assert.match(l.log[0]!, /^error:/);
+    expect(q.asked.length).toBe(0);
+    expect(l.log[0]!).toMatch(/^error:/);
   });
 });

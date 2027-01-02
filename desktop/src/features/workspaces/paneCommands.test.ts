@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { assert, describe, expect, it } from "vitest";
 import { paneOfKey } from "./mixed.ts";
-import { describe, it } from "node:test";
 
 import {
   WindowCommandError,
@@ -207,30 +206,30 @@ async function refusal(p: () => unknown): Promise<WindowCommandError> {
   try {
     await p();
   } catch (e) {
-    assert.ok(e instanceof WindowCommandError, String(e));
+    assert(e instanceof WindowCommandError, String(e));
     return e;
   }
-  assert.fail("not refused");
+  expect.unreachable("not refused");
 }
 
 describe("kisui pane focus・swap・zoom・resize の受け持ち", () => {
   it("どれもリモートの Machine の Pane の頼みを受ける印（remote）が付いている", () => {
     const { table } = setup();
-    assert.deepEqual(Object.keys(table).sort(), [
+    expect(Object.keys(table).sort()).toStrictEqual([
       "pane.focus",
       "pane.resize",
       "pane.swap",
       "pane.zoom",
     ]);
-    for (const c of Object.values(table)) assert.equal(c.remote, true);
+    for (const c of Object.values(table)) expect(c.remote).toBe(true);
   });
 });
 
 describe("createShowPane（kisui pane focus と、OS の通知のクリック・リーダーの i g）", () => {
   it("別のワークスペースの Pane も、その Tab を出して、キーを向ける", () => {
     const { showPane, calls } = setup();
-    assert.equal(showPane("build", "wbuild", "b"), true);
-    assert.deepEqual(calls, [
+    expect(showPane("build", "wbuild", "b")).toBe(true);
+    expect(calls).toStrictEqual([
       ["zoomWs", "build", "wbuild", false],
       ["activatePane", "b"],
       ["show", "gbbbbbbbbbb", "term"],
@@ -239,25 +238,26 @@ describe("createShowPane（kisui pane focus と、OS の通知のクリック・
 
   it("Pane・Tab がもう無ければ、Tab を移さずに false", () => {
     const { showPane, calls } = setup();
-    assert.equal(showPane("build", "wbuild", "gone"), false);
-    assert.equal(showPane("build", "wclosed", "b"), false);
-    assert.equal(showPane("build", "closed", "b"), false);
+    expect(showPane("build", "wbuild", "gone")).toBe(false);
+    expect(showPane("build", "wclosed", "b")).toBe(false);
+    expect(showPane("build", "closed", "b")).toBe(false);
     const hidden = setup({ rows: [] });
-    assert.equal(hidden.showPane("build", "wbuild", "b"), false);
-    assert.ok(![...calls, ...hidden.calls].some((c) => c[0] === "show"));
+    expect(hidden.showPane("build", "wbuild", "b")).toBe(false);
+    expect(
+      ![...calls, ...hidden.calls].some((c) => c[0] === "show"),
+    ).toBeTruthy();
   });
 });
 
 describe("kisui pane focus", () => {
   it("手元の PC の Pane からは、名前か id で指した Pane の Tab を表示して、その Pane にキーを向ける", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(
+    expect(
       await run("pane.focus", { pane: "worker", machine: "dev" }),
-      {
-        id: "t7",
-      },
-    );
-    assert.deepEqual(calls, [
+    ).toStrictEqual({
+      id: "t7",
+    });
+    expect(calls).toStrictEqual([
       ["relay", LOCAL, "dev", "list", "t1"],
       ["zoomWs", "dev-vm", "wdev", false],
       ["activatePane", "t7"],
@@ -265,28 +265,34 @@ describe("kisui pane focus", () => {
     ]);
     const again = setup();
     await again.run("pane.focus", { pane: "t8", machine: "dev" });
-    assert.ok(
+    expect(
       again.calls.some((c) => c[0] === "activatePane" && c[1] === "t8"),
-    );
+    ).toBeTruthy();
   });
 
   it("machine を省くと、頼んだ Pane の Machine の Pane を指す", async () => {
     const { run, calls } = setup();
     await run("pane.focus", { pane: "main" });
-    assert.deepEqual(calls[0], ["relay", LOCAL, "local", "list", "t1"]);
+    expect(calls[0]).toStrictEqual(["relay", LOCAL, "local", "list", "t1"]);
     const dev = setup({ rows: rowsOn(termKey("dev-vm", "wdev")) });
     await dev.run("pane.focus", { pane: "worker" }, "dev-vm", "wdev");
-    assert.deepEqual(dev.calls[0], ["relay", "dev-vm", "dev", "list", "t7"]);
+    expect(dev.calls[0]).toStrictEqual([
+      "relay",
+      "dev-vm",
+      "dev",
+      "list",
+      "t7",
+    ]);
   });
 
   it("届かない Pane・無い Pane は、同じ文で断る", async () => {
     const { run } = setup();
     const a = await refusal(() => run("pane.focus", { pane: "nobody" }));
-    assert.ok(a.message.includes('"nobody"'));
+    expect(a.message.includes('"nobody"')).toBeTruthy();
     const b = await refusal(() =>
       run("pane.focus", { pane: "t99", machine: "local" }),
     );
-    assert.equal(b.message.replace("t99", "nobody"), a.message);
+    expect(b.message.replace("t99", "nobody")).toBe(a.message);
   });
 
   it("名前が 2 つの Pane に当たれば、id を並べて断る。id は先に探す", async () => {
@@ -294,7 +300,7 @@ describe("kisui pane focus", () => {
     panesOf[LOCAL].push({ id: "t2", name: "main", tab: "wlocal" });
     try {
       const e = await refusal(() => run("pane.focus", { pane: "main" }));
-      assert.ok(e.message.includes("t1, t2"));
+      expect(e.message.includes("t1, t2")).toBeTruthy();
       await run("pane.focus", { pane: "t2" });
     } finally {
       panesOf[LOCAL].pop();
@@ -306,11 +312,11 @@ describe("kisui pane focus", () => {
     const e = await refusal(() =>
       run("pane.focus", { pane: "main", machine: "local" }, "dev-vm", "wdev"),
     );
-    assert.equal(e.message, "refused local");
+    expect(e.message).toBe("refused local");
     const none = await refusal(() =>
       run("pane.focus", { pane: "x", machine: "nope" }),
     );
-    assert.equal(none.message, "refused nope");
+    expect(none.message).toBe("refused nope");
   });
 
   it("つながっていない Machine の Pane は断る", async () => {
@@ -318,7 +324,7 @@ describe("kisui pane focus", () => {
     const e = await refusal(() =>
       run("pane.focus", { pane: "worker", machine: "dev" }),
     );
-    assert.ok(e.message.includes("dev-vm"));
+    expect(e.message.includes("dev-vm")).toBeTruthy();
   });
 
   it("許していないリモートの Machine の Pane は、キーがその Machine の Terminal tab に向いていなければ通らない", async () => {
@@ -326,15 +332,15 @@ describe("kisui pane focus", () => {
     const e = await refusal(() =>
       run("pane.focus", { pane: "worker" }, "dev-vm", "wdev"),
     );
-    assert.ok(e.message.includes("dev-vm"));
-    assert.ok(!calls.some((c) => c[0] === "show"));
+    expect(e.message.includes("dev-vm")).toBeTruthy();
+    expect(!calls.some((c) => c[0] === "show")).toBeTruthy();
   });
 
   it("キーがその Machine の Terminal tab に向いていれば、その Machine の Pane へ移れる。ほかの Machine の Pane へは移れない", async () => {
     const rows = rowsOn(termKey("dev-vm", "wdev"));
     const { run, calls } = setup({ rows });
     await run("pane.focus", { pane: "t8" }, "dev-vm", "wdev");
-    assert.ok(calls.some((c) => c[0] === "show"));
+    expect(calls.some((c) => c[0] === "show")).toBeTruthy();
     const other = setup({ rows });
     const e = await refusal(() =>
       other.run(
@@ -344,8 +350,8 @@ describe("kisui pane focus", () => {
         "wdev",
       ),
     );
-    assert.ok(e.message.includes("dev-vm"));
-    assert.ok(!other.calls.some((c) => c[0] === "show"));
+    expect(e.message.includes("dev-vm")).toBeTruthy();
+    expect(!other.calls.some((c) => c[0] === "show")).toBeTruthy();
   });
 
   it("手元の PC の操作を許している間は、リモートの Machine の Pane も、どの Pane にも移れる", async () => {
@@ -356,7 +362,7 @@ describe("kisui pane focus", () => {
       "dev-vm",
       "wdev",
     );
-    assert.ok(calls.some((c) => c[0] === "show"));
+    expect(calls.some((c) => c[0] === "show")).toBeTruthy();
   });
 
   it("Sidebar に出ていない Tab の Pane は断る", async () => {
@@ -378,13 +384,12 @@ describe("kisui pane focus", () => {
 describe("kisui pane swap", () => {
   it("指した Pane と隣を入れ替え、動いたかを返す。キーは動かさない", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(
+    expect(
       await run("pane.swap", { pane: "worker", machine: "dev", dir: "left" }),
-      { id: "t7", moved: true },
-    );
-    assert.deepEqual(calls.at(-1), ["swap", "left", "t7"]);
-    assert.ok(!calls.some((c) => c[0] === "show"));
-    assert.deepEqual(await run("pane.swap", { pane: "main", dir: "up" }), {
+    ).toStrictEqual({ id: "t7", moved: true });
+    expect(calls.at(-1)).toStrictEqual(["swap", "left", "t7"]);
+    expect(!calls.some((c) => c[0] === "show")).toBeTruthy();
+    expect(await run("pane.swap", { pane: "main", dir: "up" })).toStrictEqual({
       id: "t1",
       moved: false,
     });
@@ -398,20 +403,19 @@ describe("kisui pane swap", () => {
     const e = await refusal(() =>
       setup({ zoomed: true }).run("pane.swap", { pane: "main", dir: "left" }),
     );
-    assert.ok(e.message.includes("kisui pane zoom"));
+    expect(e.message.includes("kisui pane zoom")).toBeTruthy();
   });
 
   it("リモートの Machine の Pane は、許した Machine の Pane を入れ替えられ、キーが向いていなくても通る（キーを動かさない）", async () => {
     const { run } = setup();
-    assert.deepEqual(
+    expect(
       await run(
         "pane.swap",
         { pane: "ci", machine: "build", dir: "right" },
         "dev-vm",
         "wdev",
       ),
-      { id: "t9", moved: true },
-    );
+    ).toStrictEqual({ id: "t9", moved: true });
     await refusal(() =>
       run(
         "pane.swap",
@@ -426,25 +430,31 @@ describe("kisui pane swap", () => {
 describe("kisui pane zoom", () => {
   it("切り替えて、今の状態を返す", async () => {
     const on = setup();
-    assert.deepEqual(await on.run("pane.zoom", { pane: "main" }), {
+    expect(await on.run("pane.zoom", { pane: "main" })).toStrictEqual({
       id: "t1",
       zoomed: true,
     });
-    assert.deepEqual(on.calls.at(-1), ["zoomWs", LOCAL, "wlocal", "toggle"]);
-    assert.deepEqual(
+    expect(on.calls.at(-1)).toStrictEqual([
+      "zoomWs",
+      LOCAL,
+      "wlocal",
+      "toggle",
+    ]);
+    expect(
       await setup({ zoomed: true }).run("pane.zoom", { pane: "main" }),
-      {
-        id: "t1",
-        zoomed: false,
-      },
-    );
+    ).toStrictEqual({
+      id: "t1",
+      zoomed: false,
+    });
   });
 
   it("Pane が 1 つだけの Tab は断る。キーは動かさない", async () => {
     const { run, calls } = setup({ onePane: true });
     const e = await refusal(() => run("pane.zoom", { pane: "main" }));
-    assert.ok(e.message.includes("main"));
-    assert.ok(!calls.some((c) => c[0] === "show" || c[0] === "zoomWs"));
+    expect(e.message.includes("main")).toBeTruthy();
+    expect(
+      !calls.some((c) => c[0] === "show" || c[0] === "zoomWs"),
+    ).toBeTruthy();
   });
 
   it("キーの行き先を変えないので、キーが別の Machine の Terminal tab に向いていても通る（swap・resize と同じ）", async () => {
@@ -470,32 +480,34 @@ describe("kisui pane zoom", () => {
     // キーが build の Terminal tab にあるときの、dev の Pane からの build の Pane の zoom。キーを向けている Pane だけを出すので、
     // キーは動かない
     const a = zoomCi({ rows: keysOnBuild });
-    assert.deepEqual(await a.r(), { id: "t9", zoomed: true });
-    assert.ok(!a.f.calls.some((c) => c[0] === "show"));
+    expect(await a.r()).toStrictEqual({ id: "t9", zoomed: true });
+    expect(!a.f.calls.some((c) => c[0] === "show")).toBeTruthy();
     // 表示を戻すときも通る
-    assert.deepEqual(await zoomCi({ rows: keysOnBuild, zoomed: true }).r(), {
-      id: "t9",
-      zoomed: false,
-    });
+    expect(await zoomCi({ rows: keysOnBuild, zoomed: true }).r()).toStrictEqual(
+      {
+        id: "t9",
+        zoomed: false,
+      },
+    );
     // キーが向いていない Terminal tab（キーは手元の PC の Tab にある）は通る
-    assert.deepEqual(await zoomCi({}).r(), { id: "t9", zoomed: true });
+    expect(await zoomCi({}).r()).toStrictEqual({ id: "t9", zoomed: true });
     // 許している間は通る
-    assert.deepEqual(await zoomCi({ rows: keysOnBuild, granted: true }).r(), {
+    expect(
+      await zoomCi({ rows: keysOnBuild, granted: true }).r(),
+    ).toStrictEqual({
       id: "t9",
       zoomed: true,
     });
     // 手元の PC の Pane は、いつでも通る
     const local = setup({ rows: keysOnBuild });
-    assert.deepEqual(
+    expect(
       await local.run("pane.zoom", { pane: "ci", machine: "build" }),
-      { id: "t9", zoomed: true },
-    );
+    ).toStrictEqual({ id: "t9", zoomed: true });
     // キーがその Pane の Machine の Terminal tab にあれば、その Machine の Pane の zoom は通る
     const own = setup({ rows: rowsOn(termKey("dev-vm", "wdev")) });
-    assert.deepEqual(
+    expect(
       await own.run("pane.zoom", { pane: "worker" }, "dev-vm", "wdev"),
-      { id: "t7", zoomed: true },
-    );
+    ).toStrictEqual({ id: "t7", zoomed: true });
   });
 
   it("許していない Machine の Pane は断る", async () => {
@@ -513,15 +525,13 @@ describe("kisui pane zoom", () => {
 describe("kisui pane resize", () => {
   it("向きと回数を渡して、動いたかを返す", async () => {
     const { run, calls } = setup();
-    assert.deepEqual(
+    expect(
       await run("pane.resize", { pane: "main", dir: "right", steps: 5 }),
-      { id: "t1", moved: true },
-    );
-    assert.deepEqual(calls.at(-1), ["resize", "t1", "right", 5]);
-    assert.deepEqual(
+    ).toStrictEqual({ id: "t1", moved: true });
+    expect(calls.at(-1)).toStrictEqual(["resize", "t1", "right", 5]);
+    expect(
       await run("pane.resize", { pane: "main", dir: "up", steps: 1 }),
-      { id: "t1", moved: false },
-    );
+    ).toStrictEqual({ id: "t1", moved: false });
   });
 
   it("回数が 1 から上限の整数でなければ断る。隠している間は断る", async () => {

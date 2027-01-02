@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { copyAndNotify } from "./copiedNotice.ts";
 
@@ -10,7 +9,7 @@ describe("copyAndNotify", () => {
       async () => true,
       () => n++,
     );
-    assert.equal(n, 1);
+    expect(n).toBe(1);
   });
 
   it("書けなかったら知らせない", async () => {
@@ -19,6 +18,6 @@ describe("copyAndNotify", () => {
       async () => false,
       () => n++,
     );
-    assert.equal(n, 0);
+    expect(n).toBe(0);
   });
 });

@@ -2,7 +2,7 @@
 //
 // Main Window で中身が閉じたあとの決まり（afterClose.ts）とは違う：ここでは、出していたページが無くなったら、並びの隣ではなく、
 // ターミナルに戻る。Window が持つのは 1 つの Tab だけなので、隣の Tab は無い。
-// 状態を持たず、DOM も Tauri も Solid も使わない（node --test で確かめられる）。
+// 状態を持たず、DOM も Tauri も Solid も使わない。
 
 import type { Gws } from "./model.ts";
 import {

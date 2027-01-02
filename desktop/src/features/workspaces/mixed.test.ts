@@ -1,6 +1,5 @@
 // 1 つの Tab に種類の違う Pane を並べる記録（mixed.ts。#753）を確かめる。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
 import {
@@ -97,31 +96,28 @@ function three(): GwsState {
 
 describe("葉のキー", () => {
   it("ターミナルの Pane は、そのタブに、ページと DB は自分に戻る", () => {
-    assert.deepEqual(paneOfKey(p("t1")), {
+    expect(paneOfKey(p("t1"))).toStrictEqual({
       target: "dev",
       ws: "w1",
       pane: "t1",
     });
-    assert.equal(leafRef(p("t1")), T1);
-    assert.equal(leafRef(B), B);
-    assert.equal(leafRef(T1), T1);
-    assert.equal(paneOfKey(B), undefined);
+    expect(leafRef(p("t1"))).toBe(T1);
+    expect(leafRef(B)).toBe(B);
+    expect(leafRef(T1)).toBe(T1);
+    expect(paneOfKey(B)).toBeUndefined();
   });
 });
 
 describe("joinTab", () => {
   it("Pane の隣に、別の Tab の中身を並べる。サイドバーでは 1 つの Tab になる", () => {
     const s = three();
-    assert.deepEqual(keys(s), [[T1, B, D], [T2]]);
-    assert.deepEqual(
-      s.list[0].mixed?.map((m) => [m.id, m.tree]),
+    expect(keys(s)).toStrictEqual([[T1, B, D], [T2]]);
+    expect(s.list[0].mixed?.map((m) => [m.id, m.tree])).toStrictEqual([
       [
-        [
-          "m1",
-          right(leaf(p("t1")), down(leaf(p("t2")), right(leaf(B), leaf(D)))),
-        ],
+        "m1",
+        right(leaf(p("t1")), down(leaf(p("t2")), right(leaf(B), leaf(D)))),
       ],
-    );
+    ]);
   });
 
   it("並びで離れた中身は、相手の Tab のすぐ後ろへ動く", () => {
@@ -131,9 +127,8 @@ describe("joinTab", () => {
       { leaf: B, plain: leaf(B), dir: "left" },
       leaf(p("t1", "w2")),
     );
-    assert.deepEqual(keys(s), [[T1], [B, T2], [D]]);
-    assert.deepEqual(
-      s.list[0].mixed?.[0].tree,
+    expect(keys(s)).toStrictEqual([[T1], [B, T2], [D]]);
+    expect(s.list[0].mixed?.[0].tree).toStrictEqual(
       right(leaf(p("t1", "w2")), leaf(B)),
     );
   });
@@ -151,58 +146,56 @@ describe("joinTab", () => {
       { leaf: p("t1"), plain: leaf(p("t1")), dir: "right" },
       leaf(D),
     );
-    assert.deepEqual(keys(s), [[T1, D], [B], [T2]]);
-    assert.equal(s.list[0].mixed?.length, 1);
+    expect(keys(s)).toStrictEqual([[T1, D], [B], [T2]]);
+    expect(s.list[0].mixed?.length).toBe(1);
   });
 
   it("同じ Tab にもうある中身・無い葉・無い中身では、変えない", () => {
     const s = three();
     const at = { leaf: p("t1"), plain: leaf(p("t1")), dir: "right" as const };
-    assert.equal(joinTab(s, "g1", at, leaf(D)), s);
-    assert.equal(joinTab(s, "g1", { ...at, leaf: p("t9") }, leaf(T2)), s);
-    assert.equal(joinTab(s, "g1", at, leaf(browserKey("none"))), s);
-    assert.equal(joinTab(s, "g9", at, leaf(T2)), s);
+    expect(joinTab(s, "g1", at, leaf(D))).toBe(s);
+    expect(joinTab(s, "g1", { ...at, leaf: p("t9") }, leaf(T2))).toBe(s);
+    expect(joinTab(s, "g1", at, leaf(browserKey("none")))).toBe(s);
+    expect(joinTab(s, "g9", at, leaf(T2))).toBe(s);
   });
 });
 
 describe("leaveTab", () => {
   it("組から出した中身は、元の Tab のすぐ後ろの Tab になる", () => {
     const s = leaveTab(three(), "g1", B);
-    assert.deepEqual(keys(s), [[T1, D], [B], [T2]]);
-    assert.deepEqual(
-      s.list[0].mixed?.[0].tree,
+    expect(keys(s)).toStrictEqual([[T1, D], [B], [T2]]);
+    expect(s.list[0].mixed?.[0].tree).toStrictEqual(
       right(leaf(p("t1")), down(leaf(p("t2")), leaf(D))),
     );
     // もう 1 つ出すと、ふつうの Tab に戻る
     const plain = leaveTab(s, "g1", D);
-    assert.equal(plain.list[0].mixed, undefined);
-    assert.deepEqual(keys(plain), [[T1], [D], [B], [T2]]);
+    expect(plain.list[0].mixed).toBeUndefined();
+    expect(keys(plain)).toStrictEqual([[T1], [D], [B], [T2]]);
   });
 });
 
 describe("組を、今ある中身に合わせる", () => {
   it("閉じた中身の Pane を外し、中身が 1 つになった組を外す", () => {
     const a = dropTab(three(), browserKey("b1"));
-    assert.deepEqual(
-      a.list[0].mixed?.[0].tree,
+    expect(a.list[0].mixed?.[0].tree).toStrictEqual(
       right(leaf(p("t1")), down(leaf(p("t2")), leaf(D))),
     );
     const b = dropTab(a, termKey("dev", "w1"));
-    assert.equal(b.list[0].mixed, undefined);
-    assert.deepEqual(keys(b), [[D], [T2]]);
+    expect(b.list[0].mixed).toBeUndefined();
+    expect(keys(b)).toStrictEqual([[D], [T2]]);
   });
 
   it("変わらなければ、同じ記録を返す", () => {
     const s = three();
-    assert.equal(settle(s, s), s);
+    expect(settle(s, s)).toBe(s);
   });
 });
 
 describe("記録の読み書き", () => {
   it("書いて読むと、同じ並びになる", () => {
     const s = renameMixed(three(), "m1", " dev ");
-    assert.equal(s.list[0].mixed?.[0].name, "dev");
-    assert.deepEqual(parseGws(JSON.parse(JSON.stringify(s))), s);
+    expect(s.list[0].mixed?.[0].name).toBe("dev");
+    expect(parseGws(JSON.parse(JSON.stringify(s)))).toStrictEqual(s);
   });
 
   it("形の違う組・無い中身だけの組は捨てる（中身のタブは残る）", () => {
@@ -213,8 +206,8 @@ describe("記録の読み書き", () => {
       7,
     ];
     const s = parseGws(raw);
-    assert.equal(s.list[0].mixed, undefined);
-    assert.equal(s.list[0].tabs.length, 4);
+    expect(s.list[0].mixed).toBeUndefined();
+    expect(s.list[0].tabs.length).toBe(4);
   });
 });
 
@@ -223,27 +216,27 @@ describe("Tab を動かす", () => {
     const s = three();
     // 1 つ下へ（隣の Tab を飛び越える）
     const a = moveTabStep(s, "g1", B, "down");
-    assert.deepEqual(a && keys(a), [[T2], [T1, B, D]]);
+    expect(a && keys(a)).toStrictEqual([[T2], [T1, B, D]]);
     // 端では動かない
-    assert.equal(a && moveTabStep(a, "g1", B, "down"), null);
+    expect(a && moveTabStep(a, "g1", B, "down")).toBeNull();
     const b = a && moveTabBefore(a, "g1", D, T2);
-    assert.deepEqual(b && keys(b), [[T1, B, D], [T2]]);
+    expect(b && keys(b)).toStrictEqual([[T1, B, D], [T2]]);
     // 自分の中へは動かない
-    assert.equal(moveTabBefore(s, "g1", T1, D), null);
+    expect(moveTabBefore(s, "g1", T1, D)).toBeNull();
   });
 
   it("ふつうの Tab は、組の前へ動く（組の間には入らない）", () => {
     const s = moveTabBefore(three(), "g1", T2, D);
-    assert.deepEqual(s && keys(s), [[T2], [T1, B, D]]);
+    expect(s && keys(s)).toStrictEqual([[T2], [T1, B, D]]);
   });
 
   it("別のワークスペースへ移しても、組のまま。最後に使ったターミナルのタブは、残ったものになる", () => {
     const s = moveTabTo(three(), D, "g2", null);
-    assert.deepEqual(s && keys(s), [[T2]]);
-    assert.deepEqual(s && keys(s, 1), [[T1, B, D]]);
-    assert.equal(s?.list[0].mixed, undefined);
-    assert.equal(s?.list[1].mixed?.[0].id, "m1");
-    assert.deepEqual(s?.list[0].term, { target: "dev", ws: "w2" });
+    expect(s && keys(s)).toStrictEqual([[T2]]);
+    expect(s && keys(s, 1)).toStrictEqual([[T1, B, D]]);
+    expect(s?.list[0].mixed).toBeUndefined();
+    expect(s?.list[1].mixed?.[0].id).toBe("m1");
+    expect(s?.list[0].term).toStrictEqual({ target: "dev", ws: "w2" });
   });
 });
 
@@ -256,15 +249,15 @@ describe("閉じたあと・順に回る", () => {
       leaf(p("t1", "w2")),
     );
     const s = dropTab(joined, termKey("dev", "w1"));
-    assert.deepEqual(s.list[0].term, { target: "dev", ws: "w2" });
+    expect(s.list[0].term).toStrictEqual({ target: "dev", ws: "w2" });
   });
 
   it("stepDisplay は、Tab を並びの順に回る", () => {
     const list = displayTabs(three().list[0]);
-    assert.equal(stepDisplay(list, B, "next")?.key, T2);
-    assert.equal(stepDisplay(list, T2, "next")?.key, T1);
-    assert.equal(stepDisplay(list, T1, "prev")?.key, T2);
-    assert.equal(stepDisplay(list.slice(0, 1), T1, "next"), undefined);
+    expect(stepDisplay(list, B, "next")?.key).toBe(T2);
+    expect(stepDisplay(list, T2, "next")?.key).toBe(T1);
+    expect(stepDisplay(list, T1, "prev")?.key).toBe(T2);
+    expect(stepDisplay(list.slice(0, 1), T1, "next")).toBeUndefined();
   });
 });
 
@@ -272,18 +265,16 @@ describe("ターミナルのタブから見た木", () => {
   it("自分の Pane はマシンの中の id、ほかの葉はキーのまま。書き戻すと、組の木になる", () => {
     const s = three();
     const t = sharedTree(s, "dev", "w1")!;
-    assert.deepEqual(
-      t,
+    expect(t).toStrictEqual(
       right(leaf("t1"), down(leaf("t2"), right(leaf(B), leaf(D)))),
     );
-    assert.equal(sharedTree(s, "dev", "w2"), undefined);
+    expect(sharedTree(s, "dev", "w2")).toBeUndefined();
     const next = setSharedTree(s, "dev", "w1", right(leaf("t3"), t));
-    assert.deepEqual(
-      mixedOf(next.list[0], T1)?.tree,
+    expect(mixedOf(next.list[0], T1)?.tree).toStrictEqual(
       right(leaf(p("t3")), s.list[0].mixed![0].tree),
     );
-    assert.deepEqual(changedTargets(next, s), ["dev"]);
-    assert.deepEqual(changedTargets(s, s), []);
+    expect(changedTargets(next, s)).toStrictEqual(["dev"]);
+    expect(changedTargets(s, s)).toStrictEqual([]);
     // Pane がまだ分からないターミナルのタブの場所も数える（増えた Pane に替えるため）
     const pending = joinTab(
       state(),
@@ -291,6 +282,6 @@ describe("ターミナルのタブから見た木", () => {
       { leaf: B, plain: leaf(B), dir: "down" },
       leaf(T2),
     );
-    assert.deepEqual(changedTargets(pending, state()), ["dev"]);
+    expect(changedTargets(pending, state())).toStrictEqual(["dev"]);
   });
 });

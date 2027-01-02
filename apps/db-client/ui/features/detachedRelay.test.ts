@@ -1,7 +1,6 @@
 // Detached Window に置いた Database tab の中継（detachedRelay.ts。#611）を、偽の native 側と偽の Database tab の持ち物で確かめる。
 // native 側が確かめること（決まった形の操作だけを通す・ほかのタブに渡さない）は、native 側のテスト（apps/db-client/native/src/detached_db.rs）が見る。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { AppHandlers } from "#desktop/features/apps/port.ts";
 import {
@@ -88,26 +87,26 @@ describe("DbRelay（Main Window の画面の側）", () => {
     const o = fakeRelayOs();
     const relay = new DbRelay({ os: o.os, tabs: f.tabs });
     relay.moved({ tab: "d1", label: "detached-1" });
-    assert.equal(relay.holder("d1"), "detached-1");
+    expect(relay.holder("d1")).toBe("detached-1");
     // hello の前は何も渡さない（画面は聞いていない）
     relay.sync("d1");
     await settle();
-    assert.equal(o.delivered.length, 0);
+    expect(o.delivered.length).toBe(0);
     relay.fromDetached("detached-1", "d1", [{ kind: "hello", client: "c1" }]);
     await settle();
-    assert.ok(
+    expect(
       o.delivered.every((d) => d.label === "detached-1" && d.tab === "d1"),
-    );
+    ).toBeTruthy();
     const all = sent(o.delivered);
-    assert.deepEqual(all[0], {
+    expect(all[0]).toStrictEqual({
       kind: "sql",
       client: "c1",
       seq: 0,
       sql: "select 1",
     });
-    assert.equal(all[1]!.kind, "head");
-    assert.equal(all[2]!.kind, "run");
-    assert.ok(!JSON.stringify(all).includes("secret"));
+    expect(all[1]!.kind).toBe("head");
+    expect(all[2]!.kind).toBe("run");
+    expect(!JSON.stringify(all).includes("secret")).toBeTruthy();
   });
 
   it("native 側の付けた Window とタブが、覚えているものと違う操作は行わない", () => {
@@ -121,9 +120,9 @@ describe("DbRelay（Main Window の画面の側）", () => {
     relay.fromDetached("detached-2", "d1", [cancel]);
     // Detached Window に無いタブを
     relay.fromDetached("detached-1", "d2", [cancel]);
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
     relay.fromDetached("detached-1", "d1", [cancel]);
-    assert.deepEqual(f.calls, [["cancel", "d1"]]);
+    expect(f.calls).toStrictEqual([["cancel", "d1"]]);
   });
 
   it("画面が読み込み直されたら、前の画面の操作を捨て、新しい画面に渡し直す", async () => {
@@ -137,12 +136,12 @@ describe("DbRelay（Main Window の画面の側）", () => {
       { kind: "sql", client: "old", seq: 5, sql: "stale" },
       { kind: "run", client: "old", text: "x", from: 0, to: 1, into: "active" },
     ]);
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
     await settle();
     const after = sent(o.delivered).filter(
       (m) => m.client === "new" && m.kind === "sql",
     );
-    assert.equal(after.length, 1);
+    expect(after.length).toBe(1);
   });
 
   it("操作を、そのタブの持ち物で行う。SQL は受けた seq を付けて返す", async () => {
@@ -169,7 +168,7 @@ describe("DbRelay（Main Window の画面の側）", () => {
       { kind: "keepResult", client: "c", tab: "r1" },
       { kind: "view", client: "c", view: "structure" },
     ]);
-    assert.deepEqual(f.calls, [
+    expect(f.calls).toStrictEqual([
       ["setDraft", "d1", "select 2"],
       ["runSelection", "d1", "select 2", 0, 0, "new"],
       ["stepPage", "d1", "next"],
@@ -182,7 +181,7 @@ describe("DbRelay（Main Window の画面の側）", () => {
     ]);
     await settle();
     const sqls = sent(o.delivered).filter((m) => m.kind === "sql");
-    assert.deepEqual(sqls.at(-1), {
+    expect(sqls.at(-1)).toStrictEqual({
       kind: "sql",
       client: "c",
       seq: 1,
@@ -200,11 +199,11 @@ describe("DbRelay（Main Window の画面の側）", () => {
     const n = sent(o.delivered).length;
     relay.sync("d1");
     await settle();
-    assert.equal(sent(o.delivered).length, n);
+    expect(sent(o.delivered).length).toBe(n);
     f.runs.d1 = { tabs: [{ id: "r1", sql: "select 1" }], active: "r1" };
     relay.sync("d1");
     await settle();
-    assert.deepEqual(sent(o.delivered).slice(n), [
+    expect(sent(o.delivered).slice(n)).toStrictEqual([
       { kind: "run", client: "c", run: f.runs.d1, structure: null },
     ]);
   });
@@ -222,15 +221,15 @@ describe("DbRelay（Main Window の画面の側）", () => {
     relay.fromDetached("detached-1", "d1", [{ kind: "hello", client: "c" }]);
     f.alive.delete("d1");
     relay.sync("d1");
-    assert.deepEqual(o.released, ["d1"]);
+    expect(o.released).toStrictEqual(["d1"]);
     relay.fromDetached("detached-1", "d1", [{ kind: "cancel", client: "c" }]);
-    assert.deepEqual(f.calls, []);
+    expect(f.calls).toStrictEqual([]);
     relay.moved({ tab: "d1", label: null });
-    assert.equal(relay.holder("d1"), undefined);
-    assert.equal(changes, 2);
+    expect(relay.holder("d1")).toBeUndefined();
+    expect(changes).toBe(2);
     // 無いタブを持たせた Window からは、すぐ外す
     relay.moved({ tab: "gone", label: "detached-2" });
-    assert.deepEqual(o.released, ["d1", "gone"]);
+    expect(o.released).toStrictEqual(["d1", "gone"]);
   });
 
   it("出していない結果のタブの行は渡さない", () => {
@@ -262,9 +261,9 @@ describe("DbRelay（Main Window の画面の側）", () => {
       active: "r2",
     };
     const r = runForDetached(run);
-    assert.deepEqual(r.tabs[0], { id: "r1", sql: "a" });
-    assert.equal(r.tabs[1], run.tabs[1]);
-    assert.equal(r.active, "r2");
+    expect(r.tabs[0]).toStrictEqual({ id: "r1", sql: "a" });
+    expect(r.tabs[1]).toBe(run.tabs[1]);
+    expect(r.active).toBe("r2");
   });
 });
 
@@ -304,7 +303,7 @@ describe("DetachedDbClient（Detached Window の画面の側）", () => {
     await c.start();
     f.held();
     await settle();
-    assert.deepEqual(f.sent, [
+    expect(f.sent).toStrictEqual([
       { kind: "hello", client: "me" },
       { kind: "hello", client: "me" },
     ]);
@@ -330,7 +329,7 @@ describe("DetachedDbClient（Detached Window の画面の側）", () => {
         elevated: [],
       },
     ]);
-    assert.deepEqual(heads, [{ connection: "y", elevated: [] }]);
+    expect(heads).toStrictEqual([{ connection: "y", elevated: [] }]);
   });
 
   it("書いた分が全部届くまでは、返ってきた SQL で入力欄を戻さない", async () => {
@@ -343,19 +342,18 @@ describe("DetachedDbClient（Detached Window の画面の側）", () => {
     c.setSql("se");
     c.setSql("sel");
     await settle();
-    assert.deepEqual(
+    expect(
       f.sent
         .filter((m) => m.kind === "sql")
         .map((m) => (m as { seq: number }).seq),
-      [1, 2, 3],
-    );
+    ).toStrictEqual([1, 2, 3]);
     // 1 つ目だけを受けた返事：まだ 2・3 が届いていないので、入力欄を "s" に戻さない
     f.deliver([{ kind: "sql", client: "me", seq: 1, sql: "s" }]);
-    assert.deepEqual(sqls, []);
+    expect(sqls).toStrictEqual([]);
     f.deliver([{ kind: "sql", client: "me", seq: 3, sql: "sel" }]);
     // Main Window の側で書き換わった（kisui db propose）
     f.deliver([{ kind: "sql", client: "me", seq: 3, sql: "select 1" }]);
-    assert.deepEqual(sqls, ["sel", "select 1"]);
+    expect(sqls).toStrictEqual(["sel", "select 1"]);
   });
 
   it("操作に client を付けて送る", async () => {
@@ -364,7 +362,7 @@ describe("DetachedDbClient（Detached Window の画面の側）", () => {
     await c.start();
     c.op({ kind: "run", text: "select 1", from: 0, to: 8, into: "active" });
     await settle();
-    assert.deepEqual(f.sent.at(-1), {
+    expect(f.sent.at(-1)).toStrictEqual({
       kind: "run",
       client: "me",
       text: "select 1",
@@ -384,7 +382,7 @@ describe("DbRelay.moved", () => {
     relay.fromDetached("detached-1", "d1", [{ kind: "hello", client: "c" }]);
     relay.moved({ tab: "d1", label: "detached-1" });
     relay.fromDetached("detached-1", "d1", [{ kind: "cancel", client: "c" }]);
-    assert.deepEqual(f.calls, [["cancel", "d1"]]);
+    expect(f.calls).toStrictEqual([["cancel", "d1"]]);
   });
 });
 
@@ -441,10 +439,10 @@ describe("Detached Window の SQL の入力欄のエディタ", () => {
     c.fields[0]!.onMessages(["y"]);
     c.fields[0]!.onExit({ code: 1, error: "e" });
     await settle();
-    assert.deepEqual(c.got, ["up", "x", "y", { code: 1, error: "e" }]);
+    expect(c.got).toStrictEqual(["up", "x", "y", { code: 1, error: "e" }]);
     stop();
     await settle();
-    assert.deepEqual(c.calls, [
+    expect(c.calls).toStrictEqual([
       ["fieldStart"],
       ["fieldSend", "a", "b"],
       ["fieldStop"],
@@ -459,7 +457,7 @@ describe("Detached Window の SQL の入力欄のエディタ", () => {
     c.fields[0]!.onMessages(["古い"]);
     c.fields[1]!.onMessages(["新しい"]);
     await settle();
-    assert.deepEqual(c.got, ["新しい"]);
+    expect(c.got).toStrictEqual(["新しい"]);
   });
 
   it("状態を頼み直したら、始め直す", async () => {
@@ -468,8 +466,12 @@ describe("Detached Window の SQL の入力欄のエディタ", () => {
     await settle();
     c.held();
     await settle();
-    assert.deepEqual(c.got, ["down"]);
-    assert.deepEqual(c.calls, [["fieldStart"], ["fieldStop"], ["fieldStart"]]);
+    expect(c.got).toStrictEqual(["down"]);
+    expect(c.calls).toStrictEqual([
+      ["fieldStart"],
+      ["fieldStop"],
+      ["fieldStart"],
+    ]);
   });
 
   it("タブが Main Window に戻ったら終える", async () => {
@@ -477,6 +479,6 @@ describe("Detached Window の SQL の入力欄のエディタ", () => {
     c.start();
     await settle();
     c.relay.moved({ tab: "d1", label: null });
-    assert.deepEqual(c.calls, [["fieldStart"], ["fieldStop"]]);
+    expect(c.calls).toStrictEqual([["fieldStart"], ["fieldStop"]]);
   });
 });

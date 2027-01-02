@@ -6,7 +6,7 @@
 // - App が自分を始め直したら（app.again）、つなぎ直したときと同じに app.open を送る。
 // - 受け取ったら app.ack を返す。返さないと、kisui serve は App の出力を読むのをやめる。
 //
-// DOM を使わないので node --test で確かめられる。
+// DOM を使わない。
 
 import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type {

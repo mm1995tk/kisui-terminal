@@ -1,9 +1,8 @@
 // タブを足すマシンを選ぶ Dialog（#272）を、本物の Solid の <Show> で確かめる。
-// Dialog（workspaces/WorkspaceDialogs.tsx）は JSX なので node --test では描けない。ここでは同じ形（when={pickingFor()}、
+// Dialog（workspaces/WorkspaceDialogs.tsx）は JSX で、テストの環境には DOM が無い。ここでは同じ形（when={pickingFor()}、
 // onChoose で setPickingFor(null) のあとに newTerminalTab(gid, t)）を JSX を使わずに作る。
 // WorkspaceDialogs.tsx の <Show> が keyed であることは tools/checks/window/windowShow.test.ts が確かめる。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 // node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用を名指しで読む。
 // このパスには型の宣言が無いので、型は solid-js のものを当てる
@@ -39,7 +38,7 @@ function openPicker(
       typeof solid.Show
     >[0]) as unknown as () => unknown;
     view();
-    assert.ok(onChoose, "Dialog が描かれていない");
+    assert(onChoose, "Dialog が描かれていない");
     return onChoose;
   });
 }
@@ -49,13 +48,13 @@ describe("タブを足すマシンを選ぶ Dialog", () => {
     const calls: string[] = [];
     const choose = openPicker(true, (gid, t) => calls.push(`${gid}/${t}`));
     choose("m1");
-    assert.deepEqual(calls, ["g1/m1"]);
+    expect(calls).toStrictEqual(["g1/m1"]);
   });
 
   it("keyed でない <Show> で、Dialog を閉じたあとにアクセサを読むと例外になる（直す前の形）", () => {
     const calls: string[] = [];
     const choose = openPicker(false, (gid, t) => calls.push(`${gid}/${t}`));
-    assert.throws(() => choose("m1"), /Stale read from <Show>/);
-    assert.deepEqual(calls, []);
+    expect(() => choose("m1")).toThrow(/Stale read from <Show>/);
+    expect(calls).toStrictEqual([]);
   });
 });

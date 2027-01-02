@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
+import { assert, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
 
 import { proposeDimensions } from "coneko-term";
 
@@ -57,31 +56,18 @@ const LAYOUTS: Record<string, PaneLayout | undefined> = {
 describe("字の幅（coneko-term の CanvasRenderer.measure と同じ式）", () => {
   it("いちばん広い送り幅を、デバイスピクセルで切り上げて dpr で割る", () => {
     // 11px の JetBrains Mono の送り幅は 6.6px。切り上げて 7px（"W" の幅 6.6 のままでは 18 列で止まる）
-    assert.equal(
-      cellWidthFromAdvances(() => 6.6, 1),
-      7,
-    );
+    expect(cellWidthFromAdvances(() => 6.6, 1)).toBe(7);
     // dpr 2：13.2 デバイスピクセルを 14 に切り上げ、CSS ピクセルで 7
-    assert.equal(
-      cellWidthFromAdvances(() => 13.2, 2),
-      7,
-    );
+    expect(cellWidthFromAdvances(() => 13.2, 2)).toBe(7);
     // 広い字があれば、そちらで決まる。測れない字（NaN）は飛ばす
-    assert.equal(
+    expect(
       cellWidthFromAdvances((c) => (c === "W" ? 9 : c === "a" ? NaN : 6), 1),
-      9,
-    );
+    ).toBe(9);
   });
 
   it("測れなければ undefined", () => {
-    assert.equal(
-      cellWidthFromAdvances(() => NaN, 1),
-      undefined,
-    );
-    assert.equal(
-      cellWidthFromAdvances(() => 7, 0),
-      undefined,
-    );
+    expect(cellWidthFromAdvances(() => NaN, 1)).toBeUndefined();
+    expect(cellWidthFromAdvances(() => 7, 0)).toBeUndefined();
   });
 });
 
@@ -95,9 +81,9 @@ describe("サイドバーの幅の上限と、ターミナルの列の数（#501
       "utf8",
     );
     const m = /\.terminal-host\s*\{[^}]*?margin:\s*(\d+)px\s+(\d+)px/.exec(css);
-    assert.ok(m, ".terminal-host の margin が見つからない");
-    assert.equal(Number(m[2]), TERM_PADDING_X);
-    assert.equal(TERM_CHROME_WIDTH, TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH);
+    assert(m, ".terminal-host の margin が見つからない");
+    expect(Number(m[2])).toBe(TERM_PADDING_X);
+    expect(TERM_CHROME_WIDTH).toBe(TERM_PADDING_X * 2 + TERM_SCROLLBAR_WIDTH);
   });
 
   for (const [name, tree] of Object.entries(LAYOUTS)) {
@@ -149,10 +135,10 @@ describe("サイドバーの幅の上限と、ターミナルの列の数（#501
                 cellHeight: 15,
                 scrollbarWidth: TERM_SCROLLBAR_WIDTH,
               });
-              assert.ok(
+              expect(
                 dims && dims.cols >= MIN_TERM_COLS,
                 `${name} ${id} dpr=${dpr} 字=${cell} Window=${windowWidth} パネル=${proxyPanel} すき間=${gap}：${dims?.cols} 列`,
-              );
+              ).toBeTruthy();
             }
           }
         }
@@ -165,15 +151,15 @@ describe("開いているターミナルの実際の字の幅（#501）", () => 
   it("知らせた字の幅を、式で測った値より優先して返す。数でない値・0 は無視する", () => {
     // node には canvas が無いので、知らせる前は測れない場合の見積もり
     const before = termCellWidth();
-    assert.notEqual(before, 7.5);
+    expect(before).not.toBe(7.5);
     reportTermCellWidth(7.5);
-    assert.equal(termCellWidth(), 7.5);
+    expect(termCellWidth()).toBe(7.5);
     reportTermCellWidth(Number.NaN);
     reportTermCellWidth(0);
     reportTermCellWidth(-3);
-    assert.equal(termCellWidth(), 7.5);
+    expect(termCellWidth()).toBe(7.5);
     // 字体や dpr が変わって測り直した値が知らされたら、それに替わる
     reportTermCellWidth(8);
-    assert.equal(termCellWidth(), 8);
+    expect(termCellWidth()).toBe(8);
   });
 });

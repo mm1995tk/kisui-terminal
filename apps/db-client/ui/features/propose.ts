@@ -1,5 +1,5 @@
 // `kisui db propose`（#382）の、画面に依存しない決まり：書く先のタブの選び方・聞かずに書いてよいか。
-// DOM には触らない（node --test で確かめられる）。頼みを受けて書く流れは proposeController.ts。
+// DOM には触らない。頼みを受けて書く流れは proposeController.ts。
 import type { DbRef, TabRef } from "#desktop/features/workspaces/model.ts";
 
 /**

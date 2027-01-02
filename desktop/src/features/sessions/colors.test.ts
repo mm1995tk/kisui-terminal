@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
 import type { KeyValueStore } from "../keyValueStore.ts";
 import {
@@ -20,21 +19,20 @@ function mem(init?: string): KeyValueStore & { m: Map<string, string> } {
 }
 
 test("記録が無い・壊れている・store が無いときは空。範囲外の番号は捨てる", () => {
-  assert.deepEqual(loadMachineColors(mem()), {});
-  assert.deepEqual(loadMachineColors(mem("{")), {});
-  assert.deepEqual(loadMachineColors(mem("[1]")), {});
-  assert.deepEqual(loadMachineColors(undefined), {});
-  assert.deepEqual(
+  expect(loadMachineColors(mem())).toStrictEqual({});
+  expect(loadMachineColors(mem("{"))).toStrictEqual({});
+  expect(loadMachineColors(mem("[1]"))).toStrictEqual({});
+  expect(loadMachineColors(undefined)).toStrictEqual({});
+  expect(
     loadMachineColors(
       mem(JSON.stringify({ a: 1, b: -1, c: 1.5, d: "2", e: 99 })),
     ),
-    { a: 1 },
-  );
+  ).toStrictEqual({ a: 1 });
 });
 
 test("初めてのマシンには、まだ使っていない色を候補の順に割り当てる", () => {
   const s = mem();
-  assert.deepEqual(machineColors(s, ["dev-vm", "build", "@local"]), {
+  expect(machineColors(s, ["dev-vm", "build", "@local"])).toStrictEqual({
     "dev-vm": MACHINE_COLORS[0],
     build: MACHINE_COLORS[1],
     "@local": MACHINE_COLORS[2],
@@ -45,13 +43,13 @@ test("再起動しても同じ色（記録から読む）。つないでいな�
   const s = mem();
   machineColors(s, ["a", "b", "c"]);
   // 再起動して b だけつないだ
-  assert.deepEqual(machineColors(s, ["b"]), { b: MACHINE_COLORS[1] });
+  expect(machineColors(s, ["b"])).toStrictEqual({ b: MACHINE_COLORS[1] });
   // 新しいマシンは、a・c と重ならない色
-  assert.deepEqual(machineColors(s, ["d", "c"]), {
+  expect(machineColors(s, ["d", "c"])).toStrictEqual({
     d: MACHINE_COLORS[3],
     c: MACHINE_COLORS[2],
   });
-  assert.deepEqual(loadMachineColors(s), { a: 0, b: 1, c: 2, d: 3 });
+  expect(loadMachineColors(s)).toStrictEqual({ a: 0, b: 1, c: 2, d: 3 });
 });
 
 test("候補を使い切ったら、使っている数がいちばん少ないもの", () => {
@@ -60,7 +58,7 @@ test("候補を使い切ったら、使っている数がいちばん少ない�
   for (let i = 0; i < n; i++) init[`m${i}`] = i;
   init.extra = 0; // 0 番だけ 2 台
   const s = mem(JSON.stringify(init));
-  assert.equal(machineColors(s, ["new"]).new, MACHINE_COLORS[1]);
+  expect(machineColors(s, ["new"]).new).toBe(MACHINE_COLORS[1]);
 });
 
 test("記録に候補の数だけマシンがあっても、いま並んでいるマシンとは重ならない", () => {
@@ -68,11 +66,11 @@ test("記録に候補の数だけマシンがあっても、いま並んでい�
   MACHINE_COLORS.forEach((_, i) => (init[`h${i}`] = i));
   const s = mem(JSON.stringify(init));
   const c = machineColors(s, ["h0", "new"]);
-  assert.equal(c.h0, MACHINE_COLORS[0]);
-  assert.equal(c.new, MACHINE_COLORS[1]);
+  expect(c.h0).toBe(MACHINE_COLORS[0]);
+  expect(c.new).toBe(MACHINE_COLORS[1]);
   // h1 も並べると、使っている数が同じなら番号の小さいほうから、h0・h1 の色を避ける
   const s2 = mem(JSON.stringify({ ...init, extra: 2 }));
-  assert.equal(machineColors(s2, ["h1", "h0", "new"]).new, MACHINE_COLORS[3]);
+  expect(machineColors(s2, ["h1", "h0", "new"]).new).toBe(MACHINE_COLORS[3]);
 });
 
 test("いま並んでいるマシンが候補を全部使っていたら、記録全体でいちばん少ないもの", () => {
@@ -81,7 +79,7 @@ test("いま並んでいるマシンが候補を全部使っていたら、記�
   init.extra = 0;
   const s = mem(JSON.stringify(init));
   const targets = [...Object.keys(init), "new"];
-  assert.equal(machineColors(s, targets).new, MACHINE_COLORS[1]);
+  expect(machineColors(s, targets).new).toBe(MACHINE_COLORS[1]);
 });
 
 test("割り当てが変わらなければ書かない。保存できなくても色は返す", () => {
@@ -95,7 +93,7 @@ test("割り当てが変わらなければ書かない。保存できなくて�
     },
   };
   machineColors(counted, ["a"]);
-  assert.equal(writes, 0);
+  expect(writes).toBe(0);
 
   const broken: KeyValueStore = {
     getItem: () => null,
@@ -103,6 +101,8 @@ test("割り当てが変わらなければ書かない。保存できなくて�
       throw new Error("full");
     },
   };
-  assert.deepEqual(machineColors(broken, ["x"]), { x: MACHINE_COLORS[0] });
-  assert.deepEqual(machineColors(undefined, ["x"]), { x: MACHINE_COLORS[0] });
+  expect(machineColors(broken, ["x"])).toStrictEqual({ x: MACHINE_COLORS[0] });
+  expect(machineColors(undefined, ["x"])).toStrictEqual({
+    x: MACHINE_COLORS[0],
+  });
 });

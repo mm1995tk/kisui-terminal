@@ -1,7 +1,7 @@
 // `kisui machine add`（#514。controller.ts の addNow）の、つないでから書く手順。足す Dialog（controller.ts の submitAdd と、
 // それを待つ effect）と同じ決まり：つながったら config.local.toml に書き、書けなければ切る。つなげない・取り下げられたときは、書かずに切る。
 // ほかの所が先に切った（closed）ときは、切り直さない。もう接続がある行き先（足す Dialog がつないでいる最中など）には触らない。
-// Solid にも Tauri にも触らない（node --test で確かめる）。
+// Solid にも Tauri にも触らない。
 
 import { T } from "../../i18n/index.ts";
 import type { SessionState } from "./session.ts";

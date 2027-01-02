@@ -1,4 +1,4 @@
-// DB のタブ（#347）の、画面にも Solid にも Tauri にも依存しない部分（node --test で確かめられる）。
+// DB のタブ（#347）の、画面にも Solid にも Tauri にも依存しない部分。
 // - 書きかけの SQL の記録（KeyValueStore。置き場とその理由は controller.ts の頭）
 // - Window がつないでいる全部のマシンの接続の一覧を、1 つの一覧にまとめる
 // - kisui serve の断り（password_required・db_error など）を、画面で扱う形にする

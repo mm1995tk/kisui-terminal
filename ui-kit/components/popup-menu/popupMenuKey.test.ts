@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { ConfirmKeyLike } from "../confirm/confirmKey.ts";
 import { popupMenuKey } from "./popupMenuKey.ts";
@@ -17,12 +16,12 @@ const key = (
 
 describe("メニュー（PopupMenu）が開いている間のキー", () => {
   it("Esc で閉じ、↓ ↑ で選んでいる項目を動かす", () => {
-    assert.deepEqual(popupMenuKey(key("Escape")), { kind: "close" });
-    assert.deepEqual(popupMenuKey(key("ArrowDown")), {
+    expect(popupMenuKey(key("Escape"))).toStrictEqual({ kind: "close" });
+    expect(popupMenuKey(key("ArrowDown"))).toStrictEqual({
       kind: "move",
       to: "next",
     });
-    assert.deepEqual(popupMenuKey(key("ArrowUp")), {
+    expect(popupMenuKey(key("ArrowUp"))).toStrictEqual({
       kind: "move",
       to: "prev",
     });
@@ -30,14 +29,14 @@ describe("メニュー（PopupMenu）が開いている間のキー", () => {
 
   it("Enter は受けない（選んでいる項目のボタンが受ける）。字も受けない", () => {
     for (const k of ["Enter", "t", "j", "Tab"])
-      assert.equal(popupMenuKey(key(k)), null, k);
+      expect(popupMenuKey(key(k)), k).toBeNull();
   });
 
   it("Ctrl・Cmd・Alt を重ねたものと、変換中のキーは受けない", () => {
-    assert.equal(popupMenuKey(key("ArrowDown", { metaKey: true })), null);
-    assert.equal(popupMenuKey(key("ArrowDown", { ctrlKey: true })), null);
-    assert.equal(popupMenuKey(key("Escape", { altKey: true })), null);
-    assert.equal(popupMenuKey(key("Escape", { isComposing: true })), null);
-    assert.equal(popupMenuKey(key("Escape", { keyCode: 229 })), null);
+    expect(popupMenuKey(key("ArrowDown", { metaKey: true }))).toBeNull();
+    expect(popupMenuKey(key("ArrowDown", { ctrlKey: true }))).toBeNull();
+    expect(popupMenuKey(key("Escape", { altKey: true }))).toBeNull();
+    expect(popupMenuKey(key("Escape", { isComposing: true }))).toBeNull();
+    expect(popupMenuKey(key("Escape", { keyCode: 229 }))).toBeNull();
   });
 });

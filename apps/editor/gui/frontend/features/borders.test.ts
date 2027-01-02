@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   askedShares,
@@ -21,39 +20,37 @@ function memory(saved?: string) {
 describe("境目の位置", () => {
   it("記録したものを読み戻す", () => {
     const store = memory();
-    assert.deepEqual(loadShares(store), {});
+    expect(loadShares(store)).toStrictEqual({});
     saveShares(store, { side: 0.3, diff: 0.6 });
-    assert.deepEqual(loadShares(store), { side: 0.3, diff: 0.6 });
+    expect(loadShares(store)).toStrictEqual({ side: 0.3, diff: 0.6 });
   });
 
   it("読めない記録と、無い境目・使えない割合は、動かしていないものとする", () => {
-    assert.deepEqual(loadShares(undefined), {});
-    assert.deepEqual(loadShares(memory("{")), {});
-    assert.deepEqual(loadShares(memory("null")), {});
-    assert.deepEqual(
+    expect(loadShares(undefined)).toStrictEqual({});
+    expect(loadShares(memory("{"))).toStrictEqual({});
+    expect(loadShares(memory("null"))).toStrictEqual({});
+    expect(
       loadShares(
         memory('{"side":0.3,"tree":0,"panes":1,"preview":"0.5","other":0.5}'),
       ),
-      { side: 0.3 },
-    );
+    ).toStrictEqual({ side: 0.3 });
   });
 
   it("動かしたものだけを変え、割合が 0 のものは、動かす前の所に戻す", () => {
     const was: Shares = { side: 0.3, diff: 0.6 };
-    assert.deepEqual(moveShares(was, { diff: 0, tree: 0.4 }), {
+    expect(moveShares(was, { diff: 0, tree: 0.4 })).toStrictEqual({
       side: 0.3,
       tree: 0.4,
     });
-    assert.deepEqual(was, { side: 0.3, diff: 0.6 });
+    expect(was).toStrictEqual({ side: 0.3, diff: 0.6 });
   });
 
   it("shj が送り返しただけの位置は、動かしたことにしない", () => {
-    assert.deepEqual(
+    expect(
       askedShares(
         { side: 0.20001, tree: 0.75, panes: 0 },
         { side: 0.2, tree: 0.7, panes: 0.5 },
       ),
-      { tree: 0.75, panes: 0 },
-    );
+    ).toStrictEqual({ tree: 0.75, panes: 0 });
   });
 });

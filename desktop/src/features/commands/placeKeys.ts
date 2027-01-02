@@ -7,7 +7,7 @@
 // Dialog の Key footer（共通フッタ）に出す今効く操作も、ここの表の行から作る（placeItem。決まりは docs/design/ui-ux-review.md の「ヒントとヘルプ」）。
 // まだ新しい形にしていない Dialog（クリップボードの履歴・DB の履歴）は、基本操作の並びを basicHints で出す。
 // 場所のキーはリーダーには載せない（その場所の中だけで効く）。キーを足すときは、判定と、ここの表と、docs/key-design.md を直す。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import type { KeyLike } from "./guiKeys.ts";

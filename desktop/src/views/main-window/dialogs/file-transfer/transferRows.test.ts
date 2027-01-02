@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { ReadItem } from "../../../../features/file-transfer/transferPrompt.ts";
 import { readRows } from "./transferRows.ts";
@@ -13,23 +12,24 @@ describe("ファイルの送り出しの確認の Dialog の一覧", () => {
         size: 5,
       }));
       const rows = readRows(items);
-      assert.equal(rows.length, n);
-      items.forEach((item, i) => assert.ok(rows[i]!.includes(item.path)));
+      expect(rows.length).toBe(n);
+      items.forEach((item, i) =>
+        expect(rows[i]!.includes(item.path)).toBeTruthy(),
+      );
     }
   });
 
   it("ファイルは種類と大きさ、ディレクトリとリンクは種類を添える", () => {
-    assert.deepEqual(
+    expect(
       readRows([
         { path: "/home/u/.ssh/id_ed25519", kind: "regular", size: 1536 },
         { path: "/home/u/d", kind: "directory", size: undefined },
         { path: "/home/u/d/l", kind: "symlink", size: undefined },
       ]),
-      [
-        "/home/u/.ssh/id_ed25519 (file, 1.5 KiB)",
-        "/home/u/d (directory)",
-        "/home/u/d/l (link)",
-      ],
-    );
+    ).toStrictEqual([
+      "/home/u/.ssh/id_ed25519 (file, 1.5 KiB)",
+      "/home/u/d (directory)",
+      "/home/u/d/l (link)",
+    ]);
   });
 });

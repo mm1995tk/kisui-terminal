@@ -1,7 +1,6 @@
 // `kisui workspace context`（#613）の受け持ち（contextCommands.ts）：どのワークスペースの Workspace context を読めるかと、出すもの。
 // `kisui workspace context add`：検査・人に聞く・頼んだ Machine を付ける・もう登録してあるものは変えない。
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 import {
   createWindowRun,
@@ -158,7 +157,7 @@ function setup(
 describe("workspace.context：読めるワークスペース", () => {
   it("手元の PC の Pane は、その Terminal tab が入っているワークスペースのものを読む", async () => {
     const { run } = setup();
-    assert.deepEqual(await run(LOCAL, "wlocal"), {
+    expect(await run(LOCAL, "wlocal")).toStrictEqual({
       workspace: { id: SHARED, name: "shared" },
       items: [
         { kind: "url", title: "設計", url: "https://example.com/design" },
@@ -177,8 +176,8 @@ describe("workspace.context：読めるワークスペース", () => {
   it("リモートの Machine の Pane も、その Terminal tab が入っているワークスペースのものを、許し無しで読む", async () => {
     const { table, run } = setup();
     const out = await run("dev-vm", "wdev");
-    assert.equal(out.workspace?.id, SHARED);
-    assert.equal(out.items.length, 3);
+    expect(out.workspace?.id).toBe(SHARED);
+    expect(out.items.length).toBe(3);
     // リモートの Machine の頼みを受ける受け持ち（createWindowRun が断らない）
     const viaWindow = await createWindowRun([table]).run("dev-vm", {
       id: "1",
@@ -187,12 +186,12 @@ describe("workspace.context：読めるワークスペース", () => {
       command: "workspace.context",
       args: {},
     });
-    assert.deepEqual(viaWindow, { result: out });
+    expect(viaWindow).toStrictEqual({ result: out });
   });
 
   it("何も登録していないワークスペースは、空の一覧", async () => {
     const { run } = setup();
-    assert.deepEqual(await run(LOCAL, "wlocal3"), {
+    expect(await run(LOCAL, "wlocal3")).toStrictEqual({
       workspace: { id: EMPTY, name: "empty" },
       items: [],
       omitted: 0,
@@ -201,7 +200,7 @@ describe("workspace.context：読めるワークスペース", () => {
 
   it("今の Machine の一覧に無い Machine のパスは、ssh の行き先と unlisted の印で出す", async () => {
     const { run } = setup();
-    assert.deepEqual(await run("dev-vm", "wdev2"), {
+    expect(await run("dev-vm", "wdev2")).toStrictEqual({
       workspace: { id: DEV_ONLY, name: "ws3" },
       items: [
         {
@@ -220,11 +219,11 @@ describe("workspace.context：読めるワークスペース", () => {
     const { run, read } = setup();
     // dev が、手元の PC の Terminal tab の id を名乗っても、dev の Terminal tab としては無い
     for (const tab of ["wlocal2", "wlocal", "nothing", ""])
-      await assert.rejects(run("dev-vm", tab), WindowCommandError);
+      await expect(run("dev-vm", tab)).rejects.toThrow(WindowCommandError);
     // Terminal tab を 1 つも持たない Machine は、どれも読めない
     for (const tab of ["wlocal", "wdev", "wdev2"])
-      await assert.rejects(run("build", tab), WindowCommandError);
-    assert.deepEqual(read, []);
+      await expect(run("build", tab)).rejects.toThrow(WindowCommandError);
+    expect(read).toStrictEqual([]);
   });
 
   it("引数ではワークスペースを選べない", async () => {
@@ -234,12 +233,12 @@ describe("workspace.context：読めるワークスペース", () => {
       id: LOCAL_ONLY,
       tab: "wlocal2",
     });
-    assert.equal(out.workspace?.id, DEV_ONLY);
-    assert.deepEqual(read, [DEV_ONLY]);
+    expect(out.workspace?.id).toBe(DEV_ONLY);
+    expect(read).toStrictEqual([DEV_ONLY]);
   });
 
   it("足す頼みのほかに、書き込む頼み（変える・消す）は無い", () => {
-    assert.deepEqual(Object.keys(setup().table).sort(), [
+    expect(Object.keys(setup().table).sort()).toStrictEqual([
       "global.context",
       "global.context.add",
       "workspace.context",
@@ -249,9 +248,9 @@ describe("workspace.context：読めるワークスペース", () => {
 
   it("読めなければ、理由で断る", async () => {
     const { run } = setup({ fail: true });
-    await assert.rejects(run(LOCAL, "wlocal"), (e: unknown) => {
-      assert.ok(e instanceof WindowCommandError);
-      assert.match(e.message, /disk/);
+    await expect(run(LOCAL, "wlocal")).rejects.toSatisfy((e: unknown) => {
+      assert(e instanceof WindowCommandError);
+      expect(e.message).toMatch(/disk/);
       return true;
     });
   });
@@ -283,8 +282,8 @@ describe("workspace.context：出すもの", () => {
       path("/tmp/ok", "", "bad\u001bname"),
     ];
     for (const item of bad)
-      assert.equal(contextInfo(item, name), undefined, JSON.stringify(item));
-    assert.deepEqual(contextInfos(bad, name), { items: [], omitted: 8 });
+      expect(contextInfo(item, name), JSON.stringify(item)).toBeUndefined();
+    expect(contextInfos(bad, name)).toStrictEqual({ items: [], omitted: 8 });
   });
 
   it("登録の決まりに合わない項目（手で書き換えたファイル）は出さない", () => {
@@ -299,11 +298,11 @@ describe("workspace.context：出すもの", () => {
       path("/tmp/ok", "", ""),
     ];
     for (const item of bad)
-      assert.equal(contextInfo(item, name), undefined, JSON.stringify(item));
+      expect(contextInfo(item, name), JSON.stringify(item)).toBeUndefined();
   });
 
   it("ページから取った題には、その印を付けて出す（利用者が付けた題には付けない）", () => {
-    assert.deepEqual(
+    expect(
       contextInfo(
         {
           kind: "url",
@@ -313,14 +312,13 @@ describe("workspace.context：出すもの", () => {
         },
         name,
       ),
-      {
-        kind: "url",
-        title: "A",
-        titleFrom: "page",
-        url: "https://a.example/",
-      },
-    );
-    assert.deepEqual(contextInfo(url("https://a.example/", "A"), name), {
+    ).toStrictEqual({
+      kind: "url",
+      title: "A",
+      titleFrom: "page",
+      url: "https://a.example/",
+    });
+    expect(contextInfo(url("https://a.example/", "A"), name)).toStrictEqual({
       kind: "url",
       title: "A",
       url: "https://a.example/",
@@ -335,7 +333,7 @@ describe("workspace.context：出すもの", () => {
       ],
       name,
     );
-    assert.deepEqual(out, {
+    expect(out).toStrictEqual({
       items: [{ kind: "url", title: "", url: "https://a.example/" }],
       omitted: 1,
     });
@@ -346,7 +344,7 @@ describe("workspace.context：出すもの", () => {
       [url("https://a.example/"), url("ftp://b.example/"), path("/c", "C")],
       name,
     );
-    assert.deepEqual(out, {
+    expect(out).toStrictEqual({
       items: [
         { kind: "url", title: "", url: "https://a.example/" },
         { kind: "path", title: "C", machine: "local", path: "/c" },
@@ -359,21 +357,21 @@ describe("workspace.context：出すもの", () => {
     const big = url(`https://example.com/${"a".repeat(600)}`);
     const small = url("https://s.example/");
     const out = contextInfos([small, big, big, small], name, 1000);
-    assert.deepEqual(out.items, [
+    expect(out.items).toStrictEqual([
       { kind: "url", title: "", url: small.kind === "url" ? small.url : "" },
       { kind: "url", title: "", url: big.kind === "url" ? big.url : "" },
     ]);
-    assert.equal(out.omitted, 2);
-    assert.ok(
+    expect(out.omitted).toBe(2);
+    expect(
       new TextEncoder().encode(JSON.stringify(out.items)).length <= 1000,
-    );
+    ).toBeTruthy();
   });
 });
 
 const rejectsWith = async (p: Promise<unknown>, re: RegExp) =>
-  assert.rejects(p, (e: unknown) => {
-    assert.ok(e instanceof WindowCommandError);
-    assert.match(e.message, re);
+  expect(p).rejects.toSatisfy((e: unknown) => {
+    assert(e instanceof WindowCommandError);
+    expect(e.message).toMatch(re);
     return true;
   });
 
@@ -390,13 +388,12 @@ describe("workspace.context.add：検査", () => {
       "  ",
     ]) {
       const { add, asked, addedTo } = setup({ answer: true });
-      await assert.rejects(
+      await expect(
         add(LOCAL, "wlocal", { kind: "url", value }),
-        WindowCommandError,
         value,
-      );
-      assert.equal(asked.length, 0, value);
-      assert.equal(addedTo.length, 0, value);
+      ).rejects.toThrow(WindowCommandError);
+      expect(asked.length, value).toBe(0);
+      expect(addedTo.length, value).toBe(0);
     }
   });
 
@@ -410,27 +407,25 @@ describe("workspace.context.add：検査", () => {
       `/${"a".repeat(5000)}`,
     ]) {
       const { add, asked } = setup({ answer: true });
-      await assert.rejects(
+      await expect(
         add("dev-vm", "wdev", { kind: "path", value }),
-        WindowCommandError,
         value,
-      );
-      assert.equal(asked.length, 0, value);
+      ).rejects.toThrow(WindowCommandError);
+      expect(asked.length, value).toBe(0);
     }
   });
 
   it("題も、制御文字・文字の向きを変える字・長すぎるものは断る", async () => {
     for (const title of ["a\u0007", "moc.live\u202e", "x".repeat(251)]) {
       const { add, asked } = setup({ answer: true });
-      await assert.rejects(
+      await expect(
         add(LOCAL, "wlocal", {
           kind: "url",
           value: "https://example.com/new",
           title,
         }),
-        WindowCommandError,
-      );
-      assert.equal(asked.length, 0);
+      ).rejects.toThrow(WindowCommandError);
+      expect(asked.length).toBe(0);
     }
   });
 
@@ -443,46 +438,49 @@ describe("workspace.context.add：検査", () => {
       { kind: "url", value: "https://example.com/", title: 1 },
     ]) {
       const { add, asked } = setup({ answer: true });
-      await assert.rejects(add(LOCAL, "wlocal", args), WindowCommandError);
-      assert.equal(asked.length, 0);
+      await expect(add(LOCAL, "wlocal", args)).rejects.toThrow(
+        WindowCommandError,
+      );
+      expect(asked.length).toBe(0);
     }
   });
 
   it("パスの Machine は、頼んだ Machine に決める（引数の machine は見ない）", () => {
-    assert.deepEqual(
+    expect(
       contextAddItem(
         { kind: "path", value: "/srv/app", title: " app ", machine: LOCAL },
         "dev-vm",
       ),
-      {
-        // 題は頼まれたまま（正しい形に直すのは native 側）
-        item: {
-          kind: "path",
-          machine: "dev-vm",
-          path: "/srv/app",
-          title: " app ",
-        },
+    ).toStrictEqual({
+      // 題は頼まれたまま（正しい形に直すのは native 側）
+      item: {
+        kind: "path",
+        machine: "dev-vm",
+        path: "/srv/app",
+        title: " app ",
       },
-    );
+    });
   });
 
   it("値は頼まれたまま（前後の空白も削らない。正しい形かを確かめ、直すのは native 側）", () => {
-    assert.deepEqual(
+    expect(
       contextAddItem({ kind: "path", value: "/tmp/project " }, LOCAL),
-      {
-        item: {
-          kind: "path",
-          machine: LOCAL,
-          path: "/tmp/project ",
-          title: "",
-        },
+    ).toStrictEqual({
+      item: {
+        kind: "path",
+        machine: LOCAL,
+        path: "/tmp/project ",
+        title: "",
       },
-    );
-    assert.deepEqual(
+    });
+    expect(
       contextAddItem({ kind: "url", value: " https://example.com/ " }, LOCAL),
-      { item: { kind: "url", url: " https://example.com/ ", title: "" } },
-    );
-    assert.ok("error" in contextAddItem({ kind: "url", value: "  " }, LOCAL));
+    ).toStrictEqual({
+      item: { kind: "url", url: " https://example.com/ ", title: "" },
+    });
+    expect(
+      "error" in contextAddItem({ kind: "url", value: "  " }, LOCAL),
+    ).toBeTruthy();
   });
 
   it("native 側が直せないものは、人に聞かずに断る", async () => {
@@ -494,8 +492,8 @@ describe("workspace.context.add：検査", () => {
       add(LOCAL, "wlocal", { kind: "url", value: "https://example.com/new" }),
       /not in the right form/,
     );
-    assert.equal(asked.length, 0);
-    assert.deepEqual(addedTo, []);
+    expect(asked.length).toBe(0);
+    expect(addedTo).toStrictEqual([]);
   });
 
   it("人に見せるのも、覚えるのも、native 側が直した項目", async () => {
@@ -514,9 +512,9 @@ describe("workspace.context.add：検査", () => {
       title: " a  b ",
     });
     const shown = { kind: "url", title: "a b", url: "https://example.com/new" };
-    assert.deepEqual(asked[0]?.item, shown);
-    assert.deepEqual(addedTo, [{ gid: SHARED, item: fixed }]);
-    assert.deepEqual(out.item, shown);
+    expect(asked[0]?.item).toStrictEqual(shown);
+    expect(addedTo).toStrictEqual([{ gid: SHARED, item: fixed }]);
+    expect(out.item).toStrictEqual(shown);
   });
 });
 
@@ -527,8 +525,8 @@ describe("workspace.context.add：人に聞く", () => {
       add(LOCAL, "wlocal", { kind: "url", value: "https://example.com/new" }),
       /not allow|許されなかった/,
     );
-    assert.equal(asked.length, 1);
-    assert.deepEqual(addedTo, []);
+    expect(asked.length).toBe(1);
+    expect(addedTo).toStrictEqual([]);
   });
 
   it("頼んだ Machine・Terminal tab・ワークスペースと、足すものを全部見せ、許したら頼んだ Machine のパスとして足す", async () => {
@@ -538,7 +536,7 @@ describe("workspace.context.add：人に聞く", () => {
       value: "/srv/api",
       title: "API",
     });
-    assert.deepEqual(asked, [
+    expect(asked).toStrictEqual([
       {
         machine: "label of dev-vm",
         tab: "api server",
@@ -546,7 +544,7 @@ describe("workspace.context.add：人に聞く", () => {
         item: { kind: "path", title: "API", machine: "dev", path: "/srv/api" },
       },
     ]);
-    assert.deepEqual(addedTo, [
+    expect(addedTo).toStrictEqual([
       {
         gid: SHARED,
         item: {
@@ -557,7 +555,7 @@ describe("workspace.context.add：人に聞く", () => {
         },
       },
     ]);
-    assert.deepEqual(out, {
+    expect(out).toStrictEqual({
       status: "added",
       workspace: { id: SHARED, name: "shared" },
       item: { kind: "path", title: "API", machine: "dev", path: "/srv/api" },
@@ -589,7 +587,7 @@ describe("workspace.context.add：人に聞く", () => {
       machineLabel: () => "dev\u001b[2J",
       tabName: () => "api\u2066",
     });
-    await assert.rejects(
+    await expect(
       table["workspace.context.add"].run(
         { kind: "url", value: "https://example.com/" },
         {
@@ -599,11 +597,10 @@ describe("workspace.context.add：人に聞く", () => {
           signal: new AbortController().signal,
         },
       ) as Promise<unknown>,
-      WindowCommandError,
-    );
-    assert.equal(asked[0]?.machine, "dev-vm");
-    assert.equal(asked[0]?.tab, "wdev");
-    assert.equal(asked[0]?.workspace, SHARED);
+    ).rejects.toThrow(WindowCommandError);
+    expect(asked[0]?.machine).toBe("dev-vm");
+    expect(asked[0]?.tab).toBe("wdev");
+    expect(asked[0]?.workspace).toBe(SHARED);
   });
 
   it("名前の代わりの id にも出してはいけない字があれば、決まった文を出す", async () => {
@@ -631,7 +628,7 @@ describe("workspace.context.add：人に聞く", () => {
       machineLabel: (t) => t,
       tabName: () => undefined,
     });
-    await assert.rejects(
+    await expect(
       table["workspace.context.add"].run(
         { kind: "url", value: "https://example.com/" },
         {
@@ -641,20 +638,19 @@ describe("workspace.context.add：人に聞く", () => {
           signal: new AbortController().signal,
         },
       ) as Promise<unknown>,
-      WindowCommandError,
-    );
-    assert.equal(asked.length, 1);
-    assert.ok(isShownName(asked[0]!.tab));
-    assert.notEqual(asked[0]!.tab, bad);
+    ).rejects.toThrow(WindowCommandError);
+    expect(asked.length).toBe(1);
+    expect(isShownName(asked[0]!.tab)).toBeTruthy();
+    expect(asked[0]!.tab).not.toBe(bad);
   });
 
   it("手元の PC の Pane のパスは local の Machine に付く。Tab の名前が分からなければ id を見せる", async () => {
     const { add, asked, addedTo } = setup({ answer: true });
     await add(LOCAL, "wlocal2", { kind: "path", value: "~/notes" });
-    assert.equal(asked[0]?.machine, "This computer");
-    assert.equal(asked[0]?.tab, "wlocal2");
-    assert.equal(asked[0]?.workspace, "localonly");
-    assert.deepEqual(addedTo[0], {
+    expect(asked[0]?.machine).toBe("This computer");
+    expect(asked[0]?.tab).toBe("wlocal2");
+    expect(asked[0]?.workspace).toBe("localonly");
+    expect(addedTo[0]).toStrictEqual({
       gid: LOCAL_ONLY,
       item: { kind: "path", machine: LOCAL, path: "~/notes", title: "" },
     });
@@ -669,14 +665,14 @@ describe("workspace.context.add：人に聞く", () => {
       command: "workspace.context.add",
       args: { kind: "url", value: "https://example.com/x" },
     });
-    assert.deepEqual(r, {
+    expect(r).toStrictEqual({
       result: {
         status: "added",
         workspace: { id: DEV_ONLY, name: "ws3" },
         item: { kind: "url", title: "", url: "https://example.com/x" },
       },
     });
-    assert.equal(asked.length, 1);
+    expect(asked.length).toBe(1);
   });
 
   it("serve が待つのをやめたら、聞くのをやめて足さない", async () => {
@@ -689,11 +685,11 @@ describe("workspace.context.add：人に聞く", () => {
       abort.signal,
     );
     await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, 1);
+    expect(asked.length).toBe(1);
     abort.abort();
-    await assert.rejects(p, WindowCommandError);
-    assert.equal(cancelled.length, 1);
-    assert.deepEqual(addedTo, []);
+    await expect(p).rejects.toThrow(WindowCommandError);
+    expect(cancelled.length).toBe(1);
+    expect(addedTo).toStrictEqual([]);
   });
 
   it("同じ Machine から聞いている頼みが上限に達していれば、聞かずに断る。答えが出れば、また聞く", async () => {
@@ -713,15 +709,16 @@ describe("workspace.context.add：人に聞く", () => {
       pending.push(p);
     }
     await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, MAX_ASKING_PER_MACHINE);
+    expect(asked.length).toBe(MAX_ASKING_PER_MACHINE);
     // 上限を超える頼みは、聞かずに断る
-    await assert.rejects(
+    await expect(
       add("dev-vm", "wdev2", { kind: "url", value: "https://example.com/x" }),
+    ).rejects.toSatisfy(
       (e: unknown) =>
         e instanceof WindowCommandError &&
         e.message === T("contextCli.err.busy"),
     );
-    assert.equal(asked.length, MAX_ASKING_PER_MACHINE);
+    expect(asked.length).toBe(MAX_ASKING_PER_MACHINE);
     // ほかの Machine の頼みは、数に入れない
     const other = new AbortController();
     const q = add(
@@ -732,11 +729,11 @@ describe("workspace.context.add：人に聞く", () => {
     );
     q.catch(() => {});
     await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, MAX_ASKING_PER_MACHINE + 1);
+    expect(asked.length).toBe(MAX_ASKING_PER_MACHINE + 1);
     // 1 つ答えが出れば（ここでは取り下げ）、また 1 つ聞ける
     aborts[0]!.abort();
-    await assert.rejects(pending[0]!, WindowCommandError);
-    assert.equal(cancelled.length, 1);
+    await expect(pending[0]!).rejects.toThrow(WindowCommandError);
+    expect(cancelled.length).toBe(1);
     const again = add(
       "dev-vm",
       "wdev2",
@@ -745,7 +742,7 @@ describe("workspace.context.add：人に聞く", () => {
     );
     again.catch(() => {});
     await new Promise((r) => setTimeout(r, 0));
-    assert.equal(asked.length, MAX_ASKING_PER_MACHINE + 2);
+    expect(asked.length).toBe(MAX_ASKING_PER_MACHINE + 2);
     for (const a of aborts) a.abort();
     other.abort();
   });
@@ -761,9 +758,9 @@ describe("workspace.context.add：人に聞く", () => {
     );
     // itemsOf を待っている間に取り下げる
     abort.abort();
-    await assert.rejects(p, WindowCommandError);
-    assert.equal(asked.length, 0);
-    assert.deepEqual(addedTo, []);
+    await expect(p).rejects.toThrow(WindowCommandError);
+    expect(asked.length).toBe(0);
+    expect(addedTo).toStrictEqual([]);
   });
 
   it("聞いている間にワークスペースが閉じられたら、許しても足さない", async () => {
@@ -798,8 +795,8 @@ describe("workspace.context.add：人に聞く", () => {
     await new Promise((r) => setTimeout(r, 0));
     now = { list: state.list.filter((g) => g.id !== LOCAL_ONLY) };
     answer(true);
-    await assert.rejects(p, WindowCommandError);
-    assert.deepEqual(added, []);
+    await expect(p).rejects.toThrow(WindowCommandError);
+    expect(added).toStrictEqual([]);
   });
 
   it("覚えられなければ、理由で断る", async () => {
@@ -820,14 +817,14 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
       title: "別の題",
     });
     // 答えるのは、登録してあるもの（題は前のまま）
-    assert.equal(out.status, "had");
-    assert.deepEqual(out.item, {
+    expect(out.status).toBe("had");
+    expect(out.item).toStrictEqual({
       kind: "url",
       title: "設計",
       url: "https://example.com/design",
     });
-    assert.equal(asked.length, 0);
-    assert.deepEqual(addedTo, []);
+    expect(asked.length).toBe(0);
+    expect(addedTo).toStrictEqual([]);
   });
 
   it("同じパスでも、別の Machine のものは別の項目", async () => {
@@ -837,8 +834,8 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
       kind: "path",
       value: "~/src/app",
     });
-    assert.equal(out.status, "added");
-    assert.equal(asked.length, 1);
+    expect(out.status).toBe("added");
+    expect(asked.length).toBe(1);
   });
 
   it("聞いている間に、ほかで足されていたら had と、覚えてある項目（題）を答える", async () => {
@@ -854,8 +851,8 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
       value: "https://example.com/new",
       title: "あとの題",
     });
-    assert.equal(out.status, "had");
-    assert.deepEqual(out.item, {
+    expect(out.status).toBe("had");
+    expect(out.item).toStrictEqual({
       kind: "url",
       title: "先の題",
       url: "https://example.com/new",
@@ -864,11 +861,10 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
 
   it("頼んだ組の Terminal tab が入っているワークスペースが無ければ、聞かずに断る", async () => {
     const { add, asked } = setup({ answer: true });
-    await assert.rejects(
+    await expect(
       add("dev-vm", "wlocal", { kind: "url", value: "https://example.com/" }),
-      WindowCommandError,
-    );
-    assert.equal(asked.length, 0);
+    ).rejects.toThrow(WindowCommandError);
+    expect(asked.length).toBe(0);
   });
 
   it("ワークスペースを引数で選べない", async () => {
@@ -878,7 +874,7 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
       value: "https://example.com/new",
       workspace: DEV_ONLY,
     });
-    assert.equal(addedTo[0]?.gid, SHARED);
+    expect(addedTo[0]?.gid).toBe(SHARED);
   });
 
   it("いっぱいなら、聞かずに断る", async () => {
@@ -888,11 +884,10 @@ describe("workspace.context.add：足す先と、もう登録してあるもの"
       title: "",
     }));
     const { add, asked } = setup({ answer: true, items: { [SHARED]: full } });
-    await assert.rejects(
+    await expect(
       add(LOCAL, "wlocal", { kind: "url", value: "https://example.com/new" }),
-      WindowCommandError,
-    );
-    assert.equal(asked.length, 0);
+    ).rejects.toThrow(WindowCommandError);
+    expect(asked.length).toBe(0);
   });
 });
 
@@ -907,10 +902,8 @@ describe("ソースに、文字の向きを変える文字そのものを書か�
     ]) {
       const text = await readFile(new URL(f, import.meta.url), "utf8");
       // 制御文字（改行のほか）・書式の字（文字の向きを変える字・ゼロ幅の字）・行と段落の区切り
-      assert.doesNotMatch(
-        text.replaceAll("\n", ""),
+      expect(text.replaceAll("\n", ""), f).not.toMatch(
         /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u,
-        f,
       );
     }
   });
@@ -944,15 +937,15 @@ describe("global.context：Global context", () => {
       [LOCAL, "wlocal3"],
       ["dev-vm", "wdev2"],
     ] as const)
-      assert.deepEqual(await call(s, "global.context", from, tab), {
+      expect(await call(s, "global.context", from, tab)).toStrictEqual({
         items: [
           { kind: "url", title: "rules", url: "https://example.com/rules" },
         ],
         omitted: 0,
       });
-    assert.equal(s.asked.length, 0);
+    expect(s.asked.length).toBe(0);
     // ワークスペースの項目には触れない
-    assert.deepEqual(s.read, [GLOBAL, GLOBAL, GLOBAL]);
+    expect(s.read).toStrictEqual([GLOBAL, GLOBAL, GLOBAL]);
   });
 
   it("どのワークスペースにも入っていない Terminal tab からは、読むのも足すのも断る", async () => {
@@ -968,9 +961,9 @@ describe("global.context：Global context", () => {
       }),
       /Global context/,
     );
-    assert.deepEqual(s.read, []);
-    assert.equal(s.asked.length, 0);
-    assert.deepEqual(s.addedTo, []);
+    expect(s.read).toStrictEqual([]);
+    expect(s.asked.length).toBe(0);
+    expect(s.addedTo).toStrictEqual([]);
   });
 
   it("足すのは毎回人に聞き、許したら Global context に足す（聞くときに、足す先のワークスペースは無い）", async () => {
@@ -983,21 +976,17 @@ describe("global.context：Global context", () => {
       path: "/srv/samples",
     };
     for (let i = 0; i < 2; i++)
-      assert.deepEqual(
+      expect(
         await call(s, "global.context.add", "dev-vm", "wdev", args),
-        { status: "added", item },
-      );
+      ).toStrictEqual({ status: "added", item });
     const ask = {
       machine: "label of dev-vm",
       tab: "api server",
       workspace: undefined,
       item,
     };
-    assert.deepEqual(s.asked, [ask, ask]);
-    assert.deepEqual(
-      s.addedTo.map((x) => x.gid),
-      [GLOBAL, GLOBAL],
-    );
+    expect(s.asked).toStrictEqual([ask, ask]);
+    expect(s.addedTo.map((x) => x.gid)).toStrictEqual([GLOBAL, GLOBAL]);
   });
 
   it("許さなければ足さない。もうあるものは、聞かずにそう答える", async () => {
@@ -1009,18 +998,17 @@ describe("global.context：Global context", () => {
       }),
       /not allow|許されなかった/,
     );
-    assert.deepEqual(s.addedTo, []);
-    assert.deepEqual(
+    expect(s.addedTo).toStrictEqual([]);
+    expect(
       await call(s, "global.context.add", LOCAL, "wlocal", {
         kind: "url",
         value: "https://example.com/rules",
       }),
-      {
-        status: "had",
-        item: { kind: "url", title: "rules", url: "https://example.com/rules" },
-      },
-    );
-    assert.equal(s.asked.length, 1);
+    ).toStrictEqual({
+      status: "had",
+      item: { kind: "url", title: "rules", url: "https://example.com/rules" },
+    });
+    expect(s.asked.length).toBe(1);
   });
 
   it("答えを待てる数は、Workspace context に足す頼みと合わせて数える", async () => {
@@ -1034,14 +1022,13 @@ describe("global.context：Global context", () => {
       ).catch(() => undefined);
     }
     await new Promise((r) => setTimeout(r, 0));
-    assert.equal(s.asked.length, MAX_ASKING_PER_MACHINE);
-    await assert.rejects(
+    expect(s.asked.length).toBe(MAX_ASKING_PER_MACHINE);
+    await expect(
       call(s, "global.context.add", LOCAL, "wlocal", {
         kind: "url",
         value: "https://example.com/more",
       }),
-      WindowCommandError,
-    );
-    assert.equal(s.asked.length, MAX_ASKING_PER_MACHINE);
+    ).rejects.toThrow(WindowCommandError);
+    expect(s.asked.length).toBe(MAX_ASKING_PER_MACHINE);
   });
 });

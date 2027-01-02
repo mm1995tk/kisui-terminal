@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { setLang } from "../../i18n/index.ts";
 import { fakeNative, fast, waitFor } from "../sessions/fakeNative.ts";
@@ -51,13 +50,13 @@ describe("createTermPort", () => {
     // シェルを始めない要求には付けない
     void c.port.request("term.close", { termId: "t1" }).catch(() => {});
     await settle();
-    assert.deepEqual(c.params("term.create"), [
+    expect(c.params("term.create")).toStrictEqual([
       { shell: "/bin/fish", workspaceId: "w", cols: 80, rows: 24 },
     ]);
-    assert.deepEqual(c.params("term.restart"), [
+    expect(c.params("term.restart")).toStrictEqual([
       { shell: "/bin/fish", termId: "t1" },
     ]);
-    assert.deepEqual(c.params("term.close"), [{ termId: "t1" }]);
+    expect(c.params("term.close")).toStrictEqual([{ termId: "t1" }]);
     await c.s.close();
   });
 
@@ -69,10 +68,10 @@ describe("createTermPort", () => {
       rows: 24,
     });
     await c.port.request("term.restart", { termId: "t1" });
-    assert.deepEqual(c.params("term.create"), [
+    expect(c.params("term.create")).toStrictEqual([
       { shell: "", workspaceId: "w", cols: 80, rows: 24 },
     ]);
-    assert.equal(c.reads(), 2);
+    expect(c.reads()).toBe(2);
     await c.s.close();
   });
 
@@ -84,11 +83,11 @@ describe("createTermPort", () => {
       rows: 24,
     });
     await c.port.request("term.restart", { termId: "t1" });
-    assert.deepEqual(c.params("term.create"), [
+    expect(c.params("term.create")).toStrictEqual([
       { workspaceId: "w", cols: 80, rows: 24 },
     ]);
-    assert.deepEqual(c.params("term.restart"), [{ termId: "t1" }]);
-    assert.equal(c.reads(), 0);
+    expect(c.params("term.restart")).toStrictEqual([{ termId: "t1" }]);
+    expect(c.reads()).toBe(0);
     await c.s.close();
   });
 
@@ -98,8 +97,9 @@ describe("createTermPort", () => {
       { shell: "~/bin/none" },
       "/home/u/bin/none",
     );
-    await assert.rejects(
+    await expect(
       c.port.request("term.create", { workspaceId: "w", cols: 80, rows: 24 }),
+    ).rejects.toSatisfy(
       (e: Error) =>
         e.message.includes("/home/u/bin/none") &&
         !e.message.includes("rpc error"),
@@ -109,28 +109,28 @@ describe("createTermPort", () => {
 
   it("フォルダを決めてペインを足すのは、受けられない古い kisui serve には送らずに断る", async () => {
     const c = await connected([cap], {});
-    await assert.rejects(
+    await expect(
       c.port.request("term.create", {
         workspaceId: "w",
         cols: 80,
         rows: 24,
         dir: "/src",
       }),
-    );
-    assert.deepEqual(c.params("term.create"), []);
+    ).rejects.toThrow();
+    expect(c.params("term.create")).toStrictEqual([]);
     await c.s.close();
   });
 
   it("フォーカスしているペインの知らせは、受けられない古い kisui serve には送らない", async () => {
     const old = await connected([], undefined);
     const focus = { workspaceId: "w-A", pane: "t1" };
-    assert.deepEqual(await old.port.request("pane.focus", focus), {});
-    assert.deepEqual(old.params("pane.focus"), []);
+    expect(await old.port.request("pane.focus", focus)).toStrictEqual({});
+    expect(old.params("pane.focus")).toStrictEqual([]);
     await old.s.close();
     const now = await connected(["pane.focus"], undefined);
     void now.port.request("pane.focus", focus).catch(() => {});
     await settle();
-    assert.deepEqual(now.params("pane.focus"), [focus]);
+    expect(now.params("pane.focus")).toStrictEqual([focus]);
     await now.s.close();
   });
 });

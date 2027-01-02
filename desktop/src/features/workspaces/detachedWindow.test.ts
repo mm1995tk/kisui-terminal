@@ -1,12 +1,11 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { isDetachedWindowLabel } from "./detachedWindow.ts";
 
 describe("Detached Window のラベルの見分け", () => {
   it("native 側が作るラベル（detached-<番号>）だけを Detached Window とみなす", () => {
-    assert.equal(isDetachedWindowLabel("detached-1"), true);
-    assert.equal(isDetachedWindowLabel("detached-27"), true);
+    expect(isDetachedWindowLabel("detached-1")).toBe(true);
+    expect(isDetachedWindowLabel("detached-27")).toBe(true);
   });
 
   it("Main Window・履歴の Window・内蔵ブラウザのタブ・Tauri の外は Detached Window ではない", () => {
@@ -20,6 +19,6 @@ describe("Detached Window のラベルの見分け", () => {
       "",
       undefined,
     ])
-      assert.equal(isDetachedWindowLabel(label), false, String(label));
+      expect(isDetachedWindowLabel(label), String(label)).toBe(false);
   });
 });

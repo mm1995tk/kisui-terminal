@@ -1,5 +1,5 @@
 // ssh 先のマシンの localhost を、マシンの名前の付いたホスト（`http://dev-vm.localhost:3000/`）で指す決まり（設計は
-// docs/design/browser-and-proxy.md の「マシンの名前の付いた localhost」）。DOM も Tauri も使わない（node --test で確かめられる）。
+// docs/design/browser-and-proxy.md の「マシンの名前の付いた localhost」）。DOM も Tauri も使わない。
 //
 // 人に見せる URL も、ページが実際に開く URL も、このホストにする（ポートだけは、手元の待ち受けのもの）。`.localhost` で終わる名前は、
 // OS がこのマシン自身につなぎ、WebView が localhost と同じく安全な文脈（secure context）として扱う。ホストがマシンごとに違うので、

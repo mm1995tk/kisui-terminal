@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { EARLY_MAX, EARLY_MS, SendQueue } from "./sendQueue.ts";
 
@@ -18,11 +17,11 @@ describe("SendQueue", () => {
     const { s, send } = setup();
     send({ t: "attach" });
     send({ t: "leave" });
-    assert.deepEqual(s.posted, []);
+    expect(s.posted).toStrictEqual([]);
     await Promise.resolve();
     send({ t: "close" });
     await Promise.resolve();
-    assert.deepEqual(s.posted, [["attach", "leave"], ["close"]]);
+    expect(s.posted).toStrictEqual([["attach", "leave"], ["close"]]);
   });
 
   it("つながっていない間のものは捨て、つながった後に送らない", async () => {
@@ -34,7 +33,7 @@ describe("SendQueue", () => {
     s.up = true;
     send({ t: "attach" });
     await Promise.resolve();
-    assert.deepEqual(s.posted, [["attach"]]);
+    expect(s.posted).toStrictEqual([["attach"]]);
   });
 
   it("初めの attach より前に打ったものは、つながる前のものも、attach の後に送る", async () => {
@@ -56,7 +55,7 @@ describe("SendQueue", () => {
     s.up = true;
     send({ t: "attach" });
     await Promise.resolve();
-    assert.deepEqual(s.posted, [
+    expect(s.posted).toStrictEqual([
       ["size"],
       ["attach", "focus", "paste", "text"],
       ["text"],
@@ -77,7 +76,7 @@ describe("SendQueue", () => {
       await Promise.resolve();
       send({ t: "text", text: "c" });
       await Promise.resolve();
-      assert.deepEqual(s.posted, [["attach"], ["text"]]);
+      expect(s.posted).toStrictEqual([["attach"], ["text"]]);
     }
   });
 });

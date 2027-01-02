@@ -1,5 +1,5 @@
 // Workspace switcher（リーダーの `w`・`t`。createSwitcher.ts）の中のキー。
-// 画面の仕組み（Solid）に依らないので、node --test で確かめる。決まりは docs/key-design.md。
+// 画面の仕組み（Solid）に依らない。決まりは docs/key-design.md。
 
 import { confirmFooter } from "../../../modules/commands/confirmFooter.ts";
 import { isComposingKey } from "#ui-kit/ime.ts";

@@ -1,16 +1,15 @@
 // 拡張機能（apps/browser/extension/）のテスト。npm run test:extension で回す。
 // lib.js・background.js・page.js はブラウザの大域のスクリプトなので、vm の中で読む。background.js にはブラウザの API の偽物を、page.js にはページの navigator の偽物を渡す。
-import { test } from "node:test";
-import assert from "node:assert/strict";
+import { expect, test } from "vitest";
 import { readFileSync, mkdtempSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import vm from "node:vm";
 // @ts-ignore 型の無い Node のスクリプト
-import { build, zip } from "./build.mjs";
+import { build, zip } from "../build.mjs";
 
-const dir = import.meta.dirname;
+const dir = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(dir, p), "utf8");
 
 function loadLib(): any {
@@ -23,11 +22,11 @@ function loadLib(): any {
 const K = loadLib();
 
 test("hostOf は http(s) の host だけを小文字で返す", () => {
-  assert.equal(K.hostOf("https://GitHub.com/login"), "github.com");
-  assert.equal(K.hostOf("http://localhost:3000/"), "localhost");
-  assert.equal(K.hostOf("about:blank"), null);
-  assert.equal(K.hostOf("about:newtab"), null);
-  assert.equal(K.hostOf("not a url"), null);
+  expect(K.hostOf("https://GitHub.com/login")).toBe("github.com");
+  expect(K.hostOf("http://localhost:3000/")).toBe("localhost");
+  expect(K.hostOf("about:blank")).toBeNull();
+  expect(K.hostOf("about:newtab")).toBeNull();
+  expect(K.hostOf("not a url")).toBeNull();
 });
 
 test("combine は両方の受け口の答えをまとめ、待っているサイトに答えた受け口を覚える", () => {
@@ -52,36 +51,36 @@ test("combine は両方の受け口の答えをまとめ、待っているサイ
     { host: "c", reply: null },
     { host: "d", reply: { type: "error", code: "not-running" } },
   ]);
-  assert.deepEqual([...r.sites], ["dash.cloudflare.com", "github.com"]);
-  assert.deepEqual(
-    { ...r.waiting.get("github.com") },
-    { host: "b", url: "https://github.com/login" },
-  );
-  assert.equal(r.waiting.has("evil.example"), false);
+  expect([...r.sites]).toStrictEqual(["dash.cloudflare.com", "github.com"]);
+  expect({ ...r.waiting.get("github.com") }).toStrictEqual({
+    host: "b",
+    url: "https://github.com/login",
+  });
+  expect(r.waiting.has("evil.example")).toBe(false);
 });
 
 test("matchPatterns は https のそのサイトだけ。.google.com はサブドメインも", () => {
-  assert.deepEqual(
-    [...K.matchPatterns(["github.com", ".google.com"])],
-    ["https://github.com/*", "https://*.google.com/*"],
-  );
+  expect([...K.matchPatterns(["github.com", ".google.com"])]).toStrictEqual([
+    "https://github.com/*",
+    "https://*.google.com/*",
+  ]);
 });
 
 test("inSite と siteOf は kisui-terminal の passkey.rs と同じ決まり", () => {
-  assert.equal(K.inSite("github.com", "github.com"), true);
-  assert.equal(K.inSite("gist.github.com", "github.com"), false);
-  assert.equal(K.inSite("google.com", ".google.com"), true);
-  assert.equal(K.inSite("myaccount.google.com", ".google.com"), true);
-  assert.equal(K.inSite("a.b.google.com", ".google.com"), true);
-  assert.equal(K.inSite("evilgoogle.com", ".google.com"), false);
-  assert.equal(K.inSite("google.com.evil.example", ".google.com"), false);
+  expect(K.inSite("github.com", "github.com")).toBe(true);
+  expect(K.inSite("gist.github.com", "github.com")).toBe(false);
+  expect(K.inSite("google.com", ".google.com")).toBe(true);
+  expect(K.inSite("myaccount.google.com", ".google.com")).toBe(true);
+  expect(K.inSite("a.b.google.com", ".google.com")).toBe(true);
+  expect(K.inSite("evilgoogle.com", ".google.com")).toBe(false);
+  expect(K.inSite("google.com.evil.example", ".google.com")).toBe(false);
   const sites = [".google.com", ".mail.google.com", "accounts.google.com"];
   // host と完全に同じもの、次に細かいもの
-  assert.equal(K.siteOf("accounts.google.com", sites), "accounts.google.com");
-  assert.equal(K.siteOf("x.mail.google.com", sites), ".mail.google.com");
-  assert.equal(K.siteOf("myaccount.google.com", sites), ".google.com");
-  assert.equal(K.siteOf("example.com", sites), null);
-  assert.equal(K.siteOf(null, sites), null);
+  expect(K.siteOf("accounts.google.com", sites)).toBe("accounts.google.com");
+  expect(K.siteOf("x.mail.google.com", sites)).toBe(".mail.google.com");
+  expect(K.siteOf("myaccount.google.com", sites)).toBe(".google.com");
+  expect(K.siteOf("example.com", sites)).toBeNull();
+  expect(K.siteOf(null, sites)).toBeNull();
 });
 
 test("waitingSiteOf は当たる項目のうち待っているものを選ぶ（2 つの版の passkey_sites が違うとき）", () => {
@@ -90,14 +89,13 @@ test("waitingSiteOf は当たる項目のうち待っているものを選ぶ（
   const waiting = new Map([
     [".google.com", { host: "h", url: "https://accounts.google.com/" }],
   ]);
-  assert.equal(K.siteOf("accounts.google.com", sites), "accounts.google.com");
-  assert.equal(
-    K.waitingSiteOf("accounts.google.com", sites, waiting),
+  expect(K.siteOf("accounts.google.com", sites)).toBe("accounts.google.com");
+  expect(K.waitingSiteOf("accounts.google.com", sites, waiting)).toBe(
     ".google.com",
   );
-  assert.equal(K.waitingSiteOf("example.com", sites, waiting), null);
-  assert.equal(K.waitingSiteOf("accounts.google.com", sites, new Map()), null);
-  assert.deepEqual(
+  expect(K.waitingSiteOf("example.com", sites, waiting)).toBeNull();
+  expect(K.waitingSiteOf("accounts.google.com", sites, new Map())).toBeNull();
+  expect(
     JSON.parse(
       JSON.stringify(
         K.openedByKisui({
@@ -109,51 +107,44 @@ test("waitingSiteOf は当たる項目のうち待っているものを選ぶ（
         }),
       ),
     ),
-    { site: ".google.com", host: "h", url: "https://accounts.google.com/" },
-  );
+  ).toStrictEqual({
+    site: ".google.com",
+    host: "h",
+    url: "https://accounts.google.com/",
+  });
 });
 
 test("appliesTo は kisui-terminal が受けるのと同じ決まり", () => {
   const site = "dash.cloudflare.com";
-  assert.equal(
+  expect(
     K.appliesTo({ domain: "dash.cloudflare.com", hostOnly: true }, site),
-    true,
-  );
-  assert.equal(
+  ).toBe(true);
+  expect(
     K.appliesTo({ domain: ".cloudflare.com", hostOnly: false }, site),
-    true,
-  );
+  ).toBe(true);
   // 上のドメインでも host だけのものは送られない
-  assert.equal(
-    K.appliesTo({ domain: "cloudflare.com", hostOnly: true }, site),
+  expect(K.appliesTo({ domain: "cloudflare.com", hostOnly: true }, site)).toBe(
     false,
   );
   // 下のドメイン・ほかのサイト・TLD だけ
-  assert.equal(
+  expect(
     K.appliesTo({ domain: "x.dash.cloudflare.com", hostOnly: true }, site),
+  ).toBe(false);
+  expect(K.appliesTo({ domain: "example.com", hostOnly: false }, site)).toBe(
     false,
   );
-  assert.equal(
-    K.appliesTo({ domain: "example.com", hostOnly: false }, site),
-    false,
-  );
-  assert.equal(K.appliesTo({ domain: ".com", hostOnly: false }, site), false);
+  expect(K.appliesTo({ domain: ".com", hostOnly: false }, site)).toBe(false);
   // .google.com の書き方は、google.com とその下のドメインのもの
   const g = ".google.com";
-  assert.equal(
-    K.appliesTo({ domain: ".google.com", hostOnly: false }, g),
-    true,
-  );
-  assert.equal(K.appliesTo({ domain: "google.com", hostOnly: true }, g), true);
-  assert.equal(
+  expect(K.appliesTo({ domain: ".google.com", hostOnly: false }, g)).toBe(true);
+  expect(K.appliesTo({ domain: "google.com", hostOnly: true }, g)).toBe(true);
+  expect(
     K.appliesTo({ domain: "myaccount.google.com", hostOnly: true }, g),
-    true,
-  );
-  assert.equal(
-    K.appliesTo({ domain: "evilgoogle.com", hostOnly: true }, g),
+  ).toBe(true);
+  expect(K.appliesTo({ domain: "evilgoogle.com", hostOnly: true }, g)).toBe(
     false,
   );
-  assert.equal(K.appliesTo({ domain: ".com", hostOnly: false }, g), false);
+  expect(K.appliesTo({ domain: ".com", hostOnly: false }, g)).toBe(false);
 });
 
 test("pickCookies はサイトに送られるものを、重ねずに取り決めの形にする", () => {
@@ -198,8 +189,8 @@ test("pickCookies はサイトに送られるものを、重ねずに取り決�
     ],
     "github.com",
   );
-  assert.equal(out.length, 2);
-  assert.deepEqual(JSON.parse(JSON.stringify(out[0])), {
+  expect(out.length).toBe(2);
+  expect(JSON.parse(JSON.stringify(out[0]))).toStrictEqual({
     name: "user_session",
     value: "v",
     domain: "github.com",
@@ -211,7 +202,7 @@ test("pickCookies はサイトに送られるものを、重ねずに取り決�
     sameSite: "lax",
     expirationDate: 1790000000.5,
   });
-  assert.equal(out[1].name, "_octo");
+  expect(out[1].name).toBe("_octo");
 });
 
 test("pickCookies は上限で切る", () => {
@@ -222,36 +213,33 @@ test("pickCookies は上限で切る", () => {
     hostOnly: true,
     path: "/",
   }));
-  assert.equal(K.pickCookies(many, "github.com").length, K.MAX_COOKIES);
+  expect(K.pickCookies(many, "github.com").length).toBe(K.MAX_COOKIES);
 });
 
 test("settled は読み込みが済み、Cookie が止まってから", () => {
   const s = { successAt: 1000, lastCookieChange: 0, tabComplete: true };
   // パスキーの直後は待つ
-  assert.equal(K.settled({ ...s, now: 1000 + K.SETTLE_MIN_MS - 1 }), false);
-  assert.equal(K.settled({ ...s, now: 1000 + K.SETTLE_MIN_MS }), true);
+  expect(K.settled({ ...s, now: 1000 + K.SETTLE_MIN_MS - 1 })).toBe(false);
+  expect(K.settled({ ...s, now: 1000 + K.SETTLE_MIN_MS })).toBe(true);
   // 読み込み中は待つ
-  assert.equal(
+  expect(
     K.settled({ ...s, tabComplete: false, now: 1000 + K.SETTLE_MIN_MS }),
-    false,
-  );
+  ).toBe(false);
   // Cookie が変わったばかりなら待つ
   const changed = { ...s, lastCookieChange: 2500 };
-  assert.equal(
-    K.settled({ ...changed, now: 2500 + K.SETTLE_QUIET_MS - 1 }),
+  expect(K.settled({ ...changed, now: 2500 + K.SETTLE_QUIET_MS - 1 })).toBe(
     false,
   );
-  assert.equal(K.settled({ ...changed, now: 2500 + K.SETTLE_QUIET_MS }), true);
+  expect(K.settled({ ...changed, now: 2500 + K.SETTLE_QUIET_MS })).toBe(true);
   // 長く落ち着かなくても、上限で送る
-  assert.equal(
+  expect(
     K.settled({
       ...s,
       tabComplete: false,
       lastCookieChange: 1e12,
       now: 1000 + K.SETTLE_MAX_MS,
     }),
-    true,
-  );
+  ).toBe(true);
 });
 
 test("openedByKisui はできたばかりのタブが待っているサイトを開いたときだけ", () => {
@@ -259,7 +247,7 @@ test("openedByKisui はできたばかりのタブが待っているサイトを
     ["github.com", { host: "h", url: "https://github.com/login" }],
   ]);
   const base = { createdAt: 0, sites: ["github.com"], waiting };
-  assert.deepEqual(
+  expect(
     JSON.parse(
       JSON.stringify(
         K.openedByKisui({
@@ -269,20 +257,21 @@ test("openedByKisui はできたばかりのタブが待っているサイトを
         }),
       ),
     ),
-    { site: "github.com", host: "h", url: "https://github.com/login" },
-  );
-  assert.equal(
+  ).toStrictEqual({
+    site: "github.com",
+    host: "h",
+    url: "https://github.com/login",
+  });
+  expect(
     K.openedByKisui({ ...base, url: "https://gist.github.com/", now: 1000 }),
-    null,
-  );
-  assert.equal(
+  ).toBeNull();
+  expect(
     K.openedByKisui({
       ...base,
       url: "https://github.com/",
       now: K.NEW_TAB_MS + 1,
     }),
-    null,
-  );
+  ).toBeNull();
 });
 
 test("loginLike はログインの途中らしいページを見分ける（#438）", () => {
@@ -299,7 +288,7 @@ test("loginLike はログインの途中らしいページを見分ける（#438
     "https://example.com/oauth/authorize",
     "not a url",
   ])
-    assert.equal(K.loginLike(url), true, url);
+    expect(K.loginLike(url), url).toBe(true);
   for (const url of [
     "https://github.com/",
     "https://github.com/settings/profile",
@@ -308,7 +297,7 @@ test("loginLike はログインの途中らしいページを見分ける（#438
     "https://mail.google.com/mail/u/0/",
     "https://dash.cloudflare.com/0123abcd/home",
   ])
-    assert.equal(K.loginLike(url), false, url);
+    expect(K.loginLike(url), url).toBe(false);
 });
 
 test("landing は、ログインを終えて着いたらしいページだけを landed にする（#438）", () => {
@@ -317,45 +306,39 @@ test("landing は、ログインを終えて着いたらしいページだけを
     site: "github.com",
     passedLogin: false,
   };
-  assert.equal(K.landing({ ...p, url: "https://github.com/" }), "landed");
-  assert.equal(K.landing({ ...p, url: "https://github.com/login" }), "login");
-  assert.equal(
+  expect(K.landing({ ...p, url: "https://github.com/" })).toBe("landed");
+  expect(K.landing({ ...p, url: "https://github.com/login" })).toBe("login");
+  expect(
     K.landing({ ...p, url: "https://github.com/sessions/two-factor/app" }),
-    "login",
-  );
-  assert.equal(K.landing({ ...p, url: "https://gist.github.com/" }), "outside");
-  assert.equal(K.landing({ ...p, url: "https://example.com/" }), "outside");
+  ).toBe("login");
+  expect(K.landing({ ...p, url: "https://gist.github.com/" })).toBe("outside");
+  expect(K.landing({ ...p, url: "https://example.com/" })).toBe("outside");
   // 開いた URL のまま（リーダーの `o s` で開いたページ）は送らない。ログインのページを通って戻ってきたら送る
   const os = { ...p, openedUrl: "https://github.com/settings" };
-  assert.equal(
-    K.landing({ ...os, url: "https://github.com/settings#x" }),
+  expect(K.landing({ ...os, url: "https://github.com/settings#x" })).toBe(
     "opened",
   );
-  assert.equal(
+  expect(
     K.landing({ ...os, url: "https://github.com/settings", passedLogin: true }),
-    "landed",
-  );
+  ).toBe("landed");
   // .google.com で待っていれば、myaccount.google.com に着いたら送る
-  assert.equal(
+  expect(
     K.landing({
       url: "https://myaccount.google.com/",
       openedUrl: "https://accounts.google.com/v3/signin/identifier",
       site: ".google.com",
       passedLogin: true,
     }),
-    "landed",
-  );
+  ).toBe("landed");
 });
 
 test("sameUrl は # の後ろを見ない", () => {
-  assert.equal(
+  expect(
     K.sameUrl("https://github.com/login#x", "https://GITHUB.com/login"),
-    true,
-  );
-  assert.equal(
+  ).toBe(true);
+  expect(
     K.sameUrl("https://github.com/login", "https://github.com/session"),
-    false,
-  );
+  ).toBe(false);
 });
 
 // ---- background.js をブラウザの API の偽物で動かす
@@ -543,13 +526,12 @@ test("入れたとき、許可サイトにだけページのスクリプトを�
   const b = fakeBrowser(GH);
   b.ev.installed.fire();
   await settle();
-  assert.deepEqual(
+  expect(
     b.registered.map((s) => [s.id, s.world ?? "ISOLATED", [...s.matches]]),
-    [
-      ["kisui-page", "MAIN", ["https://github.com/*"]],
-      ["kisui-relay", "ISOLATED", ["https://github.com/*"]],
-    ],
-  );
+  ).toStrictEqual([
+    ["kisui-page", "MAIN", ["https://github.com/*"]],
+    ["kisui-relay", "ISOLATED", ["https://github.com/*"]],
+  ]);
 });
 
 test("kisui-terminal が開いたタブでパスキーが通ると、Cookie を送ってタブを閉じる", async () => {
@@ -564,24 +546,23 @@ test("kisui-terminal が開いたタブでパスキーが通ると、Cookie を�
   );
   await settle();
   const sent = b.native.filter((n) => n.message.type === "cookies");
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].host, "dev.mm1995tk.kisui_terminal");
-  assert.equal(sent[0].message.site, "github.com");
+  expect(sent.length).toBe(1);
+  expect(sent[0].host).toBe("dev.mm1995tk.kisui_terminal");
+  expect(sent[0].message.site).toBe("github.com");
   // ログインを終えたページの URL も送る（kisui-terminal はそれを開き直す。#276）
-  assert.equal(sent[0].message.url, "https://github.com/login");
+  expect(sent[0].message.url).toBe("https://github.com/login");
   // 送るのはサイトのものだけ
-  assert.deepEqual(
-    [...sent[0].message.cookies.map((c: any) => c.name)],
-    ["user_session"],
-  );
+  expect([...sent[0].message.cookies.map((c: any) => c.name)]).toStrictEqual([
+    "user_session",
+  ]);
   // 読むのは github.com の URL とドメインだけ
   for (const q of b.cookieQueries) {
-    assert.ok(
+    expect(
       q.url === "https://github.com/" || q.domain === "github.com",
       JSON.stringify(q),
-    );
+    ).toBeTruthy();
   }
-  assert.deepEqual(b.removed, [7]);
+  expect(b.removed).toStrictEqual([7]);
 });
 
 test("タブを覚えるのと、別のタブが閉じるのが重なっても、覚えたタブは消えない", async () => {
@@ -591,16 +572,13 @@ test("タブを覚えるのと、別のタブが閉じるのが重なっても�
   b.ev.created.fire({ id: 30, url: tab.url });
   b.ev.removedTab.fire(31);
   await settle();
-  assert.deepEqual(
-    { ...b.session["tracked:30"] },
-    {
-      site: "github.com",
-      host: "dev.mm1995tk.kisui_terminal",
-      url: "https://github.com/login",
-      // ログインのページを開いたので、ログインの途中らしいページを通ったと覚える
-      passedLogin: true,
-    },
-  );
+  expect({ ...b.session["tracked:30"] }).toStrictEqual({
+    site: "github.com",
+    host: "dev.mm1995tk.kisui_terminal",
+    url: "https://github.com/login",
+    // ログインのページを開いたので、ログインの途中らしいページを通ったと覚える
+    passedLogin: true,
+  });
 });
 
 test("ブラウザを起動したとき、待っている URL を開いているタブを覚える", async () => {
@@ -609,8 +587,8 @@ test("ブラウザを起動したとき、待っている URL を開いている
   b.tabs.set(41, { id: 41, url: "https://github.com/" });
   b.ev.startup.fire();
   await settle();
-  assert.ok(b.session["tracked:40"]);
-  assert.equal(b.session["tracked:41"], undefined);
+  expect(b.session["tracked:40"]).toBeTruthy();
+  expect(b.session["tracked:41"]).toBeUndefined();
 });
 
 test("覚えたタブが別の host にリダイレクトしていたら、スクリプトを入れない", async () => {
@@ -622,8 +600,8 @@ test("覚えたタブが別の host にリダイレクトしていたら、ス�
   });
   b.ev.created.fire({ id: 60, url: "https://github.com/login" });
   await settle();
-  assert.ok(b.session["tracked:60"]);
-  assert.equal(b.injected.length, 0);
+  expect(b.session["tracked:60"]).toBeTruthy();
+  expect(b.injected.length).toBe(0);
 });
 
 test("覚えた後に待ちが終わったサイトの Cookie は、パスキーが通っても読まない", async () => {
@@ -633,13 +611,13 @@ test("覚えた後に待ちが終わったサイトの Cookie は、パスキー
   b.tabs.set(50, tab);
   b.ev.created.fire({ id: 50, url: tab.url });
   await settle();
-  assert.ok(b.session["tracked:50"]);
+  expect(b.session["tracked:50"]).toBeTruthy();
   opts.waiting = [];
   b.ev.message.fire({ type: "passkey-success" }, { tab, url: tab.url });
   await settle();
-  assert.equal(b.cookieQueries.length, 0);
-  assert.deepEqual(b.removed, []);
-  assert.equal(b.badges.at(-1).text, "!");
+  expect(b.cookieQueries.length).toBe(0);
+  expect(b.removed).toStrictEqual([]);
+  expect(b.badges.at(-1).text).toBe("!");
 });
 
 test("kisui-terminal が開いていないタブの知らせは使わない", async () => {
@@ -649,8 +627,8 @@ test("kisui-terminal が開いていないタブの知らせは使わない", as
   // 前からあるタブ（onCreated が来ていない）
   b.ev.message.fire({ type: "passkey-success" }, { tab, url: tab.url });
   await settle();
-  assert.equal(b.native.filter((n) => n.message.type === "cookies").length, 0);
-  assert.deepEqual(b.removed, []);
+  expect(b.native.filter((n) => n.message.type === "cookies").length).toBe(0);
+  expect(b.removed).toStrictEqual([]);
 });
 
 test("kisui-terminal が答えないときも、聞いてから 1 分は新しいタブで聞き直さない", async () => {
@@ -660,11 +638,11 @@ test("kisui-terminal が答えないときも、聞いてから 1 分は新し�
     await settle();
   }
   // 1 つ目のタブで 2 つの受け口に 1 回ずつ聞き、2 つ目では聞かない
-  assert.equal(b.native.length, 2);
+  expect(b.native.length).toBe(2);
   b.advance(60 * 1000);
   b.ev.created.fire({ id: 22, url: "https://example.com/" });
   await settle();
-  assert.equal(b.native.length, 4);
+  expect(b.native.length).toBe(4);
 });
 
 test("待っていないサイトのタブは覚えない", async () => {
@@ -675,7 +653,7 @@ test("待っていないサイトのタブは覚えない", async () => {
   await settle();
   b.ev.message.fire({ type: "passkey-success" }, { tab, url: tab.url });
   await settle();
-  assert.equal(b.native.filter((n) => n.message.type === "cookies").length, 0);
+  expect(b.native.filter((n) => n.message.type === "cookies").length).toBe(0);
 });
 
 test("手で戻るボタンは、待っているサイトの Cookie を送ってタブを閉じる", async () => {
@@ -688,8 +666,8 @@ test("手で戻るボタンは、待っているサイトの Cookie を送って
   b.tabs.set(10, tab);
   b.ev.action.fire(tab);
   await settle();
-  assert.equal(b.native.filter((n) => n.message.type === "cookies").length, 1);
-  assert.deepEqual(b.removed, [10]);
+  expect(b.native.filter((n) => n.message.type === "cookies").length).toBe(1);
+  expect(b.removed).toStrictEqual([10]);
 });
 
 test("手で戻るボタンは、許可していないサイトの Cookie を読まない", async () => {
@@ -698,10 +676,10 @@ test("手で戻るボタンは、許可していないサイトの Cookie を読
   b.tabs.set(11, tab);
   b.ev.action.fire(tab);
   await settle();
-  assert.equal(b.cookieQueries.length, 0);
-  assert.equal(b.native.filter((n) => n.message.type === "cookies").length, 0);
-  assert.deepEqual(b.removed, []);
-  assert.equal(b.badges.at(-1).text, "!");
+  expect(b.cookieQueries.length).toBe(0);
+  expect(b.native.filter((n) => n.message.type === "cookies").length).toBe(0);
+  expect(b.removed).toStrictEqual([]);
+  expect(b.badges.at(-1).text).toBe("!");
 });
 
 // ---- URL が変わったら送る（#438。Firefox でログイン済みのとき・パスワードでログインしたとき）
@@ -722,14 +700,13 @@ test("Firefox でログイン済みで、ログインのページがすぐ移っ
   b.ev.updated.fire(80, { url: tab.url });
   await settle();
   const sent = sentCookies(b);
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].message.site, "github.com");
-  assert.equal(sent[0].message.url, "https://github.com/");
-  assert.deepEqual(
-    [...sent[0].message.cookies.map((c: any) => c.name)],
-    ["user_session"],
-  );
-  assert.deepEqual(b.removed, [80]);
+  expect(sent.length).toBe(1);
+  expect(sent[0].message.site).toBe("github.com");
+  expect(sent[0].message.url).toBe("https://github.com/");
+  expect([...sent[0].message.cookies.map((c: any) => c.name)]).toStrictEqual([
+    "user_session",
+  ]);
+  expect(b.removed).toStrictEqual([80]);
 });
 
 test("覚えるまでの間にタブが先のページへ移っても、前の知らせの古い URL で待ちを取り消さない", async () => {
@@ -741,8 +718,8 @@ test("覚えるまでの間にタブが先のページへ移っても、前の�
   b.ev.updated.fire(90, { url: "https://github.com/login" });
   go(b, tab, "https://github.com/");
   await settle();
-  assert.equal(sentCookies(b).length, 1);
-  assert.deepEqual(b.removed, [90]);
+  expect(sentCookies(b).length).toBe(1);
+  expect(b.removed).toStrictEqual([90]);
 });
 
 test("パスワードでログインすると、2 段階認証の途中では送らず、済んでから送る", async () => {
@@ -755,13 +732,13 @@ test("パスワードでログインすると、2 段階認証の途中では送
   await settle();
   go(b, tab, "https://github.com/sessions/two-factor/app");
   await settle();
-  assert.equal(sentCookies(b).length, 0);
-  assert.deepEqual(b.removed, []);
+  expect(sentCookies(b).length).toBe(0);
+  expect(b.removed).toStrictEqual([]);
   go(b, tab, "https://github.com/");
   await settle();
-  assert.equal(sentCookies(b).length, 1);
-  assert.equal(sentCookies(b)[0].message.url, "https://github.com/");
-  assert.deepEqual(b.removed, [81]);
+  expect(sentCookies(b).length).toBe(1);
+  expect(sentCookies(b)[0].message.url).toBe("https://github.com/");
+  expect(b.removed).toStrictEqual([81]);
 });
 
 test("着いたらしいページから、落ち着く前に 2 段階認証のページへ移ったら送らない", async () => {
@@ -773,8 +750,8 @@ test("着いたらしいページから、落ち着く前に 2 段階認証の�
   go(b, tab, "https://github.com/dashboard");
   go(b, tab, "https://github.com/sessions/two-factor/app");
   await settle();
-  assert.equal(sentCookies(b).length, 0);
-  assert.deepEqual(b.removed, []);
+  expect(sentCookies(b).length).toBe(0);
+  expect(b.removed).toStrictEqual([]);
 });
 
 test("待ちが終わった後に、覚えたタブでサイトの中を移っても、! を出さずにタブを忘れる", async () => {
@@ -784,14 +761,14 @@ test("待ちが終わった後に、覚えたタブでサイトの中を移っ�
   b.tabs.set(91, tab);
   b.ev.created.fire({ id: 91, url: tab.url });
   await settle();
-  assert.ok(b.session["tracked:91"]);
+  expect(b.session["tracked:91"]).toBeTruthy();
   opts.waiting = [];
   go(b, tab, "https://github.com/mm1995tk");
   await settle();
-  assert.equal(b.cookieQueries.length, 0);
-  assert.deepEqual(b.badges, []);
-  assert.deepEqual(b.removed, []);
-  assert.equal(b.session["tracked:91"], undefined);
+  expect(b.cookieQueries.length).toBe(0);
+  expect(b.badges).toStrictEqual([]);
+  expect(b.removed).toStrictEqual([]);
+  expect(b.session["tracked:91"]).toBeUndefined();
 });
 
 test("待っていないサイトに移ったら送らない", async () => {
@@ -804,9 +781,9 @@ test("待っていないサイトに移ったら送らない", async () => {
   await settle();
   go(b, tab, "https://gist.github.com/");
   await settle();
-  assert.equal(b.cookieQueries.length, 0);
-  assert.equal(sentCookies(b).length, 0);
-  assert.deepEqual(b.removed, []);
+  expect(b.cookieQueries.length).toBe(0);
+  expect(sentCookies(b).length).toBe(0);
+  expect(b.removed).toStrictEqual([]);
 });
 
 test("開いた URL のままなら送らず、ログインのページを通って戻ってきたら送る（リーダーの o s）", async () => {
@@ -822,13 +799,13 @@ test("開いた URL のままなら送らず、ログインのページを通っ
   b.tabs.set(84, tab);
   b.ev.created.fire({ id: 84, url: tab.url });
   await settle();
-  assert.equal(sentCookies(b).length, 0);
+  expect(sentCookies(b).length).toBe(0);
   go(b, tab, "https://github.com/login?return_to=%2Fsettings");
   await settle();
   go(b, tab, "https://github.com/settings");
   await settle();
-  assert.equal(sentCookies(b).length, 1);
-  assert.deepEqual(b.removed, [84]);
+  expect(sentCookies(b).length).toBe(1);
+  expect(b.removed).toStrictEqual([84]);
 });
 
 test("覚えたのが 0.2.4 までのタブ（開いた URL が無い）は、URL では送らない", async () => {
@@ -841,7 +818,7 @@ test("覚えたのが 0.2.4 までのタブ（開いた URL が無い）は、UR
   };
   go(b, tab, "https://github.com/");
   await settle();
-  assert.equal(sentCookies(b).length, 0);
+  expect(sentCookies(b).length).toBe(0);
 });
 
 // .google.com の書き方（#279）。ログインの後に別のサブドメインへ移っても送れる
@@ -885,32 +862,30 @@ test(".google.com で待っていれば、myaccount.google.com に移っても�
   b.tabs.set(70, tab);
   b.ev.created.fire({ id: 70, url: tab.url });
   await settle();
-  assert.deepEqual(
-    { ...b.session["tracked:70"] },
-    {
-      site: ".google.com",
-      host: "dev.mm1995tk.kisui_terminal",
-      url: "https://accounts.google.com/v3/signin",
-      passedLogin: true,
-    },
-  );
+  expect({ ...b.session["tracked:70"] }).toStrictEqual({
+    site: ".google.com",
+    host: "dev.mm1995tk.kisui_terminal",
+    url: "https://accounts.google.com/v3/signin",
+    passedLogin: true,
+  });
   b.ev.message.fire({ type: "passkey-success" }, { tab, url: tab.url });
   // ログインが済むと myaccount.google.com に移る
   tab.url = "https://myaccount.google.com/";
   await settle();
   const sent = b.native.filter((n) => n.message.type === "cookies");
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].message.site, ".google.com");
+  expect(sent.length).toBe(1);
+  expect(sent[0].message.site).toBe(".google.com");
   // 開き直すのは、移った先の myaccount.google.com（#276）
-  assert.equal(sent[0].message.url, "https://myaccount.google.com/");
+  expect(sent[0].message.url).toBe("https://myaccount.google.com/");
   // 送るのは今のタブのページに送られるもの
-  assert.deepEqual(
+  expect(
     [...sent[0].message.cookies.map((c: any) => c.name)].sort(),
-    ["ACCOUNT", "SID"],
-  );
-  assert.deepEqual(b.removed, [70]);
+  ).toStrictEqual(["ACCOUNT", "SID"]);
+  expect(b.removed).toStrictEqual([70]);
   // スクリプトは google.com とすべてのサブドメインに入れる
-  assert.deepEqual([...b.registered[0].matches], ["https://*.google.com/*"]);
+  expect([...b.registered[0].matches]).toStrictEqual([
+    "https://*.google.com/*",
+  ]);
 });
 
 test(".google.com で待っていれば、手で戻るボタンは myaccount.google.com のタブからも送る", async () => {
@@ -924,18 +899,18 @@ test(".google.com で待っていれば、手で戻るボタンは myaccount.goo
   b.ev.action.fire(tab);
   await settle();
   const sent = b.native.filter((n) => n.message.type === "cookies");
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].message.site, ".google.com");
-  assert.equal(sent[0].message.url, "https://myaccount.google.com/");
-  assert.deepEqual(b.removed, [71]);
+  expect(sent.length).toBe(1);
+  expect(sent[0].message.site).toBe(".google.com");
+  expect(sent[0].message.url).toBe("https://myaccount.google.com/");
+  expect(b.removed).toStrictEqual([71]);
   // 当たらないサイトでは読まない
   const other = { id: 72, url: "https://evilgoogle.com/", status: "complete" };
   b.tabs.set(72, other);
   const before = b.cookieQueries.length;
   b.ev.action.fire(other);
   await settle();
-  assert.equal(b.cookieQueries.length, before);
-  assert.equal(b.badges.at(-1).text, "!");
+  expect(b.cookieQueries.length).toBe(before);
+  expect(b.badges.at(-1).text).toBe("!");
 });
 
 // ---- manifest と組み立て
@@ -980,23 +955,21 @@ test("page.js はパスキーが通ったときだけ知らせ、ページから
   await w.run(`navigator.credentials.get({ publicKey: {} })`);
   await w.run(`navigator.credentials.create({ publicKey: {} })`);
   await flush();
-  assert.equal(w.events(), 2);
+  expect(w.events()).toBe(2);
   // パスキーでない・断られた
   await w.run(`navigator.credentials.get({ password: true })`);
   await w
     .run(`navigator.credentials.get({ publicKey: {}, fail: true })`)
     .catch(() => {});
   await flush();
-  assert.equal(w.events(), 2);
-  assert.equal(
-    (await w.run(`navigator.credentials.get({ publicKey: {} })`)).id,
+  expect(w.events()).toBe(2);
+  expect((await w.run(`navigator.credentials.get({ publicKey: {} })`)).id).toBe(
     "native",
   );
-  assert.equal(
-    w.run(`navigator.credentials.get === navigator.credentials.get`),
+  expect(w.run(`navigator.credentials.get === navigator.credentials.get`)).toBe(
     true,
   );
-  assert.equal(w.run(`navigator.credentials === navigator.credentials`), true);
+  expect(w.run(`navigator.credentials === navigator.credentials`)).toBe(true);
 });
 
 for (const [name, install] of [
@@ -1023,8 +996,8 @@ for (const [name, install] of [
       if (order === "after") w.run(install);
       const cred = await w.run(`navigator.credentials.get({ publicKey: {} })`);
       await flush();
-      assert.equal(cred.id, "manager", `${name} ${order}`);
-      assert.equal(w.events(), 1, `${name} ${order}`);
+      expect(cred.id, `${name} ${order}`).toBe("manager");
+      expect(w.events(), `${name} ${order}`).toBe(1);
     }
   });
 }
@@ -1035,15 +1008,15 @@ test("page.js は、受け手が入れ物そのものでない呼び方（Object
   const inherited = await w.run(
     `Object.create(navigator.credentials).get({ publicKey: {} })`,
   );
-  assert.equal(inherited.id, "native");
+  expect(inherited.id).toBe("native");
   // ほかの拡張機能が代入した後も、Proxy から読むと代入された関数が呼ばれる
   w.run(`navigator.credentials.get = ${manager};`);
   const proxied = await w.run(
     `new Proxy(navigator.credentials, {}).get({ publicKey: {} })`,
   );
-  assert.equal(proxied.id, "manager");
+  expect(proxied.id).toBe("manager");
   await flush();
-  assert.equal(w.events(), 2);
+  expect(w.events()).toBe(2);
 });
 
 test("page.js は、ほかの拡張機能の accessor がこちらの getter を呼び戻しても止まる", async () => {
@@ -1057,8 +1030,8 @@ test("page.js は、ほかの拡張機能の accessor がこちらの getter を
            }); }`);
   const cred = await w.run(`navigator.credentials.get({ publicKey: {} })`);
   await flush();
-  assert.equal(cred.id, "native");
-  assert.equal(w.events(), 1);
+  expect(cred.id).toBe("native");
+  expect(w.events()).toBe(1);
 });
 
 test("page.js は、ほかの拡張機能がこちらの包みを呼び戻しても 1 回だけ知らせる", async () => {
@@ -1070,42 +1043,42 @@ test("page.js は、ほかの拡張機能がこちらの包みを呼び戻して
   w.loadPage();
   const cred = await w.run(`navigator.credentials.get({ publicKey: {} })`);
   await flush();
-  assert.equal(cred.id, "native");
-  assert.equal(w.events(), 1);
+  expect(cred.id).toBe("native");
+  expect(w.events()).toBe(1);
 });
 
 test("Firefox の id は kisui-terminal の受け口が許すものと同じ", () => {
   const rs = readFileSync(join(dir, "../native/src/passkey.rs"), "utf8");
   const id = rs.match(/FIREFOX_EXTENSION_ID: &str = "([^"]+)"/)![1];
-  assert.equal(base.browser_specific_settings.gecko.id, id);
+  expect(base.browser_specific_settings.gecko.id).toBe(id);
 });
 
 test("host の権限は https だけで、頼み直す権限（background.js の ORIGINS）と同じ", () => {
   // http は持たない。Secure の付かない Cookie も https の権限で読める（background.js の ORIGINS の説明）
-  assert.deepEqual(base.host_permissions, ["https://*/*"]);
+  expect(base.host_permissions).toStrictEqual(["https://*/*"]);
   const origins = read("background.js").match(/const ORIGINS = (\[[^\]]*\]);/);
-  assert.ok(origins);
-  assert.deepEqual(JSON.parse(origins[1]), base.host_permissions);
+  expect(origins).toBeTruthy();
+  expect(JSON.parse(origins[1])).toStrictEqual(base.host_permissions);
 });
 
 test("受け口の名前は kisui-terminal のものと同じ", () => {
-  assert.deepEqual(
-    [...K.HOSTS],
-    ["dev.mm1995tk.kisui_terminal", "dev.mm1995tk.kisui_terminal_nightly"],
-  );
+  expect([...K.HOSTS]).toStrictEqual([
+    "dev.mm1995tk.kisui_terminal",
+    "dev.mm1995tk.kisui_terminal_nightly",
+  ]);
 });
 
 test("manifest は Firefox の形（background は scripts で、lib.js を先に読む）", () => {
-  assert.deepEqual(base.background, {
+  expect(base.background).toStrictEqual({
     scripts: ["lib.js", "background.js"],
   });
-  assert.equal(base.key, undefined);
+  expect(base.key).toBeUndefined();
 });
 
 test("訳は en と ja で同じ鍵を持ち、使う鍵がすべてある", () => {
   const en = JSON.parse(read("_locales/en/messages.json"));
   const ja = JSON.parse(read("_locales/ja/messages.json"));
-  assert.deepEqual(Object.keys(en).sort(), Object.keys(ja).sort());
+  expect(Object.keys(en).sort()).toStrictEqual(Object.keys(ja).sort());
   const used = new Set<string>();
   for (const m of JSON.stringify(base).matchAll(/__MSG_(\w+)__/g))
     used.add(m[1]);
@@ -1114,14 +1087,14 @@ test("訳は en と ja で同じ鍵を持ち、使う鍵がすべてある", () 
   )) {
     if (/^(error|action)/.test(m[1])) used.add(m[1]);
   }
-  for (const k of used) assert.ok(k in en, k);
+  for (const k of used) expect(k in en, k).toBeTruthy();
   // 名前と短い説明の長さの上限（長すぎるとストアが断る）
   for (const t of [en, ja]) {
-    assert.ok([...t.extensionName.message].length <= 75);
-    assert.ok(
+    expect([...t.extensionName.message].length <= 75).toBeTruthy();
+    expect(
       [...t.extensionDescription.message].length <= 132,
       t.extensionDescription.message,
-    );
+    ).toBeTruthy();
   }
 });
 
@@ -1146,8 +1119,8 @@ test("zip は読み戻せる", () => {
     { name: "d/b.json", data: Buffer.from("{}") },
   ]);
   const f = unzip(z);
-  assert.equal(f.get("a.txt")!.toString(), "hello");
-  assert.equal(f.get("d/b.json")!.toString(), "{}");
+  expect(f.get("a.txt")!.toString()).toBe("hello");
+  expect(f.get("d/b.json")!.toString()).toBe("{}");
 });
 
 test("build は firefox/ と zip を作り、manifest の指すファイルがそろう", () => {
@@ -1155,11 +1128,11 @@ test("build は firefox/ と zip を作り、manifest の指すファイルが�
   try {
     const made = build(out);
     const name = `kisui-terminal-firefox-${base.version}.zip`;
-    assert.equal(made, join(out, name));
-    assert.deepEqual(readdirSync(out).sort(), ["firefox", name]);
+    expect(made).toBe(join(out, name));
+    expect(readdirSync(out).sort()).toStrictEqual(["firefox", name]);
     const files = unzip(readFileSync(made));
     const m = JSON.parse(files.get("manifest.json")!.toString());
-    assert.deepEqual(m, base);
+    expect(m).toStrictEqual(base);
     const refs = [
       ...Object.values(m.icons as Record<string, string>),
       ...Object.values(m.action.default_icon as Record<string, string>),
@@ -1170,16 +1143,19 @@ test("build は firefox/ と zip を作り、manifest の指すファイルが�
       "_locales/ja/messages.json",
     ];
     for (const r of refs) {
-      assert.ok(files.has(r), r);
-      assert.ok(readdirSync(join(out, "firefox", dirname(r))).length > 0, r);
+      expect(files.has(r), r).toBeTruthy();
+      expect(
+        readdirSync(join(out, "firefox", dirname(r))).length > 0,
+        r,
+      ).toBeTruthy();
     }
     // zip の中身は apps/browser/extension/ のファイルそのもの
     for (const [f, data] of files)
-      assert.deepEqual(data, readFileSync(join(dir, f)), f);
+      expect(data, f).toStrictEqual(readFileSync(join(dir, f)));
     // 同じソースからは同じ zip
     const again = mkdtempSync(join(tmpdir(), "kisui-ext-"));
     try {
-      assert.deepEqual(readFileSync(made), readFileSync(build(again)));
+      expect(readFileSync(made)).toStrictEqual(readFileSync(build(again)));
     } finally {
       rmSync(again, { recursive: true, force: true });
     }
@@ -1195,8 +1171,8 @@ test("release-notes.json に manifest の版のリリースノートが英語と
   const v = JSON.parse(read("manifest.json")).version;
   for (const locale of ["en-US", "ja"]) {
     const text = notes[v]?.[locale];
-    assert.equal(typeof text, "string", `${v} の ${locale}`);
-    assert.ok(text.trim().length > 0, `${v} の ${locale}`);
+    expect(typeof text, `${v} の ${locale}`).toBe("string");
+    expect(text.trim().length > 0, `${v} の ${locale}`).toBeTruthy();
   }
 });
 
@@ -1204,7 +1180,7 @@ test("release-notes.json は拡張機能の zip に入らない", () => {
   const out = mkdtempSync(join(tmpdir(), "kisui-ext-"));
   try {
     const files = unzip(readFileSync(build(out)));
-    assert.ok(!files.has("release-notes.json"));
+    expect(!files.has("release-notes.json")).toBeTruthy();
   } finally {
     rmSync(out, { recursive: true, force: true });
   }

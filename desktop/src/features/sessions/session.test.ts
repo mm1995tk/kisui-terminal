@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type {
   AttachInfo,
@@ -27,9 +26,12 @@ describe("Session", () => {
     await new Promise((r) => setTimeout(r, 10));
 
     const hellos = f.sent.filter((x) => x.msg.method === "session.hello");
-    assert.equal(hellos[0].msg.params.resume, undefined);
-    assert.deepEqual(hellos[1].msg.params.resume, { serverId: "A", rev: 3 });
-    assert.ok(states.includes("reconnecting"));
+    expect(hellos[0].msg.params.resume).toBeUndefined();
+    expect(hellos[1].msg.params.resume).toStrictEqual({
+      serverId: "A",
+      rev: 3,
+    });
+    expect(states.includes("reconnecting")).toBeTruthy();
     await s.close();
   });
 
@@ -41,7 +43,7 @@ describe("Session", () => {
     f.drop(connectedId(f));
     await waitFor(s, (st) => st.kind === "reconnecting");
     await waitFor(s, (st) => st.kind === "connected");
-    assert.equal(s.connection?.hello.serverId, "B");
+    expect(s.connection?.hello.serverId).toBe("B");
     await s.close();
   });
 
@@ -50,11 +52,11 @@ describe("Session", () => {
     const s = new Session(f.api, "h", { ...fast, maxAttempts: 3 });
     s.start();
     const st = await waitFor(s, (x) => x.kind === "failed");
-    assert.match((st as { message: string }).message, /refused/);
-    assert.equal(f.connects, 3);
+    expect((st as { message: string }).message).toMatch(/refused/);
+    expect(f.connects).toBe(3);
     s.retry();
     await waitFor(s, (x) => x.kind === "failed");
-    assert.equal(f.connects, 6);
+    expect(f.connects).toBe(6);
   });
 
   it("設定の誤りで kisui serve が動かなければ、つなぎ直さずに理由を出し、retry でつなぎ直す", async () => {
@@ -62,8 +64,8 @@ describe("Session", () => {
     const s = new Session(f.api, "h", fast);
     s.start();
     const st = await waitFor(s, (x) => x.kind === "failed");
-    assert.match((st as { message: string }).message, /refused/);
-    assert.equal(f.connects, 1);
+    expect((st as { message: string }).message).toMatch(/refused/);
+    expect(f.connects).toBe(1);
     s.retry();
     await waitFor(s, (x) => x.kind === "connected");
     await s.close();
@@ -85,7 +87,7 @@ describe("Session", () => {
     await waitFor(s, (st) => st.kind === "reconnecting");
     silent = false;
     await waitFor(s, (st) => st.kind === "connected");
-    assert.ok(f.connects >= 2);
+    expect(f.connects >= 2).toBeTruthy();
     await s.close();
   });
 
@@ -103,7 +105,7 @@ describe("Session", () => {
     f.drop(id);
     await waitFor(s, (st) => st.kind === "superseded");
     await new Promise((r) => setTimeout(r, 30));
-    assert.equal(f.connects, 1);
+    expect(f.connects).toBe(1);
   });
 
   it("session.superseded を受けたら、shj が閉じ損ねても閉じて、引き継いだ kisui-terminal を状態に載せる", async () => {
@@ -121,10 +123,10 @@ describe("Session", () => {
       params: { by },
     });
     const st = await waitFor(s, (x) => x.kind === "superseded");
-    assert.deepEqual(st, { kind: "superseded", by });
-    assert.equal(s.connection, undefined);
+    expect(st).toStrictEqual({ kind: "superseded", by });
+    expect(s.connection).toBeUndefined();
     await new Promise((r) => setTimeout(r, 30));
-    assert.equal(f.connects, 1, "自動では取り返さない");
+    expect(f.connects, "自動では取り返さない").toBe(1);
   });
 
   it("引き継がれた後に retry すると、resume を付けてつなぎ直す", async () => {
@@ -141,9 +143,12 @@ describe("Session", () => {
     await waitFor(s, (st) => st.kind === "superseded");
     s.retry();
     await waitFor(s, (st) => st.kind === "connected");
-    assert.equal(f.connects, 2);
+    expect(f.connects).toBe(2);
     const hellos = f.sent.filter((x) => x.msg.method === "session.hello");
-    assert.deepEqual(hellos[1].msg.params.resume, { serverId: "A", rev: 3 });
+    expect(hellos[1].msg.params.resume).toStrictEqual({
+      serverId: "A",
+      rev: 3,
+    });
     await s.close();
   });
 
@@ -159,9 +164,9 @@ describe("Session", () => {
     });
     s.start();
     const st = await waitFor(s, (x) => x.kind === "superseded");
-    assert.deepEqual(st, { kind: "superseded" });
+    expect(st).toStrictEqual({ kind: "superseded" });
     await new Promise((r) => setTimeout(r, 60));
-    assert.equal(f.connects, 1);
+    expect(f.connects).toBe(1);
   });
 });
 
@@ -174,10 +179,10 @@ describe("待ち時間と閉じる", () => {
       s,
       (st) => st.kind === "connecting" && st.retryAt !== undefined,
     );
-    assert.equal((w as { attempt: number }).attempt, 2);
+    expect((w as { attempt: number }).attempt).toBe(2);
     s.retryNow();
     await waitFor(s, (st) => st.kind === "connected");
-    assert.equal(f.connects, 2);
+    expect(f.connects).toBe(2);
     await s.close();
   });
 
@@ -189,8 +194,8 @@ describe("待ち時間と閉じる", () => {
     await s.close();
     const n = f.connects;
     await new Promise((r) => setTimeout(r, 80));
-    assert.equal(f.connects, n);
-    assert.equal(s.state.kind, "closed");
+    expect(f.connects).toBe(n);
+    expect(s.state.kind).toBe("closed");
   });
 });
 
@@ -212,7 +217,7 @@ describe("機能の要求と知らせ", () => {
     emit(before, "update.check", "u1");
     emit(before, "mic.stop", "m1");
     await settle();
-    assert.deepEqual(got.splice(0), ["first u1", "second u1", "mic m1"]);
+    expect(got.splice(0)).toStrictEqual(["first u1", "second u1", "mic m1"]);
 
     f.drop(before);
     await waitFor(s, (st) => st.kind === "reconnecting");
@@ -221,7 +226,7 @@ describe("機能の要求と知らせ", () => {
     emit(before, "update.check", "late"); // 前の接続から遅れて届いたもの
     emit(connectedId(f), "update.check", "u2");
     await settle();
-    assert.deepEqual(got, ["second u2"]);
+    expect(got).toStrictEqual(["second u2"]);
     await s.close();
   });
 
@@ -237,22 +242,26 @@ describe("機能の要求と知らせ", () => {
     await waitFor(s, (st) => st.kind === "connected");
     s.notify("pane.opened", { id: "o1", termId: "t9" });
     await settle();
-    assert.deepEqual(sent(), [{ id: "o1", termId: "t9" }]);
+    expect(sent()).toStrictEqual([{ id: "o1", termId: "t9" }]);
     await s.close();
     s.notify("pane.opened", { id: "o2", error: "no" });
     await settle();
-    assert.equal(sent().length, 1);
+    expect(sent().length).toBe(1);
   });
 
   it("要るものを持たない古い serve には、要求を送らずに投げる", async () => {
     const f = fakeNative({ serverIds: ["A"] });
     const s = new Session(f.api, "h", fast);
-    await assert.rejects(s.request("pane.run", { cmd: "list" }, "pane.run"));
+    await expect(
+      s.request("pane.run", { cmd: "list" }, "pane.run"),
+    ).rejects.toThrow();
     s.start();
     await waitFor(s, (st) => st.kind === "connected");
-    assert.equal(s.has("pane.run"), false);
-    await assert.rejects(s.request("pane.run", { cmd: "list" }, "pane.run"));
-    assert.equal(f.sent.filter((x) => x.msg.method === "pane.run").length, 0);
+    expect(s.has("pane.run")).toBe(false);
+    await expect(
+      s.request("pane.run", { cmd: "list" }, "pane.run"),
+    ).rejects.toThrow();
+    expect(f.sent.filter((x) => x.msg.method === "pane.run").length).toBe(0);
     await s.close();
   });
 });
@@ -263,10 +272,10 @@ describe("kisui が無いリモート", () => {
     const s = new Session(f.api, "h", fast);
     s.start();
     const st = await waitFor(s, (x) => x.kind === "needs-install");
-    assert.equal(st.kind === "needs-install" && st.plan.version, "0.0.0");
+    expect(st.kind === "needs-install" && st.plan.version).toBe("0.0.0");
     await new Promise((r) => setTimeout(r, 30));
-    assert.equal(f.connects, 1, "つなぎ直しを繰り返さない");
-    assert.deepEqual(f.installs, [], "聞く前に入れない");
+    expect(f.connects, "つなぎ直しを繰り返さない").toBe(1);
+    expect(f.installs, "聞く前に入れない").toStrictEqual([]);
     await s.close();
   });
 
@@ -276,10 +285,10 @@ describe("kisui が無いリモート", () => {
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
     const done = s.install();
-    assert.equal(s.state.kind, "installing");
+    expect(s.state.kind).toBe("installing");
     await done;
     await waitFor(s, (x) => x.kind === "connected");
-    assert.deepEqual(f.installs, ["h"]);
+    expect(f.installs).toStrictEqual(["h"]);
     await s.close();
   });
 
@@ -292,11 +301,11 @@ describe("kisui が無いリモート", () => {
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
     await s.install();
-    assert.ok(
+    expect(
       s.state.kind === "needs-install" &&
         s.state.error?.includes("SHA-256 mismatch"),
-    );
-    assert.equal(f.connects, 1);
+    ).toBeTruthy();
+    expect(f.connects).toBe(1);
     await s.close();
   });
 
@@ -306,11 +315,11 @@ describe("kisui が無いリモート", () => {
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
     s.declineInstall();
-    assert.equal(s.state.kind, "failed");
-    assert.deepEqual(f.installs, []);
+    expect(s.state.kind).toBe("failed");
+    expect(f.installs).toStrictEqual([]);
     s.retry();
     await waitFor(s, (x) => x.kind === "needs-install");
-    assert.deepEqual(f.installs, []);
+    expect(f.installs).toStrictEqual([]);
     await s.close();
   });
 
@@ -320,7 +329,7 @@ describe("kisui が無いリモート", () => {
     s.start();
     await waitFor(s, (x) => x.kind === "connected");
     await s.install();
-    assert.deepEqual(f.installs, []);
+    expect(f.installs).toStrictEqual([]);
     await s.close();
   });
 });
@@ -332,13 +341,13 @@ describe("入れている最中に切る", () => {
     s.start();
     await waitFor(s, (x) => x.kind === "needs-install");
     void s.install();
-    assert.equal(s.state.kind, "installing");
+    expect(s.state.kind).toBe("installing");
     await s.close();
-    assert.deepEqual(f.cancels, f.installIds);
-    assert.equal(f.cancels.length, 1);
+    expect(f.cancels).toStrictEqual(f.installIds);
+    expect(f.cancels.length).toBe(1);
     f.hang.forEach((h) => h());
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(s.state.kind, "closed", "取り消しの失敗で状態を戻さない");
+    expect(s.state.kind, "取り消しの失敗で状態を戻さない").toBe("closed");
   });
 });
 
@@ -367,19 +376,21 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
       s,
       (x) => x.kind === "connected" && x.hello.shj.version === "2",
     );
-    assert.equal((st as { handoverError?: string }).handoverError, undefined);
-    assert.deepEqual(
-      handovers(f).map((x) => x.msg.params),
-      [{ executable: attach.executable, env: attach.env }],
-    );
+    expect((st as { handoverError?: string }).handoverError).toBeUndefined();
+    expect(handovers(f).map((x) => x.msg.params)).toStrictEqual([
+      { executable: attach.executable, env: attach.env },
+    ]);
     // 切り替えている間は switching が付き、古い serve では connected にならない
-    assert.ok(
+    expect(
       states.some((x) => x.kind === "connecting" && x.switching === true),
-    );
-    assert.equal(states.filter((x) => x.kind === "connected").length, 1);
+    ).toBeTruthy();
+    expect(states.filter((x) => x.kind === "connected").length).toBe(1);
     const hellos = f.sent.filter((x) => x.msg.method === "session.hello");
-    assert.equal(hellos.length, 2);
-    assert.deepEqual(hellos[1].msg.params.resume, { serverId: "A", rev: 3 });
+    expect(hellos.length).toBe(2);
+    expect(hellos[1].msg.params.resume).toStrictEqual({
+      serverId: "A",
+      rev: 3,
+    });
     await s.close();
   });
 
@@ -393,25 +404,24 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     const s = new Session(f.api, "h", fast);
     s.start();
     const st = await waitFor(s, (x) => x.kind === "connected");
-    assert.equal(st.kind, "connected");
+    expect(st.kind).toBe("connected");
     if (st.kind !== "connected") return;
-    assert.equal(st.hello.shj.version, "1");
-    assert.match(st.handoverError ?? "", /exec format error/);
+    expect(st.hello.shj.version).toBe("1");
+    expect(st.handoverError ?? "").toMatch(/exec format error/);
     // 古い serve のまま使える
-    assert.deepEqual(
+    expect(
       await s.request("app.send", {
         workspaceId: "w-A",
         id: "a",
         messages: [],
       }),
-      {},
-    );
+    ).toStrictEqual({});
     // 切れてつなぎ直しても、もう一度は頼まない
     f.drop(connectedId(f));
     await waitFor(s, (x) => x.kind === "reconnecting");
     await waitFor(s, (x) => x.kind === "connected");
-    assert.equal(handovers(f).length, 1);
-    assert.equal(f.connects, 2);
+    expect(handovers(f).length).toBe(1);
+    expect(f.connects).toBe(2);
     await s.close();
   });
 
@@ -425,9 +435,9 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     const s = new Session(f.api, "h", fast);
     s.start();
     const st = await waitFor(s, (x) => x.kind === "connected");
-    assert.equal(st.kind === "connected" && st.handoverError, undefined);
-    assert.equal(handovers(f).length, 1);
-    assert.equal(f.connects, 2);
+    expect(st.kind === "connected" && st.handoverError).toBeUndefined();
+    expect(handovers(f).length).toBe(1);
+    expect(f.connects).toBe(2);
     await s.close();
   });
 
@@ -443,24 +453,24 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     s.onState((st) => states.push(st));
     s.start();
     const st = await waitFor(s, (x) => x.kind === "connected");
-    assert.equal(st.kind === "connected" && st.hello.shj.version, "1");
-    assert.equal(st.kind === "connected" && st.handoverError, undefined);
-    assert.equal(handovers(f).length, 1);
-    assert.equal(f.connects, 2);
+    expect(st.kind === "connected" && st.hello.shj.version).toBe("1");
+    expect(st.kind === "connected" && st.handoverError).toBeUndefined();
+    expect(handovers(f).length).toBe(1);
+    expect(f.connects).toBe(2);
     // 時間切れのあとのつなぎ直しには switching が付かない
     const after = states.filter(
       (x) =>
         (x.kind === "connecting" || x.kind === "reconnecting") &&
         /timed out/.test(x.reason ?? ""),
     );
-    assert.ok(after.length > 0);
-    assert.ok(
+    expect(after.length > 0).toBeTruthy();
+    expect(
       after.every(
         (x) =>
           (x.kind === "connecting" || x.kind === "reconnecting") &&
           x.switching === undefined,
       ),
-    );
+    ).toBeTruthy();
     await s.close();
   });
 
@@ -476,22 +486,22 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
     s.onState((st) => states.push(st));
     s.start();
     const st = await waitFor(s, (x) => x.kind === "connected");
-    assert.equal(st.kind === "connected" && st.hello.shj.version, "2");
-    assert.equal(st.kind === "connected" && st.hello.protocol.major, 5);
-    assert.equal(handovers(f).length, 1);
-    assert.deepEqual(
+    expect(st.kind === "connected" && st.hello.shj.version).toBe("2");
+    expect(st.kind === "connected" && st.hello.protocol.major).toBe(5);
+    expect(handovers(f).length).toBe(1);
+    expect(
       f.sent
         .filter((x) => x.msg.method === "session.hello")
         .map((x) => x.msg.params.protocol.major),
-      [5, 4, 5],
-    );
+    ).toStrictEqual([5, 4, 5]);
     // 古い serve では connected にならず、切り替えのほかは何も頼まない
-    assert.equal(states.filter((x) => x.kind === "connected").length, 1);
+    expect(states.filter((x) => x.kind === "connected").length).toBe(1);
     const old = f.sent.filter((x) => x.id === f.sent[0]!.id);
-    assert.deepEqual(
-      old.map((x) => x.msg.method),
-      ["session.hello", "session.hello", "server.handover"],
-    );
+    expect(old.map((x) => x.msg.method)).toStrictEqual([
+      "session.hello",
+      "session.hello",
+      "server.handover",
+    ]);
     await s.close();
   });
 
@@ -515,10 +525,10 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
       s.onState((st) => states.push(st));
       s.start();
       const st = await waitFor(s, (x) => x.kind === "failed");
-      assert.match(st.kind === "failed" ? st.message : "", want);
-      assert.ok(!states.some((x) => x.kind === "connected"));
-      assert.equal(f.connects, 1, "つなぎ直しを繰り返さない");
-      assert.equal(s.connection, undefined);
+      expect(st.kind === "failed" ? st.message : "").toMatch(want);
+      expect(!states.some((x) => x.kind === "connected")).toBeTruthy();
+      expect(f.connects, "つなぎ直しを繰り返さない").toBe(1);
+      expect(s.connection).toBeUndefined();
       await s.close();
     }
   });
@@ -536,7 +546,7 @@ describe("新しい版の kisui serve への切り替え（#8）", () => {
       const s = new Session(f.api, "h", fast);
       s.start();
       await waitFor(s, (x) => x.kind === "connected");
-      assert.equal(handovers(f).length, 0);
+      expect(handovers(f).length).toBe(0);
       await s.close();
     }
   });
@@ -556,34 +566,30 @@ describe("needsHandover", () => {
   });
 
   it("version か commit が違えば切り替える（nightly どうしは commit で見分ける）", () => {
-    assert.equal(
+    expect(
       needsHandover({
         hello: hello("0.2.0", "abc"),
         attach: a("0.2.0", "abc"),
       }),
-      false,
-    );
-    assert.equal(
+    ).toBe(false);
+    expect(
       needsHandover({
         hello: hello("0.2.0", "abc"),
         attach: a("0.2.0", "def"),
       }),
-      true,
-    );
-    assert.equal(
+    ).toBe(true);
+    expect(
       needsHandover({
         hello: hello("0.1.0", "abc"),
         attach: a("0.2.0", "abc"),
       }),
-      true,
-    );
-    assert.equal(
+    ).toBe(true);
+    expect(
       needsHandover({
         hello: hello("0.1.0", "abc", []),
         attach: a("0.2.0", "abc"),
       }),
-      false,
-    );
-    assert.equal(needsHandover({ hello: hello("0.1.0", "abc") }), false);
+    ).toBe(false);
+    expect(needsHandover({ hello: hello("0.1.0", "abc") })).toBe(false);
   });
 });

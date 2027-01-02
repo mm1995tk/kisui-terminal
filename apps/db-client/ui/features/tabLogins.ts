@@ -1,5 +1,5 @@
 // SET を実行した DB のタブに、kisui serve が残しているログイン（apps/db-client/backend/tab.go）を、Window の側で覚える。画面にも Solid にも
-// 触らない（node --test で確かめられる）。
+// 触らない。
 // kisui serve は、ふつう文ごとにログインし直すので、SET の変数は次の文に続かない（MySQL では NULL になり、SELECT が 0 件になる）。
 // db.query にタブの id を付けると、SET のあとのログインが、同じタブの次の文のために残る。
 // 残っているつもりで送った文は、ログインが無くなっていたら、kisui serve が実行せずに断る（login_closed）。

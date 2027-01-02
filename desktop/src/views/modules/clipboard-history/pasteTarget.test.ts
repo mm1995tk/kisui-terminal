@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
+import { expect, test } from "vitest";
 
 import { focusedPasteTarget, registerPasteTarget } from "./pasteTarget.ts";
 
@@ -18,15 +17,15 @@ test("登録した欄の中の要素なら、その欄の paste を返す", () =
   const off2 = registerPasteTarget(fakeHost([b]), (t) => pasted.push("2" + t));
   focusedPasteTarget(b as Element)?.("x");
   focusedPasteTarget(a as Element)?.("y");
-  assert.deepEqual(pasted, ["2x", "1y"]);
+  expect(pasted).toStrictEqual(["2x", "1y"]);
   off1();
   off2();
 });
 
 test("どの欄の中でもなければ undefined", () => {
   const off = registerPasteTarget(fakeHost([]), () => {});
-  assert.equal(focusedPasteTarget({} as Element), undefined);
-  assert.equal(focusedPasteTarget(null), undefined);
+  expect(focusedPasteTarget({} as Element)).toBeUndefined();
+  expect(focusedPasteTarget(null)).toBeUndefined();
   off();
 });
 
@@ -34,5 +33,5 @@ test("登録を外した欄には返さない", () => {
   const a = {};
   const off = registerPasteTarget(fakeHost([a]), () => {});
   off();
-  assert.equal(focusedPasteTarget(a as Element), undefined);
+  expect(focusedPasteTarget(a as Element)).toBeUndefined();
 });

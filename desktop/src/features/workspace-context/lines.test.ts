@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { ContextItem } from "./items.ts";
 import { contextLines } from "./lines.ts";
@@ -15,16 +14,16 @@ describe("contextLines（Workspace context と Global context の選べる行）
     for (const workspace of [[], [url(1)], [url(1), url(2)]]) {
       for (const global of [[], [url(3)], [url(3), url(4)]]) {
         const { all, from } = contextLines(workspace, global);
-        assert.deepEqual(all[from.workspace], {
+        expect(all[from.workspace]).toStrictEqual({
           scope: "workspace",
           ...(workspace[0] && { item: workspace[0] }),
         });
-        assert.deepEqual(all[from.global], {
+        expect(all[from.global]).toStrictEqual({
           scope: "global",
           ...(global[0] && { item: global[0] }),
         });
-        assert.equal(from.global, Math.max(1, workspace.length));
-        assert.equal(all.length, from.global + Math.max(1, global.length));
+        expect(from.global).toBe(Math.max(1, workspace.length));
+        expect(all.length).toBe(from.global + Math.max(1, global.length));
       }
     }
   });

@@ -10,10 +10,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && node --test \"tools/checks/window/*.test.ts\" \"ui-kit/**/*.test.ts\" \"desktop/src/**/*.test.ts\" \"apps/*/{ui,gui/frontend}/**/*.test.ts\"",
+    "test": "node node_modules/typescript/bin/tsc -p apps/browser/extension && vitest run",
     "lint": "oxlint --deny-warnings desktop/src ui-kit apps",
     "typecheck:extension": "node node_modules/typescript/bin/tsc -p apps/browser/extension",
-    "test:extension": "node --test \"apps/browser/extension/**/*.test.ts\"",
+    "test:extension": "vitest run apps/browser/extension",
     "build:extension": "node apps/browser/extension/build.mjs",
     "build": "node node_modules/typescript/bin/tsc --noEmit && vite build",
     "tauri": "tauri",
@@ -36,7 +36,8 @@
     "storybook-solidjs-vite": "11.0.3",
     "typescript": "7.1.2",
     "vite": "8.4.6",
-    "vite-plugin-solid": "2.11.17"
+    "vite-plugin-solid": "2.11.17",
+    "vitest": "5.1.2"
   },
   "overrides": {
     "babel-plugin-jsx-dom-expressions": {

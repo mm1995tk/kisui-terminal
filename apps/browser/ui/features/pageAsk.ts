@@ -1,6 +1,6 @@
 // 内蔵ブラウザのページが出す問い（`alert()`・`confirm()`・`prompt()`）。native 側が、ページを止めて画面に知らせ、人の答えをページに返す
 // （apps/browser/native/src/browser_dialog.rs。決まりは docs/design/browser-and-proxy.md の「ページの問い」）。
-// DOM も Tauri も使わない（node --test で確かめられる）。
+// DOM も Tauri も使わない。
 import { T } from "../i18n/index.ts";
 
 /** ページの問い 1 つ。答えるまで、そのページのスクリプトは止まっている。 */

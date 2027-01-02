@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import {
   dragPosition,
@@ -18,24 +17,24 @@ const items = [
 describe("dropBefore", () => {
   // 高さ 20 の行が上端 0・20・40 にある（隣の行の 4 分の 1 は 5px）
   it("上へ動かすとき、行の下端から 4 分の 1 に上端が入ると、その行の前に入る", () => {
-    assert.equal(dropBefore(items, "x", 14), "a");
-    assert.equal(dropBefore(items, "x", 15), "b");
-    assert.equal(dropBefore(items, "x", 34), "b");
-    assert.equal(dropBefore(items, "x", 35), "c");
+    expect(dropBefore(items, "x", 14)).toBe("a");
+    expect(dropBefore(items, "x", 15)).toBe("b");
+    expect(dropBefore(items, "x", 34)).toBe("b");
+    expect(dropBefore(items, "x", 35)).toBe("c");
   });
   it("下へ動かすとき、行の上端から 4 分の 1 に下端が入ると、その行はよける", () => {
-    assert.equal(dropBefore(items, "x", 4, true), "a");
-    assert.equal(dropBefore(items, "x", 5, true), "b");
-    assert.equal(dropBefore(items, "x", 24, true), "b");
-    assert.equal(dropBefore(items, "x", 25, true), "c");
+    expect(dropBefore(items, "x", 4, true)).toBe("a");
+    expect(dropBefore(items, "x", 5, true)).toBe("b");
+    expect(dropBefore(items, "x", 24, true)).toBe("b");
+    expect(dropBefore(items, "x", 25, true)).toBe("c");
   });
   it("どの行も越えていなければ、一番後ろ（null）", () => {
-    assert.equal(dropBefore(items, "x", 80), null);
-    assert.equal(dropBefore(items, "x", 80, true), null);
+    expect(dropBefore(items, "x", 80)).toBeNull();
+    expect(dropBefore(items, "x", 80, true)).toBeNull();
   });
   it("動かしている行は数えない", () => {
-    assert.equal(dropBefore(items, "b", 20), "c");
-    assert.equal(dropBefore(items, "c", 80), null);
+    expect(dropBefore(items, "b", 20)).toBe("c");
+    expect(dropBefore(items, "c", 80)).toBeNull();
   });
 });
 
@@ -49,28 +48,28 @@ describe("dropTop", () => {
   const at = (self: string, before: string | null) =>
     dropTop(slots, self, before, layoutShifts(slots, self, before));
   it("元の場所に落とすなら、元の上端", () => {
-    assert.equal(at("b", "c"), 24);
-    assert.equal(at("d", null), 72);
+    expect(at("b", "c")).toBe(24);
+    expect(at("d", null)).toBe(72);
   });
   it("下へ落とすと、前の行が空けた場所の上端", () => {
-    assert.equal(at("a", "c"), 24);
-    assert.equal(at("a", null), 72);
+    expect(at("a", "c")).toBe(24);
+    expect(at("a", null)).toBe(72);
   });
   it("上へ落とすと、その行がいた場所の上端", () => {
-    assert.equal(at("d", "b"), 24);
-    assert.equal(at("d", "a"), 0);
+    expect(at("d", "b")).toBe(24);
+    expect(at("d", "a")).toBe(0);
   });
 });
 
 describe("edgeScroll", () => {
   it("端から離れていれば 0", () => {
-    assert.equal(edgeScroll(200, 0, 400), 0);
+    expect(edgeScroll(200, 0, 400)).toBe(0);
   });
   it("上の端に寄ると負、下の端に寄ると正で、端に近いほど速い", () => {
-    assert.ok(edgeScroll(20, 0, 400) < 0);
-    assert.ok(edgeScroll(380, 0, 400) > 0);
-    assert.ok(edgeScroll(0, 0, 400) < edgeScroll(20, 0, 400));
-    assert.ok(edgeScroll(400, 0, 400) > edgeScroll(380, 0, 400));
+    expect(edgeScroll(20, 0, 400) < 0).toBeTruthy();
+    expect(edgeScroll(380, 0, 400) > 0).toBeTruthy();
+    expect(edgeScroll(0, 0, 400) < edgeScroll(20, 0, 400)).toBeTruthy();
+    expect(edgeScroll(400, 0, 400) > edgeScroll(380, 0, 400)).toBeTruthy();
   });
 });
 
@@ -85,41 +84,45 @@ describe("layoutShifts", () => {
   const obj = (m: Map<string, number>) => Object.fromEntries(m);
 
   it("元の場所のままなら、だれもよけない", () => {
-    assert.deepEqual(obj(layoutShifts(slots, "b", "c")), { a: 0, c: 0, d: 0 });
+    expect(obj(layoutShifts(slots, "b", "c"))).toStrictEqual({
+      a: 0,
+      c: 0,
+      d: 0,
+    });
   });
   it("下へ動かすと、間にある行が 1 行分（行間も）上へよける", () => {
-    assert.deepEqual(obj(layoutShifts(slots, "a", "d")), {
+    expect(obj(layoutShifts(slots, "a", "d"))).toStrictEqual({
       b: -24,
       c: -24,
       d: 0,
     });
-    assert.deepEqual(obj(layoutShifts(slots, "a", null)), {
+    expect(obj(layoutShifts(slots, "a", null))).toStrictEqual({
       b: -24,
       c: -24,
       d: -24,
     });
   });
   it("上へ動かすと、間にある行が 1 行分下へよける", () => {
-    assert.deepEqual(obj(layoutShifts(slots, "d", "b")), {
+    expect(obj(layoutShifts(slots, "d", "b"))).toStrictEqual({
       a: 0,
       b: 24,
       c: 24,
     });
-    assert.deepEqual(obj(layoutShifts(slots, "c", "a")), {
+    expect(obj(layoutShifts(slots, "c", "a"))).toStrictEqual({
       a: 24,
       b: 24,
       d: 0,
     });
   });
   it("一番後ろの行は、前の行との間を行間として使う", () => {
-    assert.deepEqual(obj(layoutShifts(slots, "d", "a")), {
+    expect(obj(layoutShifts(slots, "d", "a"))).toStrictEqual({
       a: 24,
       b: 24,
       c: 24,
     });
   });
   it("動かす行しか無ければ何も返さない", () => {
-    assert.equal(layoutShifts([slots[0]!], "a", null).size, 0);
+    expect(layoutShifts([slots[0]!], "a", null).size).toBe(0);
   });
 });
 
@@ -131,12 +134,12 @@ describe("dragPosition", () => {
     { key: "c", top: 88, height: 20, mid: 98, span: 20 },
   ];
   it("上へは上端、下へは下端を比べる", () => {
-    assert.deepEqual(dragPosition(slots, "b", -10, false), {
+    expect(dragPosition(slots, "b", -10, false)).toStrictEqual({
       shift: -10,
       probe: 54,
       down: false,
     });
-    assert.deepEqual(dragPosition(slots, "a", 20, false), {
+    expect(dragPosition(slots, "a", 20, false)).toStrictEqual({
       shift: 20,
       probe: 80,
       down: true,
@@ -144,17 +147,17 @@ describe("dragPosition", () => {
   });
   it("背の高い行は、下端が下の行の 4 分の 1 に入るまで、下の行がよけない", () => {
     const p = dragPosition(slots, "a", 4, false)!;
-    assert.equal(dropBefore(slots, "a", p.probe, p.down), "b");
+    expect(dropBefore(slots, "a", p.probe, p.down)).toBe("b");
     const q = dragPosition(slots, "a", 10, false)!;
-    assert.equal(dropBefore(slots, "a", q.probe, q.down), "c");
+    expect(dropBefore(slots, "a", q.probe, q.down)).toBe("c");
   });
   it("confine なら、全部の行の上端から下端までの内に収める", () => {
-    assert.equal(dragPosition(slots, "b", -500, true)!.shift, -64);
-    assert.equal(dragPosition(slots, "b", 500, true)!.shift, 24);
-    assert.equal(dragPosition(slots, "b", 500, false)!.shift, 500);
+    expect(dragPosition(slots, "b", -500, true)!.shift).toBe(-64);
+    expect(dragPosition(slots, "b", 500, true)!.shift).toBe(24);
+    expect(dragPosition(slots, "b", 500, false)!.shift).toBe(500);
   });
   it("つかんだ行が無ければ null", () => {
-    assert.equal(dragPosition(slots, "x", 0, false), null);
+    expect(dragPosition(slots, "x", 0, false)).toBeNull();
   });
 });
 
@@ -166,7 +169,7 @@ describe("dragPosition: 一番上へ動かす", () => {
   ];
   it("confine で一番上に止めても、一番上の行の前に入れる", () => {
     const p = dragPosition(tabs, "b", -500, true)!;
-    assert.equal(p.shift, -21);
-    assert.equal(dropBefore(tabs, "b", p.probe, p.down), "a");
+    expect(p.shift).toBe(-21);
+    expect(dropBefore(tabs, "b", p.probe, p.down)).toBe("a");
   });
 });

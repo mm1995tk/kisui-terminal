@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ToEditor } from "../../schema/wire.ts";
 import type { EditorUi } from "./context.ts";
@@ -61,8 +60,12 @@ function text(link?: string) {
 }
 
 describe("trackPointer", () => {
-  beforeEach(() => mock.timers.enable({ apis: ["setTimeout", "setInterval"] }));
-  afterEach(() => mock.timers.reset());
+  beforeEach(() =>
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    }),
+  );
+  afterEach(() => vi.useRealTimers());
 
   it("押す・引く・離すを、行と桁で送る。文章の外では、同じ drag を送り直す", () => {
     const t = text();
@@ -70,10 +73,10 @@ describe("trackPointer", () => {
     t.on("pointermove", 12, 12);
     t.on("pointermove", 20, 30);
     t.on("pointermove", 20, 120);
-    mock.timers.tick(100);
+    vi.advanceTimersByTime(100);
     t.on("pointerup", 20, 120);
-    mock.timers.tick(1000);
-    assert.deepEqual(t.sent, [
+    vi.advanceTimersByTime(1000);
+    expect(t.sent).toStrictEqual([
       "press 1:1",
       "drag 3:2",
       "drag 12:2",
@@ -89,7 +92,7 @@ describe("trackPointer", () => {
     t.on("pointerup", 14, 10);
     t.on("pointerdown", 15, 10);
     t.on("pointerup", 15, 10);
-    assert.deepEqual(t.sent, [
+    expect(t.sent).toStrictEqual([
       "press 1:1",
       "release 1:1",
       "press 1:1 right",
@@ -105,7 +108,7 @@ describe("trackPointer", () => {
     t.on("pointermove", 20, 40);
     t.scrolled(103);
     t.on("pointermove", 20, 50);
-    assert.deepEqual(t.sent, [
+    expect(t.sent).toStrictEqual([
       "press 1:1",
       "view 100",
       "drag 3:2",
@@ -121,9 +124,9 @@ describe("trackPointer", () => {
     t.on("pointermove", 20, 120);
     t.off();
     t.on("pointerup", 20, 120);
-    mock.timers.tick(1000);
-    assert.deepEqual(t.sent, ["press 1:1", "drag 12:2", "release 12:2"]);
-    assert.deepEqual(t.opened, []);
+    vi.advanceTimersByTime(1000);
+    expect(t.sent).toStrictEqual(["press 1:1", "drag 12:2", "release 12:2"]);
+    expect(t.opened).toStrictEqual([]);
   });
 
   it("リンクは、引かずに離したときだけ開く", () => {
@@ -135,6 +138,6 @@ describe("trackPointer", () => {
     t.on("pointerup", 40, 10);
     t.on("pointerdown", 10, 10);
     t.on("pointercancel", 10, 10);
-    assert.deepEqual(t.opened, ["https://example.com/"]);
+    expect(t.opened).toStrictEqual(["https://example.com/"]);
   });
 });

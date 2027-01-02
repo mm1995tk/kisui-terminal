@@ -1,6 +1,6 @@
 // キーの書き方（"Cmd+Shift+D" のような文字列）と、KeyboardEvent がそれに当たるかの判定。
 // コマンドの表（commands.ts）が、Shortcut を文字列で持ち、案内の表示と実際の判定の両方にこれを使う。
-// DOM には触らない（node --test で確かめられる）。
+// DOM には触らない。
 
 import { isComposingKey } from "#ui-kit/ime.ts";
 import { T } from "../../i18n/index.ts";

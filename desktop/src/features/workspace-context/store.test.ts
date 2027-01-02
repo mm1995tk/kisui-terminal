@@ -1,19 +1,9 @@
 // Workspace context（#607）の持ち物（store.ts）の、読むのと書き換えるのが重なったときの動き。
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { assert, describe, expect, it } from "vitest";
 
 import { GLOBAL, type ContextItem } from "./items.ts";
 import type { Looking, WorkspaceContextOs } from "./store.ts";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createWorkspaceContext } = await import("./store.ts");
 
 const GID = "g0123456789";
@@ -110,9 +100,9 @@ function start(
 describe("Workspace context の持ち物", () => {
   it("itemsNow：最初に聞かれたときに読み始め、読めなくても、聞かれるたびには読み直さない（App に渡す）", async () => {
     const ctx = start(slowOs([A]).os);
-    assert.deepEqual(ctx.itemsNow(GID), []);
+    expect(ctx.itemsNow(GID)).toStrictEqual([]);
     await settle();
-    assert.deepEqual(ctx.itemsNow(GID), [A]);
+    expect(ctx.itemsNow(GID)).toStrictEqual([A]);
 
     let loads = 0;
     const broken = start({
@@ -124,8 +114,8 @@ describe("Workspace context の持ち物", () => {
     });
     broken.itemsNow(GID);
     await settle();
-    assert.deepEqual(broken.itemsNow(GID), []);
-    assert.equal(loads, 1);
+    expect(broken.itemsNow(GID)).toStrictEqual([]);
+    expect(loads).toBe(1);
   });
 
   it("w：URL を別の Window の Browser tab で開く。内蔵ブラウザが無効なら開かず、一覧にも出さない（#617）", async () => {
@@ -137,17 +127,17 @@ describe("Workspace context の持ち物", () => {
     const ctx = start(slowOs([A]).os, { window });
     ctx.openDialog();
     await settle();
-    assert.equal(ctx.cannotDo(A, "window"), null);
+    expect(ctx.cannotDo(A, "window")).toBeNull();
     ctx.open(A, "window");
     await settle();
-    assert.deepEqual(window.opened, ["https://a.example/"]);
+    expect(window.opened).toStrictEqual(["https://a.example/"]);
 
     window.can = false;
-    assert.notEqual(ctx.cannotDo(A, "window"), null);
+    expect(ctx.cannotDo(A, "window")).not.toBeNull();
     ctx.openDialog();
     ctx.open(A, "window");
     await settle();
-    assert.equal(window.opened.length, 1);
+    expect(window.opened.length).toBe(1);
   });
 
   it("手で書き換えた、http・https でない URL は、Enter・o・w のどれでも開かない（#617）", async () => {
@@ -169,8 +159,8 @@ describe("Workspace context の持ち物", () => {
       ctx.open(bad, how);
       await settle();
     }
-    assert.deepEqual(window.opened, []);
-    assert.equal(window.problems.length, 3);
+    expect(window.opened).toStrictEqual([]);
+    expect(window.problems.length).toBe(3);
   });
 
   it("読んでいる間に消したものは、あとから届いた古い読み取りで戻らない", async () => {
@@ -178,21 +168,21 @@ describe("Workspace context の持ち物", () => {
     const ctx = start(fake.os);
     ctx.openDialog();
     await settle();
-    assert.deepEqual(ctx.items(), [A, B]);
+    expect(ctx.items()).toStrictEqual([A, B]);
 
     // 開き直すと、前の一覧を出したまま読み直す。その返事が届く前に A を消す
     ctx.closeDialog();
     fake.setSlow(true);
     ctx.openDialog();
-    assert.equal(await ctx.remove(A), undefined);
-    assert.deepEqual(ctx.items(), [B]);
+    expect(await ctx.remove(A)).toBeUndefined();
+    expect(ctx.items()).toStrictEqual([B]);
     fake.release();
     await settle();
-    assert.deepEqual(ctx.items(), [B]);
+    expect(ctx.items()).toStrictEqual([B]);
 
     // 続けて足しても、消した A は覚え直されない
-    assert.deepEqual(await ctx.add(C), { item: C });
-    assert.deepEqual(fake.saved[GID], [B, C]);
+    expect(await ctx.add(C)).toStrictEqual({ item: C });
+    expect(fake.saved[GID]).toStrictEqual([B, C]);
   });
 
   it("書き換えていなければ、読み直したものを出す", async () => {
@@ -204,7 +194,7 @@ describe("Workspace context の持ち物", () => {
     fake.saved[GID] = [A, B];
     ctx.openDialog();
     await settle();
-    assert.deepEqual(ctx.items(), [A, B]);
+    expect(ctx.items()).toStrictEqual([A, B]);
   });
 
   it("消すのが断られたものは、重ねて行った次の書き換えでも消えない", async () => {
@@ -232,10 +222,10 @@ describe("Workspace context の持ち物", () => {
     const second = ctx.remove(B);
     await settle();
     failFirst?.();
-    assert.match((await first) ?? "", /disk full/);
-    assert.equal(await second, undefined);
-    assert.deepEqual(saved[GID], [A, C]);
-    assert.deepEqual(ctx.items(), [A, C]);
+    expect((await first) ?? "").toMatch(/disk full/);
+    expect(await second).toBeUndefined();
+    expect(saved[GID]).toStrictEqual([A, C]);
+    expect(ctx.items()).toStrictEqual([A, C]);
   });
 
   it("replace は、同じ場所で置き換えて覚える。ほかの項目と同じものになるなら、覚えずに理由を返す", async () => {
@@ -244,11 +234,11 @@ describe("Workspace context の持ち物", () => {
     ctx.openDialog();
     await settle();
     const B2 = { ...url("https://b2.example/"), title: "B2" };
-    assert.deepEqual(await ctx.replace(B, B2), { item: B2 });
-    assert.deepEqual(fake.saved[GID], [A, B2, C]);
-    assert.deepEqual(ctx.items(), [A, B2, C]);
-    assert.ok("error" in ((await ctx.replace(A, C)) ?? {}));
-    assert.deepEqual(fake.saved[GID], [A, B2, C]);
+    expect(await ctx.replace(B, B2)).toStrictEqual({ item: B2 });
+    expect(fake.saved[GID]).toStrictEqual([A, B2, C]);
+    expect(ctx.items()).toStrictEqual([A, B2, C]);
+    expect("error" in ((await ctx.replace(A, C)) ?? {})).toBeTruthy();
+    expect(fake.saved[GID]).toStrictEqual([A, B2, C]);
   });
 
   it("editMemo は、題を変えたときだけ覚え、覚える間に Dialog が閉じたら書き始めない", async () => {
@@ -280,9 +270,9 @@ describe("Workspace context の持ち物", () => {
     ctx.openDialog();
     await settle();
     // 題を変えなければ、覚えずに書き始める
-    assert.equal(await ctx.editMemo(M, " てじゅん "), undefined);
-    assert.equal(saves, 0);
-    assert.deepEqual(opened, [M.id]);
+    expect(await ctx.editMemo(M, " てじゅん ")).toBeUndefined();
+    expect(saves).toBe(0);
+    expect(opened).toStrictEqual([M.id]);
     // 覚える間に Dialog を閉じて開き直すと、題は覚えるが、書き始めない
     ctx.openDialog();
     await settle();
@@ -291,15 +281,15 @@ describe("Workspace context の持ち物", () => {
     ctx.closeDialog();
     ctx.openDialog();
     gate?.();
-    assert.equal(await p, undefined);
-    assert.deepEqual(saved[GID], [A, { ...M, title: "手順" }]);
-    assert.deepEqual(opened, [M.id]);
+    expect(await p).toBeUndefined();
+    expect(saved[GID]).toStrictEqual([A, { ...M, title: "手順" }]);
+    expect(opened).toStrictEqual([M.id]);
 
     // 入力欄を開いたときの題（てじゅん）に戻すと、今覚えている題（手順）と違うので、覚える
     await settle();
-    assert.equal(await ctx.editMemo(M, "てじゅん"), undefined);
-    assert.deepEqual(saved[GID], [A, M]);
-    assert.deepEqual(opened, [M.id, M.id]);
+    expect(await ctx.editMemo(M, "てじゅん")).toBeUndefined();
+    expect(saved[GID]).toStrictEqual([A, M]);
+    expect(opened).toStrictEqual([M.id, M.id]);
   });
 
   it("editMemo は、native 側が題を直す答えを待つ間に Dialog が閉じたら、覚えも書き始めもしない", async () => {
@@ -337,9 +327,9 @@ describe("Workspace context の持ち物", () => {
     ctx.closeDialog();
     ctx.openDialog();
     gate?.();
-    assert.equal(await p, undefined);
-    assert.deepEqual(opened, []);
-    assert.ok(ctx.dialog());
+    expect(await p).toBeUndefined();
+    expect(opened).toStrictEqual([]);
+    expect(ctx.dialog()).toBeTruthy();
     // 題を変えていても、覚えない
     await settle();
     const q = ctx.editMemo(M, "手順");
@@ -347,9 +337,9 @@ describe("Workspace context の持ち物", () => {
     ctx.closeDialog();
     ctx.openDialog();
     gate?.();
-    assert.equal(await q, undefined);
-    assert.equal(saves, 0);
-    assert.deepEqual(opened, []);
+    expect(await q).toBeUndefined();
+    expect(saves).toBe(0);
+    expect(opened).toStrictEqual([]);
   });
 
   it("editMemo は、ほかのメモを開く答えを待つ間は、書き始めたことにしない", async () => {
@@ -377,20 +367,20 @@ describe("Workspace context の持ち物", () => {
     const preview = ctx.openMemo(M, "preview");
     await settle();
     const why = await ctx.editMemo(N, "");
-    assert.equal(typeof why, "string");
-    assert.deepEqual(asked, [`${M.id} preview`]);
+    expect(typeof why).toBe("string");
+    expect(asked).toStrictEqual([`${M.id} preview`]);
     answer?.({ kind: "text", text: "x" });
-    assert.equal((await preview).kind, "text");
+    expect((await preview).kind).toBe("text");
   });
 
   it("itemsOf は、Dialog を開いていなくても、ファイルから読み直したそのワークスペースの項目を返す", async () => {
     const fake = slowOs([A]);
     const ctx = start(fake.os);
-    assert.deepEqual(await ctx.itemsOf(GID), [A]);
-    assert.deepEqual(await ctx.itemsOf("gzzzzzzzzzz"), []);
+    expect(await ctx.itemsOf(GID)).toStrictEqual([A]);
+    expect(await ctx.itemsOf("gzzzzzzzzzz")).toStrictEqual([]);
     // ファイルが変わっていれば、前に読んだものではなく、今のものを返す
     fake.saved[GID] = [A, B];
-    assert.deepEqual(await ctx.itemsOf(GID), [A, B]);
+    expect(await ctx.itemsOf(GID)).toStrictEqual([A, B]);
   });
 
   it("itemsOf は、書き換えの途中なら、済むのを待ってから読む", async () => {
@@ -414,8 +404,8 @@ describe("Workspace context の持ち物", () => {
     const reading = ctx.itemsOf(GID);
     await settle();
     finish?.();
-    assert.equal(await removing, undefined);
-    assert.deepEqual(await reading, [B]);
+    expect(await removing).toBeUndefined();
+    expect(await reading).toStrictEqual([B]);
   });
 
   it("itemsOf は、読めなければ断る（前に読んだものでは答えない）", async () => {
@@ -429,23 +419,25 @@ describe("Workspace context の持ち物", () => {
       save: async () => {},
       memo: async () => ({ kind: "text", text: "" }),
     });
-    assert.deepEqual(await ctx.itemsOf(GID), [A]);
+    expect(await ctx.itemsOf(GID)).toStrictEqual([A]);
     fail = true;
-    await assert.rejects(ctx.itemsOf(GID), /disk/);
+    await expect(ctx.itemsOf(GID)).rejects.toThrow(/disk/);
   });
 
   it("addTo（`kisui workspace context add`）は、Dialog を開いていなくても足し、もう登録してあるものは題も書き換えない", async () => {
     const fake = slowOs([{ ...A, title: "前の題" }]);
     const ctx = start(fake.os);
-    assert.deepEqual(await ctx.addTo(GID, B), { status: "added" });
-    assert.deepEqual(await ctx.addTo(GID, { ...A, title: "新しい題" }), {
+    expect(await ctx.addTo(GID, B)).toStrictEqual({ status: "added" });
+    expect(await ctx.addTo(GID, { ...A, title: "新しい題" })).toStrictEqual({
       status: "had",
       item: { ...A, title: "前の題" },
     });
-    assert.deepEqual(fake.saved[GID], [{ ...A, title: "前の題" }, B]);
+    expect(fake.saved[GID]).toStrictEqual([{ ...A, title: "前の題" }, B]);
     // 別のワークスペースにも足せる
-    assert.deepEqual(await ctx.addTo("g9999999999", C), { status: "added" });
-    assert.deepEqual(fake.saved["g9999999999"], [C]);
+    expect(await ctx.addTo("g9999999999", C)).toStrictEqual({
+      status: "added",
+    });
+    expect(fake.saved["g9999999999"]).toStrictEqual([C]);
   });
 });
 
@@ -456,15 +448,15 @@ describe("足す・直す項目は、native 側に正しい形に直してもら
     ctx.openDialog();
     await settle();
     const fixed = { ...B, title: "a b" };
-    assert.deepEqual(await ctx.add({ ...B, title: "  a  b " }), {
+    expect(await ctx.add({ ...B, title: "  a  b " })).toStrictEqual({
       item: fixed,
     });
-    assert.deepEqual(fake.saved[GID], [A, fixed]);
+    expect(fake.saved[GID]).toStrictEqual([A, fixed]);
     const again = { ...B, title: "c" };
-    assert.deepEqual(await ctx.replace(fixed, { ...B, title: " c " }), {
+    expect(await ctx.replace(fixed, { ...B, title: " c " })).toStrictEqual({
       item: again,
     });
-    assert.deepEqual(fake.saved[GID], [A, again]);
+    expect(fake.saved[GID]).toStrictEqual([A, again]);
   });
 
   it("直せないもの・native 側が答えられないとき・形の違う答えは、覚えずに理由を返す", async () => {
@@ -473,25 +465,25 @@ describe("足す・直す項目は、native 側に正しい形に直してもら
     ctx.openDialog();
     await settle();
     const bad = await ctx.add(url("javascript:alert(1)"));
-    assert.ok(bad && "error" in bad);
+    expect(bad && "error" in bad).toBeTruthy();
     const control = await ctx.replace(A, { ...A, title: "a\u0007b" });
-    assert.ok(control && "error" in control);
+    expect(control && "error" in control).toBeTruthy();
     fake.os.fix = async () => {
       throw new Error("no shell");
     };
     const down = await ctx.add(B);
-    assert.ok(down && "error" in down);
-    assert.match(down.error, /no shell/);
+    assert(down && "error" in down);
+    expect(down.error).toMatch(/no shell/);
     for (const answer of [null, {}, { item: { kind: "x" } }, { item: 1 }]) {
       fake.os.fix = async () => answer;
       const odd = await ctx.add(B);
-      assert.ok(odd && "error" in odd, JSON.stringify(answer));
+      expect(odd && "error" in odd, JSON.stringify(answer)).toBeTruthy();
     }
     // native 側が直したと答えたものが、ここの決まりに合わなければ、覚えない
     fake.os.fix = async () => ({ item: url("https://b.example/a b") });
     const disagree = await ctx.add(B);
-    assert.ok(disagree && "error" in disagree);
-    assert.deepEqual(fake.saved[GID], [A]);
+    expect(disagree && "error" in disagree).toBeTruthy();
+    expect(fake.saved[GID]).toStrictEqual([A]);
   });
 
   it("今見ているページの題が直せなければ、題を外して足す", async () => {
@@ -506,9 +498,9 @@ describe("足す・直す項目は、native 側に正しい形に直してもら
       }),
       said,
     }).addCurrent();
-    assert.deepEqual(fake.saved[GID], [url("https://docs.example/x")]);
-    assert.equal(said.length, 1);
-    assert.match(said[0]!, /^toast /);
+    expect(fake.saved[GID]).toStrictEqual([url("https://docs.example/x")]);
+    expect(said.length).toBe(1);
+    expect(said[0]!).toMatch(/^toast /);
   });
 });
 
@@ -538,15 +530,15 @@ describe("native 側が覚えたファイルを片付けたことを知らせる
     );
     ctx.openDialog();
     await settle();
-    assert.deepEqual(window.problems, []);
+    expect(window.problems).toStrictEqual([]);
     answer = tidied(false, { droppedFile: "/cfg/dropped.json" });
     ctx.closeDialog();
     ctx.openDialog();
     await settle();
-    assert.equal(window.problems.length, 1);
-    assert.match(window.problems[0]!, /2/);
-    assert.match(window.problems[0]!, /\/cfg\/dropped\.json/);
-    assert.deepEqual(ctx.items(), [A]);
+    expect(window.problems.length).toBe(1);
+    expect(window.problems[0]!).toMatch(/2/);
+    expect(window.problems[0]!).toMatch(/\/cfg\/dropped\.json/);
+    expect(ctx.items()).toStrictEqual([A]);
   });
 
   it("片付けたものをまだ書けていない間は、読むたびには知らせない（1 回だけ）", async () => {
@@ -561,13 +553,13 @@ describe("native 側が覚えたファイルを片付けたことを知らせる
       await settle();
       ctx.closeDialog();
     }
-    assert.equal(window.problems.length, 1);
+    expect(window.problems.length).toBe(1);
     // 書けたら、控えのファイルと一緒に知らせる
     answer = tidied(false, { droppedFile: "/cfg/dropped.json" });
     ctx.openDialog();
     await settle();
-    assert.equal(window.problems.length, 2);
-    assert.notEqual(window.problems[0], window.problems[1]);
+    expect(window.problems.length).toBe(2);
+    expect(window.problems[0]).not.toBe(window.problems[1]);
   });
 
   it("覚えるときに native 側が片付けたものも知らせる", async () => {
@@ -581,8 +573,8 @@ describe("native 側が覚えたファイルを片付けたことを知らせる
     );
     ctx.openDialog();
     await settle();
-    assert.deepEqual(await ctx.add(B), { item: B });
-    assert.equal(window.problems.length, 1);
+    expect(await ctx.add(B)).toStrictEqual({ item: B });
+    expect(window.problems.length).toBe(1);
   });
 });
 
@@ -602,7 +594,7 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
       said,
     });
     await ctx.addCurrent();
-    assert.deepEqual(fake.saved[GID], [
+    expect(fake.saved[GID]).toStrictEqual([
       A,
       {
         kind: "url",
@@ -611,7 +603,7 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
         titleFrom: "page",
       },
     ]);
-    assert.deepEqual(said, [
+    expect(said).toStrictEqual([
       "toast Added to the Workspace context: https://docs.example/x",
     ]);
   });
@@ -628,10 +620,10 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
       said,
     });
     await ctx.addCurrent();
-    assert.deepEqual(fake.saved[GID], [
+    expect(fake.saved[GID]).toStrictEqual([
       { kind: "path", machine: "dev", path: "/srv/app", title: "" },
     ]);
-    assert.deepEqual(said, [
+    expect(said).toStrictEqual([
       "toast Added to the Workspace context: Dev box: /srv/app",
     ]);
   });
@@ -650,9 +642,9 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
       const fake = slowOs([A]);
       const said: string[] = [];
       await start(fake.os, { looking, said }).addCurrent();
-      assert.deepEqual(fake.saved[GID], [A]);
-      assert.equal(said.length, 1);
-      assert.match(said[0]!, /^cannot /);
+      expect(fake.saved[GID]).toStrictEqual([A]);
+      expect(said.length).toBe(1);
+      expect(said[0]!).toMatch(/^cannot /);
     }
   });
 
@@ -667,8 +659,8 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
       }),
       said,
     }).addCurrent();
-    assert.deepEqual(fake.saved[GID], [A]);
-    assert.deepEqual(said, [
+    expect(fake.saved[GID]).toStrictEqual([A]);
+    expect(said).toStrictEqual([
       "cannot Could not read the folder of the pane: too old",
     ]);
   });
@@ -677,8 +669,8 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
     const fake = slowOs([A]);
     const said: string[] = [];
     await start(fake.os, { said }).addCurrent();
-    assert.deepEqual(fake.saved[GID], [A]);
-    assert.match(said[0] ?? "", /^cannot /);
+    expect(fake.saved[GID]).toStrictEqual([A]);
+    expect(said[0] ?? "").toMatch(/^cannot /);
   });
 
   it("もう登録してあるものは書き換えない（付けてある題を、ページの題で上書きしない）", async () => {
@@ -693,8 +685,8 @@ describe("今見ているものを、入力せずに足す（リーダーの R�
       looking: () => page("https://a.example/", "Page title"),
       said,
     }).addCurrent();
-    assert.deepEqual(fake.saved[GID], [titled]);
-    assert.deepEqual(said, [
+    expect(fake.saved[GID]).toStrictEqual([titled]);
+    expect(said).toStrictEqual([
       "toast Already in the Workspace context: https://a.example/",
     ]);
   });
@@ -716,17 +708,19 @@ describe("Workspace context のメモ（#612）", () => {
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
-    assert.equal(await ctx.addMemo("  手順  "), undefined);
+    expect(await ctx.addMemo("  手順  ")).toBeUndefined();
     const memo = fake.saved[GID][1];
-    assert.equal(memo.kind, "memo");
-    assert.match(memo.kind === "memo" ? memo.id : "", /^m[0-9a-f]{16}$/);
-    assert.equal(memo.title, "手順");
-    assert.deepEqual(asked, [[memo.kind === "memo" ? memo.id : "", "edit"]]);
+    expect(memo.kind).toBe("memo");
+    expect(memo.kind === "memo" ? memo.id : "").toMatch(/^m[0-9a-f]{16}$/);
+    expect(memo.title).toBe("手順");
+    expect(asked).toStrictEqual([
+      [memo.kind === "memo" ? memo.id : "", "edit"],
+    ]);
     // 書くエディタのタブは、閉じたら消えて元のタブへ戻る
-    assert.deepEqual(ran, [
+    expect(ran).toStrictEqual([
       [GID, ["/bin/sh", "-c", 'vi "$@"', "sh", "/m.md"], true],
     ]);
-    assert.equal(ctx.dialog(), null);
+    expect(ctx.dialog()).toBeNull();
   });
 
   it("メモを覚える間に Dialog を閉じて開き直したら、書き始めない（メモは残る）", async () => {
@@ -752,11 +746,11 @@ describe("Workspace context のメモ（#612）", () => {
     ctx.openDialog();
     await settle();
     saveDone?.();
-    assert.equal(await adding, undefined);
-    assert.equal(fake.saved[GID][1]?.title, "手順");
-    assert.equal(asked, 0);
-    assert.deepEqual(ran, []);
-    assert.notEqual(ctx.dialog(), null);
+    expect(await adding).toBeUndefined();
+    expect(fake.saved[GID][1]?.title).toBe("手順");
+    expect(asked).toBe(0);
+    expect(ran).toStrictEqual([]);
+    expect(ctx.dialog()).not.toBeNull();
   });
 
   it("プレビューのコマンドが無ければ、中身を整えて返し、一覧は閉じない", async () => {
@@ -774,14 +768,14 @@ describe("Workspace context のメモ（#612）", () => {
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
-    assert.deepEqual(await ctx.openMemo(memo, "preview"), {
+    expect(await ctx.openMemo(memo, "preview")).toStrictEqual({
       kind: "text",
       item: memo,
       text: "# a\n[31mb<script>\n",
       truncated: false,
     });
-    assert.deepEqual(ran, []);
-    assert.notEqual(ctx.dialog(), null);
+    expect(ran).toStrictEqual([]);
+    expect(ctx.dialog()).not.toBeNull();
   });
 
   it("native 側が断ったとき・形の違う答えのときは、理由を返し、ペインを作らない", async () => {
@@ -799,8 +793,8 @@ describe("Workspace context のメモ（#612）", () => {
       throw new Error("is a symbolic link");
     };
     const r = await ctx.openMemo(memo, "edit");
-    assert.equal(r.kind, "error");
-    assert.match(r.kind === "error" ? r.error : "", /symbolic link/);
+    expect(r.kind).toBe("error");
+    expect(r.kind === "error" ? r.error : "").toMatch(/symbolic link/);
     for (const bad of [
       { kind: "run", argv: ["sh", "-c", "x"] },
       { kind: "run", argv: [] },
@@ -809,9 +803,9 @@ describe("Workspace context のメモ（#612）", () => {
       null,
     ]) {
       fake.os.memo = async () => bad;
-      assert.equal((await ctx.openMemo(memo, "edit")).kind, "error");
+      expect((await ctx.openMemo(memo, "edit")).kind).toBe("error");
     }
-    assert.deepEqual(ran, []);
+    expect(ran).toStrictEqual([]);
   });
 });
 
@@ -837,12 +831,12 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     ctx.openDialog();
     await settle();
     const first = ctx.openMemo(memo, "preview");
-    assert.deepEqual(await ctx.openMemo(memo, "edit"), { kind: "busy" });
+    expect(await ctx.openMemo(memo, "edit")).toStrictEqual({ kind: "busy" });
     answer?.();
     await first;
-    assert.equal(asked, 1);
+    expect(asked).toBe(1);
     // プレビューのタブは、出力を読めるように残す
-    assert.deepEqual(ran, [[GID, ["/bin/sh"], false]]);
+    expect(ran).toStrictEqual([[GID, ["/bin/sh"], false]]);
   });
 
   it("native 側が closeOnExit を付けたプレビュー（shj --preview）は、閉じたら元のタブへ戻る", async () => {
@@ -861,8 +855,10 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     const ctx = start(fake.os, { ran });
     ctx.openDialog();
     await settle();
-    assert.deepEqual(await ctx.openMemo(memo, "preview"), { kind: "done" });
-    assert.deepEqual(ran, [[GID, ["/bin/sh", "-c", "shj --preview"], true]]);
+    expect(await ctx.openMemo(memo, "preview")).toStrictEqual({ kind: "done" });
+    expect(ran).toStrictEqual([
+      [GID, ["/bin/sh", "-c", "shj --preview"], true],
+    ]);
   });
 
   it("native 側の答えを待つ間に Dialog を閉じて開き直したら、答えは捨てる", async () => {
@@ -887,9 +883,9 @@ describe("Workspace context のメモの二度押し（#612）", () => {
     ctx.openDialog();
     await settle();
     answer?.();
-    assert.deepEqual(await first, { kind: "done" });
-    assert.deepEqual(ran, []);
-    assert.notEqual(ctx.dialog(), null);
+    expect(await first).toStrictEqual({ kind: "done" });
+    expect(ran).toStrictEqual([]);
+    expect(ctx.dialog()).not.toBeNull();
   });
 });
 
@@ -899,15 +895,15 @@ describe("Global context（#736）", () => {
     const ctx = start(fake.os);
     ctx.openDialog();
     await settle();
-    assert.deepEqual(ctx.globalItems(), []);
+    expect(ctx.globalItems()).toStrictEqual([]);
     // 同じ URL を、両方に登録できる
-    assert.deepEqual(await ctx.add(A, "global"), { item: A });
-    assert.deepEqual(await ctx.add(B, "global"), { item: B });
-    assert.deepEqual(await ctx.replace(A, C, "global"), { item: C });
-    assert.equal(await ctx.remove(B, "global"), undefined);
-    assert.deepEqual(ctx.items(), [A]);
-    assert.deepEqual(ctx.globalItems(), [C]);
-    assert.deepEqual(fake.saved, { [GID]: [A], [GLOBAL]: [C] });
+    expect(await ctx.add(A, "global")).toStrictEqual({ item: A });
+    expect(await ctx.add(B, "global")).toStrictEqual({ item: B });
+    expect(await ctx.replace(A, C, "global")).toStrictEqual({ item: C });
+    expect(await ctx.remove(B, "global")).toBeUndefined();
+    expect(ctx.items()).toStrictEqual([A]);
+    expect(ctx.globalItems()).toStrictEqual([C]);
+    expect(fake.saved).toStrictEqual({ [GID]: [A], [GLOBAL]: [C] });
   });
 
   it("メモは、Global context のメモとして native 側に頼む", async () => {
@@ -924,13 +920,13 @@ describe("Global context（#736）", () => {
     await settle();
     await ctx.addMemo("手順", "global");
     const memo = fake.saved[GLOBAL]?.[0];
-    assert.equal(memo?.kind, "memo");
-    assert.deepEqual(fake.saved[GID], []);
+    expect(memo?.kind).toBe("memo");
+    expect(fake.saved[GID]).toStrictEqual([]);
     // 書き始めると、一覧は閉じる
     ctx.openDialog();
     await settle();
     await ctx.openMemo(memo!, "preview", "global");
-    assert.deepEqual(asked, [
+    expect(asked).toStrictEqual([
       [GLOBAL, "edit"],
       [GLOBAL, "preview"],
     ]);
@@ -945,6 +941,6 @@ describe("Global context（#736）", () => {
     ctx.openDialog();
     await settle();
     const r = await ctx.add(A, "global");
-    assert.match(r && "error" in r ? r.error : "", /Global context.*disk/);
+    expect(r && "error" in r ? r.error : "").toMatch(/Global context.*disk/);
   });
 });

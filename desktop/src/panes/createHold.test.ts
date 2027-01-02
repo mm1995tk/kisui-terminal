@@ -1,15 +1,5 @@
-import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
-// node では solid-js がサーバー用（反応しない作り）に解決されるので、ブラウザー用に向け直す
-registerHooks({
-  resolve: (specifier, context, nextResolve) =>
-    nextResolve(
-      specifier === "solid-js" ? "solid-js/dist/solid.js" : specifier,
-      context,
-    ),
-});
 const { createRoot, createSignal } = await import("solid-js");
 const { createHold } = await import("./createHold.ts");
 const { floatOps } = await import("./float.ts");
@@ -43,14 +33,14 @@ describe("createHold", () => {
   it("出していたタブが、見せずに描いておくほうに回っても、新しいタブが描けるまで、前の見た目のまま残す", () =>
     setup(({ hold, go }) => {
       go(["b"], ["a"]);
-      assert.deepEqual(hold.cells(), ["a", "b"]);
-      assert.deepEqual(hold.heldOf("a"), { behind: false, of: "a" });
-      assert.equal(hold.frame(), "a");
-      assert.equal(hold.settled(), false);
+      expect(hold.cells()).toStrictEqual(["a", "b"]);
+      expect(hold.heldOf("a")).toStrictEqual({ behind: false, of: "a" });
+      expect(hold.frame()).toBe("a");
+      expect(hold.settled()).toBe(false);
       hold.markDrawn("b", true);
-      assert.equal(hold.holding(), false);
-      assert.equal(hold.heldOf("a"), undefined);
-      assert.equal(hold.settled(), true);
+      expect(hold.holding()).toBe(false);
+      expect(hold.heldOf("a")).toBeUndefined();
+      expect(hold.settled()).toBe(true);
     }));
 
   it("描いてあるタブに戻るときは、待たずに切り替え、描いているペインの順を変えない", () =>
@@ -59,16 +49,16 @@ describe("createHold", () => {
       hold.markDrawn("b", true);
       const cells = hold.cells();
       go(["a"], ["b"]);
-      assert.equal(hold.holding(), false);
-      assert.deepEqual(hold.cells(), cells);
-      assert.equal(hold.frame(), "a");
+      expect(hold.holding()).toBe(false);
+      expect(hold.cells()).toStrictEqual(cells);
+      expect(hold.frame()).toBe("a");
     }));
 
   it("見せずに描いておくペインが描けるのは待たない", () =>
     setup(({ hold, go }) => {
       go(["a"], ["b"]);
-      assert.equal(hold.holding(), false);
-      assert.equal(hold.settled(), true);
+      expect(hold.holding()).toBe(false);
+      expect(hold.settled()).toBe(true);
     }));
 
   it("浮かせた Pane の帯は、Tab を切り替えて残している間も、見せずに描いておく間も消えない（押しても何もしない）", () =>
@@ -95,17 +85,17 @@ describe("createHold", () => {
         });
       hold.markDrawn("a", true);
       float("a")!.hide();
-      assert.equal(hides, 1);
+      expect(hides).toBe(1);
       show("b");
-      assert.ok(hold.heldOf("a"));
-      assert.ok(float("a"));
+      expect(hold.heldOf("a")).toBeTruthy();
+      expect(float("a")).toBeTruthy();
       float("a")!.hide();
       hold.markDrawn("b", true);
-      assert.equal(hold.heldOf("a"), undefined);
-      assert.ok(float("a"));
+      expect(hold.heldOf("a")).toBeUndefined();
+      expect(float("a")).toBeTruthy();
       float("a")!.hide();
-      assert.equal(hides, 1);
-      assert.equal(float("b"), undefined);
+      expect(hides).toBe(1);
+      expect(float("b")).toBeUndefined();
       dispose();
     }));
 });

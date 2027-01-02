@@ -6,7 +6,7 @@
 //
 // 新しく入力欄やキーの判定を足すときも、e.isComposing や e.keyCode を直に読まず、isComposingKey を使う。
 // ime.ts の外で isComposing・keyCode を読むと oxlint が止め（oxlint.config.ts）、Enter・Esc を見るファイルが isComposingKey を
-// 呼ぶことは tools/checks/window/composingKey.test.ts が確かめる。DOM には触らない（node --test で確かめられる）。
+// 呼ぶことは tools/checks/window/composingKey.test.ts が確かめる。DOM には触らない。
 
 /** KeyboardEvent のうち、変換のキーかを見分けるのに使う項目。 */
 export interface ComposingKeyLike {

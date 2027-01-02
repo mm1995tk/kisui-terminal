@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { PaneOpenRequest } from "../../../infrastructure/rpc/protocol.ts";
 import {
@@ -25,11 +24,11 @@ function state(): GwsState {
 
 describe("kisui pane open の入れ先", () => {
   it("名前のワークスペースが 1 つだけならそこ。番号の名前でも指せる", () => {
-    assert.deepEqual(planPaneOpen(state(), " review ", false), {
+    expect(planPaneOpen(state(), " review ", false)).toStrictEqual({
       kind: "into",
       gid: "g1",
     });
-    assert.deepEqual(planPaneOpen(state(), "ws2", false), {
+    expect(planPaneOpen(state(), "ws2", false)).toStrictEqual({
       kind: "into",
       gid: "g2",
     });
@@ -38,12 +37,12 @@ describe("kisui pane open の入れ先", () => {
   it("無い・2 つ以上なら断る。--new で、もうあれば断る。名前の決まりに合わなければ断る", () => {
     const err = (p: ReturnType<typeof planPaneOpen>) =>
       p.kind === "error" ? p.error : "";
-    assert.match(err(planPaneOpen(state(), "nope", false)), /nope/);
-    assert.match(err(planPaneOpen(state(), "x", false)), /2/);
-    assert.match(err(planPaneOpen(state(), "review", true)), /review/);
-    assert.match(err(planPaneOpen(state(), "ws2", true)), /ws2/);
-    assert.equal(planPaneOpen(state(), "a".repeat(101), true).kind, "error");
-    assert.deepEqual(planPaneOpen(state(), " new ", true), {
+    expect(err(planPaneOpen(state(), "nope", false))).toMatch(/nope/);
+    expect(err(planPaneOpen(state(), "x", false))).toMatch(/2/);
+    expect(err(planPaneOpen(state(), "review", true))).toMatch(/review/);
+    expect(err(planPaneOpen(state(), "ws2", true))).toMatch(/ws2/);
+    expect(planPaneOpen(state(), "a".repeat(101), true).kind).toBe("error");
+    expect(planPaneOpen(state(), " new ", true)).toStrictEqual({
       kind: "new",
       name: "new",
     });
@@ -53,33 +52,32 @@ describe("kisui pane open の入れ先", () => {
     // 「dup」が 2 つ（gaaaaaaaaaa・gbbbbbbbbbb）
     let s = addEmptyWorkspace(EMPTY_GWS, "dup", "gaaaaaaaaaa");
     s = addEmptyWorkspace(s, "dup", "gbbbbbbbbbb");
-    assert.equal(planPaneOpen(s, "dup", false).kind, "error");
-    assert.deepEqual(planPaneOpen(s, " gbbbbbbbbbb ", false), {
+    expect(planPaneOpen(s, "dup", false).kind).toBe("error");
+    expect(planPaneOpen(s, " gbbbbbbbbbb ", false)).toStrictEqual({
       kind: "into",
       gid: "gbbbbbbbbbb",
     });
     // 無い id は断る（--new を付けても、id の形の名前では作らない）
     const err = (p: ReturnType<typeof planPaneOpen>) =>
       p.kind === "error" ? p.error : "";
-    assert.match(err(planPaneOpen(s, "gcccccccccc", false)), /gcccccccccc/);
-    assert.match(err(planPaneOpen(s, "gcccccccccc", true)), /id/);
+    expect(err(planPaneOpen(s, "gcccccccccc", false))).toMatch(/gcccccccccc/);
+    expect(err(planPaneOpen(s, "gcccccccccc", true))).toMatch(/id/);
     // id の形の名前を付けられなくする前に付けた名前は、今までどおり名前で指せる（その id のワークスペースがあれば、id が先）
     const old = rename(s, "gaaaaaaaaaa", "gzzzzzzzzzz");
-    assert.deepEqual(planPaneOpen(old, "gzzzzzzzzzz", false), {
+    expect(planPaneOpen(old, "gzzzzzzzzzz", false)).toStrictEqual({
       kind: "into",
       gid: "gaaaaaaaaaa",
     });
-    assert.deepEqual(
+    expect(
       planPaneOpen(
         rename(s, "gaaaaaaaaaa", "gbbbbbbbbbb"),
         "gbbbbbbbbbb",
         false,
       ),
-      {
-        kind: "into",
-        gid: "gbbbbbbbbbb",
-      },
-    );
+    ).toStrictEqual({
+      kind: "into",
+      gid: "gbbbbbbbbbb",
+    });
   });
 
   it("id で指したワークスペースが待つ間に閉じられていたら、番号の名前で作り直す（id の形の名前にしない）", () => {
@@ -91,23 +89,23 @@ describe("kisui pane open の入れ先", () => {
       "w9",
       "g5",
     );
-    assert.equal(s.list.at(-1)?.id, "g5");
-    assert.equal(s.list.at(-1)?.name, "");
+    expect(s.list.at(-1)?.id).toBe("g5");
+    expect(s.list.at(-1)?.name).toBe("");
   });
 
   it("内蔵ブラウザを使わないとき、サイドバーに出ないワークスペース（ブラウザのタブだけ）は入れ先にしない", () => {
     const s = rename(addBrowserWorkspace(state(), "b1", "g5"), "g5", "review");
-    assert.deepEqual(planPaneOpen(s, "review", false, false), {
+    expect(planPaneOpen(s, "review", false, false)).toStrictEqual({
       kind: "into",
       gid: "g1",
     });
-    assert.equal(planPaneOpen(s, "review", false, true).kind, "error");
+    expect(planPaneOpen(s, "review", false, true).kind).toBe("error");
     // --new の重なりには数える（内蔵ブラウザを有効に戻すと出てくる）
     const only = rename(addBrowserWorkspace(state(), "b1", "g5"), "g5", "b");
     // 隠れたものとだけ重なるときは、--new の有無によらず、別の名前を勧める（互いを勧め合わない）
     for (const isNew of [false, true]) {
       const p = planPaneOpen(only, "b", isNew, false);
-      assert.match(p.kind === "error" ? p.error : "", /hidden/);
+      expect(p.kind === "error" ? p.error : "").toMatch(/hidden/);
     }
   });
 
@@ -119,12 +117,11 @@ describe("kisui pane open の入れ先", () => {
       "a",
       "w9",
     );
-    assert.deepEqual(
+    expect(
       s.list[0].tabs.map((r) => (r.kind === "term" ? r.ws : r.id)),
-      ["w1", "w9"],
-    );
-    assert.deepEqual(s.list[0].term, { target: "a", ws: "w1" });
-    assert.equal(s.list.length, 4);
+    ).toStrictEqual(["w1", "w9"]);
+    expect(s.list[0].term).toStrictEqual({ target: "a", ws: "w1" });
+    expect(s.list.length).toBe(4);
   });
 
   it("--new なら、その名前のワークスペースを並びの一番下に作って入れる", () => {
@@ -136,9 +133,9 @@ describe("kisui pane open の入れ先", () => {
       "w9",
       "g5",
     );
-    assert.equal(s.list.length, 5);
-    assert.equal(s.list[4].name, "new");
-    assert.equal(gwsOfTerm(s, "a", "w9")?.id, "g5");
+    expect(s.list.length).toBe(5);
+    expect(s.list[4].name).toBe("new");
+    expect(gwsOfTerm(s, "a", "w9")?.id).toBe("g5");
   });
 
   it("待つ間に入れ先が閉じられていたら、その名前で作り直す", () => {
@@ -150,8 +147,8 @@ describe("kisui pane open の入れ先", () => {
       "w9",
       "g5",
     );
-    assert.equal(gwsOfTerm(s, "a", "w9")?.id, "g5");
-    assert.equal(s.list[4].name, "review2");
+    expect(gwsOfTerm(s, "a", "w9")?.id).toBe("g5");
+    expect(s.list[4].name).toBe("review2");
   });
 
   it("一覧の知らせが先に届いて別のワークスペースとして入っていたら、そこから移す", () => {
@@ -163,11 +160,8 @@ describe("kisui pane open の入れ先", () => {
       "a",
       "w9",
     );
-    assert.equal(gwsOfTerm(s, "a", "w9")?.id, "g1");
-    assert.equal(
-      s.list.some((g) => g.id === "g9"),
-      false,
-    );
+    expect(gwsOfTerm(s, "a", "w9")?.id).toBe("g1");
+    expect(s.list.some((g) => g.id === "g9")).toBe(false);
   });
 });
 
@@ -216,38 +210,37 @@ describe("kisui pane open の頼み", () => {
 
   it("マシンにタブを作らせ、ワークスペースに入れて、ペインの id を返す", async () => {
     const t = setup({});
-    assert.deepEqual(await t.open("a", rq), { termId: "t9" });
-    assert.deepEqual(t.calls, [
+    expect(await t.open("a", rq)).toStrictEqual({ termId: "t9" });
+    expect(t.calls).toStrictEqual([
       {
         dir: "/src",
         cmd: { argv: ["/bin/claude"], env: ["PATH=/bin"], name: "reviewer" },
       },
     ]);
-    assert.equal(gwsOfTerm(t.gws(), "a", "w9")?.id, "g1");
-    assert.ok(t.justCreated.has(termKey("a", "w9")));
+    expect(gwsOfTerm(t.gws(), "a", "w9")?.id).toBe("g1");
+    expect(t.justCreated.has(termKey("a", "w9"))).toBeTruthy();
   });
 
   it("入れ先が決まらなければ、マシンに頼まずに断る", async () => {
     const t = setup({});
     const r = await t.open("a", { ...rq, workspace: "nope" });
-    assert.ok("error" in r);
-    assert.deepEqual(t.calls, []);
+    expect("error" in r).toBeTruthy();
+    expect(t.calls).toStrictEqual([]);
   });
 
   it("マシンにつながっていない・マシンが断ったら、その理由を返す（ワークスペースは作らない）", async () => {
     const off = setup({ connected: false });
-    assert.ok("error" in (await off.open("a", rq)));
+    expect("error" in (await off.open("a", rq))).toBeTruthy();
     const refused = setup({
       create: async () => {
         throw new Error("the name is already used by another pane");
       },
     });
-    assert.deepEqual(
+    expect(
       await refused.open("a", { ...rq, new: true, workspace: "n" }),
-      {
-        error: "the name is already used by another pane",
-      },
-    );
-    assert.equal(refused.gws().list.length, 4);
+    ).toStrictEqual({
+      error: "the name is already used by another pane",
+    });
+    expect(refused.gws().list.length).toBe(4);
   });
 });

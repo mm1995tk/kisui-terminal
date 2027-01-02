@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import { CHAIN_MS, EASE_MS, ScrollEase } from "./scrollEase.ts";
 
@@ -9,27 +8,27 @@ const p = (top: number) => ({ top, left: 0 });
 describe("ScrollEase", () => {
   it("3 行までは、すぐ動かす", () => {
     const e = new ScrollEase();
-    assert.deepEqual(e.start(0, p(100), p(142), o), p(142));
-    assert.equal(e.active, false);
+    expect(e.start(0, p(100), p(142), o)).toStrictEqual(p(142));
+    expect(e.active).toBe(false);
   });
 
   it("それより遠ければ、短く動かして着く", () => {
     const e = new ScrollEase();
-    assert.deepEqual(e.start(0, p(0), p(700), o), p(0));
+    expect(e.start(0, p(0), p(700), o)).toStrictEqual(p(0));
     const mid = e.at(EASE_MS / 2)!.top;
-    assert.ok(mid > 350 && mid < 700);
-    assert.deepEqual(e.at(EASE_MS), p(700));
-    assert.equal(e.active, false);
-    assert.equal(e.at(EASE_MS + 1), undefined);
+    expect(mid > 350 && mid < 700).toBeTruthy();
+    expect(e.at(EASE_MS)).toStrictEqual(p(700));
+    expect(e.active).toBe(false);
+    expect(e.at(EASE_MS + 1)).toBeUndefined();
   });
 
   it("動いている間に逆向きの頼みが来たら、今の所から向かい直す", () => {
     const e = new ScrollEase();
     e.start(0, p(100), p(800), o);
     const now = e.at(50)!;
-    assert.deepEqual(e.start(50, now, p(100), o), now);
-    assert.deepEqual(e.goal, p(100));
-    assert.deepEqual(e.at(50 + EASE_MS), p(100));
+    expect(e.start(50, now, p(100), o)).toStrictEqual(now);
+    expect(e.goal).toStrictEqual(p(100));
+    expect(e.at(50 + EASE_MS)).toStrictEqual(p(100));
   });
 
   /** 頼み asks（時刻と行）が来る間、60Hz で描いたときの、1 コマごとに動いた px。 */
@@ -62,12 +61,16 @@ describe("ScrollEase", () => {
     const { moved, at, active } = frames(asks, 2000);
     const steady = moved.slice(20, 80);
     const mean = steady.reduce((a, b) => a + b) / steady.length;
-    assert.ok(Math.abs(mean - (14 * 1000) / 60 / 17) < 0.5, `${mean}`);
-    for (const d of steady) assert.ok(Math.abs(d - mean) < mean / 3, `${d}`);
+    expect(
+      Math.abs(mean - (14 * 1000) / 60 / 17) < 0.5,
+      `${mean}`,
+    ).toBeTruthy();
+    for (const d of steady)
+      expect(Math.abs(d - mean) < mean / 3, `${d}`).toBeTruthy();
     // 行き過ぎも戻りもせず、最後の行にちょうど着く
-    assert.ok(moved.every((d) => d >= 0));
-    assert.equal(at, 90 * 14);
-    assert.equal(active, false);
+    expect(moved.every((d) => d >= 0)).toBeTruthy();
+    expect(at).toBe(90 * 14);
+    expect(active).toBe(false);
   });
 
   it("半画面ずつの頼みが続いても、止まりかけない", () => {
@@ -76,14 +79,17 @@ describe("ScrollEase", () => {
       (_, i) => [i * 33, i * 25] as const,
     );
     const steady = frames(asks, 950).moved.slice(20, 50);
-    assert.ok(Math.min(...steady) > Math.max(...steady) * 0.6, `${steady}`);
+    expect(
+      Math.min(...steady) > Math.max(...steady) * 0.6,
+      `${steady}`,
+    ).toBeTruthy();
   });
 
   it("続く頼みの出だしで、止まらない", () => {
     const asks = Array.from({ length: 12 }, (_, i) => [i * 33, i + 1] as const);
     // 2 行目が届いてからは、毎コマ動く
     const moving = frames(asks, 400).moved.slice(3, 20);
-    assert.ok(Math.min(...moving) > 2, `${moving}`);
+    expect(Math.min(...moving) > 2, `${moving}`).toBeTruthy();
   });
 
   /** Ctrl+D を押したままにした後、gap ms 空けて、k で上へ 1 行ずつ動かす。 */
@@ -101,29 +107,35 @@ describe("ScrollEase", () => {
     for (const gap of [20, 60, 100, 180]) {
       const { moved, at, active } = turn(gap);
       // Ctrl+D の間は、1 コマに 1 行ほど（14px）動く
-      for (const d of moved) assert.ok(Math.abs(d) < 18, `${gap}: ${moved}`);
+      for (const d of moved)
+        expect(Math.abs(d) < 18, `${gap}: ${moved}`).toBeTruthy();
       const jolts = moved.slice(1).map((d, i) => Math.abs(d - moved[i]!));
-      assert.ok(Math.max(...jolts.slice(20)) < 14, `${gap}: ${moved}`);
-      assert.equal(at, 16 * 14);
-      assert.equal(active, false);
+      expect(
+        Math.max(...jolts.slice(20)) < 14,
+        `${gap}: ${moved}`,
+      ).toBeTruthy();
+      expect(at).toBe(16 * 14);
+      expect(active).toBe(false);
     }
   });
 
   it("間の空いた頼みは、続きとみなさない", () => {
     const e = new ScrollEase();
     e.start(0, p(0), p(14), o);
-    assert.deepEqual(e.start(CHAIN_MS + 1, p(14), p(28), o), p(28));
-    assert.equal(e.active, false);
+    expect(e.start(CHAIN_MS + 1, p(14), p(28), o)).toStrictEqual(p(28));
+    expect(e.active).toBe(false);
   });
 
   it("とても遠い所へは、手前まで飛んでから動かす", () => {
     const e = new ScrollEase();
-    assert.deepEqual(e.start(0, p(0), p(100_000), o), p(100_000 - 1050));
-    assert.deepEqual(e.start(0, p(100_000), p(0), o), p(1050));
+    expect(e.start(0, p(0), p(100_000), o)).toStrictEqual(p(100_000 - 1050));
+    expect(e.start(0, p(100_000), p(0), o)).toStrictEqual(p(1050));
   });
 
   it("動きを減らす設定では、いつもすぐ動かす", () => {
     const e = new ScrollEase();
-    assert.deepEqual(e.start(0, p(0), p(7000), { ...o, still: true }), p(7000));
+    expect(e.start(0, p(0), p(7000), { ...o, still: true })).toStrictEqual(
+      p(7000),
+    );
   });
 });

@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, expect, it } from "vitest";
 
 import type { KeyValueStore } from "../keyValueStore.ts";
 import { loadOrder, ORDER_KEY } from "./order.ts";
@@ -13,19 +12,18 @@ const mem = (init?: string): KeyValueStore => ({
 describe("loadOrder", () => {
   it("前の版が書いたものを読める。無い・壊れている・形が違うときは空（重なりと形の違う行は捨てる）", () => {
     const s = mem(JSON.stringify([r("a", "1"), r("b", "2")]));
-    assert.deepEqual(loadOrder(s), [r("a", "1"), r("b", "2")]);
-    assert.deepEqual(loadOrder(mem()), []);
-    assert.deepEqual(loadOrder(mem("{")), []);
-    assert.deepEqual(loadOrder(mem('{"a":1}')), []);
-    assert.deepEqual(
+    expect(loadOrder(s)).toStrictEqual([r("a", "1"), r("b", "2")]);
+    expect(loadOrder(mem())).toStrictEqual([]);
+    expect(loadOrder(mem("{"))).toStrictEqual([]);
+    expect(loadOrder(mem('{"a":1}'))).toStrictEqual([]);
+    expect(
       loadOrder(
         mem(
           JSON.stringify([r("a", "1"), r("a", "1"), { target: "a" }, 3, null]),
         ),
       ),
-      [r("a", "1")],
-    );
-    assert.deepEqual(loadOrder(undefined), []);
+    ).toStrictEqual([r("a", "1")]);
+    expect(loadOrder(undefined)).toStrictEqual([]);
   });
 
   it("読めなくても例外にしない", () => {
@@ -35,7 +33,7 @@ describe("loadOrder", () => {
       },
       setItem() {},
     };
-    assert.deepEqual(loadOrder(bad), []);
-    assert.equal(typeof ORDER_KEY, "string");
+    expect(loadOrder(bad)).toStrictEqual([]);
+    expect(typeof ORDER_KEY).toBe("string");
   });
 });

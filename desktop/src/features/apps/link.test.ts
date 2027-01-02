@@ -1,5 +1,4 @@
-import assert from "node:assert/strict";
-import { describe, it, mock } from "node:test";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type { AppEvent } from "../sessions/session.ts";
@@ -74,7 +73,7 @@ function fakeSession(kind = "connected") {
     /** 次の要求（method のはず）を取り出す */
     next(method: string): Asked {
       const a = asked.shift();
-      assert.equal(a?.method, method);
+      assert(a?.method === method, `${a?.method} が来た（${method} のはず）`);
       return a;
     },
   };
@@ -210,10 +209,8 @@ async function randomRun(seed: number): Promise<void> {
     const ns = got.filter((m) => m.link === link).map((m) => m.n);
     // 切れたあとにやめたつながりは、終わりのほうが届かないことがある
     const whole = !cuts || link === sent.length - 1;
-    assert.deepEqual(
-      ns,
+    expect(ns, `seed ${seed}, link ${link}`).toStrictEqual(
       Array.from({ length: whole ? count : ns.length }, (_, n) => n),
-      `seed ${seed}, link ${link}`,
     );
   });
 }
@@ -223,13 +220,13 @@ describe("createAppPort", () => {
     const f = fakeSession();
     const { log } = startLog(f);
     const open = f.next("app.open");
-    assert.deepEqual(open.params, AT);
+    expect(open.params).toStrictEqual(AT);
     f.message(10, "a");
-    assert.deepEqual(log, []);
+    expect(log).toStrictEqual([]);
     await open.ok(opened(1));
     f.message(30, "b", "c");
-    assert.deepEqual(log, ["up", "a", "b", "c"]);
-    assert.deepEqual(f.told, [
+    expect(log).toStrictEqual(["up", "a", "b", "c"]);
+    expect(f.told).toStrictEqual([
       { method: "app.ack", params: { ...AT, seq: 10 } },
       { method: "app.ack", params: { ...AT, seq: 30 } },
     ]);
@@ -248,8 +245,8 @@ describe("createAppPort", () => {
     await f.next("app.open").ok(opened(1));
     f.message(1, "a");
     f.exit(1);
-    assert.deepEqual(log, []);
-    assert.deepEqual(f.told, []);
+    expect(log).toStrictEqual([]);
+    expect(f.told).toStrictEqual([]);
   });
 
   it("続けて送ったものは 1 通にまとめ、返事を待たずに次を送る", async () => {
@@ -262,10 +259,11 @@ describe("createAppPort", () => {
     await settled();
     port.send([4]);
     await settled();
-    assert.deepEqual(
-      f.asked.map((a) => a.params.messages),
-      [[0], [1, 2, 3], [4]],
-    );
+    expect(f.asked.map((a) => a.params.messages)).toStrictEqual([
+      [0],
+      [1, 2, 3],
+      [4],
+    ]);
   });
 
   it("切れたら、つなぎ直したあとに、App に届いていない分だけを先に送り直す", async () => {
@@ -283,12 +281,12 @@ describe("createAppPort", () => {
     f.state("reconnecting");
     port.send(["e"]);
     await settled();
-    assert.equal(f.asked.length, 0);
+    expect(f.asked.length).toBe(0);
     f.state("connected");
     // a・b と、c d のうち c までが届いていた
     await f.next("app.open").ok(opened(1, 8, 2));
-    assert.deepEqual(f.next("app.send").params.messages, ["d", "e"]);
-    assert.deepEqual(log, ["up", "down", "up"]);
+    expect(f.next("app.send").params.messages).toStrictEqual(["d", "e"]);
+    expect(log).toStrictEqual(["up", "down", "up"]);
   });
 
   it("切れている間に App が始め直していたら、前の App に送ったものは捨てる", async () => {
@@ -301,11 +299,11 @@ describe("createAppPort", () => {
     f.state("reconnecting");
     f.state("connected");
     await f.next("app.open").ok(opened(2, 0));
-    assert.equal(f.asked.length, 0);
+    expect(f.asked.length).toBe(0);
     port.send(["b"]);
     await settled();
-    assert.deepEqual(f.next("app.send").params.messages, ["b"]);
-    assert.deepEqual(log, ["up", "down", "up"]);
+    expect(f.next("app.send").params.messages).toStrictEqual(["b"]);
+    expect(log).toStrictEqual(["up", "down", "up"]);
   });
 
   it("引き継ぎで断られたものは、次の serve につないでから送り直す", async () => {
@@ -321,12 +319,12 @@ describe("createAppPort", () => {
     f.state("reconnecting");
     f.state("connected");
     await f.next("app.open").ok(opened(1, 0));
-    assert.deepEqual(f.next("app.send").params.messages, ["a"]);
-    assert.deepEqual(log, ["up", "down", "down", "up"]);
+    expect(f.next("app.send").params.messages).toStrictEqual(["a"]);
+    expect(log).toStrictEqual(["up", "down", "down", "up"]);
   });
 
   it("App が読みきれずに断られたら、少し待ってつなぎ直し、続きから送る", async () => {
-    mock.timers.enable({ apis: ["setTimeout"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const f = fakeSession();
       const { port } = startLog(f);
@@ -337,12 +335,12 @@ describe("createAppPort", () => {
       await settled();
       await f.next("app.send").fail(busy());
       await f.next("app.send").fail(busy());
-      mock.timers.tick(BUSY_RETRY_MS);
+      vi.advanceTimersByTime(BUSY_RETRY_MS);
       await f.next("app.open").ok(opened(1, 0, 2));
-      assert.deepEqual(f.next("app.send").params.messages, ["a", "b"]);
-      assert.equal(f.asked.length, 0);
+      expect(f.next("app.send").params.messages).toStrictEqual(["a", "b"]);
+      expect(f.asked.length).toBe(0);
     } finally {
-      mock.timers.reset();
+      vi.useRealTimers();
     }
   });
 
@@ -356,9 +354,9 @@ describe("createAppPort", () => {
     f.state("reconnecting");
     f.state("connected");
     await settled();
-    assert.deepEqual(log, ["up", { code: 2, error: "panic: boom" }]);
-    assert.equal(f.asked.length, 0);
-    assert.equal(f.handlers(), 0);
+    expect(log).toStrictEqual(["up", { code: 2, error: "panic: boom" }]);
+    expect(f.asked.length).toBe(0);
+    expect(f.handlers()).toBe(0);
   });
 
   it("App が自分を始め直したら、つなぎ直して、前の App に送ったものは捨てる", async () => {
@@ -370,14 +368,14 @@ describe("createAppPort", () => {
     f.asked.length = 0;
     f.again(2);
     await f.next("app.open").ok(opened(2));
-    assert.equal(f.asked.length, 0);
+    expect(f.asked.length).toBe(0);
     f.message(5, "m");
     port.send(["b"]);
     await settled();
-    assert.deepEqual(f.next("app.send").params.messages, ["b"]);
-    assert.deepEqual(log, ["up", "down", "up", "m"]);
+    expect(f.next("app.send").params.messages).toStrictEqual(["b"]);
+    expect(log).toStrictEqual(["up", "down", "up", "m"]);
     f.again(2); // もうつないでいる App の知らせ
-    assert.equal(f.asked.length, 0);
+    expect(f.asked.length).toBe(0);
   });
 
   it("app.open の返事の前に始め直した知らせは、返事のあとで見る", async () => {
@@ -390,8 +388,8 @@ describe("createAppPort", () => {
     f.again(4); // 続けて始め直した
     await f.next("app.open").ok(opened(4));
     await settled();
-    assert.equal(f.asked.length, 0);
-    assert.deepEqual(log, ["up", "down", "up", "down", "up"]);
+    expect(f.asked.length).toBe(0);
+    expect(log).toStrictEqual(["up", "down", "up", "down", "up"]);
   });
 
   it("始められなければ、理由を onExit で知らせる", async () => {
@@ -400,7 +398,7 @@ describe("createAppPort", () => {
     await f
       .next("app.open")
       .fail(new RpcError({ code: ErrorCode.NotFound, message: "no such app" }));
-    assert.deepEqual(log, [{ code: -1, error: "no such app" }]);
+    expect(log).toStrictEqual([{ code: -1, error: "no such app" }]);
   });
 
   it("見るのをやめたら app.leave を送る。app.open の返事の前なら、返事が来てから送る", async () => {
@@ -413,12 +411,12 @@ describe("createAppPort", () => {
     b.stop();
     await f.next("app.open").ok(opened(1, 0, 4));
     f.message(1, "x");
-    assert.deepEqual(f.told, [
+    expect(f.told).toStrictEqual([
       { method: "app.leave", params: { ...AT, view: 3 } },
       { method: "app.leave", params: { ...AT, view: 4 } },
     ]);
-    assert.deepEqual(b.log, []);
-    assert.equal(f.handlers(), 0);
+    expect(b.log).toStrictEqual([]);
+    expect(f.handlers()).toBe(0);
   });
 
   it("送ってすぐ見るのをやめても、送ったものは app.leave より先に届く", async () => {
@@ -429,9 +427,9 @@ describe("createAppPort", () => {
     a.port.send(["b"]);
     a.stop();
     await settled();
-    assert.deepEqual(f.next("app.send").params.messages, ["a", "b"]);
-    assert.deepEqual(f.order, ["app.open", "app.send", "app.leave"]);
-    assert.equal(f.asked.length, 0);
+    expect(f.next("app.send").params.messages).toStrictEqual(["a", "b"]);
+    expect(f.order).toStrictEqual(["app.open", "app.send", "app.leave"]);
+    expect(f.asked.length).toBe(0);
   });
 
   it("初めての app.open の返事の前に送って見るのをやめたら、返事を待たずに送り、app.leave は返事のあとに送る", async () => {
@@ -441,15 +439,15 @@ describe("createAppPort", () => {
     port.send(["b"]);
     stop();
     await settled();
-    assert.deepEqual(f.order, ["app.open", "app.send"]);
+    expect(f.order).toStrictEqual(["app.open", "app.send"]);
     await f.next("app.open").ok(opened(1, 0, 7));
     const send = f.next("app.send");
-    assert.deepEqual(send.params.messages, ["a", "b"]);
+    expect(send.params.messages).toStrictEqual(["a", "b"]);
     await send.fail(busy()); // 断られても、何も起きない
-    assert.deepEqual(f.told, [
+    expect(f.told).toStrictEqual([
       { method: "app.leave", params: { ...AT, view: 7 } },
     ]);
-    assert.equal(f.asked.length, 0);
+    expect(f.asked.length).toBe(0);
   });
 
   it("つなぎ直しの app.open の返事の前に見るのをやめたら、まだのものは捨てる", async () => {
@@ -465,8 +463,8 @@ describe("createAppPort", () => {
     f.order.length = 0;
     stop();
     await f.next("app.open").ok(opened(1, 6, 2));
-    assert.deepEqual(f.order, ["app.leave"]);
-    assert.equal(f.asked.length, 0);
+    expect(f.order).toStrictEqual(["app.leave"]);
+    expect(f.asked.length).toBe(0);
   });
 
   it("app.open の返事の前にやめて見始めても、切れたときに、次に送ったものが抜けない", async () => {
@@ -484,7 +482,7 @@ describe("createAppPort", () => {
     await v.drain();
     port.send(["c"]);
     await v.drain();
-    assert.deepEqual(v.got, ["x", "a", "b", "c"]);
+    expect(v.got).toStrictEqual(["x", "a", "b", "c"]);
   });
 
   it("いつ始めても・やめても・切れても、App には、つながりごとに、送った順に、抜けも重なりも無く届く", async () => {
@@ -494,9 +492,9 @@ describe("createAppPort", () => {
   it("つながっていなければ、つながってから始める", async () => {
     const f = fakeSession("connecting");
     const { log } = startLog(f);
-    assert.equal(f.asked.length, 0);
+    expect(f.asked.length).toBe(0);
     f.state("connected");
     await f.next("app.open").ok(opened(1));
-    assert.deepEqual(log, ["up"]);
+    expect(log).toStrictEqual(["up"]);
   });
 });
