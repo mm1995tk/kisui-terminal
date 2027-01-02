@@ -258,13 +258,8 @@ export function creatableRows(rows: readonly MachineRow[]): MachineRow[] {
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-  const { statusLine } = await import("./status.ts");
-  const { setLang } = await import("../../i18n/index.ts");
 
-  // 日本語の文で確かめる（画面の言葉の既定は英語）
-  setLang("ja");
-
-  const ev = (key: string, extra: object = {}) => ({
+  const ev = (key: string, extra: object = {}): KeyLike => ({
     key,
     ctrlKey: false,
     altKey: false,
@@ -272,17 +267,11 @@ if (import.meta.vitest) {
     shiftKey: false,
     ...extra,
   });
-
-  const group = (over: Partial<MachineGroup>): MachineGroup => ({
-    target: "dev",
-    label: "dev",
-    removable: true,
-    fixed: false,
-    color: "#fff",
-    health: "up",
-    bands: [],
-    ...over,
-  });
+  const CTRL = { ctrlKey: true };
+  const META = { metaKey: true };
+  const ALT = { altKey: true };
+  const SHIFT = { shiftKey: true };
+  const COMPOSING = { isComposing: true };
 
   const row = (over: Partial<MachineRow> = {}): MachineRow => ({
     target: "dev",
@@ -298,122 +287,127 @@ if (import.meta.vitest) {
   });
 
   describe("machineRows", () => {
-    it("ワークスペースが無いマシンと、つながっていないマシンも、数と状態を持って並ぶ", () => {
+    const group = (target: string, health: Health): MachineGroup => ({
+      target,
+      label: target,
+      removable: true,
+      fixed: false,
+      color: "#fff",
+      health,
+      bands: [],
+    });
+    const quiet = { text: "", title: "" };
+
+    it("ワークスペースが無いマシンと、つながっていないマシンも、数と状態を持って並ぶ。状態の文が空なら、つながりの様子を言う", () => {
       const rows = machineRows(
-        [
-          group({ target: "local", label: "ローカル", removable: false }),
-          group({ target: "a", label: "a", health: "down" }),
-        ],
+        [group("a", "up"), group("b", "down"), group("c", "down")],
         (t) =>
-          t === "a"
-            ? { text: "つながりません", title: "boom", retry: "again" }
-            : statusLine(undefined),
-        (t) => t === "local",
+          t === "b" ? { text: "no", title: "boom", retry: "again" } : quiet,
+        (t) => t === "a",
       );
-      expect(rows.length).toBe(2);
-      expect(rows[0].status).toBe("つながっています");
-      expect(rows[0].terminalTabs).toBe(0);
-      expect(rows[1].status).toBe("つながりません");
-      expect(rows[1].title).toBe("boom");
-      expect(rows[1].retry).toBe("again");
-      expect(rows[1].hasSession).toBe(false);
+      expect(
+        rows.map((r) => [r.status, r.title, r.retry, r.hasSession]),
+      ).toStrictEqual([
+        [T("health.up"), "", undefined, true],
+        ["no", "boom", "again", false],
+        [T("health.down"), "", undefined, false],
+      ]);
+      expect(rows[0]!.terminalTabs).toBe(0);
     });
 
-    it("状態の文が空でつながっていなければ、「つながっていません」", () => {
-      const [r] = machineRows(
-        [group({ health: "down" })],
-        () => ({ text: "", title: "" }),
-        () => false,
+    it("許している間の残りの時間と、マイクをいつも許したことは、そのマシンの行にだけ入る", () => {
+      const rows = machineRows(
+        [group("a", "up"), group("b", "up")],
+        () => quiet,
+        () => true,
+        (t) => (t === "a" ? "12m" : undefined),
+        (t) => t === "b",
       );
-      expect(r.status).toBe("つながっていません");
+      expect(rows.map((r) => [r.grant, r.micAlways])).toStrictEqual([
+        ["12m", undefined],
+        [undefined, true],
+      ]);
     });
   });
 
-  describe("machineKey", () => {
-    it("操作のキー", () => {
-      for (const [k, action] of [
-        ["a", "add"],
-        ["r", "rename"],
-        ["d", "remove"],
-        ["x", "disconnect"],
-        ["c", "reconnect"],
-        ["t", "terminal"],
-        ["p", "grant"],
-      ] as const)
-        expect(machineKey(ev(k))).toStrictEqual({ kind: "action", action });
-      // P（Shift+p）は、時間の前に終える
-      expect(machineKey(ev("P", { shiftKey: true }))).toStrictEqual({
-        kind: "action",
-        action: "grantEnd",
-      });
-    });
+  describe("一覧の中のキー", () => {
+    const move = (to: string) => ({ kind: "move", to });
+    const moves = [
+      [ev("j"), "next"],
+      [ev("ArrowDown"), "next"],
+      [ev("j", CTRL), "next"],
+      [ev("k"), "prev"],
+      [ev("ArrowUp"), "prev"],
+      [ev("k", CTRL), "prev"],
+      [ev("g"), "first"],
+      [ev("G", SHIFT), "last"],
+    ] as const;
+    const actions = {
+      a: "add",
+      r: "rename",
+      d: "remove",
+      x: "disconnect",
+      c: "reconnect",
+      t: "terminal",
+      p: "grant",
+      P: "grantEnd",
+      m: "micForget",
+      Enter: "newTab",
+    };
 
-    it("移るキー（j k / 矢印 / Ctrl+J Ctrl+K / g G）", () => {
-      expect(machineKey(ev("j"))).toStrictEqual({ kind: "move", to: "next" });
-      expect(machineKey(ev("ArrowUp"))).toStrictEqual({
-        kind: "move",
-        to: "prev",
-      });
-      expect(machineKey(ev("j", { ctrlKey: true }))).toStrictEqual({
-        kind: "move",
-        to: "next",
-      });
-      expect(machineKey(ev("g"))).toStrictEqual({ kind: "move", to: "first" });
-      expect(machineKey(ev("G", { shiftKey: true }))).toStrictEqual({
-        kind: "move",
-        to: "last",
-      });
-    });
-
-    it("Enter はタブ作成を始める（#461）。修飾キーを重ねた Enter と、変換を確定する Enter は受けない", () => {
-      expect(machineKey(ev("Enter"))).toStrictEqual({
-        kind: "action",
-        action: "newTab",
-      });
-      for (const extra of [
-        { ctrlKey: true },
-        { metaKey: true },
-        { altKey: true },
-        { shiftKey: true },
-        { isComposing: true },
-        // macOS で変換を確定する Enter（isComposing が false で keyCode が 229）
-        { keyCode: 229 },
-      ])
-        expect(machineKey(ev("Enter", extra))).toBeNull();
-    });
-
-    it("? は一覧。修飾キーを重ねたもの・変換中は受けない", () => {
-      expect(machineKey(ev("?", { shiftKey: true }))).toStrictEqual({
-        kind: "help",
-      });
-      for (const extra of [
-        { ctrlKey: true },
-        { metaKey: true },
-        { altKey: true },
-        { isComposing: true },
-      ])
-        expect(machineKey(ev("r", extra))).toBeNull();
+    it("マシンの Dialog は、移るキー・操作のキー・? を受ける", () => {
+      for (const [e, to] of moves)
+        expect(machineKey(e), e.key).toStrictEqual(move(to));
+      for (const [key, action] of Object.entries(actions))
+        expect(machineKey(ev(key)), key).toStrictEqual({
+          kind: "action",
+          action,
+        });
+      expect(machineKey(ev("?", SHIFT))).toStrictEqual({ kind: "help" });
       expect(machineKey(ev("z"))).toBeNull();
     });
-  });
 
-  describe("moveRow・keepRow", () => {
-    it("次・前は 1 つずつ動き、端では反対の端へ回る", () => {
-      expect(moveRow(0, "next", 3)).toBe(1);
-      expect(moveRow(1, "prev", 3)).toBe(0);
-      expect(moveRow(0, "prev", 3)).toBe(2);
-      expect(moveRow(2, "next", 3)).toBe(0);
-      expect(moveRow(0, "next", 1)).toBe(0);
-      expect(moveRow(0, "prev", 1)).toBe(0);
-      expect(moveRow(1, "first", 3)).toBe(0);
-      expect(moveRow(1, "last", 3)).toBe(2);
-      expect(moveRow(0, "next", 0)).toBe(0);
+    it("マシンを選ぶ Dialog は、移るキー・決める Enter・? だけを受ける", () => {
+      for (const [e, to] of moves)
+        expect(pickerKey(e), e.key).toStrictEqual(move(to));
+      expect(pickerKey(ev("Enter"))).toStrictEqual({ kind: "choose" });
+      expect(pickerKey(ev("?", SHIFT))).toStrictEqual({ kind: "help" });
+      for (const key of Object.keys(actions).filter((k) => k !== "Enter"))
+        expect(pickerKey(ev(key)), key).toBeNull();
     });
 
-    it("並びの外の位置からは、並びの中に収めてから動かす", () => {
-      expect(moveRow(5, "prev", 3)).toBe(1);
-      expect(moveRow(5, "next", 3)).toBe(0);
-      expect(moveRow(-1, "next", 3)).toBe(1);
+    it("修飾キーを重ねたものと、変換中のキーは受けない", () => {
+      for (const read of [machineKey, pickerKey]) {
+        for (const extra of [CTRL, META, ALT, COMPOSING])
+          for (const key of ["r", "?", "Enter"])
+            expect(
+              read(ev(key, extra)),
+              JSON.stringify([key, extra]),
+            ).toBeNull();
+        expect(read(ev("Enter", SHIFT))).toBeNull();
+        // macOS で変換を確定する Enter（isComposing が false で keyCode が 229）
+        expect(read(ev("Enter", { keyCode: 229 }))).toBeNull();
+      }
+    });
+  });
+
+  describe("選ぶ行", () => {
+    it.each([
+      [0, "next", 3, 1],
+      [1, "prev", 3, 0],
+      // 端では反対の端へ回る
+      [0, "prev", 3, 2],
+      [2, "next", 3, 0],
+      [0, "next", 1, 0],
+      [1, "first", 3, 0],
+      [1, "last", 3, 2],
+      [0, "next", 0, 0],
+      // 並びの外の位置からは、並びの中に収めてから動かす
+      [5, "prev", 3, 1],
+      [5, "next", 3, 0],
+      [-1, "next", 3, 1],
+    ] as const)("%i から %s へ（%i 行）：%i", (i, to, n, want) => {
+      expect(moveRow(i, to, n)).toBe(want);
     });
 
     it("消えた行は、元の位置（端なら 1 つ前）に選び直す", () => {
@@ -425,140 +419,81 @@ if (import.meta.vitest) {
   });
 
   describe("canDo", () => {
-    it("config.toml で決めたマシンと「ローカル」は、名前を変えられず外せない", () => {
-      for (const a of ["rename", "remove"] as const) {
-        expect(canDo(row({ fixed: true }), a, true) ?? "").toMatch(
-          /config\.toml/,
-        );
-        expect(canDo(row({ removable: false }), a, true) ?? "").toMatch(
-          /ローカル/,
-        );
-        expect(canDo(row(), a, true)).toBeNull();
-      }
-    });
-
-    it("ターミナルの始め方は、「ローカル」でも変えられる（[server] に書く）。config.toml で決めたマシンは変えられない", () => {
-      expect(canDo(row(), "terminal", true)).toBeNull();
-      expect(canDo(row({ removable: false }), "terminal", true)).toBeNull();
-      // つながっていなくても、設定は変えられる
-      expect(canDo(row({ health: "down" }), "terminal", false)).toBeNull();
-      expect(canDo(row({ fixed: true }), "terminal", true) ?? "").toMatch(
-        /config\.toml/,
+    const local = { removable: false };
+    const fixed = { fixed: true };
+    const down = { health: "down", hasSession: false } as const;
+    /** 理由の文のキー（machine.cant.…）。できるなら null */
+    const cases: [
+      string,
+      Exclude<MachineAction, "add">,
+      Partial<MachineRow>,
+      string | null,
+    ][] = [
+      ["足したマシンの名前は変えられる", "rename", down, null],
+      ["足したマシンは外せる", "remove", down, null],
+      ["「ローカル」の名前", "rename", local, "rename.local"],
+      ["「ローカル」を外す", "remove", local, "remove.local"],
+      ["config.toml のマシンの名前", "rename", fixed, "rename.fixed"],
+      ["config.toml のマシンを外す", "remove", fixed, "remove.fixed"],
+      // ターミナルの始め方は、「ローカル」なら [server] に書ける。つながっていなくても変えられる
+      ["「ローカル」のターミナルの始め方", "terminal", local, null],
+      ["切れているマシンのターミナルの始め方", "terminal", down, null],
+      [
+        "config.toml のマシンのターミナルの始め方",
+        "terminal",
+        fixed,
+        "terminal.fixed",
+      ],
+      ["config.toml のマシンを許す", "grant", { ...fixed, ...down }, null],
+      ["許しているマシンを許し直す", "grant", { grant: "5m" }, null],
+      ["「ローカル」を許す", "grant", local, "grant.local"],
+      ["許している間に終える", "grantEnd", { grant: "5m" }, null],
+      ["許していないのに終える", "grantEnd", {}, "grantEnd.none"],
+      ["いつも許したマイクを取り消す", "micForget", { micAlways: true }, null],
+      ["許していないマイクを取り消す", "micForget", {}, "micForget.none"],
+      ["config.toml のマシンを切る", "disconnect", fixed, null],
+      ["「ローカル」を切る", "disconnect", local, "disconnect.local"],
+      ["つないでいないマシンを切る", "disconnect", down, "disconnect.none"],
+      [
+        "失敗したマシンをつなぎ直す",
+        "reconnect",
+        { ...down, retry: "again" },
+        null,
+      ],
+      ["待ち時間中に今すぐつなぐ", "reconnect", { retry: "now" }, null],
+      ["つながっているのにつなぎ直す", "reconnect", {}, "reconnect.up"],
+      ["つないでいる最中につなぎ直す", "reconnect", down, "reconnect.pending"],
+      // タブ作成（#461）。c でつなぎ直せるときだけ、c を案内する
+      ["つながっているマシンにタブ", "newTab", { ...local, ...fixed }, null],
+      [
+        "切れているマシンにタブ",
+        "newTab",
+        { ...down, retry: "again" },
+        "newTab.down",
+      ],
+      ["つないでいる最中のマシンにタブ", "newTab", down, "newTab.pending"],
+    ];
+    it.each(cases)("%s（%s）", (_, action, over, why) => {
+      expect(canDo(row(over), action, true)).toBe(
+        why &&
+          T(`machine.cant.${why}` as Parameters<typeof T>[0], { label: "dev" }),
       );
     });
 
-    it("手元の PC のペインの操作を許す相手は、ssh 先のマシン。途中で終えられるのは、許している間だけ", () => {
-      expect(canDo(row(), "grant", true)).toBeNull();
-      expect(canDo(row({ fixed: true }), "grant", true)).toBeNull();
-      expect(canDo(row({ health: "down" }), "grant", false)).toBeNull();
-      expect(canDo(row({ removable: false }), "grant", true)).not.toBeNull();
-      // もう許していても、許し直せる（時間を数え直す）
-      expect(canDo(row({ grant: "5m" }), "grant", true)).toBeNull();
-      expect(canDo(row({ grant: "5m" }), "grantEnd", true)).toBeNull();
-      expect(canDo(row(), "grantEnd", true)).not.toBeNull();
-    });
-
-    it("許している間は、行に残りの時間が入る", () => {
-      const rows = machineRows(
-        [group({})],
-        () => ({ text: "", title: "" }),
-        () => true,
-        (t) => (t === group({}).target ? "12m" : undefined),
+    it("今のワークスペースが無ければ、タブは作れない。つながっていないことを先に言う", () => {
+      expect(canDo(row(), "newTab", false)).toBe(
+        T("machine.cant.newTab.noWorkspace"),
       );
-      expect(rows[0].grant).toBe("12m");
-      expect(
-        machineRows(
-          [group({})],
-          () => ({ text: "", title: "" }),
-          () => true,
-        )[0].grant,
-      ).toBeUndefined();
-    });
-
-    it("config.toml で決めたマシンでも、切る・つなぎ直すはできる", () => {
-      expect(canDo(row({ fixed: true }), "disconnect", true)).toBeNull();
-      expect(
-        canDo(
-          row({ fixed: true, health: "down", retry: "again" }),
-          "reconnect",
-          true,
-        ),
-      ).toBeNull();
-    });
-
-    it("切れるのは、足したマシンで、つないでいるものだけ", () => {
-      expect(canDo(row({ removable: false }), "disconnect", true)).toBeTruthy();
-      expect(
-        canDo(row({ hasSession: false }), "disconnect", true),
-      ).toBeTruthy();
-    });
-
-    it("タブ作成を始められるのは、つながっているマシンで、今のワークスペースがあるときだけ（#461）", () => {
-      expect(canDo(row(), "newTab", true)).toBeNull();
-      expect(
-        canDo(row({ removable: false, fixed: true }), "newTab", true),
-      ).toBeNull();
-      // r でつなぎ直せるときは r を案内する
-      for (const retry of ["now", "again"] as const) {
-        const why = canDo(
-          row({ health: "down", retry, label: "devbox" }),
-          "newTab",
-          true,
-        );
-        expect(why ?? "").toMatch(/devbox はつながっていない/);
-        expect(why ?? "").toMatch(/c でつなぎ直せます/);
-      }
-      // つないでいる最中・待つだけのとき（r も断られる）は、r を案内しない
-      for (const health of ["down", "pending"] as const) {
-        const why = canDo(row({ health, label: "devbox" }), "newTab", true);
-        expect(why ?? "").toMatch(/devbox は今つないでいる最中/);
-        expect(why ?? "").not.toMatch(/r で/);
-      }
-      expect(canDo(row(), "newTab", false) ?? "").toMatch(
-        /ワークスペースがありません/,
+      expect(canDo(row(down), "newTab", false)).toBe(
+        T("machine.cant.newTab.pending", { label: "dev" }),
       );
-      // つながっていないことを先に出す（つながっても、ワークスペースが無ければ次の理由が出る）
-      expect(
-        canDo(row({ health: "down", retry: "again" }), "newTab", false) ?? "",
-      ).toMatch(/つながっていない/);
-    });
-
-    it("つなぎ直すのは、待ち時間中・失敗・引き継がれたあとだけ", () => {
-      expect(canDo(row(), "reconnect", true)).toBeTruthy();
-      expect(canDo(row({ retry: "now" }), "reconnect", true)).toBeNull();
     });
   });
 
-  describe("pickerKey / creatableRows（ワークスペースを作るマシンを選ぶ Dialog）", () => {
-    it("Enter で決め、j k g G・矢印で動かす。修飾キーを重ねた Enter と変換中は受けない", () => {
-      expect(pickerKey(ev("Enter"))).toStrictEqual({ kind: "choose" });
-      expect(pickerKey(ev("j"))).toStrictEqual({ kind: "move", to: "next" });
-      expect(pickerKey(ev("ArrowUp"))).toStrictEqual({
-        kind: "move",
-        to: "prev",
-      });
-      expect(pickerKey(ev("Enter", { shiftKey: true }))).toBeNull();
-      expect(pickerKey(ev("Enter", { ctrlKey: true }))).toBeNull();
-      expect(pickerKey(ev("Enter", { isComposing: true }))).toBeNull();
-      // マシンのダイアログの操作（足す・外すなど）は、この Dialog では受けない
-      expect(pickerKey(ev("a"))).toBeNull();
-      expect(pickerKey(ev("d"))).toBeNull();
-    });
-
-    it("`?` で、キーの一覧を出す（Ctrl を重ねたものは受けない）", () => {
-      expect(pickerKey(ev("?", { shiftKey: true }))).toStrictEqual({
-        kind: "help",
-      });
-      expect(pickerKey(ev("?", { ctrlKey: true }))).toBeNull();
-    });
-
-    it("作れるのは、つながっているマシンだけ", () => {
-      const rows = [
-        row({ target: "a", health: "up" }),
-        row({ target: "b", health: "down" }),
-        row({ target: "c", health: "pending" }),
-      ];
-      expect(creatableRows(rows).map((r) => r.target)).toStrictEqual(["a"]);
-    });
+  it("ワークスペースを作れるのは、つながっているマシンだけ", () => {
+    const rows = (["up", "down", "pending"] as const).map((health) =>
+      row({ target: health, health }),
+    );
+    expect(creatableRows(rows).map((r) => r.target)).toStrictEqual(["up"]);
   });
 }

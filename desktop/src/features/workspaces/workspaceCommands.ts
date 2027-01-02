@@ -3,7 +3,7 @@
 // workspace.move と、workspace.step・workspace.nth・workspace.last の行き先）と同じで、違いは、相手の Workspace を引数（id か名前）で
 // 指すことと、Dialog を出さないこと。画面で選ぶだけの workspace.switch は CLI にしない。画面にも Tauri にも触らない。
 //
-// 届く範囲：Workspace は Machine をまたいで Tab を束ねるので、Tab ごとに決める（sessions/machines.ts の windowReachAllowed。`kisui tab` と同じ）。
+// 届く範囲：Workspace は Machine をまたいで Tab を束ねるので、Tab ごとに決める（sessions/machine_reach.ts の windowReachAllowed。`kisui tab` と同じ）。
 //   - Machine from の Pane に見える・指せる Workspace は、届く Tab を 1 つでも持つものと、Tab の無いもの。Tab の数は、届く Tab だけを数える。
 //     届かない Workspace は、一覧に出さず、指されたら「無い」ときと同じ文で断る（届かない Tab があるかを教えない）。
 //   - close は、中の Tab を全部閉じるので、中の Tab が全部届くときだけ行う。
@@ -24,7 +24,7 @@ import {
   type WindowCommandTable,
 } from "../commands/windowRun.ts";
 import type { Sessions } from "../sessions/controller.ts";
-import { windowReachAllowed } from "../sessions/machines.ts";
+import { windowReachAllowed } from "../sessions/machine_reach.ts";
 import { LOCAL } from "../sessions/native.ts";
 import { keysMayMove, tabEntries } from "./tabs/tabCommands.ts";
 import {

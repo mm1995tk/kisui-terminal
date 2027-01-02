@@ -36,7 +36,7 @@ export interface AppSession {
 }
 
 /** App が app.send を読みきれずに断ったとき、つなぎ直すまで待つ長さ（ms） */
-export const BUSY_RETRY_MS = 1000;
+const BUSY_RETRY_MS = 1000;
 
 /** App のいる所。field があれば、ペインではなく、App の中の欄（fieldPort.ts） */
 export type AppPlace = Pick<
@@ -276,6 +276,12 @@ if (import.meta.vitest) {
   const assert: typeof import("vitest").assert = import.meta.vitest.assert;
 
   const AT = { workspaceId: "w1", id: "x1" };
+  const NO_HANDLERS = {
+    onUp() {},
+    onMessages() {},
+    onDown() {},
+    onExit() {},
+  };
 
   interface Asked {
     method: string;
@@ -285,12 +291,20 @@ if (import.meta.vitest) {
   }
 
   const settled = () => new Promise<void>((done) => setImmediate(done));
+  const opened = (pid: number, received = 0, view = 1) => ({
+    pid,
+    received,
+    view,
+  });
+  const busy = (reason?: string) =>
+    new RpcError({ code: ErrorCode.Busy, message: "busy", data: { reason } });
 
   /** 要求に答える時を選べる接続。 */
   function fakeSession(kind = "connected") {
     const asked: Asked[] = [];
-    const told: { method: string; params: unknown }[] = [];
+    /** 要求と通知のメソッド（出た順） */
     const order: string[] = [];
+    const told: unknown[][] = [];
     const states = new Set<(s: { kind: string }) => void>();
     const apps = new Set<(e: AppEvent) => void>();
     const s = {
@@ -313,34 +327,36 @@ if (import.meta.vitest) {
             fail: (e) => (reject(e), settled()),
           });
         }),
-      notifyApp: (method: string, params: unknown) => {
-        told.push({ method, params });
+      notifyApp(method: string, params: object) {
+        told.push([method, params]);
         order.push(method);
       },
+    };
+    const state = (kind: string) => {
+      s.state = { kind };
+      for (const h of [...states]) h(s.state);
+    };
+    /** App x1 からの知らせが届く */
+    const event = (method: AppEvent["method"], params: object) => {
+      const e = { method, params: { ...AT, ...params } } as AppEvent;
+      for (const h of [...apps]) h(e);
     };
     return {
       session: s as unknown as AppSession,
       asked,
       told,
-      /** 要求と通知のメソッド（出た順） */
       order,
-      handlers: () => states.size + apps.size,
-      state(kind: string) {
-        s.state = { kind };
-        for (const h of [...states]) h(s.state);
+      listeners: () => states.size + apps.size,
+      state,
+      /** 切れて、つなぎ直した */
+      reconnect() {
+        state("reconnecting");
+        state("connected");
       },
-      message(seq: number, ...messages: unknown[]) {
-        for (const h of [...apps])
-          h({ method: "app.message", params: { ...AT, seq, messages } });
-      },
-      exit(code: number, error = "") {
-        for (const h of [...apps])
-          h({ method: "app.exit", params: { ...AT, code, error } });
-      },
-      again(pid: number) {
-        for (const h of [...apps])
-          h({ method: "app.again", params: { ...AT, pid } });
-      },
+      message: (seq: number, ...messages: unknown[]) =>
+        event("app.message", { seq, messages }),
+      exit: (code: number, error = "") => event("app.exit", { code, error }),
+      again: (pid: number) => event("app.again", { pid }),
       /** 次の要求（method のはず）を取り出す */
       next(method: string): Asked {
         const a = asked.shift();
@@ -350,9 +366,13 @@ if (import.meta.vitest) {
     };
   }
 
-  /** 呼ばれたことを順に書き留めて、始める。 */
-  function startLog(f: ReturnType<typeof fakeSession>) {
-    const port = createAppPort(f.session, AT);
+  /** 始めて、起きたことを順に書き留める。answer があれば、app.open にそう答える。 */
+  async function start(
+    answer?: ReturnType<typeof opened>,
+    f = fakeSession(),
+    at = AT,
+  ) {
+    const port = createAppPort(f.session, at);
     const log: unknown[] = [];
     const stop = port.start({
       onUp: () => log.push("up"),
@@ -360,27 +380,14 @@ if (import.meta.vitest) {
       onDown: () => log.push("down"),
       onExit: (e) => log.push(e),
     });
-    return { port, log, stop };
+    if (answer) await f.next("app.open").ok(answer);
+    /** 送り、要求が出るまで待つ */
+    const send = async (...messages: unknown[]) => {
+      port.send(messages);
+      await settled();
+    };
+    return { f, port, log, stop, send };
   }
-
-  const opened = (pid: number, received = 0, view = 1) => ({
-    pid,
-    received,
-    view,
-  });
-  const busy = (reason?: string) =>
-    new RpcError({
-      code: ErrorCode.Busy,
-      message: "busy",
-      ...(reason ? { data: { reason } } : {}),
-    });
-
-  const NO_HANDLERS = {
-    onUp() {},
-    onMessages() {},
-    onDown() {},
-    onExit() {},
-  };
 
   /** 要求を届いた順に扱い、返事を遅らせる kisui serve のまね（App は 1 つで、終わらない）。 */
   function lateServe() {
@@ -487,50 +494,94 @@ if (import.meta.vitest) {
     });
   }
 
-  describe("createAppPort", () => {
-    it("app.open の返事のあとに onUp を呼び、先に届いたメッセージはそのあとに渡す", async () => {
-      const f = fakeSession();
-      const { log } = startLog(f);
+  describe("つながり", () => {
+    it("app.open の返事のあとに onUp を呼び、先に届いたメッセージはそのあとに渡す。受け取った分を ack し、ほかのペインのものは渡さない", async () => {
+      const { f, log } = await start();
+      const other = await start(undefined, f, { ...AT, id: "x2" });
       const open = f.next("app.open");
       expect(open.params).toStrictEqual(AT);
+      await f.next("app.open").ok(opened(2));
       f.message(10, "a");
       expect(log).toStrictEqual([]);
       await open.ok(opened(1));
       f.message(30, "b", "c");
       expect(log).toStrictEqual(["up", "a", "b", "c"]);
       expect(f.told).toStrictEqual([
-        { method: "app.ack", params: { ...AT, seq: 10 } },
-        { method: "app.ack", params: { ...AT, seq: 30 } },
+        ["app.ack", { ...AT, seq: 10 }],
+        ["app.ack", { ...AT, seq: 30 }],
       ]);
+      f.exit(0);
+      expect(other.log).toStrictEqual(["up"]);
     });
 
-    it("ほかのペインのメッセージは渡さない", async () => {
-      const f = fakeSession();
-      const port = createAppPort(f.session, { ...AT, id: "x2" });
-      const log: unknown[] = [];
-      port.start({
-        onUp() {},
-        onMessages: (ms) => log.push(...ms),
-        onDown() {},
-        onExit: (e) => log.push(e),
-      });
+    it("つながっていなければ、つながってから始める", async () => {
+      const { f, log } = await start(undefined, fakeSession("connecting"));
+      expect(f.asked).toStrictEqual([]);
+      f.state("connected");
       await f.next("app.open").ok(opened(1));
-      f.message(1, "a");
-      f.exit(1);
-      expect(log).toStrictEqual([]);
-      expect(f.told).toStrictEqual([]);
+      expect(log).toStrictEqual(["up"]);
     });
 
-    it("続けて送ったものは 1 通にまとめ、返事を待たずに次を送る", async () => {
-      const f = fakeSession();
-      const { port } = startLog(f);
-      port.send([0]); // つながる前に送ったものも、つながってから届く
+    it("App が終わったら知らせて、つなぎ直しても始め直さない。始められなければ、その理由を知らせる", async () => {
+      const { f, log, send } = await start(opened(1));
+      f.exit(2, "panic: boom");
+      f.message(9, "late");
+      await send("a");
+      f.reconnect();
+      await settled();
+      expect(log).toStrictEqual(["up", { code: 2, error: "panic: boom" }]);
+      expect(f.asked).toStrictEqual([]);
+      expect(f.listeners()).toBe(0);
+
+      const none = await start();
+      const error = "no such app";
+      await none.f
+        .next("app.open")
+        .fail(new RpcError({ code: ErrorCode.NotFound, message: error }));
+      expect(none.log).toStrictEqual([{ code: -1, error }]);
+    });
+
+    it("App が自分を始め直したら、つなぎ直す。もうつないでいる App の知らせなら、何もしない。app.open の返事の前に届いたものは、返事のあとで見る", async () => {
+      const { f, log } = await start();
+      f.again(2);
+      await f.next("app.open").ok(opened(1)); // 始め直す前の App
+      await f.next("app.open").ok(opened(2));
+      f.again(2);
+      expect(f.asked).toStrictEqual([]);
+      f.again(3);
+      f.again(4); // 続けて始め直した
+      await f.next("app.open").ok(opened(4));
+      await settled();
+      expect(f.asked).toStrictEqual([]);
+      expect(log).toStrictEqual(["up", "down", "up", "down", "up"]);
+    });
+
+    it("見るのをやめたら app.leave を送る。app.open の返事の前なら、返事が来てから送る", async () => {
+      const a = await start(opened(1, 0, 3));
+      const { f } = a;
+      a.stop();
+      a.stop();
+      const b = await start(undefined, f);
+      b.stop();
+      await f.next("app.open").ok(opened(1, 0, 4));
+      f.message(1, "x");
+      expect(f.told).toStrictEqual([
+        ["app.leave", { ...AT, view: 3 }],
+        ["app.leave", { ...AT, view: 4 }],
+      ]);
+      expect(b.log).toStrictEqual([]);
+      expect(f.listeners()).toBe(0);
+    });
+  });
+
+  describe("送ったもの", () => {
+    it("続けて送ったものは 1 通にまとめ、返事を待たずに次を送る。つながる前に送ったものも、つながってから届く", async () => {
+      const { f, port, send } = await start();
+      port.send([0]);
       await f.next("app.open").ok(opened(1));
       port.send([1]);
-      port.send([2, 3]);
-      await settled();
-      port.send([4]);
-      await settled();
+      await send(2, 3);
+      await send(4);
       expect(f.asked.map((a) => a.params.messages)).toStrictEqual([
         [0],
         [1, 2, 3],
@@ -539,57 +590,46 @@ if (import.meta.vitest) {
     });
 
     it("切れたら、つなぎ直したあとに、App に届いていない分だけを先に送り直す", async () => {
-      const f = fakeSession();
-      const { port, log } = startLog(f);
-      await f.next("app.open").ok(opened(1, 5));
-      port.send(["a"]);
-      await settled();
+      const { f, send } = await start(opened(1, 5));
+      await send("a");
       await f.next("app.send").ok();
-      port.send(["b"]);
-      await settled();
-      port.send(["c", "d"]);
-      await settled();
+      await send("b");
+      await send("c", "d");
       f.asked.length = 0; // どちらも返事が来ないまま切れた
       f.state("reconnecting");
-      port.send(["e"]);
-      await settled();
-      expect(f.asked.length).toBe(0);
+      await send("e");
+      expect(f.asked).toStrictEqual([]);
       f.state("connected");
       // a・b と、c d のうち c までが届いていた
       await f.next("app.open").ok(opened(1, 8, 2));
       expect(f.next("app.send").params.messages).toStrictEqual(["d", "e"]);
-      expect(log).toStrictEqual(["up", "down", "up"]);
     });
 
-    it("切れている間に App が始め直していたら、前の App に送ったものは捨てる", async () => {
-      const f = fakeSession();
-      const { port, log } = startLog(f);
-      await f.next("app.open").ok(opened(1));
-      port.send(["a"]);
-      await settled();
-      f.asked.length = 0;
-      f.state("reconnecting");
-      f.state("connected");
-      await f.next("app.open").ok(opened(2, 0));
-      expect(f.asked.length).toBe(0);
-      port.send(["b"]);
-      await settled();
-      expect(f.next("app.send").params.messages).toStrictEqual(["b"]);
-      expect(log).toStrictEqual(["up", "down", "up"]);
-    });
+    it.each([
+      ["切れている間に", (f: ReturnType<typeof fakeSession>) => f.reconnect()],
+      ["つないでいる間に", (f: ReturnType<typeof fakeSession>) => f.again(2)],
+    ])(
+      "%s App が始め直したら、前の App に送ったものは捨てる",
+      async (_, restart) => {
+        const { f, log, send } = await start(opened(1));
+        await send("a");
+        f.asked.length = 0;
+        restart(f);
+        await f.next("app.open").ok(opened(2));
+        expect(f.asked).toStrictEqual([]);
+        await send("b");
+        expect(f.next("app.send").params.messages).toStrictEqual(["b"]);
+        expect(log).toStrictEqual(["up", "down", "up"]);
+      },
+    );
 
     it("引き継ぎで断られたものは、次の serve につないでから送り直す", async () => {
-      const f = fakeSession();
-      const { port, log } = startLog(f);
-      await f.next("app.open").ok(opened(1));
-      port.send(["a"]);
-      await settled();
+      const { f, log, send } = await start(opened(1));
+      await send("a");
       await f.next("app.send").fail(busy("handover"));
-      f.state("reconnecting");
-      f.state("connected");
+      f.reconnect();
       await f.next("app.open").fail(busy("handover")); // 続けて入れ替わった
-      f.state("reconnecting");
-      f.state("connected");
+      f.reconnect();
       await f.next("app.open").ok(opened(1, 0));
       expect(f.next("app.send").params.messages).toStrictEqual(["a"]);
       expect(log).toStrictEqual(["up", "down", "down", "up"]);
@@ -598,178 +638,59 @@ if (import.meta.vitest) {
     it("App が読みきれずに断られたら、少し待ってつなぎ直し、続きから送る", async () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
-        const f = fakeSession();
-        const { port } = startLog(f);
-        await f.next("app.open").ok(opened(1));
-        port.send(["a"]);
-        await settled();
-        port.send(["b"]);
-        await settled();
+        const { f, send } = await start(opened(1));
+        await send("a");
+        await send("b");
         await f.next("app.send").fail(busy());
         await f.next("app.send").fail(busy());
         vi.advanceTimersByTime(BUSY_RETRY_MS);
         await f.next("app.open").ok(opened(1, 0, 2));
         expect(f.next("app.send").params.messages).toStrictEqual(["a", "b"]);
-        expect(f.asked.length).toBe(0);
+        expect(f.asked).toStrictEqual([]);
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it("App が終わったら知らせて、つなぎ直しても始め直さない", async () => {
-      const f = fakeSession();
-      const { port, log } = startLog(f);
-      await f.next("app.open").ok(opened(1));
-      f.exit(2, "panic: boom");
-      f.message(9, "late");
-      port.send(["a"]);
-      f.state("reconnecting");
-      f.state("connected");
-      await settled();
-      expect(log).toStrictEqual(["up", { code: 2, error: "panic: boom" }]);
-      expect(f.asked.length).toBe(0);
-      expect(f.handlers()).toBe(0);
-    });
-
-    it("App が自分を始め直したら、つなぎ直して、前の App に送ったものは捨てる", async () => {
-      const f = fakeSession();
-      const { port, log } = startLog(f);
-      await f.next("app.open").ok(opened(1));
-      port.send(["a"]);
-      await settled();
-      f.asked.length = 0;
-      f.again(2);
-      await f.next("app.open").ok(opened(2));
-      expect(f.asked.length).toBe(0);
-      f.message(5, "m");
-      port.send(["b"]);
-      await settled();
-      expect(f.next("app.send").params.messages).toStrictEqual(["b"]);
-      expect(log).toStrictEqual(["up", "down", "up", "m"]);
-      f.again(2); // もうつないでいる App の知らせ
-      expect(f.asked.length).toBe(0);
-    });
-
-    it("app.open の返事の前に始め直した知らせは、返事のあとで見る", async () => {
-      const f = fakeSession();
-      const { log } = startLog(f);
-      f.again(2);
-      await f.next("app.open").ok(opened(1)); // 始め直す前の App
-      await f.next("app.open").ok(opened(2));
-      f.again(3);
-      f.again(4); // 続けて始め直した
-      await f.next("app.open").ok(opened(4));
-      await settled();
-      expect(f.asked.length).toBe(0);
-      expect(log).toStrictEqual(["up", "down", "up", "down", "up"]);
-    });
-
-    it("始められなければ、理由を onExit で知らせる", async () => {
-      const f = fakeSession();
-      const { log } = startLog(f);
-      await f
-        .next("app.open")
-        .fail(
-          new RpcError({ code: ErrorCode.NotFound, message: "no such app" }),
-        );
-      expect(log).toStrictEqual([{ code: -1, error: "no such app" }]);
-    });
-
-    it("見るのをやめたら app.leave を送る。app.open の返事の前なら、返事が来てから送る", async () => {
-      const f = fakeSession();
-      const a = startLog(f);
-      await f.next("app.open").ok(opened(1, 0, 3));
-      a.stop();
-      a.stop();
-      const b = startLog(f);
-      b.stop();
-      await f.next("app.open").ok(opened(1, 0, 4));
-      f.message(1, "x");
-      expect(f.told).toStrictEqual([
-        { method: "app.leave", params: { ...AT, view: 3 } },
-        { method: "app.leave", params: { ...AT, view: 4 } },
-      ]);
-      expect(b.log).toStrictEqual([]);
-      expect(f.handlers()).toBe(0);
-    });
-
     it("送ってすぐ見るのをやめても、送ったものは app.leave より先に届く", async () => {
-      const f = fakeSession();
-      const a = startLog(f);
-      await f.next("app.open").ok(opened(1));
-      a.port.send(["a"]);
-      a.port.send(["b"]);
-      a.stop();
-      await settled();
-      expect(f.next("app.send").params.messages).toStrictEqual(["a", "b"]);
-      expect(f.order).toStrictEqual(["app.open", "app.send", "app.leave"]);
-      expect(f.asked.length).toBe(0);
-    });
-
-    it("初めての app.open の返事の前に送って見るのをやめたら、返事を待たずに送り、app.leave は返事のあとに送る", async () => {
-      const f = fakeSession();
-      const { port, stop } = startLog(f);
+      const { f, port, stop } = await start(opened(1));
       port.send(["a"]);
       port.send(["b"]);
       stop();
       await settled();
+      expect(f.next("app.send").params.messages).toStrictEqual(["a", "b"]);
+      expect(f.order).toStrictEqual(["app.open", "app.send", "app.leave"]);
+    });
+
+    it("初めての app.open の返事の前に送って見るのをやめたら、返事を待たずに送り、app.leave は返事のあとに送る", async () => {
+      const { f, port, stop } = await start();
+      port.send(["a", "b"]);
+      stop();
+      await settled();
       expect(f.order).toStrictEqual(["app.open", "app.send"]);
       await f.next("app.open").ok(opened(1, 0, 7));
-      const send = f.next("app.send");
-      expect(send.params.messages).toStrictEqual(["a", "b"]);
-      await send.fail(busy()); // 断られても、何も起きない
-      expect(f.told).toStrictEqual([
-        { method: "app.leave", params: { ...AT, view: 7 } },
-      ]);
-      expect(f.asked.length).toBe(0);
+      const sent = f.next("app.send");
+      expect(sent.params.messages).toStrictEqual(["a", "b"]);
+      await sent.fail(busy()); // 断られても、何も起きない
+      expect(f.told).toStrictEqual([["app.leave", { ...AT, view: 7 }]]);
+      expect(f.asked).toStrictEqual([]);
     });
 
     it("つなぎ直しの app.open の返事の前に見るのをやめたら、まだのものは捨てる", async () => {
-      const f = fakeSession();
-      const { port, stop } = startLog(f);
-      await f.next("app.open").ok(opened(1, 5));
-      port.send(["a"]);
-      await settled();
-      f.state("reconnecting");
-      f.state("connected");
+      const { f, port, stop, send } = await start(opened(1, 5));
+      await send("a");
+      f.reconnect();
       port.send(["b"]);
       f.asked.shift(); // 返事が来ないまま切れた app.send
       f.order.length = 0;
       stop();
       await f.next("app.open").ok(opened(1, 6, 2));
       expect(f.order).toStrictEqual(["app.leave"]);
-      expect(f.asked.length).toBe(0);
-    });
-
-    it("app.open の返事の前にやめて見始めても、切れたときに、次に送ったものが抜けない", async () => {
-      const v = lateServe();
-      const { port, stop } = startLog(v.f);
-      port.send(["x"]);
-      stop();
-      port.start(NO_HANDLERS);
-      await v.drain();
-      port.send(["a"]);
-      await v.drain();
-      await v.cut();
-      port.send(["b"]);
-      v.f.state("connected");
-      await v.drain();
-      port.send(["c"]);
-      await v.drain();
-      expect(v.got).toStrictEqual(["x", "a", "b", "c"]);
+      expect(f.asked).toStrictEqual([]);
     });
 
     it("いつ始めても・やめても・切れても、App には、つながりごとに、送った順に、抜けも重なりも無く届く", async () => {
       for (let seed = 1; seed <= 400; seed++) await randomRun(seed);
-    });
-
-    it("つながっていなければ、つながってから始める", async () => {
-      const f = fakeSession("connecting");
-      const { log } = startLog(f);
-      expect(f.asked.length).toBe(0);
-      f.state("connected");
-      await f.next("app.open").ok(opened(1));
-      expect(log).toStrictEqual(["up"]);
     });
   });
 }

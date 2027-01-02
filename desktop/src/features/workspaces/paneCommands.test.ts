@@ -5,14 +5,12 @@ import {
   WindowCommandError,
   type WindowCaller,
 } from "../commands/windowRun.ts";
-import {
-  machineTarget,
-  paneRelayAllowed,
-  type Machine,
-} from "../sessions/machines.ts";
+import type { Machine } from "../sessions/machines.ts";
+import { machineTarget, paneRelayAllowed } from "../sessions/machine_reach.ts";
 import { LOCAL } from "../sessions/native.ts";
 import type { PaneLayout } from "../../infrastructure/rpc/protocol.ts";
-import type { TermGroup, TermGroups } from "../serve-panes/group.ts";
+import type { TermGroup } from "../serve-panes/group.ts";
+import type { TermGroups } from "../serve-panes/term_groups.ts";
 import { termKey, type GwsState } from "./model.ts";
 import { createPaneCommands, MAX_RESIZE_STEPS } from "./paneCommands.ts";
 import type { Row } from "./rows.ts";

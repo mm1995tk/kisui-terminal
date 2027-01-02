@@ -53,99 +53,41 @@ export function detachedTabKey(
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
+  const { expect, it } = import.meta.vitest;
 
-  const key = (
-    key: string,
-    mods: Partial<
-      Record<"metaKey" | "ctrlKey" | "shiftKey" | "altKey", boolean>
-    > = {},
-    code = "",
-  ) => ({
-    key,
-    code,
-    metaKey: false,
-    ctrlKey: false,
-    shiftKey: false,
-    altKey: false,
-    ...mods,
-  });
+  const META = { metaKey: true };
+  const CTRL = { ctrlKey: true };
+  const SHIFT = { shiftKey: true };
+  const split = (dir: string) => ({ kind: "split", dir });
 
-  describe("detachedTabKey（Detached Window の Terminal tab に効くキー）", () => {
-    it("ペインを分ける・閉じる・フォーカスしているペインだけを出すは、Main Window と同じ Shortcut で受ける", () => {
-      expect(
-        detachedTabKey(key("d", { metaKey: true }, "KeyD"), true),
-      ).toStrictEqual({
-        kind: "split",
-        dir: "right",
-      });
-      expect(
-        detachedTabKey(
-          key("D", { metaKey: true, shiftKey: true }, "KeyD"),
-          true,
-        ),
-      ).toStrictEqual({ kind: "split", dir: "down" });
-      expect(
-        detachedTabKey(key("w", { metaKey: true }, "KeyW"), true),
-      ).toStrictEqual({
-        kind: "close",
-      });
-      expect(
-        detachedTabKey(
-          key("Enter", { metaKey: true, shiftKey: true }, "Enter"),
-          true,
-        ),
-      ).toStrictEqual({ kind: "zoom" });
-      expect(
-        detachedTabKey(
-          key("D", { ctrlKey: true, shiftKey: true }, "KeyD"),
-          false,
-        ),
-      ).toStrictEqual({ kind: "split", dir: "right" });
-      expect(
-        detachedTabKey(
-          key("M", { ctrlKey: true, shiftKey: true }, "KeyM"),
-          false,
-        ),
-      ).toStrictEqual({ kind: "zoom" });
-    });
-
-    it("リーダーと、この Window ではできない Shortcut は、何もしないが、ターミナルにも渡さない", () => {
-      expect(detachedTabKey(key("k", { metaKey: true }, "KeyK"), true)).toBe(
-        "none",
-      );
-      expect(
-        detachedTabKey(
-          key("P", { metaKey: true, shiftKey: true }, "KeyP"),
-          true,
-        ),
-      ).toBe("none");
-    });
-
-    it("ほかのキーは、ターミナルに渡す", () => {
-      expect(detachedTabKey(key("a", {}, "KeyA"), true)).toBeNull();
-      expect(
-        detachedTabKey(key("c", { ctrlKey: true }, "KeyC"), true),
-      ).toBeNull();
-      // macOS でない所の Ctrl+W は、シェルのキー（Shortcut ではない）
-      expect(
-        detachedTabKey(key("w", { ctrlKey: true }, "KeyW"), false),
-      ).toBeNull();
-    });
-
-    it("かな漢字変換のキーは、Shortcut に当たる形でも受けない", () => {
-      expect(
-        detachedTabKey(
-          { ...key("d", { metaKey: true }, "KeyD"), isComposing: true },
-          true,
-        ),
-      ).toBeNull();
-      expect(
-        detachedTabKey(
-          { ...key("Process", { metaKey: true }), keyCode: 229 },
-          true,
-        ),
-      ).toBeNull();
-    });
+  it.each([
+    // ペインを分ける・閉じる・フォーカスしているペインだけを出すは、Main Window と同じ Shortcut で受ける
+    ["Mac", "d", "KeyD", META, split("right")],
+    ["Mac", "D", "KeyD", { ...META, ...SHIFT }, split("down")],
+    ["Mac", "w", "KeyW", META, { kind: "close" }],
+    ["Mac", "Enter", "Enter", { ...META, ...SHIFT }, { kind: "zoom" }],
+    ["ほか", "D", "KeyD", { ...CTRL, ...SHIFT }, split("right")],
+    ["ほか", "M", "KeyM", { ...CTRL, ...SHIFT }, { kind: "zoom" }],
+    // リーダーと、この Window ではできない Shortcut は、何もしないが、ターミナルにも渡さない
+    ["Mac", "k", "KeyK", META, "none"],
+    ["Mac", "P", "KeyP", { ...META, ...SHIFT }, "none"],
+    // ほかのキーは、ターミナルに渡す。macOS でない所の Ctrl+W は、シェルのキー
+    ["Mac", "a", "KeyA", {}, null],
+    ["Mac", "c", "KeyC", CTRL, null],
+    ["ほか", "w", "KeyW", CTRL, null],
+    // かな漢字変換のキーは、Shortcut に当たる形でも受けない
+    ["Mac", "d", "KeyD", { ...META, isComposing: true }, null],
+    ["Mac", "Process", "", { ...META, keyCode: 229 }, null],
+  ])("%s の %s（%s %o）", (os, key, code, mods, want) => {
+    const e = {
+      key,
+      code,
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: false,
+      ...mods,
+    };
+    expect(detachedTabKey(e, os === "Mac")).toStrictEqual(want);
   });
 }

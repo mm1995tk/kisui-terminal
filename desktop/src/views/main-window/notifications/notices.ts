@@ -14,7 +14,7 @@ import {
   localInAllowPaneTo,
   localNamed,
   unknownAllowPaneTo,
-} from "../../../features/sessions/machines.ts";
+} from "../../../features/sessions/machine_reach.ts";
 import {
   endPaneGrant,
   grantUntilText,

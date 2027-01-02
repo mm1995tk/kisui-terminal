@@ -57,3 +57,54 @@ export async function shellChecked<R>(reply: Promise<R>): Promise<R> {
     throw e;
   }
 }
+
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+
+  const refusal = (data: object, code: number = ErrorCode.InvalidParams) =>
+    new RpcError({ code, message: "no", data });
+
+  it("始め方は、受けられる kisui serve にだけ、要求のたびに読み直して渡す", async () => {
+    let reads = 0;
+    const read = async () => ({ shell: `/bin/${++reads}` });
+    const now = { has: (c: string) => c === TERM_DEFAULTS_CAPABILITY };
+    expect(await defaultsFor(now, read)).toStrictEqual({ shell: "/bin/1" });
+    expect(await defaultsFor(now, read)).toStrictEqual({ shell: "/bin/2" });
+    expect(defaultsFor(now, undefined)).toBeUndefined();
+    expect(defaultsFor({ has: () => false }, read)).toBeUndefined();
+    expect(reads).toBe(2);
+  });
+
+  describe("断られた理由の文", () => {
+    it("シェルを断られたら、直し方を添えた文で投げ、ほかの失敗はそのまま投げる", async () => {
+      expect(await shellChecked(Promise.resolve(1))).toBe(1);
+      const shell = refusal({ reason: "shell", shell: "/bin/none" });
+      await expect(shellChecked(Promise.reject(shell))).rejects.toThrow(
+        T("err.term.shell", { shell: "/bin/none" }),
+      );
+      const other = refusal({ reason: "dir" });
+      await expect(shellChecked(Promise.reject(other))).rejects.toBe(other);
+    });
+
+    it.each([
+      ["tab", "missing", "err.term.dirMissing"],
+      ["tab", "form", "err.term.dirForm"],
+      ["pane", "missing", "err.pane.dirMissing"],
+      ["pane", "form", "err.pane.dirForm"],
+    ] as const)("%s のフォルダを断られた（%s）", (what, why, key) => {
+      const e = refusal({ reason: "dir", why });
+      expect(dirRefusal(e, "/src", what)?.message).toBe(
+        T(key, { dir: "/src" }),
+      );
+    });
+
+    it("フォルダのことでない失敗は、フォルダのせいにしない", () => {
+      for (const e of [
+        new Error("dir"),
+        refusal({ reason: "shell" }),
+        refusal({ reason: "dir" }, ErrorCode.Busy),
+      ])
+        expect(dirRefusal(e, "/src", "tab")).toBeUndefined();
+    });
+  });
+}

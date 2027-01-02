@@ -13,7 +13,8 @@ import {
   othersText,
   servePanes,
 } from "#desktop/views/modules/apps/servePanes.tsx";
-import { encodeBase64, newTermLink } from "../features/link.ts";
+import { encodeBase64 } from "../features/base64.ts";
+import { newTermLink } from "../features/link.ts";
 import { TerminalView } from "./TerminalView.tsx";
 
 const PROMPT = "\x1b[34m~/work\x1b[0m \x1b[32m❯\x1b[0m ";

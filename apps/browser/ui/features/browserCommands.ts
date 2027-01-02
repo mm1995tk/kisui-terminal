@@ -5,7 +5,7 @@
 // キー操作と同じに出る）。画面にも Tauri にも触らない。
 // ページの中身を読む・ページを操作する頼みは作らない。
 //
-// 届く範囲：Browser tab は手元の PC の Tab として扱う（`kisui tab` と同じ。sessions/machines.ts の windowReachAllowed）。
+// 届く範囲：Browser tab は手元の PC の Tab として扱う（`kisui tab` と同じ。sessions/machine_reach.ts の windowReachAllowed）。
 //   - 手元の PC の Pane からは、いつでも届く。
 //   - リモートの Machine の Pane からは、Window の前の人が時間を決めて許している間（paneGrant.ts。Machine の Dialog の `p`）だけ届く。
 //     許していなければ、一覧にも出さず、指されたら「無い」ときと同じ文で断る。ブックマークの一覧と `new` も、同じ許しが要る。
@@ -28,7 +28,7 @@ import {
   type WindowCommandTable,
 } from "#desktop/features/commands/windowRun.ts";
 import type { Sessions } from "#desktop/features/sessions/controller.ts";
-import { windowReachAllowed } from "#desktop/features/sessions/machines.ts";
+import { windowReachAllowed } from "#desktop/features/sessions/machine_reach.ts";
 import { LOCAL } from "#desktop/features/sessions/native.ts";
 import { isOpenableUrl } from "#desktop/features/urlOpen.ts";
 import {

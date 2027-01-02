@@ -36,10 +36,8 @@ import {
   type DetachedTabOp,
 } from "../../features/serve-panes/detachedKeys.ts";
 import { createDetachedPanes } from "../../features/serve-panes/detachedPanes.ts";
-import type {
-  DetachedTermOs,
-  RelayTab,
-} from "../../features/serve-panes/detachedRelay.ts";
+import type { RelayTab } from "../../features/serve-panes/detachedRelay.ts";
+import type { DetachedTermOs } from "../../features/serve-panes/detached_relay-client.ts";
 import { createAppTerminal } from "../../features/serve-panes/appTerminal.ts";
 import { createDetachedTerminal } from "../../features/serve-panes/detachedTerminal.ts";
 import type { DetachedRequest } from "../../features/workspaces/detach.ts";

@@ -111,20 +111,19 @@ if (import.meta.vitest) {
   });
 
   test("同じ知らせがまた来ても、画面を描き直さない", () => {
-    createRoot((dispose) => {
-      const s = createAppStates();
-      let runs = 0;
+    const s = createAppStates();
+    let runs = 0;
+    const dispose = createRoot((dispose) => {
       createEffect(() => {
         s.lossOf("a");
         runs++;
       });
-      queueMicrotask(() => {
-        s.tell("a", { type: "holds", holds: [SQL] });
-        s.tell("a", { type: "holds", holds: [{ ...SQL }] });
-        s.keep(new Set(["a"]));
-        expect(runs).toBe(2);
-        dispose();
-      });
+      return dispose;
     });
+    s.tell("a", { type: "holds", holds: [SQL] });
+    s.tell("a", { type: "holds", holds: [{ ...SQL }] });
+    s.keep(new Set(["a"]));
+    expect(runs).toBe(2);
+    dispose();
   });
 }

@@ -13,7 +13,7 @@ import { T } from "../../i18n/index.ts";
 /** 時間の入力欄に、初めに入れておく値。 */
 export const GRANT_DEFAULT = "30m";
 /** 許せる時間の上限（秒）。8 時間。 */
-export const GRANT_MAX_SECONDS = 8 * 60 * 60;
+const GRANT_MAX_SECONDS = 8 * 60 * 60;
 
 /**
  * 時間の書き方（"30m"・"1h"・"1h30m"・"90s"。DB の権限の引き上げと同じ書き方）を秒にする。

@@ -7,7 +7,7 @@
 // 入れたものと同じ扱いになるので、エージェントが書いた内容を、後から別のエージェントが指示として読む危険（#613 で、書き込む頼みを
 // 作らなかった理由）は、人の確認で止める。変える・消す頼みは作らない。もう登録してあるものは、上書きせずに（題も）そう答える。
 //
-// 届く範囲：ほかの Window に頼むコマンドの決まり（sessions/machines.ts の windowReachAllowed）の例外。
+// 届く範囲：ほかの Window に頼むコマンドの決まり（sessions/machine_reach.ts の windowReachAllowed）の例外。
 //   - ワークスペースは、頼んだ Machine（caller.from。Window が接続から決める）と、頼んだ Pane の Terminal tab（caller.tab）の組だけで
 //     決める（gwsOfTerm）。引数ではワークスペースを選べない。その組の Terminal tab が入っているワークスペースが無ければ断る。
 //     読むのも足すのも同じ。

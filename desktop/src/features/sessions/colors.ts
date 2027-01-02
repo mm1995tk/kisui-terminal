@@ -23,10 +23,10 @@ export const MACHINE_COLORS: readonly string[] = [
 ];
 
 /** localStorage のキー。値はつなぎ先 → 候補の番号の JSON オブジェクト。 */
-export const COLORS_KEY = "shijimi-editor.machineColors";
+const COLORS_KEY = "shijimi-editor.machineColors";
 
 /** 記録を読む。無い・壊れている・読めないときは空。範囲外の番号は捨てる。 */
-export function loadMachineColors(
+function loadMachineColors(
   store: KeyValueStore | undefined,
 ): Record<string, number> {
   try {
@@ -98,15 +98,11 @@ export function machineColors(
 if (import.meta.vitest) {
   const { expect, test } = import.meta.vitest;
 
-  function mem(init?: string): KeyValueStore & { m: Map<string, string> } {
-    const m = new Map<string, string>();
-    if (init !== undefined) m.set(COLORS_KEY, init);
-    return {
-      m,
-      getItem: (k) => m.get(k) ?? null,
-      setItem: (k, v) => void m.set(k, v),
-    };
-  }
+  const { memoryStore } =
+    await import("../../../tests/support/memory_store.ts");
+
+  const mem = (init?: string) =>
+    memoryStore(init === undefined ? {} : { [COLORS_KEY]: init });
 
   test("記録が無い・壊れている・store が無いときは空。範囲外の番号は捨てる", () => {
     expect(loadMachineColors(mem())).toStrictEqual({});

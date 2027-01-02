@@ -12,7 +12,7 @@
 //   Workspace.extras が決める。キーを向けているのが欄かターミナルかを extraCurrent で持つ（欄を閉じるのは closeExtra）。
 // - ターミナルの場所に出す App（ExtraPane.over。そのターミナルで `shj` と打ったとき）は、並びに入れない。並びの上ではそのターミナルの
 //   ままで（id・場所・キーの行き先・割合）、画面がターミナルの代わりに App を描く（coverOf）。閉じる操作は、App を閉じる。
-// - マシンの全ワークスペースの組は TermGroups が持つ。
+// - マシンの全ワークスペースの組は TermGroups（term_groups.ts）が持つ。
 //
 // DOM を使わない。
 
@@ -26,6 +26,8 @@ import type {
   WorkspaceId,
 } from "../../infrastructure/rpc/protocol.ts";
 import type { CloseAnswer } from "../apps/port.ts";
+import { BorderDrag } from "./border_drag.ts";
+import { FocusReport } from "./focus_report.ts";
 import { closeRefusal } from "../sessions/closing.ts";
 import { ErrorCode, RpcError } from "../../infrastructure/rpc/message.ts";
 import type { TermEvent } from "../sessions/session.ts";
@@ -34,7 +36,6 @@ import {
   layoutBars,
   limitedRatio,
   SPLIT_KEY_STEP,
-  withRatio,
   type Bar,
 } from "../../panes/border.ts";
 import {
@@ -112,12 +113,8 @@ export class TermGroup {
     rev: number;
     tree?: PaneLayout;
   };
-  private ratioRev = 0;
-  /** 動かしている Pane border の、木（layouts.ts）にまだ反映されていない割合（key は Pane border の B 側の左上の欄 id。desktop/src/panes/tree.ts）。描くときは木に重ねる */
-  private readonly ratios = new Map<string, number>();
-  /** layout.resize を送っている Pane border、送る順番を待っている最新の割合 */
-  private readonly resizing = new Set<string>();
-  private readonly resizeQueued = new Map<string, number>();
+  /** 動かしている Pane border */
+  private readonly drag: BorderDrag;
   /** ターミナルでない欄（動画。#555）。並べるのはターミナルの後ろ */
   private extraList: ExtraPane[] = [];
   /** ターミナルの場所に出している App（ターミナルの id -> App の欄） */
@@ -130,13 +127,7 @@ export class TermGroup {
   private readonly uncovering = new Map<TermId, string>();
   /** 閉じる頼みを先に受ける関数（setCloser） */
   private readonly closers = new Map<string, () => CloseAnswer>();
-  /**
-   * serve に知らせた（か、serve が覚えていると分かっている）、キーを向けているペインの id（pane.focus。#550）。
-   * serve は、File tree の根などのフォルダを、このペインのシェルの cwd から求める
-   */
-  private told?: string;
-  /** pane.focus の返事を待っている（送るのは 1 つずつ。待つ間に移った分は、返事のあとに最新の 1 つだけ送る） */
-  private telling = false;
+  private readonly focus: FocusReport;
   /**
    * このタブを、別の画面（Detached Window の画面。#609）が描いているか。描いている間、キーを向けているペインを決めるのは
    * その画面で、こちらは serve に知らせず（pane.focus を送らず）、serve が覚えているフォーカス（Workspace.focused）に合わせる。
@@ -165,6 +156,8 @@ export class TermGroup {
     this.onRunning = onRunning;
     this.onChange = onChange;
     this.onError = onError;
+    this.focus = new FocusReport(port, layout.id, () => this.activeId, remote);
+    this.drag = new BorderDrag(port, layout.id, () => this.changed(), onError);
     this.update(layout, false);
     // serve が覚えているフォーカス（別の Window・前の起動で知らせたもの）があれば、そのペインから始める
     if (layout.focused !== undefined) {
@@ -174,8 +167,8 @@ export class TermGroup {
         this.extraCurrent = layout.focused;
     }
     this.settle();
-    this.told = layout.focused;
-    this.tellFocus();
+    this.focus.known(layout.focused);
+    this.focus.tell();
   }
 
   /** ターミナルが 1 つも無ければ、ターミナルでない欄の最初のものにキーを向ける（どれかに向けていれば、そのまま）。 */
@@ -183,28 +176,9 @@ export class TermGroup {
     if (this.current === undefined) this.extraCurrent ??= this.extraList[0]?.id;
   }
 
-  /**
-   * キーを向けているペインを、serve に pane.focus で知らせる（知らせたものと違うときだけ）。断られても（閉じたばかりのペインなど）
-   * 送り直さない。次にペインを移ったとき・serve の一覧（Workspace.focused）が食い違っていると分かったときに、また送る。
-   */
-  private tellFocus(): void {
-    const id = this.activeId;
-    if (this.remote()) return;
-    if (id === undefined || id === this.told || this.telling) return;
-    this.told = id;
-    this.telling = true;
-    this.port
-      .request("pane.focus", { workspaceId: this.wsId, pane: id })
-      .catch(() => {})
-      .finally(() => {
-        this.telling = false;
-        this.tellFocus();
-      });
-  }
-
   /** 並びか active が変わったことを知らせる。 */
   private changed(): void {
-    this.tellFocus();
+    this.focus.tell();
     this.onChange();
   }
 
@@ -251,15 +225,13 @@ export class TermGroup {
       !this.cache ||
       this.cache.ids !== key ||
       this.cache.src !== this.givenLayout ||
-      this.cache.rev !== this.ratioRev
+      this.cache.rev !== this.drag.rev
     ) {
-      // 動かしている Pane border の割合を重ねる
-      let tree = reconcileLayout(this.givenLayout, ids);
-      for (const [k, r] of this.ratios) tree = withRatio(tree, k, r);
+      const tree = this.drag.over(reconcileLayout(this.givenLayout, ids));
       this.cache = {
         ids: key,
         src: this.givenLayout,
-        rev: this.ratioRev,
+        rev: this.drag.rev,
         tree,
       };
     }
@@ -349,12 +321,11 @@ export class TermGroup {
     const same =
       next.length === this.links.length &&
       next.every((l, i) => l === this.links[i]);
-    // serve が覚えているフォーカスが、こちらと食い違っている（serve を起動し直した・そのペインが serve の側で消えた）なら、
-    // 知らせ直す（返事を待っている間の一覧は、まだ古いことがあるので見ない）
-    if (!this.telling && notify) this.told = layout.focused;
+    // serve が覚えているフォーカスが、こちらと食い違っている（serve を起動し直した・そのペインが serve の側で消えた）なら、知らせ直す
+    if (notify) this.focus.known(layout.focused);
     if (same && sameX) {
       if ((layoutChanged || titlesChanged) && notify) this.changed();
-      else if (notify) this.tellFocus();
+      else if (notify) this.focus.tell();
       return;
     }
     const was = this.current ? this.links.indexOf(this.current) : -1;
@@ -586,20 +557,14 @@ export class TermGroup {
 
   /**
    * key の Pane border（desktop/src/panes/border.ts。B 側の左上の欄 id）を割合 ratio に動かす（ドラッグ・リサイズモードのキー）。
-   * 両側が最小の大きさを下回らないように収め、すぐ画面に出して、layout.resize を頼む
-   * （送るのは 1 Pane border につき 1 つずつで、待つ間に動かした分は最新の 1 つだけ送る）。木（layouts.ts）が追いつくまでの間は、
-   * 動かした割合を木に重ねて描く。動かせなければ（Pane border が無い・すでに小さすぎる）false。
+   * 両側が最小の大きさを下回らないように収めて動かす（border_drag.ts）。動かせなければ（Pane border が無い・すでに小さすぎる）false。
    */
   setBorder(key: string, ratio: number): boolean {
     const r = limitedRatio(this.layout, key, ratio, (id) => this.sizeOf(id));
     if (r === undefined) return false;
     const cur = this.bars.find((b) => b.key === key)?.ratio;
     if (cur === r) return true;
-    this.ratios.set(key, r);
-    this.ratioRev++;
-    this.changed();
-    this.resizeQueued.set(key, r);
-    this.sendBorder(key);
+    this.drag.move(key, r);
     return true;
   }
 
@@ -623,29 +588,6 @@ export class TermGroup {
 
   private sizeOf(id: string): { cols: number; rows: number } | undefined {
     return this.links.find((l) => l.id === id)?.size;
-  }
-
-  private sendBorder(key: string): void {
-    const r = this.resizeQueued.get(key);
-    if (r === undefined || this.resizing.has(key)) return;
-    this.resizeQueued.delete(key);
-    this.resizing.add(key);
-    this.port
-      .request("layout.resize", { workspaceId: this.wsId, pane: key, ratio: r })
-      .catch((e) =>
-        this.onError(`layout.resize: ${e instanceof Error ? e.message : e}`),
-      )
-      .finally(() => {
-        this.resizing.delete(key);
-        if (this.resizeQueued.has(key)) {
-          this.sendBorder(key);
-          return;
-        }
-        // 返事の前に、変わった木が届いている。重ねていた割合を外す
-        this.ratios.delete(key);
-        this.ratioRev++;
-        this.changed();
-      });
   }
 
   /** 今使っている欄（ターミナルでも、ターミナルでない欄でも）を閉じる（Cmd+W）。 */
@@ -721,83 +663,502 @@ export class TermGroup {
   }
 }
 
-/** 1 つのマシンの、ワークスペースごとの TermGroup。 */
-export class TermGroups {
-  private readonly port: TermPort;
-  private readonly newProgram: NewProgram;
-  private readonly onChange: () => void;
-  private readonly onError: (message: string) => void;
-  private readonly remote: (id: WorkspaceId) => boolean;
-  private readonly onKept: (why: KeptReason) => void;
-  private readonly onRunning?: (pane: RunningPane) => void;
-  private readonly groups = new Map<WorkspaceId, TermGroup>();
+if (import.meta.vitest) {
+  const { describe, expect, it } = import.meta.vitest;
+  const { appPane, fakeProgram, fakeTermPort, settle, videoPane } =
+    await import("../../../tests/support/term_port.ts");
+  type FakeProgram = import("../../../tests/support/term_port.ts").FakeProgram;
 
-  constructor(
-    port: TermPort,
-    newProgram: NewProgram,
-    onChange: () => void,
-    onError: (message: string) => void = () => {},
-    /** ワークスペース（Terminal tab）を、別の画面（Detached Window の画面）が描いているか（TermGroup の remote） */
-    remote: (id: WorkspaceId) => boolean = () => false,
-    /** ターミナルでない欄を閉じられなかった（TermGroup の onKept） */
-    onKept: (why: KeptReason) => void = () => {},
-    /** 閉じようとしたターミナルで、プログラムが動いている（TermGroup の onRunning） */
-    onRunning?: (pane: RunningPane) => void,
+  /** タブ w1 の並び。terms は、空白で区切ったターミナルの id。 */
+  const tab = (terms: string, over: Partial<TermLayout> = {}): TermLayout => ({
+    id: "w1",
+    terms: terms.split(" ").filter((t) => t !== ""),
+    ...over,
+  });
+  const split = (
+    a: PaneLayout,
+    b: PaneLayout,
+    dir: "right" | "down" = "right",
+  ): PaneLayout => ({ dir, ratio: 0.5, a, b });
+  const pane = (pane: string): PaneLayout => ({ pane });
+
+  /** 並び at から始まるタブ。起きたことを覚える。 */
+  function setup(
+    at: TermLayout,
+    handlers: Parameters<typeof fakeTermPort>[0] = {},
   ) {
-    this.port = port;
-    this.newProgram = newProgram;
-    this.onKept = onKept;
-    this.onRunning = onRunning;
-    this.onChange = onChange;
-    this.onError = onError;
-    this.remote = remote;
+    const f = fakeTermPort(handlers);
+    const seen = { changes: 0, remote: false };
+    const errors: string[] = [];
+    const kept: KeptReason[] = [];
+    const asked: RunningPane[] = [];
+    const g = new TermGroup(
+      f.port,
+      fakeProgram,
+      at,
+      () => seen.changes++,
+      (m) => errors.push(m),
+      () => seen.remote,
+      (why) => kept.push(why),
+      (p) => asked.push(p),
+    );
+    return { f, g, seen, errors, kept, asked };
   }
+  const refuse = (reason: "running" | "unsaved") => () =>
+    new RpcError({ code: ErrorCode.Busy, message: "busy", data: { reason } });
+  const gone = () =>
+    new RpcError({ code: ErrorCode.NotFound, message: "gone" });
 
-  /** そのワークスペースのターミナル。一覧に無ければ undefined。 */
-  get(id: WorkspaceId): TermGroup | undefined {
-    return this.groups.get(id);
-  }
+  describe("並び", () => {
+    it("serve の並びのとおりに並べ、最初のターミナルにキーを向ける。作るのは serve で、ここでは何も送らない", () => {
+      const { f, g } = setup(tab("t1 t2 t3", { extras: [videoPane()] }));
+      expect(g.paneIds).toStrictEqual(["t1", "t2", "t3", "x1"]);
+      expect(g.active?.id).toBe("t1");
+      expect(f.calls).toStrictEqual([]);
+    });
 
-  /** ワークスペースの一覧に合わせる。増えたものは作り、消えたものは忘れる（シェルは shj が終わらせる）。 */
-  sync(workspaces: readonly TermLayout[]): void {
-    const ids = new Set(workspaces.map((w) => w.id));
-    let changed = false;
-    for (const id of [...this.groups.keys()]) {
-      if (!ids.has(id)) {
-        this.groups.delete(id);
-        changed = true;
+    it("一覧が変わったら合わせる。残るペインは同じ物のまま、変わらなければ知らせない", () => {
+      const { g, seen } = setup(tab("t1 t2", { extras: [videoPane()] }));
+      const [t1, t2] = g.list;
+      const video = g.extras[0];
+      g.update(tab("t1 t2", { extras: [videoPane()] }));
+      expect(seen.changes).toBe(0);
+      g.update(tab("t2 t3", { extras: [videoPane()] }));
+      expect(seen.changes).toBe(1);
+      expect(g.paneIds).toStrictEqual(["t2", "t3", "x1"]);
+      expect(g.list).not.toContain(t1);
+      expect(g.list[0]).toBe(t2);
+      expect(g.extras[0]).toBe(video);
+    });
+
+    it("キーを向けているペインが消えたら、同じ場所のペインに向ける。端なら 1 つ前", () => {
+      const { g } = setup(tab("t1 t2 t3"));
+      g.update(tab("t2 t3"));
+      expect(g.activeId).toBe("t2");
+      g.activate("t3");
+      g.update(tab("t2"));
+      expect(g.activeId).toBe("t2");
+    });
+
+    it("ターミナルでないペインには、ターミナルの後でキーを向けられる。消えたら、前のターミナルに戻る", () => {
+      const { g } = setup(tab("t1 t2", { extras: [videoPane()] }));
+      expect(g.activatePane("x1")).toBe(true);
+      expect(g.activeExtra?.id).toBe("x1");
+      g.setActive(0); // 今のターミナルを押し直しても戻る
+      expect(g.activeExtra).toBeUndefined();
+      for (let i = 0; i < 2; i++) g.activatePane("x1");
+      g.update(tab("t1 t2"));
+      expect(g.activeId).toBe("t1");
+      expect(g.activatePane("x1")).toBe(false);
+      expect(g.activate("t9")).toBe(false);
+      expect(g.activeId).toBe("t1");
+    });
+
+    it("ターミナルが 1 つも無ければ、残ったペインにキーを向ける", () => {
+      const extras = [videoPane("x1"), videoPane("x2")];
+      const { g } = setup(tab("t1", { extras }));
+      g.update(tab("", { extras }));
+      expect(g.activeId).toBe("x1");
+      expect(g.active).toBeUndefined();
+    });
+
+    it("名前が変わったら知らせる", () => {
+      const { g, seen } = setup(tab("t1"));
+      const titles = { t1: "build" };
+      g.update(tab("t1", { titles }));
+      g.update(tab("t1", { titles: { ...titles } }));
+      expect(g.titles).toStrictEqual(titles);
+      expect(seen.changes).toBe(1);
+      g.update(tab("t1"));
+      expect(g.titles).toStrictEqual({});
+    });
+
+    it("知らせは、並んでいるプログラムに渡すだけで、終わっても閉じない（閉じるのは serve）", async () => {
+      const { f, g } = setup(tab("t1 t2"));
+      const exit = {
+        method: "term.exit",
+        params: { termId: "t2", code: 0 },
+      } as const;
+      g.handle(exit);
+      await settle();
+      expect((g.list[1] as FakeProgram).events).toStrictEqual([exit]);
+      expect(g.paneIds).toStrictEqual(["t1", "t2"]);
+      expect(f.calls).toStrictEqual([]);
+    });
+  });
+
+  describe("serve が覚えているフォーカス（#550）", () => {
+    const extras = [videoPane()];
+    it.each([
+      ["無ければ、最初のターミナルから始めて知らせる", undefined, "t1", ["t1"]],
+      ["あれば、そのペインから始める", "t2", "t2", []],
+      ["ターミナルでないペインからも始める", "x1", "x1", []],
+      ["もう無いペインなら、知らせ直す", "t9", "t1", ["t1"]],
+    ])("%s", (_, focused, active, told) => {
+      const { f, g } = setup(tab("t1 t2", { extras, focused }));
+      expect(g.activeId).toBe(active);
+      expect(f.focus).toStrictEqual(told);
+    });
+
+    it("移ったら知らせ、一覧が食い違っていたら知らせ直す", async () => {
+      const { f, g } = setup(tab("t1 t2"));
+      await settle();
+      g.activate("t2");
+      await settle();
+      g.update(tab("t1 t2", { focused: "t2" }));
+      expect(f.focus).toStrictEqual(["t1", "t2"]);
+      g.update(tab("t1 t2")); // serve を起動し直して、忘れた
+      expect(f.focus).toStrictEqual(["t1", "t2", "t2"]);
+    });
+
+    it("別の画面（Detached Window の画面）が描いている間は、知らせずに、serve のフォーカスに合わせる", async () => {
+      const { f, g, seen } = setup(tab("t1 t2", { extras, focused: "t1" }));
+      seen.remote = true;
+      for (const focused of ["t2", "x1"]) {
+        seen.changes = 0;
+        g.update(tab("t1 t2", { extras, focused }));
+        expect(g.activeId).toBe(focused);
+        expect(seen.changes).toBeGreaterThan(0);
       }
-    }
-    for (const w of workspaces) {
-      const g = this.groups.get(w.id);
-      if (g) g.update(w);
-      else {
-        this.groups.set(
-          w.id,
-          new TermGroup(
-            this.port,
-            this.newProgram,
-            w,
-            this.onChange,
-            this.onError,
-            () => this.remote(w.id),
-            this.onKept,
-            this.onRunning,
-          ),
-        );
-        changed = true;
+      g.activate("t2");
+      expect(f.focus).toStrictEqual([]);
+      seen.remote = false;
+      g.activate("t1");
+      expect(f.focus).toStrictEqual(["t1"]);
+    });
+  });
+
+  describe("分けて足す", () => {
+    it("今のペインを分けて term.create で作り、キーを向ける。足すたびに、足したペインを分ける", async () => {
+      const { f, g } = setup(tab("t1"));
+      for (const dir of ["down", "left"] as const)
+        expect(await g.add(dir)).toBe(true);
+      const at = { workspaceId: "w1", cols: 80, rows: 24 };
+      expect(f.params("term.create")).toStrictEqual([
+        { ...at, split: { target: "t1", dir: "down" } },
+        { ...at, split: { target: "t10", dir: "left" } },
+      ]);
+      expect(g.paneIds).toStrictEqual(["t1", "t10", "t11"]);
+      expect(g.activeId).toBe("t11");
+    });
+
+    it("workspace.changed が返事の前に届いても後に届いても、重ねて並べない", async () => {
+      const { f, g } = setup(tab("t1"));
+      f.handlers["term.create"] = () => {
+        g.update(tab("t1 t10"));
+        return { termId: "t10", pid: 1, cwd: "/w" };
+      };
+      await g.add();
+      g.update(tab("t1 t10"));
+      expect(g.paneIds).toStrictEqual(["t1", "t10"]);
+      expect(g.activeId).toBe("t10");
+    });
+
+    it("プロキシ・環境変数・始めるフォルダを渡す", async () => {
+      const { f, g } = setup(tab("t1"));
+      const env = { A: "1" };
+      await g.add("right", "t1", { proxy: true, env });
+      await g.addIn("/src");
+      expect(f.params("term.create")).toMatchObject([
+        { proxy: true, env },
+        { dir: "/src" },
+      ]);
+    });
+
+    it("断られたら、add は理由を伝えて false、addIn は投げる", async () => {
+      const { g, errors } = setup(tab("t1"), {
+        "term.create": () => new Error("full"),
+      });
+      expect(await g.add()).toBe(false);
+      expect(errors).toStrictEqual(["term.create: full"]);
+      await expect(g.addIn("/src")).rejects.toThrow("full");
+      expect(g.paneIds).toStrictEqual(["t1"]);
+    });
+  });
+
+  describe("隣", () => {
+    // t1 の右に、t2 と動画が上下に並ぶ
+    const at = tab("t1 t2", {
+      extras: [videoPane()],
+      layout: split(pane("t1"), split(pane("t2"), pane("x1"), "down")),
+    });
+
+    it("ターミナルでないペインにも移る。端では動かない", () => {
+      const { g } = setup(at);
+      for (const [dir, moved, active] of [
+        ["right", true, "t2"],
+        ["right", false, "t2"],
+        ["down", true, "x1"],
+        ["down", false, "x1"],
+        ["up", true, "t2"],
+        ["left", true, "t1"],
+      ] as const) {
+        expect(g.move(dir), dir).toBe(moved);
+        expect(g.activeId).toBe(active);
       }
-    }
-    if (changed) this.onChange();
-  }
+    });
 
-  /** shj からの通知を、ターミナルを持つグループに渡す。 */
-  handle(e: TermEvent): void {
-    for (const g of this.groups.values()) g.handle(e);
-  }
+    it("場所の入れ替えは、隣を決めて layout.swap を頼み、キーは今のペインのまま。ほかのペインも指せる。隣が無ければ送らない", () => {
+      const { f, g } = setup(at);
+      expect(g.swap("right")).toBe(true);
+      expect(g.swap("up", "x1")).toBe(true);
+      expect(g.swap("left")).toBe(false);
+      expect(f.params("layout.swap")).toStrictEqual([
+        { workspaceId: "w1", pane: "t1", other: "t2" },
+        { workspaceId: "w1", pane: "x1", other: "t2" },
+      ]);
+      const layout = split(pane("t2"), pane("t1"));
+      g.update({ ...at, layout });
+      expect(g.activeId).toBe("t1");
+      expect(g.neighborOf("left")).toStrictEqual({ from: "t1", to: "t2" });
+    });
 
-  /** つなぎ直した。 */
-  reconnected(): void {
-    for (const g of this.groups.values()) g.reconnected();
-  }
+    it("入れ替えを断られたら、理由を伝える", async () => {
+      const { g, errors } = setup(at, {
+        "layout.swap": () => new Error("gone"),
+      });
+      g.swap("right");
+      await settle();
+      expect(errors).toStrictEqual(["layout.swap: gone"]);
+    });
+  });
+
+  describe("Pane border（#18）", () => {
+    // 80 列のペインが 2 つ並ぶ
+    const at = tab("t1 t2", { layout: split(pane("t1"), pane("t2")) });
+    const ratio = (g: TermGroup) => g.bars[0]?.ratio;
+
+    it("最小の大きさを下回らないように収めて、すぐ出し、layout.resize を頼む。Pane border が無ければ false", () => {
+      const { f, g } = setup(at);
+      expect(g.setBorder("t2", 0.01)).toBe(true);
+      expect(ratio(g)).toBe(0.125); // 20 / 160
+      expect(g.setBorder("t2", 0.125)).toBe(true); // 変わらなければ送らない
+      expect(g.setBorder("t9", 0.5)).toBe(false);
+      expect(f.params("layout.resize")).toStrictEqual([
+        { workspaceId: "w1", pane: "t2", ratio: 0.125 },
+      ]);
+    });
+
+    it.each([
+      ["面した境界を、1 回 2% ずつ動かす", "t1", "right", 5, 0.6],
+      ["面した境界を、逆へ動かす", "t1", "left", 2, 0.46],
+      ["端のペインは、反対側の境界を動かす", "t2", "right", 5, 0.6],
+      ["その軸の境界が無い", "t1", "down", 1, undefined],
+    ] as const)("resizeToward：%s", (_, id, dir, steps, want) => {
+      const { g } = setup(at);
+      expect(g.resizeToward(id, dir, steps)).toBe(want !== undefined);
+      expect(ratio(g)).toBeCloseTo(want ?? 0.5);
+    });
+
+    it("すでに最小の大きさなら、動かさず false", () => {
+      const { g } = setup(at);
+      g.setBorder("t2", 0.01);
+      expect(g.resizeToward("t1", "left", 3)).toBe(false);
+    });
+  });
+
+  describe("ターミナルを閉じる", () => {
+    const close = { termId: "t1", keepRunning: true };
+
+    it("term.close の返事が来たら外し、隣にキーを向ける。返事を待つ間は、もう一度は送らない。古い一覧が届いても、並べ直さない", async () => {
+      const { f, g } = setup(tab("t1 t2 t3"));
+      expect(g.closeActive()).toBe(true);
+      g.closeActive();
+      expect(g.paneIds).toStrictEqual(["t1", "t2", "t3"]);
+      await settle();
+      expect(g.paneIds).toStrictEqual(["t2", "t3"]);
+      expect(g.activeId).toBe("t2");
+      g.update(tab("t1 t2 t3"));
+      expect(g.paneIds).toStrictEqual(["t2", "t3"]);
+      g.update(tab("t2 t3"));
+      g.update(tab("t1 t2 t3")); // 一覧から消えたあとは、同じ id でも並ぶ
+      expect(g.paneIds).toStrictEqual(["t1", "t2", "t3"]);
+      expect(f.params("term.close")).toStrictEqual([close]);
+    });
+
+    it("使っていないペインを閉じても、キーの行き先は変わらない。無いペインは false", async () => {
+      const { g } = setup(tab("t1 t2"));
+      expect(g.closePane("t2")).toBe(true);
+      await settle();
+      expect(g.paneIds).toStrictEqual(["t1"]);
+      expect(g.activeId).toBe("t1");
+      expect(g.closePane("t2")).toBe(false);
+    });
+
+    it("最後のペインは、serve がタブごと閉じて一覧から消えるまで出しておく", async () => {
+      const { f, g } = setup(tab("t1"));
+      g.closeActive();
+      await settle();
+      expect(f.params("term.close")).toStrictEqual([close]);
+      expect(g.paneIds).toStrictEqual(["t1"]);
+      const video = setup(tab("", { extras: [videoPane()] }));
+      expect(video.g.closeActive()).toBe(true);
+      expect(video.g.paneIds).toStrictEqual(["x1"]);
+    });
+
+    it("プログラムが動いていると断られたら、残して人に確かめ、閉じると決めたら終わらせて閉じる", async () => {
+      const { f, g, asked, kept } = setup(
+        tab("t1 t2", { titles: { t1: "build" } }),
+        { "term.close": (p) => (p.keepRunning ? refuse("running")() : {}) },
+      );
+      g.closeActive();
+      await settle();
+      expect(g.paneIds).toStrictEqual(["t1", "t2"]);
+      expect(asked.map((p) => p.title)).toStrictEqual(["build"]);
+      asked[0]!.close();
+      await settle();
+      expect(g.paneIds).toStrictEqual(["t2"]);
+      expect(f.params("term.close")).toStrictEqual([close, { termId: "t1" }]);
+      expect(kept).toStrictEqual([]);
+    });
+
+    it("確かめる関数を渡していなければ、動いていても閉じる", async () => {
+      const f = fakeTermPort({
+        "term.close": (p) => (p.keepRunning ? refuse("running")() : {}),
+      });
+      const g = new TermGroup(f.port, fakeProgram, tab("t1 t2"), () => {});
+      g.closeActive();
+      await settle();
+      expect(g.paneIds).toStrictEqual(["t2"]);
+    });
+
+    it("頼みが届かなかったら、残して伝える。もう無いターミナルなら外す", async () => {
+      for (const [error, ids, told] of [
+        [() => new Error("not connected"), ["t1", "t2"], ["failed"]],
+        [gone, ["t2"], []],
+      ] as const) {
+        const { g, kept } = setup(tab("t1 t2"), { "term.close": error });
+        g.closeActive();
+        await settle();
+        expect(g.paneIds).toStrictEqual(ids);
+        expect(kept).toStrictEqual(told);
+      }
+    });
+  });
+
+  describe("ターミナルでないペインを閉じる", () => {
+    const close = { workspaceId: "w1", id: "x1" };
+
+    it("extra.close を送ってすぐ外す。古い一覧が届いても、並べ直さない", () => {
+      const at = tab("t1", { extras: [videoPane()] });
+      const { f, g } = setup(at);
+      g.activatePane("x1");
+      expect(g.closeActive()).toBe(true);
+      expect(f.params("extra.close")).toStrictEqual([close]);
+      g.update(at);
+      expect(g.paneIds).toStrictEqual(["t1"]);
+      g.update(tab("t1"));
+      g.update(at); // 一覧から消えたあとは、同じ id でも並ぶ
+      expect(g.paneIds).toStrictEqual(["t1", "x1"]);
+    });
+
+    it("App が閉じる頼みを受けたら、こちらでは閉じない。返事が無ければ、確かめずに閉じる", () => {
+      const { f, g } = setup(tab("t1", { extras: [appPane()] }));
+      g.setCloser("x1", () => "asked");
+      expect(g.closePane("x1")).toBe("asked");
+      expect(g.paneIds).toStrictEqual(["t1", "x1"]);
+      expect(f.calls).toStrictEqual([]);
+      g.setCloser("x1", () => "silent");
+      expect(g.closePane("x1")).toBe(true);
+      expect(g.paneIds).toStrictEqual(["t1"]);
+      expect(f.params("extra.close")).toStrictEqual([
+        { ...close, force: true },
+      ]);
+    });
+
+    // App がまだ閉じる関数を渡していないときも、App につながる途中で聞けないときも、serve が確かめる
+    it.each([
+      ["関数が無い", undefined],
+      ["聞けない", () => "unready" as const],
+    ])(
+      "serve が断ったら（%s）、戻して伝える。返事を待つ間にほかへ移っていなければ、キーも戻す",
+      async (_, closer) => {
+        for (const [from, to, after] of [
+          ["x1", undefined, "x1"],
+          ["x1", "t2", "t2"],
+          ["t1", undefined, "t1"],
+        ] as const) {
+          const { f, g, kept } = setup(tab("t1 t2", { extras: [appPane()] }), {
+            "extra.close": refuse("unsaved"),
+          });
+          g.activatePane(from);
+          g.setCloser("x1", closer);
+          expect(g.closePane("x1")).toBe("asked");
+          expect([g.paneIds, g.activeId]).toStrictEqual([["t1", "t2"], "t1"]);
+          if (to) g.activatePane(to);
+          await settle();
+          expect(g.paneIds).toStrictEqual(["t1", "t2", "x1"]);
+          expect(g.activeId).toBe(after);
+          expect(f.params("extra.close")).toStrictEqual([close]);
+          expect(kept).toStrictEqual(["unsaved"]);
+        }
+      },
+    );
+
+    it("頼みが届かなかったら、戻して伝える。もう無いペインなら、外したままにする", async () => {
+      for (const [error, ids, told] of [
+        [() => new Error("not connected"), ["t1", "x1"], ["failed"]],
+        [gone, ["t1"], []],
+      ] as const) {
+        const at = tab("t1", { extras: [appPane()] });
+        const { g, kept } = setup(at, { "extra.close": error });
+        g.closePane("x1");
+        await settle();
+        g.update(at); // つなぎ直した
+        expect(g.paneIds).toStrictEqual(ids);
+        expect(kept).toStrictEqual(told);
+      }
+    });
+  });
+
+  describe("ターミナルの場所に出す App（ExtraPane.over）", () => {
+    const at = tab("t1 t2", { extras: [appPane("x1", "t2")], focused: "t2" });
+
+    it("並びもキーの行き先も変えず、知らせるだけ。場所のターミナルが無ければ出さない", () => {
+      const { g, seen } = setup(tab("t1 t2", { focused: "t2" }));
+      const before = g.layout;
+      g.update(at);
+      g.update({ ...at, extras: [appPane("x1", "t2")] });
+      expect(seen.changes).toBe(1);
+      expect(g.paneIds).toStrictEqual(["t1", "t2"]);
+      expect(g.layout).toStrictEqual(before);
+      expect(g.activeId).toBe("t2");
+      expect([g.coverOf("t1"), g.coverOf("t2")?.id]).toStrictEqual([
+        undefined,
+        "x1",
+      ]);
+      g.update({ ...at, terms: ["t1"] });
+      expect(g.coverOf("t2")).toBeUndefined();
+    });
+
+    it("閉じる操作は App だけを閉じ、次に閉じるとターミナルを閉じる", async () => {
+      const { f, g } = setup(at);
+      g.setCloser("x1", () => "silent");
+      expect(g.closeActive()).toBe(true);
+      expect(g.coverOf("t2")).toBeUndefined();
+      g.update(at); // 返事の前に届いた古い一覧
+      expect(g.coverOf("t2")).toBeUndefined();
+      await settle();
+      g.update(tab("t1 t2"));
+      g.closeActive();
+      await settle();
+      expect(g.paneIds).toStrictEqual(["t1"]);
+      expect(f.calls.map((c) => c.method)).toStrictEqual([
+        "extra.close",
+        "term.close",
+      ]);
+    });
+
+    it("返事が来るまでは、続けて閉じてもターミナルを閉じない。断られたら、また同じ場所に出す", async () => {
+      const { f, g, kept } = setup(at, { "extra.close": refuse("unsaved") });
+      expect(g.closeActive()).toBe("asked");
+      expect(g.coverOf("t2")).toBeUndefined();
+      expect(g.closeActive()).toBe("asked");
+      await settle();
+      expect(g.coverOf("t2")?.id).toBe("x1");
+      expect(g.paneIds).toStrictEqual(["t1", "t2"]);
+      expect(f.calls.map((c) => c.method)).toStrictEqual(["extra.close"]);
+      expect(kept).toStrictEqual(["unsaved"]);
+    });
+  });
 }

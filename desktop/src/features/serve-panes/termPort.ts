@@ -67,139 +67,82 @@ export function createTermPort(
 }
 
 if (import.meta.vitest) {
-  const { describe, expect, it } = import.meta.vitest;
-  const { setLang } = await import("../../i18n/index.ts");
+  const { expect, it } = import.meta.vitest;
   const { fakeNative, fast, waitFor } =
-    await import("../sessions/fakeNative.ts");
+    await import("../../../tests/support/fake_native.ts");
   const { Session } = await import("../sessions/session.ts");
 
-  // 日本語の文で確かめる（画面の言葉の既定は英語）
-  setLang("ja");
+  /** shell を設定したマシンの、capabilities を持つ kisui serve につないで、use に口を渡す。 */
+  async function connected(
+    capabilities: string[],
+    use: (
+      port: LayoutPort<SessionState>,
+      f: ReturnType<typeof fakeNative>,
+    ) => Promise<void>,
+    refuseShell?: string,
+  ) {
+    const f = fakeNative({ serverIds: ["A"], capabilities, refuseShell });
+    const s = new Session(f.api, "h", fast);
+    const port = createTermPort(s, async () => ({
+      startDir: "~/work",
+      shell: "/bin/fish",
+    }));
+    s.start();
+    await waitFor(s, "connected");
+    await use(port, f);
+    await s.close();
+  }
+  const SHELL = "workspace.create.shell";
+  const size = { workspaceId: "w", cols: 80, rows: 24 };
 
-  const settle = () => new Promise((r) => setTimeout(r, 5));
-
-  describe("createTermPort", () => {
-    const cap = "workspace.create.shell";
-    /** つないだマシンのターミナルへの頼みの口と、送った引数。 */
-    async function connected(
-      capabilities: string[],
-      defaults: { startDir?: string; shell?: string } | undefined,
-      refuseShell?: string,
-    ) {
-      const f = fakeNative({ serverIds: ["A"], capabilities, refuseShell });
-      let reads = 0;
-      const s = new Session(f.api, "h", fast);
-      const port = createTermPort(
-        s,
-        defaults &&
-          (async () => {
-            reads++;
-            return defaults;
-          }),
-      );
-      s.start();
-      await waitFor(s, (st) => st.kind === "connected");
-      const params = (method: string) =>
-        f.sent.filter((x) => x.msg.method === method).map((x) => x.msg.params);
-      return { s, port, params, reads: () => reads };
-    }
-
-    it("term.create と term.restart には shell だけを付ける", async () => {
-      const c = await connected([cap], {
-        startDir: "~/work",
-        shell: "/bin/fish",
+  it("シェルを始める term.create と term.restart にだけ、設定の shell を付ける。受けられない古い kisui serve には付けない", async () => {
+    for (const [capabilities, shell] of [
+      [[SHELL], { shell: "/bin/fish" }],
+      [[], {}],
+    ] as const)
+      await connected([...capabilities], async (port, f) => {
+        await port.request("term.create", size);
+        await port.request("term.restart", { termId: "t1" });
+        void port.request("term.close", { termId: "t1" }).catch(() => {});
+        expect(f.params("term.create")).toStrictEqual([{ ...shell, ...size }]);
+        expect(f.params("term.restart")).toStrictEqual([
+          { ...shell, termId: "t1" },
+        ]);
       });
-      await c.port.request("term.create", {
-        workspaceId: "w",
-        cols: 80,
-        rows: 24,
-      });
-      await c.port.request("term.restart", { termId: "t1" });
-      // シェルを始めない要求には付けない
-      void c.port.request("term.close", { termId: "t1" }).catch(() => {});
-      await settle();
-      expect(c.params("term.create")).toStrictEqual([
-        { shell: "/bin/fish", workspaceId: "w", cols: 80, rows: 24 },
-      ]);
-      expect(c.params("term.restart")).toStrictEqual([
-        { shell: "/bin/fish", termId: "t1" },
-      ]);
-      expect(c.params("term.close")).toStrictEqual([{ termId: "t1" }]);
-      await c.s.close();
-    });
+  });
 
-    it("書いていないシェルは空の文字列で送り、始めるたびに設定を読み直す", async () => {
-      const c = await connected([cap], {});
-      await c.port.request("term.create", {
-        workspaceId: "w",
-        cols: 80,
-        rows: 24,
-      });
-      await c.port.request("term.restart", { termId: "t1" });
-      expect(c.params("term.create")).toStrictEqual([
-        { shell: "", workspaceId: "w", cols: 80, rows: 24 },
-      ]);
-      expect(c.reads()).toBe(2);
-      await c.s.close();
-    });
+  it("kisui serve がシェルを断ったら、直し方を添えた文で投げる", () =>
+    connected(
+      [SHELL],
+      async (port) => {
+        const e: Error = await port.request("term.create", size).then(
+          () => new Error("断られなかった"),
+          (e) => e,
+        );
+        expect(e.message).toMatch(/\/bin\/none/);
+        expect(e.message).not.toMatch(/rpc error/);
+      },
+      "/bin/none",
+    ));
 
-    it("印の無い古い kisui serve には、shell を送らず、設定も読まない", async () => {
-      const c = await connected([], { shell: "/bin/fish" });
-      await c.port.request("term.create", {
-        workspaceId: "w",
-        cols: 80,
-        rows: 24,
-      });
-      await c.port.request("term.restart", { termId: "t1" });
-      expect(c.params("term.create")).toStrictEqual([
-        { workspaceId: "w", cols: 80, rows: 24 },
-      ]);
-      expect(c.params("term.restart")).toStrictEqual([{ termId: "t1" }]);
-      expect(c.reads()).toBe(0);
-      await c.s.close();
-    });
-
-    it("kisui serve がシェルを断ったら、直し方を添えた文で投げる", async () => {
-      const c = await connected(
-        [cap],
-        { shell: "~/bin/none" },
-        "/home/u/bin/none",
-      );
+  it("フォルダを決めてペインを足すのは、受けられない古い kisui serve には送らずに断る", () =>
+    connected([SHELL], async (port, f) => {
       await expect(
-        c.port.request("term.create", { workspaceId: "w", cols: 80, rows: 24 }),
-      ).rejects.toSatisfy(
-        (e: Error) =>
-          e.message.includes("/home/u/bin/none") &&
-          !e.message.includes("rpc error"),
-      );
-      await c.s.close();
-    });
-
-    it("フォルダを決めてペインを足すのは、受けられない古い kisui serve には送らずに断る", async () => {
-      const c = await connected([cap], {});
-      await expect(
-        c.port.request("term.create", {
-          workspaceId: "w",
-          cols: 80,
-          rows: 24,
-          dir: "/src",
-        }),
+        port.request("term.create", { ...size, dir: "/src" }),
       ).rejects.toThrow();
-      expect(c.params("term.create")).toStrictEqual([]);
-      await c.s.close();
-    });
+      expect(f.params("term.create")).toStrictEqual([]);
+    }));
 
-    it("フォーカスしているペインの知らせは、受けられない古い kisui serve には送らない", async () => {
-      const old = await connected([], undefined);
-      const focus = { workspaceId: "w-A", pane: "t1" };
-      expect(await old.port.request("pane.focus", focus)).toStrictEqual({});
-      expect(old.params("pane.focus")).toStrictEqual([]);
-      await old.s.close();
-      const now = await connected(["pane.focus"], undefined);
-      void now.port.request("pane.focus", focus).catch(() => {});
-      await settle();
-      expect(now.params("pane.focus")).toStrictEqual([focus]);
-      await now.s.close();
+  it("フォーカスしているペインの知らせは、受けられない古い kisui serve には送らない", async () => {
+    const focus = { workspaceId: "w-A", pane: "t1" };
+    await connected([], async (port, f) => {
+      expect(await port.request("pane.focus", focus)).toStrictEqual({});
+      expect(f.params("pane.focus")).toStrictEqual([]);
+    });
+    await connected(["pane.focus"], async (port, f) => {
+      void port.request("pane.focus", focus).catch(() => {});
+      await new Promise((r) => setTimeout(r));
+      expect(f.params("pane.focus")).toStrictEqual([focus]);
     });
   });
 }

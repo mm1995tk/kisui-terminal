@@ -34,12 +34,8 @@ import {
   type PaneProgram,
   type TermPort,
 } from "#desktop/features/serve-panes/program.ts";
-import type { TermInfo } from "#desktop/infrastructure/rpc/protocol.ts";
-
-/** 落とせるファイル 1 つの大きさ（MB）。serve の側（apps/terminal/backend/drop.go の maxDropSize）と同じ。 */
-const MAX_DROP_MB = 100;
-/** 落とされたファイルを分けて送る大きさ（バイト）。同じ接続を使う出力やキーを、長く待たせない大きさにする。 */
-const DROP_CHUNK = 512 * 1024;
+import { decodeBase64, encodeBase64 } from "./base64.ts";
+import { putFile } from "./file_drop.ts";
 
 /** 描く先（coneko-term）。 */
 export interface TermSink {
@@ -57,8 +53,7 @@ export interface TermSink {
 }
 
 /** 終わっても欄が残ったとき（kisui pane open のコマンドが終わった）に画面に出す知らせ。 */
-export const exitedNotice = (): string =>
-  `\r\n${T("terminal.commandExited")}\r\n`;
+const exitedNotice = (): string => `\r\n${T("terminal.commandExited")}\r\n`;
 
 /**
  * ターミナル 1 つと、それを描く画面をつなぐ。ターミナル 1 つにつき 1 つ作り（並びは TermGroup が持つ）、
@@ -173,39 +168,9 @@ export class TermLink implements PaneProgram {
     await this.port.request("term.cd", { termId: this.termId, path });
   }
 
-  /**
-   * 落とされたファイルを、シェルが動いているマシンに置いて、そのパスを返す（term.putFile）。できなければ、人に見せる理由の
-   * エラーを投げる。
-   */
-  async putFile(file: File): Promise<string> {
-    if (file.size > MAX_DROP_MB * 1024 * 1024)
-      throw new Error(
-        T("terminal.drop.tooLarge", {
-          name: file.name,
-          max: String(MAX_DROP_MB),
-        }),
-      );
-    let path: string | undefined;
-    let at = 0;
-    try {
-      do {
-        const end = Math.min(at + DROP_CHUNK, file.size);
-        const data = await file.slice(at, end).arrayBuffer();
-        const r = await this.port.request("term.putFile", {
-          termId: this.termId,
-          ...(path === undefined ? { name: file.name } : { path }),
-          data: encodeBase64(new Uint8Array(data)),
-          ...(end < file.size ? { more: true } : {}),
-        });
-        path = r.path;
-        at = end;
-      } while (at < file.size);
-    } catch (e) {
-      if (e instanceof RpcError && e.code === ErrorCode.MethodNotFound)
-        throw new Error(T("terminal.drop.oldServe"));
-      throw e;
-    }
-    return path;
+  /** 落とされたファイルを、シェルが動いているマシンに置いて、そのパスを返す（file_drop.ts）。 */
+  putFile(file: File): Promise<string> {
+    return putFile(this.port, this.termId, file);
   }
 
   /** shj からの通知。 */
@@ -415,684 +380,386 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** バイト列を base64 にする（term.input の data）。 */
-export function encodeBase64(data: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < data.length; i += 0x8000)
-    s += String.fromCharCode(...data.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-/** base64 をバイト列に戻す（term.output の data、term.attach の snapshot）。 */
-export function decodeBase64(b64: string): Uint8Array {
-  const s = atob(b64);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
-}
-
 /** kisui に登録する、ターミナルの作り方 */
 export const newTermLink: NewProgram = (port, id, onError) =>
   new TermLink(port, id, onError);
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
+  const { fakeTermPort, settle } =
+    await import("../../../../desktop/tests/support/term_port.ts");
 
   const enc = new TextEncoder();
-  const dec = new TextDecoder();
   const b64 = (s: string) => encodeBase64(enc.encode(s));
 
-  /** 返事を手で返す偽の shj。term.list は alive に出したターミナルを返す。 */
-  function fakePort(opts: { terms?: TermInfo[] } = {}) {
-    const calls: { method: string; params: any }[] = [];
-    const acks: { termId: string; seq: number }[] = [];
-    const handlers: Record<string, (params: any) => unknown> = {
-      "term.list": () => ({ terms: opts.terms ?? [alive("t1")] }),
-      "term.attach": () => ({ seq: 0, snapshot: "", cols: 80, rows: 24 }),
-      "term.input": () => ({}),
-      "term.resize": () => ({}),
-      "term.close": () => ({}),
-      "term.restart": () => ({ pid: 2, cwd: "/w" }),
-    };
-    const port: TermPort = {
-      async request(method, params) {
-        calls.push({ method, params });
-        const r = handlers[method]!(params);
-        if (r instanceof Error) throw r;
-        return r as never;
-      },
-      ackTerm(termId, seq) {
-        acks.push({ termId, seq });
-      },
-    };
-    return { port, calls, acks, handlers };
-  }
-
-  /** 書いたものを溜める偽の画面。done は手で呼ぶ（coneko-term の書き終わり）。 */
+  /** 書いたものを溜める偽の画面。flush で書き終える（coneko-term の書き終わり）。 */
   function fakeSink() {
     const out: string[] = [];
-    const pending: (() => void)[] = [];
-    let resets = 0;
+    const writing: (() => void)[] = [];
+    const seen = { resets: 0, drawn: 0 };
     const sink: TermSink = {
       write(data, done) {
-        out.push(dec.decode(data));
-        pending.push(done);
+        out.push(new TextDecoder().decode(data));
+        writing.push(done);
       },
-      notice(text) {
-        out.push(text);
-      },
+      notice: (text) => void out.push(text),
       reset() {
-        resets++;
+        seen.resets++;
         out.length = 0;
       },
+      drawn: () => void seen.drawn++,
     };
     return {
       sink,
-      out,
+      seen,
       text: () => out.join(""),
-      flush: () => pending.splice(0).forEach((f) => f()),
-      resets: () => resets,
+      flush: () => writing.splice(0).forEach((done) => done()),
     };
   }
 
-  /** term.list に出るターミナル。 */
-  function alive(termId: string, isAlive = true): TermInfo {
-    return {
-      termId,
-      pid: 1,
-      cwd: "/w",
-      workspaceId: "w1",
-      title: "",
+  /** 画面につないでいない、ターミナル t1。kisui serve では、動いている。 */
+  function setup() {
+    const f = fakeTermPort();
+    /** kisui serve での t1 の様子と、画面の状態の書き出し。返事を止めると、answer を呼ぶまで返さない */
+    const serve = {
+      state: "alive" as "alive" | "exited" | "gone",
       cols: 80,
-      rows: 24,
-      alive: isAlive,
+      seq: 0,
+      screen: "",
     };
-  }
-
-  // 返事を待つ await がいくつか続くので、何回か回す
-  const tick = async () => {
-    for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
-  };
-
-  function output(termId: string, seq: number, s: string) {
+    const waiting: (() => void)[] = [];
+    let held = false;
+    f.handlers["term.attach"] = () => {
+      const reply = () =>
+        serve.state === "gone"
+          ? notFound()
+          : {
+              seq: serve.seq,
+              snapshot: b64(serve.screen),
+              cols: serve.cols,
+              rows: 24,
+            };
+      return held
+        ? new Promise((r) => waiting.push(() => r(reply())))
+        : reply();
+    };
+    f.handlers["term.list"] = () => ({
+      terms:
+        serve.state === "gone"
+          ? []
+          : [
+              {
+                termId: "t1",
+                cols: serve.cols,
+                rows: 24,
+                alive: serve.state === "alive",
+              },
+            ],
+    });
+    const errors: string[] = [];
+    const link = new TermLink(f.port, "t1", (m) => errors.push(m));
+    const s = fakeSink();
     return {
-      method: "term.output" as const,
-      params: { termId, seq, data: b64(s) },
+      ...f,
+      serve,
+      errors,
+      link,
+      ...s,
+      /** 取り直しの返事を止める */
+      hold: () => void (held = true),
+      /** 止めていた返事を返す */
+      async answer() {
+        waiting.splice(0).forEach((f) => f());
+        await settle();
+      },
+      output: (seq: number, text: string, termId = "t1") =>
+        link.handle({
+          method: "term.output",
+          params: { termId, seq, data: b64(text) },
+        }),
+      exit: () =>
+        link.handle({ method: "term.exit", params: { termId: "t1", code: 0 } }),
+      press: (text: string) => link.input(enc.encode(text)),
+      /** 前に見たあとに送ったもの */
+      async sent() {
+        await settle();
+        return calls(f.calls.splice(0));
+      },
     };
   }
+  const calls = (list: { method: string; params: any }[]) =>
+    list.map((c) =>
+      Object.keys(c.params).length > 1 ? [c.method, c.params] : c.method,
+    );
+  const notFound = () =>
+    new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
+  /** 画面につないだ、ターミナル t1。 */
+  async function bound() {
+    const t = setup();
+    t.link.bind(t.sink);
+    await t.sent();
+    t.flush();
+    return t;
+  }
 
-  const exitOf = (termId: string) => ({
-    method: "term.exit" as const,
-    params: { termId, code: 0 },
-  });
-
-  describe("TermLink", () => {
+  describe("出力", () => {
     it("つないだら画面の状態を取り直し、出力を書いて、書き終えた分を ack する", async () => {
-      const f = fakePort();
-      f.handlers["term.attach"] = () => ({
-        seq: 2,
-        snapshot: b64("$ "),
-        cols: 80,
-        rows: 24,
-      });
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      expect(f.calls.map((c) => c.method)).toStrictEqual([
-        "term.attach",
-        "term.list",
-      ]);
-      expect(f.calls[0]!.params).toStrictEqual({ termId: "t1" });
-      expect(s.text()).toBe("$ ");
-
-      link.handle(output("t1", 7, "hello"));
-      expect(s.text()).toBe("$ hello");
-      expect(f.acks).toStrictEqual([]); // 書き終えるまで返さない
-      s.flush();
-      expect(f.acks).toStrictEqual([{ termId: "t1", seq: 7 }]);
+      const t = setup();
+      Object.assign(t.serve, { seq: 2, screen: "$ " });
+      t.link.bind(t.sink);
+      expect(await t.sent()).toStrictEqual(["term.attach", "term.list"]);
+      t.output(7, "hello");
+      expect(t.text()).toBe("$ hello");
+      expect(t.acks).toStrictEqual([]);
+      t.flush();
+      expect(t.acks).toStrictEqual([{ termId: "t1", seq: 7 }]);
     });
 
     it("取り直した分と重なる出力は重なりを捨て、別のターミナルの出力は無視する", async () => {
-      const f = fakePort();
-      f.handlers["term.attach"] = () => ({
-        seq: 4,
-        snapshot: b64("abcd"),
-        cols: 80,
-        rows: 24,
-      });
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      link.handle(output("t1", 3, "abc")); // 全部取り直し済み
-      link.handle(output("t1", 6, "cdef")); // cd は取り直し済み
-      link.handle(output("t9", 10, "zzz"));
-      expect(s.text()).toBe("abcdef");
+      const t = setup();
+      Object.assign(t.serve, { seq: 4, screen: "abcd" });
+      t.link.bind(t.sink);
+      await settle();
+      t.output(3, "abc");
+      t.output(6, "cdef");
+      t.output(10, "zzz", "t9");
+      expect(t.text()).toBe("abcdef");
     });
 
-    it("seq が飛んだら、term.attach で画面の状態を取り直し、reset してから書く。返事を待つ間の出力は、書き出しのあとの分だけをつなぐ", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      link.handle(output("t1", 3, "abc"));
-      f.handlers["term.attach"] = () => ({
-        seq: 20,
-        snapshot: b64("[rest]"),
-        cols: 80,
-        rows: 24,
-      });
-      const resets = s.resets();
-      link.handle(output("t1", 15, "xyz")); // 3..12 が捨てられた
-      link.handle(output("t1", 20, "late!")); // attach の返事待ちの間。書き出し（seq 20）に入っている
-      link.handle(output("t1", 25, "next!")); // 書き出しのあとの分
-      await tick();
-      expect(f.calls.at(-1)).toStrictEqual({
-        method: "term.attach",
-        params: { termId: "t1" },
-      });
-      expect(s.resets()).toBe(resets + 1);
-      expect(s.text()).toBe("[rest]next!");
-      link.handle(output("t1", 27, "ok"));
-      expect(s.text()).toBe("[rest]next!ok");
-    });
-
-    it("つないだターミナルの大きさが画面と違えば合わせる", async () => {
-      const f = fakePort({ terms: [{ ...alive("t3"), cols: 50 }] });
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t3");
-      link.resize(120, 40);
-      link.bind(s.sink);
-      await tick();
-      expect(f.calls.map((c) => c.method)).toStrictEqual([
-        "term.resize",
-        "term.attach",
-        "term.list",
-        "term.resize",
-      ]);
-      expect(f.calls[3]!.params).toStrictEqual({
-        termId: "t3",
-        cols: 120,
-        rows: 40,
-      });
-    });
-
-    it("キー入力を base64 にして送り、大きさが変わったら term.resize を送る", async () => {
-      const f = fakePort();
-      const link = new TermLink(f.port, "t1");
-      link.bind(fakeSink().sink);
-      await tick();
-      link.input(enc.encode("ls\r"));
-      link.resize(90, 20);
-      link.resize(90, 20);
-      await tick();
-      expect(f.calls.slice(2)).toStrictEqual([
-        { method: "term.input", params: { termId: "t1", data: b64("ls\r") } },
-        { method: "term.resize", params: { termId: "t1", cols: 90, rows: 20 } },
-      ]);
-    });
-
-    it("つなぎ直したら画面の状態を取り直す", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      link.handle(output("t1", 2, "ab"));
-      f.calls.length = 0;
-      link.reconnected();
-      await tick();
-      expect(f.calls).toStrictEqual([
-        { method: "term.attach", params: { termId: "t1" } },
-        { method: "term.list", params: {} },
-      ]);
-    });
-
-    it("シェルが終わって serve がペインを閉じたら（serve にターミナルがもう無い）、知らせを出さず、Enter にも応えない", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const errors: string[] = [];
-      const link = new TermLink(f.port, "t1", (m) => errors.push(m));
-      link.bind(s.sink);
-      await tick();
-      // serve は、シェルが終わるとターミナルを閉じてから term.exit を送る
-      f.handlers["term.attach"] = () =>
-        new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
-      link.handle(exitOf("t1"));
-      await tick();
-      expect(s.text(), "作り直しの案内を出さない").toBe("");
-      expect(link.hasExited).toBe(true);
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      link.input(enc.encode("a"));
-      await tick();
-      expect(
-        f.calls,
-        "Enter を待たない（term.restart を送らない）",
-      ).toStrictEqual([]);
-      expect(errors).toStrictEqual([]);
-    });
-
-    it("外している間にシェルが終わってペインが閉じていたら、付け直しても知らせを出さず、Enter にも応えない", async () => {
-      const f = fakePort();
-      const link = new TermLink(f.port, "t1");
-      link.bind(fakeSink().sink);
-      await tick();
-      link.unbind();
-      f.handlers["term.attach"] = () =>
-        new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
-      const s = fakeSink();
-      link.bind(s.sink);
-      await tick();
-      expect(s.text()).toBe("");
-      expect(link.hasExited).toBe(true);
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls).toStrictEqual([]);
-    });
-
-    it("付け直したとき、term.list にターミナルが無ければ（ペインが閉じた）、知らせを出さない", async () => {
-      const f = fakePort();
-      const link = new TermLink(f.port, "t1");
-      link.bind(fakeSink().sink);
-      await tick();
-      link.unbind();
-      f.handlers["term.list"] = () => ({ terms: [] });
-      const s = fakeSink();
-      link.bind(s.sink);
-      await tick();
-      expect(s.text()).toBe("");
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls).toStrictEqual([]);
-    });
-
-    it("終わっても serve にターミナルが残ったら（kisui pane open のコマンド）、知らせを出して Enter で term.restart する", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      f.handlers["term.attach"] = () => ({
-        seq: 5,
-        snapshot: b64("exit\n"),
-        cols: 80,
-        rows: 24,
-      });
-      link.handle(exitOf("t1"));
-      await tick();
-      expect(s.text()).toBe("exit\n" + exitedNotice());
-
-      f.calls.length = 0;
-      link.input(enc.encode("a")); // Enter 以外は何もしない
-      await tick();
-      expect(f.calls).toStrictEqual([]);
-
-      f.handlers["term.attach"] = () => ({
-        seq: 8,
-        snapshot: b64("new\n"),
-        cols: 80,
-        rows: 24,
-      });
-      link.input(enc.encode("\r"));
-      link.input(enc.encode("\r")); // 続けて押しても 1 回だけ
-      await tick();
-      expect(f.calls).toStrictEqual([
-        { method: "term.restart", params: { termId: "t1" } },
-        { method: "term.attach", params: { termId: "t1" } },
-      ]);
-      expect(link.id).toBe("t1");
-      expect(link.hasExited).toBe(false);
-      expect(s.text()).toBe("new\n"); // 取り直した画面に置き換わる（終わった知らせは消える）
-
-      // 作り直したシェルの入力は、また送る
-      link.input(enc.encode("ls"));
-      await tick();
-      expect((f.calls as { method: string }[]).at(-1)!.method).toBe(
-        "term.input",
-      );
-    });
-
-    it("term.restart が断られたら知らせ、また Enter で試せる", async () => {
-      const f = fakePort();
-      const errors: string[] = [];
-      const link = new TermLink(f.port, "t1", (m) => errors.push(m));
-      link.bind(fakeSink().sink);
-      await tick();
-      link.handle(exitOf("t1"));
-      await tick();
-      f.handlers["term.restart"] = () =>
-        new RpcError({ code: ErrorCode.Busy, message: "still running" });
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(errors.length).toBe(1);
-      expect(errors[0]!).toMatch(/term\.restart/);
-      expect(link.hasExited).toBe(true);
-      f.calls.length = 0;
-      f.handlers["term.restart"] = () => ({ pid: 3, cwd: "/w" });
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls[0]!.method).toBe("term.restart");
-    });
-
-    it("外したら出力を書かず ack もしない。また付けたら画面の状態を取り直す", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      link.handle(output("t1", 2, "ab"));
-      link.unbind();
-      s.flush(); // 外す前に書いた分の書き終わり
-      link.handle(output("t1", 4, "cd"));
-      expect(f.acks).toStrictEqual([]);
-
-      const s2 = fakeSink();
-      f.calls.length = 0;
-      link.bind(s2.sink);
-      await tick();
-      expect(f.calls).toStrictEqual([
-        { method: "term.attach", params: { termId: "t1" } },
-        { method: "term.list", params: {} },
-      ]);
+    it("seq が飛んだら取り直し、reset してから書く。返事を待つ間の出力は、書き出しのあとの分だけをつなぐ", async () => {
+      const t = await bound();
+      t.output(3, "abc");
+      Object.assign(t.serve, { seq: 20, screen: "[rest]" });
+      const { resets } = t.seen;
+      t.output(15, "xyz"); // 3..12 が捨てられた
+      t.output(20, "late!"); // 書き出し（seq 20）に入っている
+      t.output(25, "next!");
+      expect(await t.sent()).toStrictEqual(["term.attach"]);
+      t.output(27, "ok");
+      expect(t.text()).toBe("[rest]next!ok");
+      expect(t.seen.resets).toBe(resets + 1);
     });
 
     it("取り直した分を画面が書き終える前に欠けが続いても、取り直しは書き終えてから 1 回だけ", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      s.flush();
-      let attaches = 0;
-      f.handlers["term.attach"] = () => {
-        attaches++;
-        return { seq: attaches * 100, snapshot: b64("R"), cols: 80, rows: 24 };
-      };
-      link.handle(output("t1", 10, "x")); // 0..9 が欠けた
-      await tick();
-      expect(attaches).toBe(1);
-      // 書き終える前に、また欠ける
-      link.handle(output("t1", 150, "y"));
-      link.handle(output("t1", 180, "z"));
-      await tick();
-      expect(attaches).toBe(1);
-      s.flush(); // 取り直した分を書き終えた
-      await tick();
-      expect(attaches).toBe(2);
-      expect(f.calls.at(-1)!.params).toStrictEqual({ termId: "t1" });
-      s.flush();
-      await tick();
-      expect(attaches).toBe(2); // 欠けが無ければもう取り直さない
+      const t = await bound();
+      Object.assign(t.serve, { seq: 100, screen: "R" });
+      t.output(10, "x");
+      expect(await t.sent()).toStrictEqual(["term.attach"]);
+      t.output(150, "y");
+      t.output(180, "z");
+      expect(await t.sent()).toStrictEqual([]);
+      t.serve.seq = 200;
+      for (const want of [["term.attach"], []]) {
+        t.flush();
+        expect(await t.sent()).toStrictEqual(want);
+      }
     });
 
-    it("取り直しの返事を待つ間のキー入力も送る", async () => {
-      const f = fakePort();
-      const link = new TermLink(f.port, "t1");
-      link.bind(fakeSink().sink);
-      await tick();
-      let answer!: () => void;
-      f.handlers["term.attach"] = () =>
-        new Promise((r) => {
-          answer = () => r({ seq: 20, snapshot: "", cols: 80, rows: 24 });
-        });
-      link.handle(output("t1", 20, "x")); // 欠けたので取り直す
-      link.input(enc.encode("\x03"));
-      await tick();
-      expect(f.calls.at(-1)).toStrictEqual({
-        method: "term.input",
-        params: { termId: "t1", data: b64("\x03") },
-      });
-      answer();
+    it("つなぎ直したら取り直す", async () => {
+      const t = await bound();
+      t.link.reconnected();
+      expect(await t.sent()).toStrictEqual(["term.attach", "term.list"]);
     });
 
-    it("外している間に終わったコマンドの欄が残っていれば、付け直したときに知らせて Enter で作り直せる", async () => {
-      const f = fakePort();
-      const link = new TermLink(f.port, "t1");
-      link.bind(fakeSink().sink);
-      await tick();
-      link.unbind();
-      link.handle(exitOf("t1")); // 外しているので届かない
-      f.handlers["term.list"] = () => ({ terms: [alive("t1", false)] });
-      const s = fakeSink();
-      link.bind(s.sink);
-      await tick();
-      expect(s.text().endsWith(exitedNotice())).toBeTruthy();
-      expect(s.text().split(exitedNotice()).length - 1).toBe(1); // 1 回だけ
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls[0]!.method).toBe("term.restart");
+    it("画面を外したら、書かず、ack も返さず、つなぎ直しても取り直さない。また付けたら取り直す", async () => {
+      const t = await bound();
+      t.output(2, "ab");
+      t.link.unbind();
+      t.flush(); // 外す前に書いた分の書き終わり
+      t.output(4, "cd");
+      t.link.reconnected();
+      expect(t.text()).toBe("ab");
+      expect(t.acks).toStrictEqual([]);
+      expect(await t.sent()).toStrictEqual([]);
+      t.link.bind(fakeSink().sink);
+      expect(await t.sent()).toStrictEqual(["term.attach", "term.list"]);
+    });
+  });
+
+  // タブを切り替えた直後に、空の画面（カーソルだけ）を見せないため（PaneGrid が drawn まで前のペインを残す）
+  describe("TermSink.drawn", () => {
+    it("最初の書き出しを書き終えてから、1 回だけ呼ぶ。取り直しでは呼ばない", async () => {
+      const t = setup();
+      t.serve.screen = "$ ";
+      t.hold();
+      t.link.bind(t.sink);
+      await settle();
+      expect(t.seen.drawn).toBe(0);
+      await t.answer();
+      expect(t.text()).toBe("$ ");
+      expect(t.seen.drawn).toBe(0);
+      t.flush();
+      expect(t.seen.drawn).toBe(1);
+      t.link.reconnected();
+      await t.answer();
+      t.flush();
+      expect(t.seen.drawn).toBe(1);
     });
 
-    it("term.input が not_found で、ターミナルがもう無ければ、シェルが終わってタブが閉じたものとして扱う（知らせは出さない）", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      f.handlers["term.input"] = () =>
-        new RpcError({
-          code: ErrorCode.NotFound,
-          message: "no such terminal",
-        });
-      f.handlers["term.list"] = () => ({ terms: [] });
-      link.input(enc.encode("a"));
-      await tick();
-      expect(s.text()).toBe("");
-      expect(link.hasExited).toBe(true);
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls).toStrictEqual([]);
-    });
+    it("書き出しが空・取り直せなかったときも呼び、外したあとの返事では呼ばない", async () => {
+      expect((await bound()).seen.drawn).toBe(1);
 
-    it("term.input が not_found で、終わったターミナルが残っていれば（kisui pane open のコマンド）、知らせて Enter で作り直せる", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      f.handlers["term.input"] = () =>
-        new RpcError({
-          code: ErrorCode.NotFound,
-          message: "terminal has exited",
-        });
-      f.handlers["term.list"] = () => ({ terms: [alive("t1", false)] });
-      link.input(enc.encode("a"));
-      await tick();
-      expect(s.text().endsWith(exitedNotice())).toBeTruthy();
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls[0]!.method).toBe("term.restart");
-    });
-
-    it("serve にターミナルが無ければ（serve が作り直された）、知らせを出さず、Enter にも応えない", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      f.handlers["term.attach"] = () =>
-        new RpcError({ code: ErrorCode.NotFound, message: "no such terminal" });
-      link.reconnected();
-      await tick();
-      expect(link.hasExited).toBe(true);
-      expect(s.text()).toBe("");
-      f.calls.length = 0;
-      link.input(enc.encode("\r"));
-      await tick();
-      expect(f.calls).toStrictEqual([]);
-    });
-
-    it("終わって残ったペインをつなぎ直すと、画面は書き出しに置き換わるので、終わった知らせをもう一度出す", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      f.handlers["term.attach"] = () => ({
-        seq: 5,
-        snapshot: b64("exit\n"),
-        cols: 80,
-        rows: 24,
-      });
-      link.handle(exitOf("t1"));
-      await tick();
-      f.handlers["term.list"] = () => ({ terms: [alive("t1", false)] });
-      link.reconnected();
-      await tick();
-      expect(s.text()).toBe("exit\n" + exitedNotice());
-    });
-
-    it("書き出しの返事を待つ間に届いた出力が、書き出しより前の分だけなら書かない", async () => {
-      const f = fakePort();
-      const s = fakeSink();
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      let answer!: () => void;
-      f.handlers["term.attach"] = () =>
-        new Promise((r) => {
-          answer = () => r({ seq: 10, snapshot: b64("S"), cols: 80, rows: 24 });
-        });
-      link.reconnected();
-      link.handle(output("t1", 4, "old")); // 書き出しに入っている
-      link.handle(output("t1", 10, "olde")); // これも
-      answer();
-      await tick();
-      expect(s.text()).toBe("S");
-    });
-
-    // タブを切り替えた直後に、空の画面（カーソルだけ）を見せないため（PaneGrid が drawn まで前のペインを残す）
-    it("bind のあと、画面の状態の書き出しを書き終えてから drawn を 1 回だけ呼ぶ", async () => {
-      const f = fakePort();
-      let answer!: () => void;
-      f.handlers["term.attach"] = () =>
-        new Promise((r) => {
-          answer = () => r({ seq: 2, snapshot: b64("$ "), cols: 80, rows: 24 });
-        });
-      const s = fakeSink();
-      let drawn = 0;
-      s.sink.drawn = () => drawn++;
-      const link = new TermLink(f.port, "t1");
-      link.bind(s.sink);
-      await tick();
-      expect(drawn).toBe(0); // 返事を待つ間は、画面は空
-      answer();
-      await tick();
-      expect(s.text()).toBe("$ ");
-      expect(drawn).toBe(0); // 書き終えるまでは、まだ描けていない
-      s.flush();
-      expect(drawn).toBe(1);
-      // 取り直し（つなぎ直し）では呼ばない
-      link.reconnected();
-      await tick();
-      answer();
-      await tick();
-      s.flush();
-      expect(drawn).toBe(1);
-    });
-
-    it("書き出しが空・取り直せなかったときも drawn を呼び、外したあとの返事では呼ばない", async () => {
-      const empty = fakePort();
-      const s1 = fakeSink();
-      let d1 = 0;
-      s1.sink.drawn = () => d1++;
-      new TermLink(empty.port, "t1").bind(s1.sink);
-      await tick();
-      expect(d1).toBe(1);
-
-      const fail = fakePort();
+      const fail = setup();
       fail.handlers["term.attach"] = () => new Error("not connected");
-      const s2 = fakeSink();
-      let d2 = 0;
-      s2.sink.drawn = () => d2++;
-      new TermLink(fail.port, "t1").bind(s2.sink);
-      await tick();
-      expect(d2).toBe(1);
+      fail.link.bind(fail.sink);
+      await settle();
+      expect(fail.seen.drawn).toBe(1);
+      expect(fail.errors).toStrictEqual(["term.attach: not connected"]);
 
-      const late = fakePort();
-      let answer!: () => void;
-      late.handlers["term.attach"] = () =>
-        new Promise((r) => {
-          answer = () => r({ seq: 1, snapshot: b64("x"), cols: 80, rows: 24 });
-        });
-      const s3 = fakeSink();
-      let d3 = 0;
-      s3.sink.drawn = () => d3++;
-      const link = new TermLink(late.port, "t1");
-      link.bind(s3.sink);
-      link.unbind();
-      answer();
-      await tick();
-      s3.flush();
-      expect(d3).toBe(0);
+      const late = setup();
+      late.hold();
+      late.link.bind(late.sink);
+      late.link.unbind();
+      await late.answer();
+      late.flush();
+      expect(late.seen.drawn).toBe(0);
     });
   });
 
-  describe("base64", () => {
-    it("どのバイトも行き来できる", () => {
-      const all = Uint8Array.from({ length: 256 }, (_, i) => i);
-      expect(decodeBase64(encodeBase64(all))).toStrictEqual(all);
-      const big = new Uint8Array(100_000).fill(0x79);
-      expect(decodeBase64(encodeBase64(big)).length).toBe(100_000);
-    });
-  });
-
-  describe("putFile", () => {
-    /** 始めの要求に /tmp/<name> を返す serve */
-    function setup() {
-      const f = fakePort();
-      f.handlers["term.putFile"] = (p) => ({
-        path: p.path ?? `/tmp/${p.name}`,
-      });
-      return { ...f, link: new TermLink(f.port, "t1") };
-    }
-
-    it("分けて順に送り、置いたパスを返す", async () => {
-      const { link, calls } = setup();
-      const size = 512 * 1024;
-      const file = new File([new Uint8Array(size).fill(1), "end"], "a.png");
-      expect(await link.putFile(file)).toBe("/tmp/a.png");
-      expect(
-        calls.map(({ params: { data, ...rest } }) => ({
-          ...rest,
-          length: decodeBase64(data).length,
-        })),
-      ).toStrictEqual([
-        { termId: "t1", name: "a.png", more: true, length: size },
-        { termId: "t1", path: "/tmp/a.png", length: 3 },
+  describe("キー入力と大きさ", () => {
+    it("キー入力を base64 にして送る。取り直しの返事を待つ間も送る（`yes` を止める Ctrl+C を落とさない）", async () => {
+      const t = await bound();
+      t.hold();
+      t.output(20, "x"); // 欠けたので取り直す
+      t.press("\x03");
+      expect(await t.sent()).toStrictEqual([
+        "term.attach",
+        ["term.input", { termId: "t1", data: b64("\x03") }],
       ]);
     });
 
-    it("空のファイルも置く", async () => {
-      const { link, calls } = setup();
-      expect(await link.putFile(new File([], "e"))).toBe("/tmp/e");
-      expect(calls[0]!.params).toStrictEqual({
-        termId: "t1",
-        name: "e",
-        data: "",
-      });
+    it("大きさが変わったら知らせる。つないだターミナルの大きさが画面と違えば合わせる", async () => {
+      const t = setup();
+      for (const [cols, rows] of [
+        [120, 24],
+        [120, 24],
+        [0, 24],
+      ] as const)
+        t.link.resize(cols, rows);
+      const resize = ["term.resize", { termId: "t1", cols: 120, rows: 24 }];
+      expect(await t.sent()).toStrictEqual([resize]);
+      expect(t.link.size).toStrictEqual({ cols: 120, rows: 24 });
+      t.serve.cols = 50;
+      t.link.bind(t.sink);
+      expect(await t.sent()).toStrictEqual([
+        "term.attach",
+        "term.list",
+        resize,
+      ]);
+      t.serve.cols = 120;
+      t.link.reconnected();
+      expect(await t.sent()).toStrictEqual(["term.attach", "term.list"]);
+    });
+  });
+
+  it("cd は、シェルに移ってもらう頼み（term.cd）を送り、断られたら投げる", async () => {
+    const t = setup();
+    await t.link.cd("/src");
+    expect(await t.sent()).toStrictEqual([
+      ["term.cd", { termId: "t1", path: "/src" }],
+    ]);
+    t.handlers["term.cd"] = () => new Error("running");
+    await expect(t.link.cd("/src")).rejects.toThrow("running");
+  });
+
+  describe("シェルが終わった", () => {
+    type T = Awaited<ReturnType<typeof bound>>;
+    const input = (t: T) => {
+      t.handlers["term.input"] = notFound;
+      t.press("a");
+    };
+    /** 外している間に終わったので、term.exit は届かない */
+    const rebind = (t: T) => {
+      t.link.unbind();
+      t.exit();
+      t.link.bind(t.sink);
+    };
+
+    // ペインが閉じたのなら、欄は一覧から消えるまで残るだけ。残っているのは、kisui pane open のコマンドなど、serve が残したもの
+    it.each([
+      ["term.exit が届いた", (t: T) => t.exit()],
+      ["外している間に終わった", rebind],
+      ["切れている間に終わった", (t: T) => t.link.reconnected()],
+      ["入力が not_found で断られた", input],
+    ])(
+      "%s：ターミナルが serve に残っていれば 1 回だけ知らせて、Enter で作り直せる。もう無ければ、知らせも出さず、Enter にも応えない",
+      async (_, notice) => {
+        for (const [state, text, enter] of [
+          ["exited", exitedNotice(), ["term.restart", "term.attach"]],
+          ["gone", "", []],
+        ] as const) {
+          const t = await bound();
+          t.serve.state = state;
+          notice(t);
+          await t.sent();
+          expect(t.link.hasExited).toBe(true);
+          expect(t.text()).toBe(text);
+          t.press("a"); // Enter のほかは、何もしない
+          expect(await t.sent()).toStrictEqual([]);
+          t.press("\r");
+          expect(await t.sent()).toStrictEqual(enter);
+          expect(t.errors).toStrictEqual([]);
+        }
+      },
+    );
+
+    it("付け直したとき、画面の状態は取れても term.list に無ければ（その間に閉じた）、知らせを出さず、Enter にも応えない", async () => {
+      const t = await bound();
+      t.handlers["term.list"] = () => ({ terms: [] });
+      rebind(t);
+      await t.sent();
+      expect(t.text()).toBe("");
+      t.press("\r");
+      expect(await t.sent()).toStrictEqual([]);
     });
 
-    it("大きすぎるファイルは送らない。古い serve なら、そう伝える", async () => {
-      const { link, calls, handlers } = setup();
-      const big = { name: "b", size: 100 * 1024 * 1024 + 1 } as File;
-      await expect(link.putFile(big)).rejects.toMatchObject({
-        message: T("terminal.drop.tooLarge", { name: "b", max: "100" }),
-      });
-      expect(calls.length).toBe(0);
-      handlers["term.putFile"] = () =>
-        new RpcError({ code: ErrorCode.MethodNotFound, message: "no" });
-      await expect(link.putFile(new File(["a"], "a"))).rejects.toMatchObject({
-        message: T("terminal.drop.oldServe"),
-      });
+    it("生きているかを聞けなければ、終わったことにせず、理由を伝える", async () => {
+      const t = await bound();
+      t.handlers["term.list"] = () => new Error("not connected");
+      rebind(t);
+      await t.sent();
+      expect(t.link.hasExited).toBe(false);
+      expect(t.errors).toStrictEqual(["term.list: not connected"]);
+    });
+
+    /** コマンドが終わって残った欄。 */
+    async function exited() {
+      const t = await bound();
+      Object.assign(t.serve, { state: "exited", seq: 5, screen: "exit\n" });
+      t.exit();
+      await t.sent();
+      expect(t.text()).toBe("exit\n" + exitedNotice());
+      return t;
+    }
+
+    it("続けて Enter を押しても、作り直すのは 1 回だけ。画面は新しいシェルのものに置き換わり、入力をまた送る", async () => {
+      const t = await exited();
+      Object.assign(t.serve, { state: "alive", seq: 8, screen: "new\n" });
+      t.press("\r");
+      t.press("\r");
+      expect(await t.sent()).toStrictEqual(["term.restart", "term.attach"]);
+      expect(t.link.hasExited).toBe(false);
+      expect(t.text()).toBe("new\n");
+      t.press("ls");
+      expect((await t.sent())[0]![0]).toBe("term.input");
+    });
+
+    it("作り直しを断られたら知らせ、また Enter で試せる", async () => {
+      const t = await exited();
+      t.handlers["term.restart"] = () => new Error("still running");
+      t.press("\r");
+      expect(await t.sent()).toStrictEqual(["term.restart"]);
+      expect(t.errors).toStrictEqual(["term.restart: still running"]);
+      expect(t.link.hasExited).toBe(true);
+      t.press("\r");
+      expect(await t.sent()).toStrictEqual(["term.restart"]);
+    });
+
+    it("つなぎ直すと、画面は書き出しに置き換わるので、終わった知らせをもう一度出す", async () => {
+      const t = await exited();
+      t.link.reconnected();
+      await t.sent();
+      expect(t.text()).toBe("exit\n" + exitedNotice());
     });
   });
 }

@@ -20,12 +20,10 @@ import type {
 } from "../../infrastructure/rpc/protocol.ts";
 import type { KeyValueStore } from "../keyValueStore.ts";
 import type { ReportProblem } from "../problem.ts";
-import { TermGroups, type RunningPane } from "../serve-panes/group.ts";
-import {
-  LayoutRecords,
-  MachineLayouts,
-  type SharedTrees,
-} from "../serve-panes/layouts.ts";
+import type { RunningPane } from "../serve-panes/group.ts";
+import { TermGroups } from "../serve-panes/term_groups.ts";
+import { MachineLayouts, type SharedTrees } from "../serve-panes/layouts.ts";
+import { LayoutRecords } from "../serve-panes/layout_records.ts";
 import type { NewProgram } from "../serve-panes/program.ts";
 import { addAfterConnect } from "./addAfterConnect.ts";
 import { askpassMachine, type AskpassMachine } from "./askpass.ts";

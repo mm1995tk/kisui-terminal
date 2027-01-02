@@ -15,13 +15,12 @@ import {
   type NativeApi,
   type Unlisten,
 } from "./native.ts";
-import type { AskpassRequest, ClosedEvent } from "./native.ts";
 
-export const GUI_NAME = "kisui-terminal";
-export const GUI_VERSION = "0.0.0";
+const GUI_NAME = "kisui-terminal";
+const GUI_VERSION = "0.0.0";
 
 /** Window が話すプロトコルの版（docs/design/gui-protocol.md の 3 章）。major が違う kisui serve とは話せない。 */
-export const PROTOCOL = { major: 5, minor: 0 } as const;
+const PROTOCOL = { major: 5, minor: 0 } as const;
 
 /**
  * 1 つ前の major。この major しか話せない kisui serve（Window より古い版が動き続けている）には、この major で session.hello を
@@ -29,7 +28,7 @@ export const PROTOCOL = { major: 5, minor: 0 } as const;
  * 切り替えが済めば、新しい serve に PROTOCOL でつなぎ直す。こうしないと、major を上げた版に更新するたびに、動いている serve を
  * ユーザーが手で終わらせることになる（シェルも消える）。
  */
-export const PREVIOUS_MAJOR = 4;
+const PREVIOUS_MAJOR = 4;
 
 export interface Connection {
   id: string;
@@ -49,7 +48,7 @@ export interface Connection {
   close(): Promise<void>;
 }
 
-export class ConnectError extends Error {
+class ConnectError extends Error {
   /** ssh / attach の標準エラー出力の最後の数行 */
   readonly stderr: string;
   constructor(message: string, stderr = "") {
@@ -225,248 +224,62 @@ export async function connectShj(
 
 if (import.meta.vitest) {
   const { describe, expect, it } = import.meta.vitest;
-
-  type Handlers = {
-    line: ((e: { id: string; line: string }) => void)[];
-    closed: ((e: ClosedEvent) => void)[];
-    askpass: ((e: AskpassRequest) => void)[];
-  };
-
-  function fakeApi(
-    onConnect: (h: Handlers, id: string, target: string) => void,
-    /** serve が話す major（既定は Window と同じ）。違う major の session.hello は incompatible_protocol で断る */
-    serveMajor: number = PROTOCOL.major,
-  ) {
-    const h: Handlers = { line: [], closed: [], askpass: [] };
-    const sent: { id: string; text: string }[] = [];
-    const connects: { id: string; target: string }[] = [];
-    const disconnects: string[] = [];
-    const reg = <T>(list: T[], f: T) => {
-      list.push(f);
-      return Promise.resolve(() => {
-        list.splice(list.indexOf(f), 1);
-      });
-    };
-    const api: NativeApi = {
-      listSshHosts: async () => [],
-      configGui: async () => ({
-        machines: [],
-        browser: false,
-        shortcuts: [],
-        passkeyRejected: [],
-      }),
-      editMachine: async () => [],
-      editLocalTerminal: async () => ({}),
-      connect: async (id, target) => {
-        connects.push({ id, target });
-        onConnect(h, id, target);
-      },
-      send: async (id, text) => {
-        sent.push({ id, text });
-        const msg = JSON.parse(text);
-        if (msg.method === "session.bye") {
-          queueMicrotask(() =>
-            h.line.forEach((f) =>
-              f({
-                id,
-                line: JSON.stringify({
-                  jsonrpc: "2.0",
-                  id: msg.id,
-                  result: {},
-                }),
-              }),
-            ),
-          );
-        }
-        if (
-          msg.method === "session.hello" &&
-          msg.params.protocol.major !== serveMajor
-        ) {
-          queueMicrotask(() =>
-            h.line.forEach((f) =>
-              f({
-                id,
-                line: JSON.stringify({
-                  jsonrpc: "2.0",
-                  id: msg.id,
-                  error: {
-                    code: -32001,
-                    message: `incompatible protocol: server speaks major ${serveMajor}`,
-                    data: { protocol: { major: serveMajor, minor: 1 } },
-                  },
-                }),
-              }),
-            ),
-          );
-        } else if (msg.method === "session.hello") {
-          queueMicrotask(() =>
-            h.line.forEach((f) =>
-              f({
-                id,
-                line: JSON.stringify({
-                  jsonrpc: "2.0",
-                  id: msg.id,
-                  result: {
-                    protocol: { major: serveMajor, minor: 0 },
-                    encoding: "json",
-                    shj: { version: "1", commit: "x", channel: "stable" },
-                    serverId: "s",
-                    startedAt: "now",
-                    capabilities: [],
-                    workspaces: [],
-                    rev: 0,
-                  },
-                }),
-              }),
-            ),
-          );
-        }
-      },
-      disconnect: async (id) => {
-        disconnects.push(id);
-      },
-      askpassReply: async () => {},
-      onLine: (f) => reg(h.line, f),
-      onClosed: (f) => reg(h.closed, f),
-      onAskpass: (f) => reg(h.askpass, f),
-      installPlan: async () => ({
-        version: "0.0.0",
-        path: "p",
-        release_url: "u",
-      }),
-      installRemote: async () => ({ path: "p", asset: "a", sha256: "h" }),
-      installCancel: async () => {},
-      onAskpassDone: async () => () => {},
-    };
-    return { api, h, sent, connects, disconnects };
-  }
+  const { fakeNative } = await import("../../../tests/support/fake_native.ts");
 
   describe("connectShj", () => {
-    it("目印より前（motd）を捨てて session.hello が通る", async () => {
-      const f = fakeApi((h, id) => {
-        for (const line of ["Welcome to host", "@@shj-rpc 1@@"])
-          h.line.forEach((fn) => fn({ id, line }));
-      });
+    it("目印より前（motd）を捨てて session.hello が通る。ほかの接続の行は無視し、閉じたら聞くのをやめる", async () => {
+      const f = fakeNative({ serverIds: ["A"], motd: ["Welcome to host"] });
       const c = await connectShj(f.api, "myhost", { id: "t1" });
-      expect(f.connects[0].target).toBe("myhost");
-      expect(c.hello.serverId).toBe("s");
-      expect(JSON.parse(f.sent[0].text).method).toBe("session.hello");
+      expect(f.targets).toStrictEqual(["myhost"]);
+      expect(c.hello.serverId).toBe("A");
+      expect(c.incompatible).toBeUndefined();
+      const hello = f.params("session.hello")[0];
+      expect(hello.protocol).toStrictEqual(PROTOCOL);
       // 受けられる通知の印を名乗る（serve は、印の無い Window には window.run・mic.start を送らない）
-      expect(JSON.parse(f.sent[0].text).params.capabilities).toStrictEqual([
-        "window.run",
-        "mic",
-        "app.over",
-        "workspace.noTerminal",
-      ]);
-      // 他の接続の行は無視する
-      f.h.line.forEach((fn) => fn({ id: "other", line: "{garbage" }));
+      expect(hello.capabilities).toStrictEqual([...WINDOW_CAPABILITIES]);
+      f.say("other", "{garbage");
       await c.close();
-      expect(f.disconnects.includes("t1")).toBeTruthy();
-      expect(f.h.line.length, "聞くのをやめている").toBe(0);
+      expect(f.disconnects).toStrictEqual(["t1"]);
+      expect(f.listeners()).toBe(0);
     });
 
     it("1 つ前の major の serve には、その major で session.hello を通し直し、切り替え用の接続の印を付ける（#552）", async () => {
-      const mark = (h: Handlers, id: string) =>
-        h.line.forEach((fn) => fn({ id, line: "@@shj-rpc 1@@" }));
-      const same = fakeApi(mark);
-      const c0 = await connectShj(same.api, "h", { id: "s0" });
-      expect(c0.incompatible).toBeUndefined();
-      expect(JSON.parse(same.sent[0].text).params.protocol).toStrictEqual(
-        PROTOCOL,
-      );
-      await c0.close();
-
-      const old = fakeApi(mark, PREVIOUS_MAJOR);
-      const c1 = await connectShj(old.api, "h", { id: "s1" });
-      const hellos = old.sent
-        .map((x) => JSON.parse(x.text))
-        .filter((m) => m.method === "session.hello");
-      expect(hellos.map((m) => m.params.protocol.major)).toStrictEqual([
-        PROTOCOL.major,
-        PREVIOUS_MAJOR,
-      ]);
-      expect(c1.incompatible ?? "").toMatch(/incompatible protocol/);
-      expect(c1.hello.protocol.major).toBe(PREVIOUS_MAJOR);
-      await c1.close();
-
-      // それより古い major・新しい major の serve には、つながらない
-      for (const major of [PREVIOUS_MAJOR - 1, PROTOCOL.major + 1]) {
-        const f = fakeApi(mark, major);
-        await expect(
-          connectShj(f.api, "h", { id: `s${major}` }),
-        ).rejects.toSatisfy(
-          (e: unknown) =>
-            e instanceof ConnectError &&
-            /incompatible protocol/.test(e.message),
-        );
-        expect(
-          f.sent.filter((x) => JSON.parse(x.text).method === "session.hello")
-            .length,
-        ).toBe(1);
-      }
-    });
-
-    it("ssh が終わって失敗したら標準エラー付きの ConnectError", async () => {
-      const f = fakeApi((h, id) => {
-        queueMicrotask(() =>
-          h.closed.forEach((fn) =>
-            fn({ id, code: 255, stderr: "Permission denied (publickey)." }),
-          ),
-        );
-      });
-      await expect(
-        connectShj(f.api, "badhost", { id: "t2" }),
-      ).rejects.toSatisfy(
-        (e: unknown) =>
-          e instanceof ConnectError && e.stderr.includes("Permission denied"),
-      );
-      expect(f.h.line.length).toBe(0);
-      expect(f.h.closed.length).toBe(0);
-    });
-
-    it("ローカルも同じ流れ", async () => {
-      const f = fakeApi((h, id) =>
-        h.line.forEach((fn) => fn({ id, line: "@@shj-rpc 1@@" })),
-      );
-      const c = await connectShj(f.api, "@local", { id: "t3" });
-      expect(f.connects[0].target).toBe("@local");
+      const f = fakeNative({ serverIds: ["A"], major: PREVIOUS_MAJOR });
+      const c = await connectShj(f.api, "h");
+      expect(
+        f.params("session.hello").map((p) => p.protocol.major),
+      ).toStrictEqual([PROTOCOL.major, PREVIOUS_MAJOR]);
+      expect(c.incompatible).toMatch(/incompatible protocol/);
+      expect(c.hello.protocol.major).toBe(PREVIOUS_MAJOR);
       await c.close();
     });
 
-    it("リモートのシェルが 97 で終わったら ShjMissingError（ssh の 255 とは別）", async () => {
-      const f = fakeApi((h, id) => {
-        queueMicrotask(() =>
-          h.closed.forEach((fn) => fn({ id, code: 97, stderr: "" })),
-        );
-      });
-      await expect(connectShj(f.api, "nohost", { id: "t4" })).rejects.toSatisfy(
-        (e: unknown) =>
-          e instanceof ShjMissingError && e instanceof ConnectError,
-      );
-    });
+    it.each([PREVIOUS_MAJOR - 1, PROTOCOL.major + 1])(
+      "major %i の serve にはつながらず、通し直しもしない",
+      async (major) => {
+        const f = fakeNative({ serverIds: ["A"], major });
+        const e = await connectShj(f.api, "h").catch((e: unknown) => e);
+        expect(e).toBeInstanceOf(ConnectError);
+        expect((e as Error).message).toMatch(/incompatible protocol/);
+        expect(f.params("session.hello").length).toBe(1);
+      },
+    );
 
-    it("ローカルの 97 は ShjMissingError にしない（入れる先がない）", async () => {
-      const f = fakeApi((h, id) => {
-        queueMicrotask(() =>
-          h.closed.forEach((fn) => fn({ id, code: 97, stderr: "" })),
-        );
-      });
-      await expect(connectShj(f.api, "@local", { id: "t5" })).rejects.toSatisfy(
-        (e: unknown) =>
-          e instanceof ConnectError && !(e instanceof ShjMissingError),
-      );
-    });
-
-    it("設定に誤りがあって終わったら（78）、理由を持つ ConfigMistakeError", async () => {
-      const f = fakeApi((h, id) => {
-        queueMicrotask(() =>
-          h.closed.forEach((fn) => fn({ id, code: 78, stderr: "idle: 誤り" })),
-        );
-      });
-      await expect(connectShj(f.api, "@local", { id: "t6" })).rejects.toSatisfy(
-        (e: unknown) =>
-          e instanceof ConfigMistakeError && e.stderr.includes("idle: 誤り"),
-      );
-    });
+    // ssh 自身の失敗（255）と、リモートのシェルが「kisui が無い」と返した 97 は別。ローカルには入れる先が無いので、97 でも聞かない
+    it.each([
+      ["fail", "host", ConnectError],
+      ["missing", "host", ShjMissingError],
+      ["missing", LOCAL, ConnectError],
+      ["mistake", LOCAL, ConfigMistakeError],
+    ] as const)(
+      "%s で終わった %s への接続は、標準エラーを持つ %o で失敗する",
+      async (exit, target, kind) => {
+        const f = fakeNative({ serverIds: [exit] });
+        const e = await connectShj(f.api, target).catch((e: unknown) => e);
+        expect((e as Error).constructor).toBe(kind);
+        expect((e as ConnectError).stderr).toBe("refused");
+        expect(f.listeners()).toBe(0);
+      },
+    );
   });
 }
