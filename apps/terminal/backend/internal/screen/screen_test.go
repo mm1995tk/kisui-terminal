@@ -76,7 +76,10 @@ func TestFeedOverflowDropsInsteadOfBlocking(t *testing.T) {
 	if !dropped {
 		t.Skip("the emulator kept up with the writer; nothing was dropped on this machine")
 	}
-	f.Write([]byte("\x1b[2J\x1b[Hok"))
+	size(t, f) // 溜まっている分が届くのを待つ。上限まで溜まっていると、次の出力も捨てられる
+	if !f.Write([]byte("\x1b[2J\x1b[Hok")) {
+		t.Fatal("the output after the overflow was dropped")
+	}
 	if row, col := cursor(t, f); row != 0 || col != 2 {
 		t.Errorf("after overflow the emulator did not recover: cursor %d,%d", row, col)
 	}
